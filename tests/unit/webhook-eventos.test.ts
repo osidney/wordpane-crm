@@ -196,6 +196,10 @@ describe("guardarraíl: ninguna ruta de webhook procesa por su cuenta", () => {
       expect(src, f).not.toMatch(/\bafter\(/);
       if (f.includes("/webhooks/asaas/")) {
         expect(src, f).toContain("return asaasWebhook(");
+      } else if (f.includes("/webhooks/forms/")) {
+        expect(src, f).toContain("await db.transaction(");
+        expect(src, f).toContain("await tx.insert(formReceipt)");
+        expect(src, f).toContain("await createLeadForContact(");
       } else if (f.includes("/webhooks/uazapi/")) {
         expect(src, f).toMatch(/await ingestInboundMessage\(/);
         expect(src, f).toMatch(/await applyUazReceipt\(/);
