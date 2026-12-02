@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 
-export function BillingLink({ leadId }: { leadId: string }) {
+export function BillingLink({ leadId, compact = false }: { leadId: string; compact?: boolean }) {
   const [available, setAvailable] = useState(false);
   useEffect(() => {
     const abort = new AbortController();
@@ -21,9 +21,12 @@ export function BillingLink({ leadId }: { leadId: string }) {
   return (
     <Link
       href={`/pipeline/${encodeURIComponent(leadId)}/cobrancas`}
-      className="block rounded-md border bg-secondary px-3 py-2 text-center text-sm font-medium hover:bg-accent"
+      aria-label={compact ? "Ver cobranças da oferta" : undefined}
+      className={compact
+        ? "inline-flex min-h-6 items-center rounded-sm text-xs font-medium text-brand-text underline decoration-transparent underline-offset-2 hover:decoration-current focus-visible:outline focus-visible:outline-2"
+        : "block rounded-md border bg-secondary px-3 py-2 text-center text-sm font-medium hover:bg-accent"}
     >
-      Cobranças da oferta
+      {compact ? "Ver cobranças" : "Cobranças da oferta"}
     </Link>
   );
 }

@@ -385,10 +385,12 @@ export function ContactPanel({
         </section>
 
         {/* Stepper de etapa */}
-        {leadId && conversation.channel === "whatsapp" && <BillingLink leadId={leadId} />}
         {stages.length > 0 && leadId && (
           <section className="border-b p-4">
-            <p className="kicker mb-3">Etapa do pipeline</p>
+            <div className="mb-3 flex flex-wrap items-center justify-between gap-x-2">
+              <p className="kicker">Etapa do pipeline</p>
+              {conversation.channel === "whatsapp" && <BillingLink leadId={leadId} compact />}
+            </div>
             <ol>
               {stages.map((s, i) => {
                 const done = currentIndex >= 0 && i < currentIndex;
