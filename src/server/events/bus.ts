@@ -7,6 +7,7 @@ import { EventEmitter } from "node:events";
  */
 
 export type SseEvent =
+  | { type: "lead.created"; data: Record<string,never> }
   | { type: "assignment.changed"; data: { email: boolean } }
   | { type: "message.changed"; data: { conversationId: string; messageId: string } }
   | { type: "message.new"; data: { conversationId: string; message: unknown } }

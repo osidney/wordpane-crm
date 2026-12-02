@@ -272,6 +272,23 @@ export const lead = pgTable(
   ]
 );
 
+export const formHook = pgTable("form_hook", {
+  id: text("id").primaryKey(),
+  organizationId: text("organization_id").notNull().references(() => organization.id, {onDelete:"cascade"}),
+  name: text("name").notNull(),
+  tokenHash: text("token_hash").notNull().unique(),
+  mapping: jsonb("mapping").$type<Record<string,string>>().notNull().default({}),
+  ownerId: text("owner_id").references(() => member.id, {onDelete:"set null"}),
+  minutes: integer("minutes").notNull(),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+});
+export const formReceipt = pgTable("form_receipt", {
+  organizationId: text("organization_id").notNull().references(() => organization.id, {onDelete:"cascade"}),
+  hookId: text("hook_id").notNull().references(() => formHook.id, {onDelete:"cascade"}),
+  fingerprint: text("fingerprint").notNull(),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+}, t => [primaryKey({columns:[t.hookId,t.fingerprint]})]);
+
 export const leadActivity = pgTable("lead_activity", {
   id: text("id").primaryKey(),
   leadId: text("lead_id").notNull().references(() => lead.id, { onDelete: "cascade" }),

@@ -70,6 +70,7 @@ export const GET = withAuth(async (session) => {
         name: r.contact.name,
         phone: r.contact.phone,
         channel: r.contact.channel,
+        formName: r.contact.waIdentity.startsWith("form:") ? String(r.contact.ficha?.["Formulário"] || "Formulário") : undefined,
         accountName: r.contact.channel === "whatsapp" ? accounts.get(uazKey(r.contact.waIdentity))?.name : undefined,
       },
       conversationId: r.conversationId,

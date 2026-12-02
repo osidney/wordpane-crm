@@ -44,6 +44,8 @@ export async function onLeadActivity(
  * si eso es un error que mostrar (captura manual) o un silencio aceptable
  * (webhook: jamás debe tumbar la ingesta de un mensaje).
  */
+type LeadWriter = Pick<ReturnType<typeof getDb>, "select" | "insert">;
+
 export async function createLeadForContact(input: {
   organizationId: string;
   contactId: string;
@@ -52,8 +54,7 @@ export async function createLeadForContact(input: {
   /** Quién dio de alta: el webhook es `sistema`, la captura manual `dueno`. */
   source?: StageChangeSource;
   actorUserId?: string | null;
-}): Promise<{ id: string; stageId: string } | null> {
-  const db = getDb();
+}, db: LeadWriter = getDb()): Promise<{ id: string; stageId: string } | null> {
 
   let stageId = input.stageId;
   if (!stageId) {
@@ -112,7 +113,7 @@ export async function createLeadForContact(input: {
     occurredAt: input.at,
     actorUserId: input.actorUserId ?? null,
     source: input.source ?? "sistema",
-  });
+  }, db);
 
   return creado;
 }

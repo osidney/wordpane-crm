@@ -106,6 +106,7 @@ export function settingsSections({
   messenger = false,
   tiktok = false,
   zernio = false,
+  forms = false,
   asaas = false,
   api = false,
 }: {
@@ -120,6 +121,7 @@ export function settingsSections({
   tiktok?: boolean;
   /** 069 — "API" solo con `API_V1=on` y para quien configura. */
   zernio?: boolean;
+  forms?: boolean;
   asaas?: boolean;
   api?: boolean;
 }): SettingsSection[] {
@@ -149,6 +151,7 @@ export function settingsSections({
     { href: "/settings/quick-replies", label: "Respostas rápidas" },
     { href: "/settings/team", label: "Equipe" },
   ];
+  if (forms) negocio.push({ href: "/settings/forms", label: "Formulários e webhooks" });
   if (asaas) negocio.push({ href: "/settings/asaas", label: "Cobranças (Asaas)" });
   if (atribucion) negocio.push({ href: "/settings/ads", label: "Anúncios" });
   // 069 — llaves de la API, el MCP y las apps conectadas (claude.ai, ChatGPT…).

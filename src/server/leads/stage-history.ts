@@ -180,8 +180,7 @@ export async function recordLeadCreated(input: {
   occurredAt?: Date;
   actorUserId?: string | null;
   source?: StageChangeSource;
-}): Promise<void> {
-  const db = getDb();
+}, db: Pick<ReturnType<typeof getDb>, "select" | "insert"> = getDb()): Promise<void> {
   const stage = await db
     .select({
       id: schema.pipelineStage.id,

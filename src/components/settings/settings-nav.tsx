@@ -22,6 +22,7 @@ export function SettingsNav({
   messenger = false,
   tiktok = false,
   zernio = false,
+  forms = false,
   asaas = false,
   api = false,
 }: {
@@ -31,11 +32,12 @@ export function SettingsNav({
   messenger?: boolean;
   tiktok?: boolean;
   zernio?: boolean;
+  forms?: boolean;
   asaas?: boolean;
   api?: boolean;
 }) {
   const pathname = usePathname();
-  const sections = settingsSections({ agenda, atribucion, instagram, messenger, tiktok, zernio, asaas, api });
+  const sections = settingsSections({ agenda, atribucion, instagram, messenger, tiktok, zernio, asaas, forms, api });
   return (
     <nav
       aria-label="Configurações"

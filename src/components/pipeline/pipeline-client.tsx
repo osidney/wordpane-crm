@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import type { TeamDirectory } from "@/lib/work-queue";
+import { useEvents } from "@/components/use-events";
 import Link from "next/link";
 import {
   DndContext,
@@ -35,7 +36,7 @@ export type BoardLead = {
   stageId: string;
   position: number;
   lastActivityAt: string | null;
-  contact: { accountName?: string; channel: import("@/lib/channels").Channel; id: string; name: string; phone: string | null };
+  contact: { formName?: string; accountName?: string; channel: import("@/lib/channels").Channel; id: string; name: string; phone: string | null };
   conversationId: string | null;
   amountCents: number | null;
   currency: string | null;
@@ -90,6 +91,8 @@ export function PipelineClient({initialLead=null}:{initialLead?:string|null}) {
   useEffect(() => {
     void refetch();
   }, [refetch]);
+
+  useEvents({onLeadCreated: refetch, onReconnect: refetch});
 
   function onDragStart(event: DragStartEvent) {
     const lead = leads.find((l) => l.id === event.active.id);
@@ -447,6 +450,7 @@ function LeadCard({
             <p className="truncate text-sm font-semibold">{lead.contact.name}</p>
             {lead.priority && <PriorityBadge value={lead.priority} />}
           </div>
+            {lead.contact.formName && <span className="block truncate text-xs text-brand-text">Formulário · {lead.contact.formName}</span>}
             {lead.conversationId && <span className="flex items-center gap-1.5 text-xs text-text-2"><ChannelBadge channel={lead.contact.channel} />{CHANNEL_LABEL[lead.contact.channel]}{lead.contact.accountName && " · " + lead.contact.accountName}</span>}
           {lead.nextAction && lead.nextDue && <div className="mt-1 text-xs">
             <p className="break-words font-medium">{lead.nextAction}</p>

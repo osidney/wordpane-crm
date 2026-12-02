@@ -76,7 +76,7 @@ export function LeadActivity({id, version, stage}:{id:string;version:number;stag
       <strong>{labels[entry.kind]}</strong>
       <p className="whitespace-pre-wrap break-words">{entry.body}</p>
       {entry.due && <p className="text-xs text-text-2">Prazo · {format(entry.due)}</p>}
-      <p className="mt-1 text-xs text-text-2">{entry.author ?? "Integrante da equipe"} · {format(entry.moment)}</p>
+      <p className="mt-1 text-xs text-text-2">{entry.author ?? "Sistema ou equipe"} · {format(entry.moment)}</p>
     </li>)}</ol>
     {failed && <p role="alert" className="text-sm">Não foi possível carregar o histórico. <button onClick={()=>void load()} className="underline">Tentar novamente</button></p>}
     {loading && <p role="status" className="text-xs text-text-2">Carregando histórico…</p>}
