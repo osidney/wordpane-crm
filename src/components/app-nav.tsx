@@ -460,6 +460,7 @@ function Riel({
         key={item.href}
         href={item.href}
         aria-label={item.label}
+        aria-description={item.badge && unread > 0 ? `${unread} ${unread === 1 ? "mensagem não lida" : "mensagens não lidas"}` : undefined}
         title={item.label}
         aria-current={active ? "page" : undefined}
         className={cn(
@@ -472,7 +473,7 @@ function Riel({
       >
         <item.icon className="h-[19px] w-[19px]" strokeWidth={1.8} aria-hidden />
         {item.badge && unread > 0 && (
-          <span className="absolute -right-1 -top-1 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-brand px-1 text-[10px] font-bold text-brand-fg">
+          <span className="pointer-events-none absolute -right-1 -top-1 flex h-4 min-w-4 items-center justify-center whitespace-nowrap rounded-full bg-brand px-1 text-[10px] font-semibold leading-none tabular-nums text-brand-fg ring-2 ring-card">
             {unread > 99 ? "99+" : unread}
           </span>
         )}
@@ -488,7 +489,7 @@ function Riel({
       <Link href="/inbox" aria-label={branding.name} title={branding.name} className="rounded-[14px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
         <BrandTile branding={branding} className="h-11 w-11 rounded-[14px] text-[18px]" />
       </Link>
-      <div className="mt-7 flex min-h-0 flex-1 flex-col items-center gap-2.5 overflow-y-auto">
+      <div className="mt-5 flex min-h-0 w-full flex-1 flex-col items-center gap-2.5 overflow-y-auto py-2">
         {groups.map((g, i) => (
           <div key={g.title ?? i} className="flex flex-col items-center gap-2.5">
             {i > 0 && <span className="my-0.5 h-px w-6 bg-border" aria-hidden />}
