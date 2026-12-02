@@ -18,7 +18,7 @@ import { canalReacciona, MOTIVO_VENTANA_CERRADA, type ReaccionDto } from "@/lib/
 import { ChannelBadge } from "@/components/channel-badge";
 import { useEvents } from "@/components/use-events";
 import { ArchiveAction } from "./archive-action";
-import { ChatAgenda } from "./chat-agenda";
+
 import { Thread } from "./zernio-inbox";
 import { useEmailInbox } from "./use-email-inbox";
 import type { InboxAccount, InboxEmail } from "@/lib/zernio-inbox";
@@ -596,7 +596,7 @@ export function InboxClient({
               </div>
               <ArchiveAction key={"archive-"+selected.id} target={{conversationId:selected.id}} archived={selected.archived}
                 onDone={()=>{setSelectedId(null);void refetchConversations();}}/>
-              {agenda && <ChatAgenda key={selected.id} target={{conversationId:selected.id}} name={selected.contact.name} onSent={()=>{void refetchMessages(selected.id);void refetchConversations();}}/>}
+
               <PinHeaderButton
                 pinned={Boolean(selected.pinnedAt)}
                 onToggle={() => void fijar.toggle(selected)}
@@ -619,6 +619,7 @@ export function InboxClient({
               // a él: el aviso «Imagen reenviada a…» no pasa a otra.
               key={selected.id}
               conversation={selected}
+              agenda={agenda}
               onSend={sendText}
               replyTo={replyTo?.conversationId === selected.id ? replyTo : null}
               onReplyChange={setReplyTo}

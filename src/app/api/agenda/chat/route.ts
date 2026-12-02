@@ -1,4 +1,4 @@
-import { eq } from "drizzle-orm";
+import { and,asc,eq,inArray } from "drizzle-orm";
 import { z } from "zod";
 import { apiError, parseBody, withAuth } from "@/lib/api";
 import { getDb, schema } from "@/lib/db";
@@ -23,6 +23,28 @@ const action = z.discriminatedUnion("action", [
   z.object({action:z.literal("meet"), target, startUtc:z.iso.datetime()}),
 ]);
 const jobs = schema.scheduledChat;
+const querySchema=z.union([z.object({conversationId:ref}),z.object({accountId:ref,thread:ref,proof:z.string().length(64)})]);
+
+export const GET=withAuth(async(session,req:Request)=>{
+  if (!agendaEnabled()) return agendaDisabledResponse();
+  const parsed=querySchema.safeParse(Object.fromEntries(new URL(req.url).searchParams));
+  if(!parsed.success) return apiError(422,"query","Selecione uma conversa.");
+  const dest=parsed.data, org=session.organizationId;
+  let condition;
+  if ("conversationId" in dest) condition=eq(jobs.conversationId,dest.conversationId);
+  else {
+    if (!extraInboxEnabled() || !verifyThread(org,dest.accountId,dest.thread,dest.proof)) return apiError(403,"scope","Conversa indisponível.");
+    const access=await accountAccess(org,dest.accountId);
+    if(!access || !isEmailPlatform(access.platform)) return apiError(404,"mailbox","Caixa desconectada.");
+    condition=and(eq(jobs.mailbox,dest.accountId),eq(jobs.thread,dest.thread));
+  }
+  const [items,settings]=await Promise.all([
+    getDb().select({id:jobs.id,body:jobs.body,due:jobs.due,status:jobs.status}).from(jobs)
+      .where(scoped(jobs.organizationId,org,condition,inArray(jobs.status,["pending","sending"]))).orderBy(asc(jobs.due)),
+    getSettings(org),
+  ]);
+  return Response.json({items,timezone:settings.timezone},{headers:{"Cache-Control":"no-store"}});
+});
 export const POST = withAuth(async (session, req:Request) => {
   if (!agendaEnabled()) return agendaDisabledResponse();
   if (!sameOriginWrite(req)) return apiError(403,"origin","Origem inválida.");

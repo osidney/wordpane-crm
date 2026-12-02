@@ -1,6 +1,7 @@
 "use client";
 
 import { ArchiveAction } from "./archive-action";
+import { ScheduledNotes } from "./scheduled-notes";
 import { ChatAgenda } from "./chat-agenda";
 import { EmailConversation } from "./email-conversation";
 import { ContactAvatar } from "@/components/avatar";
@@ -158,8 +159,9 @@ export function Thread({
     }
   }
   if (thread.subject) return <EmailConversation thread={thread} items={data?.page?.items}
-    actions={<>{onArchived && <ArchiveAction archived={thread.archived} target={{accountId,thread}} onDone={onArchived}/>}
-      {agenda && parent && <ChatAgenda target={{accountId,thread:thread.id,proof:thread.proof,parent:parent.id}} name={thread.name} onSent={()=>{refresh(n=>n+1);refreshList();}}/>}</>}
+    actions={onArchived && <ArchiveAction archived={thread.archived} target={{accountId,thread}} onDone={onArchived}/>}
+    notes={agenda && <ScheduledNotes query={new URLSearchParams({accountId,thread:thread.id,proof:thread.proof}).toString()}/>}
+    agendaAction={agenda && parent && <ChatAgenda target={{accountId,thread:thread.id,proof:thread.proof,parent:parent.id}} name={thread.name} onSent={()=>{refresh(n=>n+1);refreshList();}}/>}
     onDelete={onDeleted && (async () => {
       try {
         const res = await fetch("/api/zernio/inbox", { method: "DELETE", headers: {"Content-Type":"application/json"},

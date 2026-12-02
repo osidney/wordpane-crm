@@ -30,6 +30,8 @@ import {
   formatRemainingLong,
 } from "./helpers";
 import { QuoteBlock } from "./quote-block";
+import { ChatAgenda } from "./chat-agenda";
+import { ScheduledNotes } from "./scheduled-notes";
 import { ConversationBilling } from "@/components/asaas/conversation-billing";
 import { UazapiInteractive } from "./uazapi-interactive";
 import { TemplateSender } from "./template-sender";
@@ -48,7 +50,7 @@ import {
 } from "@/lib/respuestas-rapidas";
 
 export function Composer({
-  conversation,
+  conversation, agenda=false,
   onSend,
   onSent,
   replyTo = null,
@@ -63,6 +65,7 @@ export function Composer({
    */
   draft?: { text: string; nonce: number } | null;
   conversation: ConversationDto;
+  agenda?:boolean;
   onSend: (text: string, replyTo: MessageDto | null) => Promise<string | null>;
   onSent: () => void;
   /** 039: el mensaje al que se está respondiendo citando, si hay. */
@@ -323,6 +326,7 @@ export function Composer({
    * compositor) acepta una imagen soltada. Solo reacciona a arrastres de
    * archivos: arrastrar texto o un enlace sigue como siempre.
    */
+  const agendaAction=agenda && <ChatAgenda target={{conversationId:conversation.id}} name={conversation.contact.name} onSent={onSent}/>;
   function withDropZone(content: ReactNode, conError = false) {
     const acceptsDrop = conversation.composer.media && textoLibre && !sending;
     return (
@@ -359,6 +363,7 @@ export function Composer({
         }}
       >
         {children}
+        {agenda && <ScheduledNotes query={new URLSearchParams({conversationId:conversation.id}).toString()}/>}
         {content}
         {conError && error && (
           <p role="alert" className="bg-background px-[18px] pb-3 text-xs text-destructive">
@@ -525,6 +530,7 @@ export function Composer({
     return withDropZone(
       <div className="px-[18px] pb-3.5 pt-2">
         {pestanas}
+        {agendaAction}
         <div
           data-modo="nota"
           className="flex items-end gap-2 rounded-[18px] border border-warning-soft bg-warning-tint py-1.5 pl-3 pr-1.5"
@@ -579,6 +585,7 @@ export function Composer({
     return withDropZone(
       <div className="px-[18px] py-3.5">
         {pestanas}
+        {agendaAction}
         <div className="flex items-start gap-2 rounded-md border border-warning-soft bg-warning-tint p-3 text-sm text-warning-text">
           <Clock3 className="mt-0.5 h-4 w-4 shrink-0" strokeWidth={1.7} />
           <div>
@@ -602,6 +609,7 @@ export function Composer({
     return withDropZone(
       <div className="px-[18px] py-3.5">
         {pestanas}
+        {agendaAction}
         <div
           data-window="closed"
           className="flex items-start gap-2 rounded-md border border-warning-soft bg-warning-tint p-3 text-sm text-warning-text"
@@ -623,6 +631,7 @@ export function Composer({
     return withDropZone(
       <div className="px-[18px] py-3.5">
         {pestanas}
+        {agendaAction}
         <div className="mb-3 flex items-start gap-2 rounded-md border border-warning-soft bg-warning-tint p-3 text-sm text-warning-text">
           <Clock3 className="mt-0.5 h-4 w-4 shrink-0" strokeWidth={1.7} />
           <div>
@@ -771,8 +780,9 @@ export function Composer({
           />
         )}
         {conversation.composer.uazapi && <UazapiInteractive key={conversation.id} conversationId={conversation.id} onSent={onSent} />}
-        {conversation.channel === "whatsapp" && <ConversationBilling contactId={conversation.contact.id} conversationId={conversation.id} onSent={onSent} />}
         <EmojiPicker disabled={sending} onSelect={insertEmoji} />
+        {agendaAction}
+        {conversation.channel === "whatsapp" && <ConversationBilling contactId={conversation.contact.id} conversationId={conversation.id} onSent={onSent} />}
         {/* 028: solo lo que el canal puede mandar; en las redes, la caja sola.
             045: ubicación y contacto ya no se ofrecen (el servidor los sigue
             sabiendo enviar, para un cerebro conectado). */}

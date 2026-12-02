@@ -1,5 +1,6 @@
 "use client";
-import { useRef, useState } from "react";
+import { createPortal } from "react-dom";
+import { useEffect,useRef, useState } from "react";
 import { CalendarClock, X } from "lucide-react";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
@@ -14,6 +15,8 @@ async function request(url:string, data?:unknown) {
   return result;
 }
 export function ChatAgenda({target,name,onSent}:{target:Target;name:string;onSent:()=>void}) {
+  const [mounted,setMounted]=useState(false);
+  useEffect(()=>setMounted(true),[]);
   const dialog = useRef<HTMLDialogElement>(null);
   const [mode,setMode] = useState<"message"|"meet">("message");
   const [config,setConfig] = useState<Config>();
@@ -41,6 +44,7 @@ export function ChatAgenda({target,name,onSent}:{target:Target;name:string;onSen
       if (!key.current) key.current=crypto.randomUUID();
       if (mode==="message") {
         await request("/api/agenda/chat",{action:"message",target,id:key.current,date,time,body});
+        window.dispatchEvent(new Event("agenda:mensagens-atualizadas"));
         setNotice("Mensagem agendada. Acompanhe o envio na Agenda.");setBody("");key.current="";
       } else if (!booked) {
         const booking=await request("/api/agenda/chat",{action:"meet",target,startUtc:slot});
@@ -57,11 +61,11 @@ export function ChatAgenda({target,name,onSent}:{target:Target;name:string;onSen
   }
   const inputClass="mt-1 w-full rounded-lg border bg-background p-2 text-sm";
   return <>
-    <button type="button" title="Agenda da conversa" aria-label="Agenda da conversa" onClick={()=>void open()} className="shrink-0 rounded-full border border-border-strong p-1.5 text-text-3 hover:text-foreground"><CalendarClock size={16}/></button>
-    <dialog ref={dialog} aria-label="Agenda da conversa" onCancel={e=>{if(busy)e.preventDefault();}} className="m-auto w-[min(94vw,28rem)] rounded-xl border bg-background p-5 text-foreground shadow-xl backdrop:bg-black/40">
+    <button type="button" title="Agenda da conversa" aria-label="Agenda da conversa" onClick={()=>void open()} className="shrink-0 rounded p-1.5 text-text-3 hover:bg-secondary hover:text-foreground"><CalendarClock size={16}/></button>
+    {mounted && createPortal(<dialog ref={dialog} aria-label="Agenda da conversa" onCancel={e=>{if(busy)e.preventDefault();}} className="m-auto w-[min(94vw,28rem)] rounded-xl border bg-background p-5 text-foreground shadow-xl backdrop:bg-black/40">
       <header className="mb-4 flex items-start justify-between"><div><h2 className="font-semibold">Agenda da conversa</h2><p className="text-sm text-text-2">{name}</p></div><button aria-label="Fechar" disabled={busy} onClick={()=>dialog.current?.close()}><X size={19}/></button></header>
       <div className="mb-4 flex gap-2">{(["message","meet"] as const).map(m=><Button key={m} disabled={busy} size="sm" variant={m===mode?"default":"outline"} onClick={()=>{setMode(m);setError("");setNotice("");}}>{m==="message"?"Agendar mensagem":"Google Meet"}</Button>)}</div>
-      <form className="space-y-3" onSubmit={e=>{e.preventDefault();void submit();}}>
+      <form className="space-y-3" onSubmit={e=>{e.preventDefault();e.stopPropagation();void submit();}}>
         {config && <p className="text-xs text-text-3">Fuso da agenda · {config.timezone}</p>}
         {mode==="message" ? <>
           <div className="grid grid-cols-2 gap-2"><label>Data<input required type="date" className={inputClass} value={date} onChange={e=>{setDate(e.target.value);key.current="";}}/></label><label>Horário<input required type="time" className={inputClass} value={time} onChange={e=>{setTime(e.target.value);key.current="";}}/></label></div>
@@ -74,6 +78,6 @@ export function ChatAgenda({target,name,onSent}:{target:Target;name:string;onSen
       </form>
       {notice && <p role="status" className="mt-3 text-sm">{notice} <Link href="/agenda" className="underline">Ver agenda</Link></p>}
       {error && <p role="alert" className="mt-3 text-sm text-danger-text">{error}</p>}
-    </dialog>
+    </dialog>,document.body)}
   </>;
 }

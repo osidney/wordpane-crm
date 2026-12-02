@@ -30,13 +30,15 @@ type Props = {
   onDraft: (value: string) => void;
   onRefresh: () => void;
   onBack?: () => void;
+  notes?:React.ReactNode;
+  agendaAction?:React.ReactNode;
   actions?: React.ReactNode;
   onDelete?: () => Promise<string | null>;
   onSend: () => void;
 };
 
 export function EmailConversation({ thread, items, recipient, draft, sending, notice, error,
-  onDraft, onRefresh, onBack, onSend, onDelete, actions }: Props) {
+  onDraft, onRefresh, onBack, onSend, onDelete, actions, notes, agendaAction }: Props) {
   const [confirming, setConfirming] = useState(false);
   const input = useRef<HTMLTextAreaElement>(null);
   useEffect(() => { if (!draft && input.current) input.current.style.height = "auto"; }, [draft]);
@@ -66,10 +68,12 @@ export function EmailConversation({ thread, items, recipient, draft, sending, no
       <div className={chatSurface}>
         {(error || !items || !items.length) && <p role="status" className="px-4 pt-3 text-center text-sm text-text-2">{error || (items ? "Sem mensagens disponíveis." : "Carregando mensagens…")}</p>}
         <MessageThread messages={messages} contactName={thread.name} senderLabels={items && Object.fromEntries(items.map(m=>[m.id,m.sender]))}/>
+        {notes}
         <form className="shrink-0 border-t bg-background px-3 py-2.5 md:px-[18px]" onSubmit={e=>{e.preventDefault(); if(sendable) onSend();}}>
           {recipient && <p className="mb-1.5 truncate text-xs text-text-3" title={recipient}>Responder para {recipient}</p>}
           <div className="flex items-end gap-2.5">
             <div className={chatInput}>
+              {agendaAction}
               <textarea ref={input} rows={1} aria-label={`Resposta para ${thread.name}`} placeholder="Escreva uma mensagem…" maxLength={10000}
                 className="max-h-[120px] w-full resize-none self-center bg-transparent px-2 py-1 text-sm leading-relaxed outline-none placeholder:text-text-3"
                 disabled={sending} value={draft} onChange={e=>{onDraft(e.target.value); e.target.style.height="auto"; e.target.style.height=Math.min(e.target.scrollHeight,120)+"px";}}
