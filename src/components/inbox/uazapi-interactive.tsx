@@ -221,10 +221,11 @@ export function UazapiInteractive({
         type="button"
         title="Enviar botões ou carrossel"
         aria-label="Enviar botões ou carrossel"
-        className="rounded-md p-2 text-muted-foreground hover:bg-accent"
+        aria-haspopup="dialog"
+        className="shrink-0 rounded p-1.5 text-text-3 transition-colors hover:bg-secondary hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring"
         onClick={() => void open()}
       >
-        <GalleryHorizontalEnd size={18} />
+        <GalleryHorizontalEnd size={18} strokeWidth={1.7} aria-hidden="true" />
       </button>
       <dialog
         ref={dialog}
