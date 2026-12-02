@@ -3,7 +3,7 @@ import { uazKey } from "@/lib/uaz-account";
 import { uazDirectory } from "@/server/uazapi/settings";
 import { and, asc, eq } from "drizzle-orm";
 import { withAuth } from "@/lib/api";
-import { getDb, schema } from "@/lib/db";
+import { getDb, getSql, schema } from "@/lib/db";
 import { scoped } from "@/lib/db/tenant";
 import { getBranding } from "@/server/branding";
 
@@ -47,10 +47,11 @@ export const GET = withAuth(async (session) => {
   const team=await teamDirectory(session.organizationId,session.userId);
   const names=new Map(team.members.map(m=>[m.id,m.name]));
   return Response.json({
+    funnels:await getSql()`SELECT id,name FROM sales_funnel WHERE organization_id=${session.organizationId} ORDER BY (id='principal') DESC,name`,
     team,
     currency,
     stages: stages.map((s) => ({
-      id: s.id,
+      id: s.id, funnelId:s.funnelId,
       name: s.name,
       position: s.position,
       kind: s.kind,

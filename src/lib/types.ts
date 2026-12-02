@@ -145,6 +145,7 @@ export type TemplateDto = {
 };
 
 export type StageDto = {
+  funnelId?:string;
   id: string;
   name: string;
   position: number;

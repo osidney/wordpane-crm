@@ -217,6 +217,7 @@ export const pipelineStage = pgTable(
       .references(() => organization.id, { onDelete: "cascade" }),
     name: text("name").notNull(),
     position: integer("position").notNull(),
+    funnelId: text("funnel_id").notNull().default("principal"),
     /** open = etapa normal · won / lost = anclas no borrables */
     kind: text("kind", { enum: ["open", "won", "lost"] })
       .notNull()
@@ -254,6 +255,7 @@ export const lead = pgTable(
      * en que lo que ve es lo que él puso.
      */
     priority: text("priority", { enum: ["alta", "media", "baja"] }),
+    adOrigin: jsonb("ad_origin").$type<Record<string,string>>(),
     nextAction: text("next_action"),
     nextDue: timestamp("next_due"),
     nextOwner: text("next_owner").references(() => member.id, { onDelete: "set null" }),
@@ -277,6 +279,7 @@ export const formHook = pgTable("form_hook", {
   organizationId: text("organization_id").notNull().references(() => organization.id, {onDelete:"cascade"}),
   name: text("name").notNull(),
   tokenHash: text("token_hash").notNull().unique(),
+  entryStage: text("entry_stage").references(()=>pipelineStage.id),
   mapping: jsonb("mapping").$type<Record<string,string>>().notNull().default({}),
   ownerId: text("owner_id").references(() => member.id, {onDelete:"set null"}),
   minutes: integer("minutes").notNull(),

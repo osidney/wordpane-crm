@@ -1,4 +1,5 @@
 import { messageScope, PRIMARY_UAZ, uazIdentity } from "@/lib/uaz-account";
+import { anuncioDeWhatsapp } from "@/server/attribution/referral";
 import { z } from "zod";
 import { scopedUazId } from "./client";
 import type { MediaInput } from "@/server/inbox/ingest";
@@ -16,6 +17,7 @@ const msg = z.object({
   wasSentByApi: z.boolean().optional(),
   messageType: text,
   text,
+  referral:z.unknown().optional(),
   content: z.unknown().optional(),
   buttonOrListid: text,
   quoted: text,
@@ -71,6 +73,9 @@ export function inboundUaz(org: string, raw: unknown, key = PRIMARY_UAZ) {
   ) as Record<string, unknown>;
   const getText = (x: unknown) =>
     typeof x === "string" && x.trim() ? x.trim() : null;
+  const ad=z.object({contextInfo:z.object({externalAdReply:z.object({ctwaClid:text,sourceId:text,sourceUrl:text,title:text}).optional()}).optional()}).safeParse(content);
+  const reply=ad.success?ad.data.contextInfo?.externalAdReply:null;
+  const anuncio=anuncioDeWhatsapp(m.referral) ?? anuncioDeWhatsapp(reply && {ctwa_clid:reply.ctwaClid,source_id:reply.sourceId,source_url:reply.sourceUrl,headline:reply.title});
   const label =
     getText(m.text) ??
     getText(m.buttonOrListid) ??
@@ -105,6 +110,7 @@ export function inboundUaz(org: string, raw: unknown, key = PRIMARY_UAZ) {
     : null;
   const type = kind ?? (label ? "text" : "unsupported");
   return {
+    ...(anuncio?{anuncio}:{}),
     status: providerStatus(m.status),
     apiEcho: m.fromMe && m.wasSentByApi === true,
     fromMe: m.fromMe,

@@ -30,6 +30,7 @@ export type MoveResult =
     };
 
 export type MoveInput = {
+  transfer?:boolean;
   organizationId: string;
   leadId: string;
   toStageId: string;
@@ -93,7 +94,7 @@ export async function moveLeadToStage(input: MoveInput): Promise<MoveResult> {
       .limit(1);
 
     const target = targetRows[0];
-    if (!target) return { ok: false as const, reason: "stage_not_found" as const };
+    if (!target || (current.stage?.funnelId !== target.funnelId && !(input.transfer && target.kind==="open"))) return { ok: false as const, reason: "stage_not_found" as const };
 
     const changed = current.lead.stageId !== target.id;
     toStageKind = target.kind;

@@ -21,5 +21,7 @@ export async function register(): Promise<void> {
     startScheduledChat();
     const { startBillingReminders } = await import("./server/asaas/reminders");
     startBillingReminders();
+    const {startFunnelConversions}=await import("./server/funnels/worker");
+    startFunnelConversions();
   }
 }

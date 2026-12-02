@@ -1,5 +1,5 @@
 import { conSesion } from "@/server/http/compartido";
-import { asc, sql } from "drizzle-orm";
+import { asc, eq, sql } from "drizzle-orm";
 import { z } from "zod";
 import { parseBody } from "@/lib/api";
 import { getDb, schema } from "@/lib/db";
@@ -18,6 +18,7 @@ export const GET = conSesion(async (session) => {
 });
 
 const createSchema = z.object({
+  funnelId:z.string().optional(),
   name: z.string().trim().min(1).max(60),
 });
 
@@ -31,13 +32,14 @@ export const POST = conSesion(async (session, req: Request) => {
       max: sql<number>`coalesce(max(${schema.pipelineStage.position}), -1)`,
     })
     .from(schema.pipelineStage)
-    .where(scoped(schema.pipelineStage.organizationId, session.organizationId));
+    .where(scoped(schema.pipelineStage.organizationId, session.organizationId,eq(schema.pipelineStage.funnelId,body.data.funnelId??"principal")));
 
   const inserted = await db
     .insert(schema.pipelineStage)
     .values({
       id: newId("stage"),
       organizationId: session.organizationId,
+      funnelId:body.data.funnelId??"principal",
       name: body.data.name,
       position: (maxPos[0]?.max ?? -1) + 1,
       kind: "open",

@@ -67,6 +67,9 @@ export const DELETE = conSesion(async (session, req: Request, ctx: Params) => {
     );
   }
 
+  const [hook]=await db.select({id:schema.formHook.id}).from(schema.formHook)
+    .where(scoped(schema.formHook.organizationId,session.organizationId,eq(schema.formHook.entryStage,id))).limit(1);
+  if(hook)return apiError(409,"stage_in_use","Esta etapa recebe oportunidades de um webhook.");
   const leadsInStage = await db
     .select({ n: count() })
     .from(schema.lead)
@@ -88,7 +91,7 @@ export const DELETE = conSesion(async (session, req: Request, ctx: Params) => {
       );
     }
     const dest = await db
-      .select({ id: schema.pipelineStage.id })
+      .select({ id: schema.pipelineStage.id, funnelId:schema.pipelineStage.funnelId })
       .from(schema.pipelineStage)
       .where(
         scoped(
@@ -98,7 +101,7 @@ export const DELETE = conSesion(async (session, req: Request, ctx: Params) => {
         )
       )
       .limit(1);
-    if (!dest[0] || moveTo === id) {
+    if (!dest[0] || dest[0].funnelId !== stage.funnelId || moveTo === id) {
       return apiError(422, "invalid_move_to", "Etapa destino inválida");
     }
     // Por la puerta única, un evento por lead: el embudo debe poder explicar

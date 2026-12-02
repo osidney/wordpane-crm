@@ -718,6 +718,7 @@ async function advanceLeadStage(
   const stages = await db
     .select({
       id: schema.pipelineStage.id,
+      funnelId:schema.pipelineStage.funnelId,
       position: schema.pipelineStage.position,
       kind: schema.pipelineStage.kind,
     })
@@ -727,7 +728,7 @@ async function advanceLeadStage(
 
   const currentIdx = stages.findIndex((s) => s.id === lead.stageId);
   if (currentIdx < 0) return;
-  const nextOpen = stages.find((s, i) => i > currentIdx && s.kind === "open");
+  const nextOpen = stages.find((s, i) => i > currentIdx && s.funnelId===stages[currentIdx]?.funnelId && s.kind === "open");
   if (!nextOpen) return; // ya está en la última etapa abierta (o en un ancla)
 
   await moveLeadToStage({

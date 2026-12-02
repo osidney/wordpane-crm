@@ -7,8 +7,8 @@ import { getDb,schema } from "@/lib/db";
 import { scoped } from "@/lib/db/tenant";
 
 const field=z.string().trim().max(150);
-const input=z.object({name:z.string().trim().min(1).max(100),owner:z.string().min(1),minutes:z.number().int().min(1).max(10080),
-  mapping:z.object({name:field,email:field,phone:field,service:field,page:field,message:field,submission:field}).partial().default({})});
+const input=z.object({entryStage:z.string().nullish(),name:z.string().trim().min(1).max(100),owner:z.string().min(1),minutes:z.number().int().min(1).max(10080),
+  mapping:z.object({name:field,email:field,phone:field,service:field,page:field,message:field,submission:field,gclid:field,gbraid:field,wbraid:field,fbclid:field,fbc:field,utm_source:field,utm_medium:field,utm_campaign:field,utm_content:field,utm_term:field}).partial().default({})});
 const denied=()=>apiError(403,"forbidden","Apenas administradores podem configurar webhooks.");
 export const POST=withAuth(async(session,req:Request)=>{
   if(!canConfigure(session.role)) return denied();
@@ -17,9 +17,14 @@ export const POST=withAuth(async(session,req:Request)=>{
   const {member,formHook}=schema;
   const [owner]=await getDb().select({id:member.id}).from(member).where(scoped(member.organizationId,session.organizationId,eq(member.id,p.data.owner)));
   if(!owner) return apiError(422,"owner","Selecione um responsável da empresa.");
+  if(p.data.entryStage){
+    const st=schema.pipelineStage;
+    const [entry]=await getDb().select({id:st.id}).from(st).where(scoped(st.organizationId,session.organizationId,eq(st.id,p.data.entryStage),eq(st.kind,"open")));
+    if(!entry)return apiError(422,"stage","Selecione uma etapa aberta da empresa.");
+  }
   const token=randomBytes(32).toString("hex");
   await getDb().insert(formHook).values({id:crypto.randomUUID(),organizationId:session.organizationId,
-    tokenHash:createHash("sha256").update(token).digest("hex"),name:p.data.name,ownerId:owner.id,minutes:p.data.minutes,mapping:p.data.mapping});
+    tokenHash:createHash("sha256").update(token).digest("hex"),name:p.data.name,ownerId:owner.id,entryStage:p.data.entryStage||null,minutes:p.data.minutes,mapping:p.data.mapping});
   return Response.json({path:"/api/webhooks/forms/"+token},{status:201,headers:{"Cache-Control":"no-store"}});
 });
 export const DELETE=withAuth(async(session,req:Request)=>{
@@ -28,4 +33,15 @@ export const DELETE=withAuth(async(session,req:Request)=>{
   const h=schema.formHook;
   await getDb().delete(h).where(scoped(h.organizationId,session.organizationId,eq(h.id,p.data.id)));
   return new Response(null,{status:204});
+});
+
+export const PATCH=withAuth(async(session,req:Request)=>{
+  if(!canConfigure(session.role)) return denied();
+  const parsed=await parseBody(req,z.object({id:z.uuid(),entryStage:z.string().nullable()}));
+  if(!parsed.ok)return parsed.response;
+  const {entryStage,id}=parsed.data,{pipelineStage:st,formHook:h}=schema,org=session.organizationId;
+  if(entryStage && !(await getDb().select({id:st.id}).from(st).where(scoped(st.organizationId,org,eq(st.id,entryStage),eq(st.kind,"open")))).length)
+    return apiError(422,"stage","Selecione uma etapa aberta da empresa.");
+  const rows=await getDb().update(h).set({entryStage}).where(scoped(h.organizationId,org,eq(h.id,id))).returning({id:h.id});
+  return rows.length?Response.json({ok:true}):apiError(404,"missing","Webhook não encontrado.");
 });

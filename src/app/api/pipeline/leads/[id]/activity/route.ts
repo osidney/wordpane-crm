@@ -46,6 +46,12 @@ export const GET = withAuth(async (session, request: Request, ctx: Params) => {
       FROM lead_activity a JOIN lead l ON l.id=a.lead_id LEFT JOIN "user" u ON u.id=a.actor_id
       WHERE a.lead_id=${id} AND l.organization_id=${session.organizationId}
       UNION ALL
+      SELECT 'c-' || id, occurred, 'conversion',
+        concat_ws(' · ', CASE WHEN provider='google' THEN 'Google Ads' ELSE 'Meta Ads' END,
+          CASE WHEN event='purchase' THEN 'Compra' ELSE 'Qualificação' END,
+          CASE state WHEN 'sent' THEN 'Recebida pela plataforma' WHEN 'skipped' THEN 'Ignorada' WHEN 'failed' THEN 'Falha' ELSE 'Na fila' END,detail),
+        NULL, 'Sistema' FROM funnel_conversion WHERE organization_id=${session.organizationId} AND lead_id=${id}
+      UNION ALL
       SELECT 's-' || e.id, e.occurred_at, 'stage',
         CASE WHEN e.from_stage_name IS NULL THEN e.to_stage_name ELSE e.from_stage_name || ' → ' || e.to_stage_name END,
         NULL, coalesce(u.name, CASE WHEN e.approximate THEN 'Migração · data aproximada' WHEN e.source='bot' THEN 'Agente de IA' WHEN e.source='dueno' THEN 'Equipe' ELSE 'Sistema' END)

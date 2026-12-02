@@ -48,7 +48,9 @@ export function PipelineClient({initialLead=null}:{initialLead?:string|null}) {
   const [lateOnly,setLateOnly]=useState(false);
   const [now,setNow]=useState(Date.now);
   useEffect(()=>{const timer=setInterval(()=>setNow(Date.now()),30000);return ()=>clearInterval(timer);},[]);
-  const [stages, setStages] = useState<StageDto[]>([]);
+  const [funnels,setFunnels]=useState<{id:string;name:string}[]>([]);
+  const [funnel,setFunnel]=useState("principal");
+  const [allStages, setStages] = useState<StageDto[]>([]);
   const [currency, setCurrency] = useState("BRL");
   const [leads, setLeads] = useState<BoardLead[]>([]);
   const [activeLead, setActiveLead] = useState<BoardLead | null>(null);
@@ -69,6 +71,9 @@ export function PipelineClient({initialLead=null}:{initialLead?:string|null}) {
   const [abiertoId, setAbiertoId] = useState<string | null>(initialLead);
   const abierto = leads.find((l) => l.id === abiertoId) ?? null;
 
+  const activeFunnel=allStages.find(s=>abierto && s.id===abierto.stageId)?.funnelId ?? funnel;
+  const stages=allStages.filter(s=>(s.funnelId??"principal")===activeFunnel);
+
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 6 } })
   );
@@ -77,11 +82,13 @@ export function PipelineClient({initialLead=null}:{initialLead?:string|null}) {
     const res = await fetch("/api/pipeline/board").catch(() => null);
     if (!res?.ok) return;
     const data = (await res.json()) as {
+      funnels:{id:string;name:string}[];
       stages: StageDto[];
       leads: BoardLead[];
       team:TeamDirectory;
       currency?: string;
     };
+    setFunnels(data.funnels);
     setTeam(data.team);
     if (data.currency) setCurrency(data.currency);
     setStages(data.stages);
@@ -187,6 +194,8 @@ export function PipelineClient({initialLead=null}:{initialLead?:string|null}) {
     <div className="flex h-full flex-col">
       <header className="flex flex-wrap items-center justify-between gap-2 border-b px-4 py-3 sm:px-6 sm:py-4">
         <h2 className="text-[17px] font-bold tracking-tight">Pipeline</h2>
+        <select aria-label="Funil de vendas" className="rounded-md border bg-background px-2 py-1 text-sm" value={activeFunnel} onChange={e=>{setAbiertoId(null);setFunnel(e.target.value);}}>
+          {funnels.map(f=><option key={f.id} value={f.id}>{f.name}</option>)}</select>
         <label className="ml-auto flex items-center gap-2 text-sm"><input type="checkbox" checked={lateOnly} onChange={e=>setLateOnly(e.target.checked)}/>Atrasadas</label>
         <Button variant="outline" size="sm" onClick={() => setManaging(true)}>
           <Settings2 className="h-4 w-4" /> Gerenciar etapas
@@ -235,7 +244,7 @@ export function PipelineClient({initialLead=null}:{initialLead?:string|null}) {
           después queda encima, y el motivo de pérdida debe tapar al cajón. */}
       {abierto && (
         <LeadDrawer
-          team={team} onChanged={refetch} lead={abierto}
+          team={team} onChanged={refetch} lead={abierto} destinations={allStages.filter(s=>s.kind==="open" && s.funnelId!==activeFunnel).map(s=>({id:s.id,name:(funnels.find(f=>f.id===s.funnelId)?.name??"Funil")+" · "+s.name}))}
           stages={stages}
           currency={currency}
           onClose={() => setAbiertoId(null)}

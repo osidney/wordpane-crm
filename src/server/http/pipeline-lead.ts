@@ -18,6 +18,7 @@ const patchSchema = z.object({
    * obligaría al cliente a reenviar dónde estaba —con el riesgo de moverlo sin
    * querer si el tablero venía desfasado—. Sin `stageId` no se mueve nada.
    */
+  transfer:z.boolean().optional(),
   stageId: z.string().min(1).optional(),
   position: z.number().int().min(0).optional(),
   /**
@@ -100,6 +101,7 @@ export const PATCH = conSesion(async (session, req: Request, ctx: Params) => {
     organizationId: session.organizationId,
     leadId: id,
     toStageId: body.data.stageId,
+    transfer:body.data.transfer,
     position: body.data.position,
     actorUserId: session.userId,
     source: "dueno",

@@ -351,6 +351,13 @@
       "when": 1796177179293,
       "tag": "0049_form_hooks",
       "breakpoints": true
+    },
+    {
+      "idx": 50,
+      "version": "7",
+      "when": 1796177279293,
+      "tag": "0050_sales_funnels",
+      "breakpoints": true
     }
   ]
 }

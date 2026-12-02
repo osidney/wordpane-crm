@@ -141,6 +141,7 @@ export async function moverEtapaPorElCerebro(input: {
       .select({
         id: schema.pipelineStage.id,
         name: schema.pipelineStage.name,
+        funnelId:schema.pipelineStage.funnelId,
         position: schema.pipelineStage.position,
         kind: schema.pipelineStage.kind,
       })
@@ -153,8 +154,10 @@ export async function moverEtapaPorElCerebro(input: {
     return { ok: false, status: 404, code: "sin_lead", message: "Este contato não tem uma oferta no pipeline" };
   }
 
-  const siguientes = etapasSiguientes(stages, lead.stageId);
-  const destino = resolverEtapa(input.stage, stages);
+  const funnel=stages.find(s=>s.id===lead.stageId)?.funnelId;
+  const scopedStages=stages.filter(s=>s.funnelId===funnel);
+  const siguientes = etapasSiguientes(scopedStages, lead.stageId);
+  const destino = resolverEtapa(input.stage, scopedStages);
   if (!destino) {
     return {
       ok: false,

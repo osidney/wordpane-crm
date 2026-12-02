@@ -151,7 +151,7 @@ export function settingsSections({
     { href: "/settings/quick-replies", label: "Respostas rápidas" },
     { href: "/settings/team", label: "Equipe" },
   ];
-  if (forms) negocio.push({ href: "/settings/forms", label: "Formulários e webhooks" });
+  if (forms) negocio.push({href:"/settings/funnels",label:"Funis e conversões"},{ href: "/settings/forms", label: "Formulários e webhooks" });
   if (asaas) negocio.push({ href: "/settings/asaas", label: "Cobranças (Asaas)" });
   if (atribucion) negocio.push({ href: "/settings/ads", label: "Anúncios" });
   // 069 — llaves de la API, el MCP y las apps conectadas (claude.ai, ChatGPT…).

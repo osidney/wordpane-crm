@@ -26,23 +26,24 @@ export async function POST(req:Request,{params}:{params:Promise<{token:string}>}
       const [current]=await tx.select().from(formHook).where(scoped(formHook.organizationId,org,eq(formHook.id,hook.id))).for("update");
       if(!current)throw new FormError(404,"Webhook desativado.");
       if(!current.ownerId)throw new FormError(409,"Configure um webhook com responsável ativo.");
-      const fingerprint=hash(data.submission?"id:"+data.submission:"body:"+JSON.stringify(data));
+      const fingerprint=hash(data.submission?"id:"+data.submission:"body:"+JSON.stringify({...data,origin:undefined}));
       const match=scoped(formReceipt.organizationId,org,eq(formReceipt.hookId,hook.id),eq(formReceipt.fingerprint,fingerprint));
       const [receipt]=await tx.select().from(formReceipt).where(match);
       const now=new Date();
       if(receipt && (data.submission || now.getTime()-receipt.createdAt.getTime()<600000))return false;
       const contactId=newId("contact");
       const ficha: Record<string,string>={"Formulário":current.name};
+      if(data.origin.utm_campaign)ficha["Campanha"]=data.origin.utm_campaign;
       if(data.email) ficha["E-mail"]=data.email;
       if(data.page) ficha["Página de origem"]=data.page;
       if(data.service) ficha["Serviço de interesse"]=data.service;
       await tx.insert(contact).values({id:contactId,organizationId:org,waIdentity:"form:"+contactId,
         phone:data.phone||null,name:data.name,nameSource:"manual",source:"otro",ficha});
-      const offer=await createLeadForContact({organizationId:org,contactId,at:now},tx);
+      const offer=await createLeadForContact({organizationId:org,contactId,at:now,stageId:current.entryStage??undefined},tx);
       if(!offer)throw new FormError(409,"O pipeline precisa de uma etapa aberta.");
       const due=new Date(now.getTime()+current.minutes*60000);
       const title=data.service?"Primeiro contato · "+data.service.slice(0,180):"Primeiro contato";
-      await tx.update(lead).set({nextAction:title,nextDue:due,nextOwner:current.ownerId,nextVersion:1})
+      await tx.update(lead).set({adOrigin:data.origin,nextAction:title,nextDue:due,nextOwner:current.ownerId,nextVersion:1})
         .where(scoped(lead.organizationId,org,eq(lead.id,offer.id)));
       await tx.insert(leadActivity).values([{id:crypto.randomUUID(),leadId:offer.id,kind:"note",
         body:["Recebido por webhook · "+current.name,...Object.entries(ficha).filter(([k])=>k!=="Formulário").map(([k,v])=>k+" · "+v),data.message].filter(Boolean).join("\n")},

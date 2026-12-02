@@ -4,7 +4,7 @@ import { Button } from "@/components/ui/button";
 import { LockKeyhole } from "lucide-react";
 
 const labels = {
-  note: "Anotação interna", scheduled: "Ação agendada", updated: "Ação atualizada",
+  conversion:"Conversão de anúncio", note: "Anotação interna", scheduled: "Ação agendada", updated: "Ação atualizada",
   completed: "Ação concluída", stage: "Etapa da negociação",
 };
 type Entry = {id:string; kind:keyof typeof labels; body:string; author:string|null; moment:string; due:string|null};

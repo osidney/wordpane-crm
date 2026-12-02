@@ -1,4 +1,4 @@
-import { and, desc, eq } from "drizzle-orm";
+import { and, desc, eq, sql } from "drizzle-orm";
 import { getDb, schema } from "@/lib/db";
 import { newId } from "@/lib/db/ids";
 import { scoped } from "@/lib/db/tenant";
@@ -193,6 +193,7 @@ export async function reportStageChange(input: {
         conversationId: schema.conversation.id,
         amountCents: schema.lead.amountCents,
         currency: schema.lead.currency,
+        managed:sql<boolean>`exists(select 1 from pipeline_stage st join sales_funnel f on f.organization_id=st.organization_id and f.id=st.funnel_id where st.id=${schema.lead.stageId} and f.meta_enabled)` ,
       })
       .from(schema.lead)
       .innerJoin(
@@ -215,7 +216,7 @@ export async function reportStageChange(input: {
     const row = rows[0];
     // Sin conversación de WhatsApp no hay `ctwa_clid` posible ni nada que
     // atribuir (p. ej. un prospecto capturado a mano que nunca escribió).
-    if (!row) return;
+    if (!row || row.managed) return;
 
     if (isWon) {
       await emitConversion(

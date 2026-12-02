@@ -57,7 +57,7 @@ export function StageManager({
     await fetch("/api/pipeline/stages", {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ name: newName.trim() }),
+      body: JSON.stringify({ name: newName.trim(),funnelId:stages[0]?.funnelId }),
     }).catch(() => null);
     setNewName("");
     onChanged();
@@ -98,6 +98,7 @@ export function StageManager({
         onClick={(e) => e.stopPropagation()}
       >
         <h3 className="mb-4 font-semibold">Etapas do pipeline</h3>
+        <a href="/settings/funnels" className="mb-3 inline-block text-sm text-brand-text underline">Configurar funis e conversões</a>
         <ul className="space-y-2">
           {sorted.map((s, i) => (
             <li key={s.id} className="flex items-center gap-2">

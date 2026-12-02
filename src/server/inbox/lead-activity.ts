@@ -64,7 +64,7 @@ export async function createLeadForContact(input: {
       .where(
         and(
           eq(schema.pipelineStage.organizationId, input.organizationId),
-          eq(schema.pipelineStage.kind, "open")
+          eq(schema.pipelineStage.kind, "open"),eq(schema.pipelineStage.funnelId,"principal")
         )
       )
       .orderBy(asc(schema.pipelineStage.position))

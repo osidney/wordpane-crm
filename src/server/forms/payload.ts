@@ -65,5 +65,13 @@ export async function readSubmission(req:Request, mapping:Record<string,string>)
     message:get("mappedmessage","mensagem","message","comentario"),submission:req.headers.get("idempotency-key") ?? get("mappedsubmission","submission_id","event_id")});
   if(!parsed.success || (!parsed.data.email && !parsed.data.phone))
     throw new FormError(422,"Informe nome e e-mail ou telefone válidos. Confira também os campos opcionais e a URL da página.");
-  return parsed.data;
+  const params=parsed.data.page ? new URL(parsed.data.page).searchParams : null;
+  const origin:Record<string,string>={};
+  for(const field of ["gclid","gbraid","wbraid","fbclid","fbc","utm_source","utm_medium","utm_campaign","utm_content","utm_term"]){
+    const value=get("mapped"+field,field) || params?.get(field);
+    if(value && value.length<=512) origin[field]=value;
+  }
+  if(parsed.data.page)origin.page=parsed.data.page.split(/[?#]/)[0]!;
+  if(origin.fbclid && !origin.fbc)origin.fbc="fb.1."+Date.now()+"."+origin.fbclid;
+  return {...parsed.data,origin};
 }

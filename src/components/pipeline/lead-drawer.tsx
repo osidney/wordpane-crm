@@ -36,7 +36,7 @@ import type { BoardLead } from "./pipeline-client";
  * donde uno la hace.
  */
 export function LeadDrawer({
-  team,onChanged,lead,
+  team,onChanged,lead,destinations,
   stages,
   currency,
   onClose,
@@ -44,7 +44,7 @@ export function LeadDrawer({
   onAmount,
   onPriority,
 }: {
-  team:TeamDirectory;onChanged:()=>Promise<void>;
+  destinations:{id:string;name:string}[];team:TeamDirectory;onChanged:()=>Promise<void>;
   lead: BoardLead;
   stages: StageDto[];
   /** Moneda del negocio, para el lead que aún no tiene la suya. */
@@ -286,6 +286,11 @@ export function LeadDrawer({
             </div>
           </section>
 
+          {destinations.length>0 && <form className="space-y-2 border-b p-4" onSubmit={async e=>{e.preventDefault();const stageId=new FormData(e.currentTarget).get("to");
+            const res=await fetch("/api/pipeline/leads/"+lead.id,{method:"PATCH",headers:{"Content-Type":"application/json"},body:JSON.stringify({stageId,transfer:true})}).catch(()=>null);
+            if(res?.ok)await onChanged();else window.alert("Não foi possível transferir a oferta.");}}>
+            <label className="block text-sm">Transferir para outro funil<select required defaultValue="" name="to" className="mt-1 block w-full rounded-md border bg-background p-2"><option value="">Escolher etapa</option>{destinations.map(s=><option key={s.id} value={s.id}>{s.name}</option>)}</select></label>
+            <Button size="sm" variant="outline">Transferir oferta</Button></form>}
           {/* Qué se sabe */}
           <FichaPanel ficha={ficha} onSave={guardarFicha} />
         </div>
