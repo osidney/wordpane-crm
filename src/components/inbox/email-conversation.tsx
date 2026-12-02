@@ -1,0 +1,78 @@
+"use client";
+
+import { useEffect, useMemo, useRef } from "react";
+import { ChevronLeft, Mail, RefreshCw, Send } from "lucide-react";
+import { ContactAvatar } from "@/components/avatar";
+import type { ZernioMessage, ZernioThread } from "@/lib/zernio-inbox";
+import type { MessageDto } from "@/lib/types";
+import { MessageThread } from "./message-thread";
+import { chatHeader, chatInput, chatSend, chatSurface } from "./chat-layout";
+
+// Só referências de caracteres são entregues ao decodificador. O corpo continua texto React.
+function emailText(value: string) {
+  if (!value.includes("&") || typeof document === "undefined") return value;
+  const decoder = document.createElement("textarea");
+  return value.replace(/&(?:#\d+|#x[\da-f]+|[a-z][a-z\d]*);/gi, entity => {
+    decoder.innerHTML = entity;
+    return decoder.value;
+  });
+}
+
+type Props = {
+  thread: ZernioThread;
+  items?: ZernioMessage[];
+  recipient?: string;
+  draft: string;
+  sending: boolean;
+  notice: string;
+  error?: string;
+  onDraft: (value: string) => void;
+  onRefresh: () => void;
+  onBack?: () => void;
+  onSend: () => void;
+};
+
+export function EmailConversation({ thread, items, recipient, draft, sending, notice, error,
+  onDraft, onRefresh, onBack, onSend }: Props) {
+  const input = useRef<HTMLTextAreaElement>(null);
+  useEffect(() => { if (!draft && input.current) input.current.style.height = "auto"; }, [draft]);
+  const messages = useMemo(() => (items ?? []).map((m): MessageDto => ({
+    id: m.id, conversationId: thread.id, direction: m.outgoing ? "out" : "in",
+    type: "text", text: emailText(m.text), createdAt: m.time, status: "sent", origin: "operator",
+    error: null, aiGenerated: false, media: null, quotable: false, replyTo: null,
+  })), [items, thread.id]);
+  const sendable = Boolean(draft.trim() && recipient && !sending && !error);
+  return (
+    <section aria-label="Conversa de e-mail" className="flex min-h-0 min-w-0 flex-1 flex-col lg:gap-[var(--hueco)]">
+      <header className={chatHeader}>
+        {onBack && <button onClick={onBack} aria-label="Voltar para as conversas" className="rounded-md p-1.5 text-text-2 hover:bg-accent md:hidden"><ChevronLeft size={20}/></button>}
+        <div className="flex min-w-0 flex-1 items-center gap-3 p-1">
+          <ContactAvatar name={thread.name} seed={thread.id} src={thread.picture}/>
+          <div className="min-w-0">
+            <h2 className="flex items-center gap-1.5 text-[15px] font-bold lg:text-[18px] lg:font-semibold"><Mail size={15} aria-label="E-mail"/><span className="truncate">{thread.name}</span></h2>
+            <p className="break-words text-xs text-text-2">{emailText(thread.subject ?? "")}</p>
+          </div>
+        </div>
+        <button onClick={onRefresh} aria-label="Atualizar conversa" title="Atualizar conversa" className="shrink-0 rounded-full border border-border-strong p-1.5 text-text-3 hover:text-foreground"><RefreshCw size={16}/></button>
+      </header>
+      <div className={chatSurface}>
+        {(error || !items || !items.length) && <p role="status" className="px-4 pt-3 text-center text-sm text-text-2">{error || (items ? "Sem mensagens disponíveis." : "Carregando mensagens…")}</p>}
+        <MessageThread messages={messages} contactName={thread.name} senderLabels={items && Object.fromEntries(items.map(m=>[m.id,m.sender]))}/>
+        <form className="shrink-0 border-t bg-background px-3 py-2.5 md:px-[18px]" onSubmit={e=>{e.preventDefault(); if(sendable) onSend();}}>
+          {recipient && <p className="mb-1.5 truncate text-xs text-text-3" title={recipient}>Responder para {recipient}</p>}
+          <div className="flex items-end gap-2.5">
+            <div className={chatInput}>
+              <textarea ref={input} rows={1} aria-label={`Resposta para ${thread.name}`} placeholder="Escreva uma mensagem…" maxLength={10000}
+                className="max-h-[120px] w-full resize-none self-center bg-transparent px-2 py-1 text-sm leading-relaxed outline-none placeholder:text-text-3"
+                disabled={sending} value={draft} onChange={e=>{onDraft(e.target.value); e.target.style.height="auto"; e.target.style.height=Math.min(e.target.scrollHeight,120)+"px";}}
+                onKeyDown={e=>{if(e.key==="Enter" && !e.shiftKey && !e.nativeEvent.isComposing){e.preventDefault(); e.currentTarget.form?.requestSubmit();}}}/>
+            </div>
+            <button type="submit" disabled={!sendable} aria-label="Enviar resposta" title="Enviar resposta" className={chatSend+" disabled:opacity-40"}><Send size={18} strokeWidth={1.8}/></button>
+          </div>
+          {notice && <p role="status" className="mt-1 text-xs text-text-2">{notice}</p>}
+          {items && !recipient && <p className="mt-1 text-xs text-text-2">Não há um destinatário individual identificado neste tópico.</p>}
+        </form>
+      </div>
+    </section>
+  );
+}

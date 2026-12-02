@@ -1,4 +1,5 @@
 ﻿"use client";
+import { chatSurface, chatInput, chatSend } from "./chat-layout";
 
 import { atajoBandeja } from "@/lib/atajos";
 import { hayDialogoAbierto } from "@/components/atajos-globales";
@@ -331,7 +332,7 @@ export function Composer({
         // 061 — El hilo con su compositor es una tarjeta en escritorio. El
         // fondo (con sus dibujos) es de la tarjeta: hilo y compositor van
         // transparentes encima, así los dibujos no se cortan entre los dos.
-        className="thread-bg relative flex min-h-0 flex-1 flex-col bg-chat lg:tarjeta lg:overflow-hidden"
+        className={chatSurface}
         onDragEnter={(e) => {
           if (!isFileDrag(e)) return;
           e.preventDefault();
@@ -747,7 +748,7 @@ export function Composer({
       /* 061 · D5 — La caja en cápsula y, aparte, el botón redondo de enviar
          (o grabar), como en la referencia del diseño de tarjetas. */
       <div className="flex items-end gap-2.5">
-      <div className="flex min-w-0 flex-1 items-end gap-2 rounded-[23px] border border-border bg-background py-1.5 pl-2 pr-3 shadow-sm transition-[border-color,box-shadow] focus-within:border-brand focus-within:ring-[3px] focus-within:ring-brand-soft">
+      <div className={chatInput}>
         <input
           ref={fileRef}
           type="file"
@@ -853,7 +854,7 @@ export function Composer({
             aria-label="Gravar mensagem de voz"
             title="Gravar mensagem de voz"
             className={cn(
-              "flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-enviar text-enviar-texto shadow-sm transition-[opacity,transform] hover:scale-105 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+              chatSend,
               sending && "opacity-40"
             )}
           >
@@ -865,7 +866,7 @@ export function Composer({
             disabled={sending || !canSubmit}
             aria-label="Enviar"
             className={cn(
-              "flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-enviar text-enviar-texto shadow-sm transition-[opacity,transform] hover:scale-105 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+              chatSend,
               (sending || !canSubmit) && "opacity-40"
             )}
           >

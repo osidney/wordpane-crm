@@ -1,5 +1,6 @@
 "use client";
 
+import { EmailConversation } from "./email-conversation";
 import { ContactAvatar } from "@/components/avatar";
 import { useEffect, useState } from "react";
 import Link from "next/link";
@@ -84,10 +85,12 @@ function Paging({
 }
 
 export function Thread({
+  onBack,
   accountId,
   thread,
   refreshList,
 }: {
+  onBack?: () => void;
   accountId: string;
   thread: ZernioThread;
   refreshList: () => void;
@@ -146,6 +149,9 @@ export function Thread({
       setSending(false);
     }
   }
+  if (thread.subject) return <EmailConversation thread={thread} items={data?.page?.items}
+    recipient={parent?.replyAddress || parent?.sender} draft={draft} sending={sending} error={data?.error} notice={notice}
+    onDraft={v=>{setDraft(v);setKey("");}} onSend={()=>void send()} onBack={onBack} onRefresh={()=>refresh(n=>n+1)}/>;
   return (
     <section className="flex min-h-0 min-w-0 flex-1 flex-col gap-4 overflow-y-auto bg-background p-4" aria-label="Mensagens">
       <header className="flex flex-wrap items-center justify-between gap-2">
@@ -154,7 +160,6 @@ export function Thread({
           Atualizar
         </Button>
       </header>
-      {thread.subject && <div><p className="font-semibold">{thread.subject}</p>{parent?.sender && <p className="text-xs text-text-3">Responder para {parent.replyAddress || parent.sender}</p>}</div>}
       {data?.error && <p role="alert">{data.error}</p>}
       {!data && <p>Carregando mensagens…</p>}
       <Paging
@@ -203,10 +208,9 @@ export function Thread({
             setKey("");
           }}
         />
-        <Button disabled={!draft.trim() || sending || !data?.page || (Boolean(thread.subject) && !parent)}>
+        <Button disabled={!draft.trim() || sending || !data?.page}>
           Enviar resposta
         </Button>
-        {thread.subject && data?.page && !parent && <p className="text-sm">Não há um destinatário individual identificado neste tópico.</p>}
         {notice && (
           <p role="alert" className="text-sm">
             {notice}

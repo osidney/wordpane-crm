@@ -379,6 +379,7 @@ function bubbleTime(iso: string): string {
 }
 
 export function MessageThread({
+  senderLabels,
   messages,
   contactName,
   onReply,
@@ -395,6 +396,7 @@ export function MessageThread({
   /** 079 — Mensaje al que saltar (buscador de la Bandeja). `nonce` distingue dos saltos al mismo. */
   irA?: { messageId: string; nonce: number } | null;
   messages: MessageDto[];
+  senderLabels?: Record<string, string | undefined>;
   /**
    * 074 — Escribe en la caja «¿Me lo puedes mandar en texto?» (sin enviarlo).
    * Presente solo si se puede escribir texto libre (ventana abierta).
@@ -628,6 +630,7 @@ export function MessageThread({
                   resaltado === m.id && "ring-2 ring-brand"
                 )}
               >
+                {senderLabels?.[m.id] && <span className="mb-0.5 block break-all text-[11px] text-text-3">{senderLabels[m.id]}</span>}
                 {m.replyTo && (
                   <QuoteBlock
                     cita={m.replyTo}

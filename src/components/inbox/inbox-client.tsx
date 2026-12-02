@@ -1,4 +1,5 @@
 "use client";
+import { chatHeader } from "./chat-layout";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
@@ -543,12 +544,9 @@ export function InboxClient({
           !selected && !email && "max-md:hidden"
         )}
       >
-        {email ? <>
-          <button className="self-start px-4 pt-3 text-sm md:hidden" onClick={()=>setEmail(null)}>← Voltar para as conversas</button>
-          <Thread key={email.key} accountId={email.account.accountId} thread={email} refreshList={mail.refresh} />
-        </> : selected ? (
+        {email ? <Thread key={email.key} accountId={email.account.accountId} thread={email} refreshList={mail.refresh} onBack={()=>setEmail(null)} /> : selected ? (
           <>
-            <header className="flex items-center justify-between gap-1 border-b bg-background px-2 py-2.5 md:px-4 lg:tarjeta lg:border-b-0 lg:px-5 lg:py-3">
+            <header className={chatHeader}>
               {/* Volver a la lista: en móvil el hilo ocupa toda la pantalla. */}
               <button
                 onClick={() => setSelectedId(null)}
