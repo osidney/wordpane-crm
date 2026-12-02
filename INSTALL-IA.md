@@ -38,6 +38,12 @@ Em uma instalação nova, `pnpm init-env --domain crm.exemplo.com` gera os segre
 
 Antes de atualizar uma instância com clientes, faça backup do banco, do volume de mídia e dos valores privados de configuração. Reutilize a `ENCRYPTION_KEY` original para que as conexões salvas continuem disponíveis. Os nomes de serviços, volumes e banco de uma instalação existente devem apontar para os recursos que já guardam esses dados.
 
+## Primeira conta pelo navegador
+
+Antes de publicar uma instância nova no Dokploy, defina `SETUP_TOKEN` no ambiente do serviço app. Gere um código exclusivo com `openssl rand -hex 24` ou use o valor que `pnpm init-env` grava no arquivo privado `.env`. Entregue ao cliente o domínio e apenas esse código.
+
+Ao acessar o domínio, o cliente informa seu nome, e-mail, senha e código, e conclui a instalação como proprietário. O assistente em `/instalar` fecha quando a organização é criada. Cada usuário pode acessar **Meu perfil** no menu da conta para alterar nome, e-mail e senha.
+
 ## Ativação das integrações
 
 ```dotenv

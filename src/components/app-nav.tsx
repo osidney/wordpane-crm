@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { AlertTriangle, Bell, BellOff, LogOut, X } from "lucide-react";
+import { AlertTriangle, Bell, BellOff, UserRound, LogOut, X } from "lucide-react";
 import { BrandTile } from "@/components/brand-mark";
 import { BotonInstalar } from "@/components/pwa";
 import { BotonActivarAvisos } from "@/components/activar-avisos";
@@ -349,6 +349,7 @@ export function AppNav({
 
       {/* Ajustes va abajo, solo: no es trabajo del día. */}
       {renderItem(SETTINGS_ITEM)}
+      {renderItem({ label: "Meu perfil", icon: UserRound, href: "/perfil" })}
 
       <div className="mt-1 flex items-center gap-2.5 rounded-sm px-2.5 py-2 hover:bg-accent">
         <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-brand-soft text-xs font-bold text-brand-text">
@@ -520,6 +521,9 @@ function Riel({
                 Tema
                 <ThemeToggle initial={apariencia} />
               </div>
+              <Link href="/perfil" className={navItemClass(pathname === "/perfil")} onClick={() => setCuenta(false)}>
+                <UserRound className="h-5 w-5" strokeWidth={1.8} /> Meu perfil
+              </Link>
               <BotonActivarAvisos className={navItemClass(false)} />
               <BotonInstalar className={navItemClass(false)} />
               <button

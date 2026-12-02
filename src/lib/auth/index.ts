@@ -1,4 +1,5 @@
 import { AsyncLocalStorage } from "node:async_hooks";
+import { timingSafeEqual, createHash } from "node:crypto";
 import { PRODUCT_NAME } from "@/lib/brand";
 import { betterAuth } from "better-auth";
 import { APIError, createAuthMiddleware } from "better-auth/api";
@@ -11,7 +12,7 @@ import {
   onUserCreated,
   resolveActiveOrganizationId,
 } from "@/server/auth/on-signup";
-import { isPublicSignupAllowed } from "@/server/auth/registration";
+import { isPublicSignupAllowed, needsInstallation } from "@/server/auth/registration";
 
 /**
  * Contexto interno del proceso: permite que el alta de cuentas de equipo
@@ -79,6 +80,12 @@ function createAuth() {
         }
         // Registro público cerrado tras la primera organización (FR-060).
         if (ctx.path === "/sign-up/email") {
+          const token = process.env.SETUP_TOKEN;
+          if (token && !isInternalSignup() && (await needsInstallation())) {
+            const digest = (value: string) => createHash("sha256").update(value).digest();
+            if (!timingSafeEqual(digest(token), digest(ctx.headers?.get("x-setup-token") ?? "")))
+              throw new APIError("FORBIDDEN", { message: "Código de instalação inválido." });
+          }
           if (!isInternalSignup() && !(await isPublicSignupAllowed())) {
             throw new APIError("FORBIDDEN", {
               message:

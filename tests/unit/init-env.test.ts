@@ -36,6 +36,7 @@ describe("generateSecrets", () => {
       "ENCRYPTION_KEY",
       "META_WEBHOOK_VERIFY_TOKEN",
       "POSTGRES_PASSWORD",
+      "SETUP_TOKEN",
     ]);
     // AES-256-GCM: exactamente 32 bytes (44 caracteres en base64).
     expect(Buffer.from(s.ENCRYPTION_KEY, "base64")).toHaveLength(32);
@@ -109,6 +110,7 @@ describe("renderInitEnv sobre el .env.example real", () => {
     expect(r.generated).toEqual([
       "POSTGRES_PASSWORD",
       "DATABASE_URL",
+      "SETUP_TOKEN",
       "BETTER_AUTH_SECRET",
       "ENCRYPTION_KEY",
       "META_WEBHOOK_VERIFY_TOKEN",

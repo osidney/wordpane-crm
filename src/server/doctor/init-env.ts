@@ -24,6 +24,10 @@ export const DEFAULT_DOMAIN = "localhost";
  * `pnpm doctor` lo sugiere cuando falta uno en un `.env` que ya existe.
  */
 export const GENERATED_SECRETS = {
+  SETUP_TOKEN: {
+    generate: () => randomBytes(24).toString("hex"),
+    openssl: "openssl rand -hex 24",
+  },
   POSTGRES_PASSWORD: {
     generate: () => randomBytes(24).toString("hex"),
     openssl: "openssl rand -hex 24",
