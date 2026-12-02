@@ -60,7 +60,7 @@ export function FenceSettings({ initial }: { initial: Settings }) {
   }
   return (
     <section className="max-w-xl space-y-5">
-      <h1 className="text-xl font-semibold">Área de clientes · ClientFence</h1>
+      <h1 className="text-xl font-semibold">Área de clientes · WordPane</h1>
       <p className="text-sm">
         Módulo {saved.enabled ? "ativado" : "desativado"}. Use uma conta de
         equipe com acesso de leitura a clientes, pedidos, faturas e chamados.
