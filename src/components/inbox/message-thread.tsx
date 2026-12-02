@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import {
   AlertTriangle,
   Check,
@@ -23,6 +23,7 @@ import {
   UserRound,
   UserRoundCheck,
 } from "lucide-react";
+import { createPortal } from "react-dom";
 import { intercalarNotas, type NotaDto } from "@/lib/notas";
 import type { EventoHiloDto } from "@/lib/eventos-hilo";
 import {
@@ -862,6 +863,32 @@ function MenuMensaje({
   onCopied: (ok: boolean) => void;
   reaccion?: AccionReaccion;
 }) {
+  const panel = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const anchor = document.querySelector<HTMLElement>(`[data-message-id="${CSS.escape(message.id)}"]`);
+    const el = panel.current;
+    if (!anchor || !el) return;
+    const position = () => {
+      const r = anchor.getBoundingClientRect();
+      const w = el.offsetWidth;
+      const h = el.offsetHeight;
+      const left = message.direction === "out" ? r.right - w : r.left;
+      const below = r.bottom + 4;
+      const top = below + h <= window.innerHeight - 8 ? below : r.top - h - 4;
+      el.style.left = Math.max(8, Math.min(left, window.innerWidth - w - 8)) + "px";
+      el.style.top = Math.max(8, Math.min(top, window.innerHeight - h - 8)) + "px";
+    };
+    position();
+    const observer = new ResizeObserver(position);
+    observer.observe(el);
+    window.addEventListener("resize", position);
+    window.addEventListener("scroll", position, true);
+    return () => {
+      observer.disconnect();
+      window.removeEventListener("resize", position);
+      window.removeEventListener("scroll", position, true);
+    };
+  }, [message.id, message.direction]);
   const texto = message.media ? message.media.caption : message.text;
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -879,7 +906,7 @@ function MenuMensaje({
         onClose();
         accion();
       }}
-      className="flex w-full items-center gap-3 rounded-lg px-3 py-3 text-left text-[15px] hover:bg-subtle"
+      className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm hover:bg-subtle"
     >
       <Icono className="h-5 w-5 text-text-2" strokeWidth={1.7} />
       {label}
@@ -895,12 +922,13 @@ function MenuMensaje({
     }
   }
 
-  return (
-    <div className="fixed inset-0 z-50 bg-overlay" onClick={onClose}>
+  return createPortal(
+    <div className="fixed inset-0 z-50" onClick={onClose}>
       <div
+        ref={panel}
         role="menu"
         aria-label="Ações da mensagem"
-        className="fixed inset-x-0 bottom-0 rounded-t-2xl border-t bg-card p-2 pb-[max(env(safe-area-inset-bottom),0.5rem)] text-card-foreground shadow-xl"
+        className="fixed w-[min(18rem,calc(100vw-1rem))] max-h-[calc(100dvh-1rem)] overflow-y-auto rounded-xl border bg-card p-1.5 text-card-foreground shadow-xl"
         onClick={(e) => e.stopPropagation()}
       >
         {reaccion && (
@@ -914,6 +942,6 @@ function MenuMensaje({
         {onForward && item("Encaminhar", Forward, onForward)}
         {texto && item("Copiar texto", Copy, () => void copiar(texto))}
       </div>
-    </div>
+    </div>, document.body
   );
 }
