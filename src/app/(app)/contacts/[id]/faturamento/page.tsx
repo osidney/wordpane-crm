@@ -1,0 +1,33 @@
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { canConfigure } from "@/lib/auth/roles";
+import { getSessionOrNull } from "@/lib/auth/session";
+import { checkContact, readProfile } from "@/server/asaas/profile";
+import { asaasEnabled } from "@/server/asaas/access";
+import { BillingError } from "@/server/asaas/client";
+import { ProfileForm } from "@/components/asaas/profile-form";
+export default async function Page({
+  params,
+}: {
+  params: Promise<{ id: string }>;
+}) {
+  const session = await getSessionOrNull();
+  if (!asaasEnabled() || !session || !canConfigure(session.role)) notFound();
+  const { id } = await params;
+  try {
+    await checkContact(session.organizationId, id);
+  } catch (err) {
+    if (err instanceof BillingError) notFound();
+    throw err;
+  }
+  return (
+    <main className="mx-auto max-w-xl space-y-4 overflow-auto p-6">
+      <Link href="/contacts">Voltar aos contatos</Link>
+      <h1 className="text-xl font-bold">Dados de faturamento</h1>
+      <ProfileForm
+        contactId={id}
+        initial={await readProfile(session.organizationId, id)}
+      />
+    </main>
+  );
+}

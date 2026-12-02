@@ -16,6 +16,7 @@ export type ClaveHerramienta =
   | "etapa"
   | "agendar"
   | "reprogramar"
+  | "cobrar"
   | "salida"
   | "escalar";
 
@@ -56,6 +57,11 @@ export const HERRAMIENTAS: readonly Herramienta[] = [
     etiqueta: "Reagendar",
     descripcion: "Mova o agendamento para outro horário disponível escolhido pelo cliente.",
     agenda: true,
+  },
+  {
+    clave: "cobrar",
+    etiqueta: "Cobrar oferta pelo Asaas",
+    descripcion: "Solicite o cadastro de faturamento e envie a cobrança autorizada pela equipe após o aceite do cliente.",
   },
   {
     clave: "salida",

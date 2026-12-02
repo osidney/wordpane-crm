@@ -12,6 +12,7 @@ import {
   todayInBrazil,
   type BillingMethod,
   type ChargeInput,
+  type OfferTerms,
 } from "@/server/asaas/types";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -68,7 +69,10 @@ export function BillingPanel({
   const [busy, setBusy] = useState(false);
   const url = `/api/asaas/leads/${encodeURIComponent(leadId)}`;
   async function perform(
-    body: ChargeInput | { action: "resume"; chargeId: string }
+    body:
+      | ChargeInput
+      | { action: "authorize"; terms: OfferTerms | null }
+      | { action: "resume"; chargeId: string }
   ) {
     if (busy) return;
     setBusy(true);
@@ -77,7 +81,11 @@ export function BillingPanel({
       const r = await fetch(url, {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify(body),
+        body: JSON.stringify(
+          body.action === "create" && data.profile
+            ? { ...body, action: "saved", profileVersion: data.profile.version }
+            : body
+        ),
       });
       const result = await r.json();
       if (!r.ok)
@@ -113,12 +121,14 @@ export function BillingPanel({
     <div className="h-full overflow-auto">
       <main className="mx-auto max-w-2xl space-y-6 p-4 sm:p-6">
         <div>
-          {!inConversation && <Link
-            className="text-sm text-brand-text hover:underline"
-            href="/pipeline"
-          >
-            Voltar ao pipeline
-          </Link>}
+          {!inConversation && (
+            <Link
+              className="text-sm text-brand-text hover:underline"
+              href="/pipeline"
+            >
+              Voltar ao pipeline
+            </Link>
+          )}
           <h1 className="mt-3 text-xl font-bold">Cobranças da oferta</h1>
           {data.localSimulator && (
             <p className="text-sm font-medium text-brand-text">
@@ -129,6 +139,40 @@ export function BillingPanel({
             {data.lead.name} {data.lead.phone && "· " + data.lead.phone}
           </p>
         </div>
+        <section className="space-y-1 rounded-lg border p-3 text-sm">
+          <h2 className="font-semibold">Dados de faturamento</h2>
+          <p>
+            {data.profile
+              ? data.profile.name +
+                " · documento final " +
+                data.profile.lastFour
+              : "Pagador ainda sem cadastro."}
+          </p>
+          <Link
+            className="text-brand-text underline"
+            href={`/contacts/${data.lead.contactId}/faturamento`}
+          >
+            Abrir cadastro de faturamento
+          </Link>
+        </section>
+        {data.authorization && (
+          <section className="space-y-2 rounded-lg border p-3 text-sm">
+            <strong>Cobrança autorizada para o agente</strong>
+            <p>
+              {data.authorization.description} ·{" "}
+              {formatBRL(data.authorization.amountCents)} ·{" "}
+              {methods[data.authorization.billingType]} ·{" "}
+              {data.authorization.dueDate.split("-").reverse().join("/")}
+            </p>
+            <Button
+              variant="outline"
+              disabled={busy}
+              onClick={() => void perform({ action: "authorize", terms: null })}
+            >
+              Revogar autorização
+            </Button>
+          </section>
+        )}
         {!data.environment ? (
           <p className="rounded-md border p-3 text-sm">
             Para emitir cobranças,{" "}
@@ -270,8 +314,8 @@ export function BillingPanel({
               setReview({
                 action: "create",
                 environment: data.environment,
-                customerName: name.trim(),
-                cpfCnpj: document.replace(/\D/g, ""),
+                customerName: data.profile?.name ?? name.trim(),
+                cpfCnpj: data.profile?.lastFour ?? document.replace(/\D/g, ""),
                 description: description.trim(),
                 amountCents: Math.round(Number(value) * 100),
                 dueDate: date,
@@ -286,27 +330,31 @@ export function BillingPanel({
                   ? "Nova cobrança de teste"
                   : "Nova cobrança"}
             </h2>
-            <label className="block text-sm">
-              Nome do pagador
-              <Input
-                required
-                minLength={2}
-                maxLength={200}
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-              />
-            </label>
-            <label className="block text-sm">
-              CPF ou CNPJ do pagador
-              <Input
-                required
-                inputMode="numeric"
-                maxLength={18}
-                autoComplete="off"
-                value={document}
-                onChange={(e) => setDocument(e.target.value)}
-              />
-            </label>
+            {!data.profile && (
+              <>
+                <label className="block text-sm">
+                  Nome do pagador
+                  <Input
+                    required
+                    minLength={2}
+                    maxLength={200}
+                    value={name}
+                    onChange={(e) => setName(e.target.value)}
+                  />
+                </label>
+                <label className="block text-sm">
+                  CPF ou CNPJ do pagador
+                  <Input
+                    required
+                    inputMode="numeric"
+                    maxLength={18}
+                    autoComplete="off"
+                    value={document}
+                    onChange={(e) => setDocument(e.target.value)}
+                  />
+                </label>
+              </>
+            )}
             <label className="block text-sm">
               Descrição do serviço
               <Input
@@ -351,7 +399,37 @@ export function BillingPanel({
                 ))}
               </select>
             </label>
-            <Button disabled={busy}>Revisar cobrança</Button>
+            <div className="flex flex-wrap gap-2">
+              <Button disabled={busy}>Revisar cobrança</Button>
+              <Button
+                type="button"
+                variant="outline"
+                disabled={
+                  busy ||
+                  !description.trim() ||
+                  !data.environment ||
+                  data.lead.amountCents !==
+                    Math.round(Number(amount.replace(",", ".")) * 100)
+                }
+                onClick={() =>
+                  data.environment &&
+                  void perform({
+                    action: "authorize",
+                    terms: {
+                      environment: data.environment,
+                      amountCents: Math.round(
+                        Number(amount.replace(",", ".")) * 100
+                      ),
+                      description,
+                      dueDate: date,
+                      billingType: method,
+                    },
+                  })
+                }
+              >
+                Autorizar agente a cobrar
+              </Button>
+            </div>
           </form>
         )}
         {notice && (
@@ -373,6 +451,7 @@ export function BillingPanel({
               >
                 <div className="flex flex-wrap justify-between gap-2">
                   <strong>{c.description}</strong>
+                  {c.agentIssued && <span>Emitida pelo agente</span>}
                   <span>{formatBRL(c.amountCents)}</span>
                 </div>
                 <p className="text-text-2">

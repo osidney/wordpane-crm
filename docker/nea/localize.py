@@ -34,3 +34,21 @@ replace("prompt.py", "    tz = tz or DEFAULT_TZ\n    now = now or datetime.now(t
 replace("llm.py", "                reply = self._parse(resp)", "                from app.response_trace import model\n                model.set(getattr(resp, 'model', None) or self._model)\n                reply = self._parse(resp)")
 replace("crm.py", '        resp = await self._request(\n            "POST",\n            "/api/bot/messages",', '        from app.response_trace import payload\n        resp = await self._request(\n            "POST",\n            "/api/bot/messages",')
 replace("crm.py", 'json={"conversationId": conversation_id, "text": text},','json={"conversationId": conversation_id, "text": text, **payload(conversation_id)},')
+
+replace("tools.py", "AGENDA_TOOLS = frozenset", '''TOOL_SCHEMAS.append({"type":"function","function":{
+    "name":"billing_offer",
+    "description":"Quando o cliente pedir uma cobrança, consulte status. Apresente as condições autorizadas. Se ready=false, use link uma vez e envie a URL inteira ao cliente, incluindo o fragmento. Nunca peça CPF ou endereço no chat. Após o cliente preencher, consulte status novamente. Use charge somente após aceite explícito das condições, passando o offerToken de status. Nunca mostre o token da oferta ao cliente. O CRM envia o pagamento pelo WhatsApp. Se o CRM indicar revisão, transfira para a equipe.",
+    "parameters":{"type":"object","properties":{"action":{"type":"string","enum":["status","link","charge"]},"confirmed":{"type":"boolean"},"offerToken":{"type":"string"}},"required":["action"]}
+}})
+AGENDA_TOOLS = frozenset''')
+replace("tools.py", '            if name == "update_ficha":', '''            if name == "billing_offer":
+                response = await self._ctx.crm._request("POST", "/api/bot/billing", json={
+                    "conversationId": self._crm_conv_id, "action": args.get("action"),
+                    "confirmed": args.get("confirmed") is True, "offerToken":args.get("offerToken",""),
+                })
+                if response.status_code == 200:
+                    return response.json()
+                return {"ok": False, "detalle": "Peça à equipe para conferir a autorização e a cobrança."}
+            if name == "update_ficha":''')
+
+replace("tools.py", "CLAVE_DE_HERRAMIENTA = {", 'CLAVE_DE_HERRAMIENTA = {\n    "billing_offer": "cobrar",')

@@ -1,3 +1,10 @@
+import {
+  collectionLink,
+  readProfile,
+  submitProfile,
+} from "@/server/asaas/profile";
+import { POST as billingBot } from "@/app/api/bot/billing/route";
+import { setApproval } from "@/server/asaas/charges";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 import { encryptSecret } from "@/lib/crypto";
@@ -288,14 +295,12 @@ describe.runIf(enabled)("Asaas + PostgreSQL + transporte do WhatsApp", () => {
         stageId: base!.stageId,
       },
     ]);
-    await db
-      .insert(schema.conversation)
-      .values({
-        id: crypto.randomUUID(),
-        organizationId: org,
-        contactId: protectedId,
-        isTest: true,
-      });
+    await db.insert(schema.conversation).values({
+      id: crypto.randomUUID(),
+      organizationId: org,
+      contactId: protectedId,
+      isTest: true,
+    });
     const n = sent.length,
       count = remote.size;
     const data = { ...input, description: "Primeira mensagem" };
@@ -306,18 +311,16 @@ describe.runIf(enabled)("Asaas + PostgreSQL + transporte do WhatsApp", () => {
       .where(eq(schema.metaCredentials.organizationId, org));
     vi.stubEnv("UAZAPI_ENABLED", "true");
     const encrypted = encryptSecret("uaz-fake-token");
-    await db
-      .insert(schema.uazapiCredentials)
-      .values({
-        organizationId: org,
-        baseUrl: "https://qa.uazapi.com",
-        instanceId: "qa",
-        instanceName: "Teste",
-        connected: false,
-        tokenCipher: encrypted.cipher,
-        tokenIv: encrypted.iv,
-        tokenTag: encrypted.tag,
-      });
+    await db.insert(schema.uazapiCredentials).values({
+      organizationId: org,
+      baseUrl: "https://qa.uazapi.com",
+      instanceId: "qa",
+      instanceName: "Teste",
+      connected: false,
+      tokenCipher: encrypted.cipher,
+      tokenIv: encrypted.iv,
+      tokenTag: encrypted.tag,
+    });
     expect((await view(org, id)).lead.channelState).toBe("needs_connection");
     await expect(createCharge(org, id, data)).rejects.toThrow();
     expect(remote.size).toBe(count);
@@ -390,4 +393,96 @@ describe.runIf(enabled)("Asaas + PostgreSQL + transporte do WhatsApp", () => {
       ).length
     ).toBe(1);
   }, 30000);
+  it("coleta uma única vez e cobra com o agente apenas nas condições aprovadas", async () => {
+    await setup("sandbox");
+    await getDb()
+      .insert(schema.agentProfile)
+      .values({ id: crypto.randomUUID(), organizationId: org, enabled: true });
+    vi.stubEnv("BOT_API_KEY", "test-only-agent-billing-123");
+    const details = {
+      name: "Empresa teste",
+      cpfCnpj: "11222333000181",
+      email: "financeiro@example.test",
+      phone: "51999990000",
+      address: "Rua A",
+      addressNumber: "20",
+      postalCode: "90000000",
+      complement: "",
+      province: "Centro",
+      city: "Porto Alegre",
+      state: "RS",
+    };
+    const token = (url: string) => new URL(url).hash.slice(1);
+    const first = token(await collectionLink(org, contactId));
+    const current = token(await collectionLink(org, contactId));
+    expect(await submitProfile(first, details)).toBe(false);
+    expect(
+      (
+        await Promise.all([
+          submitProfile(current, details),
+          submitProfile(current, details),
+        ])
+      ).sort()
+    ).toEqual([false, true]);
+    expect(await readProfile(org, contactId)).toEqual(details);
+    expect(await readProfile("outro-negocio", contactId)).toBeNull();
+    const db = getDb();
+    await db
+      .update(schema.conversation)
+      .set({ aiEnabled: true, handoffAt: null })
+      .where(eq(schema.conversation.id, conversationId));
+    const terms = {
+      amountCents: 12345,
+      environment: "sandbox" as const,
+      description: "Cobrança autorizada",
+      dueDate: "2099-12-29",
+      billingType: "PIX" as const,
+    };
+    const bot = async (body: Record<string, unknown>) =>
+      billingBot(
+        new Request("http://localhost/api/bot/billing", {
+          method: "POST",
+          headers: {
+            "x-api-key": "test-only-agent-billing-123",
+            "content-type": "application/json",
+          },
+          body: JSON.stringify({ conversationId, ...body }),
+        })
+      );
+    expect((await bot({ action: "charge", confirmed: true })).status).toBe(409);
+    await setApproval(org, leadId, terms);
+    const status = await (await bot({ action: "status" })).json();
+    expect(status.ready).toBe(true);
+    expect(JSON.stringify(status)).not.toContain(details.cpfCnpj);
+    expect(
+      (await bot({ action: "charge", offerToken: status.offerToken })).status
+    ).toBe(409);
+    expect(
+      (await bot({ action: "charge", confirmed: true, offerToken: "antigo" }))
+        .status
+    ).toBe(409);
+    const count = remote.size;
+    for (let i = 0; i < 2; i++) {
+      const r = await bot({
+        action: "charge",
+        confirmed: true,
+        offerToken: status.offerToken,
+      });
+      expect(await r.json()).toMatchObject({
+        issued: true,
+        environment: "sandbox",
+      });
+    }
+    expect(remote.size).toBe(count + 1);
+    await setApproval(org, leadId, null);
+    expect(
+      (
+        await bot({
+          action: "charge",
+          confirmed: true,
+          offerToken: status.offerToken,
+        })
+      ).status
+    ).toBe(409);
+  });
 });

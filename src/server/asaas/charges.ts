@@ -1,3 +1,6 @@
+import { billingDetails, type BillingDetails } from "@/lib/billing-profile";
+import { readProfile, profileVersion } from "./profile";
+import { offerTerms, type OfferTerms } from "./types";
 import { uazKey, PRIMARY_UAZ } from "@/lib/uaz-account";
 import { createHash, createHmac, randomUUID } from "node:crypto";
 import { and, desc, eq, isNull, sql } from "drizzle-orm";
@@ -82,18 +85,26 @@ export async function target(org: string, leadId: string) {
     ? await getDb()
         .select({ connected: schema.uazapiCredentials.connected })
         .from(schema.uazapiCredentials)
-        .where(scoped(schema.uazapiCredentials.organizationId, org, eq(schema.uazapiCredentials.accountKey, uazKey(row.identity)), eq(schema.uazapiCredentials.active,true)))
+        .where(
+          scoped(
+            schema.uazapiCredentials.organizationId,
+            org,
+            eq(schema.uazapiCredentials.accountKey, uazKey(row.identity)),
+            eq(schema.uazapiCredentials.active, true)
+          )
+        )
         .limit(1)
     : [];
   const phone = row.phone?.replace(/[()+.\s-]/g, "") ?? "";
   const hasPhone = /^[1-9]\d{7,14}$/.test(phone);
-  const [meta] = uaz || uazKey(row.identity) !== PRIMARY_UAZ
-    ? []
-    : await getDb()
-        .select({ status: schema.metaCredentials.status })
-        .from(schema.metaCredentials)
-        .where(scoped(schema.metaCredentials.organizationId, org))
-        .limit(1);
+  const [meta] =
+    uaz || uazKey(row.identity) !== PRIMARY_UAZ
+      ? []
+      : await getDb()
+          .select({ status: schema.metaCredentials.status })
+          .from(schema.metaCredentials)
+          .where(scoped(schema.metaCredentials.organizationId, org))
+          .limit(1);
   const channelState = uaz
     ? !uaz.connected
       ? "needs_connection"
@@ -118,6 +129,7 @@ function publicCharge(c: Charge) {
     invoiceUrl: c.invoiceUrl,
     paymentStatus: c.paymentStatus,
     delivery: c.delivery,
+    agentIssued: c.agentIssued,
     createState: c.createState,
   };
 }
@@ -128,7 +140,9 @@ export async function view(org: string, leadId: string) {
       "Esta oferta precisa de um contato ativo de WhatsApp.",
       404
     );
-  const [config, rows] = await Promise.all([
+  const [profile, authorization, config, rows] = await Promise.all([
+    readProfile(org, lead.contactId),
+    approvedTerms(org, leadId),
     connection(org),
     getDb()
       .select()
@@ -142,6 +156,14 @@ export async function view(org: string, leadId: string) {
       ? { localSimulator: true }
       : {}),
     environment: config?.environment ?? null,
+    profile: profile
+      ? {
+          name: profile.name,
+          lastFour: profile.cpfCnpj.slice(-4),
+          version: profileVersion(profile),
+        }
+      : null,
+    authorization,
     charges: rows.map(publicCharge),
   };
 }
@@ -161,7 +183,13 @@ async function validateChannel(org: string, conversationId: string) {
   }
 }
 
-async function createAndSend(org: string, leadId: string, input: ChargeInput) {
+async function createAndSend(
+  org: string,
+  leadId: string,
+  input: ChargeInput,
+  details?: BillingDetails,
+  agentIssued = false
+) {
   const lead = await target(org, leadId);
   if (!lead)
     throw new BillingError(
@@ -193,7 +221,9 @@ async function createAndSend(org: string, leadId: string, input: ChargeInput) {
   );
   const [prior] = await getDb().select().from(charges).where(sameOffer);
   const payer = encryptSecret(
-    JSON.stringify({ name: input.customerName, cpfCnpj: input.cpfCnpj })
+    JSON.stringify(
+      details ?? { name: input.customerName, cpfCnpj: input.cpfCnpj }
+    )
   );
   if (prior) {
     if (prior.createState === "rejected") {
@@ -246,6 +276,7 @@ async function createAndSend(org: string, leadId: string, input: ChargeInput) {
         conversationId,
         environment: input.environment,
         fingerprint,
+        agentIssued,
         payer,
         payerKey,
         amountCents: input.amountCents,
@@ -290,7 +321,9 @@ async function createAndSend(org: string, leadId: string, input: ChargeInput) {
   return resume(org, leadId, row.id);
 }
 
-const payerSchema = z.object({ name: z.string(), cpfCnpj: z.string() });
+const payerSchema = billingDetails.or(
+  z.object({ name: z.string(), cpfCnpj: z.string() })
+);
 async function ensureCustomer(c: Charge, access: Access) {
   if (c.customerId) return c.customerId;
   if (!c.payer) throw new BillingError("Dados de cobrança indisponíveis.");
@@ -333,7 +366,19 @@ async function ensureCustomer(c: Charge, access: Access) {
     try {
       customerId = (
         await requestAsaas(access, "/customers", customerSchema, {
-          ...payer,
+          ...("postalCode" in payer
+            ? {
+                email: payer.email,
+                phone: payer.phone,
+                address: payer.address,
+                addressNumber: payer.addressNumber,
+                complement: payer.complement,
+                province: payer.province,
+                postalCode: payer.postalCode,
+              }
+            : {}),
+          name: payer.name,
+          cpfCnpj: payer.cpfCnpj,
           externalReference: key,
           notificationDisabled: true,
         })
@@ -475,7 +520,7 @@ async function deliver(c: Charge, access: Access) {
           eq(m.conversationId, c.conversationId),
           eq(m.direction, "out"),
           eq(m.text, text),
-          eq(m.origin, "operator")
+          eq(m.origin, c.agentIssued ? "ai" : "operator")
         )
       );
     if (found) {
@@ -518,6 +563,7 @@ async function deliver(c: Charge, access: Access) {
       organizationId: c.organizationId,
       conversationId: c.conversationId,
       text,
+      aiGenerated: c.agentIssued,
       uazapiButtons: {
         type: "buttons",
         text: paymentSummary(c),
@@ -549,7 +595,8 @@ async function deliver(c: Charge, access: Access) {
         : "A fatura foi criada, mas o envio não foi confirmado. Confira o WhatsApp antes de encaminhar o link."
     );
   }
-  await pausarIaTrasEnvioDeLaBandeja(c.organizationId, c.conversationId);
+  if (!c.agentIssued)
+    await pausarIaTrasEnvioDeLaBandeja(c.organizationId, c.conversationId);
 }
 
 async function resume(org: string, leadId: string, id: string) {
@@ -603,4 +650,82 @@ export function createCharge(org: string, leadId: string, input: ChargeInput) {
 }
 export function resumeCharge(org: string, leadId: string, id: string) {
   return withBillingLock(org, () => resume(org, leadId, id));
+}
+
+const approval = schema.agentBillingOffer;
+export async function approvedTerms(org: string, id: string) {
+  const [row] = await getDb()
+    .select({ terms: approval.terms })
+    .from(approval)
+    .where(scoped(approval.organizationId, org, eq(approval.leadId, id)));
+  return row?.terms ?? null;
+}
+export function setApproval(org: string, id: string, terms: OfferTerms | null) {
+  return withBillingLock(org, async () => {
+    const lead = await target(org, id);
+    if (!lead) throw new BillingError("Oferta indisponível.", 404);
+    if (!terms) {
+      await getDb()
+        .delete(approval)
+        .where(scoped(approval.organizationId, org, eq(approval.leadId, id)));
+      return;
+    }
+    if (
+      terms.amountCents !== lead.amountCents ||
+      lead.currency !== "BRL" ||
+      terms.dueDate < todayInBrazil() ||
+      (await connection(org))?.environment !== terms.environment
+    )
+      throw new BillingError(
+        "Confira o valor salvo na oferta, o ambiente e o vencimento."
+      );
+    await getDb()
+      .insert(approval)
+      .values({ organizationId: org, leadId: id, terms })
+      .onConflictDoUpdate({
+        target: approval.leadId,
+        set: { terms },
+        setWhere: eq(approval.organizationId, org),
+      });
+  });
+}
+export function chargeFromProfile(
+  org: string,
+  id: string,
+  terms: OfferTerms,
+  version?: string,
+  conversationId?: string
+) {
+  return withBillingLock(org, async () => {
+    const lead = await target(org, id);
+    if (!lead) throw new BillingError("Oferta indisponível.", 404);
+    if (conversationId) {
+      const approved = await approvedTerms(org, id);
+      if (
+        lead.conversationId !== conversationId ||
+        terms.amountCents !== lead.amountCents ||
+        !approved ||
+        JSON.stringify(offerTerms.parse(approved)) !==
+          JSON.stringify(offerTerms.parse(terms))
+      )
+        throw new BillingError("A oferta precisa ser aprovada pela equipe.");
+    }
+    const profile = await readProfile(org, lead.contactId);
+    if (!profile || (version && profileVersion(profile) !== version))
+      throw new BillingError(
+        "O cadastro de faturamento mudou. Revise o pagador."
+      );
+    return createAndSend(
+      org,
+      id,
+      {
+        ...terms,
+        action: "create",
+        customerName: profile.name,
+        cpfCnpj: profile.cpfCnpj,
+      },
+      profile,
+      Boolean(conversationId)
+    );
+  });
 }

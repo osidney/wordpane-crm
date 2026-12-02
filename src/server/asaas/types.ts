@@ -87,3 +87,16 @@ export function invoiceHref(invoice: string | null, localSimulator = false) {
   );
   return match ? `http://127.0.0.1:3221${match[1]}` : null;
 }
+
+export const offerTerms = chargeInput.pick({
+  environment: true,
+  amountCents: true,
+  description: true,
+  dueDate: true,
+  billingType: true,
+});
+export type OfferTerms = z.infer<typeof offerTerms>;
+export const savedCharge = offerTerms.extend({
+  action: z.literal("saved"),
+  profileVersion: z.string().length(64),
+});

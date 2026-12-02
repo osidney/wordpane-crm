@@ -1764,6 +1764,7 @@ export const asaasCharge = pgTable("asaas_charge", {
   id: text("id").primaryKey(), organizationId: asaasTenant(), leadId: text("lead_id").notNull(),
   conversationId: text("conversation_id").notNull(),
   environment: text("environment").$type<AsaasEnvironment>().notNull(),
+  agentIssued:boolean("agent_issued").notNull().default(false),
   fingerprint: text("fingerprint").notNull(), payerKey: text("payer_key").notNull(), amountCents: integer("amount_cents").notNull(),
   description: text("description").notNull(), dueDate: text("due_date").notNull(),
   billingType: text("billing_type").$type<AsaasBillingMethod>().notNull(),
@@ -1834,3 +1835,16 @@ export const reminderLog = pgTable("billing_reminder_log", {
   phase:text("phase").notNull(), status:text("status").notNull(),
   createdAt:timestamp("created_at").notNull().defaultNow(),
 }, t=>[primaryKey({columns:[t.chargeId,t.phase]})]);
+
+export const billingProfile = pgTable("billing_profile", {
+  contactId: text("contact_id").primaryKey().references(() => contact.id, { onDelete: "cascade" }),
+  organizationId: text("organization_id").notNull().references(() => organization.id, { onDelete: "cascade" }),
+  details: jsonb("details").$type<AsaasEncryptedValue>(),
+  linkHash: text("link_hash"),
+  expiresAt: timestamp("expires_at"),
+});
+export const agentBillingOffer = pgTable("agent_billing_offer", {
+  leadId: text("lead_id").primaryKey().references(() => lead.id, {onDelete:"cascade"}),
+  organizationId: text("organization_id").notNull().references(()=>organization.id,{onDelete:"cascade"}),
+  terms: jsonb("terms").notNull().$type<import("@/server/asaas/types").OfferTerms>(),
+});

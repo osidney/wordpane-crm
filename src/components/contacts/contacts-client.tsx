@@ -29,7 +29,7 @@ import { ImportContactsDialog } from "./import-contacts-dialog";
 import { NewContactDialog } from "./new-contact-dialog";
 import { StartConversation } from "./start-conversation";
 
-export function ContactsClient() {
+export function ContactsClient({billing=false}:{billing?:boolean}) {
   const router = useRouter();
   const [contacts, setContacts] = useState<ContactDto[]>([]);
   const [query, setQuery] = useState("");
@@ -256,6 +256,7 @@ export function ContactsClient() {
 
       {editing && (
         <EditDialog
+          billing={billing}
           contact={editing}
           onClose={() => setEditing(null)}
           onSave={async (patchBody) => {
@@ -320,10 +321,12 @@ export function ContactsClient() {
 }
 
 function EditDialog({
+  billing,
   contact,
   onClose,
   onSave,
 }: {
+  billing:boolean;
   contact: ContactDto;
   onClose: () => void;
   onSave: (patch: { name: string; notes: string; aiPaused?: boolean }) => Promise<void>;
@@ -342,6 +345,7 @@ function EditDialog({
         onClick={(e) => e.stopPropagation()}
       >
         <h3 className="mb-4 font-semibold">Editar contato</h3>
+        {billing && <Link className="mb-4 block text-sm text-brand-text underline" href={`/contacts/${contact.id}/faturamento`}>Dados de faturamento</Link>}
         <div className="space-y-3">
           <div className="space-y-1.5">
             <label className="text-sm font-medium" htmlFor="edit-name">
