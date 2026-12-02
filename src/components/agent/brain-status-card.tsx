@@ -109,7 +109,7 @@ export function BrainStatusCard({
 }
 
 function switchView(s: BrainStatusDto): RowView {
-  const headline = s.enabled ? "Encendido" : "Desativado";
+  const headline = s.enabled ? "Ativado" : "Desativado";
   if (!s.dispatch.active) {
     return {
       tone: "off",
