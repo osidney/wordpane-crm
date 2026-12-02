@@ -8,12 +8,14 @@ import { getEnv } from "@/lib/env";
 import { decryptSecret, encryptSecret } from "@/lib/crypto";
 import {
   nativeZernioSettings,
+  isEmailPlatform,
   type InboxAccount,
   type ZernioMessage,
   type ZernioThread,
 } from "@/lib/zernio-inbox";
 import { MetaApiError } from "@/lib/meta/client";
 import { fetchZernioAccounts, zernioAccountName } from "./cuentas";
+import { listEmailThreads } from "./mail";
 import { zernioFetch } from "./index";
 
 export const extraInboxEnabled = () => process.env.ZERNIO_INBOX === "on";
@@ -41,19 +43,18 @@ export function listedAccounts(org: string) {
 const matchAccount = (org: string, ref: string) =>
   and(eq(table.organizationId, org), eq(table.accountId, ref));
 
-export async function accountToken(org: string, ref: string) {
+export async function accountAccess(org: string, ref: string) {
   const [row] = await getDb()
     .select()
     .from(table)
     .where(matchAccount(org, ref))
     .limit(1);
   return (
-    row &&
-    decryptSecret({
+    row && { platform: row.platform, name: row.displayName, token: decryptSecret({
       cipher: row.tokenCipher,
       iv: row.tokenIv,
       tag: row.tokenTag,
-    })
+    }) }
   );
 }
 
@@ -207,7 +208,8 @@ export async function saveAccount(
       "Configure este canal na aba correspondente.",
     );
   // Uma conta conectada ao Zernio pode permitir apenas publicações.
-  await listThreads(org, account.accountId, token);
+  if (isEmailPlatform(account.platform)) await listEmailThreads(account, token);
+  else await listThreads(org, account.accountId, token);
   const { cipher, iv, tag } = encryptSecret(token);
   const values = {
     platform: account.platform,
@@ -233,8 +235,19 @@ export async function saveAccount(
 export async function disconnectAccount(org: string, ref: string) {
   await getDb().delete(table).where(matchAccount(org, ref));
 }
-export function zernioError(error: unknown) {
+export function zernioError(error: unknown, email = false) {
   const status = error instanceof MetaApiError ? error.status : 502;
+  if (email && status === 409) {
+    const details = error instanceof MetaApiError ? error.details : null;
+    const code = details && typeof details === "object" ? JSON.stringify(details) : "";
+    return apiError(409,"mail_conflict",code.includes("account_reconnect_required")
+      ? "Reconecte a caixa de e-mail no Zernio e atualize esta conversa."
+      : "A operação de e-mail ainda não foi confirmada. Atualize o histórico antes de repetir.");
+  }
+  if (email && status === 400) return apiError(422,"mail_refused","A Zernio recusou a resposta. Confira o endereço do destinatário e a configuração de envio da caixa.");
+  if (status === 402) return apiError(402, "payment_required", "O Zernio exige uma forma de pagamento no workspace para enviar e-mails por esta conta.");
+  if (status === 412) return apiError(412, "mail_precondition", "Confira as condições de envio da caixa no Zernio antes de tentar novamente.");
+  if (status === 404) return apiError(404, "missing_message", "A mensagem foi movida ou excluída. Atualize a conversa.");
   if (status === 401 || status === 403)
     return apiError(
       422,

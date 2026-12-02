@@ -95,7 +95,11 @@ function InboxEmptyState({
   );
 }
 
+import type { InboxAccount, InboxEmail } from "@/lib/zernio-inbox";
+import { Mail } from "lucide-react";
+
 export function ConversationList({
+  emails, emailAccounts, emailSelected, emailBoxes, loadEmail, onEmail,
   conversations: conversationsProp,
   channels,
   selectedId,
@@ -104,6 +108,12 @@ export function ConversationList({
   onTogglePin,
   onOpenMessage,
 }: {
+  emails: InboxEmail[];
+  emailAccounts: InboxAccount[];
+  emailSelected?: string;
+  emailBoxes: Record<string,{next:string|null;error?:string}>;
+  loadEmail:(a:InboxAccount,cursor?:string)=>void;
+  onEmail:(t:InboxEmail)=>void;
   conversations: ConversationDto[] | null;
   /** Canales encendidos en esta instancia (ADR-001). */
   channels: readonly Channel[];
@@ -142,7 +152,7 @@ export function ConversationList({
     };
   }, [menuFiltros]);
   const [stage, setStage] = useState<string>("all");
-  const [inbox, setInbox] = useState<Channel | "all">("all");
+  const [inbox, setInbox] = useState<Channel | "all" | "email">("all");
   const inputRef = useRef<HTMLInputElement>(null);
   // 077 — El cintillo y el aviso abren «Esperando» con `?vista=esperando` o,
   // si la Bandeja ya está abierta, con un evento. Se quitan los filtros: lo
@@ -246,10 +256,19 @@ export function ConversationList({
     filter === "esperando"
       ? esperando
       : fijadosPrimero(filter === "unread" ? filtrado.filter((c) => c.unreadCount > 0) : filtrado);
+  const mailRows = (inbox==="all" || inbox==="email") && stage==="all" && !soloPorVencer && !soloAnuncios
+    ? emails.filter(t=>matchesQuery(query,{text:[t.name,t.subject ?? "",t.account.name],phone:null})) : [];
+  const shownMail = mailRows.filter(t=>filter==="all" || (filter==="unread" && t.unread));
+  const combined: (InboxEmail | ConversationDto)[] = [...visible,...shownMail];
+  if(shownMail.length) combined.sort((a,b)=>{
+    const pin=(x:InboxEmail|ConversationDto)=>"pinnedAt" in x && x.pinnedAt ? 1 : 0;
+    const time=(x:InboxEmail|ConversationDto)=>Date.parse(("account" in x ? x.time : x.lastMessageAt) ?? "") || 0;
+    return pin(b)-pin(a) || time(b)-time(a);
+  });
   visibleRef.current = visible.map((c) => c.id);
   const pestanas: { id: typeof filter; label: string; count: number }[] = [
-    { id: "all", label: "Todas", count: filtrado.length },
-    { id: "unread", label: "Não lidas", count: unreadCount },
+    { id: "all", label: "Todas", count: filtrado.length + mailRows.length },
+    { id: "unread", label: "Não lidas", count: unreadCount + mailRows.filter(t=>t.unread).length },
     { id: "esperando", label: "Aguardando", count: esperando.length },
   ];
   const nFiltros = (stage !== "all" ? 1 : 0) + (soloPorVencer ? 1 : 0) + (soloAnuncios ? 1 : 0);
@@ -260,7 +279,7 @@ export function ConversationList({
   }
   // Con un solo canal encendido no hay bandejas que distinguir: ni marca en
   // los renglones ni filtro. La pantalla queda exactamente como antes de 014.
-  const multiChannel = channels.length > 1;
+  const multiChannel = channels.length > 1 || emailAccounts.length > 0;
   const enMensajes = onOpenMessage !== undefined && buscaEnMensajes(query);
 
   // Etapas presentes en la bandeja, en el orden en que llegan del pipeline.
@@ -308,6 +327,7 @@ export function ConversationList({
           <span className="font-mono text-[12px] text-text-3">{conversations.length}</span>
           {multiChannel && (
             <div className="ml-auto flex items-center gap-1">
+              {emailAccounts.length>0 && <button title="Ver somente e-mails" aria-pressed={inbox==="email"} className="flex items-center gap-1 rounded-full border px-2 text-xs" onClick={()=>setInbox(inbox==="email"?"all":"email")}><Mail size={14}/> {emails.length}</button>}
               {channels.map((ch) => {
                 const on = inbox === ch;
                 return (
@@ -485,9 +505,9 @@ export function ConversationList({
         {enMensajes && <TituloSeccion>Conversas</TituloSeccion>}
         {loading ? (
           <p className="p-6 text-center text-xs text-text-3">Carregando…</p>
-        ) : conversations.length === 0 ? (
+        ) : conversations.length === 0 && !emailAccounts.length ? (
           <InboxEmptyState onSeeded={onSeeded} channels={channels} />
-        ) : visible.length === 0 ? (
+        ) : combined.length === 0 ? (
           <p className="p-6 text-center text-xs text-text-3">
             {/* 028: un canal en el que nadie ha escrito no es una búsqueda fallida. */}
             {inbox !== "all" &&
@@ -495,14 +515,24 @@ export function ConversationList({
             filter === "all" &&
             nFiltros === 0 &&
             !conversations.some((c) => c.channel === inbox)
-              ? `Ninguém enviou mensagens por ${CHANNEL_LABEL[inbox]} ainda.`
+              ? `Ninguém enviou mensagens por ${inbox==="email"?"e-mail":CHANNEL_LABEL[inbox]} ainda.`
               : filter === "esperando"
                 ? "Ninguém está aguardando atendimento humano."
                 : "Nenhum resultado para este filtro."}
           </p>
         ) : (
           <ul data-lista-chats>
-            {visible.map((c) => {
+            {combined.map((c) => {
+              if ("account" in c) return <li key={c.key} className="border-b border-border"><button
+                aria-current={emailSelected===c.key || undefined} onClick={()=>onEmail(c)}
+                className={cn("flex w-full items-start gap-3 px-4 py-[var(--row-py)] text-left hover:bg-row-hover",emailSelected===c.key && "bg-[var(--bg-active)]")}>
+                <Mail className="mt-1 shrink-0 text-brand-ink" size={20}/><span className="min-w-0 flex-1">
+                <span className="flex justify-between gap-2"><span className={cn("truncate text-sm",c.unread && "font-semibold")}>{c.name}</span>
+                {c.time && <time className="shrink-0 text-xs text-text-3">{formatTime(c.time)}</time>}</span>
+                <span className="block truncate text-xs text-text-3">E-mail · {c.account.name}</span>
+                <span className="block truncate text-sm">{c.subject}</span><span className="block truncate text-xs text-text-2">{c.preview}</span></span>
+              </button></li>;
+
               const unread = c.unreadCount > 0;
               const active = selectedId === c.id;
               const minutos = estaEsperando(c, ahora) ? minutosDeEspera(c.espera!.desde, ahora) : null;
@@ -640,6 +670,14 @@ export function ConversationList({
             })}
           </ul>
         )}
+        {(inbox==="all" || inbox==="email") && emailAccounts.map(a=>{
+          const box=emailBoxes[a.accountId];
+          if (!box) return <p key={a.accountId} className="px-4 py-2 text-xs">Sincronizando e-mails…</p>;
+          if (!box.error && !box.next) return null;
+          return <div key={a.accountId} className="px-4 py-2 text-xs">{box.error && <p role="alert">{box.error}</p>}
+            <button onClick={()=>loadEmail(a,box.error ? undefined : box.next ?? undefined)} className="text-brand-ink">
+            {box.error ? "Tentar novamente" : "Carregar e-mails anteriores"} · {a.name}</button></div>;
+        })}
         {enMensajes && (
           <ResultadosMensajes query={query} multiChannel={multiChannel} onOpen={onOpenMessage!} />
         )}

@@ -12,13 +12,13 @@ import {
   type ZernioThread,
 } from "@/lib/zernio-inbox";
 
-function usePage<T>(query: string, revision: number) {
+function usePage<T>(query: string, revision: number, poll = false) {
   const [state, setState] = useState<{
     key: string;
     page?: InboxPage<T>;
     error?: string;
   }>();
-  const key = query + ":" + revision;
+  const key = query;
   useEffect(() => {
     const controller = new AbortController();
     async function load() {
@@ -39,9 +39,12 @@ function usePage<T>(query: string, revision: number) {
           });
       }
     }
-    void load();
-    return () => controller.abort();
-  }, [query, key]);
+    let busy = false;
+    const refresh = async () => { if(busy) return; busy = true; try { await load(); } finally { busy = false; } };
+    void refresh();
+    const timer = poll ? setInterval(() => { if(document.visibilityState === "visible") void refresh(); }, 30000) : undefined;
+    return () => { clearInterval(timer); controller.abort(); };
+  }, [query, key, revision, poll]);
   return state?.key === key ? state : undefined;
 }
 
@@ -80,7 +83,7 @@ function Paging({
   );
 }
 
-function Thread({
+export function Thread({
   accountId,
   thread,
   refreshList,
@@ -101,7 +104,9 @@ function Thread({
     proof: thread.proof,
   });
   if (history.length) query.set("cursor", history[history.length - 1]!);
-  const data = usePage<ZernioMessage>(query.toString(), revision);
+  const data = usePage<ZernioMessage>(query.toString(), revision, Boolean(thread.subject));
+  const eligible = data?.page?.items.filter(m=>m.canReply);
+  const parent = eligible?.filter(m=>!m.outgoing).at(-1) ?? eligible?.at(-1);
 
   async function send() {
     if (!draft.trim() || sending) return;
@@ -119,11 +124,13 @@ function Thread({
           proof: thread.proof,
           text: draft.trim(),
           requestId,
+          parentId:parent?.id,
         }),
       });
       const body = await res.json();
       if (!res.ok)
         throw new Error(body.error?.message ?? "Falha ao enviar a mensagem.");
+      setNotice("Resposta aceita pelo provedor.");
       setDraft("");
       setKey("");
       setHistory([]);
@@ -140,13 +147,14 @@ function Thread({
     }
   }
   return (
-    <section className="flex min-w-0 flex-col gap-4 p-4" aria-label="Mensagens">
+    <section className="flex min-h-0 min-w-0 flex-1 flex-col gap-4 overflow-y-auto bg-background p-4" aria-label="Mensagens">
       <header className="flex flex-wrap items-center justify-between gap-2">
         <h2 className="flex items-center gap-2 font-bold"><ContactAvatar name={thread.name} seed={thread.id} src={thread.picture} />{thread.name}</h2>
         <Button size="sm" variant="ghost" onClick={() => refresh((n) => n + 1)}>
           Atualizar
         </Button>
       </header>
+      {thread.subject && <div><p className="font-semibold">{thread.subject}</p>{parent?.sender && <p className="text-xs text-text-3">Responder para {parent.replyAddress || parent.sender}</p>}</div>}
       {data?.error && <p role="alert">{data.error}</p>}
       {!data && <p>Carregando mensagens…</p>}
       <Paging
@@ -166,6 +174,7 @@ function Thread({
                 : "bg-muted")
             }
           >
+            {m.sender && <p className="text-xs opacity-75">{m.sender}</p>}
             <p className="whitespace-pre-wrap break-words">{m.text}</p>
             <time dateTime={m.time} className="text-xs opacity-75">
               {new Date(m.time).toLocaleString("pt-BR")}
@@ -194,9 +203,10 @@ function Thread({
             setKey("");
           }}
         />
-        <Button disabled={!draft.trim() || sending || !data?.page}>
+        <Button disabled={!draft.trim() || sending || !data?.page || (Boolean(thread.subject) && !parent)}>
           Enviar resposta
         </Button>
+        {thread.subject && data?.page && !parent && <p className="text-sm">Não há um destinatário individual identificado neste tópico.</p>}
         {notice && (
           <p role="alert" className="text-sm">
             {notice}

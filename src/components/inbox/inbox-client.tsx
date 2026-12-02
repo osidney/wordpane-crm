@@ -16,6 +16,9 @@ import { CHANNEL_LABEL, type Channel } from "@/lib/channels";
 import { canalReacciona, MOTIVO_VENTANA_CERRADA, type ReaccionDto } from "@/lib/reacciones";
 import { ChannelBadge } from "@/components/channel-badge";
 import { useEvents } from "@/components/use-events";
+import { Thread } from "./zernio-inbox";
+import { useEmailInbox } from "./use-email-inbox";
+import type { InboxAccount, InboxEmail } from "@/lib/zernio-inbox";
 import { ConversationList } from "./conversation-list";
 import { useFijar } from "./use-fijar";
 import { PinHeaderButton } from "./pin-toggle";
@@ -55,11 +58,15 @@ const isWideEnoughForPanel = () =>
 export function InboxClient({
   channels,
   canDelete = false,
+  emailAccounts,
 }: {
   channels: readonly Channel[];
+  emailAccounts: InboxAccount[];
   /** 026 — Eliminar es irreversible: solo quien administra ve la opción. */
   canDelete?: boolean;
 }) {
+  const mail = useEmailInbox(emailAccounts);
+  const [email,setEmail] = useState<InboxEmail | null>(null);
   const multiChannel = channels.length > 1;
   const [conversations, setConversations] = useState<ConversationDto[] | null>(
     null
@@ -159,6 +166,7 @@ export function InboxClient({
 
   const select = useCallback(
     (id: string) => {
+      setEmail(null);
       setSelectedId(id);
       setMessages([]);
       setNotas([]);
@@ -507,7 +515,7 @@ export function InboxClient({
       <section
         className={cn(
           "w-full shrink-0 overflow-hidden md:w-[300px] md:border-r lg:w-[340px] lg:overflow-visible lg:border-r-0",
-          selected && "max-md:hidden"
+          (selected || email) && "max-md:hidden"
         )}
       >
         {fijar.error && (
@@ -517,6 +525,9 @@ export function InboxClient({
         )}
         <ConversationList
           conversations={conversations}
+          emails={mail.rows} emailAccounts={emailAccounts} emailSelected={email?.key}
+          emailBoxes={mail.boxes} loadEmail={mail.load}
+          onEmail={t=>{setSelectedId(null);setEmail(t)}}
           channels={channels}
           selectedId={selectedId}
           onSelect={elegirConversacion}
@@ -529,10 +540,13 @@ export function InboxClient({
       <section
         className={cn(
           "flex min-w-0 flex-1 flex-col lg:gap-[var(--hueco)]",
-          !selected && "max-md:hidden"
+          !selected && !email && "max-md:hidden"
         )}
       >
-        {selected ? (
+        {email ? <>
+          <button className="self-start px-4 pt-3 text-sm md:hidden" onClick={()=>setEmail(null)}>← Voltar para as conversas</button>
+          <Thread key={email.key} accountId={email.account.accountId} thread={email} refreshList={mail.refresh} />
+        </> : selected ? (
           <>
             <header className="flex items-center justify-between gap-1 border-b bg-background px-2 py-2.5 md:px-4 lg:tarjeta lg:border-b-0 lg:px-5 lg:py-3">
               {/* Volver a la lista: en móvil el hilo ocupa toda la pantalla. */}

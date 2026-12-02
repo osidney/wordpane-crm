@@ -1,7 +1,10 @@
+import { emailHistory, listEmailThreads, replyToEmail } from "@/server/zernio/mail";
+import { isEmailPlatform } from "@/lib/zernio-inbox";
+import { signThread } from "@/server/zernio/inbox-extra";
 import { z } from "zod";
 import { apiError, parseBody, withAuth } from "@/lib/api";
 import {
-  accountToken,
+  accountAccess,
   extraInboxEnabled,
   listMessages,
   listThreads,
@@ -25,6 +28,7 @@ const send = z.object({
   proof: z.string().length(64),
   text: z.string().trim().min(1).max(10000),
   requestId: z.uuid(),
+  parentId: ref.optional(),
 });
 const forbidden = () =>
   apiError(
@@ -42,21 +46,28 @@ export const GET = withAuth(async (session, request: Request) => {
     return apiError(422, "invalid_query", "Selecione uma conta válida.");
   const { accountId, conversationId, proof, cursor } = parsed.data;
   const org = session.organizationId;
-  const token = await accountToken(org, accountId);
+  const access = await accountAccess(org, accountId);
   if (
-    !token ||
+    !access ||
     (conversationId &&
       !verifyThread(org, accountId, conversationId, proof ?? ""))
   )
     return forbidden();
   try {
+    const { token } = access;
+    if (isEmailPlatform(access.platform)) {
+      const account = {accountId, name: access.name, platform: access.platform};
+      if (conversationId) return Response.json(await emailHistory(account,conversationId,token));
+      const page = await listEmailThreads(account,token,cursor);
+      return Response.json({...page,items:page.items.map(t=>({...t,proof:signThread(org,accountId,t.id)}))});
+    }
     return Response.json(
       conversationId
         ? await listMessages(accountId, conversationId, token, cursor)
         : await listThreads(org, accountId, token, cursor),
     );
   } catch (error) {
-    return zernioError(error);
+    return zernioError(error, isEmailPlatform(access.platform));
   }
 });
 
@@ -67,14 +78,18 @@ export const POST = withAuth(async (session, request: Request) => {
   const parsed = await parseBody(request, send);
   if (!parsed.ok) return parsed.response;
   const { accountId, conversationId, proof, text, requestId } = parsed.data;
-  const token = await accountToken(session.organizationId, accountId);
+  const access = await accountAccess(session.organizationId, accountId);
   if (
-    !token ||
+    !access ||
     !verifyThread(session.organizationId, accountId, conversationId, proof)
   )
     return forbidden();
   try {
-    await sendZernioMessage({
+    const { token } = access;
+    if (isEmailPlatform(access.platform)) {
+      if (!parsed.data.parentId) return apiError(422,"missing_parent","Selecione um e-mail recebido para responder.");
+      await replyToEmail({accountId, name:access.name, platform:access.platform},conversationId,token,text,requestId,parsed.data.parentId);
+    } else await sendZernioMessage({
       token,
       accountId,
       conversationId,
@@ -83,6 +98,6 @@ export const POST = withAuth(async (session, request: Request) => {
     });
     return Response.json({ ok: true });
   } catch (error) {
-    return zernioError(error);
+    return zernioError(error, isEmailPlatform(access.platform));
   }
 });

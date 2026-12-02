@@ -8,12 +8,18 @@ export type ZernioThread = {
   proof: string;
   name: string;
   preview: string;
+  subject?: string;
+  time?: string;
+  unread?: boolean;
   picture?: string | null;
 };
 export type ZernioMessage = {
   id: string;
   text: string;
   outgoing: boolean;
+  sender?: string;
+  replyAddress?: string;
+  canReply?: boolean;
   time: string;
 };
 export type InboxPage<T> = { items: T[]; next: string | null };
@@ -24,3 +30,8 @@ export const nativeZernioSettings: Record<string, string | undefined> = {
   messenger: "/settings/messenger",
   tiktok: "/settings/tiktok",
 };
+
+export function isEmailPlatform(platform: string) {
+  return ["imap", "google", "microsoft", "gmail", "outlook"].includes(platform.toLowerCase());
+}
+export type InboxEmail = ZernioThread & { account: InboxAccount; key: string };
