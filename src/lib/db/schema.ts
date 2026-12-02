@@ -1678,7 +1678,9 @@ export const messageReaction = pgTable(
 );
 
 export const uazapiCredentials = pgTable("uazapi_credentials", {
-  organizationId: text("organization_id").primaryKey().references(() => organization.id, { onDelete: "cascade" }),
+  organizationId: text("organization_id").notNull().references(() => organization.id, { onDelete: "cascade" }),
+  accountKey: text("account_key").notNull().default("principal"),
+  active: boolean("active").notNull().default(true),
   baseUrl: text("base_url").notNull(),
   instanceId: text("instance_id").notNull(),
   instanceName: text("instance_name").notNull(),
@@ -1686,7 +1688,7 @@ export const uazapiCredentials = pgTable("uazapi_credentials", {
   tokenIv: text("token_iv").notNull(),
   tokenTag: text("token_tag").notNull(),
   connected: boolean("connected").notNull().default(false),
-}, (table) => [uniqueIndex("uazapi_instance_idx").on(table.baseUrl, table.instanceId)]);
+}, (table) => [primaryKey({ columns: [table.organizationId, table.accountKey] }), uniqueIndex("uazapi_instance_idx").on(table.baseUrl, table.instanceId).where(sql`${table.active}`), uniqueIndex("uazapi_org_instance_idx").on(table.organizationId, table.baseUrl, table.instanceId)]);
 
 // Contas habilitadas explicitamente para a caixa de mensagens unificada do Zernio.
 export const zernioInboxAccount = pgTable("zernio_inbox_account", {

@@ -5,6 +5,7 @@ import type { Channel } from "@/lib/channels";
 import type { EsperaDto } from "@/lib/esperando";
 
 export type ConversationDto = {
+  accountName?: string;
   id: string;
   /** 014: canal de la conversacion, para el distintivo de la bandeja. */
   channel: Channel;
@@ -156,6 +157,7 @@ export type FichaValue = string | number | boolean;
 export type FichaDto = Record<string, FichaValue>;
 
 export type ContactDto = {
+  accountName?: string;
   id: string;
   name: string;
   /** null en contactos que llegaron solo con BSUID (003). */

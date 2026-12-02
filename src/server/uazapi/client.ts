@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-export type UazapiAccess = { baseUrl: string; token: string };
+export type UazapiAccess = { baseUrl: string; token: string; accountKey?: string };
 export class UazapiError extends Error {
   constructor(
     public readonly status: number,

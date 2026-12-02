@@ -1,4 +1,4 @@
-import { uazCredentials } from "@/server/uazapi/settings";
+import { listUazAccounts } from "@/server/uazapi/settings";
 import { z } from "zod";
 import { apiError, parseBody, withAuth } from "@/lib/api";
 import { canConfigure } from "@/lib/auth/roles";
@@ -52,7 +52,7 @@ const inputSchema = z.object({
 });
 
 export const POST = withAuth(async (session, req: Request) => {
-  if (await uazCredentials(session.organizationId)) return apiError(409,"provider_active","Desconecte a Uazapi antes de ativar a Meta.");
+  if ((await listUazAccounts(session.organizationId)).length) return apiError(409,"provider_active","Desconecte a Uazapi antes de ativar a Meta.");
   if (!embeddedConfig().ready) return new Response(null, { status: 404 });
   if (!canConfigure(session.role)) {
     return apiError(403, "forbidden", "Só quem administra a conta pode conectar o WhatsApp.");

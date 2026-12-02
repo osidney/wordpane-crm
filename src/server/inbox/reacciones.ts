@@ -1,3 +1,4 @@
+import { uazKey, PRIMARY_UAZ } from "@/lib/uaz-account";
 import { rawUazId,uazRequest,UazapiError } from "@/server/uazapi/client";
 import { uazCredentials } from "@/server/uazapi/settings";
 import { and, eq, inArray } from "drizzle-orm";
@@ -307,7 +308,8 @@ export async function reaccionar(input: {
   if (!esReaccionable(message)) {
     throw new ReaccionError("reaction_unavailable", "A este mensaje no se le puede reaccionar");
   }
-  const uaz = conversation.channel === "whatsapp" ? await uazCredentials(input.organizationId) : null;
+  const uaz = conversation.channel === "whatsapp" ? await uazCredentials(input.organizationId, uazKey(contact.waIdentity)) : null;
+  if (!uaz && uazKey(contact.waIdentity) !== PRIMARY_UAZ) throw new ReaccionError("reaction_unavailable","Reconecte a conta desta conversa.");
   if (!uaz && !replyWindow(conversation.channel, conversation.lastInboundAt).standardOpen) {
     throw new ReaccionError("window_closed", MOTIVO_VENTANA_CERRADA);
   }

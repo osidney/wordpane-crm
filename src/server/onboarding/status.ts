@@ -1,4 +1,4 @@
-import { uazCredentials } from "@/server/uazapi/settings";
+import { listUazAccounts } from "@/server/uazapi/settings";
 import { getDb, schema } from "@/lib/db";
 import { scoped } from "@/lib/db/tenant";
 import { estadoIaDe, mensajeDeEstado } from "@/lib/ai/provider";
@@ -75,7 +75,8 @@ export async function onboardingStatus(
     .from(schema.metaCredentials)
     .where(scoped(schema.metaCredentials.organizationId, organizationId))
     .limit(1);
-  const uaz = await uazCredentials(organizationId);
+  const accounts = await listUazAccounts(organizationId);
+  const uaz = accounts.find(a => a.connected) ?? accounts[0];
   const channel = uaz ? {status:uaz.connected?"connected":"reconnect_required"} : metaChannel;
   const ia = await estadoIaDe(organizationId);
 

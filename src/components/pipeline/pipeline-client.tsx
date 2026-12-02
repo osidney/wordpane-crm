@@ -33,7 +33,7 @@ export type BoardLead = {
   stageId: string;
   position: number;
   lastActivityAt: string | null;
-  contact: { channel: import("@/lib/channels").Channel; id: string; name: string; phone: string | null };
+  contact: { accountName?: string; channel: import("@/lib/channels").Channel; id: string; name: string; phone: string | null };
   conversationId: string | null;
   amountCents: number | null;
   currency: string | null;
@@ -438,7 +438,7 @@ function LeadCard({
             <p className="truncate text-sm font-semibold">{lead.contact.name}</p>
             {lead.priority && <PriorityBadge value={lead.priority} />}
           </div>
-            {lead.conversationId && <span className="flex items-center gap-1.5 text-xs text-text-2"><ChannelBadge channel={lead.contact.channel} />{CHANNEL_LABEL[lead.contact.channel]}</span>}
+            {lead.conversationId && <span className="flex items-center gap-1.5 text-xs text-text-2"><ChannelBadge channel={lead.contact.channel} />{CHANNEL_LABEL[lead.contact.channel]}{lead.contact.accountName && " · " + lead.contact.accountName}</span>}
           <p className="text-[11px] text-muted-foreground">
             {lead.lastActivityAt
               ? `Última atividade: ${formatTime(lead.lastActivityAt)}`

@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 
 type Configuration = {
+  accounts: {key:string; name:string; connected:boolean}[];
   configured: boolean;
   connected: boolean;
   canManage: boolean;
@@ -22,18 +23,18 @@ export function UazapiSettings() {
     if (!r.ok) throw new Error("Não foi possível consultar a configuração.");
     const data: Configuration = await r.json();
     setCfg(data);
-    if (data.baseUrl) setServer(data.baseUrl);
+
   }
   useEffect(() => {
     void load().catch((e) => setNotice(e.message));
   }, []);
-  async function change(method: string, body?: object) {
+  async function change(method: string, body?: object, key?: string) {
     if (busy) return;
     setBusy(true);
     setNotice("");
     setQr("");
     try {
-      const r = await fetch("/api/settings/uazapi", {
+      const r = await fetch("/api/settings/uazapi" + (key ? "?account="+encodeURIComponent(key) : ""), {
         method,
         headers: { "Content-Type": "application/json" },
         body: body ? JSON.stringify(body) : undefined,
@@ -43,6 +44,7 @@ export function UazapiSettings() {
         throw new Error(data.error?.message ?? "Falha na configuração.");
       if (data.qr) setQr(data.qr);
       setToken("");
+      if(method === "PUT") setServer("");
       await load();
       setNotice(
         method === "DELETE"
@@ -61,10 +63,16 @@ export function UazapiSettings() {
     <section className="mb-6 rounded-xl border border-border bg-card p-5">
       <h2 className="text-lg font-semibold">WhatsApp via Uazapi</h2>
       <p className="mt-1 text-sm text-muted-foreground">
-        {cfg?.configured
-          ? `${cfg.name ?? "Instância"} · ${cfg.connected ? "Conectada" : "Aguardando conexão"}`
-          : "Conecte uma instância Uazapi para enviar mensagens, botões e carrosséis."}
+        Cada conta tem seus próprios contatos, conversas e ofertas.
       </p>
+      <ul className="mt-3 space-y-2">{cfg?.accounts.map(account => <li key={account.key} className="rounded-lg border p-3">
+        <div className="text-sm font-semibold">{account.name}</div><span className="text-xs text-text-3">{account.connected ? "Conectada" : "Aguardando conexão"}</span>
+        {cfg.canManage && <div className="mt-2 flex flex-wrap gap-2">
+          {!account.connected && <Button type="button" variant="outline" disabled={busy} onClick={() => void change("POST",{action:"pair",key:account.key})}>Gerar QR Code</Button>}
+          <Button type="button" variant="outline" disabled={busy} onClick={() => void change("POST",{action:"refresh",key:account.key})}>Verificar conexão</Button>
+          <Button type="button" variant="outline" disabled={busy} onClick={() => void change("DELETE",undefined,account.key)}>Desconectar do CRM</Button>
+        </div>}
+      </li>)}</ul>
       {cfg?.canManage && (
         <form
           className="mt-4 grid max-w-lg gap-3"
@@ -97,38 +105,8 @@ export function UazapiSettings() {
           </label>
           <div className="flex flex-wrap gap-2">
             <Button type="submit" disabled={busy}>
-              {cfg.configured ? "Atualizar credenciais" : "Conectar instância"}
+              Adicionar ou atualizar conta
             </Button>
-            {cfg.configured && (
-              <>
-                {!cfg.connected && (
-                  <Button
-                    type="button"
-                    variant="outline"
-                    disabled={busy}
-                    onClick={() => void change("POST", { action: "pair" })}
-                  >
-                    Gerar QR Code
-                  </Button>
-                )}
-                <Button
-                  type="button"
-                  variant="outline"
-                  disabled={busy}
-                  onClick={() => void change("POST", { action: "refresh" })}
-                >
-                  Verificar conexão
-                </Button>
-                <Button
-                  type="button"
-                  variant="outline"
-                  disabled={busy}
-                  onClick={() => void change("DELETE")}
-                >
-                  Desconectar do CRM
-                </Button>
-              </>
-            )}
           </div>
         </form>
       )}

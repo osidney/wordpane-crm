@@ -1,4 +1,4 @@
-import { uazCredentials } from "@/server/uazapi/settings";
+import { listUazAccounts } from "@/server/uazapi/settings";
 import { eq, max } from "drizzle-orm";
 import { CHANNEL_ORDER, type Channel } from "@/lib/channels";
 import { getDb, schema } from "@/lib/db";
@@ -110,15 +110,16 @@ function saludDe(conn: ZernioConnection, lectura: Lectura): ChannelStatus["healt
 
 export async function channelsStatus(organizationId: string): Promise<ChannelStatus[]> {
   const encendidos = enabledChannels();
-  const [ultimos, wa, ig, fb, zernio, uaz] = await Promise.all([
+  const [ultimos, wa, ig, fb, zernio, accounts] = await Promise.all([
     lastInboundByChannel(organizationId),
     getCredentialsByOrg(organizationId),
     encendidos.has("instagram") ? getInstagramCredentialsByOrg(organizationId) : null,
     encendidos.has("messenger") ? getMessengerCredentialsByOrg(organizationId) : null,
     zernioConnectionsOfOrg(organizationId),
-    uazCredentials(organizationId),
+    listUazAccounts(organizationId),
   ]);
 
+  const uaz = accounts.find(a => a.connected) ?? accounts[0];
   // Una lectura por llave, no por canal: lo normal es que los tres compartan una.
   const llaves = [...new Set(zernio.map((c) => c.token))];
   const lecturas = new Map<string, Lectura>(

@@ -1,3 +1,4 @@
+import { PRIMARY_UAZ, uazKey } from "@/lib/uaz-account";
 import { and, eq } from "drizzle-orm";
 import {
   countVariables,
@@ -477,6 +478,7 @@ export async function sendTemplate(input: {
     );
   }
 
+  if (uazKey(row.contact.waIdentity) !== PRIMARY_UAZ) throw new TemplateError("invalid", "Use um modelo Uazapi para esta conversa.");
   const creds = await getCredentialsByOrg(input.organizationId);
   if (!creds) throw new TemplateError("not_connected", "Sin número conectado");
   if (creds.status === "reconnect_required") {

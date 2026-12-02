@@ -1,4 +1,5 @@
-import { uazCredentials } from "@/server/uazapi/settings";
+import { uazKey } from "@/lib/uaz-account";
+import { uazDirectory } from "@/server/uazapi/settings";
 import { and, desc, eq, gt, sql } from "drizzle-orm";
 import { getDb, schema } from "@/lib/db";
 import { scoped } from "@/lib/db/tenant";
@@ -96,7 +97,7 @@ export async function listConversations(
     )
     .orderBy(desc(sql`coalesce(${schema.conversation.lastMessageAt}, ${schema.conversation.createdAt})`));
 
-  const uaz = await uazCredentials(organizationId);
+  const accounts = await uazDirectory(organizationId);
   return rows.map((r) =>
     serializeConversation(
       r.conversation,
@@ -105,7 +106,8 @@ export async function listConversations(
       r.stageName,
       aAnuncioDeLista(r.anuncio),
       esperaConVentana(r.conversation, aFecha(r.esperaDesde), { ahora }),
-      Boolean(uaz)
+      Boolean(accounts.get(uazKey(r.contact.waIdentity))?.active),
+      accounts.get(uazKey(r.contact.waIdentity))?.name
     )
   );
 }
@@ -175,7 +177,8 @@ export function serializeConversation(
    * con el evento que publica.
    */
   espera: EsperaDto | null = null,
-  uazConfigured = false
+  uazConfigured = false,
+  accountName?: string
 ): ConversationDto {
   const uaz = c.channel === "whatsapp" && uazConfigured;
   const caps = capabilitiesFor(c.channel);
@@ -187,6 +190,7 @@ export function serializeConversation(
   return {
     id: c.id,
     channel: c.channel,
+    accountName: c.channel === "whatsapp" ? accountName : undefined,
     contact: { id: contact.id, name: contact.name, phone: contact.phone },
     stageName,
     aiEnabled: c.aiEnabled,

@@ -1,3 +1,5 @@
+import { uazKey, uazIdentity } from "@/lib/uaz-account";
+import { uazDirectory, uazCredentials } from "@/server/uazapi/settings";
 import { conSesion } from "@/server/http/compartido";
 import { desc, eq, inArray, or, sql } from "drizzle-orm";
 import { z } from "zod";
@@ -88,19 +90,22 @@ export const GET = conSesion(async (session, req: Request) => {
     .orderBy(desc(schema.contact.updatedAt))
     .limit(200);
 
+  const accounts = await uazDirectory(session.organizationId);
   const contacts = rows
     .filter((c) => includeArchived || !c.archivedAt)
-    .map((c) =>
-      serializeContact(
+    .map((c) => ({
+      accountName: c.channel === "whatsapp" ? accounts.get(uazKey(c.waIdentity))?.name : undefined,
+      ...serializeContact(
         c,
         stageByContact.get(c.id) ?? null,
         priorityByContact.get(c.id) ?? null
       )
-    );
+    }));
   return Response.json({ contacts });
 });
 
 const createSchema = z.object({
+  accountKey: z.string().max(80).optional(),
   name: z.string().trim().min(1).max(120),
   /**
    * EXIGE código de país. Un número local crearía un contacto que jamás casaría
@@ -126,6 +131,8 @@ export const POST = conSesion(async (session, req: Request) => {
   const db = getDb();
   // 003: la identidad WhatsApp se deriva del teléfono normalizado.
   const phone = normalizeMx(body.data.phone);
+  const selected = body.data.accountKey;
+  if (selected && !(await uazCredentials(session.organizationId, selected))) return apiError(422, "account", "Selecione uma conta Uazapi ativa.");
   const inserted = await db
     .insert(schema.contact)
     .values({
@@ -133,7 +140,7 @@ export const POST = conSesion(async (session, req: Request) => {
       organizationId: session.organizationId,
       name: body.data.name,
       phone,
-      waIdentity: phone,
+      waIdentity: selected ? uazIdentity(selected, phone) : phone,
       notes: body.data.notes ?? null,
       source: body.data.source ?? null,
     })

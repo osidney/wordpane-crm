@@ -231,13 +231,13 @@ export async function ensureAssetAvailable(
   // 074: Instagram, Messenger y TikTok traen una URL firmada en vez de un id
   // de Graph. location/contacts no tienen ninguna de las dos: no hay binario.
   const sourceUrl = sourceUrlOf(asset.payload);
-  const payload = asset.payload as {uazapiMediaId?: unknown} | null;
+  const payload = asset.payload as {uazapiMediaId?: unknown; uazAccount?: string} | null;
   const uazId = typeof payload?.uazapiMediaId === "string" ? payload.uazapiMediaId : null;
   if (!asset.waMediaId && !sourceUrl && !uazId) return null;
 
   let descargar: () => Promise<{ data: Buffer; mimeType: string | null; fileSize: number }>;
   if (uazId) {
-    const access = await uazCredentials(organizationId);
+    const access = await uazCredentials(organizationId, payload?.uazAccount);
     if (!access) return null;
     const limits = MEDIA_LIMITS[asset.kind as keyof typeof MEDIA_LIMITS] ?? MEDIA_LIMITS.document;
     // Bound base64 memory usage on small deployments.

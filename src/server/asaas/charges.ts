@@ -1,3 +1,4 @@
+import { uazKey, PRIMARY_UAZ } from "@/lib/uaz-account";
 import { createHash, createHmac, randomUUID } from "node:crypto";
 import { and, desc, eq, isNull, sql } from "drizzle-orm";
 import { z } from "zod";
@@ -39,6 +40,7 @@ export async function target(org: string, leadId: string) {
   const { lead, conversation, contact } = schema;
   const [row] = await getDb()
     .select({
+      identity: contact.waIdentity,
       name: contact.name,
       phone: contact.phone,
       currency: lead.currency,
@@ -80,12 +82,12 @@ export async function target(org: string, leadId: string) {
     ? await getDb()
         .select({ connected: schema.uazapiCredentials.connected })
         .from(schema.uazapiCredentials)
-        .where(scoped(schema.uazapiCredentials.organizationId, org))
+        .where(scoped(schema.uazapiCredentials.organizationId, org, eq(schema.uazapiCredentials.accountKey, uazKey(row.identity)), eq(schema.uazapiCredentials.active,true)))
         .limit(1)
     : [];
   const phone = row.phone?.replace(/[()+.\s-]/g, "") ?? "";
   const hasPhone = /^[1-9]\d{7,14}$/.test(phone);
-  const [meta] = uaz
+  const [meta] = uaz || uazKey(row.identity) !== PRIMARY_UAZ
     ? []
     : await getDb()
         .select({ status: schema.metaCredentials.status })

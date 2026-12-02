@@ -1,3 +1,4 @@
+import { uazKey } from "@/lib/uaz-account";
 import { uazCredentials } from "@/server/uazapi/settings";
 import { and, eq } from "drizzle-orm";
 import { getDb, schema } from "@/lib/db";
@@ -125,7 +126,7 @@ export async function GET(req: Request) {
     ? await siguientesDelLead(organizationId, leadRows[0].lead.stageId)
     : [];
 
-  const uaz = conversation.channel === "whatsapp" && !conversation.isTest && Boolean(await uazCredentials(organizationId));
+  const uaz = conversation.channel === "whatsapp" && !conversation.isTest && Boolean(await uazCredentials(organizationId, uazKey(contact.waIdentity)));
   return Response.json({
     contact: {
       id: contact.id,

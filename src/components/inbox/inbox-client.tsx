@@ -553,6 +553,7 @@ export function InboxClient({
                   <p className="flex min-w-0 items-center gap-1.5 text-[15px] font-bold leading-tight tracking-tight lg:text-[18px] lg:font-semibold">
                     {multiChannel && <ChannelBadge channel={selected.channel} />}
                     <span className="truncate">{selected.contact.name}</span>
+                    {selected.accountName && <span className="truncate text-xs font-normal text-text-3">{selected.accountName}</span>}
                   </p>
                   <p
                     className={cn(

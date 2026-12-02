@@ -1,3 +1,4 @@
+import { uazKey, uazAddress } from "@/lib/uaz-account";
 import { unstable_cache } from "next/cache";
 import { desc, eq, isNull, or } from "drizzle-orm";
 import { z } from "zod";
@@ -55,8 +56,8 @@ export const contactPhoto = unstable_cache(async (org: string, id: string) => {
   if (row.channel === "instagram" && row.identity.startsWith("ig:")) {
     picture = await instagramPhoto(org, row.identity.slice(3));
   } else if (row.channel === "whatsapp") {
-    const number = row.phone || row.identity.match(/^uazlid:(\d+@lid)$/)?.[1];
-    const access = number && await uazCredentials(org);
+    const number = row.phone || uazAddress(row.identity).match(/^(\d+@lid)$/)?.[1];
+    const access = number && await uazCredentials(org, uazKey(row.identity));
     if (!access || !number) return null;
     const data = await uazRequest(access, "/chat/avatar", { number, preview: true });
     picture = z.object({ url: z.string() }).parse(data).url;

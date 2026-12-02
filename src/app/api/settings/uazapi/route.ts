@@ -4,6 +4,7 @@ import { apiError, parseBody, withAuth } from "@/lib/api";
 import { UazapiError } from "@/server/uazapi/client";
 import {
   configureUaz,
+  listUazAccounts,
   removeUaz,
   uazCredentials,
   uazEnabled,
@@ -40,12 +41,15 @@ async function result(action: () => Promise<unknown>) {
 export const GET = withAuth(async (session) => {
   if (!uazEnabled()) return unavailable();
   return result(async () => {
-    const access = await uazCredentials(session.organizationId);
+    const accounts = await listUazAccounts(session.organizationId);
+    const summary = accounts.find(a => a.connected) ?? accounts[0];
+    const access = session.role === "owner" && summary ? await uazCredentials(session.organizationId, summary.key) : null;
     return {
-      configured: !!access,
-      connected: access?.connected ?? false,
+      accounts,
+      configured: !!summary,
+      connected: summary?.connected ?? false,
       canManage: session.role === "owner",
-      name: access?.name ?? null,
+      name: summary?.name ?? null,
       ...(session.role === "owner" ? { baseUrl: access?.baseUrl ?? null } : {}),
     };
   });
@@ -72,11 +76,11 @@ export const POST = withAuth(async (session, req: Request) => {
     return apiError(403, "invalid_origin", "Origem não autorizada.");
   const data = await parseBody(
     req,
-    z.object({ action: z.enum(["pair", "refresh"]) }),
+    z.object({ action: z.enum(["pair", "refresh"]), key: z.string().max(80).optional() }),
   );
   if (!data.ok) return data.response;
   return result(() =>
-    verifyUaz(session.organizationId, data.data.action === "pair"),
+    verifyUaz(session.organizationId, data.data.action === "pair", data.data.key),
   );
 });
 export const DELETE = withAuth(async (session, req: Request) => {
@@ -85,7 +89,7 @@ export const DELETE = withAuth(async (session, req: Request) => {
   if (!mismoOrigen(req))
     return apiError(403, "invalid_origin", "Origem não autorizada.");
   return result(async () => {
-    await removeUaz(session.organizationId);
+    await removeUaz(session.organizationId, new URL(req.url).searchParams.get("account") ?? undefined);
     return { ok: true };
   });
 });

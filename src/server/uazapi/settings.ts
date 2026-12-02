@@ -1,3 +1,5 @@
+import { randomUUID } from "node:crypto";
+import { PRIMARY_UAZ } from "@/lib/uaz-account";
 import { eq } from "drizzle-orm";
 import { z } from "zod";
 import { decryptSecret, encryptSecret } from "@/lib/crypto";
@@ -16,15 +18,29 @@ export function uazEnabled() {
   return process.env.UAZAPI_ENABLED === "true";
 }
 const table = schema.uazapiCredentials;
-export async function uazCredentials(org: string) {
+export async function listUazAccounts(org: string) {
+  if (!uazEnabled()) return [];
+  return getDb().select({ key: table.accountKey, name: table.instanceName, connected: table.connected })
+    .from(table).where(scoped(table.organizationId, org, eq(table.active, true))).orderBy(table.instanceName);
+}
+
+export async function uazDirectory(org: string) {
+  if (!uazEnabled()) return new Map<string, {name:string; active:boolean}>();
+  const rows = await getDb().select({ key:table.accountKey, name:table.instanceName, active:table.active })
+    .from(table).where(scoped(table.organizationId, org));
+  return new Map(rows.map(a => [a.key, a]));
+}
+
+export async function uazCredentials(org: string, key = PRIMARY_UAZ) {
   if (!uazEnabled()) return null;
   const [row] = await getDb()
     .select()
     .from(table)
-    .where(scoped(table.organizationId, org))
+    .where(scoped(table.organizationId, org, eq(table.accountKey, key), eq(table.active, true)))
     .limit(1);
   if (!row) return null;
   return {
+    accountKey: row.accountKey,
     baseUrl: row.baseUrl,
     instanceId: row.instanceId,
     name: row.instanceName,
@@ -38,11 +54,13 @@ export async function uazCredentials(org: string) {
 }
 
 const hookList = z.array(z.object({ id: z.string(), url: z.string() }));
-async function setHook(access: UazapiAccess, org: string, remove = false) {
-  const url = new URL(
+async function setHook(access: UazapiAccess, org: string, key: string, remove = false) {
+  const address = new URL(
     "/api/webhooks/uazapi/" + encodeURIComponent(org),
     getEnv().APP_BASE_URL,
-  ).href;
+  );
+  if (key !== PRIMARY_UAZ) address.searchParams.set("account", key);
+  const url = address.href;
   const existing = hookList.safeParse(await uazRequest(access, "/webhook"));
   if (!existing.success)
     throw new UazapiError(502, "A Uazapi não retornou a lista de webhooks.");
@@ -74,7 +92,7 @@ export async function configureUaz(
   const live = await uazInstance(access);
   const enc = encryptSecret(token);
   // Keep an instance bound to one tenant and only rotate keys on that instance.
-  await getDb().transaction(async (tx) => {
+  const key = await getDb().transaction(async (tx) => {
     await tx
       .select({ id: schema.organization.id })
       .from(schema.organization)
@@ -90,19 +108,9 @@ export async function configureUaz(
         409,
         "Desconecte a conta da Meta antes de ativar a Uazapi.",
       );
-    const [previous] = await tx
-      .select()
-      .from(table)
-      .where(scoped(table.organizationId, org))
-      .limit(1);
-    if (
-      previous &&
-      (previous.baseUrl !== access.baseUrl || previous.instanceId !== live.id)
-    )
-      throw new UazapiError(
-        409,
-        "Desconecte a instância atual antes de trocar de servidor ou de instância.",
-      );
+    const accounts = await tx.select().from(table).where(scoped(table.organizationId, org));
+    const previous = accounts.find(a => a.baseUrl === access.baseUrl && a.instanceId === live.id);
+    const accountKey = previous?.accountKey ?? (accounts.length ? randomUUID() : PRIMARY_UAZ);
     const values = {
       baseUrl: access.baseUrl,
       instanceId: live.id,
@@ -110,41 +118,44 @@ export async function configureUaz(
       tokenCipher: enc.cipher,
       tokenIv: enc.iv,
       tokenTag: enc.tag,
+      active: true,
       connected: false,
     };
     await tx
       .insert(table)
-      .values({ organizationId: org, ...values })
-      .onConflictDoUpdate({ target: table.organizationId, set: values });
+      .values({ organizationId: org, accountKey, ...values })
+      .onConflictDoUpdate({ target: [table.organizationId, table.accountKey], set: values });
+    return accountKey;
   });
-  await setHook(access, org);
-  await updateUazConnection(org, live.connected);
+  await setHook(access, org, key);
+  await updateUazConnection(org, live.connected, key);
   return { name: live.name, connected: live.connected };
 }
 
-export async function updateUazConnection(org: string, connected: boolean) {
+export async function updateUazConnection(org: string, connected: boolean, key = PRIMARY_UAZ) {
   await getDb()
     .update(table)
     .set({ connected })
-    .where(scoped(table.organizationId, org));
+    .where(scoped(table.organizationId, org, eq(table.accountKey, key), eq(table.active, true)));
 }
 
-export async function removeUaz(org: string) {
-  const access = await uazCredentials(org);
+export async function removeUaz(org: string, key = PRIMARY_UAZ) {
+  const access = await uazCredentials(org, key);
   if (access) {
     // A revoked token already prevents all deliveries and sends through this CRM.
     try {
-      await setHook(access, org, true);
+      await setHook(access, org, key, true);
     } catch (err) {
       if (!(err instanceof UazapiError && [401, 403, 404].includes(err.status)))
         throw err;
     }
-    await getDb().delete(table).where(scoped(table.organizationId, org));
+    await getDb().update(table).set({ active: false, connected: false, tokenCipher: "", tokenIv: "", tokenTag: "" })
+      .where(scoped(table.organizationId, org, eq(table.accountKey, key)));
   }
 }
 
-export async function verifyUaz(org: string, pair: boolean) {
-  const access = await uazCredentials(org);
+export async function verifyUaz(org: string, pair: boolean, key = PRIMARY_UAZ) {
+  const access = await uazCredentials(org, key);
   if (!access)
     throw new UazapiError(409, "Salve primeiro as credenciais da instância.");
   const live = await uazInstance(access, pair);
@@ -153,7 +164,7 @@ export async function verifyUaz(org: string, pair: boolean) {
       409,
       "A instância retornada não corresponde à configuração.",
     );
-  await setHook(access, org);
-  await updateUazConnection(org, live.connected);
+  await setHook(access, org, key);
+  await updateUazConnection(org, live.connected, key);
   return { name: live.name, connected: live.connected, qr: live.qr };
 }

@@ -1,3 +1,4 @@
+import { uazKey, uazAddress, PRIMARY_UAZ } from "@/lib/uaz-account";
 import { rawUazId,uazRequest } from "@/server/uazapi/client";
 import { uazCredentials } from "@/server/uazapi/settings";
 import { and, desc, eq, isNotNull } from "drizzle-orm";
@@ -47,14 +48,16 @@ export async function mostrarEscribiendo(
     const wamid = msgs[0]?.waMessageId;
     if (!wamid) return { ok: false, reason: "no_inbound" };
 
-    const uaz = await uazCredentials(organizationId);
-    if (uaz) {
-      const id=rawUazId(wamid);
-      if(!id)return {ok:false,reason:"no_inbound"};
       const [contact]=await getDb().select({phone:schema.contact.phone,identity:schema.contact.waIdentity})
         .from(schema.conversation).innerJoin(schema.contact,eq(schema.conversation.contactId,schema.contact.id))
         .where(and(eq(schema.conversation.organizationId,organizationId),eq(schema.conversation.id,conv.id))).limit(1);
-      const number=contact?.phone ?? (contact?.identity.startsWith("uazlid:") ? contact.identity.slice(7) : null);
+    const number=contact?.phone ?? (contact ? uazAddress(contact.identity) : null);
+    const key = uazKey(contact?.identity ?? "");
+    const uaz = await uazCredentials(organizationId, key);
+    if (!uaz && key !== PRIMARY_UAZ) return {ok:false,reason:"no_connection"};
+    if (uaz) {
+      const id=rawUazId(wamid);
+      if(!id)return {ok:false,reason:"no_inbound"};
       if(!number)return {ok:false,reason:"no_connection"};
       await uazRequest(uaz,"/message/markread",{id:[id]});
       await uazRequest(uaz,"/message/presence",{number,presence:"composing"});

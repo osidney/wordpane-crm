@@ -147,7 +147,7 @@ export function LeadDrawer({
               />
               <div className="min-w-0 flex-1">
                 <p className="truncate text-sm font-[650]">{lead.contact.name}</p>
-            {lead.conversationId && <span className="flex items-center gap-1.5 text-xs text-text-2"><ChannelBadge channel={lead.contact.channel} />{CHANNEL_LABEL[lead.contact.channel]}</span>}
+            {lead.conversationId && <span className="flex items-center gap-1.5 text-xs text-text-2"><ChannelBadge channel={lead.contact.channel} />{CHANNEL_LABEL[lead.contact.channel]}{lead.contact.accountName && " · " + lead.contact.accountName}</span>}
                 <p className="text-xs text-text-3">
                   {formatPhone(lead.contact.phone)}
                 </p>

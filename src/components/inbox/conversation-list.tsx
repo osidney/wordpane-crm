@@ -547,6 +547,7 @@ export function ConversationList({
                           {formatTime(c.lastMessageAt)}
                         </span>
                       </span>
+                      {c.accountName && <span className="block truncate text-xs text-text-3">{c.accountName}</span>}
                       <span className="mt-0.5 flex items-center justify-between gap-2">
                         <span
                           className={cn(

@@ -15,7 +15,7 @@ vi.mock("@/lib/auth/session", async (original) => ({
   requireSession: async () => current,
 }));
 import { getDb, getSql, schema } from "@/lib/db";
-import { configureUaz, removeUaz } from "@/server/uazapi/settings";
+import { configureUaz, listUazAccounts, removeUaz } from "@/server/uazapi/settings";
 import { POST as hook } from "@/app/api/webhooks/uazapi/[organizationId]/route";
 import {
   sendText,
@@ -32,9 +32,10 @@ describe.skipIf(process.env.UAZAPI_DATABASE_QA !== "1")(
       instance = "instance-" + randomUUID();
     const token = "test-instance-token";
     let dir = "";
-    const outbound: { path: string; body: Record<string, unknown> }[] = [];
-    const webhook = async (event: Record<string, unknown>, auth = token) => {
-      const req = new Request("http://localhost/api/webhooks/uazapi/" + org, {
+    const secondToken = "second-test-instance";
+    const outbound: { auth: string; path: string; body: Record<string, unknown> }[] = [];
+    const webhook = async (event: Record<string, unknown>, auth = token, key = "principal") => {
+      const req = new Request("http://localhost/api/webhooks/uazapi/" + org + "?account=" + key, {
         method: "POST",
         body: JSON.stringify({ EventType: "messages", token: auth, ...event }),
       });
@@ -59,13 +60,14 @@ describe.skipIf(process.env.UAZAPI_DATABASE_QA !== "1")(
         "fetch",
         vi.fn(async (url: string, options: RequestInit) => {
           expect(new URL(url).origin).toBe("https://mock.uazapi.com");
-          expect((options.headers as Record<string, string>).token).toBe(token);
+          const auth = (options.headers as Record<string, string>).token ?? "";
+          expect([token, secondToken]).toContain(auth);
           const path = new URL(url).pathname;
           const body =
             typeof options.body === "string" ? JSON.parse(options.body) : {};
           if (path === "/instance/status")
             return Response.json({
-              instance: { id: instance, name: "Loja", status: "connected" },
+              instance: { id: auth === token ? instance : "second-instance", name: auth === token ? "Loja" : "Filial", status: "connected" },
               status: { connected: true },
             });
           if (path === "/webhook") return Response.json([]);
@@ -75,7 +77,7 @@ describe.skipIf(process.env.UAZAPI_DATABASE_QA !== "1")(
               base64Data: Buffer.from("sample-image").toString("base64"),
             });
           if (path.startsWith("/send/")) {
-            outbound.push({ path, body });
+            outbound.push({ auth, path, body });
             return Response.json({
               messageid: "OUT" + outbound.length,
               id: "internal" + outbound.length,
@@ -241,6 +243,36 @@ describe.skipIf(process.env.UAZAPI_DATABASE_QA !== "1")(
       });
       await removeUaz(org);
       expect((await webhook({ message: input })).status).toBe(401);
+    });
+    it("separa contatos, ofertas e respostas de um cliente que escreve para dois números", async () => {
+      const base = "https://mock.uazapi.com";
+      await configureUaz(org, base, token);
+      await configureUaz(org, base, secondToken);
+      const secondary = (await listUazAccounts(org)).find(a => a.name === "Filial")!;
+      await getDb().insert(schema.pipelineStage).values({id: randomUUID(), organizationId: org, name: "Entrada", position: 0});
+      const number = "5511977777777";
+      const message = { id: "shared", messageid: "shared", chatid: number + "@s.whatsapp.net", senderName: "Mesmo cliente", fromMe: false, messageType: "Conversation", text: "Oi", messageTimestamp: Date.now() };
+      expect((await webhook({message}, token, secondary.key)).status).toBe(401);
+      for (const [auth, key] of [[secondToken, secondary.key], [token, "principal"]]) {
+        expect((await webhook({message}, auth, key)).status).toBe(204);
+      }
+      const conversations = (await listConversations(org)).filter(c => c.contact.phone === number);
+      expect(conversations).toHaveLength(2);
+      const ids = conversations.map(c => c.contact.id);
+      expect(new Set(ids).size).toBe(2);
+      const leads = await getDb().select().from(schema.lead).where(eq(schema.lead.organizationId, org));
+      expect(leads.filter(l => ids.includes(l.contactId))).toHaveLength(2);
+      for (const c of conversations) {
+        await sendUazInteractive(org, c.id, {type:"buttons",text:"Sua cobrança", buttons:[{type:"URL",text:"Abrir cobrança",id:"https://example.com/pagamento"}]});
+        expect(outbound.at(-1)).toMatchObject({auth:c.accountName === "Filial" ? secondToken : token, body:{number}});
+      }
+      await removeUaz(org, secondary.key);
+      expect((await webhook({message}, secondToken, secondary.key)).status).toBe(401);
+      expect((await webhook({message})).status).toBe(204);
+      await configureUaz(org, base, secondToken);
+      expect((await listUazAccounts(org)).find(a => a.name === "Filial")?.key).toBe(secondary.key);
+      expect((await webhook({message}, secondToken, secondary.key)).status).toBe(204);
+      expect((await listConversations(org)).filter(c => ids.includes(c.contact.id))).toHaveLength(2);
     });
   },
 );

@@ -1,3 +1,4 @@
+import { uazKey } from "@/lib/uaz-account";
 import { uazCredentials } from "@/server/uazapi/settings";
 import { and, desc, eq, inArray, sql } from "drizzle-orm";
 import { getDb, schema } from "@/lib/db";
@@ -254,7 +255,7 @@ export async function construirEvento(
     messages.map((m) => m.id)
   );
 
-  const uaz = conv.channel === "whatsapp" && !conv.isTest && Boolean(await uazCredentials(fila.organizationId));
+  const uaz = conv.channel === "whatsapp" && !conv.isTest && Boolean(await uazCredentials(fila.organizationId, uazKey(contact.waIdentity)));
   return armarEvento({
     dispatchId: fila.id,
     organization: org,

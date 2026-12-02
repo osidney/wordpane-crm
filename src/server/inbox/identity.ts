@@ -1,4 +1,4 @@
-import { and, eq, or } from "drizzle-orm";
+import { and, eq, or, notLike } from "drizzle-orm";
 import { CHANNEL_LABEL, type Channel } from "@/lib/channels";
 import { getDb, schema } from "@/lib/db";
 import { newId } from "@/lib/db/ids";
@@ -92,7 +92,7 @@ export async function findWhatsappContact(
       eq(schema.contact.waIdentity, `${BSUID_PREFIX}${resolved.waUserId}`)
     );
   }
-  if (resolved.phone) {
+  if (resolved.phone && !resolved.identity.startsWith("uazacct:")) {
     matchers.push(eq(schema.contact.phone, resolved.phone));
   }
 
@@ -103,6 +103,7 @@ export async function findWhatsappContact(
       and(
         eq(schema.contact.organizationId, organizationId),
         eq(schema.contact.channel, "whatsapp"),
+        resolved.identity.startsWith("uazacct:") ? eq(schema.contact.waIdentity, resolved.identity) : notLike(schema.contact.waIdentity, "uazacct:%"),
         or(...matchers)
       )
     )
@@ -118,6 +119,7 @@ export async function findWhatsappContact(
  */
 export function parseIdentity(identity: string): ResolvedIdentity | null {
   if (
+    identity.startsWith("uazacct:") ||
     identity.startsWith(IG_PREFIX) ||
     identity.startsWith(FB_PREFIX) ||
     identity.startsWith(TT_PREFIX)

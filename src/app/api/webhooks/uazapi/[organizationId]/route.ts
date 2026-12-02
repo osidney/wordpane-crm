@@ -1,3 +1,4 @@
+import { PRIMARY_UAZ } from "@/lib/uaz-account";
 import { safeEqual } from "@/server/inbox/webhook";
 import { ingestInboundMessage, ingestManualEcho } from "@/server/inbox/ingest";
 import { applyUazReceipt } from "@/server/uazapi/receipts";
@@ -40,15 +41,16 @@ export async function POST(
   }
   const event = hookEnvelope.safeParse(raw);
   if (!event.success) return new Response(null, { status: 400 });
-  const access = await uazCredentials(organizationId);
+  const key = new URL(req.url).searchParams.get("account") ?? PRIMARY_UAZ;
+  const access = await uazCredentials(organizationId, key);
   if (!access || !safeEqual(access.token, event.data.token))
     return new Response(null, { status: 401 });
   const hook = event.data;
   if (hook.EventType === "messages_update") {
-    for (const receipt of uazReceipts(organizationId, hook))
+    for (const receipt of uazReceipts(organizationId, hook, key))
       await applyUazReceipt(organizationId, receipt.id, receipt.status);
   } else if (hook.EventType === "messages") {
-    const m = inboundUaz(organizationId, hook.message);
+    const m = inboundUaz(organizationId, hook.message, key);
     if (m?.apiEcho) {
       // Sending creates the message. Echoes may confirm it before the send returns.
       if (m.status)
@@ -79,7 +81,7 @@ export async function POST(
       state === "disconnected" ||
       state === "hibernated"
     )
-      await updateUazConnection(organizationId, state === "connected");
+      await updateUazConnection(organizationId, state === "connected", key);
   }
   return new Response(null, { status: 204 });
 }

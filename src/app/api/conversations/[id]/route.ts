@@ -1,3 +1,4 @@
+import { uazKey } from "@/lib/uaz-account";
 import { uazCredentials } from "@/server/uazapi/settings";
 import { z } from "zod";
 import { apiError, parseBody, withAuth } from "@/lib/api";
@@ -31,12 +32,13 @@ export const PATCH = withAuth(async (session, req: Request, ctx: Params) => {
 
   const row = await getConversation(session.organizationId, id);
   if (row) {
+    const account = await uazCredentials(session.organizationId, uazKey(row.contact.waIdentity));
     const dto = serializeConversation(
       row.conversation,
       row.contact,
       null,
       null,
-      row.anuncio, null, Boolean(await uazCredentials(session.organizationId))
+      row.anuncio, null, Boolean(account), account?.name
     );
     publish(session.organizationId, {
       type: "conversation.updated",

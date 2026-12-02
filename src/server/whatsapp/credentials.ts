@@ -1,4 +1,4 @@
-import { eq, or } from "drizzle-orm";
+import { and, eq, or } from "drizzle-orm";
 import { getDb, schema } from "@/lib/db";
 import { newId } from "@/lib/db/ids";
 import { decryptSecret, encryptSecret } from "@/lib/crypto";
@@ -109,7 +109,7 @@ export async function saveCredentials(input: {
   await db.transaction(async tx => {
     await tx.select({id:schema.organization.id}).from(schema.organization).where(eq(schema.organization.id,input.organizationId)).for("update");
     if (process.env.UAZAPI_ENABLED==="true") {
-      const [uaz]=await tx.select({id:schema.uazapiCredentials.instanceId}).from(schema.uazapiCredentials).where(eq(schema.uazapiCredentials.organizationId,input.organizationId)).limit(1);
+      const [uaz]=await tx.select({id:schema.uazapiCredentials.instanceId}).from(schema.uazapiCredentials).where(and(eq(schema.uazapiCredentials.organizationId,input.organizationId), eq(schema.uazapiCredentials.active,true))).limit(1);
       if (uaz) throw new Error("Desconecte primeiro a instância da Uazapi.");
     }
     await tx

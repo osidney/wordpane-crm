@@ -1,0 +1,14 @@
+// The original number keeps its existing contact and provider message identifiers.
+export const PRIMARY_UAZ = "principal";
+export function uazKey(identity: string) {
+  return /^uazacct:([\w-]+):/.exec(identity)?.[1] ?? PRIMARY_UAZ;
+}
+export function uazIdentity(key: string, identity: string) {
+  return key === PRIMARY_UAZ ? identity : `uazacct:${key}:${identity}`;
+}
+export function uazAddress(identity: string) {
+  return identity.replace(/^uazacct:[\w-]+:/, "").replace(/^uazlid:/, "");
+}
+export function messageScope(org: string, key: string) {
+  return key === PRIMARY_UAZ ? org : org + "~" + key;
+}

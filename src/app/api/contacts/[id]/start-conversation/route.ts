@@ -1,3 +1,4 @@
+import { PRIMARY_UAZ, uazKey } from "@/lib/uaz-account";
 import { eq } from "drizzle-orm";
 import { z } from "zod";
 import { apiError, parseBody, withAuth } from "@/lib/api";
@@ -44,7 +45,8 @@ export const POST = withAuth(async (session, req: Request, ctx: Params) => {
   if (!body.ok) return body.response;
 
   if (contact.channel !== "whatsapp" || contact.archivedAt) return apiError(409,"unavailable","Escolha um contato de WhatsApp ativo.");
-  const uaz = await uazCredentials(session.organizationId);
+  const uaz = await uazCredentials(session.organizationId, uazKey(contact.waIdentity));
+  if (!uaz && uazKey(contact.waIdentity) !== PRIMARY_UAZ) return apiError(409, "reconnect_required", "Reconecte a conta Uazapi deste contato.");
   const firstText = "text" in body.data;
   if (firstText !== Boolean(uaz)) return apiError(409,"provider_changed","O provedor de WhatsApp mudou. Reabra a tela de envio.");
   if (uaz && !uaz.connected) return apiError(409,"reconnect_required","Vincule a instância Uazapi em Configurações.");

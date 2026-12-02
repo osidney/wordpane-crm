@@ -29,6 +29,8 @@ export function NewContactDialog({
   /** Duplicado: en vez de un error seco, se ofrece ir a quien ya existe. */
   onOpenExisting: (contactId: string) => void;
 }) {
+  const [accounts, setAccounts] = useState<{key:string; name:string}[]>([]);
+  const [account, setAccount] = useState("");
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
   const [source, setSource] = useState<SourceValue>("referido");
@@ -42,6 +44,11 @@ export function NewContactDialog({
   );
 
   useEffect(() => {
+    void fetch("/api/settings/uazapi").then(async r => {
+      if (!r.ok) return;
+      const list = (await r.json()).accounts ?? [];
+      setAccounts(list); setAccount(list.find((a: {key:string}) => a.key === "principal")?.key ?? list[0]?.key ?? "");
+    }).catch(() => {});
     void (async () => {
       const res = await fetch("/api/pipeline/stages").catch(() => null);
       if (!res?.ok) return;
@@ -62,6 +69,7 @@ export function NewContactDialog({
       body: JSON.stringify({
         name: name.trim(),
         phone: phone.trim(),
+        accountKey: account || undefined,
         source,
         notes: notes.trim() || undefined,
         stageId: stageId || undefined,
@@ -111,6 +119,10 @@ export function NewContactDialog({
 
         <div className="space-y-3">
           <div className="space-y-1.5">
+            {accounts.length > 0 && <label className="grid gap-1 text-sm">Conta WhatsApp
+              <select className="rounded border bg-background p-2" value={account} onChange={e=>setAccount(e.target.value)}>
+                {accounts.map(a=><option key={a.key} value={a.key}>{a.name}</option>)}
+              </select></label>}
             <label className="text-sm font-medium" htmlFor="nc-name">
               Nome
             </label>

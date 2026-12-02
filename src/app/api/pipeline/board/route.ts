@@ -1,3 +1,5 @@
+import { uazKey } from "@/lib/uaz-account";
+import { uazDirectory } from "@/server/uazapi/settings";
 import { and, asc, eq } from "drizzle-orm";
 import { withAuth } from "@/lib/api";
 import { getDb, schema } from "@/lib/db";
@@ -38,6 +40,7 @@ export const GET = withAuth(async (session) => {
   // necesita saber cuál es la única sumable, sin adivinarla ni pedirla aparte.
   const { currency } = await getBranding(session.organizationId);
 
+  const accounts = await uazDirectory(session.organizationId);
   return Response.json({
     currency,
     stages: stages.map((s) => ({
@@ -59,6 +62,7 @@ export const GET = withAuth(async (session) => {
         name: r.contact.name,
         phone: r.contact.phone,
         channel: r.contact.channel,
+        accountName: r.contact.channel === "whatsapp" ? accounts.get(uazKey(r.contact.waIdentity))?.name : undefined,
       },
       conversationId: r.conversationId,
     })),

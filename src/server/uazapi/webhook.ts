@@ -1,3 +1,4 @@
+import { messageScope, PRIMARY_UAZ, uazIdentity } from "@/lib/uaz-account";
 import { z } from "zod";
 import { scopedUazId } from "./client";
 import type { MediaInput } from "@/server/inbox/ingest";
@@ -47,7 +48,7 @@ const kindSchema = z.enum([
   "document",
   "sticker",
 ]);
-export function inboundUaz(org: string, raw: unknown) {
+export function inboundUaz(org: string, raw: unknown, key = PRIMARY_UAZ) {
   const validated = msg.safeParse(raw);
   if (!validated.success) return null;
   const m = validated.data;
@@ -60,7 +61,7 @@ export function inboundUaz(org: string, raw: unknown) {
   if (!number && !lid) return null;
   const phone = number ? normalizeMx(number) : null;
   const identity = {
-    identity: phone ?? "uazlid:" + lid,
+    identity: uazIdentity(key, phone ?? "uazlid:" + lid),
     phone,
     waUserId: null,
     profileName: m.fromMe ? null : (m.senderName ?? null),
@@ -98,7 +99,7 @@ export function inboundUaz(org: string, raw: unknown) {
         mimeType: getText(content.mimetype),
         fileName: getText(content.fileName),
         caption: getText(content.caption) ?? label,
-        payload: { uazapiMediaId: m.id ?? m.messageid },
+        payload: { uazAccount: key, uazapiMediaId: m.id ?? m.messageid },
         fetchStatus: "pending",
       }
     : null;
@@ -109,11 +110,11 @@ export function inboundUaz(org: string, raw: unknown) {
     fromMe: m.fromMe,
     organizationId: org,
     identity,
-    waMessageId: scopedUazId(org, m.messageid),
+    waMessageId: scopedUazId(messageScope(org, key), m.messageid),
     type,
     text: label,
     timestamp: String(Math.floor(m.messageTimestamp / 1000)),
-    replyToWaMessageId: m.quoted ? scopedUazId(org, m.quoted) : null,
+    replyToWaMessageId: m.quoted ? scopedUazId(messageScope(org, key), m.quoted) : null,
     media,
   };
 }
@@ -123,14 +124,14 @@ const receiptSchema = z.object({
   Timestamp: z.number().optional(),
   IsGroup: z.boolean().optional(),
 });
-export function uazReceipts(org: string, hook: UazHook) {
+export function uazReceipts(org: string, hook: UazHook, key = PRIMARY_UAZ) {
   const receipt = receiptSchema.safeParse(hook.event);
   if (!receipt.success || receipt.data.IsGroup || hook.type === "GroupReceipts")
     return [];
   const status = providerStatus(hook.state ?? receipt.data.Type);
   if (!status) return [];
   return (receipt.data.MessageIDs ?? []).map((id) => ({
-    id: scopedUazId(org, id),
+    id: scopedUazId(messageScope(org, key), id),
     status,
     timestamp: String(receipt.data.Timestamp ?? 0),
   }));

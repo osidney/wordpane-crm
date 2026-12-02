@@ -1,3 +1,4 @@
+import { uazKey, uazAddress, messageScope, PRIMARY_UAZ } from "@/lib/uaz-account";
 import { applyUazReceipt } from "@/server/uazapi/receipts";
 import { uazCredentials } from "@/server/uazapi/settings";
 import { rawUazId, uazSend, UazapiError, type UazapiAccess } from "@/server/uazapi/client";
@@ -306,11 +307,13 @@ export async function prepareSend(
     };
   }
 
-  const uazapi = await uazCredentials(organizationId);
+  const key = uazKey(row.contact.waIdentity);
+  const uazapi = await uazCredentials(organizationId, key);
+  if (!uazapi && key !== PRIMARY_UAZ) throw new SendError("not_connected", "Reconecte a conta Uazapi desta conversa.");
   if (uazapi) {
     if (!uazapi.connected) throw new SendError("reconnect_required", "Vincule a instância Uazapi ao WhatsApp em Configurações.");
     const recipient = row.contact.phone?.replace(/[^0-9]/g, "") ??
-      (row.contact.waIdentity.startsWith("uazlid:") ? row.contact.waIdentity.slice(7) : null);
+      (uazAddress(row.contact.waIdentity).endsWith("@lid") ? uazAddress(row.contact.waIdentity) : null);
     if (!recipient) throw new SendError("meta_error", "Este contato não tem telefone ou identificador Uazapi.");
     return {conversation:row.conversation,credentials:null,recipient,destinatario:{to:recipient},uazapi};
   }
@@ -1017,7 +1020,7 @@ async function callTiktokSend(target: SendTarget, text: string): Promise<string>
 
 async function callUaz(target:SendTarget,path:string,payload:object) {
   try {
-    return await uazSend(target.uazapi!,target.conversation.organizationId,path,{number:target.recipient,...payload});
+    return await uazSend(target.uazapi!,messageScope(target.conversation.organizationId, target.uazapi!.accountKey ?? PRIMARY_UAZ),path,{number:target.recipient,...payload});
   } catch(err) {
     if (!(err instanceof UazapiError)) throw err;
     const code = [401,403].includes(err.status) ? "reconnect_required" : err.status>=500 || err.status===429 ? "meta_unavailable":"meta_error";
