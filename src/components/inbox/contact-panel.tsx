@@ -1,5 +1,6 @@
 "use client";
 
+import { ArchiveAction } from "./archive-action";
 import { BillingLink } from "@/components/asaas/billing-link";
 
 import { HANDOFF_LABELS } from "@/lib/eventos-hilo";
@@ -60,6 +61,7 @@ export function ContactPanel({
   refreshKey = 0,
   onPatchConversation,
   onDeleteConversation,
+  onArchiveChange,
   onClose,
 }: {
   conversation: ConversationDto;
@@ -72,6 +74,7 @@ export function ContactPanel({
     pauseFor?: DuracionPausa;
   }) => Promise<void>;
   /** 026 — Ausente = quien mira no puede eliminar: no se le ofrece. */
+  onArchiveChange: () => void;
   onDeleteConversation?: (alsoContact: boolean) => Promise<string | null>;
   onClose: () => void;
 }) {
@@ -460,8 +463,9 @@ export function ContactPanel({
 
         {/* 026 — Al fondo y sin color de alarma: está a la mano de quien la
             busca, no en el camino de quien solo vino a leer la ficha. */}
-        {onDeleteConversation && (
-          <section className="p-4">
+        <section className="space-y-3 p-4">
+            <ArchiveAction withText target={{conversationId:conversation.id}} archived={conversation.archived} onDone={onArchiveChange}/>
+            {onDeleteConversation && (
             <button
               type="button"
               onClick={() => setConfirmingDelete(true)}
@@ -470,8 +474,8 @@ export function ContactPanel({
               <Trash2 className="h-3.5 w-3.5" strokeWidth={1.7} />
               Excluir conversa…
             </button>
+            )}
           </section>
-        )}
       </div>
 
       {confirmingDelete && onDeleteConversation && (

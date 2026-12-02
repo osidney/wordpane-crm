@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
-import { Archive, ArrowLeft, Clock3, Hourglass, Inbox, Megaphone, SlidersHorizontal, Search, Sparkles, UserRound, X } from "lucide-react";
+import { Clock3, Hourglass, Inbox, Megaphone, SlidersHorizontal, Search, Sparkles, UserRound, X } from "lucide-react";
 import type { ConversationDto } from "@/lib/types";
 import { etiquetaDeOrigen, titularDeOrigen } from "@/lib/anuncios";
 import { CHANNEL_LABEL, type Channel } from "@/lib/channels";
@@ -128,7 +128,7 @@ export function ConversationList({
   const [query, setQuery] = useState("");
   // 052 (enmienda) — Dos pestañas y un botón «Filtrar» con lo demás.
   // 077 — Y «Esperando»: los clientes que esperan a una persona.
-  const [filter, setFilter] = useState<"all" | "unread" | "esperando">("all");
+  const [filter, setFilter] = useState<"all" | "unread" | "esperando" | "archived">("all");
   // Los minutos de espera avanzan solos; no se pide nada al servidor.
   const ahora = useReloj();
   const [soloPorVencer, setSoloPorVencer] = useState(false);
@@ -217,17 +217,17 @@ export function ConversationList({
     if (typed) setQuery(typed);
   }, []);
 
-  const [archivedOnly,setArchivedOnly]=useState(false);
+  const archivedOnly = filter === "archived";
   const loading = conversationsProp === null;
   const allConversations = conversationsProp ?? [];
   const conversations = allConversations.filter(c=>Boolean(c.archived)===archivedOnly);
   const scopedEmails=emails.filter(t=>Boolean(t.archived)===archivedOnly);
-  const archivedCount=allConversations.filter(c=>c.archived).length+emails.filter(t=>t.archived).length;
+
   // Solo NOMBRE y TELÉFONO, como cualquier filtro de contactos. Antes también
   // miraba el preview, y como el agente nombra al dueño en sus propios
   // mensajes, buscar ese nombre devolvía media bandeja. Encima era una
   // búsqueda de mensajes a medias: solo el último de cada hilo, no el historial.
-  const searched = conversations.filter(
+  const searched = allConversations.filter(
     (c) =>
       matchesQuery(query, {
         text: [c.contact.name],
@@ -239,7 +239,7 @@ export function ConversationList({
   const inInbox =
     inbox === "all" ? searched : searched.filter((c) => c.channel === inbox);
   const inboxCount = (ch: Channel) =>
-    searched.filter((c) => c.channel === ch).length;
+    searched.filter((c) => c.channel === ch && Boolean(c.archived) === archivedOnly).length;
   // 018: las que abrió un anuncio (o una publicación con botón de WhatsApp).
   const deAnuncios = inInbox.filter((c) => c.anuncio !== null);
   // 052 — A la ventana le quedan 2 h o menos.
@@ -249,20 +249,24 @@ export function ConversationList({
   const filtrado = inInbox.filter(
     (c) => (!soloPorVencer || porVencer(c)) && (!soloAnuncios || c.anuncio !== null)
   );
-  const unreadCount = filtrado.filter((c) => c.unreadCount > 0).length;
+  const active = filtrado.filter(c=>!c.archived);
+  const archived = filtrado.filter(c=>c.archived);
+  const unreadCount = active.filter((c) => c.unreadCount > 0).length;
   // 070 — Los fijados del usuario arriba, en cualquier pestaña y filtro.
   // 077 — La misma regla que el cintillo, de la que más lleva a la que menos
   // (aquí los fijados no suben: manda quién lleva más esperando).
-  const esperando = filtrado
+  const esperando = active
     .filter((c) => estaEsperando(c, ahora))
     .sort((a, b) => Date.parse(a.espera!.desde) - Date.parse(b.espera!.desde));
-  const visible =
+  const visible = archivedOnly ? fijadosPrimero(archived) :
     filter === "esperando"
       ? esperando
-      : fijadosPrimero(filter === "unread" ? filtrado.filter((c) => c.unreadCount > 0) : filtrado);
+      : fijadosPrimero(filter === "unread" ? active.filter((c) => c.unreadCount > 0) : active);
   const mailRows = (inbox==="all" || inbox==="email") && stage==="all" && !soloPorVencer && !soloAnuncios
-    ? scopedEmails.filter(t=>matchesQuery(query,{text:[t.name,t.subject ?? "",t.account.name],phone:null})) : [];
-  const shownMail = mailRows.filter(t=>filter==="all" || (filter==="unread" && t.unread));
+    ? emails.filter(t=>matchesQuery(query,{text:[t.name,t.subject ?? "",t.account.name],phone:null})) : [];
+  const activeMail = mailRows.filter(t=>!t.archived);
+  const archivedMail = mailRows.filter(t=>t.archived);
+  const shownMail = archivedOnly ? archivedMail : activeMail.filter(t=>filter==="all" || (filter==="unread" && t.unread));
   const combined: (InboxEmail | ConversationDto)[] = [...visible,...shownMail];
   if(shownMail.length) combined.sort((a,b)=>{
     const pin=(x:InboxEmail|ConversationDto)=>"pinnedAt" in x && x.pinnedAt ? 1 : 0;
@@ -271,9 +275,10 @@ export function ConversationList({
   });
   visibleRef.current = visible.map((c) => c.id);
   const pestanas: { id: typeof filter; label: string; count: number }[] = [
-    { id: "all", label: "Todas", count: filtrado.length + mailRows.length },
-    { id: "unread", label: "Não lidas", count: unreadCount + mailRows.filter(t=>t.unread).length },
+    { id: "all", label: "Todas", count: active.length + activeMail.length },
+    { id: "unread", label: "Não lidas", count: unreadCount + activeMail.filter(t=>t.unread).length },
     { id: "esperando", label: "Aguardando", count: esperando.length },
+    { id: "archived", label: "Arquivadas", count: archived.length + archivedMail.length },
   ];
   const nFiltros = (stage !== "all" ? 1 : 0) + (soloPorVencer ? 1 : 0) + (soloAnuncios ? 1 : 0);
   function limpiarFiltros() {
@@ -325,88 +330,10 @@ export function ConversationList({
         </div>
       </div>
       <div className="flex min-h-0 flex-1 flex-col bg-background lg:tarjeta lg:overflow-hidden">
-      <button type="button" aria-pressed={archivedOnly} onClick={()=>{setArchivedOnly(!archivedOnly);setFilter("all");setInbox("all");limpiarFiltros();clearQuery();}}
-        className="flex w-full items-center gap-2 border-b px-4 py-2 text-left text-sm font-medium text-text-2 hover:bg-accent">
-        {archivedOnly?<ArrowLeft size={15}/>:<Archive size={15}/>}
-        {archivedOnly?"Voltar à caixa de entrada":"Arquivadas"}{!archivedOnly && <span className="ml-auto font-mono text-xs">{archivedCount}</span>}
-      </button>
       <header className="border-b px-4 pb-3 pt-3.5">
         <div className="flex items-center gap-2">
-          <h2 className="text-[17px] font-bold tracking-tight">{archivedOnly?"Conversas arquivadas":"Caixa de entrada"}</h2>
+          <h2 className="whitespace-nowrap text-[17px] font-bold tracking-tight">Caixa de entrada</h2>
           <span className="font-mono text-[12px] text-text-3">{conversations.length+scopedEmails.length}</span>
-          {multiChannel && (
-            <div className="ml-auto flex items-center gap-1">
-              {emailAccounts.length>0 && <button title="Ver somente e-mails" aria-pressed={inbox==="email"} className="flex items-center gap-1 rounded-full border px-2 text-xs" onClick={()=>setInbox(inbox==="email"?"all":"email")}><Mail size={14}/> {scopedEmails.length}</button>}
-              {channels.map((ch) => {
-                const on = inbox === ch;
-                return (
-                  <button
-                    key={ch}
-                    onClick={() => setInbox(on ? "all" : ch)}
-                    aria-pressed={on}
-                    title={
-                      on
-                        ? "Ver todas as caixas de entrada"
-                        : `Ver somente ${CHANNEL_LABEL[ch]}`
-                    }
-                    className={cn(
-                      "flex items-center gap-1 rounded-full border py-[3px] pl-[5px] pr-2 text-[11.5px] font-medium transition-colors",
-                      FOCO_SEPARADO,
-                      on
-                        ? "border-brand bg-brand-veil text-foreground"
-                        : "text-text-3 hover:bg-accent",
-                      inbox !== "all" && !on && "opacity-45"
-                    )}
-                  >
-                    <ChannelBadge
-                      channel={ch}
-                      className="h-[13px] w-[13px] rounded-[4px]"
-                    />
-                    {inboxCount(ch)}
-                  </button>
-                );
-              })}
-            </div>
-          )}
-        </div>
-      </header>
-
-      {/* 052 (enmienda) — «Todas | No leídas» y un solo botón «Filtrar»: la
-          etapa, «Por vencer» y «De anuncios» viven en su menú, y lo elegido
-          se ve abajo como etiquetas que se quitan con ✕. */}
-      <div className="border-b px-4">
-        {/* 077 — Con «Esperando» son tres pestañas: más juntas, y «Filtrar»
-            queda en su icono para que quepa en el celular. */}
-        <div className="flex items-center gap-2">
-          <div role="tablist" aria-label="Conversas exibidas" className="flex min-w-0 items-center gap-3">
-            {pestanas.map((f) => (
-              <button
-                key={f.id}
-                role="tab"
-                aria-selected={filter === f.id}
-                onClick={() => setFilter(f.id)}
-                className={cn(
-                  "-mb-px flex items-center gap-1.5 whitespace-nowrap border-b-2 py-2.5 text-[13px] font-semibold transition-colors",
-                  FOCO_SEPARADO,
-                  filter === f.id
-                    ? "border-brand text-foreground"
-                    : "border-transparent text-text-3 hover:text-foreground"
-                )}
-              >
-                {f.label}
-                <span
-                  data-pestana-count={f.id}
-                  className={cn(
-                    "font-mono text-[11px] font-medium",
-                    f.id === "esperando" && f.count > 0 ? "font-bold text-danger-text" : "text-text-3"
-                  )}
-                >
-                  {f.count}
-                </span>
-              </button>
-            ))}
-          </div>
-
           <div ref={menuRef} className="relative ml-auto shrink-0">
             <button
               type="button"
@@ -491,6 +418,80 @@ export function ConversationList({
               </div>
             )}
           </div>
+        </div>
+          {multiChannel && (
+            <div aria-label="Canais" role="group" className="mt-2 flex flex-wrap items-center gap-1.5">
+              {emailAccounts.length>0 && <button title="Ver somente e-mails" aria-pressed={inbox==="email"} className="flex items-center gap-1 rounded-full border px-2 text-xs" onClick={()=>setInbox(inbox==="email"?"all":"email")}><Mail size={14}/> {scopedEmails.length}</button>}
+              {channels.map((ch) => {
+                const on = inbox === ch;
+                return (
+                  <button
+                    key={ch}
+                    onClick={() => setInbox(on ? "all" : ch)}
+                    aria-pressed={on}
+                    title={
+                      on
+                        ? "Ver todas as caixas de entrada"
+                        : `Ver somente ${CHANNEL_LABEL[ch]}`
+                    }
+                    className={cn(
+                      "flex items-center gap-1 rounded-full border py-[3px] pl-[5px] pr-2 text-[11.5px] font-medium transition-colors",
+                      FOCO_SEPARADO,
+                      on
+                        ? "border-brand bg-brand-veil text-foreground"
+                        : "text-text-3 hover:bg-accent",
+                      inbox !== "all" && !on && "opacity-45"
+                    )}
+                  >
+                    <ChannelBadge
+                      channel={ch}
+                      className="h-[13px] w-[13px] rounded-[4px]"
+                    />
+                    {inboxCount(ch)}
+                  </button>
+                );
+              })}
+            </div>
+          )}
+      </header>
+
+      {/* 052 (enmienda) — «Todas | No leídas» y un solo botón «Filtrar»: la
+          etapa, «Por vencer» y «De anuncios» viven en su menú, y lo elegido
+          se ve abajo como etiquetas que se quitan con ✕. */}
+      <div className="border-b px-2">
+        {/* 077 — Con «Esperando» son tres pestañas: más juntas, y «Filtrar»
+            queda en su icono para que quepa en el celular. */}
+        <div className="flex items-center gap-2">
+          <div role="tablist" aria-label="Conversas exibidas" className="flex w-full min-w-0 items-center justify-between gap-1 overflow-x-auto">
+            {pestanas.map((f) => (
+              <button
+                key={f.id}
+                role="tab"
+                aria-selected={filter === f.id}
+                onClick={() => setFilter(f.id)}
+                className={cn(
+                  "flex shrink-0 items-center gap-1 whitespace-nowrap border-b-2 py-2.5 text-xs font-semibold transition-colors",
+                  FOCO_SEPARADO,
+                  filter === f.id
+                    ? "border-brand text-foreground"
+                    : "border-transparent text-text-3 hover:text-foreground"
+                )}
+              >
+                {f.label}
+                <span
+                  data-pestana-count={f.id}
+                  className={cn(
+                    "font-mono text-[11px] font-medium",
+                    f.id === "esperando" && f.count > 0 ? "font-bold text-danger-text" : "text-text-3"
+                  )}
+                >
+                  {f.count}
+                </span>
+              </button>
+            ))}
+          </div>
+
+
         </div>
 
         {nFiltros > 0 && (

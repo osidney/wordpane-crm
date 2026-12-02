@@ -733,6 +733,7 @@ export function InboxClient({
               conversation={selected}
               refreshKey={detailRev}
               onPatchConversation={patchConversation}
+              onArchiveChange={()=>{setSelectedId(null);void refetchConversations();}}
               onDeleteConversation={canDelete ? deleteConversation : undefined}
               onClose={() => togglePanel(false)}
             />
