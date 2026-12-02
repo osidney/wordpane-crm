@@ -31,9 +31,9 @@ export function ActionReminders() {
   }, []);
   const first = items[0];
   if (!first) return null;
-  async function dismiss() {
+  async function dismiss(reminder: Reminder) {
     const res = await fetch(endpoint, { method: "PATCH", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ id: first.id, version: first.version }) }).catch(() => null);
+      body: JSON.stringify({ id: reminder.id, version: reminder.version }) }).catch(() => null);
     if (res?.ok) window.dispatchEvent(new Event("action-reminders-changed"));
   }
   return <aside role="status" className="flex items-center gap-3 rounded-lg border bg-card px-4 py-2 text-sm">
@@ -42,6 +42,6 @@ export function ActionReminders() {
       <strong>{first.contact}</strong> · {first.action} · Prazo {new Date(first.due).toLocaleString("pt-BR",{day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"})}
     </Link>
     {items.length>1 && <span className="text-xs text-text-2">+{items.length-1}</span>}
-    <button type="button" onClick={dismiss} aria-label="Dispensar lembrete" className="rounded-md p-2 hover:bg-accent"><X className="h-4 w-4" /></button>
+    <button type="button" onClick={()=>void dismiss(first)} aria-label="Dispensar lembrete" className="rounded-md p-2 hover:bg-accent"><X className="h-4 w-4" /></button>
   </aside>;
 }
