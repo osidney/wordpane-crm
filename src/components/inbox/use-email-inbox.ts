@@ -14,6 +14,13 @@ export function useEmailInbox(accounts: InboxAccount[]) {
       return {...prev, [email.account.accountId]: {...box, rows: box.rows.filter(row => row.key !== email.key)}};
     });
   };
+  const setArchived = (email:InboxEmail, archived:boolean) => {
+    setBoxes(prev=>{
+      const box=prev[email.account.accountId];
+      if(!box)return prev;
+      return {...prev,[email.account.accountId]:{...box,rows:box.rows.map(t=>t.key===email.key?{...t,archived}:t)}};
+    });
+  };
   const busy = useRef(new Set<string>());
   const load = useCallback(async (account:InboxAccount, cursor?:string) => {
     if(busy.current.has(account.accountId)) return;
@@ -34,7 +41,7 @@ export function useEmailInbox(accounts: InboxAccount[]) {
         for (const row of rows) {
           const cutoff = dismissed.current.get(row.key);
           if (removed.has(row.id) || (cutoff !== undefined && !(Date.parse(row.time ?? "") > cutoff))) continue;
-          if (!unique.has(row.key)) unique.set(row.key, row);
+          if (!unique.has(row.key)) unique.set(row.key, !cursor && row.archived && !fresh.some(t=>t.key===row.key) ? {...row,archived:false} : row);
         }
         return {...prev,[account.accountId]:{rows:[...unique.values()],expanded:Boolean(cursor || old?.expanded),next:cursor || !old?.expanded ? page.next : old.next}};
       });
@@ -49,5 +56,5 @@ export function useEmailInbox(accounts: InboxAccount[]) {
     const timer=setInterval(poll,45000);window.addEventListener("focus",poll);
     return ()=>{clearInterval(timer);window.removeEventListener("focus",poll)};
   },[refresh]);
-  return { rows:Object.values(boxes).flatMap(b=>b.rows),boxes,load,refresh,remove};
+  return { rows:Object.values(boxes).flatMap(b=>b.rows),boxes,load,refresh,remove,setArchived};
 }

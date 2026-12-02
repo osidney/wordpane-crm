@@ -113,11 +113,12 @@ export function AppNav({
   const [sonido, setSonido] = useState(true);
 
   const contar = useCallback((lista: ConversacionDeLista[]) => {
-    setUnread(lista.reduce((a, c) => a + c.unreadCount, 0));
-    setChats(lista.filter((c) => c.unreadCount > 0).length);
+    const abertas = lista.filter(c => !c.archived);
+    setUnread(abertas.reduce((a, c) => a + c.unreadCount, 0));
+    setChats(abertas.filter((c) => c.unreadCount > 0).length);
     // 077 — El cintillo y el aviso de «Esperando» cuentan sobre esta misma
     // lista: la de la Bandeja si está abierta, o la que pide el menú.
-    publicarParaEsperando(lista);
+    publicarParaEsperando(abertas);
   }, []);
 
   const pedirLista = useCallback(async () => {

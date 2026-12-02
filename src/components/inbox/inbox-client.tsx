@@ -17,6 +17,7 @@ import { CHANNEL_LABEL, type Channel } from "@/lib/channels";
 import { canalReacciona, MOTIVO_VENTANA_CERRADA, type ReaccionDto } from "@/lib/reacciones";
 import { ChannelBadge } from "@/components/channel-badge";
 import { useEvents } from "@/components/use-events";
+import { ArchiveAction } from "./archive-action";
 import { ChatAgenda } from "./chat-agenda";
 import { Thread } from "./zernio-inbox";
 import { useEmailInbox } from "./use-email-inbox";
@@ -545,7 +546,7 @@ export function InboxClient({
           !selected && !email && "max-md:hidden"
         )}
       >
-        {email ? <Thread agenda={agenda} key={email.key} accountId={email.account.accountId} thread={email} onDeleted={canDelete ? at => { mail.remove(email, at); setEmail(null); mail.refresh(); } : undefined} refreshList={mail.refresh} onBack={()=>setEmail(null)} /> : selected ? (
+        {email ? <Thread agenda={agenda} key={email.key} accountId={email.account.accountId} thread={mail.rows.find(t=>t.key===email.key) ?? email} onArchived={()=>{const current=mail.rows.find(t=>t.key===email.key) ?? email;mail.setArchived(current,!current.archived);setEmail(null); mail.refresh();}} onDeleted={canDelete ? at => { mail.remove(email, at); setEmail(null); mail.refresh(); } : undefined} refreshList={mail.refresh} onBack={()=>setEmail(null)} /> : selected ? (
           <>
             <header className={chatHeader}>
               {/* Volver a la lista: en móvil el hilo ocupa toda la pantalla. */}
@@ -593,6 +594,8 @@ export function InboxClient({
                   </p>
                 </div>
               </div>
+              <ArchiveAction key={"archive-"+selected.id} target={{conversationId:selected.id}} archived={selected.archived}
+                onDone={()=>{setSelectedId(null);void refetchConversations();}}/>
               {agenda && <ChatAgenda key={selected.id} target={{conversationId:selected.id}} name={selected.contact.name} onSent={()=>{void refetchMessages(selected.id);void refetchConversations();}}/>}
               <PinHeaderButton
                 pinned={Boolean(selected.pinnedAt)}

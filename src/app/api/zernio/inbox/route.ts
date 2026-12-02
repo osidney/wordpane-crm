@@ -1,3 +1,4 @@
+import { emailArchiveState,restoreEmail } from "@/server/zernio/archive";
 import { canConfigure } from "@/lib/auth/roles";
 import { dismissEmail, visibleEmails } from "@/server/zernio/dismiss-email";
 import { emailHistory, listEmailThreads, replyToEmail } from "@/server/zernio/mail";
@@ -62,7 +63,8 @@ export const GET = withAuth(async (session, request: Request) => {
       if (conversationId) return Response.json(await emailHistory(account,conversationId,token));
       const page = await listEmailThreads(account,token,cursor);
       const visible = await visibleEmails(org, accountId, page.items);
-      return Response.json({next:page.next,removed:visible.removed,items:visible.items.map(t=>({...t,proof:signThread(org,accountId,t.id)}))});
+      const rows=await emailArchiveState(org,access.mailbox,visible.items,!cursor,visible.removed);
+      return Response.json({next:page.next,removed:visible.removed,items:rows.map(t=>({...t,proof:signThread(org,accountId,t.id)}))});
     }
     return Response.json(
       conversationId
@@ -116,5 +118,6 @@ export const DELETE = withAuth(async (session, request: Request) => {
   const access = await accountAccess(org, accountId);
   if (!access || !isEmailPlatform(access.platform)) return forbidden();
   const dismissedAt = await dismissEmail(org, accountId, conversationId);
+  await restoreEmail(org,access.mailbox,conversationId);
   return Response.json({ dismissedAt });
 });

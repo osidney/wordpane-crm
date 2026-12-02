@@ -197,6 +197,7 @@ export function serializeConversation(
     handoffAt: c.handoffAt?.toISOString() ?? null,
     aiPausedUntil: c.aiPausedUntil?.toISOString() ?? null,
     handoffReason: c.handoffReason,
+    archived: Boolean(c.archived),
     lastInboundAt: c.lastInboundAt?.toISOString() ?? null,
     lastMessageAt: c.lastMessageAt?.toISOString() ?? null,
     unreadCount: c.unreadCount,
@@ -218,7 +219,7 @@ export function serializeConversation(
       quoteReply: caps.quoteReplies,
     },
     preview,
-    espera,
+    espera: c.archived ? null : espera,
     anuncio,
   };
 }

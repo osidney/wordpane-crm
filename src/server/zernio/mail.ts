@@ -33,7 +33,7 @@ export async function listEmailThreads(account: ConnectedMailbox, token: string,
   return {
     items:threads.sort((a,b)=>activity(b).localeCompare(activity(a))).map(t=>{
       const person = t.participants.find(p=>p.email.toLowerCase() !== own);
-      return {id:t.id, name:person?.name || person?.email || t.subject || "E-mail",subject:t.subject || "(sem assunto)",
+      return {id:t.id, receivedAt:t.latestMessageReceivedAt ?? undefined, name:person?.name || person?.email || t.subject || "E-mail",subject:t.subject || "(sem assunto)",
         preview:t.snippet ?? "", unread:t.unread,time:[t.latestMessageReceivedAt,t.latestMessageSentAt].filter(Boolean).sort().pop() ?? undefined};
     }),
     next:page.pagination?.hasMore === false ? null : page.pagination?.nextCursor ?? null,

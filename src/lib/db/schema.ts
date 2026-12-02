@@ -393,6 +393,7 @@ export const conversation = pgTable(
         "sin_respuesta",
       ],
     }),
+    archived: boolean("archived").notNull().default(false),
     lastInboundAt: timestamp("last_inbound_at"),
     lastMessageAt: timestamp("last_message_at"),
     unreadCount: integer("unread_count").notNull().default(0),
@@ -1768,3 +1769,11 @@ export const scheduledChat = pgTable("scheduled_chat", {
   body: text("body").notNull(), due: timestamp("due").notNull(),
   status: text("status").notNull().default("pending"), claimed: timestamp("claimed"), detail: text("detail"),
 }, t => [index("scheduled_chat_due").on(t.status, t.due)]);
+
+export const archivedEmail = pgTable("archived_email", {
+  organizationId: text("organization_id").notNull().references(() => organization.id, {onDelete:"cascade"}),
+  mailbox: text("mailbox").notNull().references(() => zernioInboxAccount.id, {onDelete:"cascade"}),
+  threadId: text("thread_id").notNull(),
+  receivedAt: timestamp("received_at").notNull(),
+  snapshot: jsonb("snapshot").notNull().$type<Omit<import("@/lib/zernio-inbox").ZernioThread,"proof">>(),
+}, t => [primaryKey({columns:[t.mailbox,t.threadId]})]);

@@ -50,7 +50,7 @@ export async function accountAccess(org: string, ref: string) {
     .where(matchAccount(org, ref))
     .limit(1);
   return (
-    row && { connectedAt: row.connectedAt, platform: row.platform, name: row.displayName, token: decryptSecret({
+    row && { mailbox: row.id, connectedAt: row.connectedAt, platform: row.platform, name: row.displayName, token: decryptSecret({
       cipher: row.tokenCipher,
       iv: row.tokenIv,
       tag: row.tokenTag,

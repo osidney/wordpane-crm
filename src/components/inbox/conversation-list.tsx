@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
-import { Clock3, Hourglass, Inbox, Megaphone, SlidersHorizontal, Search, Sparkles, UserRound, X } from "lucide-react";
+import { Archive, ArrowLeft, Clock3, Hourglass, Inbox, Megaphone, SlidersHorizontal, Search, Sparkles, UserRound, X } from "lucide-react";
 import type { ConversationDto } from "@/lib/types";
 import { etiquetaDeOrigen, titularDeOrigen } from "@/lib/anuncios";
 import { CHANNEL_LABEL, type Channel } from "@/lib/channels";
@@ -217,8 +217,12 @@ export function ConversationList({
     if (typed) setQuery(typed);
   }, []);
 
+  const [archivedOnly,setArchivedOnly]=useState(false);
   const loading = conversationsProp === null;
-  const conversations = conversationsProp ?? [];
+  const allConversations = conversationsProp ?? [];
+  const conversations = allConversations.filter(c=>Boolean(c.archived)===archivedOnly);
+  const scopedEmails=emails.filter(t=>Boolean(t.archived)===archivedOnly);
+  const archivedCount=allConversations.filter(c=>c.archived).length+emails.filter(t=>t.archived).length;
   // Solo NOMBRE y TELÉFONO, como cualquier filtro de contactos. Antes también
   // miraba el preview, y como el agente nombra al dueño en sus propios
   // mensajes, buscar ese nombre devolvía media bandeja. Encima era una
@@ -257,7 +261,7 @@ export function ConversationList({
       ? esperando
       : fijadosPrimero(filter === "unread" ? filtrado.filter((c) => c.unreadCount > 0) : filtrado);
   const mailRows = (inbox==="all" || inbox==="email") && stage==="all" && !soloPorVencer && !soloAnuncios
-    ? emails.filter(t=>matchesQuery(query,{text:[t.name,t.subject ?? "",t.account.name],phone:null})) : [];
+    ? scopedEmails.filter(t=>matchesQuery(query,{text:[t.name,t.subject ?? "",t.account.name],phone:null})) : [];
   const shownMail = mailRows.filter(t=>filter==="all" || (filter==="unread" && t.unread));
   const combined: (InboxEmail | ConversationDto)[] = [...visible,...shownMail];
   if(shownMail.length) combined.sort((a,b)=>{
@@ -321,13 +325,18 @@ export function ConversationList({
         </div>
       </div>
       <div className="flex min-h-0 flex-1 flex-col bg-background lg:tarjeta lg:overflow-hidden">
+      <button type="button" aria-pressed={archivedOnly} onClick={()=>{setArchivedOnly(!archivedOnly);setFilter("all");setInbox("all");limpiarFiltros();clearQuery();}}
+        className="flex w-full items-center gap-2 border-b px-4 py-2 text-left text-sm font-medium text-text-2 hover:bg-accent">
+        {archivedOnly?<ArrowLeft size={15}/>:<Archive size={15}/>}
+        {archivedOnly?"Voltar à caixa de entrada":"Arquivadas"}{!archivedOnly && <span className="ml-auto font-mono text-xs">{archivedCount}</span>}
+      </button>
       <header className="border-b px-4 pb-3 pt-3.5">
         <div className="flex items-center gap-2">
-          <h2 className="text-[17px] font-bold tracking-tight">Caixa de entrada</h2>
-          <span className="font-mono text-[12px] text-text-3">{conversations.length}</span>
+          <h2 className="text-[17px] font-bold tracking-tight">{archivedOnly?"Conversas arquivadas":"Caixa de entrada"}</h2>
+          <span className="font-mono text-[12px] text-text-3">{conversations.length+scopedEmails.length}</span>
           {multiChannel && (
             <div className="ml-auto flex items-center gap-1">
-              {emailAccounts.length>0 && <button title="Ver somente e-mails" aria-pressed={inbox==="email"} className="flex items-center gap-1 rounded-full border px-2 text-xs" onClick={()=>setInbox(inbox==="email"?"all":"email")}><Mail size={14}/> {emails.length}</button>}
+              {emailAccounts.length>0 && <button title="Ver somente e-mails" aria-pressed={inbox==="email"} className="flex items-center gap-1 rounded-full border px-2 text-xs" onClick={()=>setInbox(inbox==="email"?"all":"email")}><Mail size={14}/> {scopedEmails.length}</button>}
               {channels.map((ch) => {
                 const on = inbox === ch;
                 return (
@@ -505,7 +514,7 @@ export function ConversationList({
         {enMensajes && <TituloSeccion>Conversas</TituloSeccion>}
         {loading ? (
           <p className="p-6 text-center text-xs text-text-3">Carregando…</p>
-        ) : conversations.length === 0 && !emailAccounts.length ? (
+        ) : !archivedOnly && allConversations.length === 0 && !emailAccounts.length ? (
           <InboxEmptyState onSeeded={onSeeded} channels={channels} />
         ) : combined.length === 0 ? (
           <p className="p-6 text-center text-xs text-text-3">
@@ -518,7 +527,7 @@ export function ConversationList({
               ? `Ninguém enviou mensagens por ${inbox==="email"?"e-mail":CHANNEL_LABEL[inbox]} ainda.`
               : filter === "esperando"
                 ? "Ninguém está aguardando atendimento humano."
-                : "Nenhum resultado para este filtro."}
+                : archivedOnly ? "Nenhuma conversa arquivada para este filtro." : "Nenhum resultado para este filtro."}
           </p>
         ) : (
           <ul data-lista-chats>

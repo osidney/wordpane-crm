@@ -1,5 +1,6 @@
 "use client";
 
+import { ArchiveAction } from "./archive-action";
 import { ChatAgenda } from "./chat-agenda";
 import { EmailConversation } from "./email-conversation";
 import { ContactAvatar } from "@/components/avatar";
@@ -8,6 +9,7 @@ import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import {
+  isEmailPlatform,
   type InboxAccount,
   type InboxPage,
   type ZernioMessage,
@@ -88,12 +90,13 @@ function Paging({
 export function Thread({
   agenda = false,
   onBack,
-  onDeleted,
+  onDeleted, onArchived,
   accountId,
   thread,
   refreshList,
 }: {
   agenda?: boolean;
+  onArchived?: () => void;
   onDeleted?: (dismissedAt: string) => void;
   onBack?: () => void;
   accountId: string;
@@ -155,7 +158,8 @@ export function Thread({
     }
   }
   if (thread.subject) return <EmailConversation thread={thread} items={data?.page?.items}
-    actions={agenda && parent && <ChatAgenda target={{accountId,thread:thread.id,proof:thread.proof,parent:parent.id}} name={thread.name} onSent={()=>{refresh(n=>n+1);refreshList();}}/>}
+    actions={<>{onArchived && <ArchiveAction archived={thread.archived} target={{accountId,thread}} onDone={onArchived}/>}
+      {agenda && parent && <ChatAgenda target={{accountId,thread:thread.id,proof:thread.proof,parent:parent.id}} name={thread.name} onSent={()=>{refresh(n=>n+1);refreshList();}}/>}</>}
     onDelete={onDeleted && (async () => {
       try {
         const res = await fetch("/api/zernio/inbox", { method: "DELETE", headers: {"Content-Type":"application/json"},
@@ -240,6 +244,7 @@ export function Thread({
 function AccountsInbox({ account, canDelete }: { account: InboxAccount; canDelete: boolean }) {
   const [history, setHistory] = useState<string[]>([]);
   const [selected, setSelected] = useState<ZernioThread>();
+  const [archived,setArchived]=useState(false);
   const [revision, refresh] = useState(0);
   const query = new URLSearchParams({ accountId: account.accountId });
   if (history.length) query.set("cursor", history[history.length - 1]!);
@@ -248,7 +253,8 @@ function AccountsInbox({ account, canDelete }: { account: InboxAccount; canDelet
     <div className="grid min-h-72 divide-y rounded-lg border bg-card sm:grid-cols-[minmax(12rem,1fr)_2fr] sm:divide-x sm:divide-y-0">
       <section className="space-y-2 p-4">
         <div className="flex items-center justify-between">
-          <h2 className="font-bold">Conversas</h2>
+          <h2 className="font-bold">{archived?"Arquivadas":"Conversas"}</h2>
+          {isEmailPlatform(account.platform) && <Button size="sm" variant="ghost" onClick={()=>{setArchived(!archived);setSelected(undefined);setHistory([]);}}>{archived?"Voltar":"Arquivadas"}</Button>}
           <Button
             variant="ghost"
             size="sm"
@@ -264,7 +270,7 @@ function AccountsInbox({ account, canDelete }: { account: InboxAccount; canDelet
             Nenhuma conversa disponível.
           </p>
         )}
-        {data?.page?.items.map((t) => (
+        {data?.page?.items.filter(t=>Boolean(t.archived)===archived).map((t) => (
           <button
             key={t.id}
             type="button"
@@ -292,6 +298,7 @@ function AccountsInbox({ account, canDelete }: { account: InboxAccount; canDelet
           key={selected.id}
           accountId={account.accountId}
           thread={selected}
+          onArchived={()=>{setSelected(undefined);refresh(n=>n+1);}}
           onDeleted={canDelete ? () => { setSelected(undefined); refresh(n => n + 1); } : undefined}
           refreshList={() => refresh((n) => n + 1)}
         />
