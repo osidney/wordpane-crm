@@ -50,7 +50,7 @@ export async function accountAccess(org: string, ref: string) {
     .where(matchAccount(org, ref))
     .limit(1);
   return (
-    row && { platform: row.platform, name: row.displayName, token: decryptSecret({
+    row && { connectedAt: row.connectedAt, platform: row.platform, name: row.displayName, token: decryptSecret({
       cipher: row.tokenCipher,
       iv: row.tokenIv,
       tag: row.tokenTag,
@@ -208,7 +208,7 @@ export async function saveAccount(
       "Configure este canal na aba correspondente.",
     );
   // Uma conta conectada ao Zernio pode permitir apenas publicações.
-  if (isEmailPlatform(account.platform)) await listEmailThreads(account, token);
+  if (isEmailPlatform(account.platform)) await listEmailThreads({...account, connectedAt: new Date()}, token);
   else await listThreads(org, account.accountId, token);
   const { cipher, iv, tag } = encryptSecret(token);
   const values = {

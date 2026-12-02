@@ -58,7 +58,7 @@ export const GET = withAuth(async (session, request: Request) => {
   try {
     const { token } = access;
     if (isEmailPlatform(access.platform)) {
-      const account = {accountId, name: access.name, platform: access.platform};
+      const account = {accountId, name: access.name, platform: access.platform, connectedAt: access.connectedAt};
       if (conversationId) return Response.json(await emailHistory(account,conversationId,token));
       const page = await listEmailThreads(account,token,cursor);
       const visible = await visibleEmails(org, accountId, page.items);
@@ -91,7 +91,7 @@ export const POST = withAuth(async (session, request: Request) => {
     const { token } = access;
     if (isEmailPlatform(access.platform)) {
       if (!parsed.data.parentId) return apiError(422,"missing_parent","Selecione um e-mail recebido para responder.");
-      await replyToEmail({accountId, name:access.name, platform:access.platform},conversationId,token,text,requestId,parsed.data.parentId);
+      await replyToEmail({accountId, name:access.name, platform:access.platform, connectedAt:access.connectedAt},conversationId,token,text,requestId,parsed.data.parentId);
     } else await sendZernioMessage({
       token,
       accountId,

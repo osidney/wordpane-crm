@@ -1692,6 +1692,7 @@ export const uazapiCredentials = pgTable("uazapi_credentials", {
 
 // Contas habilitadas explicitamente para a caixa de mensagens unificada do Zernio.
 export const zernioInboxAccount = pgTable("zernio_inbox_account", {
+  connectedAt: timestamp("connected_at").notNull().defaultNow(),
   id: text("id").primaryKey(),
   organizationId: text("organization_id").notNull().references(() => organization.id, { onDelete: "cascade" }),
   accountId: text("account_id").notNull(),
