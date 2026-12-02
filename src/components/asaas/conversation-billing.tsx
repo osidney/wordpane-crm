@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
+import { ReceiptText } from "lucide-react";
 import { createPortal } from "react-dom";
 import type { BillingView } from "@/server/asaas/charges";
 import { BillingPanel } from "./billing-panel";
@@ -41,7 +42,16 @@ export function ConversationBilling({contactId, conversationId, onSent}: {
   }
   if (!lead) return null;
   return <>
-    <button type="button" onClick={() => void open()} className="shrink-0 rounded px-1.5 py-1 text-sm font-semibold text-brand-text hover:bg-secondary">Cobrar</button>
+    <button
+      type="button"
+      aria-label="Cobrar"
+      title="Cobrar"
+      aria-haspopup="dialog"
+      onClick={() => void open()}
+      className="shrink-0 rounded p-1.5 text-text-3 transition-colors hover:bg-secondary hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring"
+    >
+      <ReceiptText className="h-[18px] w-[18px]" strokeWidth={1.7} aria-hidden="true" />
+    </button>
     {createPortal(<dialog ref={dialog} aria-label="Cobrar na conversa" onClose={() => {request.current?.abort();setData(null);}}
       className="max-h-[88vh] w-[min(96vw,40rem)] overflow-auto rounded-xl border bg-background p-3 text-foreground backdrop:bg-black/40">
       <button type="button" onClick={() => dialog.current?.close()} className="rounded px-3 py-2 text-sm text-brand-text">Voltar à conversa</button>
