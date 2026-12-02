@@ -1,0 +1,150 @@
+import { eq, isNotNull, sql } from "drizzle-orm";
+import { z } from "zod";
+import { withAuth, apiError } from "@/lib/api";
+import type { SessionContext } from "@/lib/auth/session";
+import { canConfigure } from "@/lib/auth/roles";
+import { getDb } from "@/lib/db";
+import { scoped } from "@/lib/db/tenant";
+import { decryptSecret, encryptSecret } from "@/lib/crypto";
+import { getEnv } from "@/lib/env";
+import { connections, charges } from "./schema";
+import { BillingError, paymentSchema, requestAsaas } from "./client";
+import type { Environment, settingsInput } from "./types";
+
+export function asaasEnabled() {
+  return process.env.ASAAS?.toLowerCase() === "on";
+}
+
+export function billingRoute<Args extends [Request, ...unknown[]]>(
+  handler: (session: SessionContext, ...args: Args) => Promise<Response>
+) {
+  return withAuth(async (session, ...args: Args) => {
+    if (!asaasEnabled()) return new Response(null, { status: 404 });
+    if (!canConfigure(session.role))
+      return apiError(403, "forbidden", "Acesso restrito à administração.");
+    const req = args[0];
+    const origin = req.headers.get("origin");
+    if (
+      req.method !== "GET" &&
+      (req.headers.get("sec-fetch-site") === "cross-site" ||
+        (origin && origin !== new URL(getEnv().APP_BASE_URL).origin))
+    ) {
+      return apiError(403, "origin", "Origem inválida.");
+    }
+    try {
+      return await handler(session, ...args);
+    } catch (err) {
+      if (err instanceof BillingError)
+        return apiError(err.status, "billing_error", err.message);
+      // Database errors can carry bound parameters; never log credentials or payer data.
+      return apiError(
+        500,
+        "billing_error",
+        "Não foi possível concluir. Consulte o histórico antes de repetir."
+      );
+    }
+  });
+}
+export async function connection(org: string, environment?: Environment) {
+  const [row] = await getDb()
+    .select()
+    .from(connections)
+    .where(
+      scoped(
+        connections.organizationId,
+        org,
+        environment
+          ? eq(connections.environment, environment)
+          : eq(connections.active, true)
+      )
+    );
+  return row ?? null;
+}
+export function webhookUrl(org: string, environment: Environment) {
+  return new URL(
+    `/api/webhooks/asaas/${encodeURIComponent(org)}/${environment}`,
+    getEnv().APP_BASE_URL
+  ).href;
+}
+export async function saveConnection(
+  org: string,
+  input: z.infer<typeof settingsInput>
+) {
+  await requestAsaas(
+    { environment: input.environment, key: input.apiKey },
+    "/payments?limit=1",
+    z.object({ data: z.array(z.unknown()) })
+  );
+  const values = {
+    apiKey: encryptSecret(input.apiKey),
+    webhookToken: encryptSecret(input.webhookToken),
+    active: true,
+  };
+  await getDb().transaction(async (tx) => {
+    await tx.execute(
+      sql`select pg_advisory_xact_lock(hashtextextended(${"asaas:" + org}, 0))`
+    );
+    const [old] = await tx
+      .select()
+      .from(connections)
+      .where(
+        scoped(
+          connections.organizationId,
+          org,
+          eq(connections.environment, input.environment)
+        )
+      );
+    if (old && decryptSecret(old.apiKey) !== input.apiKey) {
+      const [issued] = await tx
+        .select({ id: charges.id, providerId: charges.providerId })
+        .from(charges)
+        .where(
+          scoped(
+            charges.organizationId,
+            org,
+            eq(charges.environment, input.environment),
+            isNotNull(charges.providerId)
+          )
+        )
+        .limit(1);
+      if (issued?.providerId) {
+        const sample = await requestAsaas(
+          { environment: input.environment, key: input.apiKey },
+          "/payments/" + encodeURIComponent(issued.providerId),
+          paymentSchema
+        );
+        if (
+          sample.id !== issued.providerId ||
+          sample.externalReference !== issued.id
+        )
+          throw new BillingError(
+            "A nova chave deve pertencer à mesma conta Asaas das cobranças existentes."
+          );
+      }
+    }
+    await tx
+      .update(connections)
+      .set({ active: false })
+      .where(
+        scoped(connections.organizationId, org, eq(connections.active, true))
+      );
+    await tx
+      .insert(connections)
+      .values({
+        ...values,
+        id: crypto.randomUUID(),
+        organizationId: org,
+        environment: input.environment,
+      })
+      .onConflictDoUpdate({
+        target: [connections.organizationId, connections.environment],
+        set: values,
+      });
+  });
+}
+export async function credentials(org: string, environment: Environment) {
+  const row = await connection(org, environment);
+  if (!row)
+    throw new BillingError("Configure a conta Asaas para este ambiente.");
+  return { key: decryptSecret(row.apiKey), environment: row.environment };
+}

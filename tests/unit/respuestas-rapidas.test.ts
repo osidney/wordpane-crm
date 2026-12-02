@@ -73,12 +73,14 @@ describe("el filtro", () => {
 
 describe("{nombre}", () => {
   it("se cambia por el primer nombre", () => {
+    expect(rellenarVariables("Olá, {nome}!", "Ana Souza")).toBe("Olá, Ana!");
     expect(rellenarVariables("¡Hola {nombre}!", "María Fernanda López")).toBe("¡Hola María!");
     expect(rellenarVariables("Hola { Nombre }, gracias", "Ana")).toBe("Hola Ana, gracias");
   });
 
   it("sin nombre se quita con su espacio, sin dejar «Hola , …»", () => {
     expect(rellenarVariables("Hola {nombre}, ¿qué tal?", null)).toBe("Hola, ¿qué tal?");
+    expect(rellenarVariables("Olá, {nome}!", "Ana Souza")).toBe("Olá, Ana!");
     expect(rellenarVariables("¡Hola {nombre}!", "+52 55 1234 5678")).toBe("¡Hola!");
     expect(rellenarVariables("Hola {nombre}", "bsuid:MX.abc123")).toBe("Hola");
   });

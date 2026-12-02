@@ -40,18 +40,18 @@ export type ConnectorMeta = {
 
 export const CONNECTOR_META: Record<ConnectorId, ConnectorMeta> = {
   "enlace-fijo": {
-    label: "Enlace fijo",
+    label: "Link fixo",
     description:
-      "Tu sala de siempre: pegas la URL una vez y cada cita la reparte. Sin conectar nada.",
+      "Informe o endereço da sala uma vez. Ele será compartilhado em cada confirmação de agendamento.",
     perBookingLink: false,
     updatesMeeting: false,
     writesCalendarEvent: false,
     external: false,
   },
   zoom: {
-    label: "Zoom",
+    label: "Ampliação",
     description:
-      "Cada cita crea su reunión de Zoom. Reprogramar la mueve; cancelar la borra.",
+      "Cria uma reunião do Zoom para cada agendamento. O link acompanha os reagendamentos e cancelamentos.",
     perBookingLink: true,
     updatesMeeting: true,
     // Zoom sincroniza con el calendario del dueño por su cuenta, si él lo
@@ -62,7 +62,7 @@ export const CONNECTOR_META: Record<ConnectorId, ConnectorMeta> = {
   google: {
     label: "Google Calendar + Meet",
     description:
-      "Cada cita crea un evento en tu calendario con su enlace de Meet.",
+      "Cria um evento no seu Google Agenda com o link do Meet.",
     perBookingLink: true,
     updatesMeeting: true,
     writesCalendarEvent: true,

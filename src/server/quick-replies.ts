@@ -94,7 +94,7 @@ export async function editarRespuesta(
       .set({ ...datos, updatedAt: new Date() })
       .where(scoped(schema.quickReply.organizationId, organizationId, eq(schema.quickReply.id, id)))
       .returning();
-    if (!fila) throw new QuickReplyError(404, "not_found", "Respuesta no encontrada");
+    if (!fila) throw new QuickReplyError(404, "not_found", "Resposta não encontrada");
     return aDto(fila);
   } catch (err) {
     if (esDuplicado(err)) throw duplicado(datos.atajo);
@@ -107,13 +107,13 @@ export async function borrarRespuesta(organizationId: string, id: string): Promi
     .delete(schema.quickReply)
     .where(scoped(schema.quickReply.organizationId, organizationId, eq(schema.quickReply.id, id)))
     .returning({ id: schema.quickReply.id });
-  if (!filas[0]) throw new QuickReplyError(404, "not_found", "Respuesta no encontrada");
+  if (!filas[0]) throw new QuickReplyError(404, "not_found", "Resposta não encontrada");
 }
 
 /** Las cuatro de la demo (D6). Idempotente: no pisa ni duplica. */
 export const RESPUESTAS_DEMO: { atajo: string; texto: string }[] = [
-  { atajo: "hola", texto: "¡Hola {nombre}! Gracias por escribir. ¿En qué te ayudo?" },
-  { atajo: "horario", texto: "Abrimos de lunes a sábado de 8:00 a 19:00, y domingo de 9:00 a 14:00." },
-  { atajo: "envio", texto: "Hacemos envíos en la ciudad el mismo día si pides antes de las 14:00. Fuera de la ciudad, de 2 a 4 días." },
-  { atajo: "pago", texto: "Aceptamos transferencia, tarjeta y efectivo en tienda. Te paso los datos de la cuenta si quieres pagar por transferencia." },
+  { atajo: "hola", texto: "Olá, {nome}! Obrigado pela mensagem. Como posso ajudar?" },
+  { atajo: "horario", texto: "Atendemos de segunda a sábado, das 8h às 19h, e aos domingos, das 9h às 14h." },
+  { atajo: "envio", texto: "Para pedidos feitos antes das 14h, entregamos no mesmo dia dentro da cidade. Para outras cidades, o prazo é de dois a quatro dias." },
+  { atajo: "pago", texto: "Aceitamos transferência, cartão e dinheiro na loja. Se preferir transferência, posso enviar os dados bancários." },
 ];

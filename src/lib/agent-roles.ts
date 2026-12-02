@@ -33,40 +33,40 @@ export type Herramienta = {
 export const HERRAMIENTAS: readonly Herramienta[] = [
   {
     clave: "ficha",
-    etiqueta: "Llenar la ficha",
+    etiqueta: "Preencher ficha",
     descripcion:
-      "Anota lo que aprende del cliente en su ficha del CRM.",
+      "Registre na ficha do CRM as informações fornecidas pelo cliente.",
   },
   {
     // 038 — Solo hacia adelante y entre etapas abiertas: ganar o perder un
     // trato lo decide una persona.
     clave: "etapa",
-    etiqueta: "Mover de etapa",
+    etiqueta: "Avançar etapa",
     descripcion:
-      "Avanza al lead en el pipeline cuando la conversación lo amerita. Nunca lo da por ganado ni por perdido.",
+      "Mova o lead quando a conversa indicar que ele pode avançar. O encerramento como ganho ou perdido cabe à equipe.",
   },
   {
     clave: "agendar",
-    etiqueta: "Agendar citas",
-    descripcion: "Ofrece horarios reales de la agenda y reserva el que elija el cliente.",
+    etiqueta: "Agendar horário",
+    descripcion: "Ofereça os horários disponíveis e reserve o que o cliente escolher.",
     agenda: true,
   },
   {
     clave: "reprogramar",
-    etiqueta: "Reprogramar citas",
-    descripcion: "Mueve una cita ya reservada a otro horario ofrecido.",
+    etiqueta: "Reagendar",
+    descripcion: "Mova o agendamento para outro horário disponível escolhido pelo cliente.",
     agenda: true,
   },
   {
     clave: "salida",
-    etiqueta: "Salida digna",
-    descripcion: "Despide con amabilidad a quien no califica, con recursos si los hay.",
+    etiqueta: "Encerrar atendimento",
+    descripcion: "Encerre o atendimento com cordialidade e compartilhe recursos disponíveis quando o cliente não se qualificar.",
   },
   {
     clave: "escalar",
-    etiqueta: "Pasar a una persona",
+    etiqueta: "Encaminhar para uma pessoa",
     descripcion:
-      "Cuando el cliente lo pide, ante hostilidad o lo que no sabe. Siempre encendida.",
+      "Encaminhe a conversa a pedido do cliente, em situações de hostilidade ou quando não tiver a resposta. Esta opção fica sempre ativa.",
     fija: true,
   },
 ];
@@ -109,18 +109,18 @@ export type Rol = {
 export const ROLES: Record<ClaveRol, Rol> = {
   calificador: {
     clave: "calificador",
-    etiqueta: "Calificador",
+    etiqueta: "Qualificação de leads",
     descripcion:
-      "Atiende a quien escribe, entiende qué necesita, lo califica y agenda con el equipo cuando corresponde.",
+      "Atende o cliente, entende sua necessidade, registra os dados e agenda com a equipe quando necessário.",
     instrucciones: [
-      "Atiendes a las personas que le escriben al negocio. Tu trabajo:",
-      "1. Entender qué necesita cada persona, con una pregunta a la vez.",
-      "2. Responder con lo que dice el conocimiento del negocio; si algo no está ahí, no lo inventes: ofrece pasarle la duda al equipo.",
-      "3. Calificarla: anota en la ficha lo que vas sabiendo (qué busca, para cuándo, presupuesto si lo dice).",
-      "4. Si califica, ofrécele una cita con el equipo. Si no, despídela con amabilidad y, si hay recursos, compártelos.",
+      "Atenda em português do Brasil. Você atende as pessoas que entram em contato com a empresa. Suas tarefas:",
+      "1. Entender a necessidade do cliente, fazendo uma pergunta de cada vez.",
+      "2. Responder com base nas informações da empresa. Quando faltar uma informação, ofereça encaminhar a dúvida à equipe.",
+      "3. Qualificar o lead. Registre na ficha o que ele procura, o prazo e o orçamento, se informado.",
+      "4. Oferecer um agendamento aos leads qualificados. Para os demais, encerre com cordialidade e compartilhe recursos, se disponíveis.",
     ].join("\n"),
     reglasDeEscalado:
-      "Pasa la conversación a una persona si el cliente lo pide, si se pone hostil, si es una queja o un problema con una compra, o si pregunta algo que el conocimiento no cubre y le importa.",
+      "Encaminhe a conversa para uma pessoa quando o cliente solicitar, em casos de hostilidade, reclamações ou problemas com compras, ou quando faltar uma informação importante para ele.",
     herramientas: CLAVES_HERRAMIENTA,
     personas: [
       "comprador_decidido",

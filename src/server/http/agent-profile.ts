@@ -106,10 +106,10 @@ async function problemaDelCerebro(): Promise<string | null> {
   const despacho = leerConfigDespacho();
   if (!despacho.active) {
     return despacho.problem === "sin_llave"
-      ? "Falta BOT_API_KEY: sin ella el CRM no puede despacharle a tu agente."
+      ? "Falta BOT_API_KEY: sem ela o CRM não pode despacha-lo ao seu agente."
       : despacho.problem === "url"
         ? "BRAIN_DISPATCH_URL no es una dirección válida."
-        : "No hay un agente conectado. Conéctalo (BRAIN_DISPATCH_URL) y vuelve a encenderlo.";
+        : "Não existe um agente ligado. Conéctalo (BRAIN_DISPATCH_URL) e volta a ligar.";
   }
   const salud = await getBrainHealth(urlSaludCerebro() ?? undefined);
   if (salud && !salud.reachable) {

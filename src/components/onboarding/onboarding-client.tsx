@@ -40,7 +40,7 @@ export function OnboardingClient({
   // Antes del paso 1 el nombre es el de fábrica («Asistente») y se lee como
   // una palabra suelta, no como el nombre de alguien: se dice «tu agente».
   const agentReady = guide.steps.find((s) => s.key === "agent")?.done ?? false;
-  const agente = (agentReady && agentName) || "tu agente";
+  const agente = (agentReady && agentName) || "seu agente";
 
   async function encender() {
     setBusy(true);
@@ -55,7 +55,7 @@ export function OnboardingClient({
         error?: { message?: string };
       } | null;
       setError(
-        data?.error?.message ?? "No pudimos encender el agente. Inténtalo de nuevo."
+        data?.error?.message ?? "Não foi possível ativar o agente. Tente novamente."
       );
       setBusy(false);
       return;
@@ -69,23 +69,22 @@ export function OnboardingClient({
       <div className="mx-auto max-w-3xl space-y-6 p-4 sm:p-8">
         <header>
           <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-            Guía de inicio
+            Guia de início
           </p>
           <h1 className="mt-2 text-2xl font-bold tracking-tight sm:text-3xl">
-            Deja listo tu CRM en {total} pasos
+            Configure seu CRM em {total} etapas
           </h1>
           <p className="mt-2 text-muted-foreground">
-            Hazlos en orden: cada botón te lleva a la pantalla que toca. Al
-            volver aquí verás tu avance.
+            Siga as etapas na ordem. Cada botão abre a configuração correspondente. Seu progresso aparece aqui.
           </p>
         </header>
 
-        <div aria-label="Avance">
+        <div aria-label="Progresso">
           <div className="flex items-center justify-between text-sm">
             <span className="font-medium">
-              {done} de {total} listos
+              {done} de {total} concluídas
             </span>
-            {guide.complete && <span className="text-success-text">¡Completo!</span>}
+            {guide.complete && <span className="text-success-text">Concluído!</span>}
           </div>
           <div className="mt-2 h-2 overflow-hidden rounded-full bg-muted">
             <div
@@ -125,7 +124,7 @@ export function OnboardingClient({
                   <h2 className="flex flex-wrap items-center gap-x-2 gap-y-1 font-semibold">
                     {step.title}
                     {step.optional && <Badge variant="secondary">Opcional</Badge>}
-                    <span className="sr-only">{step.done ? " (listo)" : " (pendiente)"}</span>
+                    <span className="sr-only">{step.done ? " (concluído)" : " (pendente)"}</span>
                   </h2>
                   <p className="mt-1 text-sm text-muted-foreground">{step.description}</p>
                   {!step.done && step.hint && (
@@ -160,27 +159,25 @@ export function OnboardingClient({
             <>
               <h2 className="font-semibold">
                 {agentReady && agentName
-                  ? `${agentName} ya está contestando`
-                  : "Tu agente ya está contestando"}
+                  ? `${agentName} já está respondendo`
+                  : "Seu agente já está respondendo"}
               </h2>
               <p className="mt-1 text-sm text-muted-foreground">
-                El agente está encendido y atiende a tus clientes. Puedes
-                apagarlo cuando quieras desde Agente.
+                O agente está ativo e atende seus clientes. Você pode desativá-lo na página Agente.
               </p>
               <Link href="/inbox" className={cn(buttonVariants({ size: "sm" }), "mt-3")}>
-                Ir a la Bandeja <ArrowRight className="h-4 w-4" />
+                Abrir caixa de entrada <ArrowRight className="h-4 w-4" />
               </Link>
             </>
           ) : guide.complete && guide.brainConnected ? (
             <>
-              <h2 className="font-semibold">¡Todo listo! Enciende a {agente}</h2>
+              <h2 className="font-semibold">Tudo pronto! Ativar {agente}</h2>
               <p className="mt-1 text-sm text-muted-foreground">
-                Desde ese momento contestará a tus clientes. Puedes apagarlo
-                cuando quieras desde Agente.
+                O agente começará a responder aos clientes. Você pode desativá-lo na página Agente.
               </p>
               <Button className="mt-3" disabled={busy} onClick={() => void encender()}>
                 <Power className="h-4 w-4" />
-                {busy ? "Encendiendo…" : `Encender a ${agente}`}
+                {busy ? "Ativando…" : `Ativar ${agente}`}
               </Button>
               {error && (
                 <p role="alert" className="mt-2 text-sm text-destructive">
@@ -192,15 +189,14 @@ export function OnboardingClient({
             <>
               <h2 className="flex items-center gap-2 font-semibold">
                 <Inbox className="h-4 w-4 text-muted-foreground" />
-                Listo: Vocero funciona como bandeja manual
+                O CRM está pronto para atendimento manual
               </h2>
               <p className="mt-1 text-sm text-muted-foreground">
-                Los mensajes llegan a la Bandeja y contestas tú. Para que un
-                agente conteste, conéctalo: después lo enciendes aquí.
+                Você pode responder pela caixa de entrada. Para ativar as respostas automáticas, conecte um agente e volte aqui para ativá-lo.
               </p>
               <div className="mt-3 flex flex-wrap gap-2">
                 <Link href="/inbox" className={buttonVariants({ size: "sm" })}>
-                  Ir a la Bandeja <ArrowRight className="h-4 w-4" />
+                  Abrir caixa de entrada <ArrowRight className="h-4 w-4" />
                 </Link>
                 {guiaDelPar && (
                   <a
@@ -209,7 +205,7 @@ export function OnboardingClient({
                     rel="noreferrer"
                     className={buttonVariants({ size: "sm", variant: "outline" })}
                   >
-                    Cómo conectar tu agente <ArrowUpRight className="h-4 w-4" />
+                    Como conectar seu agente <ArrowUpRight className="h-4 w-4" />
                   </a>
                 )}
               </div>
@@ -218,13 +214,10 @@ export function OnboardingClient({
             <>
               <h2 className="flex items-center gap-2 font-semibold">
                 <Power className="h-4 w-4 text-muted-foreground" />
-                Al final: encender a {agente}
+                Última etapa: ativar {agente}
               </h2>
               <p className="mt-1 text-sm text-muted-foreground">
-                Tu agente empieza apagado: mientras no lo enciendas no le
-                contesta a nadie y los mensajes que lleguen los atiendes tú desde
-                la Bandeja. Con los pasos listos y tu agente conectado, aquí
-                aparece el botón para encenderlo.
+                O agente começa desativado. Enquanto isso, você atende pela caixa de entrada. Depois de configurar e conectar o agente, o botão de ativação aparecerá aqui.
               </p>
             </>
           )}
@@ -242,7 +235,7 @@ function StepLink({ step, isCurrent }: { step: GuideStep; isCurrent: boolean }) 
     ? "text-sm text-muted-foreground underline underline-offset-2"
     : buttonVariants({ size: "sm", variant: isCurrent ? "default" : "outline" });
   const children = step.done ? (
-    "Listo · revisar"
+    "Concluído · revisar"
   ) : (
     <>
       {step.cta}

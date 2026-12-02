@@ -31,7 +31,7 @@ export type ConversationDto = {
    * 028 — Lo que el compositor puede ofrecer en este canal: adjuntos, y
    * ubicación o contacto. El servidor rechaza lo demás igual.
    */
-  composer: { media: boolean; structured: boolean; quoteReply: boolean };
+  composer: { media: boolean; structured: boolean; quoteReply: boolean; uazapi?: boolean };
   preview: string | null;
   /**
    * 077 — Si espera a una persona: desde cuándo y hasta cuándo se le puede
@@ -188,12 +188,12 @@ export type LossReason =
   | "otro";
 
 export const LOSS_REASON_LABEL: Record<LossReason, string> = {
-  precio: "Le pareció caro",
-  no_es_perfil: "No era el perfil",
-  sin_presupuesto: "Sin presupuesto ahora",
-  eligio_otro: "Se fue con otro",
-  nunca_contesto: "Nunca contestó",
-  otro: "Otro",
+  precio: "Preço alto",
+  no_es_perfil: "Fora do perfil",
+  sin_presupuesto: "Sem orçamento no momento",
+  eligio_otro: "Escolheu outra empresa",
+  nunca_contesto: "Não respondeu",
+  otro: "Outro",
 };
 
 /** Quién provocó un movimiento de etapa. */

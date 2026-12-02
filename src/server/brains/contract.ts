@@ -160,7 +160,8 @@ export type MensajeParaEvento = {
 export function mediaIdDelEvento(media: MensajeParaEvento["media"]): string | null {
   if (!media) return null;
   if (media.waMediaId) return media.waMediaId;
-  return media.assetId && sourceUrlOf(media.payload) ? media.assetId : null;
+  const payload=media.payload as {uazapiMediaId?:unknown} | null;
+  return media.assetId && (sourceUrlOf(media.payload) || typeof payload?.uazapiMediaId === "string") ? media.assetId : null;
 }
 
 /**

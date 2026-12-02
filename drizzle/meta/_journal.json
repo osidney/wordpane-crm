@@ -232,6 +232,34 @@
       "when": 1795545644836,
       "tag": "0032_la_ia_vuelve_sola",
       "breakpoints": true
+    },
+    {
+      "idx": 33,
+      "version": "7",
+      "when": 1796170000033,
+      "tag": "0033_uazapi",
+      "breakpoints": true
+    },
+    {
+      "idx": 34,
+      "version": "7",
+      "when": 1796170000034,
+      "tag": "0034_asaas",
+      "breakpoints": true
+    },
+    {
+      "idx": 35,
+      "version": "7",
+      "when": 1796170000035,
+      "tag": "0035_zernio_inbox",
+      "breakpoints": true
+    },
+    {
+      "idx": 36,
+      "version": "7",
+      "when": 1796170000036,
+      "tag": "0036_preferencias_brasil",
+      "breakpoints": true
     }
   ]
 }

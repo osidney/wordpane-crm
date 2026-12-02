@@ -40,9 +40,9 @@ type ActivityRow = {
 
 const STATUS_LABEL: Record<ActivityRow["status"], string> = {
   sent: "Enviado",
-  failed: "Falló",
-  skipped: "Omitido",
-  pending: "En curso",
+  failed: "Falhou",
+  skipped: "Ignorado",
+  pending: "Em andamento",
 };
 
 const STATUS_VARIANT: Record<
@@ -57,8 +57,8 @@ const STATUS_VARIANT: Record<
 
 /** Qué significa cada evento, en el idioma del negocio y no en el de Meta. */
 const EVENT_LABEL: Record<string, string> = {
-  QualifiedLead: "Lead calificado",
-  Purchase: "Venta",
+  QualifiedLead: "Lead qualificado",
+  Purchase: "Venda",
 };
 
 export function AdsClient() {
@@ -118,7 +118,7 @@ export function AdsClient() {
       const body = (await res?.json().catch(() => null)) as
         | { error?: { message?: string } }
         | null;
-      setError(body?.error?.message ?? "No se pudo guardar");
+      setError(body?.error?.message ?? "Não foi possível salvar");
       return;
     }
     setToken("");
@@ -145,18 +145,15 @@ export function AdsClient() {
     <div className="max-w-3xl space-y-6">
       <Card>
         <CardHeader>
-          <CardTitle>Conversiones de anuncios</CardTitle>
+          <CardTitle>Conversões de anúncios</CardTitle>
           <CardDescription>
-            Meta sabe qué conversaciones empezaron desde un anuncio, pero no
-            cuáles sirvieron. Conecta tu dataset y el CRM le avisará cuándo un
-            lead se califica y cuándo se cierra la venta, para que optimice
-            hacia quien compra y no hacia quien solo escribe.
+            Envie à API de Conversões da Meta os eventos de qualificação e venda de clientes que chegaram por anúncios.
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
           {capi ? (
             <p className="text-sm text-muted-foreground">
-              Conectado al dataset{" "}
+              Conectado ao conjunto de dados{" "}
               <span className="font-medium text-foreground">
                 {capi.datasetId}
               </span>{" "}
@@ -165,7 +162,7 @@ export function AdsClient() {
           ) : null}
 
           <div className="space-y-1.5">
-            <Label htmlFor="capi-dataset">ID del dataset</Label>
+            <Label htmlFor="capi-dataset">ID do conjunto de dados</Label>
             <Input
               id="capi-dataset"
               value={datasetId}
@@ -173,8 +170,7 @@ export function AdsClient() {
               placeholder="1708105527110154"
             />
             <p className="text-xs text-muted-foreground">
-              Administrador de eventos de Meta → tu conjunto de datos. Suele ser
-              el de tu propia cuenta de WhatsApp.
+              Encontre o ID no Gerenciador de Eventos da Meta, em Fontes de dados.
             </p>
           </div>
 
@@ -184,24 +180,23 @@ export function AdsClient() {
               id="capi-token"
               value={token}
               onChange={(e) => setToken(e.target.value)}
-              placeholder="Déjalo vacío para reusar el de WhatsApp"
+              placeholder="Deixe em branco para usar o token do WhatsApp"
               autoComplete="off"
             />
             <p className="text-xs text-muted-foreground">
-              El token de tu conexión de WhatsApp ya suele poder publicar en el
-              dataset. Solo pega uno si Meta te dio otro distinto.
+              Você pode usar o token da conexão do WhatsApp se ele tiver permissão para publicar no conjunto de dados.
             </p>
           </div>
 
           <div className="space-y-1.5">
-            <Label htmlFor="capi-stage">¿Qué etapa es un lead calificado?</Label>
+            <Label htmlFor="capi-stage">Qual etapa representa um lead qualificado?</Label>
             <select
               id="capi-stage"
               value={qualifiedStageId}
               onChange={(e) => setQualifiedStageId(e.target.value)}
               className="h-9 w-full rounded-md border border-input bg-card px-2 text-sm"
             >
-              <option value="">No reportar leads calificados</option>
+              <option value="">Não informar leads qualificados</option>
               {stages
                 .filter((s) => s.kind === "open")
                 .map((s) => (
@@ -211,7 +206,7 @@ export function AdsClient() {
                 ))}
             </select>
             <p className="text-xs text-muted-foreground">
-              La venta se reporta sola cuando el trato entra a tu etapa ganada.
+              A venda será informada quando a negociação entrar na etapa ganha.
             </p>
           </div>
 
@@ -221,16 +216,16 @@ export function AdsClient() {
             </p>
           ) : null}
           {saved ? (
-            <p className="text-sm text-success-text">Guardado.</p>
+            <p className="text-sm text-success-text">Salvo.</p>
           ) : null}
 
           <div className="flex gap-2">
             <Button onClick={save} disabled={saving || !datasetId.trim()}>
-              {saving ? "Guardando…" : "Guardar"}
+              {saving ? "Salvando…" : "Salvar"}
             </Button>
             {capi ? (
               <Button variant="outline" onClick={disconnect} disabled={saving}>
-                Desconectar
+                Desligar
               </Button>
             ) : null}
           </div>
@@ -239,22 +234,20 @@ export function AdsClient() {
 
       <Card>
         <CardHeader>
-          <CardTitle>Actividad reciente</CardTitle>
+          <CardTitle>Atividade recente</CardTitle>
           <CardDescription>
-            Lo último que se le reportó a Meta. Si algo no salió, aquí dice por
-            qué — es la forma de saber si esto funciona, sin salir del CRM.
+            Acompanhe os últimos envios à Meta e consulte os motivos das falhas.
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-3">
           <Button variant="outline" onClick={() => void loadActivity()}>
-            Actualizar
+            Atualizar
           </Button>
           {activity === null ? (
-            <p className="text-sm text-muted-foreground">Cargando…</p>
+            <p className="text-sm text-muted-foreground">Carregando…</p>
           ) : activity.length === 0 ? (
             <p className="text-sm text-muted-foreground">
-              Todavía no hay conversiones. Aparecerán cuando un lead que llegó
-              por un anuncio avance de etapa.
+              As conversões aparecerão quando um lead que veio de um anúncio avançar de etapa.
             </p>
           ) : (
             <div className="overflow-x-auto">
@@ -262,10 +255,10 @@ export function AdsClient() {
                 <thead className="kicker text-left">
                   <tr>
                     <th className="py-2 pr-3 font-medium">Evento</th>
-                    <th className="py-2 pr-3 font-medium">Contacto</th>
-                    <th className="py-2 pr-3 font-medium">Estado</th>
-                    <th className="py-2 pr-3 font-medium">Cuándo</th>
-                    <th className="py-2 font-medium">Detalle</th>
+                    <th className="py-2 pr-3 font-medium">Contato</th>
+                    <th className="py-2 pr-3 font-medium">Status</th>
+                    <th className="py-2 pr-3 font-medium">Quando</th>
+                    <th className="py-2 font-medium">Detalhe</th>
                   </tr>
                 </thead>
                 <tbody>

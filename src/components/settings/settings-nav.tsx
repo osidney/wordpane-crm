@@ -21,6 +21,8 @@ export function SettingsNav({
   instagram = false,
   messenger = false,
   tiktok = false,
+  zernio = false,
+  asaas = false,
   api = false,
 }: {
   agenda?: boolean;
@@ -28,13 +30,15 @@ export function SettingsNav({
   instagram?: boolean;
   messenger?: boolean;
   tiktok?: boolean;
+  zernio?: boolean;
+  asaas?: boolean;
   api?: boolean;
 }) {
   const pathname = usePathname();
-  const sections = settingsSections({ agenda, atribucion, instagram, messenger, tiktok, api });
+  const sections = settingsSections({ agenda, atribucion, instagram, messenger, tiktok, zernio, asaas, api });
   return (
     <nav
-      aria-label="Ajustes"
+      aria-label="Configurações"
       className="flex shrink-0 gap-4 overflow-x-auto border-b px-2 py-2 sm:w-48 sm:flex-col sm:gap-5 sm:overflow-visible sm:border-b-0 sm:border-r sm:p-3"
     >
       {sections.map((section) => (

@@ -1,3 +1,5 @@
+import type { EncryptedValue as AsaasEncryptedValue } from "@/lib/crypto";
+import type { BillingMethod as AsaasBillingMethod, Environment as AsaasEnvironment } from "@/server/asaas/types";
 import {
   boolean,
   check,
@@ -5,6 +7,7 @@ import {
   integer,
   jsonb,
   pgTable,
+  primaryKey,
   text,
   timestamp,
   uniqueIndex,
@@ -861,7 +864,7 @@ export const calendarSettings = pgTable(
     bufferMinutes: integer("buffer_minutes").notNull().default(0),
     minNoticeHours: integer("min_notice_hours").notNull().default(2),
     maxDaysAhead: integer("max_days_ahead").notNull().default(7),
-    timezone: text("timezone").notNull().default("America/Mexico_City"),
+    timezone: text("timezone").notNull().default("America/Sao_Paulo"),
     /**
      * Cómo se entrega la reunión. `enlace-fijo` no habla con nadie: es el
      * default y la razón de que encender la agenda no exija terceros.
@@ -1672,3 +1675,69 @@ export const messageReaction = pgTable(
     index("message_reaction_conv_idx").on(t.organizationId, t.conversationId),
   ]
 );
+
+export const uazapiCredentials = pgTable("uazapi_credentials", {
+  organizationId: text("organization_id").primaryKey().references(() => organization.id, { onDelete: "cascade" }),
+  baseUrl: text("base_url").notNull(),
+  instanceId: text("instance_id").notNull(),
+  instanceName: text("instance_name").notNull(),
+  tokenCipher: text("token_cipher").notNull(),
+  tokenIv: text("token_iv").notNull(),
+  tokenTag: text("token_tag").notNull(),
+  connected: boolean("connected").notNull().default(false),
+}, (table) => [uniqueIndex("uazapi_instance_idx").on(table.baseUrl, table.instanceId)]);
+
+// Contas habilitadas explicitamente para a caixa de mensagens unificada do Zernio.
+export const zernioInboxAccount = pgTable("zernio_inbox_account", {
+  id: text("id").primaryKey(),
+  organizationId: text("organization_id").notNull().references(() => organization.id, { onDelete: "cascade" }),
+  accountId: text("account_id").notNull(),
+  platform: text("platform").notNull(),
+  displayName: text("display_name").notNull(),
+  tokenCipher: text("token_cipher").notNull(),
+  tokenIv: text("token_iv").notNull(),
+  tokenTag: text("token_tag").notNull(),
+}, (table) => [uniqueIndex("zernio_inbox_account_org_ref").on(table.organizationId, table.accountId)]);
+
+const asaasTenant = () => text("organization_id").notNull().references(() => organization.id, { onDelete: "cascade" });
+export const asaasConnection = pgTable("asaas_connection", {
+  id: text("id").primaryKey(), organizationId: asaasTenant(),
+  environment: text("environment").$type<AsaasEnvironment>().notNull(),
+  active: boolean("active").notNull().default(true),
+  apiKey: jsonb("api_key").$type<AsaasEncryptedValue>().notNull(),
+  webhookToken: jsonb("webhook_token").$type<AsaasEncryptedValue>().notNull(),
+}, (t) => [
+  uniqueIndex("asaas_connection_org_environment_uq").on(t.organizationId, t.environment),
+  uniqueIndex("asaas_connection_active").on(t.organizationId).where(sql`${t.active}`),
+]);
+
+export const asaasCustomer = pgTable("asaas_customer", {
+  id: text("id").primaryKey(), organizationId: asaasTenant(),
+  providerId: text("provider_id"),
+});
+
+export const asaasCharge = pgTable("asaas_charge", {
+  id: text("id").primaryKey(), organizationId: asaasTenant(), leadId: text("lead_id").notNull(),
+  conversationId: text("conversation_id").notNull(),
+  environment: text("environment").$type<AsaasEnvironment>().notNull(),
+  fingerprint: text("fingerprint").notNull(), payerKey: text("payer_key").notNull(), amountCents: integer("amount_cents").notNull(),
+  description: text("description").notNull(), dueDate: text("due_date").notNull(),
+  billingType: text("billing_type").$type<AsaasBillingMethod>().notNull(),
+  payer: jsonb("payer").$type<AsaasEncryptedValue>(), customerId: text("customer_id"),
+  createState: text("create_state").$type<"draft"|"requested"|"ready"|"rejected">().notNull().default("draft"),
+  providerId: text("provider_id"), invoiceUrl: text("invoice_url"), paymentStatus: text("payment_status"),
+  delivery: text("delivery").$type<"pending"|"sending"|"sent"|"uncertain">().notNull().default("pending"),
+  messageId: text("message_id"), createdAt: timestamp("created_at").notNull().defaultNow(),
+}, (t) => [
+  check("asaas_charge_amount_check", sql`${t.amountCents} > 0`),
+  uniqueIndex("asaas_charge_offer_uq").on(t.organizationId, t.leadId, t.environment, t.fingerprint),
+  uniqueIndex("asaas_charge_provider_uq").on(t.organizationId, t.environment, t.providerId),
+]);
+export type AsaasCharge = typeof asaasCharge.$inferSelect;
+
+export const uazapiReceipt = pgTable("uazapi_receipt", {
+  organizationId: text("organization_id").notNull().references(() => organization.id, {onDelete:"cascade"}),
+  messageId: text("message_id").notNull(),
+  rank: integer("rank").notNull(),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+}, table => [primaryKey({columns:[table.organizationId,table.messageId]})]);

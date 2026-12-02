@@ -349,12 +349,12 @@ export function InboxClient({
           body: JSON.stringify({ emoji }),
         }
       ).catch(() => null);
-      if (!res) return "Sin conexión con el servidor";
+      if (!res) return "Sem conexão com o servidor";
       const data = (await res.json().catch(() => null)) as {
         reactions?: ReaccionDto[];
         error?: { message?: string };
       } | null;
-      if (!res.ok) return data?.error?.message ?? "No se pudo enviar la reacción";
+      if (!res.ok) return data?.error?.message ?? "Não foi possível enviar a reação";
       setMessages((prev) =>
         prev.map((x) => (x.id === m.id ? { ...x, reactions: data?.reactions ?? [] } : x))
       );
@@ -408,7 +408,7 @@ export function InboxClient({
   const sendText = useCallback(
     async (text: string, cita: MessageDto | null = null): Promise<string | null> => {
       const conversationId = selectedIdRef.current;
-      if (!conversationId) return "Sin conversación seleccionada";
+      if (!conversationId) return "Nenhuma conversa selecionada";
 
       const tmpId = `tmp_${++tmpSeq.current}`;
       setPending((prev) => [
@@ -433,14 +433,14 @@ export function InboxClient({
         }).catch(() => null);
         if (!res) {
           drop();
-          return "Sin conexión con el servidor";
+          return "Sem conexão com o servidor";
         }
         if (!res.ok) {
           const data = (await res.json().catch(() => null)) as {
             error?: { message?: string };
           } | null;
           drop();
-          return data?.error?.message ?? "No se pudo enviar el mensaje";
+          return data?.error?.message ?? "Não foi possível enviar a mensagem";
         }
         // Primero traer el mensaje real, después quitar el provisional: al
         // revés, la burbuja parpadearía.
@@ -478,18 +478,18 @@ export function InboxClient({
   const deleteConversation = useCallback(
     async (alsoContact: boolean): Promise<string | null> => {
       const id = selectedIdRef.current;
-      if (!id) return "Sin conversación seleccionada";
+      if (!id) return "Nenhuma conversa selecionada";
       const res = await fetch(
         `/api/conversations/${id}${alsoContact ? "?contacto=1" : ""}`,
         { method: "DELETE" }
       ).catch(() => null);
-      if (!res) return "Sin conexión con el servidor";
+      if (!res) return "Sem conexão com o servidor";
       // 404 = otra persona la eliminó primero: para quien lo pidió, ya está.
       if (!res.ok && res.status !== 404) {
         const data = (await res.json().catch(() => null)) as {
           error?: { message?: string };
         } | null;
-        return data?.error?.message ?? "No se pudo eliminar la conversación";
+        return data?.error?.message ?? "Não foi possível excluir a conversa";
       }
       quitarConversacion(id);
       void refetchConversations();
@@ -538,7 +538,7 @@ export function InboxClient({
               {/* Volver a la lista: en móvil el hilo ocupa toda la pantalla. */}
               <button
                 onClick={() => setSelectedId(null)}
-                aria-label="Volver a las conversaciones"
+                aria-label="Voltar para as conversas"
                 className="shrink-0 rounded-md p-1.5 text-text-2 hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:hidden"
               >
                 <ChevronLeft className="h-5 w-5" strokeWidth={1.8} />
@@ -564,13 +564,13 @@ export function InboxClient({
                           : "text-text-3"
                     )}
                   >
-                    {selected.windowOpen
-                      ? "ventana abierta"
+                    {selected.composer.uazapi ? "WhatsApp · Uazapi" : selected.windowOpen
+                      ? "janela aberta"
                       : selected.humanWindow?.open
                         ? // 024: pasadas 24 h en Instagram o Messenger solo
                           // contesta una persona. No se llama «atención
                           // humana»: eso ya es el traspaso, con la IA en pausa.
-                          "ventana humana"
+                          "atendimento humano"
                         : selected.contact.phone
                         ? formatPhone(selected.contact.phone)
                         : // Instagram no tiene teléfono: decir "Sin teléfono"
@@ -586,7 +586,7 @@ export function InboxClient({
               {!panelOpen && (
                 <button
                   onClick={() => togglePanel(true)}
-                  aria-label="Mostrar detalles"
+                  aria-label="Mostrar detalhes"
                   className="shrink-0 rounded-full border border-border-strong p-1.5 text-text-3 transition-colors hover:border-text-3 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 >
                   <PanelRight className="h-4 w-4" strokeWidth={1.7} />
@@ -619,7 +619,7 @@ export function InboxClient({
                 }).catch(() => null);
                 if (!res?.ok) {
                   const d = (await res?.json().catch(() => null)) as { error?: { message?: string } } | null;
-                  return d?.error?.message ?? "No se pudo guardar la nota. Revisa la conexión.";
+                  return d?.error?.message ?? "Não foi possível salvar a nota. Verifique a conexão.";
                 }
                 const { nota } = (await res.json()) as { nota: NotaDto };
                 if (selectedIdRef.current === id) {
@@ -634,7 +634,7 @@ export function InboxClient({
                 notas={notas}
                 eventos={eventos}
                 onBorrarNota={async (n) => {
-                  if (!window.confirm("¿Borrar esta nota interna?")) return;
+                  if (!window.confirm("Excluir esta nota interna?")) return;
                   const res = await fetch(`/api/conversations/${n.conversationId}/notes/${n.id}`, {
                     method: "DELETE",
                   }).catch(() => null);
@@ -675,9 +675,9 @@ export function InboxClient({
         ) : (
           <div className="thread-bg flex flex-1 flex-col items-center justify-center gap-2 bg-chat px-6 text-center lg:tarjeta">
             <p className="font-serif text-[24px] italic leading-tight text-text-2">
-              Elige una conversación para ver el hilo
+              Selecione uma conversa para ver as mensagens
             </p>
-            <p className="kicker">Bandeja · tiempo real</p>
+            <p className="kicker">Caixa de entrada · ao vivo</p>
           </div>
         )}
       </section>
@@ -685,7 +685,7 @@ export function InboxClient({
       {/* Velo del cajón de detalles (solo donde no caben tres columnas). */}
       {panelOpen && selected && (
         <button
-          aria-label="Cerrar los detalles"
+          aria-label="Fechar detalhes"
           tabIndex={-1}
           onClick={() => togglePanel(false)}
           className="fixed inset-0 z-30 bg-overlay xl:hidden"

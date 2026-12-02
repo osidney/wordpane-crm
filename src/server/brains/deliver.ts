@@ -1,3 +1,4 @@
+import { uazCredentials } from "@/server/uazapi/settings";
 import { and, desc, eq, inArray, sql } from "drizzle-orm";
 import { getDb, schema } from "@/lib/db";
 import { scoped } from "@/lib/db/tenant";
@@ -253,6 +254,7 @@ export async function construirEvento(
     messages.map((m) => m.id)
   );
 
+  const uaz = conv.channel === "whatsapp" && !conv.isTest && Boolean(await uazCredentials(fila.organizationId));
   return armarEvento({
     dispatchId: fila.id,
     organization: org,
@@ -261,12 +263,12 @@ export async function construirEvento(
       channel: conv.channel,
       aiEnabled: conv.aiEnabled,
       // 022: la ventana es la del canal (48 h en TikTok).
-      windowOpen: isWindowOpen(
+      windowOpen: uaz || isWindowOpen(
         conv.lastInboundAt,
         new Date(),
         windowMsFor(conv.channel)
       ),
-      windowExpiresAt: windowExpiresAt(
+      windowExpiresAt: uaz ? null : windowExpiresAt(
         conv.lastInboundAt,
         windowMsFor(conv.channel)
       ),

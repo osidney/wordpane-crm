@@ -1,3 +1,4 @@
+import { uazCredentials } from "@/server/uazapi/settings";
 import { and, eq } from "drizzle-orm";
 import { getDb, schema } from "@/lib/db";
 import { apiError } from "@/lib/api";
@@ -42,7 +43,7 @@ export async function GET(req: Request) {
 
   const organizationId = await resolveInstanceOrg();
   if (!organizationId) {
-    return apiError(409, "no_org", "La instancia aún no tiene organización");
+    return apiError(409, "no_org", "Esta instância ainda não tem uma organização.");
   }
 
   const url = new URL(req.url);
@@ -50,7 +51,7 @@ export async function GET(req: Request) {
     url.searchParams.get("identity") ?? url.searchParams.get("waIdentity");
   const conversationId = url.searchParams.get("conversationId");
   if (!waIdentity && !conversationId) {
-    return apiError(422, "invalid", "Falta identity (o waIdentity) o conversationId");
+    return apiError(422, "invalid", "Informe identity, waIdentity ou conversationId.");
   }
 
   const db = getDb();
@@ -99,7 +100,7 @@ export async function GET(req: Request) {
   }
 
   if (!contact || !conversation) {
-    return apiError(404, "not_found", "Conversación no encontrada");
+    return apiError(404, "not_found", "Conversa não encontrada.");
   }
 
   const [leadRows, booking, anuncio] = await Promise.all([
@@ -124,6 +125,7 @@ export async function GET(req: Request) {
     ? await siguientesDelLead(organizationId, leadRows[0].lead.stageId)
     : [];
 
+  const uaz = conversation.channel === "whatsapp" && !conversation.isTest && Boolean(await uazCredentials(organizationId));
   return Response.json({
     contact: {
       id: contact.id,
@@ -143,12 +145,12 @@ export async function GET(req: Request) {
       aiEnabled: conversation.aiEnabled && !conversation.handoffAt,
       handoffAt: conversation.handoffAt?.toISOString() ?? null,
       // 022: la ventana es la del canal de la conversación.
-      windowOpen: isWindowOpen(
+      windowOpen: uaz || isWindowOpen(
         conversation.lastInboundAt,
         new Date(),
         windowMsFor(conversation.channel)
       ),
-      windowRemainingMs: windowRemainingMs(
+      windowRemainingMs: uaz ? Number.MAX_SAFE_INTEGER : windowRemainingMs(
         conversation.lastInboundAt,
         new Date(),
         windowMsFor(conversation.channel)

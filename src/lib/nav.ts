@@ -39,7 +39,7 @@ export type NavGroup = {
 /** La única entrada que va abajo, separada del resto. */
 export const SETTINGS_ITEM: NavItem = {
   href: "/settings",
-  label: "Ajustes",
+  label: "Configurações",
   icon: Settings,
 };
 
@@ -51,32 +51,32 @@ export function appNavGroups({
   agenda = false,
   role,
 }: {
-  /** 015 — "Citas" solo existe si esta instancia encendió la agenda. */
+  /** 015 — "Agendamentos" solo existe si esta instancia encendió la agenda. */
   agenda?: boolean;
   /** #86 — La guía de inicio solo para quien puede configurar. */
   role?: string | null;
 }): NavGroup[] {
   const trabajo: NavItem[] = [
-    { href: "/inbox", label: "Bandeja", icon: Inbox, badge: true },
+    { href: "/inbox", label: "Caixa de entrada", icon: Inbox, badge: true },
     { href: "/pipeline", label: "Pipeline", icon: Kanban },
-    { href: "/contacts", label: "Contactos", icon: Users },
+    { href: "/contacts", label: "Contatos", icon: Users },
   ];
   // Citas va después de Contactos: es el paso siguiente de un trato, no una
   // sección aparte.
-  if (agenda) trabajo.push({ href: "/bookings", label: "Citas", icon: CalendarDays });
+  if (agenda) trabajo.push({ href: "/bookings", label: "Agendamentos", icon: CalendarDays });
 
   const agente: NavItem[] = [];
   // Un miembro del equipo no puede hacer ninguno de los pasos de la guía.
   if (canConfigure(role)) {
-    agente.push({ href: "/onboarding", label: "Guía de inicio", icon: ListChecks });
+    agente.push({ href: "/onboarding", label: "Guia de início", icon: ListChecks });
   }
   agente.push(
     { href: "/agent", label: "Agente", icon: Sparkles },
-    { href: "/lab", label: "Laboratorio", icon: FlaskConical }
+    { href: "/lab", label: "Laboratório", icon: FlaskConical }
   );
 
   return [
-    { title: "Trabajo", items: trabajo },
+    { title: "Trabalho", items: trabajo },
     { title: "Agente", items: agente },
     // 019 — Se mide al final: primero se atiende y se organiza.
     { items: [{ href: "/results", label: "Resultados", icon: ChartColumn }] },
@@ -93,7 +93,7 @@ export type SettingsSection = {
 /**
  * Ajustes en tres secciones: por dónde entran los mensajes, qué hace el agente
  * con ellos y lo que es del negocio. Una pestaña por canal no escala; una
- * sección por canal, sí: cada canal nuevo cae en "Canales" sin tocar el resto.
+ * sección por canal, sí: cada canal nuevo cae en "Canais" sin tocar el resto.
  *
  * Instagram no tiene pantalla propia todavía: sus credenciales se guardan
  * por API (`/api/settings/instagram`). Cuando la tenga, va aquí tras
@@ -105,10 +105,12 @@ export function settingsSections({
   instagram = false,
   messenger = false,
   tiktok = false,
+  zernio = false,
+  asaas = false,
   api = false,
 }: {
   agenda?: boolean;
-  /** 016 — "Anuncios" existe solo con la bandera ATRIBUCION. */
+  /** 016 — "Anúncios" existe solo con la bandera ATRIBUCION. */
   atribucion?: boolean;
   /** 023 — "Instagram" solo si el canal está encendido con CHANNELS. */
   instagram?: boolean;
@@ -117,18 +119,22 @@ export function settingsSections({
   /** 022 — "TikTok", igual: solo con el canal en CHANNELS. */
   tiktok?: boolean;
   /** 069 — "API" solo con `API_V1=on` y para quien configura. */
+  zernio?: boolean;
+  asaas?: boolean;
   api?: boolean;
 }): SettingsSection[] {
   const canales: SettingsLink[] = [];
-  // 023 — "Estado" reúne todos los canales; con WhatsApp solo no aporta nada
+  // 023 — "Status" reúne todos los canales; con WhatsApp solo no aporta nada
   // que su pantalla no diga, así que no existe (ADR-001).
   if (instagram || messenger || tiktok) {
-    canales.push({ href: "/settings/channels", label: "Estado" });
+    canales.push({ href: "/settings/channels", label: "Status" });
   }
   canales.push({ href: "/settings/whatsapp", label: "WhatsApp" });
   if (instagram) canales.push({ href: "/settings/instagram", label: "Instagram" });
   if (messenger) canales.push({ href: "/settings/messenger", label: "Messenger" });
   if (tiktok) canales.push({ href: "/settings/tiktok", label: "TikTok" });
+
+  if (zernio) canales.push({ href: "/settings/zernio", label: "Zernio" });
 
   // #85 — el proveedor de IA se configura aquí; el entorno queda de respaldo.
   const agente: SettingsLink[] = [{ href: "/settings/ai", label: "IA" }];
@@ -137,20 +143,21 @@ export function settingsSections({
   const negocio: SettingsLink[] = [
     { href: "/settings/branding", label: "Marca" },
     // 062 — Tema, letra, tamaño y densidad (cada quien la suya).
-    { href: "/settings/appearance", label: "Apariencia" },
-    { href: "/settings/templates", label: "Plantillas" },
+    { href: "/settings/appearance", label: "Aparência" },
+    { href: "/settings/templates", label: "Modelos" },
     // 049 — lo que el equipo inserta con «/atajo» en la Bandeja.
-    { href: "/settings/quick-replies", label: "Respuestas rápidas" },
-    { href: "/settings/team", label: "Equipo" },
+    { href: "/settings/quick-replies", label: "Respostas rápidas" },
+    { href: "/settings/team", label: "Equipe" },
   ];
-  if (atribucion) negocio.push({ href: "/settings/ads", label: "Anuncios" });
+  if (asaas) negocio.push({ href: "/settings/asaas", label: "Cobranças (Asaas)" });
+  if (atribucion) negocio.push({ href: "/settings/ads", label: "Anúncios" });
   // 069 — llaves de la API, el MCP y las apps conectadas (claude.ai, ChatGPT…).
-  if (api) negocio.push({ href: "/settings/api", label: "API y MCP" });
+  if (api) negocio.push({ href: "/settings/api", label: "API e MCP" });
 
   return [
-    { title: "Canales", links: canales },
+    { title: "Canais", links: canales },
     { title: "Agente", links: agente },
-    { title: "Negocio", links: negocio },
+    { title: "Negócio", links: negocio },
   ];
 }
 

@@ -25,49 +25,50 @@ export function SalesSection({
   return (
     <Section
       id="ventas"
-      title="Ventas"
-      hint="Lo que entró, lo que se cerró y dónde se atoran los tratos."
+      title="Vendas"
+      hint="Acompanhe a entrada de leads, os fechamentos e as etapas com maior tempo de espera."
       loading={loading}
       error={error}
       hasData={!!data}
       empty={!!data?.empty}
-      emptyText="No hay prospectos ni cierres en este periodo. Prueba con un rango más amplio."
+      emptyText="Nenhum lead novo ou fechamento neste período. Selecione um período mais amplo."
     >
       {data && (
         <div className="space-y-6">
           <div className="grid grid-cols-2 gap-2.5 sm:gap-3 lg:grid-cols-3 xl:grid-cols-6">
             <StatCard
-              label="Prospectos nuevos"
+              label="Novos leads"
               value={String(data.kpis.newLeads.current)}
               compare={data.kpis.newLeads}
             />
             <StatCard
-              label="Tratos ganados"
+              label="Negociações ganhas"
               value={String(data.kpis.won.current)}
               compare={data.kpis.won}
             />
             <StatCard
-              label="Dinero ganado"
+              label="Valor das negociações ganhas"
               value={money(data.kpis.wonCents.current)}
               compare={data.kpis.wonCents}
+              previousLabel={money(data.kpis.wonCents.previous)}
             />
             <StatCard
-              label="Tratos perdidos"
+              label="Negociações perdidas"
               value={String(data.kpis.lost.current)}
               compare={data.kpis.lost}
               inverted
             />
             <RateCard
-              label="Tasa de cierre"
+              label="Taxa de fechamento"
               rate={data.kpis.winRate}
-              unit="tratos cerrados"
+              unit={data.kpis.winRate.sample === 1 ? "negociação encerrada" : "negociações encerradas"}
             />
             <StatCard
-              label="Ticket promedio"
+              label="Ticket médio"
               value={money(data.kpis.avgTicketCents)}
               hint={
                 data.kpis.avgTicketCents === null
-                  ? "ningún trato ganado con monto"
+                  ? "nenhuma negociação ganha com valor informado"
                   : undefined
               }
             />
@@ -75,44 +76,44 @@ export function SalesSection({
 
           <div className="grid gap-6 lg:grid-cols-2">
             <TimeBars
-              title="Prospectos nuevos"
-              unit="prospectos"
+              title="Novos leads"
+              unit="Leads"
               points={data.series.map((s) => ({ bucket: s.bucket, value: s.newLeads }))}
               format={(v) => String(v)}
             />
             <TimeBars
-              title="Tratos ganados"
-              unit="tratos ganados"
+              title="Negociações ganhas"
+              unit="Negociações ganhas"
               points={data.series.map((s) => ({
                 bucket: s.bucket,
                 value: s.won,
                 detail: s.wonCents > 0 ? money(s.wonCents) : undefined,
               }))}
               format={(v) => String(v)}
-              emptyText="Ningún trato ganado en el periodo."
+              emptyText="Nenhuma negociação ganha neste período."
             />
           </div>
 
           <div className="grid gap-6 lg:grid-cols-2">
             <div>
-              <Subhead>Embudo de los que entraron en este periodo</Subhead>
+              <Subhead>Funil dos leads que entraram neste período</Subhead>
               <Funnel steps={data.funnel} />
             </div>
 
             <div className="space-y-6">
               <div>
-                <Subhead>Dónde se atoran</Subhead>
+                <Subhead>Etapas com maior espera</Subhead>
                 {data.timing.length === 0 ? (
                   <p className="text-sm text-text-3">
-                    Todavía no hay movimientos suficientes para medir tiempos.
+                    Ainda não há movimentações suficientes para medir o tempo.
                   </p>
                 ) : (
                   <table className="w-full text-sm">
                     <thead className="sr-only">
                       <tr>
                         <th scope="col">Etapa</th>
-                        <th scope="col">Días en promedio</th>
-                        <th scope="col">Movimientos medidos</th>
+                        <th scope="col">Média de dias</th>
+                        <th scope="col">Movimentações medidas</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -120,7 +121,7 @@ export function SalesSection({
                         <tr key={t.stageId ?? t.name} className="border-b last:border-0">
                           <td className="py-1.5 pr-2">{t.name}</td>
                           <td className="py-1.5 text-right tabular-nums">
-                            {t.avgDays ?? "—"} días
+                            {t.avgDays ?? "—"} dias
                           </td>
                           <td className="w-24 py-1.5 text-right text-xs text-text-3 tabular-nums">
                             {t.sample} mov.
@@ -132,25 +133,25 @@ export function SalesSection({
                 )}
                 {data.timeToWinDays !== null && (
                   <p className="mt-2 text-xs text-text-3">
-                    Del primer contacto al cierre:{" "}
+                    Tempo até o fechamento:{" "}
                     <strong className="font-semibold text-foreground">
-                      {data.timeToWinDays} días
+                      {plural(data.timeToWinDays, "dia", "dias")}
                     </strong>{" "}
-                    en promedio.
+                    em média.
                   </p>
                 )}
               </div>
 
               <div>
-                <Subhead>Por qué se perdieron</Subhead>
+                <Subhead>Motivos das perdas</Subhead>
                 {data.lossReasons.length === 0 ? (
-                  <p className="text-sm text-text-3">Ningún trato perdido en este periodo.</p>
+                  <p className="text-sm text-text-3">Nenhuma negociação perdida neste período.</p>
                 ) : (
                   <table className="w-full text-sm">
                     <thead className="sr-only">
                       <tr>
                         <th scope="col">Motivo</th>
-                        <th scope="col">Tratos</th>
+                        <th scope="col">Negociações</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -168,37 +169,34 @@ export function SalesSection({
           </div>
 
           <div>
-            <Subhead>Hoy en el embudo</Subhead>
+            <Subhead>Funil atual</Subhead>
             <p className="-mt-1 mb-2 text-xs text-text-3">
-              No depende del periodo: son los tratos abiertos en este momento.
+              Negociações abertas atualmente, independentemente do período selecionado.
             </p>
             <div className="grid grid-cols-2 gap-2.5 sm:gap-3 lg:max-w-xl">
-              <StatCard label="Dinero en tratos abiertos" value={money(data.pipeline.openCents)} />
+              <StatCard label="Valor das negociações abertas" value={money(data.pipeline.openCents)} />
               <StatCard
-                label="Tratos sin monto"
+                label="Negociações sem valor"
                 value={String(data.pipeline.withoutAmount)}
-                hint={data.pipeline.withoutAmount > 0 ? "no suman al dinero abierto" : undefined}
+                hint={data.pipeline.withoutAmount > 0 ? "fora do valor em aberto" : undefined}
               />
             </div>
             {data.pipeline.otherCurrency > 0 && (
               <p className="mt-3 rounded-md border border-warning-soft bg-warning-tint px-3 py-2 text-xs text-warning-text">
-                {plural(data.pipeline.otherCurrency, "trato", "tratos")} con monto en otra
-                moneda no {data.pipeline.otherCurrency === 1 ? "entra" : "entran"} en los
-                totales: mezclar monedas daría una suma falsa.
+                {plural(data.pipeline.otherCurrency, "negociação em outra moeda ficou fora do total", "negociações em outras moedas ficaram fora do total")}.
               </p>
             )}
           </div>
 
           {data.completeFrom && (
             <p className="text-[11px] text-text-3">
-              Los tiempos usan movimientos registrados desde el{" "}
-              {new Date(data.completeFrom).toLocaleDateString("es-MX", {
+              O tempo é calculado a partir das movimentações registradas desde{" "}
+              {new Date(data.completeFrom).toLocaleDateString("pt-BR", {
                 day: "numeric",
                 month: "long",
                 year: "numeric",
               })}
-              . Lo anterior se sembró al instalar la bitácora de etapas y no se usa para
-              medir duraciones.
+              . As etapas anteriores foram importadas sem histórico de duração.
             </p>
           )}
         </div>

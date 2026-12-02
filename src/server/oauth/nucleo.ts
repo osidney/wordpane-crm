@@ -17,7 +17,7 @@ export const PERMISOS_OAUTH: Record<OAuthScope, { titulo: string; detalle: strin
   read: { titulo: "Leer", detalle: "Ver contactos, conversaciones, embudo, citas y la configuración." },
   operate: { titulo: "Operar", detalle: "Crear y editar contactos, mover leads, dejar notas y agendar citas." },
   configure: {
-    titulo: "Configurar el agente",
+    titulo: "Configurar o agente",
     detalle: "Instrucciones, conocimiento, agenda, etapas, respuestas rápidas y la llave de la IA.",
   },
 };

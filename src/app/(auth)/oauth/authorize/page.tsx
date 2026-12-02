@@ -47,7 +47,7 @@ export default async function AutorizarPage({ searchParams }: Props) {
   const v = await validarAutorizacion(negocio, { get: valor });
   if (!v.ok) {
     if ("redirigir" in v) redirect(v.redirigir);
-    return <Aviso titulo="No se puede conectar esta app" texto={v.mostrar} />;
+    return <Aviso titulo="Não foi possível conectar o aplicativo" texto={v.mostrar} />;
   }
   const { peticion } = v;
 
@@ -59,8 +59,8 @@ export default async function AutorizarPage({ searchParams }: Props) {
     if (cruda) {
       return (
         <Aviso
-          titulo="Tu cuenta no tiene acceso a este negocio"
-          texto={`Entraste como ${cruda.user.email}, que no es parte de «${negocio.name}». Pide que te inviten o entra con otra cuenta.`}
+          titulo="Sua conta não tem acesso a esta empresa"
+          texto={`Você entrou como ${cruda.user.email}, que não faz parte de “${negocio.name}”. Peça um convite ou entre com outra conta.`}
         />
       );
     }
@@ -79,10 +79,9 @@ export default async function AutorizarPage({ searchParams }: Props) {
   return (
     <Card className="shadow-md" data-testid="consentimiento-oauth">
       <CardHeader>
-        <CardTitle>Conectar «{peticion.client.name}»</CardTitle>
+        <CardTitle>Conectar “{peticion.client.name}»</CardTitle>
         <CardDescription>
-          Esta app pide acceso a <span className="font-semibold text-foreground">{negocio.name}</span> en tu
-          nombre{usuario ? ` (${usuario.email})` : ""}. Al aceptar volverás a{" "}
+          Este aplicativo solicita acesso a <span className="font-semibold text-foreground">{negocio.name}</span> em seu nome{usuario ? ` (${usuario.email})` : ""}. Ao autorizar, você voltará para{" "}
           <span className="break-all font-mono text-foreground">{vuelveA}</span>.
         </CardDescription>
       </CardHeader>
@@ -93,7 +92,7 @@ export default async function AutorizarPage({ searchParams }: Props) {
             return x === null ? null : <input key={c} type="hidden" name={c} value={x} />;
           })}
           <fieldset className="space-y-2">
-            <legend className="text-sm font-medium">Podrá:</legend>
+            <legend className="text-sm font-medium">Permissões solicitadas:</legend>
             {permisos.map((s) => {
               const puede = rolPuede(session.role, s);
               return (
@@ -111,7 +110,7 @@ export default async function AutorizarPage({ searchParams }: Props) {
                   <span>
                     <span className="font-semibold">{PERMISOS_OAUTH[s].titulo}</span>
                     <span className="block text-xs text-text-3">
-                      {puede ? PERMISOS_OAUTH[s].detalle : "Solo un dueño o administrador del negocio puede conceder esto."}
+                      {puede ? PERMISOS_OAUTH[s].detalle : "Somente o proprietário ou um administrador da empresa pode autorizar este acesso."}
                     </span>
                   </span>
                 </label>
@@ -119,8 +118,7 @@ export default async function AutorizarPage({ searchParams }: Props) {
             })}
           </fieldset>
           <p className="text-xs text-text-3">
-            La app actuará con tus permisos y solo sobre este negocio. No puede escribirle a tus clientes. Puedes
-            desconectarla cuando quieras en Ajustes → API.
+            O aplicativo usará suas permissões nesta empresa. O envio de mensagens aos seus clientes fica bloqueado. Você pode revogar o acesso em Configurações → API.
           </p>
           <div className="flex gap-2">
             <Button type="submit" name="decision" value="permitir" className="flex-1">

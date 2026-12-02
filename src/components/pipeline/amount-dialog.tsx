@@ -35,7 +35,7 @@ export function AmountDialog({
   onSave: (cents: number | null) => void;
 }) {
   const [texto, setTexto] = useState(
-    amountCents === null ? "" : (amountCents / 100).toFixed(2)
+    amountCents === null ? "" : (amountCents / 100).toFixed(2).replace(".", ",")
   );
   const parsed = texto.trim() ? parseMoneyToCents(texto) : null;
   const invalido = texto.trim().length > 0 && parsed === null;
@@ -45,14 +45,14 @@ export function AmountDialog({
       className="fixed inset-0 z-50 flex items-center justify-center bg-overlay p-4"
       role="dialog"
       aria-modal="true"
-      aria-label="Monto y prioridad"
+      aria-label="Valor e prioridade"
     >
       <div className="w-full max-w-sm rounded-lg border bg-popover p-4 shadow-pop">
-        <h3 className="font-semibold">Monto y prioridad</h3>
+        <h3 className="font-semibold">Valor e prioridade</h3>
         <p className="mt-0.5 text-xs text-text-3">{leadName}</p>
 
         <label className="mt-3 block text-xs font-medium" htmlFor="monto">
-          Cuánto vale este trato ({currency})
+          Valor da negociação ({currency})
         </label>
         <Input
           id="monto"
@@ -60,23 +60,23 @@ export function AmountDialog({
           inputMode="decimal"
           autoFocus
           onChange={(e) => setTexto(e.target.value)}
-          placeholder="12,500.00"
+          placeholder="12.500,00"
           className="mt-1"
         />
         {invalido ? (
           <p className="mt-1 text-xs text-danger-text">
-            No reconozco ese número. Escríbelo como 12500 o 12,500.00
+            Digite um valor como 12500 ou 12.500,00.
           </p>
         ) : (
           <p className="mt-1 text-xs text-text-3">
             {parsed === null
-              ? "Déjalo vacío para quitar el monto."
-              : `Se guardará como ${formatMoneyCents(parsed, currency)}`}
+              ? "Deixe em branco para remover o valor."
+              : `Valor a salvar: ${formatMoneyCents(parsed, currency)}`}
           </p>
         )}
 
         <div className="mt-4">
-          <p className="text-xs font-medium">Prioridad</p>
+          <p className="text-xs font-medium">Prioridade</p>
           <div className="mt-1.5">
             <PriorityPicker value={priority} onChange={onPriorityChange} />
           </div>
@@ -87,7 +87,7 @@ export function AmountDialog({
             Cancelar
           </Button>
           <Button disabled={invalido} onClick={() => onSave(parsed)}>
-            Guardar
+            Salvar
           </Button>
         </div>
       </div>

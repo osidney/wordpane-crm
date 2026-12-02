@@ -1,0 +1,388 @@
+"use client";
+import Link from "next/link";
+import { useState } from "react";
+import type { BillingView } from "@/server/asaas/charges";
+import {
+  formatBRL,
+  methods,
+  todayInBrazil,
+  type BillingMethod,
+  type ChargeInput,
+} from "@/server/asaas/types";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+
+const statuses: Record<string, string> = {
+  PENDING: "Em aberto",
+  RECEIVED: "Recebida",
+  CONFIRMED: "Pagamento confirmado",
+  OVERDUE: "Vencida",
+  REFUNDED: "Estornada",
+  RECEIVED_IN_CASH: "Recebida em dinheiro",
+  REFUND_REQUESTED: "Estorno solicitado",
+  REFUND_IN_PROGRESS: "Estorno em andamento",
+  CHARGEBACK_REQUESTED: "Contestada",
+  CHARGEBACK_DISPUTE: "Contestação em análise",
+  AWAITING_CHARGEBACK_REVERSAL: "Aguardando reversão",
+  DUNNING_REQUESTED: "Negativação solicitada",
+  DUNNING_RECEIVED: "Negativação recebida",
+  AWAITING_RISK_ANALYSIS: "Em análise",
+  AUTHORIZED: "Autorizada",
+  DELETED: "Removida",
+};
+const deliveryLabels = {
+  sent: "Enviada pelo WhatsApp",
+  pending: "Envio pendente",
+  sending: "Aguardando confirmação do envio",
+  uncertain: "Confira se o link chegou na conversa",
+};
+export function BillingPanel({
+  leadId,
+  initial,
+}: {
+  leadId: string;
+  initial: BillingView;
+}) {
+  const [data, setData] = useState(initial);
+  const [amount, setAmount] = useState(
+    initial.lead.amountCents !== null &&
+      (!initial.lead.currency || initial.lead.currency === "BRL")
+      ? (initial.lead.amountCents / 100).toFixed(2).replace(".", ",")
+      : ""
+  );
+  const [name, setName] = useState(initial.lead.name);
+  const [document, setDocument] = useState("");
+  const [description, setDescription] = useState("");
+  const [date, setDate] = useState(todayInBrazil);
+  const [method, setMethod] = useState<BillingMethod>("PIX");
+  const [review, setReview] = useState<ChargeInput | null>(null);
+  const [notice, setNotice] = useState("");
+  const [busy, setBusy] = useState(false);
+  const url = `/api/asaas/leads/${encodeURIComponent(leadId)}`;
+  async function perform(
+    body: ChargeInput | { action: "resume"; chargeId: string }
+  ) {
+    if (busy) return;
+    setBusy(true);
+    setNotice("");
+    try {
+      const r = await fetch(url, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify(body),
+      });
+      const result = await r.json();
+      if (!r.ok)
+        throw new Error(
+          result.error?.message || "Não foi possível concluir a operação."
+        );
+      setData(result);
+      setReview(null);
+      setDocument("");
+      setNotice("Histórico atualizado.");
+    } catch (err) {
+      setNotice(
+        err instanceof Error
+          ? err.message
+          : "Confira o histórico antes de repetir."
+      );
+      setReview(null);
+      await fetch(url)
+        .then(async (r) => {
+          if (r.ok) setData(await r.json());
+        })
+        .catch(() => {});
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <div className="h-full overflow-auto">
+      <main className="mx-auto max-w-2xl space-y-6 p-4 sm:p-6">
+        <div>
+          <Link
+            className="text-sm text-brand-text hover:underline"
+            href="/pipeline"
+          >
+            Voltar ao pipeline
+          </Link>
+          <h1 className="mt-3 text-xl font-bold">Cobranças da oferta</h1>
+          <p className="text-sm text-text-2">
+            {data.lead.name} {data.lead.phone && "· " + data.lead.phone}
+          </p>
+        </div>
+        {!data.environment ? (
+          <p className="rounded-md border p-3 text-sm">
+            Para emitir cobranças,{" "}
+            <Link className="text-brand-text underline" href="/settings/asaas">
+              conecte sua conta Asaas
+            </Link>
+            .
+          </p>
+        ) : data.lead.amountCents !== null &&
+          data.lead.currency &&
+          data.lead.currency !== "BRL" ? (
+          <p className="text-sm">
+            Esta oferta está em {data.lead.currency}. As cobranças Asaas são
+            emitidas em reais.
+          </p>
+        ) : (data.environment === "production" || !data.lead.conversationId) &&
+          !["uazapi", "meta"].includes(data.lead.channelState) ? (
+          <div className="space-y-2 rounded-md border p-3 text-sm">
+            {data.lead.channelState === "needs_template" ? (
+              <>
+                <p>
+                  Na API oficial do WhatsApp, o cliente precisa responder antes
+                  de receber o link da cobrança. Em Contatos, inicie a conversa
+                  com um modelo aprovado e aguarde a resposta.
+                </p>
+                <Link className="text-brand-text underline" href="/contacts">
+                  Abrir contatos
+                </Link>
+              </>
+            ) : data.lead.channelState === "needs_phone" ? (
+              <p>
+                Informe um telefone válido com o código do país para iniciar a
+                conversa pela Uazapi.
+              </p>
+            ) : (
+              <>
+                <p>
+                  Conecte seu provedor de WhatsApp para enviar o link desta
+                  cobrança.
+                </p>
+                <Link
+                  className="text-brand-text underline"
+                  href="/settings/whatsapp"
+                >
+                  Configurar WhatsApp
+                </Link>
+              </>
+            )}
+          </div>
+        ) : review ? (
+          <section className="space-y-3 rounded-lg border p-4">
+            <h2 className="font-semibold">
+              Confirmar{" "}
+              {review.environment === "sandbox"
+                ? "cobrança de teste"
+                : "emissão e envio"}
+            </h2>
+            <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-sm">
+              <dt>Pagador</dt>
+              <dd>
+                {review.customerName} · documento final{" "}
+                {review.cpfCnpj.slice(-4)}
+              </dd>
+              <dt>WhatsApp</dt>
+              <dd>
+                {data.lead.name} · {data.lead.phone || "conversa do contato"}
+              </dd>
+              <dt>Serviço</dt>
+              <dd>{review.description}</dd>
+              <dt>Valor da oferta</dt>
+              <dd>{formatBRL(review.amountCents)}</dd>
+              <dt>Pagamento</dt>
+              <dd>{methods[review.billingType]}</dd>
+              <dt>Vencimento</dt>
+              <dd>{review.dueDate.split("-").reverse().join("/")}</dd>
+            </dl>
+            <p className="text-sm text-text-2">
+              {review.environment === "sandbox"
+                ? "O Asaas emitirá uma fatura de teste. O envio pelo WhatsApp fica desativado no sandbox."
+                : "O valor será salvo na oferta. O Asaas emitirá uma fatura real e o CRM enviará o link nesta conversa."}
+            </p>
+            <div className="flex gap-2">
+              <Button disabled={busy} onClick={() => void perform(review)}>
+                {busy
+                  ? "Processando…"
+                  : review.environment === "sandbox"
+                    ? "Emitir no sandbox"
+                    : "Emitir e enviar pelo WhatsApp"}
+              </Button>
+              <Button
+                disabled={busy}
+                variant="ghost"
+                onClick={() => setReview(null)}
+              >
+                Editar
+              </Button>
+            </div>
+          </section>
+        ) : (
+          <form
+            className="space-y-3 rounded-lg border p-4"
+            onSubmit={(e) => {
+              e.preventDefault();
+              setNotice("");
+              if (!data.environment) return;
+              const value = amount.replace(",", ".");
+              if (
+                !/^\d{1,8}(\.\d{1,2})?$/.test(value) ||
+                Number(value) <= 0 ||
+                Number(value) > 21474836.47
+              ) {
+                setNotice(
+                  "Informe um valor válido em reais, com até duas casas decimais."
+                );
+                return;
+              }
+              setReview({
+                action: "create",
+                environment: data.environment,
+                customerName: name.trim(),
+                cpfCnpj: document.replace(/\D/g, ""),
+                description: description.trim(),
+                amountCents: Math.round(Number(value) * 100),
+                dueDate: date,
+                billingType: method,
+              });
+            }}
+          >
+            <h2 className="font-semibold">
+              {data.environment === "sandbox"
+                ? "Nova cobrança de teste"
+                : "Nova cobrança"}
+            </h2>
+            <label className="block text-sm">
+              Nome do pagador
+              <Input
+                required
+                minLength={2}
+                maxLength={200}
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+              />
+            </label>
+            <label className="block text-sm">
+              CPF ou CNPJ do pagador
+              <Input
+                required
+                inputMode="numeric"
+                maxLength={18}
+                autoComplete="off"
+                value={document}
+                onChange={(e) => setDocument(e.target.value)}
+              />
+            </label>
+            <label className="block text-sm">
+              Descrição do serviço
+              <Input
+                required
+                maxLength={500}
+                value={description}
+                onChange={(e) => setDescription(e.target.value)}
+              />
+            </label>
+            <div className="grid grid-cols-2 gap-3">
+              <label className="text-sm">
+                Valor da oferta (R$)
+                <Input
+                  required
+                  inputMode="decimal"
+                  value={amount}
+                  onChange={(e) => setAmount(e.target.value)}
+                />
+              </label>
+              <label className="text-sm">
+                Vencimento
+                <Input
+                  required
+                  type="date"
+                  min={todayInBrazil()}
+                  value={date}
+                  onChange={(e) => setDate(e.target.value)}
+                />
+              </label>
+            </div>
+            <label className="block text-sm">
+              Forma de pagamento
+              <select
+                className="block w-full rounded-md border bg-background p-2"
+                value={method}
+                onChange={(e) => setMethod(e.target.value as BillingMethod)}
+              >
+                {Object.entries(methods).map(([id, label]) => (
+                  <option key={id} value={id}>
+                    {label}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <Button disabled={busy}>Revisar cobrança</Button>
+          </form>
+        )}
+        {notice && (
+          <p role="status" className="rounded-md border p-3 text-sm">
+            {notice}
+          </p>
+        )}
+        <section className="space-y-2">
+          <h2 className="font-semibold">Histórico da oferta</h2>
+          {!data.charges.length && (
+            <p className="text-sm text-text-2">Nenhuma cobrança emitida.</p>
+          )}
+          {data.charges.map((c) => (
+            <article
+              key={c.id}
+              className="space-y-2 rounded-md border p-3 text-sm"
+            >
+              <div className="flex flex-wrap justify-between gap-2">
+                <strong>{c.description}</strong>
+                <span>{formatBRL(c.amountCents)}</span>
+              </div>
+              <p className="text-text-2">
+                {methods[c.billingType]} ·{" "}
+                {c.dueDate.split("-").reverse().join("/")} ·{" "}
+                {c.paymentStatus
+                  ? (statuses[c.paymentStatus] ?? c.paymentStatus)
+                  : c.createState === "rejected"
+                    ? "Recusada — revise os dados"
+                    : c.createState === "requested"
+                      ? "Aguardando o Asaas"
+                      : "Em preparação"}
+              </p>
+              <p>
+                {c.environment === "sandbox"
+                  ? "Sandbox · sem envio ao cliente"
+                  : deliveryLabels[c.delivery]}
+              </p>
+              <div className="flex flex-wrap items-center gap-3">
+                {c.invoiceUrl && (
+                  <a
+                    className="text-brand-text underline"
+                    href={c.invoiceUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                  >
+                    Abrir fatura
+                  </a>
+                )}
+                {c.environment === data.environment &&
+                  c.createState !== "rejected" &&
+                  (c.createState !== "ready" ||
+                    (c.environment === "production" &&
+                      c.delivery !== "sent")) && (
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      disabled={busy}
+                      onClick={() =>
+                        void perform({ action: "resume", chargeId: c.id })
+                      }
+                    >
+                      {c.environment === "sandbox"
+                        ? "Consultar emissão"
+                        : c.delivery === "uncertain" || c.delivery === "sending"
+                          ? "Verificar envio"
+                          : "Consultar e concluir envio"}
+                    </Button>
+                  )}
+              </div>
+            </article>
+          ))}
+        </section>
+      </main>
+    </div>
+  );
+}

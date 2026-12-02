@@ -30,6 +30,8 @@ export function StartConversation({
   onStarted: (conversationId: string) => void;
 }) {
   const [templates, setTemplates] = useState<TemplateDto[] | null>(null);
+  const [firstText,setFirstText]=useState("");
+  const [uaz,setUaz]=useState(false);
   const [templateId, setTemplateId] = useState("");
   const [vars, setVars] = useState<string[]>([]);
   const [enviando, setEnviando] = useState(false);
@@ -37,6 +39,8 @@ export function StartConversation({
 
   useEffect(() => {
     void (async () => {
+      const config=await fetch("/api/settings/uazapi").catch(()=>null);
+      if(config?.ok && (await config.json()).configured){setUaz(true);return;}
       const res = await fetch("/api/templates").catch(() => null);
       if (!res?.ok) return setTemplates([]);
       const data = (await res.json()) as { templates: TemplateDto[] };
@@ -55,7 +59,7 @@ export function StartConversation({
     const res = await fetch(`/api/contacts/${contactId}/start-conversation`, {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({
+      body: JSON.stringify(uaz?{text:firstText.trim()}:{
         templateId,
         variables: nVars > 0 ? vars.slice(0, nVars) : undefined,
       }),
@@ -67,27 +71,33 @@ export function StartConversation({
     if (!res?.ok) {
       // El fallo de Meta se explica aquí mismo (plantilla en pausa, número
       // que no la recibe…) en vez de perderse.
-      setError(data?.error?.message ?? "No se pudo iniciar la conversación");
+      setError(data?.error?.message ?? "Não foi possível iniciar a conversa");
       return;
     }
     onStarted(data?.conversationId ?? "");
   }
 
+  if(uaz) return <form className="grid gap-2" onSubmit={e=>{e.preventDefault();if(!enviando && firstText.trim())void enviar();}}>
+    <label className="grid gap-1 text-sm">Primeira mensagem pelo WhatsApp
+      <textarea required maxLength={4096} rows={3} value={firstText} onChange={e=>setFirstText(e.target.value)}
+        className="rounded-md border border-input bg-background p-2"/>
+    </label>
+    <Button type="submit" size="sm" disabled={enviando||!firstText.trim()}>{enviando?"Enviando…":"Iniciar conversa"}</Button>
+    {error&&<p role="alert" className="text-sm text-danger-text">{error}</p>}
+  </form>;
   if (templates === null) {
-    return <p className="text-xs text-text-3">Cargando plantillas…</p>;
+    return <p className="text-xs text-text-3">Carregando modelos…</p>;
   }
 
   if (templates.length === 0) {
     return (
       <div className="rounded-md border border-dashed bg-subtle px-3 py-2.5">
         <p className="text-[13px]">
-          Esta persona nunca te ha escrito, así que WhatsApp solo permite
-          contactarla con una <strong>plantilla aprobada</strong>, y todavía no
-          tienes ninguna.
+          Para iniciar uma conversa pela API oficial do WhatsApp, você precisa de um <strong>modelo aprovado</strong>. Nenhum modelo está disponível no momento.
         </p>
         <Link href="/settings/templates">
           <Button size="sm" variant="secondary" className="mt-2">
-            Ir a plantillas
+            Ver modelos
           </Button>
         </Link>
       </div>
@@ -97,7 +107,7 @@ export function StartConversation({
   return (
     <div className="space-y-2">
       <p className="text-xs text-text-3">
-        Nunca te ha escrito: para iniciar hay que usar una plantilla aprobada.
+        Para iniciar a conversa com este contato, use um modelo aprovado.
       </p>
       <select
         value={templateId}
@@ -105,7 +115,7 @@ export function StartConversation({
           setTemplateId(e.target.value);
           setVars([]);
         }}
-        aria-label="Plantilla para iniciar"
+        aria-label="Modelo para iniciar a conversa"
         className="h-9 w-full rounded-md border border-input bg-card px-2 text-sm"
       >
         {templates.map((t) => (
@@ -125,7 +135,7 @@ export function StartConversation({
         <Input
           key={i}
           value={vars[i] ?? ""}
-          aria-label={`Valor de la variable ${i + 1}`}
+          aria-label={`Valor da variável ${i + 1}`}
           placeholder={`Valor de {{${i + 1}}}`}
           onChange={(e) => {
             const next = [...vars];
@@ -141,7 +151,7 @@ export function StartConversation({
         onClick={() => void enviar()}
       >
         <Send className="mr-1.5 h-3.5 w-3.5" strokeWidth={1.7} />
-        {enviando ? "Enviando…" : "Iniciar conversación"}
+        {enviando ? "Enviando…" : "Iniciar conversa"}
       </Button>
       {error && <p className="text-xs text-danger-text">{error}</p>}
     </div>

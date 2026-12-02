@@ -1,3 +1,4 @@
+import { uazCredentials } from "@/server/uazapi/settings";
 import { z } from "zod";
 import { apiError, parseBody, withAuth } from "@/lib/api";
 import { canConfigure } from "@/lib/auth/roles";
@@ -51,18 +52,19 @@ const inputSchema = z.object({
 });
 
 export const POST = withAuth(async (session, req: Request) => {
+  if (await uazCredentials(session.organizationId)) return apiError(409,"provider_active","Desconecte a Uazapi antes de ativar a Meta.");
   if (!embeddedConfig().ready) return new Response(null, { status: 404 });
   if (!canConfigure(session.role)) {
-    return apiError(403, "forbidden", "Solo quien administra la cuenta puede conectar WhatsApp.");
+    return apiError(403, "forbidden", "Só quem administra a conta pode conectar o WhatsApp.");
   }
-  if (!mismoOrigen(req)) return apiError(403, "invalid_origin", "Origen no autorizado.");
+  if (!mismoOrigen(req)) return apiError(403, "invalid_origin", "Origem não autorizada.");
   if (
     !checkRateLimit(`embedded:${session.organizationId}:${session.userId}`, {
       max: 10,
       windowMs: 60_000,
     }).allowed
   ) {
-    return apiError(429, "rate_limit", "Espera un minuto antes de volver a intentarlo.");
+    return apiError(429, "rate_limit", "Aguarde um minuto e tente novamente.");
   }
   const body = await parseBody(req, inputSchema);
   if (!body.ok) return body.response;
@@ -79,7 +81,7 @@ export const POST = withAuth(async (session, req: Request) => {
     return apiError(
       503,
       "connection_failed",
-      "No pudimos guardar la conexión. Repite el proceso; tu conexión anterior se conserva."
+      "Não foi possível salvar. A conexão anterior continua ativa. Tente novamente."
     );
   }
 });

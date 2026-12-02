@@ -70,7 +70,7 @@ function restricciones(s: Schema): string {
   if (s.maxLength !== undefined) r.push(`máx. ${s.maxLength} caracteres`);
   if (s.minimum !== undefined) r.push(`mín. ${s.minimum}`);
   if (s.maximum !== undefined) r.push(`máx. ${s.maximum}`);
-  if (s.pattern) r.push(`patrón ${s.pattern}`);
+  if (s.pattern) r.push(`padrão ${s.pattern}`);
   return r.join(", ");
 }
 
@@ -144,7 +144,7 @@ function curl(base: string, verbo: string, path: string, op: Operation): string 
 }
 
 function permiso(op: Operation): string | null {
-  if (op.security && op.security.length === 0) return "sin llave";
+  if (op.security && op.security.length === 0) return "sem chave";
   return /Permiso: (\w+)/.exec(op.description ?? "")?.[1] ?? null;
 }
 
@@ -159,19 +159,19 @@ export function ApiDocs({ spec: contrato, base }: { spec: unknown; base: string 
     <div className="max-w-4xl space-y-6">
       <p className="text-sm">
         <Link href="/settings/api" className="font-semibold text-brand-ink hover:underline">
-          ← Volver a las llaves
+          ← Voltar para as chaves
         </Link>
       </p>
       <Card>
         <CardHeader>
-          <CardTitle>Documentación de la API</CardTitle>
+          <CardTitle>Documentação da API</CardTitle>
           <CardDescription>
-            URL base de este negocio: <span className="break-all font-mono">{base}</span> · versión{" "}
+            URL base desta empresa: <span className="break-all font-mono">{base}</span> · versão{" "}
             {spec.info.version} ·{" "}
             <a href="/api/v1/openapi.json" className="font-semibold text-brand-ink hover:underline" target="_blank" rel="noreferrer">
               OpenAPI (JSON)
             </a>{" "}
-            para importar en Postman, n8n o un agente.
+            para importar no Postman, no n8n ou em um agente.
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-3 text-sm leading-relaxed">
@@ -181,8 +181,8 @@ export function ApiDocs({ spec: contrato, base }: { spec: unknown; base: string 
         </CardContent>
       </Card>
 
-      <nav aria-label="Rutas" className="rounded-md border p-3 text-[13px]">
-        <p className="mb-2 font-semibold">Rutas</p>
+      <nav aria-label="Rotas" className="rounded-md border p-3 text-[13px]">
+        <p className="mb-2 font-semibold">Rotas</p>
         <ul className="grid gap-1 sm:grid-cols-2">
           {Object.entries(spec.paths).flatMap(([path, ops]) =>
             VERBOS.filter((v) => v in ops).map((v) => (
@@ -226,7 +226,7 @@ export function ApiDocs({ spec: contrato, base }: { spec: unknown; base: string 
               <CardContent className="space-y-4">
                 {todos.length > 0 && (
                   <div>
-                    <p className="mb-1 text-xs font-semibold uppercase text-text-3">Parámetros</p>
+                    <p className="mb-1 text-xs font-semibold uppercase text-text-3">Parâmetros</p>
                     <table className="w-full text-left text-[13px]">
                       <tbody>
                         {todos.map((p) => (
@@ -235,7 +235,7 @@ export function ApiDocs({ spec: contrato, base }: { spec: unknown; base: string 
                               {p.name}
                               {p.required && <span className="ml-1 text-destructive">*</span>}
                             </td>
-                            <td className="py-1.5 pr-3 text-text-2">{p.in === "path" ? "en la ruta" : "en la URL"}</td>
+                            <td className="py-1.5 pr-3 text-text-2">{p.in === "path" ? "na rota" : "na URL"}</td>
                             <td className="py-1.5 pr-3 font-mono text-text-2">{tipoDe(p.schema)}</td>
                             <td className="py-1.5 text-text-2">{p.description}</td>
                           </tr>
@@ -247,7 +247,7 @@ export function ApiDocs({ spec: contrato, base }: { spec: unknown; base: string 
                 {variantes.length > 0 && (
                   <div className="space-y-2">
                     <p className="text-xs font-semibold uppercase text-text-3">
-                      Cuerpo JSON{variantes.length > 1 ? " (una de estas formas)" : ""}
+                      Corpo JSON{variantes.length > 1 ? " (uma destas opções)" : ""}
                     </p>
                     {variantes.map((s, i) => (
                       <div key={i} className="rounded border p-2">
@@ -258,7 +258,7 @@ export function ApiDocs({ spec: contrato, base }: { spec: unknown; base: string 
                 )}
                 {op.responses && (
                   <div>
-                    <p className="mb-1 text-xs font-semibold uppercase text-text-3">Respuestas</p>
+                    <p className="mb-1 text-xs font-semibold uppercase text-text-3">Respostas</p>
                     <ul className="space-y-0.5 text-[13px] text-text-2">
                       {Object.entries(op.responses).map(([codigo, r]) => (
                         <li key={codigo}>
@@ -270,7 +270,7 @@ export function ApiDocs({ spec: contrato, base }: { spec: unknown; base: string 
                   </div>
                 )}
                 <div>
-                  <p className="mb-1 text-xs font-semibold uppercase text-text-3">Ejemplo</p>
+                  <p className="mb-1 text-xs font-semibold uppercase text-text-3">Exemplo</p>
                   <pre className="overflow-x-auto rounded bg-subtle p-3 font-mono text-[12px] leading-relaxed">
                     {curl(base, v, path, op)}
                   </pre>

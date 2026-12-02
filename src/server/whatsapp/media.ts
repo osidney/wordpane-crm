@@ -1,3 +1,5 @@
+import { uazDownload } from "@/server/uazapi/client";
+import { uazCredentials } from "@/server/uazapi/settings";
 import { eq } from "drizzle-orm";
 import { getDb, schema } from "@/lib/db";
 import { getEnv } from "@/lib/env";
@@ -104,7 +106,7 @@ export function validateOutgoing(mimeConParametros: string, sizeBytes: number) {
   if (sizeBytes > limit.maxBytes) {
     throw new MediaValidationError(
       "too_large",
-      `El archivo excede el límite de ${limit.label}`
+      `O arquivo excede o limite de ${limit.label}`
     );
   }
   return kind;
@@ -173,7 +175,7 @@ export async function downloadGraphMedia(
   }
   if (!meta.url) throw new MediaFetchError("Meta no entregó URL del adjunto");
   if (meta.file_size && meta.file_size > maxBytes) {
-    throw new MediaFetchError("El adjunto excede el límite de tamaño", true);
+    throw new MediaFetchError("O anexo excede o limite de tamanho", true);
   }
 
   let res: Response;
@@ -192,7 +194,7 @@ export async function downloadGraphMedia(
   }
   const buf = Buffer.from(await res.arrayBuffer());
   if (buf.byteLength > maxBytes) {
-    throw new MediaFetchError("El adjunto excede el límite de tamaño", true);
+    throw new MediaFetchError("O anexo excede o limite de tamanho", true);
   }
   return {
     data: buf,
@@ -229,10 +231,18 @@ export async function ensureAssetAvailable(
   // 074: Instagram, Messenger y TikTok traen una URL firmada en vez de un id
   // de Graph. location/contacts no tienen ninguna de las dos: no hay binario.
   const sourceUrl = sourceUrlOf(asset.payload);
-  if (!asset.waMediaId && !sourceUrl) return null;
+  const payload = asset.payload as {uazapiMediaId?: unknown} | null;
+  const uazId = typeof payload?.uazapiMediaId === "string" ? payload.uazapiMediaId : null;
+  if (!asset.waMediaId && !sourceUrl && !uazId) return null;
 
   let descargar: () => Promise<{ data: Buffer; mimeType: string | null; fileSize: number }>;
-  if (asset.waMediaId) {
+  if (uazId) {
+    const access = await uazCredentials(organizationId);
+    if (!access) return null;
+    const limits = MEDIA_LIMITS[asset.kind as keyof typeof MEDIA_LIMITS] ?? MEDIA_LIMITS.document;
+    // Bound base64 memory usage on small deployments.
+    descargar = () => uazDownload(access,uazId,Math.min(limits.maxBytes,16*1024*1024));
+  } else if (asset.waMediaId) {
     const creds = await getCredentialsByOrg(organizationId);
     if (!creds) return null;
     const waMediaId = asset.waMediaId;

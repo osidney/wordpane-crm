@@ -48,7 +48,7 @@ function aDto(
     conversationId: fila.conversationId,
     texto: fila.texto,
     createdAt: fila.createdAt.toISOString(),
-    autor: fila.authorUserId ? { id: fila.authorUserId, nombre: autorNombre ?? "Alguien del equipo" } : null,
+    autor: fila.authorUserId ? { id: fila.authorUserId, nombre: autorNombre ?? "Alguém da equipe" } : null,
     puedeBorrar: puedeBorrarNota(fila.authorUserId, quien.userId, quien.configura),
   };
 }
@@ -114,7 +114,7 @@ export async function borrarNota(quien: Quien, conversationId: string, noteId: s
     .limit(1);
   if (!fila) throw new NotaError(404, "not_found", "Nota no encontrada");
   if (!puedeBorrarNota(fila.authorUserId, quien.userId, quien.configura)) {
-    throw new NotaError(403, "forbidden", "Solo quien la escribió o quien administra puede borrarla");
+    throw new NotaError(403, "forbidden", "Apenas quem a escreveu ou quem administra pode apagá-la");
   }
   await db
     .delete(schema.conversationNote)

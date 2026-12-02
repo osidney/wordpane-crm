@@ -34,15 +34,15 @@ type Connection = {
 };
 
 const PASOS = [
-  "La cuenta se vincula en el panel de Zernio (Accounts → Connect), no desde aquí.",
-  "La API key se crea en Zernio → Settings → API Keys y se muestra una sola vez (empieza con sk_).",
+  "Vincule a conta em Accounts → Connect no painel do Zernio.",
+  "Gere a chave no Zernio em Settings → API Keys. Ela começa com sk_ e é exibida uma única vez.",
 ];
 
 const REGLAS = [
-  "La cuenta tiene que ser TikTok Business, registrada fuera de la Unión Europea, Suiza y Reino Unido, y con los mensajes directos abiertos.",
-  "Tú no puedes iniciar una conversación: solo contestar a quien te escribió.",
-  "Después del último mensaje del cliente puedes mandar hasta 10 mensajes, durante 48 horas. Para seguir, el cliente tiene que volver a escribir.",
-  "Cada mensaje es texto, de hasta 6,000 caracteres. Todavía no se envían imágenes desde aquí.",
+  "Use uma conta TikTok Business registrada fora da União Europeia, da Suíça e do Reino Unido, com as mensagens diretas ativadas.",
+  "Para conversar pelo TikTok, o cliente precisa enviar a primeira mensagem.",
+  "Você pode enviar até dez respostas nas 48 horas após a última mensagem. Depois disso, aguarde uma nova mensagem do cliente.",
+  "Cada mensagem aceita até 6.000 caracteres de texto. Este canal ainda não envia imagens.",
 ];
 
 export function TiktokClient() {
@@ -61,7 +61,7 @@ export function TiktokClient() {
     void refetch();
   }, [refetch]);
 
-  if (!loaded) return <p className="text-sm text-muted-foreground">Cargando…</p>;
+  if (!loaded) return <p className="text-sm text-muted-foreground">Carregando…</p>;
 
   return (
     <div className="max-w-3xl space-y-6">
@@ -70,11 +70,10 @@ export function TiktokClient() {
           <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-destructive" />
           <div>
             <p className="font-medium text-danger-text">
-              La API key de Zernio expiró o fue revocada.
+              A chave de API do Zernio expirou ou foi revogada.
             </p>
             <p className="text-danger-text opacity-80">
-              Los envíos por TikTok están pausados. Pega una nueva abajo para
-              reconectar.
+              Os envios pelo TikTok estão pausados. Cole uma nova chave abaixo para reconectar.
             </p>
           </div>
         </div>
@@ -85,25 +84,24 @@ export function TiktokClient() {
           <CheckCircle2 className="h-5 w-5 text-success" />
           <div className="flex-1 text-sm">
             <p className="font-medium text-success-text">
-              Conectado por Zernio
+              Conectado via Zernio
               {connection.username ? `: @${connection.username}` : ""}
             </p>
             <p className="text-success-text opacity-80">
-              Cuenta {connection.accountRef} · llave que termina en ····
+              Conta {connection.accountRef} · chave com final ····
               {connection.tokenLast4}
-              {connection.hasWebhookSecret ? " · firma del webhook activa" : ""}
+              {connection.hasWebhookSecret ? " · assinatura do webhook ativa" : ""}
             </p>
           </div>
-          <Badge variant="success">TikTok activo</Badge>
+          <Badge variant="success">TikTok ativo</Badge>
         </div>
       )}
 
       <Card>
         <CardHeader>
-          <CardTitle>Antes de conectar: lo que TikTok exige</CardTitle>
+          <CardTitle>Requisitos do TikTok</CardTitle>
           <CardDescription>
-            No son límites de este CRM: los pone TikTok a los mensajes directos
-            de una cuenta de negocio.
+            O TikTok aplica estas regras às mensagens diretas de contas comerciais.
           </CardDescription>
         </CardHeader>
         <CardContent>
@@ -119,9 +117,7 @@ export function TiktokClient() {
         <CardHeader>
           <CardTitle>{connection ? "Reconectar TikTok" : "Conectar TikTok"}</CardTitle>
           <CardDescription>
-            Los mensajes directos de tu cuenta entran a la misma bandeja que
-            WhatsApp, con su distintivo de canal. Llegan por Zernio, con tu
-            propia cuenta de Zernio.
+            As mensagens diretas do TikTok chegam à caixa de entrada pela sua conta do Zernio, identificadas pelo canal.
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
@@ -133,7 +129,7 @@ export function TiktokClient() {
 
           <ZernioConnect
             endpoint="/api/settings/tiktok"
-            what="tu cuenta de TikTok"
+            what="sua conta do TikTok"
             idPrefix="tt"
             onSaved={() => void refetch()}
           />
@@ -143,10 +139,9 @@ export function TiktokClient() {
       <p className="flex items-start gap-2 text-xs text-text-2">
         <Info className="mt-0.5 h-3.5 w-3.5 shrink-0" />
         <span>
-          El webhook lo da de alta Vocero en tu Zernio al conectar, limitado a
-          tus cuentas. Si un día dejan de llegar mensajes, revisa{" "}
+          O Vocero registra o webhook no Zernio para suas contas conectadas. Se as mensagens pararem de chegar, consulte{" "}
           <Link href="/settings/channels" className="font-semibold underline">
-            el estado de los canales
+            o status dos canais
           </Link>
           .
         </span>

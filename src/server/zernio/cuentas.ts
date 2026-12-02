@@ -95,14 +95,14 @@ export function pickZernioAccount(
     .map((a) => ({ id: a._id, name: zernioAccountName(a) }));
   const cuales =
     candidates.map((c) => `${c.name} (${c.id})`).join(", ") +
-    (delCanal.length > MAX_CANDIDATES ? ` y ${delCanal.length - MAX_CANDIDATES} más` : "");
+    (delCanal.length > MAX_CANDIDATES ? ` e mais ${delCanal.length - MAX_CANDIDATES}` : "");
 
   if (delCanal.length === 0) {
     return {
       ok: false,
       code: "unknown_account",
       message:
-        "Esa llave de Zernio no tiene ninguna cuenta conectada de este canal. Vincúlala en Zernio y vuelve a intentar.",
+        "Esta chave do Zernio não tem nenhuma conta deste canal. Vincule a conta no Zernio e tente novamente.",
       candidates,
     };
   }
@@ -113,7 +113,7 @@ export function pickZernioAccount(
     return {
       ok: false,
       code: "choose_account",
-      message: `Esa llave tiene ${delCanal.length} cuentas de este canal. Elige cuál conectar.`,
+      message: `Esta chave tem ${delCanal.length} contas deste canal. Escolha a conta que deseja conectar.`,
       candidates,
     };
   }
@@ -124,7 +124,7 @@ export function pickZernioAccount(
     return {
       ok: false,
       code: "unknown_account",
-      message: `Ese id es de una cuenta de ${exacta.platform ?? "otra red"}, no de este canal. Sirven: ${cuales}`,
+      message: `Esse ID pertence a uma conta de ${exacta.platform ?? "outra rede"}. Escolha uma conta deste canal: ${cuales}`,
       candidates,
     };
   }
@@ -136,7 +136,7 @@ export function pickZernioAccount(
   return {
     ok: false,
     code: "unknown_account",
-    message: `Ese id no es de ninguna cuenta de este canal en Zernio. Sirven: ${cuales}`,
+    message: `Nenhuma conta deste canal no Zernio tem esse ID. Contas disponíveis: ${cuales}`,
     candidates,
   };
 }
@@ -155,19 +155,19 @@ export function accountHealth(
   if (!account) {
     return {
       level: "error",
-      message: "La cuenta ya no aparece en Zernio con esa llave. Vuelve a conectarla.",
+      message: "Esta conta não aparece mais no Zernio com a chave informada. Reconecte a conta.",
     };
   }
   if (account.needsReconnection) {
-    return { level: "error", message: "Zernio pide reconectar la cuenta." };
+    return { level: "error", message: "O Zernio solicitou a reconexão da conta." };
   }
   if (account.isActive === false || account.enabled === false) {
-    return { level: "error", message: "La cuenta está desactivada en Zernio." };
+    return { level: "error", message: "A conta está desativada no Zernio." };
   }
   if (account.messagingRestriction) {
     return {
       level: "error",
-      message: "La plataforma restringió los mensajes de esta cuenta.",
+      message: "A plataforma restringiu as mensagens desta conta.",
     };
   }
   if (
@@ -178,7 +178,7 @@ export function accountHealth(
     return {
       level: "error",
       message:
-        "Es una cuenta personal: TikTok solo entrega mensajes de cuentas Business.",
+        "Esta conta é pessoal. O TikTok só entrega mensagens de contas Business.",
     };
   }
   const estado = account.platformStatus?.toLowerCase();
@@ -186,17 +186,17 @@ export function accountHealth(
     const motivo = account.platformStatusReason?.trim();
     return {
       level: "warn",
-      message: `La plataforma la reporta como «${account.platformStatus}»${motivo ? `: ${motivo}` : ""}.`,
+      message: `A plataforma informou o status “${account.platformStatus}”${motivo ? `: ${motivo}` : ""}.`,
     };
   }
   const vence = account.tokenExpiresAt ? Date.parse(account.tokenExpiresAt) : NaN;
   if (Number.isFinite(vence) && vence < now.getTime()) {
     return {
       level: "warn",
-      message: "El acceso de Zernio a la cuenta venció. Si deja de recibir, reconéctala en Zernio.",
+      message: "O acesso do Zernio à conta expirou. Se as mensagens pararem de chegar, reconecte a conta no Zernio.",
     };
   }
-  return { level: "ok", message: "Activa" };
+  return { level: "ok", message: "Ativa" };
 }
 
 /**

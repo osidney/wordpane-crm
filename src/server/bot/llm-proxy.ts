@@ -86,7 +86,7 @@ export async function pensarPorElCerebro(input: {
       ok: false,
       status: 504,
       code: "proveedor_sin_respuesta",
-      message: err instanceof Error && err.name === "AbortError" ? "El proveedor no contestó a tiempo" : "No se pudo hablar con el proveedor",
+      message: err instanceof Error && err.name === "AbortError" ? "O fornecedor não respondeu a tempo" : "No se pudo hablar con el proveedor",
     };
   } finally {
     clearTimeout(timer);

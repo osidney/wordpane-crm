@@ -46,13 +46,13 @@ const FIELDS: Record<ExternalConnector, Field[]> = {
       name: "refreshToken",
       label: "Refresh token",
       secret: true,
-      help: "Se obtiene una sola vez autorizando tu propia app.",
+      help: "Obtenha o token autorizando seu aplicativo uma vez.",
     },
     {
       name: "calendarId",
-      label: "Calendario",
+      label: "Calendário",
       placeholder: "primary",
-      help: "Déjalo en «primary» para tu calendario principal.",
+      help: "Use “primary” para o seu calendário principal.",
     },
   ],
 };
@@ -60,18 +60,18 @@ const FIELDS: Record<ExternalConnector, Field[]> = {
 /** Lo que hay que saber ANTES de pegar nada. Son los tropiezos reales. */
 const HELP: Record<ExternalConnector, { title: string; items: string[] }> = {
   zoom: {
-    title: "Crea una app Server-to-Server OAuth en el Marketplace de Zoom",
+    title: "Crie um aplicativo Server-to-Server OAuth no Zoom Marketplace",
     items: [
-      "Copia de ahí el Account ID, el Client ID y el Client Secret.",
-      "Dale los cuatro permisos: crear, actualizar y borrar reunión, y leer el usuario (meeting:write, meeting:update, meeting:delete y user:read).",
-      "El de leer usuario es el que usa el botón «Probar»: sin él la conexión falla aunque las credenciales sean correctas.",
+      "Copie o Account ID, o Client ID e o Client Secret.",
+      "Habilite as permissões de criar, atualizar e excluir reuniões e consultar o usuário (meeting:write, meeting:update, meeting:delete e user:read).",
+      "O teste da conexão consulta o usuário e exige a permissão de leitura.",
     ],
   },
   google: {
-    title: "Crea un proyecto en Google Cloud con la API de Calendar activada",
+    title: "Crie um projeto no Google Cloud e ative a API do Google Agenda",
     items: [
-      "Necesitas Client ID, Client Secret y un refresh token con el permiso de eventos de calendario (calendar.events).",
-      "IMPORTANTE: publica tu app OAuth «en producción». Si la dejas en modo prueba, Google revoca el permiso a los 7 días y las citas dejarán de crear su enlace sin previo aviso.",
+      "Informe o Client ID, o Client Secret e um refresh token com a permissão calendar.events.",
+      "Publique o aplicativo OAuth em produção. No modo de testes, o Google pode revogar a autorização após sete dias e interromper a criação de links.",
     ],
   },
 };
@@ -134,12 +134,12 @@ export function ConnectorCredentials({
         kind: "error",
         text:
           data?.error?.message ??
-          `No se pudo conectar con ${meta.label}. Revisa las credenciales.`,
+          `Não foi possível conectar a ${meta.label}. Confira as credenciais.`,
       });
       return;
     }
     if (mode === "test") {
-      setMessage({ kind: "ok", text: "Conexión correcta" });
+      setMessage({ kind: "ok", text: "Conexão bem-sucedida" });
       return;
     }
     const data = (await res.json()) as { connection: Connection };
@@ -161,7 +161,7 @@ export function ConnectorCredentials({
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Conectar {meta.label}</CardTitle>
+        <CardTitle>Ligar {meta.label}</CardTitle>
         <CardDescription>{help.title}.</CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">
@@ -173,8 +173,7 @@ export function ConnectorCredentials({
 
         {connection?.status === "error" && (
           <p className="rounded-sm border border-danger-soft bg-danger-tint px-3 py-2 text-sm text-danger-text">
-            {meta.label} rechazó las últimas credenciales. Las citas se siguen
-            agendando, pero sin enlace hasta que vuelvas a conectar.
+            {meta.label} recusou as credenciais. Os agendamentos continuam disponíveis, mas os links ficam pendentes até a reconexão.
           </p>
         )}
 
@@ -202,10 +201,10 @@ export function ConnectorCredentials({
 
         <div className="flex flex-wrap items-center gap-3">
           <Button variant="outline" onClick={() => submit("test")} disabled={busy}>
-            Probar
+            Testar
           </Button>
           <Button onClick={() => submit("save")} disabled={busy}>
-            {connection ? "Actualizar" : "Conectar"}
+            {connection ? "Atualizar" : "Ligar"}
           </Button>
           {connection && (
             <button
@@ -214,7 +213,7 @@ export function ConnectorCredentials({
               disabled={busy}
               className="text-sm text-text-3 hover:text-foreground"
             >
-              Desconectar
+              Desligar
             </button>
           )}
           {message && (

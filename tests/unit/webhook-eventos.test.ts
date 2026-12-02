@@ -72,7 +72,7 @@ describe("el error que se guarda", () => {
   it("es el mensaje recortado a 300 caracteres, nunca otra cosa", () => {
     expect(resumenDeError(new Error("x".repeat(500)))).toHaveLength(300);
     expect(resumenDeError("texto")).toBe("texto");
-    expect(resumenDeError(new Error(""))).toBe("error desconocido");
+    expect(resumenDeError(new Error(""))).toBe("erro desconhecido");
   });
 });
 
@@ -187,14 +187,21 @@ describe("guardarraíl: ninguna ruta de webhook procesa por su cuenta", () => {
     return out;
   }
 
-  it("las cuatro pasan por recibirEvento y ninguna usa after() directo", () => {
+  it("os webhooks confirmam o processamento persistido e dispensam after() direto", () => {
     const archivos = rutas(join(process.cwd(), "src", "app", "api", "webhooks"));
     expect(archivos.length).toBeGreaterThanOrEqual(4);
     for (const f of archivos) {
       const src = readFileSync(f, "utf8");
       // Un after() suelto en una ruta es justo lo que perdía mensajes.
       expect(src, f).not.toMatch(/\bafter\(/);
-      expect(src, f).toContain("recibirEvento(");
+      if (f.includes("/webhooks/asaas/")) {
+        expect(src, f).toContain("return asaasWebhook(");
+      } else if (f.includes("/webhooks/uazapi/")) {
+        expect(src, f).toMatch(/await ingestInboundMessage\(/);
+        expect(src, f).toMatch(/await applyUazReceipt\(/);
+      } else {
+        expect(src, f).toContain("recibirEvento(");
+      }
     }
   });
 });

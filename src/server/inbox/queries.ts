@@ -1,3 +1,4 @@
+import { uazCredentials } from "@/server/uazapi/settings";
 import { and, desc, eq, gt, sql } from "drizzle-orm";
 import { getDb, schema } from "@/lib/db";
 import { scoped } from "@/lib/db/tenant";
@@ -95,6 +96,7 @@ export async function listConversations(
     )
     .orderBy(desc(sql`coalesce(${schema.conversation.lastMessageAt}, ${schema.conversation.createdAt})`));
 
+  const uaz = await uazCredentials(organizationId);
   return rows.map((r) =>
     serializeConversation(
       r.conversation,
@@ -102,7 +104,8 @@ export async function listConversations(
       r.preview,
       r.stageName,
       aAnuncioDeLista(r.anuncio),
-      esperaConVentana(r.conversation, aFecha(r.esperaDesde), { ahora })
+      esperaConVentana(r.conversation, aFecha(r.esperaDesde), { ahora }),
+      Boolean(uaz)
     )
   );
 }
@@ -171,8 +174,10 @@ export function serializeConversation(
    * sola conversación (el PATCH) lo deja en null: la Bandeja relee la lista
    * con el evento que publica.
    */
-  espera: EsperaDto | null = null
+  espera: EsperaDto | null = null,
+  uazConfigured = false
 ): ConversationDto {
+  const uaz = c.channel === "whatsapp" && uazConfigured;
   const caps = capabilitiesFor(c.channel);
   // 024: la extensión humana solo existe en los canales que la declaran.
   const reply =
@@ -192,8 +197,8 @@ export function serializeConversation(
     lastMessageAt: c.lastMessageAt?.toISOString() ?? null,
     unreadCount: c.unreadCount,
     // 022: la ventana es la del canal (48 h en TikTok, 24 en los demás).
-    windowOpen: isWindowOpen(c.lastInboundAt, new Date(), windowMsFor(c.channel)),
-    windowRemainingMs: windowRemainingMs(
+    windowOpen: uaz || isWindowOpen(c.lastInboundAt, new Date(), windowMsFor(c.channel)),
+    windowRemainingMs: uaz ? Number.MAX_SAFE_INTEGER : windowRemainingMs(
       c.lastInboundAt,
       new Date(),
       windowMsFor(c.channel)
@@ -202,6 +207,7 @@ export function serializeConversation(
       ? { open: reply.humanAgentTag, remainingMs: reply.humanAgentTag ? reply.operatorRemainingMs : 0 }
       : null,
     composer: {
+      ...(uaz ? {uazapi:true} : {}),
       media: caps.outboundMedia,
       structured: caps.structuredMessages,
       // 039: la UI solo ofrece «Responder» donde el canal cita.

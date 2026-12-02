@@ -44,7 +44,7 @@ export async function testConnection(
           ok: false,
           code: "invalid_token",
           message:
-            "El token no es válido o expiró. Verifica que corresponde a este número (modo directo: token de usuario del sistema; modo agencia: token entregado por tu backend).",
+            "O token não é válido ou expiró. Verifica que corresponde a este número (modo direto: token de usuário do sistema; modo agência: token entregue pelo seu backend).",
         };
       }
       if (err.status === 0 || err.status >= 500) {
@@ -199,7 +199,7 @@ export async function registerWebhookForNumber(opts: {
       // ya partidas: lo que hace llegar los mensajes es la Cuenta de
       // mensajes. Se decide abajo, con su resultado a la vista.
       if (!esCuentaPartida(err)) {
-        return registrationError(err, "No se pudo suscribir la app a la cuenta de WhatsApp");
+        return registrationError(err, "Não foi possível subscrever o aplicativo à conta do WhatsApp");
       }
       cuentaPartida = true;
     }
@@ -268,7 +268,7 @@ export async function registerWebhookForNumber(opts: {
       ...(messagingAccount ? { messagingAccount } : {}),
     };
   } catch (err) {
-    return registrationError(err, "No se pudo confirmar el webhook en Meta");
+    return registrationError(err, "Não foi possível confirmar o Webhook no Meta");
   }
 }
 
@@ -345,7 +345,7 @@ async function registerWebhookForMessagingAccount(opts: {
       body: { override_callback_uri: webhookUrl, verify_token: verifyToken },
     });
   } catch (err) {
-    return messagingAccountError(err, "No se pudo suscribir la app a la Cuenta de mensajes");
+    return messagingAccountError(err, "Não foi possível subscrever a aplicativo à Conta de Mensagens");
   }
 
   try {
@@ -363,7 +363,7 @@ async function registerWebhookForMessagingAccount(opts: {
     }
     return { ok: true };
   } catch (err) {
-    return messagingAccountError(err, "No se pudo confirmar el webhook en la Cuenta de mensajes");
+    return messagingAccountError(err, "Não foi possível confirmar o Webhook na Conta de Mensagens");
   }
 }
 

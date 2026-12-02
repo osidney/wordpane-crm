@@ -106,28 +106,19 @@ export async function saveCredentials(input: {
 }): Promise<void> {
   const db = getDb();
   const enc = encryptSecret(input.token);
-  await db
-    .insert(schema.metaCredentials)
-    .values({
-      id: newId("credentials"),
-      organizationId: input.organizationId,
-      wabaId: input.wabaId,
-      messagingAccountId: input.messagingAccountId ?? null,
-      phoneNumberId: input.phoneNumberId,
-      displayPhoneNumber: input.displayPhoneNumber ?? null,
-      verifiedName: input.verifiedName ?? null,
-      tokenCipher: enc.cipher,
-      tokenIv: enc.iv,
-      tokenTag: enc.tag,
-      status: "connected",
-    })
-    .onConflictDoUpdate({
-      target: [schema.metaCredentials.organizationId],
-      set: {
+  await db.transaction(async tx => {
+    await tx.select({id:schema.organization.id}).from(schema.organization).where(eq(schema.organization.id,input.organizationId)).for("update");
+    if (process.env.UAZAPI_ENABLED==="true") {
+      const [uaz]=await tx.select({id:schema.uazapiCredentials.instanceId}).from(schema.uazapiCredentials).where(eq(schema.uazapiCredentials.organizationId,input.organizationId)).limit(1);
+      if (uaz) throw new Error("Desconecte primeiro a instância da Uazapi.");
+    }
+    await tx
+      .insert(schema.metaCredentials)
+      .values({
+        id: newId("credentials"),
+        organizationId: input.organizationId,
         wabaId: input.wabaId,
-        ...(input.messagingAccountId !== undefined
-          ? { messagingAccountId: input.messagingAccountId }
-          : {}),
+        messagingAccountId: input.messagingAccountId ?? null,
         phoneNumberId: input.phoneNumberId,
         displayPhoneNumber: input.displayPhoneNumber ?? null,
         verifiedName: input.verifiedName ?? null,
@@ -135,9 +126,25 @@ export async function saveCredentials(input: {
         tokenIv: enc.iv,
         tokenTag: enc.tag,
         status: "connected",
-        updatedAt: new Date(),
-      },
-    });
+      })
+      .onConflictDoUpdate({
+        target: [schema.metaCredentials.organizationId],
+        set: {
+          wabaId: input.wabaId,
+          ...(input.messagingAccountId !== undefined
+            ? { messagingAccountId: input.messagingAccountId }
+            : {}),
+          phoneNumberId: input.phoneNumberId,
+          displayPhoneNumber: input.displayPhoneNumber ?? null,
+          verifiedName: input.verifiedName ?? null,
+          tokenCipher: enc.cipher,
+          tokenIv: enc.iv,
+          tokenTag: enc.tag,
+          status: "connected",
+          updatedAt: new Date(),
+        },
+      });
+  });
 }
 
 /**

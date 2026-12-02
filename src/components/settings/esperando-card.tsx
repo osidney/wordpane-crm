@@ -32,14 +32,13 @@ export function EsperandoCard({ inicial }: { inicial: AvisoEsperandoDto }) {
   return (
     <Card id="esperando" data-ajuste-esperando className="scroll-mt-20">
       <CardHeader>
-        <CardTitle>Clientes esperando</CardTitle>
+        <CardTitle>Clientes aguardando</CardTitle>
         <CardDescription>
-          Qué ves dentro de la app cuando un cliente espera a una persona. Es solo para ti: el resto del
-          equipo no cambia.
+          Personalize como você recebe avisos de clientes que aguardam atendimento.
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">
-        <div role="radiogroup" aria-label="Qué ves cuando un cliente espera" className="space-y-2">
+        <div role="radiogroup" aria-label="Exibição do aviso de espera" className="space-y-2">
           {MODOS_ESPERANDO.map((modo) => {
             const elegido = datos.modo === modo;
             return (
@@ -74,14 +73,14 @@ export function EsperandoCard({ inicial }: { inicial: AvisoEsperandoDto }) {
         {datos.modo !== "nada" && (
           <div className="flex items-start justify-between gap-4 border-t pt-3">
             <div className="min-w-0">
-              <p className="text-sm font-semibold">Sonido del aviso</p>
-              <p className="text-xs text-text-3">Suena cuando un cliente pasa de 15 minutos esperando.</p>
+              <p className="text-sm font-semibold">Som do aviso</p>
+              <p className="text-xs text-text-3">Toca quando o cliente aguarda atendimento há mais de 15 minutos.</p>
             </div>
             <Switch
               size="sm"
               checked={datos.sonido}
               onCheckedChange={(v) => guardar({ sonido: v })}
-              label="Sonido del aviso de clientes esperando"
+              label="Som do aviso de clientes aguardando"
             />
           </div>
         )}

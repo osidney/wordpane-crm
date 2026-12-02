@@ -18,7 +18,7 @@ const bodySchema = z.object({
  */
 export const POST = conSesion(async (session, req: Request) => {
   if (!canConfigure(session.role)) {
-    return apiError(403, "forbidden", "Solo quien administra puede cargar un rol");
+    return apiError(403, "forbidden", "Apenas quem administra pode carregar um papel");
   }
   const body = await parseBody(req, bodySchema);
   if (!body.ok) return body.response;

@@ -34,15 +34,15 @@ function elegirFormato() {
 function motivoDelError(err: unknown): string {
   const nombre = err instanceof DOMException ? err.name : "";
   if (nombre === "NotAllowedError" || nombre === "SecurityError") {
-    return "Permite el micrófono en el navegador para grabar notas de voz.";
+    return "Autorize o uso do microfone no navegador para gravar mensagens de voz.";
   }
   if (nombre === "NotFoundError" || nombre === "OverconstrainedError") {
-    return "No se encontró un micrófono en este equipo.";
+    return "Nenhum microfone encontrado neste dispositivo.";
   }
   if (nombre === "NotReadableError") {
-    return "Otro programa está usando el micrófono. Ciérralo y vuelve a intentar.";
+    return "Outro aplicativo está usando o microfone. Feche-o e tente novamente.";
   }
-  return "No se pudo empezar a grabar. Vuelve a intentar.";
+  return "Não foi possível iniciar a gravação. Tente novamente.";
 }
 
 export function VoiceRecorder({
@@ -90,8 +90,8 @@ export function VoiceRecorder({
       if (!navigator.mediaDevices?.getUserMedia || !formato) {
         onError(
           window.isSecureContext
-            ? "Este navegador no puede grabar audio. Prueba con Chrome, Edge, Firefox o Safari al día."
-            : "Grabar notas de voz necesita abrir el CRM por https."
+            ? "Este navegador não permite gravar áudio. Experimente uma versão atual do Chrome, Edge, Firefox ou Safari."
+            : "Abra o CRM usando HTTPS para gravar mensagens de voz."
         );
         return;
       }
@@ -226,7 +226,7 @@ export function VoiceRecorder({
           type="button"
           onClick={descartar}
           disabled={fase === "enviando"}
-          aria-label="Descartar nota de voz"
+          aria-label="Descartar mensagem de voz"
           title="Descartar"
           className="rounded p-1.5 text-text-3 transition-colors hover:bg-secondary hover:text-destructive disabled:opacity-40"
         >
@@ -247,7 +247,7 @@ export function VoiceRecorder({
               {formatoTiempo(segundos)}
             </span>
             <span className="sr-only">
-              {fase === "pidiendo" ? "Pidiendo el micrófono…" : "Grabando nota de voz"}
+              {fase === "pidiendo" ? "Solicitando acesso ao microfone…" : "Gravando mensagem de voz"}
             </span>
             <div aria-hidden className="flex h-6 min-w-0 flex-1 items-center gap-px overflow-hidden">
               {niveles.map((n, i) => (
@@ -262,8 +262,8 @@ export function VoiceRecorder({
               <button
                 type="button"
                 onClick={() => recorder.current?.state === "recording" && recorder.current.stop()}
-                aria-label="Detener y escuchar"
-                title="Detener y escuchar antes de enviar"
+                aria-label="Parar e ouvir"
+                title="Parar e ouvir antes de enviar"
                 className="rounded-full p-1.5 text-danger-text transition-colors hover:bg-danger-tint"
               >
                 <Square className="h-4 w-4" fill="currentColor" strokeWidth={0} />
@@ -276,7 +276,7 @@ export function VoiceRecorder({
           type="button"
           onClick={() => void enviar()}
           disabled={fase === "pidiendo" || fase === "enviando"}
-          aria-label="Enviar nota de voz"
+          aria-label="Enviar mensagem de voz"
           className={cn(
             "flex h-[32px] w-[32px] shrink-0 items-center justify-center rounded-full bg-brand text-brand-fg transition-[opacity,background-color] hover:bg-brand-hover",
             (fase === "pidiendo" || fase === "enviando") && "opacity-40"

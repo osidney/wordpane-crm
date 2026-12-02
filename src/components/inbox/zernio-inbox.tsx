@@ -1,0 +1,319 @@
+"use client";
+import { useEffect, useState } from "react";
+import Link from "next/link";
+import { Button } from "@/components/ui/button";
+import { Textarea } from "@/components/ui/textarea";
+import {
+  type InboxAccount,
+  type InboxPage,
+  type ZernioMessage,
+  type ZernioThread,
+} from "@/lib/zernio-inbox";
+
+function usePage<T>(query: string, revision: number) {
+  const [state, setState] = useState<{
+    key: string;
+    page?: InboxPage<T>;
+    error?: string;
+  }>();
+  const key = query + ":" + revision;
+  useEffect(() => {
+    const controller = new AbortController();
+    async function load() {
+      try {
+        const res = await fetch("/api/zernio/inbox?" + query, {
+          signal: controller.signal,
+          cache: "no-store",
+        });
+        const data = await res.json();
+        if (!res.ok)
+          throw new Error(data.error?.message ?? "Falha ao carregar.");
+        setState({ key, page: data });
+      } catch (e) {
+        if (!controller.signal.aborted)
+          setState({
+            key,
+            error: e instanceof Error ? e.message : "Falha de conexão.",
+          });
+      }
+    }
+    void load();
+    return () => controller.abort();
+  }, [query, key]);
+  return state?.key === key ? state : undefined;
+}
+
+function Paging({
+  next,
+  history,
+  setHistory,
+  label,
+}: {
+  next?: string | null;
+  history: string[];
+  setHistory: (value: string[]) => void;
+  label: string;
+}) {
+  return (
+    <div className="flex gap-2">
+      {history.length > 0 && (
+        <Button
+          variant="outline"
+          size="sm"
+          onClick={() => setHistory(history.slice(0, -1))}
+        >
+          Voltar uma página
+        </Button>
+      )}
+      {next && (
+        <Button
+          variant="outline"
+          size="sm"
+          onClick={() => setHistory([...history, next])}
+        >
+          {label}
+        </Button>
+      )}
+    </div>
+  );
+}
+
+function Thread({
+  accountId,
+  thread,
+  refreshList,
+}: {
+  accountId: string;
+  thread: ZernioThread;
+  refreshList: () => void;
+}) {
+  const [history, setHistory] = useState<string[]>([]);
+  const [revision, refresh] = useState(0);
+  const [draft, setDraft] = useState("");
+  const [key, setKey] = useState("");
+  const [notice, setNotice] = useState("");
+  const [sending, setSending] = useState(false);
+  const query = new URLSearchParams({
+    accountId,
+    conversationId: thread.id,
+    proof: thread.proof,
+  });
+  if (history.length) query.set("cursor", history[history.length - 1]!);
+  const data = usePage<ZernioMessage>(query.toString(), revision);
+
+  async function send() {
+    if (!draft.trim() || sending) return;
+    const requestId = key || crypto.randomUUID();
+    setKey(requestId);
+    setSending(true);
+    setNotice("");
+    try {
+      const res = await fetch("/api/zernio/inbox", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          accountId,
+          conversationId: thread.id,
+          proof: thread.proof,
+          text: draft.trim(),
+          requestId,
+        }),
+      });
+      const body = await res.json();
+      if (!res.ok)
+        throw new Error(body.error?.message ?? "Falha ao enviar a mensagem.");
+      setDraft("");
+      setKey("");
+      setHistory([]);
+      refresh((n) => n + 1);
+      refreshList();
+    } catch (err) {
+      setNotice(
+        err instanceof Error
+          ? err.message
+          : "Envio sem confirmação. Atualize a conversa.",
+      );
+    } finally {
+      setSending(false);
+    }
+  }
+  return (
+    <section className="flex min-w-0 flex-col gap-4 p-4" aria-label="Mensagens">
+      <header className="flex flex-wrap items-center justify-between gap-2">
+        <h2 className="font-bold">{thread.name}</h2>
+        <Button size="sm" variant="ghost" onClick={() => refresh((n) => n + 1)}>
+          Atualizar
+        </Button>
+      </header>
+      {data?.error && <p role="alert">{data.error}</p>}
+      {!data && <p>Carregando mensagens…</p>}
+      <Paging
+        label="Mensagens anteriores"
+        next={data?.page?.next}
+        history={history}
+        setHistory={setHistory}
+      />
+      <div className="space-y-2" aria-live="polite">
+        {data?.page?.items.map((m) => (
+          <div
+            key={m.id}
+            className={
+              "w-fit max-w-[85%] rounded-xl px-3 py-2 text-sm " +
+              (m.outgoing
+                ? "ml-auto bg-primary text-primary-foreground"
+                : "bg-muted")
+            }
+          >
+            <p className="whitespace-pre-wrap break-words">{m.text}</p>
+            <time dateTime={m.time} className="text-xs opacity-75">
+              {new Date(m.time).toLocaleString("pt-BR")}
+            </time>
+          </div>
+        ))}
+        {data?.page?.items.length === 0 && <p>Sem mensagens disponíveis.</p>}
+      </div>
+      <form
+        className="mt-auto space-y-2"
+        onSubmit={(e) => {
+          e.preventDefault();
+          void send();
+        }}
+      >
+        <label className="text-sm font-semibold" htmlFor="zernio-reply">
+          Resposta para {thread.name}
+        </label>
+        <Textarea
+          id="zernio-reply"
+          disabled={sending}
+          value={draft}
+          maxLength={10000}
+          onChange={(e) => {
+            setDraft(e.target.value);
+            setKey("");
+          }}
+        />
+        <Button disabled={!draft.trim() || sending || !data?.page}>
+          Enviar resposta
+        </Button>
+        {notice && (
+          <p role="alert" className="text-sm">
+            {notice}
+          </p>
+        )}
+      </form>
+    </section>
+  );
+}
+
+function AccountsInbox({ account }: { account: InboxAccount }) {
+  const [history, setHistory] = useState<string[]>([]);
+  const [selected, setSelected] = useState<ZernioThread>();
+  const [revision, refresh] = useState(0);
+  const query = new URLSearchParams({ accountId: account.accountId });
+  if (history.length) query.set("cursor", history[history.length - 1]!);
+  const data = usePage<ZernioThread>(query.toString(), revision);
+  return (
+    <div className="grid min-h-72 divide-y rounded-lg border bg-card sm:grid-cols-[minmax(12rem,1fr)_2fr] sm:divide-x sm:divide-y-0">
+      <section className="space-y-2 p-4">
+        <div className="flex items-center justify-between">
+          <h2 className="font-bold">Conversas</h2>
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={() => refresh((n) => n + 1)}
+          >
+            Atualizar
+          </Button>
+        </div>
+        {data?.error && <p role="alert">{data.error}</p>}
+        {!data && <p>Carregando…</p>}
+        {data?.page?.items.length === 0 && (
+          <p className="text-sm text-muted-foreground">
+            Nenhuma conversa disponível.
+          </p>
+        )}
+        {data?.page?.items.map((t) => (
+          <button
+            key={t.id}
+            type="button"
+            className={
+              "block w-full rounded-md p-2 text-left hover:bg-accent " +
+              (selected?.id === t.id ? "bg-accent" : "")
+            }
+            onClick={() => setSelected(t)}
+          >
+            <strong className="block text-sm">{t.name}</strong>
+            <span className="line-clamp-2 text-xs text-muted-foreground">
+              {t.preview}
+            </span>
+          </button>
+        ))}
+        <Paging
+          label="Mais conversas"
+          next={data?.page?.next}
+          history={history}
+          setHistory={setHistory}
+        />
+      </section>
+      {selected ? (
+        <Thread
+          key={selected.id}
+          accountId={account.accountId}
+          thread={selected}
+          refreshList={() => refresh((n) => n + 1)}
+        />
+      ) : (
+        <p className="p-4 text-sm text-muted-foreground">
+          Selecione uma conversa.
+        </p>
+      )}
+    </div>
+  );
+}
+
+export function ZernioInbox({
+  accounts,
+  canConfigure,
+}: {
+  accounts: InboxAccount[];
+  canConfigure: boolean;
+}) {
+  const [accountId, setAccountId] = useState(accounts[0]?.accountId);
+  const selected = accounts.find((a) => a.accountId === accountId);
+  return (
+    <div className="space-y-4 overflow-y-auto p-4 sm:p-6">
+      <Link className="text-sm text-primary" href="/inbox">
+        Voltar à caixa de entrada
+      </Link>
+      <h1 className="text-lg font-bold">Conversas do Zernio</h1>
+      {accounts.length ? (
+        <label className="block text-sm">
+          Conta
+          <select
+            className="ml-2 rounded-md border bg-background px-3 py-2"
+            value={accountId}
+            onChange={(e) => setAccountId(e.target.value)}
+          >
+            {accounts.map((a) => (
+              <option key={a.accountId} value={a.accountId}>
+                {a.name} · {a.platform}
+              </option>
+            ))}
+          </select>
+        </label>
+      ) : (
+        <p>
+          Nenhuma conta adicional conectada.{" "}
+          {canConfigure && (
+            <Link className="text-primary" href="/settings/zernio">
+              Configurar Zernio
+            </Link>
+          )}
+        </p>
+      )}
+      {selected && (
+        <AccountsInbox key={selected.accountId} account={selected} />
+      )}
+    </div>
+  );
+}

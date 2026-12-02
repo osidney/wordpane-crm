@@ -1,3 +1,7 @@
+import { applyUazReceipt } from "@/server/uazapi/receipts";
+import { uazCredentials } from "@/server/uazapi/settings";
+import { rawUazId, uazSend, UazapiError, type UazapiAccess } from "@/server/uazapi/client";
+import { interactivePayload, type UazInteractive } from "@/lib/uazapi-interactive";
 import { and, eq } from "drizzle-orm";
 import { getDb, schema } from "@/lib/db";
 import { newId } from "@/lib/db/ids";
@@ -91,6 +95,7 @@ export class SendError extends Error {
 type SendResult = { messageId: string };
 
 type SendTarget = {
+  uazapi?: UazapiAccess;
   conversation: typeof schema.conversation.$inferSelect;
   /** null cuando el destino no es WhatsApp (014). */
   credentials: Credentials | null;
@@ -141,7 +146,7 @@ function assertReplyWindow(
  * tenant, sandbox del Laboratorio (ASERCIÓN DURA, FR-031: jamás toca la API
  * real), ventana de 24 h, credenciales y destinatario.
  */
-async function prepareSend(
+export async function prepareSend(
   conversationId: string,
   organizationId: string,
   /** 024: quién escribe decide si puede usar la extensión humana. */
@@ -188,13 +193,13 @@ async function prepareSend(
     if (!igCreds) {
       throw new SendError(
         "not_connected",
-        "No hay cuenta de Instagram conectada"
+        "Não há conta do Instagram conectada"
       );
     }
     if (igCreds.status === "reconnect_required") {
       throw new SendError(
         "reconnect_required",
-        "El token de Instagram expiró: reconecta la cuenta en Configuración"
+        "O token do Instagram expirou: religar a conta em Configuração"
       );
     }
     const igRecipient = row.contact.waIdentity.startsWith(IG_PREFIX)
@@ -226,13 +231,13 @@ async function prepareSend(
     if (!fbCreds) {
       throw new SendError(
         "not_connected",
-        "No hay página de Facebook conectada"
+        "Não há página do Facebook conectada"
       );
     }
     if (fbCreds.status === "reconnect_required") {
       throw new SendError(
         "reconnect_required",
-        "El token de la página expiró: reconecta Messenger en Configuración"
+        "O token da página expirou: religa o Messenger em Configuração"
       );
     }
     const fbRecipient = row.contact.waIdentity.startsWith(FB_PREFIX)
@@ -264,12 +269,12 @@ async function prepareSend(
     }
     const ttCreds = await getTiktokCredentialsByOrg(organizationId);
     if (!ttCreds) {
-      throw new SendError("not_connected", "No hay cuenta de TikTok conectada");
+      throw new SendError("not_connected", "Não há conta de TikTok conectada");
     }
     if (ttCreds.status === "reconnect_required") {
       throw new SendError(
         "reconnect_required",
-        "La llave de Zernio dejó de servir: reconecta TikTok en Configuración"
+        "A chave de Zernio parou de servir: religar TikTok em Configuração"
       );
     }
     if (
@@ -301,6 +306,15 @@ async function prepareSend(
     };
   }
 
+  const uazapi = await uazCredentials(organizationId);
+  if (uazapi) {
+    if (!uazapi.connected) throw new SendError("reconnect_required", "Vincule a instância Uazapi ao WhatsApp em Configurações.");
+    const recipient = row.contact.phone?.replace(/[^0-9]/g, "") ??
+      (row.contact.waIdentity.startsWith("uazlid:") ? row.contact.waIdentity.slice(7) : null);
+    if (!recipient) throw new SendError("meta_error", "Este contato não tem telefone ou identificador Uazapi.");
+    return {conversation:row.conversation,credentials:null,recipient,destinatario:{to:recipient},uazapi};
+  }
+
   // El nucleo no decide la politica: la consulta. WhatsApp exige plantilla
   // fuera de ventana; Instagram etiqueta y sigue; otro canal podria no tener
   // ventana en absoluto.
@@ -318,12 +332,12 @@ async function prepareSend(
 
   const credentials = await getCredentialsByOrg(organizationId);
   if (!credentials) {
-    throw new SendError("not_connected", "No hay número de WhatsApp conectado");
+    throw new SendError("not_connected", "Não há número de WhatsApp conectado");
   }
   if (credentials.status === "reconnect_required") {
     throw new SendError(
       "reconnect_required",
-      "El token de WhatsApp expiró: reconecta el número en Configuración"
+      "O token do WhatsApp expirou: religar o número em Configuração"
     );
   }
 
@@ -347,7 +361,7 @@ async function prepareSend(
   if (!destinatario || !recipient) {
     throw new SendError(
       "meta_error",
-      "El contacto no tiene teléfono ni identidad de WhatsApp utilizable"
+      "O contato não tem telefone ou identidade do WhatsApp utilizável"
     );
   }
 
@@ -391,14 +405,17 @@ async function resolverMensajeCitado(
   if (!row) {
     throw new SendError(
       "reply_unavailable",
-      "El mensaje que quieres citar no es de esta conversación"
+      "A mensagem que você quer citar não é desta conversa"
     );
   }
   if (!row.message.waMessageId) {
     throw new SendError(
       "reply_unavailable",
-      "Ese mensaje no llegó a WhatsApp, así que no se puede citar"
+      "Essa mensagem não chegou ao WhatsApp, então não pode ser citada"
     );
+  }
+  if (target.uazapi && !rawUazId(row.message.waMessageId)) {
+    throw new SendError("reply_unavailable","O provedor anterior enviou esta mensagem. Envie sem citar.");
   }
   return row;
 }
@@ -459,6 +476,7 @@ async function persistOutbound(input: {
     },
   });
 
+  if (input.waMessageId?.startsWith("uaz:")) await applyUazReceipt(input.organizationId,input.waMessageId);
   return message.id;
 }
 
@@ -532,7 +550,9 @@ export async function sendText(input: {
     }
   };
 
-  const waMessageId = target.instagram
+  const waMessageId = target.uazapi
+    ? await callUaz(target,"/send/text",{text,replyid:rawUazId(cita?.message.waMessageId)})
+    : target.instagram
     ? await callInstagramSend(target, text)
     : target.messenger
       ? await callMessengerSend(target, text)
@@ -549,7 +569,7 @@ export async function sendText(input: {
     // Un canal sin acuses de entrega confirma al aceptar; uno con acuses
     // avanza despues por webhook. Sin esta distincion el mensaje se queda
     // con el reloj puesto para siempre.
-    status: capabilitiesFor(target.conversation.channel).deliveryReceipts
+    status: !target.uazapi && capabilitiesFor(target.conversation.channel).deliveryReceipts
       ? "pending"
       : "sent",
     aiGenerated: input.aiGenerated,
@@ -586,6 +606,7 @@ export async function sendMediaMessage(input: {
 
   const target = await prepareSend(input.conversationId, input.organizationId);
   const { credentials } = target;
+  if (target.uazapi && file.data.byteLength > 16*1024*1024) throw new SendError("upload_failed","O limite por arquivo via Uazapi é de 16 MB.");
   const sendCaps = capabilitiesFor(target.conversation.channel);
   if (!sendCaps.outboundMedia) {
     throw new SendError(
@@ -620,30 +641,38 @@ export async function sendMediaMessage(input: {
   const asset = assetRows[0]!;
 
   try {
-    const waMediaId = await uploadGraphMedia(credentials!, file);
-    await db
-      .update(schema.mediaAsset)
-      .set({ waMediaId, updatedAt: new Date() })
-      .where(eq(schema.mediaAsset.id, assetId));
+    const sendMetaMedia = async () => {
+      const waMediaId = await uploadGraphMedia(credentials!, file);
+      await db
+        .update(schema.mediaAsset)
+        .set({ waMediaId, updatedAt: new Date() })
+        .where(eq(schema.mediaAsset.id, assetId));
 
-    const mediaPayload: Record<string, unknown> = { id: waMediaId };
-    if (input.caption && kind !== "audio") mediaPayload.caption = input.caption;
-    if (kind === "audio" && audio.voice) mediaPayload.voice = true;
-    if (kind === "document" && file.fileName) {
-      mediaPayload.filename = file.fileName;
-    }
-    const waMessageId = await callGraphSend(
-      credentials!,
-      conCita(
-        {
-          messaging_product: "whatsapp",
-          ...target.destinatario,
-          type: kind,
-          [kind]: mediaPayload,
-        },
-        cita?.message.waMessageId
-      )
-    );
+      const mediaPayload: Record<string, unknown> = { id: waMediaId };
+      if (input.caption && kind !== "audio") mediaPayload.caption = input.caption;
+      if (kind === "audio" && audio.voice) mediaPayload.voice = true;
+      if (kind === "document" && file.fileName) {
+        mediaPayload.filename = file.fileName;
+      }
+      return callGraphSend(
+        credentials!,
+        conCita(
+          {
+            messaging_product: "whatsapp",
+            ...target.destinatario,
+            type: kind,
+            [kind]: mediaPayload,
+          },
+          cita?.message.waMessageId
+        )
+      );
+    };
+    const waMessageId = target.uazapi
+      ? await callUaz(target,"/send/media",{
+        type:audio.voice?"ptt":kind,file:file.data.toString("base64"),mimetype:file.mimeType,
+        docName:file.fileName,text:input.caption,replyid:rawUazId(cita?.message.waMessageId),
+      })
+      : await sendMetaMedia();
 
     const messageId = await persistOutbound({
       organizationId: input.organizationId,
@@ -651,7 +680,7 @@ export async function sendMediaMessage(input: {
       waMessageId,
       type: kind,
       text: null,
-      status: "pending",
+      status: target.uazapi ? "sent" : "pending",
       origin: "operator",
       mediaAssetId: assetId,
       media: asset,
@@ -667,12 +696,12 @@ export async function sendMediaMessage(input: {
       await markReconnectRequired(input.organizationId);
       sendErr = new SendError(
         "reconnect_required",
-        "El token de WhatsApp expiró: reconecta el número en Configuración"
+        "O token do WhatsApp expirou: religar o número em Configuração"
       );
     } else {
       sendErr = new SendError(
         "upload_failed",
-        "No se pudo subir el adjunto a WhatsApp"
+        "Não foi possível subir o anexo ao WhatsApp"
       );
     }
     // El contenido NO se pierde: mensaje failed con el asset ya en disco.
@@ -720,7 +749,7 @@ export async function sendStructured(
   );
   // Ubicaciones y contactos son mensajes de WhatsApp: en los demás canales no
   // hay credenciales de WhatsApp que usar y Graph los rechazaría.
-  if (!target.credentials) {
+  if (!target.credentials && !target.uazapi) {
     throw new SendError(
       "meta_error",
       "Este canal no admite ubicaciones ni contactos; manda el texto"
@@ -739,8 +768,14 @@ export async function sendStructured(
           })),
         };
 
-  const waMessageId = await callGraphSend(
-    target.credentials,
+  if (target.uazapi && input.kind==="contacts" && input.contacts.length!==1)
+    throw new SendError("meta_error","A Uazapi envia um cartão de contato por mensagem.");
+  const waMessageId = target.uazapi ?
+    await callUaz(target,input.kind==="location"?"/send/location":"/send/contact", {
+      ...(input.kind==="location"?input.location:{fullName:input.contacts[0]!.name,phoneNumber:input.contacts[0]!.phone}),
+      replyid:rawUazId(cita?.message.waMessageId),
+    }) : await callGraphSend(
+    target.credentials!,
     conCita(
       {
         messaging_product: "whatsapp",
@@ -805,7 +840,7 @@ export async function callGraphSend(
         await markReconnectRequired(credentials.organizationId);
         throw new SendError(
           "reconnect_required",
-          "El token de WhatsApp expiró: reconecta el número en Configuración"
+          "O token do WhatsApp expirou: religar o número em Configuração"
         );
       }
       if (err.status === 0 || err.status >= 500) {
@@ -859,7 +894,7 @@ async function callInstagramSend(
         await markInstagramReconnectRequired(creds.organizationId);
         throw new SendError(
           "reconnect_required",
-          "El token de Instagram expiró o fue revocado: reconecta la cuenta"
+          "O token do Instagram expirou ou foi revogado: religa a conta"
         );
       }
       if (err.status === 0 || err.status >= 500) {
@@ -914,7 +949,7 @@ async function callMessengerSend(
         await markMessengerReconnectRequired(creds.organizationId);
         throw new SendError(
           "reconnect_required",
-          "El token de la página expiró o fue revocado: reconecta Messenger"
+          "O token da página expirou ou foi revogado: religa Messenger"
         );
       }
       if (err.status === 0 || err.status >= 500) {
@@ -951,7 +986,7 @@ async function callTiktokSend(target: SendTarget, text: string): Promise<string>
         await markTiktokReconnectRequired(creds.organizationId);
         throw new SendError(
           "reconnect_required",
-          "La llave de Zernio expiró o fue revocada: reconecta TikTok"
+          "A chave de Zernio expiró ou foi revogada: religar TikTok"
         );
       }
       if (err.status === 0 || err.status >= 500) {
@@ -964,4 +999,25 @@ async function callTiktokSend(target: SendTarget, text: string): Promise<string>
     }
     throw err;
   }
+}
+
+async function callUaz(target:SendTarget,path:string,payload:object) {
+  try {
+    return await uazSend(target.uazapi!,target.conversation.organizationId,path,{number:target.recipient,...payload});
+  } catch(err) {
+    if (!(err instanceof UazapiError)) throw err;
+    const code = [401,403].includes(err.status) ? "reconnect_required" : err.status>=500 || err.status===429 ? "meta_unavailable":"meta_error";
+    throw new SendError(code,err.message);
+  }
+}
+export async function sendUazInteractive(organizationId:string, conversationId:string, data:UazInteractive) {
+  const target=await prepareSend(conversationId,organizationId);
+  if (!target.uazapi) throw new SendError("not_connected","Esta conversa não está conectada pela Uazapi.");
+  const {path,body}=interactivePayload(target.recipient,data);
+  const waMessageId=await callUaz(target,path,body);
+  const summary = data.type==="buttons" ? data.buttons.map(b=>b.text).join(" · ")
+    : data.cards.map((card,i)=>`${i+1}. ${card.text} (${card.buttons.map(b=>b.text).join(" · ")})`).join("\n");
+  const messageId=await persistOutbound({organizationId,conversationId,waMessageId,type:"text",
+    text:`${data.text}\n${summary}`,status:"sent",origin:"operator"});
+  return {messageId};
 }

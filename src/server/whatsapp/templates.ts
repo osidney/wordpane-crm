@@ -133,7 +133,7 @@ export async function createTemplate(
     if (err instanceof MetaApiError) {
       if (err.isAuthError) {
         await markReconnectRequired(organizationId);
-        throw new TemplateError("reconnect_required", "El token expiró: reconecta el número");
+        throw new TemplateError("reconnect_required", "O token expirou: religar o número");
       }
       if (err.status === 0 || err.status >= 500) {
         throw new TemplateError("meta_unavailable", "Meta no está disponible ahora");
@@ -327,9 +327,9 @@ export async function syncTemplates(organizationId: string): Promise<number> {
     if (err instanceof MetaApiError) {
       if (err.isAuthError) {
         await markReconnectRequired(organizationId);
-        throw new TemplateError("reconnect_required", "El token expiró: reconecta el número");
+        throw new TemplateError("reconnect_required", "O token expirou: religar o número");
       }
-      throw new TemplateError("meta_unavailable", "No se pudo consultar Meta");
+      throw new TemplateError("meta_unavailable", "Não foi possível consultar o Meta");
     }
     throw err;
   }
@@ -433,7 +433,7 @@ export async function sendTemplate(input: {
   const template = templates[0];
   if (!template) throw new TemplateError("not_found", "Plantilla no encontrada");
   if (template.status !== "approved") {
-    throw new TemplateError("invalid", "Solo se pueden enviar plantillas aprobadas");
+    throw new TemplateError("invalid", "Apenas podem ser enviados modelos aprovados");
   }
   // Meta exige EXACTAMENTE un parámetro por variable del cuerpo: si sobran o
   // falta alguno responde 132000 (plantilla y parámetros no coinciden).
@@ -447,8 +447,8 @@ export async function sendTemplate(input: {
     throw new TemplateError(
       "invalid",
       variableCount === 1
-        ? "La plantilla requiere el valor de {{1}}"
-        : `La plantilla requiere ${variableCount} valores: falta {{${n}}}`
+        ? "O modelo requer o valor de {{1}}"
+        : `O modelo requer ${variableCount} valores: falta {{${n}}}`
     );
   }
 
@@ -493,7 +493,7 @@ export async function sendTemplate(input: {
   if (!destinatario) {
     throw new TemplateError(
       "meta_error",
-      "El contacto no tiene teléfono ni identidad de WhatsApp utilizable"
+      "O contato não tem telefone ou identidade do WhatsApp utilizável"
     );
   }
 

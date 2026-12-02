@@ -16,13 +16,13 @@ export type EventoHiloDto = {
  * `hostilidad` faltaba allá: se agrega aquí y el panel lo usa.
  */
 export const HANDOFF_LABELS: Record<string, string> = {
-  cliente: "El cliente pidió un humano",
-  modelo: "El agente decidió escalar",
-  error: "Error del proveedor de IA",
-  ventana: "Ventana de 24h cerrada",
-  hostilidad: "El cliente se puso agresivo y el agente se retiró",
-  manual_reply: "Respondió una persona del equipo — IA en pausa",
-  sin_respuesta: "El agente no logró contestar — atiéndelo tú",
+  cliente: "O cliente solicitou atendimento humano",
+  modelo: "O agente encaminhou para a equipe",
+  error: "Erro do provedor de IA",
+  ventana: "Janela de 24h fechada",
+  hostilidad: "O agente encaminhou a conversa após uma mensagem hostil",
+  manual_reply: "Uma pessoa da equipe respondeu — IA em pausa",
+  sin_respuesta: "O agente não conseguiu responder; a equipe precisa atender",
 };
 
 /** D1 — «Pasó a Interesado · por Ana», «Entró al embudo en Nuevo»… */
@@ -33,7 +33,7 @@ export function textoEventoEtapa(e: {
   source: StageChangeSource | string;
   actorNombre: string | null;
 }): string {
-  const base = e.fromStageName === null ? `Entró al embudo en ${e.toStageName}` : `Pasó a ${e.toStageName}`;
+  const base = e.fromStageName === null ? `Entrou no funil em ${e.toStageName}` : `Avançou para ${e.toStageName}`;
   const motivo =
     e.lossReason && e.lossReason in LOSS_REASON_LABEL
       ? ` · ${LOSS_REASON_LABEL[e.lossReason as LossReason]}`
@@ -41,7 +41,7 @@ export function textoEventoEtapa(e: {
   const quien = e.actorNombre
     ? ` · por ${e.actorNombre}`
     : e.source === "bot"
-      ? " · por el agente"
+      ? " · pelo agente"
       : "";
   return `${base}${motivo}${quien}`;
 }
@@ -49,8 +49,8 @@ export function textoEventoEtapa(e: {
 /** D1 — «La IA se pausó: el cliente pidió un humano». */
 export function textoTraspaso(motivo: string | null): string {
   const etiqueta = motivo ? HANDOFF_LABELS[motivo] : undefined;
-  if (!etiqueta) return "La IA se pausó";
-  return `La IA se pausó: ${etiqueta.charAt(0).toLowerCase()}${etiqueta.slice(1)}`;
+  if (!etiqueta) return "A IA foi pausada";
+  return `A IA foi pausada: ${etiqueta.charAt(0).toLowerCase()}${etiqueta.slice(1)}`;
 }
 
 /**
@@ -59,8 +59,8 @@ export function textoTraspaso(motivo: string | null): string {
  */
 export function textoVuelta(motivo: string, horas: number | null): string {
   if (motivo === "sin_equipo" && horas) {
-    return `La IA volvió a atender (${horas} h sin respuesta del equipo)`;
+    return `A IA voltou a atender (${horas} h sem resposta da equipe)`;
   }
-  if (motivo === "pausa_vencida") return "La IA volvió a atender (terminó la pausa)";
-  return "La IA volvió a atender";
+  if (motivo === "pausa_vencida") return "A IA voltou a atender (fim da pausa)";
+  return "A IA voltou a atender";
 }

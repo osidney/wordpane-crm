@@ -40,11 +40,11 @@ type Settings = {
 };
 
 const DAYS: { key: DayKey; label: string }[] = [
-  { key: "mon", label: "Lunes" },
-  { key: "tue", label: "Martes" },
-  { key: "wed", label: "Miércoles" },
-  { key: "thu", label: "Jueves" },
-  { key: "fri", label: "Viernes" },
+  { key: "mon", label: "Segunda-feira" },
+  { key: "tue", label: "Terça-feira" },
+  { key: "wed", label: "Quarta-feira" },
+  { key: "thu", label: "Quinta-feira" },
+  { key: "fri", label: "Sexta-feira" },
   { key: "sat", label: "Sábado" },
   { key: "sun", label: "Domingo" },
 ];
@@ -151,7 +151,7 @@ export function AgendaClient() {
       const data = (await res?.json().catch(() => null)) as {
         error?: { message?: string };
       } | null;
-      setError(data?.error?.message ?? "No se pudo guardar");
+      setError(data?.error?.message ?? "Não foi possível salvar");
       return;
     }
     const data = (await res.json()) as { settings: Settings };
@@ -160,16 +160,15 @@ export function AgendaClient() {
     void refreshPreview();
   }
 
-  if (!settings) return <p className="text-sm text-text-3">Cargando…</p>;
+  if (!settings) return <p className="text-sm text-text-3">Carregando…</p>;
 
   return (
     <div className="max-w-2xl space-y-4">
       <Card>
         <CardHeader>
-          <CardTitle>Horario de atención</CardTitle>
+          <CardTitle>Horário de atendimento</CardTitle>
           <CardDescription>
-            En qué franjas puede agendarte un cliente. Las horas son las de tu
-            zona; un día sin franjas está cerrado.
+            Defina os períodos disponíveis para agendamento no fuso horário da empresa. Os dias sem horários ficarão fechados.
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-3">
@@ -191,7 +190,7 @@ export function AgendaClient() {
                   {day.label}
                 </button>
                 <div className="flex-1 space-y-1.5">
-                  {!open && <span className="text-sm text-text-3">Cerrado</span>}
+                  {!open && <span className="text-sm text-text-3">Fechado</span>}
                   {intervals.map((iv, i) => (
                     <div key={i} className="flex items-center gap-2">
                       <Input
@@ -215,7 +214,7 @@ export function AgendaClient() {
                         type="button"
                         onClick={() => removeInterval(day.key, i)}
                         className="text-sm text-text-3 hover:text-foreground"
-                        aria-label="Quitar franja"
+                        aria-label="Remover intervalo"
                       >
                         ×
                       </button>
@@ -227,7 +226,7 @@ export function AgendaClient() {
                       onClick={() => addInterval(day.key)}
                       className="text-xs text-brand-text hover:underline"
                     >
-                      + otra franja
+                      + intervalo
                     </button>
                   )}
                 </div>
@@ -239,11 +238,11 @@ export function AgendaClient() {
 
       <Card>
         <CardHeader>
-          <CardTitle>Cómo se generan los huecos</CardTitle>
+          <CardTitle>Regras de disponibilidade</CardTitle>
         </CardHeader>
         <CardContent className="grid grid-cols-2 gap-4">
           <div className="space-y-1.5">
-            <Label htmlFor="slot">Duración de la cita (min)</Label>
+            <Label htmlFor="slot">Duração do agendamento (min)</Label>
             <Input
               id="slot"
               type="number"
@@ -254,7 +253,7 @@ export function AgendaClient() {
             />
           </div>
           <div className="space-y-1.5">
-            <Label htmlFor="buffer">Respiro entre citas (min)</Label>
+            <Label htmlFor="buffer">Intervalo entre agendamentos (min)</Label>
             <Input
               id="buffer"
               type="number"
@@ -265,7 +264,7 @@ export function AgendaClient() {
             />
           </div>
           <div className="space-y-1.5">
-            <Label htmlFor="notice">Aviso mínimo (horas)</Label>
+            <Label htmlFor="notice">Antecedência mínima (horas)</Label>
             <Input
               id="notice"
               type="number"
@@ -276,7 +275,7 @@ export function AgendaClient() {
             />
           </div>
           <div className="space-y-1.5">
-            <Label htmlFor="ahead">Agenda abierta (días)</Label>
+            <Label htmlFor="ahead">Disponibilidade futura (dias)</Label>
             <Input
               id="ahead"
               type="number"
@@ -287,12 +286,12 @@ export function AgendaClient() {
             />
           </div>
           <div className="col-span-2 space-y-1.5">
-            <Label htmlFor="tz">Zona horaria</Label>
+            <Label htmlFor="tz">Fuso horário</Label>
             <Input
               id="tz"
               value={settings.timezone}
               onChange={(e) => patch({ timezone: e.target.value })}
-              placeholder="America/Mexico_City"
+              placeholder="America/Sao_Paulo"
             />
           </div>
         </CardContent>
@@ -300,11 +299,9 @@ export function AgendaClient() {
 
       <Card>
         <CardHeader>
-          <CardTitle>Cómo se entrega la reunión</CardTitle>
+          <CardTitle>Link da reunião</CardTitle>
           <CardDescription>
-            El enlace fijo no depende de nadie. Los demás conectan con tu propia
-            cuenta del proveedor y, si alguna vez falla, la cita se agenda igual
-            y el enlace queda pendiente de reintentar.
+            Use uma sala fixa ou conecte sua conta ao provedor de reuniões. Se o provedor falhar, o agendamento será mantido e você poderá gerar o link novamente.
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-2">
@@ -332,7 +329,7 @@ export function AgendaClient() {
                   {meta.label}
                   {!meta.external && (
                     <span className="ml-2 text-[11px] font-normal text-text-3">
-                      sin dependencias
+                      sem integrações externas
                     </span>
                   )}
                 </span>
@@ -348,11 +345,9 @@ export function AgendaClient() {
       {settings.connector === "enlace-fijo" && (
         <Card>
           <CardHeader>
-            <CardTitle>Tu sala de siempre</CardTitle>
+            <CardTitle>Link fixo da sua sala</CardTitle>
             <CardDescription>
-              Se comparte tal cual al confirmar una cita. Si lo dejas vacío, las
-              citas se agendan igual y sin enlace — nadie promete un enlace que
-              no existe.
+              O link é compartilhado na confirmação do agendamento. Deixe em branco para agendar sem enviar um link.
             </CardDescription>
           </CardHeader>
           <CardContent>
@@ -367,9 +362,9 @@ export function AgendaClient() {
 
       <div className="flex items-center gap-3">
         <Button onClick={save} disabled={saving}>
-          {saving ? "Guardando…" : "Guardar"}
+          {saving ? "Salvando…" : "Salvar"}
         </Button>
-        {saved && <span className="text-sm text-brand-text">Guardado</span>}
+        {saved && <span className="text-sm text-brand-text">Salvo</span>}
         {error && <span className="text-sm text-destructive">{error}</span>}
       </div>
 
@@ -381,17 +376,16 @@ export function AgendaClient() {
 
       <Card>
         <CardHeader>
-          <CardTitle>Próximos huecos</CardTitle>
+          <CardTitle>Próximos horários disponíveis</CardTitle>
           <CardDescription>
-            Lo que se le ofrecería a un cliente ahora mismo.
+            Horários que um cliente pode agendar agora.
           </CardDescription>
         </CardHeader>
         <CardContent>
           {slots === null && <p className="text-sm text-text-3">Calculando…</p>}
           {slots?.length === 0 && (
             <p className="text-sm text-text-3">
-              Sin huecos: revisa el horario, el aviso mínimo o si ya está todo
-              ocupado.
+              Nenhum horário disponível. Confira o expediente, a antecedência mínima e os agendamentos existentes.
             </p>
           )}
           {slots && slots.length > 0 && (

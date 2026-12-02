@@ -1,6 +1,8 @@
 import { z } from "zod";
 import { requireSession, UnauthorizedError, type SessionContext } from "@/lib/auth/session";
 
+const ptBr = z.locales.ptBR();
+
 /** Respuesta de error estándar de la API interna (contrato api.md). */
 export function apiError(
   status: number,
@@ -23,7 +25,7 @@ export function withAuth<Args extends unknown[]>(
       session = await requireSession();
     } catch (err) {
       if (err instanceof UnauthorizedError) {
-        return apiError(401, "unauthorized", "No autenticado");
+        return apiError(401, "unauthorized", "Faça login para continuar.");
       }
       throw err;
     }
@@ -31,7 +33,7 @@ export function withAuth<Args extends unknown[]>(
       return await handler(session, ...args);
     } catch (err) {
       console.error("[api] error no controlado:", err);
-      return apiError(500, "internal", "Error interno");
+      return apiError(500, "internal", "Erro interno.");
     }
   };
 }
@@ -47,10 +49,10 @@ export async function parseBody<T>(
   } catch {
     return {
       ok: false,
-      response: apiError(422, "invalid_body", "El body debe ser JSON válido"),
+      response: apiError(422, "invalid_body", "Envie um corpo de requisição em JSON válido."),
     };
   }
-  const parsed = schema.safeParse(raw);
+  const parsed = schema.safeParse(raw, { error: ptBr.localeError });
   if (!parsed.success) {
     const detail = parsed.error.issues
       .map((i) => `${i.path.join(".") || "body"}: ${i.message}`)

@@ -84,7 +84,7 @@ export const DELETE = conSesion(async (session, req: Request, ctx: Params) => {
       return apiError(
         409,
         "stage_has_leads",
-        "La etapa tiene tarjetas: indica ?moveTo=<etapa destino> para reasignarlas"
+        "A etapa tem cartões: indica ?moveTo=<etapa destino> para reasignarlas"
       );
     }
     const dest = await db

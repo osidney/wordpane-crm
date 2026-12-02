@@ -17,14 +17,14 @@ type App = {
 };
 
 const TITULOS: Record<App["scopes"][number], string> = {
-  read: "Leer",
+  read: "Ler",
   operate: "Operar",
-  configure: "Configurar el agente",
+  configure: "Configurar o agente",
 };
 
 function fecha(iso: string | null) {
   if (!iso) return "nunca";
-  return new Date(iso).toLocaleString("es-MX", { dateStyle: "medium", timeStyle: "short" });
+  return new Date(iso).toLocaleString("pt-BR", { dateStyle: "medium", timeStyle: "short" });
 }
 
 /**
@@ -47,7 +47,7 @@ export function OAuthApps({ origen }: { origen: string }) {
   }, [cargar]);
 
   async function desconectar(a: App) {
-    if (!window.confirm(`¿Desconectar «${a.clientName}»? Dejará de tener acceso de inmediato.`)) return;
+    if (!window.confirm(`Desconectar “${a.clientName}”? O acesso será revogado imediatamente.`)) return;
     const res = await fetch(`/api/settings/oauth-apps/${a.id}`, { method: "DELETE" }).catch(() => null);
     if (res?.ok) void cargar();
   }
@@ -55,11 +55,9 @@ export function OAuthApps({ origen }: { origen: string }) {
   return (
     <Card id="mcp" data-testid="apps-conectadas" className="scroll-mt-4">
       <CardHeader>
-        <CardTitle>Apps conectadas</CardTitle>
+        <CardTitle>Aplicativos conectados</CardTitle>
         <CardDescription>
-          Para conectar Claude (claude.ai o la app), ChatGPT o Claude Code sin pegar una llave, agrega este conector
-          y acepta en la pantalla que se abre. Cada app actúa con los permisos de quien la conectó y solo ve este
-          negocio.
+          Para conectar Claude, ChatGPT ou Claude Code, informe o endereço do servidor e autorize o acesso pela conta do CRM.
         </CardDescription>
         <div className="flex items-center gap-2 pt-1">
           <code className="min-w-0 flex-1 break-all rounded bg-subtle px-2 py-1.5 font-mono text-[12.5px]">
@@ -79,9 +77,9 @@ export function OAuthApps({ origen }: { origen: string }) {
       </CardHeader>
       <CardContent>
         {apps === null ? (
-          <p className="text-sm text-muted-foreground">Cargando…</p>
+          <p className="text-sm text-muted-foreground">Carregando…</p>
         ) : apps.length === 0 ? (
-          <p className="text-sm text-text-2">Aún no hay apps conectadas.</p>
+          <p className="text-sm text-text-2">Nenhum aplicativo conectado.</p>
         ) : (
           <ul className="divide-y rounded-md border">
             {apps.map((a) => (
@@ -92,14 +90,14 @@ export function OAuthApps({ origen }: { origen: string }) {
                     {a.clientName} <span className="font-mono text-xs font-normal text-text-3">{a.redirectHost}</span>
                   </p>
                   <p className="text-xs text-text-2">
-                    Conectada por {a.user.name || a.user.email} ({a.user.email}) el {fecha(a.createdAt)}
+                    Conectado por {a.user.name || a.user.email} ({a.user.email}) em {fecha(a.createdAt)}
                   </p>
                   <p className="text-xs text-text-3">
                     {a.scopes.map((s) => TITULOS[s]).join(" · ")} — último uso: {fecha(a.lastUsedAt)} · {a.requestCount}{" "}
-                    peticiones
+                    requisições
                   </p>
                 </div>
-                <Button variant="ghost" size="icon" aria-label={`Desconectar ${a.clientName}`} onClick={() => void desconectar(a)}>
+                <Button variant="ghost" size="icon" aria-label={`Desligar ${a.clientName}`} onClick={() => void desconectar(a)}>
                   <Trash2 className="h-4 w-4" />
                 </Button>
               </li>

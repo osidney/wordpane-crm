@@ -99,7 +99,7 @@ function pedir(url: URL, maxBytes: number, esMock: boolean, fin: number): Promis
         const declarado = Number(res.headers["content-length"] ?? 0);
         if (declarado > maxBytes) {
           res.destroy();
-          return reject(new DescargaRemotaError("El adjunto excede el límite de tamaño", true));
+          return reject(new DescargaRemotaError("O anexo excede o limite de tamanho", true));
         }
         const trozos: Buffer[] = [];
         let total = 0;
@@ -107,7 +107,7 @@ function pedir(url: URL, maxBytes: number, esMock: boolean, fin: number): Promis
           total += c.byteLength;
           if (total > maxBytes) {
             res.destroy();
-            reject(new DescargaRemotaError("El adjunto excede el límite de tamaño", true));
+            reject(new DescargaRemotaError("O anexo excede o limite de tamanho", true));
             return;
           }
           trozos.push(c);
@@ -165,7 +165,7 @@ export async function descargarAdjuntoRemoto(
         [400, 401, 403, 404, 410].includes(res.status)
       );
     }
-    if (res.body.byteLength === 0) throw new DescargaRemotaError("El adjunto llegó vacío", true);
+    if (res.body.byteLength === 0) throw new DescargaRemotaError("O anexo chegou vazio", true);
     const mimeType = res.contentType?.split(";")[0]?.trim().toLowerCase() || null;
     return { data: res.body, mimeType, fileSize: res.body.byteLength };
   }

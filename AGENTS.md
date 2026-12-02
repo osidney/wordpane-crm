@@ -197,3 +197,7 @@ Documentación: README («Tu agente al lado del CRM»), `docs/migrar-a-2.0.md`, 
 6. Dependencias: `pnpm install --frozen-lockfile` debe pasar; un tercero nuevo en el núcleo necesita justificación constitucional (Principio II).
 
 Las instrucciones específicas de Claude Code están en `CLAUDE.md`.
+
+## Personalização WordPane
+
+Nesta distribuição, o idioma da interface é pt-BR e a organização pode optar por Uazapi no WhatsApp. As decisões específicas desta edição estão em `specs/083-integracoes-wordpane/spec.md`. As chamadas à Meta permanecem no cliente da Graph API. Credenciais de provedores adicionais permanecem no servidor e o destino de qualquer cobrança deve estar vinculado à oferta e à conversa da mesma organização.

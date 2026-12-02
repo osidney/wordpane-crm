@@ -78,8 +78,8 @@ export function primerNombre(nombre: string | null | undefined): string {
 export function rellenarVariables(texto: string, nombre: string | null | undefined): string {
   const primero = primerNombre(nombre);
   return primero
-    ? texto.replace(/\{\s*nombre\s*\}/giu, primero)
-    : texto.replace(/[ \t]*\{\s*nombre\s*\}/giu, "");
+    ? texto.replace(/\{\s*(?:nombre|nome)\s*\}/giu, primero)
+    : texto.replace(/[ \t]*\{\s*(?:nombre|nome)\s*\}/giu, "");
 }
 
 /** Pura: reemplaza el `/atajo` (de `inicio` al cursor) por la respuesta. */

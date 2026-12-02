@@ -64,29 +64,29 @@ export function guideFrom(status: OnboardingStatus): Guide {
   const steps: GuideStep[] = [
     {
       key: "agent",
-      title: "Configura tu agente",
+      title: "Configure seu agente",
       description:
-        "Ponle nombre y cuéntale a qué se dedica tu negocio. Si quieres ver un ejemplo primero, carga la demo desde la Bandeja y cámbiala por tus datos.",
+        "Escolha um nome e informe o que sua empresa faz. Para ver um exemplo, carregue os dados de demonstração na caixa de entrada.",
       done: ready(profile),
       href: "/agent",
-      cta: "Ir a Agente",
+      cta: "Abrir agente",
       hint: ready(profile) ? null : (profile?.nextAction ?? null),
     },
     {
       key: "ai",
-      title: "Vincula tu proveedor de IA",
+      title: "Conecte seu provedor de IA",
       description:
-        "Es la cuenta con la que tu agente piensa: OpenRouter o cualquier proveedor compatible con la API de OpenAI. La creas y la pagas tú; aquí solo pegas la llave y eliges el modelo.",
+        "Escolha a conta que fornecerá os modelos de IA ao seu agente. Informe a chave e o modelo do OpenRouter ou de um provedor compatível com a API da OpenAI. A cobrança ocorre na sua conta do provedor.",
       done: ready(ai),
       href: "/settings/ai",
-      cta: "Vincular proveedor",
+      cta: "Conectar provedor",
       hint: ai?.problem ?? null,
     },
     {
       key: "whatsapp",
-      title: "Vincula tu número de WhatsApp",
+      title: "Conecte seu número do WhatsApp",
       description:
-        "Conecta el número donde te escriben tus clientes. El CRM registra el webhook en Meta por ti al guardar.",
+        "Configure o provedor de WhatsApp e conecte o número usado no atendimento aos seus clientes.",
       done: ready(whatsapp),
       href: "/settings/whatsapp",
       cta: "Conectar WhatsApp",
@@ -94,12 +94,12 @@ export function guideFrom(status: OnboardingStatus): Guide {
     },
     {
       key: "brain",
-      title: "Conecta tu agente",
+      title: "Conecte seu agente",
       description:
-        "Vocero no trae agente: contesta el que conectas al lado (Nea, o el tuyo). Sin agente, Vocero funciona como bandeja manual y contestas tú.",
+        "Conecte o Nea ou outro agente para responder automaticamente. Sua equipe também pode atender pela caixa de entrada.",
       done: ready(brain),
       href: GUIA_DEL_PAR,
-      cta: "Cómo conectarlo",
+      cta: "Como conectar",
       hint: ready(brain) ? null : (brain?.problem ?? brain?.nextAction ?? null),
       optional: true,
     },
@@ -109,9 +109,9 @@ export function guideFrom(status: OnboardingStatus): Guide {
   if (calendar && calendar.status !== "not_applicable") {
     steps.push({
       key: "calendar",
-      title: "Configura tu agenda",
+      title: "Configure sua agenda",
       description:
-        "Define tus horarios y cómo se entrega la reunión para que tu agente pueda agendar por ti.",
+        "Defina seus horários e como compartilhar o link da reunião para que o agente possa agendar em seu nome.",
       done: ready(calendar),
       href: "/settings/calendar",
       cta: "Configurar agenda",

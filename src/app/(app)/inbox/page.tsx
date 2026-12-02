@@ -1,3 +1,5 @@
+import Link from "next/link";
+import { extraInboxEnabled, listedAccounts } from "@/server/zernio/inbox-extra";
 import { InboxClient } from "@/components/inbox/inbox-client";
 import { canConfigure } from "@/lib/auth/roles";
 import { getSessionOrNull } from "@/lib/auth/session";
@@ -21,5 +23,11 @@ export default async function InboxPage() {
   // servidor lo exige en la ruta; esto solo decide si la opción se enseña.
   const session = await getSessionOrNull();
 
-  return <InboxClient channels={channels} canDelete={canConfigure(session?.role)} />;
+  const otherAccounts = session && extraInboxEnabled() ? await listedAccounts(session.organizationId) : [];
+  const inbox = <InboxClient channels={channels} canDelete={canConfigure(session?.role)} />;
+  if (!otherAccounts.length) return inbox;
+  return <div className="flex h-full min-h-0 flex-col">
+    <div className="border-b px-4 py-2 text-sm"><Link className="text-primary" href="/inbox/zernio">Conversas de outras redes · Zernio</Link></div>
+    <div className="min-h-0 flex-1">{inbox}</div>
+  </div>;
 }

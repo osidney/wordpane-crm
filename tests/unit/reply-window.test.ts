@@ -29,7 +29,7 @@ describe("024 · quién puede escribir (replyWindow)", () => {
     expect(justo.operatorRemainingMs).toBe(6 * DIA);
   });
 
-  it("a los 7 días exactos cierra para todos", () => {
+  it("a los 7 dias exactos cierra para todos", () => {
     const antes = replyWindow("messenger", hace(7 * DIA - 1), AHORA);
     expect(antes).toMatchObject({ operatorOpen: true, humanAgentTag: true, operatorRemainingMs: 1 });
     const justo = replyWindow("messenger", hace(7 * DIA), AHORA);
@@ -71,7 +71,7 @@ describe("024 · quién puede escribir (replyWindow)", () => {
 });
 
 describe("024 · capacidades por canal", () => {
-  it("la extensión humana es de Instagram y Messenger, 7 días", () => {
+  it("la extensión humana es de Instagram y Messenger, 7 dias", () => {
     expect(capabilitiesFor("instagram").humanAgentWindowMs).toBe(7 * DIA);
     expect(capabilitiesFor("messenger").humanAgentWindowMs).toBe(7 * DIA);
     expect(capabilitiesFor("whatsapp").humanAgentWindowMs).toBeNull();
@@ -94,11 +94,11 @@ describe("024 · capacidades por canal", () => {
 
   it("los mensajes de ventana cerrada dicen el canal y el plazo", () => {
     expect(windowClosedMessage("instagram")).toContain("Instagram");
-    expect(windowClosedMessage("instagram")).toContain("7 días");
+    expect(windowClosedMessage("instagram")).toContain("7 dias");
     expect(windowClosedMessage("messenger")).toContain("Messenger");
     expect(aiWindowClosedMessage("instagram")).toContain("24 horas");
-    expect(aiWindowClosedMessage("instagram")).toContain("una persona");
+    expect(aiWindowClosedMessage("instagram")).toContain("somente a equipe");
     // WhatsApp sigue pidiendo plantilla.
-    expect(windowClosedMessage("whatsapp")).toContain("plantilla");
+    expect(windowClosedMessage("whatsapp")).toContain("modelo aprovado");
   });
 });

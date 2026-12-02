@@ -46,18 +46,18 @@ type WebhookInfo = {
 
 const HELP: Record<Source, { title: string; items: string[] }> = {
   zernio: {
-    title: "Vincula tu Instagram en Zernio y pega aquí tu API key",
+    title: "Vincule o Instagram ao Zernio e cole sua chave de API aqui",
     items: [
-      "La cuenta se vincula en el panel de Zernio (Accounts → Connect), no desde aquí. Tiene que ser una cuenta profesional: de empresa o de creador.",
-      "La API key se crea en Zernio → Settings → API Keys y se muestra una sola vez (empieza con sk_).",
+      "No painel do Zernio, abra Accounts → Connect e vincule uma conta profissional do Instagram, de empresa ou de criador de conteúdo.",
+      "Gere a chave no Zernio em Settings → API Keys. Ela começa com sk_ e é exibida uma única vez.",
     ],
   },
   meta: {
-    title: "Crea una app en developers.facebook.com con el producto Instagram",
+    title: "Crie um aplicativo em developers.facebook.com com o produto Instagram",
     items: [
-      "La cuenta tiene que estar en modo profesional (Empresa o Creador).",
-      "Genera el token con los permisos instagram_business_basic e instagram_business_manage_messages.",
-      "Sin App Review, la cuenta solo recibe mensajes de perfiles con un rol en la app (administradores, desarrolladores, testers).",
+      "Use uma conta profissional de empresa ou de criador de conteúdo.",
+      "Gere o token com as permissões instagram_business_basic e instagram_business_manage_messages.",
+      "Sem a análise do aplicativo, somente contas com função de administrador, desenvolvedor ou testador podem enviar mensagens à integração.",
     ],
   },
 };
@@ -112,12 +112,12 @@ export function InstagramClient() {
       const data = (await res?.json().catch(() => null)) as {
         error?: { message?: string };
       } | null;
-      setError(data?.error?.message ?? "No se pudo conectar la cuenta");
+      setError(data?.error?.message ?? "Não foi possível conectar a conta");
       return;
     }
     const data = (await res.json()) as { username?: string | null };
     setToken("");
-    setSaved(data.username ? `Cuenta conectada: @${data.username}` : "Conexión guardada");
+    setSaved(data.username ? `Conta conectada: @${data.username}` : "Conexão salva");
     void refetch();
   }
 
@@ -131,7 +131,7 @@ export function InstagramClient() {
     }
   }
 
-  if (!loaded) return <p className="text-sm text-muted-foreground">Cargando…</p>;
+  if (!loaded) return <p className="text-sm text-muted-foreground">Carregando…</p>;
 
   const help = HELP[source];
   const canSaveMeta = token.trim().length > 0 && igUserId.trim().length > 0;
@@ -144,11 +144,11 @@ export function InstagramClient() {
           <div>
             <p className="font-medium text-danger-text">
               {connection.source === "zernio"
-                ? "La API key de Zernio expiró o fue revocada."
-                : "El token expiró o fue revocado."}
+                ? "A chave de API do Zernio expirou ou foi revogada."
+                : "O token expirou ou foi revogado."}
             </p>
             <p className="text-danger-text opacity-80">
-              Los envíos por Instagram están pausados. Vuelve a conectar abajo.
+              Os envios pelo Instagram estão pausados. Reconecte a conta abaixo.
             </p>
           </div>
         </div>
@@ -159,18 +159,18 @@ export function InstagramClient() {
           <CheckCircle2 className="h-5 w-5 text-success" />
           <div className="flex-1 text-sm">
             <p className="font-medium text-success-text">
-              Conectado por {connection.source === "zernio" ? "Zernio" : "Meta"}
+              Conectado via {connection.source === "zernio" ? "Zernio" : "Meta"}
               {connection.username ? `: @${connection.username}` : ""}
             </p>
             <p className="text-success-text opacity-80">
               {connection.source === "zernio"
-                ? `Cuenta ${connection.accountRef}`
-                : `Cuenta ${connection.igUserId}`}{" "}
-              · {connection.source === "zernio" ? "llave" : "token"} que termina en ····
+                ? `Conta ${connection.accountRef}`
+                : `Conta ${connection.igUserId}`}{" "}
+              · {connection.source === "zernio" ? "chave" : "token"} com final ····
               {connection.tokenLast4}
             </p>
           </div>
-          <Badge variant="success">Instagram activo</Badge>
+          <Badge variant="success">Instagram ativo</Badge>
         </div>
       )}
 
@@ -180,13 +180,12 @@ export function InstagramClient() {
             {connection ? "Reconectar Instagram" : "Conectar Instagram"}
           </CardTitle>
           <CardDescription>
-            Los mensajes directos de tu cuenta entran a la misma bandeja que
-            WhatsApp, con su distintivo de canal. {help.title}.
+            As mensagens diretas chegam à mesma caixa de entrada do WhatsApp e são identificadas pelo canal. {help.title}.
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
           <div className="space-y-2">
-            <Label>¿De dónde llegan los mensajes?</Label>
+            <Label>Origem das mensagens</Label>
             <div className="flex flex-wrap gap-2">
               {(["zernio", "meta"] as const).map((s) => (
                 <button
@@ -201,7 +200,7 @@ export function InstagramClient() {
                       : "border-border-strong hover:bg-accent"
                   )}
                 >
-                  {s === "zernio" ? "Zernio (API unificada)" : "App propia de Meta"}
+                  {s === "zernio" ? "Zernio (API unificada)" : "Aplicativo próprio da Meta"}
                 </button>
               ))}
             </div>
@@ -217,7 +216,7 @@ export function InstagramClient() {
             <ZernioConnect
               endpoint="/api/settings/instagram"
               extraBody={{ source: "zernio" }}
-              what="tu cuenta de Instagram"
+              what="sua conta do Instagram"
               idPrefix="ig"
               onSaved={() => void refetch()}
             />
@@ -225,7 +224,7 @@ export function InstagramClient() {
             <>
               <div className="grid gap-4 sm:grid-cols-2">
                 <div className="space-y-1.5">
-                  <Label htmlFor="ig-user-id">ID de la cuenta de Instagram</Label>
+                  <Label htmlFor="ig-user-id">ID da conta do Instagram</Label>
                   <Input
                     id="ig-user-id"
                     value={igUserId}
@@ -235,7 +234,7 @@ export function InstagramClient() {
                   />
                 </div>
                 <div className="space-y-1.5">
-                  <Label htmlFor="ig-token">Token de acceso</Label>
+                  <Label htmlFor="ig-token">Token de acesso</Label>
                   <Input
                     id="ig-token"
                     type="password"
@@ -251,16 +250,14 @@ export function InstagramClient() {
               {saved && <p className="text-sm text-success-text">{saved} ✓</p>}
 
               <Button disabled={saving || !canSaveMeta} onClick={() => void saveMeta()}>
-                {saving ? "Probando…" : "Probar y guardar"}
+                {saving ? "Testando…" : "Testar e salvar"}
               </Button>
             </>
           )}
 
           <p className="flex items-start gap-2 text-xs text-text-2">
             <Info className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-            A la bandeja entran los mensajes directos; los comentarios de tus
-            publicaciones no. Instagram no necesita una página de Facebook
-            vinculada: eso solo lo pide Messenger.
+            A caixa de entrada recebe as mensagens diretas do Instagram. Os comentários das publicações ficam no Instagram. Uma página do Facebook vinculada só é exigida pelo Messenger.
           </p>
         </CardContent>
       </Card>
@@ -269,10 +266,9 @@ export function InstagramClient() {
         <p className="flex items-start gap-2 text-xs text-text-2">
           <Info className="mt-0.5 h-3.5 w-3.5 shrink-0" />
           <span>
-            El webhook lo da de alta Vocero en tu Zernio al conectar, limitado a
-            tus cuentas. Si un día dejan de llegar mensajes, revisa{" "}
+            O Vocero registra o webhook no Zernio para suas contas conectadas. Se as mensagens pararem de chegar, consulte{" "}
             <Link href="/settings/channels" className="font-semibold underline">
-              el estado de los canales
+              o status dos canais
             </Link>
             .
           </span>
@@ -281,11 +277,10 @@ export function InstagramClient() {
         webhook?.instagramUrl && (
           <Card>
             <CardHeader>
-              <CardTitle>Webhook de Instagram</CardTitle>
+              <CardTitle>Webhook do Instagram</CardTitle>
               <CardDescription>
-                En tu app de Meta: Instagram → Configuración → Webhooks. Objeto{" "}
-                <code>instagram</code>, campo <code>messages</code>. Pega esta
-                URL y este token de verificación.
+                No aplicativo da Meta, abra Instagram → Configurações → Webhooks. Objeto{" "}
+                <code>instagram</code>, campo <code>messages</code>. Cole esta URL e este token de verificação.
               </CardDescription>
             </CardHeader>
             <CardContent className="space-y-3">
@@ -296,7 +291,7 @@ export function InstagramClient() {
                   <Button
                     variant="outline"
                     size="icon"
-                    aria-label="Copiar la URL"
+                    aria-label="Copiar URL"
                     onClick={() => void copy(webhook.instagramUrl!, "url")}
                   >
                     {copied === "url" ? <CheckCircle2 className="h-4 w-4" /> : <Copy className="h-4 w-4" />}
@@ -304,13 +299,13 @@ export function InstagramClient() {
                 </div>
               </div>
               <div className="space-y-1.5">
-                <Label>Token de verificación</Label>
+                <Label>Token de verificação</Label>
                 <div className="flex gap-2">
                   <Input readOnly value={webhook.verifyToken} className="font-mono text-xs" />
                   <Button
                     variant="outline"
                     size="icon"
-                    aria-label="Copiar el token de verificación"
+                    aria-label="Copiar token de verificação"
                     onClick={() => void copy(webhook.verifyToken, "token")}
                   >
                     {copied === "token" ? <CheckCircle2 className="h-4 w-4" /> : <Copy className="h-4 w-4" />}
@@ -320,8 +315,8 @@ export function InstagramClient() {
               <p className="flex items-start gap-2 text-xs text-text-2">
                 <Info className="mt-0.5 h-3.5 w-3.5 shrink-0" />
                 {webhook.signatureLayer
-                  ? "Cada entrega se verifica con la firma del App Secret de tu app."
-                  : "Define META_APP_SECRET en la instancia para que además se verifique la firma de cada entrega."}
+                  ? "Cada entrega é validada com o App Secret do aplicativo."
+                  : "Configure META_APP_SECRET na instalação para validar a assinatura de cada entrega."}
               </p>
             </CardContent>
           </Card>

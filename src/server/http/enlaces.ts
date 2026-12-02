@@ -42,7 +42,7 @@ const RUTA_API: Record<string, string> = {
 const PANTALLA: Record<string, string> = {
   "/agent": "Agente",
   "/settings/whatsapp": "Ajustes → WhatsApp",
-  "/settings/ai": "Ajustes → IA",
+  "/settings/ai": "Configurações → IA",
   "/settings/calendar": "Ajustes → Agenda",
 };
 

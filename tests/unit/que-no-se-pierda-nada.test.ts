@@ -373,8 +373,8 @@ describe("074 · la bandeja", () => {
   });
 
   it("la vista previa de la lista marca lo que no se puede mostrar", () => {
-    expect(previewText("unsupported")).toBe("⚠️ Mensaje no soportado");
-    expect(previewText("poll")).toBe("⚠️ Encuesta");
-    expect(previewText("image")).toBe("📎 Imagen");
+    expect(previewText("unsupported")).toBe("⚠️ Tipo de mensagem incompatível");
+    expect(previewText("poll")).toBe("⚠️ Enquete");
+    expect(previewText("image")).toBe("📎 Imagem");
   });
 });

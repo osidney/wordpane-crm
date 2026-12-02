@@ -64,17 +64,17 @@ export async function forwardImage(input: {
   const source = rows[0];
   if (!source) throw new ForwardImageError(404, "not_found", "Imagen no encontrada");
   if (source.conversation.isTest) {
-    throw new SendError("sandbox_violation", "No se reenvían imágenes del Laboratorio");
+    throw new SendError("sandbox_violation", "Não se reenviam imagens do Laboratório");
   }
   if (source.message.conversationId === input.conversationId) {
-    throw new ForwardImageError(422, "invalid", "Elige otra conversación para reenviar la imagen");
+    throw new ForwardImageError(422, "invalid", "Escolha outra conversa para reenviar a imagem");
   }
 
   const asset = source.asset;
   if (asset.kind !== "image" || !asset.mimeType || !IMAGEN_ADJUNTA.mimes.test(asset.mimeType)) {
     throw new ForwardImageError(422, "invalid", "Este mensaje no trae una imagen que se pueda reenviar");
   }
-  const data = await leerParaReenviar(input.organizationId, asset, "La imagen");
+  const data = await leerParaReenviar(input.organizationId, asset, "A Imagem");
 
   return sendMediaMessage({
     organizationId: input.organizationId,
@@ -103,7 +103,7 @@ export async function leerParaReenviar(
   }
   const leido = await leerAdjunto(organizationId, asset);
   if (!leido) {
-    throw new ForwardImageError(410, "gone", "El archivo ya no está disponible para reenviar");
+    throw new ForwardImageError(410, "gone", "O arquivo já não está disponível para reenviar");
   }
   return leido.data;
 }

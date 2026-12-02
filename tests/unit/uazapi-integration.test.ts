@@ -1,0 +1,246 @@
+import { randomUUID } from "node:crypto";
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { afterAll, beforeAll, expect, it, vi, describe } from "vitest";
+import { eq, and } from "drizzle-orm";
+import { POST as startConversation } from "@/app/api/contacts/[id]/start-conversation/route";
+const current = vi.hoisted(() => ({
+  organizationId: "",
+  userId: "qa",
+  role: "owner",
+}));
+vi.mock("@/lib/auth/session", async (original) => ({
+  ...(await original<typeof import("@/lib/auth/session")>()),
+  requireSession: async () => current,
+}));
+import { getDb, getSql, schema } from "@/lib/db";
+import { configureUaz, removeUaz } from "@/server/uazapi/settings";
+import { POST as hook } from "@/app/api/webhooks/uazapi/[organizationId]/route";
+import {
+  sendText,
+  sendMediaMessage,
+  sendUazInteractive,
+} from "@/server/inbox/send";
+import { listConversations } from "@/server/inbox/queries";
+import { ensureAssetAvailable, leerAdjunto } from "@/server/whatsapp/media";
+
+describe.skipIf(process.env.UAZAPI_DATABASE_QA !== "1")(
+  "Uazapi em Postgres local com provedor simulado",
+  () => {
+    const org = "qa-uaz-" + randomUUID(),
+      instance = "instance-" + randomUUID();
+    const token = "test-instance-token";
+    let dir = "";
+    const outbound: { path: string; body: Record<string, unknown> }[] = [];
+    const webhook = async (event: Record<string, unknown>, auth = token) => {
+      const req = new Request("http://localhost/api/webhooks/uazapi/" + org, {
+        method: "POST",
+        body: JSON.stringify({ EventType: "messages", token: auth, ...event }),
+      });
+      return hook(req, { params: Promise.resolve({ organizationId: org }) });
+    };
+    beforeAll(async () => {
+      if (
+        !["127.0.0.1", "localhost", "[::1]"].includes(
+          new URL(process.env.DATABASE_URL!).hostname,
+        )
+      )
+        throw new Error("Este teste usa apenas Postgres local.");
+      dir = await mkdtemp(join(tmpdir(), "vocero-uaz-"));
+      vi.stubEnv("MEDIA_DIR", dir);
+      vi.stubEnv("UAZAPI_ENABLED", "true");
+      vi.stubEnv("BRAIN_DISPATCH_URL", "");
+      vi.stubEnv("BOT_API_KEY", "");
+      await getDb()
+        .insert(schema.organization)
+        .values({ id: org, name: "Uazapi QA", slug: org });
+      vi.stubGlobal(
+        "fetch",
+        vi.fn(async (url: string, options: RequestInit) => {
+          expect(new URL(url).origin).toBe("https://mock.uazapi.com");
+          expect((options.headers as Record<string, string>).token).toBe(token);
+          const path = new URL(url).pathname;
+          const body =
+            typeof options.body === "string" ? JSON.parse(options.body) : {};
+          if (path === "/instance/status")
+            return Response.json({
+              instance: { id: instance, name: "Loja", status: "connected" },
+              status: { connected: true },
+            });
+          if (path === "/webhook") return Response.json([]);
+          if (path === "/message/download")
+            return Response.json({
+              mimetype: "image/png",
+              base64Data: Buffer.from("sample-image").toString("base64"),
+            });
+          if (path.startsWith("/send/")) {
+            outbound.push({ path, body });
+            return Response.json({
+              messageid: "OUT" + outbound.length,
+              id: "internal" + outbound.length,
+            });
+          }
+          throw new Error("Chamada externa não programada");
+        }),
+      );
+    });
+    afterAll(async () => {
+      try {
+        if (dir) {
+          await getDb()
+            .delete(schema.organization)
+            .where(eq(schema.organization.id, org));
+          await rm(dir, { recursive: true, force: true });
+        }
+      } finally {
+        vi.unstubAllGlobals();
+        vi.unstubAllEnvs();
+        await getSql().end();
+      }
+    });
+    it("valida a origem, persiste e deduplica eventos, envia texto, arquivo e interativos e concilia recibo antecipado", async () => {
+      await configureUaz(org, "https://mock.uazapi.com", token);
+      const input = {
+        id: "local-in",
+        messageid: "IN",
+        chatid: "5511999999999@s.whatsapp.net",
+        senderName: "Teste",
+        fromMe: false,
+        messageType: "ImageMessage",
+        text: "Uma imagem",
+        messageTimestamp: Date.now() - 3 * 86400000,
+        content: { mimetype: "image/png", caption: "Uma imagem" },
+      };
+      expect((await webhook({ message: input }, "incorrect")).status).toBe(401);
+      expect((await webhook({ message: input })).status).toBe(204);
+      expect((await webhook({ message: input })).status).toBe(204);
+      const [conv] = await listConversations(org);
+      expect(conv?.composer.uazapi).toBe(true);
+      expect(conv?.windowOpen).toBe(true);
+      const rows = await getDb()
+        .select()
+        .from(schema.message)
+        .where(eq(schema.message.organizationId, org));
+      expect(rows).toHaveLength(1);
+      expect(rows[0]?.text).toBe("Uma imagem");
+      const asset = await ensureAssetAvailable(org, rows[0]!.mediaAssetId!);
+      expect(asset?.fetchStatus).toBe("available");
+      expect((await leerAdjunto(org, asset!))?.data.toString()).toBe(
+        "sample-image",
+      );
+      const receipt = (state: string) =>
+        webhook({
+          EventType: "messages_update",
+          state,
+          event: { MessageIDs: ["OUT1"], IsGroup: false },
+        });
+      await receipt("Read");
+      await sendText({
+        organizationId: org,
+        conversationId: conv!.id,
+        text: "Olá",
+        replyToMessageId: rows[0]!.id,
+      });
+      await receipt("Delivered");
+      const [first] = await getDb()
+        .select()
+        .from(schema.message)
+        .where(
+          and(
+            eq(schema.message.organizationId, org),
+            eq(schema.message.waMessageId, "uaz:" + org + ":OUT1"),
+          ),
+        );
+      expect(first?.status).toBe("read");
+      expect(outbound[0]).toMatchObject({
+        path: "/send/text",
+        body: { number: "5511999999999", text: "Olá", replyid: "IN" },
+      });
+      await sendMediaMessage({
+        organizationId: org,
+        conversationId: conv!.id,
+        file: {
+          mimeType: "image/png",
+          data: Buffer.from("out-image"),
+          fileName: "amostra.png",
+        },
+      });
+      expect(outbound[1]).toMatchObject({
+        path: "/send/media",
+        body: {
+          mimetype: "image/png",
+          type: "image",
+          file: Buffer.from("out-image").toString("base64"),
+        },
+      });
+      const btn = { id: "sim", text: "Aceitar", type: "REPLY" as const };
+      await sendUazInteractive(org, conv!.id, {
+        type: "buttons",
+        text: "Oferta",
+        buttons: [btn],
+      });
+      const card = {
+        image: "https://example.com/p.jpg",
+        text: "Plano A",
+        buttons: [btn],
+      };
+      await sendUazInteractive(org, conv!.id, {
+        type: "carousel",
+        text: "Planos",
+        cards: [card, { ...card, text: "Plano B" }],
+      });
+      expect(outbound.slice(2).map((x) => x.path)).toEqual([
+        "/send/menu",
+        "/send/carousel",
+      ]);
+      expect(
+        (
+          await webhook({
+            message: {
+              ...input,
+              id: "echo",
+              messageid: "OUT1",
+              fromMe: true,
+              wasSentByApi: true,
+            },
+          })
+        ).status,
+      ).toBe(204);
+      expect(
+        await getDb()
+          .select({ id: schema.message.id })
+          .from(schema.message)
+          .where(eq(schema.message.organizationId, org)),
+      ).toHaveLength(5);
+      const importedId = "ct_" + randomUUID();
+      await getDb()
+        .insert(schema.contact)
+        .values({
+          id: importedId,
+          organizationId: org,
+          name: "Contato importado",
+          phone: "5511988888888",
+          waIdentity: "5511988888888",
+        });
+      current.organizationId = org;
+      const started = await startConversation(
+        new Request(
+          "http://localhost/api/contacts/" + importedId + "/start-conversation",
+          {
+            method: "POST",
+            body: JSON.stringify({ text: "Primeiro contato" }),
+          },
+        ),
+        { params: Promise.resolve({ id: importedId }) },
+      );
+      expect(started.status).toBe(200);
+      expect(outbound.at(-1)).toMatchObject({
+        path: "/send/text",
+        body: { number: "5511988888888", text: "Primeiro contato" },
+      });
+      await removeUaz(org);
+      expect((await webhook({ message: input })).status).toBe(401);
+    });
+  },
+);

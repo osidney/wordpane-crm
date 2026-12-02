@@ -146,7 +146,7 @@ export async function createSessionBooking(input: {
     if (!findOffered(offers, input.startUtc)) {
       throw new BookingError(
         "slot_not_offered",
-        "Ese horario no se ofreció en esta conversación",
+        "Esse horário não se ofereceu nesta conversa",
         offers
       );
     }
@@ -160,7 +160,7 @@ export async function createSessionBooking(input: {
   if (!slot) {
     throw new BookingError(
       "slot_taken",
-      "Ese horario ya no está disponible",
+      "Esse horário já não está disponível",
       await refreshOffer(input.organizationId, input.conversationId, {
         now: input.now,
       })
@@ -208,7 +208,7 @@ export async function createSessionBooking(input: {
     if (isUniqueViolation(err)) {
       throw new BookingError(
         "slot_taken",
-        "Ese horario acaba de ocuparse",
+        "Esse horário acaba de ocupar-se",
         await refreshOffer(input.organizationId, input.conversationId, {
           now: input.now,
         })
@@ -280,7 +280,7 @@ export async function createBlock(input: {
     return block;
   } catch (err) {
     if (isUniqueViolation(err)) {
-      throw new BookingError("slot_taken", "Ese horario ya está ocupado");
+      throw new BookingError("slot_taken", "Esse horário já está ocupado");
     }
     throw err;
   }
@@ -306,7 +306,7 @@ export async function rescheduleBooking(input: {
     settings,
   });
   if (!slot) {
-    throw new BookingError("slot_taken", "Ese horario ya no está disponible");
+    throw new BookingError("slot_taken", "Esse horário já não está disponível");
   }
 
   let next: BookingRow;
@@ -319,7 +319,7 @@ export async function rescheduleBooking(input: {
     next = updated[0]!;
   } catch (err) {
     if (isUniqueViolation(err)) {
-      throw new BookingError("slot_taken", "Ese horario acaba de ocuparse");
+      throw new BookingError("slot_taken", "Esse horário acaba de ocupar-se");
     }
     throw err;
   }
@@ -380,7 +380,7 @@ export async function rescheduleForConversation(input: {
   if (!findOffered(offers, input.startUtc)) {
     throw new BookingError(
       "slot_not_offered",
-      "Ese horario no se ofreció en esta conversación",
+      "Esse horário não se ofereceu nesta conversa",
       offers
     );
   }
@@ -405,7 +405,7 @@ export async function rescheduleForConversation(input: {
 
   const target = rows[0];
   if (!target) {
-    throw new BookingError("not_found", "No hay una cita activa que mover");
+    throw new BookingError("not_found", "Não há uma agendamento ativa que mover");
   }
 
   const result = await rescheduleBooking({
@@ -458,7 +458,7 @@ export async function markBookingStatus(input: {
   } catch (err) {
     // Reactivar a `realizada` un instante que otra cita ya ocupa.
     if (isUniqueViolation(err)) {
-      throw new BookingError("slot_taken", "Ese horario ya está ocupado");
+      throw new BookingError("slot_taken", "Esse horário já está ocupado");
     }
     throw err;
   }

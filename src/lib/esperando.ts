@@ -74,8 +74,8 @@ export function textoMinutos(minutos: number): string {
 export function textoCintillo(total: number, minutosDelMasAntiguo: number): string {
   const lleva = textoMinutos(minutosDelMasAntiguo);
   return total === 1
-    ? `1 cliente espera a una persona · lleva ${lleva}`
-    : `${total} clientes esperan a una persona · el que más lleva: ${lleva}`;
+    ? `1 cliente aguarda atendimento há ${lleva}`
+    : `${total} clientes aguardam atendimento · maior espera: ${lleva}`;
 }
 
 export type Espera = {
@@ -127,9 +127,9 @@ export function nuevasParaAvisar(
 export function textoAviso(nuevas: readonly Espera[], umbral = UMBRAL_AVISO_MIN): string {
   if (nuevas.length === 1) {
     const e = nuevas[0]!;
-    return `${e.nombre} lleva ${textoMinutos(e.minutos)} esperando a una persona`;
+    return `${e.nombre} aguarda atendimento há ${textoMinutos(e.minutos)}`;
   }
-  return `${nuevas.length} clientes llevan más de ${umbral} min esperando a una persona`;
+  return `${nuevas.length} clientes aguardam atendimento há mais de ${umbral} min`;
 }
 
 /* ---- Lo que ya se le avisó a cada persona, en este navegador ---- */
@@ -171,17 +171,17 @@ export type ModoEsperando = (typeof MODOS_ESPERANDO)[number];
 
 export const ETIQUETA_MODO_ESPERANDO: Record<ModoEsperando, { titulo: string; cuando: string }> = {
   todo: {
-    titulo: "Cintillo y aviso a los 15 min",
+    titulo: "Faixa e aviso após 15 minutos",
     cuando:
-      "Arriba de cualquier pantalla ves cuántos clientes esperan, y te avisamos cuando uno pasa de 15 minutos.",
+      "A faixa no topo indica quantos clientes aguardam. Você recebe um aviso quando a espera passa de 15 minutos.",
   },
   solo_aviso: {
-    titulo: "Solo el aviso de los 15 min",
-    cuando: "Sin cintillo: solo te avisamos cuando un cliente pasa de 15 minutos esperando.",
+    titulo: "Aviso após 15 minutos",
+    cuando: "Receba um aviso quando um cliente aguardar por mais de 15 minutos.",
   },
   nada: {
     titulo: "Nada",
-    cuando: "Ni cintillo ni aviso. Quién espera sigue en la pestaña «Esperando» de la Bandeja.",
+    cuando: "Consulte os clientes em espera pelo filtro Aguardando da caixa de entrada.",
   },
 };
 

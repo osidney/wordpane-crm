@@ -49,14 +49,14 @@ export const POST = withAuth(async (session) => {
     return apiError(
       409,
       "sin_cerebro",
-      "Conecta tu agente para correr el Laboratorio: prueba al cerebro que contesta a tus clientes"
+      "Conecte o agente que atende seus clientes para executar o teste no Laboratório."
     );
   }
   if (!(await isAiConfiguredFor(session.organizationId))) {
     return apiError(
       409,
       "ai_not_configured",
-      "Configura tu proveedor de IA en Ajustes → IA para correr el Laboratorio"
+      "Configure o provedor de IA em Configurações → IA para executar o Laboratório."
     );
   }
   try {
@@ -67,7 +67,7 @@ export const POST = withAuth(async (session) => {
       return apiError(
         409,
         "run_in_progress",
-        "Ya hay una corrida en curso; espera a que termine"
+        "Já existe um teste em andamento. Aguarde a conclusão."
       );
     }
     throw err;

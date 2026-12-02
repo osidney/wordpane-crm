@@ -52,10 +52,10 @@ export async function forwardMessage(input: {
   const source = rows[0];
   if (!source) throw new ForwardImageError(404, "not_found", "Mensaje no encontrado");
   if (source.conversation.isTest) {
-    throw new SendError("sandbox_violation", "No se reenvían mensajes del Laboratorio");
+    throw new SendError("sandbox_violation", "Não se reenviam mensagens do Laboratório");
   }
   if (source.message.conversationId === input.conversationId) {
-    throw new ForwardImageError(422, "invalid", "Elige otra conversación para reenviar el mensaje");
+    throw new ForwardImageError(422, "invalid", "Escolha outra conversa para reenviar a mensagem");
   }
 
   const { message, asset } = source;
@@ -76,7 +76,7 @@ export async function forwardMessage(input: {
   if (!asset!.mimeType) {
     throw new ForwardImageError(422, "invalid", "Este adjunto no se puede reenviar");
   }
-  const data = await leerParaReenviar(input.organizationId, asset!, "El adjunto");
+  const data = await leerParaReenviar(input.organizationId, asset!, "O anexo");
   return sendMediaMessage({
     organizationId: input.organizationId,
     conversationId: input.conversationId,

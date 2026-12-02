@@ -6,7 +6,8 @@ import { scoped } from "@/lib/db/tenant";
 import { getContactById } from "@/server/contacts";
 import { getOrCreateConversation } from "@/server/inbox/ingest";
 import { anotarSalidaDelEquipo } from "@/server/inbox/reactivacion";
-import { SendError } from "@/server/inbox/send";
+import { uazCredentials } from "@/server/uazapi/settings";
+import { SendError, sendText } from "@/server/inbox/send";
 import { isWindowOpen } from "@/server/inbox/window";
 import {
   sendTemplate,
@@ -18,10 +19,10 @@ export const dynamic = "force-dynamic";
 
 type Params = { params: Promise<{ id: string }> };
 
-const bodySchema = z.object({
+const bodySchema = z.union([z.object({text:z.string().trim().min(1).max(4096)}),z.object({
   templateId: z.string().min(1),
   variables: z.array(z.string().trim().max(500)).max(10).optional(),
-});
+})]);
 
 /**
  * Abre la conversación con un contacto que NUNCA ha escrito (capturado
@@ -34,14 +35,19 @@ const bodySchema = z.object({
 export const POST = withAuth(async (session, req: Request, ctx: Params) => {
   const { id } = await ctx.params;
   const contact = await getContactById(session.organizationId, id);
-  if (!contact) return apiError(404, "not_found", "Contacto no encontrado");
+  if (!contact) return apiError(404, "not_found", "Contato não encontrado.");
   if (!contact.phone && !contact.waIdentity) {
-    return apiError(422, "no_identity", "Este contacto no tiene a dónde escribir");
+    return apiError(422, "no_identity", "Este contato não tem um endereço de destino.");
   }
 
   const body = await parseBody(req, bodySchema);
   if (!body.ok) return body.response;
 
+  if (contact.channel !== "whatsapp" || contact.archivedAt) return apiError(409,"unavailable","Escolha um contato de WhatsApp ativo.");
+  const uaz = await uazCredentials(session.organizationId);
+  const firstText = "text" in body.data;
+  if (firstText !== Boolean(uaz)) return apiError(409,"provider_changed","O provedor de WhatsApp mudou. Reabra a tela de envio.");
+  if (uaz && !uaz.connected) return apiError(409,"reconnect_required","Vincule a instância Uazapi em Configurações.");
   const db = getDb();
   const existing = await db
     .select({ id: schema.conversation.id, lastInboundAt: schema.conversation.lastInboundAt })
@@ -58,11 +64,11 @@ export const POST = withAuth(async (session, req: Request, ctx: Params) => {
 
   // Gastar una plantilla teniendo la ventana abierta es tirar dinero y
   // reputación de plantilla: se avisa en vez de enviarla.
-  if (existing[0] && isWindowOpen(existing[0].lastInboundAt)) {
+  if (!uaz && existing[0] && isWindowOpen(existing[0].lastInboundAt)) {
     return apiError(
       409,
       "window_open",
-      "Esta persona te escribió hace menos de 24 h: puedes responderle directo desde la Bandeja, sin plantilla"
+      "Esta pessoa enviou uma mensagem há menos de 24 horas. Você pode responder diretamente pela caixa de entrada."
     );
   }
 
@@ -70,7 +76,9 @@ export const POST = withAuth(async (session, req: Request, ctx: Params) => {
     existing[0] ?? (await getOrCreateConversation(session.organizationId, id));
 
   try {
-    const result = await sendTemplate({
+    const result = "text" in body.data ? await sendText({
+      organizationId:session.organizationId,conversationId:conversation.id,text:body.data.text,
+    }) : await sendTemplate({
       organizationId: session.organizationId,
       conversationId: conversation.id,
       templateId: body.data.templateId,

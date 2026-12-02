@@ -91,14 +91,14 @@ export function AgentClient() {
   if (!profile) {
     return (
       <div className="flex h-full items-center justify-center text-sm text-muted-foreground">
-        Cargando…
+        Carregando…
       </div>
     );
   }
 
   async function cargarPreset() {
     const ok = window.confirm(
-      `Cargar el rol «${ROLES.calificador.etiqueta}» reemplaza las instrucciones y las reglas de escalado, y enciende todas sus herramientas. ¿Continuar?`
+      `Carregar a função “${ROLES.calificador.etiqueta}” substitui as instruções e as regras de encaminhamento e ativa todas as ferramentas dessa função. Continuar?`
     );
     if (!ok) return;
     await fetch("/api/agent/profile/preset", {
@@ -124,7 +124,7 @@ export function AgentClient() {
       if (patch.enabled !== undefined) {
         setSwitchError(
           data?.error?.message ??
-            (patch.enabled ? "No se pudo encender el agente." : "No se pudo apagar el agente.")
+            (patch.enabled ? "Não foi possível ativar o agente." : "Não foi possível desativar o agente.")
         );
       }
       void refetch();
@@ -154,9 +154,9 @@ export function AgentClient() {
       <header className="flex flex-wrap items-center justify-between gap-2 border-b px-4 py-3 sm:px-6 sm:py-4">
         <h2 className="text-[17px] font-bold tracking-tight">Agente de IA</h2>
         <div className="flex items-center gap-3">
-          {saved && <span className="text-xs text-primary">Guardado ✓</span>}
+          {saved && <span className="text-xs text-primary">Salvo ✓</span>}
           <span className="text-sm text-muted-foreground">
-            {profile.enabled ? "Encendido" : "Apagado"}
+            {profile.enabled ? "Encendido" : "Desativado"}
           </span>
           {/* El interruptor compartido (#53): el pomo propio de aquí era
               `absolute` sin `left`, arrancaba del centro de la pista y
@@ -167,7 +167,7 @@ export function AgentClient() {
           <Switch
             checked={profile.enabled}
             disabled={switchDisabled}
-            label="Agente encendido"
+            label="Agente ativado"
             onCheckedChange={(enabled) => void saveProfile({ enabled })}
           />
         </div>
@@ -180,7 +180,7 @@ export function AgentClient() {
                 : "w-full text-right text-xs text-muted-foreground"
             }
           >
-            {switchError ?? "Se enciende cuando conectes tu agente."}
+            {switchError ?? "Conecte o agente para ativá-lo."}
           </p>
         )}
       </header>
@@ -195,18 +195,18 @@ export function AgentClient() {
         <div className="mx-4 mt-4 rounded-lg border border-brand-soft bg-brand-tint p-5 text-center sm:mx-6 sm:mt-6 sm:p-6">
           <Sparkles className="mx-auto mb-2 h-8 w-8 text-primary" />
           <p className="font-medium">
-            {aiMensaje ? "Tu agente no puede pensar" : "Tu agente no tiene con qué pensar"}
+            {aiMensaje ? "O agente não consegue consultar o modelo de IA" : "Configure o provedor de IA do agente"}
           </p>
           <p className="mx-auto mt-1 max-w-md text-sm text-muted-foreground">
             {aiMensaje ??
-              "Piensa a través del CRM con la llave de Ajustes → IA: elige el proveedor, el modelo y pega tu llave, sin reiniciar nada."}{" "}
-            (Si tu agente usa su propia llave, puedes ignorar este aviso.)
+              "Em Configurações → IA, escolha o provedor e o modelo e informe a chave de API. O CRM aplica as alterações sem reiniciar."}{" "}
+            Se o agente usa uma chave própria, este aviso não se aplica.
           </p>
           <Link
             href="/settings/ai"
             className="mt-3 inline-block text-sm font-medium text-brand-text underline underline-offset-2"
           >
-            Ir a Ajustes → IA →
+            Abrir Configurações → IA →
           </Link>
         </div>
       )}
@@ -256,12 +256,12 @@ function RolSection({
         <div className="flex flex-wrap items-start justify-between gap-2">
           <div>
             <CardTitle>
-              Rol: {rol.etiqueta}
+              Função: {rol.etiqueta}
             </CardTitle>
             <CardDescription>{rol.descripcion}</CardDescription>
           </div>
           <Button variant="outline" size="sm" onClick={onPreset}>
-            Cargar el rol {rol.etiqueta}
+            Carregar função {rol.etiqueta}
           </Button>
         </div>
       </CardHeader>
@@ -283,7 +283,7 @@ function RolSection({
           ))}
         </ul>
         <p className="text-xs text-muted-foreground">
-          El agente toma los cambios en unos minutos, sin redesplegar nada.
+          O agente aplica as alterações em alguns minutos.
         </p>
       </CardContent>
     </Card>
@@ -303,14 +303,14 @@ function ProfileSection({
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Comportamiento</CardTitle>
+        <CardTitle>Comportamento</CardTitle>
         <CardDescription>
-          Cómo se presenta y actúa el agente al responder a tus clientes.
+          Como o agente se apresenta e responde aos clientes.
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">
         <div className="space-y-1.5">
-          <Label htmlFor="agent-name">Nombre del agente</Label>
+          <Label htmlFor="agent-name">Nome do agente</Label>
           <Input
             id="agent-name"
             value={form.name}
@@ -318,52 +318,50 @@ function ProfileSection({
           />
         </div>
         <div className="space-y-1.5">
-          <Label htmlFor="agent-tone">Tono</Label>
+          <Label htmlFor="agent-tone">Tom de voz</Label>
           <Input
             id="agent-tone"
-            placeholder="p. ej. cercano y directo, con usted"
+            placeholder="Ex.: cordial e direto, tratando o cliente por você"
             value={form.tone ?? ""}
             onChange={(e) => setForm({ ...form, tone: e.target.value })}
           />
         </div>
         <div className="space-y-1.5">
-          <Label htmlFor="agent-instructions">Instrucciones</Label>
+          <Label htmlFor="agent-instructions">Instruções</Label>
           <Textarea
             id="agent-instructions"
             rows={5}
-            placeholder="Qué debe y no debe hacer el agente…"
+            placeholder="O que o agente deve fazer e quais ações deve evitar…"
             value={form.instructions ?? ""}
             onChange={(e) => setForm({ ...form, instructions: e.target.value })}
           />
         </div>
         <div className="space-y-1.5">
-          <Label htmlFor="agent-escalation">Reglas de escalado</Label>
+          <Label htmlFor="agent-escalation">Regras de encaminhamento</Label>
           <Textarea
             id="agent-escalation"
             rows={3}
-            placeholder="Cuándo pasar la conversación a un humano…"
+            placeholder="Quando encaminhar a conversa para uma pessoa…"
             value={form.escalationRules ?? ""}
             onChange={(e) => setForm({ ...form, escalationRules: e.target.value })}
           />
         </div>
         <div className="space-y-1.5">
-          <Label htmlFor="agent-greeting">Saludo</Label>
+          <Label htmlFor="agent-greeting">Saudação</Label>
           <Input
             id="agent-greeting"
-            placeholder="Saludo para conversaciones nuevas"
+            placeholder="Saudação para novas conversas"
             value={form.greeting ?? ""}
             onChange={(e) => setForm({ ...form, greeting: e.target.value })}
           />
         </div>
         <div className="space-y-1.5">
-          <Label htmlFor="agent-reactivate">Cuándo vuelve la IA</Label>
+          <Label htmlFor="agent-reactivate">Quando a IA volta a responder</Label>
           <p className="text-[12px] text-text-3">
-            Cuando tu equipo contesta o el agente pasa la conversación a una persona, la IA se
-            pausa en ese chat. Si el cliente vuelve a escribir y nadie del equipo le ha escrito en
-            estas horas, la IA retoma sola.
+            Quando sua equipe responde ou o agente encaminha a conversa para uma pessoa, a IA pausa nesse chat. Ela volta a responder se o cliente escrever depois do período de inatividade definido abaixo.
           </p>
           <div className="flex flex-wrap items-center gap-2 text-sm">
-            <span>Devolver la conversación a la IA si el equipo no escribe en</span>
+            <span>Devolver a conversa à IA se a equipe ficar sem responder por</span>
             <Input
               id="agent-reactivate"
               type="number"
@@ -385,7 +383,7 @@ function ProfileSection({
             <span>horas</span>
           </div>
           <p className="text-[12px] text-text-3">
-            Vacío = nunca: la conversación sigue con tu equipo hasta que reactives la IA a mano.
+            Deixe em branco para manter a conversa com a equipe até que alguém reative a IA.
           </p>
         </div>
         <Button
@@ -405,7 +403,7 @@ function ProfileSection({
             });
           }}
         >
-          Guardar comportamiento
+          Salvar comportamento
         </Button>
       </CardContent>
     </Card>
@@ -458,35 +456,33 @@ function KbSection({
       <CardHeader>
         <div className="flex items-center justify-between">
           <div>
-            <CardTitle>Knowledge base</CardTitle>
+            <CardTitle>Base de conhecimento</CardTitle>
             <CardDescription>
-              La única fuente de verdad del agente: lo que no está aquí, no lo
-              afirma.
+              Cadastre as informações que o agente pode usar ao responder.
             </CardDescription>
           </div>
           {kbSize && (
             <Badge variant={kbSize.warning ? "warning" : "secondary"}>
-              {kbSize.chars.toLocaleString("es-MX")} caracteres
+              {kbSize.chars.toLocaleString("pt-BR")} caracteres
             </Badge>
           )}
         </div>
         {kbSize?.warning && (
           <p className="text-xs text-warning-text">
-            El conocimiento se acerca al límite del contexto del modelo (v1 lo
-            inyecta completo en cada turno). Considera depurar entradas.
+            O conteúdo está próximo do limite de contexto do modelo. Revise as entradas para reduzir o tamanho.
           </p>
         )}
       </CardHeader>
       <CardContent className="space-y-4">
         <div className="space-y-2 rounded-md border p-3">
-          <p className="text-sm font-medium">Nueva pregunta / respuesta</p>
+          <p className="text-sm font-medium">Nova pergunta e resposta</p>
           <Input
-            placeholder="Pregunta (p. ej. ¿Hacen envíos?)"
+            placeholder="Pergunta (ex.: vocês fazem entregas?)"
             value={question}
             onChange={(e) => setQuestion(e.target.value)}
           />
           <Textarea
-            placeholder="Respuesta"
+            placeholder="Resposta"
             rows={2}
             value={answer}
             onChange={(e) => setAnswer(e.target.value)}
@@ -496,20 +492,20 @@ function KbSection({
             onClick={() => void addQa()}
             disabled={!question.trim() || !answer.trim()}
           >
-            <Plus className="h-4 w-4" /> Agregar P/R
+            <Plus className="h-4 w-4" /> Adicionar pergunta e resposta
           </Button>
         </div>
 
         <div className="space-y-2 rounded-md border p-3">
-          <p className="text-sm font-medium">Nuevo bloque de texto libre</p>
+          <p className="text-sm font-medium">Novo bloco de texto</p>
           <Textarea
-            placeholder="Horarios, direcciones, políticas…"
+            placeholder="Horários, endereços, políticas…"
             rows={3}
             value={block}
             onChange={(e) => setBlock(e.target.value)}
           />
           <Button size="sm" onClick={() => void addBlock()} disabled={!block.trim()}>
-            <Plus className="h-4 w-4" /> Agregar bloque
+            <Plus className="h-4 w-4" /> Adicionar bloco
           </Button>
         </div>
 
@@ -529,7 +525,7 @@ function KbSection({
               <Button
                 variant="ghost"
                 size="icon"
-                aria-label="Eliminar entrada"
+                aria-label="Excluir entrada"
                 onClick={() => void remove(e.id)}
               >
                 <Trash2 className="h-4 w-4" />
@@ -538,7 +534,7 @@ function KbSection({
           ))}
           {entries.length === 0 && (
             <p className="py-2 text-center text-xs text-muted-foreground">
-              Sin entradas todavía: agrega lo que el agente debe saber.
+              Adicione o que o agente precisa saber para atender.
             </p>
           )}
         </ul>

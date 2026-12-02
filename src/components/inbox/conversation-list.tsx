@@ -76,7 +76,7 @@ function InboxEmptyState({
     <EmptyState
       icon={Inbox}
       className="h-full"
-      title="Sin conversaciones todavía"
+      title="Nenhuma conversa ainda"
       description={emptyInboxDescription(channels.map((ch) => CHANNEL_LABEL[ch]))}
       action={
         !failed && (
@@ -87,7 +87,7 @@ function InboxEmptyState({
             onClick={() => void seed()}
           >
             <Sparkles className="h-4 w-4" strokeWidth={1.7} />
-            {seeding ? "Cargando demo…" : "Cargar datos de demostración"}
+            {seeding ? "Carregando demonstração…" : "Carregar dados de demonstração"}
           </Button>
         )
       }
@@ -249,8 +249,8 @@ export function ConversationList({
   visibleRef.current = visible.map((c) => c.id);
   const pestanas: { id: typeof filter; label: string; count: number }[] = [
     { id: "all", label: "Todas", count: filtrado.length },
-    { id: "unread", label: "No leídas", count: unreadCount },
-    { id: "esperando", label: "Esperando", count: esperando.length },
+    { id: "unread", label: "Não lidas", count: unreadCount },
+    { id: "esperando", label: "Aguardando", count: esperando.length },
   ];
   const nFiltros = (stage !== "all" ? 1 : 0) + (soloPorVencer ? 1 : 0) + (soloAnuncios ? 1 : 0);
   function limpiarFiltros() {
@@ -284,8 +284,8 @@ export function ConversationList({
           <Search className="h-4 w-4 shrink-0 text-text-3" strokeWidth={1.7} />
           <input
             ref={inputRef}
-            placeholder={onOpenMessage ? "Buscar chats o mensajes…" : "Buscar por nombre o teléfono…"}
-            aria-label="Buscar conversación"
+            placeholder={onOpenMessage ? "Buscar conversas ou mensagens…" : "Buscar por nome ou telefone…"}
+            aria-label="Buscar conversa"
             defaultValue=""
             onChange={(e) => setQuery(e.target.value)}
             className="w-full bg-transparent text-[13px] outline-none placeholder:text-text-3"
@@ -293,7 +293,7 @@ export function ConversationList({
           {query && (
             <button
               onClick={clearQuery}
-              aria-label="Limpiar búsqueda"
+              aria-label="Limpar busca"
               className="shrink-0 rounded-full p-0.5 text-text-3 hover:bg-accent hover:text-foreground"
             >
               <X className="h-3.5 w-3.5" strokeWidth={2} />
@@ -304,7 +304,7 @@ export function ConversationList({
       <div className="flex min-h-0 flex-1 flex-col bg-background lg:tarjeta lg:overflow-hidden">
       <header className="border-b px-4 pb-3 pt-3.5">
         <div className="flex items-center gap-2">
-          <h2 className="text-[17px] font-bold tracking-tight">Bandeja</h2>
+          <h2 className="text-[17px] font-bold tracking-tight">Caixa de entrada</h2>
           <span className="font-mono text-[12px] text-text-3">{conversations.length}</span>
           {multiChannel && (
             <div className="ml-auto flex items-center gap-1">
@@ -317,8 +317,8 @@ export function ConversationList({
                     aria-pressed={on}
                     title={
                       on
-                        ? "Ver todas las bandejas"
-                        : `Ver solo ${CHANNEL_LABEL[ch]}`
+                        ? "Ver todas as caixas de entrada"
+                        : `Ver somente ${CHANNEL_LABEL[ch]}`
                     }
                     className={cn(
                       "flex items-center gap-1 rounded-full border py-[3px] pl-[5px] pr-2 text-[11.5px] font-medium transition-colors",
@@ -349,7 +349,7 @@ export function ConversationList({
         {/* 077 — Con «Esperando» son tres pestañas: más juntas, y «Filtrar»
             queda en su icono para que quepa en el celular. */}
         <div className="flex items-center gap-2">
-          <div role="tablist" aria-label="Qué conversaciones ver" className="flex min-w-0 items-center gap-3">
+          <div role="tablist" aria-label="Conversas exibidas" className="flex min-w-0 items-center gap-3">
             {pestanas.map((f) => (
               <button
                 key={f.id}
@@ -398,7 +398,7 @@ export function ConversationList({
             {menuFiltros && (
               <div
                 role="dialog"
-                aria-label="Filtros de la bandeja"
+                aria-label="Filtros da caixa de entrada"
                 className="absolute right-0 top-full z-30 mt-1 w-[min(280px,calc(100vw-2rem))] space-y-3 rounded-xl border border-border-strong bg-popover p-3 text-popover-foreground shadow-xl"
               >
                 {stages.length > 0 && (
@@ -407,13 +407,13 @@ export function ConversationList({
                     <select
                       value={stage}
                       onChange={(e) => setStage(e.target.value)}
-                      aria-label="Filtrar por etapa del embudo"
+                      aria-label="Filtrar por etapa do funil"
                       className={cn(
                         "w-full rounded-md border border-border-strong bg-background px-2 py-1.5 text-[13px]",
                         FOCO_SEPARADO
                       )}
                     >
-                      <option value="all">Toda etapa</option>
+                      <option value="all">Todas as etapas</option>
                       {stages.map((s) => (
                         <option key={s} value={s}>
                           {s}
@@ -431,7 +431,7 @@ export function ConversationList({
                       onChange={(e) => setSoloPorVencer(e.target.checked)}
                       className="h-4 w-4 accent-[var(--accent)]"
                     />
-                    <span className="flex-1">Por vencer</span>
+                    <span className="flex-1">Perto do vencimento</span>
                     <span className="font-mono text-[11px] text-text-3">{venciendo.length}</span>
                   </label>
                 )}
@@ -443,12 +443,12 @@ export function ConversationList({
                       onChange={(e) => setSoloAnuncios(e.target.checked)}
                       className="h-4 w-4 accent-[var(--accent)]"
                     />
-                    <span className="flex-1">De anuncios</span>
+                    <span className="flex-1">De anúncios</span>
                     <span className="font-mono text-[11px] text-text-3">{deAnuncios.length}</span>
                   </label>
                 )}
                 {stages.length === 0 && venciendo.length === 0 && deAnuncios.length === 0 && nFiltros === 0 && (
-                  <p className="text-[13px] text-text-3">Todavía no hay nada por qué filtrar.</p>
+                  <p className="text-[13px] text-text-3">Ainda não há conversas para filtrar.</p>
                 )}
                 {nFiltros > 0 && (
                   <button
@@ -456,7 +456,7 @@ export function ConversationList({
                     onClick={limpiarFiltros}
                     className="block w-full text-right text-[12.5px] font-semibold text-brand-ink hover:underline"
                   >
-                    Limpiar filtros
+                    Limpar filtros
                   </button>
                 )}
               </div>
@@ -482,9 +482,9 @@ export function ConversationList({
       <div className="flex-1 overflow-y-auto">
         {/* 079 — Desde 3 letras, los mensajes van en su propia sección, debajo:
             nunca filtran la lista de chats. */}
-        {enMensajes && <TituloSeccion>Chats</TituloSeccion>}
+        {enMensajes && <TituloSeccion>Conversas</TituloSeccion>}
         {loading ? (
-          <p className="p-6 text-center text-xs text-text-3">Cargando…</p>
+          <p className="p-6 text-center text-xs text-text-3">Carregando…</p>
         ) : conversations.length === 0 ? (
           <InboxEmptyState onSeeded={onSeeded} channels={channels} />
         ) : visible.length === 0 ? (
@@ -495,10 +495,10 @@ export function ConversationList({
             filter === "all" &&
             nFiltros === 0 &&
             !conversations.some((c) => c.channel === inbox)
-              ? `Nadie ha escrito por ${CHANNEL_LABEL[inbox]} todavía.`
+              ? `Ninguém enviou mensagens por ${CHANNEL_LABEL[inbox]} ainda.`
               : filter === "esperando"
-                ? "Nadie espera a una persona ahora mismo."
-                : "Sin resultados para este filtro."}
+                ? "Ninguém está aguardando atendimento humano."
+                : "Nenhum resultado para este filtro."}
           </p>
         ) : (
           <ul data-lista-chats>
@@ -559,7 +559,7 @@ export function ConversationList({
                             const borrador = leerBorrador("responder", c.id);
                             return borrador ? (
                               <>
-                                <span className="font-semibold text-brand-ink">Borrador:</span>{" "}
+                                <span className="font-semibold text-brand-ink">Rascunho:</span>{" "}
                                 {borrador.replace(/\s+/g, " ")}
                               </>
                             ) : (
@@ -585,7 +585,7 @@ export function ConversationList({
                             {c.stageName}
                           </span>
                         )}
-                        {porVencer(c) && (
+                        {!c.composer.uazapi && porVencer(c) && (
                           // 052 — Pasada la ventana, solo con plantilla: se avisa antes.
                           <span
                             data-vence
@@ -599,7 +599,7 @@ export function ConversationList({
                           // 077 — Espera a una persona: cuánto lleva, con color.
                           <span
                             data-espera={minutos}
-                            title="Espera a una persona desde su primer mensaje sin respuesta"
+                            title="Aguarda atendimento desde a primeira mensagem sem resposta"
                             className={cn(
                               "inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-semibold",
                               COLOR_NIVEL[nivelDeEspera(minutos)]
@@ -612,7 +612,7 @@ export function ConversationList({
                           c.handoffAt && (
                             <span className="inline-flex items-center gap-1 rounded-full border border-warning-soft bg-warning-tint px-2 py-0.5 text-[11px] text-warning-text">
                               <UserRound className="h-3 w-3" strokeWidth={1.7} />
-                              Atención humana
+                              Atendimento humano
                             </span>
                           )
                         )}
@@ -656,7 +656,7 @@ function FiltroPuesto({ texto, onQuitar }: { texto: string; onQuitar: () => void
       <button
         type="button"
         onClick={onQuitar}
-        aria-label={`Quitar filtro ${texto}`}
+        aria-label={`Remover filtro ${texto}`}
         className="rounded-full p-0.5 hover:bg-brand-soft"
       >
         <X className="h-3 w-3" strokeWidth={2.2} />

@@ -10,37 +10,37 @@
 
 const DESCRIPTIONS: Record<number, string> = {
   130472:
-    "Meta tiene el número del destinatario en un experimento y le está bloqueando los mensajes de MARKETING. No es un fallo de tu configuración: prueba con una plantilla de categoría UTILITY o con otro número.",
+    "A Meta incluiu o número do destinatário em um experimento que bloqueia mensagens de MARKETING. Tente um modelo de categoria UTILITY ou use outro número.",
   131049:
-    "Meta limitó los mensajes de marketing hacia este usuario para cuidar la calidad del ecosistema. Espera o usa una plantilla de categoría UTILITY.",
+    "A Meta limitou o envio de mensagens de marketing para este destinatário. Aguarde ou use um modelo de categoria UTILITY.",
   131047:
-    "Pasaron más de 24 h desde el último mensaje del cliente: solo se puede reabrir con una plantilla aprobada.",
+    "A última mensagem do cliente foi recebida há mais de 24 horas. Use um modelo aprovado para retomar a conversa.",
   131048:
-    "Meta frenó el envío por límite de spam en tu número. Baja el ritmo de envíos y revisa la calidad del número.",
+    "A Meta limitou o envio por suspeita de spam. Reduza a frequência e verifique a qualidade do número.",
   131026:
-    "El destinatario no puede recibir mensajes de WhatsApp (número inexistente, sin cuenta o que no acepta mensajes de empresas).",
+    "O destinatário não pode receber mensagens pelo WhatsApp. Confira o número e se a conta aceita mensagens de empresas.",
   131031:
-    "Tu cuenta de WhatsApp Business está bloqueada o restringida por Meta. Revísalo en el Administrador de WhatsApp.",
+    "A Meta restringiu a conta do WhatsApp Business. Consulte o Gerenciador do WhatsApp.",
   131030:
-    "El número del destinatario no está en la lista de permitidos de tu app en modo de prueba.",
+    "No modo de teste, o destinatário precisa estar na lista de números permitidos do aplicativo.",
   130429:
-    "Superaste el límite de mensajes por segundo de Meta. Reintenta en unos momentos.",
+    "O limite de mensagens por segundo da Meta foi atingido. Aguarde e tente novamente.",
   132000:
-    "La plantilla y los parámetros enviados no coinciden (faltan o sobran variables).",
+    "A quantidade de variáveis enviadas não corresponde à quantidade exigida pelo modelo.",
   132001:
-    "Meta no encuentra esa plantilla con ese idioma. Sincroniza las plantillas y confirma que sigue aprobada.",
+    "A Meta não encontrou o modelo no idioma selecionado. Sincronize os modelos e verifique se ele continua aprovado.",
   132005:
-    "El texto traducido de la plantilla supera el límite de caracteres de Meta.",
+    "O texto traduzido do modelo excede o limite de caracteres da Meta.",
   132007:
-    "El contenido de la plantilla viola las políticas de Meta.",
+    "O conteúdo do modelo viola as políticas da Meta.",
   132012:
-    "Los parámetros de la plantilla no respetan el formato que Meta espera.",
+    "Os parâmetros do modelo estão em um formato diferente do exigido pela Meta.",
   132015:
-    "La plantilla está pausada por baja calidad: Meta no la deja enviar hasta que se recupere.",
+    "O envio está pausado porque a Meta suspendeu o modelo por baixa qualidade.",
   132016:
-    "La plantilla fue deshabilitada por calidad y ya no se puede enviar.",
-  133010: "El número no está registrado en la Cloud API.",
-  368: "El número está temporalmente bloqueado por infringir las políticas de Meta.",
+    "A Meta desativou o modelo por baixa qualidade.",
+  133010: "O número não está registrado na Cloud API.",
+  368: "A Meta bloqueou este número temporariamente por violação de políticas.",
 };
 
 /**
@@ -54,6 +54,6 @@ export function describeSendError(
   const known = code != null ? DESCRIPTIONS[code] : undefined;
   // `||` y no `??`: Meta a veces manda el texto vacío o en blanco, y un
   // mensaje de error vacío es tan inútil como el triángulo mudo.
-  const base = known || detail?.trim() || "Meta rechazó el envío";
+  const base = known || detail?.trim() || "Meta recusou o envio";
   return code != null ? `${base} (Meta ${code})` : base;
 }

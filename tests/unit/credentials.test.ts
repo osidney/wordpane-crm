@@ -9,16 +9,29 @@ const insertedRows: Record<string, unknown>[] = [];
 
 vi.mock("@/lib/db", () => ({
   getDb: () => ({
-    insert: () => ({
-      values: (v: Record<string, unknown>) => {
-        insertedRows.push(v);
-        return {
-          onConflictDoUpdate: () => Promise.resolve(),
-        };
-      },
-    }),
+    transaction: (fn: (tx: unknown) => Promise<void>) =>
+      fn({
+        select: () => ({
+          from: () => ({
+            where: () => ({ for: async () => [], limit: async () => [] }),
+          }),
+        }),
+        insert: () => ({
+          values: (v: Record<string, unknown>) => {
+            insertedRows.push(v);
+            return {
+              onConflictDoUpdate: () => Promise.resolve(),
+            };
+          },
+        }),
+      }),
   }),
   schema: {
+    organization: { id: "id" },
+    uazapiCredentials: {
+      instanceId: "instance_id",
+      organizationId: "organization_id",
+    },
     metaCredentials: { organizationId: "organization_id" },
   },
 }));
@@ -55,7 +68,7 @@ describe("credenciales de WhatsApp", () => {
         cipher: row.tokenCipher as string,
         iv: row.tokenIv as string,
         tag: row.tokenTag as string,
-      })
+      }),
     ).toBe(token);
   });
 

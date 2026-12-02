@@ -1,3 +1,4 @@
+import { uazCredentials } from "@/server/uazapi/settings";
 import { getDb, schema } from "@/lib/db";
 import { scoped } from "@/lib/db/tenant";
 import { estadoIaDe, mensajeDeEstado } from "@/lib/ai/provider";
@@ -69,24 +70,26 @@ export async function onboardingStatus(
     .from(schema.kbEntry)
     .where(scoped(schema.kbEntry.organizationId, organizationId))
     .limit(1);
-  const [channel] = await db
+  const [metaChannel] = await db
     .select({ status: schema.metaCredentials.status })
     .from(schema.metaCredentials)
     .where(scoped(schema.metaCredentials.organizationId, organizationId))
     .limit(1);
+  const uaz = await uazCredentials(organizationId);
+  const channel = uaz ? {status:uaz.connected?"connected":"reconnect_required"} : metaChannel;
   const ia = await estadoIaDe(organizationId);
 
   const steps: ReadinessStep[] = [
     pasoPerfil(profile, Boolean(kb)),
     {
       key: "ai",
-      label: "Proveedor de IA",
+      label: "Provedor de IA",
       status: ia.activa ? "ready" : "pending",
       nextAction: ia.activa
         ? ia.origen === "org"
-          ? "Llave guardada en Ajustes → IA"
-          : "Respaldo del entorno (OPENROUTER_*)"
-        : "Pega la llave de tu proveedor y elige el modelo en Ajustes → IA",
+          ? "Chave salva em Configurações → IA"
+          : "Configuração do ambiente (OPENROUTER_*)"
+        : "Informe a chave do provedor e escolha o modelo em Configurações → IA",
       href: "/settings/ai",
       // «Sin configurar» es lo obvio del paso; lo que sí hay que decir es por
       // qué una llave que el dueño YA pegó no sirve.
@@ -103,12 +106,12 @@ export async function onboardingStatus(
         channel?.status === "connected"
           ? "Número conectado"
           : channel
-            ? "Vuelve a conectar el número con un token vigente"
-            : "Vincular tu número",
+            ? "Reconecte o número com um token válido"
+            : "Conectar número",
       href: "/settings/whatsapp",
       problem:
-        channel?.status === "reconnect_required"
-          ? "Meta dejó de aceptar el token de WhatsApp: vuelve a conectar el número."
+        uaz && !uaz.connected ? "Vincule a instância Uazapi em Configurações." : channel?.status === "reconnect_required"
+          ? "A Meta recusou o token do WhatsApp. Reconecte o número."
           : null,
     },
     await pasoCerebro(),
@@ -125,7 +128,7 @@ export async function onboardingStatus(
       label: "Agenda",
       status: "not_applicable",
       nextAction:
-        "La agenda no está encendida en esta instancia (variable AGENDA).",
+        "A agenda está desativada nesta instalação (variável AGENDA).",
       href: null,
       problem: null,
     });
@@ -144,19 +147,19 @@ type Perfil = { name: string; instructions: string | null; enabled: boolean };
  * configurado y el `/health` del cerebro contesta.
  */
 async function pasoCerebro(): Promise<ReadinessStep> {
-  const base = { key: "brain" as const, label: "Tu agente", href: null };
+  const base = { key: "brain" as const, label: "Seu agente", href: null };
   const despacho = leerConfigDespacho();
   if (!despacho.active) {
     return {
       ...base,
       status: "pending",
       nextAction:
-        "Levanta tu agente (Nea) al lado del CRM y pon BRAIN_DISPATCH_URL y BOT_API_KEY en el entorno",
+        "Inicie o agente Nea junto ao CRM e configure BRAIN_DISPATCH_URL e BOT_API_KEY no ambiente",
       problem:
         despacho.problem === "url"
-          ? "BRAIN_DISPATCH_URL no es una dirección válida."
+          ? "BRAIN_DISPATCH_URL precisa ser uma URL válida."
           : despacho.problem === "sin_llave"
-            ? "Falta BOT_API_KEY (16 caracteres o más): sin ella no se firma el despacho."
+            ? "Configure BOT_API_KEY com pelo menos 16 caracteres para assinar as interações."
             : null,
     };
   }
@@ -165,15 +168,15 @@ async function pasoCerebro(): Promise<ReadinessStep> {
     return {
       ...base,
       status: "pending",
-      nextAction: `Tu agente (${despacho.host}) está configurado pero no contesta`,
-      problem: `El /health de ${salud.host || despacho.host} no responde: revisa que el servicio esté corriendo.`,
+      nextAction: `Seu agente (${despacho.host}) está configurado, mas não responde`,
+      problem: `O endpoint /health de ${salud.host || despacho.host} não responde. Verifique se o serviço está em execução.`,
     };
   }
   return {
     ...base,
     status: "ready",
     nextAction: salud?.version
-      ? `Conectado: ${despacho.host} (versión ${salud.version})`
+      ? `Conectado: ${despacho.host} (versão ${salud.version})`
       : `Conectado: ${despacho.host}`,
     problem: null,
   };
@@ -190,11 +193,11 @@ function pasoPerfil(profile: Perfil | undefined, hayConocimiento: boolean): Read
     (Boolean(profile?.instructions?.trim()) || hayConocimiento);
   return {
     key: "profile",
-    label: "Configuración del agente",
+    label: "Configuração do agente",
     status: listo ? "ready" : "pending",
     nextAction: listo
-      ? "Nombre, instrucciones y conocimiento revisados"
-      : "Dale un nombre y escribe sus instrucciones o carga conocimiento del negocio",
+      ? "Nome, instruções e base de conhecimento revisados"
+      : "Dê um nome ao agente e adicione instruções ou informações da empresa",
     href: "/agent",
     problem: null,
   };
@@ -227,13 +230,13 @@ async function pasoAgenda(organizationId: string, db: Db): Promise<ReadinessStep
 
   let problem: string | null = null;
   if (status === "unsupported") {
-    problem = `El conector «${settings?.connector}» no existe en esta instancia: elige otro en Ajustes → Agenda.`;
+    problem = `O conector “${settings?.connector}” não está disponível. Escolha outro em Configurações → Agenda.`;
   } else if (status === "pending" && settings && settings.connector !== "enlace-fijo") {
     const nombre = settings.connector === "zoom" ? "Zoom" : "Google";
     const cred = settings.connector === "zoom" ? zoom : google;
     problem = cred
-      ? `${nombre} rechazó la credencial guardada: vuelve a conectarlo en Ajustes → Agenda.`
-      : `Elegiste ${nombre} pero no está conectado: pega sus credenciales en Ajustes → Agenda.`;
+      ? `${nombre} recusou a credencial salva. Reconecte em Configurações → Agenda.`
+      : `Conecte ${nombre}. Preencha as credenciais em Configurações → Agenda.`;
   }
 
   return {
@@ -242,8 +245,8 @@ async function pasoAgenda(organizationId: string, db: Db): Promise<ReadinessStep
     status,
     nextAction:
       status === "ready"
-        ? "Horarios y conector listos"
-        : "Guarda tus horarios y cómo se entrega la reunión en Ajustes → Agenda",
+        ? "Horários e conector configurados"
+        : "Salve os horários e o tipo de reunião em Configurações → Agenda",
     href: "/settings/calendar",
     problem,
   };

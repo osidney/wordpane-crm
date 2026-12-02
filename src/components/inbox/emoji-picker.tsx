@@ -16,10 +16,10 @@ export function EmojiPicker({
   onOpen,
   triggerContent,
   triggerLabel = "Emojis",
-  triggerTitle = "Insertar emoji",
+  triggerTitle = "Inserir emoji",
   triggerClassName,
   panelClassName,
-  optionLabel = "Insertar emoji",
+  optionLabel = "Inserir emoji",
 }: {
   disabled: boolean;
   onSelect: (emoji: string) => void;
@@ -101,7 +101,7 @@ export function EmojiPicker({
         <div
           id={id}
           role="dialog"
-          aria-label="Selector de emojis"
+          aria-label="Seletor de emojis"
           className={cn(
             panelClassName ?? "absolute bottom-full left-2 right-2 z-30 mb-2 max-w-[360px]",
             "flex h-[min(360px,55dvh)] flex-col rounded-xl border border-border-strong bg-popover p-3 text-popover-foreground shadow-xl"
@@ -111,7 +111,7 @@ export function EmojiPicker({
             <p className="text-sm font-semibold">Emojis</p>
             <button
               type="button"
-              aria-label="Cerrar emojis"
+              aria-label="Fechar emojis"
               className="rounded p-1 text-text-3 hover:bg-secondary hover:text-foreground"
               onClick={() => {
                 setOpen(false);
@@ -138,7 +138,7 @@ export function EmojiPicker({
           </div>
           <div
             role="group"
-            aria-label="Categorías de emojis"
+            aria-label="Categorias de emojis"
             className="mb-2 flex shrink-0 gap-0.5 overflow-x-auto border-b pb-2"
           >
             {[{ id: "all" as const, label: "Todos", icon: "🔎" }, ...EMOJI_CATEGORIES].map((item) => (
@@ -186,7 +186,7 @@ export function EmojiPicker({
               </div>
             ) : (
               <p role="status" className="py-6 text-center text-sm text-text-3">
-                No hay emojis que coincidan.
+                Nenhum emoji encontrado.
               </p>
             )}
           </div>

@@ -29,6 +29,7 @@ import {
   formatRemainingLong,
 } from "./helpers";
 import { QuoteBlock } from "./quote-block";
+import { UazapiInteractive } from "./uazapi-interactive";
 import { TemplateSender } from "./template-sender";
 import { validarImagenAdjunta } from "@/lib/imagen-adjunta";
 import { EmojiPicker } from "./emoji-picker";
@@ -130,6 +131,7 @@ export function Composer({
 
   useEffect(() => {
     let cancelled = false;
+    if (conversation.composer.uazapi) { setTemplates([]); return; }
     fetch("/api/templates")
       .then((r) => (r.ok ? r.json() : { templates: [] }))
       .then((d: { templates?: TemplateDto[] }) => {
@@ -140,7 +142,7 @@ export function Composer({
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [conversation.composer.uazapi]);
 
   // 039: al elegir «Responder» se escribe ya, sin buscar el campo.
   useEffect(() => {
@@ -289,11 +291,11 @@ export function Composer({
   function attachImage(files: File[], origen: "paste" | "drop") {
     if (sending || mediaSending.current) return;
     if (!conversation.composer.media) {
-      setError(`Pegar y arrastrar imágenes está disponible en WhatsApp; ${CHANNEL_LABEL[conversation.channel]} no admite adjuntos.`);
+      setError(`Você pode colar ou arrastar imagens no WhatsApp; ${CHANNEL_LABEL[conversation.channel]} não aceita anexos.`);
       return;
     }
     if (!textoLibre) {
-      setError("La ventana está cerrada: no se puede adjuntar una imagen. Solo sale una plantilla.");
+      setError("A janela de atendimento está fechada. Envie um modelo aprovado para retomar a conversa.");
       return;
     }
     const result = validarImagenAdjunta(files, origen);
@@ -324,7 +326,7 @@ export function Composer({
     return (
       <div
         role="region"
-        aria-label="Chat: adjuntar imagen"
+        aria-label="Conversa: anexar imagem"
         // 061 — El hilo con su compositor es una tarjeta en escritorio. El
         // fondo (con sus dibujos) es de la tarjeta: hilo y compositor van
         // transparentes encima, así los dibujos no se cortan entre los dos.
@@ -367,7 +369,7 @@ export function Composer({
             className="pointer-events-none absolute inset-2 z-20 flex items-center justify-center rounded-xl border-2 border-dashed border-brand bg-brand-tint p-4"
           >
             <p className="rounded-md bg-background px-4 py-3 text-center text-sm font-semibold text-brand-ink shadow-sm">
-              Suelta la imagen para adjuntarla
+              Solte a imagem para anexá-la
             </p>
           </div>
         )}
@@ -383,9 +385,9 @@ export function Composer({
       const data = (await res.json().catch(() => null)) as {
         error?: { message?: string };
       } | null;
-      return data?.error?.message ?? `Error ${res.status}`;
+      return data?.error?.message ?? `Erro ${res.status}`;
     } catch {
-      return "No se pudo conectar con el servidor. Lo que ibas a mandar sigue aquí para reintentar.";
+      return "Não foi possível conectar ao servidor. Sua mensagem está aqui para você tentar novamente.";
     }
   }
 
@@ -448,7 +450,7 @@ export function Composer({
 
   /** 044 — La nota grabada sale por el mismo envío de adjuntos, marcada como voz. */
   async function enviarNota(nota: NotaGrabada): Promise<string | null> {
-    if (mediaSending.current) return "Ya se está enviando un adjunto.";
+    if (mediaSending.current) return "Um anexo já está sendo enviado.";
     mediaSending.current = true;
     setSending(true);
     setError(null);
@@ -474,7 +476,7 @@ export function Composer({
   // 050 — Las pestañas van arriba en TODAS las ramas: anotar no depende de
   // la ventana de Meta, y con la ventana cerrada es cuando más se necesita.
   const pestanas = onNota ? (
-    <div role="tablist" aria-label="Qué escribir" className="mb-2 flex gap-1">
+    <div role="tablist" aria-label="Tipo de mensagem" className="mb-2 flex gap-1">
       {(
         [
           ["responder", "Responder"],
@@ -531,7 +533,7 @@ export function Composer({
             value={nota}
             rows={2}
             autoFocus
-            placeholder="Nota interna: solo la ve tu equipo…"
+            placeholder="Nota interna visível somente para sua equipe…"
             aria-label="Nota interna"
             onChange={(e) => setNota(e.target.value)}
             onKeyDown={(e) => {
@@ -552,7 +554,7 @@ export function Composer({
               (guardandoNota || !nota.trim()) && "opacity-40"
             )}
           >
-            {guardandoNota ? "Guardando…" : "Guardar nota"}
+            {guardandoNota ? "Salvando…" : "Salvar nota"}
           </button>
         </div>
         <div className="mt-1.5 flex items-center justify-between">
@@ -564,7 +566,7 @@ export function Composer({
             <span />
           )}
           <p className="font-mono text-[10.5px] tracking-[0.04em] text-text-3">
-            No se envía al cliente
+            Visível somente para a equipe
           </p>
         </div>
       </div>
@@ -578,11 +580,9 @@ export function Composer({
         <div className="flex items-start gap-2 rounded-md border border-warning-soft bg-warning-tint p-3 text-sm text-warning-text">
           <Clock3 className="mt-0.5 h-4 w-4 shrink-0" strokeWidth={1.7} />
           <div>
-            <p className="font-medium">La ventana de 48 horas de TikTok está cerrada.</p>
+            <p className="font-medium">A janela de 48 horas do TikTok está fechada.</p>
             <p className="opacity-80">
-              TikTok solo deja contestar dentro de las 48 horas siguientes al
-              último mensaje del cliente, y no permite reabrir la conversación.
-              Podrás escribirle cuando vuelva a mandar un mensaje.
+              O TikTok permite responder por até 48 horas após a última mensagem do cliente. Para continuar, aguarde uma nova mensagem dele.
             </p>
           </div>
         </div>
@@ -606,11 +606,9 @@ export function Composer({
         >
           <Clock3 className="mt-0.5 h-4 w-4 shrink-0" strokeWidth={1.7} />
           <div>
-            <p className="font-medium">La ventana de atención de {canal} está cerrada.</p>
+            <p className="font-medium">A janela de atendimento de {canal} está fechada.</p>
             <p className="opacity-80">
-              {canal} deja contestar hasta 7 días después del último mensaje
-              del cliente, y no tiene plantillas para reabrir la conversación.
-              Podrás escribirle cuando vuelva a mandar un mensaje.
+              {canal} permite responder por até sete dias após a última mensagem. Aguarde outra mensagem do cliente para retomar a conversa.
             </p>
           </div>
         </div>
@@ -626,11 +624,9 @@ export function Composer({
         <div className="mb-3 flex items-start gap-2 rounded-md border border-warning-soft bg-warning-tint p-3 text-sm text-warning-text">
           <Clock3 className="mt-0.5 h-4 w-4 shrink-0" strokeWidth={1.7} />
           <div>
-            <p className="font-medium">La ventana de 24 horas está cerrada.</p>
+            <p className="font-medium">A janela de 24 horas está fechada.</p>
             <p className="opacity-80">
-              WhatsApp solo permite texto libre dentro de las 24 horas
-              siguientes al último mensaje del cliente. Para retomar la
-              conversación, envía una plantilla aprobada.
+              O WhatsApp permite mensagens de texto livre por 24 horas após a última mensagem do cliente. Para retomar a conversa, envie um modelo aprovado.
             </p>
           </div>
         </div>
@@ -661,9 +657,9 @@ export function Composer({
         >
           <Clock3 className="mt-0.5 h-3.5 w-3.5 shrink-0" strokeWidth={1.7} />
           <p>
-            <span className="font-semibold">Solo puede contestar una persona.</span>{" "}
-            Pasaron más de 24 horas desde el último mensaje del cliente: {canal}{" "}
-            te deja responder a ti hasta 7 días, al agente ya no.
+            <span className="font-semibold">Somente uma pessoa pode responder.</span>{" "}
+            Já se passaram mais de 24 horas desde a última mensagem do cliente: {canal}{" "}
+            permite que sua equipe responda por até sete dias. O agente está fora da janela de atendimento automático.
           </p>
         </div>
       )}
@@ -699,8 +695,8 @@ export function Composer({
           />
           <button
             onClick={() => onReplyChange?.(null)}
-            aria-label="Cancelar respuesta"
-            title="Cancelar respuesta"
+            aria-label="Cancelar resposta"
+            title="Cancelar resposta"
             className="shrink-0 rounded p-1 text-text-3 hover:bg-secondary hover:text-foreground"
           >
             <X className="h-4 w-4" strokeWidth={1.7} />
@@ -723,13 +719,13 @@ export function Composer({
           <div className="min-w-0 flex-1">
             <p className="truncate text-sm font-medium">{file.name}</p>
             <p className="text-xs text-text-3">
-              {formatBytes(file.size)} · el texto de abajo va como pie del adjunto
+              {formatBytes(file.size)} · o texto abaixo será a legenda do anexo
             </p>
           </div>
           <button
             onClick={() => pickFile(null)}
             disabled={sending}
-            aria-label="Quitar adjunto"
+            aria-label="Remover anexo"
             className="rounded p-1 text-text-3 hover:bg-secondary hover:text-foreground"
           >
             <X className="h-4 w-4" strokeWidth={1.7} />
@@ -772,6 +768,7 @@ export function Composer({
             onActiva={setActiva}
           />
         )}
+        {conversation.composer.uazapi && <UazapiInteractive key={conversation.id} conversationId={conversation.id} onSent={onSent} />}
         <EmojiPicker disabled={sending} onSelect={insertEmoji} />
         {/* 028: solo lo que el canal puede mandar; en las redes, la caja sola.
             045: ubicación y contacto ya no se ofrecen (el servidor los sigue
@@ -780,8 +777,8 @@ export function Composer({
           <button
             onClick={() => fileRef.current?.click()}
             disabled={sending}
-            aria-label="Adjuntar archivo"
-            title="Adjuntar imagen, video, audio o documento"
+            aria-label="Anexar arquivo"
+            title="Anexar imagem, vídeo, áudio ou documento"
             className="shrink-0 rounded p-1.5 text-text-3 transition-colors hover:bg-secondary hover:text-foreground"
           >
             <Paperclip className="h-[18px] w-[18px]" strokeWidth={1.7} />
@@ -789,7 +786,7 @@ export function Composer({
         )}
         <textarea
           ref={taRef}
-          placeholder={file ? "Pie del adjunto (opcional)…" : "Escribe una respuesta…"}
+          placeholder={file ? "Legenda do anexo (opcional)…" : "Escreva uma resposta…"}
           value={text}
           rows={1}
           onPaste={(e) => {
@@ -800,7 +797,7 @@ export function Composer({
             e.preventDefault();
             const files = images.map((item) => item.getAsFile());
             if (files.some((f) => !f)) {
-              setError("No se pudo leer la imagen del portapapeles. Cópiala de nuevo.");
+              setError("Não foi possível ler a imagem da área de transferência. Copie-a novamente.");
               return;
             }
             attachImage(files as File[], "paste");
@@ -851,8 +848,8 @@ export function Composer({
               setGrabando(true);
             }}
             disabled={sending}
-            aria-label="Grabar nota de voz"
-            title="Grabar nota de voz"
+            aria-label="Gravar mensagem de voz"
+            title="Gravar mensagem de voz"
             className={cn(
               "flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-enviar text-enviar-texto shadow-sm transition-[opacity,transform] hover:scale-105 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
               sending && "opacity-40"
@@ -884,9 +881,9 @@ export function Composer({
           <span />
         )}
         <p className="font-mono text-[10.5px] tracking-[0.04em] text-text-3">
-          {soloPersona
-            ? `Ventana humana · quedan ${formatRemainingLong(human!.remainingMs)}`
-            : `Ventana abierta · quedan ${formatRemaining(conversation.windowRemainingMs)}`}
+          {conversation.composer.uazapi ? "WhatsApp · Uazapi" : soloPersona
+            ? `Atendimento humano · restam ${formatRemainingLong(human!.remainingMs)}`
+            : `Janela aberta · restam ${formatRemaining(conversation.windowRemainingMs)}`}
         </p>
       </div>
     </div>

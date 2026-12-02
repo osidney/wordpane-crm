@@ -68,7 +68,7 @@ export async function POST(req: Request) {
     return apiError(
       502,
       "webhook_error",
-      `El webhook respondió ${res.status}`
+      `O webhook respondeu com o status ${res.status}.`
     );
   }
   return Response.json({ delivered: true });

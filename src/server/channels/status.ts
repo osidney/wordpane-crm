@@ -1,3 +1,4 @@
+import { uazCredentials } from "@/server/uazapi/settings";
 import { eq, max } from "drizzle-orm";
 import { CHANNEL_ORDER, type Channel } from "@/lib/channels";
 import { getDb, schema } from "@/lib/db";
@@ -38,7 +39,7 @@ import {
 export type ChannelStatus = {
   channel: Channel;
   connected: boolean;
-  source: "meta" | "zernio" | null;
+  source: "meta" | "zernio" | "uazapi" | null;
   /** La cuenta, el número o la página, como lo reconoce una persona. */
   account: string | null;
   status: "connected" | "reconnect_required" | null;
@@ -50,7 +51,7 @@ export type ChannelStatus = {
 
 const SIN_ZERNIO: Health = {
   level: "warn",
-  message: "No se pudo consultar a Zernio ahora mismo. Vuelve a intentarlo en un momento.",
+  message: "Não foi possível consultar o Zernio agora mesmo. Tente novamente em um momento.",
 };
 
 /** Cuándo entró el último mensaje de un cliente por cada canal (sin el Laboratorio). */
@@ -109,12 +110,13 @@ function saludDe(conn: ZernioConnection, lectura: Lectura): ChannelStatus["healt
 
 export async function channelsStatus(organizationId: string): Promise<ChannelStatus[]> {
   const encendidos = enabledChannels();
-  const [ultimos, wa, ig, fb, zernio] = await Promise.all([
+  const [ultimos, wa, ig, fb, zernio, uaz] = await Promise.all([
     lastInboundByChannel(organizationId),
     getCredentialsByOrg(organizationId),
     encendidos.has("instagram") ? getInstagramCredentialsByOrg(organizationId) : null,
     encendidos.has("messenger") ? getMessengerCredentialsByOrg(organizationId) : null,
     zernioConnectionsOfOrg(organizationId),
+    uazCredentials(organizationId),
   ]);
 
   // Una lectura por llave, no por canal: lo normal es que los tres compartan una.
@@ -131,10 +133,10 @@ export async function channelsStatus(organizationId: string): Promise<ChannelSta
     if (channel === "whatsapp") {
       filas.push({
         ...base,
-        connected: Boolean(wa),
-        source: wa ? "meta" : null,
-        account: wa?.displayPhoneNumber ?? null,
-        status: wa?.status ?? null,
+        connected: uaz ? uaz.connected : Boolean(wa),
+        source: uaz ? "uazapi" : wa ? "meta" : null,
+        account: uaz?.name ?? wa?.displayPhoneNumber ?? null,
+        status: uaz ? (uaz.connected?"connected":"reconnect_required") : wa?.status ?? null,
         health: null,
       });
       continue;

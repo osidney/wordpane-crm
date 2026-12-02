@@ -450,14 +450,16 @@ export async function processEchoesValue(value: WebhookValue): Promise<void> {
   }
 }
 
-async function ingestManualEcho(
+export async function ingestManualEcho(
   organizationId: string,
-  echo: WebhookMessage
+  echo: WebhookMessage,
+  providerMedia?: MediaInput | null,
+  providerIdentity?: ResolvedIdentity
 ): Promise<void> {
   const db = getDb();
   const identity = normalizeMx(echo.to!);
 
-  const { contact } = await getOrCreateContactByIdentity(organizationId, {
+  const { contact } = await getOrCreateContactByIdentity(organizationId, providerIdentity ?? {
     identity,
     phone: identity,
     waUserId: null,
@@ -493,7 +495,7 @@ async function ingestManualEcho(
   const message = inserted[0];
   if (!message) return; // duplicado
 
-  const mediaInput = sinVista ? null : mediaInputFrom(echo);
+  const mediaInput = providerMedia !== undefined ? providerMedia : sinVista ? null : mediaInputFrom(echo);
   const asset = mediaInput
     ? await attachMediaAsset(organizationId, message.id, mediaInput)
     : null;

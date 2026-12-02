@@ -178,9 +178,9 @@ export async function resolverNumero(
     throw new EmbeddedSignupError(
       phoneNumberId ? "asset_mismatch" : numeros.length > 1 ? "varios_numeros" : "sin_numero",
       phoneNumberId
-        ? "El número elegido no pertenece a la cuenta de WhatsApp que se autorizó."
+        ? "O número escolhido não pertence à conta do WhatsApp que foi autorizado."
         : numeros.length > 1
-          ? "La cuenta de WhatsApp tiene varios números y Meta no dijo cuál se conectó. Repite la conexión eligiendo el número, o conéctalo a mano."
+          ? "A conta do WhatsApp tem vários números e Meta não disse qual se ligou. Repite a conexão escolhendo o número, ou conectalo à mão."
           : "Meta no devolvió ningún número en esa cuenta de WhatsApp. Repite la conexión y agrega el número en la ventana de Meta."
     );
   }
@@ -190,7 +190,7 @@ export async function resolverNumero(
   if (elegido.platform_type === "ON_PREMISE") {
     throw new EmbeddedSignupError(
       "migration_required",
-      "Ese número usa la API local antigua y requiere una migración. No se modificó nada."
+      "Esse número usa a API local antiga e requer uma migração. Não foi alterado nada."
     );
   }
   return elegido;

@@ -1,5 +1,9 @@
 # Vocero CRM
 
+## Edição WordPane
+
+Esta edição usa português do Brasil e inclui WhatsApp via Uazapi, cobranças do Asaas vinculadas ao pipeline e uma caixa para contas adicionais do Zernio. Consulte as [opções de configuração](specs/083-integracoes-wordpane/spec.md). Para usar o Compose deste repositório, importe a imagem WordPane fornecida ou execute `docker compose build app` antes de iniciar os serviços. Os guias originais abaixo documentam a versão pública do Vocero.
+
 [![CI](https://github.com/kevinrivm/vocero-crm/actions/workflows/ci.yml/badge.svg)](https://github.com/kevinrivm/vocero-crm/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 

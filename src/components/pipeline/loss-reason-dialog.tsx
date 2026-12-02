@@ -32,14 +32,13 @@ export function LossReasonDialog({
     >
       <div
         role="dialog"
-        aria-label="Motivo de pérdida"
+        aria-label="Motivo da perda"
         className="w-full max-w-md rounded-lg border bg-popover p-5 shadow-xl"
         onClick={(e) => e.stopPropagation()}
       >
-        <h3 className="mb-1 font-semibold">¿Por qué se perdió?</h3>
+        <h3 className="mb-1 font-semibold">Por que a negociação foi perdida?</h3>
         <p className="mb-4 text-xs text-text-3">
-          {leadName} pasa a Perdido. El motivo es lo único que después explica
-          qué cambiar: sin él, la gráfica de pérdidas no dice nada.
+          A negociação com {leadName} será registrada como perdida. Selecione o motivo para acompanhar as perdas nos resultados.
         </p>
 
         <div className="space-y-2">
@@ -62,7 +61,7 @@ export function LossReasonDialog({
 
         <div className="mt-3 space-y-1.5">
           <label className="text-sm font-medium" htmlFor="loss-note">
-            Nota (opcional)
+            Observação (opcional)
           </label>
           <Textarea
             id="loss-note"
@@ -70,7 +69,7 @@ export function LossReasonDialog({
             onChange={(e) => setNote(e.target.value)}
             rows={2}
             maxLength={500}
-            placeholder="Se fue con una agencia local por la mitad del precio"
+            placeholder="Contratou uma agência local pela metade do preço"
           />
         </div>
 
@@ -82,7 +81,7 @@ export function LossReasonDialog({
             disabled={!reason}
             onClick={() => reason && onConfirm(reason, note.trim())}
           >
-            Marcar como perdido
+            Marcar como perdida
           </Button>
         </div>
       </div>

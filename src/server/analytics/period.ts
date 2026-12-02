@@ -113,7 +113,7 @@ export function resolvePeriod(input: {
 
   const days = daysApart(from, to) + 1;
   if (days > MAX_DAYS) {
-    throw new PeriodError(`El rango máximo es de ${MAX_DAYS} días`);
+    throw new PeriodError(`El rango máximo es de ${MAX_DAYS} dias`);
   }
 
   // El periodo anterior tiene la MISMA duración y termina justo antes: así la
