@@ -43,9 +43,13 @@ const deliveryLabels = {
 export function BillingPanel({
   leadId,
   initial,
+  inConversation = false,
+  onUpdated,
 }: {
   leadId: string;
   initial: BillingView;
+  inConversation?: boolean;
+  onUpdated?: () => void;
 }) {
   const [data, setData] = useState(initial);
   const [amount, setAmount] = useState(
@@ -81,6 +85,7 @@ export function BillingPanel({
           result.error?.message || "Não foi possível concluir a operação."
         );
       setData(result);
+      onUpdated?.();
       setReview(null);
       setDocument("");
       setNotice(
@@ -108,12 +113,12 @@ export function BillingPanel({
     <div className="h-full overflow-auto">
       <main className="mx-auto max-w-2xl space-y-6 p-4 sm:p-6">
         <div>
-          <Link
+          {!inConversation && <Link
             className="text-sm text-brand-text hover:underline"
             href="/pipeline"
           >
             Voltar ao pipeline
-          </Link>
+          </Link>}
           <h1 className="mt-3 text-xl font-bold">Cobranças da oferta</h1>
           {data.localSimulator && (
             <p className="text-sm font-medium text-brand-text">

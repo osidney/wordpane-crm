@@ -29,6 +29,7 @@ import {
   formatRemainingLong,
 } from "./helpers";
 import { QuoteBlock } from "./quote-block";
+import { ConversationBilling } from "@/components/asaas/conversation-billing";
 import { UazapiInteractive } from "./uazapi-interactive";
 import { TemplateSender } from "./template-sender";
 import { validarImagenAdjunta } from "@/lib/imagen-adjunta";
@@ -769,6 +770,7 @@ export function Composer({
           />
         )}
         {conversation.composer.uazapi && <UazapiInteractive key={conversation.id} conversationId={conversation.id} onSent={onSent} />}
+        {conversation.channel === "whatsapp" && <ConversationBilling contactId={conversation.contact.id} conversationId={conversation.id} onSent={onSent} />}
         <EmojiPicker disabled={sending} onSelect={insertEmoji} />
         {/* 028: solo lo que el canal puede mandar; en las redes, la caja sola.
             045: ubicación y contacto ya no se ofrecen (el servidor los sigue
