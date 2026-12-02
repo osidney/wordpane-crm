@@ -68,6 +68,7 @@ export function AppShell({
   esperando?: ({ userId: string } & AvisoEsperandoDto) | null;
   children: React.ReactNode;
 }) {
+  const [noticeStack, setNoticeStack] = useState<HTMLDivElement | null>(null);
   const pathname = usePathname();
   const esBandeja = pathname === "/inbox" || pathname.startsWith("/inbox/");
   const [navOpen, setNavOpen] = useState(false);
@@ -126,11 +127,15 @@ export function AppShell({
         </header>
 
         {aviso}
-        <ActionReminders />
+        <div className="pointer-events-none fixed bottom-4 right-4 z-50 grid max-h-[calc(100dvh-2rem)] w-[min(360px,calc(100vw-2rem))] gap-2 overflow-y-auto rounded-2xl empty:hidden">
+          <ActionReminders />
+          <div ref={setNoticeStack} className="contents empty:hidden" />
+        </div>
         {/* 077 — Clientes que esperan a una persona, desde cualquier pantalla. */}
         {esperando && (
           <AvisoEsperando
             userId={esperando.userId}
+            noticeStack={noticeStack}
             inicial={{ modo: esperando.modo, sonido: esperando.sonido }}
           />
         )}

@@ -1,6 +1,8 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
+import { floatingNoticeClass } from "@/components/floating-notice";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Bell, BellOff, Hourglass, X } from "lucide-react";
@@ -56,9 +58,11 @@ function urlParaAtender(esperas: readonly Espera[]): string {
  */
 export function AvisoEsperando({
   userId,
+  noticeStack,
   inicial,
 }: {
   userId: string;
+  noticeStack: HTMLDivElement | null;
   /** Qué eligió ver esta persona, resuelto en el servidor (sin parpadeo). */
   inicial: AvisoEsperandoDto;
 }) {
@@ -161,12 +165,12 @@ export function AvisoEsperando({
         </div>
       )}
 
-      {mostrarAviso && (
+      {mostrarAviso && noticeStack && createPortal(
         <div
           role="alertdialog"
           aria-labelledby="esperando-aviso-titulo"
           data-esperando-aviso
-          className="fixed bottom-4 right-4 z-50 w-[min(360px,calc(100vw-2rem))] rounded-2xl border bg-popover p-4 text-popover-foreground shadow-pop"
+          className={floatingNoticeClass}
         >
           <div className="flex items-start gap-3">
             <span
@@ -222,7 +226,7 @@ export function AvisoEsperando({
               {botonSonido}
             </span>
           </div>
-        </div>
+        </div>, noticeStack
       )}
     </>
   );

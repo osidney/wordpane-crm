@@ -1,4 +1,5 @@
 "use client";
+import { floatingNoticeClass } from "@/components/floating-notice";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { Bell, X } from "lucide-react";
@@ -36,12 +37,23 @@ export function ActionReminders() {
       body: JSON.stringify({ id: reminder.id, version: reminder.version }) }).catch(() => null);
     if (res?.ok) window.dispatchEvent(new Event("action-reminders-changed"));
   }
-  return <aside role="status" className="flex items-center gap-3 rounded-lg border bg-card px-4 py-2 text-sm">
-    <Bell className="h-4 w-4 shrink-0 text-brand-text" aria-hidden />
-    <Link href={`/pipeline?oferta=${encodeURIComponent(first.id)}`} className="min-w-0 flex-1 hover:underline">
-      <strong>{first.contact}</strong> · {first.action} · Prazo {new Date(first.due).toLocaleString("pt-BR",{day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"})}
-    </Link>
-    {items.length>1 && <span className="text-xs text-text-2">+{items.length-1}</span>}
-    <button type="button" onClick={()=>void dismiss(first)} aria-label="Dispensar lembrete" className="rounded-md p-2 hover:bg-accent"><X className="h-4 w-4" /></button>
+  return <aside aria-label="Lembrete de ação" className={floatingNoticeClass}>
+    <div className="flex items-start gap-3">
+      <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full border bg-brand-tint text-brand-text">
+        <Bell className="h-4 w-4" aria-hidden />
+      </span>
+      <div role="status" className="min-w-0 flex-1 break-words">
+        <p className="text-[14px] font-semibold leading-snug">{first.action}</p>
+        <p className="mt-1 text-[12.5px] text-text-2">{first.contact}</p>
+        <p className="text-[12.5px] text-text-2">Prazo · {new Date(first.due).toLocaleString("pt-BR",{day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"})}</p>
+      </div>
+      <button type="button" onClick={()=>void dismiss(first)} aria-label="Dispensar lembrete" className="shrink-0 rounded-md p-1 text-text-3 hover:bg-accent hover:text-foreground">
+        <X className="h-4 w-4" />
+      </button>
+    </div>
+    <div className="mt-3 flex items-center justify-between gap-2">
+      <Link href={`/pipeline?oferta=${encodeURIComponent(first.id)}`} className="rounded-md bg-brand px-3 py-1.5 text-[13px] font-semibold text-brand-fg hover:bg-brand-hover">Abrir oferta</Link>
+      {items.length>1 && <span className="text-xs text-text-3">+{items.length-1} na fila</span>}
+    </div>
   </aside>;
 }
