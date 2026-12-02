@@ -328,6 +328,8 @@ async function ensureCustomer(c: Charge, access: Access) {
   if (c.customerId) return c.customerId;
   if (!c.payer) throw new BillingError("Dados de cobrança indisponíveis.");
   const payer = payerSchema.parse(JSON.parse(decryptSecret(c.payer)));
+  const phone =
+    "phone" in payer ? payer.phone.replace(/^55(?=\d{10,11}$)/, "") : undefined;
   const key = createHmac("sha256", getEnv().ENCRYPTION_KEY)
     .update(
       JSON.stringify([c.organizationId, access.environment, payer.cpfCnpj])
@@ -369,7 +371,7 @@ async function ensureCustomer(c: Charge, access: Access) {
           ...("postalCode" in payer
             ? {
                 email: payer.email,
-                phone: payer.phone,
+                ...(phone?.length === 11 ? { mobilePhone: phone } : { phone }),
                 address: payer.address,
                 addressNumber: payer.addressNumber,
                 complement: payer.complement,
@@ -704,6 +706,7 @@ export function chargeFromProfile(
       if (
         lead.conversationId !== conversationId ||
         terms.amountCents !== lead.amountCents ||
+        lead.currency !== "BRL" ||
         !approved ||
         JSON.stringify(offerTerms.parse(approved)) !==
           JSON.stringify(offerTerms.parse(terms))

@@ -1,3 +1,4 @@
+import { getBranding } from "@/server/branding";
 import { createHash } from "node:crypto";
 import { z } from "zod";
 import { eq, isNull } from "drizzle-orm";
@@ -79,10 +80,13 @@ export async function POST(req: Request) {
       .innerJoin(a, scoped(a.organizationId, org, eq(a.leadId, l.id)))
       .where(scoped(l.organizationId, org, eq(l.contactId, contact.id)));
     const environment = (await connection(org))?.environment;
+    const fallbackCurrency = offers.some((o) => o.currency === null)
+      ? (await getBranding(org)).currency
+      : null;
     const eligible = offers.filter(
       (o) =>
         o.terms.amountCents === o.amount &&
-        o.currency === "BRL" &&
+        (o.currency ?? fallbackCurrency) === "BRL" &&
         o.terms.environment === environment &&
         o.terms.dueDate >= todayInBrazil()
     );
