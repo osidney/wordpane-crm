@@ -8,6 +8,9 @@ import {
   type UazInteractive,
 } from "@/lib/uazapi-interactive";
 
+type Template = { id: string; name: string; content: UazInteractive };
+const templatesUrl = "/api/uazapi/templates";
+
 type ButtonData = Extract<
   UazInteractive,
   { type: "buttons" }
@@ -116,6 +119,65 @@ export function UazapiInteractive({
     [busy, setBusy] = useState(false);
   const updateCard = (i: number, patch: Partial<Card>) =>
     setCards(cards.map((c, k) => (i === k ? { ...c, ...patch } : c)));
+  const [templates, setTemplates] = useState<Template[]>([]);
+  const [selected, select] = useState("");
+  const [name, setName] = useState("");
+  const [notice, setNotice] = useState("");
+  const [loading, setLoading] = useState(false);
+  const draft = type === "buttons" ? {type, text, buttons} : {type, text, cards};
+
+  async function open() {
+    dialog.current?.showModal();
+    setLoading(true);
+    setNotice("");
+    setError("");
+    try {
+      const res = await fetch(templatesUrl, {cache: "no-store"});
+      if (!res.ok) throw Error();
+      setTemplates((await res.json()).templates);
+    } catch {
+      setError("Não foi possível carregar os modelos.");
+    } finally { setLoading(false); }
+  }
+  function loadTemplate(id: string) {
+    select(id);
+    setError("");
+    setNotice("");
+    const template = templates.find(t => t.id === id);
+    if (!template) return;
+    const content = template.content;
+    setType(content.type);
+    setText(content.text);
+    setName("");
+    if (content.type === "buttons") setButtons(content.buttons);
+    else setCards(content.cards);
+  }
+  async function storeTemplate(remove = false) {
+    if (lock.current) return;
+    const content = interactiveSchema.safeParse(draft);
+    if (!remove && (!name.trim() || !content.success)) {
+      setError("Informe um nome e complete a mensagem, os botões e os cartões do modelo.");
+      return;
+    }
+    if (remove && !window.confirm("Excluir este modelo da biblioteca da equipe?")) return;
+    lock.current = true; setBusy(true); setError(""); setNotice("");
+    try {
+      const res = await fetch(templatesUrl, {
+        method: remove ? "DELETE" : "POST", headers: {"Content-Type":"application/json"},
+        body: JSON.stringify(remove ? {id: selected} : {name: name.trim(), content: content.data}),
+      });
+      if (!res.ok) throw Error((await res.json()).error?.message || "Falha ao atualizar a biblioteca.");
+      if (remove) {
+        setTemplates(prev => prev.filter(t => t.id !== selected)); select("");
+      } else {
+        const saved: Template = (await res.json()).template;
+        setTemplates(prev => [...prev, saved].sort((a,b) => a.name.localeCompare(b.name, "pt-BR")));
+        select(saved.id); setName("");
+      }
+      setNotice(remove ? "Modelo excluído." : "Modelo salvo para a equipe.");
+    } catch (e) { setError(e instanceof Error ? e.message : "Falha ao atualizar a biblioteca."); }
+    finally { lock.current = false; setBusy(false); }
+  }
   async function send() {
     if (lock.current) return;
     const data = interactiveSchema.safeParse(
@@ -142,7 +204,7 @@ export function UazapiInteractive({
         throw new Error(d.error?.message ?? "Falha no envio.");
       }
       dialog.current?.close();
-      setText("");
+      setText(""); select(""); setName(""); setNotice("");
       setButtons([blankButton()]);
       setCards([blankCard(), blankCard()]);
       onSent();
@@ -160,7 +222,7 @@ export function UazapiInteractive({
         title="Enviar botões ou carrossel"
         aria-label="Enviar botões ou carrossel"
         className="rounded-md p-2 text-muted-foreground hover:bg-accent"
-        onClick={() => dialog.current?.showModal()}
+        onClick={() => void open()}
       >
         <GalleryHorizontalEnd size={18} />
       </button>
@@ -187,6 +249,14 @@ export function UazapiInteractive({
               <X size={18} />
             </button>
           </div>
+          <label className="grid gap-1 text-sm">
+            Modelos da equipe
+            <select className={selectClass} disabled={loading || busy} value={selected} onChange={e => loadTemplate(e.target.value)}>
+              <option value="">{loading ? "Carregando…" : "Selecionar modelo salvo"}</option>
+              {templates.map(t => <option key={t.id} value={t.id}>{t.name} · {t.content.type === "buttons" ? "Botões" : "Carrossel"}</option>)}
+            </select>
+          </label>
+          {selected && <Button type="button" variant="ghost" disabled={busy || loading} onClick={() => void storeTemplate(true)}>Excluir modelo selecionado</Button>}
           <label className="grid gap-1 text-sm">
             Formato
             <select
@@ -261,6 +331,15 @@ export function UazapiInteractive({
               )}
             </>
           )}
+          <div className="space-y-2 border-t pt-3">
+            <label className="grid gap-1 text-sm">Nome do novo modelo
+              <Input value={name} maxLength={80} onKeyDown={e => {
+                if (e.key === "Enter") { e.preventDefault(); if (name.trim()) void storeTemplate(); }
+              }} onChange={e => setName(e.target.value)} />
+            </label>
+            <Button type="button" variant="outline" disabled={busy || loading || !name.trim()} onClick={() => void storeTemplate()}>Salvar como modelo</Button>
+          </div>
+          {notice && <p role="status" className="text-sm">{notice}</p>}
           {error && (
             <p role="alert" className="text-sm text-destructive">
               {error}
@@ -268,7 +347,7 @@ export function UazapiInteractive({
           )}
           <div>
             <Button disabled={busy} type="submit">
-              {busy ? "Enviando…" : "Enviar mensagem"}
+              Enviar mensagem
             </Button>
           </div>
         </form>

@@ -1,5 +1,9 @@
 # Histórico do WordPane CRM
 
+## 2.12.1-br.3
+
+- Modelos de botões e carrosséis compartilhados pela equipe no editor de mensagens da Uazapi.
+
 ## 2.12.1-br.2
 
 A identidade WordPane aparece na instalação, no primeiro acesso, na interface e nos ícones. As cobranças Asaas enviadas pela Uazapi levam um botão para abrir a fatura. O projeto inclui um ambiente de teste local e publicação de imagens versionadas a partir do GitHub.

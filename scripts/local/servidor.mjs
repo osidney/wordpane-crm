@@ -44,7 +44,7 @@ async function provider(req, res) {
     if (req.method === "POST" && ["/send/menu", "/send/text", "/send/carousel", "/send/media"].includes(path)) {
       const message = await body(req);
       const id = randomUUID();
-      state.messages.unshift({id, text:message.text || "", choices:message.choices || [], time:new Date().toISOString()});
+      state.messages.unshift({id, text:message.text || "", choices:message.choices || [], cards:(message.carousel || []).map(c=>({text:c.text,buttons:c.buttons.map(b=>b.text)})), time:new Date().toISOString()});
       save();
       return json(res, 200, {messageid:id,status:"sent"});
     }
@@ -91,11 +91,12 @@ async function viewer(req,res) {
     const messages=state.messages.map(m => {
       const buttons=m.choices.map(c=>{
         if (typeof c !== "string") return "";
-        const [label,target] = c.split("|url:");
-        const payment=state.payments.find(p => p.invoiceUrl === target);
-        return payment ? '<a class="button" href="/i/'+payment.id+'">'+escape(label)+'</a>' : "";
+        const [label,target] = c.split("|");
+        const payment=state.payments.find(p => "url:"+p.invoiceUrl === target);
+        return payment ? '<a class="button" href="/i/'+payment.id+'">'+escape(label)+'</a>' : '<span class="button">'+escape(label)+'</span>';
       }).join(" ");
-      return "<article><p>"+escape(m.text)+"</p>"+buttons+"</article>";
+      const cards=(m.cards || []).map(c=>"<article><p>"+escape(c.text)+"</p>"+c.buttons.map(b=>'<span class="button">'+escape(b)+'</span>').join(" ")+"</article>").join("");
+      return "<article><p>"+escape(m.text)+"</p>"+buttons+cards+"</article>";
     }).join("");
     return page(res,"WhatsApp do cliente",'<p>Mensagens capturadas neste computador. Atualize a página depois de enviar uma cobrança no CRM.</p>'+
       (messages || "<article>Nenhuma mensagem recebida.</article>"));

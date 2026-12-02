@@ -1741,3 +1741,10 @@ export const uazapiReceipt = pgTable("uazapi_receipt", {
   rank: integer("rank").notNull(),
   createdAt: timestamp("created_at").notNull().defaultNow(),
 }, table => [primaryKey({columns:[table.organizationId,table.messageId]})]);
+
+export const uazapiTemplate = pgTable("uazapi_template", {
+  id: text("id").primaryKey(),
+  organizationId: text("organization_id").notNull().references(() => organization.id, { onDelete: "cascade" }),
+  name: text("name").notNull(),
+  content: jsonb("content").$type<import("@/lib/uazapi-interactive").UazInteractive>().notNull(),
+}, t => [uniqueIndex("uazapi_template_org_name").on(t.organizationId, t.name)]);
