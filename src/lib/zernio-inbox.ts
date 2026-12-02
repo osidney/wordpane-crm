@@ -8,6 +8,7 @@ export type ZernioThread = {
   proof: string;
   name: string;
   preview: string;
+  picture?: string | null;
 };
 export type ZernioMessage = {
   id: string;

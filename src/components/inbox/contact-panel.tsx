@@ -29,7 +29,7 @@ import type {
 } from "@/lib/types";
 import { cn, formatPhone } from "@/lib/utils";
 import { AnuncioOrigen } from "@/components/anuncio-origen";
-import { ContactAvatar } from "@/components/avatar";
+import { CustomerAvatar } from "./customer-avatar";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
@@ -221,9 +221,9 @@ export function ContactPanel({
         {/* Contacto */}
         <section className="border-b p-4">
           <div className="flex items-center gap-3">
-            <ContactAvatar
+            <CustomerAvatar
               name={conversation.contact.name}
-              seed={conversation.contact.id}
+              channel={conversation.channel} seed={conversation.contact.id}
               size="md"
             />
             <div className="min-w-0">

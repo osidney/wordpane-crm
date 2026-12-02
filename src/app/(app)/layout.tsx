@@ -1,3 +1,4 @@
+import { profilePhoto } from "@/server/profile-photo";
 import { redirect } from "next/navigation";
 import { cookies, headers } from "next/headers";
 import { getSessionOrNull } from "@/lib/auth/session";
@@ -35,6 +36,7 @@ export default async function AppLayout({
   return (
     <AppShell
       branding={branding}
+      userPhoto={authSession ? profilePhoto(authSession.user.email, authSession.user.image) : undefined}
       userName={authSession?.user.name ?? "Usuário"}
       role={session.role}
       apariencia={apariencia}

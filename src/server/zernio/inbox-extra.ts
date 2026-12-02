@@ -83,6 +83,7 @@ const conversations = z.object({
     recordRef.extend({
       id: z.string(),
       participantName: z.string().nullish(),
+      participantPicture: z.string().nullish(),
       participantId: z.string().optional(),
       lastMessage: z.string().nullish(),
     }),
@@ -153,6 +154,7 @@ export async function listThreads(
       id: t.id,
       proof: signThread(org, accountId, t.id),
       name: t.participantName || t.participantId || "Contato",
+      picture: t.participantPicture?.startsWith("https://") ? t.participantPicture : null,
       preview: t.lastMessage ?? "",
     }));
   return { items, next: nextPage(page.pagination) };

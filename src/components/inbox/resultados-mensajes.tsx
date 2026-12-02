@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import type { Channel } from "@/lib/channels";
 import { ChannelBadge } from "@/components/channel-badge";
-import { ContactAvatar } from "@/components/avatar";
+import { CustomerAvatar } from "./customer-avatar";
 import {
   BUSQUEDA_MAX_RESULTADOS,
   BUSQUEDA_MIN_CARACTERES,
@@ -97,7 +97,7 @@ export function ResultadosMensajes({
                 onClick={() => onOpen(r)}
                 className="flex w-full items-start gap-[11px] px-4 py-2.5 text-left transition-colors hover:bg-row-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
               >
-                <ContactAvatar name={r.contactName} seed={r.contactId} size="md" />
+                <CustomerAvatar name={r.contactName} seed={r.contactId} size="md" />
                 <span className="min-w-0 flex-1">
                   <span className="flex items-center justify-between gap-2">
                     <span className="flex min-w-0 items-center gap-1.5">

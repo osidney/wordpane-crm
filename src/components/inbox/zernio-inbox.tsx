@@ -1,4 +1,6 @@
 "use client";
+
+import { ContactAvatar } from "@/components/avatar";
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
@@ -140,7 +142,7 @@ function Thread({
   return (
     <section className="flex min-w-0 flex-col gap-4 p-4" aria-label="Mensagens">
       <header className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="font-bold">{thread.name}</h2>
+        <h2 className="flex items-center gap-2 font-bold"><ContactAvatar name={thread.name} seed={thread.id} src={thread.picture} />{thread.name}</h2>
         <Button size="sm" variant="ghost" onClick={() => refresh((n) => n + 1)}>
           Atualizar
         </Button>
@@ -242,7 +244,7 @@ function AccountsInbox({ account }: { account: InboxAccount }) {
             }
             onClick={() => setSelected(t)}
           >
-            <strong className="block text-sm">{t.name}</strong>
+            <strong className="flex items-center gap-2 text-sm"><ContactAvatar name={t.name} seed={t.id} src={t.picture} size="sm" />{t.name}</strong>
             <span className="line-clamp-2 text-xs text-muted-foreground">
               {t.preview}
             </span>

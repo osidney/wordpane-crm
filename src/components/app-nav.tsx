@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { AlertTriangle, Bell, BellOff, UserRound, LogOut, X } from "lucide-react";
+import { PhotoOverlay } from "@/components/avatar";
 import { BrandTile } from "@/components/brand-mark";
 import { BotonInstalar } from "@/components/pwa";
 import { BotonActivarAvisos } from "@/components/activar-avisos";
@@ -72,6 +73,7 @@ export function navItemClass(active: boolean) {
 export function AppNav({
   branding,
   userName,
+  userPhoto,
   role,
   apariencia,
   commit,
@@ -82,6 +84,7 @@ export function AppNav({
 }: {
   branding: Branding;
   userName: string;
+  userPhoto?: string;
   role: string;
   apariencia: Apariencia;
   /**
@@ -282,7 +285,7 @@ export function AppNav({
       groups={groups}
       pathname={pathname}
       unread={unread}
-      userName={userName}
+      userName={userName} userPhoto={userPhoto}
       role={role}
       apariencia={apariencia}
       campana={campana}
@@ -352,8 +355,8 @@ export function AppNav({
       {renderItem({ label: "Meu perfil", icon: UserRound, href: "/perfil" })}
 
       <div className="mt-1 flex items-center gap-2.5 rounded-sm px-2.5 py-2 hover:bg-accent">
-        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-brand-soft text-xs font-bold text-brand-text">
-          {initials(userName)}
+        <span className="relative flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-brand-soft text-xs font-bold text-brand-text">
+          {initials(userName)}<PhotoOverlay src={userPhoto} />
         </span>
         <span className="min-w-0 flex-1">
           <span className="block truncate text-[13px] font-semibold">{userName}</span>
@@ -410,6 +413,7 @@ function Riel({
   pathname,
   unread,
   userName,
+  userPhoto,
   role,
   apariencia,
   campana,
@@ -422,6 +426,7 @@ function Riel({
   pathname: string;
   unread: number;
   userName: string;
+  userPhoto?: string;
   role: string;
   apariencia: Apariencia;
   campana: React.ReactNode;
@@ -501,9 +506,9 @@ function Riel({
             aria-expanded={cuenta}
             aria-haspopup="dialog"
             title={userName}
-            className="flex h-11 w-11 items-center justify-center rounded-full bg-riel-activo text-[13px] font-bold text-riel-activo-texto focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="relative flex h-11 w-11 items-center justify-center rounded-full bg-riel-activo text-[13px] font-bold text-riel-activo-texto focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
-            {initials(userName)}
+            {initials(userName)}<PhotoOverlay src={userPhoto} />
           </button>
           {cuenta && (
             <div

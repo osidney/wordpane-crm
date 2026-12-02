@@ -30,6 +30,7 @@ async function provider(req, res) {
   const path = url.pathname;
   if (req.headers.host === "wordpane-demo.uazapi.com") {
     if (req.headers.token !== process.env.UAZ_SIM_TOKEN) return json(res, 401, {});
+    if (path === "/chat/avatar" && req.method === "POST") return json(res, 200, { url: "" });
     if (path === "/instance/status" || path === "/instance/connect") {
       return json(res, 200, {instance:{id:"wordpane-local",name:"WhatsApp de demonstração",status:"connected"}});
     }

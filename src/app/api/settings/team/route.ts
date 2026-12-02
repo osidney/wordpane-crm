@@ -1,3 +1,4 @@
+import { profilePhoto } from "@/server/profile-photo";
 import { eq } from "drizzle-orm";
 import { z } from "zod";
 import { apiError, parseBody, withAuth } from "@/lib/api";
@@ -17,6 +18,7 @@ export const GET = withAuth(async (session) => {
       createdAt: schema.member.createdAt,
       name: schema.user.name,
       email: schema.user.email,
+      image: schema.user.image,
     })
     .from(schema.member)
     .innerJoin(schema.user, eq(schema.member.userId, schema.user.id))
@@ -27,6 +29,7 @@ export const GET = withAuth(async (session) => {
       role: m.role,
       name: m.name,
       email: m.email,
+      photo: profilePhoto(m.email, m.image),
       createdAt: m.createdAt.toISOString(),
     })),
   });

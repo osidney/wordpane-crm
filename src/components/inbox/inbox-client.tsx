@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { ChevronLeft, PanelRight } from "lucide-react";
 import { cn, formatPhone } from "@/lib/utils";
-import { ContactAvatar } from "@/components/avatar";
+import { CustomerAvatar } from "./customer-avatar";
 import type { NotaDto } from "@/lib/notas";
 import type { EventoHiloDto } from "@/lib/eventos-hilo";
 import type {
@@ -544,9 +544,9 @@ export function InboxClient({
                 <ChevronLeft className="h-5 w-5" strokeWidth={1.8} />
               </button>
               <div className="flex min-w-0 flex-1 items-center gap-3 p-1">
-                <ContactAvatar
+                <CustomerAvatar
                   name={selected.contact.name}
-                  seed={selected.contact.id}
+                  channel={selected.channel} seed={selected.contact.id}
                   size="md"
                 />
                 <div className="min-w-0">

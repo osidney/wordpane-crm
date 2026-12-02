@@ -29,6 +29,7 @@ import type { AvisoEsperandoDto } from "@/lib/esperando";
 export function AppShell({
   branding,
   userName,
+  userPhoto,
   role,
   apariencia,
   commit,
@@ -40,6 +41,7 @@ export function AppShell({
 }: {
   branding: Branding;
   userName: string;
+  userPhoto?: string;
   role: string;
   apariencia: Apariencia;
   /** Commit resuelto en el servidor, con su procedencia (ver `resolveCommit`). */
@@ -99,7 +101,7 @@ export function AppShell({
       <AppNav
         branding={branding}
         commit={commit}
-        userName={userName}
+        userName={userName} userPhoto={userPhoto}
         role={role}
         apariencia={apariencia}
         agenda={agenda}
