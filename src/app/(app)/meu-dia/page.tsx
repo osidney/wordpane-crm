@@ -1,5 +1,6 @@
-import { CalendarClock, ChevronRight, CircleDollarSign, ListChecks, MessagesSquare, type LucideIcon } from "lucide-react";
-import Link from "next/link";
+import { CalendarClock, CircleDollarSign, ListChecks, MessagesSquare } from "lucide-react";
+import { Section } from "@/components/my-day/section";
+import { DayNotifications } from "@/components/my-day/notifications";
 import { redirect } from "next/navigation";
 import { asc, eq, inArray, lt } from "drizzle-orm";
 import { getSessionOrNull } from "@/lib/auth/session";
@@ -14,40 +15,6 @@ import { getSettings } from "@/server/agenda/settings";
 import { addDaysISO,dayIsoInTz,zonedWallClockToUtc } from "@/lib/time/slots";
 import { asaasEnabled } from "@/server/asaas/access";
 export const dynamic="force-dynamic";
-type Item = {
-  id: string;
-  title: string;
-  detail: string;
-  href: string;
-  time?: string;
-  overdue?: string;
-};
-
-function Section({ title, icon: Icon, rows }: { title: string; icon: LucideIcon; rows: Item[] }) {
-  const active = rows.length > 0;
-  return (
-    <section aria-label={title} className="min-w-0 overflow-hidden rounded-xl border bg-card">
-      <h2 className="flex items-center gap-3 px-4 py-3 text-sm font-semibold">
-        <Icon size={18} aria-hidden className={active ? "text-brand-text" : "text-text-3"} />
-        {title}
-        <span className={`ml-auto rounded-full px-2 py-0.5 text-xs tabular-nums ${active ? "bg-brand-tint text-brand-text" : "text-text-3"}`}>{rows.length}</span>
-      </h2>
-      {active && <ul className="divide-y border-t">
-        {rows.map(row => <li key={row.id}>
-          <Link href={row.href} className="flex items-center gap-3 px-4 py-3 hover:bg-accent focus-visible:bg-accent">
-            {row.time && <span className="self-start rounded-md bg-brand-tint px-2 py-1 text-base font-semibold tabular-nums text-brand-text">{row.time}</span>}
-            <div className="min-w-0 flex-1 break-words">
-              <p className="font-semibold leading-snug">{row.title}</p>
-              <p className="mt-1 text-sm text-text-2">{row.detail}</p>
-              {row.overdue && <p className="mt-1 text-xs font-semibold text-danger-text">{row.overdue}</p>}
-            </div>
-            <ChevronRight size={16} aria-hidden className="shrink-0 text-text-3" />
-          </Link>
-        </li>)}
-      </ul>}
-    </section>
-  );
-}
 export default async function MyDay(){
  const s=await getSessionOrNull();if(!s)redirect("/login");
  const org=s.organizationId,db=getDb(),now=new Date(),{lead,contact,asaasCharge:c}=schema;
@@ -69,11 +36,14 @@ export default async function MyDay(){
        <p className="mt-1 text-sm text-text-2">{new Intl.DateTimeFormat("pt-BR",{dateStyle:"full",timeZone:timezone}).format(now)}</p>
      </header>
      <div className="grid items-start gap-3 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] lg:gap-5">
+       <div className="grid min-w-0 gap-3">
        <Section title="Minhas próximas ações" icon={ListChecks} rows={actions.map(a => ({
          id: a.id, title: a.title ?? "Próxima ação", detail: a.name, time: time.format(a.due!),
          overdue: a.due! < now ? "Atrasada · " + date.format(a.due!) : undefined,
          href: "/pipeline?oferta=" + encodeURIComponent(a.id),
        }))} />
+       <DayNotifications timezone={timezone} />
+       </div>
        <div className="grid min-w-0 gap-3">
          <Section title="Conversas aguardando atendimento" icon={MessagesSquare}
            rows={chats.filter(x=>!x.archived && (!x.assigneeId||x.assigneeId===team.current)&&estaEsperando(x)).map(x=>({id:x.id,title:x.contact.name,detail:x.assigneeId?"Seu atendimento":"Sem responsável",href:"/inbox?conversation="+encodeURIComponent(x.id)}))} />

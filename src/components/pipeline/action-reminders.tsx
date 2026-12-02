@@ -1,12 +1,16 @@
 "use client";
 import { floatingNoticeClass } from "@/components/floating-notice";
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
 import { Bell, X } from "lucide-react";
 
 type Reminder = { id: string; version: number; contact: string; action: string; due: string };
 const endpoint = "/api/pipeline/action-reminders";
-export function ActionReminders() {
+const RemindersContext = createContext<Reminder[]>([]);
+export function useActionReminders() {
+  return useContext(RemindersContext);
+}
+export function RemindersProvider({children}: {children: ReactNode}) {
   const [items, setItems] = useState<Reminder[]>([]);
   useEffect(() => {
     let controller: AbortController;
@@ -30,6 +34,10 @@ export function ActionReminders() {
       window.removeEventListener("action-reminders-changed", refresh);
     };
   }, []);
+  return <RemindersContext.Provider value={items}>{children}</RemindersContext.Provider>;
+}
+export function ActionReminders() {
+  const items = useActionReminders();
   const first = items[0];
   if (!first) return null;
   async function dismiss(reminder: Reminder) {

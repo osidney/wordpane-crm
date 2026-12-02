@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { usePathname } from "next/navigation";
 import Link from "next/link";
-import { ActionReminders } from "@/components/pipeline/action-reminders";
+import { ActionReminders, RemindersProvider } from "@/components/pipeline/action-reminders";
 import { Menu } from "lucide-react";
 import type { Branding } from "@/lib/branding";
 import type { Apariencia } from "@/lib/temas";
@@ -91,6 +91,7 @@ export function AppShell({
   return (
     // 061 · D1 — El marco: en escritorio la app son tarjetas separadas sobre
     // un fondo suave; en el teléfono la pantalla entera es la tarjeta.
+    <RemindersProvider>
     <div className="app-marco app-escala flex overflow-hidden lg:gap-[var(--hueco)] lg:p-[var(--hueco)]">
       {navOpen && (
         <button
@@ -156,5 +157,6 @@ export function AppShell({
         </main>
       </div>
     </div>
+    </RemindersProvider>
   );
 }
