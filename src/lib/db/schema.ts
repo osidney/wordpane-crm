@@ -500,6 +500,7 @@ export const message = pgTable(
     editedAt: timestamp("edited_at"),
     /** 074 — El texto (o pie) con el que llegó, antes de la primera edición. */
     originalText: text("original_text"),
+    interactivePreview: jsonb("interactive_preview").$type<import("@/lib/uazapi-interactive").InteractivePreview>(),
     waTimestamp: timestamp("wa_timestamp"),
     createdAt: timestamp("created_at").notNull().defaultNow(),
   },

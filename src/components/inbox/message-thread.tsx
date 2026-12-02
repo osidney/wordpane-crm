@@ -37,6 +37,7 @@ import { cn } from "@/lib/utils";
 import { AudioPlayer } from "./audio-player";
 import { esNoSoportado, formatBytes, mediaLabel, NO_SOPORTADO } from "./helpers";
 import { ForwardDialog } from "./forward-dialog";
+import { InteractiveHistory } from "./interactive-history";
 import { LinkedText } from "./linked-text";
 import { QuoteBlock } from "./quote-block";
 import { emojiAlElegir, reaccionDelEquipo } from "@/lib/reacciones";
@@ -635,7 +636,7 @@ export function MessageThread({
                     className="mb-1.5"
                   />
                 )}
-                {m.media ? (
+                {m.interactivePreview ? <InteractiveHistory preview={m.interactivePreview} /> : m.media ? (
                   <span className="block">
                     <MediaBlock media={m.media} />
                     {m.media.caption && (

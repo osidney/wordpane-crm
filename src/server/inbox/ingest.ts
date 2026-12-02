@@ -729,6 +729,7 @@ export function serializeMessage(
         }
       : null,
     /** 039: se le puede responder citando (tiene id en la plataforma). */
+    interactivePreview: m.interactivePreview ?? null,
     quotable: Boolean(m.waMessageId),
     replyTo: m.replyToWaMessageId ? aCitaDto(cita) : null,
     /** 072: tiene id en la plataforma con el que se puede reaccionar. */

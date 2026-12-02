@@ -141,6 +141,7 @@ describe("074 · la URL de origen no sale a la bandeja", () => {
         replyToWaMessageId: null,
         editedAt: null,
         originalText: null,
+        interactivePreview: null,
         waTimestamp: new Date("2026-11-24T10:00:00Z"),
         createdAt: new Date("2026-11-24T10:00:00Z"),
       },

@@ -16,7 +16,7 @@ import {
 } from "lucide-react";
 import type { ContactDto } from "@/lib/types";
 import { formatPhone } from "@/lib/utils";
-import { ContactAvatar } from "@/components/avatar";
+import { CustomerAvatar } from "@/components/inbox/customer-avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -172,7 +172,7 @@ export function ContactsClient() {
                 key={c.id}
                 className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-lg border bg-card px-3 py-3 sm:flex-nowrap sm:gap-x-4 sm:px-4"
               >
-                <ContactAvatar name={c.name} seed={c.id} />
+                <CustomerAvatar name={c.name} seed={c.id} />
                 {/* El 60% mínimo es lo que empuja los botones a su propio
                     renglón en el teléfono en vez de exprimir el nombre. */}
                 <div className="min-w-[60%] flex-1 sm:min-w-0">

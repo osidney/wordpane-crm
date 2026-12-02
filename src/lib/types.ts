@@ -88,6 +88,7 @@ export type MessageMediaDto = {
 };
 
 export type MessageDto = {
+  interactivePreview?: import("./uazapi-interactive").InteractivePreview | null;
   id: string;
   conversationId: string;
   direction: "in" | "out";

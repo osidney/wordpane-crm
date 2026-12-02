@@ -1,5 +1,5 @@
 import { unstable_cache } from "next/cache";
-import { desc, eq } from "drizzle-orm";
+import { desc, eq, isNull, or } from "drizzle-orm";
 import { z } from "zod";
 import { getDb, schema } from "@/lib/db";
 import { scoped } from "@/lib/db/tenant";
@@ -48,8 +48,8 @@ async function instagramPhoto(org: string, id: string) {
 export const contactPhoto = unstable_cache(async (org: string, id: string) => {
   const c = schema.contact, t = schema.conversation;
   const [row] = await getDb().select({ identity: c.waIdentity, phone: c.phone, channel: c.channel })
-    .from(c).innerJoin(t, scoped(t.organizationId, org, eq(t.contactId, c.id), eq(t.isTest, false)))
-    .where(scoped(c.organizationId, org, eq(c.id, id))).orderBy(desc(t.lastMessageAt)).limit(1);
+    .from(c).leftJoin(t, scoped(t.organizationId, org, eq(t.contactId, c.id)))
+    .where(scoped(c.organizationId, org, eq(c.id, id), or(isNull(t.id), eq(t.isTest, false)))).orderBy(desc(t.lastMessageAt)).limit(1);
   if (!row) return null;
   let picture: string | null | undefined;
   if (row.channel === "instagram" && row.identity.startsWith("ig:")) {

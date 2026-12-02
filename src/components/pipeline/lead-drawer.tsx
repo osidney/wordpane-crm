@@ -15,7 +15,9 @@ import type {
 import { formatMoneyCents, parseMoneyToCents } from "@/lib/money";
 import { cn, formatPhone } from "@/lib/utils";
 import { AnuncioOrigen } from "@/components/anuncio-origen";
-import { ContactAvatar } from "@/components/avatar";
+import { CustomerAvatar } from "@/components/inbox/customer-avatar";
+import { ChannelBadge } from "@/components/channel-badge";
+import { CHANNEL_LABEL } from "@/lib/channels";
 import { FichaPanel } from "@/components/ficha-panel";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -138,13 +140,14 @@ export function LeadDrawer({
           {/* Quién */}
           <section className="border-b p-4">
             <div className="flex items-center gap-3">
-              <ContactAvatar
+              <CustomerAvatar
                 name={lead.contact.name}
-                seed={lead.contact.id}
+                seed={lead.contact.id} channel={lead.contact.channel}
                 size="md"
               />
               <div className="min-w-0 flex-1">
                 <p className="truncate text-sm font-[650]">{lead.contact.name}</p>
+            {lead.conversationId && <span className="flex items-center gap-1.5 text-xs text-text-2"><ChannelBadge channel={lead.contact.channel} />{CHANNEL_LABEL[lead.contact.channel]}</span>}
                 <p className="text-xs text-text-3">
                   {formatPhone(lead.contact.phone)}
                 </p>

@@ -17,7 +17,9 @@ import { MessageSquareText, Settings2, Trophy, XCircle } from "lucide-react";
 import type { LossReason, PriorityValue, StageDto } from "@/lib/types";
 import { formatMoneyCents, sumable } from "@/lib/money";
 import { cn } from "@/lib/utils";
-import { ContactAvatar } from "@/components/avatar";
+import { CustomerAvatar } from "@/components/inbox/customer-avatar";
+import { ChannelBadge } from "@/components/channel-badge";
+import { CHANNEL_LABEL } from "@/lib/channels";
 import { Button } from "@/components/ui/button";
 import { formatTime } from "@/components/inbox/helpers";
 import { StageManager } from "./stage-manager";
@@ -31,7 +33,7 @@ export type BoardLead = {
   stageId: string;
   position: number;
   lastActivityAt: string | null;
-  contact: { id: string; name: string; phone: string | null };
+  contact: { channel: import("@/lib/channels").Channel; id: string; name: string; phone: string | null };
   conversationId: string | null;
   amountCents: number | null;
   currency: string | null;
@@ -430,12 +432,13 @@ function LeadCard({
       )}
     >
       <div className="flex items-center gap-2.5">
-        <ContactAvatar name={lead.contact.name} seed={lead.contact.id} size="sm" />
+        <CustomerAvatar name={lead.contact.name} seed={lead.contact.id} channel={lead.contact.channel} size="sm" />
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-1.5">
             <p className="truncate text-sm font-semibold">{lead.contact.name}</p>
             {lead.priority && <PriorityBadge value={lead.priority} />}
           </div>
+            {lead.conversationId && <span className="flex items-center gap-1.5 text-xs text-text-2"><ChannelBadge channel={lead.contact.channel} />{CHANNEL_LABEL[lead.contact.channel]}</span>}
           <p className="text-[11px] text-muted-foreground">
             {lead.lastActivityAt
               ? `Última atividade: ${formatTime(lead.lastActivityAt)}`

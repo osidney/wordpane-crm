@@ -1,7 +1,7 @@
 import { applyUazReceipt } from "@/server/uazapi/receipts";
 import { uazCredentials } from "@/server/uazapi/settings";
 import { rawUazId, uazSend, UazapiError, type UazapiAccess } from "@/server/uazapi/client";
-import { interactivePayload, type UazInteractive } from "@/lib/uazapi-interactive";
+import { interactivePayload, interactivePreview, type UazInteractive } from "@/lib/uazapi-interactive";
 import { and, eq } from "drizzle-orm";
 import { getDb, schema } from "@/lib/db";
 import { newId } from "@/lib/db/ids";
@@ -421,6 +421,7 @@ async function resolverMensajeCitado(
 }
 
 async function persistOutbound(input: {
+  interactive?: UazInteractive;
   organizationId: string;
   conversationId: string;
   waMessageId: string | null;
@@ -453,6 +454,7 @@ async function persistOutbound(input: {
       direction: "out",
       type: input.type,
       text: input.text,
+      interactivePreview: input.interactive ? interactivePreview(input.interactive) : null,
       status: input.status,
       error: input.error ?? null,
       aiGenerated: input.aiGenerated ?? false,
@@ -577,6 +579,7 @@ export async function sendText(input: {
     waMessageId,
     type: "text",
     text,
+    interactive: target.uazapi ? input.uazapiButtons : undefined,
     // Un canal sin acuses de entrega confirma al aceptar; uno con acuses
     // avanza despues por webhook. Sin esta distincion el mensaje se queda
     // con el reloj puesto para siempre.
@@ -1029,6 +1032,6 @@ export async function sendUazInteractive(organizationId:string, conversationId:s
   const summary = data.type==="buttons" ? data.buttons.map(b=>b.text).join(" · ")
     : data.cards.map((card,i)=>`${i+1}. ${card.text} (${card.buttons.map(b=>b.text).join(" · ")})`).join("\n");
   const messageId=await persistOutbound({organizationId,conversationId,waMessageId,type:"text",
-    text:`${data.text}\n${summary}`,status:"sent",origin:"operator"});
+    interactive:data,text:`${data.text}\n${summary}`,status:"sent",origin:"operator"});
   return {messageId};
 }

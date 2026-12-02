@@ -74,3 +74,15 @@ export function interactivePayload(number: string, data: UazInteractive) {
     body: { number, text: data.text, type: "button", choices },
   };
 }
+
+export function interactivePreview(data: UazInteractive) {
+  const labels = (buttons: Extract<UazInteractive, {type: "buttons"}>["buttons"]) =>
+    buttons.map(({ type, text }) => ({ type, text }));
+  if (data.type === "buttons")
+    return { type: data.type, text: data.text, buttons: labels(data.buttons) };
+  return {
+    type: data.type, text: data.text,
+    cards: data.cards.map(card => ({ text: card.text, image: card.image, buttons: labels(card.buttons) })),
+  };
+}
+export type InteractivePreview = ReturnType<typeof interactivePreview>;
