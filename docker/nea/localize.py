@@ -19,3 +19,13 @@ replace("prompt.py", "Escribe UN único mensaje corto de seguimiento:",
         "Escreva uma única mensagem curta de acompanhamento em português do Brasil:")
 replace("llm.py", 'language="es"', 'language="pt"')
 replace("llm.py", "Transcribe este audio al español. ", "Transcreva o áudio no idioma original, sem traduzir. ")
+
+# A confirmação de agendamento é enviada diretamente após a chamada da ferramenta.
+for old, new in [
+    ('or "el horario acordado"', 'or "o horário combinado"'),
+    ('Listo, tu cita quedó confirmada para {label}.', 'Pronto! Seu agendamento está confirmado para {label}.'),
+    ('Enlace de la reunión: {data', 'Link da reunião: {data'),
+    ('El enlace de la videollamada te llegará por aquí en un momento.', 'Você receberá o link da videochamada por aqui em instantes.'),
+    ('También quedaron activados los recordatorios que autorizaste.', 'Os lembretes que você autorizou também foram ativados.'),
+]:
+    replace("tools.py", old, new)
