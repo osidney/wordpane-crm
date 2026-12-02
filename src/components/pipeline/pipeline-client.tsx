@@ -30,7 +30,7 @@ import { PriorityBadge } from "./priority-picker";
 import { LeadDrawer } from "./lead-drawer";
 
 export type BoardLead = {
-  nextAction:string|null; nextDue:string|null; nextOwner:string|null; nextOwnerName:string|null; nextVersion:number; conversationOwner:string|null;
+  reminderMinutes:number|null; nextAction:string|null; nextDue:string|null; nextOwner:string|null; nextOwnerName:string|null; nextVersion:number; conversationOwner:string|null;
   id: string;
   stageId: string;
   position: number;

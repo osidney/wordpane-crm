@@ -257,6 +257,8 @@ export const lead = pgTable(
     nextAction: text("next_action"),
     nextDue: timestamp("next_due"),
     nextOwner: text("next_owner").references(() => member.id, { onDelete: "set null" }),
+    reminderMinutes: integer("reminder_minutes").default(15),
+    reminderSeenVersion: integer("reminder_seen_version"),
     nextVersion: integer("next_version").notNull().default(0),
     priorityUpdatedAt: timestamp("priority_updated_at"),
     lastActivityAt: timestamp("last_activity_at"),

@@ -2,6 +2,8 @@
 
 import { useEffect, useState } from "react";
 import { usePathname } from "next/navigation";
+import Link from "next/link";
+import { ActionReminders } from "@/components/pipeline/action-reminders";
 import { Menu } from "lucide-react";
 import type { Branding } from "@/lib/branding";
 import type { Apariencia } from "@/lib/temas";
@@ -120,10 +122,11 @@ export function AppShell({
           >
             <Menu className="h-5 w-5" strokeWidth={1.8} />
           </button>
-          <BrandLogo branding={branding} className="min-w-0" />
+          <Link href="/meu-dia" aria-label={`${branding.name} · Meu dia`} className="inline-flex min-w-0 rounded-md"><BrandLogo branding={branding} /></Link>
         </header>
 
         {aviso}
+        <ActionReminders />
         {/* 077 — Clientes que esperan a una persona, desde cualquier pantalla. */}
         {esperando && (
           <AvisoEsperando

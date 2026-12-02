@@ -12,15 +12,17 @@ function localInput(iso:string|null){
 export function NextAction({lead,team,onChanged}:{lead:BoardLead;team:TeamDirectory;onChanged:()=>Promise<void>}) {
   const [title,setTitle]=useState(lead.nextAction??"");
   const [due,setDue]=useState(localInput(lead.nextDue));
+  const [minutes,setMinutes]=useState(lead.reminderMinutes);
   const [owner,setOwner]=useState(lead.nextOwner??lead.conversationOwner??team.current);
   const [busy,setBusy]=useState(false),[error,setError]=useState("");
   async function save(done:boolean){
     setBusy(true);setError("");
     try{
-      const action=done?null:{title,owner,due:new Date(due).toISOString()};
+      const action=done?null:{title,owner,reminderMinutes:minutes,due:new Date(due).toISOString()};
       const res=await fetch(`/api/pipeline/leads/${lead.id}/next-action`,{method:"PUT",headers:{"Content-Type":"application/json"},
         body:JSON.stringify({version:lead.nextVersion,action})});
       if(!res.ok){setError((await res.json()).error.message);if(res.status===409) window.alert("Outra pessoa alterou a oferta. Confira os dados atualizados.");}
+      if(res.ok) window.dispatchEvent(new Event("action-reminders-changed"));
       if(res.ok||res.status===409) await onChanged();
     }catch{setError("Não foi possível salvar a próxima ação.");}finally{setBusy(false);}
   }
@@ -30,6 +32,9 @@ export function NextAction({lead,team,onChanged}:{lead:BoardLead;team:TeamDirect
     <label className="block text-xs">Prazo<input type="datetime-local" className={field} value={due} onChange={e=>setDue(e.target.value)}/></label>
     <label className="block text-xs">Responsável pela ação<select className={field} value={owner} onChange={e=>setOwner(e.target.value)}>
       <option value="">Selecione</option>{team.members.map(m=><option key={m.id} value={m.id}>{m.name}</option>)}
+    </select></label>
+    <label className="block text-xs">Lembrar o responsável<select className={field} value={minutes??""} onChange={e=>setMinutes(e.target.value?Number(e.target.value):null)}>
+      <option value="">Sem lembrete</option>{[5,15,30,60,1440].map(n=><option key={n} value={n}>{n===1440?"1 dia":n===60?"1 hora":n+" minutos"} antes</option>)}
     </select></label>
     <div className="flex gap-2"><Button size="sm" disabled={busy||!title.trim()||!due||!owner} onClick={()=>void save(false)}>Salvar ação</Button>
       {lead.nextAction && <Button size="sm" variant="outline" disabled={busy} onClick={()=>void save(true)}>Concluir ação</Button>}</div>

@@ -58,7 +58,7 @@ export const GET = withAuth(async (session) => {
     leads: leads.map((r) => ({
       id: r.lead.id,
       nextAction:r.lead.nextAction,nextOwner:r.lead.nextOwner,nextOwnerName:names.get(r.lead.nextOwner??"")??null,
-      nextDue:r.lead.nextDue?.toISOString()??null,nextVersion:r.lead.nextVersion,conversationOwner:r.conversationOwner,
+      reminderMinutes:r.lead.reminderMinutes,nextDue:r.lead.nextDue?.toISOString()??null,nextVersion:r.lead.nextVersion,conversationOwner:r.conversationOwner,
       stageId: r.lead.stageId,
       position: r.lead.position,
       lastActivityAt: r.lead.lastActivityAt?.toISOString() ?? null,

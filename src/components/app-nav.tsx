@@ -323,7 +323,7 @@ export function AppNav({
           <X className="h-[18px] w-[18px]" strokeWidth={1.8} />
         </button>
         <div className="min-w-0">
-          <BrandLogo branding={branding} />
+          <Link href="/meu-dia" aria-label={`${branding.name} · Meu dia`} onClick={onClose} className="inline-flex rounded-md"><BrandLogo branding={branding} /></Link>
           <span className="kicker mt-2 block">{kicker}</span>
         </div>
       </div>
@@ -486,7 +486,7 @@ function Riel({
       aria-label="Seções"
       className="tarjeta hidden w-[76px] shrink-0 flex-col items-center py-4 lg:flex"
     >
-      <Link href="/inbox" aria-label={branding.name} title={branding.name} className="rounded-[14px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+      <Link href="/meu-dia" aria-label={`${branding.name} · Meu dia`} title="Meu dia" className="rounded-[14px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
         <BrandTile branding={branding} className="h-11 w-11 rounded-[14px] text-[18px]" />
       </Link>
       <div className="mt-5 flex min-h-0 w-full flex-1 flex-col items-center gap-2.5 overflow-y-auto py-2">
