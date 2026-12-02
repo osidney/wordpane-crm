@@ -624,7 +624,7 @@ export function MessageThread({
                   out
                     ? "burbuja-out border-bubble-out-border bg-bubble-out"
                     : "burbuja-in border-bubble-in-border bg-bubble-in",
-                  !grouped && (out ? "rounded-tr-[5px]" : "rounded-tl-[5px]"),
+                  (!grouped || m.interactivePreview?.type === "buttons") && (out ? "rounded-tr-[5px]" : "rounded-tl-[5px]"),
                   resaltado === m.id && "ring-2 ring-brand"
                 )}
               >
