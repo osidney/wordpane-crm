@@ -20,7 +20,7 @@ describe("barra lateral agrupada", () => {
     const groups = appNavGroups({ role: "member" });
     expect(groups.map((g) => g.title)).toEqual(["Trabalho", "Agente", undefined]);
     expect(labels(groups)).toEqual([
-      ["Caixa de entrada", "Pipeline", "Contatos", "Meu dia"],
+      ["Meu dia", "Caixa de entrada", "Pipeline", "Contatos"],
       ["Agente", "Laboratório"],
       ["Resultados"],
     ]);
@@ -29,13 +29,13 @@ describe("barra lateral agrupada", () => {
   it("AGENDA añade Citas al final de Trabajo", () => {
     const [trabajo] = appNavGroups({ agenda: true, role: "member" });
     expect(trabajo!.items.map((i) => i.label)).toEqual([
+      "Meu dia",
       "Caixa de entrada",
       "Pipeline",
       "Agenda",
       "Contatos",
-      "Meu dia",
     ]);
-    expect(trabajo!.items[2]!.href).toBe("/agenda");
+    expect(trabajo!.items[3]!.href).toBe("/agenda");
   });
 
   it("la guía de inicio abre el grupo Agente solo para quien configura", () => {

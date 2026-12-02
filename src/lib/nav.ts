@@ -58,15 +58,12 @@ export function appNavGroups({
   role?: string | null;
 }): NavGroup[] {
   const trabajo: NavItem[] = [
+    { href: "/meu-dia", label: "Meu dia", icon: CalendarCheck },
     { href: "/inbox", label: "Caixa de entrada", icon: Inbox, badge: true },
     { href: "/pipeline", label: "Pipeline", icon: Kanban },
     { href: "/contacts", label: "Contatos", icon: Users },
   ];
-  // Citas va después de Contactos: es el paso siguiente de un trato, no una
-  // sección aparte.
-  if (agenda) trabajo.splice(2, 0, { href: "/agenda", label: "Agenda", icon: CalendarDays });
-
-  trabajo.push({href:"/meu-dia",label:"Meu dia",icon:CalendarCheck});
+  if (agenda) trabajo.splice(3, 0, { href: "/agenda", label: "Agenda", icon: CalendarDays });
 
   const agente: NavItem[] = [];
   // Un miembro del equipo no puede hacer ninguno de los pasos de la guía.
