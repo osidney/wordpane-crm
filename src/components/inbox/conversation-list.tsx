@@ -152,7 +152,30 @@ export function ConversationList({
     };
   }, [menuFiltros]);
   const [stage, setStage] = useState<string>("all");
-  const [inbox, setInbox] = useState<Channel | "all" | "email">("all");
+  const [connected, setConnected] = useState<{channels: Channel[]; mailboxes: string[]}>({channels: [], mailboxes: []});
+  useEffect(() => {
+    const controller = new AbortController();
+    let loading = false;
+    async function refresh() {
+      if (loading || document.visibilityState !== "visible") return;
+      loading = true;
+      try {
+        const response = await fetch("/api/inbox/connected-channels", {cache:"no-store", signal:controller.signal});
+        if (!response.ok) return;
+        const data = await response.json();
+        if (!controller.signal.aborted) setConnected(data);
+      } catch { /* A próxima atualização consulta novamente. */ }
+      finally { loading = false; }
+    }
+    void refresh();
+    const timer = setInterval(refresh, 60000);
+    window.addEventListener("focus", refresh);
+    return () => { controller.abort(); clearInterval(timer); window.removeEventListener("focus", refresh); };
+  }, []);
+  const [selectedInbox, setInbox] = useState<Channel | "all" | "email">("all");
+  const showEmail = emailAccounts.some(a => connected.mailboxes.includes(a.accountId));
+  const inbox = selectedInbox === "email" ? (showEmail ? "email" : "all")
+    : selectedInbox !== "all" && connected.channels.includes(selectedInbox) ? selectedInbox : "all";
   const inputRef = useRef<HTMLInputElement>(null);
   // 077 — El cintillo y el aviso abren «Esperando» con `?vista=esperando` o,
   // si la Bandeja ya está abierta, con un evento. Se quitan los filtros: lo
@@ -419,10 +442,10 @@ export function ConversationList({
             )}
           </div>
         </div>
-          {multiChannel && (
+          {(connected.channels.length > 0 || showEmail) && (
             <div aria-label="Canais" role="group" className="mt-2 flex flex-wrap items-center gap-1.5">
-              {emailAccounts.length>0 && <button title="Ver somente e-mails" aria-pressed={inbox==="email"} className="flex items-center gap-1 rounded-full border px-2 text-xs" onClick={()=>setInbox(inbox==="email"?"all":"email")}><Mail size={14}/> {scopedEmails.length}</button>}
-              {channels.map((ch) => {
+              {showEmail && <button title="Ver somente e-mails" aria-pressed={inbox==="email"} className="flex items-center gap-1 rounded-full border px-2 text-xs" onClick={()=>setInbox(inbox==="email"?"all":"email")}><Mail size={14}/> {scopedEmails.length}</button>}
+              {connected.channels.map((ch) => {
                 const on = inbox === ch;
                 return (
                   <button

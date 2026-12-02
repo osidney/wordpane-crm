@@ -1,0 +1,54 @@
+import { withAuth } from "@/lib/api";
+import { CHANNEL_ORDER, type Channel } from "@/lib/channels";
+import { isEmailPlatform } from "@/lib/zernio-inbox";
+import { enabledChannels } from "@/server/channels/enabled";
+import { getCredentialsByOrg } from "@/server/whatsapp/credentials";
+import { getInstagramCredentialsByOrg } from "@/server/instagram/credentials";
+import { getMessengerCredentialsByOrg } from "@/server/messenger/credentials";
+import { getTiktokCredentialsByOrg } from "@/server/tiktok/credentials";
+import { listUazAccounts } from "@/server/uazapi/settings";
+import { accountAccess, extraInboxEnabled, listedAccounts } from "@/server/zernio/inbox-extra";
+import { accountHealth, fetchZernioAccounts, type ZernioAccount } from "@/server/zernio/cuentas";
+
+export const GET = withAuth(async ({ organizationId: org }) => {
+  const enabled = enabledChannels();
+  const [wa, uaz, instagram, messenger, tiktok, extra] = await Promise.all([
+    getCredentialsByOrg(org), listUazAccounts(org),
+    enabled.has("instagram") ? getInstagramCredentialsByOrg(org) : null,
+    enabled.has("messenger") ? getMessengerCredentialsByOrg(org) : null,
+    enabled.has("tiktok") ? getTiktokCredentialsByOrg(org) : null,
+    extraInboxEnabled() ? listedAccounts(org) : [],
+  ]);
+  const connected = new Set<Channel>();
+  if (wa?.status === "connected" || uaz.some(a => a.connected)) connected.add("whatsapp");
+
+  const lookups = new Map<string, Promise<ZernioAccount[]>>();
+  function accountsFor(token: string) {
+    const cached = lookups.get(token);
+    if (cached) return cached;
+    const accounts = fetchZernioAccounts(token).catch(() => []);
+    lookups.set(token, accounts);
+    return accounts;
+  }
+  const social = { instagram, messenger, tiktok };
+  const [mailboxes] = await Promise.all([
+    Promise.all(extra.filter(a => isEmailPlatform(a.platform)).map(async a => {
+      const access = await accountAccess(org, a.accountId);
+      if (!access) return null;
+      const account = (await accountsFor(access.token)).find(row => row._id === a.accountId);
+      return account && account.isActive !== false && account.enabled !== false && !account.needsReconnection
+        ? a.accountId : null;
+    })),
+    Promise.all((Object.keys(social) as (keyof typeof social)[]).map(async channel => {
+      const credentials = social[channel];
+      if (credentials?.status !== "connected") return;
+      if (credentials.source === "zernio") {
+        const account = (await accountsFor(credentials.token)).find(a => a._id === credentials.accountRef);
+        if (accountHealth(account, channel).level !== "ok") return;
+      }
+      connected.add(channel);
+    })),
+  ]);
+  return Response.json({channels: CHANNEL_ORDER.filter(c => enabled.has(c) && connected.has(c)), mailboxes: mailboxes.filter(Boolean)},
+    {headers:{"Cache-Control":"private, no-store"}});
+});
