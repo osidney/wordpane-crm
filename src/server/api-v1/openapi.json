@@ -953,7 +953,7 @@
         },
         "responses": {
           "200": {
-            "description": "`{ simulated: true, notice, turns: [{ customer, replies: string[], actions: [{ type: handoff, reason } | { type: stage, from, to } | { type: booking, scheduledAt, durationMinutes, status }], error: string | null, skipped?: \"handoff\" }] }`. Un turno sin `replies` ni `error` es un silencio del agente; `skipped: \"handoff\"` quiere decir que la conversación ya estaba con una persona."
+            "description": "`{ simulated: true, notice, turns: [{ customer, replies: string[], actions: [{ type: handoff, reason } | { type: stage, from, to } | { type: booking, scheduledAt, durationMinutes, status }], error: string | null, skipped?: \"handoff\" }] }`. Quando uma interação não contém `replies` nem `error`, o agente permaneceu em silêncio. `skipped: \"handoff\"` indica que a equipe já havia assumido a conversa."
           },
           "409": {
             "$ref": "#/components/responses/Error"

@@ -145,7 +145,7 @@ function curl(base: string, verbo: string, path: string, op: Operation): string 
 
 function permiso(op: Operation): string | null {
   if (op.security && op.security.length === 0) return "sem chave";
-  return /Permiss(?:ão|ões):\s*`?(\w+)/i.exec(op.description ?? "")?.[1] ?? null;
+  return /^Permissão: (read|operate|send|configure)\b/.exec(op.description ?? "")?.[1] ?? null;
 }
 
 export function ApiDocs({ spec: contrato, base }: { spec: unknown; base: string }) {
@@ -205,6 +205,7 @@ export function ApiDocs({ spec: contrato, base }: { spec: unknown; base: string 
           const cuerpo = op.requestBody?.content?.["application/json"]?.schema;
           const variantes = cuerpo?.oneOf ?? (cuerpo ? [cuerpo] : []);
           const quien = permiso(op);
+          const descricao = op.description?.replace(/^Permissão: (?:read|operate|send|configure)\.\s*/, "");
           return (
             <Card key={`${v} ${path}`} id={`${v}-${path}`} className="scroll-mt-4">
               <CardHeader>
@@ -215,10 +216,10 @@ export function ApiDocs({ spec: contrato, base }: { spec: unknown; base: string 
                 </CardTitle>
                 <CardDescription>
                   <span className="font-semibold text-foreground">{op.summary}</span>
-                  {op.description && (
+                  {descricao && (
                     <>
                       {" "}
-                      — {enLinea(op.description.replace(/^Permiso: \w+\.\s*/, ""))}
+                      — {enLinea(descricao)}
                     </>
                   )}
                 </CardDescription>
