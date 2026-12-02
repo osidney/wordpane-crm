@@ -17,7 +17,6 @@ import { CHANNEL_LABEL, type Channel } from "@/lib/channels";
 import { canalReacciona, MOTIVO_VENTANA_CERRADA, type ReaccionDto } from "@/lib/reacciones";
 import { ChannelBadge } from "@/components/channel-badge";
 import { useEvents } from "@/components/use-events";
-import { ArchiveAction } from "./archive-action";
 
 import { Thread } from "./zernio-inbox";
 import { useEmailInbox } from "./use-email-inbox";
@@ -594,9 +593,6 @@ export function InboxClient({
                   </p>
                 </div>
               </div>
-              <ArchiveAction key={"archive-"+selected.id} target={{conversationId:selected.id}} archived={selected.archived}
-                onDone={()=>{setSelectedId(null);void refetchConversations();}}/>
-
               <PinHeaderButton
                 pinned={Boolean(selected.pinnedAt)}
                 onToggle={() => void fijar.toggle(selected)}
