@@ -1848,3 +1848,14 @@ export const agentBillingOffer = pgTable("agent_billing_offer", {
   organizationId: text("organization_id").notNull().references(()=>organization.id,{onDelete:"cascade"}),
   terms: jsonb("terms").notNull().$type<import("@/server/asaas/types").OfferTerms>(),
 });
+
+export const clientfenceConnection=pgTable("clientfence_connection",{
+ organizationId:text("organization_id").primaryKey().references(()=>organization.id,{onDelete:"cascade"}),
+ baseUrl:text("base_url").notNull(),apiKey:jsonb("api_key").$type<AsaasEncryptedValue>().notNull(),
+ enabled:boolean("enabled").notNull().default(false),documentField:text("document_field").notNull().default(""),revision:text("revision").notNull()
+});
+export const clientfenceLink=pgTable("clientfence_link",{
+ contactId:text("contact_id").primaryKey().references(()=>contact.id,{onDelete:"cascade"}),
+ organizationId:text("organization_id").notNull().references(()=>organization.id,{onDelete:"cascade"}),
+ baseUrl:text("base_url").notNull(),clientId:integer("client_id").notNull()
+});

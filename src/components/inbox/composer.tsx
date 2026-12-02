@@ -63,7 +63,7 @@ export function Composer({
    * 074 — Texto sugerido que se escribe en la caja (no se envía): la persona
    * lo revisa y lo manda. `nonce` permite pedir el mismo texto otra vez.
    */
-  draft?: { text: string; nonce: number } | null;
+  draft?: { text: string; nonce: number; append?:boolean } | null;
   conversation: ConversationDto;
   agenda?:boolean;
   onSend: (text: string, replyTo: MessageDto | null) => Promise<string | null>;
@@ -158,13 +158,13 @@ export function Composer({
   useEffect(() => {
     if (!draft) return;
     setModo("responder");
-    setText(draft.text);
+    setText(previous=>draft.append && previous.trim() && modo==="responder" ? previous.trimEnd()+"\n"+draft.text : draft.text);
     setError(null);
     requestAnimationFrame(() => {
       const el = taRef.current;
       if (!el) return;
       el.focus();
-      el.setSelectionRange(draft.text.length, draft.text.length);
+      el.setSelectionRange(el.value.length, el.value.length);
       autogrow();
     });
     // Solo cuando llega una sugerencia nueva (`nonce`), no en cada render.

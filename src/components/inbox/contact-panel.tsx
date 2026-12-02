@@ -1,4 +1,5 @@
 "use client";
+import {FencePanel} from "@/components/clientfence/panel";
 
 import { ArchiveAction } from "./archive-action";
 import { BillingLink } from "@/components/asaas/billing-link";
@@ -58,6 +59,7 @@ function textoPausaHasta(iso: string | null): string {
 
 export function ContactPanel({
   conversation,
+  onInvoiceDraft,
   refreshKey = 0,
   onPatchConversation,
   onDeleteConversation,
@@ -66,6 +68,7 @@ export function ContactPanel({
 }: {
   conversation: ConversationDto;
   /** Aumenta con cada evento SSE relevante: dispara un refetch en vivo. */
+  onInvoiceDraft?:(text:string)=>void;
   refreshKey?: number;
   onPatchConversation: (patch: {
     aiEnabled?: boolean;
@@ -239,6 +242,7 @@ export function ContactPanel({
             </div>
           </div>
 
+          <FencePanel key={contactId} id={contactId} name={conversation.contact.name} onDraft={onInvoiceDraft}/>
           {conversation.handoffAt && (
             <div className="mt-3 rounded-md border border-warning-soft bg-warning-tint p-3">
               <p className="flex items-center gap-1.5 text-[13px] font-medium text-warning-text">

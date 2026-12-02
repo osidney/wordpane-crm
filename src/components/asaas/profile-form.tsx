@@ -19,7 +19,9 @@ const fields: [keyof BillingDetails, string][] = [
 export function ProfileForm({
   contactId,
   initial,
+  linkedPortal = false,
 }: {
+  linkedPortal?: boolean;
   contactId?: string;
   initial?: BillingDetails | null;
 }) {
@@ -27,6 +29,7 @@ export function ProfileForm({
     [busy, setBusy] = useState(false),
     [done, setDone] = useState(false),
     [link, setLink] = useState("");
+  const [values, setValues] = useState<Partial<BillingDetails>>(initial ?? {});
   const url = contactId
     ? "/api/contacts/" + encodeURIComponent(contactId) + "/billing"
     : "/api/billing-registration";
@@ -39,6 +42,49 @@ export function ProfileForm({
     );
   return (
     <div className="space-y-4">
+      {linkedPortal && contactId && (
+        <Button
+          disabled={busy}
+          variant="outline"
+          onClick={async () => {
+            setBusy(true);
+            try {
+              const r = await fetch(
+                "/api/contacts/" +
+                  encodeURIComponent(contactId) +
+                  "/clientfence",
+                {
+                  method: "POST",
+                  headers: { "Content-Type": "application/json" },
+                  body: JSON.stringify({ action: "billing" }),
+                }
+              );
+              const d = await r.json();
+              if (!r.ok) throw Error(d.error?.message);
+              setValues((previous) => {
+                const next = { ...previous };
+                for (const [key] of fields)
+                  if (!next[key]?.trim() && typeof d[key] === "string")
+                    next[key] = d[key];
+                return next;
+              });
+              setNotice(
+                "Confira os dados sugeridos, complete os campos em branco e salve o cadastro."
+              );
+            } catch (e) {
+              setNotice(
+                e instanceof Error
+                  ? e.message
+                  : "Falha ao consultar a área do cliente."
+              );
+            } finally {
+              setBusy(false);
+            }
+          }}
+        >
+          Preencher campos vazios pelo ClientFence
+        </Button>
+      )}
       <form
         method="post"
         className="grid gap-3 sm:grid-cols-2"
@@ -96,7 +142,8 @@ export function ProfileForm({
               }
               required={key !== "complement"}
               maxLength={key === "state" ? 2 : 254}
-              defaultValue={initial?.[key] ?? ""}
+              value={values[key] ?? ""}
+              onChange={(e) => setValues({ ...values, [key]: e.target.value })}
             />
           </label>
         ))}

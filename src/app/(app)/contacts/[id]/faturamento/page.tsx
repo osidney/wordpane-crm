@@ -1,3 +1,4 @@
+import { config, binding } from "@/server/clientfence/service";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { canConfigure } from "@/lib/auth/roles";
@@ -20,11 +21,17 @@ export default async function Page({
     if (err instanceof BillingError) notFound();
     throw err;
   }
+  const portal = await config(session.organizationId);
+  const linkedPortal = Boolean(
+    portal?.enabled &&
+      (await binding(session.organizationId, id, portal.baseUrl))
+  );
   return (
     <main className="mx-auto max-w-xl space-y-4 overflow-auto p-6">
       <Link href="/contacts">Voltar aos contatos</Link>
       <h1 className="text-xl font-bold">Dados de faturamento</h1>
       <ProfileForm
+        linkedPortal={linkedPortal}
         contactId={id}
         initial={await readProfile(session.organizationId, id)}
       />

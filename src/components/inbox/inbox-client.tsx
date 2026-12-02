@@ -90,6 +90,7 @@ export function InboxClient({
     conversationId: string;
     text: string;
     nonce: number;
+    append?:boolean;
   } | null>(null);
   // Arranca cerrado: en pantallas angostas el panel de detalles es un cajón
   // ENCIMA del hilo, así que abrirlo por defecto taparía la conversación. El
@@ -741,6 +742,7 @@ export function InboxClient({
             <ContactPanel
               key={selected.id}
               conversation={selected}
+              onInvoiceDraft={selected.channel==="whatsapp" && selected.windowOpen ? text=>{setDraft({conversationId:selected.id,text,nonce:Date.now(),append:true});togglePanel(false)}:undefined}
               refreshKey={detailRev}
               onPatchConversation={patchConversation}
               onArchiveChange={()=>{setSelectedId(null);void refetchConversations();}}

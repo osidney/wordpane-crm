@@ -34,6 +34,7 @@ export default async function SettingsLayout({
           tiktok={isChannelEnabled("tiktok")}
           asaas={asaasEnabled() && configurador}
           zernio={extraInboxEnabled() && configurador}
+          clientfence={configurador}
           forms={configurador}
           api={api}
         />

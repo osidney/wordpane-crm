@@ -1,0 +1,78 @@
+import { z } from "zod";
+import { randomUUID } from "node:crypto";
+import { getDb, schema } from "@/lib/db";
+import { scoped } from "@/lib/db/tenant";
+import { parseBody } from "@/lib/api";
+import { encryptSecret, decryptSecret } from "@/lib/crypto";
+import { fenceRoute } from "@/server/clientfence/http";
+import { config } from "@/server/clientfence/service";
+import { call, portalUrl, FenceError, list } from "@/server/clientfence/api";
+const input = z.discriminatedUnion("action", [
+  z.object({ action: z.literal("disable") }),
+  z.object({
+    action: z.enum(["test", "enable"]),
+    baseUrl: z.string().max(512),
+    key: z.string().trim().max(4096),
+    documentField: z
+      .string()
+      .regex(/^(?:|company_number|company_vat|custom_(?:[1-9]|1\d|20))$/),
+  }),
+]);
+export const GET = fenceRoute(true, async (s, _req: Request) => {
+  const c = await config(s.organizationId);
+  return Response.json({
+    enabled: c?.enabled ?? false,
+    baseUrl: c?.baseUrl ?? "",
+    hasKey: !!c,
+    documentField: c?.documentField ?? "",
+  });
+});
+export const POST = fenceRoute(true, async (s, req: Request) => {
+  const b = await parseBody(req, input);
+  if (!b.ok) return b.response;
+  const c = schema.clientfenceConnection,
+    org = s.organizationId;
+  if (b.data.action === "disable") {
+    await getDb()
+      .update(c)
+      .set({ enabled: false, revision: randomUUID() })
+      .where(scoped(c.organizationId, org));
+    return Response.json({ enabled: false });
+  }
+  const { action, key, documentField } = b.data,
+    baseUrl = portalUrl(b.data.baseUrl),
+    old = await config(org);
+  const secret =
+    key || (old?.baseUrl === baseUrl ? decryptSecret(old.apiKey) : "");
+  if (!secret)
+    throw new FenceError("Informe a chave da API para este endereço.");
+  const access = { baseUrl, key: secret };
+  await call(access, "profile/get", {});
+  // A neutral numeric filter tests module permissions without loading a client directory.
+  await Promise.all(
+    (
+      [
+        "client/get_list",
+        "order/get_list",
+        "invoice/get_list",
+        "support/ticket_get_list",
+      ] as const
+    ).map(async (method) =>
+      list.parse(await call(access, method, { id: 2147483647, per_page: 1 }))
+    )
+  );
+  if (action === "enable") {
+    const values = {
+      baseUrl,
+      apiKey: encryptSecret(secret),
+      enabled: true,
+      documentField,
+      revision: randomUUID(),
+    };
+    await getDb()
+      .insert(c)
+      .values({ organizationId: org, ...values })
+      .onConflictDoUpdate({ target: c.organizationId, set: values });
+  }
+  return Response.json({ tested: true, enabled: action === "enable" });
+});
