@@ -77,7 +77,7 @@ export function interactivePayload(number: string, data: UazInteractive) {
 
 export function interactivePreview(data: UazInteractive) {
   const labels = (buttons: Extract<UazInteractive, {type: "buttons"}>["buttons"]) =>
-    buttons.map(({ type, text }) => ({ type, text }));
+    buttons.map(({ type, text, id }): { type: typeof type; text: string; id?: string } => ({ type, text, id }));
   if (data.type === "buttons")
     return { type: data.type, text: data.text, buttons: labels(data.buttons) };
   return {

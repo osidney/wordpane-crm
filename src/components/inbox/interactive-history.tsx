@@ -13,12 +13,30 @@ const actions = {
 };
 
 function ButtonRows({ buttons }: { buttons: NonNullable<InteractivePreview["buttons"]> }) {
-  return <ul className="mt-2 border-t border-current/15">{buttons.map((button, index) => {
+  const [notice, setNotice] = useState("");
+  return <><ul className="mt-2 border-t border-current/15">{buttons.map((button, index) => {
     const { icon: Icon, label } = actions[button.type];
-    return <li key={index} title={label} className="flex items-center justify-center gap-2 border-b border-current/15 px-2 py-2 text-center font-semibold text-brand-ink last:border-b-0">
-      <Icon aria-hidden size={15} className="shrink-0" /><span className="min-w-0 break-words"><span className="sr-only">{label}: </span>{button.text}</span>
-    </li>;
-  })}</ul>;
+    const content = <><Icon aria-hidden size={15} className="shrink-0" /><span className="min-w-0 break-words"><span className="sr-only">{label}: </span>{button.text}</span></>;
+    const style = "flex w-full items-center justify-center gap-2 rounded px-2 py-2 text-center font-semibold text-brand-ink hover:bg-brand-soft focus-visible:outline";
+    const value = button.id;
+    let action;
+    if (button.type === "URL" && value && /^https:\/\//i.test(value)) {
+      action = <a href={value} target="_blank" rel="noopener noreferrer" title={label} className={style}>{content}</a>;
+    } else if (button.type === "CALL" && value && /^\+?\d{7,15}$/.test(value)) {
+      action = <a href={"tel:" + value} title={label} className={style}>{content}</a>;
+    } else if (button.type === "COPY" && value) {
+      action = <button type="button" title={label} className={style} onClick={async () => {
+        try { await navigator.clipboard.writeText(value); setNotice("Copiado."); }
+        catch { setNotice("Não foi possível copiar."); }
+      }}>{content}</button>;
+    } else if (button.type === "REPLY" && value) {
+      action = <details><summary className={style + " cursor-pointer"} title="Ver resposta configurada">{content}</summary>
+        <p className="break-all px-2 pb-2 text-xs">Resposta configurada: {value}</p></details>;
+    } else {
+      action = <span className={style} title="Destino indisponível no histórico">{content}</span>;
+    }
+    return <li key={index} className="border-b border-current/15 last:border-b-0">{action}</li>;
+  })}</ul><span className="text-xs" role="status">{notice}</span></>;
 }
 
 export function InteractiveHistory({ preview }: { preview: InteractivePreview }) {
