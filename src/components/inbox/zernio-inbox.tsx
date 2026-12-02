@@ -1,5 +1,6 @@
 "use client";
 
+import { ChatAgenda } from "./chat-agenda";
 import { EmailConversation } from "./email-conversation";
 import { ContactAvatar } from "@/components/avatar";
 import { useEffect, useState } from "react";
@@ -85,12 +86,14 @@ function Paging({
 }
 
 export function Thread({
+  agenda = false,
   onBack,
   onDeleted,
   accountId,
   thread,
   refreshList,
 }: {
+  agenda?: boolean;
   onDeleted?: (dismissedAt: string) => void;
   onBack?: () => void;
   accountId: string;
@@ -152,6 +155,7 @@ export function Thread({
     }
   }
   if (thread.subject) return <EmailConversation thread={thread} items={data?.page?.items}
+    actions={agenda && parent && <ChatAgenda target={{accountId,thread:thread.id,proof:thread.proof,parent:parent.id}} name={thread.name} onSent={()=>{refresh(n=>n+1);refreshList();}}/>}
     onDelete={onDeleted && (async () => {
       try {
         const res = await fetch("/api/zernio/inbox", { method: "DELETE", headers: {"Content-Type":"application/json"},

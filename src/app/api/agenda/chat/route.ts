@@ -1,0 +1,84 @@
+import { eq } from "drizzle-orm";
+import { z } from "zod";
+import { apiError, parseBody, withAuth } from "@/lib/api";
+import { getDb, schema } from "@/lib/db";
+import { scoped } from "@/lib/db/tenant";
+import { isIsoDate } from "@/lib/time/calendar";
+import { partsInTz, zonedWallClockToUtc } from "@/lib/time/slots";
+import { isEmailPlatform } from "@/lib/zernio-inbox";
+import { getSettings } from "@/server/agenda/settings";
+import { agendaEnabled, agendaDisabledResponse } from "@/server/agenda/flag";
+import { createSessionBooking } from "@/server/agenda/service";
+import { bookingPayload, bookingErrorResponse } from "@/server/agenda/http";
+import { getGoogleCredentials } from "@/server/agenda/connectors/google-credentials";
+import { textFits, textLimitMessage } from "@/server/channels/capabilities";
+import { getConversation } from "@/server/inbox/queries";
+import { accountAccess, extraInboxEnabled, sameOriginWrite, verifyThread } from "@/server/zernio/inbox-extra";
+import { emailHistory } from "@/server/zernio/mail";
+
+const ref = z.string().min(1).max(2048);
+const target = z.union([z.object({conversationId:ref}), z.object({accountId:ref,thread:ref,parent:ref,proof:z.string().length(64)})]);
+const action = z.discriminatedUnion("action", [
+  z.object({action:z.literal("message"), target, id:z.uuid(), date:z.string(), time:z.string(), body:z.string().trim().min(1).max(10000)}),
+  z.object({action:z.literal("meet"), target, startUtc:z.iso.datetime()}),
+]);
+const jobs = schema.scheduledChat;
+export const POST = withAuth(async (session, req:Request) => {
+  if (!agendaEnabled()) return agendaDisabledResponse();
+  if (!sameOriginWrite(req)) return apiError(403,"origin","Origem inválida.");
+  const parsed = await parseBody(req,action);
+  if (!parsed.ok) return parsed.response;
+  const input = parsed.data, dest = input.target, org = session.organizationId;
+  let recipient: string, channel: string;
+  if ("conversationId" in dest) {
+    const row = await getConversation(org,dest.conversationId);
+    if (!row) return apiError(404,"missing","Conversa não encontrada.");
+    channel = row.conversation.channel;
+    recipient = row.contact.name || row.contact.phone || "Contato";
+    if (input.action === "message" && !textFits(row.conversation.channel,input.body))
+      return apiError(422,"length",textLimitMessage(row.conversation.channel));
+  } else {
+    if (!extraInboxEnabled() || !verifyThread(org,dest.accountId,dest.thread,dest.proof)) return apiError(403,"scope","Conversa indisponível.");
+    const access = await accountAccess(org,dest.accountId);
+    if (!access || !isEmailPlatform(access.platform)) return apiError(404,"missing","Caixa desconectada.");
+    const history = await emailHistory({...access,accountId:dest.accountId},dest.thread,access.token);
+    const parent = history.items.find(m=>m.id===dest.parent && m.canReply);
+    if (!parent?.replyAddress) return apiError(422,"recipient","Destinatário indisponível.");
+    recipient = parent.replyAddress;
+    channel = "email";
+  }
+  const settings = await getSettings(org);
+  if (input.action === "meet") {
+    if (settings.connector !== "google" || !await getGoogleCredentials(org)) return apiError(409,"setup","Vincule o Google Calendar em Configurações → Agenda e selecione Google Meet.");
+    try {
+      const booking = await createSessionBooking({organizationId:org, startUtc:input.startUtc,
+        conversationId:"conversationId" in dest ? dest.conversationId : undefined,
+        emailRecipient:"thread" in dest ? recipient : undefined, notes:"thread" in dest ? recipient : undefined,
+        source:"manual",requireOffer:false});
+      return Response.json(bookingPayload(booking),{status:201});
+    } catch (e) { return bookingErrorResponse(e); }
+  }
+  const due = isIsoDate(input.date) && zonedWallClockToUtc(input.date,input.time,settings.timezone);
+  if (!due || due.getTime()<=Date.now() || partsInTz(due.toISOString(),settings.timezone).time!==input.time)
+    return apiError(422,"time","Escolha uma data e um horário futuros válidos no fuso da agenda.");
+  const [created] = await getDb().insert(jobs).values({id:input.id,organizationId:org,recipient,channel,body:input.body,due,
+    ...("conversationId" in dest ? {conversationId:dest.conversationId} : {mailbox:dest.accountId,thread:dest.thread,parent:dest.parent})})
+    .onConflictDoNothing().returning({id:jobs.id});
+  if (!created) {
+    const [existing] = await getDb().select().from(jobs).where(scoped(jobs.organizationId,org,eq(jobs.id,input.id)));
+    if (!existing || existing.body!==input.body || existing.due.getTime()!==due.getTime() ||
+       ("conversationId" in dest ? existing.conversationId!==dest.conversationId : existing.mailbox!==dest.accountId || existing.thread!==dest.thread || existing.parent!==dest.parent))
+      return apiError(409,"conflict","O identificador já foi usado em outro agendamento.");
+  }
+  return Response.json({id:input.id},{status:201});
+});
+
+export const DELETE = withAuth(async (session,req:Request) => {
+  if (!agendaEnabled()) return agendaDisabledResponse();
+  if (!sameOriginWrite(req)) return apiError(403,"origin","Origem inválida.");
+  const parsed = await parseBody(req,z.object({id:z.uuid()}));
+  if (!parsed.ok) return parsed.response;
+  const removed = await getDb().update(jobs).set({status:"cancelled"}).where(scoped(jobs.organizationId,session.organizationId,
+    eq(jobs.id,parsed.data.id),eq(jobs.status,"pending"))).returning({id:jobs.id});
+  return removed.length ? Response.json({ok:true}) : apiError(409,"changed","Esta mensagem já saiu da fila.");
+});

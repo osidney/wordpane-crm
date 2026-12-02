@@ -44,7 +44,7 @@ const FIELDS: Record<ExternalConnector, Field[]> = {
     { name: "clientSecret", label: "Client Secret", secret: true },
     {
       name: "refreshToken",
-      label: "Refresh token",
+      label: "Refresh token (apenas para configuração manual)",
       secret: true,
       help: "Obtenha o token autorizando seu aplicativo uma vez.",
     },
@@ -70,7 +70,7 @@ const HELP: Record<ExternalConnector, { title: string; items: string[] }> = {
   google: {
     title: "Crie um projeto no Google Cloud e ative a API do Google Agenda",
     items: [
-      "Informe o Client ID, o Client Secret e um refresh token com a permissão calendar.events.",
+      "Informe o Client ID e o Client Secret do aplicativo Web. Use Autorizar no Google para vincular a conta.",
       "Publique o aplicativo OAuth em produção. No modo de testes, o Google pode revogar a autorização após sete dias e interromper a criação de links.",
     ],
   },
@@ -147,6 +147,15 @@ export function ConnectorCredentials({
     setMessage({ kind: "ok", text: `${meta.label} conectado` });
   }
 
+  async function authorizeGoogle() {
+    setBusy(true);
+    try {
+      const res=await fetch("/api/settings/google/connect",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify(values)});
+      const data=await res.json();
+      if(!res.ok) throw new Error(data.error?.message || "Falha ao conectar.");
+      window.location.assign(data.url);
+    } catch(e){setMessage({kind:"error",text:e instanceof Error?e.message:"Falha ao conectar."});setBusy(false);}
+  }
   async function disconnect() {
     setBusy(true);
     await fetch(`/api/settings/${connector}`, { method: "DELETE" }).catch(
@@ -171,6 +180,7 @@ export function ConnectorCredentials({
           ))}
         </ul>
 
+        {connector==="google" && <p className="break-all text-xs text-text-2">URI de redirecionamento autorizado no Google Cloud: <code>{typeof window!=="undefined" ? window.location.origin : ""}/api/settings/google/connect</code></p>}
         {connection?.status === "error" && (
           <p className="rounded-sm border border-danger-soft bg-danger-tint px-3 py-2 text-sm text-danger-text">
             {meta.label} recusou as credenciais. Os agendamentos continuam disponíveis, mas os links ficam pendentes até a reconexão.
@@ -200,6 +210,7 @@ export function ConnectorCredentials({
         </div>
 
         <div className="flex flex-wrap items-center gap-3">
+          {connector==="google" && <Button disabled={busy||!values.clientId||!values.clientSecret} onClick={()=>void authorizeGoogle()}>Autorizar no Google</Button>}
           <Button variant="outline" onClick={() => submit("test")} disabled={busy}>
             Testar
           </Button>

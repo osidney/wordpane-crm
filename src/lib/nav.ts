@@ -63,7 +63,7 @@ export function appNavGroups({
   ];
   // Citas va después de Contactos: es el paso siguiente de un trato, no una
   // sección aparte.
-  if (agenda) trabajo.push({ href: "/bookings", label: "Agendamentos", icon: CalendarDays });
+  if (agenda) trabajo.splice(2, 0, { href: "/agenda", label: "Agenda", icon: CalendarDays });
 
   const agente: NavItem[] = [];
   // Un miembro del equipo no puede hacer ninguno de los pasos de la guía.

@@ -1,0 +1,79 @@
+"use client";
+import { useRef, useState } from "react";
+import { CalendarClock, X } from "lucide-react";
+import Link from "next/link";
+import { Button } from "@/components/ui/button";
+
+type Target = { conversationId:string } | { accountId:string; thread:string; proof:string; parent:string };
+type Config = { timezone:string; connector:string };
+type Slot = { startUtc:string; dayIso:string; time:string };
+async function request(url:string, data?:unknown) {
+  const response = await fetch(url,data ? {method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify(data)} : {cache:"no-store"});
+  const result = await response.json();
+  if (!response.ok) throw new Error(result.error?.message ?? "Não foi possível concluir.");
+  return result;
+}
+export function ChatAgenda({target,name,onSent}:{target:Target;name:string;onSent:()=>void}) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  const [mode,setMode] = useState<"message"|"meet">("message");
+  const [config,setConfig] = useState<Config>();
+  const [slots,setSlots] = useState<Slot[]>([]);
+  const [date,setDate] = useState(""), [time,setTime] = useState(""), [body,setBody] = useState("");
+  const [slot,setSlot] = useState(""), [invite,setInvite] = useState("");
+  const [booked,setBooked] = useState(false), [busy,setBusy] = useState(false);
+  const [notice,setNotice] = useState(""), [error,setError] = useState("");
+  const key = useRef("");
+  const inviteKey = useRef("");
+  async function open() {
+    dialog.current?.showModal(); setError(""); setBusy(true);
+    try {
+      const {settings} = await request("/api/calendar/settings"); setConfig(settings);
+      const now = new Intl.DateTimeFormat("sv-SE",{timeZone:settings.timezone}).format(new Date());
+      setDate(previous=>previous || now);
+      if (settings.connector === "google") { const data = await request("/api/calendar/availability"); setSlots(data.slots); }
+    } catch(e){setError(e instanceof Error ? e.message : "Falha ao carregar a agenda.");}
+    finally {setBusy(false);}
+  }
+  async function submit() {
+    if (busy) return;
+    setBusy(true);setError("");setNotice("");
+    try {
+      if (!key.current) key.current=crypto.randomUUID();
+      if (mode==="message") {
+        await request("/api/agenda/chat",{action:"message",target,id:key.current,date,time,body});
+        setNotice("Mensagem agendada. Acompanhe o envio na Agenda.");setBody("");key.current="";
+      } else if (!booked) {
+        const booking=await request("/api/agenda/chat",{action:"meet",target,startUtc:slot});
+        setBooked(true);inviteKey.current=crypto.randomUUID();
+        if (booking.meetingLink) {setInvite("Nossa reunião · "+booking.label+"\n"+booking.meetingLink);setNotice("Reunião criada. O convite está pronto para enviar.");}
+        else setNotice("Horário reservado. Consulte o link em Gerenciar reuniões na Agenda.");
+      } else {
+        if ("conversationId" in target) await request("/api/conversations/"+encodeURIComponent(target.conversationId)+"/messages",{text:invite});
+        else await request("/api/zernio/inbox",{accountId:target.accountId,conversationId:target.thread,proof:target.proof,parentId:target.parent,text:invite,requestId:inviteKey.current});
+        setInvite("");setNotice("Convite enviado na conversa.");onSent();
+      }
+    } catch(e){setError(e instanceof Error ? e.message : "Falha na solicitação.");}
+    finally {setBusy(false);}
+  }
+  const inputClass="mt-1 w-full rounded-lg border bg-background p-2 text-sm";
+  return <>
+    <button type="button" title="Agenda da conversa" aria-label="Agenda da conversa" onClick={()=>void open()} className="shrink-0 rounded-full border border-border-strong p-1.5 text-text-3 hover:text-foreground"><CalendarClock size={16}/></button>
+    <dialog ref={dialog} aria-label="Agenda da conversa" onCancel={e=>{if(busy)e.preventDefault();}} className="m-auto w-[min(94vw,28rem)] rounded-xl border bg-background p-5 text-foreground shadow-xl backdrop:bg-black/40">
+      <header className="mb-4 flex items-start justify-between"><div><h2 className="font-semibold">Agenda da conversa</h2><p className="text-sm text-text-2">{name}</p></div><button aria-label="Fechar" disabled={busy} onClick={()=>dialog.current?.close()}><X size={19}/></button></header>
+      <div className="mb-4 flex gap-2">{(["message","meet"] as const).map(m=><Button key={m} disabled={busy} size="sm" variant={m===mode?"default":"outline"} onClick={()=>{setMode(m);setError("");setNotice("");}}>{m==="message"?"Agendar mensagem":"Google Meet"}</Button>)}</div>
+      <form className="space-y-3" onSubmit={e=>{e.preventDefault();void submit();}}>
+        {config && <p className="text-xs text-text-3">Fuso da agenda · {config.timezone}</p>}
+        {mode==="message" ? <>
+          <div className="grid grid-cols-2 gap-2"><label>Data<input required type="date" className={inputClass} value={date} onChange={e=>{setDate(e.target.value);key.current="";}}/></label><label>Horário<input required type="time" className={inputClass} value={time} onChange={e=>{setTime(e.target.value);key.current="";}}/></label></div>
+          <label className="block">Mensagem<textarea required rows={4} maxLength={10000} value={body} onChange={e=>{setBody(e.target.value);key.current="";}} className={inputClass}/></label>
+          <Button disabled={busy || !config || !body.trim()}>Agendar envio</Button>
+        </> : config?.connector !== "google" ? <Link className="text-brand-text underline" href="/settings/calendar">Configurar Google Calendar e Meet</Link> : booked ? <>
+          {invite && <><p className="whitespace-pre-line break-words rounded-lg bg-muted p-3 text-sm">{invite}</p><Button disabled={busy}>Enviar link na conversa</Button></>}
+          <Button type="button" variant="ghost" disabled={busy} onClick={()=>{setBooked(false);setInvite("");setSlot("");key.current="";setNotice("");void open();}}>Outra reunião</Button>
+        </> : <><label className="block">Horário disponível<select required value={slot} onChange={e=>setSlot(e.target.value)} className={inputClass}><option value="">Selecione um horário</option>{slots.map(s=><option key={s.startUtc} value={s.startUtc}>{s.dayIso.split("-").reverse().join("/")} · {s.time}</option>)}</select></label><Button disabled={busy || !slot}>Gerar reunião</Button> <Link className="text-xs underline" href="/settings/calendar">Configurar agenda</Link></>}
+      </form>
+      {notice && <p role="status" className="mt-3 text-sm">{notice} <Link href="/agenda" className="underline">Ver agenda</Link></p>}
+      {error && <p role="alert" className="mt-3 text-sm text-danger-text">{error}</p>}
+    </dialog>
+  </>;
+}

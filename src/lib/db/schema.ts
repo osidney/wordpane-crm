@@ -1758,3 +1758,13 @@ export const dismissedEmailThread = pgTable("dismissed_email_thread", {
   threadKey: text("thread_key").notNull(),
   dismissedAt: timestamp("dismissed_at").notNull().defaultNow(),
 }, t => [primaryKey({ columns: [t.organizationId, t.threadKey] })]);
+
+export const scheduledChat = pgTable("scheduled_chat", {
+  id: text("id").primaryKey(),
+  organizationId: text("organization_id").notNull().references(() => organization.id, {onDelete:"cascade"}),
+  conversationId: text("conversation_id").references(() => conversation.id, {onDelete:"cascade"}),
+  mailbox: text("mailbox"), thread: text("thread"), parent: text("parent"),
+  recipient: text("recipient").notNull(), channel: text("channel").notNull(),
+  body: text("body").notNull(), due: timestamp("due").notNull(),
+  status: text("status").notNull().default("pending"), claimed: timestamp("claimed"), detail: text("detail"),
+}, t => [index("scheduled_chat_due").on(t.status, t.due)]);

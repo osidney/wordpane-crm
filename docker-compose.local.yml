@@ -15,6 +15,7 @@ services:
       ENCRYPTION_KEY: ${ENCRYPTION_KEY:?}
       META_WEBHOOK_VERIFY_TOKEN: ${META_WEBHOOK_VERIFY_TOKEN:?}
       CHANNELS: whatsapp,instagram,messenger,tiktok
+      AGENDA: "on"
       ASAAS: "on"
       UAZAPI_ENABLED: "true"
       ZERNIO_INBOX: "on"

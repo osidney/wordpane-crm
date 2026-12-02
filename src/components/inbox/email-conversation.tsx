@@ -30,12 +30,13 @@ type Props = {
   onDraft: (value: string) => void;
   onRefresh: () => void;
   onBack?: () => void;
+  actions?: React.ReactNode;
   onDelete?: () => Promise<string | null>;
   onSend: () => void;
 };
 
 export function EmailConversation({ thread, items, recipient, draft, sending, notice, error,
-  onDraft, onRefresh, onBack, onSend, onDelete }: Props) {
+  onDraft, onRefresh, onBack, onSend, onDelete, actions }: Props) {
   const [confirming, setConfirming] = useState(false);
   const input = useRef<HTMLTextAreaElement>(null);
   useEffect(() => { if (!draft && input.current) input.current.style.height = "auto"; }, [draft]);
@@ -56,6 +57,7 @@ export function EmailConversation({ thread, items, recipient, draft, sending, no
             <p className="break-words text-xs text-text-2">{emailText(thread.subject ?? "")}</p>
           </div>
         </div>
+        {actions}
         <button onClick={onRefresh} aria-label="Atualizar conversa" title="Atualizar conversa" className="shrink-0 rounded-full border border-border-strong p-1.5 text-text-3 hover:text-foreground"><RefreshCw size={16}/></button>
         {onDelete && <button type="button" onClick={() => setConfirming(true)} disabled={sending}
           aria-label="Excluir conversa" title="Excluir conversa" className="shrink-0 rounded-full border border-border-strong p-1.5 text-text-3 hover:text-danger-text"><Trash2 size={16}/></button>}

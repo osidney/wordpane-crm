@@ -94,6 +94,7 @@ export async function createSessionBooking(input: {
    * (agente/bot). El operador elige de la disponibilidad que está viendo, así
    * que reserva sin oferta previa.
    */
+  emailRecipient?: string;
   requireOffer: boolean;
   now?: Date;
 }): Promise<BookingResult> {
@@ -129,10 +130,10 @@ export async function createSessionBooking(input: {
     contactId = contactId ?? conv.contactId;
   }
 
-  if (!contactId) {
+  if (!contactId && !input.emailRecipient) {
     throw new BookingError("invalid", "Selecione um contato para o agendamento");
   }
-  contactName = await getContactName(input.organizationId, contactId);
+  contactName = contactId ? await getContactName(input.organizationId, contactId) : input.emailRecipient!;
 
   // REGLA 1: solo se reserva lo que se ofreció.
   if (input.requireOffer) {
@@ -167,7 +168,7 @@ export async function createSessionBooking(input: {
     );
   }
 
-  const leadRows = await db
+  const leadRows = contactId ? await db
     .select({ id: schema.lead.id })
     .from(schema.lead)
     .where(
@@ -177,7 +178,7 @@ export async function createSessionBooking(input: {
         eq(schema.lead.contactId, contactId)
       )
     )
-    .limit(1);
+    .limit(1) : [];
 
   let booking: BookingRow;
   try {
@@ -228,7 +229,7 @@ export async function createSessionBooking(input: {
 
   // Efectos secundarios: ninguno puede revertir la cita.
   const delivered = await deliverMeeting(booking, settings, contactName);
-  await advanceLeadStage(
+  if (contactId) await advanceLeadStage(
     input.organizationId,
     contactId,
     input.source === "ai" ? "bot" : "dueno"

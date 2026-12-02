@@ -31,10 +31,10 @@ describe("barra lateral agrupada", () => {
     expect(trabajo!.items.map((i) => i.label)).toEqual([
       "Caixa de entrada",
       "Pipeline",
+      "Agenda",
       "Contatos",
-      "Agendamentos",
     ]);
-    expect(trabajo!.items.at(-1)!.href).toBe("/bookings");
+    expect(trabajo!.items[2]!.href).toBe("/agenda");
   });
 
   it("la guía de inicio abre el grupo Agente solo para quien configura", () => {
