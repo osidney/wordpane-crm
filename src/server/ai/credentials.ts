@@ -154,7 +154,7 @@ export async function saveAiCredential(input: {
     })
     .returning();
   const row = rows[0];
-  if (!row) throw new Error("no se pudo leer la credencial recién guardada");
+  if (!row) throw new Error("Não foi possível ler a credencial salva");
   return toPublic(row);
 }
 

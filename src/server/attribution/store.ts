@@ -78,7 +78,7 @@ export async function registrarAnuncioDeOrigen(input: {
     void guardarCreativo({ organizationId, conversationId, sourceId, imageUrl }).catch(
       (err) =>
         console.warn(
-          `[atribucion] imagen del anuncio ${sourceId} no guardada:`,
+          `[atribuição] imagem do anúncio ${sourceId} não foi salva:`,
           err instanceof Error ? err.message : err
         )
     );
@@ -190,7 +190,7 @@ export function repararImagenSiFalta(organizationId: string, contactId: string):
     });
   })().catch((err) =>
     console.warn(
-      `[atribucion] reparación de imagen del contacto ${contactId} falló:`,
+      `[atribuição] recuperação da imagem do contato ${contactId} falló:`,
       err instanceof Error ? err.message : err
     )
   );

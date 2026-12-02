@@ -128,7 +128,7 @@ function ejemplo(s: Schema | undefined): unknown {
   if (t === "boolean") return true;
   if (s.format === "date") return "2026-11-04";
   if (s.format === "date-time") return "2026-11-04T16:00:00Z";
-  return s.pattern ? "5215512345678" : "texto";
+  return s.pattern ? "5511999999999" : "texto";
 }
 
 function curl(base: string, verbo: string, path: string, op: Operation): string {
@@ -145,7 +145,7 @@ function curl(base: string, verbo: string, path: string, op: Operation): string 
 
 function permiso(op: Operation): string | null {
   if (op.security && op.security.length === 0) return "sem chave";
-  return /Permiso: (\w+)/.exec(op.description ?? "")?.[1] ?? null;
+  return /Permiss(?:ão|ões):\s*`?(\w+)/i.exec(op.description ?? "")?.[1] ?? null;
 }
 
 export function ApiDocs({ spec: contrato, base }: { spec: unknown; base: string }) {

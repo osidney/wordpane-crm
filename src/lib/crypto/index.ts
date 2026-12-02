@@ -16,7 +16,7 @@ export type EncryptedValue = {
 function getKey(): Buffer {
   const key = Buffer.from(getEnv().ENCRYPTION_KEY, "base64");
   if (key.length !== 32) {
-    throw new Error("ENCRYPTION_KEY debe ser 32 bytes en base64");
+    throw new Error("ENCRYPTION_KEY deve conter 32 bytes codificados em Base64");
   }
   return key;
 }

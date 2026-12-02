@@ -85,7 +85,7 @@ export async function POST(req: Request) {
      */
     if (pideCallarSiSuperado(body.data) && (await despachoSuperado(despacho))) {
       console.info(
-        `[bot] ${despacho.id} superado en ${despacho.conversationId}: el cliente volvió a escribir; contesta el despacho siguiente`
+        `[bot] ${despacho.id} substituída em ${despacho.conversationId}: o cliente enviou outra mensagem. Responda à solicitação mais recente.`
       );
       return apiError(409, "dispatch_superado", MENSAJE_SUPERADO);
     }

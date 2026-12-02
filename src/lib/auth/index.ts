@@ -89,7 +89,7 @@ function createAuth() {
           if (!isInternalSignup() && !(await isPublicSignupAllowed())) {
             throw new APIError("FORBIDDEN", {
               message:
-                "El registro está cerrado: esta instancia ya tiene su organización",
+                "O cadastro está encerrado. Esta instalação já tem uma empresa.",
             });
           }
         }

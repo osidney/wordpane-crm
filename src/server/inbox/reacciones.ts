@@ -102,7 +102,7 @@ export async function reaccionesDe(
     lista.push({
       emoji: f.r.emoji,
       actor: f.r.actor,
-      nombre: f.r.actor === "equipo" ? (f.usuario ?? "Tu equipo") : (f.contacto ?? null),
+      nombre: f.r.actor === "equipo" ? (f.usuario ?? "Sua equipe") : (f.contacto ?? null),
     });
     out.set(f.r.messageId, lista);
   }
@@ -192,7 +192,7 @@ export async function registrarReaccionWhatsApp(
     if (!objetivo) return;
     const fila = await mensajePorIdPlataforma(organizationId, [objetivo], "whatsapp");
     if (!fila) {
-      console.log(`[reacciones] reacción a un mensaje que no está en el CRM (${msg.id}): ignorada`);
+      console.log(`[reações] reação a uma mensagem ausente do CRM (${msg.id}): ignorada`);
       return;
     }
     // Solo el cliente de ESA conversación reacciona a sus mensajes.
@@ -203,7 +203,7 @@ export async function registrarReaccionWhatsApp(
         (!!quien.phone && !!fila.contact.phone && normalizeMx(fila.contact.phone) === quien.phone) ||
         (!!quien.waUserId && quien.waUserId === fila.contact.waUserId));
     if (!esElCliente) {
-      console.warn(`[reacciones] reacción ${msg.id} de alguien que no es el cliente de la conversación: ignorada`);
+      console.warn(`[reações] reação ${msg.id} de alguém que não é o cliente da conversa. Reação ignorada`);
       return;
     }
     await guardarReaccion({
@@ -215,7 +215,7 @@ export async function registrarReaccionWhatsApp(
       userId: null,
     });
   } catch (err) {
-    console.error(`[reacciones] no se pudo registrar la reacción ${msg.id}:`, err);
+    console.error(`[reações] não foi possível registrar a reação ${msg.id}:`, err);
   }
 }
 
@@ -233,7 +233,7 @@ export async function registrarReaccionZernio(
     if (!r || !evt.account) return;
     const found = await findZernioConnection(channel, evt.account);
     if (!found) {
-      console.warn(`[reacciones] reacción de ${channel} para una cuenta que nadie conectó aquí: ignorada`);
+      console.warn(`[reações] reação de ${channel} para uma conta sem conexão. Reação ignorada`);
       return;
     }
     const organizationId = found.connection.organizationId;
@@ -243,14 +243,14 @@ export async function registrarReaccionZernio(
       .flatMap((id) => [`${pre}${id}`, id]);
     const fila = await mensajePorIdPlataforma(organizationId, candidatos, channel);
     if (!fila) {
-      console.log(`[reacciones] reacción de ${channel} a un mensaje que no está en el CRM (${evt.id ?? "?"}): ignorada`);
+      console.log(`[reações] reação de ${channel} a uma mensagem ausente do CRM (${evt.id ?? "?"}): ignorada`);
       return;
     }
     // El negocio también puede reaccionar desde la app: su id no es el del
     // cliente y se ignora (D8).
     const prefijoIdentidad = channel === "messenger" ? FB_PREFIX : IG_PREFIX;
     if (!r.sender?.id || fila.contact.waIdentity !== `${prefijoIdentidad}${r.sender.id}`) {
-      console.log(`[reacciones] reacción de ${channel} que no es del cliente (${evt.id ?? "?"}): ignorada`);
+      console.log(`[reações] reação de ${channel} que não pertence ao cliente (${evt.id ?? "?"}): ignorada`);
       return;
     }
     await guardarReaccion({
@@ -262,7 +262,7 @@ export async function registrarReaccionZernio(
       userId: null,
     });
   } catch (err) {
-    console.error(`[reacciones] no se pudo registrar la reacción de ${channel} ${evt?.id ?? "?"}:`, err);
+    console.error(`[reações] não foi possível registrar a reação de ${channel} ${evt?.id ?? "?"}:`, err);
   }
 }
 
@@ -292,21 +292,21 @@ export async function reaccionar(input: {
       )
     )
     .limit(1);
-  if (!fila) throw new ReaccionError("not_found", "Mensaje no encontrado");
+  if (!fila) throw new ReaccionError("not_found", "Mensagem não encontrada");
   const { message, conversation, contact } = fila;
 
   // Guardrail del Laboratorio: jamás toca la API real.
   if (conversation.isTest) {
     throw new ReaccionError(
       "sandbox_violation",
-      "Conversación de prueba del Laboratorio: el envío real está prohibido"
+      "Esta conversa é de teste. O Laboratório bloqueia envios reais."
     );
   }
   if (!canalReacciona(conversation.channel)) {
-    throw new ReaccionError("reaction_unavailable", "Este canal no permite reaccionar");
+    throw new ReaccionError("reaction_unavailable", "Este canal não aceita reações");
   }
   if (!esReaccionable(message)) {
-    throw new ReaccionError("reaction_unavailable", "A este mensaje no se le puede reaccionar");
+    throw new ReaccionError("reaction_unavailable", "Esta mensagem não aceita reações");
   }
   const uaz = conversation.channel === "whatsapp" ? await uazCredentials(input.organizationId, uazKey(contact.waIdentity)) : null;
   if (!uaz && uazKey(contact.waIdentity) !== PRIMARY_UAZ) throw new ReaccionError("reaction_unavailable","Reconecte a conta desta conversa.");
@@ -362,7 +362,7 @@ export async function reaccionar(input: {
     const channel = conversation.channel as "instagram" | "messenger";
     const etiqueta = channel === "instagram" ? "Instagram" : "Messenger";
     if (!isChannelEnabled(channel)) {
-      throw new ReaccionError("not_connected", `El canal de ${etiqueta} está desactivado en esta instancia`);
+      throw new ReaccionError("not_connected", `O canal de ${etiqueta} está desativado nesta instalação`);
     }
     const creds =
       channel === "instagram"
@@ -372,13 +372,13 @@ export async function reaccionar(input: {
     if (creds.status === "reconnect_required") {
       throw new ReaccionError(
         "reconnect_required",
-        `O token de ${etiqueta} expiró: reconecta la cuenta en Configuración`
+        `O token de ${etiqueta} expirou. Reconecte a conta em Configurações`
       );
     }
     if (creds.source !== "zernio") {
       throw new ReaccionError(
         "reaction_unavailable",
-        `${etiqueta} conectado con app propia de Meta no permite reaccionar desde el CRM`
+        `${etiqueta} conectado por um aplicativo próprio da Meta não aceita reações pelo CRM`
       );
     }
     try {
@@ -396,13 +396,13 @@ export async function reaccionar(input: {
           else await markMessengerReconnectRequired(input.organizationId);
           throw new ReaccionError(
             "reconnect_required",
-            `O token de ${etiqueta} expiró o fue revocado: reconecta la cuenta`
+            `O token de ${etiqueta} expirou ou foi revogado. Reconecte a conta`
           );
         }
         if (err.status === 0 || err.status >= 500) {
           throw new ReaccionError(
             "meta_unavailable",
-            `${etiqueta} no está disponible en este momento; intenta de nuevo`
+            `${etiqueta} está indisponível no momento. Tente novamente`
           );
         }
         throw new ReaccionError("meta_error", err.message);

@@ -93,7 +93,7 @@ async function getAccessToken(creds: GoogleCreds): Promise<string> {
     const detail = await res.text().catch(() => "");
     throw new ConnectorError(
       "google",
-      `Google rechazó el refresh token: ${detail}. Si tu app OAuth sigue en modo prueba, Google lo revoca a los 7 días: publícala en producción y vuelve a conectar.`,
+      `O Google recusou o token de atualização: ${detail}. No modo de teste, o Google revoga esse token após sete dias. Publique o aplicativo OAuth em produção e reconecte a conta.`,
       // `invalid_grant` llega como 400 y significa exactamente eso: hay que
       // reconectar.
       { status: res.status, isAuthError: res.status === 401 || res.status === 400 }
@@ -105,7 +105,7 @@ async function getAccessToken(creds: GoogleCreds): Promise<string> {
     expires_in?: number;
   } | null;
   if (!data?.access_token) {
-    throw new ConnectorError("google", "Google no devolvió un token de acceso");
+    throw new ConnectorError("google", "O Google não retornou um token de acesso");
   }
   setCachedGoogleToken(key, data.access_token, data.expires_in ?? 3600);
   return data.access_token;
@@ -199,7 +199,7 @@ export const googleConnector: AgendaConnector<GoogleCreds> = {
 
     const eventId = created?.id ?? null;
     if (!eventId) {
-      throw new ConnectorError("google", "Google no devolvió el evento creado");
+      throw new ConnectorError("google", "O Google não retornou o evento criado");
     }
 
     let link = meetLinkOf(created);

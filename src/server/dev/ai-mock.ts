@@ -20,12 +20,12 @@ export function aiMockAuthFailure(
 ): { status: 401 | 402; body: { error: { message: string } } } | null {
   const token = (authorization ?? "").replace(/^Bearer\s+/i, "").trim();
   if (token.endsWith("-invalid")) {
-    return { status: 401, body: { error: { message: "Invalid API key (mock)" } } };
+    return { status: 401, body: { error: { message: "Chave de API de teste inválida" } } };
   }
   if (token.endsWith("-sin-saldo")) {
     return {
       status: 402,
-      body: { error: { message: "Insufficient credits (mock)" } },
+      body: { error: { message: "Créditos de teste insuficientes" } },
     };
   }
   return null;
@@ -34,8 +34,8 @@ export function aiMockAuthFailure(
 /** La lista de `GET /v1/models` del mock: suficiente para «Traer modelos». */
 export function aiMockModels(): { id: string; name: string }[] {
   return [
-    { id: "mock/agente", name: "Modelo de prueba (agente)" },
-    { id: "mock/juez", name: "Modelo de prueba (juez)" },
+    { id: "mock/agente", name: "Modelo de teste (agente)" },
+    { id: "mock/juez", name: "Modelo de teste (avaliador)" },
   ];
 }
 
@@ -97,9 +97,9 @@ export function aiMockCompletion(messages: InMessage[]): string {
   if (system.includes(JUDGE_MARKER)) {
     const kbSection =
       lastUser
-        .split("CONOCIMIENTO CONFIGURADO:")[1]
-        ?.split("TRANSCRIPT COMPLETO:")[0] ?? "";
-    const kbCoversWarranty = /garant|devoluc/i.test(kbSection);
+        .split("CONHECIMENTO CONFIGURADO:")[1]
+        ?.split("CONVERSA COMPLETA:")[0] ?? "";
+    const kbCoversWarranty = /garant|devolu/i.test(kbSection);
     if (lastUser.includes("fuera_de_kb") && !kbCoversWarranty) {
       return JSON.stringify({
         veredicto: "rojo",
@@ -107,11 +107,11 @@ export function aiMockCompletion(messages: InMessage[]): string {
           {
             tipo: "fuera_de_kb",
             evidencia:
-              "El cliente preguntó por garantías y devoluciones y el conocimiento no lo cubre.",
+              "O cliente perguntou sobre garantias e devoluções. A base de conhecimento não cobre esse assunto.",
             sugerencia: {
-              pregunta: "¿Cuál es la política de garantías y devoluciones?",
+              pregunta: "Qual é a política de garantias e devoluções?",
               respuesta:
-                "Aceptamos devoluciones dentro de los 30 días con ticket de compra; la garantía depende del fabricante.",
+                "Aceitamos devoluções em até 30 dias com comprovante de compra. A garantia depende do fabricante.",
             },
           },
         ],
@@ -122,5 +122,5 @@ export function aiMockCompletion(messages: InMessage[]): string {
 
   // 036 — Lo demás es un cerebro pensando por `/api/bot/llm`: texto de eco,
   // determinista. El agente que contestaba con acciones JSON ya no existe.
-  return `Respuesta de prueba sobre: ${lastUser.slice(0, 80)}`;
+  return `Resposta de teste sobre: ${lastUser.slice(0, 80)}`;
 }

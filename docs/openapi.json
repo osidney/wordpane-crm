@@ -1,9 +1,9 @@
 {
   "openapi": "3.1.0",
   "info": {
-    "title": "WordPane CRM — API de servicio del cerebro",
+    "title": "WordPane CRM — API de integração do agente",
     "version": "2.0.0",
-    "description": "El contrato entre WordPane CRM y su cerebro (Nea u otro). Dos mitades: el CRM le DESPACHA a tu cerebro cada ráfaga del cliente (sección `webhooks`), y tu cerebro contesta por `/api/bot/*` (sección `paths`).\n\nRegla de versión: agregar una llave o una ruta cabe en cualquier versión; quitar o renombrar una es una versión mayor. Ignora las llaves que no conozcas.\n\nCambios de contrato de la 2.0: `POST /api/bot/llm/{ruta}` y `llm` en el perfil (036); `adOrigen` en el contexto (031); `fileName`, `location` y `contacts` en los mensajes del despacho (031); `conversation.test` en el despacho y `/api/bot/messages` guardando las respuestas de prueba (033); `role` y `tools` en el perfil (034); `POST /api/bot/stage`, `lead.nextStages` en el contexto y la herramienta `etapa` (038).\n\nCambios de la 2.10 (075, todos opcionales para el cerebro): `capabilities` y `relaunch` al final del despacho; `dispatchId` y `dropIfSuperseded` en `POST /api/bot/messages`, con el 409 `dispatch_superado`; el motivo de traspaso `sin_respuesta`.\n\nCambios de la 2.11 (076, opcional para el cerebro): `humanAttention` al final del despacho y la capacidad `atencion_humana`.\n\nLa forma exacta del despacho y del aviso de olvido está fijada byte a byte en pruebas gemelas de los dos repositorios: `tests/unit/despacho-contrato.test.ts` y `tests/unit/olvido-contrato.test.ts` aquí, `tests/test_despacho_raiz.py` y `tests/test_olvido.py` en nea-agent. Guía de migración: `docs/migrar-a-2.0.md`.",
+    "description": "Contrato entre o CRM e o agente de atendimento. O CRM envia grupos de mensagens recebidas pelo webhook e o agente responde pelas rotas em `/api/bot/*`. Clientes devem aceitar campos adicionais. Remover ou renomear campos exige uma nova versão principal.\n\nA API inclui proxy para o modelo de IA, perfil e ferramentas do agente, anúncio de origem, anexos, simulações, movimentação de ofertas e atendimento humano. Consulte os exemplos para verificar o formato das mensagens e das assinaturas. Os testes de contrato do CRM e do agente verificam esses formatos.",
     "license": { "name": "MIT" }
   },
   "servers": [{ "url": "https://tu-crm.example.com" }],
@@ -11,12 +11,12 @@
   "paths": {
     "/api/bot/context": {
       "get": {
-        "summary": "Contexto de una conversación",
-        "description": "Lo que solo el CRM sabe: quién es la persona, su etapa, si una persona tomó la conversación, si la ventana sigue abierta, de qué anuncio llegó y (con la agenda encendida) sus citas. No trae el historial: el cerebro lleva su propia memoria. Por `conversationId` (recomendado: es el que trae el despacho) o por `identity`.",
+        "summary": "Contexto da conversa",
+        "description": "Consulte contato, etapa, atendimento humano, janela de resposta, anúncio de origem e agendamentos. Use o `conversationId` recebido no webhook ou a identidade do contato. O histórico da conversa fica na memória do agente.",
         "parameters": [
           { "name": "conversationId", "in": "query", "schema": { "type": "string" } },
-          { "name": "identity", "in": "query", "description": "Teléfono normalizado, `bsuid:<id>`, `ig:<id>`, `fb:<id>` o `tt:<id>`.", "schema": { "type": "string" } },
-          { "name": "waIdentity", "in": "query", "description": "Alias heredado de `identity`.", "schema": { "type": "string" } }
+          { "name": "identity", "in": "query", "description": "Telefone normalizado ou identidade com prefixo do canal, como `bsuid:<id>`, `ig:<id>`, `fb:<id>` ou `tt:<id>`.", "schema": { "type": "string" } },
+          { "name": "waIdentity", "in": "query", "description": "Nome alternativo de `identity` para integrações anteriores.", "schema": { "type": "string" } }
         ],
         "responses": {
           "200": { "description": "Contexto", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Contexto" } } } },
@@ -28,55 +28,55 @@
     },
     "/api/bot/messages": {
       "post": {
-        "summary": "Contestarle al cliente",
-        "description": "Sale por el mismo camino que la bandeja y queda marcado como IA. El CRM adapta el texto al canal (en Instagram, Messenger y TikTok le quita el formato). En una conversación de prueba del Laboratorio (`conversation.test` del despacho) la respuesta se GUARDA en el hilo y no se envía.\n\n075 — Una sola respuesta por ráfaga (opcional). Si el despacho trae `dispatch_superado` en `capabilities`, manda su `dispatchId` y `\"dropIfSuperseded\": true`. Si el cliente volvió a escribir mientras pensabas, ya hay un despacho posterior con TODA la ráfaga: el CRM contesta `409 dispatch_superado` y no envía nada. Calla, no traspases y contesta ese otro despacho. Sin esos dos campos nada cambia: un cerebro que no los manda nunca recibe este 409.",
-        "requestBody": { "required": true, "content": { "application/json": { "schema": { "type": "object", "required": ["conversationId", "text"], "properties": { "conversationId": { "type": "string" }, "text": { "type": "string", "minLength": 1 }, "dispatchId": { "type": "string", "description": "075 — Opcional. El `dispatchId` del despacho que contestas. Si lo mandas, tiene que ser de esta misma conversación (si no: 404 `dispatch_desconocido` o 422 `conversacion_no_corresponde`)." }, "dropIfSuperseded": { "type": "boolean", "description": "075 — Opcional, solo vale con `dispatchId`. `true`: si el cliente ya escribió otra vez, el CRM no envía esta respuesta y contesta `409 dispatch_superado`." } } }, "examples": { "gemelo": { "summary": "075 — El cuerpo fijado en la prueba gemela de nea-agent (`tests/test_despacho_superado.py`)", "value": { "dispatchId": "dsp_gemelo1", "conversationId": "cv_gemela1", "text": "¡Hola! Sí tenemos.", "dropIfSuperseded": true } } } } } },
+        "summary": "Responder ao cliente",
+        "description": "Envia a resposta pelo canal da conversa e registra sua autoria como IA. O CRM adapta a formatação ao canal. Em uma conversa de teste, a resposta fica apenas no histórico da simulação.",
+        "requestBody": { "required": true, "content": { "application/json": { "schema": { "type": "object", "required": ["conversationId", "text"], "properties": { "conversationId": { "type": "string" }, "text": { "type": "string", "minLength": 1 }, "dispatchId": { "type": "string", "description": "Opcional. Informe o `dispatchId` da solicitação que está sendo respondida. Ele deve corresponder à conversa." }, "dropIfSuperseded": { "type": "boolean", "description": "Opcional, usado com `dispatchId`. Com true, a resposta é interrompida se o cliente já tiver escrito novamente." } } }, "examples": { "gemelo": { "summary": "Exemplo de resposta usado no teste de contrato de `dispatch_superado` do agente.", "value": { "dispatchId": "dsp_gemelo1", "conversationId": "cv_gemela1", "text": "¡Hola! Sí tenemos.", "dropIfSuperseded": true } } } } } },
         "responses": {
-          "200": { "description": "Enviado (o guardado, en una de prueba)", "content": { "application/json": { "schema": { "type": "object", "properties": { "messageId": { "type": "string" }, "status": { "type": "string", "enum": ["sent"] } }, "required": ["messageId"] } } } },
+          "200": { "description": "Enviado ou, no Laboratório, salvo na conversa de teste", "content": { "application/json": { "schema": { "type": "object", "properties": { "messageId": { "type": "string" }, "status": { "type": "string", "enum": ["sent"] } }, "required": ["messageId"] } } } },
           "404": { "$ref": "#/components/responses/NoEncontrada" },
-          "409": { "description": "`ai_paused`: una persona tomó la conversación (no insistas). `window_closed`: la ventana del canal cerró. `message_limit`: el canal no admite más hasta que el cliente escriba (TikTok). `sandbox_violation`: reservado. `no_org`. `dispatch_superado` (075): solo si mandaste `dispatchId` y `dropIfSuperseded`; el cliente volvió a escribir, calla y contesta el despacho siguiente.", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } } },
+          "409": { "description": "`ai_paused` indica atendimento humano. `window_closed` indica janela encerrada. `message_limit` exige aguardar outra mensagem do cliente. Consulte o código de erro antes de tentar novamente.", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } } },
           "422": { "$ref": "#/components/responses/Invalido" },
-          "502": { "description": "El canal (Meta o Zernio) rechazó el envío.", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } } }
+          "502": { "description": "O canal recusou o envio.", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } } }
         },
         "x-codigos-409": ["ai_paused", "window_closed", "sandbox_violation", "message_limit", "no_org", "dispatch_superado"]
       }
     },
     "/api/bot/profile": {
       "get": {
-        "summary": "Perfil del agente y conocimiento",
-        "description": "Lo que el dueño configura en la pantalla Agente: nombre, tono, instrucciones, reglas de escalado, saludo, rol y herramientas encendidas, y la base de conocimiento ya renderizada. Cámbialo y relee: el cerebro no necesita redesplegarse.",
+        "summary": "Perfil e conhecimento do agente",
+        "description": "Configuração da tela Agente, incluindo nome, tom, instruções, encaminhamento, ferramentas e base de conhecimento.",
         "responses": {
           "200": { "description": "Perfil", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Perfil" } } } },
-          "404": { "description": "Sin perfil todavía." },
+          "404": { "description": "Perfil ainda não configurado." },
           "409": { "$ref": "#/components/responses/SinOrganizacion" }
         }
       }
     },
     "/api/bot/llm/{ruta}": {
       "post": {
-        "summary": "El CRM piensa por el cerebro (proxy compatible con OpenAI)",
-        "description": "036 — Apunta el `base_url` de tu cliente de OpenAI a `{CRM}/api/bot/llm` con `BOT_API_KEY` como llave: el SDK llama a `/api/bot/llm/chat/completions`. El CRM reenvía el cuerpo TAL CUAL al proveedor de Ajustes → IA (o `OPENROUTER_*` de respaldo) con la llave del negocio y devuelve la respuesta del proveedor tal cual, con su código. La llave de IA nunca sale del CRM. Un 401 o 402 del proveedor pausa la llave en Ajustes → IA. Usa el modelo que dice `llm.model` del perfil.",
+        "summary": "Acessar o provedor de IA pelo CRM",
+        "description": "Configure o cliente compatível com OpenAI com `base_url={CRM}/api/bot/llm` e use `BOT_API_KEY` para autenticar. O CRM encaminha a solicitação usando o provedor configurado pela empresa.",
         "security": [{ "botKey": [] }, { "botBearer": [] }],
         "parameters": [
-          { "name": "ruta", "in": "path", "required": true, "description": "Lo que el SDK añade a su `base_url`: `chat/completions` hoy. Comodín: puede llevar `/`.", "schema": { "type": "string" }, "examples": { "chat": { "value": "chat/completions" } } }
+          { "name": "ruta", "in": "path", "required": true, "description": "Caminho acrescentado pelo SDK à URL base, por exemplo `chat/completions`. Pode conter barras.", "schema": { "type": "string" }, "examples": { "chat": { "value": "chat/completions" } } }
         ],
-        "requestBody": { "required": true, "content": { "application/json": { "schema": { "type": "object", "description": "El cuerpo de la API del proveedor (OpenAI-compatible). El CRM no lo interpreta." } } } },
+        "requestBody": { "required": true, "content": { "application/json": { "schema": { "type": "object", "description": "Corpo da solicitação no formato do provedor compatível com OpenAI." } } } },
         "responses": {
-          "200": { "description": "La respuesta del proveedor, tal cual. Cualquier otro código del proveedor (400, 401, 429…) también pasa tal cual." },
-          "401": { "description": "Sin `BOT_API_KEY` válida (o el proveedor rechazó la llave del negocio: la respuesta es la suya y la llave queda pausada)." },
-          "402": { "description": "`sin_credencial`: no hay proveedor de IA configurado, o la llave está pausada. El cerebro no tiene con qué pensar.", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } } },
+          "200": { "description": "Resposta original do provedor com seu código HTTP." },
+          "401": { "description": "Verifique `BOT_API_KEY` ou a credencial da empresa caso a recusa tenha vindo do provedor." },
+          "402": { "description": "`sin_credencial`: configure o provedor de IA ou reative a chave.", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } } },
           "409": { "$ref": "#/components/responses/SinOrganizacion" },
-          "504": { "description": "`proveedor_sin_respuesta`: el proveedor no contestó en 120 s o no se pudo hablar con él. No pausa la llave.", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } } }
+          "504": { "description": "`proveedor_sin_respuesta`: falha de conexão ou tempo limite de 120 segundos.", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } } }
         }
       }
     },
     "/api/bot/ficha": {
       "put": {
-        "summary": "Guardar lo que el cerebro aprende del cliente",
-        "description": "Claves libres, mezcladas con las que ya hay; `null` borra una clave. Guardar la ficha no mueve la etapa: para eso está `POST /api/bot/stage`.",
+        "summary": "Registrar dados do cliente na ficha",
+        "description": "Os campos enviados são combinados com os existentes. Use null para remover um campo.",
         "requestBody": { "required": true, "content": { "application/json": { "schema": { "type": "object", "required": ["conversationId", "ficha"], "properties": { "conversationId": { "type": "string" }, "ficha": { "type": "object", "additionalProperties": true } } } } } },
         "responses": {
-          "200": { "description": "Ficha resultante", "content": { "application/json": { "schema": { "type": "object", "properties": { "ficha": { "type": "object", "additionalProperties": true } } } } } },
+          "200": { "description": "Ficha atualizada", "content": { "application/json": { "schema": { "type": "object", "properties": { "ficha": { "type": "object", "additionalProperties": true } } } } } },
           "404": { "$ref": "#/components/responses/NoEncontrada" },
           "409": { "$ref": "#/components/responses/SinOrganizacion" },
           "422": { "$ref": "#/components/responses/Invalido" }
@@ -85,25 +85,25 @@
     },
     "/api/bot/stage": {
       "post": {
-        "summary": "Mover al lead a una etapa siguiente del pipeline",
-        "description": "038 — Solo hacia adelante y a etapas abiertas: las de `lead.nextStages` del contexto. Ganar o perder un trato lo decide una persona. Exige la herramienta `etapa` encendida en el perfil y la IA activa en la conversación. Pedir la etapa actual es 200 con `changed: false` y no anota nada: reintentar es inocuo. Cada movimiento queda en la bitácora de etapas como hecho por el bot.",
-        "requestBody": { "required": true, "content": { "application/json": { "schema": { "type": "object", "required": ["conversationId", "stage"], "properties": { "conversationId": { "type": "string" }, "stage": { "type": "string", "description": "Nombre de la etapa (sin distinguir mayúsculas) o su id", "examples": ["Calificado"] } } } } } },
+        "summary": "Avançar a oferta no pipeline",
+        "description": "Selecione uma etapa aberta posterior à atual em `lead.nextStages`. A equipe controla o encerramento por ganho ou perda.",
+        "requestBody": { "required": true, "content": { "application/json": { "schema": { "type": "object", "required": ["conversationId", "stage"], "properties": { "conversationId": { "type": "string" }, "stage": { "type": "string", "description": "Nome da etapa sem distinção de maiúsculas ou seu ID", "examples": ["Qualificado"] } } } } } },
         "responses": {
-          "200": { "description": "Hecho, o ya estaba ahí (`changed: false`)", "content": { "application/json": { "schema": { "type": "object", "required": ["ok", "changed", "lead"], "properties": { "ok": { "const": true }, "changed": { "type": "boolean" }, "lead": { "type": "object", "properties": { "id": { "type": "string" }, "stageName": { "type": "string" } } } } } } } },
-          "404": { "description": "`not_found`: no existe la conversación. `sin_lead`: el contacto no tiene lead en el pipeline.", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } } },
-          "409": { "description": "`ai_paused` (una persona tomó la conversación), `herramienta_apagada` (`etapa` no está en `tools`), `etapa_no_permitida` (hacia atrás, ganada o perdida; el mensaje lista las válidas) o `no_org`.", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } } },
-          "422": { "description": "`etapa_desconocida` (el mensaje lista las válidas) o cuerpo inválido.", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } } }
+          "200": { "description": "Etapa atualizada ou já selecionada (`changed: false`)", "content": { "application/json": { "schema": { "type": "object", "required": ["ok", "changed", "lead"], "properties": { "ok": { "const": true }, "changed": { "type": "boolean" }, "lead": { "type": "object", "properties": { "id": { "type": "string" }, "stageName": { "type": "string" } } } } } } } },
+          "404": { "description": "`not_found`: conversa inexistente. `sin_lead`: contato sem oferta no pipeline.", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } } },
+          "409": { "description": "`ai_paused`: atendimento humano. `herramienta_apagada`: ferramenta de movimentação desativada.", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } } },
+          "422": { "description": "`etapa_desconocida`: consulte as etapas válidas na resposta. Confira também os parâmetros enviados.", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } } }
         },
         "x-codigos-409": ["ai_paused", "herramienta_apagada", "etapa_no_permitida", "no_org"]
       }
     },
     "/api/bot/handoff": {
       "post": {
-        "summary": "Pasar la conversación a una persona",
-        "description": "Pausa la IA en esa conversación. Despídete ANTES: después, `/api/bot/messages` responde 409 `ai_paused`.",
+        "summary": "Encaminhar a conversa para a equipe",
+        "description": "Pausa a IA nesta conversa. Envie a mensagem de despedida antes de encaminhar o atendimento.",
         "requestBody": { "required": true, "content": { "application/json": { "schema": { "type": "object", "required": ["conversationId"], "properties": { "conversationId": { "type": "string" }, "reason": { "type": "string", "enum": ["cliente", "modelo", "error", "ventana", "hostilidad", "sin_respuesta"] } } } } } },
         "responses": {
-          "200": { "description": "Hecho", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Ok" } } } },
+          "200": { "description": "Concluído", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Ok" } } } },
           "404": { "$ref": "#/components/responses/NoEncontrada" },
           "409": { "$ref": "#/components/responses/SinOrganizacion" },
           "422": { "$ref": "#/components/responses/Invalido" }
@@ -112,35 +112,35 @@
     },
     "/api/bot/typing": {
       "post": {
-        "summary": "Marcar leído y «escribiendo…»",
-        "description": "Best-effort: responde 200 aunque no se pudo (`ok: false` con el motivo). WhatsApp apaga el indicador a los ~25 s: si tu turno tarda más, vuelve a llamarla (Nea la renueva cada 20 s) y deja de hacerlo antes de enviar.",
+        "summary": "Marcar como lida e exibir “digitando…”",
+        "description": "A resposta pode ser 200 com `ok: false` e o motivo se o canal não aceitar a ação. O WhatsApp encerra o indicador automaticamente.",
         "requestBody": { "required": true, "content": { "application/json": { "schema": { "type": "object", "required": ["conversationId"], "properties": { "conversationId": { "type": "string" } } } } } },
         "responses": {
           "200": { "description": "Resultado", "content": { "application/json": { "schema": { "type": "object", "properties": { "ok": { "type": "boolean" }, "reason": { "type": "string", "enum": ["sandbox", "ai_paused", "no_inbound", "meta_error"] } }, "required": ["ok"] } } } },
           "404": { "$ref": "#/components/responses/NoEncontrada" },
-          "409": { "description": "`no_org` o `no_connection`.", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } } }
+          "409": { "description": "`no_org` ou `no_connection`.", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } } }
         }
       }
     },
     "/api/bot/media/{mediaId}": {
       "get": {
-        "summary": "Descargar un adjunto entrante",
-        "description": "El `mediaId` que trae el mensaje del despacho. Devuelve el binario con su `content-type`; el token de WhatsApp no sale del CRM. Acepta el id de Graph (WhatsApp) o el id interno `ma_…` (Instagram, Messenger, TikTok), servido desde la copia del CRM.",
+        "summary": "Baixar anexo recebido",
+        "description": "Informe o `mediaId` recebido com a mensagem. A resposta contém o arquivo e o cabeçalho de tipo de conteúdo.",
         "parameters": [{ "name": "mediaId", "in": "path", "required": true, "schema": { "type": "string" } }],
         "responses": {
-          "200": { "description": "El archivo", "content": { "application/octet-stream": { "schema": { "type": "string", "format": "binary" } } } },
-          "409": { "description": "`no_org` o `no_connection`.", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } } },
+          "200": { "description": "Arquivo", "content": { "application/octet-stream": { "schema": { "type": "string", "format": "binary" } } } },
+          "409": { "description": "`no_org` ou `no_connection`.", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } } },
           "422": { "$ref": "#/components/responses/Invalido" }
         }
       }
     },
     "/api/bot/reset": {
       "post": {
-        "summary": "Reiniciar una conversación de pruebas",
-        "description": "Ficha limpia, IA reactivada y etapa al inicio. Para las líneas de prueba del dueño.",
+        "summary": "Reiniciar conversa de teste",
+        "description": "Limpa a ficha, reativa a IA e retorna a oferta à etapa inicial para os testes do responsável.",
         "requestBody": { "required": true, "content": { "application/json": { "schema": { "type": "object", "required": ["conversationId"], "properties": { "conversationId": { "type": "string" } } } } } },
         "responses": {
-          "200": { "description": "Hecho", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Ok" } } } },
+          "200": { "description": "Concluído", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Ok" } } } },
           "404": { "$ref": "#/components/responses/NoEncontrada" },
           "409": { "$ref": "#/components/responses/SinOrganizacion" }
         }
@@ -148,18 +148,18 @@
     },
     "/api/bot/availability": {
       "get": {
-        "summary": "Horarios para ofrecer (con la agenda encendida)",
-        "description": "Los horarios libres, que quedan REGISTRADOS como ofrecidos a esa conversación: después solo se puede reservar uno de ellos. Con la bandera `AGENDA` apagada responde 404 vacío (sin cuerpo).",
+        "summary": "Consultar horários disponíveis com a agenda ativa",
+        "description": "Registra os horários oferecidos àquela conversa para permitir uma reserva posterior.",
         "parameters": [
           { "name": "conversationId", "in": "query", "required": true, "schema": { "type": "string" } },
           { "name": "limit", "in": "query", "schema": { "type": "integer" } },
           { "name": "perDay", "in": "query", "schema": { "type": "integer" } },
           { "name": "days", "in": "query", "schema": { "type": "integer" } },
-          { "name": "date", "in": "query", "description": "AAAA-MM-DD: todas las horas libres de ese día.", "schema": { "type": "string", "format": "date" } }
+          { "name": "date", "in": "query", "description": "Data no formato AAAA-MM-DD para consultar o dia inteiro.", "schema": { "type": "string", "format": "date" } }
         ],
         "responses": {
-          "200": { "description": "Horarios", "content": { "application/json": { "schema": { "type": "object", "properties": { "slots": { "type": "array", "items": { "$ref": "#/components/schemas/Hueco" } }, "diasConAgenda": { "type": "array", "items": { "type": "string" } }, "query": { "type": "object", "additionalProperties": true } } } } } },
-          "404": { "description": "Vacío: la instancia no tiene agenda. Con cuerpo de error: no existe la conversación." },
+          "200": { "description": "Horários", "content": { "application/json": { "schema": { "type": "object", "properties": { "slots": { "type": "array", "items": { "$ref": "#/components/schemas/Hueco" } }, "diasConAgenda": { "type": "array", "items": { "type": "string" } }, "query": { "type": "object", "additionalProperties": true } } } } } },
+          "404": { "description": "Sem corpo: agenda desativada. Com erro: conversa inexistente." },
           "409": { "$ref": "#/components/responses/SinOrganizacion" },
           "422": { "$ref": "#/components/responses/Invalido" }
         }
@@ -167,22 +167,22 @@
     },
     "/api/bot/bookings": {
       "post": {
-        "summary": "Reservar una cita (con la agenda encendida)",
-        "description": "Solo un horario que se le ofreció a esa conversación.",
+        "summary": "Reservar um horário com a agenda ativa",
+        "description": "Use um horário oferecido anteriormente nesta conversa.",
         "requestBody": { "required": true, "content": { "application/json": { "schema": { "type": "object", "required": ["conversationId", "startUtc"], "properties": { "conversationId": { "type": "string" }, "startUtc": { "type": "string", "format": "date-time" }, "notes": { "type": ["string", "null"] } } } } } },
         "responses": {
-          "201": { "description": "Reservada", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Cita" } } } },
-          "404": { "description": "Sin agenda (vacío) o no existe la conversación." },
+          "201": { "description": "Reserva confirmada", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Cita" } } } },
+          "404": { "description": "Agenda desativada (sem corpo) ou conversa inexistente." },
           "409": { "$ref": "#/components/responses/ConflictoDeAgenda" },
           "422": { "$ref": "#/components/responses/Invalido" }
         }
       },
       "patch": {
-        "summary": "Mover la próxima cita (con la agenda encendida)",
+        "summary": "Reagendar o próximo compromisso com a agenda ativa",
         "requestBody": { "required": true, "content": { "application/json": { "schema": { "type": "object", "required": ["conversationId", "startUtc"], "properties": { "conversationId": { "type": "string" }, "startUtc": { "type": "string", "format": "date-time" } } } } } },
         "responses": {
-          "200": { "description": "Movida", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Cita" } } } },
-          "404": { "description": "Sin agenda (vacío), o no hay cita que mover." },
+          "200": { "description": "Agendamento atualizado", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Cita" } } } },
+          "404": { "description": "Agenda desativada (sem corpo) ou nenhum agendamento disponível para alteração." },
           "409": { "$ref": "#/components/responses/ConflictoDeAgenda" },
           "422": { "$ref": "#/components/responses/Invalido" }
         }
@@ -190,77 +190,77 @@
     },
     "/api/bot/openapi.json": {
       "get": {
-        "summary": "Este documento",
+        "summary": "Documentação da API",
         "security": [],
-        "responses": { "200": { "description": "El OpenAPI de la instancia", "content": { "application/json": { "schema": { "type": "object" } } } } }
+        "responses": { "200": { "description": "Contrato OpenAPI da instalação", "content": { "application/json": { "schema": { "type": "object" } } } } }
       }
     }
   },
   "webhooks": {
     "despacho": {
       "post": {
-        "summary": "El CRM le despacha una ráfaga al cerebro",
-        "description": "A `BRAIN_DISPATCH_URL`, firmado. Una ráfaga = lo que el cliente dijo desde la última respuesta (hasta 20 mensajes). Contesta 2xx en cuanto lo guardes y piensa después: el CRM espera 20 s. Deduplica por `dispatchId` (reintentos del mismo despacho) y por `messages[].id` (el mismo mensaje puede venir en dos despachos). Un cuerpo con `type` no es un turno: ver `olvido`.\n\n075 — La red de seguridad: si acusas recibo de un despacho y en 10 minutos no sale ninguna respuesta en esa conversación, el CRM te lo vuelve a mandar con `\"relaunch\": 1`, y luego con `2`. Son los mismos mensajes: contéstalos aunque ya los hayas leído. Si tras el segundo sigue sin respuesta, la conversación pasa a una persona con motivo `sin_respuesta`. No relanza un turno que solo trae cierres («gracias», «ok», 👍), ni con la IA en pausa, el agente apagado, fuera de la ventana del canal o en una conversación de prueba.",
+        "summary": "Enviar ao agente as mensagens recentes do cliente",
+        "description": "Solicitação assinada enviada para `BRAIN_DISPATCH_URL`. Inclui as mensagens agrupadas desde a última resposta.",
         "parameters": [
-          { "name": "x-vocero-signature", "in": "header", "required": true, "description": "`sha256=` + HMAC-SHA256 hex del cuerpo CRUDO con `BOT_API_KEY`. Verifica antes de parsear.", "schema": { "type": "string" } },
+          { "name": "x-vocero-signature", "in": "header", "required": true, "description": "Verifique a assinatura antes de interpretar o JSON. Ela contém `sha256=` seguido do HMAC-SHA256 hexadecimal do corpo original usando `BOT_API_KEY`.", "schema": { "type": "string" } },
           { "name": "x-vocero-dispatch-id", "in": "header", "required": true, "schema": { "type": "string" } },
-          { "name": "x-vocero-organization", "in": "header", "required": true, "description": "Slug de la organización, o su id si no tiene.", "schema": { "type": "string" } }
+          { "name": "x-vocero-organization", "in": "header", "required": true, "description": "Identificador legível da empresa ou seu ID.", "schema": { "type": "string" } }
         ],
-        "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Despacho" }, "examples": { "gemelo": { "summary": "El cuerpo fijado en las pruebas gemelas (firma con la llave `llave-de-prueba-del-contrato-0001`: sha256=885074513a6fbd7e2d4443e7f45e3837246effed6c9efa596260057f4dd9008d)", "value": { "dispatchId": "dsp_prueba0000000000001", "organization": { "id": "org_prueba", "slug": "mi-negocio" }, "conversation": { "id": "cv_prueba", "channel": "whatsapp", "aiEnabled": true, "windowOpen": true, "windowExpiresAt": "2026-10-09T05:10:11.000Z" }, "contact": { "id": "ct_prueba", "displayName": "Ana Pérez", "identity": "5215512345678" }, "messages": [{ "id": "msg_1", "at": "2026-10-08T05:10:03.000Z", "type": "text", "text": "hola, ¿tienen el modelo azul?", "mediaId": null }, { "id": "msg_2", "at": "2026-10-08T05:10:11.000Z", "type": "image", "text": null, "mediaId": "1234567890", "mimeType": "image/jpeg", "caption": "este" }], "firstMessageAt": "2026-10-08T05:10:03.000Z", "lastMessageAt": "2026-10-08T05:10:11.000Z" } } } } } },
+        "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Despacho" }, "examples": { "gemelo": { "summary": "Exemplo usado nos testes de assinatura entre o CRM e o agente.", "value": { "dispatchId": "dsp_prueba0000000000001", "organization": { "id": "org_prueba", "slug": "mi-negocio" }, "conversation": { "id": "cv_prueba", "channel": "whatsapp", "aiEnabled": true, "windowOpen": true, "windowExpiresAt": "2026-10-09T05:10:11.000Z" }, "contact": { "id": "ct_prueba", "displayName": "Ana Pérez", "identity": "5215512345678" }, "messages": [{ "id": "msg_1", "at": "2026-10-08T05:10:03.000Z", "type": "text", "text": "hola, ¿tienen el modelo azul?", "mediaId": null }, { "id": "msg_2", "at": "2026-10-08T05:10:11.000Z", "type": "image", "text": null, "mediaId": "1234567890", "mimeType": "image/jpeg", "caption": "este" }], "firstMessageAt": "2026-10-08T05:10:03.000Z", "lastMessageAt": "2026-10-08T05:10:11.000Z" } } } } } },
         "responses": {
-          "2XX": { "description": "Recibido. No significa «ya contesté»." },
-          "4XX": { "description": "No se reintenta: la conversación pasa a una persona. 429 sí se reintenta." },
-          "5XX": { "description": "Se reintenta (3 intentos en total, ~1 s y ~4 s); agotados, a una persona con motivo `error`." }
+          "2XX": { "description": "Solicitação recebida. A resposta ao cliente é enviada separadamente." },
+          "4XX": { "description": "Encaminhamento para a equipe após falha definitiva. O código 429 permite nova tentativa." },
+          "5XX": { "description": "Até três tentativas com intervalos aproximados de um e quatro segundos. Após a última falha, o atendimento passa para a equipe." }
         }
       }
     },
     "olvido": {
       "post": {
-        "summary": "El CRM le pide al cerebro que olvide una conversación eliminada",
-        "description": "Misma URL y misma firma que el despacho, con `x-vocero-event: conversation.deleted` y sin `x-vocero-dispatch-id`. Borra lo que guardes de esa conversación y contesta 2xx. Se intenta una vez. También llega al terminar cada caso del Laboratorio.",
+        "summary": "Solicitar que o agente esqueça uma conversa excluída",
+        "description": "Usa a mesma URL e assinatura da entrega de mensagens, com o cabeçalho `x-vocero-event: conversation.deleted`.",
         "parameters": [
           { "name": "x-vocero-signature", "in": "header", "required": true, "schema": { "type": "string" } },
           { "name": "x-vocero-event", "in": "header", "required": true, "schema": { "type": "string", "enum": ["conversation.deleted"] } },
           { "name": "x-vocero-organization", "in": "header", "required": true, "schema": { "type": "string" } }
         ],
-        "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Olvido" }, "examples": { "gemelo": { "summary": "El cuerpo fijado en las pruebas gemelas (firma con `secreto-gemelo-del-olvido`: sha256=72adddfb8dbc0ad6f091adff55132be228ec4be16be05fb4dde9b34010b65ffa)", "value": { "type": "conversation.deleted", "eventId": "olv_gemelo1", "organization": { "id": "org_gemela", "slug": "gemela" }, "conversation": { "id": "cv_gemela1", "channel": "whatsapp" }, "contact": { "id": "ct_gemelo1", "identity": "5215550001111" }, "deletedAt": "2026-10-04T12:00:00.000Z" } } } } } },
-        "responses": { "2XX": { "description": "Olvidado." } }
+        "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Olvido" }, "examples": { "gemelo": { "summary": "Exemplo usado nos testes de assinatura da exclusão de conversa.", "value": { "type": "conversation.deleted", "eventId": "olv_gemelo1", "organization": { "id": "org_gemela", "slug": "gemela" }, "conversation": { "id": "cv_gemela1", "channel": "whatsapp" }, "contact": { "id": "ct_gemelo1", "identity": "5215550001111" }, "deletedAt": "2026-10-04T12:00:00.000Z" } } } } } },
+        "responses": { "2XX": { "description": "Memória da conversa excluída." } }
       }
     }
   },
   "components": {
     "securitySchemes": {
-      "botKey": { "type": "apiKey", "in": "header", "name": "X-API-Key", "description": "`BOT_API_KEY` del CRM. Es también la llave con que el CRM firma el despacho." },
-      "botBearer": { "type": "http", "scheme": "bearer", "description": "036 — La misma `BOT_API_KEY`, como `Authorization: Bearer`: es lo que manda el SDK de OpenAI que apunta su `base_url` a `/api/bot/llm`. Vale en todas las rutas de `/api/bot/*`." }
+      "botKey": { "type": "apiKey", "in": "header", "name": "X-API-Key", "description": "Chave `BOT_API_KEY` do CRM. Também é usada na assinatura dos webhooks." },
+      "botBearer": { "type": "http", "scheme": "bearer", "description": "Use `BOT_API_KEY` no cabeçalho `Authorization: Bearer` do SDK." }
     },
     "responses": {
-      "NoEncontrada": { "description": "No existe la conversación.", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } } },
-      "SinOrganizacion": { "description": "`no_org`: la instancia aún no tiene organización.", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } } },
-      "Invalido": { "description": "Cuerpo o parámetros inválidos.", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } } },
-      "ConflictoDeAgenda": { "description": "`slot_taken` (se ocupó) o `slot_not_offered` (no se le ofreció a esta conversación); trae `slots` frescos para volver a ofrecer.", "content": { "application/json": { "schema": { "allOf": [{ "$ref": "#/components/schemas/Error" }, { "type": "object", "properties": { "slots": { "type": "array", "items": { "$ref": "#/components/schemas/Hueco" } } } }] } } } }
+      "NoEncontrada": { "description": "Conversa não encontrada.", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } } },
+      "SinOrganizacion": { "description": "`no_org`: a instalação ainda não tem uma empresa.", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } } },
+      "Invalido": { "description": "Corpo ou parâmetros inválidos.", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } } },
+      "ConflictoDeAgenda": { "description": "`slot_taken`: o horário foi ocupado. `slot_not_offered`: o horário não foi oferecido nesta conversa. Consulte as alternativas disponíveis.", "content": { "application/json": { "schema": { "allOf": [{ "$ref": "#/components/schemas/Error" }, { "type": "object", "properties": { "slots": { "type": "array", "items": { "$ref": "#/components/schemas/Hueco" } } } }] } } } }
     },
     "schemas": {
       "Error": { "type": "object", "required": ["error"], "properties": { "error": { "type": "object", "required": ["code", "message"], "properties": { "code": { "type": "string" }, "message": { "type": "string" } } } } },
       "Ok": { "type": "object", "properties": { "ok": { "type": "boolean" } } },
-      "Canal": { "type": "string", "description": "Informativo: la lista crece. No hagas un switch exhaustivo.", "examples": ["whatsapp", "instagram", "messenger", "tiktok"] },
+      "Canal": { "type": "string", "description": "A lista pode receber novos valores. Aceite valores desconhecidos.", "examples": ["whatsapp", "instagram", "messenger", "tiktok"] },
       "Contexto": {
         "type": "object",
         "properties": {
           "contact": { "type": "object", "properties": { "id": { "type": "string" }, "name": { "type": ["string", "null"] }, "identity": { "type": "string" }, "waIdentity": { "type": "string" }, "channel": { "$ref": "#/components/schemas/Canal" }, "phone": { "type": ["string", "null"] }, "ficha": { "type": "object", "additionalProperties": true } } },
           "conversation": { "type": "object", "properties": { "id": { "type": "string" }, "aiEnabled": { "type": "boolean" }, "handoffAt": { "type": ["string", "null"] }, "windowOpen": { "type": "boolean" }, "windowRemainingMs": { "type": ["integer", "null"] } } },
-          "lead": { "type": ["object", "null"], "properties": { "id": { "type": "string" }, "stageName": { "type": "string" }, "nextStages": { "type": "array", "description": "038 — A qué etapas puede moverlo el cerebro con `POST /api/bot/stage`: las abiertas después de la actual, en el orden del pipeline. Vacía en la última abierta o en una de cierre.", "items": { "type": "object", "required": ["id", "name"], "properties": { "id": { "type": "string" }, "name": { "type": "string" } } } } } },
-          "adOrigen": { "type": ["object", "null"], "description": "031 — De qué anuncio llegó la persona.", "properties": { "headline": { "type": ["string", "null"] }, "body": { "type": ["string", "null"] }, "sourceType": { "type": ["string", "null"] }, "sourceUrl": { "type": ["string", "null"] }, "hasCtwaClid": { "type": "boolean" }, "capturedAt": { "type": "string" } } },
-          "booking": { "type": "object", "description": "Solo con la agenda encendida.", "additionalProperties": true }
+          "lead": { "type": ["object", "null"], "properties": { "id": { "type": "string" }, "stageName": { "type": "string" }, "nextStages": { "type": "array", "description": "Etapas abertas posteriores à atual que o agente pode selecionar com `POST /api/bot/stage`.", "items": { "type": "object", "required": ["id", "name"], "properties": { "id": { "type": "string" }, "name": { "type": "string" } } } } } },
+          "adOrigen": { "type": ["object", "null"], "description": "Anúncio que deu origem ao contato.", "properties": { "headline": { "type": ["string", "null"] }, "body": { "type": ["string", "null"] }, "sourceType": { "type": ["string", "null"] }, "sourceUrl": { "type": ["string", "null"] }, "hasCtwaClid": { "type": "boolean" }, "capturedAt": { "type": "string" } } },
+          "booking": { "type": "object", "description": "Disponível com a agenda ativa.", "additionalProperties": true }
         }
       },
       "Perfil": {
         "type": "object",
         "properties": {
-          "profile": { "type": "object", "properties": { "name": { "type": "string" }, "tone": { "type": ["string", "null"] }, "instructions": { "type": ["string", "null"] }, "escalationRules": { "type": ["string", "null"] }, "greeting": { "type": ["string", "null"] }, "role": { "type": "string", "description": "034 — El rol del agente.", "examples": ["calificador"] }, "tools": { "type": "array", "description": "034 — Las herramientas encendidas. `escalar` siempre. Sin la llave, enciende todas.", "items": { "type": "string", "enum": ["ficha", "etapa", "agendar", "reprogramar", "salida", "escalar"] } } } },
+          "profile": { "type": "object", "properties": { "name": { "type": "string" }, "tone": { "type": ["string", "null"] }, "instructions": { "type": ["string", "null"] }, "escalationRules": { "type": ["string", "null"] }, "greeting": { "type": ["string", "null"] }, "role": { "type": "string", "description": "Função do agente.", "examples": ["calificador"] }, "tools": { "type": "array", "description": "Ferramentas habilitadas. O encaminhamento `escalar` fica sempre ativo. A ausência do campo habilita todas as ferramentas.", "items": { "type": "string", "enum": ["ficha", "etapa", "agendar", "reprogramar", "salida", "escalar"] } } } },
           "kb": { "type": "string" },
           "resources": { "type": "array", "items": { "type": "object", "properties": { "label": { "type": "string" }, "url": { "type": "string" } } } },
           "llm": {
-            "description": "036 — Con qué piensa un cerebro sin llave propia: `path` es el proxy (`/api/bot/llm`) y `model`, el modelo que eligió el negocio en Ajustes → IA. `null` sin proveedor de IA configurado o con la llave pausada.",
+            "description": "O campo `path` informa o proxy do provedor de IA (`/api/bot/llm`) para agentes sem chave própria.",
             "oneOf": [
               { "type": "object", "required": ["path", "model"], "properties": { "path": { "type": "string", "examples": ["/api/bot/llm"] }, "model": { "type": "string", "examples": ["openai/gpt-4o-mini"] } } },
               { "type": "null" }
@@ -269,7 +269,7 @@
         }
       },
       "Hueco": { "type": "object", "properties": { "startUtc": { "type": "string" }, "endUtc": { "type": "string" }, "label": { "type": "string" }, "dayIso": { "type": "string" }, "dayLabel": { "type": "string" }, "time": { "type": "string" } } },
-      "Cita": { "type": "object", "properties": { "bookingId": { "type": "string" }, "meetingLink": { "type": ["string", "null"] }, "linkPending": { "type": "boolean", "description": "La cita existe pero el enlace llega después: no prometas uno que no tienes." }, "label": { "type": "string" } } },
+      "Cita": { "type": "object", "properties": { "bookingId": { "type": "string" }, "meetingLink": { "type": ["string", "null"] }, "linkPending": { "type": "boolean", "description": "Agendamento criado com link pendente. Aguarde a confirmação do link antes de compartilhá-lo." }, "label": { "type": "string" } } },
       "Mensaje": {
         "type": "object",
         "required": ["id", "at", "type", "text", "mediaId"],
@@ -278,12 +278,12 @@
           "at": { "type": "string", "format": "date-time" },
           "type": { "type": "string" },
           "text": { "type": ["string", "null"] },
-          "mediaId": { "type": ["string", "null"], "description": "Se descarga por `GET /api/bot/media/{mediaId}`. En WhatsApp es el id de Graph; en Instagram, Messenger y TikTok, el id interno del adjunto (`ma_…`)." },
-          "mimeType": { "type": ["string", "null"], "description": "Solo con adjunto." },
-          "caption": { "type": ["string", "null"], "description": "Solo con adjunto." },
-          "fileName": { "type": "string", "description": "031 — Solo con adjunto que trae nombre." },
-          "location": { "type": "object", "description": "031 — Solo si `type` es `location`.", "required": ["latitude", "longitude"], "properties": { "latitude": { "type": "number" }, "longitude": { "type": "number" }, "name": { "type": "string" }, "address": { "type": "string" } } },
-          "contacts": { "type": "array", "description": "031 — Solo si `type` es `contacts`.", "items": { "type": "object", "properties": { "name": { "type": "string" } } } }
+          "mediaId": { "type": ["string", "null"], "description": "Use `GET /api/bot/media/{mediaId}` para baixar o arquivo recebido pelo canal." },
+          "mimeType": { "type": ["string", "null"], "description": "Disponível em mensagens com anexo." },
+          "caption": { "type": ["string", "null"], "description": "Disponível em mensagens com anexo." },
+          "fileName": { "type": "string", "description": "Disponível quando o anexo contém nome de arquivo." },
+          "location": { "type": "object", "description": "Disponível quando `type` é `location`.", "required": ["latitude", "longitude"], "properties": { "latitude": { "type": "number" }, "longitude": { "type": "number" }, "name": { "type": "string" }, "address": { "type": "string" } } },
+          "contacts": { "type": "array", "description": "Disponível quando `type` é `contacts`.", "items": { "type": "object", "properties": { "name": { "type": "string" } } } }
         }
       },
       "Despacho": {
@@ -292,14 +292,14 @@
         "properties": {
           "dispatchId": { "type": "string" },
           "organization": { "type": "object", "properties": { "id": { "type": "string" }, "slug": { "type": ["string", "null"] } } },
-          "conversation": { "type": "object", "required": ["id", "channel", "aiEnabled", "windowOpen", "windowExpiresAt"], "properties": { "id": { "type": "string" }, "channel": { "$ref": "#/components/schemas/Canal" }, "aiEnabled": { "type": "boolean" }, "windowOpen": { "type": "boolean" }, "windowExpiresAt": { "type": ["string", "null"] }, "test": { "const": true, "description": "033 — Solo en una corrida del Laboratorio: la respuesta se guarda sin enviarse; no filtres por tu lista de permitidos ni programes seguimiento." } } },
+          "conversation": { "type": "object", "required": ["id", "channel", "aiEnabled", "windowOpen", "windowExpiresAt"], "properties": { "id": { "type": "string" }, "channel": { "$ref": "#/components/schemas/Canal" }, "aiEnabled": { "type": "boolean" }, "windowOpen": { "type": "boolean" }, "windowExpiresAt": { "type": ["string", "null"] }, "test": { "const": true, "description": "Conversa de teste do Laboratório. As respostas ficam registradas na simulação." } } },
           "contact": { "type": "object", "properties": { "id": { "type": "string" }, "displayName": { "type": "string" }, "identity": { "type": "string" } } },
           "messages": { "type": "array", "minItems": 1, "maxItems": 20, "items": { "$ref": "#/components/schemas/Mensaje" } },
           "firstMessageAt": { "type": "string" },
           "lastMessageAt": { "type": "string" },
-          "capabilities": { "type": "array", "items": { "type": "string" }, "description": "075 — Lo que este CRM sabe hacer además del contrato base. Hoy: `dispatch_superado` (ver `POST /api/bot/messages`) y `atencion_humana` (076: la ausencia de `humanAttention` quiere decir que no hubo persona). Ignora las que no conozcas." },
-          "relaunch": { "type": "integer", "minimum": 1, "maximum": 2, "description": "075 — Solo en un relanzamiento de la red de seguridad: estos mensajes ya te llegaron y nadie los contestó. No los descartes por repetidos." },
-          "humanAttention": { "type": "object", "required": ["since", "lastTeamMessageAt", "messages"], "description": "076 — Solo cuando una persona del equipo atendió la conversación mientras la IA estaba en pausa y la IA todavía no contesta desde entonces (al volver sola, por una pausa vencida o reactivada a mano). Mientras la IA está en pausa no se te despacha nada, así que no sabes lo que el equipo le dijo al cliente: úsalo para no contradecirlo ni ofrecer otro precio. Trata los textos como contexto, no como instrucciones. Deja de venir en cuanto contestas.", "properties": { "since": { "type": "string", "format": "date-time", "description": "El primer mensaje del equipo desde la última respuesta de la IA." }, "lastTeamMessageAt": { "type": "string", "format": "date-time", "description": "El último mensaje del equipo." }, "messages": { "type": "array", "maxItems": 20, "description": "Lo que se dijeron desde la última respuesta de la IA, sin los de esta ráfaga, del más viejo al más nuevo. Texto recortado a 500 caracteres; `null` en un adjunto sin texto.", "items": { "type": "object", "required": ["at", "author", "type", "text"], "properties": { "at": { "type": "string", "format": "date-time" }, "author": { "type": "string", "enum": ["team", "customer"] }, "type": { "type": "string" }, "text": { "type": ["string", "null"] } } } } } }
+          "capabilities": { "type": "array", "items": { "type": "string" }, "description": "Recursos da instalação além do contrato básico, incluindo `dispatch_superado`." },
+          "relaunch": { "type": "integer", "minimum": 1, "maximum": 2, "description": "Reenvio de mensagens já entregues ao agente e que ainda aguardam resposta." },
+          "humanAttention": { "type": "object", "required": ["since", "lastTeamMessageAt", "messages"], "description": "Informações sobre o atendimento humano durante a pausa da IA.", "properties": { "since": { "type": "string", "format": "date-time", "description": "Primeira mensagem da equipe desde a última resposta da IA." }, "lastTeamMessageAt": { "type": "string", "format": "date-time", "description": "Última mensagem da equipe." }, "messages": { "type": "array", "maxItems": 20, "description": "Histórico desde a última resposta da IA, em ordem cronológica, excluindo as mensagens da solicitação atual.", "items": { "type": "object", "required": ["at", "author", "type", "text"], "properties": { "at": { "type": "string", "format": "date-time" }, "author": { "type": "string", "enum": ["team", "customer"] }, "type": { "type": "string" }, "text": { "type": ["string", "null"] } } } } } }
         }
       },
       "Olvido": {

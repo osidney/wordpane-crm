@@ -40,7 +40,7 @@ function solo(args: Args, claves: string[]) {
   for (const k of claves) if (k in args && args[k] !== undefined) out[k] = args[k];
   return out;
 }
-const idDe = (que: string) => ({ type: "string", description: `Id de ${que}` });
+const idDe = (que: string) => ({ type: "string", description: `ID de ${que}` });
 const lectura = { readOnlyHint: true, openWorldHint: false } as const;
 const cambio = { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false } as const;
 const alta = { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false } as const;
@@ -67,9 +67,9 @@ function resumenListo(json: unknown) {
 export const HERRAMIENTAS_CONFIGURACION: Herramienta[] = [
   {
     name: "get_setup_status",
-    title: "¿Qué le falta al agente?",
+    title: "O que falta configurar no agente?",
     description:
-      "Empieza aquí. Dice si el agente del negocio está listo para contestar y, por cada cosa que falta (instrucciones, proveedor de IA, WhatsApp, el agente conectado, agenda…), una explicación, los ENLACES exactos donde se resuelve (la página del proveedor y la pantalla de este CRM) y, si se puede, la ruta de la API que lo resuelve. Dale esos enlaces al usuario tal cual; no inventes otros.",
+      "Confira se o agente está pronto para atender. Cada pendência inclui instruções e o link para a configuração correspondente.",
     scope: "configure",
     inputSchema: sinArgs,
     annotations: lectura,
@@ -77,9 +77,9 @@ export const HERRAMIENTAS_CONFIGURACION: Herramienta[] = [
   },
   {
     name: "get_agent_config",
-    title: "Ver la configuración del agente",
+    title: "Ver configuração do agente",
     description:
-      "Nombre, tono, instrucciones, reglas de escalado, saludo, rol, herramientas activas, si está encendido y tras cuántas horas sin el equipo vuelve sola la IA a una conversación en pausa (reactivateAfterHours; null = nunca). También dice si la IA del negocio está lista (aiConfigured, aiMensaje) y si la agenda existe en esta instancia (agendaEnabled).",
+      "Consulte nome, tom de voz, instruções, regras de encaminhamento, saudação, função, ferramentas e prazo para retomar conversas.",
     scope: "configure",
     inputSchema: sinArgs,
     annotations: lectura,
@@ -87,35 +87,35 @@ export const HERRAMIENTAS_CONFIGURACION: Herramienta[] = [
   },
   {
     name: "update_agent_config",
-    title: "Cambiar la configuración del agente",
+    title: "Alterar configuração do agente",
     description:
-      "Cambia solo los campos que mandes. Los datos del negocio (servicios, precios, horarios, preguntas frecuentes) van en el conocimiento (add_knowledge), no en las instrucciones. Antes de cambiar instrucciones largas, lee la configuración actual: aquí no hay historial para deshacer. Para encender el agente (enabled: true) revisa antes get_setup_status y pide el visto bueno del dueño: sin un agente conectado y sano devuelve sin_cerebro.",
+      "Envie apenas os campos a alterar. Cadastre serviços, preços, horários e perguntas frequentes na base de conhecimento.",
     scope: "configure",
     inputSchema: {
       type: "object",
       properties: {
-        name: { type: "string", maxLength: 60, description: "Nombre con el que se presenta el agente" },
-        tone: { type: ["string", "null"], maxLength: 500, description: "Cómo escribe: tú o usted, largo de los mensajes, emojis" },
+        name: { type: "string", maxLength: 60, description: "Nome usado pelo agente ao se apresentar" },
+        tone: { type: ["string", "null"], maxLength: 500, description: "Estilo de escrita, formalidade, tamanho das mensagens e uso de emojis" },
         instructions: {
           type: ["string", "null"],
           maxLength: 8000,
-          description: "Su trabajo: a quién atiende, qué objetivo tiene (p. ej. agendar), los pasos de la conversación y qué no debe hacer",
+          description: "Público atendido, objetivo, etapas da conversa e limites de atuação",
         },
-        escalationRules: { type: ["string", "null"], maxLength: 4000, description: "Cuándo pasar la conversación a una persona" },
-        greeting: { type: ["string", "null"], maxLength: 1000, description: "Saludo del primer mensaje" },
+        escalationRules: { type: ["string", "null"], maxLength: 4000, description: "Quando encaminhar a conversa para a equipe" },
+        greeting: { type: ["string", "null"], maxLength: 1000, description: "Saudação da primeira mensagem" },
         tools: {
           type: "array",
           items: { type: "string", enum: [...CLAVES_HERRAMIENTA] },
           description:
-            "Lo que el agente puede hacer: ficha (guardar datos del cliente), etapa (mover en el embudo), agendar, reprogramar, salida (despedir a quien no califica), escalar (siempre va). Manda la lista completa.",
+            "Ferramentas do agente para registrar dados na ficha, mover ofertas, agendar, reagendar e encerrar o atendimento. O encaminhamento para a equipe continua disponível.",
         },
-        enabled: { type: "boolean", description: "Encender (true) o apagar (false) el agente" },
+        enabled: { type: "boolean", description: "Ativar (true) ou desativar (false) o agente" },
         reactivateAfterHours: {
           type: ["integer", "null"],
           minimum: 1,
           maximum: 720,
           description:
-            "Cuándo vuelve la IA sola a una conversación en pausa (porque contestó alguien del equipo o el agente la pasó a una persona): cuando el cliente escribe y el equipo lleva estas horas sin escribirle. null = nunca, solo se reactiva a mano. Nunca vuelve tras hostilidad ni con una pausa manual con fecha vigente.",
+            "Prazo em horas para a IA retomar uma conversa pausada por atendimento humano. Use null para mantê-la pausada.",
         },
       },
       additionalProperties: false,
@@ -130,8 +130,8 @@ export const HERRAMIENTAS_CONFIGURACION: Herramienta[] = [
   },
   {
     name: "load_role",
-    title: "Cargar un rol de agente",
-    description: `Carga un rol completo como punto de partida: REEMPLAZA las instrucciones y las reglas de escalado y deja sus herramientas. Confirma con el dueño antes. Roles: ${Object.values(
+    title: "Carregar função do agente",
+    description: `Substitui as instruções, as regras de encaminhamento e as ferramentas pelas da função selecionada. Confirme com o responsável antes de aplicar. ${Object.values(
       ROLES
     )
       .map((r) => `${r.clave} (${r.descripcion})`)
@@ -148,9 +148,9 @@ export const HERRAMIENTAS_CONFIGURACION: Herramienta[] = [
   },
   {
     name: "simulate_conversation",
-    title: "Probar el agente sin WhatsApp",
+    title: "Testar o agente sem WhatsApp",
     description:
-      "Le escribe al agente como si fueras un cliente y devuelve lo que contestaría, con su configuración real y el cerebro que de verdad contesta. No se manda nada por WhatsApp, la conversación de prueba se borra al terminar y las citas son de prueba; sí gasta saldo del proveedor de IA del negocio. Hasta 3 mensajes por llamada (cada uno tarda de 5 a 30 s): para conversaciones más largas encadena llamadas pasando la conversación anterior en history. Cada turno trae replies (lo que contestó), actions (traspaso a una persona, cambio de etapa, cita) y error si el agente no contestó. Funciona con el agente apagado. Sigue el prompt probar_agente.",
+      "Simula mensagens de um cliente usando o agente e a configuração atuais. A simulação consome créditos do provedor de IA.",
     scope: "configure",
     inputSchema: {
       type: "object",
@@ -160,7 +160,7 @@ export const HERRAMIENTAS_CONFIGURACION: Herramienta[] = [
           minItems: 1,
           maxItems: 3,
           items: { type: "string", maxLength: 2000 },
-          description: 'Lo que escribe el cliente, un mensaje por turno, en orden. Ej.: ["Hola, ¿tienen citas mañana?", "sí, a las 10"]',
+          description: 'Mensagens do cliente em ordem, uma por interação. Ex.: [\"Olá, tem horário amanhã?\", \"Pode ser às 10h\"]',
         },
         history: {
           type: "array",
@@ -171,9 +171,9 @@ export const HERRAMIENTAS_CONFIGURACION: Herramienta[] = [
             required: ["role", "text"],
             additionalProperties: false,
           },
-          description: "La conversación de antes, si la hay (cliente = customer, agente = agent).",
+          description: "Histórico anterior, se houver (customer = cliente, agent = agente).",
         },
-        contactName: { type: "string", maxLength: 80, description: "Nombre del cliente de prueba (opcional)." },
+        contactName: { type: "string", maxLength: 80, description: "Nome do cliente de teste (opcional)." },
       },
       required: ["turns"],
       additionalProperties: false,
@@ -188,9 +188,9 @@ export const HERRAMIENTAS_CONFIGURACION: Herramienta[] = [
   },
   {
     name: "list_knowledge",
-    title: "Ver el conocimiento",
+    title: "Consultar base de conhecimento",
     description:
-      "Lo que el agente sabe del negocio: preguntas y respuestas (kind qa) y bloques de texto (kind block). Es lo único que puede afirmar como dato: lo que no esté aquí no debe inventarlo.",
+      "Perguntas e respostas (kind qa) e blocos de texto (kind block) que o agente pode usar como fonte sobre a empresa.",
     scope: "configure",
     inputSchema: sinArgs,
     annotations: lectura,
@@ -198,8 +198,8 @@ export const HERRAMIENTAS_CONFIGURACION: Herramienta[] = [
   },
   {
     name: "get_knowledge_size",
-    title: "Tamaño del conocimiento",
-    description: "Caracteres usados del conocimiento y desde cuántos conviene recortar (todo va en el contexto del agente). Revísalo antes de agregar textos largos.",
+    title: "Tamanho da base de conhecimento",
+    description: "Consulte o total de caracteres e o limite recomendado antes de adicionar conteúdo. A base é enviada no contexto do agente.",
     scope: "configure",
     inputSchema: sinArgs,
     annotations: lectura,
@@ -207,17 +207,17 @@ export const HERRAMIENTAS_CONFIGURACION: Herramienta[] = [
   },
   {
     name: "add_knowledge",
-    title: "Agregar al conocimiento",
+    title: "Adicionar à base de conhecimento",
     description:
-      "Agrega una pregunta con su respuesta (kind qa) o un bloque de texto (kind block: servicios, precios, horarios, políticas). Solo datos que el dueño te dio o confirmó: nunca los inventes.",
+      "Adicione uma pergunta e sua resposta (kind qa) ou um bloco de texto (kind block) sobre serviços, preços, horários ou políticas. Use dados confirmados pela empresa.",
     scope: "configure",
     inputSchema: {
       type: "object",
       properties: {
         kind: { type: "string", enum: ["qa", "block"] },
-        question: { type: "string", maxLength: 500, description: "Solo con kind qa" },
-        answer: { type: "string", maxLength: 4000, description: "Solo con kind qa" },
-        content: { type: "string", maxLength: 8000, description: "Solo con kind block" },
+        question: { type: "string", maxLength: 500, description: "Apenas com kind qa" },
+        answer: { type: "string", maxLength: 4000, description: "Apenas com kind qa" },
+        content: { type: "string", maxLength: 8000, description: "Apenas com kind block" },
       },
       required: ["kind"],
       additionalProperties: false,
@@ -232,13 +232,13 @@ export const HERRAMIENTAS_CONFIGURACION: Herramienta[] = [
   },
   {
     name: "update_knowledge",
-    title: "Editar el conocimiento",
-    description: "Edita una entrada: question/answer en una qa, content en un block.",
+    title: "Editar base de conhecimento",
+    description: "Edite question e answer para uma entrada qa ou content para uma entrada block.",
     scope: "configure",
     inputSchema: {
       type: "object",
       properties: {
-        entryId: idDe("la entrada (list_knowledge)"),
+        entryId: idDe("a entrada (list_knowledge)"),
         question: { type: "string", maxLength: 500 },
         answer: { type: "string", maxLength: 4000 },
         content: { type: "string", maxLength: 8000 },
@@ -257,12 +257,12 @@ export const HERRAMIENTAS_CONFIGURACION: Herramienta[] = [
   },
   {
     name: "delete_knowledge",
-    title: "Borrar del conocimiento",
-    description: "Borra una entrada del conocimiento. No hay papelera: confirma con el dueño antes.",
+    title: "Excluir da base de conhecimento",
+    description: "Exclua uma entrada da base. A exclusão é permanente. Confirme com o responsável antes de continuar.",
     scope: "configure",
     inputSchema: {
       type: "object",
-      properties: { entryId: idDe("la entrada (list_knowledge)") },
+      properties: { entryId: idDe("a entrada (list_knowledge)") },
       required: ["entryId"],
       additionalProperties: false,
     },
@@ -276,9 +276,9 @@ export const HERRAMIENTAS_CONFIGURACION: Herramienta[] = [
   },
   {
     name: "get_calendar_settings",
-    title: "Ver la agenda",
+    title: "Ver agenda",
     description:
-      "Horario semanal, duración de las citas, margen, anticipación, zona horaria y cómo se entrega la reunión (conector y enlace). Si la agenda no está encendida en esta instancia (AGENDA=on en el despliegue) responde 404.",
+      "Consulte horários semanais, duração dos agendamentos, intervalos, antecedência, fuso horário e forma de acesso à reunião.",
     scope: "configure",
     inputSchema: sinArgs,
     annotations: lectura,
@@ -286,9 +286,9 @@ export const HERRAMIENTAS_CONFIGURACION: Herramienta[] = [
   },
   {
     name: "update_calendar_settings",
-    title: "Cambiar la agenda",
+    title: "Alterar agenda",
     description:
-      "Cambia solo lo que mandes. Después revisa con check_availability que los horarios que ofrecería el agente sean los que el dueño quiere. Conectar Zoom o Google Calendar pide credenciales: eso se hace en Ajustes → Agenda.",
+      "Envie os campos que deseja alterar. Confira os horários resultantes com check_availability.",
     scope: "configure",
     inputSchema: {
       type: "object",
@@ -296,15 +296,15 @@ export const HERRAMIENTAS_CONFIGURACION: Herramienta[] = [
         weeklyHours: {
           type: "object",
           description:
-            'Por día de la semana (mon, tue, wed, thu, fri, sat, sun), lista de { start, end } en hora local "HH:MM"; un día sin intervalos es un día cerrado',
+            'Para cada dia (mon, tue, wed, thu, fri, sat, sun), informe os intervalos { start, end } na hora local, no formato HH:MM. Uma lista vazia indica dia fechado.',
         },
-        slotMinutes: { type: "number", description: "Duración de cada cita en minutos" },
-        bufferMinutes: { type: "number", description: "Margen entre citas en minutos" },
-        minNoticeHours: { type: "number", description: "Horas de anticipación mínima" },
-        maxDaysAhead: { type: "number", description: "Hasta cuántos días adelante se puede agendar" },
-        timezone: { type: "string", description: "Zona IANA, p. ej. America/Mexico_City" },
-        connector: { type: "string", description: "Cómo se entrega la reunión (p. ej. enlace-fijo); ver get_calendar_settings" },
-        meetingLink: { type: ["string", "null"], description: "Enlace fijo de reunión (con el conector enlace-fijo)" },
+        slotMinutes: { type: "number", description: "Duração de cada agendamento em minutos" },
+        bufferMinutes: { type: "number", description: "Intervalo entre agendamentos em minutos" },
+        minNoticeHours: { type: "number", description: "Antecedência mínima em horas" },
+        maxDaysAhead: { type: "number", description: "Máximo de dias de antecedência para agendar" },
+        timezone: { type: "string", description: "Fuso horário IANA, por exemplo America/Sao_Paulo" },
+        connector: { type: "string", description: "Forma de acesso à reunião, por exemplo enlace-fijo. Consulte get_calendar_settings." },
+        meetingLink: { type: ["string", "null"], description: "Link fixo da reunião (conector enlace-fijo)" },
       },
       additionalProperties: false,
     },
@@ -318,9 +318,9 @@ export const HERRAMIENTAS_CONFIGURACION: Herramienta[] = [
   },
   {
     name: "check_availability",
-    title: "Ver los horarios disponibles",
+    title: "Consultar horários disponíveis",
     description:
-      "Los horarios que el agente ofrecería, para comprobar que la agenda quedó como se quería. Fechas AAAA-MM-DD; sin fechas, los próximos días.",
+      "Confira os horários que o agente pode oferecer. Informe as datas no formato AAAA-MM-DD.",
     scope: "configure",
     inputSchema: {
       type: "object",
@@ -340,8 +340,8 @@ export const HERRAMIENTAS_CONFIGURACION: Herramienta[] = [
   },
   {
     name: "create_pipeline_stage",
-    title: "Crear una etapa del embudo",
-    description: "Agrega una etapa al embudo (ver list_pipeline_stages). Para ordenarla usa update_pipeline_stage con position.",
+    title: "Criar etapa do pipeline",
+    description: "Adicione uma etapa ao pipeline. Consulte list_pipeline_stages e use update_pipeline_stage com position para alterar a ordem.",
     scope: "configure",
     inputSchema: { type: "object", properties: { name: { type: "string", maxLength: 60 } }, required: ["name"], additionalProperties: false },
     annotations: alta,
@@ -349,13 +349,13 @@ export const HERRAMIENTAS_CONFIGURACION: Herramienta[] = [
   },
   {
     name: "update_pipeline_stage",
-    title: "Renombrar u ordenar una etapa",
-    description: "Cambia el nombre o la posición (0 = primera) de una etapa.",
+    title: "Renomear ou reordenar etapa",
+    description: "Altere o nome ou a posição da etapa. A primeira posição é 0.",
     scope: "configure",
     inputSchema: {
       type: "object",
       properties: {
-        stageId: idDe("la etapa (list_pipeline_stages)"),
+        stageId: idDe("etapa (list_pipeline_stages)"),
         name: { type: "string", maxLength: 60 },
         position: { type: "integer", minimum: 0 },
       },
@@ -373,15 +373,15 @@ export const HERRAMIENTAS_CONFIGURACION: Herramienta[] = [
   },
   {
     name: "delete_pipeline_stage",
-    title: "Borrar una etapa",
+    title: "Excluir etapa",
     description:
-      "Borra una etapa. Si tiene tarjetas, indica moveToStageId para moverlas antes. Confirma con el usuario antes de borrar.",
+      "Exclua uma etapa. Se houver ofertas, informe moveToStageId para transferi-las. Confirme antes de excluir.",
     scope: "configure",
     inputSchema: {
       type: "object",
       properties: {
-        stageId: idDe("la etapa a borrar"),
-        moveToStageId: idDe("la etapa a la que se mueven sus tarjetas"),
+        stageId: idDe("a etapa a excluir"),
+        moveToStageId: idDe("etapa que receberá as ofertas"),
       },
       required: ["stageId"],
       additionalProperties: false,
@@ -397,8 +397,8 @@ export const HERRAMIENTAS_CONFIGURACION: Herramienta[] = [
   },
   {
     name: "list_quick_replies",
-    title: "Ver las respuestas rápidas",
-    description: "Los textos que el equipo inserta con /atajo en la Bandeja.",
+    title: "Ver respostas rápidas",
+    description: "Textos que a equipe insere na conversa digitando /atalho.",
     scope: "configure",
     inputSchema: sinArgs,
     annotations: lectura,
@@ -406,8 +406,8 @@ export const HERRAMIENTAS_CONFIGURACION: Herramienta[] = [
   },
   {
     name: "create_quick_reply",
-    title: "Crear una respuesta rápida",
-    description: "Un atajo (1 a 32 letras, números, - o _) y su texto.",
+    title: "Criar resposta rápida",
+    description: "Informe o texto e um atalho de 1 a 32 caracteres. Use letras, números, hífen ou sublinhado.",
     scope: "configure",
     inputSchema: {
       type: "object",
@@ -420,13 +420,13 @@ export const HERRAMIENTAS_CONFIGURACION: Herramienta[] = [
   },
   {
     name: "update_quick_reply",
-    title: "Editar una respuesta rápida",
-    description: "Cambia el atajo y el texto (los dos van siempre).",
+    title: "Editar resposta rápida",
+    description: "Envie o atalho e o texto, mesmo que apenas um deles tenha mudado.",
     scope: "configure",
     inputSchema: {
       type: "object",
       properties: {
-        quickReplyId: idDe("la respuesta rápida (list_quick_replies)"),
+        quickReplyId: idDe("a resposta rápida (list_quick_replies)"),
         atajo: { type: "string", maxLength: 32 },
         texto: { type: "string", maxLength: 4000 },
       },
@@ -444,12 +444,12 @@ export const HERRAMIENTAS_CONFIGURACION: Herramienta[] = [
   },
   {
     name: "delete_quick_reply",
-    title: "Borrar una respuesta rápida",
-    description: "Borra una respuesta rápida.",
+    title: "Excluir resposta rápida",
+    description: "Exclua uma resposta rápida.",
     scope: "configure",
     inputSchema: {
       type: "object",
-      properties: { quickReplyId: idDe("la respuesta rápida") },
+      properties: { quickReplyId: idDe("a resposta rápida") },
       required: ["quickReplyId"],
       additionalProperties: false,
     },
@@ -463,9 +463,9 @@ export const HERRAMIENTAS_CONFIGURACION: Herramienta[] = [
   },
   {
     name: "get_brain",
-    title: "¿Quién contesta?",
+    title: "Quem está respondendo?",
     description:
-      "El agente (cerebro) conectado a este CRM, si contesta y por qué no si no lo hace (sin_cerebro, apagado…). El agente se conecta en el despliegue (BRAIN_DISPATCH_URL + BOT_API_KEY), no desde aquí: si falta, dale al usuario el enlace de get_setup_status.",
+      "Consulte o agente conectado, a disponibilidade e o motivo de uma eventual interrupção no atendimento.",
     scope: "configure",
     inputSchema: sinArgs,
     annotations: lectura,
@@ -473,9 +473,9 @@ export const HERRAMIENTAS_CONFIGURACION: Herramienta[] = [
   },
   {
     name: "get_ai_status",
-    title: "Estado del proveedor de IA",
+    title: "Status do provedor de IA",
     description:
-      "Proveedor (OpenRouter u otro compatible con OpenAI), modelo, si hay llave guardada (solo sus últimos 4) y si funciona. La llave nunca se puede leer.",
+      "Consulte o provedor, o modelo, os últimos quatro caracteres da chave salva e o resultado da conexão.",
     scope: "configure",
     inputSchema: sinArgs,
     annotations: lectura,
@@ -483,17 +483,17 @@ export const HERRAMIENTAS_CONFIGURACION: Herramienta[] = [
   },
   {
     name: "save_ai_key",
-    title: "Guardar la llave del proveedor de IA",
+    title: "Salvar chave do provedor de IA",
     description:
-      "Guarda la llave del proveedor de IA del negocio (cifrada) y el modelo. Pídele al usuario que la cree en https://openrouter.ai/settings/keys y te la pegue; nunca la repitas en el chat. Sin token solo cambia proveedor o modelo.",
+      "Salve a chave criptografada e o modelo da empresa. Para o OpenRouter, o responsável pode gerar a chave em https://openrouter.ai/settings/keys e inseri-la em Configurações → IA.",
     scope: "configure",
     inputSchema: {
       type: "object",
       properties: {
-        provider: { type: "string", enum: ["openrouter", "openai_compatible"], description: "openrouter salvo que el dueño use otro" },
-        model: { type: "string", maxLength: 200, description: "p. ej. anthropic/claude-sonnet-4.5 (ver get_ai_status)" },
-        token: { type: "string", maxLength: 4096, description: "La llave (sk-or-…)" },
-        baseUrl: { type: "string", description: "Solo con openai_compatible" },
+        provider: { type: "string", enum: ["openrouter", "openai_compatible"], description: "Use openrouter, salvo se a empresa utilizar outro provedor" },
+        model: { type: "string", maxLength: 200, description: "Por exemplo, anthropic/claude-sonnet-4.5 (ver get_ai_status)" },
+        token: { type: "string", maxLength: 4096, description: "A chave (sk-or-…)" },
+        baseUrl: { type: "string", description: "Apenas com openai_compatible" },
       },
       required: ["provider", "model"],
       additionalProperties: false,

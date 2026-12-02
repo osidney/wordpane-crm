@@ -84,7 +84,7 @@ export const DELETE = withAuth(async (session, req: Request, ctx: Params) => {
 
   // Irreversible y sin papelera: que al menos quede quién y cuándo. Solo ids.
   console.info(
-    `[bandeja] ${session.userId} eliminó ${id} (${alcance}) en ${session.organizationId}`
+    `[bandeja] ${session.userId} eliminó ${id} (${alcance}) em ${session.organizationId}`
   );
 
   // El aviso va DESPUÉS del borrado y no lo condiciona: lo que se pidió ya

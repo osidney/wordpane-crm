@@ -35,6 +35,6 @@ export const POST = conSesion(async (session, req: Request) => {
     })
     .where(scoped(schema.agentProfile.organizationId, session.organizationId))
     .returning();
-  if (!updated[0]) return apiError(404, "not_found", "Perfil no encontrado");
+  if (!updated[0]) return apiError(404, "not_found", "Perfil não encontrado");
   return Response.json({ ok: true, role: rol.clave });
 });

@@ -111,25 +111,25 @@ export async function autenticarLlave(
   const auth = req.headers.get("authorization") ?? "";
   const valor = /^Bearer\s+(\S+)$/i.exec(auth)?.[1];
   if (!valor) {
-    return apiError(401, "missing_key", "Falta la credencial: Authorization: Bearer vk_… (o conecta por OAuth)");
+    return apiError(401, "missing_key", "Informe a credencial em Authorization: Bearer vk_… ou conecte-se via OAuth");
   }
   const llave = await credencialPorValor(valor);
   if (!llave) {
     const fallos = checkRateLimit(`api_v1_fail:${clientIp(req.headers)}`, { windowMs: 60_000, max: FALLOS_POR_MINUTO });
     if (!fallos.allowed) return limitado();
-    return apiError(401, "invalid_key", "Llave o token inválido, caducado o revocado");
+    return apiError(401, "invalid_key", "Chave ou token inválido, expirado ou revogado");
   }
 
   const instancia = await resolveInstanceOrg();
   if (!instancia || llave.organizationId !== instancia) {
-    return apiError(401, "invalid_key", "Llave o token inválido, caducado o revocado");
+    return apiError(401, "invalid_key", "Chave ou token inválido, expirado ou revogado");
   }
 
   // Actúa como quien la creó, recortado a los scopes de la llave. Fuera del
   // equipo, la llave no sirve.
   const role = await rolVigente(llave.createdByUserId, llave.organizationId);
   if (!role) {
-    return apiError(401, "key_owner_without_access", "Quien creó esta llave ya no tiene acceso a la organización");
+    return apiError(401, "key_owner_without_access", "Quem criou esta chave perdeu o acesso à empresa");
   }
   const permitidas = capacidadesDe(llave.scopes).filter((c) => rolPuede(role, c));
   const ctx: ApiSession = {
@@ -143,7 +143,7 @@ export async function autenticarLlave(
   // administrador): si lo bajan a miembro, su llave deja de configurar.
   const necesita = capacidadDe(requerido);
   if (!permitidas.includes(necesita) || (requerido === "send" && !llave.scopes.includes("send"))) {
-    return apiError(403, "insufficient_scope", `Esta llave no tiene el permiso «${requerido}»`);
+    return apiError(403, "insufficient_scope", `Esta chave não tem a permissão «${requerido}»`);
   }
   return { ctx, llave };
 }
@@ -154,11 +154,11 @@ async function registrarUso(llave: Llave) {
     .update(schema.apiKey)
     .set({ lastUsedAt: new Date(), requestCount: sql`${schema.apiKey.requestCount} + 1` })
     .where(eq(schema.apiKey.id, llave.id))
-    .catch((err) => console.error("[api-v1] no se pudo registrar el uso:", err));
+    .catch((err) => console.error("[api-v1] não foi possível registrar o uso:", err));
 }
 
 export function limitado(): Response {
-  const res = apiError(429, "rate_limited", "Demasiadas peticiones con esta llave; espera un minuto");
+  const res = apiError(429, "rate_limited", "Muitas solicitações com esta chave. Aguarde um minuto.");
   res.headers.set("Retry-After", "60");
   return res;
 }
@@ -179,7 +179,7 @@ export function withApiKey<Args extends unknown[]>(
     try {
       auth = await autenticarLlave(req, requerido);
     } catch (err) {
-      console.error("[api-v1] error al autenticar:", err);
+      console.error("[api-v1] erro de autenticação:", err);
       return apiError(500, "internal", "Error interno");
     }
     if (auth instanceof Response) return auth;
@@ -196,7 +196,7 @@ export function withApiKey<Args extends unknown[]>(
     try {
       res = await handler(ctx, ...args);
     } catch (err) {
-      console.error("[api-v1] error no controlado:", err);
+      console.error("[api-v1] erro inesperado:", err);
       res = apiError(500, "internal", "Error interno");
     }
     await registrarUso(llave);

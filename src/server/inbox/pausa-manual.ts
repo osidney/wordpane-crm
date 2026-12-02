@@ -47,7 +47,7 @@ export async function pausarIaPorRespuestaManual(
     .returning({ id: schema.conversation.id });
   if (!paused[0]) return false;
   console.log(
-    `[inbox] respuesta de una persona en ${conversationId}: IA en pausa (manual_reply)`
+    `[caixa de entrada] resposta da equipe em ${conversationId}: IA pausada (manual_reply)`
   );
   return true;
 }
@@ -72,7 +72,7 @@ export async function pausarIaTrasEnvioDeLaBandeja(
     }
   } catch (err) {
     console.error(
-      `[inbox] no se pudo pausar la IA en ${conversationId} tras el envío`,
+      `[caixa de entrada] não foi possível pausar a IA em ${conversationId} após o envio`,
       err instanceof Error ? err.message : err
     );
   }

@@ -390,7 +390,7 @@ describe("probar el agente sin WhatsApp", () => {
     expect(t.scope).toBe("configure");
     expect(t.annotations.readOnlyHint).toBe(false);
     expect(t.annotations.openWorldHint).toBe(true);
-    expect(t.description).toMatch(/gasta saldo/i);
+    expect(t.description).toMatch(/consome créditos/i);
     // Más turnos por llamada pasan del minuto y el cliente MCP corta la llamada.
     expect((t.inputSchema.properties.turns as { maxItems: number }).maxItems).toBe(3);
   });
@@ -412,7 +412,7 @@ describe("probar el agente sin WhatsApp", () => {
     expect(ventana).toContain('"simulate_conversation"');
     expect(ventana).toContain("__CONECTOR__");
     // Los casos difíciles van siempre.
-    for (const caso of ["Desconfianza", "Baja", "no está en el conocimiento", "hablar con una persona", "Otro bot"]) {
+    for (const caso of ["Desconfiança", "Descadastro", "não está na base de conhecimento", "falar com uma pessoa", "Outro bot"]) {
       expect(GUIA_PROBAR).toContain(caso);
     }
   });

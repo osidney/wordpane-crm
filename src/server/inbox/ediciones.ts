@@ -80,7 +80,7 @@ export async function registrarEdicionWhatsApp(
   try {
     const edicion = extraerEdicion(msg);
     if (!edicion) {
-      console.warn(`[ediciones] edición ${msg.id} sin mensaje original o sin texto: ignorada`);
+      console.warn(`[edições] edição ${msg.id} sem mensagem original ou sem texto. Edição ignorada`);
       return;
     }
     const db = getDb();
@@ -117,7 +117,7 @@ export async function registrarEdicionWhatsApp(
       )
       .limit(1);
     if (!fila) {
-      console.log(`[ediciones] edición ${msg.id} de un mensaje que no está en el CRM: ignorada`);
+      console.log(`[edições] edição ${msg.id} de uma mensagem que não está no CRM. Edição ignorada`);
       return;
     }
 
@@ -130,11 +130,11 @@ export async function registrarEdicionWhatsApp(
           (!!id.phone && id.phone === fila.contact.phone) ||
           (!!id.waUserId && id.waUserId === fila.contact.waUserId));
       if (!esElAutor) {
-        console.warn(`[ediciones] edición ${msg.id} de alguien que no es el autor: ignorada`);
+        console.warn(`[edições] edição ${msg.id} feita por alguém que não é o autor. Edição ignorada`);
         return;
       }
     } else if (fila.message.direction !== "out") {
-      console.warn(`[ediciones] eco de edición ${msg.id} sobre un mensaje del cliente: ignorado`);
+      console.warn(`[edições] confirmação de edição ${msg.id} de uma mensagem do cliente. Evento ignorado`);
       return;
     }
 
@@ -185,6 +185,6 @@ export async function registrarEdicionWhatsApp(
       },
     });
   } catch (err) {
-    console.error(`[ediciones] no se pudo registrar la edición ${msg.id}:`, err);
+    console.error(`[edições] não foi possível registrar a edição ${msg.id}:`, err);
   }
 }

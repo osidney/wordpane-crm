@@ -88,7 +88,7 @@ export async function GET(
       });
     }
     if (id.startsWith("adjunto-pdf")) {
-      return new Response(Buffer.from("%PDF-1.4\n% adjunto de prueba\n"), {
+      return new Response(Buffer.from("%PDF-1.4\n% anexo de teste\n"), {
         headers: { "content-type": "application/pdf" },
       });
     }

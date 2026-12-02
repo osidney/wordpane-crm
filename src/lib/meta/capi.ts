@@ -90,7 +90,7 @@ export async function sendBusinessMessagingEvent(input: {
   // con un 400 opaco, así que se falla aquí y con el motivo escrito.
   if (!isMetaBusinessMessagingEvent(input.event.eventName)) {
     throw new Error(
-      `"${input.event.eventName}" no está en el catálogo de eventos ` +
+      `"${input.event.eventName}" não está no catálogo de eventos ` +
         `business_messaging de Meta (${META_BUSINESS_MESSAGING_EVENTS.join(", ")})`
     );
   }

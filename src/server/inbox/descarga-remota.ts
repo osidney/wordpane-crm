@@ -52,7 +52,7 @@ export const lookupPublico: LookupFunction = (hostname, options, callback) => {
     if (err) return callback(err, "", 0);
     const lista = direcciones as unknown as LookupAddress[];
     if (!lista.length || !lista.every((d) => ipPublica(d.address))) {
-      const e = new Error(`${hostname} no resuelve a una IP pública`) as NodeJS.ErrnoException;
+      const e = new Error(`${hostname} não corresponde a um endereço IP público`) as NodeJS.ErrnoException;
       e.code = "EPRIVADA";
       return callback(e, "", 0);
     }
@@ -72,7 +72,7 @@ type Respuesta = {
 function pedir(url: URL, maxBytes: number, esMock: boolean, fin: number): Promise<Respuesta> {
   return new Promise((resolve, reject) => {
     const restante = fin - Date.now();
-    if (restante <= 0) return reject(new DescargaRemotaError("Se acabó el tiempo de descarga"));
+    if (restante <= 0) return reject(new DescargaRemotaError("O download excedeu o tempo limite"));
     const mod = url.protocol === "https:" ? https : http;
     const req = mod.get(
       url,
@@ -124,14 +124,14 @@ function pedir(url: URL, maxBytes: number, esMock: boolean, fin: number): Promis
       }
     );
     req.setTimeout(restante, () => {
-      req.destroy(new DescargaRemotaError("Se acabó el tiempo de descarga"));
+      req.destroy(new DescargaRemotaError("O download excedeu o tempo limite"));
     });
     req.on("error", (err) => {
       if (err instanceof DescargaRemotaError) return reject(err);
       const privada = (err as NodeJS.ErrnoException).code === "EPRIVADA";
       reject(
         new DescargaRemotaError(
-          privada ? "La URL del adjunto apunta a una red privada" : "No se pudo descargar el adjunto",
+          privada ? "A URL do anexo aponta para uma rede privada" : "Não foi possível baixar o anexo",
           privada
         )
       );
@@ -149,12 +149,12 @@ export async function descargarAdjuntoRemoto(
   let actual = url;
   for (let salto = 0; salto <= MAX_REDIRECCIONES; salto++) {
     if (!urlDeAdjuntoPermitida(actual, origen, origenMock)) {
-      throw new DescargaRemotaError("La URL del adjunto no es de un origen permitido", true);
+      throw new DescargaRemotaError("A origem da URL do anexo não é permitida", true);
     }
     const u = new URL(actual);
     const res = await pedir(u, maxBytes, origenMock !== null && u.origin === origenMock, fin);
     if (res.status >= 300 && res.status < 400) {
-      if (!res.location) throw new DescargaRemotaError("Redirección sin destino", true);
+      if (!res.location) throw new DescargaRemotaError("Redirecionamento sem destino", true);
       actual = new URL(res.location, actual).toString();
       continue;
     }
@@ -169,5 +169,5 @@ export async function descargarAdjuntoRemoto(
     const mimeType = res.contentType?.split(";")[0]?.trim().toLowerCase() || null;
     return { data: res.body, mimeType, fileSize: res.body.byteLength };
   }
-  throw new DescargaRemotaError("Demasiadas redirecciones", true);
+  throw new DescargaRemotaError("Excesso de redirecionamentos", true);
 }

@@ -108,24 +108,24 @@ export type EntradaDecision = {
  */
 export function decidir(e: EntradaDecision): Decision {
   const nada = (motivo: string): Decision => ({ accion: "nada", motivo });
-  if (e.hayPosterior) return nada("el cliente volvió a escribir: lo contesta el despacho siguiente");
-  if (e.hayRespuesta) return nada("ya salió una respuesta después de la entrega");
+  if (e.hayPosterior) return nada("o cliente escreveu novamente. A próxima solicitação inclui a nova mensagem");
+  if (e.hayRespuesta) return nada("uma resposta já foi enviada após a entrega");
   const conv = e.conversacion;
-  if (!conv) return nada("la conversación ya no existe");
+  if (!conv) return nada("a conversa foi excluída");
   // El sandbox del Laboratorio no pasa por aquí: nada de prueba se relanza.
-  if (conv.isTest) return nada("conversación de prueba");
-  if (!e.despachoActivo) return nada("el despacho al cerebro ya no está configurado");
-  if (!e.agenteEncendido) return nada("el agente está apagado");
-  if (!conv.aiEnabled || conv.handoffAt) return nada("la IA está en pausa o la atiende una persona");
+  if (conv.isTest) return nada("conversa de teste");
+  if (!e.despachoActivo) return nada("o envio ao agente está desativado");
+  if (!e.agenteEncendido) return nada("o agente está desativado");
+  if (!conv.aiEnabled || conv.handoffAt) return nada("a IA está pausada ou a equipe assumiu a conversa");
   if (
     !conv.lastInboundAt ||
     e.ahora.getTime() - conv.lastInboundAt.getTime() > conv.ventanaMs - MARGEN_DE_VENTANA_MS
   ) {
-    return nada("fuera de la ventana del canal");
+    return nada("fora da janela de atendimento do canal");
   }
-  if (e.pendientes.length === 0) return nada("no queda nada sin contestar");
+  if (e.pendientes.length === 0) return nada("todas as mensagens já foram respondidas");
   if (todoEsCierre(e.pendientes, e.ultimaSalida)) {
-    return nada("solo hay cierres («gracias», «ok»): callar estuvo bien");
+    return nada("a conversa terminou com uma confirmação ou agradecimento");
   }
   if (e.relaunchCount >= MAX_RELANZAMIENTOS) return { accion: "traspasar" };
   return { accion: "relanzar", vuelta: e.relaunchCount + 1 };
@@ -320,13 +320,13 @@ export async function barrido(
       // Al log solo ids y cuentas: ni el texto del cliente ni su teléfono.
       if (decision.accion === "traspasar") {
         console.error(
-          `[red] ${fila.id} en ${fila.conversationId}: sin respuesta tras ${MAX_RELANZAMIENTOS} relanzamientos (${minutos} min); pasa a una persona`
+          `[red] ${fila.id} en ${fila.conversationId}: sem resposta após ${MAX_RELANZAMIENTOS} relanzamientos (${minutos} min). Encaminhada para a equipe`
         );
         if (await traspasar(fila.organizationId, fila.conversationId, ahora)) resumen.traspasados++;
         continue;
       }
       console.warn(
-        `[red] ${fila.id} en ${fila.conversationId}: ${pendientes.length} mensaje(s) sin respuesta desde hace ${minutos} min; se relanza (vuelta ${decision.vuelta})`
+        `[red] ${fila.id} en ${fila.conversationId}: ${pendientes.length} mensagem(ns) sem resposta há ${minutos} min; se relanza (vuelta ${decision.vuelta})`
       );
       const { notBefore } = await encolarDespacho({
         organizationId: fila.organizationId,
@@ -338,7 +338,7 @@ export async function barrido(
       resumen.relanzados++;
     }
   } catch (err) {
-    console.error("[red] el barrido falló; se reintenta en el siguiente:", err);
+    console.error("[verificação] falha na verificação. Nova tentativa no próximo ciclo:", err);
   } finally {
     e.corriendo = false;
   }

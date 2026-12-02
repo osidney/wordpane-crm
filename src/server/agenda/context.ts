@@ -193,7 +193,7 @@ export async function citasParaContexto(
     return await leerCitas(organizationId, contactId, now);
   } catch (err) {
     console.error(
-      `[agenda] no pude leer las citas del contacto ${contactId} para el contexto:`,
+      `[agenda] não foi possível consultar os agendamentos do contato ${contactId} para o contexto:`,
       err
     );
     return null;

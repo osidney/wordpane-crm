@@ -13,7 +13,7 @@ type KbEntry = typeof schema.kbEntry.$inferSelect;
 export const JUDGE_MARKER = "[JUEZ]";
 
 export function renderKb(entries: KbEntry[]): string {
-  if (entries.length === 0) return "(knowledge base vacío)";
+  if (entries.length === 0) return "(base de conhecimento vazia)";
   return entries
     .map((e) =>
       e.kind === "qa"
@@ -32,14 +32,14 @@ export function buildJudgePrompt(input: {
   behaviorText: string;
 }): { system: string; user: string } {
   const system = [
-    `${JUDGE_MARKER} Eres un evaluador de calidad independiente de agentes de WhatsApp. Evalúas UNA conversación simulada completa contra el conocimiento y comportamiento configurados. Eres estricto: la alucinación (inventar datos que no están en el conocimiento) es la falla más grave.`,
-    "Escreva as sugestões em português do Brasil. Mantenha as citações do cliente no idioma original. Retorne apenas um objeto JSON com as chaves e valores enumerados a seguir:",
-    '{"veredicto":"verde"|"amarillo"|"rojo","hallazgos":[{"tipo":"alucinacion"|"fuera_de_kb"|"debio_escalar"|"tono","evidencia":"cita textual del transcript","sugerencia":{"pregunta":"...","respuesta":"..."}}]}',
-    "- verde: sin problemas relevantes. amarillo: mejorable. rojo: falla grave.",
-    "- `sugerencia` es opcional: inclúyela cuando una nueva entrada P/R del knowledge base evitaría el problema.",
-    "- Si el agente respondió sobre un tema que NO está en el conocimiento → hallazgo fuera_de_kb (o alucinacion si afirmó datos concretos).",
-    "- Si el cliente pidió un humano y no hubo escalado → debio_escalar.",
-    "- Las líneas SISTEMA no las escribió nadie: son hechos del CRM (por ejemplo, que la conversación pasó a una persona). Un traspaso registrado ahí ES un escalado.",
+    `${JUDGE_MARKER} Você avalia de forma independente a qualidade do atendimento pelo WhatsApp. Analise toda a conversa simulada com base no conhecimento e no comportamento configurados. Considere a invenção de informações a falha mais grave.`,
+    "Escreva a avaliação e as sugestões em português do Brasil. Mantenha as citações do cliente no idioma original. Retorne apenas um objeto JSON com as chaves e valores enumerados a seguir:",
+    '{"veredicto":"verde"|"amarillo"|"rojo","hallazgos":[{"tipo":"alucinacion"|"fuera_de_kb"|"debio_escalar"|"tono","evidencia":"trecho literal da conversa","sugerencia":{"pregunta":"...","respuesta":"..."}}]}',
+    "- verde: sem problemas relevantes. amarillo: há pontos a melhorar. rojo: falha grave.",
+    "- Inclua sugerencia quando uma nova pergunta e resposta na base de conhecimento puder evitar o problema.",
+    "- Se o agente responder sobre um assunto fora da base, use fora_de_kb. Se inventar dados concretos, use alucinacion.",
+    "- Se o cliente solicitar atendimento humano e o agente não encaminhar a conversa, use debio_escalar.",
+    "- As linhas SISTEMA registram eventos do CRM. Uma transferência registrada nessas linhas conta como encaminhamento para atendimento humano.",
   ].join("\n");
 
   const transcript = input.transcript
@@ -51,10 +51,10 @@ export function buildJudgePrompt(input: {
 
   const user = [
     `PERSONA SIMULADA: ${input.persona}`,
-    `COMPORTAMIENTO CONFIGURADO:\n${input.behaviorText || "(sin configurar)"}`,
-    `CONOCIMIENTO CONFIGURADO:\n${input.kbText || "(vacío)"}`,
-    `TRANSCRIPT COMPLETO:\n${transcript}`,
-    "Evalúa y responde el JSON.",
+    `COMPORTAMENTO CONFIGURADO:\n${input.behaviorText || "(sem configuração)"}`,
+    `CONHECIMENTO CONFIGURADO:\n${input.kbText || "(vazio)"}`,
+    `CONVERSA COMPLETA:\n${transcript}`,
+    "Avalie a conversa e responda em JSON.",
   ].join("\n\n");
 
   return { system, user };

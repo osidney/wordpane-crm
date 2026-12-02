@@ -48,7 +48,7 @@ const schema = z
     extra: z.record(z.string(), z.unknown()).optional(),
   })
   .refine((v) => v.from || v.fromUserId, {
-    message: "Se requiere from o fromUserId",
+    message: "Informe from ou fromUserId",
   });
 
 export async function POST(req: Request) {

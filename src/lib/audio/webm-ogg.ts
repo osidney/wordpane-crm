@@ -121,7 +121,7 @@ export function extraerOpusDeWebm(webm: Uint8Array): { pista: Pista; paquetes: U
       continue;
     }
     if (tam.desconocido) {
-      throw new WebmOggError("WebM con un elemento de tamaño desconocido inesperado");
+      throw new WebmOggError("O arquivo WebM contém um elemento com tamanho desconhecido");
     }
     const fin = inicio + tam.valor;
     if (fin > webm.length) {
@@ -155,9 +155,9 @@ export function extraerOpusDeWebm(webm: Uint8Array): { pista: Pista; paquetes: U
     pos = fin;
   }
 
-  if (!vioEbml) throw new WebmOggError("El archivo no es WebM");
+  if (!vioEbml) throw new WebmOggError("O arquivo não está no formato WebM");
   const pista = pistas.find((p) => p.codec === "A_OPUS");
-  if (!pista) throw new WebmOggError("El WebM no trae audio Opus");
+  if (!pista) throw new WebmOggError("O arquivo WebM não contém áudio Opus");
 
   const paquetes: Uint8Array[] = [];
   for (const b of bloques) {
@@ -167,12 +167,12 @@ export function extraerOpusDeWebm(webm: Uint8Array): { pista: Pista; paquetes: U
     const flags = b[pistaDelBloque.largo + 2] ?? 0;
     if (flags & 0x06) {
       // MediaRecorder no usa lacing; otro grabador podría. Mejor decirlo.
-      throw new WebmOggError("WebM con lacing: no se puede convertir sin recodificar");
+      throw new WebmOggError("Este arquivo WebM usa lacing e precisa ser recodificado");
     }
     const paquete = b.subarray(cabecera);
     if (paquete.length > 0) paquetes.push(paquete);
   }
-  if (paquetes.length === 0) throw new WebmOggError("La grabación está vacía");
+  if (paquetes.length === 0) throw new WebmOggError("A gravação está vazia");
   return { pista, paquetes };
 }
 

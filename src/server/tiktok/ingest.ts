@@ -113,8 +113,8 @@ export async function processZernioTiktokEvent(payload: unknown): Promise<void> 
     const creds = await getTiktokCredentialsByAccountRef(evt.accountRef);
     if (!creds) {
       console.warn(
-        `[tiktok] evento para una cuenta desconocida (${evt.accountRef}): ` +
-          "guarda la conexión en Configuración → TikTok para recibir mensajes"
+        `[tiktok] evento para uma conta desconhecida (${evt.accountRef}): ` +
+          "salve a conexão em Configurações → TikTok para receber mensagens"
       );
       continue;
     }

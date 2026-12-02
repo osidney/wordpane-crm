@@ -16,7 +16,7 @@ export const envSchema = z.object({
     .string()
     .refine((v) => Buffer.from(v, "base64").length === 32, {
       message:
-        "ENCRYPTION_KEY debe ser 32 bytes en base64 (genera con: openssl rand -base64 32)",
+        "ENCRYPTION_KEY deve conter 32 bytes codificados em Base64 (gere a chave com openssl rand -base64 32)",
     }),
   META_WEBHOOK_VERIFY_TOKEN: z.string().min(8),
   META_APP_SECRET: z.string().optional(),

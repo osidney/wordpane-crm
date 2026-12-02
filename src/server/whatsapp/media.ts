@@ -93,12 +93,12 @@ export function validateOutgoing(mimeConParametros: string, sizeBytes: number) {
   // trae parámetros; el tipo es lo de antes del `;`.
   const mime = mimeConParametros.split(";")[0]!.trim();
   if (!/^[\w.-]+\/[\w.+-]+$/.test(mime)) {
-    throw new MediaValidationError("unsupported_type", "Tipo de archivo no reconocido");
+    throw new MediaValidationError("unsupported_type", "Tipo de arquivo não reconhecido");
   }
   if (isForbiddenUploadMime(mime)) {
     throw new MediaValidationError(
       "unsupported_type",
-      "Los archivos HTML y SVG no se pueden enviar como adjunto: un navegador los abriría como página. Conviértelo a PDF o a imagen"
+      "Converta o arquivo HTML ou SVG em PDF ou imagem para enviá-lo como anexo."
     );
   }
   const kind = kindFromMime(mime);
@@ -171,9 +171,9 @@ export async function downloadGraphMedia(
     meta = await graphRequest<GraphMediaMeta>(waMediaId, { token });
   } catch (err) {
     const gone = err instanceof MetaApiError && err.status === 404;
-    throw new MediaFetchError("Meta no entregó la metadata del adjunto", gone);
+    throw new MediaFetchError("A Meta não retornou os metadados do anexo", gone);
   }
-  if (!meta.url) throw new MediaFetchError("Meta no entregó URL del adjunto");
+  if (!meta.url) throw new MediaFetchError("A Meta não retornou a URL do anexo");
   if (meta.file_size && meta.file_size > maxBytes) {
     throw new MediaFetchError("O anexo excede o limite de tamanho", true);
   }
@@ -184,7 +184,7 @@ export async function downloadGraphMedia(
       headers: { Authorization: `Bearer ${token}` },
     });
   } catch {
-    throw new MediaFetchError("No se pudo descargar el adjunto");
+    throw new MediaFetchError("Não foi possível baixar o anexo");
   }
   if (!res.ok) {
     throw new MediaFetchError(
@@ -275,7 +275,7 @@ export async function ensureAssetAvailable(
       .update(schema.mediaAsset)
       .set({ fetchStatus: "failed", fetchError: message, updatedAt: new Date() })
       .where(eq(schema.mediaAsset.id, assetId));
-    console.warn(`[media] descarga del asset ${assetId} falló: ${message}`);
+    console.warn(`[mídia] download do arquivo ${assetId} falló: ${message}`);
     return null;
   }
 }
@@ -302,7 +302,7 @@ export async function leerAdjunto(
   if (!recuperado || recuperado.fetchStatus !== "available") return null;
   try {
     const data = await readMediaFile(organizationId, asset.id);
-    console.log(`[media] ${asset.id} no estaba en el volumen; se recuperó de Meta`);
+    console.log(`[media] ${asset.id} estava ausente no volume e foi recuperado da Meta`);
     return { asset: recuperado, data };
   } catch {
     return null;
@@ -340,7 +340,7 @@ export async function uploadGraphMedia(
       body: form,
     });
   } catch (cause) {
-    throw new MetaApiError("No se pudo contactar la API de Meta", {
+    throw new MetaApiError("Não foi possível acessar a API da Meta", {
       status: 0,
       details: cause,
     });
@@ -362,7 +362,7 @@ export async function uploadGraphMedia(
   }
   const id = (json as { id?: string })?.id;
   if (!id) {
-    throw new MetaApiError("Meta no devolvió ID del media subido", {
+    throw new MetaApiError("A Meta não retornou o ID da mídia enviada", {
       status: res.status,
     });
   }

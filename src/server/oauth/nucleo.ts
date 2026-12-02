@@ -14,11 +14,11 @@ export const OAUTH_SCOPES = ["read", "operate", "configure"] as const;
 export type OAuthScope = (typeof OAUTH_SCOPES)[number];
 
 export const PERMISOS_OAUTH: Record<OAuthScope, { titulo: string; detalle: string }> = {
-  read: { titulo: "Leer", detalle: "Ver contactos, conversaciones, embudo, citas y la configuración." },
-  operate: { titulo: "Operar", detalle: "Crear y editar contactos, mover leads, dejar notas y agendar citas." },
+  read: { titulo: "Leer", detalle: "Ver contatos, conversas, pipeline, agendamentos e configurações." },
+  operate: { titulo: "Operar", detalle: "Criar e editar contatos, mover ofertas, registrar notas e criar agendamentos." },
   configure: {
     titulo: "Configurar o agente",
-    detalle: "Instrucciones, conocimiento, agenda, etapas, respuestas rápidas y la llave de la IA.",
+    detalle: "Instruções, conhecimento, agenda, etapas, respostas rápidas e chave de IA.",
   },
 };
 

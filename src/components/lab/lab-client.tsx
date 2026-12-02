@@ -232,7 +232,7 @@ export function LabClient() {
             description={
               runs.length === 0
                 ? brainConnected
-                  ? "Execute a primeira avaliação com seis clientes simulados. O avaliador vai analisar cada conversa com seu agente."
+                  ? "Execute a primeira avaliação com clientes simulados. O avaliador vai analisar cada conversa com seu agente."
                   : "Quando você conectar o agente, as avaliações aparecerão aqui."
                 : "Abra uma avaliação no histórico para consultar o relatório."
             }

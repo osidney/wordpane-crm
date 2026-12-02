@@ -71,12 +71,12 @@ const KIND: Record<string, KindRemoto> = {
  * al equipo para abrirlo.
  */
 const COMPARTIDOS: Record<string, string> = {
-  share: "Compartió una publicación",
-  ig_post: "Compartió una publicación",
-  ig_reel: "Compartió un reel",
-  reel: "Compartió un reel",
-  story_mention: "Te mencionó en su historia",
-  fallback: "Compartió un enlace",
+  share: "Compartilhou uma publicação",
+  ig_post: "Compartilhou uma publicação",
+  ig_reel: "Compartilhou um reel",
+  reel: "Compartilhou um reel",
+  story_mention: "Mencionou você no story",
+  fallback: "Compartilhou um link",
 };
 
 function urlOf(att: RemoteAttachment): string | null {

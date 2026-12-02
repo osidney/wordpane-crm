@@ -84,17 +84,17 @@ export async function createTemplate(
 
   const creds = await getCredentialsByOrg(organizationId);
   if (!creds) {
-    throw new TemplateError("not_connected", "Conecta tu número de WhatsApp primero");
+    throw new TemplateError("not_connected", "Conecte seu número de WhatsApp primeiro");
   }
   if (creds.status === "reconnect_required") {
-    throw new TemplateError("reconnect_required", "Reconecta tu número antes de crear plantillas");
+    throw new TemplateError("reconnect_required", "Reconecte seu número antes de criar modelos");
   }
 
   const name = input.name
     .toLowerCase()
     .replace(/\s+/g, "_")
     .replace(/[^a-z0-9_]/g, "");
-  if (!name) throw new TemplateError("invalid", "Nombre de plantilla inválido");
+  if (!name) throw new TemplateError("invalid", "Nome de modelo inválido");
 
   // Meta pide un ejemplo por variable: si faltan, rechaza la plantilla. Uno
   // realista («Ana», «martes 14») ayuda a que la aprueben; si el dueño no
@@ -134,15 +134,15 @@ export async function createTemplate(
     if (err instanceof MetaApiError) {
       if (err.isAuthError) {
         await markReconnectRequired(organizationId);
-        throw new TemplateError("reconnect_required", "O token expirou: religar o número");
+        throw new TemplateError("reconnect_required", "O token expirou. Reconecte o número.");
       }
       if (err.status === 0 || err.status >= 500) {
-        throw new TemplateError("meta_unavailable", "Meta no está disponible ahora");
+        throw new TemplateError("meta_unavailable", "A Meta está indisponível no momento");
       }
       if (esCuentaSinPlantillas(err) && !creds.messagingAccountId) {
         throw new TemplateError(
           "meta_error",
-          "Meta ya no crea plantillas en la cuenta de WhatsApp: ahora viven en la Cuenta de mensajes. Agrega su ID en Ajustes → WhatsApp (Business Settings › Cuentas › Cuentas de mensajes) y vuelve a intentarlo."
+          "Os modelos da Meta agora pertencem à Conta de mensagens. Adicione o ID em Configurações → WhatsApp."
         );
       }
       throw new TemplateError("meta_error", err.message);
@@ -298,7 +298,7 @@ const TEMPLATE_FIELDS =
 export async function syncTemplates(organizationId: string): Promise<number> {
   const creds = await getCredentialsByOrg(organizationId);
   if (!creds) {
-    throw new TemplateError("not_connected", "Conecta tu número de WhatsApp primero");
+    throw new TemplateError("not_connected", "Conecte seu número de WhatsApp primeiro");
   }
 
   const cuenta = cuentaDePlantillas(creds);
@@ -328,9 +328,9 @@ export async function syncTemplates(organizationId: string): Promise<number> {
     if (err instanceof MetaApiError) {
       if (err.isAuthError) {
         await markReconnectRequired(organizationId);
-        throw new TemplateError("reconnect_required", "O token expirou: religar o número");
+        throw new TemplateError("reconnect_required", "O token expirou. Reconecte o número.");
       }
-      throw new TemplateError("meta_unavailable", "Não foi possível consultar o Meta");
+      throw new TemplateError("meta_unavailable", "Não foi possível consultar a Meta");
     }
     throw err;
   }
@@ -432,9 +432,9 @@ export async function sendTemplate(input: {
     )
     .limit(1);
   const template = templates[0];
-  if (!template) throw new TemplateError("not_found", "Plantilla no encontrada");
+  if (!template) throw new TemplateError("not_found", "Modelo não encontrado");
   if (template.status !== "approved") {
-    throw new TemplateError("invalid", "Apenas podem ser enviados modelos aprovados");
+    throw new TemplateError("invalid", "Selecione um modelo aprovado para enviar");
   }
   // Meta exige EXACTAMENTE un parámetro por variable del cuerpo: si sobran o
   // falta alguno responde 132000 (plantilla y parámetros no coinciden).
@@ -449,7 +449,7 @@ export async function sendTemplate(input: {
       "invalid",
       variableCount === 1
         ? "O modelo requer o valor de {{1}}"
-        : `O modelo requer ${variableCount} valores: falta {{${n}}}`
+        : `O modelo requer ${variableCount} valores. Falta {{${n}}}`
     );
   }
 
@@ -469,20 +469,20 @@ export async function sendTemplate(input: {
     )
     .limit(1);
   const row = rows[0];
-  if (!row) throw new TemplateError("not_found", "Conversación no encontrada");
+  if (!row) throw new TemplateError("not_found", "Conversa não encontrada");
   if (row.conversation.isTest) {
     // Aserción dura del sandbox (FR-031)
     throw new SendError(
       "sandbox_violation",
-      "Conversación de prueba del Laboratorio: el envío real está prohibido"
+      "Esta conversa é de teste. O Laboratório bloqueia envios reais."
     );
   }
 
   if (uazKey(row.contact.waIdentity) !== PRIMARY_UAZ) throw new TemplateError("invalid", "Use um modelo Uazapi para esta conversa.");
   const creds = await getCredentialsByOrg(input.organizationId);
-  if (!creds) throw new TemplateError("not_connected", "Sin número conectado");
+  if (!creds) throw new TemplateError("not_connected", "Nenhum número conectado");
   if (creds.status === "reconnect_required") {
-    throw new TemplateError("reconnect_required", "Reconecta el número");
+    throw new TemplateError("reconnect_required", "Reconecte o número");
   }
 
   // 003: destinatario = teléfono normalizado o BSUID.

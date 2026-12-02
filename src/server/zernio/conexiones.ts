@@ -194,7 +194,7 @@ export async function healZernioAccountRef(
   if (!found?.viaProfile || !id) return;
   await update(channel, found.connection.id, { accountRef: id });
   console.warn(
-    `[zernio] la conexión de ${channel} tenía el id del perfil (${account?.profileId}): corregida a la cuenta ${id}`
+    `[zernio] a conexão de ${channel} usava o ID do perfil (${account?.profileId}). Conta corrigida para ${id}`
   );
 }
 
@@ -264,7 +264,7 @@ export async function ensureWebhookForOrg(
       ok: false,
       code: "sin_https",
       message:
-        "Esta instancia no tiene una URL pública con https (APP_BASE_URL): Zernio no puede entregarle mensajes.",
+        "Configure uma URL pública HTTPS em APP_BASE_URL para que o Zernio possa entregar mensagens a esta instalação.",
     };
   }
 
@@ -317,7 +317,7 @@ export async function ensureWebhookForOrg(
     return { ok: true, created, accounts: cubiertas.size };
   } catch (err) {
     const caido = err instanceof MetaApiError && (err.status === 0 || err.status >= 500);
-    console.warn("[zernio] no se pudo dar de alta el webhook:", err instanceof Error ? err.message : err);
+    console.warn("[zernio] não foi possível cadastrar o webhook:", err instanceof Error ? err.message : err);
     return caido
       ? {
           ok: false,

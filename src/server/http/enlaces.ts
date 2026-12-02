@@ -26,9 +26,9 @@ export function origenPublico(): string {
 /** Dónde se crea la llave de OpenRouter, dónde se carga saldo y dónde se pega en el CRM. */
 export function enlacesOpenRouter(origen: string): Enlace[] {
   return [
-    { titulo: "Crear la llave en OpenRouter (Keys → Create key)", url: OPENROUTER.llaves },
+    { titulo: "Criar chave no OpenRouter (Keys → Create key)", url: OPENROUTER.llaves },
     { titulo: "Adicionar saldo ao OpenRouter para pagar o consumo de IA", url: OPENROUTER.saldo },
-    { titulo: "Pegar la llave en el CRM: Ajustes → IA (o con save_ai_key)", url: `${origen}/settings/ai` },
+    { titulo: "Cole a chave no CRM em Configurações → IA ou use save_ai_key", url: `${origen}/settings/ai` },
   ];
 }
 
@@ -61,9 +61,9 @@ function enlacesDe(s: ReadinessStep, origen: string): Enlace[] {
   if (s.key === "ai") return enlacesOpenRouter(origen);
   // El agente (cerebro) se conecta en el despliegue, no en una pantalla: la
   // receta del par dice cómo (BRAIN_DISPATCH_URL + BOT_API_KEY).
-  if (s.key === "brain") return [{ titulo: "Cómo conectar tu agente (Nea u otro)", url: GUIA_DEL_PAR }];
+  if (s.key === "brain") return [{ titulo: "Como conectar seu agente (Nea ou outro)", url: GUIA_DEL_PAR }];
   if (!s.href) return [];
-  return [{ titulo: `Abrir en el CRM: ${PANTALLA[s.href] ?? s.label}`, url: `${origen}${s.href}` }];
+  return [{ titulo: `Abrir no CRM: ${PANTALLA[s.href] ?? s.label}`, url: `${origen}${s.href}` }];
 }
 
 /** Los pasos que aún no están listos, cada uno con su explicación y sus enlaces. */

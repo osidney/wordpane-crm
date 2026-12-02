@@ -233,8 +233,8 @@ async function ingestAll(
 
     if (!creds) {
       console.warn(
-        `[messenger] evento para una cuenta desconocida (${evt.routeKey}): ` +
-          "guarda la conexión en Configuración → Messenger para recibir mensajes"
+        `[messenger] evento para uma conta desconhecida (${evt.routeKey}): ` +
+          "salve a conexão em Configurações → Messenger para receber mensagens"
       );
       continue;
     }
@@ -243,7 +243,7 @@ async function ingestAll(
       // payload con su forma no puede ser legítimo aunque llegue por la URL
       // correcta. Sin esto, la única barrera de la forma ajena es la URL.
       console.warn(
-        `[messenger] payload de ${source} en una instancia configurada como ` +
+        `[messenger] payload de ${source} em uma instalação configurada como ` +
           `'${creds.source}': descartado`
       );
       continue;

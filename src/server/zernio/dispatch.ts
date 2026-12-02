@@ -99,7 +99,7 @@ export async function processZernioPayload(payload: unknown): Promise<void> {
 
   if (!isChannelEnabled(channel)) {
     console.warn(
-      `[zernio] evento de ${channel} con el canal apagado en esta instancia: descartado`
+      `[zernio] evento de ${channel} com o canal desativado nesta instalação. Evento descartado`
     );
     return;
   }

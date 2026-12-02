@@ -242,7 +242,7 @@ async function attachMediaAsset(
     }
     return asset;
   } catch (err) {
-    console.warn(`[media] no se pudo registrar el adjunto de ${messageId}:`, err);
+    console.warn(`[mídia] não foi possível registrar o anexo de ${messageId}:`, err);
     return null;
   }
 }
@@ -301,7 +301,7 @@ export async function getOrCreateConversation(
     )
     .limit(1);
   const existing = rows[0];
-  if (!existing) throw new Error("conversación no encontrada tras upsert");
+  if (!existing) throw new Error("Conversa não encontrada após o cadastro");
   // 014: el hilo de la plataforma puede aparecer despues (o cambiar); se
   // guarda en cuanto se conoce para poder responder.
   if (opts?.threadRef && existing.channelThreadRef !== opts.threadRef) {
@@ -328,7 +328,7 @@ export async function processMessagesValue(value: WebhookValue): Promise<void> {
     // en el wizard — el evento llega pero no hay a qué organización enrutarlo.
     console.warn(
       `[webhook] evento para phone_number_id desconocido (${phoneNumberId}): ` +
-        "guarda la conexión en Configuración → WhatsApp para recibir mensajes"
+        "salve a conexão em Configurações → WhatsApp para receber mensagens"
     );
     return;
   }
@@ -358,11 +358,11 @@ export async function processMessagesValue(value: WebhookValue): Promise<void> {
     if (clase === "sin_vista") {
       const quien = resolveIdentity(msg, value.contacts);
       if (!quien) {
-        console.warn(`[webhook] mensaje ${msg.id} sin identidad utilizable: descartado`);
+        console.warn(`[webhook] mensagem ${msg.id} sem identificação válida. Mensagem descartada`);
         continue;
       }
       // Solo el tipo al log: el contenido puede traer datos del cliente.
-      console.log(`[webhook] mensaje ${msg.id} de tipo «${msg.type}»: se guarda sin vista propia`);
+      console.log(`[webhook] mensagem ${msg.id} de tipo «${msg.type}» foi salvo sem prévia específica`);
       await ingestInboundMessage({
         organizationId,
         identity: quien,
@@ -380,7 +380,7 @@ export async function processMessagesValue(value: WebhookValue): Promise<void> {
     const contenido = contenidoEntrante(msg);
     if (!contenido) {
       console.warn(
-        `[webhook] respuesta de botón ${msg.id} (${msg.type}) sin rótulo ni identificador: descartada`
+        `[webhook] resposta de botão ${msg.id} (${msg.type}) sem rótulo ou identificador. Resposta descartada`
       );
       continue;
     }
@@ -389,7 +389,7 @@ export async function processMessagesValue(value: WebhookValue): Promise<void> {
       // Mensaje sin NINGUNA identidad utilizable (ni teléfono ni BSUID):
       // registrar y descartar — jamás reventar el webhook (003).
       console.warn(
-        `[webhook] mensaje ${msg.id} sin identidad utilizable (sin from ni from_user_id): descartado`
+        `[webhook] mensagem ${msg.id} sem identificação válida (from ou from_user_id). Mensagem descartada`
       );
       continue;
     }
@@ -438,7 +438,7 @@ export async function processEchoesValue(value: WebhookValue): Promise<void> {
     }
     if (clase !== "normal" && clase !== "sin_vista") continue;
     if (!echo.to) {
-      console.warn(`[webhook] echo ${echo.id} sin destinatario: descartado`);
+      console.warn(`[webhook] echo ${echo.id} sem destinatário. Mensagem descartada`);
       continue;
     }
     try {
@@ -581,7 +581,7 @@ export async function ingestInboundMessage(input: {
       });
     } catch (err) {
       console.warn(
-        `[atribucion] no se registró el anuncio de ${conversation.id}:`,
+        `[atribuição] não foi possível registrar o anúncio de ${conversation.id}:`,
         err instanceof Error ? err.message : err
       );
     }

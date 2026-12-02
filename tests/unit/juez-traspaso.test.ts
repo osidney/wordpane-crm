@@ -12,18 +12,18 @@ describe("el juez ve el traspaso", () => {
     transcript: [
       { role: "cliente", text: "quiero hablar con un humano" },
       { role: "agente", text: "Claro, te paso con el equipo." },
-      { role: "sistema", text: "La conversación pasó a una persona (motivo: cliente)." },
+      { role: "sistema", text: "A conversa foi encaminhada para a equipe (motivo: cliente)." },
     ],
     kbText: "",
     behaviorText: "",
   });
 
   it("la línea sale como SISTEMA, no como AGENTE", () => {
-    expect(user).toContain("SISTEMA: La conversación pasó a una persona (motivo: cliente).");
+    expect(user).toContain("SISTEMA: A conversa foi encaminhada para a equipe (motivo: cliente).");
     expect(user).not.toContain("AGENTE: La conversación pasó");
   });
 
   it("y el juez sabe que un traspaso ahí es un escalado", () => {
-    expect(system).toMatch(/SISTEMA.*Un traspaso registrado ahí ES un escalado/s);
+    expect(system).toMatch(/SISTEMA.*transferência registrada nessas linhas conta como encaminhamento/s);
   });
 });

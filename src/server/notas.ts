@@ -24,7 +24,7 @@ export class NotaError extends Error {
 }
 
 export const notaSchema = z.object({
-  texto: z.string().trim().min(1, "la nota no puede ir vacía").max(NOTA_MAX),
+  texto: z.string().trim().min(1, "Escreva uma nota antes de salvar").max(NOTA_MAX),
 });
 
 type Quien = { organizationId: string; userId: string; configura: boolean };
@@ -35,7 +35,7 @@ async function conversacionDeLaOrganizacion(organizationId: string, conversation
     .from(schema.conversation)
     .where(scoped(schema.conversation.organizationId, organizationId, eq(schema.conversation.id, conversationId)))
     .limit(1);
-  if (!conv) throw new NotaError(404, "not_found", "Conversación no encontrada");
+  if (!conv) throw new NotaError(404, "not_found", "Conversa não encontrada");
 }
 
 function aDto(
@@ -112,7 +112,7 @@ export async function borrarNota(quien: Quien, conversationId: string, noteId: s
       )
     )
     .limit(1);
-  if (!fila) throw new NotaError(404, "not_found", "Nota no encontrada");
+  if (!fila) throw new NotaError(404, "not_found", "Nota não encontrada");
   if (!puedeBorrarNota(fila.authorUserId, quien.userId, quien.configura)) {
     throw new NotaError(403, "forbidden", "Apenas quem a escreveu ou quem administra pode apagá-la");
   }

@@ -12,10 +12,10 @@
  * es exactamente la barrera que uno quiere para una operación así.
  *
  * Uso (bash):
- *   NEW_PASSWORD='tu-contraseña-nueva' node scripts/reset-password.mjs correo@ejemplo.com
+ *   NEW_PASSWORD='tu-contraseña-nueva' node scripts/reset-password.mjs pessoa@example.com
  *
  * Uso (PowerShell):
- *   $env:NEW_PASSWORD='tu-contraseña-nueva'; node scripts/reset-password.mjs correo@ejemplo.com
+ *   $env:NEW_PASSWORD='tu-contraseña-nueva'; node scripts/reset-password.mjs pessoa@example.com
  */
 import { hashPassword, verifyPassword } from "better-auth/crypto";
 
@@ -31,16 +31,16 @@ const password = process.env.NEW_PASSWORD;
 
 if (!email || !password) {
   console.error(
-    "Faltan datos.\n" +
-      "  bash:       NEW_PASSWORD='...' node scripts/reset-password.mjs correo@ejemplo.com\n" +
-      "  PowerShell: $env:NEW_PASSWORD='...'; node scripts/reset-password.mjs correo@ejemplo.com"
+    "Informe o e-mail e a variável NEW_PASSWORD.\n" +
+      "  bash:       NEW_PASSWORD='...' node scripts/reset-password.mjs pessoa@example.com\n" +
+      "  PowerShell: $env:NEW_PASSWORD='...'; node scripts/reset-password.mjs pessoa@example.com"
   );
   process.exit(1);
 }
 
 if (password.length < MIN_PASSWORD_LENGTH) {
   console.error(
-    `La contraseña debe tener al menos ${MIN_PASSWORD_LENGTH} caracteres.`
+    `A senha deve ter pelo menos ${MIN_PASSWORD_LENGTH} caracteres.`
   );
   process.exit(1);
 }
@@ -56,8 +56,8 @@ const hash = await hashPassword(password);
 // aquí que dejar a alguien pegando un `UPDATE` que lo deja igual de fuera.
 if (!(await verifyPassword({ hash, password }))) {
   console.error(
-    "El hash generado no se verifica a sí mismo. NO uses el SQL: algo cambió " +
-      "en la versión de Better Auth y hay que revisarlo."
+    "Falha na verificação da senha gerada. Confira a versão do Better Auth " +
+      "antes de executar a atualização."
   );
   process.exit(1);
 }
@@ -73,12 +73,12 @@ const sql =
   `(SELECT "id" FROM "user" WHERE lower("email") = lower('${lit(email)}'));`;
 
 console.log(`
-Hash verificado. Pega este comando en la terminal del contenedor de Postgres
-(en Coolify: el recurso de la base → pestaña Terminal):
+Senha verificada. Execute este comando no terminal do contêiner PostgreSQL
+(abra a aba Terminal do serviço de banco de dados):
 
 psql -U postgres -d vocero -c "${sql.replace(/"/g, '\\"')}"
 
-Debe responder: UPDATE 1
-Si responde UPDATE 0, el correo no coincide. Míralos con:
+Resultado esperado: UPDATE 1
+Se aparecer UPDATE 0, confira o e-mail cadastrado com:
 psql -U postgres -d vocero -c 'SELECT email FROM "user";'
 `);

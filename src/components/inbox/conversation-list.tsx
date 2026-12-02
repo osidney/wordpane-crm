@@ -34,9 +34,9 @@ import { COLOR_NIVEL } from "@/components/esperando/aviso-esperando";
 /* Puntos de etapa: los tokens del tema, no hex copiados del tema claro —
    así siguen al acento white-label y se recalculan en oscuro. */
 const STAGE_DOT: Record<string, string> = {
-  Nuevo: "var(--text-3)",
-  "En conversación": "var(--accent)",
-  Interesado: "var(--warning)",
+  Novo: "var(--text-3)",
+  "Em conversa": "var(--accent)",
+  Interessado: "var(--warning)",
   Cliente: "var(--success)",
   Perdido: "var(--danger)",
 };

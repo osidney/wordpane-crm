@@ -131,7 +131,7 @@ export async function tanda(ahora: Date = new Date()): Promise<number> {
       if (!fila) break;
       const latido = setInterval(() => {
         void renovarLease(fila).catch(() =>
-          console.error("[despacho] no se pudo renovar el lease")
+          console.error("[envio] não foi possível renovar a reserva")
         );
       }, LATIDO_MS);
       latido.unref?.();
@@ -155,7 +155,7 @@ async function procesar(fila: FilaDespacho): Promise<void> {
   if (!config.active) {
     // Quedó de antes de que se quitara o se rompiera la configuración: ya no
     // hay a quién entregarlo, y el agente incluido vuelve a ser quien manda.
-    await descartarDespacho(fila, "el despacho ya no está configurado");
+    await descartarDespacho(fila, "o envio ao agente está desativado");
     return;
   }
 
@@ -180,7 +180,7 @@ async function procesar(fila: FilaDespacho): Promise<void> {
     )
     .limit(1);
   if (!conv) {
-    await descartarDespacho(fila, "la conversación ya no existe");
+    await descartarDespacho(fila, "a conversa foi excluída");
     return;
   }
   // 033 — Una conversación de prueba SÍ se despacha: la ingesta nunca encola
@@ -194,7 +194,7 @@ async function procesar(fila: FilaDespacho): Promise<void> {
 
   const evento = await construirEvento(fila);
   if (!evento) {
-    await descartarDespacho(fila, "la conversación ya no existe");
+    await descartarDespacho(fila, "a conversa foi excluída");
     return;
   }
   /**
@@ -206,7 +206,7 @@ async function procesar(fila: FilaDespacho): Promise<void> {
    * conversación acabaría con un humano por un fallo que no existió.
    */
   if (evento.messages.length === 0) {
-    await descartarDespacho(fila, "sin mensajes por despachar");
+    await descartarDespacho(fila, "nenhuma mensagem para enviar");
     return;
   }
 

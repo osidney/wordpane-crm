@@ -117,7 +117,7 @@ export async function guardarMedia(
       // el operador creería que su instancia ya usa el bucket.
       if (!avisoSinConfig) {
         avisoSinConfig = true;
-        console.warn("[medios] MEDIA_STORE=bucket pero el bucket no está bien configurado: se escribe en disco");
+        console.warn("[mídia] Configuração do bucket incompleta. Os arquivos serão gravados em disco.");
       }
     } else {
       try {
@@ -130,7 +130,7 @@ export async function guardarMedia(
       } catch (err) {
         // D4: el conector falla, el adjunto no se pierde.
         console.warn(
-          `[medios] el bucket no aceptó ${llave} (${err instanceof Error ? err.message.slice(0, 120) : "error"}): se guarda en disco`
+          `[mídia] o bucket recusou ${llave} (${err instanceof Error ? err.message.slice(0, 120) : "error"}): se guarda en disco`
         );
       }
     }
@@ -184,7 +184,7 @@ export async function borrarMedia(organizationId: string, assetId: string): Prom
   const cfg = configDelBucket();
   if (cfg) {
     await borrarObjeto(cfg, llave).catch((err) => {
-      console.warn(`[medios] no se pudo borrar ${llave} del bucket: ${err instanceof Error ? err.message.slice(0, 120) : "error"}`);
+      console.warn(`[mídia] não foi possível excluir ${llave} do bucket: ${err instanceof Error ? err.message.slice(0, 120) : "error"}`);
     });
   }
 }

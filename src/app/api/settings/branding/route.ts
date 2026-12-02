@@ -16,7 +16,7 @@ export async function GET() {
 
 const putSchema = z.object({
   name: z.string().trim().min(1).max(30),
-  accent: z.string().refine(isValidHex, "Color hex inválido (#rrggbb)"),
+  accent: z.string().refine(isValidHex, "Cor hexadecimal inválida (#rrggbb)"),
   /** La moneda del negocio: la única que el tablero suma. */
   currency: z.enum(CURRENCIES),
 });

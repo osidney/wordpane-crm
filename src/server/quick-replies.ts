@@ -32,9 +32,9 @@ export const respuestaSchema = z.object({
     .string()
     .transform(normalizarAtajo)
     .refine((a) => ATAJO_RE.test(a), {
-      message: "el atajo lleva de 1 a 32 letras, números, - o _",
+      message: "O atalho deve ter de 1 a 32 caracteres. Use letras, números, hífen ou sublinhado.",
     }),
-  texto: z.string().trim().min(1, "el texto no puede ir vacío").max(TEXTO_MAX),
+  texto: z.string().trim().min(1, "O texto não pode ficar em branco").max(TEXTO_MAX),
 });
 
 function aDto(fila: typeof schema.quickReply.$inferSelect): RespuestaRapida {
@@ -48,7 +48,7 @@ function esDuplicado(err: unknown): boolean {
 }
 
 const duplicado = (atajo: string) =>
-  new QuickReplyError(409, "duplicado", `Ya hay una respuesta con el atajo /${atajo}`);
+  new QuickReplyError(409, "duplicado", `Já existe uma resposta com o atalho /${atajo}`);
 
 export async function listarRespuestas(organizationId: string): Promise<RespuestaRapida[]> {
   const filas = await getDb()
@@ -69,7 +69,7 @@ export async function crearRespuesta(
     .from(schema.quickReply)
     .where(scoped(schema.quickReply.organizationId, organizationId));
   if (Number(n) >= TOPE_RESPUESTAS) {
-    throw new QuickReplyError(409, "tope", `Caben hasta ${TOPE_RESPUESTAS} respuestas rápidas`);
+    throw new QuickReplyError(409, "tope", `O limite é de ${TOPE_RESPUESTAS} respostas rápidas`);
   }
   try {
     const [fila] = await db

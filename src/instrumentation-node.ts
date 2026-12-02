@@ -27,15 +27,15 @@ export async function checkMediaDir(): Promise<void> {
   if (media.store === "bucket") {
     // 037 — Sin decir el endpoint completo ni las llaves: solo el host.
     console.error(
-      `[boot] MEDIA_STORE=bucket pero el bucket${media.dir ? ` (${media.dir})` : ""} no acepta escrituras (${media.code}): los adjuntos, el logo y el icono se guardan en disco mientras tanto. ` +
-        "Revisa MEDIA_BUCKET_ENDPOINT, MEDIA_BUCKET_NAME, MEDIA_BUCKET_KEY_ID y MEDIA_BUCKET_SECRET, y que el bucket exista."
+      `[boot] MEDIA_STORE=bucket, mas o bucket${media.dir ? ` (${media.dir})` : ""} no acepta escrituras (${media.code}): os anexos, o logotipo e o ícone serão armazenados em disco por enquanto. ` +
+        "Confira MEDIA_BUCKET_ENDPOINT, MEDIA_BUCKET_NAME, MEDIA_BUCKET_KEY_ID e MEDIA_BUCKET_SECRET e verifique se o bucket existe."
     );
     return;
   }
   console.error(
-    `[boot] MEDIA_DIR=${media.dir} no es escribible (${media.code}): los adjuntos entrantes, el logo y el icono NO se van a poder guardar. ` +
-      "En Docker: monta un volumen persistente en /data (la imagen ya usa /data/media) y arranca el contenedor como root —el default—, " +
-      "que el entrypoint le da el volumen al usuario de la app. Fuera de Docker: apunta MEDIA_DIR a un directorio escribible."
+    `[boot] MEDIA_DIR=${media.dir} não permite gravação (${media.code}): não será possível salvar anexos recebidos, logotipo ou ícone. ` +
+      "No Docker, monte um volume persistente em /data e inicie o contêiner como root. " +
+      "O ponto de entrada ajusta as permissões do volume. Fora do Docker, defina MEDIA_DIR como um diretório que permita gravação."
   );
 }
 
@@ -50,14 +50,14 @@ export async function cleanupOrphanRuns(): Promise<void> {
       .update(schema.agentTestRun)
       .set({
         status: "failed",
-        error: "Interrumpida por un reinicio del servidor",
+        error: "Interrompida após a reinicialização do servidor",
         finishedAt: new Date(),
       })
       .where(eq(schema.agentTestRun.status, "running"))
       .returning({ id: schema.agentTestRun.id });
     if (updated.length > 0) {
       console.log(
-        `[boot] ${updated.length} corrida(s) del Laboratorio huérfana(s) marcada(s) como fallida(s)`
+        `[boot] ${updated.length} execução(ões) interrompida(s) do Laboratório marcada(s) como falha`
       );
     }
   } catch (err) {
@@ -81,7 +81,7 @@ export async function encryptLegacySecrets(): Promise<void> {
     }
   } catch (err) {
     console.error(
-      "[boot] no se pudieron cifrar los secretos de firma de Zernio guardados en claro; se reintenta en el próximo arranque:",
+      "[boot] não foi possível criptografar os segredos de assinatura do Zernio. Nova tentativa na próxima inicialização:",
       err instanceof Error ? err.message : "error desconocido"
     );
   }
@@ -104,16 +104,16 @@ export function resumeDispatch(): void {
     // pasa a una persona.
     iniciarRedDeSeguridad();
     void tanda();
-    console.log(`[boot] despacho al cerebro activo → ${config.host}`);
+    console.log(`[boot] envio ao agente ativo → ${config.host}`);
     return;
   }
   if (config.problem === "url") {
     console.error(
-      "[boot] BRAIN_DISPATCH_URL no es una URL http:// o https:// válida (sin usuario:clave): el despacho al cerebro queda INACTIVO."
+      "[boot] BRAIN_DISPATCH_URL deve ser uma URL HTTP ou HTTPS válida, sem usuário ou senha. O envio ao agente está desativado."
     );
   } else if (config.problem === "sin_llave") {
     console.error(
-      "[boot] BRAIN_DISPATCH_URL está definida pero falta BOT_API_KEY (mínimo 16 caracteres): el despacho al cerebro queda INACTIVO."
+      "[boot] BRAIN_DISPATCH_URL está definida. Configure BOT_API_KEY com pelo menos 16 caracteres para ativar o envio ao agente."
     );
   }
 }

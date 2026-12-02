@@ -157,7 +157,7 @@ export function buildInboundPayload(input: {
       source_type: "ad",
       source_id: input.adSourceId ?? "1200000000000",
       source_url: "https://fb.me/anuncio-de-prueba",
-      headline: input.adHeadline ?? "Anuncio de prueba",
+      headline: input.adHeadline ?? "Anúncio de teste",
       body: "Escríbenos por WhatsApp",
       media_type: "image",
       ...(input.ctwaClid ? { ctwa_clid: input.ctwaClid } : {}),
@@ -294,8 +294,8 @@ export function buildStatusPayload(input: {
                         errors: [
                           {
                             code: input.errorCode,
-                            title: input.errorMessage ?? "Error de envío",
-                            message: input.errorMessage ?? "Error de envío",
+                            title: input.errorMessage ?? "Falha no envio",
+                            message: input.errorMessage ?? "Falha no envio",
                           },
                         ],
                       }

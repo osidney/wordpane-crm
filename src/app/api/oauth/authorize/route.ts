@@ -18,15 +18,15 @@ const ver = (url: string) => new Response(null, { status: 303, headers: { Locati
 export async function POST(req: Request) {
   const negocio = await negocioOAuth();
   if (!negocio) return noExiste();
-  if (!mismoOrigen(req)) return new Response("La solicitud debe proceder de este CRM", { status: 403 });
+  if (!mismoOrigen(req)) return new Response("A solicitação deve partir deste CRM", { status: 403 });
 
   let session;
   try {
     session = await requireSession();
   } catch {
-    return new Response("Inicia sesión en este CRM para autorizar la app", { status: 401 });
+    return new Response("Entre neste CRM para autorizar o aplicativo", { status: 401 });
   }
-  if (session.organizationId !== negocio.id) return new Response("Tu cuenta no es de este negocio", { status: 403 });
+  if (session.organizationId !== negocio.id) return new Response("Sua conta não pertence a esta empresa", { status: 403 });
 
   const form = await req.formData().catch(() => null);
   if (!form) return new Response("Formulario ilegible", { status: 400 });
@@ -56,7 +56,7 @@ export async function POST(req: Request) {
   if (!elegidos.includes("read")) {
     return ver(urlDeRegreso(peticion.redirectUri, {
       error: "access_denied",
-      error_description: "Sin permisos que conceder",
+      error_description: "Nenhuma permissão disponível para concessão",
       state: peticion.state,
       iss: negocio.origen,
     }));

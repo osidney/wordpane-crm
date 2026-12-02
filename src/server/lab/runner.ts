@@ -54,7 +54,7 @@ export async function startRun(organizationId: string): Promise<string> {
   } catch (err) {
     // Violación del índice parcial UNIQUE → ya hay una corrida activa.
     if (isUniqueViolation(err)) {
-      throw new RunConflictError("Ya hay una corrida en curso");
+      throw new RunConflictError("Já existe uma avaliação em andamento");
     }
     throw err;
   }
@@ -79,7 +79,7 @@ export async function startRun(organizationId: string): Promise<string> {
 
   // Fire-and-forget in-process: el POST regresa ya; el progreso va por SSE.
   void executeRun(runId, organizationId).catch(async (err) => {
-    console.error("[lab] corrida falló:", err);
+    console.error("[laboratório] falha na avaliação:", err);
     await failRun(runId, organizationId, String(err));
   });
 
@@ -99,7 +99,7 @@ async function executeRun(
 ): Promise<void> {
   const timeout = new Promise<never>((_, reject) =>
     setTimeout(
-      () => reject(new Error("timeout de 10 minutos superado")),
+      () => reject(new Error("A avaliação excedeu o limite de 10 minutos")),
       RUN_TIMEOUT_MS
     )
   );
@@ -210,7 +210,7 @@ async function runAllCases(
 
   if (fallas.length === total) {
     // Nadie contestó: no es un score de cero, es que no había a quién probar.
-    await failRun(runId, organizationId, `el agente no contestó: ${fallas[0]}`);
+    await failRun(runId, organizationId, `o agente não respondeu: ${fallas[0]}`);
     return;
   }
 
@@ -304,7 +304,7 @@ async function runConversation(
     ? [
         {
           role: "sistema" as const,
-          text: `La conversación pasó a una persona (motivo: ${final.handoffReason ?? "sin motivo"}).`,
+          text: `A conversa foi encaminhada para a equipe (motivo: ${final.handoffReason ?? "sem motivo informado"}).`,
         },
       ]
     : [];
@@ -390,7 +390,7 @@ export async function turnoPorDespacho(
       .orderBy(desc(schema.dispatch.createdAt))
       .limit(1);
     if (despacho?.status === "caducado_a_humano") {
-      return `el cerebro no aceptó el despacho (${despacho.lastError ?? "sin detalle"})`;
+      return `o agente recusou a solicitação (${despacho.lastError ?? "sem detalhes"})`;
     }
     // Traspasó (antes de escribir, o sin despedirse): es su respuesta. Va
     // después de la caída, que también deja `handoffAt` y sí es una falla.
@@ -402,7 +402,7 @@ export async function turnoPorDespacho(
       if (Date.now() - entregadoEn >= SILENCIO_MS) return null;
     }
   }
-  return `el cerebro no recibió el despacho en ${TURNO_TIMEOUT_MS / 1000} s`;
+  return `o agente não recebeu a solicitação em ${TURNO_TIMEOUT_MS / 1000} s`;
 }
 
 /**
@@ -491,7 +491,7 @@ export async function olvidar(
     );
   } catch (err) {
     // Best-effort: la regla del `conversation.id` nuevo cubre un aviso perdido.
-    console.error("[lab] no se pudo avisar el olvido:", err);
+    console.error("[laboratório] não foi possível solicitar a exclusão da memória:", err);
   }
 }
 

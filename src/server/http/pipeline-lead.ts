@@ -92,7 +92,7 @@ export const PATCH = conSesion(async (session, req: Request, ctx: Params) => {
         )
       )
       .returning();
-    if (!updated[0]) return apiError(404, "not_found", "Lead no encontrado");
+    if (!updated[0]) return apiError(404, "not_found", "Oferta não encontrada");
     return Response.json({ lead: updated[0] });
   }
 
@@ -110,7 +110,7 @@ export const PATCH = conSesion(async (session, req: Request, ctx: Params) => {
 
   if (!res.ok) {
     if (res.reason === "lead_not_found") {
-      return apiError(404, "not_found", "Lead no encontrado");
+      return apiError(404, "not_found", "Oferta não encontrada");
     }
     if (res.reason === "stage_not_found") {
       return apiError(422, "invalid_stage", "Etapa inexistente");

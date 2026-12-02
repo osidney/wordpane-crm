@@ -119,7 +119,7 @@ export function sameInstant(a: string, b: string): boolean {
  * a verde sin ejercitar nada.
  */
 export const CABECERA_HUECOS =
-  "Horarios vigentes de esta conversación. Para book_slot usa el startUtc " +
+  "Horários disponíveis nesta conversa. Para book_slot, use o startUtc " +
   "EXACTO de la columna derecha, copiado tal cual:";
 
 /**

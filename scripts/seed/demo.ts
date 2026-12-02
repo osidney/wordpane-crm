@@ -34,7 +34,7 @@ const orgs = await db.select().from(schema.organization).limit(1);
 const org = orgs[0];
 if (!org) {
   console.error(
-    "[seed] No hay organización: regístrate primero en la app y vuelve a correr el seed"
+    "[seed] Crie sua empresa no CRM e execute novamente a carga de demonstração."
   );
   await sql.end();
   process.exit(1);
@@ -43,7 +43,7 @@ if (!org) {
 const force = process.argv.includes("--force");
 if (!force && !(await isDomainEmpty(db, org.id))) {
   console.error(
-    "[seed] La organización ya tiene datos. Usa --force para recargar la demo."
+    "[seed] A empresa já tem dados. Use --force para recarregar a demonstração."
   );
   await sql.end();
   process.exit(1);
@@ -51,7 +51,7 @@ if (!force && !(await isDomainEmpty(db, org.id))) {
 
 const result = await seedDemo(db, org.id);
 console.log(
-  `[seed] Ferretería El Martillo cargada: ${result.contacts} contactos, ${result.kbEntries} entradas de KB, 1 corrida de ejemplo`
+  `[seed] Demonstração da Casa do Martelo carregada: ${result.contacts} contatos, ${result.kbEntries} entradas na base de conhecimento e 1 avaliação de exemplo`
 );
 await sql.end();
 process.exit(0);

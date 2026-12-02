@@ -24,7 +24,7 @@ export const GET = conSesion(async (session) => {
     .where(scoped(schema.agentProfile.organizationId, session.organizationId))
     .limit(1);
   const p = rows[0];
-  if (!p) return apiError(404, "not_found", "Perfil del agente no encontrado");
+  if (!p) return apiError(404, "not_found", "Perfil do agente não encontrado");
   const estado = await estadoIaDe(session.organizationId);
   return Response.json({
     profile: {
@@ -61,10 +61,10 @@ const putSchema = z.object({
    * escribe y el equipo lleva estas horas sin escribirle. null = nunca.
    */
   reactivateAfterHours: z
-    .number({ message: "Las horas deben ser un número entero" })
-    .int("Las horas deben ser un número entero")
-    .min(1, "Las horas deben ser al menos 1 (o vacío para nunca)")
-    .max(HORAS_REACTIVACION_MAX, `Las horas no pueden pasar de ${HORAS_REACTIVACION_MAX} (30 días)`)
+    .number({ message: "Informe a quantidade de horas como número inteiro" })
+    .int("Informe a quantidade de horas como número inteiro")
+    .min(1, "Informe pelo menos uma hora ou deixe em branco para nunca reativar")
+    .max(HORAS_REACTIVACION_MAX, `O limite de horas é ${HORAS_REACTIVACION_MAX} (30 dias)`)
     .nullable()
     .optional(),
   // 034 — Solo claves del catálogo; `escalar` se guarda siempre.
@@ -97,7 +97,7 @@ export const PUT = conSesion(async (session, req: Request) => {
     })
     .where(scoped(schema.agentProfile.organizationId, session.organizationId))
     .returning();
-  if (!updated[0]) return apiError(404, "not_found", "Perfil no encontrado");
+  if (!updated[0]) return apiError(404, "not_found", "Perfil não encontrado");
   return Response.json({ ok: true });
 });
 
@@ -106,14 +106,14 @@ async function problemaDelCerebro(): Promise<string | null> {
   const despacho = leerConfigDespacho();
   if (!despacho.active) {
     return despacho.problem === "sin_llave"
-      ? "Falta BOT_API_KEY: sem ela o CRM não pode despacha-lo ao seu agente."
+      ? "Configure BOT_API_KEY para que o CRM possa enviar mensagens ao agente."
       : despacho.problem === "url"
-        ? "BRAIN_DISPATCH_URL no es una dirección válida."
-        : "Não existe um agente ligado. Conéctalo (BRAIN_DISPATCH_URL) e volta a ligar.";
+        ? "BRAIN_DISPATCH_URL contém um endereço inválido."
+        : "Conecte o agente usando BRAIN_DISPATCH_URL e tente ativá-lo novamente.";
   }
   const salud = await getBrainHealth(urlSaludCerebro() ?? undefined);
   if (salud && !salud.reachable) {
-    return `Tu agente (${despacho.host}) no contesta. Revisa que esté corriendo y vuelve a intentar.`;
+    return `Seu agente (${despacho.host}) não respondeu. Confira se está em execução e tente novamente.`;
   }
   return null;
 }

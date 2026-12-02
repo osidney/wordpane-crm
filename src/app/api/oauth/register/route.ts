@@ -27,31 +27,31 @@ export async function POST(req: Request) {
   const negocio = await negocioOAuth();
   if (!negocio) return noExiste();
   const limite = checkRateLimit(`oauth_register:${ipDe(req)}`, { windowMs: 3_600_000, max: REGISTROS_POR_HORA });
-  if (!limite.allowed) return errorOAuth(429, "slow_down", "Demasiados registros desde esta IP; espera una hora");
+  if (!limite.allowed) return errorOAuth(429, "slow_down", "Muitas tentativas de cadastro a partir deste IP. Aguarde uma hora.");
 
   let cuerpo: unknown;
   try {
     cuerpo = await req.json();
   } catch {
-    return errorOAuth(400, "invalid_client_metadata", "El cuerpo debe ser JSON");
+    return errorOAuth(400, "invalid_client_metadata", "O corpo da solicitação deve estar em JSON");
   }
   const p = esquema.safeParse(cuerpo);
-  if (!p.success) return errorOAuth(400, "invalid_client_metadata", "Faltan redirect_uris o el formato no es válido");
+  if (!p.success) return errorOAuth(400, "invalid_client_metadata", "Informe redirect_uris em um formato válido");
   const malos = p.data.redirect_uris.filter((u) => !redirectRegistrable(u));
   if (malos.length > 0) {
-    return errorOAuth(400, "invalid_redirect_uri", "redirect_uri debe ser https, http de loopback o el esquema propio de una app");
+    return errorOAuth(400, "invalid_redirect_uri", "redirect_uri deve usar HTTPS, HTTP local ou um esquema próprio do aplicativo");
   }
   const metodo = p.data.token_endpoint_auth_method ?? "none";
   if (metodo !== "none") {
-    return errorOAuth(400, "invalid_client_metadata", "Solo clientes públicos: token_endpoint_auth_method=none con PKCE");
+    return errorOAuth(400, "invalid_client_metadata", "Apenas clientes públicos são aceitos. Use token_endpoint_auth_method=none com PKCE.");
   }
   if (p.data.grant_types?.some((g) => g !== "authorization_code" && g !== "refresh_token")) {
-    return errorOAuth(400, "invalid_client_metadata", "grant_types admitidos: authorization_code y refresh_token");
+    return errorOAuth(400, "invalid_client_metadata", "grant_types aceitos: authorization_code e refresh_token");
   }
 
-  const nombre = (p.data.client_name || "App sin nombre").replace(/[\u0000-\u001f]/g, "").slice(0, 80);
+  const nombre = (p.data.client_name || "Aplicativo sem nome").replace(/[\u0000-\u001f]/g, "").slice(0, 80);
   const cliente = await registrarCliente(negocio.id, nombre, [...new Set(p.data.redirect_uris)]);
-  console.info(`[oauth] cliente registrado ${cliente.id} «${nombre}»`);
+  console.info(`[oauth] cliente cadastrado ${cliente.id} «${nombre}»`);
   return conCors(
     Response.json(
       {

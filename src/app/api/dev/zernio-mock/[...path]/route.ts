@@ -177,7 +177,7 @@ export async function PUT(req: Request, ctx: Ctx) {
     const body = (await req.json().catch(() => ({}))) as Record<string, unknown>;
     const i = state.webhooks.findIndex((w) => w._id === body.webhookId);
     if (i < 0) {
-      return Response.json({ error: { message: "Webhook not found" } }, { status: 404 });
+      return Response.json({ error: { message: "Webhook não encontrado" } }, { status: 404 });
     }
     const webhook = webhookFrom(body, state.webhooks[i]!);
     state.webhooks[i] = webhook;
@@ -210,7 +210,7 @@ function esRutaDeReaccion(path: string[]): boolean {
 function registrarReaccion(path: string[], accountId: string | null, emoji: string): Response {
   const messageId = decodeURIComponent(path[4]!);
   if (messageId.startsWith("no-existe")) {
-    return Response.json({ error: "Message not found", code: "message_not_found" }, { status: 404 });
+    return Response.json({ error: "Mensagem não encontrada", code: "message_not_found" }, { status: 404 });
   }
   zernioMockState().reactions.push({
     conversationId: decodeURIComponent(path[2]!),

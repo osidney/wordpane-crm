@@ -66,7 +66,7 @@ export async function simular(input: {
       ok: false,
       code: "sin_cerebro",
       detalle:
-        "No hay un agente conectado: la simulación prueba al cerebro que contesta a tus clientes (Nea u otro).",
+        "Conecte um agente para simular o atendimento com o mesmo agente que responde aos seus clientes.",
     };
   }
 
@@ -79,7 +79,7 @@ export async function simular(input: {
     organizationId,
     phone,
     waIdentity: phone,
-    name: input.contactName?.trim() || "Cliente de prueba",
+    name: input.contactName?.trim() || "Cliente de teste",
     // Archivado: no aparece en la lista de contactos ni genera leads.
     archivedAt: new Date(),
   });
@@ -152,7 +152,7 @@ export async function simular(input: {
     await db
       .delete(schema.contact)
       .where(scoped(schema.contact.organizationId, organizationId, eq(schema.contact.id, contactId)))
-      .catch((err) => console.error("[simular] no se pudo borrar el contacto de prueba:", err));
+      .catch((err) => console.error("[simulação] não foi possível excluir o contato de teste:", err));
   }
 }
 

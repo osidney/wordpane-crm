@@ -213,7 +213,7 @@ export async function devolverALaIaSiToca(
     });
   } catch (err) {
     console.warn(
-      `[ia] no se pudo evaluar si la IA vuelve a ${conversationId}:`,
+      `[IA] não foi possível avaliar a reativação da IA em ${conversationId}:`,
       err instanceof Error ? err.message : err
     );
     return null;

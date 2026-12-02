@@ -29,9 +29,9 @@ export const QUALIFIED_EVENT = "QualifiedLead";
 export const PURCHASE_EVENT = "Purchase";
 
 const NO_CLID_REASON =
-  "sin ctwa_clid: la conversación no vino de un anuncio de WhatsApp";
+  "Sem ctwa_clid. A conversa não veio de um anúncio de WhatsApp.";
 const NOT_CONFIGURED_REASON =
-  "atribución no configurada: falta el dataset de Meta o la conexión de WhatsApp";
+  "Configure o conjunto de dados da Meta e a conexão do WhatsApp para ativar a atribuição.";
 
 type EmitOutcome = "sent" | "failed" | "skipped" | "dedup" | "error";
 
@@ -122,7 +122,7 @@ export async function emitConversion(
         })
         .where(eq(schema.conversionEvent.id, event.id));
       console.warn(
-        `[capi] fallo al reportar ${eventName} de ${conversationId}: ${err}`
+        `[capi] falha ao transmitir ${eventName} de ${conversationId}: ${err}`
       );
       return "failed";
     }

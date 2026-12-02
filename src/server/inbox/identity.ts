@@ -239,7 +239,7 @@ export async function getOrCreateContactByIdentity(
       )
       .limit(1);
     const contactIg = racedIg[0];
-    if (!contactIg) throw new Error("contacto no encontrado tras upsert");
+    if (!contactIg) throw new Error("Contato não encontrado após o cadastro");
     return { contact: contactIg, isNew: false };
   }
 
@@ -311,14 +311,14 @@ export async function getOrCreateContactByIdentity(
     )
     .limit(1);
   const contact = raced[0];
-  if (!contact) throw new Error("contacto no encontrado tras upsert");
+  if (!contact) throw new Error("Contato não encontrado após o cadastro");
   return { contact, isNew: false };
 }
 
 /** Nombre de respaldo cuando no hay nombre de perfil: nunca el BSUID crudo. */
 function displayFallback(resolved: ResolvedIdentity): string {
   if (resolved.phone) return resolved.phone;
-  return "Contacto de WhatsApp";
+  return "Contato de WhatsApp";
 }
 
 /**
@@ -326,5 +326,5 @@ function displayFallback(resolved: ResolvedIdentity): string {
  * PSID crudos, que en la bandeja no le dicen nada al operador.
  */
 function channelFallback(channel: Channel): string {
-  return `Contacto de ${CHANNEL_LABEL[channel] ?? channel}`;
+  return `Contato de ${CHANNEL_LABEL[channel] ?? channel}`;
 }

@@ -64,7 +64,7 @@ export function requireBotKey(req: Request): Response | null {
     const ip = clientIp(req.headers);
     const fails = checkRateLimit(`bot-api-fail:${ip}`, BOT_AUTH_FAILURES);
     return fails.allowed
-      ? apiError(401, "unauthorized", "No autorizado")
+      ? apiError(401, "unauthorized", "Acesso não autorizado")
       : apiError(429, "rate_limited", "Demasiados intentos fallidos");
   }
   // «Quién responde»: la única huella que deja el cerebro externo en el CRM.

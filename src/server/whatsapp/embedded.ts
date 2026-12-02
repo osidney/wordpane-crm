@@ -69,7 +69,7 @@ export async function canjearCodigo(code: string): Promise<string> {
   }
   throw new EmbeddedSignupError(
     "exchange_failed",
-    "Meta no pudo completar la autorización. Revisa que META_APP_ID, META_APP_SECRET y la configuración de Embedded Signup sean de la misma app y vuelve a conectar."
+    "A Meta não concluiu a autorização. Confira se META_APP_ID, META_APP_SECRET e a configuração de cadastro integrado pertencem ao mesmo aplicativo."
   );
 }
 
@@ -80,7 +80,7 @@ function oauthGet(url: URL): Promise<string | null> {
     process.env.NODE_ENV !== "production" &&
     ["localhost", "127.0.0.1"].includes(url.hostname);
   if (url.protocol !== "https:" && !local) {
-    return Promise.reject(new Error("transporte no permitido"));
+    return Promise.reject(new Error("Protocolo não permitido"));
   }
   const send = url.protocol === "https:" ? httpsRequest : httpRequest;
   return new Promise((resolve, reject) => {
@@ -131,13 +131,13 @@ async function graph<T>(
     if (err instanceof MetaApiError && (err.status === 0 || err.status >= 500)) {
       throw new EmbeddedSignupError(
         "meta_unavailable",
-        "No pudimos contactar con Meta. Inténtalo de nuevo; tu conexión anterior se conserva.",
+        "Não foi possível acessar a Meta. Tente novamente. A conexão anterior foi preservada.",
         503
       );
     }
     throw new EmbeddedSignupError(
       "meta_rejected",
-      "Meta no aceptó este paso. Revisa que hayas compartido la cuenta de WhatsApp y el número en la ventana de Meta, y vuelve a conectar."
+      "A Meta recusou esta etapa. Na janela da Meta, compartilhe a conta de WhatsApp e o número e tente novamente."
     );
   }
 }
@@ -181,11 +181,11 @@ export async function resolverNumero(
         ? "O número escolhido não pertence à conta do WhatsApp que foi autorizado."
         : numeros.length > 1
           ? "A conta do WhatsApp tem vários números e Meta não disse qual se ligou. Repite a conexão escolhendo o número, ou conectalo à mão."
-          : "Meta no devolvió ningún número en esa cuenta de WhatsApp. Repite la conexión y agrega el número en la ventana de Meta."
+          : "A Meta não retornou nenhum número desta conta de WhatsApp. Repita a conexão e adicione o número na janela da Meta."
     );
   }
   if (!elegido.display_phone_number) {
-    throw new EmbeddedSignupError("asset_mismatch", "Meta no devolvió los datos del número.");
+    throw new EmbeddedSignupError("asset_mismatch", "A Meta não retornou os dados do número.");
   }
   if (elegido.platform_type === "ON_PREMISE") {
     throw new EmbeddedSignupError(
@@ -221,7 +221,7 @@ export async function registrarNumero(
     if (err instanceof EmbeddedSignupError && err.code === "meta_rejected") {
       throw new EmbeddedSignupError(
         "registration_failed",
-        "Meta no registró el número. Si ya tenía verificación en dos pasos, escribe su PIN y repite la conexión. No se guardó nada."
+        "A Meta não registrou o número. Se houver verificação em duas etapas, informe o PIN e repita a conexão."
       );
     }
     throw err;
@@ -229,7 +229,7 @@ export async function registrarNumero(
   if (!res.success) {
     throw new EmbeddedSignupError(
       "registration_failed",
-      "Meta no confirmó el registro del número. Repite la conexión; no se guardó nada."
+      "A Meta não confirmou o registro do número. Repita a conexão."
     );
   }
   return true;

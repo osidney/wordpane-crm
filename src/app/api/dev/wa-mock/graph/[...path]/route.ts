@@ -422,7 +422,7 @@ export async function POST(req: Request, ctx: Params) {
       return Response.json(
         {
           error: {
-            message: `(#100) Invalid parameter: event_name ${eventName || "(vacío)"}`,
+            message: `(#100) Invalid parameter: event_name ${eventName || "(vazio)"}`,
             type: "GraphMethodException",
             code: 100,
             fbtrace_id: "mock-capi-badname",
@@ -613,7 +613,7 @@ export async function POST(req: Request, ctx: Params) {
     const tpl: MockTemplate = {
       id: `tplmock_${nextN()}`,
       name: String(body.name ?? ""),
-      language: String(body.language ?? "es_MX"),
+      language: String(body.language ?? "pt_BR"),
       category: String(body.category ?? "UTILITY"),
       status: "PENDING",
       body: bodyComponent?.text ?? "",

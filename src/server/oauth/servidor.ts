@@ -217,18 +217,18 @@ export async function canjearCodigo(input: {
   if (token.usedAt) {
     // Un código usado dos veces es un código robado: se tumba todo lo que emitió.
     await revocarGrant(input.organizationId, grant.id);
-    return invalido("El código ya se usó");
+    return invalido("O código já foi utilizado");
   }
-  if (!(await gastar(token.id))) return invalido("El código ya se usó");
-  if (token.revokedAt || grant.revokedAt) return invalido("La autorización fue revocada");
-  if (token.expiresAt.getTime() < Date.now()) return invalido("El código caducó");
-  if (grant.clientId !== input.clientId) return invalido("El código es de otro cliente");
-  if (token.redirectUri !== input.redirectUri) return invalido("redirect_uri no coincide");
+  if (!(await gastar(token.id))) return invalido("O código já foi utilizado");
+  if (token.revokedAt || grant.revokedAt) return invalido("A autorização foi revogada");
+  if (token.expiresAt.getTime() < Date.now()) return invalido("O código expirou");
+  if (grant.clientId !== input.clientId) return invalido("O código pertence a outro cliente");
+  if (token.redirectUri !== input.redirectUri) return invalido("redirect_uri difere da URL cadastrada");
   if (!token.codeChallenge || !verificarPkce(input.verifier, token.codeChallenge)) {
-    return invalido("code_verifier no coincide (PKCE)");
+    return invalido("code_verifier incorreto (PKCE)");
   }
   const scopes = await permisosVigentes(grant.userId, input.organizationId, token.scopes);
-  if (!scopes) return invalido("Quien autorizó ya no tiene acceso a este negocio");
+  if (!scopes) return invalido("Quem autorizou perdeu o acesso à empresa");
   return emitirPar(input.organizationId, grant.id, scopes);
 }
 
@@ -245,23 +245,23 @@ export async function refrescar(input: {
   const fila = await tokenDe(input.organizationId, input.refresh, "refresh");
   if (!fila) return invalido("Refresh token desconocido");
   const { token, grant } = fila;
-  if (grant.clientId !== input.clientId) return invalido("El refresh token es de otro cliente");
+  if (grant.clientId !== input.clientId) return invalido("O token de atualização pertence a outro cliente");
   if (token.usedAt) {
     if (Date.now() - token.usedAt.getTime() > GRACIA_REUSO_MS) await revocarGrant(input.organizationId, grant.id);
-    return invalido("El refresh token ya se usó");
+    return invalido("O token de atualização já foi utilizado");
   }
-  if (token.revokedAt || grant.revokedAt) return invalido("La autorización fue revocada");
-  if (token.expiresAt.getTime() < Date.now()) return invalido("El refresh token caducó");
-  if (!(await gastar(token.id))) return invalido("El refresh token ya se usó");
+  if (token.revokedAt || grant.revokedAt) return invalido("A autorização foi revogada");
+  if (token.expiresAt.getTime() < Date.now()) return invalido("O token de atualização expirou");
+  if (!(await gastar(token.id))) return invalido("O token de atualização já foi utilizado");
   // Se puede pedir menos, nunca más de lo concedido.
   let scopes: string[] = token.scopes.filter((s) => grant.scopes.includes(s));
   if (input.scope) {
     const pedidos = input.scope.split(/\s+/);
-    if (pedidos.some((s) => !scopes.includes(s))) return { error: "invalid_request", descripcion: "scope mayor al concedido" };
+    if (pedidos.some((s) => !scopes.includes(s))) return { error: "invalid_request", descripcion: "O escopo solicitado excede a permissão concedida" };
     scopes = normalizar(pedidos);
   }
   const vigentes = await permisosVigentes(grant.userId, input.organizationId, scopes);
-  if (!vigentes) return invalido("Quien autorizó ya no tiene acceso a este negocio");
+  if (!vigentes) return invalido("Quem autorizou perdeu o acesso à empresa");
   // El acceso viejo de este grant se apaga: un refresco deja un solo par vivo.
   await db()
     .update(schema.oauthToken)
@@ -323,7 +323,7 @@ export async function registrarUsoGrant(grantId: string) {
     .update(schema.oauthGrant)
     .set({ lastUsedAt: new Date(), requestCount: sql`${schema.oauthGrant.requestCount} + 1` })
     .where(eq(schema.oauthGrant.id, grantId))
-    .catch((err) => console.error("[oauth] no se pudo registrar el uso:", err));
+    .catch((err) => console.error("[oauth] não foi possível registrar o uso:", err));
 }
 
 export type AppConectada = {

@@ -21,7 +21,7 @@ const bodySchema = z.object({
     .array(
       z.object({
         name: z.string().min(1),
-        language: z.string().default("es_MX"),
+        language: z.string().default("pt_BR"),
         category: z.string().default("UTILITY"),
         status: z.enum(["PENDING", "APPROVED", "REJECTED"]).default("APPROVED"),
         components: z.array(z.record(z.string(), z.unknown())).min(1),
@@ -55,7 +55,7 @@ export async function POST(req: Request) {
     state.templates.push({
       id: `tplext_${nextN()}`,
       name: t.name,
-      language: t.language ?? "es_MX",
+      language: t.language ?? "pt_BR",
       category: t.category ?? "UTILITY",
       status: t.status ?? "APPROVED",
       body: typeof bodyText === "string" ? bodyText : "",

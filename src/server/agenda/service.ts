@@ -124,13 +124,13 @@ export async function createSessionBooking(input: {
       )
       .limit(1);
     const conv = rows[0];
-    if (!conv) throw new BookingError("not_found", "Conversación no encontrada");
+    if (!conv) throw new BookingError("not_found", "Conversa não encontrada");
     isTest = conv.isTest;
     contactId = contactId ?? conv.contactId;
   }
 
   if (!contactId) {
-    throw new BookingError("invalid", "La cita necesita un contacto");
+    throw new BookingError("invalid", "Selecione um contato para o agendamento");
   }
   contactName = await getContactName(input.organizationId, contactId);
 
@@ -139,14 +139,14 @@ export async function createSessionBooking(input: {
     if (!input.conversationId) {
       throw new BookingError(
         "invalid",
-        "Se necesita la conversación para validar la oferta"
+        "Informe a conversa para validar a oferta"
       );
     }
     const offers = await getOffers(input.organizationId, input.conversationId);
     if (!findOffered(offers, input.startUtc)) {
       throw new BookingError(
         "slot_not_offered",
-        "Esse horário não se ofereceu nesta conversa",
+        "Este horário ainda não foi oferecido nesta conversa",
         offers
       );
     }
@@ -208,7 +208,7 @@ export async function createSessionBooking(input: {
     if (isUniqueViolation(err)) {
       throw new BookingError(
         "slot_taken",
-        "Esse horário acaba de ocupar-se",
+        "Este horário acabou de ser reservado",
         await refreshOffer(input.organizationId, input.conversationId, {
           now: input.now,
         })
@@ -221,7 +221,7 @@ export async function createSessionBooking(input: {
   if (input.conversationId) {
     await clearOffers(input.organizationId, input.conversationId).catch(
       (err) => {
-        console.warn(`[agenda] no pude limpiar la oferta: ${err}`);
+        console.warn(`[agenda] não foi possível remover a oferta: ${err}`);
       }
     );
   }
@@ -295,7 +295,7 @@ export async function rescheduleBooking(input: {
   const db = getDb();
   const booking = await getOwnBooking(input.organizationId, input.bookingId);
   if (booking.status === "cancelada") {
-    throw new BookingError("invalid", "La cita está cancelada");
+    throw new BookingError("invalid", "O agendamento foi cancelado");
   }
 
   const settings = await getSettings(input.organizationId);
@@ -319,7 +319,7 @@ export async function rescheduleBooking(input: {
     next = updated[0]!;
   } catch (err) {
     if (isUniqueViolation(err)) {
-      throw new BookingError("slot_taken", "Esse horário acaba de ocupar-se");
+      throw new BookingError("slot_taken", "Este horário acabou de ser reservado");
     }
     throw err;
   }
@@ -373,14 +373,14 @@ export async function rescheduleForConversation(input: {
     )
     .limit(1);
   const conv = convRows[0];
-  if (!conv) throw new BookingError("not_found", "Conversación no encontrada");
+  if (!conv) throw new BookingError("not_found", "Conversa não encontrada");
 
   // Mismas reglas que al crear: el instante nuevo tiene que haberse ofrecido.
   const offers = await getOffers(input.organizationId, input.conversationId);
   if (!findOffered(offers, input.startUtc)) {
     throw new BookingError(
       "slot_not_offered",
-      "Esse horário não se ofereceu nesta conversa",
+      "Este horário ainda não foi oferecido nesta conversa",
       offers
     );
   }
@@ -405,7 +405,7 @@ export async function rescheduleForConversation(input: {
 
   const target = rows[0];
   if (!target) {
-    throw new BookingError("not_found", "Não há uma agendamento ativa que mover");
+    throw new BookingError("not_found", "Nenhum agendamento ativo para reagendar");
   }
 
   const result = await rescheduleBooking({
@@ -481,7 +481,7 @@ export async function retryMeetingLink(input: {
 }): Promise<BookingResult> {
   const booking = await getOwnBooking(input.organizationId, input.bookingId);
   if (!booking.linkPending) {
-    throw new BookingError("invalid", "Esta cita no tiene un enlace pendiente");
+    throw new BookingError("invalid", "Este agendamento não tem link pendente");
   }
   const settings = await getSettings(input.organizationId);
   const contactName = booking.contactId
@@ -530,7 +530,7 @@ async function deliverMeeting(
       booking.externalRef && conn.refreshMeeting
         ? await conn.refreshMeeting(booking.externalRef)
         : await conn.createMeeting({
-            topic: contactName ? `Cita — ${contactName}` : "Cita",
+            topic: contactName ? `Agendamento — ${contactName}` : "Cita",
             startUtc: booking.scheduledAt.toISOString(),
             durationMinutes: booking.durationMinutes,
             timezone: settings.timezone,
@@ -547,7 +547,7 @@ async function deliverMeeting(
     });
   } catch (err) {
     console.warn(
-      `[agenda] el conector ${connectorId} no pudo entregar la reunión: ${err}`
+      `[agenda] o conector ${connectorId} não conseguiu disponibilizar a reunião: ${err}`
     );
     if (err instanceof ConnectorError && err.isAuthError) {
       await markConnectorAuthError(booking.organizationId, connectorId).catch(
@@ -605,7 +605,7 @@ async function withConnector(
     );
     await run(conn, booking.externalRef);
   } catch (err) {
-    console.warn(`[agenda] efecto en ${connectorId} falló: ${err}`);
+    console.warn(`[agenda] ação em ${connectorId} falló: ${err}`);
     if (err instanceof ConnectorError && err.isAuthError) {
       await markConnectorAuthError(booking.organizationId, connectorId).catch(
         () => {}
@@ -631,7 +631,7 @@ async function refreshOffer(
       FRESH_ALTERNATIVES
     );
   } catch (err) {
-    console.warn(`[agenda] no pude calcular alternativas: ${err}`);
+    console.warn(`[agenda] não foi possível calcular horários alternativos: ${err}`);
     return [];
   }
   const offers: OfferedSlot[] = fresh.map((s) => ({
@@ -640,7 +640,7 @@ async function refreshOffer(
   }));
   if (conversationId && offers.length > 0) {
     await replaceOffers(organizationId, conversationId, offers).catch((err) => {
-      console.warn(`[agenda] no pude registrar la nueva oferta: ${err}`);
+      console.warn(`[agenda] não foi possível registrar a nova oferta: ${err}`);
     });
   }
   return offers;
@@ -662,7 +662,7 @@ async function getOwnBooking(
       )
     )
     .limit(1);
-  if (!rows[0]) throw new BookingError("not_found", "Cita no encontrada");
+  if (!rows[0]) throw new BookingError("not_found", "Agendamento não encontrado");
   return rows[0];
 }
 

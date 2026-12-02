@@ -168,13 +168,13 @@ export async function prepareSend(
     .limit(1);
   const row = rows[0];
   if (!row || row.conversation.organizationId !== organizationId) {
-    throw new SendError("meta_error", "Conversación no encontrada");
+    throw new SendError("meta_error", "Conversa não encontrada");
   }
 
   if (row.conversation.isTest) {
     throw new SendError(
       "sandbox_violation",
-      "Conversación de prueba del Laboratorio: el envío real está prohibido"
+      "Esta conversa é de teste. O Laboratório bloqueia envios reais."
     );
   }
 
@@ -187,7 +187,7 @@ export async function prepareSend(
     if (!isChannelEnabled("instagram")) {
       throw new SendError(
         "not_connected",
-        "El canal de Instagram está desactivado en esta instancia"
+        "O canal do Instagram está desativado nesta instalação"
       );
     }
     const igCreds = await getInstagramCredentialsByOrg(organizationId);
@@ -225,7 +225,7 @@ export async function prepareSend(
     if (!isChannelEnabled("messenger")) {
       throw new SendError(
         "not_connected",
-        "El canal de Messenger está desactivado en esta instancia"
+        "O canal do Messenger está desativado nesta instalação"
       );
     }
     const fbCreds = await getMessengerCredentialsByOrg(organizationId);
@@ -265,7 +265,7 @@ export async function prepareSend(
     if (!isChannelEnabled("tiktok")) {
       throw new SendError(
         "not_connected",
-        "El canal de TikTok está desactivado en esta instancia"
+        "O canal do TikTok está desativado nesta instalação"
       );
     }
     const ttCreds = await getTiktokCredentialsByOrg(organizationId);
@@ -386,7 +386,7 @@ async function resolverMensajeCitado(
   if (!caps.quoteReplies) {
     throw new SendError(
       "reply_unavailable",
-      `${caps.label} no permite responder citando un mensaje`
+      `${caps.label} não permite responder citando uma mensagem`
     );
   }
   const rows = await getDb()
@@ -550,7 +550,7 @@ export async function sendText(input: {
     } catch (err) {
       if (!cita || !esRechazoDeParametro(err)) throw err;
       console.warn(
-        `[envío] Meta rechazó con 131009 un texto que citaba en ${input.conversationId} (cuerpo=${text.length} car.); se reintenta como texto simple`
+        `[envio] a Meta recusou com o código 131009 uma resposta que citava uma mensagem em ${input.conversationId} (cuerpo=${text.length} car.); se reintenta como texto simple`
       );
       cita = null;
       return enviarPorWhatsapp(false);
@@ -628,7 +628,7 @@ export async function sendMediaMessage(input: {
   if (!sendCaps.outboundMedia) {
     throw new SendError(
       "meta_error",
-      `Todavía no se pueden enviar adjuntos por ${sendCaps.label}; manda el texto`
+      `Ainda não é possível enviar anexos pelo ${sendCaps.label}. Envie o texto`
     );
   }
   const cita = await resolverMensajeCitado(target, input.replyToMessageId);
@@ -769,7 +769,7 @@ export async function sendStructured(
   if (!target.credentials && !target.uazapi) {
     throw new SendError(
       "meta_error",
-      "Este canal no admite ubicaciones ni contactos; manda el texto"
+      "Este canal não aceita localizações nem contatos. Envie o texto"
     );
   }
   const cita = await resolverMensajeCitado(target, input.replyToMessageId);
@@ -849,7 +849,7 @@ export async function callGraphSend(
       { method: "POST", token: credentials.token, body: payload }
     );
     const id = res.messages?.[0]?.id;
-    if (!id) throw new SendError("meta_error", "Meta no devolvió ID de mensaje");
+    if (!id) throw new SendError("meta_error", "A Meta não retornou o ID da mensagem");
     return id;
   } catch (err) {
     if (err instanceof MetaApiError) {
@@ -861,7 +861,7 @@ export async function callGraphSend(
         );
       }
       if (err.status === 0 || err.status >= 500) {
-        throw new SendError("meta_unavailable", "Meta no está disponible ahora", {
+        throw new SendError("meta_unavailable", "A Meta está indisponível no momento", {
           metaCode: err.code,
         });
       }
@@ -887,7 +887,7 @@ async function callInstagramSend(
   if (!textFits("instagram", text)) {
     throw new SendError(
       "meta_error",
-      `${caps.label} no acepta mensajes de más de ${caps.maxTextBytes} bytes: acorta el texto`
+      `${caps.label} não aceita mensagens maiores que ${caps.maxTextBytes} bytes. Encurte o texto`
     );
   }
 
@@ -917,7 +917,7 @@ async function callInstagramSend(
       if (err.status === 0 || err.status >= 500) {
         throw new SendError(
           "meta_unavailable",
-          "Instagram no está disponible en este momento; intenta de nuevo"
+          "O Instagram está indisponível no momento. Tente novamente"
         );
       }
       throw new SendError("meta_error", err.message);
@@ -940,7 +940,7 @@ async function callMessengerSend(
   if (!textFits("messenger", text)) {
     throw new SendError(
       "meta_error",
-      `${caps.label} no acepta mensajes de más de ${caps.maxTextBytes} bytes: acorta el texto`
+      `${caps.label} não aceita mensagens maiores que ${caps.maxTextBytes} bytes. Encurte o texto`
     );
   }
 
@@ -972,7 +972,7 @@ async function callMessengerSend(
       if (err.status === 0 || err.status >= 500) {
         throw new SendError(
           "meta_unavailable",
-          "Messenger no está disponible en este momento; intenta de nuevo"
+          "O Messenger está indisponível no momento. Tente novamente"
         );
       }
       throw new SendError("meta_error", err.message);
@@ -1009,7 +1009,7 @@ async function callTiktokSend(target: SendTarget, text: string): Promise<string>
       if (err.status === 0 || err.status >= 500) {
         throw new SendError(
           "meta_unavailable",
-          "TikTok no está disponible en este momento; intenta de nuevo"
+          "O TikTok está indisponível no momento. Tente novamente"
         );
       }
       throw new SendError("meta_error", err.message);

@@ -29,7 +29,7 @@ export async function testConnection(
         ok: false,
         code: "meta_error",
         message:
-          "Meta no devolvió el número: verifica que el Phone Number ID sea correcto",
+          "A Meta não retornou o número. Confira o Phone Number ID.",
       };
     }
     return {
@@ -44,14 +44,14 @@ export async function testConnection(
           ok: false,
           code: "invalid_token",
           message:
-            "O token não é válido ou expiró. Verifica que corresponde a este número (modo direto: token de usuário do sistema; modo agência: token entregue pelo seu backend).",
+            "O token é inválido ou expirou. Confira se ele pertence a este número. No modo direto, use um token de usuário do sistema.",
         };
       }
       if (err.status === 0 || err.status >= 500) {
         return {
           ok: false,
           code: "meta_unavailable",
-          message: "Meta no está disponible en este momento; intenta de nuevo",
+          message: "A Meta está indisponível no momento. Tente novamente.",
         };
       }
       return { ok: false, code: "meta_error", message: err.message };
@@ -180,7 +180,7 @@ export async function registerWebhookForNumber(opts: {
   if (override && !sameWebhookPath(override, ownPath) && !opts.forzar) {
     const host = hostOf(override);
     console.log(
-      `[connect] la WABA ${wabaId} enruta sus webhooks a un override (${host}): se respeta y no se registra el del número`
+      `[conexão] a WABA ${wabaId} encaminha os webhooks para outra URL (override: ${host}). A configuração existente foi preservada.`
     );
     await unregisterWebhookForNumber({ phoneNumberId, token, webhookPath: ownPath });
     return { ok: true, skipped: "waba_override", host };
@@ -189,7 +189,7 @@ export async function registerWebhookForNumber(opts: {
   if (!override || (opts.forzar && !sameWebhookPath(override, ownPath))) {
     if (override) {
       console.log(
-        `[connect] recuperar el webhook: se quita el override de la WABA ${wabaId} (${hostOf(override)})`
+        `[conexão] recuperando o webhook após remover a URL alternativa da WABA ${wabaId} (${hostOf(override)})`
       );
     }
     try {
@@ -199,7 +199,7 @@ export async function registerWebhookForNumber(opts: {
       // ya partidas: lo que hace llegar los mensajes es la Cuenta de
       // mensajes. Se decide abajo, con su resultado a la vista.
       if (!esCuentaPartida(err)) {
-        return registrationError(err, "Não foi possível subscrever o aplicativo à conta do WhatsApp");
+        return registrationError(err, "Não foi possível inscrever o aplicativo na conta do WhatsApp");
       }
       cuentaPartida = true;
     }
@@ -225,12 +225,12 @@ export async function registerWebhookForNumber(opts: {
         ok: false,
         code: "meta_error",
         message:
-          "Meta ya no acepta suscribir la app en la cuenta de WhatsApp (#100/2388339, el split de 2026): escribe el ID de la Cuenta de mensajes y vuelve a registrar el webhook.",
+          "A Meta exige a Conta de mensagens para este cadastro (#100/2388339). Informe o ID em Configurações → WhatsApp.",
       };
     }
     if (!messagingAccount.ok) return messagingAccount;
     console.log(
-      `[connect] la cuenta de WhatsApp ${wabaId} respondió 2388339; la de mensajes quedó suscrita y se sigue`
+      `[conexão] a conta de WhatsApp ${wabaId} retornou 2388339. A inscrição foi concluída na Conta de mensagens.`
     );
   }
 
@@ -246,7 +246,7 @@ export async function registerWebhookForNumber(opts: {
       },
     });
   } catch (err) {
-    return registrationError(err, "Meta no aceptó la dirección del webhook");
+    return registrationError(err, "A Meta recusou a URL do webhook");
   }
 
   try {
@@ -259,7 +259,7 @@ export async function registerWebhookForNumber(opts: {
         ok: false,
         code: "meta_error",
         message:
-          "Meta aceptó el webhook pero no lo confirma en el número. Vuelve a intentarlo en unos minutos.",
+          "A Meta aceitou o webhook, mas ainda não o confirmou para o número. Tente novamente em alguns minutos.",
       };
     }
     return {
@@ -268,7 +268,7 @@ export async function registerWebhookForNumber(opts: {
       ...(messagingAccount ? { messagingAccount } : {}),
     };
   } catch (err) {
-    return registrationError(err, "Não foi possível confirmar o Webhook no Meta");
+    return registrationError(err, "Não foi possível confirmar o webhook na Meta");
   }
 }
 
@@ -304,8 +304,8 @@ export async function unregisterWebhookForNumber(opts: {
     });
   } catch (err) {
     console.warn(
-      "[connect] no se pudo quitar el webhook del número al desconectar:",
-      err instanceof MetaApiError ? `${err.status} ${err.code ?? ""}` : "sin respuesta"
+      "[conexão] não foi possível remover o webhook do número ao desconectar:",
+      err instanceof MetaApiError ? `${err.status} ${err.code ?? ""}` : "sem resposta"
     );
   }
 }
@@ -333,7 +333,7 @@ async function registerWebhookForMessagingAccount(opts: {
   if (actual && !opts.forzar) {
     const host = hostOf(actual);
     console.log(
-      `[connect] la cuenta de mensajes ${messagingAccountId} enruta a un override (${host}): se respeta`
+      `[conexão] a conta de mensagens ${messagingAccountId} encaminha para outra URL (override: ${host}): se respeta`
     );
     return { ok: true, skipped: "override_ajeno", host };
   }
@@ -345,7 +345,7 @@ async function registerWebhookForMessagingAccount(opts: {
       body: { override_callback_uri: webhookUrl, verify_token: verifyToken },
     });
   } catch (err) {
-    return messagingAccountError(err, "Não foi possível subscrever a aplicativo à Conta de Mensagens");
+    return messagingAccountError(err, "Não foi possível inscrever o aplicativo na Conta de mensagens");
   }
 
   try {
@@ -358,7 +358,7 @@ async function registerWebhookForMessagingAccount(opts: {
         ok: false,
         code: "meta_error",
         message:
-          "Meta aceptó el webhook en la Cuenta de mensajes pero no lo confirma. Vuelve a intentarlo en unos minutos.",
+          "A Meta aceitou o webhook na Conta de mensagens, mas ainda não o confirmou. Tente novamente em alguns minutos.",
       };
     }
     return { ok: true };
@@ -391,8 +391,8 @@ export async function unregisterWebhookForMessagingAccount(opts: {
     });
   } catch (err) {
     console.warn(
-      "[connect] no se pudo quitar el webhook de la cuenta de mensajes al desconectar:",
-      err instanceof MetaApiError ? `${err.status} ${err.code ?? ""}` : "sin respuesta"
+      "[conexão] não foi possível remover o webhook da Conta de mensagens ao desconectar:",
+      err instanceof MetaApiError ? `${err.status} ${err.code ?? ""}` : "sem resposta"
     );
   }
 }
@@ -459,7 +459,7 @@ async function wabaOverride(
     );
   } catch (err) {
     console.warn(
-      "[connect] no se pudo consultar subscribed_apps; se suscribe igual (best-effort):",
+      "[conexão] não foi possível consultar subscribed_apps. A inscrição será solicitada mesmo assim:",
       err instanceof Error ? err.message : err
     );
     return undefined;
@@ -472,14 +472,14 @@ function registrationError(err: unknown, context: string): WebhookRegistration {
     return {
       ok: false,
       code: "invalid_token",
-      message: `${context}: el token no es válido o expiró.`,
+      message: `${context}: o token é inválido ou expirou.`,
     };
   }
   if (err.status === 0 || err.status >= 500) {
     return {
       ok: false,
       code: "meta_unavailable",
-      message: `${context}: Meta no está disponible en este momento; intenta de nuevo.`,
+      message: `${context}: a Meta está indisponível no momento. Tente novamente.`,
     };
   }
   // 200 y 10 son los de permisos: el token puede enviar mensajes pero no
@@ -488,7 +488,7 @@ function registrationError(err: unknown, context: string): WebhookRegistration {
     return {
       ok: false,
       code: "missing_permission",
-      message: `${context}: el token no tiene el permiso whatsapp_business_management sobre esta cuenta.`,
+      message: `${context}: o token precisa da permissão whatsapp_business_management nesta conta.`,
     };
   }
   return { ok: false, code: "meta_error", message: `${context}: ${err.message}` };
@@ -506,7 +506,7 @@ function messagingAccountError(
   if (res.ok || res.code !== "missing_permission") return res.ok ? { ok: true } : res;
   return {
     ...res,
-    message: `${context}: el usuario del sistema no tiene asignada la Cuenta de mensajes (Usuarios del sistema › Asignar activos › Messaging accounts). El mismo token sirve en cuanto se asigna.`,
+    message: `${context}: atribua a Conta de mensagens ao usuário do sistema em Usuários do sistema → Atribuir ativos → Contas de mensagens.`,
   };
 }
 
@@ -531,6 +531,6 @@ function hostOf(uri: string): string {
   try {
     return new URL(uri).host || "host desconocido";
   } catch {
-    return "URL no válida";
+    return "URL inválida";
   }
 }

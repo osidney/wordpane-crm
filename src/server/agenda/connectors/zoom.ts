@@ -77,7 +77,7 @@ async function getAccessToken(creds: ZoomCreds): Promise<string> {
 
   if (!res.ok) {
     const detail = await res.text().catch(() => "");
-    throw new ConnectorError("zoom", `Zoom rechazó las credenciales: ${detail}`, {
+    throw new ConnectorError("zoom", `O Zoom recusou as credenciais: ${detail}`, {
       status: res.status,
       // El endpoint de token responde 400 cuando las credenciales no sirven:
       // aquí un 400 SÍ es un problema de autenticación, a diferencia del resto
@@ -91,7 +91,7 @@ async function getAccessToken(creds: ZoomCreds): Promise<string> {
     expires_in?: number;
   } | null;
   if (!data?.access_token) {
-    throw new ConnectorError("zoom", "Zoom no devolvió un token de acceso");
+    throw new ConnectorError("zoom", "O Zoom não retornou um token de acesso");
   }
   setCachedZoomToken(key, data.access_token, data.expires_in ?? 3600);
   return data.access_token;
@@ -152,7 +152,7 @@ export const zoomConnector: AgendaConnector<ZoomCreds> = {
     })) as { id?: number | string; join_url?: string } | null;
 
     if (!data?.id || !data.join_url) {
-      throw new ConnectorError("zoom", "Zoom no devolvió la reunión creada");
+      throw new ConnectorError("zoom", "O Zoom não retornou a reunião criada");
     }
     return { externalId: String(data.id), joinUrl: data.join_url };
   },

@@ -31,7 +31,7 @@ export async function recibirEvento(
         try {
           await procesarFuente(fuente, payload);
         } catch (err) {
-          console.error(`[${etiqueta}] error procesando un evento sin organización:`, resumen(err));
+          console.error(`[${etiqueta}] erro ao processar um evento sem empresa:`, resumen(err));
         }
       });
       return Response.json({ received: true });
@@ -39,7 +39,7 @@ export async function recibirEvento(
     evento = await guardarEvento({ organizationId, fuente, payload, rawBody });
   } catch (err) {
     console.error(
-      `[${etiqueta}] no se pudo guardar el evento; se responde 503 para que la fuente reintente:`,
+      `[${etiqueta}] não foi possível salvar o evento. A resposta 503 permite uma nova tentativa:`,
       resumen(err)
     );
     return Response.json({ received: false }, { status: 503 });

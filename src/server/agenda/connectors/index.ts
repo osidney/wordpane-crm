@@ -80,7 +80,7 @@ export async function bindConnector(
       if (!creds) {
         throw new ConnectorError(
           "zoom",
-          "Zoom no está conectado: faltan las credenciales"
+          "Configure as credenciais para conectar o Zoom"
         );
       }
       return bind(zoomConnector, creds);
@@ -91,7 +91,7 @@ export async function bindConnector(
       if (!creds) {
         throw new ConnectorError(
           "google",
-          "Google no está conectado: faltan las credenciales"
+          "Configure as credenciais para conectar o Google"
         );
       }
       return bind(googleConnector, creds);
