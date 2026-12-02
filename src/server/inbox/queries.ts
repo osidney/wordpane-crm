@@ -189,6 +189,7 @@ export function serializeConversation(
       : null;
   return {
     id: c.id,
+    assigneeId: c.assigneeId,
     channel: c.channel,
     accountName: c.channel === "whatsapp" ? accountName : undefined,
     contact: { id: contact.id, name: contact.name, phone: contact.phone },

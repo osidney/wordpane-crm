@@ -99,7 +99,7 @@ import type { InboxAccount, InboxEmail } from "@/lib/zernio-inbox";
 import { Mail } from "lucide-react";
 
 export function ConversationList({
-  emails, emailAccounts, emailSelected, emailBoxes, loadEmail, onEmail,
+  currentMember, emails, emailAccounts, emailSelected, emailBoxes, loadEmail, onEmail,
   conversations: conversationsProp,
   channels,
   selectedId,
@@ -108,6 +108,7 @@ export function ConversationList({
   onTogglePin,
   onOpenMessage,
 }: {
+  currentMember: string;
   emails: InboxEmail[];
   emailAccounts: InboxAccount[];
   emailSelected?: string;
@@ -125,6 +126,8 @@ export function ConversationList({
   /** 079 — Abrir un mensaje encontrado por el buscador. Sin él, no se busca en mensajes. */
   onOpenMessage?: (r: { conversationId: string; messageId: string }) => void;
 }) {
+  const [ownership,setOwnership]=useState("all");
+  const matchesOwner=(id?:string|null)=>ownership==="all" || (ownership==="mine" ? id===currentMember : !id);
   const [query, setQuery] = useState("");
   // 052 (enmienda) — Dos pestañas y un botón «Filtrar» con lo demás.
   // 077 — Y «Esperando»: los clientes que esperan a una persona.
@@ -183,6 +186,7 @@ export function ConversationList({
   const vista = useSearchParams().get("vista");
   useEffect(() => {
     const verEsperando = () => {
+      setOwnership("all");
       setFilter("esperando");
       setStage("all");
       setSoloPorVencer(false);
@@ -270,7 +274,7 @@ export function ConversationList({
   // Lo del menú «Filtrar» se aplica antes de las pestañas: «Todas» y «No
   // leídas» cuentan dentro de lo filtrado.
   const filtrado = inInbox.filter(
-    (c) => (!soloPorVencer || porVencer(c)) && (!soloAnuncios || c.anuncio !== null)
+    (c) => matchesOwner(c.assigneeId) && (!soloPorVencer || porVencer(c)) && (!soloAnuncios || c.anuncio !== null)
   );
   const active = filtrado.filter(c=>!c.archived);
   const archived = filtrado.filter(c=>c.archived);
@@ -286,7 +290,7 @@ export function ConversationList({
       ? esperando
       : fijadosPrimero(filter === "unread" ? active.filter((c) => c.unreadCount > 0) : active);
   const mailRows = (inbox==="all" || inbox==="email") && stage==="all" && !soloPorVencer && !soloAnuncios
-    ? emails.filter(t=>matchesQuery(query,{text:[t.name,t.subject ?? "",t.account.name],phone:null})) : [];
+    ? emails.filter(t=>matchesOwner(t.assigneeId) && matchesQuery(query,{text:[t.name,t.subject ?? "",t.account.name],phone:null})) : [];
   const activeMail = mailRows.filter(t=>!t.archived);
   const archivedMail = mailRows.filter(t=>t.archived);
   const shownMail = archivedOnly ? archivedMail : activeMail.filter(t=>filter==="all" || (filter==="unread" && t.unread));
@@ -303,8 +307,9 @@ export function ConversationList({
     { id: "esperando", label: "Aguardando", count: esperando.length },
     { id: "archived", label: "Arquivadas", count: archived.length + archivedMail.length },
   ];
-  const nFiltros = (stage !== "all" ? 1 : 0) + (soloPorVencer ? 1 : 0) + (soloAnuncios ? 1 : 0);
+  const nFiltros = Number(ownership!=="all") + (stage !== "all" ? 1 : 0) + (soloPorVencer ? 1 : 0) + (soloAnuncios ? 1 : 0);
   function limpiarFiltros() {
+    setOwnership("all");
     setStage("all");
     setSoloPorVencer(false);
     setSoloAnuncios(false);
@@ -380,6 +385,11 @@ export function ConversationList({
                 aria-label="Filtros da caixa de entrada"
                 className="absolute right-0 top-full z-30 mt-1 w-[min(280px,calc(100vw-2rem))] space-y-3 rounded-xl border border-border-strong bg-popover p-3 text-popover-foreground shadow-xl"
               >
+                <label className="block text-xs">Responsável
+                  <select value={ownership} onChange={e=>setOwnership(e.target.value)} className="mt-1 w-full rounded-md border bg-background p-2">
+                    <option value="all">Toda a equipe</option><option value="mine">Minhas</option><option value="none">Sem responsável</option>
+                  </select>
+                </label>
                 {stages.length > 0 && (
                   <label className="block space-y-1">
                     <span className="kicker text-text-3">Etapa</span>
@@ -425,9 +435,6 @@ export function ConversationList({
                     <span className="flex-1">De anúncios</span>
                     <span className="font-mono text-[11px] text-text-3">{deAnuncios.length}</span>
                   </label>
-                )}
-                {stages.length === 0 && venciendo.length === 0 && deAnuncios.length === 0 && nFiltros === 0 && (
-                  <p className="text-[13px] text-text-3">Ainda não há conversas para filtrar.</p>
                 )}
                 {nFiltros > 0 && (
                   <button
@@ -519,6 +526,7 @@ export function ConversationList({
 
         {nFiltros > 0 && (
           <div className="flex flex-wrap gap-1.5 pb-2.5">
+            {ownership!=="all" && <FiltroPuesto texto={ownership==="mine"?"Minhas":"Sem responsável"} onQuitar={()=>setOwnership("all")}/>}
             {stage !== "all" && (
               <FiltroPuesto texto={`Etapa: ${stage}`} onQuitar={() => setStage("all")} />
             )}

@@ -21,6 +21,8 @@ import { CHANNEL_LABEL } from "@/lib/channels";
 import { FichaPanel } from "@/components/ficha-panel";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { NextAction } from "./next-action";
+import type { TeamDirectory } from "@/lib/work-queue";
 import { PriorityPicker } from "./priority-picker";
 import type { BoardLead } from "./pipeline-client";
 
@@ -33,7 +35,7 @@ import type { BoardLead } from "./pipeline-client";
  * donde uno la hace.
  */
 export function LeadDrawer({
-  lead,
+  team,onChanged,lead,
   stages,
   currency,
   onClose,
@@ -41,6 +43,7 @@ export function LeadDrawer({
   onAmount,
   onPriority,
 }: {
+  team:TeamDirectory;onChanged:()=>Promise<void>;
   lead: BoardLead;
   stages: StageDto[];
   /** Moneda del negocio, para el lead que aún no tiene la suya. */
@@ -243,6 +246,7 @@ export function LeadDrawer({
             )}
           </section>
 
+          <NextAction key={lead.id+":"+lead.nextVersion} lead={lead} team={team} onChanged={onChanged}/>
           {/* A quién llamar primero */}
           <section className="border-b p-4">
             <p className="mb-2 kicker">

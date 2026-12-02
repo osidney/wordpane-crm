@@ -18,6 +18,8 @@ import { canalReacciona, MOTIVO_VENTANA_CERRADA, type ReaccionDto } from "@/lib/
 import { ChannelBadge } from "@/components/channel-badge";
 import { useEvents } from "@/components/use-events";
 
+import type { TeamDirectory } from "@/lib/work-queue";
+import { Assignment } from "@/components/team/assignment";
 import { Thread } from "./zernio-inbox";
 import { useEmailInbox } from "./use-email-inbox";
 import type { InboxAccount, InboxEmail } from "@/lib/zernio-inbox";
@@ -60,8 +62,9 @@ const isWideEnoughForPanel = () =>
 export function InboxClient({
   channels,
   canDelete = false,
-  emailAccounts, agenda = false,
+  team, emailAccounts, agenda = false,
 }: {
+  team: TeamDirectory;
   channels: readonly Channel[];
   emailAccounts: InboxAccount[]; agenda?: boolean;
   /** 026 — Eliminar es irreversible: solo quien administra ve la opción. */
@@ -246,6 +249,7 @@ export function InboxClient({
   }
 
   useEvents({
+    onAssignmentChanged: ({email}) => { if(email) mail.refresh(); else void refetchJunta(); },
     onMessageChanged: refreshChangedMessage,
     // 050 — Se relee la lista: `puedeBorrar` depende de quién mira.
     onNoteNew: ({ conversationId }) => {
@@ -533,7 +537,7 @@ export function InboxClient({
         )}
         <ConversationList
           conversations={conversations}
-          emails={mail.rows} emailAccounts={emailAccounts} emailSelected={email?.key}
+          currentMember={team.current} emails={mail.rows} emailAccounts={emailAccounts} emailSelected={email?.key}
           emailBoxes={mail.boxes} loadEmail={mail.load}
           onEmail={t=>{setSelectedId(null);setEmail(t)}}
           channels={channels}
@@ -551,7 +555,8 @@ export function InboxClient({
           !selected && !email && "max-md:hidden"
         )}
       >
-        {email ? <Thread agenda={agenda} key={email.key} accountId={email.account.accountId} thread={mail.rows.find(t=>t.key===email.key) ?? email} onArchived={()=>{const current=mail.rows.find(t=>t.key===email.key) ?? email;mail.setArchived(current,!current.archived);setEmail(null); mail.refresh();}} onDeleted={canDelete ? at => { mail.remove(email, at); setEmail(null); mail.refresh(); } : undefined} refreshList={mail.refresh} onBack={()=>setEmail(null)} /> : selected ? (
+        {email ? <Thread assignment={<Assignment key={email.key} team={team} id={email.id} owner={(mail.rows.find(t=>t.key===email.key) ?? email).assigneeId}
+          email={{accountId:email.account.accountId,proof:email.proof}} refresh={mail.refresh}/>} agenda={agenda} key={email.key} accountId={email.account.accountId} thread={mail.rows.find(t=>t.key===email.key) ?? email} onArchived={()=>{const current=mail.rows.find(t=>t.key===email.key) ?? email;mail.setArchived(current,!current.archived);setEmail(null); mail.refresh();}} onDeleted={canDelete ? at => { mail.remove(email, at); setEmail(null); mail.refresh(); } : undefined} refreshList={mail.refresh} onBack={()=>setEmail(null)} /> : selected ? (
           <>
             <header className={chatHeader}>
               {/* Volver a la lista: en móvil el hilo ocupa toda la pantalla. */}
@@ -599,6 +604,7 @@ export function InboxClient({
                   </p>
                 </div>
               </div>
+              <Assignment key={selected.id} id={selected.id} owner={selected.assigneeId} team={team} refresh={()=>void refetchJunta()}/>
               <PinHeaderButton
                 pinned={Boolean(selected.pinnedAt)}
                 onToggle={() => void fijar.toggle(selected)}

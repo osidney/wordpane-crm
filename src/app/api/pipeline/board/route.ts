@@ -1,3 +1,4 @@
+import { teamDirectory } from "@/server/team/directory";
 import { uazKey } from "@/lib/uaz-account";
 import { uazDirectory } from "@/server/uazapi/settings";
 import { and, asc, eq } from "drizzle-orm";
@@ -22,6 +23,7 @@ export const GET = withAuth(async (session) => {
     .select({
       lead: schema.lead,
       contact: schema.contact,
+      conversationOwner:schema.conversation.assigneeId,
       conversationId: schema.conversation.id,
     })
     .from(schema.lead)
@@ -30,6 +32,7 @@ export const GET = withAuth(async (session) => {
       schema.conversation,
       and(
         eq(schema.conversation.contactId, schema.contact.id),
+        eq(schema.conversation.organizationId,schema.lead.organizationId),
         eq(schema.conversation.isTest, false)
       )
     )
@@ -41,7 +44,10 @@ export const GET = withAuth(async (session) => {
   const { currency } = await getBranding(session.organizationId);
 
   const accounts = await uazDirectory(session.organizationId);
+  const team=await teamDirectory(session.organizationId,session.userId);
+  const names=new Map(team.members.map(m=>[m.id,m.name]));
   return Response.json({
+    team,
     currency,
     stages: stages.map((s) => ({
       id: s.id,
@@ -51,6 +57,8 @@ export const GET = withAuth(async (session) => {
     })),
     leads: leads.map((r) => ({
       id: r.lead.id,
+      nextAction:r.lead.nextAction,nextOwner:r.lead.nextOwner,nextOwnerName:names.get(r.lead.nextOwner??"")??null,
+      nextDue:r.lead.nextDue?.toISOString()??null,nextVersion:r.lead.nextVersion,conversationOwner:r.conversationOwner,
       stageId: r.lead.stageId,
       position: r.lead.position,
       lastActivityAt: r.lead.lastActivityAt?.toISOString() ?? null,

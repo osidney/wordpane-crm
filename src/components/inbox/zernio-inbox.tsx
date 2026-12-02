@@ -89,6 +89,7 @@ function Paging({
 }
 
 export function Thread({
+  assignment,
   agenda = false,
   onBack,
   onDeleted, onArchived,
@@ -96,6 +97,7 @@ export function Thread({
   thread,
   refreshList,
 }: {
+  assignment?: React.ReactNode;
   agenda?: boolean;
   onArchived?: () => void;
   onDeleted?: (dismissedAt: string) => void;
@@ -158,8 +160,8 @@ export function Thread({
       setSending(false);
     }
   }
-  if (thread.subject) return <EmailConversation thread={thread} items={data?.page?.items}
-    actions={onArchived && <ArchiveAction archived={thread.archived} target={{accountId,thread}} onDone={onArchived}/>}
+  if (assignment || thread.subject) return <EmailConversation thread={thread} items={data?.page?.items}
+    actions={<>{assignment}{onArchived && <ArchiveAction archived={thread.archived} target={{accountId,thread}} onDone={onArchived}/>}</>}
     notes={agenda && <ScheduledNotes query={new URLSearchParams({accountId,thread:thread.id,proof:thread.proof}).toString()}/>}
     agendaAction={agenda && parent && <ChatAgenda target={{accountId,thread:thread.id,proof:thread.proof,parent:parent.id}} name={thread.name} onSent={()=>{refresh(n=>n+1);refreshList();}}/>}
     onDelete={onDeleted && (async () => {

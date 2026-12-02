@@ -1,3 +1,6 @@
+import { eq } from "drizzle-orm";
+import { getDb,schema } from "@/lib/db";
+import { scoped } from "@/lib/db/tenant";
 import { emailArchiveState,restoreEmail } from "@/server/zernio/archive";
 import { canConfigure } from "@/lib/auth/roles";
 import { dismissEmail, visibleEmails } from "@/server/zernio/dismiss-email";
@@ -64,7 +67,10 @@ export const GET = withAuth(async (session, request: Request) => {
       const page = await listEmailThreads(account,token,cursor);
       const visible = await visibleEmails(org, accountId, page.items);
       const rows=await emailArchiveState(org,access.mailbox,visible.items,!cursor,visible.removed);
-      return Response.json({next:page.next,removed:visible.removed,items:rows.map(t=>({...t,proof:signThread(org,accountId,t.id)}))});
+      const t=schema.emailAssignment;
+      const assignments=await getDb().select().from(t).where(scoped(t.organizationId,org,eq(t.mailbox,access.mailbox)));
+      const owners=new Map(assignments.map(a=>[a.threadId,a.assigneeId]));
+      return Response.json({next:page.next,removed:visible.removed,items:rows.map(t=>({...t,assigneeId:owners.get(t.id)??null,proof:signThread(org,accountId,t.id)}))});
     }
     return Response.json(
       conversationId

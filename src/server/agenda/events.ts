@@ -3,14 +3,14 @@ import { getDb, schema } from "@/lib/db";
 import { scoped } from "@/lib/db/tenant";
 import { addDaysISO, dayIsoInTz, timeInTz, zonedWallClockToUtc } from "@/lib/time/slots";
 
-export type AgendaEntry = {id:string;kind:"meet"|"message"|"charge";day:string;time:string;name:string;description:string;status:string;link?:string|null;conversation?:string|null;canCancel?:boolean};
+export type AgendaEntry = {id:string;kind:"meet"|"message"|"charge"|"action";leadId?:string;day:string;time:string;name:string;description:string;status:string;link?:string|null;conversation?:string|null;canCancel?:boolean};
 const sentStatus:Record<string,string>={pending:"Agendada",sending:"Enviando",sent:"Enviada",failed:"Falha no envio",uncertain:"Verificar envio",cancelled:"Cancelada"};
 const paidStatus:Record<string,string>={PENDING:"Pendente",RECEIVED:"Recebida",CONFIRMED:"Confirmada",OVERDUE:"Vencida",REFUNDED:"Estornada",RECEIVED_IN_CASH:"Recebida em dinheiro",DELETED:"Excluída"};
 const bookingStatus={agendada:"Agendada",realizada:"Realizada",no_show:"Ausência",cancelada:"Cancelada"};
 export async function agendaEntries(org:string,from:string,to:string,tz:string,filter:string):Promise<AgendaEntry[]> {
   const db=getDb(), {scheduledChat:j,booking:b,asaasCharge:c,contact,conversation}=schema;
   const start=zonedWallClockToUtc(from,"00:00",tz)!, end=zonedWallClockToUtc(addDaysISO(to,1),"00:00",tz)!;
-  const [messages,meetings,charges]=await Promise.all([
+  const [messages,meetings,charges,actions]=await Promise.all([
     filter==="all" || filter==="message" ? db.select().from(j).where(scoped(j.organizationId,org,gte(j.due,start),lt(j.due,end))) : [],
     filter==="all" || filter==="meet" ? db.select({booking:b,name:contact.name}).from(b).leftJoin(contact,and(eq(contact.id,b.contactId),eq(contact.organizationId,b.organizationId)))
       .where(scoped(b.organizationId,org,eq(b.kind,"session"),gte(b.scheduledAt,start),lt(b.scheduledAt,end))) : [],
@@ -18,9 +18,14 @@ export async function agendaEntries(org:string,from:string,to:string,tz:string,f
       .from(c).leftJoin(conversation,and(eq(conversation.id,c.conversationId),eq(conversation.organizationId,c.organizationId)))
       .leftJoin(contact,and(eq(contact.id,conversation.contactId),eq(contact.organizationId,c.organizationId)))
       .where(scoped(c.organizationId,org,eq(c.createState,"ready"),gte(c.dueDate,from),lte(c.dueDate,to))) : [],
+    filter==="all" || filter==="action" ? db.select({id:schema.lead.id,title:schema.lead.nextAction,due:schema.lead.nextDue,name:contact.name,owner:schema.user.name})
+      .from(schema.lead).innerJoin(contact,eq(contact.id,schema.lead.contactId))
+      .leftJoin(schema.member,eq(schema.member.id,schema.lead.nextOwner)).leftJoin(schema.user,eq(schema.user.id,schema.member.userId))
+      .where(scoped(schema.lead.organizationId,org,gte(schema.lead.nextDue,start),lt(schema.lead.nextDue,end))) : [],
   ]);
   const when=(d:Date)=>({day:dayIsoInTz(d,tz),time:timeInTz(d.toISOString(),tz)});
   const result:AgendaEntry[]=[
+    ...actions.map(a=>({id:a.id,leadId:a.id,kind:"action" as const,...when(a.due!),name:a.name,description:a.title+" · "+(a.owner??"Sem responsável"),status:a.due!.getTime()<Date.now()?"Atrasada":"Pendente"})),
     ...messages.map(m=>({id:m.id,kind:"message" as const,...when(m.due),name:m.recipient,description:[m.channel==="email"?"E-mail":m.channel,m.body,m.detail].filter(Boolean).join(" · "),status:sentStatus[m.status]??m.status,conversation:m.conversationId,canCancel:m.status==="pending"})),
     ...meetings.map(({booking:m,name})=>({id:m.id,kind:"meet" as const,...when(m.scheduledAt),name:name || m.notes || "Reunião",description:[m.connector==="google"?"Google Meet":"Reunião",m.durationMinutes+" min",m.linkPending?"Link pendente":null,m.isTest?"Teste":null].filter(Boolean).join(" · "),status:bookingStatus[m.status],link:m.meetingLink,conversation:m.conversationId})),
     ...charges.map(c=>({id:c.id,kind:"charge" as const,day:c.due,time:"",name:c.name || "Cobrança",description:[(c.amount/100).toLocaleString("pt-BR",{style:"currency",currency:"BRL"}),c.description,c.delivery==="sent"?"Link enviado":"Envio pendente"].join(" · "),status:paidStatus[c.status??"PENDING"]??"Consultar cobrança",link:c.link,conversation:c.conversation})),

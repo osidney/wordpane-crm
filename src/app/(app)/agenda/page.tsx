@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound,redirect } from "next/navigation";
-import { CalendarDays, ChevronLeft, ChevronRight, MessageSquare, Receipt, Video } from "lucide-react";
+import { ListChecks, CalendarDays, ChevronLeft, ChevronRight, MessageSquare, Receipt, Video } from "lucide-react";
 import { getSessionOrNull } from "@/lib/auth/session";
 import { addMonths, datesOf, isIsoDate, longDayLabel, monthWeeks, rangeLabel, shiftRange, visibleRange, weekdayShortNames } from "@/lib/time/calendar";
 import { todayInTz } from "@/lib/time/slots";
@@ -10,10 +10,10 @@ import { agendaEntries, type AgendaEntry } from "@/server/agenda/events";
 import { CancelSend, RefreshAgenda } from "./cancel";
 
 export const dynamic="force-dynamic";
-const types={all:"Tudo",message:"Mensagens",meet:"Reuniões",charge:"Cobranças"};
+const types={all:"Tudo",message:"Mensagens",meet:"Reuniões",charge:"Cobranças",action:"Próximas ações"};
 const views={semana:"Semana",mes:"Mês",ano:"Ano"};
-const icons={message:MessageSquare,meet:Video,charge:Receipt};
-const colors={message:"bg-sky-500",meet:"bg-teal-500",charge:"bg-amber-500"};
+const icons={message:MessageSquare,meet:Video,charge:Receipt,action:ListChecks};
+const colors={message:"bg-sky-500",meet:"bg-teal-500",charge:"bg-amber-500",action:"bg-violet-500"};
 const tab="inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm";
 type Params={vista?:string;data?:string;tipo?:string};
 export default async function Agenda({searchParams}:{searchParams:Promise<Params>}) {
@@ -54,6 +54,6 @@ export default async function Agenda({searchParams}:{searchParams:Promise<Params
     })}</div>:<div className="grid grid-cols-7">{weekdays}{datesOf(range).map(d=>cell(d,false,day.slice(0,7)))}</div>}</section>
     <section aria-label="Detalhes da agenda" className="mt-5"><h2 className="mb-2 font-semibold">{view==="semana"?"Compromissos da semana":longDayLabel(day)}</h2>
       {!details.length && <p className="rounded-xl border p-4 text-sm text-text-3">Nenhum compromisso neste período com os filtros selecionados.</p>}
-      {details.map(e=>{const Icon=icons[e.kind];return <article key={e.kind+e.id} className="mb-2 flex gap-3 rounded-xl border bg-card p-3"><Icon size={18} className="mt-1 shrink-0 text-text-2"/><div className="min-w-0 flex-1"><div className="flex flex-wrap justify-between gap-1"><strong>{e.name}</strong><span className="text-xs text-text-3">{e.status}</span></div><p className="text-xs text-text-2">{e.day.split("-").reverse().join("/")} · {e.time||"Vencimento"}</p><p className="my-1 whitespace-pre-wrap break-words text-sm">{e.description}</p><div className="flex flex-wrap gap-3 text-xs text-brand-text">{e.conversation && <Link href={"/inbox?conversation="+encodeURIComponent(e.conversation)}>Abrir conversa</Link>}{e.link && /^https?:\/\//i.test(e.link) && <a target="_blank" rel="noreferrer" href={e.link}>{e.kind==="charge"?"Abrir cobrança":"Entrar na reunião"}</a>}{e.canCancel && <CancelSend id={e.id}/>}</div></div></article>;})}
+      {details.map(e=>{const Icon=icons[e.kind];return <article key={e.kind+e.id} className="mb-2 flex gap-3 rounded-xl border bg-card p-3"><Icon size={18} className="mt-1 shrink-0 text-text-2"/><div className="min-w-0 flex-1"><div className="flex flex-wrap justify-between gap-1"><strong>{e.name}</strong><span className="text-xs text-text-3">{e.status}</span></div><p className="text-xs text-text-2">{e.day.split("-").reverse().join("/")} · {e.time||"Vencimento"}</p><p className="my-1 whitespace-pre-wrap break-words text-sm">{e.description}</p><div className="flex flex-wrap gap-3 text-xs text-brand-text">{e.leadId && <Link href={"/pipeline?oferta="+encodeURIComponent(e.leadId)}>Abrir oferta</Link>}{e.conversation && <Link href={"/inbox?conversation="+encodeURIComponent(e.conversation)}>Abrir conversa</Link>}{e.link && /^https?:\/\//i.test(e.link) && <a target="_blank" rel="noreferrer" href={e.link}>{e.kind==="charge"?"Abrir cobrança":"Entrar na reunião"}</a>}{e.canCancel && <CancelSend id={e.id}/>}</div></div></article>;})}
     </section></main>;
 }

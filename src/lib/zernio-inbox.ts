@@ -4,6 +4,7 @@ export type InboxAccount = {
   platform: string;
 };
 export type ZernioThread = {
+  assigneeId?: string | null;
   archived?: boolean;
   receivedAt?: string;
   id: string;

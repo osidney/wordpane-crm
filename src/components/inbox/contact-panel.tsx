@@ -392,6 +392,7 @@ export function ContactPanel({
           <section className="border-b p-4">
             <div className="mb-3 flex flex-wrap items-center justify-between gap-x-2">
               <p className="kicker">Etapa do pipeline</p>
+              <Link href={"/pipeline?oferta="+encodeURIComponent(leadId)} className="text-xs text-brand-text hover:underline">Próxima ação</Link>
               {conversation.channel === "whatsapp" && <BillingLink leadId={leadId} compact />}
             </div>
             <ol>

@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import type { TeamDirectory } from "@/lib/work-queue";
 import Link from "next/link";
 import {
   DndContext,
@@ -29,6 +30,7 @@ import { PriorityBadge } from "./priority-picker";
 import { LeadDrawer } from "./lead-drawer";
 
 export type BoardLead = {
+  nextAction:string|null; nextDue:string|null; nextOwner:string|null; nextOwnerName:string|null; nextVersion:number; conversationOwner:string|null;
   id: string;
   stageId: string;
   position: number;
@@ -40,7 +42,11 @@ export type BoardLead = {
   priority: PriorityValue | null;
 };
 
-export function PipelineClient() {
+export function PipelineClient({initialLead=null}:{initialLead?:string|null}) {
+  const [team,setTeam]=useState<TeamDirectory>({members:[],current:""});
+  const [lateOnly,setLateOnly]=useState(false);
+  const [now,setNow]=useState(Date.now);
+  useEffect(()=>{const timer=setInterval(()=>setNow(Date.now()),30000);return ()=>clearInterval(timer);},[]);
   const [stages, setStages] = useState<StageDto[]>([]);
   const [currency, setCurrency] = useState("BRL");
   const [leads, setLeads] = useState<BoardLead[]>([]);
@@ -59,7 +65,7 @@ export function PipelineClient() {
    * lee siempre del tablero y refleja al instante lo que se cambie desde
    * dentro, en vez de enseñar una copia que envejece.
    */
-  const [abiertoId, setAbiertoId] = useState<string | null>(null);
+  const [abiertoId, setAbiertoId] = useState<string | null>(initialLead);
   const abierto = leads.find((l) => l.id === abiertoId) ?? null;
 
   const sensors = useSensors(
@@ -72,8 +78,10 @@ export function PipelineClient() {
     const data = (await res.json()) as {
       stages: StageDto[];
       leads: BoardLead[];
+      team:TeamDirectory;
       currency?: string;
     };
+    setTeam(data.team);
     if (data.currency) setCurrency(data.currency);
     setStages(data.stages);
     setLeads(data.leads);
@@ -176,6 +184,7 @@ export function PipelineClient() {
     <div className="flex h-full flex-col">
       <header className="flex flex-wrap items-center justify-between gap-2 border-b px-4 py-3 sm:px-6 sm:py-4">
         <h2 className="text-[17px] font-bold tracking-tight">Pipeline</h2>
+        <label className="ml-auto flex items-center gap-2 text-sm"><input type="checkbox" checked={lateOnly} onChange={e=>setLateOnly(e.target.checked)}/>Atrasadas</label>
         <Button variant="outline" size="sm" onClick={() => setManaging(true)}>
           <Settings2 className="h-4 w-4" /> Gerenciar etapas
         </Button>
@@ -198,7 +207,7 @@ export function PipelineClient() {
                 onEditAmount={setEditandoMonto}
                 onOpen={(l) => setAbiertoId(l.id)}
                 leads={leads
-                  .filter((l) => l.stageId === stage.id)
+                  .filter((l) => l.stageId === stage.id && (!lateOnly || (l.nextDue && Date.parse(l.nextDue)<now)))
                   .sort((a, b) => a.position - b.position)}
               />
             ))}
@@ -223,7 +232,7 @@ export function PipelineClient() {
           después queda encima, y el motivo de pérdida debe tapar al cajón. */}
       {abierto && (
         <LeadDrawer
-          lead={abierto}
+          team={team} onChanged={refetch} lead={abierto}
           stages={stages}
           currency={currency}
           onClose={() => setAbiertoId(null)}
@@ -439,6 +448,10 @@ function LeadCard({
             {lead.priority && <PriorityBadge value={lead.priority} />}
           </div>
             {lead.conversationId && <span className="flex items-center gap-1.5 text-xs text-text-2"><ChannelBadge channel={lead.contact.channel} />{CHANNEL_LABEL[lead.contact.channel]}{lead.contact.accountName && " · " + lead.contact.accountName}</span>}
+          {lead.nextAction && lead.nextDue && <div className="mt-1 text-xs">
+            <p className="break-words font-medium">{lead.nextAction}</p>
+            <p className={Date.parse(lead.nextDue)<Date.now()?"text-danger-text":"text-text-2"}>{Date.parse(lead.nextDue)<Date.now()?"Atrasada · ":""}{new Date(lead.nextDue).toLocaleString("pt-BR",{dateStyle:"short",timeStyle:"short"})} · {lead.nextOwnerName??"Sem responsável"}</p>
+          </div>}
           <p className="text-[11px] text-muted-foreground">
             {lead.lastActivityAt
               ? `Última atividade: ${formatTime(lead.lastActivityAt)}`

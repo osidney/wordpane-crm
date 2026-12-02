@@ -254,6 +254,10 @@ export const lead = pgTable(
      * en que lo que ve es lo que él puso.
      */
     priority: text("priority", { enum: ["alta", "media", "baja"] }),
+    nextAction: text("next_action"),
+    nextDue: timestamp("next_due"),
+    nextOwner: text("next_owner").references(() => member.id, { onDelete: "set null" }),
+    nextVersion: integer("next_version").notNull().default(0),
     priorityUpdatedAt: timestamp("priority_updated_at"),
     lastActivityAt: timestamp("last_activity_at"),
     createdAt: timestamp("created_at").notNull().defaultNow(),
@@ -261,6 +265,7 @@ export const lead = pgTable(
   },
   (t) => [
     uniqueIndex("lead_contact_uq").on(t.contactId),
+    index("lead_org_due").on(t.organizationId, t.nextDue),
     index("lead_org_stage_idx").on(t.organizationId, t.stageId, t.position),
   ]
 );
@@ -395,6 +400,7 @@ export const conversation = pgTable(
     }),
     archived: boolean("archived").notNull().default(false),
     lastInboundAt: timestamp("last_inbound_at"),
+    assigneeId: text("assignee_id").references(() => member.id, {onDelete:"set null"}),
     lastMessageAt: timestamp("last_message_at"),
     unreadCount: integer("unread_count").notNull().default(0),
     /**
@@ -1776,4 +1782,11 @@ export const archivedEmail = pgTable("archived_email", {
   threadId: text("thread_id").notNull(),
   receivedAt: timestamp("received_at").notNull(),
   snapshot: jsonb("snapshot").notNull().$type<Omit<import("@/lib/zernio-inbox").ZernioThread,"proof">>(),
+}, t => [primaryKey({columns:[t.mailbox,t.threadId]})]);
+
+export const emailAssignment = pgTable("email_assignment", {
+  organizationId: text("organization_id").notNull().references(() => organization.id, {onDelete:"cascade"}),
+  mailbox: text("mailbox").notNull().references(() => zernioInboxAccount.id, {onDelete:"cascade"}),
+  threadId: text("thread_id").notNull(),
+  assigneeId: text("assignee_id").notNull().references(() => member.id, {onDelete:"cascade"}),
 }, t => [primaryKey({columns:[t.mailbox,t.threadId]})]);

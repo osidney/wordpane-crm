@@ -5,6 +5,7 @@ import { esperaReintento } from "@/lib/avisos-sistema";
 import { registrarConexion } from "./estado-conexion";
 
 export type EventHandlers = {
+  onAssignmentChanged?: (data:{email:boolean})=>void;
   onMessageChanged?: (data: { conversationId: string; messageId: string }) => void;
   onMessageNew?: (data: { conversationId: string; message: unknown }) => void;
   onMessageStatus?: (data: {
@@ -96,6 +97,7 @@ export function useEvents(handlers: EventHandlers): void {
       const es = new EventSource("/api/events");
       source = es;
 
+      listen(es, "assignment.changed", (d) => handlersRef.current.onAssignmentChanged?.(d as never));
       listen(es, "message.changed", (d) => handlersRef.current.onMessageChanged?.(d as never));
       listen(es, "message.new", (d) => handlersRef.current.onMessageNew?.(d as never));
       listen(es, "message.status", (d) =>
