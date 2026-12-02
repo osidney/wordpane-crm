@@ -1751,3 +1751,9 @@ export const uazapiTemplate = pgTable("uazapi_template", {
   name: text("name").notNull(),
   content: jsonb("content").$type<import("@/lib/uazapi-interactive").UazInteractive>().notNull(),
 }, t => [uniqueIndex("uazapi_template_org_name").on(t.organizationId, t.name)]);
+
+export const dismissedEmailThread = pgTable("dismissed_email_thread", {
+  organizationId: text("organization_id").notNull().references(() => organization.id, { onDelete: "cascade" }),
+  threadKey: text("thread_key").notNull(),
+  dismissedAt: timestamp("dismissed_at").notNull().defaultNow(),
+}, t => [primaryKey({ columns: [t.organizationId, t.threadKey] })]);

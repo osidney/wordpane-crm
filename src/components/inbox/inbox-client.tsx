@@ -544,7 +544,7 @@ export function InboxClient({
           !selected && !email && "max-md:hidden"
         )}
       >
-        {email ? <Thread key={email.key} accountId={email.account.accountId} thread={email} refreshList={mail.refresh} onBack={()=>setEmail(null)} /> : selected ? (
+        {email ? <Thread key={email.key} accountId={email.account.accountId} thread={email} onDeleted={canDelete ? at => { mail.remove(email, at); setEmail(null); mail.refresh(); } : undefined} refreshList={mail.refresh} onBack={()=>setEmail(null)} /> : selected ? (
           <>
             <header className={chatHeader}>
               {/* Volver a la lista: en móvil el hilo ocupa toda la pantalla. */}

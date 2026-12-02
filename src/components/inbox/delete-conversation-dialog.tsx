@@ -11,10 +11,12 @@ import { Button } from "@/components/ui/button";
  */
 export function DeleteConversationDialog({
   contactName,
+  email = false,
   onCancel,
   onConfirm,
 }: {
   contactName: string;
+  email?: boolean;
   onCancel: () => void;
   /** Devuelve el mensaje de error, o null si se eliminó. */
   onConfirm: (alsoContact: boolean) => Promise<string | null>;
@@ -58,10 +60,10 @@ export function DeleteConversationDialog({
       >
         <h3 className="mb-1 font-semibold">Excluir esta conversa?</h3>
         <p className="mb-3 text-[13px] leading-relaxed text-text-2">
-          Serão excluídas as mensagens com {contactName}, os anexos, a ficha e a memória do agente para esta conversa. Se o contato voltar, o agente começará uma nova conversa.
+          {email ? `A conversa com ${contactName} será removida da lista de toda a equipe. As mensagens ficam na caixa de e-mail. Se chegar uma nova mensagem neste assunto, a conversa volta à lista.` : `Serão excluídas as mensagens com ${contactName}, os anexos, a ficha e a memória do agente para esta conversa. Se o contato voltar, o agente começará uma nova conversa.`}
         </p>
 
-        <label className="flex cursor-pointer items-start gap-2.5 rounded-md border bg-subtle p-3">
+        {!email && <label className="flex cursor-pointer items-start gap-2.5 rounded-md border bg-subtle p-3">
           <input
             type="checkbox"
             className="mt-0.5 h-4 w-4 shrink-0 accent-[var(--danger)]"
@@ -77,9 +79,9 @@ export function DeleteConversationDialog({
                 : "Se deixar desmarcado, o contato manterá as observações, a etapa e os agendamentos."}
             </span>
           </span>
-        </label>
+        </label>}
 
-        <p className="mt-3 text-xs font-medium text-danger-text">Esta ação é permanente.</p>
+        {!email && <p className="mt-3 text-xs font-medium text-danger-text">Esta ação é permanente.</p>}
 
         {error && (
           <p

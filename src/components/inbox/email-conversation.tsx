@@ -1,10 +1,11 @@
 "use client";
 
-import { useEffect, useMemo, useRef } from "react";
-import { ChevronLeft, Mail, RefreshCw, Send } from "lucide-react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { ChevronLeft, Mail, RefreshCw, Send, Trash2 } from "lucide-react";
 import { ContactAvatar } from "@/components/avatar";
 import type { ZernioMessage, ZernioThread } from "@/lib/zernio-inbox";
 import type { MessageDto } from "@/lib/types";
+import { DeleteConversationDialog } from "./delete-conversation-dialog";
 import { MessageThread } from "./message-thread";
 import { chatHeader, chatInput, chatSend, chatSurface } from "./chat-layout";
 
@@ -29,11 +30,13 @@ type Props = {
   onDraft: (value: string) => void;
   onRefresh: () => void;
   onBack?: () => void;
+  onDelete?: () => Promise<string | null>;
   onSend: () => void;
 };
 
 export function EmailConversation({ thread, items, recipient, draft, sending, notice, error,
-  onDraft, onRefresh, onBack, onSend }: Props) {
+  onDraft, onRefresh, onBack, onSend, onDelete }: Props) {
+  const [confirming, setConfirming] = useState(false);
   const input = useRef<HTMLTextAreaElement>(null);
   useEffect(() => { if (!draft && input.current) input.current.style.height = "auto"; }, [draft]);
   const messages = useMemo(() => (items ?? []).map((m): MessageDto => ({
@@ -54,7 +57,10 @@ export function EmailConversation({ thread, items, recipient, draft, sending, no
           </div>
         </div>
         <button onClick={onRefresh} aria-label="Atualizar conversa" title="Atualizar conversa" className="shrink-0 rounded-full border border-border-strong p-1.5 text-text-3 hover:text-foreground"><RefreshCw size={16}/></button>
+        {onDelete && <button type="button" onClick={() => setConfirming(true)} disabled={sending}
+          aria-label="Excluir conversa" title="Excluir conversa" className="shrink-0 rounded-full border border-border-strong p-1.5 text-text-3 hover:text-danger-text"><Trash2 size={16}/></button>}
       </header>
+      {confirming && onDelete && <DeleteConversationDialog email contactName={thread.name} onCancel={() => setConfirming(false)} onConfirm={onDelete}/>}
       <div className={chatSurface}>
         {(error || !items || !items.length) && <p role="status" className="px-4 pt-3 text-center text-sm text-text-2">{error || (items ? "Sem mensagens disponíveis." : "Carregando mensagens…")}</p>}
         <MessageThread messages={messages} contactName={thread.name} senderLabels={items && Object.fromEntries(items.map(m=>[m.id,m.sender]))}/>

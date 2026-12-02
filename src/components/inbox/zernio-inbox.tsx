@@ -86,10 +86,12 @@ function Paging({
 
 export function Thread({
   onBack,
+  onDeleted,
   accountId,
   thread,
   refreshList,
 }: {
+  onDeleted?: (dismissedAt: string) => void;
   onBack?: () => void;
   accountId: string;
   thread: ZernioThread;
@@ -150,6 +152,16 @@ export function Thread({
     }
   }
   if (thread.subject) return <EmailConversation thread={thread} items={data?.page?.items}
+    onDelete={onDeleted && (async () => {
+      try {
+        const res = await fetch("/api/zernio/inbox", { method: "DELETE", headers: {"Content-Type":"application/json"},
+          body: JSON.stringify({ accountId, conversationId: thread.id, proof: thread.proof }) });
+        const body = await res.json();
+        if (!res.ok) return body.error?.message ?? "Falha ao excluir a conversa.";
+        onDeleted(body.dismissedAt);
+        return null;
+      } catch { return "Falha de conexão. Atualize a lista e tente novamente."; }
+    })}
     recipient={parent?.replyAddress || parent?.sender} draft={draft} sending={sending} error={data?.error} notice={notice}
     onDraft={v=>{setDraft(v);setKey("");}} onSend={()=>void send()} onBack={onBack} onRefresh={()=>refresh(n=>n+1)}/>;
   return (
@@ -221,7 +233,7 @@ export function Thread({
   );
 }
 
-function AccountsInbox({ account }: { account: InboxAccount }) {
+function AccountsInbox({ account, canDelete }: { account: InboxAccount; canDelete: boolean }) {
   const [history, setHistory] = useState<string[]>([]);
   const [selected, setSelected] = useState<ZernioThread>();
   const [revision, refresh] = useState(0);
@@ -276,6 +288,7 @@ function AccountsInbox({ account }: { account: InboxAccount }) {
           key={selected.id}
           accountId={account.accountId}
           thread={selected}
+          onDeleted={canDelete ? () => { setSelected(undefined); refresh(n => n + 1); } : undefined}
           refreshList={() => refresh((n) => n + 1)}
         />
       ) : (
@@ -328,7 +341,7 @@ export function ZernioInbox({
         </p>
       )}
       {selected && (
-        <AccountsInbox key={selected.accountId} account={selected} />
+        <AccountsInbox key={selected.accountId} account={selected} canDelete={canConfigure} />
       )}
     </div>
   );

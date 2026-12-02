@@ -1,3 +1,5 @@
+import { canConfigure } from "@/lib/auth/roles";
+import { dismissEmail, visibleEmails } from "@/server/zernio/dismiss-email";
 import { emailHistory, listEmailThreads, replyToEmail } from "@/server/zernio/mail";
 import { isEmailPlatform } from "@/lib/zernio-inbox";
 import { signThread } from "@/server/zernio/inbox-extra";
@@ -59,7 +61,8 @@ export const GET = withAuth(async (session, request: Request) => {
       const account = {accountId, name: access.name, platform: access.platform};
       if (conversationId) return Response.json(await emailHistory(account,conversationId,token));
       const page = await listEmailThreads(account,token,cursor);
-      return Response.json({...page,items:page.items.map(t=>({...t,proof:signThread(org,accountId,t.id)}))});
+      const visible = await visibleEmails(org, accountId, page.items);
+      return Response.json({next:page.next,removed:visible.removed,items:visible.items.map(t=>({...t,proof:signThread(org,accountId,t.id)}))});
     }
     return Response.json(
       conversationId
@@ -100,4 +103,18 @@ export const POST = withAuth(async (session, request: Request) => {
   } catch (error) {
     return zernioError(error, isEmailPlatform(access.platform));
   }
+});
+
+export const DELETE = withAuth(async (session, request: Request) => {
+  if (!extraInboxEnabled()) return new Response(null, { status: 404 });
+  if (!canConfigure(session.role) || !sameOriginWrite(request)) return forbidden();
+  const parsed = await parseBody(request, send.pick({ accountId: true, conversationId: true, proof: true }));
+  if (!parsed.ok) return parsed.response;
+  const { accountId, conversationId, proof } = parsed.data;
+  const org = session.organizationId;
+  if (!verifyThread(org, accountId, conversationId, proof)) return forbidden();
+  const access = await accountAccess(org, accountId);
+  if (!access || !isEmailPlatform(access.platform)) return forbidden();
+  const dismissedAt = await dismissEmail(org, accountId, conversationId);
+  return Response.json({ dismissedAt });
 });
