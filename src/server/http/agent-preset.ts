@@ -18,7 +18,7 @@ const bodySchema = z.object({
  */
 export const POST = conSesion(async (session, req: Request) => {
   if (!canConfigure(session.role)) {
-    return apiError(403, "forbidden", "Apenas quem administra pode carregar um papel");
+    return apiError(403, "forbidden", "Apenas administradores podem carregar uma função.");
   }
   const body = await parseBody(req, bodySchema);
   if (!body.ok) return body.response;
@@ -28,6 +28,8 @@ export const POST = conSesion(async (session, req: Request) => {
     .update(schema.agentProfile)
     .set({
       role: rol.clave,
+      tone: rol.tone,
+      greeting: rol.greeting,
       instructions: rol.instrucciones,
       escalationRules: rol.reglasDeEscalado,
       tools: [...rol.herramientas],

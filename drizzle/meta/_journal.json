@@ -309,6 +309,13 @@
       "when": 1796176579293,
       "tag": "0043_archive_conversations",
       "breakpoints": true
+    },
+    {
+      "idx": 44,
+      "version": "7",
+      "when": 1796176679293,
+      "tag": "0044_agent_behavior_pt_br",
+      "breakpoints": true
     }
   ]
 }

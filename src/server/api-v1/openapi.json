@@ -1431,7 +1431,7 @@
     "/agent/preset": {
       "post": {
         "summary": "Carregar função do agente",
-        "description": "Permissão: configure. Substitui as instruções, as regras de encaminhamento e as ferramentas pela configuração da função selecionada.",
+        "description": "Permissão: configure. Substitui o tom de voz, a saudação, as instruções, as regras de encaminhamento e as ferramentas pela configuração da função selecionada.",
         "requestBody": {
           "required": true,
           "content": {

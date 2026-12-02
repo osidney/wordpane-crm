@@ -46,6 +46,7 @@ export function AgentClient() {
   const [aiMensaje, setAiMensaje] = useState<string | null>(null);
   const [entries, setEntries] = useState<KbEntry[]>([]);
   const [kbSize, setKbSize] = useState<{ chars: number; warnAt: number; warning: boolean } | null>(null);
+  const [presetError, setPresetError] = useState(false);
   const [saved, setSaved] = useState(false);
   // 036 — Por qué no se pudo encender (409 `sin_cerebro`): el mensaje del
   // servidor, tal cual, junto al interruptor.
@@ -98,14 +99,19 @@ export function AgentClient() {
 
   async function cargarPreset() {
     const ok = window.confirm(
-      `Carregar a função “${ROLES.calificador.etiqueta}” substitui as instruções e as regras de encaminhamento e ativa todas as ferramentas dessa função. Continuar?`
+      `Carregar a função “${ROLES.calificador.etiqueta}” substitui o tom de voz, a saudação, as instruções e as regras de encaminhamento e ativa todas as ferramentas dessa função. Continuar?`
     );
     if (!ok) return;
-    await fetch("/api/agent/profile/preset", {
+    setPresetError(false);
+    const response = await fetch("/api/agent/profile/preset", {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({ role: "calificador" }),
     }).catch(() => null);
+    if (!response?.ok) {
+      setPresetError(true);
+      return;
+    }
     setSaved(true);
     setTimeout(() => setSaved(false), 2000);
     void refetch();
@@ -154,9 +160,10 @@ export function AgentClient() {
       <header className="flex flex-wrap items-center justify-between gap-2 border-b px-4 py-3 sm:px-6 sm:py-4">
         <h2 className="text-[17px] font-bold tracking-tight">Agente de IA</h2>
         <div className="flex items-center gap-3">
+          {presetError && <span role="alert" className="text-xs text-danger-text">Não foi possível carregar a função. Tente novamente.</span>}
           {saved && <span className="text-xs text-primary">Salvo ✓</span>}
           <span className="text-sm text-muted-foreground">
-            {profile.enabled ? "Encendido" : "Desativado"}
+            {profile.enabled ? "Ativado" : "Desativado"}
           </span>
           {/* El interruptor compartido (#53): el pomo propio de aquí era
               `absolute` sin `left`, arrancaba del centro de la pista y

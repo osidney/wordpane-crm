@@ -98,6 +98,8 @@ export type Rol = {
   clave: ClaveRol;
   etiqueta: string;
   descripcion: string;
+  tone: string;
+  greeting: string;
   instrucciones: string;
   reglasDeEscalado: string;
   herramientas: readonly ClaveHerramienta[];
@@ -112,6 +114,8 @@ export const ROLES: Record<ClaveRol, Rol> = {
     etiqueta: "Qualificação de leads",
     descripcion:
       "Atende o cliente, entende sua necessidade, registra os dados e agenda com a equipe quando necessário.",
+    tone: "Use um tom cordial, claro e profissional. Trate o cliente por você e faça uma pergunta de cada vez.",
+    greeting: "Olá! Como posso ajudar você hoje?",
     instrucciones: [
       "Atenda em português do Brasil. Você atende as pessoas que entram em contato com a empresa. Suas tarefas:",
       "1. Entender a necessidade do cliente, fazendo uma pergunta de cada vez.",

@@ -131,7 +131,7 @@ export const HERRAMIENTAS_CONFIGURACION: Herramienta[] = [
   {
     name: "load_role",
     title: "Carregar função do agente",
-    description: `Substitui as instruções, as regras de encaminhamento e as ferramentas pelas da função selecionada. Confirme com o responsável antes de aplicar. ${Object.values(
+    description: `Substitui o tom de voz, a saudação, as instruções, as regras de encaminhamento e as ferramentas pelas da função selecionada. Confirme com o responsável antes de aplicar. ${Object.values(
       ROLES
     )
       .map((r) => `${r.clave} (${r.descripcion})`)
