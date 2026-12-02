@@ -1,3 +1,4 @@
+import {config as portalConfig} from "@/server/clientfence/service";
 import { uazKey } from "@/lib/uaz-account";
 import { uazCredentials } from "@/server/uazapi/settings";
 import { and, eq } from "drizzle-orm";
@@ -127,7 +128,9 @@ export async function GET(req: Request) {
     : [];
 
   const uaz = conversation.channel === "whatsapp" && !conversation.isTest && Boolean(await uazCredentials(organizationId, uazKey(contact.waIdentity)));
+  const portal=await portalConfig(organizationId).catch(()=>null);
   return Response.json({
+    portalTools:portal?.enabled && !conversation.isTest ? portal.agentTools : [],
     contact: {
       id: contact.id,
       name: contact.name,

@@ -92,7 +92,13 @@ export async function service(org: string) {
                   ? r.expires_at
                   : r.updated_at
             ).slice(0, 10),
-            amount: kind === "invoices" ? str(r.balance_due ?? r.total) : "",
+            amount:
+              kind === "invoices"
+                ? str(r.balance_due ?? r.total)
+                : kind === "orders"
+                  ? str(r.total ?? r.price)
+                  : "",
+            period: kind === "orders" ? str(r.period) : "",
             currency: str(r.currency),
             url: kind === "invoices" ? invoiceLink(conf.baseUrl, r) : null,
           })),

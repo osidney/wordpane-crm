@@ -1,3 +1,4 @@
+import {fenceTools} from "@/lib/fence-agent";
 import { z } from "zod";
 import { randomUUID } from "node:crypto";
 import { getDb, schema } from "@/lib/db";
@@ -13,6 +14,7 @@ const input = z.discriminatedUnion("action", [
     action: z.enum(["test", "enable"]),
     baseUrl: z.string().max(512),
     key: z.string().trim().max(4096),
+    agentTools:z.array(z.enum(fenceTools)).max(3).optional(),
     documentField: z
       .string()
       .regex(/^(?:|company_number|company_vat|custom_(?:[1-9]|1\d|20))$/),
@@ -23,7 +25,7 @@ export const GET = fenceRoute(true, async (s, _req: Request) => {
   return Response.json({
     enabled: c?.enabled ?? false,
     baseUrl: c?.baseUrl ?? "",
-    hasKey: !!c,
+    hasKey: !!c,agentTools:c?.agentTools??[],
     documentField: c?.documentField ?? "",
   });
 });
@@ -66,7 +68,7 @@ export const POST = fenceRoute(true, async (s, req: Request) => {
       baseUrl,
       apiKey: encryptSecret(secret),
       enabled: true,
-      documentField,
+      documentField,agentTools:b.data.agentTools??old?.agentTools??[],
       revision: randomUUID(),
     };
     await getDb()

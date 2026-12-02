@@ -9,6 +9,71 @@
   "servers": [{ "url": "https://tu-crm.example.com" }],
   "security": [{ "botKey": [] }],
   "paths": {
+    "/api/bot/clientfence": {
+      "post": {
+        "operationId": "consultarAreaDoCliente",
+        "summary": "Consulta catálogo e artigos públicos ou serviços, chamados e faturas da conta vinculada à conversa.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "conversationId",
+                  "action"
+                ],
+                "properties": {
+                  "conversationId": {
+                    "type": "string"
+                  },
+                  "action": {
+                    "type": "string",
+                    "enum": [
+                      "catalog",
+                      "search_articles",
+                      "article",
+                      "orders",
+                      "invoices",
+                      "tickets",
+                      "invoice_link"
+                    ]
+                  },
+                  "tool": {
+                    "type": "string",
+                    "enum": [
+                      "portal_public",
+                      "portal_account",
+                      "portal_invoice"
+                    ]
+                  },
+                  "query": {
+                    "type": "string"
+                  },
+                  "page": {
+                    "type": "integer"
+                  },
+                  "id": {
+                    "type": "integer"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Dados de consulta com escopo da conversa."
+          },
+          "403": {
+            "description": "Permissão desativada."
+          },
+          "409": {
+            "description": "Vínculo pendente."
+          }
+        }
+      }
+    },
     "/api/bot/billing": {
       "post": {
         "operationId": "billingOffer",

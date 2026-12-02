@@ -11,7 +11,7 @@ export default async function Page() {
     <FenceSettings
       initial={{
         baseUrl: c?.baseUrl ?? "",
-        hasKey: !!c,
+        hasKey: !!c,agentTools:c?.agentTools??[],
         enabled: c?.enabled ?? false,
         documentField: c?.documentField ?? "",
       }}

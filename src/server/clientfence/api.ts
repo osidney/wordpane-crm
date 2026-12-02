@@ -51,10 +51,16 @@ function publicAddress(ip: string) {
   );
 }
 export type Access = { baseUrl: string; key: string };
+type GuestMethod =
+  | "product/get_list"
+  | "currency/get"
+  | "support/kb_article_get_list"
+  | "support/kb_article_get";
 type Method =
   | "profile/get"
   | "client/get_list"
   | "client/get"
+  | "invoice/get"
   | "invoice/get_list"
   | "order/get_list"
   | "support/ticket_get_list";
@@ -63,7 +69,21 @@ export async function call(
   method: Method,
   data: Record<string, unknown>
 ) {
-  const url = new URL(portalUrl(access.baseUrl) + "/api/admin/" + method);
+  return transport(access, "admin/" + method, data);
+}
+export async function guest(
+  baseUrl: string,
+  method: GuestMethod,
+  data: Record<string, unknown>
+) {
+  return transport({ baseUrl, key: "" }, "guest/" + method, data);
+}
+async function transport(
+  access: Access,
+  route: string,
+  data: Record<string, unknown>
+) {
+  const url = new URL(portalUrl(access.baseUrl) + "/api/" + route);
   const [ip] = await resolve4(url.hostname).catch(() => []);
   if (!ip || !publicAddress(ip))
     throw new FenceError(
@@ -82,8 +102,13 @@ export async function call(
         headers: {
           Host: url.host,
           "Content-Type": "application/json",
-          Authorization:
-            "Basic " + Buffer.from("admin:" + access.key).toString("base64"),
+          ...(access.key
+            ? {
+                Authorization:
+                  "Basic " +
+                  Buffer.from("admin:" + access.key).toString("base64"),
+              }
+            : {}),
         },
       },
       (res) => {

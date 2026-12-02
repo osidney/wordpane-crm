@@ -1,10 +1,13 @@
 "use client";
 import { useState } from "react";
+import { ImportPortal } from "./import";
+import { fenceTools, fenceLabels } from "@/lib/fence-agent";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 type Settings = {
   baseUrl: string;
   enabled: boolean;
+  agentTools: string[];
   hasKey: boolean;
   documentField: string;
 };
@@ -12,6 +15,7 @@ export function FenceSettings({ initial }: { initial: Settings }) {
   const [saved, setSaved] = useState(initial),
     [url, setUrl] = useState(initial.baseUrl),
     [key, setKey] = useState(""),
+    [agentTools, setTools] = useState(initial.agentTools),
     [field, setField] = useState(initial.documentField),
     [busy, setBusy] = useState(false),
     [message, setMessage] = useState("");
@@ -27,6 +31,7 @@ export function FenceSettings({ initial }: { initial: Settings }) {
           baseUrl: url,
           key,
           documentField: field,
+          agentTools,
         }),
       });
       const d = await r.json();
@@ -36,6 +41,7 @@ export function FenceSettings({ initial }: { initial: Settings }) {
           enabled: true,
           baseUrl: url,
           documentField: field,
+          agentTools,
           hasKey: true,
         });
         setKey("");
@@ -100,6 +106,25 @@ export function FenceSettings({ initial }: { initial: Settings }) {
           ))}
         </select>
       </label>
+      <fieldset className="space-y-2">
+        <legend className="font-semibold">Permissões do agente de IA</legend>
+        {fenceTools.map((t) => (
+          <label key={t} className="flex items-center gap-2 text-sm">
+            <input
+              type="checkbox"
+              checked={agentTools.includes(t)}
+              onChange={(e) =>
+                setTools(
+                  e.target.checked
+                    ? [...agentTools, t]
+                    : agentTools.filter((x) => x !== t)
+                )
+              }
+            />
+            {fenceLabels[t]}
+          </label>
+        ))}
+      </fieldset>
       <div className="flex flex-wrap gap-2">
         <Button
           variant="outline"
@@ -122,6 +147,7 @@ export function FenceSettings({ initial }: { initial: Settings }) {
         )}
       </div>
       <p role="status">{message}</p>
+      {saved.enabled && <ImportPortal key={saved.baseUrl} />}
     </section>
   );
 }

@@ -52,3 +52,11 @@ replace("tools.py", '            if name == "update_ficha":', '''            if 
             if name == "update_ficha":''')
 
 replace("tools.py", "CLAVE_DE_HERRAMIENTA = {", 'CLAVE_DE_HERRAMIENTA = {\n    "billing_offer": "cobrar",')
+
+replace("turn.py", "        etapas=etapas_siguientes(context),\n    )",
+        "        etapas=etapas_siguientes(context),\n    )\n    runtime.portal_tools = (context or {}).get('portalTools') or []")
+replace("turn.py", '                getattr(runtime, "_profile", None),\n            ),',
+        '                getattr(runtime, "_profile", None),\n            ) + portal.schemas(getattr(runtime, "portal_tools", [])),')
+replace("turn.py", "from app.tools import (", "from app import portal\nfrom app.tools import (")
+replace("tools.py", '            if name == "billing_offer":',
+        '            from app import portal\n            if name in portal.GROUPS:\n                return await portal.execute(self,name,args)\n            if name == "billing_offer":')

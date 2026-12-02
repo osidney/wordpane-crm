@@ -1850,6 +1850,7 @@ export const agentBillingOffer = pgTable("agent_billing_offer", {
 });
 
 export const clientfenceConnection=pgTable("clientfence_connection",{
+ agentTools:jsonb("agent_tools").$type<string[]>().notNull().default([]),
  organizationId:text("organization_id").primaryKey().references(()=>organization.id,{onDelete:"cascade"}),
  baseUrl:text("base_url").notNull(),apiKey:jsonb("api_key").$type<AsaasEncryptedValue>().notNull(),
  enabled:boolean("enabled").notNull().default(false),documentField:text("document_field").notNull().default(""),revision:text("revision").notNull()
