@@ -1,6 +1,7 @@
 import {
   CalendarDays,
   ChartColumn,
+  CalendarCheck,
   FlaskConical,
   Inbox,
   Kanban,
@@ -64,6 +65,8 @@ export function appNavGroups({
   // Citas va después de Contactos: es el paso siguiente de un trato, no una
   // sección aparte.
   if (agenda) trabajo.splice(2, 0, { href: "/agenda", label: "Agenda", icon: CalendarDays });
+
+  trabajo.push({href:"/meu-dia",label:"Meu dia",icon:CalendarCheck});
 
   const agente: NavItem[] = [];
   // Un miembro del equipo no puede hacer ninguno de los pasos de la guía.

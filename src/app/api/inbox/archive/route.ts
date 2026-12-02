@@ -31,7 +31,7 @@ export const POST=withAuth(async(session,req:Request)=>{
     if(!account || !isEmailPlatform(account.platform))return apiError(404,"mailbox","Caixa indisponível.");
     if(input.archived){
       const receivedAt=new Date(snapshot.receivedAt);
-      if(receivedAt<account.connectedAt)return apiError(422,"date","Atualize a conversa antes de arquivar.");
+      if(receivedAt<account.connectedAt)return apiError(422,"date","Atualize a conversa antes de fechar.");
       await getDb().insert(schema.archivedEmail).values({organizationId:org,mailbox:account.mailbox,threadId:snapshot.id,receivedAt,snapshot})
         .onConflictDoUpdate({target:[schema.archivedEmail.mailbox,schema.archivedEmail.threadId],set:{receivedAt,snapshot}});
     }else await restoreEmail(org,account.mailbox,snapshot.id);

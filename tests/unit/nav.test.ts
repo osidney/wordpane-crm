@@ -20,7 +20,7 @@ describe("barra lateral agrupada", () => {
     const groups = appNavGroups({ role: "member" });
     expect(groups.map((g) => g.title)).toEqual(["Trabalho", "Agente", undefined]);
     expect(labels(groups)).toEqual([
-      ["Caixa de entrada", "Pipeline", "Contatos"],
+      ["Caixa de entrada", "Pipeline", "Contatos", "Meu dia"],
       ["Agente", "Laboratório"],
       ["Resultados"],
     ]);
@@ -33,6 +33,7 @@ describe("barra lateral agrupada", () => {
       "Pipeline",
       "Agenda",
       "Contatos",
+      "Meu dia",
     ]);
     expect(trabajo!.items[2]!.href).toBe("/agenda");
   });

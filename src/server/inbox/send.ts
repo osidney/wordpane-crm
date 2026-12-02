@@ -440,6 +440,7 @@ async function persistOutbound(input: {
   status: "pending" | "sent" | "failed";
   error?: string | null;
   aiGenerated?: boolean;
+  agentTrace?: import("@/lib/types").AgentTrace;
   origin: "ai" | "operator";
   mediaAssetId?: string | null;
   media?: typeof schema.mediaAsset.$inferSelect | null;
@@ -460,6 +461,7 @@ async function persistOutbound(input: {
       interactivePreview: input.interactive ? interactivePreview(input.interactive) : null,
       status: input.status,
       error: input.error ?? null,
+      agentTrace:input.agentTrace,
       aiGenerated: input.aiGenerated ?? false,
       origin: input.origin,
       mediaAssetId: input.mediaAssetId ?? null,
@@ -493,6 +495,7 @@ export async function sendText(input: {
   /** Versão interativa enviada pela Uazapi. O texto completo permanece no histórico e nos demais canais. */
   uazapiButtons?: Extract<UazInteractive, { type: "buttons" }>;
   aiGenerated?: boolean;
+  agentTrace?: import("@/lib/types").AgentTrace;
   /** 039: id local del mensaje al que se responde citando. */
   replyToMessageId?: string;
 }): Promise<SendResult> {
@@ -589,6 +592,7 @@ export async function sendText(input: {
     status: !target.uazapi && capabilitiesFor(target.conversation.channel).deliveryReceipts
       ? "pending"
       : "sent",
+    agentTrace:input.agentTrace,
     aiGenerated: input.aiGenerated,
     origin: input.aiGenerated ? "ai" : "operator",
     cita,

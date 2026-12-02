@@ -305,7 +305,7 @@ export function ConversationList({
     { id: "all", label: "Todas", count: active.length + activeMail.length },
     { id: "unread", label: "Não lidas", count: unreadCount + activeMail.filter(t=>t.unread).length },
     { id: "esperando", label: "Aguardando", count: esperando.length },
-    { id: "archived", label: "Arquivadas", count: archived.length + archivedMail.length },
+    { id: "archived", label: "Fechado", count: archived.length + archivedMail.length },
   ];
   const nFiltros = Number(ownership!=="all") + (stage !== "all" ? 1 : 0) + (soloPorVencer ? 1 : 0) + (soloAnuncios ? 1 : 0);
   function limpiarFiltros() {
@@ -559,7 +559,7 @@ export function ConversationList({
               ? `Ninguém enviou mensagens por ${inbox==="email"?"e-mail":CHANNEL_LABEL[inbox]} ainda.`
               : filter === "esperando"
                 ? "Ninguém está aguardando atendimento humano."
-                : archivedOnly ? "Nenhuma conversa arquivada para este filtro." : "Nenhum resultado para este filtro."}
+                : archivedOnly ? "Nenhuma conversa fechada para este filtro." : "Nenhum resultado para este filtro."}
           </p>
         ) : (
           <ul data-lista-chats>

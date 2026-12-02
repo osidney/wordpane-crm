@@ -725,6 +725,7 @@ export function MessageThread({
                   </span>
                   {out && <StatusTicks status={m.status} />}
                 </span>
+                {m.aiGenerated && m.agentTrace && <details className="clear-both mt-1 text-xs text-text-3"><summary className="cursor-pointer">Detalhes da IA</summary><p>Agente: {m.agentTrace.agent}</p><p>Modelo: {m.agentTrace.model}</p><p>Versão do perfil: {m.agentTrace.profile}</p></details>}
                 {m.editedAt && (
                   // 074 — Lo que decía la primera vez: lo que el equipo pudo
                   // haber leído y contestado.

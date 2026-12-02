@@ -11,6 +11,7 @@ import {
  * métodos, y la prueba del contrato necesita leerlo.
  */
 export const cuerpoRespuesta = z.object({
+  trace: z.object({agent:z.string().max(128),model:z.string().max(256),profile:z.string().max(64)}).optional(),
   conversationId: z.string().min(1),
   // 022: el tope de aquí es el del canal que más admite; el de cada canal
   // lo comprueba el envío y sale como el mismo 422 `invalid_body` de siempre.

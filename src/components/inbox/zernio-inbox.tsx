@@ -257,8 +257,8 @@ function AccountsInbox({ account, canDelete }: { account: InboxAccount; canDelet
     <div className="grid min-h-72 divide-y rounded-lg border bg-card sm:grid-cols-[minmax(12rem,1fr)_2fr] sm:divide-x sm:divide-y-0">
       <section className="space-y-2 p-4">
         <div className="flex items-center justify-between">
-          <h2 className="font-bold">{archived?"Arquivadas":"Conversas"}</h2>
-          {isEmailPlatform(account.platform) && <Button size="sm" variant="ghost" onClick={()=>{setArchived(!archived);setSelected(undefined);setHistory([]);}}>{archived?"Voltar":"Arquivadas"}</Button>}
+          <h2 className="font-bold">{archived?"Fechado":"Conversas"}</h2>
+          {isEmailPlatform(account.platform) && <Button size="sm" variant="ghost" onClick={()=>{setArchived(!archived);setSelected(undefined);setHistory([]);}}>{archived?"Voltar":"Fechado"}</Button>}
           <Button
             variant="ghost"
             size="sm"

@@ -90,7 +90,9 @@ export type MessageMediaDto = {
   payload: unknown;
 };
 
+export type AgentTrace = { agent:string; profile:string; model:string };
 export type MessageDto = {
+  agentTrace?:AgentTrace|null;
   sentActions?: { edit: boolean; remove: boolean };
   interactivePreview?: import("./uazapi-interactive").InteractivePreview | null;
   id: string;

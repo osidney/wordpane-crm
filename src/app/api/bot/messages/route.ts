@@ -109,6 +109,7 @@ export async function POST(req: Request) {
       organizationId,
       text: body.data.text,
       aiGenerated: true,
+      agentTrace:body.data.trace,
     });
     return Response.json({ messageId: result.messageId });
   } catch (err) {

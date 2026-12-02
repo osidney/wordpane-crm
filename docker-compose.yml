@@ -81,7 +81,7 @@ services:
   # con la que Nea le contesta al CRM. Sin dominio público: el CRM le habla
   # por la red interna.
   nea:
-    image: wordpane-nea:2.0.2-br.1
+    image: wordpane-nea:2.0.2-br.2
     build: ./docker/nea
     pull_policy: build
     restart: unless-stopped

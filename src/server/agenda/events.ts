@@ -3,7 +3,7 @@ import { getDb, schema } from "@/lib/db";
 import { scoped } from "@/lib/db/tenant";
 import { addDaysISO, dayIsoInTz, timeInTz, zonedWallClockToUtc } from "@/lib/time/slots";
 
-export type AgendaEntry = {id:string;kind:"meet"|"message"|"charge"|"action";leadId?:string;day:string;time:string;name:string;description:string;status:string;link?:string|null;conversation?:string|null;canCancel?:boolean};
+export type AgendaEntry = {id:string;kind:"meet"|"message"|"charge"|"action";leadId?:string;isTest?:boolean;day:string;time:string;name:string;description:string;status:string;link?:string|null;conversation?:string|null;canCancel?:boolean};
 const sentStatus:Record<string,string>={pending:"Agendada",sending:"Enviando",sent:"Enviada",failed:"Falha no envio",uncertain:"Verificar envio",cancelled:"Cancelada"};
 const paidStatus:Record<string,string>={PENDING:"Pendente",RECEIVED:"Recebida",CONFIRMED:"Confirmada",OVERDUE:"Vencida",REFUNDED:"Estornada",RECEIVED_IN_CASH:"Recebida em dinheiro",DELETED:"Excluída"};
 const bookingStatus={agendada:"Agendada",realizada:"Realizada",no_show:"Ausência",cancelada:"Cancelada"};
@@ -27,7 +27,7 @@ export async function agendaEntries(org:string,from:string,to:string,tz:string,f
   const result:AgendaEntry[]=[
     ...actions.map(a=>({id:a.id,leadId:a.id,kind:"action" as const,...when(a.due!),name:a.name,description:a.title+" · "+(a.owner??"Sem responsável"),status:a.due!.getTime()<Date.now()?"Atrasada":"Pendente"})),
     ...messages.map(m=>({id:m.id,kind:"message" as const,...when(m.due),name:m.recipient,description:[m.channel==="email"?"E-mail":m.channel,m.body,m.detail].filter(Boolean).join(" · "),status:sentStatus[m.status]??m.status,conversation:m.conversationId,canCancel:m.status==="pending"})),
-    ...meetings.map(({booking:m,name})=>({id:m.id,kind:"meet" as const,...when(m.scheduledAt),name:name || m.notes || "Reunião",description:[m.connector==="google"?"Google Meet":"Reunião",m.durationMinutes+" min",m.linkPending?"Link pendente":null,m.isTest?"Teste":null].filter(Boolean).join(" · "),status:bookingStatus[m.status],link:m.meetingLink,conversation:m.conversationId})),
+    ...meetings.map(({booking:m,name})=>({id:m.id,isTest:m.isTest,kind:"meet" as const,...when(m.scheduledAt),name:name || m.notes || "Reunião",description:[m.connector==="google"?"Google Meet":"Reunião",m.durationMinutes+" min",m.linkPending?"Link pendente":null,m.isTest?"Teste":null].filter(Boolean).join(" · "),status:bookingStatus[m.status],link:m.meetingLink,conversation:m.conversationId})),
     ...charges.map(c=>({id:c.id,kind:"charge" as const,day:c.due,time:"",name:c.name || "Cobrança",description:[(c.amount/100).toLocaleString("pt-BR",{style:"currency",currency:"BRL"}),c.description,c.delivery==="sent"?"Link enviado":"Envio pendente"].join(" · "),status:paidStatus[c.status??"PENDING"]??"Consultar cobrança",link:c.link,conversation:c.conversation})),
   ];
   return result.sort((a,b)=>a.day.localeCompare(b.day)||a.time.localeCompare(b.time)||a.name.localeCompare(b.name));

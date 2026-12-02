@@ -1,5 +1,6 @@
 "use client";
 
+import { TestAsClient } from "./test-as-client";
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { Plus, Sparkles, Trash2 } from "lucide-react";
@@ -412,6 +413,7 @@ function ProfileSection({
         >
           Salvar comportamento
         </Button>
+        <TestAsClient/>
       </CardContent>
     </Card>
   );

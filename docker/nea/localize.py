@@ -29,3 +29,8 @@ for old, new in [
     ('También quedaron activados los recordatorios que autorizaste.', 'Os lembretes que você autorizou também foram ativados.'),
 ]:
     replace("tools.py", old, new)
+
+replace("prompt.py", "    tz = tz or DEFAULT_TZ\n    now = now or datetime.now(timezone.utc)\n    lines:", "    from app.response_trace import start\n    start(conv.crm_conversation_id, profile)\n    tz = tz or DEFAULT_TZ\n    now = now or datetime.now(timezone.utc)\n    lines:")
+replace("llm.py", "                reply = self._parse(resp)", "                from app.response_trace import model\n                model.set(getattr(resp, 'model', None) or self._model)\n                reply = self._parse(resp)")
+replace("crm.py", '        resp = await self._request(\n            "POST",\n            "/api/bot/messages",', '        from app.response_trace import payload\n        resp = await self._request(\n            "POST",\n            "/api/bot/messages",')
+replace("crm.py", 'json={"conversationId": conversation_id, "text": text},','json={"conversationId": conversation_id, "text": text, **payload(conversation_id)},')

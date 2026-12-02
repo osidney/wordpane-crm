@@ -714,6 +714,7 @@ export function serializeMessage(
     status: m.status,
     /** Motivo del fallo, ya traducido a algo accionable (`describeSendError`). */
     error: m.error,
+    agentTrace:m.agentTrace,
     aiGenerated: m.aiGenerated,
     origin: m.origin,
     media: media

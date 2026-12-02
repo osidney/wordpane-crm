@@ -480,6 +480,7 @@ export const message = pgTable(
       .notNull()
       .default("pending"),
     error: text("error"),
+    agentTrace: jsonb("agent_trace").$type<import("@/lib/types").AgentTrace>(),
     aiGenerated: boolean("ai_generated").notNull().default(false),
     /**
      * 008 — Origen del saliente: IA (bot), operador del CRM, manual desde la
@@ -1740,6 +1741,7 @@ export const asaasCharge = pgTable("asaas_charge", {
   delivery: text("delivery").$type<"pending"|"sending"|"sent"|"uncertain">().notNull().default("pending"),
   messageId: text("message_id"), createdAt: timestamp("created_at").notNull().defaultNow(),
 }, (t) => [
+  index("asaas_charge_reminder_date").on(t.organizationId,t.dueDate).where(sql`${t.delivery}='sent' and ${t.environment}='production'`),
   check("asaas_charge_amount_check", sql`${t.amountCents} > 0`),
   uniqueIndex("asaas_charge_offer_uq").on(t.organizationId, t.leadId, t.environment, t.fingerprint),
   uniqueIndex("asaas_charge_provider_uq").on(t.organizationId, t.environment, t.providerId),
@@ -1790,3 +1792,13 @@ export const emailAssignment = pgTable("email_assignment", {
   threadId: text("thread_id").notNull(),
   assigneeId: text("assignee_id").notNull().references(() => member.id, {onDelete:"cascade"}),
 }, t => [primaryKey({columns:[t.mailbox,t.threadId]})]);
+
+export const reminderRule = pgTable("billing_reminder_rule", {
+  organizationId:asaasTenant().primaryKey(),
+  settings:jsonb("settings").notNull().$type<import("@/lib/billing-reminders").ReminderSettings>(),
+});
+export const reminderLog = pgTable("billing_reminder_log", {
+  chargeId:text("charge_id").notNull().references(()=>asaasCharge.id,{onDelete:"cascade"}),
+  phase:text("phase").notNull(), status:text("status").notNull(),
+  createdAt:timestamp("created_at").notNull().defaultNow(),
+}, t=>[primaryKey({columns:[t.chargeId,t.phase]})]);
