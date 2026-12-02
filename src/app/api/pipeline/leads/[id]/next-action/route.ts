@@ -18,10 +18,19 @@ export const PUT = withAuth(async(session,request:Request,ctx:{params:Promise<{i
         .where(scoped(member.organizationId,org,eq(member.id,action.owner))).for("key share");
       if(!owner) return apiError(422,"invalid_member","Selecione um integrante da equipe.");
     }
+    const [previous] = await tx.select({ title: lead.nextAction, due: lead.nextDue }).from(lead)
+      .where(scoped(lead.organizationId, org, eq(lead.id,id), eq(lead.nextVersion,version))).for("update");
+    if (!previous) return apiError(409,"action_changed","A oferta foi alterada. Confira a próxima ação atualizada.");
     const rows=await tx.update(lead).set({nextAction:action?.title??null,nextDue:action?new Date(action.due):null,
       reminderMinutes:action ? action.reminderMinutes : 15,
       nextOwner:action?.owner??null,nextVersion:version+1})
       .where(scoped(lead.organizationId,org,eq(lead.id,id),eq(lead.nextVersion,version))).returning({id:lead.id});
+    const title = action?.title ?? previous.title;
+    if (rows.length && title) {
+      await tx.insert(schema.leadActivity).values({ id: crypto.randomUUID(), leadId: id, actorId: session.userId,
+        kind: action ? (previous.title ? "updated" : "scheduled") : "completed",
+        body: title, due: action ? new Date(action.due) : previous.due });
+    }
     return rows.length?Response.json({ok:true}):apiError(409,"action_changed","A oferta foi alterada. Confira a próxima ação atualizada.");
   });
 });

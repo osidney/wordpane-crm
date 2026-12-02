@@ -21,6 +21,7 @@ import { CHANNEL_LABEL } from "@/lib/channels";
 import { FichaPanel } from "@/components/ficha-panel";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { LeadActivity } from "./lead-activity";
 import { NextAction } from "./next-action";
 import type { TeamDirectory } from "@/lib/work-queue";
 import { PriorityPicker } from "./priority-picker";
@@ -247,6 +248,7 @@ export function LeadDrawer({
           </section>
 
           <NextAction key={lead.id+":"+lead.nextVersion} lead={lead} team={team} onChanged={onChanged}/>
+          <LeadActivity key={lead.id} id={lead.id} version={lead.nextVersion} stage={lead.stageId} />
           {/* A quién llamar primero */}
           <section className="border-b p-4">
             <p className="mb-2 kicker">

@@ -272,6 +272,16 @@ export const lead = pgTable(
   ]
 );
 
+export const leadActivity = pgTable("lead_activity", {
+  id: text("id").primaryKey(),
+  leadId: text("lead_id").notNull().references(() => lead.id, { onDelete: "cascade" }),
+  actorId: text("actor_id").references(() => user.id, { onDelete: "set null" }),
+  kind: text("kind", { enum: ["note", "scheduled", "updated", "completed"] }).notNull(),
+  body: text("body").notNull(),
+  due: timestamp("due"),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+}, t => [index("lead_activity_time").on(t.leadId, t.createdAt)]);
+
 /**
  * Bitácora de movimientos de etapa: append-only. Nada se actualiza ni se borra;
  * corregir un dato es agregar un movimiento nuevo.
