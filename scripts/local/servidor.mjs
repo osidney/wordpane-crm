@@ -42,6 +42,15 @@ async function provider(req, res) {
       save();
       return json(res, 200, {});
     }
+    if (req.method === "POST" && ["/message/edit", "/message/delete"].includes(path)) {
+      const data = await body(req);
+      const message = state.messages.find(m => m.id === data.id);
+      if (!message) return json(res, 404, {});
+      if (path === "/message/edit") message.text = data.text;
+      else state.messages = state.messages.filter(m => m.id !== data.id);
+      save();
+      return json(res, 200, { id: message.id });
+    }
     if (req.method === "POST" && ["/send/menu", "/send/text", "/send/carousel", "/send/media"].includes(path)) {
       const message = await body(req);
       const id = randomUUID();

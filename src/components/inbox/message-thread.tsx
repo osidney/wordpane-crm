@@ -13,6 +13,8 @@ import {
   Forward,
   Lock,
   MapPin,
+  MoreHorizontal,
+  Pencil,
   Paperclip,
   Reply,
   Smartphone,
@@ -34,6 +36,7 @@ import {
 } from "@/lib/reenvio";
 import type { ConversationDto, MessageDto, MessageMediaDto } from "@/lib/types";
 import { cn } from "@/lib/utils";
+import { SentMessageDialog } from "./sent-message-dialog";
 import { AudioPlayer } from "./audio-player";
 import { esNoSoportado, formatBytes, mediaLabel, NO_SOPORTADO } from "./helpers";
 import { ForwardDialog } from "./forward-dialog";
@@ -379,6 +382,7 @@ function bubbleTime(iso: string): string {
 }
 
 export function MessageThread({
+  onSentChanged,
   senderLabels,
   messages,
   contactName,
@@ -396,6 +400,7 @@ export function MessageThread({
   /** 079 — Mensaje al que saltar (buscador de la Bandeja). `nonce` distingue dos saltos al mismo. */
   irA?: { messageId: string; nonce: number } | null;
   messages: MessageDto[];
+  onSentChanged?: (m: MessageDto) => void;
   senderLabels?: Record<string, string | undefined>;
   /**
    * 074 — Escribe en la caja «¿Me lo puedes mandar en texto?» (sin enviarlo).
@@ -429,6 +434,7 @@ export function MessageThread({
   const pegadoAbajo = useRef(true);
   const [forwarding, setForwarding] = useState<MessageDto | null>(null);
   // 059 · D6 — El mensaje cuyo menú (mantener presionado) está abierto.
+  const [change, setChange] = useState<{ message: MessageDto; editing: boolean } | null>(null);
   const [menuDe, setMenuDe] = useState<MessageDto | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [resaltado, setResaltado] = useState<string | null>(null);
@@ -544,9 +550,15 @@ export function MessageThread({
           }}
         />
       )}
+      {change && <SentMessageDialog message={change.message} editing={change.editing} onClose={() => setChange(null)} onSaved={() => {
+        onSentChanged?.(change.message);
+        setChange(null);
+      }} />}
       {menuDe && (
         <MenuMensaje
           message={menuDe}
+          onEdit={onSentChanged && menuDe.sentActions?.edit ? () => setChange({ message: menuDe, editing: true }) : undefined}
+          onRemove={onSentChanged && menuDe.sentActions?.remove ? () => setChange({ message: menuDe, editing: false }) : undefined}
           onClose={() => setMenuDe(null)}
           onReply={onReply && menuDe.quotable ? () => onReply(menuDe) : undefined}
           onForward={
@@ -590,7 +602,8 @@ export function MessageThread({
         const puedeReenviar = Boolean(onForwarded && claseReenvio(m));
         const textoCopiable = m.media ? m.media.caption : m.text;
         const reaccion = accionReaccion(m);
-        const tieneMenu =
+        const canChange = Boolean(onSentChanged && m.sentActions?.remove);
+        const tieneMenu = canChange ||
           puedeCitar || puedeReenviar || Boolean(textoCopiable) || Boolean(reaccion);
 
         return (
@@ -639,7 +652,7 @@ export function MessageThread({
                     className="mb-1.5"
                   />
                 )}
-                {m.interactivePreview ? <InteractiveHistory preview={m.interactivePreview} /> : m.media ? (
+                {m.type === "revoked" ? <span className="italic text-text-3">Mensagem apagada</span> : m.interactivePreview ? <InteractiveHistory preview={m.interactivePreview} /> : m.media ? (
                   <span className="block">
                     <MediaBlock media={m.media} />
                     {m.media.caption && (
@@ -753,13 +766,18 @@ export function MessageThread({
               {/* 059 · D5 — Con ratón, dos iconos al pasar por la burbuja. En
                   una pantalla táctil no se pintan: ahí se desliza o se
                   mantiene presionado (D6). */}
-              {(puedeCitar || puedeReenviar || reaccion) && (
+              {(canChange || puedeCitar || puedeReenviar || reaccion) && (
                 <span
                   className={cn(
                     "hidden shrink-0 items-center [@media(hover:hover)]:flex",
                     out ? "flex-row-reverse" : "flex-row"
                   )}
                 >
+                  {canChange && (
+                    <button type="button" aria-label="Mais ações da mensagem" title="Mais ações da mensagem" className={ICONO_ACCION} onClick={() => setMenuDe(m)}>
+                      <MoreHorizontal className="h-4 w-4" />
+                    </button>
+                  )}
                   {reaccion && (
                     <BotonReaccionar
                       messageId={m.id}
@@ -830,6 +848,8 @@ function MenuMensaje({
   onClose,
   onReply,
   onForward,
+  onEdit,
+  onRemove,
   onCopied,
   reaccion,
 }: {
@@ -837,6 +857,8 @@ function MenuMensaje({
   onClose: () => void;
   onReply?: () => void;
   onForward?: () => void;
+  onEdit?: () => void;
+  onRemove?: () => void;
   onCopied: (ok: boolean) => void;
   reaccion?: AccionReaccion;
 }) {
@@ -886,6 +908,8 @@ function MenuMensaje({
             <FilaReacciones reaccion={reaccion} onElegido={onClose} />
           </div>
         )}
+        {onEdit && item("Editar mensagem", Pencil, onEdit)}
+        {onRemove && item("Apagar para todos", Trash2, onRemove)}
         {onReply && item("Responder", Reply, onReply)}
         {onForward && item("Encaminhar", Forward, onForward)}
         {texto && item("Copiar texto", Copy, () => void copiar(texto))}

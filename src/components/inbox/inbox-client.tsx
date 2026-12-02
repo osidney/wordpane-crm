@@ -240,7 +240,13 @@ export function InboxClient({
     if (match) select(match.id);
   }, [contactParam, conversations, select]);
 
+  function refreshChangedMessage({ conversationId }: { conversationId: string }) {
+    if (selectedIdRef.current === conversationId) void refetchMessages(conversationId);
+    void refetchJunta();
+  }
+
   useEvents({
+    onMessageChanged: refreshChangedMessage,
     // 050 — Se relee la lista: `puedeBorrar` depende de quién mira.
     onNoteNew: ({ conversationId }) => {
       if (selectedIdRef.current === conversationId) void refetchNotas(conversationId);
@@ -644,6 +650,8 @@ export function InboxClient({
               }}
             >
               <MessageThread
+                key={selected.id}
+                onSentChanged={refreshChangedMessage}
                 irA={salto?.conversationId === selected.id ? salto : null}
                 messages={thread}
                 notas={notas}

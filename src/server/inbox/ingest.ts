@@ -1,3 +1,4 @@
+import { sentMessageActions } from "@/lib/sent-message-actions";
 import { and, eq, sql } from "drizzle-orm";
 import { getDb, schema } from "@/lib/db";
 import { newId } from "@/lib/db/ids";
@@ -730,10 +731,11 @@ export function serializeMessage(
       : null,
     /** 039: se le puede responder citando (tiene id en la plataforma). */
     interactivePreview: m.interactivePreview ?? null,
-    quotable: Boolean(m.waMessageId),
+    sentActions: sentMessageActions(m),
+    quotable: m.type !== "revoked" && Boolean(m.waMessageId),
     replyTo: m.replyToWaMessageId ? aCitaDto(cita) : null,
     /** 072: tiene id en la plataforma con el que se puede reaccionar. */
-    reactable: esReaccionable(m),
+    reactable: m.type !== "revoked" && esReaccionable(m),
     reactions,
     /** 074: hora de la última edición, o null si nunca se editó. */
     editedAt: m.editedAt ? m.editedAt.toISOString() : null,

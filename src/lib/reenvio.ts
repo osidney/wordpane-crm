@@ -7,7 +7,7 @@
 const ADJUNTOS_REENVIABLES = new Set(["image", "sticker", "video", "audio", "document"]);
 
 /** Tipos que nunca se reenvían aunque traigan texto. */
-const TIPOS_SIN_REENVIO = new Set(["reaction", "unsupported", "location", "contacts"]);
+const TIPOS_SIN_REENVIO = new Set(["revoked", "reaction", "unsupported", "location", "contacts"]);
 
 export type ClaseReenvio = "texto" | "adjunto";
 
