@@ -24,7 +24,12 @@ import {
   type Access,
   type Payment,
 } from "./client";
-import { formatBRL, methods, todayInBrazil, type ChargeInput } from "./types";
+import {
+  paymentButtonLabel,
+  paymentSummary,
+  todayInBrazil,
+  type ChargeInput,
+} from "./types";
 
 function chargeScope(org: string, id: string) {
   return scoped(charges.organizationId, org, eq(charges.id, id));
@@ -131,6 +136,9 @@ export async function view(org: string, leadId: string) {
   ]);
   return {
     lead,
+    ...(process.env.WORDPANE_LOCAL_SIMULATOR === "1"
+      ? { localSimulator: true }
+      : {}),
     environment: config?.environment ?? null,
     charges: rows.map(publicCharge),
   };
@@ -446,13 +454,7 @@ export function paymentText(
     "description" | "amountCents" | "dueDate" | "invoiceUrl" | "billingType"
   >
 ) {
-  return [
-    `Cobrança: ${c.description}`,
-    `Valor: ${formatBRL(c.amountCents)}`,
-    `Pagamento: ${methods[c.billingType]}`,
-    `Vencimento: ${c.dueDate.split("-").reverse().join("/")}`,
-    `Fatura Asaas: ${c.invoiceUrl}`,
-  ].join("\n");
+  return `${paymentSummary(c)}\nFatura Asaas: ${c.invoiceUrl}`;
 }
 
 async function deliver(c: Charge, access: Access) {
@@ -491,6 +493,7 @@ async function deliver(c: Charge, access: Access) {
     paymentSchema
   );
   if (
+    !c.invoiceUrl ||
     p.id !== c.providerId ||
     p.deleted ||
     !["PENDING", "OVERDUE"].includes(p.status) ||
@@ -513,6 +516,11 @@ async function deliver(c: Charge, access: Access) {
       organizationId: c.organizationId,
       conversationId: c.conversationId,
       text,
+      uazapiButtons: {
+        type: "buttons",
+        text: paymentSummary(c),
+        buttons: [{ type: "URL", text: paymentButtonLabel, id: c.invoiceUrl }],
+      },
     });
     await getDb()
       .update(charges)

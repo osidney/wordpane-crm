@@ -63,18 +63,18 @@ describe("white-label: acento", () => {
     expect(lum).toBeLessThan(0xd0);
   });
 
-  it("hex inválido cae al default (el azul Vocero)", () => {
-    expect(resolveAccentSet("rojo")).toEqual(ACCENT_PRESETS["#0d5bff"]!.set);
+  it("hex inválido cae al verde de WordPane", () => {
+    expect(resolveAccentSet("rojo")).toEqual(ACCENT_PRESETS["#00d164"]!.set);
   });
 
-  it("el azul Vocero es el default y trae los valores exactos de la landing", () => {
-    expect(DEFAULT_BRANDING.accent).toBe("#0d5bff");
+  it("el verde WordPane es el default y usa tinta legible", () => {
+    expect(DEFAULT_BRANDING.accent).toBe("#00d164");
     expect(resolveAccentSet(DEFAULT_BRANDING.accent)).toEqual({
-      accent: "#0d5bff",
-      hover: "#0a4de6",
-      soft: "#d3e2ff",
-      tint: "#ebf1ff",
-      text: "#0038d8",
+      accent: "#007d3b",
+      hover: "#006a33",
+      soft: "#c0f4d8",
+      tint: "#e9fbf2",
+      text: "#006a39",
       fg: "#ffffff",
     });
   });
@@ -95,8 +95,9 @@ describe("white-label: acento en tema oscuro", () => {
     }
   });
 
-  it("el azul Vocero conserva la tinta blanca en oscuro", () => {
-    expect(resolveAccentSet(DEFAULT_BRANDING.accent, "dark").fg).toBe("#ffffff");
+  it("a tinta no tom da marca passa AA no escuro", () => {
+    const set = resolveAccentSet(DEFAULT_BRANDING.accent, "dark");
+    expect(contrast(set.accent, set.fg)).toBeGreaterThanOrEqual(4.5);
   });
 
   it("los presets NO se aplican tal cual: están calculados para fondo blanco", () => {
@@ -109,7 +110,7 @@ describe("white-label: acento en tema oscuro", () => {
 
   it("hex inválido en oscuro también cae al acento por defecto", () => {
     expect(resolveAccentSet("rojo", "dark")).toEqual(
-      resolveAccentSet("#0d5bff", "dark")
+      resolveAccentSet(DEFAULT_BRANDING.accent, "dark")
     );
   });
 
@@ -146,10 +147,10 @@ describe("white-label: barra lateral bicolor (.nav-dark)", () => {
     expect(nav).not.toContain(resolveAccentSet("#3f5972", "light").accent);
   });
 
-  it("con el azul Vocero, la barra se ve como siempre", () => {
+  it("conserva el azul de las instancias personalizadas", () => {
     // La receta de la barra es la de antes: el ítem activo del tema claro no
     // cambia aunque el tema oscuro de la página sí.
-    expect(resolveNavAccentSet(DEFAULT_BRANDING.accent)).toEqual({
+    expect(resolveNavAccentSet("#0d5bff")).toEqual({
       accent: "#256bff",
       hover: "#4883ff",
       soft: "#122c63",
@@ -209,14 +210,21 @@ describe("tema oscuro: las superficies se distinguen", () => {
 });
 
 describe("white-label: normalización", () => {
-  it("nombre vacío o nulo → default 'Vocero'; se recorta a 30", () => {
-    expect(normalizeBranding(null).name).toBe("Vocero");
-    expect(normalizeBranding({ name: "   " }).name).toBe("Vocero");
+  it("nombre vacío o nulo → default 'WordPane CRM'; se recorta a 30", () => {
+    expect(normalizeBranding(null).name).toBe("WordPane CRM");
+    expect(normalizeBranding({ name: "   " }).name).toBe("WordPane CRM");
     expect(normalizeBranding({ name: "x".repeat(50) }).name).toHaveLength(30);
   });
 
+  it("adota a identidade da edição nas instalações antigas e preserva os ajustes do cliente", () => {
+    expect(normalizeBranding({ name: "Vocero", accent: "#0d5bff" })).toEqual(DEFAULT_BRANDING);
+    expect(normalizeBranding({ name: "Vocero", accent: "#112233" }).accent).toBe("#112233");
+    const custom = { ...DEFAULT_BRANDING, name: "Empresa", accent: "#0d5bff", favicon: { mime: "image/png", version: 1 } };
+    expect(normalizeBranding(custom)).toEqual(custom);
+  });
+
   it("acento inválido → default", () => {
-    expect(normalizeBranding({ accent: "azul" }).accent).toBe("#0d5bff");
+    expect(normalizeBranding({ accent: "azul" }).accent).toBe("#00d164");
     expect(normalizeBranding({ accent: "#3F6B66" }).accent).toBe("#3f6b66");
   });
 });

@@ -31,8 +31,7 @@ const PAGINA_SIN_CONEXION = `<!doctype html>
   h1 { font-size: 1.25rem; margin: 0 0 .5rem; }
   p { margin: 0 0 1.25rem; color: var(--muted); }
   button { font: inherit; font-weight: 600; padding: .6rem 1.2rem; border-radius: 10px; border: 0;
-           /* El mismo azul en los dos temas: con blanco encima pasa AA (5,3:1). */
-           background: #0d5bff; color: #ffffff; cursor: pointer; }
+           background: #00d164; color: #032312; cursor: pointer; }
 </style>
 </head>
 <body>

@@ -1,9 +1,16 @@
-# Cambios
+# Histórico do WordPane CRM
 
-Qué trae cada versión de Vocero CRM y qué hacer para actualizar. La versión
-sigue el SemVer del [README](README.md#versiones): una menor trae funciones
-nuevas y actualizar es redesplegar. Desde 1.4.0, cada tag `vX.Y.Z` publica la
-imagen `ghcr.io/kevinrivm/vocero-crm:X.Y.Z`.
+## 2.12.1-br.2
+
+A identidade WordPane aparece na instalação, no primeiro acesso, na interface e nos ícones. As cobranças Asaas enviadas pela Uazapi levam um botão para abrir a fatura. O projeto inclui um ambiente de teste local e publicação de imagens versionadas a partir do GitHub.
+
+Para atualizar a partir de 2.12.1-br.1, reutilize o banco, o volume de mídia e as variáveis da instalação. Consulte o [guia de atualização](INSTALL-IA.md#verificação-e-atualização).
+
+## 2.12.1-br.1
+
+Primeira edição brasileira com atendimento pela Uazapi, conversas adicionais pelo Zernio e cobranças Asaas vinculadas às ofertas do pipeline.
+
+## Histórico da base Vocero CRM
 
 ## 2.12.1 — 2026-11-29
 

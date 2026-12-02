@@ -11,7 +11,7 @@ import { fileURLToPath } from "node:url";
 
 const url = process.env.DATABASE_URL;
 if (!url) {
-  console.error("[migrate] DATABASE_URL no está definida");
+  console.error("[migrate] DATABASE_URL não está definida");
   process.exit(1);
 }
 
@@ -29,17 +29,17 @@ for (let attempt = 1; attempt <= maxAttempts; attempt++) {
   });
   try {
     await migrate(drizzle(sql), { migrationsFolder });
-    console.log("[migrate] migraciones aplicadas");
+    console.log("[migrate] migrações aplicadas");
     await sql.end();
     process.exit(0);
   } catch (err) {
     await sql.end().catch(() => {});
     if (attempt === maxAttempts) {
-      console.error("[migrate] falló tras varios intentos:", err);
+      console.error("[migrate] falha ao aplicar as migrações:", err);
       process.exit(1);
     }
     console.log(
-      `[migrate] BD no lista (intento ${attempt}/${maxAttempts}), reintento en 2s…`
+      `[migrate] Banco indisponível (tentativa ${attempt}/${maxAttempts}). Nova tentativa em 2 s…`
     );
     await new Promise((r) => setTimeout(r, 2000));
   }

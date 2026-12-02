@@ -23,6 +23,7 @@ import {
   parseAppIconParams,
   shortAppName,
 } from "@/lib/pwa";
+import { GET as favicon } from "@/app/api/branding/favicon/route";
 import { GET as icono } from "@/app/api/branding/app-icon/route";
 
 const marca = { name: "Ferretería El Martillo", accent: "#0d5bff", favicon: null };
@@ -100,8 +101,17 @@ describe("la ruta del icono dibuja un PNG del tamaño pedido", () => {
     return [dv.getUint32(16), dv.getUint32(20)];
   };
 
+  it("serve o favicon original em uma instalação sem marca configurada", async () => {
+    getBrandingContext.mockResolvedValue(null);
+    const response = await favicon(new Request("http://x/api/branding/favicon"));
+    expect(response.headers.get("content-type")).toBe("image/x-icon");
+    const expected = readFileSync(join(process.cwd(), "public/brand/wordpane/favicon.ico"));
+    expect(Buffer.from(await response.arrayBuffer())).toEqual(expected);
+  });
+
   it.each([
-    ["Vocero", 192, "any"],
+    ["WordPane CRM", 192, "any"],
+    ["WordPane CRM", 512, "maskable"],
     ["Ferretería El Martillo", 512, "maskable"],
     ["Taller Ruiz", 180, "any"],
   ] as const)("%s · %i · %s", async (name, size, purpose) => {
@@ -118,6 +128,9 @@ describe("la ruta del icono dibuja un PNG del tamaño pedido", () => {
     const bytes = new Uint8Array(await res.arrayBuffer());
     expect([...bytes.slice(1, 4)].map((c) => String.fromCharCode(c)).join("")).toBe("PNG");
     expect(dimensiones(bytes)).toEqual([size, size]);
+    if (name === "WordPane CRM") {
+      expect(Buffer.from(bytes)).toEqual(readFileSync(join(process.cwd(), `public/brand/wordpane/icon-${size}.png`)));
+    }
   }, 30_000);
 });
 

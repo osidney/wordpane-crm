@@ -98,7 +98,7 @@ export function ZernioConnect({
           autoComplete="off"
         />
         <p className="text-xs text-text-2">
-          Com essa chave, o Vocero encontra {what} no Zernio, sem precisar copiar IDs.
+          Com essa chave, o CRM encontra {what} no Zernio, sem precisar copiar IDs.
         </p>
       </div>
 
@@ -168,7 +168,7 @@ export function ZernioConnect({
           {saved.webhook?.ok && (
             <p className="text-success-text opacity-80">
               {saved.webhook.created
-                ? "O Vocero registrou o webhook no Zernio para as contas conectadas."
+                ? "O CRM registrou o webhook no Zernio para as contas conectadas."
                 : "O webhook do Zernio foi atualizado para as contas conectadas."}
             </p>
           )}

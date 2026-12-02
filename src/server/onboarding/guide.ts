@@ -1,4 +1,5 @@
 import type { SessionContext } from "@/lib/auth/session";
+import { GUIA_DEL_PAR_URL } from "@/lib/guia-del-par";
 import { canConfigure } from "@/lib/auth/roles";
 import {
   onboardingStatus,
@@ -46,8 +47,7 @@ export type Guide = {
 };
 
 /** 036 — A dónde lleva «Conecta tu agente»: la receta del par. */
-export const GUIA_DEL_PAR =
-  "https://github.com/kevinrivm/vocero-crm/blob/main/docs/migrar-a-2.0.md#el-par-crm--nea";
+export const GUIA_DEL_PAR = GUIA_DEL_PAR_URL;
 
 const ready = (s: ReadinessStep | undefined) => s?.status === "ready";
 

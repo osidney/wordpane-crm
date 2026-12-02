@@ -1,6 +1,6 @@
 #!/bin/sh
 # ============================================================
-# Vocero CRM — entrypoint del contenedor
+# WordPane CRM — inicialização do contêiner
 #
 # Adjuntos, logo e icono se guardan en MEDIA_DIR (/data/media en la imagen) y
 # la app corre como `vocero`. Las plataformas montan el volumen de /data con
@@ -38,11 +38,11 @@ warn() {
 fix_owner() {
   [ -e "$1" ] || return 0
   find "$1" ! -user "$APP_USER" -exec chown -h "$APP_USER:$APP_USER" {} + ||
-    warn "no se pudo dar $1 a $APP_USER; revisa los permisos del volumen"
+    warn "Confira as permissões do volume. Falha ao atribuir $1 a $APP_USER"
 }
 
 if [ "$(id -u)" = "0" ]; then
-  mkdir -p "$MEDIA_DIR" || warn "no se pudo crear MEDIA_DIR=$MEDIA_DIR"
+  mkdir -p "$MEDIA_DIR" || warn "Falha ao criar MEDIA_DIR=$MEDIA_DIR"
   fix_owner /data
   case "$MEDIA_DIR" in
     /data | /data/*) ;; # ya cubierto por /data
@@ -52,7 +52,7 @@ if [ "$(id -u)" = "0" ]; then
       # nivel: un MEDIA_DIR mal escrito no puede adueñarse del sistema.
       case "${MEDIA_DIR#/}" in
         */?*) fix_owner "$MEDIA_DIR" ;;
-        *) warn "MEDIA_DIR=$MEDIA_DIR es demasiado general: no se le cambia el dueño; usa /data/media" ;;
+        *) warn "MEDIA_DIR=$MEDIA_DIR precisa apontar para um diretório de mídia específico. Use /data/media" ;;
       esac
       ;;
     # Relativo a /app: p. ej. el ./.dev-media que traía el .env.example viejo
@@ -63,7 +63,7 @@ if [ "$(id -u)" = "0" ]; then
 fi
 
 if ! { mkdir -p "$MEDIA_DIR" 2>/dev/null && [ -w "$MEDIA_DIR" ]; }; then
-  warn "MEDIA_DIR=$MEDIA_DIR no es escribible por el uid $(id -u): adjuntos, logo e icono no se podrán guardar."
-  warn "Monta en /data un volumen que ese uid pueda escribir, o arranca el contenedor sin --user (como root, el default) para que este script le dé el volumen a $APP_USER."
+  warn "MEDIA_DIR=$MEDIA_DIR precisa permitir a escrita pelo uid $(id -u) para salvar anexos e imagens."
+  warn "Monte em /data um volume gravável pelo uid da aplicação ou use o usuário inicial padrão para ajustar as permissões de $APP_USER."
 fi
 exec docker-entrypoint.sh "$@"

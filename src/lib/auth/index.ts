@@ -1,4 +1,5 @@
 import { AsyncLocalStorage } from "node:async_hooks";
+import { PRODUCT_NAME } from "@/lib/brand";
 import { betterAuth } from "better-auth";
 import { APIError, createAuthMiddleware } from "better-auth/api";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
@@ -43,6 +44,7 @@ const RATE_LIMITED_PATHS = new Set(["/sign-in/email", "/sign-up/email"]);
 function createAuth() {
   const env = getEnv();
   return betterAuth({
+    appName: PRODUCT_NAME,
     baseURL: env.APP_BASE_URL,
     secret: env.BETTER_AUTH_SECRET,
     database: drizzleAdapter(getDb(), {

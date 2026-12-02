@@ -171,7 +171,7 @@ export function AparienciaClient({
               </div>
               {propio.ok ? (
                 <p className="text-xs text-text-3">
-                  O Vocero gera os outros tons a partir destas três cores ({propio.modo === "dark" ? "tema escuro" : "tema claro"}).
+                  O CRM gera os outros tons a partir destas três cores ({propio.modo === "dark" ? "tema escuro" : "tema claro"}).
                 </p>
               ) : (
                 <p role="alert" className="text-xs text-destructive">
@@ -233,7 +233,7 @@ export function AparienciaClient({
             ? "Suas preferências são salvas automaticamente neste dispositivo."
             : delNegocio
               ? "A aparência da equipe está em uso. Alterações feitas aqui se aplicam apenas a você."
-              : "A aparência padrão do Vocero está em uso. Alterações feitas aqui se aplicam apenas a você."}
+              : "A aparência padrão do CRM está em uso. Alterações feitas aqui se aplicam apenas a você."}
         </p>
         <div className="flex flex-wrap gap-2">
           {/* Solo dueño y administradores: lo ven todos los que no eligieron la suya. */}

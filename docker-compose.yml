@@ -1,4 +1,4 @@
-# Vocero CRM — edição WordPane. Este Compose inclui app, Nea, PostgreSQL e Caddy.
+# WordPane CRM. Este Compose inclui app, Nea, PostgreSQL e Caddy.
 # Configure o .env e importe a imagem WordPane com docker load ou compile-a com
 # docker compose build app. Em seguida, docker compose up -d inicia a instância.
 # No projeto existente do Dokploy, use as instruções do guia da edição.
@@ -23,9 +23,12 @@
 # ============================================================
 services:
   app:
-    image: wordpane/vocero-crm:${VOCERO_CRM_VERSION:-2.12.1-br.1}
-    pull_policy: never
-    build: .
+    image: ghcr.io/osidney/wordpane-crm:${WORDPANE_CRM_VERSION:-${VOCERO_CRM_VERSION:-2.12.1-br.2}}
+    pull_policy: ${WORDPANE_PULL_POLICY:-missing}
+    build:
+      context: .
+      args:
+        SOURCE_COMMIT: ${SOURCE_COMMIT:-}
     restart: unless-stopped
     environment:
       APP_BASE_URL: ${APP_BASE_URL}

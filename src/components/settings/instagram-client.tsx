@@ -266,7 +266,7 @@ export function InstagramClient() {
         <p className="flex items-start gap-2 text-xs text-text-2">
           <Info className="mt-0.5 h-3.5 w-3.5 shrink-0" />
           <span>
-            O Vocero registra o webhook no Zernio para suas contas conectadas. Se as mensagens pararem de chegar, consulte{" "}
+            O CRM registra o webhook no Zernio para suas contas conectadas. Se as mensagens pararem de chegar, consulte{" "}
             <Link href="/settings/channels" className="font-semibold underline">
               o status dos canais
             </Link>

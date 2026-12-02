@@ -485,6 +485,8 @@ export async function sendText(input: {
   conversationId: string;
   organizationId: string;
   text: string;
+  /** Versão interativa enviada pela Uazapi. O texto completo permanece no histórico e nos demais canais. */
+  uazapiButtons?: Extract<UazInteractive, { type: "buttons" }>;
   aiGenerated?: boolean;
   /** 039: id local del mensaje al que se responde citando. */
   replyToMessageId?: string;
@@ -550,8 +552,17 @@ export async function sendText(input: {
     }
   };
 
+  const enviarPorUazapi = () => {
+    const replyid = rawUazId(cita?.message.waMessageId);
+    if (input.uazapiButtons) {
+      const { path, body } = interactivePayload(target.recipient, input.uazapiButtons);
+      return callUaz(target, path, { ...body, replyid });
+    }
+    return callUaz(target, "/send/text", { text, replyid });
+  };
+
   const waMessageId = target.uazapi
-    ? await callUaz(target,"/send/text",{text,replyid:rawUazId(cita?.message.waMessageId)})
+    ? await enviarPorUazapi()
     : target.instagram
     ? await callInstagramSend(target, text)
     : target.messenger

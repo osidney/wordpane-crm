@@ -50,7 +50,7 @@ export const TEMAS: Record<TemaId, Tema> = {
     tokens: {},
   },
   vocero: {
-    nombre: "Vocero",
+    nombre: "Azul clássico",
     descripcion: "Tema azul-claro da versão 2.x.",
     modo: "light",
     pareja: "vocero-oscuro",
@@ -92,7 +92,7 @@ export const TEMAS: Record<TemaId, Tema> = {
     },
   },
   "vocero-oscuro": {
-    nombre: "Vocero escuro",
+    nombre: "Azul clássico escuro",
     descripcion: "Tema azul-marinho da versão 2.x.",
     modo: "dark",
     pareja: "vocero",

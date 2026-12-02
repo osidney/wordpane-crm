@@ -1,3 +1,4 @@
+import { PRODUCT_NAME } from "./brand";
 import { DEFAULT_CURRENCY, isCurrency, type Currency } from "@/lib/money";
 
 /**
@@ -45,10 +46,8 @@ export type Branding = {
 };
 
 export const DEFAULT_BRANDING: Branding = {
-  name: "Vocero",
-  // El azul eléctrico de vocerocrm.com: la instancia recién instalada se ve
-  // igual que la landing. Una agencia lo cambia en Configuración → Marca.
-  accent: "#0d5bff",
+  name: PRODUCT_NAME,
+  accent: "#00d164",
   currency: DEFAULT_CURRENCY,
   favicon: null,
 };
@@ -59,8 +58,13 @@ export const DEFAULT_BRANDING: Branding = {
  * quien quiera un CRM más discreto.
  */
 export const ACCENT_PRESETS: Record<string, { label: string; set: AccentSet }> = {
+  "#00d164": {
+    label: "Verde WordPane",
+    // Em superfícies claras, o tom mais escuro permite usar o acento em links com contraste AA.
+    set: { accent: "#007d3b", hover: "#006a33", soft: "#c0f4d8", tint: "#e9fbf2", text: "#006a39", fg: "#ffffff" },
+  },
   "#0d5bff": {
-    label: "Azul Vocero",
+    label: "Azul",
     set: { accent: "#0d5bff", hover: "#0a4de6", soft: "#d3e2ff", tint: "#ebf1ff", text: "#0038d8", fg: "#ffffff" },
   },
   "#3f5972": {
@@ -183,7 +187,12 @@ function darkAccentSet(accentHex: string, r: DarkRecipe): AccentSet {
   ) {
     base = mix(base, WHITE, 0.1);
   }
-  const tint = mix(base, r.bg, r.tint);
+  let tint = mix(base, r.bg, r.tint);
+  // O texto auxiliar e os ícones da página também precisam ser legíveis sobre a seleção.
+  if (r === PAGE_DARK) {
+    const mutedIcon = { r: 0x76, g: 0x84, b: 0x7d };
+    while (contrast(mutedIcon, tint) < 3.05) tint = mix(tint, r.bg, 0.1);
+  }
   let text = mix(base, WHITE, r.text);
   while (contrast(text, tint) < 4.5 && luminance(text) < 0.95) {
     text = mix(text, WHITE, 0.1);
@@ -275,9 +284,12 @@ export function accentCssVariables(accentHex: string): string {
 }
 
 export function normalizeBranding(input: Partial<Branding> | null): Branding {
-  const name = input?.name?.trim().slice(0, 30) || DEFAULT_BRANDING.name;
+  const savedName = input?.name?.trim().slice(0, 30);
+  // Instalações antigas podiam guardar o nome e o azul de fábrica ao salvar outro ajuste.
+  const previousDefault = savedName?.toLowerCase() === "vocero";
+  const name = !savedName || previousDefault ? DEFAULT_BRANDING.name : savedName;
   const accent =
-    input?.accent && isValidHex(input.accent)
+    input?.accent && isValidHex(input.accent) && !(previousDefault && input.accent.toLowerCase() === "#0d5bff")
       ? input.accent.toLowerCase()
       : DEFAULT_BRANDING.accent;
   const currency = isCurrency(input?.currency)

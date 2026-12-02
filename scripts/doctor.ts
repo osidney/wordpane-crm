@@ -43,55 +43,55 @@ function section(title: string, results: CheckResult[]): void {
 
 const skip = (label: string, detail: string): CheckResult => ({ status: "skip", label, detail });
 
-console.log("Vocero CRM — doctor");
+console.log("WordPane CRM — diagnóstico");
 
-section("Archivo .env", [
+section("Arquivo .env", [
   hasEnvFile
     ? { status: "ok", label: ".env", detail: envPath }
     : {
         status: "warn",
         label: ".env",
-        detail: `no existe en ${cwd}: se evalúa solo el entorno del proceso`,
-        fix: "pnpm init-env (crea .env con los secretos generados; con tu dominio: pnpm init-env --domain crm.tudominio.com)",
+        detail: `O arquivo .env está ausente em ${cwd}. Verificando as variáveis do processo`,
+        fix: "Gere a configuração com pnpm init-env --domain crm.exemplo.com",
       },
 ]);
 
 const { results, env } = evaluateEnv(process.env);
-section("Variables de entorno (esquema de src/lib/env.ts)", [
+section("Variáveis de ambiente", [
   ...results,
   ...evaluateComposeEnv(process.env),
 ]);
 
 if (!env) {
-  const porque = "el entorno no pasa el esquema: corrige las ✗ de arriba";
-  section("Base de datos", [skip("DATABASE_URL", porque)]);
-  section("Adjuntos", [skip("MEDIA_DIR", porque)]);
-  section("WhatsApp", [skip("WhatsApp", porque)]);
+  const porque = "Corrija as variáveis marcadas com ✗ acima";
+  section("Banco de dados", [skip("DATABASE_URL", porque)]);
+  section("Anexos e mídia", [skip("MEDIA_DIR", porque)]);
+  section("WhatsApp via Meta", [skip("WhatsApp", porque)]);
 } else {
   const db = await checkDatabase(env.DATABASE_URL);
-  section("Base de datos", [db]);
+  section("Banco de dados", [db]);
   // 037 — El bucket solo aparece si MEDIA_STORE=bucket (conector apagado = no existe).
   const bucket = await checkMediaBucket(process.env);
-  section("Adjuntos", [await checkMediaDir(env.MEDIA_DIR), ...(bucket ? [bucket] : [])]);
+  section("Anexos e mídia", [await checkMediaDir(env.MEDIA_DIR), ...(bucket ? [bucket] : [])]);
   if (db.status === "ok") {
-    section("WhatsApp", await checkWhatsApp());
+    section("WhatsApp via Meta", await checkWhatsApp());
     await getSql()
       .end({ timeout: 1 })
       .catch(() => {});
   } else {
-    section("WhatsApp", [
-      skip("WhatsApp", "sin base de datos no se pueden leer las conexiones guardadas"),
+    section("WhatsApp via Meta", [
+      skip("WhatsApp", "A leitura das conexões salvas exige acesso ao banco de dados"),
     ]);
   }
   section("IA (opcional)", [checkAi(env)]);
-  section("Cerebro externo (opcional)", [checkDispatch(process.env)]);
+  section("Agente externo (opcional)", [checkDispatch(process.env)]);
 }
 
 const s = summarize(all);
 console.log(`\nResultado: ${s.ok} ✓ · ${s.fail} ✗ · ${s.warn} avisos`);
 if (s.fail === 0) {
-  console.log("Todo listo. Siguiente paso: docker compose up -d (Ruta B) o pnpm dev (desarrollo).");
+  console.log("Configuração verificada. Consulte o README.md para iniciar o ambiente escolhido.");
 } else {
-  console.log("Corrige las ✗ (cada una dice cómo) y vuelve a correr pnpm doctor.");
+  console.log("Corrija os itens marcados com ✗ e execute pnpm doctor novamente.");
 }
 process.exit(s.exitCode);

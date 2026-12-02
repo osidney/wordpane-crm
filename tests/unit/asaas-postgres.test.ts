@@ -31,6 +31,13 @@ describe.runIf(enabled)("Asaas + PostgreSQL + transporte do WhatsApp", () => {
   const remote = new Map<string, Payment>();
   const payers = new Map<string, { id: string; cpfCnpj: string }>();
   const sent: string[] = [];
+  const menus: {
+    number: string;
+    type: string;
+    text: string;
+    choices: string[];
+  }[] = [];
+  const uazPaths: string[] = [];
   let failAfterPayment = false,
     failAfterSend = false;
   const input: ChargeInput = {
@@ -51,9 +58,21 @@ describe.runIf(enabled)("Asaas + PostgreSQL + transporte do WhatsApp", () => {
       const u = new URL(url),
         path = u.pathname.replace(/^\/v3/, "");
       const body = init.body ? JSON.parse(String(init.body)) : {};
-      if (u.hostname === "qa.uazapi.com" && u.pathname === "/send/text") {
-        expect(body.number).toBe("5551999990001");
+      if (u.hostname === "qa.uazapi.com") {
+        uazPaths.push(u.pathname);
+        expect(u.pathname).toBe("/send/menu");
+        expect(init.method).toBe("POST");
+        expect((init.headers as Record<string, string>).token).toBe(
+          "uaz-fake-token"
+        );
+        menus.push(body);
         sent.push(body.text);
+        if (failAfterSend) {
+          failAfterSend = false;
+          throw new Error(
+            "Simulated timeout after accepting the interactive message"
+          );
+        }
         return Response.json({
           messageid: "qa_uaz_" + sent.length,
           status: "sent",
@@ -316,12 +335,52 @@ describe.runIf(enabled)("Asaas + PostgreSQL + transporte do WhatsApp", () => {
     const result = await createCharge(org, id, data);
     expect(result.charges[0]?.delivery).toBe("sent");
     expect(result.lead.conversationId).toBeTruthy();
-    expect(sent.slice(n)).toEqual([
-      expect.stringContaining(result.charges[0]!.invoiceUrl!),
+    const charge = result.charges[0]!;
+    expect(menus).toEqual([
+      {
+        number: "5551999990001",
+        type: "button",
+        text: "Cobrança: Primeira mensagem\nValor: R$\u00a0123,45\nPagamento: Pix\nVencimento: 30/12/2099",
+        choices: [`Pagar agora|url:${charge.invoiceUrl}`],
+      },
     ]);
+    const [message] = await db
+      .select()
+      .from(schema.message)
+      .where(eq(schema.message.conversationId, result.lead.conversationId!));
+    expect(message?.text).toContain(charge.invoiceUrl);
+    expect(message?.waMessageId).toMatch(/^uaz:/);
+    expect(message?.origin).toBe("operator");
     expect(remote.size).toBe(count + 1);
     await createCharge(org, id, data);
     expect(sent.length).toBe(n + 1);
+
+    // Recupera o vínculo se o processo cair depois de gravar a mensagem no histórico.
+    await db
+      .update(charges)
+      .set({ delivery: "sending", messageId: null })
+      .where(eq(charges.id, charge.id));
+    const recovered = await resumeCharge(org, id, charge.id);
+    expect(recovered.charges[0]!.delivery).toBe("sent");
+    expect(menus).toHaveLength(1);
+
+    failAfterSend = true;
+    const uncertain = {
+      ...data,
+      description: "Entrega do botão sem confirmação",
+    };
+    await expect(createCharge(org, id, uncertain)).rejects.toThrow(
+      /não foi confirmado/
+    );
+    await expect(createCharge(org, id, uncertain)).rejects.toThrow(
+      /anterior ainda não foi confirmado/
+    );
+    expect(uazPaths).toEqual(["/send/menu", "/send/menu"]);
+    expect(remote.size).toBe(count + 2);
+
+    await setup("sandbox");
+    await createCharge(org, id, { ...data, environment: "sandbox" });
+    expect(uazPaths).toHaveLength(2);
     expect(
       (
         await db

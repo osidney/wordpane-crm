@@ -25,7 +25,7 @@ export function BotonActivarAvisos({ className }: { className?: string }) {
           setPermiso(permisoAvisos());
         }
       }}
-      title="Receba notificações do sistema quando uma mensagem chegar enquanto você estiver fora do Vocero"
+      title="Receba notificações do sistema quando uma mensagem chegar enquanto você estiver fora do CRM"
     >
       <BellRing className="h-5 w-5 shrink-0 text-text-3" strokeWidth={1.8} aria-hidden />
       <span className="flex-1">Ativar notificações</span>

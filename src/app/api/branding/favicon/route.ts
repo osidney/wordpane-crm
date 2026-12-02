@@ -1,3 +1,6 @@
+import { readFile } from "node:fs/promises";
+import { join } from "node:path";
+import { BRAND_ASSETS, isWordPaneName } from "@/lib/brand";
 import { readMediaFile } from "@/server/whatsapp/media";
 import { getBrandingContext } from "@/server/branding";
 import { DEFAULT_BRANDING } from "@/lib/branding";
@@ -51,6 +54,10 @@ export async function GET(req: Request) {
     }
   }
 
+  if (isWordPaneName(branding.name)) {
+    const icon = await readFile(join(process.cwd(), "public", BRAND_ASSETS, "favicon.ico"));
+    return new Response(new Uint8Array(icon), { headers: cabeceras("image/x-icon", cacheable) });
+  }
   return new Response(generatedFaviconSvg(branding), {
     headers: cabeceras("image/svg+xml", cacheable),
   });

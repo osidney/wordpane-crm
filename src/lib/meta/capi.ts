@@ -14,7 +14,7 @@ import { graphRequest } from "@/lib/meta/client";
  */
 
 /** Cómo se identifica el software que integró el evento. Constante del proyecto. */
-const PARTNER_AGENT = "vocero-crm";
+const PARTNER_AGENT = "wordpane-crm";
 
 export type BusinessMessagingEvent = {
   eventName: string;

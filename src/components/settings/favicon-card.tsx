@@ -3,6 +3,7 @@
 import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { ImageUp, Trash2 } from "lucide-react";
+import { isWordPaneName } from "@/lib/brand";
 import type { Branding } from "@/lib/branding";
 import {
   faviconHref,
@@ -28,6 +29,7 @@ export function FaviconCard({ branding }: { branding: Branding }) {
   const [rev, setRev] = useState(0);
   const [actual, setActual] = useState(branding.favicon);
 
+  const wordpane = isWordPaneName(branding.name);
   const src = `${faviconHref({ ...branding, favicon: actual })}&r=${rev}`;
 
   async function subir(file: File) {
@@ -97,12 +99,12 @@ export function FaviconCard({ branding }: { branding: Branding }) {
           />
           <div className="min-w-0 flex-1">
             <p className="text-sm">
-              {actual ? "Logo personalizado" : "Gerado com sua marca"}
+              {actual ? "Logo personalizado" : wordpane ? "Logo WordPane" : "Inicial da sua marca"}
             </p>
             <p className="mt-0.5 text-xs text-text-3">
               {actual
-                ? "Seu logo substitui o ícone gerado automaticamente. Você pode removê-lo para restaurar a inicial."
-                : "Usamos a inicial da sua marca sobre a cor de destaque. Envie um logo para substituí-la."}
+                ? "Remova o arquivo para restaurar o ícone padrão da marca."
+                : wordpane ? "Sua empresa pode usar um logo próprio." : "Usamos a inicial da sua marca sobre a cor de destaque. Envie um logo para substituí-la."}
             </p>
           </div>
         </div>

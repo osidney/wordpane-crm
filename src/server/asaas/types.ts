@@ -63,3 +63,27 @@ export function formatBRL(cents: number): string {
     currency: "BRL",
   });
 }
+
+export const paymentButtonLabel = "Pagar agora";
+
+export function paymentSummary(
+  c: Pick<
+    ChargeInput,
+    "description" | "amountCents" | "billingType" | "dueDate"
+  >
+) {
+  return [
+    `Cobrança: ${c.description}`,
+    `Valor: ${formatBRL(c.amountCents)}`,
+    `Pagamento: ${methods[c.billingType]}`,
+    `Vencimento: ${c.dueDate.split("-").reverse().join("/")}`,
+  ].join("\n");
+}
+
+export function invoiceHref(invoice: string | null, localSimulator = false) {
+  if (!invoice || !localSimulator) return invoice;
+  const match = /^https:\/\/simulador\.asaas\.com(\/i\/pay_local_[\w-]+)$/.exec(
+    invoice
+  );
+  return match ? `http://127.0.0.1:3221${match[1]}` : null;
+}

@@ -269,7 +269,7 @@ export async function ensureWebhookForOrg(
   }
 
   const segment = webhookVerifyToken();
-  const name = `vocero-${new URL(env.APP_BASE_URL).host}`;
+  const host = new URL(env.APP_BASE_URL).host;
   const acceptableUrls = ZERNIO_CHANNELS.filter((c) => isChannelEnabled(c)).map((c) =>
     webhookUrl(WEBHOOK_PATH[c])
   );
@@ -300,7 +300,8 @@ export async function ensureWebhookForOrg(
       const r = await ensureZernioWebhook({
         token,
         segment,
-        name,
+        name: `wordpane-${host}`,
+        previousName: `vocero-${host}`,
         url,
         acceptableUrls,
         accountIds,

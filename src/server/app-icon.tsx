@@ -1,12 +1,8 @@
 import { ImageResponse } from "next/og";
 import { DEFAULT_BRANDING, resolveAccentSet, type Branding } from "@/lib/branding";
-import {
-  BRAND_CYAN_ON_TILE,
-  BRAND_MARK_BODY,
-  BRAND_MARK_STROKE,
-  BRAND_MARK_TAIL,
-  isVoceroName,
-} from "@/lib/brand";
+import { readFile } from "node:fs/promises";
+import { join } from "node:path";
+import { BRAND_ASSETS, isWordPaneName } from "@/lib/brand";
 import { FAVICON_ASSET, faviconInitial } from "@/lib/favicon";
 import type { AppIconPurpose, AppIconSize } from "@/lib/pwa";
 import { getBrandingContext } from "@/server/branding";
@@ -22,7 +18,7 @@ import { readMediaFile } from "@/server/whatsapp/media";
  *
  * Con logo subido (PNG, JPEG o SVG) va el logo sobre el color de marca. Un ICO
  * o un WEBP no los sabe dibujar `ImageResponse`: con esos, como sin logo, va
- * lo mismo que la pestaña (la V de Vocero o la inicial sobre el acento).
+ * el icono del producto o la inicial sobre el acento.
  */
 
 /** Los formatos que `ImageResponse` dibuja dentro de un `<img>`. */
@@ -31,10 +27,14 @@ const DIBUJABLES = new Set(["image/png", "image/jpeg", "image/svg+xml"]);
 export async function appIconResponse(
   size: AppIconSize,
   purpose: AppIconPurpose
-): Promise<ImageResponse> {
+): Promise<Response> {
   const ctx = await getBrandingContext().catch(() => null);
   const branding = ctx?.branding ?? DEFAULT_BRANDING;
   const logo = await logoSubido(ctx?.organizationId ?? null, branding);
+  if (!logo && isWordPaneName(branding.name)) {
+    const icon = await readFile(join(process.cwd(), "public", BRAND_ASSETS, `icon-${size}.png`));
+    return new Response(new Uint8Array(icon), { headers: { "content-type": "image/png" } });
+  }
   return new ImageResponse(dibujo(branding, logo, size, purpose), {
     width: size,
     height: size,
@@ -62,19 +62,14 @@ function dibujo(
   size: AppIconSize,
   purpose: AppIconPurpose
 ) {
-  const { accent, hover, fg } = resolveAccentSet(branding.accent);
+  const { accent, fg } = resolveAccentSet(branding.accent);
   // El iPhone recorta él mismo las esquinas y Android recorta el maskable con
   // su forma: los dos van a sangre. El `any` de 192/512 lleva su mosaico
   // redondeado, como el favicon.
   const aSangre = purpose === "maskable" || size === 180;
   // Zona segura del maskable: lo importante dentro del 60 % central.
   const contenido = Math.round(size * (purpose === "maskable" ? 0.6 : 0.72));
-  const vocero = !logo && isVoceroName(branding.name);
-  const fondo = vocero
-    ? `linear-gradient(135deg, ${accent}, ${hover})`
-    : logo
-      ? "#ffffff"
-      : accent;
+  const fondo = logo ? "#ffffff" : accent;
 
   return (
     <div
@@ -92,9 +87,6 @@ function dibujo(
       {logo ? (
         // eslint-disable-next-line @next/next/no-img-element -- ImageResponse dibuja <img>, no next/image
         <img src={logo} width={contenido} height={contenido} style={{ objectFit: "contain" }} alt="" />
-      ) : vocero ? (
-        // eslint-disable-next-line @next/next/no-img-element -- ImageResponse dibuja <img>, no next/image
-        <img src={marcaVocero()} width={contenido} height={contenido} alt="" />
       ) : (
         <span
           style={{
@@ -120,16 +112,4 @@ function grosor(color: string, size: number): string {
     [t, 0], [-t, 0], [0, t], [0, -t], [t, t], [-t, -t], [t, -t], [-t, t],
   ];
   return pasos.map(([x, y]) => `${x}px ${y}px 0 ${color}`).join(", ");
-}
-
-/** La V de Vocero sola, sin mosaico: el mosaico lo pone el contenedor. */
-function marcaVocero(): string {
-  const svg = [
-    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="240" height="240">`,
-    `<g fill="none" stroke-linecap="round">`,
-    `<path d="${BRAND_MARK_BODY}" stroke="#ffffff" stroke-width="${BRAND_MARK_STROKE}"/>`,
-    `<path d="${BRAND_MARK_TAIL}" stroke="${BRAND_CYAN_ON_TILE}" stroke-width="${BRAND_MARK_STROKE}"/>`,
-    `</g></svg>`,
-  ].join("");
-  return `data:image/svg+xml;base64,${Buffer.from(svg).toString("base64")}`;
 }

@@ -42,7 +42,7 @@ export async function requestAsaas<T>(
       cache: "no-store",
       redirect: "error",
       headers: {
-        "User-Agent": "Vocero-CRM/Asaas",
+        "User-Agent": "WordPane-CRM/Asaas",
         access_token: access.key,
         "content-type": "application/json",
       },
@@ -74,7 +74,7 @@ export const paymentSchema = z.object({
 });
 export type Payment = z.infer<typeof paymentSchema>;
 export function invoiceUrl(value: string | null | undefined): string | null {
-  if (!value) return null;
+  if (!value || value.length > 2048 || /[|\r\n]/.test(value)) return null;
   try {
     const url = new URL(value);
     return url.protocol === "https:" &&

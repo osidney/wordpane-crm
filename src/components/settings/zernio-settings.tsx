@@ -55,7 +55,7 @@ export function ZernioSettings({
         setNotice(
           action === "connect"
             ? "Conta conectada."
-            : "Conta desconectada do Vocero.",
+            : "Conta desconectada do CRM.",
         );
         setAvailable([]);
         setToken("");
@@ -76,7 +76,7 @@ export function ZernioSettings({
             <CardTitle>Zernio</CardTitle>
             <CardDescription>
               Conecte uma conta para receber e responder mensagens na caixa de
-              entrada do Vocero.
+              entrada do CRM.
             </CardDescription>
           </CardHeader>
           <CardContent className="flex flex-wrap gap-2">

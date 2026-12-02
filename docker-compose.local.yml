@@ -1,0 +1,80 @@
+name: wordpane-crm-local
+services:
+  app:
+    image: wordpane-crm:local
+    build:
+      context: .
+      args:
+        SOURCE_COMMIT: ${SOURCE_COMMIT:-}
+    pull_policy: never
+    restart: unless-stopped
+    environment:
+      APP_BASE_URL: http://127.0.0.1:3220
+      DATABASE_URL: postgresql://postgres:${POSTGRES_PASSWORD:?}@postgres:5432/wordpane
+      BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:?}
+      ENCRYPTION_KEY: ${ENCRYPTION_KEY:?}
+      META_WEBHOOK_VERIFY_TOKEN: ${META_WEBHOOK_VERIFY_TOKEN:?}
+      CHANNELS: whatsapp,instagram,messenger,tiktok
+      ASAAS: "on"
+      UAZAPI_ENABLED: "true"
+      ZERNIO_INBOX: "on"
+      WORDPANE_LOCAL_SIMULATOR: "1"
+      NODE_EXTRA_CA_CERTS: /demo/ca.pem
+    volumes:
+      - midia:/data
+      - ./.local-test/cert.pem:/demo/ca.pem:ro
+    depends_on:
+      postgres:
+        condition: service_healthy
+      simulador:
+        condition: service_started
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: wordpane
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?}
+    volumes:
+      - banco:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d wordpane"]
+      interval: 3s
+      timeout: 5s
+      retries: 20
+    restart: unless-stopped
+  simulador:
+    image: node:22.23.4-alpine
+    command: ["node", "/demo/servidor.mjs"]
+    environment:
+      UAZ_SIM_TOKEN: ${UAZ_SIM_TOKEN:?}
+      ASAAS_SIM_TOKEN: ${ASAAS_SIM_TOKEN:?}
+      ASAAS_HOOK_TOKEN: ${ASAAS_HOOK_TOKEN:?}
+    volumes:
+      - ./scripts/local/servidor.mjs:/demo/servidor.mjs:ro
+      - ./.local-test/cert.pem:/demo/cert.pem:ro
+      - ./.local-test/key.pem:/demo/key.pem:ro
+      - simulacao:/data
+    networks:
+      default:
+        aliases:
+          - api.asaas.com
+          - api-sandbox.asaas.com
+          - wordpane-demo.uazapi.com
+    restart: unless-stopped
+  acesso:
+    image: node:22.23.4-alpine
+    command: ["node", "/demo/acesso.mjs"]
+    volumes:
+      - ./scripts/local/acesso.mjs:/demo/acesso.mjs:ro
+    ports:
+      - "127.0.0.1:3220:3220"
+      - "127.0.0.1:3221:3221"
+    networks: [entrada, default]
+    restart: unless-stopped
+networks:
+  entrada: {}
+  default:
+    internal: true
+volumes:
+  banco:
+  midia:
+  simulacao:

@@ -1,10 +1,14 @@
 "use client";
 import Link from "next/link";
+import { ExternalLink } from "lucide-react";
 import { useState } from "react";
 import type { BillingView } from "@/server/asaas/charges";
 import {
   formatBRL,
+  invoiceHref,
   methods,
+  paymentButtonLabel,
+  paymentSummary,
   todayInBrazil,
   type BillingMethod,
   type ChargeInput,
@@ -79,7 +83,11 @@ export function BillingPanel({
       setData(result);
       setReview(null);
       setDocument("");
-      setNotice("Histórico atualizado.");
+      setNotice(
+        result.localSimulator
+          ? "Histórico da simulação atualizado."
+          : "Histórico atualizado."
+      );
     } catch (err) {
       setNotice(
         err instanceof Error
@@ -107,6 +115,11 @@ export function BillingPanel({
             Voltar ao pipeline
           </Link>
           <h1 className="mt-3 text-xl font-bold">Cobranças da oferta</h1>
+          {data.localSimulator && (
+            <p className="text-sm font-medium text-brand-text">
+              Simulador local · faturas e mensagens de WhatsApp fictícias
+            </p>
+          )}
           <p className="text-sm text-text-2">
             {data.lead.name} {data.lead.phone && "· " + data.lead.phone}
           </p>
@@ -164,9 +177,11 @@ export function BillingPanel({
           <section className="space-y-3 rounded-lg border p-4">
             <h2 className="font-semibold">
               Confirmar{" "}
-              {review.environment === "sandbox"
-                ? "cobrança de teste"
-                : "emissão e envio"}
+              {data.localSimulator
+                ? "simulação"
+                : review.environment === "sandbox"
+                  ? "cobrança de teste"
+                  : "emissão e envio"}
             </h2>
             <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-sm">
               <dt>Pagador</dt>
@@ -187,10 +202,28 @@ export function BillingPanel({
               <dt>Vencimento</dt>
               <dd>{review.dueDate.split("-").reverse().join("/")}</dd>
             </dl>
+            {data.lead.channelState === "uazapi" && (
+              <figure className="space-y-2">
+                <figcaption className="text-sm font-medium">
+                  Prévia no WhatsApp
+                </figcaption>
+                <div className="max-w-sm overflow-hidden rounded-lg border bg-secondary">
+                  <p className="whitespace-pre-wrap break-words p-3 text-sm">
+                    {paymentSummary(review)}
+                  </p>
+                  <div className="flex items-center justify-center gap-2 border-t py-2 text-sm font-semibold text-brand-text">
+                    <ExternalLink className="size-4" aria-hidden="true" />
+                    {paymentButtonLabel}
+                  </div>
+                </div>
+              </figure>
+            )}
             <p className="text-sm text-text-2">
-              {review.environment === "sandbox"
-                ? "O Asaas emitirá uma fatura de teste. O envio pelo WhatsApp fica desativado no sandbox."
-                : "O valor será salvo na oferta. O Asaas emitirá uma fatura real e o CRM enviará o link nesta conversa."}
+              {data.localSimulator && review.environment === "production"
+                ? "A fatura e a entrega pelo WhatsApp serão simuladas neste computador."
+                : review.environment === "sandbox"
+                  ? "O Asaas emitirá uma fatura de teste. O envio pelo WhatsApp fica desativado no sandbox."
+                  : "O valor será salvo na oferta. O Asaas emitirá uma fatura real e o CRM enviará o link nesta conversa."}
             </p>
             <div className="flex gap-2">
               <Button disabled={busy} onClick={() => void perform(review)}>
@@ -198,7 +231,9 @@ export function BillingPanel({
                   ? "Processando…"
                   : review.environment === "sandbox"
                     ? "Emitir no sandbox"
-                    : "Emitir e enviar pelo WhatsApp"}
+                    : data.localSimulator
+                      ? "Simular emissão e envio"
+                      : "Emitir e enviar pelo WhatsApp"}
               </Button>
               <Button
                 disabled={busy}
@@ -240,9 +275,11 @@ export function BillingPanel({
             }}
           >
             <h2 className="font-semibold">
-              {data.environment === "sandbox"
-                ? "Nova cobrança de teste"
-                : "Nova cobrança"}
+              {data.localSimulator
+                ? "Simular cobrança"
+                : data.environment === "sandbox"
+                  ? "Nova cobrança de teste"
+                  : "Nova cobrança"}
             </h2>
             <label className="block text-sm">
               Nome do pagador
@@ -322,65 +359,73 @@ export function BillingPanel({
           {!data.charges.length && (
             <p className="text-sm text-text-2">Nenhuma cobrança emitida.</p>
           )}
-          {data.charges.map((c) => (
-            <article
-              key={c.id}
-              className="space-y-2 rounded-md border p-3 text-sm"
-            >
-              <div className="flex flex-wrap justify-between gap-2">
-                <strong>{c.description}</strong>
-                <span>{formatBRL(c.amountCents)}</span>
-              </div>
-              <p className="text-text-2">
-                {methods[c.billingType]} ·{" "}
-                {c.dueDate.split("-").reverse().join("/")} ·{" "}
-                {c.paymentStatus
-                  ? (statuses[c.paymentStatus] ?? c.paymentStatus)
-                  : c.createState === "rejected"
-                    ? "Recusada — revise os dados"
-                    : c.createState === "requested"
-                      ? "Aguardando o Asaas"
-                      : "Em preparação"}
-              </p>
-              <p>
-                {c.environment === "sandbox"
-                  ? "Sandbox · sem envio ao cliente"
-                  : deliveryLabels[c.delivery]}
-              </p>
-              <div className="flex flex-wrap items-center gap-3">
-                {c.invoiceUrl && (
-                  <a
-                    className="text-brand-text underline"
-                    href={c.invoiceUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                  >
-                    Abrir fatura
-                  </a>
-                )}
-                {c.environment === data.environment &&
-                  c.createState !== "rejected" &&
-                  (c.createState !== "ready" ||
-                    (c.environment === "production" &&
-                      c.delivery !== "sent")) && (
-                    <Button
-                      variant="secondary"
-                      size="sm"
-                      disabled={busy}
-                      onClick={() =>
-                        void perform({ action: "resume", chargeId: c.id })
-                      }
+          {data.charges.map((c) => {
+            const href = invoiceHref(c.invoiceUrl, data.localSimulator);
+            return (
+              <article
+                key={c.id}
+                className="space-y-2 rounded-md border p-3 text-sm"
+              >
+                <div className="flex flex-wrap justify-between gap-2">
+                  <strong>{c.description}</strong>
+                  <span>{formatBRL(c.amountCents)}</span>
+                </div>
+                <p className="text-text-2">
+                  {methods[c.billingType]} ·{" "}
+                  {c.dueDate.split("-").reverse().join("/")} ·{" "}
+                  {c.paymentStatus
+                    ? (statuses[c.paymentStatus] ?? c.paymentStatus)
+                    : c.createState === "rejected"
+                      ? "Recusada — revise os dados"
+                      : c.createState === "requested"
+                        ? "Aguardando o Asaas"
+                        : "Em preparação"}
+                </p>
+                <p>
+                  {c.environment === "sandbox"
+                    ? "Sandbox · sem envio ao cliente"
+                    : data.localSimulator
+                      ? `Simulação · ${deliveryLabels[c.delivery]}`
+                      : deliveryLabels[c.delivery]}
+                </p>
+                <div className="flex flex-wrap items-center gap-3">
+                  {href && (
+                    <a
+                      className="text-brand-text underline"
+                      href={href}
+                      target="_blank"
+                      rel="noopener noreferrer"
                     >
-                      {c.environment === "sandbox"
-                        ? "Consultar emissão"
-                        : c.delivery === "uncertain" || c.delivery === "sending"
-                          ? "Verificar envio"
-                          : "Consultar e concluir envio"}
-                    </Button>
+                      {data.localSimulator
+                        ? "Abrir fatura simulada"
+                        : "Abrir fatura"}
+                    </a>
                   )}
-              </div>
-            </article>
-          ))}
+                  {c.environment === data.environment &&
+                    c.createState !== "rejected" &&
+                    (c.createState !== "ready" ||
+                      (c.environment === "production" &&
+                        c.delivery !== "sent")) && (
+                      <Button
+                        variant="secondary"
+                        size="sm"
+                        disabled={busy}
+                        onClick={() =>
+                          void perform({ action: "resume", chargeId: c.id })
+                        }
+                      >
+                        {c.environment === "sandbox"
+                          ? "Consultar emissão"
+                          : c.delivery === "uncertain" ||
+                              c.delivery === "sending"
+                            ? "Verificar envio"
+                            : "Consultar e concluir envio"}
+                      </Button>
+                    )}
+                </div>
+              </article>
+            );
+          })}
         </section>
       </main>
     </div>

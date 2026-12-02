@@ -247,7 +247,7 @@ export function ChannelsClient() {
           <CardHeader>
             <CardTitle>Webhook do Zernio</CardTitle>
             <CardDescription>
-              O Vocero registra o webhook no Zernio ao conectar o canal. Ele recebe o evento{" "}
+              O CRM registra o webhook no Zernio ao conectar o canal. Ele recebe o evento{" "}
               <code>message.received</code> somente das contas conectadas. Se a entrega parar, você pode reparar a configuração aqui.
             </CardDescription>
           </CardHeader>
@@ -285,7 +285,7 @@ export function ChannelsClient() {
                 <div className="mt-3 space-y-2">
                   <p className="text-xs text-text-2">
                     Em Zernio → Webhooks, cadastre esta URL para o evento{" "}
-                    <code>message.received</code> e selecione suas contas. O Vocero lê o segredo de assinatura diretamente no Zernio.
+                    <code>message.received</code> e selecione suas contas. O CRM lê o segredo de assinatura diretamente no Zernio.
                   </p>
                   <div className="flex gap-2">
                     <Input readOnly value={webhookUrl} className="font-mono text-xs" />

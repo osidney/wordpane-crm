@@ -1,0 +1,128 @@
+import http from "node:http";
+import https from "node:https";
+import { randomUUID } from "node:crypto";
+import { readFileSync, writeFileSync, renameSync, existsSync } from "node:fs";
+
+const file = "/data/simulacao.json";
+const state = existsSync(file) ? JSON.parse(readFileSync(file, "utf8")) :
+  { customers: [], payments: [], messages: [], hooks: [] };
+function save() {
+  writeFileSync(file + ".tmp", JSON.stringify(state), { mode: 0o600 });
+  renameSync(file + ".tmp", file);
+}
+function json(res, code, value) {
+  res.writeHead(code, { "content-type": "application/json", "cache-control": "no-store" });
+  res.end(JSON.stringify(value));
+}
+async function body(req) {
+  let size = 0; const chunks = [];
+  for await (const chunk of req) {
+    size += chunk.length;
+    if (size > 1048576) throw Error("Tamanho excedido");
+    chunks.push(chunk);
+  }
+  return JSON.parse(Buffer.concat(chunks).toString("utf8") || "{}");
+}
+// Este processo só existe no Compose local. Os nomes DNS dos provedores apontam
+// para o contêiner nesta rede e o certificado é gerado para cada instalação.
+async function provider(req, res) {
+  const url = new URL(req.url, "https://simulador");
+  const path = url.pathname;
+  if (req.headers.host === "wordpane-demo.uazapi.com") {
+    if (req.headers.token !== process.env.UAZ_SIM_TOKEN) return json(res, 401, {});
+    if (path === "/instance/status" || path === "/instance/connect") {
+      return json(res, 200, {instance:{id:"wordpane-local",name:"WhatsApp de demonstração",status:"connected"}});
+    }
+    if (path === "/webhook" && req.method === "GET") return json(res, 200, state.hooks);
+    if (path === "/webhook" && req.method === "POST") {
+      const update = await body(req);
+      state.hooks = state.hooks.filter(h => h.id !== update.id);
+      if (update.action !== "delete") state.hooks.push({ id: update.id || randomUUID(), url:update.url });
+      save();
+      return json(res, 200, {});
+    }
+    if (req.method === "POST" && ["/send/menu", "/send/text", "/send/carousel", "/send/media"].includes(path)) {
+      const message = await body(req);
+      const id = randomUUID();
+      state.messages.unshift({id, text:message.text || "", choices:message.choices || [], time:new Date().toISOString()});
+      save();
+      return json(res, 200, {messageid:id,status:"sent"});
+    }
+    return json(res, 404, {});
+  }
+  if (!["api.asaas.com","api-sandbox.asaas.com"].includes(req.headers.host) ||
+      req.headers.access_token !== process.env.ASAAS_SIM_TOKEN) return json(res, 401, {});
+  if (path === "/v3/customers" && req.method === "GET")
+    return json(res, 200, {data:state.customers.filter(c => c.cpfCnpj === url.searchParams.get("cpfCnpj"))});
+  if (path === "/v3/customers" && req.method === "POST") {
+    const data = await body(req);
+    const customer = {id:"cus_local_"+randomUUID(),cpfCnpj:data.cpfCnpj};
+    state.customers.push(customer); save();
+    return json(res, 200, customer);
+  }
+  if (path === "/v3/payments" && req.method === "GET") {
+    const ref = url.searchParams.get("externalReference");
+    return json(res, 200, {data:state.payments.filter(p => !ref || p.externalReference === ref)});
+  }
+  if (path === "/v3/payments" && req.method === "POST") {
+    const data = await body(req);
+    const id = "pay_local_"+randomUUID();
+    const payment = { id, customer:data.customer, billingType:data.billingType, externalReference:data.externalReference,
+      description:data.description, dueDate:data.dueDate, value:data.value, status:"PENDING",
+      invoiceUrl:"https://simulador.asaas.com/i/"+id };
+    state.payments.push(payment); save();
+    return json(res, 200, payment);
+  }
+  const payment = state.payments.find(p => path === "/v3/payments/"+p.id);
+  if (payment && req.method === "GET") return json(res, 200, payment);
+  return json(res, 404, {});
+}
+const escape = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+function page(res, title, html) {
+  res.writeHead(200, {"content-type":"text/html; charset=utf-8","cache-control":"no-store","x-content-type-options":"nosniff",
+    "content-security-policy":"default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'"});
+  res.end('<!doctype html><html lang="pt-BR"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>'+
+    title+' · WordPane CRM</title><style>body{margin:0;background:#f4f7f6;color:#152d25;font:16px/1.5 system-ui}main{max-width:40rem;margin:3rem auto;padding:0 1rem}h1{font-size:1.7rem}article{background:white;border:1px solid #dde4e0;border-radius:12px;margin:1rem 0;padding:1.25rem}p{white-space:pre-wrap}a{color:#175c45}.button,button{display:inline-block;background:#146146;color:white;padding:.6rem 1rem;border:0;border-radius:6px;text-decoration:none;font:inherit;cursor:pointer}</style><main><a href="/">WordPane CRM · Simulador local</a><h1>'+title+'</h1>'+html+'</main></html>');
+}
+async function viewer(req,res) {
+  if (req.headers.host !== "127.0.0.1:3221" && req.headers.host !== "localhost:3221") return json(res,403,{});
+  const path = new URL(req.url,"http://localhost").pathname;
+  if (path === "/" && req.method === "GET") {
+    const messages=state.messages.map(m => {
+      const buttons=m.choices.map(c=>{
+        if (typeof c !== "string") return "";
+        const [label,target] = c.split("|url:");
+        const payment=state.payments.find(p => p.invoiceUrl === target);
+        return payment ? '<a class="button" href="/i/'+payment.id+'">'+escape(label)+'</a>' : "";
+      }).join(" ");
+      return "<article><p>"+escape(m.text)+"</p>"+buttons+"</article>";
+    }).join("");
+    return page(res,"WhatsApp do cliente",'<p>Mensagens capturadas neste computador. Atualize a página depois de enviar uma cobrança no CRM.</p>'+
+      (messages || "<article>Nenhuma mensagem recebida.</article>"));
+  }
+  const payment = state.payments.find(p => path === "/i/"+p.id || path === "/i/"+p.id+"/receber");
+  if (!payment) return json(res,404,{});
+  if (req.method === "POST" && path.endsWith("/receber")) {
+    if (req.headers.origin !== "http://"+req.headers.host) return json(res,403,{});
+    const hook=state.hooks.find(h=>new URL(h.url).pathname.startsWith("/api/webhooks/uazapi/"));
+    if (!hook) return json(res,409,{error:"Configure o número de demonstração."});
+    const org = new URL(hook.url).pathname.split("/").pop();
+    payment.status="RECEIVED"; save();
+    const result=await fetch("http://app:3000/api/webhooks/asaas/"+encodeURIComponent(org)+"/production",{
+      method:"POST",headers:{"content-type":"application/json","asaas-access-token":process.env.ASAAS_HOOK_TOKEN},
+      body:JSON.stringify({id:"evt_"+payment.id,event:"PAYMENT_RECEIVED",payment:{id:payment.id,externalReference:payment.externalReference}}),
+      signal:AbortSignal.timeout(12000)
+    });
+    if (!result.ok) return json(res,503,{error:"O CRM ainda não confirmou. Reabra a fatura para tentar novamente."});
+    payment.notified=true; save(); res.writeHead(303,{location:"/i/"+payment.id}); return res.end();
+  }
+  if (req.method!=="GET" || path.endsWith("/receber")) return json(res,405,{});
+  const value=Number(payment.value).toLocaleString("pt-BR",{style:"currency",currency:"BRL"});
+  return page(res,"Fatura de demonstração","<article><h2>"+escape(value)+"</h2><p>"+escape(payment.description)+"</p><p>Vencimento "+escape(payment.dueDate.split("-").reverse().join("/"))+"</p>"+
+    (payment.notified?"<p>Pagamento simulado e comunicado ao CRM.</p>":'<form method="post" action="/i/'+payment.id+'/receber"><button>Simular pagamento</button></form>')+"</article>");
+}
+function serve(handler) {
+  return (req,res) => handler(req,res).catch(() => json(res,500,{error:"Falha no simulador local."}));
+}
+https.createServer({key:readFileSync("/demo/key.pem"),cert:readFileSync("/demo/cert.pem")},serve(provider)).listen(443);
+http.createServer(serve(viewer)).listen(8080);

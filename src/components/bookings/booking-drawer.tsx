@@ -190,7 +190,7 @@ export function BookingDrawer({
               )}
               {b.connector === "google" && (
                 <p className="text-xs text-text-3">
-                  Reagende ou cancele pelo Vocero. Alterações feitas no Google Agenda não são importadas.
+                  Reagende ou cancele pelo CRM. Alterações feitas no Google Agenda não são importadas.
                 </p>
               )}
               {b.notes && isSession && (

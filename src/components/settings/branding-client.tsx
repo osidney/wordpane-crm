@@ -126,7 +126,7 @@ export function BrandingClient({
               maxLength={30}
               value={name}
               onChange={(e) => setName(e.target.value)}
-              placeholder="Vocero"
+              placeholder="WordPane CRM"
               className="max-w-xs"
             />
           </div>

@@ -21,3 +21,9 @@ INSTALL-IA.md
 # los *_snapshot.json de meta/ son de `drizzle-kit generate` y pesan ~1.2 MB.
 drizzle/meta/*
 !drizzle/meta/_journal.json
+
+.local-test
+.dev-media
+*.tsbuildinfo
+scratch
+scripts/local

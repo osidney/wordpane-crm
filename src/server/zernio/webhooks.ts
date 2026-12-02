@@ -197,6 +197,7 @@ export async function ensureZernioWebhook(input: {
   token: string;
   segment: string;
   name: string;
+  previousName?: string;
   url: string;
   /** Mantiene la URL del webhook existente si es una de estas. */
   acceptableUrls: readonly string[];
@@ -207,12 +208,13 @@ export async function ensureZernioWebhook(input: {
   const previo =
     existentes.find((w) => pointsHere(w, input.segment) && w.isActive !== false) ??
     existentes.find((w) => pointsHere(w, input.segment)) ??
-    existentes.find((w) => w.name === input.name);
+    existentes.find((w) => w.name === input.name) ??
+    existentes.find((w) => input.previousName && w.name === input.previousName);
 
   const url =
     previo?.url && input.acceptableUrls.includes(previo.url) ? previo.url : input.url;
   const body = {
-    name: previo?.name || input.name,
+    name: previo?.name && previo.name !== input.previousName ? previo.name : input.name,
     url,
     // 072: también las reacciones del cliente (D9).
     events: [ZERNIO_MESSAGE_EVENT, ZERNIO_REACTION_EVENT],

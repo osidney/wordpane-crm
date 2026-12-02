@@ -15,7 +15,7 @@ const pkg = JSON.parse(
 
 describe("versión de la app", () => {
   it("package.json lleva un SemVer válido", () => {
-    expect(pkg.version).toMatch(/^\d+\.\d+\.\d+$/);
+    expect(pkg.version).toMatch(/^\d+\.\d+\.\d+(?:-br\.\d+)?$/);
   });
 
   it("no la duplica nadie: sale de package.json vía next.config", () => {
@@ -51,9 +51,9 @@ describe("versión de la app", () => {
     // corre la versión anterior mientras el código y el CHANGELOG hablan de
     // la nueva.
     const compose = readFileSync(path.join(RAIZ, "docker-compose.yml"), "utf8");
-    const imagen = compose.match(/image:\s*\S+:\$\{VOCERO_CRM_VERSION:-([^}\s]+)\}/);
-    expect(imagen?.[1]).toMatch(new RegExp(`^${pkg.version.replaceAll(".", "\\.")}-br\\.\\d+$`));
-    expect(compose).toContain("image: wordpane/vocero-crm:");
+    expect(compose).toContain(
+      "image: ghcr.io/osidney/wordpane-crm:${WORDPANE_CRM_VERSION:-${VOCERO_CRM_VERSION:-" + pkg.version + "}}"
+    );
   });
 
   it("el Dockerfile acepta el commit sin exigirlo", () => {

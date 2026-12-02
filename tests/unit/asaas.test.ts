@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { invoiceUrl } from "@/server/asaas/client";
-import { chargeInput, formatBRL } from "@/server/asaas/types";
+import { chargeInput, formatBRL, invoiceHref } from "@/server/asaas/types";
 import { matchesOffer, paymentText } from "@/server/asaas/charges";
 import { sameToken } from "@/server/asaas/webhook";
 
@@ -35,8 +35,17 @@ describe("Cobranças da oferta", () => {
       "https://asaas.com.outro.com/i",
       "https://evil.com@asaas.com/i",
       "javascript:alert(1)",
+      "https://asaas.com/i/123|copy:outro",
     ])
       expect(invoiceUrl(value)).toBe(null);
+  });
+  it("abre a fatura fictícia apenas no visualizador local da demonstração", () => {
+    const fake = "https://simulador.asaas.com/i/pay_local_abcd-123";
+    expect(invoiceHref(fake, true)).toBe(
+      "http://127.0.0.1:3221/i/pay_local_abcd-123"
+    );
+    expect(invoiceHref("https://www.asaas.com/i/123", true)).toBeNull();
+    expect(invoiceHref(fake)).toBe(fake);
   });
   it("confere destinatário e montante da fatura reconciliada", () => {
     const c = { ...form, id: "internal", customerId: "cus_1" };

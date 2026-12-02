@@ -3,7 +3,7 @@
 @tailwind utilities;
 
 /*
-  Sistema de diseño de Vocero: la misma marca que vocerocrm.com dentro del CRM.
+  Sistema visual do CRM com marca configurável por organização.
   Papel frío (#f6f8fc), tinta azul marino, acento azul eléctrico con remate
   cian, tipografía Archivo para la interfaz, Instrument Serif itálica para los
   acentos editoriales e IBM Plex Mono para etiquetas y horas.
@@ -61,12 +61,12 @@
     --bubble-out-border: #d8e2dc;
     --bubble-out-text: var(--text);
 
-    /* Acento (default: azul Vocero; el white-label lo sobreescribe) */
-    --accent: #0d5bff;
-    --accent-hover: #0a4de6;
-    --accent-soft: #d3e2ff;
-    --accent-tint: #ebf1ff;
-    --accent-text: #0038d8;
+    /* Verde da edição WordPane, com contraste para superfícies claras */
+    --accent: #007d3b;
+    --accent-hover: #006a33;
+    --accent-soft: #c0f4d8;
+    --accent-tint: #e9fbf2;
+    --accent-text: #006a39;
     --accent-fg: #ffffff;
     /* El acento como TINTA (una hora, un enlace) y como anillo de foco. En
        claro son el acento mismo; en oscuro, sus variantes aclaradas: el
@@ -184,14 +184,14 @@
     --bubble-in: #e6eee9;
     --bubble-in-border: #e6eee9;
 
-    /* Acento: respaldo con el azul Vocero calculado para este fondo; el
+    /* Acento: respaldo con el verde WordPane calculado para este fondo; el
        white-label lo recalcula (ver resolveAccentSet en lib/branding). */
-    --accent: #0d5bff;
-    --accent-hover: #3475ff;
-    --accent-soft: #143c82;
-    --accent-tint: #16335e;
-    --accent-text: #6f9eff;
-    --accent-fg: #ffffff;
+    --accent: #00d164;
+    --accent-hover: #29d87d;
+    --accent-soft: #0f703e;
+    --accent-tint: #163d2a;
+    --accent-text: #57e199;
+    --accent-fg: #0f1419;
     --accent-ink: var(--accent-text);
     --ring: var(--accent-text);
     --accent-veil: rgba(0, 0, 0, 0.22);
@@ -313,6 +313,12 @@
 }
 
 @layer components {
+  .wordpane-logo-dark,
+  :root[data-theme="dark"] .wordpane-logo-light,
+  .nav-dark .wordpane-logo-light { display: none; }
+  :root[data-theme="dark"] .wordpane-logo-dark,
+  .nav-dark .wordpane-logo-dark { display: block; }
+
   /* Mosaico de marca: degradado del acento, como el favicon */
   .brand-tile {
     background: linear-gradient(135deg, var(--accent), var(--accent-hover));
@@ -357,7 +363,7 @@
     height: 460px;
     left: -140px;
     bottom: -180px;
-    background: radial-gradient(circle, rgba(0, 198, 245, 0.14), transparent 65%);
+    background: radial-gradient(circle, color-mix(in srgb, var(--accent) 14%, transparent), transparent 65%);
     animation: brand-drift 18s ease-in-out infinite alternate-reverse;
   }
   @keyframes brand-drift {
