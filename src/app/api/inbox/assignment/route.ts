@@ -1,4 +1,5 @@
-import { eq, isNull } from "drizzle-orm";
+import {randomUUID} from "node:crypto";
+import { eq, isNull, sql } from "drizzle-orm";
 import { z } from "zod";
 import { apiError, parseBody, withAuth } from "@/lib/api";
 import { getDb, schema } from "@/lib/db";
@@ -9,6 +10,7 @@ import { isEmailPlatform } from "@/lib/zernio-inbox";
 
 const ref = z.string().min(1).max(2048);
 const input = z.object({
+  summary:z.string().trim().max(2500).optional(),
   id: ref, previous: ref.nullable(), assignee: ref.nullable(),
   email: z.object({ accountId: ref, proof: z.string().length(64) }).optional(),
 });
@@ -48,6 +50,10 @@ export const PUT = withAuth(async (session, request: Request) => {
         .where(scoped(conversation.organizationId,org,eq(conversation.id,id),eq(conversation.isTest,false),
           previous ? eq(conversation.assigneeId,previous) : isNull(conversation.assigneeId))).returning({id:conversation.id});
       if (!rows.length) return conflict();
+    }
+    if(assignee && parsed.data.summary){
+      if(mailbox)await tx.execute(sql`insert into email_handoff(organization_id,mailbox,thread,summary) values(${org},${mailbox},${id},${parsed.data.summary}) on conflict(organization_id,mailbox,thread) do update set summary=excluded.summary`);
+      else await tx.insert(schema.conversationNote).values({id:randomUUID(),organizationId:org,conversationId:id,authorUserId:session.userId,texto:"Resumo da transferência\n"+parsed.data.summary});
     }
     return Response.json({ok:true});
   });

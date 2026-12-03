@@ -92,6 +92,7 @@ export async function listConversations(
         schema.conversation.organizationId,
         organizationId,
         eq(schema.conversation.isTest, false),
+        sql`not exists(select 1 from conversation_return r where r.conversation_id=${schema.conversation.id} and r.organization_id=${schema.conversation.organizationId} and r.due>now())`,
         since ? gt(schema.conversation.updatedAt, since) : undefined
       )
     )

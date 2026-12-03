@@ -97,6 +97,7 @@ export async function createSessionBooking(input: {
   title?: string;
   hostName?: string;
   reminderEmail?: {accountId:string;thread:string;parent:string};
+  bookingId?: string;
   emailRecipient?: string;
   requireOffer: boolean;
   now?: Date;
@@ -188,7 +189,7 @@ export async function createSessionBooking(input: {
     const inserted = await db
       .insert(schema.booking)
       .values({
-        id: newId("booking"),
+        id: input.bookingId ?? newId("booking"),
         organizationId: input.organizationId,
         kind: "session",
         source: input.source === "ai" ? "ai" : "manual",

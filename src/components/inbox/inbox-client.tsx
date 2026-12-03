@@ -140,6 +140,7 @@ export function InboxClient({
 
   // 064 — Los eventos en vivo recargan la lista juntos: una ráfaga de
   // mensajes es una petición, no una por evento, y nunca dos a la vez.
+  useEffect(()=>{const timer=setInterval(()=>void refetchConversations(),60000);return()=>clearInterval(timer);},[refetchConversations]);
   const refetchJunta = useMemo(() => unaALaVez(refetchConversations), [refetchConversations]);
   useEffect(() => marcarBandejaMontada(), []);
 

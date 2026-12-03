@@ -1,4 +1,5 @@
 "use client";
+import {SalesTools,Snooze} from "@/components/pipeline/sales-tools";
 import { ConversationPipeline } from "./conversation-pipeline";
 import {FencePanel} from "@/components/clientfence/panel";
 
@@ -384,6 +385,7 @@ export function ContactPanel({
           )}
         </section>
 
+        <Snooze key={conversation.id} id={conversation.id} onSaved={onArchiveChange}/>
         {currentStage && leadId && (
           <ConversationPipeline key={leadId+":"+currentStage.id} leadId={leadId} current={currentStage}
             stages={stages} funnels={funnels} onSaved={stageId=>{setCurrentStageId(stageId);void refreshLive();}} />
@@ -392,6 +394,7 @@ export function ContactPanel({
         {leadId && (
           <section aria-label="Ações da oferta" className="border-b p-4">
             <p className="kicker mb-3">Ações da oferta</p>
+            {currentStage && <SalesTools key={leadId} lead={leadId} conversation={conversation.id} stage={currentStage.id}/>}
             <div className="flex flex-wrap gap-2">
               <ConversationNextAction key={leadId} leadId={leadId} />
               {conversation.channel === "whatsapp" && <ConversationBilling key={conversation.id} detailsLead={leadId} contactId={contactId} conversationId={conversation.id} />}

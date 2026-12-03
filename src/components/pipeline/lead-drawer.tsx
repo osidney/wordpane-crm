@@ -1,5 +1,6 @@
 "use client";
 
+import {SalesTools} from "./sales-tools";
 import { BillingLink } from "@/components/asaas/billing-link";
 
 import { useCallback, useEffect, useState } from "react";
@@ -248,6 +249,7 @@ export function LeadDrawer({
             )}
           </section>
 
+          <SalesTools key={lead.id+lead.stageId} suggestFollow={/proposta/i.test(stages.find(s=>s.id===lead.stageId)?.name??"")} lead={lead.id} stage={lead.stageId} conversation={lead.conversationId} amount={lead.currency==="BRL"?lead.amountCents:null}/>
           <NextAction key={lead.id+":"+lead.nextVersion} lead={lead} team={team} onChanged={onChanged}/>
           <LeadActivity key={lead.id} id={lead.id} version={lead.nextVersion} stage={lead.stageId} />
           {/* A quién llamar primero */}

@@ -1,4 +1,6 @@
 import { CalendarClock, CircleDollarSign, ListChecks, MessagesSquare } from "lucide-react";
+import {ConversationReturns} from "@/components/my-day/conversation-returns";
+import {getSql} from "@/lib/db";
 import { Section } from "@/components/my-day/section";
 import { DayNotifications } from "@/components/my-day/notifications";
 import { redirect } from "next/navigation";
@@ -27,6 +29,7 @@ export default async function MyDay(){
   asaasEnabled()?db.select({id:c.id,title:c.description,due:c.dueDate,lead:c.leadId}).from(c)
    .where(scoped(c.organizationId,org,eq(c.environment,"production"),eq(c.delivery,"sent"),inArray(c.paymentStatus,["OVERDUE","PENDING"]),lt(c.dueDate,addDaysISO(today,1)))).orderBy(asc(c.dueDate)):[],
  ]);
+ const returns=await getSql()`select c.id,p.name, extract(epoch from r.due)*1000 due from conversation_return r join conversation c on c.id=r.conversation_id join contact p on p.id=c.contact_id where r.organization_id=${org} and r.user_id=${s.userId} order by r.due`;
  const time = new Intl.DateTimeFormat("pt-BR", { timeStyle: "short", timeZone: timezone });
  const date = new Intl.DateTimeFormat("pt-BR", { dateStyle: "short", timeZone: timezone });
  return <div className="h-full overflow-auto p-4 sm:p-6">
@@ -42,6 +45,7 @@ export default async function MyDay(){
          overdue: a.due! < now ? "Atrasada · " + date.format(a.due!) : undefined,
          href: "/pipeline?oferta=" + encodeURIComponent(a.id),
        }))} />
+       <ConversationReturns rows={returns.map(r=>({id:r.id,name:r.name,due:Number(r.due)}))}/>
        <DayNotifications timezone={timezone} />
        </div>
        <div className="grid min-w-0 gap-3">

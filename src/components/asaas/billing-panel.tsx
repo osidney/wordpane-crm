@@ -46,11 +46,13 @@ const deliveryLabels = {
 export function BillingPanel({
   leadId,
   initial,
+  accepted,
   inConversation = false,
   onUpdated,
 }: {
   leadId: string;
   initial: BillingView;
+  accepted?:{title:string;cents:number};
   inConversation?: boolean;
   onUpdated?: () => void;
 }) {
@@ -67,14 +69,14 @@ export function BillingPanel({
     } catch {setNotice("Não foi possível abrir o cadastro de faturamento.");}
   }
   const [amount, setAmount] = useState(
-    initial.lead.amountCents !== null &&
+    accepted ? (accepted.cents/100).toFixed(2).replace(".",",") : initial.lead.amountCents !== null &&
       (!initial.lead.currency || initial.lead.currency === "BRL")
       ? (initial.lead.amountCents / 100).toFixed(2).replace(".", ",")
       : ""
   );
   const [name, setName] = useState(initial.lead.name);
   const [document, setDocument] = useState("");
-  const [description, setDescription] = useState("");
+  const [description, setDescription] = useState(accepted?.title??"");
   const [date, setDate] = useState(todayInBrazil);
   const [method, setMethod] = useState<BillingMethod>("PIX");
   const [review, setReview] = useState<ChargeInput | null>(null);

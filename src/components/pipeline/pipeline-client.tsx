@@ -116,7 +116,7 @@ export function PipelineClient({initialLead=null}:{initialLead?:string|null}) {
     setLeads((prev) =>
       prev.map((l) => (l.id === leadId ? { ...l, stageId: overStage, position } : l))
     );
-    await fetch(`/api/pipeline/leads/${leadId}`, {
+    const response = await fetch(`/api/pipeline/leads/${leadId}`, {
       method: "PATCH",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({
@@ -127,6 +127,7 @@ export function PipelineClient({initialLead=null}:{initialLead?:string|null}) {
           : {}),
       }),
     }).catch(() => null);
+    if (response?.ok && /proposta/i.test(stages.find(s => s.id === overStage)?.name ?? "")) setAbiertoId(leadId);
     void refetch();
   }
 
