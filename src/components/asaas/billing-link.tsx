@@ -1,4 +1,5 @@
 "use client";
+import { buttonVariants } from "@/components/ui/button";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 
@@ -23,7 +24,7 @@ export function BillingLink({ leadId, compact = false }: { leadId: string; compa
       href={`/pipeline/${encodeURIComponent(leadId)}/cobrancas`}
       aria-label={compact ? "Ver cobranças da oferta" : undefined}
       className={compact
-        ? "inline-flex min-h-6 items-center rounded-sm text-xs font-medium text-brand-text underline decoration-transparent underline-offset-2 hover:decoration-current focus-visible:outline focus-visible:outline-2"
+        ? buttonVariants({ variant: "outline", size: "sm" })
         : "block rounded-md border bg-secondary px-3 py-2 text-center text-sm font-medium hover:bg-accent"}
     >
       {compact ? "Ver cobranças" : "Cobranças da oferta"}
