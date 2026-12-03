@@ -1,0 +1,65 @@
+import { z } from "zod";
+import { interactiveSchema } from "./uazapi-interactive";
+export const segment = z.object({
+  funnel: z.string().max(160),
+  stage: z.string().max(160),
+  owner: z.string().max(160),
+  service: z.string().max(150),
+  idle: z.number().int().min(0).max(730),
+});
+export const emptySegment = {
+  funnel: "",
+  stage: "",
+  owner: "",
+  service: "",
+  idle: 0,
+};
+export const content = z.discriminatedUnion("kind", [
+  z.object({
+    kind: z.literal("text"),
+    body: z.string().trim().min(1).max(950),
+    actions: z.boolean(),
+    booking: z.boolean(),
+  }),
+  z.object({
+    kind: z.literal("interactive"),
+    model: z.string().max(160),
+    data: interactiveSchema,
+  }),
+  z.object({
+    kind: z.literal("meta"),
+    model: z.string().min(1).max(160),
+    variables: z.array(z.string().trim().min(1).max(250)).max(10),
+  }),
+]);
+export const campaign = z.object({
+  name: z.string().trim().min(1).max(100),
+  sender: z.string().min(1).max(160),
+  filters: segment,
+  first: content,
+  follow: content.nullable(),
+  replyStage: z.string().max(160).optional(),
+  hours: z.number().int().min(1).max(720),
+});
+export type Spec = z.infer<typeof campaign>;
+export type Content = Spec["first"];
+export type Filters = Spec["filters"];
+export function personalize(text: string, name: string) {
+  return text
+    .replaceAll("{{nome}}", () => name)
+    .replaceAll("{{primeiro_nome}}", () => name.trim().split(/\s+/)[0] || name);
+}
+
+const draftContent = z.discriminatedUnion("kind", [
+  content.options[0].extend({ body: z.string().max(950) }),
+  content.options[1],
+  content.options[2].extend({
+    model: z.string().max(160),
+    variables: z.array(z.string().max(250)).max(10),
+  }),
+]);
+export const draftCampaign = campaign.extend({
+  sender: z.string().max(160),
+  first: draftContent,
+  follow: draftContent.nullable(),
+});

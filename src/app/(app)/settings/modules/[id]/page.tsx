@@ -42,7 +42,7 @@ export default async function ModulePage({
             <Button>Ativar módulo</Button>
           </form>
         </section>
-      ) : selected.id === "uazapi" ? (
+      ) : selected.id === "campaigns" ? <Link className="inline-block rounded-lg bg-brand px-4 py-2 text-brand-fg" href="/campanhas">Abrir campanhas</Link> : selected.id === "uazapi" ? (
         <UazapiSettings />
       ) : selected.id === "calendar" ? (
         <Calendar searchParams={searchParams} />

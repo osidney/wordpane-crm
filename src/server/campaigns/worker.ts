@@ -1,0 +1,166 @@
+import { randomUUID } from "node:crypto";
+import { getSql } from "@/lib/db";
+import { campaign, personalize, type Content } from "@/lib/wa-campaign";
+import { interactiveSchema } from "@/lib/uazapi-interactive";
+import { uazKey } from "@/lib/uaz-account";
+import { getOrCreateConversation } from "@/server/inbox/ingest";
+import { sendText, sendUazInteractive } from "@/server/inbox/send";
+import { sendTemplate } from "@/server/whatsapp/templates";
+import { shareUrl } from "@/server/sales/shares";
+import { CampaignError, enabled, senderRef, validateContent } from "./service";
+type Target = {
+  org: string;
+  conv: string;
+  name: string;
+  sender: string;
+  ref: string;
+  lead: string | null;
+  job: string;
+};
+export async function deliver(t: Target, c: Content) {
+  const render = (s: string) => personalize(s, t.name);
+  if (c.kind === "meta")
+    return sendTemplate({
+      organizationId: t.org,
+      conversationId: t.conv,
+      templateId: c.model,
+      variables: c.variables.map(render),
+      campaignPhoneId: t.ref,
+    });
+  if (c.kind === "interactive") {
+    const d = c.data;
+    const personal = interactiveSchema.parse(
+      d.type === "buttons"
+        ? { ...d, text: render(d.text) }
+        : {
+            ...d,
+            text: render(d.text),
+            cards: d.cards.map((card) => ({
+              ...card,
+              text: render(card.text),
+            })),
+          },
+    );
+    return sendUazInteractive(t.org, t.conv, personal, t.ref);
+  }
+  const text = render(c.body) + "\n\nPara sair das campanhas, responda SAIR.";
+  if (!c.actions && !c.booking)
+    return sendText({
+      organizationId: t.org,
+      conversationId: t.conv,
+      text,
+      expectedUazInstance: t.ref,
+    });
+  const buttons: { type: "REPLY" | "URL"; text: string; id: string }[] =
+    c.actions
+      ? [
+          { type: "REPLY", text: "Quero conversar", id: "equipe-" + t.job },
+          {
+            type: "REPLY",
+            text: "Não tenho interesse",
+            id: "encerrar-" + t.job,
+          },
+        ]
+      : [];
+  if (c.booking) {
+    if (!t.lead)
+      throw new CampaignError(
+        "É necessária uma oferta para gerar o agendamento.",
+      );
+    const id = randomUUID();
+    await getSql()`insert into sales_share(id,organization_id,lead_id,conversation_id,kind,title,expires_at) values(${id},${t.org},${t.lead},${t.conv},'booking','Reunião com a equipe',now()+interval '30 days')`;
+    buttons.push({ type: "URL", text: "Agendar reunião", id: shareUrl(id) });
+  }
+  return sendUazInteractive(
+    t.org,
+    t.conv,
+    interactiveSchema.parse({ type: "buttons", text, buttons }),
+    t.ref,
+  );
+}
+export async function dispatch() {
+  const sql = getSql();
+  // Uma queda entre o aceite do provedor e a gravação exige conferência manual.
+  await sql`update wa_campaign_job set state='uncertain',detail='Confira a conversa antes de qualquer novo envio.' where state='sending' and claimed<now()-interval '15 minutes'`;
+  await sql`update wa_campaign c set state='completed' where state='scheduled' and not exists(select 1 from wa_campaign_job j where j.campaign_id=c.id and j.state in ('pending','sending'))`;
+  const [j] =
+    await sql`update wa_campaign_job j set state='sending',claimed=now() from(select j.id from wa_campaign_job j join wa_campaign c on c.id=j.campaign_id where j.state='pending' and j.due<=now() and c.state='scheduled' order by j.due,j.id for update of j skip locked limit 1) q where j.id=q.id returning j.*`;
+  if (!j) return false;
+  let attempted = false;
+  try {
+    const [r] =
+      await sql`select c.spec,c.sender_ref,c.name title,c.state,p.name,p.wa_identity,p.phone,p.archived_at,a.allowed from wa_campaign c left join contact p on p.id=${j.contact_id} and p.organization_id=c.organization_id left join wa_marketing_permission a on a.organization_id=c.organization_id and a.phone=${j.phone} where c.id=${j.campaign_id} and c.organization_id=${j.organization_id}`;
+    if (
+      !r ||
+      !r.allowed ||
+      r.archived_at ||
+      r.phone?.replace(/\D/g, "") !== j.phone
+    )
+      throw new CampaignError("Contato indisponível ou sem autorização.");
+    if (r.state === "paused") {
+      await sql`update wa_campaign_job set state='pending' where id=${j.id}`;
+      return true;
+    }
+    if (r.state !== "scheduled" || !(await enabled(j.organization_id)))
+      throw new CampaignError("Campanha indisponível.");
+    const s = campaign.parse(r.spec),
+      key = s.sender === "meta" ? "principal" : s.sender.slice(4);
+    if (
+      uazKey(r.wa_identity) !== key ||
+      (await senderRef(j.organization_id, s.sender)) !== r.sender_ref
+    )
+      throw new CampaignError("A conexão mudou desde a programação.");
+    const conv = (
+      await getOrCreateConversation(j.organization_id, j.contact_id)
+    ).id;
+    const [blocked] =
+      await sql`select 1 from conversation where id=${conv} and (is_test or channel<>'whatsapp')`;
+    if (blocked) throw new CampaignError("Conversa incompatível.");
+    if (j.step === 2) {
+      const [replied] =
+        await sql`select 1 from message m join wa_campaign_job first on first.campaign_id=${j.campaign_id} and first.phone=${j.phone} and first.step=1 where m.conversation_id=${conv} and m.direction='in' and m.created_at>=first.claimed limit 1`;
+      if (replied) throw new CampaignError("O cliente já respondeu.");
+    }
+    await sql`update wa_campaign_job set conversation_id=${conv} where id=${j.id}`;
+    const c = j.step === 1 ? s.first : s.follow;
+    if (!c) throw new CampaignError("Etapa indisponível.");
+    await validateContent(j.organization_id, s.sender, c);
+    attempted = true;
+    const { messageId } = await deliver(
+      {
+        org: j.organization_id,
+        conv,
+        name: r.name,
+        sender: s.sender,
+        ref: r.sender_ref,
+        lead: j.lead_id,
+        job: j.id,
+      },
+      c,
+    );
+    await sql.begin(async (tx) => {
+      await tx`update wa_campaign_job set state='sent',message_id=${messageId},sent=now() where id=${j.id}`;
+      await tx`insert into conversation_note(id,organization_id,conversation_id,texto) values(${randomUUID()},${j.organization_id},${conv},${"Campanha · " + r.title + (j.step === 2 ? " · Retorno" : "")})`;
+      if (j.step === 1 && s.follow)
+        await tx`insert into wa_campaign_job(id,organization_id,campaign_id,contact_id,conversation_id,phone,name,lead_id,step,due) values(${randomUUID()},${j.organization_id},${j.campaign_id},${j.contact_id},${conv},${j.phone},${j.name},${j.lead_id},2,now()+${s.hours}::int*interval '1 hour') on conflict do nothing`;
+    });
+  } catch (e) {
+    await sql`update wa_campaign_job set state=${attempted ? "uncertain" : "skipped"},detail=${e instanceof CampaignError ? e.message : attempted ? "Envio sem confirmação. Confira a conversa." : "Não foi possível preparar o envio."} where id=${j.id}`;
+  }
+  return true;
+}
+let running = false;
+export function startCampaigns() {
+  if (process.env.NEXT_PHASE === "phase-production-build") return;
+  setInterval(async () => {
+    if (running) return;
+    running = true;
+    try {
+      for (let n = 0; n < 8 && (await dispatch()); n++) {}
+    } catch {
+      console.error("[campanhas] Fila indisponível.");
+    } finally {
+      running = false;
+    }
+  }, 5000).unref();
+}

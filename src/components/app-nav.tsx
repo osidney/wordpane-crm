@@ -77,6 +77,7 @@ export function AppNav({
   role,
   apariencia,
   commit,
+  campaigns=false,
   recurring = false,
   agenda = false,
   kicker = "CRM · WhatsApp",
@@ -101,6 +102,7 @@ export function AppNav({
    * deduce de los datos: una instancia con la agenda encendida pero sin citas
    * todavía debe ver la entrada igual.
    */
+  campaigns?:boolean;
   recurring?: boolean;
   agenda?: boolean;
   /** Solo aplica por debajo de `lg`: en escritorio el lateral es fijo. */
@@ -215,7 +217,7 @@ export function AppNav({
   const version = commit ?? { commit: BUILD_COMMIT, verified: BUILD_COMMIT !== "" };
   // #87 — Qué hay en el menú y en qué grupo lo decide `appNavGroups`; aquí
   // solo se pinta.
-  const groups = appNavGroups({ agenda, role, recurring });
+  const groups = appNavGroups({ agenda, role, recurring,campaigns });
 
   function renderItem(item: NavItem) {
     const active = isNavActive(pathname, item.href);

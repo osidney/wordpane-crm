@@ -19,6 +19,7 @@ export async function register(): Promise<void> {
     resumeWebhooks();
     const { startScheduledChat } = await import("./server/agenda/scheduled-chat");
     startScheduledChat();
+    (await import("./server/campaigns/worker")).startCampaigns();
     const {startPortal}=await import("./server/clientfence/workflows");
     startPortal();
     const { startBillingReminders } = await import("./server/asaas/reminders");

@@ -1,0 +1,206 @@
+.campaign-page {
+  height: 100%;
+  overflow: auto;
+  container-type: inline-size;
+}
+.campaign-wrap {
+  display: grid;
+  gap: 1.2rem;
+  margin: auto;
+  max-width: 96rem;
+  padding: clamp(1rem, 2.3vw, 2.4rem);
+}
+.campaign-heading,
+.campaign-report {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.8rem;
+  flex-wrap: wrap;
+}
+.campaign-page h1 {
+  font-size: 1.55rem;
+  font-weight: 700;
+  letter-spacing: -0.035em;
+}
+.campaign-page h2 {
+  font-size: 1.16rem;
+  font-weight: 700;
+}
+.campaign-page h3 {
+  font-weight: 650;
+}
+.campaign-page small,
+.campaign-heading p,
+.campaign-panel > p {
+  color: var(--text-2);
+  font-size: 0.85rem;
+}
+.campaign-page small {
+  display: block;
+}
+.campaign-metrics {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.7rem;
+}
+.campaign-metrics section,
+.campaign-panel {
+  border: 1px solid var(--border);
+  border-radius: 1rem;
+  padding: 1.15rem;
+  background: var(--bg);
+}
+.campaign-metrics section:first-child {
+  background: var(--accent);
+  color: var(--accent-fg);
+}
+.campaign-metrics section:nth-child(2) {
+  background: var(--accent-tint);
+}
+.campaign-metrics span {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-weight: 600;
+  font-size: 0.83rem;
+}
+.campaign-metrics strong {
+  display: block;
+  margin-top: 0.65rem;
+  font-size: 2rem;
+  line-height: 1.2;
+}
+.campaign-tabs {
+  display: flex;
+  gap: 0.4rem;
+  border-bottom: 1px solid var(--border);
+}
+.campaign-tabs button,
+.campaign-chip {
+  font-size: 0.88rem;
+  padding: 0.6rem 0.85rem;
+}
+.campaign-tabs [aria-pressed="true"] {
+  color: var(--accent-text);
+  border-bottom: 2px solid currentColor;
+  font-weight: 650;
+}
+.campaign-panel {
+  display: grid;
+  gap: 1rem;
+}
+.campaign-panel label {
+  display: grid;
+  gap: 0.3rem;
+  font-size: 0.85rem;
+  font-weight: 550;
+}
+.campaign-panel input:not([type="checkbox"]),
+.campaign-panel textarea,
+.campaign-panel select {
+  min-width: 0;
+  border: 1px solid var(--border-strong);
+  background: var(--bg);
+  border-radius: 0.65rem;
+  padding: 0.52rem 0.75rem;
+  color: var(--text);
+  font: inherit;
+}
+.campaign-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr));
+  gap: 0.8rem;
+}
+.campaign-panel .campaign-check {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+}
+.campaign-empty {
+  display: grid;
+  justify-items: center;
+  text-align: center;
+  gap: 0.45rem;
+  padding: 2.5rem 0.8rem;
+  background: var(--bg-subtle);
+  border-radius: 0.9rem;
+}
+.campaign-empty svg,
+.campaign-row button,
+.campaign-report a {
+  color: var(--accent-text);
+}
+.campaign-row {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) 7rem 7rem minmax(8rem, 1fr);
+  align-items: center;
+  gap: 0.9rem;
+  border-top: 1px solid var(--border);
+  padding-top: 1rem;
+  font-size: 0.87rem;
+  overflow-wrap: anywhere;
+}
+.campaign-pill,
+.campaign-chip {
+  justify-self: start;
+  background: var(--accent-tint);
+  color: var(--accent-text);
+  border-radius: 1rem;
+  padding: 0.25rem 0.65rem;
+  font-size: 0.8rem;
+}
+.campaign-report {
+  border-top: 1px solid var(--border);
+  padding: 0.7rem 0;
+  font-size: 0.87rem;
+}
+.campaign-bubble,
+.campaign-review {
+  border: 1px solid var(--border);
+  border-radius: 0.85rem;
+  background: var(--bg-subtle);
+  padding: 1rem;
+  display: grid;
+  gap: 0.5rem;
+  justify-items: start;
+}
+.campaign-bubble {
+  max-width: 32rem;
+}
+.campaign-bubble p {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.campaign-bubble b {
+  display: block;
+  color: var(--accent-text);
+  font-size: 0.85rem;
+}
+.campaign-panel summary {
+  cursor: pointer;
+  color: var(--accent-text);
+}
+@container (max-width:55rem) {
+  .campaign-row {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .campaign-metrics {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@container (max-width:30rem) {
+  .campaign-metrics section,
+  .campaign-panel {
+    padding: 0.85rem;
+  }
+  .campaign-metrics span {
+    align-items: start;
+  }
+  .campaign-metrics svg {
+    flex: none;
+  }
+  .campaign-wrap {
+    padding: 0.85rem;
+  }
+}

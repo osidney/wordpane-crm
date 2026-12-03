@@ -104,9 +104,11 @@ function ButtonEditor({
 
 export function UazapiInteractive({
   conversationId,
+  libraryOnly=false,
   onSent,
 }: {
-  conversationId: string;
+  conversationId?: string;
+  libraryOnly?:boolean;
   onSent: () => void;
 }) {
   const dialog = useRef<HTMLDialogElement>(null),
@@ -174,12 +176,13 @@ export function UazapiInteractive({
         setTemplates(prev => [...prev, saved].sort((a,b) => a.name.localeCompare(b.name, "pt-BR")));
         select(saved.id); setName("");
       }
+      if(libraryOnly)onSent();
       setNotice(remove ? "Modelo excluído." : "Modelo salvo para a equipe.");
     } catch (e) { setError(e instanceof Error ? e.message : "Falha ao atualizar a biblioteca."); }
     finally { lock.current = false; setBusy(false); }
   }
   async function send() {
-    if (lock.current) return;
+    if (lock.current || libraryOnly || !conversationId) return;
     const data = interactiveSchema.safeParse(
       type === "buttons" ? { type, text, buttons } : { type, text, cards },
     );
@@ -219,13 +222,13 @@ export function UazapiInteractive({
     <>
       <button
         type="button"
-        title="Enviar botões ou carrossel"
-        aria-label="Enviar botões ou carrossel"
+        title={libraryOnly?"Gerenciar modelos interativos":"Enviar botões ou carrossel"}
+        aria-label={libraryOnly?"Gerenciar modelos interativos":"Enviar botões ou carrossel"}
         aria-haspopup="dialog"
         className="shrink-0 rounded p-1.5 text-text-3 transition-colors hover:bg-secondary hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring"
         onClick={() => void open()}
       >
-        <GalleryHorizontalEnd size={18} strokeWidth={1.7} aria-hidden="true" />
+        {libraryOnly && <span className="mr-2">Gerenciar modelos interativos</span>}<GalleryHorizontalEnd className="inline" size={18} strokeWidth={1.7} aria-hidden="true" />
       </button>
       <dialog
         ref={dialog}
@@ -347,9 +350,9 @@ export function UazapiInteractive({
             </p>
           )}
           <div>
-            <Button disabled={busy} type="submit">
+            {!libraryOnly && <Button disabled={busy} type="submit">
               Enviar mensagem
-            </Button>
+            </Button>}
           </div>
         </form>
       </dialog>

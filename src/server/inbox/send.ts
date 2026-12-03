@@ -494,6 +494,7 @@ export async function sendText(input: {
   organizationId: string;
   text: string;
   /** Versão interativa enviada pela Uazapi. O texto completo permanece no histórico e nos demais canais. */
+  expectedUazInstance?: string;
   uazapiHistoryText?: string;
   uazapiButtons?: Extract<UazInteractive, { type: "buttons" }>;
   aiGenerated?: boolean;
@@ -506,6 +507,7 @@ export async function sendText(input: {
     input.organizationId,
     input.aiGenerated ?? false
   );
+  if(input.expectedUazInstance && target.uazapi?.instanceId!==input.expectedUazInstance)throw new SendError("not_connected","A conexão da campanha mudou.");
   const { credentials } = target;
   const canal = target.conversation.channel;
 
@@ -1035,9 +1037,9 @@ async function callUaz(target:SendTarget,path:string,payload:object) {
     throw error;
   }
 }
-export async function sendUazInteractive(organizationId:string, conversationId:string, data:UazInteractive) {
+export async function sendUazInteractive(organizationId:string, conversationId:string, data:UazInteractive, expectedInstance?:string) {
   const target=await prepareSend(conversationId,organizationId);
-  if (!target.uazapi) throw new SendError("not_connected","Esta conversa não está conectada pela Uazapi.");
+  if (!target.uazapi || (expectedInstance && target.uazapi.instanceId!==expectedInstance)) throw new SendError("not_connected","Esta conversa não está conectada pela Uazapi.");
   const {path,body}=interactivePayload(target.recipient,data);
   const waMessageId=await callUaz(target,path,body);
   const summary = data.type==="buttons" ? data.buttons.map(b=>b.text).join(" · ")

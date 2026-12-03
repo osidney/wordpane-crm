@@ -416,6 +416,7 @@ export async function sendTemplate(input: {
   organizationId: string;
   conversationId: string;
   templateId: string;
+  campaignPhoneId?: string;
   variables?: string[];
 }): Promise<{ messageId: string }> {
   const db = getDb();
@@ -433,7 +434,7 @@ export async function sendTemplate(input: {
     .limit(1);
   const template = templates[0];
   if (!template) throw new TemplateError("not_found", "Modelo não encontrado");
-  if (template.status !== "approved") {
+  if (template.status !== "approved" || (input.campaignPhoneId && template.category.toUpperCase()!=="MARKETING")) {
     throw new TemplateError("invalid", "Selecione um modelo aprovado para enviar");
   }
   // Meta exige EXACTAMENTE un parámetro por variable del cuerpo: si sobran o
@@ -499,6 +500,7 @@ export async function sendTemplate(input: {
     );
   }
 
+  if(input.campaignPhoneId && creds.phoneNumberId!==input.campaignPhoneId)throw new TemplateError("not_connected","A conexão da campanha mudou.");
   const waMessageId = await callGraphSend(creds, {
     messaging_product: "whatsapp",
     ...destinatario,

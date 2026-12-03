@@ -4,6 +4,7 @@ import { asaasEnabled } from "@/server/asaas/access";
 import { uazEnabled } from "@/server/uazapi/settings";
 
 export const catalog = {
+  campaigns:{name:"Campanhas de WhatsApp",description:"Públicos, mensagens e envios agendados pelas conexões da equipe."},
   calendar: {
     name: "Agenda",
     description: "Horários de atendimento, reuniões, conectores e lembretes.",
@@ -30,6 +31,7 @@ export const catalog = {
 export type ModuleId = keyof typeof catalog;
 export function availableModules() {
   const flags: Record<ModuleId, boolean> = {
+    campaigns:true,
     calendar: agendaEnabled(),
     asaas: asaasEnabled(),
     uazapi: uazEnabled(),
@@ -55,6 +57,7 @@ export async function modulesFor(org: string) {
  (select count(*)::int from uazapi_credentials where organization_id=${org} and active and connected) connected`;
   if(!row) throw new Error("Não foi possível consultar os módulos.");
   const used: Record<ModuleId, boolean> = {
+    campaigns:false,
     calendar: row.calendar || row.google || row.zoom || row.booked,
     clientfence: row.portal,
     forms: row.hooks > 0,
@@ -62,6 +65,7 @@ export async function modulesFor(org: string) {
     uazapi: row.accounts > 0,
   };
   const detail: Record<ModuleId, string> = {
+    campaigns:"Envios e públicos",
     calendar: used.calendar
       ? "Agenda em uso"
       : "Configure os horários da equipe",

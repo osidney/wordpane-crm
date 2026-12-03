@@ -1,6 +1,7 @@
 import { notFound } from "next/navigation";
 import Link from "next/link";
 import {
+  Megaphone,
   CalendarDays,
   MessagesSquare,
   Webhook,
@@ -13,6 +14,7 @@ import { modulesFor } from "@/server/modules/catalog";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { activateModule } from "./actions";
 const icons = {
+ campaigns:Megaphone,
   calendar: CalendarDays,
   clientfence: ContactRound,
   forms: Webhook,

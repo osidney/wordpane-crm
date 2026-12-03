@@ -1,3 +1,5 @@
+import {enabled as campaignsEnabled} from "@/server/campaigns/service";
+import {canConfigure} from "@/lib/auth/roles";
 import {asaasEnabled} from "@/server/asaas/access";
 import { profilePhoto } from "@/server/profile-photo";
 import { redirect } from "next/navigation";
@@ -48,6 +50,7 @@ export default async function AppLayout({
       // Qué módulos opcionales existen se decide en el servidor y baja por
       // prop, igual que los canales de la Bandeja. El nav es un componente de
       // cliente: no puede —ni debe— leer variables de entorno.
+      campaigns={canConfigure(session.role)&&await campaignsEnabled(session.organizationId)}
       recurring={asaasEnabled()}
       agenda={agendaEnabled()}
       kicker={navKicker([...enabledChannels()])}

@@ -1,5 +1,5 @@
 import {
-  CalendarDays,
+  Megaphone,CalendarDays,
   ReceiptText,
   ChartColumn,
   CalendarCheck,
@@ -50,11 +50,13 @@ export const SETTINGS_ITEM: NavItem = {
  * cada día, lo que configura al agente y, al final, cómo va el negocio.
  */
 export function appNavGroups({
+  campaigns=false,
   recurring = false,
   agenda = false,
   role,
 }: {
   /** 015 — "Agendamentos" solo existe si esta instancia encendió la agenda. */
+  campaigns?:boolean;
   recurring?: boolean;
   agenda?: boolean;
   /** #86 — La guía de inicio solo para quien puede configurar. */
@@ -68,6 +70,7 @@ export function appNavGroups({
   ];
   if (agenda) trabajo.splice(3, 0, { href: "/agenda", label: "Agenda", icon: CalendarDays });
 
+  if(campaigns && canConfigure(role))trabajo.push({href:"/campanhas",label:"Campanhas",icon:Megaphone});
   if (recurring && canConfigure(role)) trabajo.push({href:"/recorrencias",label:"Recorrências",icon:ReceiptText});
 
   const agente: NavItem[] = [];
