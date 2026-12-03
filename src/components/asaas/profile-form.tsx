@@ -20,8 +20,10 @@ export function ProfileForm({
   contactId,
   initial,
   linkedPortal = false,
+  onSaved,
 }: {
   linkedPortal?: boolean;
+  onSaved?: () => void;
   contactId?: string;
   initial?: BillingDetails | null;
 }) {
@@ -124,6 +126,7 @@ export function ProfileForm({
             setDone(true);
             setLink("");
             setNotice("Cadastro salvo.");
+            onSaved?.();
             if (!contactId) history.replaceState(null, "", location.pathname);
           } catch (err) {
             setNotice(err instanceof Error ? err.message : "Falha ao salvar.");

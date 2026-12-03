@@ -9,7 +9,8 @@ function localInput(iso:string|null){
   const date=new Date(iso);
   return new Date(date.getTime()-date.getTimezoneOffset()*60000).toISOString().slice(0,16);
 }
-export function NextAction({lead,team,onChanged}:{lead:BoardLead;team:TeamDirectory;onChanged:()=>Promise<void>}) {
+export type ActionLead = Pick<BoardLead,"id"|"nextAction"|"nextDue"|"reminderMinutes"|"nextOwner"|"conversationOwner"|"nextVersion">;
+export function NextAction({lead,team,onChanged}:{lead:ActionLead;team:TeamDirectory;onChanged:(saved:boolean)=>Promise<void>}) {
   const [title,setTitle]=useState(lead.nextAction??"");
   const [due,setDue]=useState(localInput(lead.nextDue));
   const [minutes,setMinutes]=useState(lead.reminderMinutes);
@@ -23,7 +24,7 @@ export function NextAction({lead,team,onChanged}:{lead:BoardLead;team:TeamDirect
         body:JSON.stringify({version:lead.nextVersion,action})});
       if(!res.ok){setError((await res.json()).error.message);if(res.status===409) window.alert("Outra pessoa alterou a oferta. Confira os dados atualizados.");}
       if(res.ok) window.dispatchEvent(new Event("action-reminders-changed"));
-      if(res.ok||res.status===409) await onChanged();
+      if(res.ok||res.status===409) await onChanged(res.ok);
     }catch{setError("Não foi possível salvar a próxima ação.");}finally{setBusy(false);}
   }
   const field="block mt-1 w-full rounded-md border bg-background p-2 text-sm";

@@ -2,7 +2,8 @@
 import {FencePanel} from "@/components/clientfence/panel";
 
 import { ArchiveAction } from "./archive-action";
-import { BillingLink } from "@/components/asaas/billing-link";
+import { ConversationBilling } from "@/components/asaas/conversation-billing";
+import { ConversationNextAction } from "./conversation-next-action";
 
 import { HANDOFF_LABELS } from "@/lib/eventos-hilo";
 import { useCallback, useEffect, useState } from "react";
@@ -32,7 +33,7 @@ import type {
 import { cn, formatPhone } from "@/lib/utils";
 import { AnuncioOrigen } from "@/components/anuncio-origen";
 import { CustomerAvatar } from "./customer-avatar";
-import { Button, buttonVariants } from "@/components/ui/button";
+import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { FichaPanel } from "@/components/ficha-panel";
@@ -441,11 +442,8 @@ export function ContactPanel({
           <section aria-label="Ações da oferta" className="border-b p-4">
             <p className="kicker mb-3">Ações da oferta</p>
             <div className="flex flex-wrap gap-2">
-              <Link href={"/pipeline?oferta=" + encodeURIComponent(leadId)}
-                className={buttonVariants({ variant: "outline", size: "sm" })}>
-                Próxima ação
-              </Link>
-              {conversation.channel === "whatsapp" && <BillingLink leadId={leadId} compact />}
+              <ConversationNextAction key={leadId} leadId={leadId} />
+              {conversation.channel === "whatsapp" && <ConversationBilling key={conversation.id} detailsLead={leadId} contactId={contactId} conversationId={conversation.id} />}
             </div>
           </section>
         )}

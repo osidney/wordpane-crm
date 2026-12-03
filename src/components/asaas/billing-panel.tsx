@@ -1,4 +1,6 @@
 "use client";
+import {ProfileForm} from "./profile-form";
+import type {BillingDetails} from "@/lib/billing-profile";
 import Link from "next/link";
 import { ExternalLink } from "lucide-react";
 import { useState } from "react";
@@ -53,6 +55,17 @@ export function BillingPanel({
   onUpdated?: () => void;
 }) {
   const [data, setData] = useState(initial);
+  const [profileEditor,setProfileEditor] = useState<{profile: BillingDetails|null;linked:boolean}|null>(null);
+  async function openProfile() {
+    try {
+      const path="/api/contacts/"+encodeURIComponent(data.lead.contactId);
+      const [billing,portal]=await Promise.all([fetch(path+"/billing"),fetch(path+"/clientfence").catch(()=>null)]);
+      if(!billing.ok) throw Error();
+      const detail=await billing.json();
+      const linked=portal?.ok && (await portal.json()).clientId;
+      setProfileEditor({profile:detail.profile,linked:Boolean(linked)});
+    } catch {setNotice("Não foi possível abrir o cadastro de faturamento.");}
+  }
   const [amount, setAmount] = useState(
     initial.lead.amountCents !== null &&
       (!initial.lead.currency || initial.lead.currency === "BRL")
@@ -148,12 +161,21 @@ export function BillingPanel({
                 data.profile.lastFour
               : "Pagador ainda sem cadastro."}
           </p>
-          <Link
+          {inConversation ? profileEditor ? <div className="space-y-2 pt-2">
+            <Button size="sm" variant="ghost" onClick={()=>setProfileEditor(null)}>Fechar cadastro</Button>
+            <ProfileForm contactId={data.lead.contactId} linkedPortal={profileEditor.linked} initial={profileEditor.profile} onSaved={async()=>{
+              try {
+                const r=await fetch("/api/asaas/leads/"+encodeURIComponent(leadId),{cache:"no-store"});
+                if(!r.ok) throw Error();
+                setData(await r.json());setProfileEditor(null);
+              } catch {setNotice("Cadastro salvo. Reabra as cobranças para atualizar os dados.");}
+            }}/>
+          </div> : <button type="button" className="text-brand-text underline" onClick={()=>void openProfile()}>Abrir cadastro de faturamento</button> : <Link
             className="text-brand-text underline"
             href={`/contacts/${data.lead.contactId}/faturamento`}
           >
             Abrir cadastro de faturamento
-          </Link>
+          </Link>}
         </section>
         {data.authorization && (
           <section className="space-y-2 rounded-lg border p-3 text-sm">

@@ -1,4 +1,5 @@
-import { eq } from "drizzle-orm";
+import { teamDirectory } from "@/server/team/directory";
+import { and, eq } from "drizzle-orm";
 import { z } from "zod";
 import { apiError, parseBody, withAuth } from "@/lib/api";
 import { getDb, schema } from "@/lib/db";
@@ -6,6 +7,16 @@ import { scoped } from "@/lib/db/tenant";
 
 const input = z.object({ version:z.number().int().nonnegative(),
   action:z.object({reminderMinutes:z.union([z.literal(5),z.literal(15),z.literal(30),z.literal(60),z.literal(1440)]).nullable().optional(),title:z.string().trim().min(1).max(200),due:z.iso.datetime(),owner:z.string().min(1).max(128)}).nullable() });
+export const GET = withAuth(async (session, _request: Request, ctx:{params:Promise<{id:string}>}) => {
+  const {id} = await ctx.params;
+  const {lead, conversation} = schema;
+  const [record] = await getDb().select({id:lead.id,nextAction:lead.nextAction,nextDue:lead.nextDue,
+    reminderMinutes:lead.reminderMinutes,nextOwner:lead.nextOwner,nextVersion:lead.nextVersion,conversationOwner:conversation.assigneeId})
+    .from(lead).leftJoin(conversation,and(eq(conversation.contactId,lead.contactId),eq(conversation.organizationId,lead.organizationId),eq(conversation.isTest,false)))
+    .where(scoped(lead.organizationId, session.organizationId, eq(lead.id,id))).limit(1);
+  if (!record) return apiError(404,"not_found","Oferta não encontrada.");
+  return Response.json({lead:record,team:await teamDirectory(session.organizationId,session.userId)}, {headers:{"Cache-Control":"no-store"}});
+});
 export const PUT = withAuth(async(session,request:Request,ctx:{params:Promise<{id:string}>})=>{
   const parsed=await parseBody(request,input);
   if(!parsed.ok) return parsed.response;
