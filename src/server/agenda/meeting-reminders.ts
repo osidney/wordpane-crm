@@ -28,13 +28,14 @@ export async function dispatchMeetingReminders() {
   for(const job of rows) {
     let status="uncertain";
     try {
-      const [b]=await sql`select b.*,s.timezone from booking b join calendar_settings s using(organization_id)
+      const [b]=await sql`select b.*,extract(epoch from b.scheduled_at)*1000 as start_ms,s.timezone from booking b join calendar_settings s using(organization_id)
         where b.id=${job.booking_id} and b.status='agendada' and b.scheduled_at=${job.scheduled_at} and b.scheduled_at>now()
         and ${job.minutes} = any(s.reminder_minutes)`;
       if (!b) status="skipped";
       else {
-        const confirm=attendanceUrl(b.id,b.scheduled_at,"confirmar"),cancel=attendanceUrl(b.id,b.scheduled_at,"cancelar");
-        const info=meetingInvitation(b.title || "Reunião",b.host_name || "Equipe de atendimento",b.scheduled_at,b.timezone,b.duration_minutes);
+        const startsAt=new Date(Number(b.start_ms));
+        const confirm=attendanceUrl(b.id,startsAt,"confirmar"),cancel=attendanceUrl(b.id,startsAt,"cancelar");
+        const info=meetingInvitation(b.title || "Reunião",b.host_name || "Equipe de atendimento",startsAt,b.timezone,b.duration_minutes);
         const body="Lembrete de reunião\n"+info+(b.meeting_link?"\nEntrar na reunião: "+b.meeting_link:"");
         const text=body+"\nConfirmar presença: "+confirm+"\nCancelar reunião: "+cancel;
         if(b.conversation_id) {
