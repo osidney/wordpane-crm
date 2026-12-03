@@ -5,7 +5,8 @@ import {
   renderBody,
   validateBodyVariables,
 } from "@/lib/templates";
-import { getDb, schema } from "@/lib/db";
+import {carouselLayout,carouselPayload,type CardValues,type CardLayout} from "@/lib/wa-carousel";
+import { getSql, getDb, schema } from "@/lib/db";
 import { newId } from "@/lib/db/ids";
 import { graphRequest, MetaApiError, normalizeRecipient } from "@/lib/meta/client";
 import { destinatarioMeta } from "@/lib/meta/destinatario";
@@ -209,6 +210,7 @@ function mapMetaStatus(
 }
 
 type RemoteComponent = {
+  cards?: unknown;
   type?: string;
   format?: string;
   text?: string;
@@ -295,7 +297,7 @@ const TEMPLATE_FIELDS =
  * se pueden enviar desde aquí. Devuelve cuántas filas cambió: actualizadas +
  * importadas.
  */
-export async function syncTemplates(organizationId: string): Promise<number> {
+export async function syncTemplates(organizationId: string, cacheCarousels = false): Promise<number> {
   const creds = await getCredentialsByOrg(organizationId);
   if (!creds) {
     throw new TemplateError("not_connected", "Conecte seu número de WhatsApp primeiro");
@@ -336,6 +338,18 @@ export async function syncTemplates(organizationId: string): Promise<number> {
   }
 
   const db = getDb();
+  if (cacheCarousels) {
+    await getSql().begin(async tx=>{
+      await tx`delete from wa_campaign_model where organization_id=${organizationId} and account=${cuenta}`;
+      for(const r of remotes){
+        if(r.status!=="APPROVED" || r.category!=="MARKETING" || !r.id || !r.name || !r.language)continue;
+        const layout=carouselLayout(r.components?.find(c=>c.type==="CAROUSEL")?.cards);
+        const body=r.components?.find(c=>c.type==="BODY")?.text;
+        if(!layout || !body || validateBodyVariables(body))continue;
+        await tx`insert into wa_campaign_model(organization_id,account,id,name,language,body,cards) values(${organizationId},${cuenta},${r.id},${r.name},${r.language},${body},${JSON.stringify(layout)}::jsonb) on conflict do nothing`;
+      }
+    });
+  }
   const local = await db
     .select()
     .from(schema.template)
@@ -417,6 +431,7 @@ export async function sendTemplate(input: {
   conversationId: string;
   templateId: string;
   campaignPhoneId?: string;
+  cards?: CardValues[];
   variables?: string[];
 }): Promise<{ messageId: string }> {
   const db = getDb();
@@ -432,7 +447,17 @@ export async function sendTemplate(input: {
       )
     )
     .limit(1);
-  const template = templates[0];
+  let template: Pick<TemplateRow,"name"|"language"|"body"|"status"|"category"> | undefined = templates[0];
+  let layout: CardLayout[]|undefined;
+  if(input.campaignPhoneId && input.templateId.startsWith("carousel:")){
+    const creds=await getCredentialsByOrg(input.organizationId);
+    const [model]=creds && creds.phoneNumberId===input.campaignPhoneId?await getSql()`select name,language,body,cards::text cards from wa_campaign_model where organization_id=${input.organizationId} and account=${cuentaDePlantillas(creds)} and id=${input.templateId.slice(9)}`:[];
+    if(!model)throw new TemplateError("not_found","Carrossel indisponível para essa conexão.");
+    template={name:model.name,language:model.language,body:model.body,status:"approved",category:"MARKETING"};
+    layout=JSON.parse(model.cards);
+  }
+  const carousel=layout && carouselPayload(layout,input.cards??[]);
+  if(layout && !carousel)throw new TemplateError("invalid","Confira os dados dos cartões.");
   if (!template) throw new TemplateError("not_found", "Modelo não encontrado");
   if (template.status !== "approved" || (input.campaignPhoneId && template.category.toUpperCase()!=="MARKETING")) {
     throw new TemplateError("invalid", "Selecione um modelo aprovado para enviar");
@@ -508,16 +533,10 @@ export async function sendTemplate(input: {
     template: {
       name: template.name,
       language: { code: template.language },
-      ...(variableCount > 0
-        ? {
-            components: [
-              {
-                type: "body",
-                parameters: values.map((text) => ({ type: "text", text })),
-              },
-            ],
-          }
-        : {}),
+      ...(values.length || carousel ? {components:[
+        ...(values.length?[{type:"body",parameters:values.map(text=>({type:"text",text}))}]:[]),
+        ...(carousel?[carousel]:[])
+      ]}:{}),
     },
   });
 

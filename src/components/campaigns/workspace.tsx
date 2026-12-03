@@ -219,7 +219,7 @@ export function CampaignWorkspace() {
               ))}
             </div>
             <nav className="campaign-tabs" aria-label="Áreas de campanhas">
-              {["Campanhas", "Públicos", "Modelos"].map((t) => (
+              {["Campanhas", "Públicos", "Modelos", "Resultados"].map((t) => (
                 <button
                   key={t}
                   aria-pressed={t === tab}
@@ -304,7 +304,7 @@ export function CampaignWorkspace() {
                             <button onClick={() => E(c)}>Editar</button>
                           ) : (
                             <button onClick={() => R(c)}>
-                              Resultados{" "}
+                              Ver resultados{" "}
                               <ChevronRight className="inline" size={14} />
                             </button>
                           )}
@@ -340,6 +340,55 @@ export function CampaignWorkspace() {
                             <Copy size={16} />
                           </button>
                         </div>
+                      </article>
+                    ))}
+                </section>
+              ))}
+            {tab === "Resultados" &&
+              (report ? (
+                <Report row={report} back={() => R(null)} />
+              ) : (
+                <section className="campaign-panel">
+                  <h2>Desempenho das campanhas</h2>
+                  <p>
+                    Entregas e leituras aparecem quando a conexão confirma o
+                    recebimento. Cada resposta é atribuída à campanha mais
+                    recente da conversa nos últimos sete dias.
+                  </p>
+                  {!cs.some((c) => c.state !== "draft") && (
+                    <p>
+                      Acompanhe os resultados após programar a primeira
+                      campanha.
+                    </p>
+                  )}
+                  {cs
+                    .filter((c) => c.state !== "draft")
+                    .map((c) => (
+                      <article key={c.id} className="campaign-report">
+                        <div>
+                          <h3>{c.name}</h3>
+                          <small>{labels[c.state]}</small>
+                        </div>
+                        <div className="flex flex-wrap gap-4">
+                          {[
+                            ["Envios", c.sent],
+                            ["Entregas", c.delivered],
+                            ["Leituras", c.seen],
+                            ["Respostas", c.replies],
+                            ["A conferir", c.attention],
+                          ].map(([label, value]) => (
+                            <div key={label}>
+                              <strong>{value}</strong>
+                              <small>{label}</small>
+                            </div>
+                          ))}
+                        </div>
+                        <button
+                          className="text-brand-text"
+                          onClick={() => R(c)}
+                        >
+                          Ver destinatários
+                        </button>
                       </article>
                     ))}
                 </section>
@@ -465,6 +514,19 @@ export function CampaignWorkspace() {
                 ))}
                 <div className="campaign-heading border-t pt-4">
                   <h2>Modelos oficiais de marketing</h2>
+                  {data.connections.some((c) => c.id === "meta") && (
+                    <button
+                      disabled={busy}
+                      onClick={() =>
+                        void run(async () => {
+                          await request("", { op: "sync" });
+                          N("Modelos sincronizados.");
+                        })
+                      }
+                    >
+                      Sincronizar com a Meta
+                    </button>
+                  )}
                   <Link className="text-brand-text" href="/settings/templates">
                     Gerenciar modelos
                   </Link>

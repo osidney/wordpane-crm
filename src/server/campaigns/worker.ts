@@ -26,6 +26,10 @@ export async function deliver(t: Target, c: Content) {
       templateId: c.model,
       variables: c.variables.map(render),
       campaignPhoneId: t.ref,
+      cards: c.cards?.map((card) => ({
+        ...card,
+        variables: card.variables.map(render),
+      })),
     });
   if (c.kind === "interactive") {
     const d = c.data;

@@ -130,6 +130,12 @@ function MessageFields({
                 onChange({
                   kind: "meta",
                   model: id,
+                  cards: m.cards?.map((c) => ({
+                    media: "",
+                    variables: Array(countVariables(c.body)).fill(
+                      "{{primeiro_nome}}",
+                    ),
+                  })),
                   variables: Array(countVariables(m.body)).fill(
                     "{{primeiro_nome}}",
                   ),
@@ -150,6 +156,7 @@ function MessageFields({
             ? data.official.map((m) => (
                 <option key={m.id} value={m.id}>
                   {m.name} · {m.language}
+                  {m.cards ? " · Carrossel" : ""}
                 </option>
               ))
             : data.models.map((m) => (
@@ -211,6 +218,53 @@ function MessageFields({
             />
           </label>
         ))}
+      {value.kind === "meta" &&
+        model?.cards?.map((card, i) => {
+          const fields = value.cards?.[i];
+          if (!fields) return null;
+          const update = (next: typeof fields) =>
+            onChange({
+              ...value,
+              cards: value.cards?.map((c, k) => (k === i ? next : c)),
+            });
+          return (
+            <fieldset key={i} className="space-y-2 rounded-xl border p-3">
+              <legend>Cartão {i + 1}</legend>
+              <label>
+                {card.format === "video" ? "Vídeo" : "Imagem"} do cartão {i + 1}
+                <input
+                  type="url"
+                  placeholder="https://"
+                  value={fields.media}
+                  onChange={(e) => update({ ...fields, media: e.target.value })}
+                />
+              </label>
+              {fields.variables.map((v, k) => (
+                <label key={k}>
+                  Variável {k + 1} do cartão {i + 1}
+                  <input
+                    value={v}
+                    onChange={(e) =>
+                      update({
+                        ...fields,
+                        variables: fields.variables.map((x, n) =>
+                          n === k ? e.target.value : x,
+                        ),
+                      })
+                    }
+                  />
+                </label>
+              ))}
+              <p>
+                {renderBody(
+                  card.body,
+                  fields.variables.map((v) => personalize(v, "Ana Silva")),
+                )}
+              </p>
+              <small>{card.buttons.map((b) => b.text).join(" · ")}</small>
+            </fieldset>
+          );
+        })}
       <div className="campaign-bubble">
         <small>Prévia · Ana Silva</small>
         <p>

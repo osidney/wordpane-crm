@@ -1,3 +1,4 @@
+import type { CardLayout } from "@/lib/wa-carousel";
 import type { Spec, Filters } from "@/lib/wa-campaign";
 import type { UazInteractive } from "@/lib/uazapi-interactive";
 export type CampaignRow = {
@@ -9,12 +10,21 @@ export type CampaignRow = {
   total: number;
   sent: number;
   replies: number;
+  delivered: number;
+  seen: number;
+  attention: number;
 };
 export type Overview = {
   connections: { id: string; name: string; provider: string }[];
   campaigns: CampaignRow[];
   models: { id: string; name: string; content: UazInteractive }[];
-  official: { id: string; name: string; body: string; language: string }[];
+  official: {
+    id: string;
+    name: string;
+    body: string;
+    cards?: CardLayout[];
+    language: string;
+  }[];
   stages: {
     id: string;
     name: string;

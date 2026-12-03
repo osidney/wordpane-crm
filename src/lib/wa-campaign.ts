@@ -1,3 +1,4 @@
+import { cardValues } from "./wa-carousel";
 import { z } from "zod";
 import { interactiveSchema } from "./uazapi-interactive";
 export const segment = z.object({
@@ -28,6 +29,7 @@ export const content = z.discriminatedUnion("kind", [
   }),
   z.object({
     kind: z.literal("meta"),
+    cards: z.array(cardValues).min(2).max(10).optional(),
     model: z.string().min(1).max(160),
     variables: z.array(z.string().trim().min(1).max(250)).max(10),
   }),
@@ -54,6 +56,15 @@ const draftContent = z.discriminatedUnion("kind", [
   content.options[0].extend({ body: z.string().max(950) }),
   content.options[1],
   content.options[2].extend({
+    cards: z
+      .array(
+        cardValues.extend({
+          media: z.string().max(2048),
+          variables: z.array(z.string().max(250)).max(10),
+        }),
+      )
+      .max(10)
+      .optional(),
     model: z.string().max(160),
     variables: z.array(z.string().max(250)).max(10),
   }),

@@ -1,3 +1,4 @@
+import { syncTemplates } from "@/server/whatsapp/templates";
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import { withAuth, apiError, parseBody } from "@/lib/api";
@@ -25,6 +26,7 @@ import { getOrCreateConversation } from "@/server/inbox/ingest";
 const id = z.string().uuid(),
   phone = z.string().regex(/^[1-9][0-9]{7,14}$/);
 const actions = z.discriminatedUnion("op", [
+  z.object({ op: z.literal("sync") }),
   z.object({ op: z.literal("save"), id: id.nullable(), spec: draftCampaign }),
   z.object({ op: z.literal("preview"), spec: campaign }),
   z.object({
@@ -78,6 +80,10 @@ export const POST = withAuth(async (s, req: Request) => {
   const a = parsed.data,
     sql = getSql();
   try {
+    if (a.op === "sync") {
+      await syncTemplates(org, true);
+      return Response.json({ ok: true });
+    }
     if (a.op === "save") {
       const key = a.id || randomUUID();
       const saved = a.id

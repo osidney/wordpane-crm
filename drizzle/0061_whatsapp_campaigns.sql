@@ -49,3 +49,8 @@ BEGIN
 END $$;
 --> statement-breakpoint
 CREATE TRIGGER wa_campaign_response AFTER INSERT ON message FOR EACH ROW WHEN(NEW.direction='in') EXECUTE FUNCTION wa_campaign_inbound();
+--> statement-breakpoint
+CREATE TABLE wa_campaign_model (
+ organization_id text NOT NULL REFERENCES organization ON DELETE CASCADE,account text NOT NULL,id text NOT NULL,
+ name text NOT NULL,language text NOT NULL,body text NOT NULL,cards jsonb NOT NULL,PRIMARY KEY(organization_id,account,id)
+);

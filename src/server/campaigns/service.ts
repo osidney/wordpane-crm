@@ -2,7 +2,11 @@ import { createHash, randomUUID } from "node:crypto";
 import { getSql } from "@/lib/db";
 import { countVariables } from "@/lib/templates";
 import { listUazAccounts, uazCredentials } from "@/server/uazapi/settings";
-import { getCredentialsByOrg } from "@/server/whatsapp/credentials";
+import { carouselPayload, type CardLayout } from "@/lib/wa-carousel";
+import {
+  getCredentialsByOrg,
+  cuentaDePlantillas,
+} from "@/server/whatsapp/credentials";
 import { getSettings } from "@/server/agenda/settings";
 import { agendaEnabled } from "@/server/agenda/flag";
 import { getGoogleCredentials } from "@/server/agenda/connectors/google-credentials";
@@ -45,6 +49,21 @@ export async function senderRef(org: string, id: string) {
 }
 export async function validateContent(org: string, sender: string, c: Content) {
   if (sender === "meta" && c.kind === "meta") {
+    if (c.model.startsWith("carousel:")) {
+      const cred = await getCredentialsByOrg(org);
+      const [r] = cred
+        ? await getSql()`select body,cards::text cards from wa_campaign_model where organization_id=${org} and account=${cuentaDePlantillas(cred)} and id=${c.model.slice(9)}`
+        : [];
+      if (
+        r &&
+        countVariables(r.body) === c.variables.length &&
+        carouselPayload(JSON.parse(r.cards), c.cards ?? [])
+      )
+        return;
+      throw new CampaignError(
+        "Preencha as mídias e variáveis do carrossel aprovado.",
+      );
+    }
     const [m] =
       await getSql()`select body from template where organization_id=${org} and id=${c.model} and status='approved' and upper(category)='MARKETING'`;
     if (m && countVariables(m.body) === c.variables.length) return;
@@ -133,14 +152,33 @@ export async function overview(org: string) {
   const [connections, campaigns, models, official, stages, owners, segments] =
     await Promise.all([
       senders(org),
-      sql`select c.id,c.name,c.state,c.due,c.spec::text spec,count(j.id) filter(where step=1)::int total,count(j.id) filter(where j.state='sent')::int sent,count(distinct j.phone) filter(where j.replied is not null)::int replies from wa_campaign c left join wa_campaign_job j on j.campaign_id=c.id where c.organization_id=${org} group by c.id order by c.created_at desc`,
+      sql`select c.id,c.name,c.state,c.due,c.spec::text spec,count(j.id) filter(where step=1)::int total,count(j.id) filter(where j.state='sent')::int sent,count(distinct j.phone) filter(where j.replied is not null)::int replies,count(j.id) filter(where m.status in ('delivered','read'))::int delivered,count(j.id) filter(where m.status='read')::int seen,count(j.id) filter(where j.state='uncertain' or m.status='failed')::int attention from wa_campaign c left join wa_campaign_job j on j.campaign_id=c.id left join message m on m.id=j.message_id and m.organization_id=c.organization_id where c.organization_id=${org} group by c.id order by c.created_at desc`,
       sql`select id,name,content::text content from uazapi_template where organization_id=${org} order by name`,
       sql`select id,name,body,language from template where organization_id=${org} and status='approved' and upper(category)='MARKETING' order by name`,
       sql`select s.id,s.name,s.kind,f.id funnel,f.name funnel_name from pipeline_stage s join sales_funnel f on f.id=s.funnel_id where s.organization_id=${org} order by f.name,s.position`,
       sql`select m.id,u.name from member m join "user" u on u.id=m.user_id where m.organization_id=${org} order by u.name`,
       sql`select id,name,filters::text filters from wa_campaign_segment where organization_id=${org} order by name`,
     ]);
-  return {connections,official,stages,owners,campaigns:campaigns.map(r=>({...r,spec:JSON.parse(r.spec)})),models:models.map(r=>({...r,content:JSON.parse(r.content)})),segments:segments.map(r=>({...r,filters:JSON.parse(r.filters)}))};
+  const cred = await getCredentialsByOrg(org);
+  const cardModels = cred
+    ? await sql`select id,name,body,language,cards::text cards from wa_campaign_model where organization_id=${org} and account=${cuentaDePlantillas(cred)} order by name`
+    : [];
+  return {
+    connections,
+    official: [
+      ...official,
+      ...cardModels.map((r) => ({
+        ...r,
+        id: "carousel:" + r.id,
+        cards: JSON.parse(r.cards) as CardLayout[],
+      })),
+    ],
+    stages,
+    owners,
+    campaigns: campaigns.map((r) => ({ ...r, spec: JSON.parse(r.spec) })),
+    models: models.map((r) => ({ ...r, content: JSON.parse(r.content) })),
+    segments: segments.map((r) => ({ ...r, filters: JSON.parse(r.filters) })),
+  };
 }
 export async function launch(
   org: string,
