@@ -1,3 +1,4 @@
+import { mismoOrigen } from "@/server/oauth/puerta";
 import { canConfigure } from "@/lib/auth/roles";
 import { sameOriginWrite } from "@/server/zernio/inbox-extra";
 import { managedAvailable, managedClient } from "@/server/agenda/google-managed";
@@ -67,7 +68,7 @@ export const PUT = withAuth(async (session, req: Request) => {
 });
 
 export const DELETE = withAuth(async (session, req: Request) => {
-  if (!canConfigure(session.role) || !sameOriginWrite(req)) return apiError(403,"access","Acesso restrito à administração.");
+  if (!canConfigure(session.role) || !mismoOrigen(req)) return apiError(403,"access","Acesso restrito à administração.");
   if (!agendaEnabled()) return agendaDisabledResponse();
   await deleteGoogleCredentials(session.organizationId);
   return Response.json({ ok: true });
