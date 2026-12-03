@@ -2,18 +2,22 @@ import { conSesion } from "@/server/http/compartido";
 import { asc, eq, sql } from "drizzle-orm";
 import { z } from "zod";
 import { parseBody } from "@/lib/api";
-import { getDb, schema } from "@/lib/db";
+import { getDb, getSql, schema } from "@/lib/db";
 import { newId } from "@/lib/db/ids";
 import { scoped } from "@/lib/db/tenant";
 
 
-export const GET = conSesion(async (session) => {
+export const GET = conSesion(async (session, req: Request) => {
   const db = getDb();
   const stages = await db
     .select()
     .from(schema.pipelineStage)
     .where(scoped(schema.pipelineStage.organizationId, session.organizationId))
     .orderBy(asc(schema.pipelineStage.position));
+  if (new URL(req.url).searchParams.get("include") === "funnels") {
+    const funnels = await getSql()`select id, name from sales_funnel where organization_id=${session.organizationId} order by (id='principal') desc, name, id`;
+    return Response.json({stages, funnels});
+  }
   return Response.json({ stages });
 });
 
