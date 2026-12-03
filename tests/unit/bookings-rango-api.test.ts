@@ -165,9 +165,9 @@ describe("GET /api/bookings?from=&to=: el rango del calendario", () => {
     };
     expect(where.organizationId).toBe("org_a");
     // 00:00 del lunes 21 en CDMX = 06:00Z; se mira desde 24 h antes.
-    expect(where.conditions[0]).toEqual({ op: "gte", value: new Date("2026-09-20T06:00:00.000Z") });
+    expect(where.conditions).toContainEqual({ op: "gte", value: new Date("2026-09-20T06:00:00.000Z") });
     // Hasta la medianoche del lunes 28 en CDMX, exclusiva.
-    expect(where.conditions[1]).toEqual({ op: "lt", value: new Date("2026-09-28T06:00:00.000Z") });
+    expect(where.conditions).toContainEqual({ op: "lt", value: new Date("2026-09-28T06:00:00.000Z") });
     expect(call("orderBy")?.args).toEqual(["asc"]);
   });
 
