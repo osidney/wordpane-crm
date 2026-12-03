@@ -1,5 +1,6 @@
 import {
   CalendarDays,
+  ReceiptText,
   ChartColumn,
   CalendarCheck,
   FlaskConical,
@@ -49,10 +50,12 @@ export const SETTINGS_ITEM: NavItem = {
  * cada día, lo que configura al agente y, al final, cómo va el negocio.
  */
 export function appNavGroups({
+  recurring = false,
   agenda = false,
   role,
 }: {
   /** 015 — "Agendamentos" solo existe si esta instancia encendió la agenda. */
+  recurring?: boolean;
   agenda?: boolean;
   /** #86 — La guía de inicio solo para quien puede configurar. */
   role?: string | null;
@@ -64,6 +67,8 @@ export function appNavGroups({
     { href: "/contacts", label: "Contatos", icon: Users },
   ];
   if (agenda) trabajo.splice(3, 0, { href: "/agenda", label: "Agenda", icon: CalendarDays });
+
+  if (recurring && canConfigure(role)) trabajo.push({href:"/recorrencias",label:"Recorrências",icon:ReceiptText});
 
   const agente: NavItem[] = [];
   // Un miembro del equipo no puede hacer ninguno de los pasos de la guía.
@@ -141,6 +146,7 @@ export function settingsSections({
   if (zernio) canales.push({ href: "/settings/zernio", label: "Zernio" });
 
   // #85 — el proveedor de IA se configura aquí; el entorno queda de respaldo.
+
   const agente: SettingsLink[] = [{ href: "/settings/ai", label: "IA" }];
   if (agenda) agente.push({ href: "/settings/calendar", label: "Agenda" });
 

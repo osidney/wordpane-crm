@@ -13,6 +13,7 @@ import {
   requestAsaas,
 } from "./client";
 import { environments } from "./types";
+import {sendInvoice} from "./subscriptions";
 import { matchesOffer } from "./charges";
 
 const eventSchema = z.object({
@@ -22,6 +23,7 @@ const eventSchema = z.object({
     .object({
       id: z.string().max(160),
       externalReference: z.string().nullable().optional(),
+      subscription: z.string().max(160).nullish(),
     })
     .optional(),
 });
@@ -49,6 +51,13 @@ export async function asaasWebhook(
   const { event, payment } = parsed.data;
   if (!event.startsWith("PAYMENT_") || !payment)
     return Response.json({ received: true });
+
+  if(payment.subscription){
+    try {
+      if(event==="PAYMENT_CREATED")await sendInvoice(org,{environment:env.data,key:decryptSecret(config.apiKey)},payment.id,payment.subscription);
+      return Response.json({received:true});
+    } catch { return new Response(null,{status:503}); }
+  }
 
   // Serialize refreshes of the same charge and fetch its authoritative status.
   // Re-delivery and out-of-order events cannot restore a stale payment state.

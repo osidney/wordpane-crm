@@ -1,4 +1,5 @@
 "use client";
+import {RecurringForm} from "./recurring-form";
 import {ProfileForm} from "./profile-form";
 import type {BillingDetails} from "@/lib/billing-profile";
 import Link from "next/link";
@@ -199,6 +200,7 @@ export function BillingPanel({
             </Button>
           </section>
         )}
+        {data.environment && <RecurringForm lead={leadId} environment={data.environment} ready={Boolean(data.profile)} initialAmount={amount} conversation={Boolean(data.lead.conversationId)} />}
         {!data.environment ? (
           <p className="rounded-md border p-3 text-sm">
             Para emitir cobranças,{" "}

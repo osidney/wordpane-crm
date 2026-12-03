@@ -112,7 +112,7 @@ export function AsaasSettings() {
           <div className="space-y-2 rounded-md border p-3 text-sm">
             <p>
               No Asaas, cadastre um webhook de eventos de cobrança neste
-              endereço. Use o mesmo token de autenticação acima.
+              endereço. Inclua PAYMENT_CREATED para enviar as faturas recorrentes pelo WhatsApp. Use o mesmo token de autenticação acima.
             </p>
             <Input
               readOnly

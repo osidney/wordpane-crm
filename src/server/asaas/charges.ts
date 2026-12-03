@@ -324,7 +324,7 @@ async function createAndSend(
 const payerSchema = billingDetails.or(
   z.object({ name: z.string(), cpfCnpj: z.string() })
 );
-async function ensureCustomer(c: Charge, access: Access) {
+export async function ensureCustomer(c: Pick<Charge,"customerId"|"payer"|"organizationId">, access: Access) {
   if (c.customerId) return c.customerId;
   if (!c.payer) throw new BillingError("Dados de cobrança indisponíveis.");
   const payer = payerSchema.parse(JSON.parse(decryptSecret(c.payer)));

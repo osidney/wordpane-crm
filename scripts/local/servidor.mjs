@@ -6,6 +6,7 @@ import { readFileSync, writeFileSync, renameSync, existsSync } from "node:fs";
 const file = "/data/simulacao.json";
 const state = existsSync(file) ? JSON.parse(readFileSync(file, "utf8")) :
   { customers: [], payments: [], messages: [], hooks: [] };
+state.subscriptions ??= [];
 function save() {
   writeFileSync(file + ".tmp", JSON.stringify(state), { mode: 0o600 });
   renameSync(file + ".tmp", file);
@@ -69,6 +70,29 @@ async function provider(req, res) {
     const customer = {id:"cus_local_"+randomUUID(),cpfCnpj:data.cpfCnpj};
     state.customers.push(customer); save();
     return json(res, 200, customer);
+  }
+  const paginate = rows => {
+    const start=Number(url.searchParams.get("offset") || 0),limit=Number(url.searchParams.get("limit") || 20);
+    return {hasMore:start+limit<rows.length,data:rows.slice(start,start+limit)};
+  };
+  if(path==="/v3/subscriptions" && req.method==="GET"){
+    const ref=url.searchParams.get("externalReference");
+    return json(res,200,paginate(state.subscriptions.filter(s=>(!s.deleted||url.searchParams.has("includeDeleted"))&&(!ref||s.externalReference===ref))));
+  }
+  if(path==="/v3/subscriptions" && req.method==="POST"){
+    const data=await body(req);
+    const sub={...data,id:"sub_local_"+randomUUID(),status:"ACTIVE"};
+    state.subscriptions.push(sub);
+    const id="pay_local_"+randomUUID();
+    state.payments.push({...data,id,subscription:sub.id,status:"PENDING",dueDate:data.nextDueDate,invoiceUrl:"https://simulador.asaas.com/i/"+id});
+    save();return json(res,200,sub);
+  }
+  const sub=state.subscriptions.find(s=>path==="/v3/subscriptions/"+s.id||path==="/v3/subscriptions/"+s.id+"/payments");
+  if(sub && req.method==="GET")return json(res,200,path.endsWith("/payments")?paginate(state.payments.filter(p=>p.subscription===sub.id&&!p.deleted)):sub);
+  if(sub && req.method==="DELETE"){
+    sub.deleted=true;
+    for(const p of state.payments)if(p.subscription===sub.id&&["PENDING","OVERDUE"].includes(p.status))p.deleted=true;
+    save();return json(res,200,{id:sub.id,deleted:true});
   }
   if (path === "/v3/payments" && req.method === "GET") {
     const ref = url.searchParams.get("externalReference");

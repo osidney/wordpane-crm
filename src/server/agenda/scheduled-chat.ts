@@ -1,5 +1,5 @@
 import {dispatchMeetingReminders,syncCancelledMeetings} from "./meeting-reminders";
-import { and, asc, eq, lte, lt } from "drizzle-orm";
+import { and, asc, eq, lte, lt, like } from "drizzle-orm";
 import { getDb, schema } from "@/lib/db";
 import { scoped } from "@/lib/db/tenant";
 import { sendText, SendError } from "@/server/inbox/send";
@@ -28,7 +28,7 @@ export async function dispatchScheduledChat() {
   await db.update(jobs).set({status:"uncertain",detail:"Confira o histórico antes de reenviar."})
     .where(and(eq(jobs.status,"sending"),lt(jobs.claimed,new Date(Date.now()-15*60_000))));
   const due = await db.select({id:jobs.id,org:jobs.organizationId}).from(jobs)
-    .where(and(eq(jobs.status,"pending"),lte(jobs.due,new Date()))).orderBy(asc(jobs.due)).limit(25);
+    .where(and(eq(jobs.status,"pending"),agendaEnabled()?undefined:like(jobs.id,"rec-%"),lte(jobs.due,new Date()))).orderBy(asc(jobs.due)).limit(25);
   for (const candidate of due) {
     const match = scoped(jobs.organizationId,candidate.org,eq(jobs.id,candidate.id));
     const [row] = await db.update(jobs).set({status:"sending",claimed:new Date()})
@@ -46,11 +46,11 @@ export async function dispatchScheduledChat() {
 
 let running = false;
 export function startScheduledChat() {
-  if (!agendaEnabled() || process.env.NEXT_PHASE === "phase-production-build") return;
+  if ((!agendaEnabled() && process.env.ASAAS?.toLowerCase()!=="on") || process.env.NEXT_PHASE === "phase-production-build") return;
   const tick = async () => {
     if (running) return;
     running = true;
-    try { await Promise.all([dispatchScheduledChat(),dispatchMeetingReminders(),syncCancelledMeetings()]); } catch { console.error("[agenda] Falha ao consultar mensagens agendadas."); }
+    try { await Promise.all([dispatchScheduledChat(),...(agendaEnabled()?[dispatchMeetingReminders(),syncCancelledMeetings()]:[])]); } catch { console.error("[agenda] Falha ao consultar mensagens agendadas."); }
     finally { running = false; }
   };
   setInterval(() => void tick(),5000).unref();

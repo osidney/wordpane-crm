@@ -35,6 +35,7 @@ export function AppShell({
   role,
   apariencia,
   commit,
+  recurring = false,
   agenda = false,
   kicker,
   aviso = null,
@@ -49,6 +50,7 @@ export function AppShell({
   /** Commit resuelto en el servidor, con su procedencia (ver `resolveCommit`). */
   commit?: ResolvedCommit;
   /** 015 — ¿esta instancia tiene agenda? Lo decide el servidor. */
+  recurring?: boolean;
   agenda?: boolean;
   /** 028 — La etiqueta bajo el logo (`navKicker`). */
   kicker?: string;
@@ -108,6 +110,7 @@ export function AppShell({
         userName={userName} userPhoto={userPhoto}
         role={role}
         apariencia={apariencia}
+        recurring={recurring}
         agenda={agenda}
         kicker={kicker}
         open={navOpen}

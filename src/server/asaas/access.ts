@@ -95,6 +95,11 @@ export async function saveConnection(
         )
       );
     if (old && decryptSecret(old.apiKey) !== input.apiKey) {
+      const rec=await tx.execute<{provider_id:string;id:string}>(sql`select id,provider_id from recurring_billing where organization_id=${org} and environment=${input.environment} and provider_id is not null order by (state='active') desc limit 1`);
+      if(rec[0]){
+        const remote=await requestAsaas({environment:input.environment,key:input.apiKey},"/subscriptions/"+encodeURIComponent(rec[0].provider_id),z.object({id:z.string(),externalReference:z.string().nullable()}));
+        if(remote.id!==rec[0].provider_id||remote.externalReference!==rec[0].id)throw new BillingError("A nova chave precisa pertencer à mesma conta das assinaturas existentes.");
+      }
       const [issued] = await tx
         .select({ id: charges.id, providerId: charges.providerId })
         .from(charges)
