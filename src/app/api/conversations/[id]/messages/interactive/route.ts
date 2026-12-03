@@ -22,6 +22,7 @@ export const POST = withAuth(
       await pausarIaTrasEnvioDeLaBandeja(session.organizationId, id);
       return Response.json(result, { status: 201 });
     } catch (e) {
+      if (e instanceof SendError && e.buttonRejected) return apiError(422,"button_rejected",e.message);
       if (e instanceof SendError)
         return apiError(
           e.code === "sandbox_violation"

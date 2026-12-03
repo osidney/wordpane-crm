@@ -952,6 +952,8 @@ export const booking = pgTable(
     leadId: text("lead_id").references(() => lead.id, { onDelete: "set null" }),
     /** Instante UTC. El horario semanal es de pared; esto ya está resuelto. */
     scheduledAt: timestamp("scheduled_at").notNull(),
+    title: text("title"),
+    hostName: text("host_name"),
     /** Capturada al crear: cambiar la configuración no reescribe el pasado. */
     durationMinutes: integer("duration_minutes").notNull(),
     /**

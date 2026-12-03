@@ -1,3 +1,4 @@
+import { meetingInvitation } from "@/lib/meeting-invite";
 import { and,asc,eq,inArray } from "drizzle-orm";
 import { z } from "zod";
 import { apiError, parseBody, withAuth } from "@/lib/api";
@@ -20,7 +21,7 @@ const ref = z.string().min(1).max(2048);
 const target = z.union([z.object({conversationId:ref}), z.object({accountId:ref,thread:ref,parent:ref,proof:z.string().length(64)})]);
 const action = z.discriminatedUnion("action", [
   z.object({action:z.literal("message"), target, id:z.uuid(), date:z.string(), time:z.string(), body:z.string().trim().min(1).max(10000)}),
-  z.object({action:z.literal("meet"), target, startUtc:z.iso.datetime()}),
+  z.object({action:z.literal("meet"), target, startUtc:z.iso.datetime(),title:z.string().trim().min(1).max(150).optional(),hostName:z.string().trim().max(120).optional()}),
 ]);
 const jobs = schema.scheduledChat;
 const querySchema=z.union([z.object({conversationId:ref}),z.object({accountId:ref,thread:ref,proof:z.string().length(64)})]);
@@ -73,11 +74,14 @@ export const POST = withAuth(async (session, req:Request) => {
   if (input.action === "meet") {
     if (settings.connector !== "google" || !await getGoogleCredentials(org)) return apiError(409,"setup","Vincule o Google Calendar em Configurações → Agenda e selecione Google Meet.");
     try {
-      const booking = await createSessionBooking({organizationId:org, startUtc:input.startUtc,
+      const title = input.title || "Reunião com "+recipient;
+      const [user] = await getDb().select({name:schema.user.name}).from(schema.user).where(eq(schema.user.id,session.userId)).limit(1);
+      const hostName = input.hostName || user?.name || "Equipe de atendimento";
+      const booking = await createSessionBooking({organizationId:org, startUtc:input.startUtc,title,hostName,
         conversationId:"conversationId" in dest ? dest.conversationId : undefined,
         emailRecipient:"thread" in dest ? recipient : undefined, notes:"thread" in dest ? recipient : undefined,
         source:"manual",requireOffer:false});
-      return Response.json(bookingPayload(booking),{status:201});
+      return Response.json({...bookingPayload(booking),inviteText:meetingInvitation(title,hostName,booking.booking.scheduledAt,settings.timezone,booking.booking.durationMinutes)},{status:201});
     } catch (e) { return bookingErrorResponse(e); }
   }
   const due = isIsoDate(input.date) && zonedWallClockToUtc(input.date,input.time,settings.timezone);

@@ -8,6 +8,7 @@ import { getSettings, type CalendarSettings } from "@/server/agenda/settings";
 /** 015 — Listado de citas para la UI, con la hora en la zona del negocio. */
 
 export type BookingListItem = {
+  title?: string | null;
   id: string;
   kind: "session" | "block";
   status: "agendada" | "realizada" | "no_show" | "cancelada";
@@ -137,6 +138,7 @@ function toListItem(r: Row, timezone: string): BookingListItem {
     meetingLink: r.booking.meetingLink,
     linkPending: r.booking.linkPending,
     isTest: r.booking.isTest,
+    title: r.booking.title,
     notes: r.booking.notes,
   };
 }

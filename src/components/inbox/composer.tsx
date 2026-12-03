@@ -326,7 +326,7 @@ export function Composer({
    * compositor) acepta una imagen soltada. Solo reacciona a arrastres de
    * archivos: arrastrar texto o un enlace sigue como siempre.
    */
-  const agendaAction=agenda && <ChatAgenda target={{conversationId:conversation.id}} name={conversation.contact.name} onSent={onSent}/>;
+  const agendaAction=agenda && <ChatAgenda key={conversation.id} uazapi={conversation.composer.uazapi} target={{conversationId:conversation.id}} name={conversation.contact.name} onSent={onSent}/>;
   function withDropZone(content: ReactNode, conError = false) {
     const acceptsDrop = conversation.composer.media && textoLibre && !sending;
     return (

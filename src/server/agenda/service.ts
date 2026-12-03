@@ -94,6 +94,8 @@ export async function createSessionBooking(input: {
    * (agente/bot). El operador elige de la disponibilidad que está viendo, así
    * que reserva sin oferta previa.
    */
+  title?: string;
+  hostName?: string;
   emailRecipient?: string;
   requireOffer: boolean;
   now?: Date;
@@ -198,6 +200,8 @@ export async function createSessionBooking(input: {
         // el que le tocó y sigue hablando con él al moverse o cancelarse.
         connector: settings.connector,
         isTest,
+        title: input.title,
+        hostName: input.hostName,
         notes: input.notes ?? null,
       })
       .returning();
@@ -531,11 +535,11 @@ async function deliverMeeting(
       booking.externalRef && conn.refreshMeeting
         ? await conn.refreshMeeting(booking.externalRef)
         : await conn.createMeeting({
-            topic: contactName ? `Agendamento — ${contactName}` : "Cita",
+            topic: booking.title || (contactName ? `Agendamento — ${contactName}` : "Reunião"),
             startUtc: booking.scheduledAt.toISOString(),
             durationMinutes: booking.durationMinutes,
             timezone: settings.timezone,
-            notes: booking.notes ?? undefined,
+            notes: [booking.hostName && `Com: ${booking.hostName}`, booking.notes].filter(Boolean).join("\n") || undefined,
           });
 
     return await persistDelivery(booking.id, {

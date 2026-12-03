@@ -77,6 +77,7 @@ export class SendError extends Error {
     /** 039: el mensaje a citar no es de aquí, no salió a la plataforma, o el canal no cita. */
     | "reply_unavailable";
   /** 008: presente cuando el fallo ocurrió TRAS persistir el mensaje (failed). */
+  buttonRejected?: boolean;
   messageId?: string;
   /** 068: código numérico de Meta (`errors[0].code`) cuando el rechazo vino de Graph. */
   metaCode?: number | null;
@@ -1029,7 +1030,9 @@ async function callUaz(target:SendTarget,path:string,payload:object) {
   } catch(err) {
     if (!(err instanceof UazapiError)) throw err;
     const code = [401,403].includes(err.status) ? "reconnect_required" : err.status>=500 || err.status===429 ? "meta_unavailable":"meta_error";
-    throw new SendError(code,err.message);
+    const error = new SendError(code,err.message);
+    error.buttonRejected = path === "/send/menu" && [400,404,405,415,422].includes(err.status);
+    throw error;
   }
 }
 export async function sendUazInteractive(organizationId:string, conversationId:string, data:UazInteractive) {

@@ -163,7 +163,7 @@ export function Thread({
   if (assignment || thread.subject) return <EmailConversation thread={thread} items={data?.page?.items}
     actions={<>{assignment}{onArchived && <ArchiveAction archived={thread.archived} target={{accountId,thread}} onDone={onArchived}/>}</>}
     notes={agenda && <ScheduledNotes query={new URLSearchParams({accountId,thread:thread.id,proof:thread.proof}).toString()}/>}
-    agendaAction={agenda && parent && <ChatAgenda target={{accountId,thread:thread.id,proof:thread.proof,parent:parent.id}} name={thread.name} onSent={()=>{refresh(n=>n+1);refreshList();}}/>}
+    agendaAction={agenda && parent && <ChatAgenda key={JSON.stringify([accountId,thread.id])} target={{accountId,thread:thread.id,proof:thread.proof,parent:parent.id}} name={thread.name} onSent={()=>{refresh(n=>n+1);refreshList();}}/>}
     onDelete={onDeleted && (async () => {
       try {
         const res = await fetch("/api/zernio/inbox", { method: "DELETE", headers: {"Content-Type":"application/json"},

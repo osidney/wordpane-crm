@@ -393,6 +393,13 @@
       "when": 1796177279298,
       "tag": "0055_offer_reply",
       "breakpoints": true
+    },
+    {
+      "idx": 56,
+      "version": "7",
+      "when": 1796177279299,
+      "tag": "0056_meeting_details",
+      "breakpoints": true
     }
   ]
 }
