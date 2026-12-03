@@ -8,12 +8,15 @@ import { binding, service } from "@/server/clientfence/service";
 import { publicInfo } from "@/server/clientfence/agent";
 import { FenceError, call, row, invoiceLink } from "@/server/clientfence/api";
 import { decryptSecret } from "@/lib/crypto";
+import { offer,availableProducts } from "@/server/clientfence/workflows";
+import {getSql} from "@/lib/db";
 const input = z.object({
   conversationId: z.string().min(1),
   tool: z
-    .enum(["portal_account", "portal_invoice", "portal_public"])
+    .enum(["portal_account", "portal_invoice", "portal_public","portal_sales","portal_resolution"])
     .optional(),
   action: z.enum([
+    "products","quote","check_resolution",
     "catalog",
     "search_articles",
     "article",
@@ -23,6 +26,8 @@ const input = z.object({
     "invoice_link",
   ]),
   page: z.number().int().min(1).max(100000).default(1),
+  period:z.string().regex(/^[1-9][0-9]{0,2}[DWMY]$/).optional(),
+  domain:z.string().max(253).regex(/^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/i).optional(),
   query: z.string().trim().max(200).default(""),
   id: z.number().int().positive().optional(),
 });
@@ -46,7 +51,9 @@ export async function POST(req: Request) {
           (action === "invoices" && b.data.tool === "portal_invoice")
         ? "portal_invoice"
         : "portal_account";
-    if (!api.conf.agentTools.includes(tool))
+    const sale=action==="products" || action==="quote";
+    const survey=action==="check_resolution";
+    if (sale ? !api.conf.saleProducts.length : survey ? !api.conf.helpdeskId : !api.conf.agentTools.includes(tool))
       throw new FenceError("Esta consulta está desativada para o agente.", 403);
     const c = schema.conversation,
       k = schema.contact,
@@ -80,6 +87,16 @@ export async function POST(req: Request) {
       throw new FenceError("Atendimento indisponível para o agente.", 403);
     if ((action === "article" || action === "invoice_link") && !id)
       throw new FenceError("Selecione o registro antes de consultar.");
+    if(sale || survey){
+      if(contact.channel!=="whatsapp") throw new FenceError("Disponível apenas no WhatsApp.",403);
+      if(survey){
+        await getSql()`update portal_case set state='ask' where conversation_id=${conversationId} and base_url=${api.conf.baseUrl} and state='waiting' and not asked and finished is null`;
+        return Response.json({ok:true});
+      }
+      if(action==="products")return Response.json(await availableProducts(api.conf.baseUrl,api.conf.saleProducts,page));
+      if(!id)throw new FenceError("Selecione um produto.");
+      return Response.json(await offer(org,conversationId,contact.id,{id,period:b.data.period,domain:b.data.domain}));
+    }
     if (publicAction)
       return Response.json(
         await publicInfo(api.conf.baseUrl, action, query, page, id)

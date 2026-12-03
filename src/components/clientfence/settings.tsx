@@ -9,11 +9,14 @@ type Settings = {
   enabled: boolean;
   agentTools: string[];
   hasKey: boolean;
+  helpdeskId:number|null; saleProducts:number[];
   documentField: string;
 };
 export function FenceSettings({ initial }: { initial: Settings }) {
   const [saved, setSaved] = useState(initial),
     [url, setUrl] = useState(initial.baseUrl),
+    [support,setSupport]=useState(!!initial.helpdeskId), [desk,setDesk]=useState(String(initial.helpdeskId??"")),
+    [sales,setSales]=useState(initial.saleProducts.length>0), [products,setProducts]=useState(initial.saleProducts.join(", ")),
     [key, setKey] = useState(""),
     [agentTools, setTools] = useState(initial.agentTools),
     [field, setField] = useState(initial.documentField),
@@ -23,6 +26,9 @@ export function FenceSettings({ initial }: { initial: Settings }) {
     setBusy(true);
     setMessage("");
     try {
+      const helpdeskId=support ? Number(desk):null;
+      const saleProducts=sales ? [...new Set(products.trim().split(/[,\s]+/).map(Number))]:[];
+      if(action!=="disable" && ((support && (!Number.isSafeInteger(helpdeskId)||Number(helpdeskId)<1)) || saleProducts.some(id=>!Number.isSafeInteger(id)||id<1))) throw Error("Informe IDs válidos para o departamento e os produtos selecionados.");
       const r = await fetch("/api/settings/clientfence", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -31,7 +37,7 @@ export function FenceSettings({ initial }: { initial: Settings }) {
           baseUrl: url,
           key,
           documentField: field,
-          agentTools,
+          agentTools, helpdeskId, saleProducts,
         }),
       });
       const d = await r.json();
@@ -41,7 +47,7 @@ export function FenceSettings({ initial }: { initial: Settings }) {
           enabled: true,
           baseUrl: url,
           documentField: field,
-          agentTools,
+          agentTools, helpdeskId, saleProducts,
           hasKey: true,
         });
         setKey("");
@@ -124,6 +130,12 @@ export function FenceSettings({ initial }: { initial: Settings }) {
             {fenceLabels[t]}
           </label>
         ))}
+      </fieldset>
+      <fieldset className="space-y-2"><legend className="font-semibold">Automações pelo WhatsApp</legend>
+        <label className="block text-sm"><input type="checkbox" checked={support} onChange={e=>setSupport(e.target.checked)}/> Abrir chamado após uma hora sem resolução</label>
+        {support && <label className="block text-sm">ID do departamento de suporte no portal<Input value={desk} onChange={e=>setDesk(e.target.value)} /></label>}
+        <label className="block text-sm"><input type="checkbox" checked={sales} onChange={e=>setSales(e.target.checked)}/> Permitir contratação pelo WhatsApp</label>
+        {sales && <label className="block text-sm">IDs dos produtos disponíveis no portal, separados por vírgula<Input value={products} onChange={e=>setProducts(e.target.value)} /></label>}
       </fieldset>
       <div className="flex flex-wrap gap-2">
         <Button

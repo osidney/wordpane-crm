@@ -14,6 +14,7 @@ const input = z.discriminatedUnion("action", [
     action: z.enum(["test", "enable"]),
     baseUrl: z.string().max(512),
     key: z.string().trim().max(4096),
+    helpdeskId:z.number().int().positive().nullable().optional(), saleProducts:z.array(z.number().int().positive()).max(200).optional(),
     agentTools:z.array(z.enum(fenceTools)).max(3).optional(),
     documentField: z
       .string()
@@ -25,7 +26,7 @@ export const GET = fenceRoute(true, async (s, _req: Request) => {
   return Response.json({
     enabled: c?.enabled ?? false,
     baseUrl: c?.baseUrl ?? "",
-    hasKey: !!c,agentTools:c?.agentTools??[],
+    helpdeskId:c?.helpdeskId??null, saleProducts:c?.saleProducts??[],hasKey: !!c,agentTools:c?.agentTools??[],
     documentField: c?.documentField ?? "",
   });
 });
@@ -67,6 +68,8 @@ export const POST = fenceRoute(true, async (s, req: Request) => {
     const values = {
       baseUrl,
       apiKey: encryptSecret(secret),
+      helpdeskId:b.data.helpdeskId===undefined ? (old?.baseUrl===baseUrl ? old.helpdeskId:null):b.data.helpdeskId,
+      saleProducts:b.data.saleProducts??(old?.baseUrl===baseUrl ? old.saleProducts:[]),
       enabled: true,
       documentField,agentTools:b.data.agentTools??old?.agentTools??[],
       revision: randomUUID(),

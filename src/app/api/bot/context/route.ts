@@ -130,7 +130,7 @@ export async function GET(req: Request) {
   const uaz = conversation.channel === "whatsapp" && !conversation.isTest && Boolean(await uazCredentials(organizationId, uazKey(contact.waIdentity)));
   const portal=await portalConfig(organizationId).catch(()=>null);
   return Response.json({
-    portalTools:portal?.enabled && !conversation.isTest ? portal.agentTools : [],
+    portalTools:portal?.enabled && !conversation.isTest ? [...portal.agentTools,...(conversation.channel==="whatsapp" && portal.saleProducts.length ? ["portal_sales"]:[]),...(conversation.channel==="whatsapp" && portal.helpdeskId ? ["portal_resolution"]:[])] : [],
     contact: {
       id: contact.id,
       name: contact.name,

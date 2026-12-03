@@ -27,6 +27,8 @@
                   "conversationId": {
                     "type": "string"
                   },
+                  "period": {"type":"string"},
+                  "domain": {"type":"string"},
                   "action": {
                     "type": "string",
                     "enum": [
@@ -36,6 +38,7 @@
                       "orders",
                       "invoices",
                       "tickets",
+                      "products", "quote", "check_resolution",
                       "invoice_link"
                     ]
                   },
@@ -44,6 +47,7 @@
                     "enum": [
                       "portal_public",
                       "portal_account",
+                      "portal_sales", "portal_resolution",
                       "portal_invoice"
                     ]
                   },

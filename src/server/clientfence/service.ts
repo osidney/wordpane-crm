@@ -120,3 +120,15 @@ export function billingSuggestion(r: Row, documentField: string) {
     postalCode: str(r.postcode),
   };
 }
+
+export async function pendingWork(org:string) {
+  const {getSql}=await import("@/lib/db");
+  return getSql()< {conversation_id:string,label:string}[] >`
+    select w.conversation_id,concat(k.name,' · ',w.label) as label from (
+      select conversation_id, started as created,
+      case when state='needs_link' then 'Vincular contato ao portal' else coalesce('Chamado #'||ticket_id,'Chamado') end||' · conferir atendimento' as label
+      from portal_case where state in ('needs_link','review')
+      union all select conversation_id,created,'Contratação '||code||' · conferir pedido e fatura'
+      from portal_offer where state='review'
+    ) w join conversation c on c.id=w.conversation_id join contact k on k.id=c.contact_id where c.organization_id=${org} order by w.created desc limit 100`;
+}

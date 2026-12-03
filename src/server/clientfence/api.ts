@@ -62,6 +62,7 @@ type Method =
   | "client/get"
   | "invoice/get"
   | "invoice/get_list"
+  | "support/ticket_create" | "order/quote" | "order/create_many"
   | "order/get_list"
   | "support/ticket_get_list";
 export async function call(
