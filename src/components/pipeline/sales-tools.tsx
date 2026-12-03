@@ -1,41 +1,304 @@
 "use client";
-import {useState} from "react";
-import Link from "next/link";
-import {Button} from "@/components/ui/button";
-import {parseMoneyToCents} from "@/lib/money";
-type Share={id:string;title:string;url:string;kind:"proposal"|"booking";accepted_name:string|null;accepted_at:string|null};
-export async function salesAction(body:unknown){
- const res=await fetch("/api/sales-tools",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});
- const data=await res.json();if(!res.ok)throw Error(data.error?.message||"Falha ao salvar.");return data;
+import { useState } from "react";
+import { BillingLink } from "@/components/asaas/billing-link";
+import { Button } from "@/components/ui/button";
+import { parseMoneyToCents } from "@/lib/money";
+type Share = {
+  id: string;
+  title: string;
+  url: string;
+  kind: "proposal" | "booking";
+  accepted_name: string | null;
+  accepted_at: string | null;
+};
+export async function salesAction(body: unknown) {
+  const res = await fetch("/api/sales-tools", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+  const data = await res.json();
+  if (!res.ok) throw Error(data.error?.message || "Falha ao salvar.");
+  return data;
 }
-export function SalesTools({lead,conversation,stage,amount,suggestFollow=false}:{suggestFollow?:boolean;lead:string;conversation:string|null;stage:string;amount?:number|null}){
- const [mode,setMode]=useState(suggestFollow && conversation ? "follow" : "proposal"),[title,setTitle]=useState(""),[details,setDetails]=useState(""),[price,setPrice]=useState(amount?String(amount/100).replace(".",","):"");
- const [days,setDays]=useState(2),[message,setMessage]=useState("Olá! Conseguiu avaliar a proposta? Posso esclarecer alguma dúvida?");
- const [rows,setRows]=useState<Share[]>([]),[busy,setBusy]=useState(false),[notice,setNotice]=useState("");
- async function refresh(){const r=await fetch("/api/sales-tools?lead="+encodeURIComponent(lead),{cache:"no-store"});if(r.ok)setRows((await r.json()).shares);}
- async function run(fn:()=>Promise<void>){setBusy(true);setNotice("");try{await fn();}catch(e){setNotice(e instanceof Error?e.message:"Falha na operação.");}finally{setBusy(false);}}
- const field="block w-full rounded-md border bg-background px-2 py-1.5 text-sm";
- return <details open={suggestFollow && !!conversation || undefined} className="my-2 rounded-lg border p-3 text-sm" onToggle={e=>{if(e.currentTarget.open)void refresh();}}>
-  <summary className="cursor-pointer font-medium">Propostas, retornos e agendamento</summary>
-  <div className="mt-3 space-y-3"><label>Ação<select className={field} value={mode} onChange={e=>{setMode(e.target.value);setTitle("");setNotice("");}}>
-   <option value="proposal">Criar proposta comercial</option>{conversation && <><option value="follow">Agendar retorno da proposta</option><option value="booking">Cliente escolhe o horário</option></>}</select></label>
-  {mode==="follow"?<><label>Retomar em dias úteis<input className={field} type="number" min={1} max={30} value={days} onChange={e=>setDays(Number(e.target.value))}/></label>
-    <label>Mensagem de retorno<textarea className={field} value={message} maxLength={1000} onChange={e=>setMessage(e.target.value)}/></label>
-    <p className="text-xs text-text-3">Uma resposta do cliente ou mudança de etapa cancela o envio pendente.</p></>:<>
-    <label>Título<input className={field} value={title} maxLength={150} onChange={e=>setTitle(e.target.value)}/></label>
-    {mode==="proposal" && <><label>Descrição e condições<textarea className={field} maxLength={4000} value={details} onChange={e=>setDetails(e.target.value)}/></label><label>Valor total (R$)<input className={field} inputMode="decimal" value={price} onChange={e=>setPrice(e.target.value)}/></label></>}</>}
-   <Button type="button" size="sm" disabled={busy} onClick={()=>void run(async()=>{
-    const data=await salesAction({action:mode,lead,conversation,stage,title,details,cents:parseMoneyToCents(price),days,text:message});
-    setNotice(mode==="follow"?"Retorno agendado para "+new Date(data.due).toLocaleString("pt-BR"):"Link criado. Disponível por 30 dias.");await refresh();
-   })}>{mode==="follow"?"Agendar retorno":"Gerar link"}</Button>
-   {rows.map(r=><div key={r.id} className="space-y-1 border-t pt-2"><strong>{r.title}</strong><p className="text-xs text-text-3">{r.kind==="booking"?"Escolha de horário":r.accepted_at?"Aceita por "+r.accepted_name:"Aguardando aceite"}</p>
-   <div className="flex flex-wrap gap-3 text-brand-text"><button type="button" disabled={busy} onClick={()=>void run(async()=>{await navigator.clipboard.writeText(r.url);setNotice("Link copiado.");})}>Copiar link</button>
-   {conversation && <button type="button" disabled={busy} onClick={()=>void run(async()=>{const sent=await fetch("/api/conversations/"+encodeURIComponent(conversation)+"/messages",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({text:r.title+"\n"+(r.kind==="booking"?"Escolher horário: ":"Ver proposta: ")+r.url})});if(!sent.ok)throw Error((await sent.json()).error?.message||"Envio sem confirmação.");setNotice("Link enviado na conversa.");})}>Enviar na conversa</button>}
-   {r.kind==="proposal" && r.accepted_at && <Link href={"/pipeline/"+encodeURIComponent(lead)+"/cobrancas?proposta="+r.id}>Cobrar pelo Asaas</Link>}</div></div>)}
-   {notice && <p role="status">{notice}</p>}</div></details>;
+export function SalesTools({
+  lead,
+  conversation,
+  stage,
+  amount,
+  suggestFollow = false,
+}: {
+  suggestFollow?: boolean;
+  lead: string;
+  conversation: string | null;
+  stage: string;
+  amount?: number | null;
+}) {
+  const [mode, setMode] = useState(
+      suggestFollow && conversation ? "follow" : "proposal",
+    ),
+    [title, setTitle] = useState(""),
+    [details, setDetails] = useState(""),
+    [price, setPrice] = useState(
+      amount ? String(amount / 100).replace(".", ",") : "",
+    );
+  const [days, setDays] = useState(2),
+    [message, setMessage] = useState(
+      "Olá! Conseguiu avaliar a proposta? Posso esclarecer alguma dúvida?",
+    );
+  const [rows, setRows] = useState<Share[]>([]),
+    [busy, setBusy] = useState(false),
+    [notice, setNotice] = useState("");
+  async function refresh() {
+    const r = await fetch("/api/sales-tools?lead=" + encodeURIComponent(lead), {
+      cache: "no-store",
+    });
+    if (r.ok) setRows((await r.json()).shares);
+  }
+  async function run(fn: () => Promise<void>) {
+    setBusy(true);
+    setNotice("");
+    try {
+      await fn();
+    } catch (e) {
+      setNotice(e instanceof Error ? e.message : "Falha na operação.");
+    } finally {
+      setBusy(false);
+    }
+  }
+  const field =
+    "block w-full rounded-md border bg-background px-2 py-1.5 text-sm";
+  return (
+    <details
+      open={(suggestFollow && !!conversation) || undefined}
+      className="my-2 rounded-lg border p-3 text-sm"
+      onToggle={(e) => {
+        if (e.currentTarget.open) void refresh();
+      }}
+    >
+      <summary className="cursor-pointer font-medium">
+        Propostas, retornos e agendamento
+      </summary>
+      <div className="mt-3 space-y-3">
+        <label>
+          Ação
+          <select
+            className={field}
+            value={mode}
+            onChange={(e) => {
+              setMode(e.target.value);
+              setTitle("");
+              setNotice("");
+            }}
+          >
+            <option value="proposal">Criar proposta comercial</option>
+            {conversation && (
+              <>
+                <option value="follow">Agendar retorno da proposta</option>
+                <option value="booking">Cliente escolhe o horário</option>
+              </>
+            )}
+          </select>
+        </label>
+        {mode === "follow" ? (
+          <>
+            <label>
+              Retomar em dias úteis
+              <input
+                className={field}
+                type="number"
+                min={1}
+                max={30}
+                value={days}
+                onChange={(e) => setDays(Number(e.target.value))}
+              />
+            </label>
+            <label>
+              Mensagem de retorno
+              <textarea
+                className={field}
+                value={message}
+                maxLength={1000}
+                onChange={(e) => setMessage(e.target.value)}
+              />
+            </label>
+            <p className="text-xs text-text-3">
+              Uma resposta do cliente ou mudança de etapa cancela o envio
+              pendente.
+            </p>
+          </>
+        ) : (
+          <>
+            <label>
+              Título
+              <input
+                className={field}
+                value={title}
+                maxLength={150}
+                onChange={(e) => setTitle(e.target.value)}
+              />
+            </label>
+            {mode === "proposal" && (
+              <>
+                <label>
+                  Descrição e condições
+                  <textarea
+                    className={field}
+                    maxLength={4000}
+                    value={details}
+                    onChange={(e) => setDetails(e.target.value)}
+                  />
+                </label>
+                <label>
+                  Valor total (R$)
+                  <input
+                    className={field}
+                    inputMode="decimal"
+                    value={price}
+                    onChange={(e) => setPrice(e.target.value)}
+                  />
+                </label>
+              </>
+            )}
+          </>
+        )}
+        <Button
+          type="button"
+          size="sm"
+          disabled={busy}
+          onClick={() =>
+            void run(async () => {
+              const data = await salesAction({
+                action: mode,
+                lead,
+                conversation,
+                stage,
+                title,
+                details,
+                cents: parseMoneyToCents(price),
+                days,
+                text: message,
+              });
+              setNotice(
+                mode === "follow"
+                  ? "Retorno agendado para " +
+                      new Date(data.due).toLocaleString("pt-BR")
+                  : "Link criado. Disponível por 30 dias.",
+              );
+              await refresh();
+            })
+          }
+        >
+          {mode === "follow" ? "Agendar retorno" : "Gerar link"}
+        </Button>
+        {rows.map((r) => (
+          <div key={r.id} className="space-y-1 border-t pt-2">
+            <strong>{r.title}</strong>
+            <p className="text-xs text-text-3">
+              {r.kind === "booking"
+                ? "Escolha de horário"
+                : r.accepted_at
+                  ? "Aceita por " + r.accepted_name
+                  : "Aguardando aceite"}
+            </p>
+            <div className="flex flex-wrap gap-3 text-brand-text">
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() =>
+                  void run(async () => {
+                    await navigator.clipboard.writeText(r.url);
+                    setNotice("Link copiado.");
+                  })
+                }
+              >
+                Copiar link
+              </button>
+              {conversation && (
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() =>
+                    void run(async () => {
+                      const sent = await fetch(
+                        "/api/conversations/" +
+                          encodeURIComponent(conversation) +
+                          "/messages",
+                        {
+                          method: "POST",
+                          headers: { "Content-Type": "application/json" },
+                          body: JSON.stringify({
+                            text:
+                              r.title +
+                              "\n" +
+                              (r.kind === "booking"
+                                ? "Escolher horário: "
+                                : "Ver proposta: ") +
+                              r.url,
+                          }),
+                        },
+                      );
+                      if (!sent.ok)
+                        throw Error(
+                          (await sent.json()).error?.message ||
+                            "Envio sem confirmação.",
+                        );
+                      setNotice("Link enviado na conversa.");
+                    })
+                  }
+                >
+                  Enviar na conversa
+                </button>
+              )}
+              {r.kind === "proposal" && r.accepted_at && (
+                <BillingLink leadId={lead} proposal={r.id} compact />
+              )}
+            </div>
+          </div>
+        ))}
+        {notice && <p role="status">{notice}</p>}
+      </div>
+    </details>
+  );
 }
-export function Snooze({id,onSaved}:{id:string;onSaved:()=>void}){
- const [date,setDate]=useState(""),[error,setError]=useState(""),[busy,setBusy]=useState(false);
- return <details className="border-b p-4 text-sm"><summary className="cursor-pointer">Adiar conversa</summary><label className="mt-2 block">Retomar em (horário local)<input type="datetime-local" className="my-2 block rounded border bg-background p-2" value={date} onChange={e=>setDate(e.target.value)}/></label>
- <Button size="sm" disabled={busy||!date} onClick={async()=>{setBusy(true);try{await salesAction({action:"snooze",conversation:id,due:new Date(date).toISOString()});onSaved();}catch(e){setError(e instanceof Error?e.message:"Falha ao adiar.");}finally{setBusy(false);}}}>Adiar até esse horário</Button>{error&&<p role="alert">{error}</p>}</details>;
+export function Snooze({ id, onSaved }: { id: string; onSaved: () => void }) {
+  const [date, setDate] = useState(""),
+    [error, setError] = useState(""),
+    [busy, setBusy] = useState(false);
+  return (
+    <details className="border-b p-4 text-sm">
+      <summary className="cursor-pointer">Adiar conversa</summary>
+      <label className="mt-2 block">
+        Retomar em (horário local)
+        <input
+          type="datetime-local"
+          className="my-2 block rounded border bg-background p-2"
+          value={date}
+          onChange={(e) => setDate(e.target.value)}
+        />
+      </label>
+      <Button
+        size="sm"
+        disabled={busy || !date}
+        onClick={async () => {
+          setBusy(true);
+          try {
+            await salesAction({
+              action: "snooze",
+              conversation: id,
+              due: new Date(date).toISOString(),
+            });
+            onSaved();
+          } catch (e) {
+            setError(e instanceof Error ? e.message : "Falha ao adiar.");
+          } finally {
+            setBusy(false);
+          }
+        }}
+      >
+        Adiar até esse horário
+      </Button>
+      {error && <p role="alert">{error}</p>}
+    </details>
+  );
 }
