@@ -138,7 +138,7 @@ export function FencePanel({
         aria-expanded={open}
         onClick={() => setOpen(!open)}
       >
-        Área do cliente · ClientFence {open ? "▴" : "▾"}
+        Área de clientes · WordPane {open ? "▴" : "▾"}
       </button>
       {open && (
         <>
