@@ -645,16 +645,16 @@ export function ConversationList({
                           </span>
                         )}
                       </span>
-                      <span className="mt-1.5 flex items-center gap-1.5">
+                      <span className="mt-1 flex flex-wrap items-center gap-1">
                         {c.stageName && (
-                          <span className="inline-flex items-center gap-1.5 rounded-full border border-border-strong bg-chip px-2 py-0.5 text-[11px] font-medium text-text-2">
+                          <span title={c.stageName} className="inline-flex max-w-[55%] items-center gap-1 rounded-full border border-border-strong bg-chip px-1.5 py-px text-[10.5px] font-medium leading-4 text-text-2">
                             <span
-                              className="h-[7px] w-[7px] rounded-full"
+                              className="h-1.5 w-1.5 shrink-0 rounded-full"
                               style={{
                                 background: STAGE_DOT[c.stageName] ?? STAGE_DOT_FALLBACK,
                               }}
                             />
-                            {c.stageName}
+                            <span className="truncate">{c.stageName}</span>
                           </span>
                         )}
                         {!c.composer.uazapi && porVencer(c) && (
@@ -682,9 +682,9 @@ export function ConversationList({
                           </span>
                         ) : (
                           c.handoffAt && (
-                            <span className="inline-flex items-center gap-1 rounded-full border border-warning-soft bg-warning-tint px-2 py-0.5 text-[11px] text-warning-text">
+                            <span aria-label="Atendimento humano" title="Atendimento humano" className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full border border-warning-soft bg-warning-tint px-1.5 py-px text-[10.5px] leading-4 text-warning-text">
                               <UserRound className="h-3 w-3" strokeWidth={1.7} />
-                              Atendimento humano
+                              Humano
                             </span>
                           )
                         )}
