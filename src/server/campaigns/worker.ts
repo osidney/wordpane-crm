@@ -89,7 +89,7 @@ export async function dispatch() {
   let attempted = false;
   try {
     const [r] =
-      await sql`select c.spec,c.sender_ref,c.name title,c.state,p.name,p.wa_identity,p.phone,p.archived_at,a.allowed from wa_campaign c left join contact p on p.id=${j.contact_id} and p.organization_id=c.organization_id left join wa_marketing_permission a on a.organization_id=c.organization_id and a.phone=${j.phone} where c.id=${j.campaign_id} and c.organization_id=${j.organization_id}`;
+      await sql`select c.spec::text spec,c.sender_ref,c.name title,c.state,p.name,p.wa_identity,p.phone,p.archived_at,a.allowed from wa_campaign c left join contact p on p.id=${j.contact_id} and p.organization_id=c.organization_id left join wa_marketing_permission a on a.organization_id=c.organization_id and a.phone=${j.phone} where c.id=${j.campaign_id} and c.organization_id=${j.organization_id}`;
     if (
       !r ||
       !r.allowed ||
@@ -103,7 +103,7 @@ export async function dispatch() {
     }
     if (r.state !== "scheduled" || !(await enabled(j.organization_id)))
       throw new CampaignError("Campanha indisponível.");
-    const s = campaign.parse(r.spec),
+    const s = campaign.parse(JSON.parse(r.spec)),
       key = s.sender === "meta" ? "principal" : s.sender.slice(4);
     if (
       uazKey(r.wa_identity) !== key ||

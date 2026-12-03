@@ -133,14 +133,14 @@ export async function overview(org: string) {
   const [connections, campaigns, models, official, stages, owners, segments] =
     await Promise.all([
       senders(org),
-      sql`select c.id,c.name,c.state,c.due,c.spec,count(j.id) filter(where step=1)::int total,count(j.id) filter(where j.state='sent')::int sent,count(distinct j.phone) filter(where j.replied is not null)::int replies from wa_campaign c left join wa_campaign_job j on j.campaign_id=c.id where c.organization_id=${org} group by c.id order by c.created_at desc`,
-      sql`select id,name,content from uazapi_template where organization_id=${org} order by name`,
+      sql`select c.id,c.name,c.state,c.due,c.spec::text spec,count(j.id) filter(where step=1)::int total,count(j.id) filter(where j.state='sent')::int sent,count(distinct j.phone) filter(where j.replied is not null)::int replies from wa_campaign c left join wa_campaign_job j on j.campaign_id=c.id where c.organization_id=${org} group by c.id order by c.created_at desc`,
+      sql`select id,name,content::text content from uazapi_template where organization_id=${org} order by name`,
       sql`select id,name,body,language from template where organization_id=${org} and status='approved' and upper(category)='MARKETING' order by name`,
       sql`select s.id,s.name,s.kind,f.id funnel,f.name funnel_name from pipeline_stage s join sales_funnel f on f.id=s.funnel_id where s.organization_id=${org} order by f.name,s.position`,
       sql`select m.id,u.name from member m join "user" u on u.id=m.user_id where m.organization_id=${org} order by u.name`,
-      sql`select id,name,filters from wa_campaign_segment where organization_id=${org} order by name`,
+      sql`select id,name,filters::text filters from wa_campaign_segment where organization_id=${org} order by name`,
     ]);
-  return { connections, campaigns, models, official, stages, owners, segments };
+  return {connections,official,stages,owners,campaigns:campaigns.map(r=>({...r,spec:JSON.parse(r.spec)})),models:models.map(r=>({...r,content:JSON.parse(r.content)})),segments:segments.map(r=>({...r,filters:JSON.parse(r.filters)}))};
 }
 export async function launch(
   org: string,
@@ -157,7 +157,7 @@ export async function launch(
     throw new CampaignError("Selecione uma data futura.");
   await sql.begin(async (tx) => {
     const saved =
-      await tx`update wa_campaign set state='scheduled',name=${s.name},spec=${tx.json(s)},sender_ref=${p.ref},due=coalesce(${date}::timestamptz,now()) where organization_id=${org} and id=${id} and state='draft' returning due`;
+      await tx`update wa_campaign set state='scheduled',name=${s.name},spec=${JSON.stringify(s)}::jsonb,sender_ref=${p.ref},due=coalesce(${date}::timestamptz,now()) where organization_id=${org} and id=${id} and state='draft' returning due`;
     if (!saved[0])
       throw new CampaignError(
         "A campanha já foi programada ou está indisponível.",

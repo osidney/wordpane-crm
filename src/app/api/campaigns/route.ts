@@ -81,8 +81,8 @@ export const POST = withAuth(async (s, req: Request) => {
     if (a.op === "save") {
       const key = a.id || randomUUID();
       const saved = a.id
-        ? await sql`update wa_campaign set spec=${sql.json(a.spec)},name=${a.spec.name} where id=${key} and organization_id=${org} and state='draft' returning id`
-        : await sql`insert into wa_campaign(id,organization_id,name,spec) values(${key},${org},${a.spec.name},${sql.json(a.spec)}) returning id`;
+        ? await sql`update wa_campaign set spec=${JSON.stringify(a.spec)}::jsonb,name=${a.spec.name} where id=${key} and organization_id=${org} and state='draft' returning id`
+        : await sql`insert into wa_campaign(id,organization_id,name,spec) values(${key},${org},${a.spec.name},${JSON.stringify(a.spec)}::jsonb) returning id`;
       if (!saved.length)
         throw new CampaignError("O rascunho mudou. Atualize a página.");
       return Response.json({ id: key });
@@ -110,7 +110,7 @@ export const POST = withAuth(async (s, req: Request) => {
       if (!saved.length) throw new CampaignError("Campanha indisponível.");
     }
     if (a.op === "segment")
-      await sql`insert into wa_campaign_segment(id,organization_id,name,filters) values(${randomUUID()},${org},${a.name},${sql.json(a.filters)}) on conflict(organization_id,name) do update set filters=excluded.filters`;
+      await sql`insert into wa_campaign_segment(id,organization_id,name,filters) values(${randomUUID()},${org},${a.name},${JSON.stringify(a.filters)}::jsonb) on conflict(organization_id,name) do update set filters=excluded.filters`;
     if (a.op === "permission")
       await sql`insert into wa_marketing_permission(organization_id,phone,allowed,source) values(${org},${a.phone},${a.allowed},${a.source}) on conflict(organization_id,phone) do update set allowed=excluded.allowed,source=excluded.source,changed_at=now()`;
     if (a.op === "test") {
