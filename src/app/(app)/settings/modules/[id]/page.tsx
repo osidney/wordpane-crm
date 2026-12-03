@@ -20,8 +20,8 @@ export default async function ModulePage({
   const s = await getSessionOrNull();
   if (!s || !canConfigure(s.role)) notFound();
   const { id } = await params;
-  const module = (await modulesFor(s.organizationId)).find((m) => m.id === id);
-  if (!module) notFound();
+  const selected = (await modulesFor(s.organizationId)).find((m) => m.id === id);
+  if (!selected) notFound();
   return (
     <div className="space-y-4">
       <nav
@@ -32,23 +32,23 @@ export default async function ModulePage({
           Módulos
         </Link>
         <span aria-hidden>/</span>
-        <span>{module.name}</span>
+        <span>{selected.name}</span>
       </nav>
-      {!module.active ? (
+      {!selected.active ? (
         <section className="space-y-3 rounded-xl border p-4">
-          <h1 className="font-semibold">{module.name}</h1>
-          <p>{module.description}</p>
-          <form action={activateModule.bind(null, module.id)}>
+          <h1 className="font-semibold">{selected.name}</h1>
+          <p>{selected.description}</p>
+          <form action={activateModule.bind(null, selected.id)}>
             <Button>Ativar módulo</Button>
           </form>
         </section>
-      ) : module.id === "uazapi" ? (
+      ) : selected.id === "uazapi" ? (
         <UazapiSettings />
-      ) : module.id === "calendar" ? (
+      ) : selected.id === "calendar" ? (
         <Calendar searchParams={searchParams} />
-      ) : module.id === "clientfence" ? (
+      ) : selected.id === "clientfence" ? (
         <Portal />
-      ) : module.id === "forms" ? (
+      ) : selected.id === "forms" ? (
         <Forms />
       ) : (
         <Asaas />

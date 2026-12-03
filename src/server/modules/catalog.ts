@@ -53,6 +53,7 @@ export async function modulesFor(org: string) {
  (select environment from asaas_connection where organization_id=${org} and active limit 1) billing,
  (select count(*)::int from uazapi_credentials where organization_id=${org} and active) accounts,
  (select count(*)::int from uazapi_credentials where organization_id=${org} and active and connected) connected`;
+  if(!row) throw new Error("Não foi possível consultar os módulos.");
   const used: Record<ModuleId, boolean> = {
     calendar: row.calendar || row.google || row.zoom || row.booked,
     clientfence: row.portal,
