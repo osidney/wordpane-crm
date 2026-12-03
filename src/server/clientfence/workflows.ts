@@ -116,7 +116,7 @@ export async function offer(
     await tx`update portal_offer set state='replaced' where conversation_id=${conv} and state='offered'`;
     const inserted =
       await tx`insert into portal_offer(code,conversation_id,base_url,client_id,product_id,item,terms,state)
-      values(${code},${conv},${conf.baseUrl},${link.clientId},${input.id},${tx.json(JSON.parse(JSON.stringify(item)))},${tx.json(terms)},'offered') on conflict do nothing returning code`;
+      values(${code},${conv},${conf.baseUrl},${link.clientId},${input.id},${JSON.stringify(item)}::jsonb,${JSON.stringify(terms)}::jsonb,'offered') on conflict do nothing returning code`;
     if (!inserted.length)
       throw new FenceError(
         "Há uma contratação em processamento ou revisão.",
@@ -198,7 +198,7 @@ async function processOrders() {
             mark_invoice_paid: false,
           }),
         );
-      await sql`update portal_offer set state='created',order_ids=${sql.json(result.order_ids)},invoice_id=${result.invoice_id} where code=${job.code}`;
+      await sql`update portal_offer set state='created',order_ids=${JSON.stringify(result.order_ids)}::jsonb,invoice_id=${result.invoice_id} where code=${job.code}`;
       await sql`update portal_case set state='purchased',finished=now() where conversation_id=${job.conversation_id} and base_url=${conf.baseUrl} and state='waiting' and not asked and last_in<=${job.created}`;
       let url: null | string = null;
       if (result.invoice_id) {
@@ -232,7 +232,7 @@ const survey =
   "Isso resolveu sua dúvida? Responda “Sim, resolveu” ou “Ainda preciso de ajuda”.";
 async function processSupport() {
   const sql = getSql();
-  const jobs = await sql`select p.*,c.organization_id,c.contact_id,f.helpdesk_id
+  const jobs = await sql`select p.*,p.started<=now()-interval '1 hour' as overdue,c.organization_id,c.contact_id,f.helpdesk_id
     from portal_case p join conversation c on c.id=p.conversation_id join clientfence_connection f on f.organization_id=c.organization_id
     where p.finished is null and f.enabled and f.base_url=p.base_url and f.helpdesk_id is not null and not c.archived
     and (p.state in ('due','ask') or (p.state='waiting' and (p.started<=now()-interval '1 hour' or (not p.asked and exists
@@ -242,7 +242,7 @@ async function processSupport() {
   for (const j of jobs) {
     const due =
       j.state === "due" ||
-      Date.now() - new Date(j.started).getTime() >= 3600000;
+      j.overdue;
     const [claim] =
       await sql`update portal_case set state=${due ? "opening" : "asking"},asked=asked or ${!due}
       where id=${j.id} and state=${j.state} and finished is null returning id`;
