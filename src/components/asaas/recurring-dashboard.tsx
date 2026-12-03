@@ -1,4 +1,17 @@
 "use client";
+import {
+  ArrowUpRight,
+  CalendarDays,
+  ChevronDown,
+  CircleDollarSign,
+  CreditCard,
+  Layers3,
+  ReceiptText,
+  RefreshCw,
+  Search,
+  UsersRound,
+} from "lucide-react";
+import styles from "./recurring-dashboard.module.css";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { cycles } from "@/lib/recurring-billing";
@@ -140,222 +153,332 @@ export function RecurringDashboard() {
       });
     return () => a.abort();
   }, [version]);
-  const rows =
-    data?.rows.filter(
-      (r) =>
-        (status === "all" ||
-          (status === "active") === (r.status === "ACTIVE" && !r.deleted)) &&
-        [r.name, r.description, r.id]
-          .join(" ")
-          .toLocaleLowerCase("pt-BR")
-          .includes(query.trim().toLocaleLowerCase("pt-BR")),
-    ) || [];
+  const isActive = (row: Overview["rows"][number]) =>
+    !row.deleted && row.status === "ACTIVE";
+  const subscriptions = data?.rows ?? [];
+  const filtered = subscriptions.filter((row) => {
+    const matches =
+      status === "all" ||
+      (status === "active" ? isActive(row) : !isActive(row));
+    return (
+      matches &&
+      [row.name, row.description, row.id]
+        .join(" ")
+        .toLocaleLowerCase("pt-BR")
+        .includes(query.trim().toLocaleLowerCase("pt-BR"))
+    );
+  });
+  const rows = filtered.sort(
+    (a, b) =>
+      Number(isActive(b)) - Number(isActive(a)) ||
+      (isActive(a)
+        ? (a.nextDueDate || "9999").localeCompare(b.nextDueDate || "9999")
+        : 0),
+  );
   return (
-    <main className="h-full space-y-5 overflow-auto p-5 sm:p-7">
-      <header className="flex flex-wrap items-center justify-between gap-2">
-        <div>
-          <h1 className="text-2xl font-semibold">Recorrências</h1>
-          <p className="text-sm text-text-2">
-            Assinaturas da conta Asaas{" "}
-            {data &&
-              (data.simulated
-                ? "· Simulador local"
-                : data.environment === "sandbox"
-                  ? "· Ambiente de teste"
-                  : "· Produção")}
-          </p>
-        </div>
-        <Button
-          variant="outline"
-          disabled={loading}
-          onClick={() => setVersion((v) => v + 1)}
-        >
-          Atualizar
-        </Button>
-      </header>
-      {error && (
-        <p role="alert">
-          {error}{" "}
-          <Link className="underline" href="/settings/asaas">
-            Configurações do Asaas
-          </Link>
-        </p>
-      )}
-      {loading && <p role="status">Consultando assinaturas…</p>}
-      {data && (
-        <>
-          <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-            {[
-              ["Receita mensal (MRR)", formatBRL(data.metrics.mrr)],
-              ["Receita anualizada (ARR)", formatBRL(data.metrics.arr)],
-              ["Assinaturas ativas", data.metrics.active],
-              ["Clientes ativos", data.metrics.customers],
-            ].map(([label, value]) => (
-              <section className="rounded-xl border p-4" key={label}>
-                <p className="text-sm text-text-2">{label}</p>
-                <strong className="text-xl">{value}</strong>
-              </section>
-            ))}
+    <main className={styles.page}>
+      <div className={styles.content}>
+        <header className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h1 className="text-2xl font-semibold">Recorrências</h1>
+            <p className="text-sm text-text-2">
+              Assinaturas da conta Asaas{" "}
+              {data &&
+                (data.simulated
+                  ? "· Simulador local"
+                  : data.environment === "sandbox"
+                    ? "· Ambiente de teste"
+                    : "· Produção")}
+            </p>
           </div>
-          <p className="text-xs text-text-2">
-            Projeção pelo valor contratado das assinaturas ativas. O recebimento
-            de cada fatura aparece nos detalhes.
+          <Button
+            variant="outline"
+            disabled={loading}
+            onClick={() => setVersion((v) => v + 1)}
+          >
+            <RefreshCw size={15} className={loading ? "animate-spin" : ""} />{" "}
+            Atualizar
+          </Button>
+        </header>
+        {error && (
+          <p role="alert">
+            {error}{" "}
+            <Link className="underline" href="/settings/modules/asaas">
+              Configurações do Asaas
+            </Link>
           </p>
-          {data.pending.map((r) => (
-            <div className="rounded-lg border p-3" key={r.id}>
-              Aguardando confirmação · {r.name} · {r.title}{" "}
-              <button
-                className="text-brand-text underline"
-                onClick={async () => {
-                  try {
-                    await load(api, {
-                      method: "POST",
-                      headers: { "content-type": "application/json" },
-                      body: JSON.stringify({
-                        action: "consultar",
-                        environment: data.environment,
-                        id: r.id,
-                      }),
-                    });
-                    setVersion((v) => v + 1);
-                  } catch (e) {
-                    setError(
-                      e instanceof Error ? e.message : "Falha na consulta.",
-                    );
-                  }
-                }}
-              >
-                Consultar solicitação
-              </button>
+        )}
+        {loading && <p role="status">Consultando assinaturas…</p>}
+        {data && (
+          <>
+            <div className={styles.metrics}>
+              {[
+                {
+                  label: "Receita mensal (MRR)",
+                  value: formatBRL(data.metrics.mrr),
+                  icon: CircleDollarSign,
+                },
+                {
+                  label: "Receita anualizada (ARR)",
+                  value: formatBRL(data.metrics.arr),
+                  icon: CalendarDays,
+                },
+                {
+                  label: "Assinaturas ativas",
+                  value: data.metrics.active,
+                  icon: Layers3,
+                },
+                {
+                  label: "Clientes ativos",
+                  value: data.metrics.customers,
+                  icon: UsersRound,
+                },
+              ].map(({ label, value, icon: Icon }) => (
+                <section key={label} className={styles.metric}>
+                  <div>
+                    <Icon size={17} aria-hidden />
+                    <span>{label}</span>
+                  </div>
+                  <strong>{value}</strong>
+                </section>
+              ))}
             </div>
-          ))}
-          <section className="space-y-3">
-            <div className="flex flex-wrap gap-2">
-              <input
-                aria-label="Buscar assinatura"
-                placeholder="Buscar cliente ou serviço"
-                className="rounded-lg border bg-background p-2"
-                value={query}
-                onChange={(e) => {
-                  setQuery(e.target.value);
-                  setPage(0);
-                }}
-              />
-              <select
+            {data.pending.map((r) => (
+              <div className="rounded-lg border p-3" key={r.id}>
+                Aguardando confirmação · {r.name} · {r.title}{" "}
+                <button
+                  className="text-brand-text underline"
+                  onClick={async () => {
+                    try {
+                      await load(api, {
+                        method: "POST",
+                        headers: { "content-type": "application/json" },
+                        body: JSON.stringify({
+                          action: "consultar",
+                          environment: data.environment,
+                          id: r.id,
+                        }),
+                      });
+                      setVersion((v) => v + 1);
+                    } catch (e) {
+                      setError(
+                        e instanceof Error ? e.message : "Falha na consulta.",
+                      );
+                    }
+                  }}
+                >
+                  Consultar solicitação
+                </button>
+              </div>
+            ))}
+            <section className={styles.list} aria-label="Assinaturas">
+              <div className={styles.toolbar}>
+                <h2>Assinaturas</h2>
+                <label className={styles.search}>
+                  <Search size={16} aria-hidden />
+                  <input
+                    aria-label="Buscar assinatura"
+                    placeholder="Buscar cliente ou serviço"
+                    value={query}
+                    onChange={(e) => {
+                      setQuery(e.target.value);
+                      setPage(0);
+                    }}
+                  />
+                </label>
+              </div>
+              <div
+                className={styles.filters}
+                role="group"
                 aria-label="Situação da assinatura"
-                className="rounded-lg border bg-background p-2"
-                value={status}
-                onChange={(e) => {
-                  setStatus(e.target.value);
-                  setPage(0);
-                }}
               >
-                <option value="all">Todas as situações</option>
-                <option value="active">Ativas</option>
-                <option value="inactive">Inativas ou expiradas</option>
-              </select>
-            </div>
-            {!rows.length && (
-              <p>
-                Nenhuma assinatura encontrada. Para criar uma, abra as cobranças
-                de uma oferta.
-              </p>
-            )}
-            {rows.slice(page * 20, page * 20 + 20).map((r) => (
-              <article className="rounded-xl border p-4 text-sm" key={r.id}>
-                <div className="flex flex-wrap justify-between gap-3">
-                  <div>
-                    <h2 className="font-semibold">
-                      {r.description || "Assinatura"}
-                    </h2>
-                    <p>
-                      {r.name} ·{" "}
-                      {r.deleted ? "Encerrada" : labels[r.status] || r.status}
-                    </p>
-                  </div>
-                  <div>
-                    <strong>
-                      {formatBRL(Math.round(r.value * 100))} · {cycles[r.cycle]}
-                    </strong>
-                    <p>Próximo vencimento · {date(r.nextDueDate)}</p>
-                  </div>
-                </div>
-                <div className="mt-2 flex gap-4 text-brand-text">
+                {[
+                  { key: "all", label: "Todas", count: subscriptions.length },
+                  {
+                    key: "active",
+                    label: "Ativas",
+                    count: data.metrics.active,
+                  },
+                  {
+                    key: "inactive",
+                    label: "Sem recorrência ativa",
+                    count: subscriptions.length - data.metrics.active,
+                  },
+                ].map((f) => (
                   <button
-                    aria-expanded={expanded === r.id}
-                    onClick={() => setExpanded(expanded === r.id ? "" : r.id)}
+                    key={f.key}
+                    aria-pressed={status === f.key}
+                    onClick={() => {
+                      setStatus(f.key);
+                      setPage(0);
+                    }}
                   >
-                    {expanded === r.id ? "Fechar faturas" : "Ver faturas"}
+                    {f.label}
+                    <span>{f.count}</span>
                   </button>
-                  {r.lead && !r.deleted && (
+                ))}
+              </div>
+              {!rows.length ? (
+                <div className={styles.empty}>
+                  <ReceiptText aria-hidden size={24} />
+                  <strong>
+                    {subscriptions.length
+                      ? "Nenhuma assinatura corresponde aos filtros."
+                      : "Nenhuma assinatura cadastrada."}
+                  </strong>
+                  {subscriptions.length > 0 ? (
                     <button
-                      onClick={async () => {
-                        if (
-                          !window.confirm(
-                            "Encerrar " +
-                              (r.description || "assinatura") +
-                              "? O Asaas também excluirá as faturas pendentes e vencidas desta assinatura.",
-                          )
-                        )
-                          return;
-                        try {
-                          await load(api, {
-                            method: "POST",
-                            headers: { "content-type": "application/json" },
-                            body: JSON.stringify({
-                              action: "encerrar",
-                              id: r.id,
-                              environment: data.environment,
-                            }),
-                          });
-                          setVersion((v) => v + 1);
-                        } catch (e) {
-                          setError(
-                            e instanceof Error
-                              ? e.message
-                              : "Falha ao encerrar.",
-                          );
-                        }
+                      className="text-brand-text underline"
+                      onClick={() => {
+                        setQuery("");
+                        setStatus("all");
+                        setPage(0);
                       }}
                     >
-                      Encerrar assinatura
+                      Limpar filtros
                     </button>
-                  )}
-                  {r.lead && (
-                    <Link
-                      href={"/pipeline?oferta=" + encodeURIComponent(r.lead)}
-                    >
-                      Abrir oferta
-                    </Link>
+                  ) : (
+                    <span>
+                      Crie uma assinatura pelas cobranças de uma oferta.
+                    </span>
                   )}
                 </div>
-                {expanded === r.id && (
-                  <InvoiceList
-                    key={version}
-                    id={r.id}
-                    env={data.environment}
-                    simulated={data.simulated}
-                  />
-                )}
-              </article>
-            ))}
-            {rows.length > 20 && (
-              <div className="flex items-center gap-3">
-                <Button disabled={!page} onClick={() => setPage(page - 1)}>
-                  Anterior
-                </Button>
-                {page + 1} de {Math.ceil(rows.length / 20)}
-                <Button
-                  disabled={(page + 1) * 20 >= rows.length}
-                  onClick={() => setPage(page + 1)}
-                >
-                  Próxima
-                </Button>
-              </div>
-            )}
-          </section>
-        </>
-      )}
+              ) : (
+                <div className={styles.columns} aria-hidden="true">
+                  <span>Serviço e cliente</span>
+                  <span>Situação</span>
+                  <span>Valor por ciclo</span>
+                  <span>Próximo vencimento</span>
+                  <span>Faturas</span>
+                </div>
+              )}
+              {rows.slice(page * 20, page * 20 + 20).map((r) => (
+                <article className={styles.record} key={r.id}>
+                  <div className={styles.row}>
+                    <div className={styles.identity}>
+                      <div
+                        className={
+                          isActive(r) ? styles.iconActive : styles.icon
+                        }
+                      >
+                        <CreditCard aria-hidden size={17} />
+                      </div>
+                      <div>
+                        <h3>{r.description || "Assinatura"}</h3>
+                        <span>{r.name}</span>
+                      </div>
+                    </div>
+                    <span
+                      className={isActive(r) ? styles.active : styles.status}
+                    >
+                      {r.deleted ? "Encerrada" : labels[r.status] || r.status}
+                    </span>
+                    <div className={styles.value}>
+                      <strong>{formatBRL(Math.round(r.value * 100))}</strong>
+                      <small>{cycles[r.cycle]}</small>
+                    </div>
+                    <div className={styles.due}>
+                      <small>Próximo vencimento</small>
+                      {isActive(r) ? date(r.nextDueDate) : "—"}
+                    </div>
+                    <button
+                      className={styles.invoices}
+                      aria-expanded={expanded === r.id}
+                      aria-controls={"faturas-" + r.id}
+                      onClick={() => setExpanded(expanded === r.id ? "" : r.id)}
+                    >
+                      <span>
+                        {expanded === r.id ? "Fechar faturas" : "Ver faturas"}
+                      </span>
+                      <ChevronDown size={14} aria-hidden />
+                    </button>
+                  </div>
+                  {expanded === r.id && (
+                    <div id={"faturas-" + r.id} className={styles.details}>
+                      <div className="flex flex-wrap items-center gap-4">
+                        <strong className="mr-auto flex items-center gap-2">
+                          <ReceiptText aria-hidden size={16} /> Faturas da
+                          assinatura
+                        </strong>
+                        {r.lead && !r.deleted && (
+                          <button
+                            onClick={async () => {
+                              if (
+                                !window.confirm(
+                                  "Encerrar " +
+                                    (r.description || "assinatura") +
+                                    "? O Asaas também excluirá as faturas pendentes e vencidas desta assinatura.",
+                                )
+                              )
+                                return;
+                              try {
+                                await load(api, {
+                                  method: "POST",
+                                  headers: {
+                                    "content-type": "application/json",
+                                  },
+                                  body: JSON.stringify({
+                                    action: "encerrar",
+                                    id: r.id,
+                                    environment: data.environment,
+                                  }),
+                                });
+                                setVersion((v) => v + 1);
+                              } catch (e) {
+                                setError(
+                                  e instanceof Error
+                                    ? e.message
+                                    : "Falha ao encerrar.",
+                                );
+                              }
+                            }}
+                          >
+                            Encerrar assinatura
+                          </button>
+                        )}
+                        {r.lead && (
+                          <Link
+                            href={
+                              "/pipeline?oferta=" + encodeURIComponent(r.lead)
+                            }
+                          >
+                            Abrir oferta{" "}
+                            <ArrowUpRight
+                              className="inline"
+                              size={13}
+                              aria-hidden
+                            />
+                          </Link>
+                        )}
+                      </div>
+                      <InvoiceList
+                        key={version}
+                        id={r.id}
+                        env={data.environment}
+                        simulated={data.simulated}
+                      />
+                    </div>
+                  )}
+                </article>
+              ))}
+              {rows.length > 20 && (
+                <div className="flex items-center justify-end gap-3 border-t p-3 text-sm">
+                  <Button disabled={!page} onClick={() => setPage(page - 1)}>
+                    Anterior
+                  </Button>
+                  {page + 1} de {Math.ceil(rows.length / 20)}
+                  <Button
+                    disabled={(page + 1) * 20 >= rows.length}
+                    onClick={() => setPage(page + 1)}
+                  >
+                    Próxima
+                  </Button>
+                </div>
+              )}
+            </section>
+          </>
+        )}
+      </div>
     </main>
   );
 }
