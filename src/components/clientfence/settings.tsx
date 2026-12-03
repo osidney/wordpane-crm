@@ -81,8 +81,8 @@ export function FenceSettings({ initial }: { initial: Settings }) {
         action === "test"
           ? "Credencial e permissões de consulta verificadas."
           : action === "enable"
-            ? "Módulo ativado."
-            : "Módulo desativado.",
+            ? "Integração habilitada."
+            : "Integração desabilitada.",
       );
     } catch (e) {
       setMessage(
@@ -98,7 +98,7 @@ export function FenceSettings({ initial }: { initial: Settings }) {
     <section className="max-w-xl space-y-5">
       <h1 className="text-xl font-semibold">Área de clientes · WordPane</h1>
       <p className="text-sm">
-        Módulo {saved.enabled ? "ativado" : "desativado"}. Use uma conta de
+        Integração {saved.enabled ? "habilitada" : "desabilitada"}. Use uma conta de
         equipe com acesso de leitura a clientes, pedidos, faturas e chamados.
       </p>
       <label className="block text-sm">
@@ -198,7 +198,7 @@ export function FenceSettings({ initial }: { initial: Settings }) {
           Testar conexão
         </Button>
         <Button disabled={busy || !url} onClick={() => submit("enable")}>
-          {saved.enabled ? "Salvar alterações" : "Ativar módulo"}
+          {saved.enabled ? "Salvar alterações" : "Conectar área de clientes"}
         </Button>
         {saved.enabled && (
           <Button
@@ -206,7 +206,7 @@ export function FenceSettings({ initial }: { initial: Settings }) {
             disabled={busy}
             onClick={() => submit("disable")}
           >
-            Desativar
+            Desabilitar integração
           </Button>
         )}
       </div>
