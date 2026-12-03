@@ -29,7 +29,8 @@ export async function requestAsaas<T>(
   access: Access,
   path: string,
   schema: z.ZodType<T>,
-  body?: unknown
+  body?: unknown,
+  method: "GET" | "POST" | "DELETE" = body === undefined ? "GET" : "POST"
 ): Promise<T> {
   const origin =
     access.environment === "production"
@@ -38,7 +39,7 @@ export async function requestAsaas<T>(
   let response: Response;
   try {
     response = await fetch(origin + "/v3" + path, {
-      method: body === undefined ? "GET" : "POST",
+      method,
       cache: "no-store",
       redirect: "error",
       headers: {

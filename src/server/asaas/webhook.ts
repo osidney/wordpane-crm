@@ -97,7 +97,7 @@ export async function asaasWebhook(
           .set({
             paymentStatus: current.deleted ? "DELETED" : current.status,
             providerId: current.id,
-            ...(url ? { createState: "ready" as const, invoiceUrl: url } : {}),
+            ...(current.deleted ? {invoiceUrl:null} : url ? { createState: "ready" as const, invoiceUrl: url } : {}),
           })
           .where(criteria);
       } catch (err) {
@@ -109,7 +109,7 @@ export async function asaasWebhook(
         ) {
           await tx
             .update(charges)
-            .set({ paymentStatus: "DELETED" })
+            .set({ paymentStatus: "DELETED", invoiceUrl:null })
             .where(criteria);
         } else throw err;
       }

@@ -610,6 +610,7 @@ async function resume(org: string, leadId: string, id: string) {
   );
   const [c] = await getDb().select().from(charges).where(where);
   if (!c) throw new BillingError("Cobrança inexistente.", 404);
+  if (c.paymentStatus === "DELETED") throw new BillingError("Esta cobrança foi removida.");
   const lead = await target(org, leadId);
   if (!lead || lead.conversationId !== c.conversationId)
     throw new BillingError(
@@ -652,6 +653,41 @@ export function createCharge(org: string, leadId: string, input: ChargeInput) {
 }
 export function resumeCharge(org: string, leadId: string, id: string) {
   return withBillingLock(org, () => resume(org, leadId, id));
+}
+
+export function removeCharge(org: string, leadId: string, id: string, localOnly: boolean) {
+  return withBillingLock(org, async () => {
+    const db = getDb();
+    const where = scoped(charges.organizationId, org, eq(charges.leadId, leadId), eq(charges.id, id));
+    const [c] = await db.select().from(charges).where(where);
+    if (!c) return view(org, leadId);
+    if (localOnly) {
+      const removed = await db.delete(charges).where(and(where, isNull(charges.providerId),
+        sql`${charges.createState} in ('draft', 'rejected')`, eq(charges.delivery,"pending"))).returning({id:charges.id});
+      if (!removed.length) throw new BillingError("A tentativa mudou. Atualize o histórico antes de remover.");
+      return view(org, leadId);
+    }
+    if (c.paymentStatus === "DELETED" && c.fingerprint === "cancelada:"+c.id) return view(org,leadId);
+    const account = await connection(org);
+    if (!account || account.environment !== c.environment) throw new BillingError("Selecione o ambiente original da cobrança.");
+    if (c.delivery === "sending") throw new BillingError("Aguarde a conclusão do envio.");
+    const access = await credentials(org, c.environment);
+    const payment = c.providerId
+      ? await requestAsaas(access,"/payments/"+encodeURIComponent(c.providerId),paymentSchema)
+      : c.createState === "requested" ? await reconcilePayment(c, access) : null;
+    if (!payment || (c.providerId && c.providerId !== payment.id) || !matchesOffer(c,payment))
+      throw new BillingError("Não foi possível confirmar a identidade da cobrança no Asaas.");
+    if (!payment.deleted) {
+      if (!["PENDING","OVERDUE"].includes(payment.status))
+        throw new BillingError("Somente cobranças em aberto ou vencidas podem ser canceladas.");
+      const result = await requestAsaas(access,"/payments/"+encodeURIComponent(payment.id),
+        z.object({deleted:z.literal(true),id:z.string()}),undefined,"DELETE");
+      if (result.id !== payment.id) throw new BillingError("O cancelamento não foi confirmado pelo Asaas.");
+    }
+    await db.update(charges).set({paymentStatus:"DELETED",providerId:payment.id,invoiceUrl:null,createState:"ready",
+      fingerprint:"cancelada:"+c.id}).where(where);
+    return view(org,leadId);
+  });
 }
 
 const approval = schema.agentBillingOffer;

@@ -5,6 +5,7 @@ import {
   chargeFromProfile,
   setApproval,
   resumeCharge,
+  removeCharge,
   target,
   view,
 } from "@/server/asaas/charges";
@@ -29,6 +30,8 @@ export const POST = billingRoute(async (s, req: Request, ctx: Context) => {
   );
   if (!input.ok) return input.response;
   const { id } = await ctx.params;
+  if (input.data.action === "removeDraft" || input.data.action === "cancelPayment")
+    return Response.json(await removeCharge(s.organizationId,id,input.data.chargeId,input.data.action === "removeDraft"));
   if (input.data.action === "authorize") {
     await setApproval(s.organizationId, id, input.data.terms);
     return Response.json(await view(s.organizationId, id));

@@ -12,7 +12,7 @@ import { eq } from "drizzle-orm";
 import { getDb, getSql, schema } from "@/lib/db";
 import { saveCredentials } from "@/server/whatsapp/credentials";
 import { charges } from "@/server/asaas/schema";
-import { createCharge, resumeCharge, view } from "@/server/asaas/charges";
+import { createCharge, removeCharge, resumeCharge, view } from "@/server/asaas/charges";
 import { saveConnection } from "@/server/asaas/access";
 import { paymentSchema } from "@/server/asaas/client";
 import { asaasWebhook } from "@/server/asaas/webhook";
@@ -133,6 +133,12 @@ describe.runIf(enabled)("Asaas + PostgreSQL + transporte do WhatsApp", () => {
               p.externalReference === u.searchParams.get("externalReference")
           ),
         });
+      if (path.startsWith("/payments/") && init.method === "DELETE") {
+        const p=remote.get(path.slice(10))!;
+        expect(p.status).toBe("PENDING");
+        p.deleted=true;
+        return Response.json({id:p.id,deleted:true});
+      }
       if (path.startsWith("/payments/"))
         return Response.json(remote.get(path.slice(10)));
       throw new Error("Unimplemented fake transport path");
@@ -258,6 +264,14 @@ describe.runIf(enabled)("Asaas + PostgreSQL + transporte do WhatsApp", () => {
       .from(charges)
       .where(eq(charges.id, c.id));
     expect(stored?.payer).toBeNull();
+    await expect(removeCharge(org,leadId,c.id,false)).rejects.toThrow(/aberto/);
+    await expect(removeCharge(org,leadId,pending.id,true)).rejects.toThrow(/mudou/);
+    const removed=await removeCharge(org,leadId,pending.id,false);
+    expect(removed.charges.find(x=>x.id===pending.id)).toMatchObject({paymentStatus:"DELETED",invoiceUrl:null});
+    await expect(resumeCharge(org,leadId,pending.id)).rejects.toThrow(/removida/);
+    const draftId=crypto.randomUUID();
+    await getDb().insert(charges).values({...stored!,id:draftId,fingerprint:draftId,providerId:null,createState:"draft",delivery:"pending",paymentStatus:null,invoiceUrl:null});
+    expect((await removeCharge(org,leadId,draftId,true)).charges.some(x=>x.id===draftId)).toBe(false);
     expect(JSON.stringify(state)).not.toContain(input.cpfCnpj);
   }, 30000);
   it("primeiro envio via Uazapi abre apenas a conversa confirmada e entrega somente a fatura", async () => {

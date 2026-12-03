@@ -84,6 +84,11 @@ async function provider(req, res) {
     return json(res, 200, payment);
   }
   const payment = state.payments.find(p => path === "/v3/payments/"+p.id);
+  if (payment && req.method === "DELETE") {
+    if (!["PENDING","OVERDUE"].includes(payment.status)) return json(res, 400, {});
+    payment.deleted=true; save();
+    return json(res, 200, {id:payment.id,deleted:true});
+  }
   if (payment && req.method === "GET") return json(res, 200, payment);
   return json(res, 404, {});
 }

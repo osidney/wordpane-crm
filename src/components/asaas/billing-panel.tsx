@@ -79,13 +79,14 @@ export function BillingPanel({
   const [method, setMethod] = useState<BillingMethod>("PIX");
   const [review, setReview] = useState<ChargeInput | null>(null);
   const [notice, setNotice] = useState("");
+  const [removing,setRemoving] = useState<string|null>(null);
   const [busy, setBusy] = useState(false);
   const url = `/api/asaas/leads/${encodeURIComponent(leadId)}`;
   async function perform(
     body:
       | ChargeInput
       | { action: "authorize"; terms: OfferTerms | null }
-      | { action: "resume"; chargeId: string }
+      | { action: "resume" | "removeDraft" | "cancelPayment"; chargeId: string }
   ) {
     if (busy) return;
     setBusy(true);
@@ -106,6 +107,7 @@ export function BillingPanel({
           result.error?.message || "Não foi possível concluir a operação."
         );
       setData(result);
+      setRemoving(null);
       onUpdated?.();
       setReview(null);
       setDocument("");
@@ -465,7 +467,11 @@ export function BillingPanel({
             <p className="text-sm text-text-2">Nenhuma cobrança emitida.</p>
           )}
           {data.charges.map((c) => {
-            const href = invoiceHref(c.invoiceUrl, data.localSimulator);
+            const cancelled = c.paymentStatus === "DELETED";
+            const draft = c.createState === "draft" || c.createState === "rejected";
+            const canRemove = !cancelled && (draft || (c.environment === data.environment && c.delivery !== "sending" &&
+              (c.createState === "requested" || ["PENDING","OVERDUE"].includes(c.paymentStatus ?? ""))));
+            const href = !cancelled && invoiceHref(c.invoiceUrl, data.localSimulator);
             return (
               <article
                 key={c.id}
@@ -487,13 +493,13 @@ export function BillingPanel({
                         ? "Aguardando o Asaas"
                         : "Em preparação"}
                 </p>
-                <p>
+                {!cancelled && <p>
                   {c.environment === "sandbox"
                     ? "Sandbox · sem envio ao cliente"
                     : data.localSimulator
                       ? `Simulação · ${deliveryLabels[c.delivery]}`
                       : deliveryLabels[c.delivery]}
-                </p>
+                </p>}
                 <div className="flex flex-wrap items-center gap-3">
                   {href && (
                     <a
@@ -507,7 +513,7 @@ export function BillingPanel({
                         : "Abrir fatura"}
                     </a>
                   )}
-                  {c.environment === data.environment &&
+                  {!cancelled && c.environment === data.environment &&
                     c.createState !== "rejected" &&
                     (c.createState !== "ready" ||
                       (c.environment === "production" &&
@@ -528,7 +534,16 @@ export function BillingPanel({
                             : "Consultar e concluir envio"}
                       </Button>
                     )}
+                  {canRemove && removing !== c.id && <Button size="sm" variant="ghost" className="text-danger-text" disabled={busy}
+                    onClick={()=>setRemoving(c.id)}>{draft ? "Remover tentativa" : "Cancelar cobrança"}</Button>}
                 </div>
+                {canRemove && removing === c.id && <div className="space-y-2 rounded-md border p-3">
+                  <p>{draft ? "Remover esta tentativa do histórico do CRM?" : "Cancelar esta cobrança no Asaas e desativar o link de pagamento?"} {formatBRL(c.amountCents)} · {methods[c.billingType]}</p>
+                  <div className="flex flex-wrap gap-2">
+                    <Button size="sm" variant="outline" disabled={busy} onClick={()=>setRemoving(null)}>Voltar</Button>
+                    <Button size="sm" variant="destructive" disabled={busy} onClick={()=>void perform({action:draft?"removeDraft":"cancelPayment",chargeId:c.id})}>{draft?"Confirmar remoção":"Confirmar cancelamento"}</Button>
+                  </div>
+                </div>}
               </article>
             );
           })}

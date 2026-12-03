@@ -31,6 +31,7 @@ export const chargeInput = z.object({
 export type ChargeInput = z.infer<typeof chargeInput>;
 export const actionInput = z.discriminatedUnion("action", [
   chargeInput,
+  z.object({ action: z.enum(["removeDraft","cancelPayment"]), chargeId: z.string().uuid() }),
   z.object({ action: z.literal("resume"), chargeId: z.string().uuid() }),
 ]);
 export const settingsInput = z

@@ -1,4 +1,4 @@
-import { and, eq, gte, lt, lte } from "drizzle-orm";
+import { and, eq, gte, lt, lte, sql } from "drizzle-orm";
 import { getDb, schema } from "@/lib/db";
 import { scoped } from "@/lib/db/tenant";
 import { addDaysISO, dayIsoInTz, timeInTz, zonedWallClockToUtc } from "@/lib/time/slots";
@@ -17,7 +17,7 @@ export async function agendaEntries(org:string,from:string,to:string,tz:string,f
     (filter==="all" || filter==="charge") && process.env.ASAAS==="on" ? db.select({id:c.id,due:c.dueDate,amount:c.amountCents,description:c.description,status:c.paymentStatus,delivery:c.delivery,link:c.invoiceUrl,conversation:c.conversationId,name:contact.name})
       .from(c).leftJoin(conversation,and(eq(conversation.id,c.conversationId),eq(conversation.organizationId,c.organizationId)))
       .leftJoin(contact,and(eq(contact.id,conversation.contactId),eq(contact.organizationId,c.organizationId)))
-      .where(scoped(c.organizationId,org,eq(c.createState,"ready"),gte(c.dueDate,from),lte(c.dueDate,to))) : [],
+      .where(scoped(c.organizationId,org,eq(c.createState,"ready"),sql`${c.paymentStatus} is distinct from 'DELETED'`,gte(c.dueDate,from),lte(c.dueDate,to))) : [],
     filter==="all" || filter==="action" ? db.select({id:schema.lead.id,title:schema.lead.nextAction,due:schema.lead.nextDue,name:contact.name,owner:schema.user.name})
       .from(schema.lead).innerJoin(contact,eq(contact.id,schema.lead.contactId))
       .leftJoin(schema.member,eq(schema.member.id,schema.lead.nextOwner)).leftJoin(schema.user,eq(schema.user.id,schema.member.userId))
