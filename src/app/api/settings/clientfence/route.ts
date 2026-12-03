@@ -1,4 +1,4 @@
-import {fenceTools} from "@/lib/fence-agent";
+import { fenceTools } from "@/lib/fence-agent";
 import { z } from "zod";
 import { randomUUID } from "node:crypto";
 import { getDb, schema } from "@/lib/db";
@@ -14,8 +14,9 @@ const input = z.discriminatedUnion("action", [
     action: z.enum(["test", "enable"]),
     baseUrl: z.string().max(512),
     key: z.string().trim().max(4096),
-    helpdeskId:z.number().int().positive().nullable().optional(), saleProducts:z.array(z.number().int().positive()).max(200).optional(),
-    agentTools:z.array(z.enum(fenceTools)).max(3).optional(),
+    helpdeskId: z.number().int().positive().nullable().optional(),
+    saleProducts: z.array(z.number().int().positive()).max(200).optional(),
+    agentTools: z.array(z.enum(fenceTools)).max(3).optional(),
     documentField: z
       .string()
       .regex(/^(?:|company_number|company_vat|custom_(?:[1-9]|1\d|20))$/),
@@ -26,7 +27,10 @@ export const GET = fenceRoute(true, async (s, _req: Request) => {
   return Response.json({
     enabled: c?.enabled ?? false,
     baseUrl: c?.baseUrl ?? "",
-    helpdeskId:c?.helpdeskId??null, saleProducts:c?.saleProducts??[],hasKey: !!c,agentTools:c?.agentTools??[],
+    helpdeskId: c?.helpdeskId ?? null,
+    saleProducts: c?.saleProducts ?? [],
+    hasKey: !!c,
+    agentTools: c?.agentTools ?? [],
     documentField: c?.documentField ?? "",
   });
 });
@@ -61,17 +65,25 @@ export const POST = fenceRoute(true, async (s, req: Request) => {
         "support/ticket_get_list",
       ] as const
     ).map(async (method) =>
-      list.parse(await call(access, method, { id: 2147483647, per_page: 1 }))
-    )
+      list.parse(await call(access, method, { id: 2147483647, per_page: 1 })),
+    ),
   );
   if (action === "enable") {
     const values = {
       baseUrl,
       apiKey: encryptSecret(secret),
-      helpdeskId:b.data.helpdeskId===undefined ? (old?.baseUrl===baseUrl ? old.helpdeskId:null):b.data.helpdeskId,
-      saleProducts:b.data.saleProducts??(old?.baseUrl===baseUrl ? old.saleProducts:[]),
+      helpdeskId:
+        b.data.helpdeskId === undefined
+          ? old?.baseUrl === baseUrl
+            ? old.helpdeskId
+            : null
+          : b.data.helpdeskId,
+      saleProducts:
+        b.data.saleProducts ??
+        (old?.baseUrl === baseUrl ? old.saleProducts : []),
       enabled: true,
-      documentField,agentTools:b.data.agentTools??old?.agentTools??[],
+      documentField,
+      agentTools: b.data.agentTools ?? old?.agentTools ?? [],
       revision: randomUUID(),
     };
     await getDb()
