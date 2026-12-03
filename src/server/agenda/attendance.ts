@@ -25,7 +25,7 @@ export async function recordAttendance(id:string,time:string,action:string) {
   const [row]=await sql`update booking set attendance=${cancel?"cancelled":"confirmed"},
     status=case when ${cancel} then 'cancelada' else status end,
     calendar_delete_due=case when ${cancel} and external_ref is not null then now() else calendar_delete_due end,
-    updated_at=now() where id=${id} and scheduled_at=${new Date(time)} and scheduled_at>now() and status='agendada'
+    updated_at=now() where id=${id} and scheduled_at=${time}::timestamptz and scheduled_at>now() and status='agendada'
     returning organization_id`;
   if(row) publish(row.organization_id,{type:"booking.updated",data:{bookingId:id}});
   return Boolean(row);
