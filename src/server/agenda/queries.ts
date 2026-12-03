@@ -1,4 +1,4 @@
-import { asc, desc, eq, gte, lt } from "drizzle-orm";
+import { ne, asc, desc, eq, gte, lt } from "drizzle-orm";
 import { getDb, schema } from "@/lib/db";
 import { scoped } from "@/lib/db/tenant";
 import type { DateRange } from "@/lib/time/calendar";
@@ -100,6 +100,7 @@ export async function listBookingsInRange(
       scoped(
         schema.booking.organizationId,
         organizationId,
+        ne(schema.booking.status,"cancelada"),
         gte(schema.booking.scheduledAt, new Date(start.getTime() - LOOKBACK_MS)),
         lt(schema.booking.scheduledAt, end)
       )

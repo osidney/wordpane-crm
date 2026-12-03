@@ -1,3 +1,4 @@
+import {dispatchMeetingReminders,syncCancelledMeetings} from "./meeting-reminders";
 import { and, asc, eq, lte, lt } from "drizzle-orm";
 import { getDb, schema } from "@/lib/db";
 import { scoped } from "@/lib/db/tenant";
@@ -49,7 +50,7 @@ export function startScheduledChat() {
   const tick = async () => {
     if (running) return;
     running = true;
-    try { await dispatchScheduledChat(); } catch { console.error("[agenda] Falha ao consultar mensagens agendadas."); }
+    try { await Promise.all([dispatchScheduledChat(),dispatchMeetingReminders(),syncCancelledMeetings()]); } catch { console.error("[agenda] Falha ao consultar mensagens agendadas."); }
     finally { running = false; }
   };
   setInterval(() => void tick(),5000).unref();

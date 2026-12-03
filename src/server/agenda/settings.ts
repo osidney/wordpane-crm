@@ -33,6 +33,7 @@ export const DEFAULT_WEEKLY_HOURS: WeeklyHours = {
 };
 
 export type CalendarSettings = {
+  reminderMinutes?: number[];
   weeklyHours: WeeklyHours;
   slotMinutes: number;
   bufferMinutes: number;
@@ -47,6 +48,7 @@ export type CalendarSettings = {
 
 /** Lo que ve una instancia recién encendida: útil sin configurar nada. */
 export const DEFAULT_CALENDAR_SETTINGS: CalendarSettings = {
+  reminderMinutes: [],
   weeklyHours: DEFAULT_WEEKLY_HOURS,
   slotMinutes: 30,
   bufferMinutes: 0,
@@ -79,6 +81,7 @@ export async function getSettings(
   if (!row) return DEFAULT_CALENDAR_SETTINGS;
 
   return {
+    reminderMinutes: row.reminderMinutes ?? [],
     weeklyHours: normalizeWeeklyHours(row.weeklyHours as WeeklyHours),
     slotMinutes: row.slotMinutes,
     bufferMinutes: row.bufferMinutes,
@@ -130,6 +133,7 @@ export async function upsertSettings(
   }
 
   const next: CalendarSettings = {
+    reminderMinutes: input.reminderMinutes ?? current.reminderMinutes ?? [],
     weeklyHours: normalizeWeeklyHours(
       input.weeklyHours !== undefined ? input.weeklyHours : current.weeklyHours
     ),
@@ -162,6 +166,7 @@ export async function upsertSettings(
 
   const db = getDb();
   const values = {
+    reminderMinutes: next.reminderMinutes,
     weeklyHours: next.weeklyHours,
     slotMinutes: next.slotMinutes,
     bufferMinutes: next.bufferMinutes,

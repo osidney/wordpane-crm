@@ -13,7 +13,7 @@ export async function agendaEntries(org:string,from:string,to:string,tz:string,f
   const [messages,meetings,charges,actions]=await Promise.all([
     filter==="all" || filter==="message" ? db.select().from(j).where(scoped(j.organizationId,org,gte(j.due,start),lt(j.due,end))) : [],
     filter==="all" || filter==="meet" ? db.select({booking:b,name:contact.name}).from(b).leftJoin(contact,and(eq(contact.id,b.contactId),eq(contact.organizationId,b.organizationId)))
-      .where(scoped(b.organizationId,org,eq(b.kind,"session"),gte(b.scheduledAt,start),lt(b.scheduledAt,end))) : [],
+      .where(scoped(b.organizationId,org,eq(b.kind,"session"),sql`${b.status} <> 'cancelada'`,gte(b.scheduledAt,start),lt(b.scheduledAt,end))) : [],
     (filter==="all" || filter==="charge") && process.env.ASAAS==="on" ? db.select({id:c.id,due:c.dueDate,amount:c.amountCents,description:c.description,status:c.paymentStatus,delivery:c.delivery,link:c.invoiceUrl,conversation:c.conversationId,name:contact.name})
       .from(c).leftJoin(conversation,and(eq(conversation.id,c.conversationId),eq(conversation.organizationId,c.organizationId)))
       .leftJoin(contact,and(eq(contact.id,conversation.contactId),eq(contact.organizationId,c.organizationId)))
@@ -27,7 +27,7 @@ export async function agendaEntries(org:string,from:string,to:string,tz:string,f
   const result:AgendaEntry[]=[
     ...actions.map(a=>({id:a.id,leadId:a.id,kind:"action" as const,...when(a.due!),name:a.name,description:a.title+" · "+(a.owner??"Sem responsável"),status:a.due!.getTime()<Date.now()?"Atrasada":"Pendente"})),
     ...messages.map(m=>({id:m.id,kind:"message" as const,...when(m.due),name:m.recipient,description:[m.channel==="email"?"E-mail":m.channel,m.body,m.detail].filter(Boolean).join(" · "),status:sentStatus[m.status]??m.status,conversation:m.conversationId,canCancel:m.status==="pending"})),
-    ...meetings.map(({booking:m,name})=>({id:m.id,isTest:m.isTest,kind:"meet" as const,...when(m.scheduledAt),name:m.title || name || m.notes || "Reunião",description:[m.title && (name || m.notes),m.hostName && `Com: ${m.hostName}`,m.connector==="google"?"Google Meet":"Reunião",m.durationMinutes+" min",m.linkPending?"Link pendente":null,m.isTest?"Teste":null].filter(Boolean).join(" · "),status:bookingStatus[m.status],link:m.meetingLink,conversation:m.conversationId})),
+    ...meetings.map(({booking:m,name})=>({id:m.id,isTest:m.isTest,kind:"meet" as const,...when(m.scheduledAt),name:m.title || name || m.notes || "Reunião",description:[m.title && (name || m.notes),m.hostName && `Com: ${m.hostName}`,m.connector==="google"?"Google Meet":"Reunião",m.durationMinutes+" min",m.linkPending?"Link pendente":null,m.isTest?"Teste":null].filter(Boolean).join(" · "),status:m.attendance==="confirmed" && m.status==="agendada"?"Presença confirmada":bookingStatus[m.status],link:m.meetingLink,conversation:m.conversationId})),
     ...charges.map(c=>({id:c.id,kind:"charge" as const,day:c.due,time:"",name:c.name || "Cobrança",description:[(c.amount/100).toLocaleString("pt-BR",{style:"currency",currency:"BRL"}),c.description,c.delivery==="sent"?"Link enviado":"Envio pendente"].join(" · "),status:paidStatus[c.status??"PENDING"]??"Consultar cobrança",link:c.link,conversation:c.conversation})),
   ];
   return result.sort((a,b)=>a.day.localeCompare(b.day)||a.time.localeCompare(b.time)||a.name.localeCompare(b.name));

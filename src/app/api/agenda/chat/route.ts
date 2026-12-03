@@ -79,6 +79,7 @@ export const POST = withAuth(async (session, req:Request) => {
       const hostName = input.hostName || user?.name || "Equipe de atendimento";
       const booking = await createSessionBooking({organizationId:org, startUtc:input.startUtc,title,hostName,
         conversationId:"conversationId" in dest ? dest.conversationId : undefined,
+        reminderEmail:"thread" in dest ? {accountId:dest.accountId,thread:dest.thread,parent:dest.parent} : undefined,
         emailRecipient:"thread" in dest ? recipient : undefined, notes:"thread" in dest ? recipient : undefined,
         source:"manual",requireOffer:false});
       return Response.json({...bookingPayload(booking),inviteText:meetingInvitation(title,hostName,booking.booking.scheduledAt,settings.timezone,booking.booking.durationMinutes)},{status:201});

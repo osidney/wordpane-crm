@@ -132,7 +132,7 @@ async function googleFetch(
     throw new ConnectorError("google", `Não foi possível contactar o Google: ${err}`);
   }
 
-  if (res.status === 404 && init.allow404) return null;
+  if ((res.status === 404 || res.status === 410) && init.allow404) return null;
   if (res.status === 204) return null;
   if (!res.ok) {
     const detail = await res.text().catch(() => "");

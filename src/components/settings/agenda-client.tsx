@@ -29,6 +29,7 @@ type DayKey = "mon" | "tue" | "wed" | "thu" | "fri" | "sat" | "sun";
 type WeeklyHours = Partial<Record<DayKey, Interval[]>>;
 
 type Settings = {
+  reminderMinutes?: number[];
   weeklyHours: WeeklyHours;
   slotMinutes: number;
   bufferMinutes: number;
@@ -134,6 +135,7 @@ export function AgendaClient() {
       method: "PUT",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({
+        reminderMinutes: settings.reminderMinutes ?? [],
         weeklyHours: settings.weeklyHours,
         slotMinutes: settings.slotMinutes,
         bufferMinutes: settings.bufferMinutes,
@@ -297,6 +299,17 @@ export function AgendaClient() {
         </CardContent>
       </Card>
 
+      <Card>
+        <CardHeader>
+          <CardTitle>Lembretes para clientes</CardTitle>
+          <CardDescription>Escolha quando avisar o cliente antes da reunião. O lembrete inclui opções para confirmar presença ou cancelar.</CardDescription>
+        </CardHeader>
+        <CardContent className="flex flex-wrap gap-3">
+          {[[15,"15 minutos"],[30,"30 minutos"],[60,"1 hora"],[1440,"1 dia"],[2880,"2 dias"]].map(([n,label])=><label key={n} className="flex items-center gap-2 text-sm">
+            <input type="checkbox" checked={settings.reminderMinutes?.includes(Number(n)) ?? false}
+              onChange={e=>patch({reminderMinutes:e.target.checked?[...(settings.reminderMinutes??[]),Number(n)]:(settings.reminderMinutes??[]).filter(v=>v!==n)})}/>{label}</label>)}
+        </CardContent>
+      </Card>
       <Card>
         <CardHeader>
           <CardTitle>Link da reunião</CardTitle>

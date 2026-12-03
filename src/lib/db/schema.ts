@@ -901,6 +901,7 @@ export const calendarSettings = pgTable(
       .notNull()
       .references(() => organization.id, { onDelete: "cascade" }),
     /** `{"mon":[{"start":"09:00","end":"18:00"}]}` — hora de PARED, no UTC. */
+    reminderMinutes: integer("reminder_minutes").array().notNull().default([]),
     weeklyHours: jsonb("weekly_hours").notNull(),
     slotMinutes: integer("slot_minutes").notNull().default(30),
     bufferMinutes: integer("buffer_minutes").notNull().default(0),
@@ -954,6 +955,9 @@ export const booking = pgTable(
     scheduledAt: timestamp("scheduled_at").notNull(),
     title: text("title"),
     hostName: text("host_name"),
+    reminderEmail: jsonb("reminder_email").$type<{accountId:string;thread:string;parent:string}>(),
+    attendance: text("attendance"),
+    calendarDeleteDue: timestamp("calendar_delete_due"),
     /** Capturada al crear: cambiar la configuración no reescribe el pasado. */
     durationMinutes: integer("duration_minutes").notNull(),
     /**

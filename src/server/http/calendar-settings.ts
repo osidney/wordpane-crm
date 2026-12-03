@@ -31,6 +31,7 @@ const intervalSchema = z.object({
 });
 
 const putSchema = z.object({
+  reminderMinutes:z.array(z.number().int().min(1).max(10080)).max(5).transform(v=>[...new Set(v)]).optional(),
   weeklyHours: z.record(z.string(), z.array(intervalSchema)).optional(),
   slotMinutes: z.number().optional(),
   bufferMinutes: z.number().optional(),

@@ -96,6 +96,7 @@ export async function createSessionBooking(input: {
    */
   title?: string;
   hostName?: string;
+  reminderEmail?: {accountId:string;thread:string;parent:string};
   emailRecipient?: string;
   requireOffer: boolean;
   now?: Date;
@@ -202,6 +203,7 @@ export async function createSessionBooking(input: {
         isTest,
         title: input.title,
         hostName: input.hostName,
+        reminderEmail: input.reminderEmail,
         notes: input.notes ?? null,
       })
       .returning();
@@ -318,7 +320,7 @@ export async function rescheduleBooking(input: {
   try {
     const updated = await db
       .update(schema.booking)
-      .set({ scheduledAt: new Date(slot.startUtc), updatedAt: new Date() })
+      .set({ scheduledAt: new Date(slot.startUtc), attendance:null, updatedAt: new Date() })
       .where(eq(schema.booking.id, booking.id))
       .returning();
     next = updated[0]!;
