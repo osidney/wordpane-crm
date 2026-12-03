@@ -1,3 +1,4 @@
+import { managedClient, managedRequest } from "@/server/agenda/google-managed";
 import { createHash } from "node:crypto";
 import { getEnv } from "@/lib/env";
 import {
@@ -75,7 +76,7 @@ async function getAccessToken(creds: GoogleCreds): Promise<string> {
 
   let res: Response;
   try {
-    res = await fetch(`${getEnv().GOOGLE_OAUTH_BASE_URL}/token`, {
+    res = creds.clientId === managedClient ? await managedRequest({action:"refresh",ticket:creds.refreshToken}) : await fetch(`${getEnv().GOOGLE_OAUTH_BASE_URL}/token`, {
       method: "POST",
       headers: { "content-type": "application/x-www-form-urlencoded" },
       body: new URLSearchParams({

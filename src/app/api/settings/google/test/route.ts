@@ -1,3 +1,5 @@
+import { canConfigure } from "@/lib/auth/roles";
+import { sameOriginWrite } from "@/server/zernio/inbox-extra";
 import { z } from "zod";
 import { apiError, parseBody, withAuth } from "@/lib/api";
 import { agendaDisabledResponse, agendaEnabled } from "@/server/agenda/flag";
@@ -15,6 +17,7 @@ const schema = z.object({
 
 /** Probar sin guardar; con los campos vacíos prueba lo ya guardado. */
 export const POST = withAuth(async (session, req: Request) => {
+  if (!canConfigure(session.role) || !sameOriginWrite(req)) return apiError(403,"access","Acesso restrito à administração.");
   if (!agendaEnabled()) return agendaDisabledResponse();
   const body = await parseBody(req, schema);
   if (!body.ok) return body.response;

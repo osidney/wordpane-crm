@@ -1,3 +1,6 @@
+import { canConfigure } from "@/lib/auth/roles";
+import { sameOriginWrite } from "@/server/zernio/inbox-extra";
+import { managedAvailable, managedClient } from "@/server/agenda/google-managed";
 import { z } from "zod";
 import { apiError, parseBody, withAuth } from "@/lib/api";
 import { agendaDisabledResponse, agendaEnabled } from "@/server/agenda/flag";
@@ -16,12 +19,13 @@ export const dynamic = "force-dynamic";
 export const GET = withAuth(async (session) => {
   if (!agendaEnabled()) return agendaDisabledResponse();
   const creds = await getGoogleCredentials(session.organizationId);
-  if (!creds) return Response.json({ connection: null });
+  if (!creds) return Response.json({ connection: null, managedAvailable: managedAvailable() });
   return Response.json({
+    managedAvailable: managedAvailable(),
     connection: {
       status: creds.status,
-      secretLast4: secretLast4(creds.clientSecret),
-      fields: { clientId: creds.clientId, calendarId: creds.calendarId },
+      secretLast4: creds.clientId===managedClient ? null : secretLast4(creds.clientSecret),
+      fields: { clientId: creds.clientId===managedClient ? "" : creds.clientId, calendarId: creds.calendarId },
     },
   });
 });
@@ -34,6 +38,7 @@ const credsSchema = z.object({
 });
 
 export const PUT = withAuth(async (session, req: Request) => {
+  if (!canConfigure(session.role) || !sameOriginWrite(req)) return apiError(403,"access","Acesso restrito à administração.");
   if (!agendaEnabled()) return agendaDisabledResponse();
   const body = await parseBody(req, credsSchema);
   if (!body.ok) return body.response;
@@ -61,7 +66,8 @@ export const PUT = withAuth(async (session, req: Request) => {
   });
 });
 
-export const DELETE = withAuth(async (session) => {
+export const DELETE = withAuth(async (session, req: Request) => {
+  if (!canConfigure(session.role) || !sameOriginWrite(req)) return apiError(403,"access","Acesso restrito à administração.");
   if (!agendaEnabled()) return agendaDisabledResponse();
   await deleteGoogleCredentials(session.organizationId);
   return Response.json({ ok: true });

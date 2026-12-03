@@ -93,6 +93,8 @@ export function ConnectorCredentials({
 
   const [connection, setConnection] = useState<Connection | null>(null);
   const [values, setValues] = useState<Record<string, string>>({});
+  const [managed, setManaged] = useState(false);
+  const [advanced, setAdvanced] = useState(false);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<{
     kind: "ok" | "error";
@@ -106,7 +108,8 @@ export function ConnectorCredentials({
     void (async () => {
       const res = await fetch(`/api/settings/${connector}`).catch(() => null);
       if (!res?.ok) return;
-      const data = (await res.json()) as { connection: Connection | null };
+      const data = (await res.json()) as { connection: Connection | null; managedAvailable?: boolean };
+      setManaged(Boolean(data.managedAvailable));
       setConnection(data.connection);
       if (data.connection) setValues({ ...data.connection.fields });
     })();
@@ -147,10 +150,10 @@ export function ConnectorCredentials({
     setMessage({ kind: "ok", text: `${meta.label} conectado` });
   }
 
-  async function authorizeGoogle() {
+  async function authorizeGoogle(useWordPane=false) {
     setBusy(true);
     try {
-      const res=await fetch("/api/settings/google/connect",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify(values)});
+      const res=await fetch("/api/settings/google/connect",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify(useWordPane?{managed:true}:values)});
       const data=await res.json();
       if(!res.ok) throw new Error(data.error?.message || "Falha ao conectar.");
       window.location.assign(data.url);
@@ -158,10 +161,11 @@ export function ConnectorCredentials({
   }
   async function disconnect() {
     setBusy(true);
-    await fetch(`/api/settings/${connector}`, { method: "DELETE" }).catch(
+    const res = await fetch(`/api/settings/${connector}`, { method: "DELETE" }).catch(
       () => null
     );
     setBusy(false);
+    if(!res?.ok){setMessage({kind:"error",text:"Falha ao desconectar a conta."});return;}
     setConnection(null);
     setValues({});
     setMessage(null);
@@ -170,10 +174,19 @@ export function ConnectorCredentials({
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Ligar {meta.label}</CardTitle>
-        <CardDescription>{help.title}.</CardDescription>
+        <CardTitle>{connector==="google" ? "Google Agenda e Meet" : "Ligar "+meta.label}</CardTitle>
+        <CardDescription>{connector==="google" ? "Conecte sua agenda para criar reuniões com link do Google Meet." : help.title+"."}</CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">
+        {connector==="google" && <>
+          {connection?.status==="connected" && <p className="text-sm">Agenda conectada · {connection.fields.calendarId==="primary"?"Agenda principal":connection.fields.calendarId}</p>}
+          {connection?.status==="error" && <p role="alert">Reconecte sua agenda para voltar a gerar links do Meet.</p>}
+          <div className="flex flex-wrap gap-2"><Button disabled={busy||!managed} onClick={()=>void authorizeGoogle(true)}>{connection?"Trocar conta":"Conectar Google Agenda"}</Button>
+            {connection && <Button variant="outline" disabled={busy} onClick={disconnect}>Desconectar</Button>}</div>
+          {!managed && <p className="text-xs text-text-2">A conexão WordPane aguarda a configuração do aplicativo Google pela administração.</p>}
+          <button type="button" aria-expanded={advanced} onClick={()=>setAdvanced(!advanced)} className="text-sm text-brand-text">Configuração avançada</button>
+        </>}
+        {(connector!=="google" || advanced) && <>
         <ul className="list-disc space-y-1 pl-5 text-xs text-text-2">
           {help.items.map((item, i) => (
             <li key={i}>{item}</li>
@@ -217,7 +230,7 @@ export function ConnectorCredentials({
           <Button onClick={() => submit("save")} disabled={busy}>
             {connection ? "Atualizar" : "Ligar"}
           </Button>
-          {connection && (
+          {connection && connector!=="google" && (
             <button
               type="button"
               onClick={disconnect}
@@ -227,6 +240,8 @@ export function ConnectorCredentials({
               Desligar
             </button>
           )}
+        </div>
+        </>}
           {message && (
             <span
               className={
@@ -238,7 +253,6 @@ export function ConnectorCredentials({
               {message.text}
             </span>
           )}
-        </div>
       </CardContent>
     </Card>
   );
