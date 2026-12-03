@@ -1,7 +1,7 @@
 import { uazKey, uazIdentity } from "@/lib/uaz-account";
 import { uazDirectory, uazCredentials } from "@/server/uazapi/settings";
 import { conSesion } from "@/server/http/compartido";
-import { desc, eq, inArray, or, sql } from "drizzle-orm";
+import { and, asc, count, desc, eq, isNull, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import { apiError, parseBody } from "@/lib/api";
 import { getDb, schema } from "@/lib/db";
@@ -30,28 +30,11 @@ export const GET = conSesion(async (session, req: Request) => {
 
   const db = getDb();
 
-  // Etapa de cada contacto en una consulta aparte: una subconsulta
-  // correlacionada aquí choca con el `id` de `lead` ("column reference id is
-  // ambiguous"), y un join duplicaría contactos con más de un lead.
-  const leadStages = await db
-    .select({
-      contactId: schema.lead.contactId,
-      stageName: schema.pipelineStage.name,
-      priority: schema.lead.priority,
-    })
-    .from(schema.lead)
-    .innerJoin(
-      schema.pipelineStage,
-      eq(schema.pipelineStage.id, schema.lead.stageId)
-    )
-    .where(scoped(schema.lead.organizationId, session.organizationId));
-  const stageByContact = new Map(
-    leadStages.map((r) => [r.contactId, r.stageName])
-  );
-  const priorityByContact = new Map(
-    leadStages.map((r) => [r.contactId, r.priority])
-  );
-
+  const paginated = url.searchParams.has("page");
+  const requested = Number(url.searchParams.get("page") ?? 1);
+  if (paginated && (!Number.isSafeInteger(requested) || requested < 1))
+    return apiError(422, "invalid_page", "Informe uma página válida.");
+  const pageSize = paginated ? 25 : 200;
   const qDigits = q ? digitsOnly(q) : "";
   // El patrón viaja normalizado igual que la columna, y con los comodines de
   // LIKE escapados para que un "%" tecleado no liste todo.
@@ -69,39 +52,28 @@ export const GET = conSesion(async (session, req: Request) => {
         )
       : undefined;
 
-  // El filtro de etapa se aplica ANTES del límite: si no, un contacto de la
-  // etapa buscada podría quedar fuera por el corte de 200.
-  const stageContactIds = stage
-    ? leadStages.filter((r) => r.stageName === stage).map((r) => r.contactId)
-    : null;
-  if (stageContactIds?.length === 0) return Response.json({ contacts: [] });
-
-  const rows = await db
-    .select()
-    .from(schema.contact)
-    .where(
-      scoped(
-        schema.contact.organizationId,
-        session.organizationId,
-        search,
-        stageContactIds ? inArray(schema.contact.id, stageContactIds) : undefined
-      )
-    )
-    .orderBy(desc(schema.contact.updatedAt))
-    .limit(200);
-
+  const c = schema.contact, l = schema.lead, st = schema.pipelineStage;
+  const leadJoin = and(eq(l.contactId, c.id), eq(l.organizationId, c.organizationId));
+  const stageJoin = eq(st.id, l.stageId);
+  const filter = scoped(c.organizationId, session.organizationId, search,
+    includeArchived ? undefined : isNull(c.archivedAt), stage ? eq(st.name, stage) : undefined);
+  const result = await db.transaction(async tx => {
+    const total = paginated ? (await tx.select({n:count()}).from(c)
+      .leftJoin(l,leadJoin).leftJoin(st,stageJoin).where(filter))[0]!.n : 0;
+    const pages = Math.max(1, Math.ceil(total / pageSize));
+    const page = Math.min(requested, pages);
+    const order = paginated ? [sql`case ${l.priority} when 'alta' then 0 when 'media' then 1 when 'baja' then 2 else 3 end`] : [];
+    const rows = await tx.select({ contact:c, stageName:st.name, priority:l.priority }).from(c)
+      .leftJoin(l,leadJoin).leftJoin(st,stageJoin).where(filter)
+      .orderBy(...order, desc(c.updatedAt), asc(c.id)).limit(pageSize).offset((page - 1) * pageSize);
+    return {rows, page, pages, total};
+  }, {isolationLevel:"repeatable read", accessMode:"read only"});
   const accounts = await uazDirectory(session.organizationId);
-  const contacts = rows
-    .filter((c) => includeArchived || !c.archivedAt)
-    .map((c) => ({
-      accountName: c.channel === "whatsapp" ? accounts.get(uazKey(c.waIdentity))?.name : undefined,
-      ...serializeContact(
-        c,
-        stageByContact.get(c.id) ?? null,
-        priorityByContact.get(c.id) ?? null
-      )
-    }));
-  return Response.json({ contacts });
+  const contacts = result.rows.map(({contact,stageName,priority}) => ({
+    accountName: contact.channel === "whatsapp" ? accounts.get(uazKey(contact.waIdentity))?.name : undefined,
+    ...serializeContact(contact, stageName, priority)
+  }));
+  return Response.json({contacts, ...(paginated ? {pagination:{page:result.page,pages:result.pages,total:result.total,pageSize}} : {})});
 });
 
 const createSchema = z.object({

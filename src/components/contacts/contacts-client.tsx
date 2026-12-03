@@ -1,7 +1,7 @@
 "use client";
 import {FencePanel} from "@/components/clientfence/panel";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -24,7 +24,6 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { SOURCE_LABELS } from "@/server/contact-source";
-import { priorityRank } from "@/server/leads/priority";
 import { PriorityBadge } from "@/components/pipeline/priority-picker";
 import { ImportContactsDialog } from "./import-contacts-dialog";
 import { NewContactDialog } from "./new-contact-dialog";
@@ -59,28 +58,40 @@ export function ContactsClient({billing=false}:{billing?:boolean}) {
     })();
   }, []);
 
-  const refetch = useCallback(async () => {
-    const params = new URLSearchParams();
-    if (query.trim()) params.set("q", query.trim());
-    if (stage !== "all") params.set("stage", stage);
-    if (showArchived) params.set("archived", "true");
-    const res = await fetch(`/api/contacts?${params}`).catch(() => null);
-    if (!res?.ok) return;
-    const data = (await res.json()) as { contacts: ContactDto[] };
-    // A quién llamar primero: alta arriba, sin prioridad al final. El orden lo
-    // decide esta lista, no el servidor, porque es una preferencia de trabajo y
-    // no un dato del contacto.
-    setContacts(
-      [...data.contacts].sort(
-        (a, b) => priorityRank(a.priority ?? null) - priorityRank(b.priority ?? null)
-      )
-    );
-  }, [query, stage, showArchived]);
+  const [page, setPage] = useState(1);
+  const [pagination, setPagination] = useState({page:1, pages:1, total:0, pageSize:25});
+  const [reload, setReload] = useState(0);
+  const [loading, setLoading] = useState(true);
+  const [failed, setFailed] = useState(false);
+  const listRef = useRef<HTMLDivElement>(null);
+  const refetch = () => setReload(value => value + 1);
 
   useEffect(() => {
-    const t = setTimeout(() => void refetch(), 250);
-    return () => clearTimeout(t);
-  }, [refetch]);
+    const controller = new AbortController();
+    setLoading(true);
+    setFailed(false);
+    const timer = setTimeout(async () => {
+      const params = new URLSearchParams({page:String(page)});
+      if (query.trim()) params.set("q", query.trim());
+      if (stage !== "all") params.set("stage", stage);
+      if (showArchived) params.set("archived","true");
+      try {
+        const res = await fetch(`/api/contacts?${params}`, {signal: controller.signal});
+        if (!res.ok) throw Error();
+        const data = await res.json();
+        if (controller.signal.aborted) return;
+        setContacts(data.contacts);
+        setPagination(data.pagination);
+        setPage(data.pagination.page);
+        listRef.current?.scrollTo({top:0});
+      } catch {
+        if (!controller.signal.aborted) setFailed(true);
+      } finally {
+        if (!controller.signal.aborted) setLoading(false);
+      }
+    }, 150);
+    return () => {clearTimeout(timer); controller.abort();};
+  }, [page, query, stage, showArchived, reload]);
 
   async function patch(id: string, body: Record<string, unknown>) {
     await fetch(`/api/contacts/${id}`, {
@@ -110,7 +121,7 @@ export function ContactsClient({billing=false}:{billing?:boolean}) {
             <input
               type="checkbox"
               checked={showArchived}
-              onChange={(e) => setShowArchived(e.target.checked)}
+              onChange={(e) => {setPage(1); setShowArchived(e.target.checked);}}
               className="accent-primary"
             />
             Ver arquivados
@@ -118,7 +129,7 @@ export function ContactsClient({billing=false}:{billing?:boolean}) {
           {stages.length > 0 && (
             <select
               value={stage}
-              onChange={(e) => setStage(e.target.value)}
+              onChange={(e) => {setPage(1); setStage(e.target.value);}}
               aria-label="Filtrar por etapa do funil"
               className="h-9 rounded-md border border-input bg-card px-2 text-sm"
             >
@@ -137,15 +148,15 @@ export function ContactsClient({billing=false}:{billing?:boolean}) {
               placeholder="Buscar por nome ou telefone…"
               aria-label="Buscar contato"
               defaultValue=""
-              onChange={(e) => setQuery(e.target.value)}
+              onChange={(e) => {setPage(1); setQuery(e.target.value);}}
               className="w-full pl-8 sm:w-72"
             />
           </div>
         </div>
       </header>
 
-      <div className="flex-1 overflow-y-auto p-4 sm:p-6">
-        {contacts.length === 0 ? (
+      <div ref={listRef} aria-busy={loading} className="min-h-0 flex-1 overflow-y-auto p-4 sm:p-6">
+        {failed ? <p>Não foi possível carregar os contatos. <Button variant="ghost" onClick={refetch}>Tentar novamente</Button></p> : loading ? <p className="text-sm text-muted-foreground">Carregando contatos…</p> : contacts.length === 0 ? (
           query.trim() || stage !== "all" ? (
             <EmptyState
               icon={Search}
@@ -254,6 +265,17 @@ export function ContactsClient({billing=false}:{billing?:boolean}) {
           </ul>
         )}
       </div>
+
+      {!failed && pagination.total > 0 && (
+        <nav aria-label="Paginação de contatos" className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-t px-4 py-2 text-sm sm:px-6">
+          <span className="text-muted-foreground">{(pagination.page - 1) * pagination.pageSize + 1}–{Math.min(pagination.page * pagination.pageSize, pagination.total)} de {pagination.total} {pagination.total === 1 ? "contato" : "contatos"}</span>
+          <div className="flex items-center gap-2">
+            <Button variant="outline" size="sm" disabled={loading || pagination.page <= 1} onClick={() => setPage(pagination.page - 1)}>Anterior</Button>
+            <span>Página {pagination.page} de {pagination.pages}</span>
+            <Button variant="outline" size="sm" disabled={loading || pagination.page >= pagination.pages} onClick={() => setPage(pagination.page + 1)}>Próxima</Button>
+          </div>
+        </nav>
+      )}
 
       {editing && (
         <EditDialog
