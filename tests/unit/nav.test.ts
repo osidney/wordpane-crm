@@ -96,10 +96,10 @@ describe("ajustes en tres secciones", () => {
     expect(
       links(settingsSections({ instagram: true, messenger: true, tiktok: true })).Canais
     ).toEqual(["Status", "WhatsApp", "Instagram", "Messenger", "TikTok"]);
-    expect(links(settingsSections({ agenda: true }))).toEqual({
+    expect(links(settingsSections({ modules: true }))).toEqual({
       Canais: ["WhatsApp"],
-      Agente: ["IA", "Agenda"],
-      Negócio: ["Marca", "Aparência", "Modelos", "Respostas rápidas", "Equipe"],
+      Agente: ["IA"],
+      Negócio: ["Módulos", "Marca", "Aparência", "Modelos", "Respostas rápidas", "Equipe", "Funis e conversões"],
     });
     expect(links(settingsSections({ atribucion: true }))).toEqual({
       Canais: ["WhatsApp"],
@@ -110,7 +110,7 @@ describe("ajustes en tres secciones", () => {
 
   it("con todo encendido, cada pantalla de Ajustes tiene exactamente un enlace", () => {
     const all = settingsSections({
-      agenda: true,
+      modules: true,
       atribucion: true,
       instagram: true,
       messenger: true,
@@ -127,7 +127,8 @@ describe("ajustes en tres secciones", () => {
         "/settings/messenger",
         "/settings/tiktok",
         "/settings/ai",
-        "/settings/calendar",
+        "/settings/modules",
+        "/settings/funnels",
         "/settings/branding",
         "/settings/appearance",
         "/settings/templates",
@@ -139,7 +140,7 @@ describe("ajustes en tres secciones", () => {
   });
 
   it("el Laboratorio no está en Ajustes: sigue en el menú principal", () => {
-    const hrefs = settingsSections({ agenda: true, atribucion: true, messenger: true })
+    const hrefs = settingsSections({ modules: true, atribucion: true, messenger: true })
       .flatMap((s) => s.links)
       .map((l) => l.href);
     expect(hrefs).not.toContain("/lab");

@@ -421,6 +421,13 @@
       "when": 1796177279302,
       "tag": "0059_recurring_billing",
       "breakpoints": true
+    },
+    {
+      "idx": 60,
+      "version": "7",
+      "when": 1796177279303,
+      "tag": "0060_settings_modules",
+      "breakpoints": true
     }
   ]
 }

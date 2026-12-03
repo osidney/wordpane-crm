@@ -16,30 +16,24 @@ import { settingsSections } from "@/lib/nav";
  * contenido abajo.
  */
 export function SettingsNav({
-  agenda = false,
   atribucion = false,
   instagram = false,
   messenger = false,
   tiktok = false,
   zernio = false,
-  forms = false,
-  clientfence = false,
-  asaas = false,
+  modules = false,
   api = false,
 }: {
-  agenda?: boolean;
   atribucion?: boolean;
   instagram?: boolean;
   messenger?: boolean;
   tiktok?: boolean;
   zernio?: boolean;
-  forms?: boolean;
-  clientfence?: boolean;
-  asaas?: boolean;
+  modules?: boolean;
   api?: boolean;
 }) {
   const pathname = usePathname();
-  const sections = settingsSections({ agenda, atribucion, instagram, messenger, tiktok, zernio, asaas, clientfence, forms, api });
+  const sections = settingsSections({ atribucion, instagram, messenger, tiktok, zernio, modules, api });
   return (
     <nav
       aria-label="Configurações"

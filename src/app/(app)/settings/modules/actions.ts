@@ -1,0 +1,15 @@
+"use server";
+import { redirect, notFound } from "next/navigation";
+import { revalidatePath } from "next/cache";
+import { canConfigure } from "@/lib/auth/roles";
+import { getSessionOrNull } from "@/lib/auth/session";
+import { getSql } from "@/lib/db";
+import { availableModules, type ModuleId } from "@/server/modules/catalog";
+export async function activateModule(id: ModuleId) {
+  const s = await getSessionOrNull();
+  if (!s || !canConfigure(s.role) || !availableModules().includes(id))
+    notFound();
+  await getSql()`insert into settings_module(organization_id,module) values(${s.organizationId},${id}) on conflict do nothing`;
+  revalidatePath("/settings/modules");
+  redirect("/settings/modules/" + id);
+}

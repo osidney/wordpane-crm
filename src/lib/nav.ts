@@ -105,18 +105,14 @@ export type SettingsSection = {
  * `CHANNELS`, igual que Messenger.
  */
 export function settingsSections({
-  agenda = false,
   atribucion = false,
   instagram = false,
   messenger = false,
   tiktok = false,
   zernio = false,
-  forms = false,
-  clientfence = false,
-  asaas = false,
+  modules = false,
   api = false,
 }: {
-  agenda?: boolean;
   /** 016 — "Anúncios" existe solo con la bandera ATRIBUCION. */
   atribucion?: boolean;
   /** 023 — "Instagram" solo si el canal está encendido con CHANNELS. */
@@ -127,9 +123,7 @@ export function settingsSections({
   tiktok?: boolean;
   /** 069 — "API" solo con `API_V1=on` y para quien configura. */
   zernio?: boolean;
-  forms?: boolean;
-  clientfence?: boolean;
-  asaas?: boolean;
+  modules?: boolean;
   api?: boolean;
 }): SettingsSection[] {
   const canales: SettingsLink[] = [];
@@ -148,7 +142,7 @@ export function settingsSections({
   // #85 — el proveedor de IA se configura aquí; el entorno queda de respaldo.
 
   const agente: SettingsLink[] = [{ href: "/settings/ai", label: "IA" }];
-  if (agenda) agente.push({ href: "/settings/calendar", label: "Agenda" });
+
 
   const negocio: SettingsLink[] = [
     { href: "/settings/branding", label: "Marca" },
@@ -159,9 +153,10 @@ export function settingsSections({
     { href: "/settings/quick-replies", label: "Respostas rápidas" },
     { href: "/settings/team", label: "Equipe" },
   ];
-  if (forms) negocio.push({href:"/settings/funnels",label:"Funis e conversões"},{ href: "/settings/forms", label: "Formulários e webhooks" });
-  if (clientfence) negocio.push({href:"/settings/clientfence",label:"Área de clientes (WordPane)"});
-  if (asaas) negocio.push({ href: "/settings/asaas", label: "Cobranças (Asaas)" });
+  if (modules) {
+    negocio.unshift({href:"/settings/modules",label:"Módulos"});
+    negocio.push({href:"/settings/funnels",label:"Funis e conversões"});
+  }
   if (atribucion) negocio.push({ href: "/settings/ads", label: "Anúncios" });
   // 069 — llaves de la API, el MCP y las apps conectadas (claude.ai, ChatGPT…).
   if (api) negocio.push({ href: "/settings/api", label: "API e MCP" });
