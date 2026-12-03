@@ -57,7 +57,7 @@ async function quote(access: Access, client: number, item: Item) {
     await call(access, "order/quote", { client_id: client, items: [item] }),
   );
 }
-function formatOffer(terms: Terms, code: string, domain?: string) {
+function formatOffer(terms: Terms, instruction: string, domain?: string) {
   const line = terms.items[0]!,
     money = (n: number) =>
       new Intl.NumberFormat("pt-BR", {
@@ -73,9 +73,7 @@ function formatOffer(terms: Terms, code: string, domain?: string) {
     line.period
       ? "Renovação: " + money(line.renewal) + " · " + (periods[line.period] ?? line.period)
       : "Pagamento único",
-    "Para contratar, responda CONFIRMAR " +
-      code +
-      ". Oferta válida por 30 minutos.",
+    instruction + " Oferta válida por 30 minutos.",
   ].join("\n");
 }
 export async function offer(
@@ -124,9 +122,18 @@ export async function offer(
       );
   });
   try {
-    await send(org, conv, formatOffer(terms, code, input.domain), [
-      { text: "Confirmar " + code, id: "Confirmar " + code, type: "REPLY" },
-    ]);
+    const buttonText = formatOffer(terms, "Para contratar, toque em Confirmar.", input.domain);
+    await sendText({
+      uazapiHistoryText: buttonText,
+      organizationId: org,
+      conversationId: conv,
+      text: formatOffer(terms, "Para contratar, responda CONFIRMAR " + code + ".", input.domain),
+      uazapiButtons: {
+        type: "buttons",
+        text: buttonText,
+        buttons: [{ text: "Confirmar", id: "wp-offer-" + code, type: "REPLY" }],
+      },
+    });
   } catch (e) {
     await sql`update portal_offer set state='failed' where code=${code} and state='offered'`;
     throw e;

@@ -83,6 +83,9 @@ export function inboundUaz(org: string, raw: unknown, key = PRIMARY_UAZ) {
     getText(content.caption) ??
     getText(content.text) ??
     getText(m.content);
+  // Uazapi may return the selected ID separately from the visible button title.
+  const offerReply = [m.buttonOrListid, content.selectedButtonId, content.selectedId, m.text]
+    .find((value): value is string => typeof value === "string" && /^wp-offer-[a-f0-9]{12}$/.test(value));
   const normalized =
     m.messageType?.toLowerCase().replace(/message$/, "") ?? "text";
   if (
@@ -118,7 +121,8 @@ export function inboundUaz(org: string, raw: unknown, key = PRIMARY_UAZ) {
     identity,
     waMessageId: scopedUazId(messageScope(org, key), m.messageid),
     type,
-    text: label,
+    text: offerReply ? "Confirmar" : label,
+    ...(offerReply ? { interactiveReplyId: offerReply } : {}),
     timestamp: String(Math.floor(m.messageTimestamp / 1000)),
     replyToWaMessageId: m.quoted ? scopedUazId(messageScope(org, key), m.quoted) : null,
     media,

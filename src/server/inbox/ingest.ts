@@ -538,6 +538,7 @@ export async function ingestInboundMessage(input: {
   timestamp: string;
   media?: MediaInput | null;
   /** 039: `wamid` del mensaje que el cliente citó, si citó alguno. */
+  interactiveReplyId?: string;
   replyToWaMessageId?: string | null;
   /** 014: hilo en la plataforma de origen (Zernio); null en WhatsApp. */
   threadRef?: string | null;
@@ -601,6 +602,7 @@ export async function ingestInboundMessage(input: {
       direction: "in",
       type: input.type,
       text: input.text,
+      interactiveReplyId: input.interactiveReplyId,
       status: "delivered",
       replyToWaMessageId: input.replyToWaMessageId ?? null,
       waTimestamp,

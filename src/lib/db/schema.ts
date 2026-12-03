@@ -537,6 +537,7 @@ export const message = pgTable(
      * 074 — Hora (según Meta) de la última edición; NULL = nunca se editó.
      * Hoy solo las manda WhatsApp en coexistencia (`type: "edit"`).
      */
+    interactiveReplyId: text("interactive_reply_id"),
     editedAt: timestamp("edited_at"),
     /** 074 — El texto (o pie) con el que llegó, antes de la primera edición. */
     originalText: text("original_text"),

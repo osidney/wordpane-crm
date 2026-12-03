@@ -493,6 +493,7 @@ export async function sendText(input: {
   organizationId: string;
   text: string;
   /** Versão interativa enviada pela Uazapi. O texto completo permanece no histórico e nos demais canais. */
+  uazapiHistoryText?: string;
   uazapiButtons?: Extract<UazInteractive, { type: "buttons" }>;
   aiGenerated?: boolean;
   agentTrace?: import("@/lib/types").AgentTrace;
@@ -584,7 +585,7 @@ export async function sendText(input: {
     conversationId: input.conversationId,
     waMessageId,
     type: "text",
-    text,
+    text: target.uazapi ? input.uazapiHistoryText ?? text : text,
     interactive: target.uazapi ? input.uazapiButtons : undefined,
     // Un canal sin acuses de entrega confirma al aceptar; uno con acuses
     // avanza despues por webhook. Sin esta distincion el mensaje se queda
