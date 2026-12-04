@@ -1,3 +1,4 @@
+import styles from "@/components/my-day/day.module.css";
 import Link from "next/link";
 import layout from "@/components/asaas/recurring-dashboard.module.css";
 import {
@@ -10,6 +11,7 @@ import { ConversationReturns } from "@/components/my-day/conversation-returns";
 import { getSql } from "@/lib/db";
 import {
   Planning,
+  dayLabel,
   PeriodNav,
   type PlannedItem,
 } from "@/components/my-day/planning";
@@ -45,7 +47,7 @@ export default async function MyDay({
   const [{ timezone }, team, chats] = await Promise.all([
     getSettings(org),
     teamDirectory(org, s.userId),
-    horizon ? [] : listConversations(org),
+    listConversations(org),
   ]);
   const today = dayIsoInTz(now, timezone),
     tomorrow = addDaysISO(today, 1),
@@ -119,10 +121,7 @@ export default async function MyDay({
     timeStyle: "short",
     timeZone: timezone,
   });
-  const date = new Intl.DateTimeFormat("pt-BR", {
-    dateStyle: "short",
-    timeZone: timezone,
-  });
+
   const waiting = chats.filter(
     (x) =>
       !x.archived &&
@@ -139,7 +138,7 @@ export default async function MyDay({
     due: Date,
     href: string,
   ) => {
-    if (due >= end && due < cutoff)
+    if (due < cutoff)
       planning.push({
         id,
         kind,
@@ -147,77 +146,61 @@ export default async function MyDay({
         detail,
         day: dayIsoInTz(due, timezone),
         time: time.format(due),
+        overdue: kind === "Minha ação" && due < now,
         href,
       });
   };
-  if (horizon) {
-    for (const a of actions)
-      if (a.due)
-        addTimed(
-          a.id,
-          "Minha ação",
-          a.title || "Próxima ação",
-          a.name,
-          a.due,
-          "/pipeline?oferta=" + encodeURIComponent(a.id),
-        );
-    for (const t of prospectTasks)
+  for (const a of actions)
+    if (a.due)
       addTimed(
-        t.id,
-        "Prospecção",
-        t.name,
-        t.service,
-        new Date(t.due),
-        "/prospeccao?empresa=" + encodeURIComponent(t.company),
+        a.id,
+        "Minha ação",
+        a.title || "Próxima ação",
+        a.name,
+        a.due,
+        "/pipeline?oferta=" + encodeURIComponent(a.id),
       );
-    for (const r of returns)
-      addTimed(
-        r.id,
-        "Retorno de conversa",
-        r.name,
-        "Retomar atendimento",
-        new Date(Number(r.due)),
-        "/inbox?conversation=" + encodeURIComponent(r.id),
-      );
-    for (const m of upcoming)
-      if (m.day > today)
-        planning.push({
-          id: m.id,
-          kind: "Reunião da equipe",
-          title: m.name,
-          detail: m.description,
-          day: m.day,
-          time: m.time,
-          href: m.conversation
-            ? "/inbox?conversation=" + encodeURIComponent(m.conversation)
-            : "/agenda?vista=dia&data=" + m.day,
-        });
-    for (const b of bills)
-      if (b.due > today)
-        planning.push({
-          id: b.id,
-          kind: "Cobrança da equipe",
-          title: b.title,
-          detail: "Vencimento da fatura",
-          day: b.due,
-          time: "",
-          href: "/pipeline?oferta=" + encodeURIComponent(b.lead),
-        });
-    return (
-      <main className={layout.page}>
-        <div className={layout.content}>
-          <h1 className="text-2xl font-semibold tracking-tight">Meu dia</h1>
-          <PeriodNav horizon={horizon} />
-          <Planning
-            items={planning}
-            from={addDaysISO(today, 1)}
-            to={lastDay}
-            agenda={agendaEnabled()}
-          />
-        </div>
-      </main>
+  for (const t of prospectTasks)
+    addTimed(
+      t.id,
+      "Prospecção",
+      t.name,
+      t.service,
+      new Date(t.due),
+      "/prospeccao?empresa=" + encodeURIComponent(t.company),
     );
-  }
+  for (const r of returns)
+    addTimed(
+      r.id,
+      "Retorno de conversa",
+      r.name,
+      "Retomar atendimento",
+      new Date(Number(r.due)),
+      "/inbox?conversation=" + encodeURIComponent(r.id),
+    );
+  for (const m of upcoming)
+    planning.push({
+      id: m.id,
+      kind: "Reunião da equipe",
+      title: m.name,
+      detail: m.description,
+      day: m.day,
+      time: m.time,
+      href: m.conversation
+        ? "/inbox?conversation=" + encodeURIComponent(m.conversation)
+        : "/agenda?vista=dia&data=" + m.day,
+    });
+  for (const b of bills)
+    planning.push({
+      id: b.id,
+      kind: "Cobrança da equipe",
+      title: b.title,
+      detail: "Vencimento da fatura",
+      overdue: b.due < today,
+      day: b.due,
+      time: "",
+      href: "/pipeline?oferta=" + encodeURIComponent(b.lead),
+    });
   const indicators = [
     {
       id: "acoes",
@@ -227,7 +210,7 @@ export default async function MyDay({
     },
     {
       id: "conversas",
-      label: "Conversas aguardando",
+      label: "Aguardando agora",
       value: waiting.length,
       icon: MessagesSquare,
     },
@@ -235,7 +218,7 @@ export default async function MyDay({
       ? [
           {
             id: "reunioes",
-            label: "Reuniões de hoje",
+            label: "Reuniões da equipe",
             value: upcoming.length,
             icon: CalendarClock,
           },
@@ -245,30 +228,44 @@ export default async function MyDay({
       ? [
           {
             id: "cobrancas",
-            label: "Cobranças a conferir",
+            label: "Cobranças da equipe",
             value: bills.length,
             icon: CircleDollarSign,
           },
         ]
       : []),
   ];
+  const anchors: Record<string, string> = { conversas: "conversas" };
+  for (const [key, kind] of Object.entries({
+    acoes: "Minha ação",
+    reunioes: "Reunião da equipe",
+    cobrancas: "Cobrança da equipe",
+  })) {
+    const first = planning.find((item) => item.kind === kind);
+    anchors[key] = first ? "item-" + first.id : "planejamento";
+  }
   return (
     <main className={layout.page}>
       <div className={layout.content}>
-        <header className="flex flex-wrap items-center justify-between gap-3">
+        <header className={styles.hero}>
+          <span className={styles.heroIcon}>
+            <CalendarClock size={27} aria-hidden />
+          </span>
           <div>
             <h1 className="text-2xl font-semibold tracking-tight">Meu dia</h1>
             <p className="mt-1 text-sm text-text-2 first-letter:uppercase">
-              {new Intl.DateTimeFormat("pt-BR", {
-                dateStyle: "full",
-                timeZone: timezone,
-              }).format(now)}
+              {horizon
+                ? dayLabel(tomorrow) + " a " + dayLabel(lastDay)
+                : new Intl.DateTimeFormat("pt-BR", {
+                    dateStyle: "full",
+                    timeZone: timezone,
+                  }).format(now)}
             </p>
           </div>
           {agendaEnabled() && (
             <Link
               className="inline-flex items-center gap-2 rounded-full border px-4 py-2 text-sm font-medium hover:bg-accent"
-              href={"/agenda?vista=dia&data=" + today}
+              href={"/agenda?vista=dia&data=" + (horizon ? tomorrow : today)}
             >
               <CalendarClock size={16} aria-hidden />
               Abrir agenda
@@ -277,15 +274,18 @@ export default async function MyDay({
         </header>
         <PeriodNav horizon={horizon} />
         <nav
-          aria-label="Resumo do dia"
+          aria-label="Resumo do período"
           className="grid grid-cols-2 gap-3 lg:grid-flow-col lg:auto-cols-fr lg:grid-cols-none"
         >
           {indicators.map(({ id, label, value, icon: Icon }) => (
             <a
               key={id}
-              href={"#" + id}
+              href={"#" + anchors[id]}
               className={
-                layout.metric + " hover:shadow-sm focus-visible:ring-2"
+                layout.metric +
+                " " +
+                styles.metric +
+                " hover:shadow-sm focus-visible:ring-2"
               }
             >
               <div>
@@ -298,50 +298,9 @@ export default async function MyDay({
         </nav>
         <div className="grid items-start gap-3 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] lg:gap-5">
           <div className="grid min-w-0 gap-3">
-            <Section
-              id="acoes"
-              empty="Nenhuma ação pendente para hoje."
-              title="Minhas próximas ações"
-              icon={ListChecks}
-              rows={actions.map((a) => ({
-                id: a.id,
-                title: a.title ?? "Próxima ação",
-                detail: a.name,
-                time: time.format(a.due!),
-                overdue:
-                  a.due! < now
-                    ? "Atrasada · " + date.format(a.due!)
-                    : undefined,
-                href: "/pipeline?oferta=" + encodeURIComponent(a.id),
-              }))}
-            />
-            {prospectTasks.length > 0 && (
-              <Section
-                id="prospeccao"
-                title="Prospecção"
-                icon={MessagesSquare}
-                empty="Nenhuma abordagem pendente."
-                rows={prospectTasks.map((t) => ({
-                  id: t.id,
-                  title: t.name,
-                  detail:
-                    (t.state === "replied" ? "Responder ao cliente · " : "") +
-                    t.service,
-                  time: time.format(new Date(t.due)),
-                  href: "/prospeccao?empresa=" + t.company,
-                }))}
-              />
-            )}
-            <ConversationReturns
-              rows={returns.map((r) => ({
-                id: r.id,
-                name: r.name,
-                due: Number(r.due),
-              }))}
-            />
-            <DayNotifications timezone={timezone} />
+            <Planning items={planning} today={today} agenda={agendaEnabled()} />
           </div>
-          <div className="grid min-w-0 gap-3">
+          <aside className="grid min-w-0 gap-3">
             <Section
               id="conversas"
               empty="Nenhuma conversa aguardando atendimento."
@@ -354,42 +313,15 @@ export default async function MyDay({
                 href: "/inbox?conversation=" + encodeURIComponent(x.id),
               }))}
             />
-            {agendaEnabled() && (
-              <Section
-                id="reunioes"
-                empty="Nenhuma reunião agendada para hoje."
-                title="Reuniões da equipe hoje"
-                icon={CalendarClock}
-                rows={upcoming.map((m) => ({
-                  id: m.id,
-                  title: m.name,
-                  detail: m.time + " · " + m.description,
-                  href: m.conversation
-                    ? "/inbox?conversation=" +
-                      encodeURIComponent(m.conversation)
-                    : "/agenda?tipo=meet",
-                }))}
-              />
-            )}
-            {asaasEnabled() && (
-              <Section
-                id="cobrancas"
-                empty="Nenhuma cobrança pendente para conferir."
-                title="Cobranças da equipe a conferir"
-                icon={CircleDollarSign}
-                rows={bills.map((b) => ({
-                  id: b.id,
-                  title: b.title,
-                  detail:
-                    (b.due < today ? "Vencimento" : "Vence hoje") +
-                    " · " +
-                    b.due.split("-").reverse().join("/"),
-                  overdue: b.due < today ? "Vencida" : undefined,
-                  href: "/pipeline?oferta=" + encodeURIComponent(b.lead),
-                }))}
-              />
-            )}
-          </div>
+            <DayNotifications timezone={timezone} />
+            <ConversationReturns
+              rows={returns.map((r) => ({
+                id: r.id,
+                name: r.name,
+                due: Number(r.due),
+              }))}
+            />
+          </aside>
         </div>
       </div>
     </main>
