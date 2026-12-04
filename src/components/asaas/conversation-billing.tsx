@@ -1,4 +1,5 @@
 "use client";
+import { chatTool } from "@/components/inbox/chat-layout";
 import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { ReceiptText } from "lucide-react";
@@ -52,7 +53,7 @@ export function ConversationBilling({contactId, conversationId, onSent, detailsL
       title="Cobrar"
       aria-haspopup="dialog"
       onClick={() => void open()}
-      className="shrink-0 rounded p-1.5 text-text-3 transition-colors hover:bg-secondary hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring"
+      className={chatTool}
     >
       <ReceiptText className="h-[18px] w-[18px]" strokeWidth={1.7} aria-hidden="true" />
     </button>}

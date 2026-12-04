@@ -5,7 +5,6 @@ import {
   MapPin,
   Globe,
   UsersRound,
-  CheckCircle2,
 } from "lucide-react";
 import {
   emptyContactProfile,
@@ -16,6 +15,7 @@ import {
   registrationLabels,
   type RegistrationField,
 } from "@/lib/contact-registration";
+import { RegistrationSuccess } from "./registration-success";
 import s from "@/components/proposals/proposals.module.css";
 type Info = {
   missing: RegistrationField[];
@@ -39,6 +39,7 @@ function RegistrationFields({token}:{token:string}) {
     [kind, setKind] = useState<Info["kind"]>("person"),
     [people, setPeople] = useState<number[]>([]),
     [error, setError] = useState(""),
+    [whatsappUrl, setWhatsappUrl] = useState<string | null>(null),
     [done, setDone] = useState(false),
     [busy, setBusy] = useState(false);
   useEffect(() => {
@@ -94,6 +95,7 @@ function RegistrationFields({token}:{token:string}) {
         throw Error(
           (await r.json()).error?.message || "Não foi possível salvar.",
         );
+      setWhatsappUrl((await r.json()).whatsappUrl ?? null);
       setDone(true);
     } catch (e) {
       setError((e as Error).message);
@@ -133,14 +135,14 @@ function RegistrationFields({token}:{token:string}) {
           <h1>{done ? "Cadastro atualizado" : "Complete seu cadastro"}</h1>
           <p>
             {done
-              ? "A equipe já pode usar os dados informados."
+              ? "Obrigado por completar seu cadastro."
               : "Preencha os dados pendentes para sua proposta ou cobrança."}
           </p>
         </div>
       </header>
       {error && <p role="alert">{error}</p>}
       {done ? (
-        <CheckCircle2 />
+        <RegistrationSuccess whatsappUrl={whatsappUrl} />
       ) : !info ? (
         !error && <p>Carregando cadastro…</p>
       ) : (

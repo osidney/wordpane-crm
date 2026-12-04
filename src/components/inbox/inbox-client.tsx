@@ -98,6 +98,7 @@ export function InboxClient({
   const [panelOpen, setPanelOpen] = useState(false);
   // Se incrementa con cada evento SSE que puede cambiar la etapa/lead o el
   // estado del agente: el panel de detalles lo observa y refetch en vivo.
+  const [registrationRev, setRegistrationRev] = useState(0);
   const [detailRev, setDetailRev] = useState(0);
 
   useEffect(() => {
@@ -262,6 +263,15 @@ export function InboxClient({
   }
 
   useEvents({
+    onRegistrationCompleted: ({contactId, conversationId}) => {
+      const active = selectedIdRef.current;
+      if (active && (conversationId === active || conversations?.some(c => c.id === active && c.contact.id === contactId))) {
+        setRegistrationRev(v => v + 1);
+        setDetailRev(v => v + 1);
+        void refetchNotas(active);
+      }
+      void refetchJunta();
+    },
     onAssignmentChanged: ({email}) => { if(email) mail.refresh(); else void refetchJunta(); },
     onMessageChanged: refreshChangedMessage,
     // 050 — Se relee la lista: `puedeBorrar` depende de quién mira.
@@ -353,6 +363,8 @@ export function InboxClient({
       void refetchJunta();
     },
     onReconnect: () => {
+      setRegistrationRev(v => v + 1);
+      if (selectedIdRef.current) void refetchNotas(selectedIdRef.current);
       // Catch-up tras reconexión (contrato sse.md): refetch completo.
       void refetchJunta();
       if (selectedIdRef.current) {
@@ -755,6 +767,7 @@ export function InboxClient({
               key={selected.id}
               conversation={selected}
               onInvoiceDraft={selected.channel==="whatsapp" && selected.windowOpen ? text=>{setDraft({conversationId:selected.id,text,nonce:Date.now(),append:true});togglePanel(false)}:undefined}
+              registrationRev={registrationRev}
               refreshKey={detailRev}
               onPatchConversation={patchConversation}
               onArchiveChange={()=>{setSelectedId(null);void refetchConversations();}}

@@ -5,6 +5,9 @@ import { and, eq, isNull } from "drizzle-orm";
 import { getDb, schema } from "@/lib/db";
 import { apiError } from "@/lib/api";
 import { requireBotKey, resolveInstanceOrg } from "@/server/bot/auth";
+import { registrationCompletedAt } from "@/server/registration-completion";
+import { readContactProfile } from "@/server/contact-profile";
+import { registrationLabels, type RegistrationField } from "@/lib/contact-registration";
 import { serializeFicha } from "@/server/bot/ficha";
 import { findContactByIdentity } from "@/server/inbox/identity";
 import { isWindowOpen, windowRemainingMs } from "@/server/inbox/window";
@@ -129,6 +132,15 @@ export async function GET(req: Request) {
     : [];
 
   const uaz = conversation.channel === "whatsapp" && !conversation.isTest && Boolean(await uazCredentials(organizationId, uazKey(contact.waIdentity)));
+  const completedAt = await registrationCompletedAt(organizationId, contact.id);
+  const details = completedAt ? await readContactProfile(organizationId, contact.id) : null;
+  const fields = details ? {...details.profile, ...details.contact} : null;
+  const availableFields = fields ? (Object.keys(registrationLabels) as RegistrationField[])
+    .filter(key => fields[key]).map(key => registrationLabels[key]) : [];
+  const registration = completedAt ? {
+    completedAt, availableFields,
+    guidance: "O cliente já preencheu o cadastro. Consulte os campos disponíveis e solicite somente o que ainda for indispensável.",
+  } : null;
   const portal=await portalConfig(organizationId).catch(()=>null);
   return Response.json({
     portalTools:portal?.enabled && !conversation.isTest ? [...portal.agentTools,...(conversation.channel==="whatsapp" && portal.saleProducts.length ? ["portal_sales"]:[]),...(conversation.channel==="whatsapp" && portal.helpdeskId ? ["portal_resolution"]:[])] : [],
@@ -141,7 +153,8 @@ export async function GET(req: Request) {
       waIdentity: contact.waIdentity,
       channel: contact.channel,
       phone: contact.phone,
-      ficha: serializeFicha(contact),
+      registration,
+      ficha: {...serializeFicha(contact), ...(registration ? {"Cadastro do cliente": registration.guidance + " Campos preenchidos: " + availableFields.join(", ")} : {})},
     },
     conversation: {
       id: conversation.id,

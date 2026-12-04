@@ -1,7 +1,6 @@
-import { newId } from "@/lib/db/ids";
-import { publish } from "@/server/events/bus";
+import { completeRegistration, publishRegistration, captureRegistrationRoute } from "@/server/registration-completion";
 import { createHash, createHmac, randomBytes } from "node:crypto";
-import { eq, gt, isNull } from "drizzle-orm";
+import { eq, gt, isNull, sql } from "drizzle-orm";
 import { getDb, schema } from "@/lib/db";
 import { scoped } from "@/lib/db/tenant";
 import { encryptSecret, decryptSecret } from "@/lib/crypto";
@@ -65,7 +64,8 @@ export async function collectionLink(org: string, id: string) {
     linkHash: digest(token),
     expiresAt: new Date(Date.now() + 86400000),
   };
-  await getDb()
+  await getDb().transaction(async (tx) => {
+  await tx
     .insert(p)
     .values({ organizationId: org, contactId: id, ...update })
     .onConflictDoUpdate({
@@ -73,6 +73,9 @@ export async function collectionLink(org: string, id: string) {
       set: update,
       setWhere: eq(p.organizationId, org),
     });
+    await tx.execute(sql`delete from registration_completion where organization_id=${org} and contact_id=${id} and kind='billing' and status='issued'`);
+    await captureRegistrationRoute(tx,org,id,update.linkHash,"billing");
+  });
   const url = new URL("/cadastro-faturamento", getEnv().APP_BASE_URL);
   url.hash = token;
   return url.toString();
@@ -112,45 +115,11 @@ export async function submitProfile(token: string, profile: BillingDetails) {
       )
       .returning({ id: p.contactId });
 
-    if (!row) return { saved: false };
-    const c = schema.conversation;
-    const [conversation] = await tx
-      .select({ id: c.id })
-      .from(c)
-      .where(
-        scoped(c.organizationId, org, eq(c.contactId, id), eq(c.isTest, false))
-      )
-      .limit(1);
-    if (!conversation) return { saved: true };
-    const [note] = await tx
-      .insert(schema.conversationNote)
-      .values({
-        id: newId("conversationNote"),
-        organizationId: org,
-        conversationId: conversation.id,
-        texto: "O cliente concluiu o cadastro de faturamento pelo link.",
-      })
-      .returning();
-    return { saved: true, note };
+    if (!row) return null;
+    return completeRegistration(tx,org,id,digest(token),"billing");
   });
-  if (result.note) {
-    const { id, conversationId, texto, createdAt } = result.note;
-    publish(org, {
-      type: "note.new",
-      data: {
-        conversationId,
-        note: {
-          id,
-          conversationId,
-          texto,
-          createdAt: createdAt.toISOString(),
-          autor: null,
-          puedeBorrar: false,
-        },
-      },
-    });
-  }
-  return result.saved;
+  if (result) publishRegistration(result);
+  return Boolean(result);
 }
 
 export function profileVersion(profile: BillingDetails) {

@@ -2,6 +2,7 @@
 import { useState } from "react";
 import { billingDetails, type BillingDetails } from "@/lib/billing-profile";
 import { Input } from "@/components/ui/input";
+import { RegistrationSuccess } from "@/components/contacts/registration-success";
 import { Button } from "@/components/ui/button";
 const fields: [keyof BillingDetails, string][] = [
   ["name", "Nome completo ou razão social"],
@@ -29,6 +30,7 @@ export function ProfileForm({
 }) {
   const [notice, setNotice] = useState(""),
     [busy, setBusy] = useState(false),
+    [whatsappUrl, setWhatsappUrl] = useState<string | null>(null),
     [done, setDone] = useState(false),
     [link, setLink] = useState("");
   const [values, setValues] = useState<Partial<BillingDetails>>(initial ?? {});
@@ -36,12 +38,7 @@ export function ProfileForm({
     ? "/api/contacts/" + encodeURIComponent(contactId) + "/billing"
     : "/api/billing-registration";
   if (done && !contactId)
-    return (
-      <p role="status">
-        Dados de faturamento recebidos. Volte à conversa e avise que concluiu o
-        cadastro.
-      </p>
-    );
+    return <RegistrationSuccess whatsappUrl={whatsappUrl} />;
   return (
     <div className="space-y-4">
       {linkedPortal && contactId && (
@@ -123,6 +120,7 @@ export function ProfileForm({
                   ? "Este link expirou ou já foi utilizado. Peça um novo na conversa."
                   : "Não foi possível salvar o cadastro."
               );
+            if (!contactId) setWhatsappUrl((await r.json()).whatsappUrl ?? null);
             setDone(true);
             setLink("");
             setNotice("Cadastro salvo.");

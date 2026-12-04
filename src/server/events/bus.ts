@@ -49,6 +49,7 @@ export type SseEvent =
       data: { conversationId: string; contactId: string; contactDeleted: boolean };
     }
   /** 050 — una nota interna nueva o borrada: el hilo abierto la pinta o la quita. */
+  | { type: "contact.registration.completed"; data: { contactId:string; conversationId:string|null } }
   | { type: "note.new"; data: { conversationId: string; note: unknown } }
   /** 072 — Cambiaron las reacciones de un mensaje (del cliente o del equipo). */
   | {

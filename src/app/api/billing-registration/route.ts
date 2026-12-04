@@ -1,3 +1,5 @@
+import { createHash } from "node:crypto";
+import { registrationWhatsappUrl } from "@/server/registration-completion";
 import { z } from "zod";
 import { billingDetails } from "@/lib/billing-profile";
 import { parseBody } from "@/lib/api";
@@ -21,7 +23,7 @@ export async function POST(req: Request) {
   if (!input.ok) return input.response;
   try {
     if (await submitProfile(input.data.token, input.data.profile))
-      return Response.json({ saved: true });
+      return Response.json({ saved: true, whatsappUrl: await registrationWhatsappUrl(createHash("sha256").update(input.data.token).digest("hex")) });
   } catch (err) {
     if (!(err instanceof BillingError))
       return new Response(null, { status: 500 });

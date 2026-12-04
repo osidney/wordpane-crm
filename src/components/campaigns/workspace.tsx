@@ -68,6 +68,16 @@ export function CampaignWorkspace({ initialId }: { initialId?: string }) {
     }
   };
   const cs = data?.campaigns || [];
+  if (data && editing !== undefined && tab === "Campanhas") {
+    return (
+      <main className="campaign-page">
+        <div className="campaign-wrap">
+          {err && <p role="status" className="campaign-review">{err}</p>}
+          <Editor key={editing?.id || "new"} data={data} row={editing} refresh={refresh} close={() => E(undefined)} />
+        </div>
+      </main>
+    );
+  }
   return (
     <main className="campaign-page">
       <div className="campaign-wrap">
@@ -155,15 +165,7 @@ export function CampaignWorkspace({ initialId }: { initialId?: string }) {
               ))}
             </nav>
             {tab === "Campanhas" &&
-              (editing !== undefined ? (
-                <Editor
-                  key={editing?.id || "new"}
-                  data={data}
-                  row={editing}
-                  refresh={refresh}
-                  close={() => E(undefined)}
-                />
-              ) : report ? (
+              (report ? (
                 <Report row={report} back={() => R(null)} />
               ) : (
                 <section className="campaign-panel">

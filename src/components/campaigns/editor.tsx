@@ -1,7 +1,8 @@
 "use client";
 import { DeliveryControls } from "./delivery-controls";
 import { cadence, defaultCadence, deliveryRules } from "@/lib/wa-campaign";
-import { useState } from "react";
+import { useRef, useState, type ReactNode } from "react";
+import { ArrowLeft, ArrowUpRight, CalendarClock, CheckCheck, ListChecks, Megaphone, MessageCircle, Radio, Save, Send, Users, type LucideIcon } from "lucide-react";
 import { CampaignMediaField } from "./media-field";
 import { ContactPicker } from "./contact-picker";
 import { Button } from "@/components/ui/button";
@@ -299,7 +300,7 @@ function MessageFields({
             </fieldset>
           );
         })}
-      <div className="campaign-bubble">
+      <div className="campaign-bubble campaign-editor-preview">
         <small>Prévia · Ana Silva</small>
         <p>
           {value.kind === "text"
@@ -335,6 +336,12 @@ function MessageFields({
       </div>
     </div>
   );
+}
+function EditorSection({ id, title, icon: Icon, children }: { id: string; title: string; icon: LucideIcon; children: ReactNode }) {
+  return <section className="campaign-editor-card" aria-labelledby={id}>
+    <header><span className="campaign-editor-icon"><Icon aria-hidden /></span><h2 id={id} tabIndex={-1}>{title}</h2></header>
+    <div className="campaign-editor-card-body">{children}</div>
+  </section>;
 }
 export function Editor({
   data,
@@ -408,19 +415,29 @@ export function Editor({
   function changeAlternative(index: number, values: Partial<(typeof alternatives)[number]>) {
     update({ alternatives: alternatives.map((group, i) => i === index ? { ...group, ...values } : group) });
   }
+  const reviewRef = useRef<HTMLDivElement>(null);
+  const audience = s.contactIds === undefined ? "Filtros de público" : s.contactIds.length + (s.contactIds.length === 1 ? " contato selecionado" : " contatos selecionados");
+  const summary = [
+    {id:"campaign-identity", icon:Radio, label:"Conexão", value:account?.name || "Selecionar conexão"},
+    {id:"campaign-audience", icon:Users, label:"Público", value:audience},
+    {id:"campaign-message", icon:MessageCircle, label:"Mensagem", value:(alternatives.length ? (alternatives.length + 1) + " variações" : "Uma versão") + (s.follow ? " · Com retorno" : "")},
+    {id:"campaign-schedule", icon:CalendarClock, label:"Início", value:when === "later" ? (date ? new Date(date).toLocaleString("pt-BR",{dateStyle:"short",timeStyle:"short"}) : "Escolher data e hora") : "Após a confirmação"},
+  ];
   return (
-    <section className="campaign-panel">
-      <div className="campaign-heading">
-        <h2>{row ? "Editar campanha" : "Nova campanha"}</h2>
-        <Button variant="ghost" onClick={close}>
-          Voltar
-        </Button>
-      </div>
-      <fieldset disabled={busy} className="space-y-5">
+    <section className="campaign-editor">
+      <header className="campaign-editor-hero">
+        <span className="campaign-editor-mark"><Megaphone aria-hidden /></span>
+        <div><h1>{row ? "Editar campanha" : "Nova campanha"}</h1><p>{row ? row.name : "Campanha de WhatsApp"}</p></div>
+        <Button variant="outline" onClick={close}><ArrowLeft size={16}/> Voltar</Button>
+      </header>
+      <fieldset disabled={busy} className="campaign-editor-layout">
+        <div className="campaign-editor-fields campaign-panel">
+        <EditorSection id="campaign-identity" title="Identificação" icon={Radio}>
         <div className="campaign-fields">
           <label>
             Nome da campanha
             <input
+              placeholder="Ex.: Apresentação dos novos serviços"
               value={s.name}
               maxLength={100}
               onChange={(e) => update({ name: e.target.value })}
@@ -449,7 +466,8 @@ export function Editor({
             </select>
           </label>
         </div>
-        <h3>Público</h3>
+        </EditorSection>
+        <EditorSection id="campaign-audience" title="Público" icon={Users}>
         <label>
           Destinatários da campanha
           <select
@@ -527,6 +545,8 @@ export function Editor({
             </small>
           </label>
         )}
+        </EditorSection>
+        <EditorSection id="campaign-message" title="Mensagens" icon={MessageCircle}>
         <h3>{alternatives.length ? "Primeira mensagem · Variação A" : "Primeira mensagem"}</h3>
         <MessageFields
           data={data}
@@ -634,17 +654,8 @@ export function Editor({
             Enviar teste
           </Button>
         </details>
-        <DeliveryControls value={s.deliveryRules} change={deliveryRules => update({deliveryRules})} />
-        <section aria-label="Cadência de envio" className="space-y-2">
-          <h3>Cadência de envio</h3>
-          <div className="campaign-fields">
-            <label>Mensagens por lote<input type="number" min={1} max={10000} step={1} value={s.cadence?.batchSize || ""}
-              onChange={e=>update({cadence:{...(s.cadence ?? defaultCadence),batchSize:Number(e.target.value)}})} /></label>
-            <label>Pausa entre lotes (minutos)<input type="number" min={1} max={10080} step={1} value={s.cadence?.pauseMinutes || ""}
-              onChange={e=>update({cadence:{...(s.cadence ?? defaultCadence),pauseMinutes:Number(e.target.value)}})} /></label>
-          </div>
-          <p className="text-sm text-text-2">A primeira mensagem e os retornos compartilham a cadência desta campanha.</p>
-        </section>
+        </EditorSection>
+        <EditorSection id="campaign-schedule" title="Programação e envio" icon={CalendarClock}>
         <div className="campaign-fields">
           <label>
             Quando enviar
@@ -675,7 +686,31 @@ export function Editor({
             </label>
           )}
         </div>
-        <div className="flex flex-wrap gap-2">
+        <DeliveryControls value={s.deliveryRules} change={deliveryRules => update({deliveryRules})} />
+        <section aria-label="Cadência de envio" className="space-y-2">
+          <h3>Cadência de envio</h3>
+          <div className="campaign-fields">
+            <label>Mensagens por lote<input type="number" min={1} max={10000} step={1} value={s.cadence?.batchSize || ""}
+              onChange={e=>update({cadence:{...(s.cadence ?? defaultCadence),batchSize:Number(e.target.value)}})} /></label>
+            <label>Pausa entre lotes (minutos)<input type="number" min={1} max={10080} step={1} value={s.cadence?.pauseMinutes || ""}
+              onChange={e=>update({cadence:{...(s.cadence ?? defaultCadence),pauseMinutes:Number(e.target.value)}})} /></label>
+          </div>
+          <p className="text-sm text-text-2">A primeira mensagem e os retornos compartilham a cadência desta campanha.</p>
+        </section>
+        </EditorSection>
+        </div>
+        <aside className="campaign-editor-summary campaign-panel" aria-label="Resumo do envio">
+          <header><span className="campaign-editor-icon"><ListChecks aria-hidden /></span><h2>Resumo do envio</h2></header>
+          <div className="campaign-summary-rows">{summary.map(({id,icon:Icon,label,value})=>
+            <button key={id} type="button" aria-label={"Ir para "+label} onClick={()=>{
+              const heading = document.getElementById(id);
+              heading?.focus({preventScroll:true});
+              heading?.scrollIntoView({block:"start"});
+            }}>
+              <Icon aria-hidden/><span><small>{label}</small><strong>{value}</strong></span><ArrowUpRight aria-hidden/>
+            </button>
+          )}</div>
+          <div className="campaign-editor-actions">
           <Button
             variant="outline"
             onClick={() =>
@@ -685,7 +720,7 @@ export function Editor({
               })
             }
           >
-            Salvar rascunho
+            <Save size={16}/> Salvar rascunho
           </Button>
           <Button
             onClick={() =>
@@ -699,14 +734,16 @@ export function Editor({
                   throw Error("Selecione pelo menos um contato.");
                 await save();
                 setP(await request<Preview>("", { op: "preview", spec: s }));
+                requestAnimationFrame(() => reviewRef.current?.focus());
               })
             }
           >
-            Revisar público e envio
+            <CheckCheck size={16}/> Revisar público e envio
           </Button>
         </div>
+        {notice && <p className="campaign-editor-notice" role="status">{notice}</p>}
         {p && (
-          <div className="campaign-review">
+          <div ref={reviewRef} tabIndex={-1} className="campaign-review">
             <strong>
               {p.count} destinatário(s) · {account?.name} · {account?.provider}
             </strong>
@@ -747,12 +784,12 @@ export function Editor({
                 })
               }
             >
-              {when === "later" ? "Confirmar agendamento" : "Confirmar envio"}
+              <Send size={16}/>{when === "later" ? "Confirmar agendamento" : "Confirmar envio"}
             </Button>
           </div>
         )}
+      </aside>
       </fieldset>
-      {notice && <p role="status">{notice}</p>}
     </section>
   );
 }

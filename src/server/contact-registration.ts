@@ -1,6 +1,8 @@
 import { randomBytes, createHash } from "node:crypto";
 import { z } from "zod";
-import { getSql } from "@/lib/db";
+import { getDb, getSql } from "@/lib/db";
+import { sql } from "drizzle-orm";
+import { captureRegistrationRoute, registrationWhatsappUrl } from "./registration-completion";
 import { getEnv } from "@/lib/env";
 import {
   contactPhone,
@@ -25,16 +27,18 @@ const invalid = () =>
   );
 export async function issueRegistration(org: string, id: string) {
   const token = randomBytes(32).toString("base64url");
-  const rows =
-    await getSql()`insert into contact_registration_link (organization_id,contact_id,token_hash,expires_at)
-    select organization_id,id,${digest(token)},now()+interval '7 days' from contact where organization_id=${org} and id=${id} and archived_at is null
-    on conflict (organization_id,contact_id) do update set token_hash=excluded.token_hash,expires_at=excluded.expires_at returning expires_at`;
-  if (!rows.length) throw new ContactProfileError(404, "Contato indisponível.");
+  const hash = digest(token);
+  const conversationId = await getDb().transaction(async (tx) => {
+    const rows = await tx.execute(sql`insert into contact_registration_link (organization_id,contact_id,token_hash,expires_at)
+      select organization_id,id,${hash},now()+interval '7 days' from contact where organization_id=${org} and id=${id} and archived_at is null
+      on conflict (organization_id,contact_id) do update set token_hash=excluded.token_hash,expires_at=excluded.expires_at returning expires_at`);
+    if (!rows.length) throw new ContactProfileError(404, "Contato indisponível.");
+    await tx.execute(sql`delete from registration_completion where organization_id=${org} and contact_id=${id} and kind='contact' and status='issued'`);
+    return captureRegistrationRoute(tx,org,id,hash,"contact");
+  });
   const url = new URL("/completar-cadastro", getEnv().APP_BASE_URL);
   url.hash = token;
-  const [chat] =
-    await getSql()`select id from conversation where organization_id=${org} and contact_id=${id} and channel='whatsapp' and not is_test order by updated_at desc limit 1`;
-  return { url: url.href, conversationId: chat?.id || null };
+  return { url: url.href, conversationId };
 }
 export const registrationBody = z
   .object({
@@ -115,5 +119,5 @@ export async function processRegistration(input: z.infer<typeof registrationBody
     },
     hash,
   );
-  return { saved: true };
+  return { saved: true, whatsappUrl: await registrationWhatsappUrl(hash) };
 }

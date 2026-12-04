@@ -1,4 +1,5 @@
 "use client";
+import { chatTool } from "./chat-layout";
 import { createPortal } from "react-dom";
 import { useEffect,useRef, useState } from "react";
 import { CalendarClock, X } from "lucide-react";
@@ -85,7 +86,7 @@ export function ChatAgenda({target,name,onSent,uazapi=false,meetingOnly=false,on
   }
   const inputClass="mt-1 w-full rounded-lg border bg-background p-2 text-sm";
   return <>
-    <button type="button" title="Agenda da conversa" aria-label={meetingOnly?"Preparar reunião":"Agenda da conversa"} onClick={()=>void open()} className="shrink-0 rounded p-1.5 text-text-3 hover:bg-secondary hover:text-foreground"><CalendarClock className="inline-block" size={16}/>{meetingOnly && " Preparar reunião"}</button>
+    <button type="button" title="Agenda da conversa" aria-label={meetingOnly?"Preparar reunião":"Agenda da conversa"} onClick={()=>void open()} className={meetingOnly ? "inline-flex items-center gap-1.5 rounded p-1.5 text-text-3 hover:bg-secondary hover:text-foreground" : chatTool}><CalendarClock size={18} strokeWidth={1.7}/>{meetingOnly && " Preparar reunião"}</button>
     {mounted && createPortal(<dialog ref={dialog} aria-label="Agenda da conversa" onCancel={e=>{if(busy)e.preventDefault();}} className="m-auto w-[min(94vw,28rem)] rounded-xl border bg-background p-5 text-foreground shadow-xl backdrop:bg-black/40">
       <header className="mb-4 flex items-start justify-between"><div><h2 className="font-semibold">Agenda da conversa</h2><p className="text-sm text-text-2">{name}</p></div><button aria-label="Fechar" disabled={busy} onClick={()=>dialog.current?.close()}><X size={19}/></button></header>
       {!meetingOnly && <div className="mb-4 flex gap-2">{(["message","meet"] as const).map(m=><Button key={m} disabled={busy} size="sm" variant={m===mode?"default":"outline"} onClick={()=>{setMode(m);setError("");setNotice("");}}>{m==="message"?"Agendar mensagem":"Google Meet"}</Button>)}</div>}

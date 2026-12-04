@@ -1,4 +1,5 @@
 "use client";
+import { chatTool } from "./chat-layout";
 import { useRef, useState } from "react";
 import { GalleryHorizontalEnd, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -225,10 +226,10 @@ export function UazapiInteractive({
         title={libraryOnly?"Gerenciar modelos interativos":"Enviar botões ou carrossel"}
         aria-label={libraryOnly?"Gerenciar modelos interativos":"Enviar botões ou carrossel"}
         aria-haspopup="dialog"
-        className="shrink-0 rounded p-1.5 text-text-3 transition-colors hover:bg-secondary hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring"
+        className={libraryOnly ? "inline-flex items-center rounded p-1.5 text-text-3 hover:bg-secondary hover:text-foreground" : chatTool}
         onClick={() => void open()}
       >
-        {libraryOnly && <span className="mr-2">Gerenciar modelos interativos</span>}<GalleryHorizontalEnd className="inline" size={18} strokeWidth={1.7} aria-hidden="true" />
+        {libraryOnly && <span className="mr-2">Gerenciar modelos interativos</span>}<GalleryHorizontalEnd className="block" size={18} strokeWidth={1.7} aria-hidden="true" />
       </button>
       <dialog
         ref={dialog}

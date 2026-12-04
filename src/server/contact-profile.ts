@@ -1,3 +1,4 @@
+import { completeRegistration, publishRegistration } from "./registration-completion";
 import { createHash } from "node:crypto";
 import { and, eq, ne, notLike, or, sql } from "drizzle-orm";
 import { getDb, schema } from "@/lib/db";
@@ -170,7 +171,7 @@ export async function writeContactProfile(
       "Já existe um contato com esse telefone nesta conta de WhatsApp.",
     );
   try {
-    return await getDb().transaction(async (tx) => {
+    const result = await getDb().transaction(async (tx) => {
       const where = scoped(c.organizationId, org, eq(c.id, id));
       const [before] = await tx.select().from(c).where(where).for("update");
       if (!before)
@@ -192,6 +193,7 @@ export async function writeContactProfile(
         const used = await tx.execute(sql`delete from contact_registration_link where organization_id=${org} and contact_id=${id} and token_hash=${registrationHash} and expires_at>now() returning contact_id`);
         if (!used.length) throw new ContactProfileError(410,"Este link venceu ou já foi utilizado.");
       }
+      const completion = registrationHash ? await completeRegistration(tx,org,id,registrationHash,"contact") : null;
       const phone = input.phone ? normalizeMx(input.phone) : null;
       let identity = before.waIdentity;
       const changedNumber =
@@ -274,8 +276,10 @@ export async function writeContactProfile(
               eq(chat.isTest, false),
             ),
           );
-      return contactProfileDetail(after!);
+      return {detail:contactProfileDetail(after!),completion};
     });
+    if (result.completion) publishRegistration(result.completion);
+    return result.detail;
   } catch (error) {
     const e = error as { code?: string; cause?: { code?: string } };
     if (e.code === "23505" || e.cause?.code === "23505") throw duplicate();

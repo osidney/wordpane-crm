@@ -6,6 +6,7 @@ import {
   readContactProfile,
   writeContactProfile,
 } from "@/server/contact-profile";
+import { registrationCompletedAt } from "@/server/registration-completion";
 type Context = { params: Promise<{ id: string }> };
 const headers = { "Cache-Control": "private, no-store" };
 export const GET = withAuth(async (s, _req: Request, ctx: Context) => {
@@ -14,7 +15,7 @@ export const GET = withAuth(async (s, _req: Request, ctx: Context) => {
     (await ctx.params).id,
   );
   return result
-    ? Response.json(result, { headers })
+    ? Response.json({ ...result, registrationCompletedAt: await registrationCompletedAt(s.organizationId, result.contact.id) }, { headers })
     : apiError(404, "not_found", "Contato não encontrado.");
 });
 export const PUT = withAuth(async (s, req: Request, ctx: Context) => {

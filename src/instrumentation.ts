@@ -17,6 +17,7 @@ export async function register(): Promise<void> {
     await encryptLegacySecrets();
     resumeDispatch();
     resumeWebhooks();
+    (await import("./server/registration-worker")).startRegistrationConfirmations();
     (await import("./server/ai/audio-notes")).startAudioNotes();
     const { startScheduledChat } = await import("./server/agenda/scheduled-chat");
     startScheduledChat();

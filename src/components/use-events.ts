@@ -5,6 +5,7 @@ import { esperaReintento } from "@/lib/avisos-sistema";
 import { registrarConexion } from "./estado-conexion";
 
 export type EventHandlers = {
+  onRegistrationCompleted?: (data: {contactId: string; conversationId: string | null}) => void;
   onLeadCreated?: () => void;
   onAssignmentChanged?: (data:{email:boolean})=>void;
   onMessageChanged?: (data: { conversationId: string; messageId: string }) => void;
@@ -98,6 +99,7 @@ export function useEvents(handlers: EventHandlers): void {
       const es = new EventSource("/api/events");
       source = es;
 
+      listen(es, "contact.registration.completed", (d) => handlersRef.current.onRegistrationCompleted?.(d as never));
       listen(es, "lead.created", () => handlersRef.current.onLeadCreated?.());
       listen(es, "assignment.changed", (d) => handlersRef.current.onAssignmentChanged?.(d as never));
       listen(es, "message.changed", (d) => handlersRef.current.onMessageChanged?.(d as never));

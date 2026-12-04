@@ -610,6 +610,13 @@
       "when": 1796177288320,
       "tag": "0086_task_mentions",
       "breakpoints": true
+    },
+    {
+      "idx": 87,
+      "version": "7",
+      "when": 1796177289320,
+      "tag": "0087_registration_completion",
+      "breakpoints": true
     }
   ]
 }
