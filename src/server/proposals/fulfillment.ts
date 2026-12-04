@@ -153,7 +153,9 @@ export async function dispatchStatus(org: string, id: string) {
   const [row] =
     await getSql()`select c.id as "chargeId",c.invoice_url as "invoiceUrl",c.payment_status as "paymentStatus",
     c.create_state as "createState",c.delivery,f.proposal_sent_at as "proposalSentAt",f.billing_error as "billingError",
-    f.environment,coalesce(f.billing_complete,false) as "billingComplete"
+    f.environment,coalesce(f.billing_complete,false) as "billingComplete",
+    case when exists (select 1 from crm_proposal_dispatch a where a.organization_id=p.organization_id and a.proposal_id=p.id and a.state in ('sending','uncertain'))
+      then 'Há um envio sem confirmação. Confira a conversa antes de reenviar.' end as "dispatchWarning"
     from crm_proposal p left join crm_proposal_fulfillment f on f.organization_id=p.organization_id and f.proposal_id=p.id
     left join asaas_charge c on c.organization_id=p.organization_id and c.id=p.id::text
     where p.organization_id=${org} and p.id=${id}`;
@@ -167,16 +169,42 @@ async function dispatch(
   kind: "proposal" | "invoice",
   requestId: string,
   work: () => Promise<string | null>,
+  expectedText?: string,
 ) {
   const sql = getSql();
   const [prior] =
     await sql`select state from crm_proposal_dispatch where organization_id=${org} and proposal_id=${id} and kind=${kind} and request_id=${requestId}`;
   if (prior?.state === "sent") return;
-  if (prior && prior.state !== "rejected")
-    throw new ProposalError(
-      "O envio anterior ainda não foi confirmado. Confira a conversa antes de reenviar.",
-      409,
-    );
+  const [pending] =
+    await sql`select request_id,started_at::text from crm_proposal_dispatch
+    where organization_id=${org} and proposal_id=${id} and kind=${kind} and state in ('sending','uncertain')
+    order by started_at desc limit 1`;
+  if (pending) {
+    const [recorded] = await sql`select m.id from crm_proposal_fulfillment f
+      join conversation cv on cv.organization_id=f.organization_id and cv.contact_id=f.recipient_id and cv.channel='whatsapp' and not cv.is_test
+      join message m on m.organization_id=f.organization_id and m.conversation_id=cv.id
+      left join asaas_charge c on c.organization_id=f.organization_id and c.id=f.proposal_id::text
+      where f.organization_id=${org} and f.proposal_id=${id} and m.direction='out' and m.origin='operator' and m.wa_message_id is not null
+      and m.created_at>=${pending.started_at}::timestamptz and
+      (${kind}='proposal' and m.text=${expectedText ?? null} or ${kind}='invoice' and right(m.text,length(c.invoice_url)+length(E'\nFatura Asaas: '))=(E'\nFatura Asaas: '||c.invoice_url))
+      order by m.created_at desc limit 1`;
+    if (!recorded)
+      throw new ProposalError(
+        "O envio anterior ainda não foi confirmado. Confira a conversa antes de reenviar.",
+        409,
+      );
+    await sql.begin(async (tx) => {
+      await tx`update crm_proposal_dispatch set state='sent',message_id=${recorded.id} where organization_id=${org} and proposal_id=${id} and kind=${kind} and request_id=${pending.request_id}`;
+      if (kind === "proposal")
+        await tx`update crm_proposal_fulfillment set proposal_sent_at=now() where organization_id=${org} and proposal_id=${id}`;
+      else
+        await tx`update asaas_charge set delivery='sent',message_id=${recorded.id} where organization_id=${org} and id=${id} and delivery in ('sending','uncertain')`;
+      if (pending.request_id !== requestId)
+        await tx`insert into crm_proposal_dispatch(organization_id,proposal_id,kind,request_id,state,message_id)
+          values(${org},${id},${kind},${requestId},'sent',${recorded.id}) on conflict do nothing`;
+    });
+    return;
+  }
   await sql`insert into crm_proposal_dispatch (organization_id,proposal_id,kind,request_id,state)
     values (${org},${id},${kind},${requestId},'sending') on conflict(proposal_id,kind,request_id) do update set state='sending',started_at=now() where crm_proposal_dispatch.state='rejected'`;
   let messageId;
@@ -241,28 +269,32 @@ export async function sendProposedDocument(
     });
     record = await entry(org, id);
     const text = `${record.title}\nValor da proposta: ${formatBRL(record.total_cents)}`;
-    await dispatch(org, id, "proposal", requestId, async () => {
-      const result = await sendText({
-        organizationId: org,
-        conversationId: chat.id,
-        expectedPhone: phone,
-        text:
-          text +
-          "\nAbrir proposta: " +
-          links.url +
-          "\nAbrir PDF: " +
-          links.pdfUrl,
-        uazapiButtons: {
-          type: "buttons",
-          text,
-          buttons: [
-            { type: "URL", text: "Abrir proposta", id: links.url },
-            { type: "URL", text: "Abrir PDF", id: links.pdfUrl },
-          ],
-        },
-      });
-      return result.messageId;
-    });
+    const fullText =
+      text + "\nAbrir proposta: " + links.url + "\nAbrir PDF: " + links.pdfUrl;
+    await dispatch(
+      org,
+      id,
+      "proposal",
+      requestId,
+      async () => {
+        const result = await sendText({
+          organizationId: org,
+          conversationId: chat.id,
+          expectedPhone: phone,
+          text: fullText,
+          uazapiButtons: {
+            type: "buttons",
+            text,
+            buttons: [
+              { type: "URL", text: "Abrir proposta", id: links.url },
+              { type: "URL", text: "Abrir PDF", id: links.pdfUrl },
+            ],
+          },
+        });
+        return result.messageId;
+      },
+      fullText,
+    );
     return dispatchStatus(org, id);
   });
 }

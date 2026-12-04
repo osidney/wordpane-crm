@@ -542,6 +542,9 @@ describe.runIf(enabled)("Asaas + PostgreSQL + transporte do WhatsApp", () => {
       await sendProposedDocument(org,id,sendId);
       await sendProposedDocument(org,id,sendId);
       expect(menus).toHaveLength(n+1);
+      await sql`update crm_proposal_dispatch set state='uncertain',message_id=null where organization_id=${org} and proposal_id=${id} and request_id=${sendId}`;
+      await sendProposedDocument(org,id,crypto.randomUUID());
+      expect(menus).toHaveLength(n+1);
       const {links} = await proposalDetail(org,id);
       expect(menus[n]?.choices).toEqual(["Abrir proposta|url:"+links!.url,"Abrir PDF|url:"+links!.pdfUrl]);
       await acceptProposal(new URL(links!.url).pathname.split("/").pop()!);
@@ -558,9 +561,17 @@ describe.runIf(enabled)("Asaas + PostgreSQL + transporte do WhatsApp", () => {
     await fulfillAcceptedProposal(org,id,{resendPayment:true,requestId});
     await fulfillAcceptedProposal(org,id,{resendPayment:true,requestId});
     expect(menus).toHaveLength(before+2);
+    await sql`update crm_proposal_dispatch set state='uncertain' where organization_id=${org} and proposal_id=${id} and kind='invoice' and request_id=${requestId}`;
+    await fulfillAcceptedProposal(org,id,{resendPayment:true,requestId:crypto.randomUUID()});
+    expect(menus).toHaveLength(before+2);
     const another=await make();
     await fulfillAcceptedProposal(org,another);
     expect(remote.size).toBe(start+2);
+    failAfterSend=true;
+    await expect(sendProposedDocument(org,id,crypto.randomUUID())).rejects.toThrow();
+    const outbound=sent.length;
+    await expect(sendProposedDocument(org,id,crypto.randomUUID())).rejects.toThrow(/anterior/);
+    expect(sent.length).toBe(outbound);
     const dates=await agendaEntries(org,input.dueDate,input.dueDate,"America/Sao_Paulo","charge");
     expect(dates.map(d=>d.id)).toEqual(expect.arrayContaining([id,another]));
   },30000);
