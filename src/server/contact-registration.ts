@@ -49,7 +49,7 @@ export const registrationBody = z
       .optional(),
   })
   .strict();
-export async function useRegistration(input: z.infer<typeof registrationBody>) {
+export async function processRegistration(input: z.infer<typeof registrationBody>) {
   const hash = digest(input.token);
   const [link] =
     await getSql()`select l.organization_id,l.contact_id from contact_registration_link l join contact c on c.organization_id=l.organization_id and c.id=l.contact_id and c.archived_at is null where l.token_hash=${hash} and l.expires_at>now()`;
