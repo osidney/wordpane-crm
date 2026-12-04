@@ -40,6 +40,7 @@ import {
 import type { ConversationDto, MessageDto, MessageMediaDto } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { SentMessageDialog } from "./sent-message-dialog";
+import {useAudioNotes,AudioNoteCard} from "./audio-note";
 import { AudioPlayer } from "./audio-player";
 import { esNoSoportado, formatBytes, mediaLabel, NO_SOPORTADO } from "./helpers";
 import { ForwardDialog } from "./forward-dialog";
@@ -432,6 +433,7 @@ export function MessageThread({
   /** 072 — Por qué no se puede reaccionar ahora (ventana cerrada), o null. */
   reaccionBloqueada?: string | null;
 }) {
+  const audioNotes=useAudioNotes(messages);
   const tasks = useContext(TasksModuleContext);
   const router = useRouter();
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -831,6 +833,7 @@ export function MessageThread({
                 </span>
               )}
             </div>
+            {!out && m.type!=="revoked" && audioNotes?.[m.id] && <AudioNoteCard note={audioNotes[m.id]!}/>}
           </div>
         );
       })}

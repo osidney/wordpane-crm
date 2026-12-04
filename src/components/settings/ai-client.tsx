@@ -1,4 +1,5 @@
 "use client";
+import {AudioNoteSettings} from "./audio-note-settings";
 
 import { useCallback, useEffect, useState } from "react";
 import { Badge } from "@/components/ui/badge";
@@ -418,6 +419,7 @@ export function AiClient() {
           </form>
         </CardContent>
       </Card>
+      <AudioNoteSettings/>
     </div>
   );
 }

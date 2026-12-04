@@ -1891,3 +1891,19 @@ export const contactRegistrationLink = pgTable("contact_registration_link", {
   tokenHash: text("token_hash").notNull().unique(),
   expiresAt: timestamp("expires_at",{withTimezone:true}).notNull(),
 }, table => [primaryKey({columns:[table.organizationId,table.contactId]})]);
+
+export const audioNoteSettings = pgTable("audio_note_settings", {
+  organizationId: text("organization_id").primaryKey().references(()=>organization.id,{onDelete:"cascade"}),
+  transcript:boolean("transcript").notNull(), summary:boolean("summary").notNull(),
+  speechModel:text("speech_model").notNull(), summaryModel:text("summary_model").notNull(),
+});
+export const audioNote = pgTable("audio_note", {
+  messageId:text("message_id").primaryKey().references(()=>message.id,{onDelete:"cascade"}),
+  organizationId:text("organization_id").notNull().references(()=>organization.id,{onDelete:"cascade"}),
+  conversationId:text("conversation_id").notNull().references(()=>conversation.id,{onDelete:"cascade"}),
+  showTranscript:boolean("show_transcript").notNull(),showSummary:boolean("show_summary").notNull(),
+  speechModel:text("speech_model").notNull(),summaryModel:text("summary_model").notNull(),
+  transcript:text("transcript"),summary:text("summary"),state:text("state").notNull().default("pending"),
+  attempts:integer("attempts").notNull().default(0),retryAt:timestamp("retry_at",{withTimezone:true}).notNull().defaultNow(),
+  lease:text("lease"),error:text("error"),
+},table=>[index("audio_note_due").on(table.retryAt).where(sql`${table.state}='pending'`),index("audio_note_thread").on(table.organizationId,table.conversationId)]);
