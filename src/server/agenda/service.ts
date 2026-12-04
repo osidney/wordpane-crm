@@ -437,12 +437,13 @@ export async function cancelBooking(input: {
 
   await db
     .update(schema.booking)
-    .set({ status: "cancelada", updatedAt: new Date() })
+    .set({ status: "cancelada", updatedAt: new Date(), calendarDeleteDue: !booking.isTest && booking.externalRef ? new Date(Date.now()+120_000) : null })
     .where(eq(schema.booking.id, booking.id));
 
   const settings = await getSettings(input.organizationId);
   await withConnector(booking, settings, async (conn, externalRef) => {
     await conn.deleteMeeting(externalRef);
+    await db.update(schema.booking).set({calendarDeleteDue:null}).where(eq(schema.booking.id,booking.id));
   });
 
   publish(input.organizationId, {

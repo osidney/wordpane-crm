@@ -2,7 +2,7 @@ import Link from "next/link";
 import { CalendarDays, ListChecks, MessageSquare, Receipt, Video } from "lucide-react";
 import type { AgendaEntry } from "@/server/agenda/events";
 import { longDayLabel } from "@/lib/time/calendar";
-import { CancelSend } from "./cancel";
+import { CancelMeeting, CancelSend } from "./cancel";
 
 const kinds = {
   message: { label: "Mensagem", icon: MessageSquare, style: "bg-sky-500/10 text-sky-700 dark:text-sky-300" },
@@ -33,7 +33,8 @@ function Row({ entry: e }: { entry: AgendaEntry }) {
         {e.leadId && <Link href={"/pipeline?oferta="+encodeURIComponent(e.leadId)}>Abrir oferta</Link>}
         {e.conversation && <Link href={"/inbox?conversation="+encodeURIComponent(e.conversation)}>Abrir conversa</Link>}
         {e.link && /^https?:\/\//i.test(e.link) && <a target="_blank" rel="noreferrer" href={e.link}>{e.kind==="charge"?"Abrir cobrança":"Entrar na reunião"}</a>}
-        {e.canCancel && <CancelSend id={e.id}/>}
+        {e.kind==="meet" && e.canCancel && <CancelMeeting id={e.id} title={e.name}/>}
+        {e.kind==="message" && e.canCancel && <CancelSend id={e.id}/>}
       </div>
     </div>
     <span className={`col-start-2 mt-1 self-start justify-self-start rounded-md px-2 py-0.5 text-xs sm:col-start-3 sm:row-start-1 sm:mt-0 ${late?"bg-danger-tint text-danger-text":"bg-subtle text-text-2"}`}>{e.status}</span>
