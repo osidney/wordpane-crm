@@ -12,9 +12,9 @@ export const sources = {
   youtube: "YouTube",
 };
 export const modes = {
-  task: "Criar tarefa",
-  review: "Revisar antes do envio",
-  auto: "Envio automático",
+  task: "Contato humano · criar tarefa",
+  review: "IA · preparar mensagem para revisão",
+  auto: "IA · enviar automaticamente pelo WhatsApp",
 };
 export const cadences = {
   once: "Uma vez",
@@ -84,6 +84,8 @@ export type Match = {
   lastInteraction: string | null;
 };
 export type Company = {
+  outreachState?: string | null;
+  autoEnabled?: boolean;
   units?: {
     id: string;
     name: string;
@@ -140,6 +142,7 @@ export type Company = {
   services: string[];
 };
 export type Entry = {
+  campaignId?: string | null;
   fit: "high" | "medium" | "low" | null;
   fitReason: string | null;
   due?: string | null;

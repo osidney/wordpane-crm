@@ -17,6 +17,15 @@ const policy = z.object({
   templateId: z.string().max(160).default(""),
   enabled: z.boolean(),
 });
+const automate = z
+  .object({
+    action: z.literal("automate"),
+    companyId: z.uuid(),
+    confirmed: z.literal(true),
+    service: z.string().trim().min(1).max(150).optional(),
+    ownerId: z.string().trim().min(1).max(160).optional(),
+  })
+  .strict();
 const edit = z.object({
   action: z.enum(["generate", "approve", "save", "discard", "defer", "task"]),
   companyId: z.string().uuid(),
@@ -28,11 +37,14 @@ const edit = z.object({
   due: z.iso.datetime({ offset: true }).optional(),
   ownerId: z.string().min(1).max(160).optional(),
 });
-export const GET = withAuth(async (session) => {
+export const GET = withAuth(async (session, request: Request) => {
+  const companyId = new URL(request.url).searchParams.get("empresa");
+  if (companyId !== null && !z.uuid().safeParse(companyId).success)
+    return apiError(422, "invalid", "Empresa inválida.");
   if (!(await prospectingEnabled(session.organizationId)))
     return apiError(403, "disabled", "Ative o módulo de Prospecção.");
   return Response.json({
-    ...(await outreachList(session.organizationId)),
+    ...(await outreachList(session.organizationId, companyId ?? undefined)),
     canConfigure: canConfigure(session.role),
   });
 });
@@ -42,7 +54,7 @@ export const POST = withAuth(async (session, request: Request) => {
     !(await prospectingEnabled(session.organizationId))
   )
     return apiError(403, "forbidden", "Ação indisponível.");
-  const parsed = await parseBody(request, z.union([policy, edit]));
+  const parsed = await parseBody(request, z.union([policy, automate, edit]));
   if (!parsed.ok) return parsed.response;
   const data = parsed.data;
   try {

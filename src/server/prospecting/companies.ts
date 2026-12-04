@@ -237,7 +237,9 @@ export async function listCompanies(
         : sql``
     }`;
   const [items, counts] = await Promise.all([
-    sql`select ${projection(sql)} from prospect_company c where ${where} order by c.updated_at desc,c.id limit ${pageSize} offset ${(query.page - 1) * pageSize}`,
+    sql`select ${projection(sql)},
+      (select o.state from prospect_outreach o where o.organization_id=c.organization_id and o.company_id=c.id) as "outreachState"
+      from prospect_company c where ${where} order by c.updated_at desc,c.id limit ${pageSize} offset ${(query.page - 1) * pageSize}`,
     sql`select count(*)::int total from prospect_company c where ${where}`,
   ]);
   return {
@@ -274,7 +276,8 @@ export async function crmMatches(
 export async function companyDetails(org: string, id: string) {
   const sql = getSql();
   const [row] =
-    await sql`select ${projection(sql)} from prospect_company c where c.organization_id=${org} and c.id=${id}`;
+    await sql`select ${projection(sql)},exists(select 1 from prospect_policy where organization_id=c.organization_id and enabled) as "autoEnabled"
+      from prospect_company c where c.organization_id=${org} and c.id=${id}`;
   if (!row) throw new CompanyError(404, "Empresa não encontrada.");
   const matches = await crmMatches(sql, org, row);
   const linked =

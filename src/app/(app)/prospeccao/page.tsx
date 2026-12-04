@@ -1,5 +1,6 @@
 import { notFound, redirect } from "next/navigation";
 import { getSessionOrNull } from "@/lib/auth/session";
+import { getSql } from "@/lib/db";
 import { canConfigure } from "@/lib/auth/roles";
 import { prospectingEnabled } from "@/server/prospecting/access";
 import { enabled as campaignsEnabled } from "@/server/campaigns/service";
@@ -26,10 +27,13 @@ export default async function Page({
     /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(empresa)
       ? empresa
       : "";
+  const [inventory] =
+    await getSql()`select exists(select 1 from prospect_company where organization_id=${session.organizationId}) as populated`;
   return (
     <ProspectingWorkspace
       key={company || aba || "search"}
       initialCompany={company}
+      hasCompanies={inventory?.populated && aba !== "buscar"}
       initialReports={aba === "resultados"}
       manage={manage}
       campaigns={manage && (await campaignsEnabled(session.organizationId))}

@@ -1,6 +1,16 @@
 "use client";
 import { useState } from "react";
 import Link from "next/link";
+import {
+  ArrowUpRight,
+  Building2,
+  CalendarClock,
+  ChevronDown,
+  ChevronUp,
+  Inbox,
+  MessageSquareText,
+} from "lucide-react";
+import a from "./approach.module.css";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import type { TeamDirectory } from "@/lib/work-queue";
@@ -16,7 +26,7 @@ import {
 } from "./common";
 import s from "./prospecting.module.css";
 
-const states: Record<string, string> = {
+export const states: Record<string, string> = {
   pending: "Pendente",
   generating: "Qualificando",
   ready: "Para revisão",
@@ -28,6 +38,16 @@ const states: Record<string, string> = {
   replied: "Respondida",
   failed: "Falhou",
   blocked: "Bloqueada",
+};
+const stateColors: Partial<
+  Record<string, "destructive" | "warning" | "success">
+> = {
+  failed: "destructive",
+  blocked: "destructive",
+  ready: "warning",
+  deferred: "warning",
+  sent: "success",
+  replied: "success",
 };
 const fitLevels = {
   high: { label: "Alta", variant: "success" },
@@ -64,120 +84,135 @@ export function QueuePanel({
       (!fitFilter || (i.fit ?? "unrated") === fitFilter),
   );
   return (
-    <section className={s.panel}>
-      <div className={s.toolbar}>
-        <div>
-          <h2>{company ? "Mensagem individual" : "Fila de abordagens"}</h2>
-          {company && <p className="text-sm font-semibold">{company.name}</p>}
-          <p className={s.meta}>
-            {items.length} {items.length === 1 ? "registro" : "registros"}
-          </p>
-        </div>
-        <div className={s.actions}>
-          <Field label="Aderência comercial">
-            <select
-              value={fitFilter}
-              onChange={(e) => setFitFilter(e.target.value)}
-            >
-              <option value="">Todas</option>
-              {Object.entries(fitLevels).map(([key, level]) => (
-                <option key={key} value={key}>
-                  {level.label}
-                </option>
-              ))}
-            </select>
-          </Field>
-          <Field label="Situação">
-            <select value={filter} onChange={(e) => setFilter(e.target.value)}>
-              <option value="">Todas</option>
-              {Object.entries(states).map(([k, v]) => (
-                <option value={k} key={k}>
-                  {v}
-                </option>
-              ))}
-            </select>
-          </Field>
-        </div>
-      </div>
-      {company && (
-        <div className={s.actions}>
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => onOpen(company.id)}
-          >
-            Voltar à ficha
-          </Button>
-          <Button variant="ghost" size="sm" onClick={onShowAll}>
-            Ver toda a fila
-          </Button>
-        </div>
-      )}
-      {company && !scoped.length && (
-        <form
-          className={s.record}
-          onSubmit={async (e) => {
-            e.preventDefault();
-            const f = new FormData(e.currentTarget);
-            setSaving(true);
-            setSaveError("");
-            try {
-              await api("/api/prospecting/outreach", {
-                action: "save",
-                companyId: company.id,
-                service: String(f.get("service")).trim(),
-                draft: String(f.get("draft")).trim(),
-              });
-              onRefresh();
-            } catch (err) {
-              setSaveError((err as Error).message);
-            } finally {
-              setSaving(false);
-            }
-          }}
-        >
-          <Field label="Serviço da abordagem">
-            <input
-              name="service"
-              required
-              maxLength={150}
-              defaultValue={company.service}
-            />
-          </Field>
-          <Field label="Mensagem para o cliente">
-            <textarea
-              required
-              name="draft"
-              maxLength={950}
-              placeholder="Escreva sua mensagem…"
-            />
-          </Field>
-          <Notice message={saveError} error />
+    <section className={a.surface}>
+      <div className={a.queueToolbar}>
+        <div className={a.titleGroup}>
+          <span className={a.symbol}>
+            <MessageSquareText size={20} />
+          </span>
           <div>
-            <Button size="sm" disabled={saving}>
-              {saving ? "Salvando…" : "Salvar rascunho"}
+            <h2>{company ? "Mensagem individual" : "Fila de abordagens"}</h2>
+            {company && <p className="text-sm font-semibold">{company.name}</p>}
+            {!company && (
+              <p className={s.meta}>
+                {items.length} {items.length === 1 ? "registro" : "registros"}
+              </p>
+            )}
+          </div>
+        </div>
+        {!company && (
+          <div className={a.filters}>
+            <Field label="Aderência comercial">
+              <select
+                value={fitFilter}
+                onChange={(e) => setFitFilter(e.target.value)}
+              >
+                <option value="">Todas</option>
+                {Object.entries(fitLevels).map(([key, level]) => (
+                  <option key={key} value={key}>
+                    {level.label}
+                  </option>
+                ))}
+              </select>
+            </Field>
+            <Field label="Situação">
+              <select
+                value={filter}
+                onChange={(e) => setFilter(e.target.value)}
+              >
+                <option value="">Todas</option>
+                {Object.entries(states).map(([k, v]) => (
+                  <option value={k} key={k}>
+                    {v}
+                  </option>
+                ))}
+              </select>
+            </Field>
+          </div>
+        )}
+      </div>
+      <div className={a.queueBody}>
+        {company && (
+          <div className={s.actions}>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => onOpen(company.id)}
+            >
+              Voltar à ficha
+            </Button>
+            <Button variant="ghost" size="sm" onClick={onShowAll}>
+              Ver toda a fila
             </Button>
           </div>
-        </form>
-      )}
-      {!items.length && (!company || scoped.length > 0) && (
-        <p className={s.empty}>
-          {filter || fitFilter
-            ? "Nenhuma abordagem corresponde aos filtros selecionados."
-            : "Nenhuma abordagem nesta fila."}
-        </p>
-      )}
-      {items.map((item) => (
-        <QueueItem
-          key={item.id}
-          item={item}
-          initiallyExpanded={!!company}
-          team={team}
-          data={data}
-          onRefresh={onRefresh}
-          onOpen={onOpen}
-        />
-      ))}
+        )}
+        {company && !scoped.length && (
+          <form
+            className={s.record}
+            onSubmit={async (e) => {
+              e.preventDefault();
+              const f = new FormData(e.currentTarget);
+              setSaving(true);
+              setSaveError("");
+              try {
+                await api("/api/prospecting/outreach", {
+                  action: "save",
+                  companyId: company.id,
+                  service: String(f.get("service")).trim(),
+                  draft: String(f.get("draft")).trim(),
+                });
+                onRefresh();
+              } catch (err) {
+                setSaveError((err as Error).message);
+              } finally {
+                setSaving(false);
+              }
+            }}
+          >
+            <Field label="Serviço da abordagem">
+              <input
+                name="service"
+                required
+                maxLength={150}
+                defaultValue={company.service}
+              />
+            </Field>
+            <Field label="Mensagem para o cliente">
+              <textarea
+                required
+                name="draft"
+                maxLength={950}
+                placeholder="Escreva sua mensagem…"
+              />
+            </Field>
+            <Notice message={saveError} error />
+            <div>
+              <Button size="sm" disabled={saving}>
+                {saving ? "Salvando…" : "Salvar rascunho"}
+              </Button>
+            </div>
+          </form>
+        )}
+        {!items.length && (!company || scoped.length > 0) && (
+          <p className={a.empty}>
+            <Inbox size={22} />
+            {filter || fitFilter
+              ? "Nenhuma abordagem corresponde aos filtros selecionados."
+              : "Nenhuma abordagem nesta fila."}
+          </p>
+        )}
+        {items.map((item) => (
+          <QueueItem
+            key={item.id}
+            item={item}
+            initiallyExpanded={!!company}
+            team={team}
+            data={data}
+            onRefresh={onRefresh}
+            onOpen={onOpen}
+          />
+        ))}
+      </div>
     </section>
   );
 }
@@ -248,17 +283,24 @@ function QueueItem({
     "generating",
   ].includes(item.state);
   return (
-    <article className={s.record}>
+    <article className={a.queueItem}>
       <div className={s.row}>
-        <div>
-          <strong>{item.name}</strong>
-          <p className={s.meta}>
-            {item.service} ·{" "}
-            {modes[item.mode as keyof typeof modes] || item.mode} ·{" "}
-            {when(item.updatedAt)}
-          </p>
+        <div className={a.identity}>
+          <span className={a.companyIcon}>
+            <Building2 size={17} />
+          </span>
+          <div>
+            <strong>{item.name}</strong>
+            <p className={s.meta}>
+              {item.service} ·{" "}
+              {modes[item.mode as keyof typeof modes] || item.mode} ·{" "}
+              {when(item.updatedAt)}
+            </p>
+          </div>
         </div>
-        <Badge variant="secondary">{states[item.state] || item.state}</Badge>
+        <Badge variant={stateColors[item.state] || "secondary"}>
+          {states[item.state] || item.state}
+        </Badge>
       </div>
       <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
         <span className="text-xs font-semibold text-text-2">
@@ -282,7 +324,8 @@ function QueueItem({
         </div>
       )}
       {item.due && (
-        <p className={s.meta}>
+        <p className={a.metadata}>
+          <CalendarClock size={14} />
           Prazo: {when(item.due)}
           {item.ownerId
             ? " · " +
@@ -299,6 +342,7 @@ function QueueItem({
           onClick={() => setExpanded((x) => !x)}
           aria-expanded={expanded}
         >
+          {expanded ? <ChevronUp size={14} /> : <ChevronDown size={14} />}{" "}
           {expanded ? "Recolher" : "Ver abordagem"}
         </Button>
         <Button
@@ -306,11 +350,30 @@ function QueueItem({
           variant="ghost"
           onClick={() => onOpen(item.companyId)}
         >
-          Abrir ficha
+          Abrir ficha <ArrowUpRight size={14} />
         </Button>
       </div>
       {expanded && (
-        <div className={s.stack}>
+        <div className={a.expanded}>
+          {item.mode === "auto" &&
+            !item.campaignId &&
+            ["pending", "generating", "ready", "blocked", "failed"].includes(
+              item.state,
+            ) && (
+              <div className={s.actions}>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  disabled={busy}
+                  onClick={() => void action("task", { ownerId: team.current })}
+                >
+                  Assumir contato humano
+                </Button>
+                <span className={s.meta}>
+                  Interrompe a automação e coloca a tarefa no seu Meu dia.
+                </span>
+              </div>
+            )}
           {item.summary && (
             <div>
               <h3>Qualificação</h3>
@@ -372,7 +435,7 @@ function QueueItem({
                   Gerar com IA
                 </Button>
               </div>
-              <details>
+              <details className={a.fold} open={initiallyExpanded || undefined}>
                 <summary className="cursor-pointer text-sm font-semibold">
                   Revisar e autorizar envio
                 </summary>
@@ -467,7 +530,7 @@ function QueueItem({
           )}
           {(!final || item.state === "replied") && (
             <>
-              <details>
+              <details className={a.fold}>
                 <summary className="cursor-pointer text-sm font-semibold">
                   Agendar tarefa ou adiar
                 </summary>

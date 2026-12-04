@@ -1,3 +1,4 @@
+import { automaticRecipientProblem } from "@/server/prospecting/auto-permission";
 import { randomUUID } from "node:crypto";
 import { getSql } from "@/lib/db";
 import { campaign, personalize, type Content } from "@/lib/wa-campaign";
@@ -114,7 +115,7 @@ export async function dispatch() {
       await sql`update wa_campaign_job set state='pending' where id=${j.id}`;
       return true;
     }
-    const [prospect] = await sql`select o.mode, p.status, sm.module, cfg.enabled as auto_enabled, cfg.sender as auto_sender,
+    const [prospect] = await sql`select o.mode, o.company_id, p.status, sm.module, cfg.enabled as auto_enabled, cfg.sender as auto_sender,
       cfg.template_id as auto_template, exists(select 1 from message m join conversation cv on cv.id=m.conversation_id
          where cv.organization_id=o.organization_id and cv.contact_id=${j.contact_id} and m.direction='in' and m.created_at>=o.updated_at) as answered
       from prospect_outreach o join prospect_company p on p.id=o.company_id and p.organization_id=o.organization_id
@@ -149,6 +150,10 @@ export async function dispatch() {
     const c = j.step === 1 ? s.first : s.follow;
     if (!c) throw new CampaignError("Etapa indisponível.");
     await validateContent(j.organization_id, s.sender, c);
+    if (prospect?.mode === "auto") {
+      const problem = await automaticRecipientProblem(sql, j.organization_id, prospect.company_id, j.contact_id, j.phone, j.campaign_id);
+      if (problem) throw new CampaignError(problem);
+    }
     attempted = true;
     const { messageId } = await deliver(
       {

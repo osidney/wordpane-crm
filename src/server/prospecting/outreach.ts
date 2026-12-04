@@ -9,6 +9,8 @@ import {
   senders,
   CampaignError,
 } from "@/server/campaigns/service";
+import { automaticRecipientProblem } from "./auto-permission";
+import type { TransactionSql } from "postgres";
 import { OutreachError, resolveProspectRecipient } from "./recipient";
 export { OutreachError } from "./recipient";
 
@@ -24,6 +26,14 @@ type Edit = {
   sender?: string;
   templateId?: string;
   templateVariables?: string[];
+};
+
+type Automate = {
+  action: "automate";
+  companyId: string;
+  confirmed: true;
+  service?: string;
+  ownerId?: string;
 };
 
 export async function queueProspect(
@@ -42,14 +52,14 @@ export async function queueProspect(
     on conflict(organization_id,company_id) do nothing`;
 }
 
-export async function outreachList(org: string) {
+export async function outreachList(org: string, companyId?: string) {
   const sql = getSql();
   const [items, connections, templates, policy] = await Promise.all([
     sql`select o.id,o.company_id as "companyId",p.name,o.service,o.mode,o.state,o.summary,o.fit,o.fit_reason as "fitReason",o.evidence,o.draft,o.reason,
       o.owner_id as "ownerId",o.due,o.updated_at as "updatedAt",p.contact_id as "contactId",o.campaign_id as "campaignId",
       j.conversation_id as "conversationId" from prospect_outreach o join prospect_company p on p.id=o.company_id and p.organization_id=o.organization_id
       left join wa_campaign_job j on j.campaign_id=o.campaign_id and j.step=1
-      where o.organization_id=${org} order by case when o.state='ready' then 0 when o.state in ('blocked','failed','replied') then 1 else 2 end,o.updated_at desc`,
+      where o.organization_id=${org} ${companyId ? sql`and o.company_id=${companyId}::uuid` : sql``} order by case when o.state='ready' then 0 when o.state in ('blocked','failed','replied') then 1 else 2 end,o.updated_at desc`,
     senders(org),
     sql`select id,name,body from template where organization_id=${org} and status='approved' and upper(category)='MARKETING' order by name`,
     sql`select enabled,sender,template_id as "templateId" from prospect_policy where organization_id=${org}`,
@@ -81,6 +91,99 @@ export async function setProspectPolicy(
     on conflict(organization_id) do update set sender=excluded.sender,template_id=excluded.template_id,enabled=excluded.enabled`;
 }
 
+async function lockAutomaticPolicy(
+  tx: TransactionSql,
+  org: string,
+  sender: string,
+  templateId: string,
+) {
+  const enabled =
+    await tx`select 1 from prospect_policy p join settings_module m
+    on m.organization_id=p.organization_id and m.module='prospecting'
+    where p.organization_id=${org} and p.enabled and p.sender=${sender} and p.template_id=${templateId} for share of p,m`;
+  if (!enabled.length)
+    throw new OutreachError(
+      "A política de envio automático mudou ou está desativada.",
+    );
+}
+
+async function verifyAutomaticRecipient(
+  tx: TransactionSql,
+  org: string,
+  companyId: string,
+  sender: string,
+) {
+  const recipient = await resolveProspectRecipient(tx, org, companyId, sender);
+  await tx`select pg_advisory_xact_lock(hashtextextended(${org + ":prospect-auto:" + recipient.phone},0))`;
+  const problem = await automaticRecipientProblem(
+    tx,
+    org,
+    companyId,
+    recipient.id,
+    recipient.phone,
+  );
+  if (problem) throw new OutreachError(problem);
+  return recipient;
+}
+
+async function automateCompany(org: string, ownerId: string, edit: Automate) {
+  if (edit.confirmed !== true)
+    throw new OutreachError(
+      "Confirme a ativação do envio automático para esta empresa.",
+    );
+  const sql = getSql();
+  const [policy] =
+    await sql`select p.sender,p.template_id from prospect_policy p join settings_module m
+    on m.organization_id=p.organization_id and m.module='prospecting' where p.organization_id=${org} and p.enabled`;
+  if (!policy)
+    throw new OutreachError(
+      "Ative a política de envio automático nas configurações da Prospecção.",
+    );
+  await senderRef(org, policy.sender);
+  if (policy.sender === "meta")
+    await validateContent(org, policy.sender, {
+      kind: "meta",
+      model: policy.template_id,
+      variables: [],
+    });
+  await sql.begin(async (tx) => {
+    await tx`insert into prospect_outreach(id,organization_id,company_id,service,mode,state,owner_id,due)
+      select ${randomUUID()},organization_id,id,${edit.service ?? "Avaliação comercial"},'auto','pending',${ownerId},now()
+      from prospect_company where organization_id=${org} and id=${edit.companyId} and status<>'discarded'
+      on conflict(organization_id,company_id) do nothing`;
+    const [entry] =
+      await tx`select id,mode,state,service,owner_id,campaign_id from prospect_outreach
+      where organization_id=${org} and company_id=${edit.companyId} for update`;
+    if (
+      !entry ||
+      entry.campaign_id ||
+      ![
+        "pending",
+        "generating",
+        "ready",
+        "failed",
+        "blocked",
+        "task",
+        "deferred",
+      ].includes(entry.state)
+    )
+      throw new OutreachError(
+        "Esta abordagem está indisponível para automação. Confira o histórico da empresa.",
+      );
+    await lockAutomaticPolicy(tx, org, policy.sender, policy.template_id);
+    await verifyAutomaticRecipient(tx, org, edit.companyId, policy.sender);
+    if (
+      entry.mode === "auto" &&
+      ["pending", "generating", "ready"].includes(entry.state) &&
+      (!edit.service || edit.service === entry.service) &&
+      (!edit.ownerId || edit.ownerId === entry.owner_id)
+    )
+      return;
+    await tx`update prospect_outreach set mode='auto',state='pending',service=coalesce(${edit.service ?? null},service),
+      owner_id=coalesce(${edit.ownerId ?? null},owner_id,${ownerId}),reason='',due=now(),updated_at=now(),revision=revision+1 where id=${entry.id}`;
+  });
+}
+
 async function scheduleApproach(
   org: string,
   companyId: string,
@@ -88,14 +191,22 @@ async function scheduleApproach(
   templateId: string,
   variables: string[],
   editedDraft?: string,
-  automatic = false,
+  autoRevision?: number,
 ) {
+  const automatic = autoRevision !== undefined;
   const sql = getSql();
   const [row] =
-    await sql`select o.id,o.state,o.revision,o.draft,o.service,p.name,p.contact_id,p.lead_id,p.phone
+    await sql`select o.id,o.mode,o.state,o.revision,o.draft,o.service,p.name,p.contact_id,p.lead_id,p.phone
      from prospect_outreach o join prospect_company p on p.id=o.company_id and p.organization_id=o.organization_id
      where o.organization_id=${org} and o.company_id=${companyId} and o.campaign_id is null and p.status<>'discarded'`;
-  if (!row || !["ready", "blocked"].includes(row.state))
+  if (
+    !row ||
+    !["ready", "blocked"].includes(row.state) ||
+    (automatic &&
+      (row.mode !== "auto" ||
+        row.state !== "ready" ||
+        row.revision !== autoRevision))
+  )
     throw new OutreachError("Revise a abordagem antes de enviar.");
   const draft = (editedDraft ?? row.draft).trim();
   if (!draft)
@@ -112,24 +223,10 @@ async function scheduleApproach(
     const [locked] =
       await tx`select id from prospect_outreach where id=${row.id} and revision=${row.revision} and campaign_id is null and state in ('ready','blocked') for update`;
     if (!locked) throw new OutreachError("A abordagem mudou. Atualize a fila.");
-    if (automatic) {
-      const [policy] =
-        await tx`select 1 from prospect_policy where organization_id=${org} and enabled and sender=${sender} and template_id=${templateId} for share`;
-      if (!policy)
-        throw new OutreachError("O envio automático está desativado.");
-    }
-    const recipient = await resolveProspectRecipient(tx, org, companyId, sender);
-    const contactId = recipient.id;
-    if (automatic) {
-      const [related] =
-        await tx`select 1 where exists(select 1 from clientfence_link where organization_id=${org} and contact_id=${contactId})
-        or exists(select 1 from lead where organization_id=${org} and contact_id=${contactId} and removed_from_funnel_at is null)
-        or exists(select 1 from message m join conversation c on c.id=m.conversation_id where c.contact_id=${contactId} and c.organization_id=${org} and not c.is_test)`;
-      if (related)
-        throw new OutreachError(
-          "Já existe relacionamento com esta empresa. Revise a abordagem.",
-        );
-    }
+    if (automatic) await lockAutomaticPolicy(tx, org, sender, templateId);
+    const recipient = automatic
+      ? await verifyAutomaticRecipient(tx, org, companyId, sender)
+      : await resolveProspectRecipient(tx, org, companyId, sender);
     const spec: Spec = {
       name: title,
       sender,
@@ -146,11 +243,16 @@ async function scheduleApproach(
   });
 }
 
-export async function editOutreach(org: string, userId: string, edit: Edit) {
+export async function editOutreach(
+  org: string,
+  userId: string,
+  edit: Edit | Automate,
+) {
   const sql = getSql();
   const [owner] =
     await sql`select id from member where organization_id=${org} and (${edit.ownerId ?? null}::text is null and user_id=${userId} or id=${edit.ownerId ?? null}) limit 1`;
   if (!owner) throw new OutreachError("Selecione um responsável da equipe.");
+  if (edit.action === "automate") return automateCompany(org, owner.id, edit);
   if (edit.action === "approve") {
     await scheduleApproach(
       org,
@@ -297,7 +399,7 @@ export function startProspectOutreach() {
             auto.template_id,
             [],
             undefined,
-            true,
+            auto.revision,
           );
         } catch (e) {
           await sql`update prospect_outreach set state='blocked',reason=${e instanceof OutreachError || e instanceof CampaignError ? e.message : "Envio automático indisponível."} where id=${auto.id} and revision=${auto.revision} and state='ready'`;

@@ -1,0 +1,296 @@
+.masthead {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  padding: clamp(1.15rem, 2.8vw, 2.6rem);
+  border: 1px solid var(--border);
+  border-radius: 1.4rem;
+  background: linear-gradient(110deg, var(--accent-tint), var(--bg) 80%);
+  color: var(--text);
+}
+.masthead::after {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  right: -4rem;
+  top: -10rem;
+  width: 29rem;
+  height: 29rem;
+  border-radius: 50%;
+  background: repeating-radial-gradient(
+    circle,
+    transparent 0 2.2rem,
+    color-mix(in srgb, var(--accent) 9%, transparent) 2.24rem 2.29rem
+  );
+  pointer-events: none;
+}
+.masthead h1 {
+  font-weight: 680;
+  letter-spacing: -0.045em;
+  line-height: 1.08;
+  font-size: clamp(1.65rem, 3vw, 2.5rem);
+}
+.masthead p {
+  font-size: 0.9rem;
+  color: var(--text-2);
+  margin-top: 0.45rem;
+  max-width: 40rem;
+}
+.masthead > a {
+  margin-inline-start: auto;
+  flex-shrink: 0;
+}
+.brandIcon,
+.avatar {
+  display: grid;
+  place-items: center;
+  flex: none;
+  background: var(--accent-tint);
+  color: var(--accent-ink);
+}
+.brandIcon {
+  width: 3.6rem;
+  height: 3.6rem;
+  border-radius: 1.15rem;
+  background: var(--accent);
+  color: var(--accent-fg);
+}
+.navigation,
+.batch,
+.titleRow,
+.cardTools,
+.cardActions,
+.channels,
+.activity,
+.channels span,
+.report h2 {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+.navigation {
+  width: fit-content;
+  max-width: 100%;
+  padding: 0.3rem;
+  background: var(--bg-subtle);
+  border: 1px solid var(--border);
+  border-radius: 0.85rem;
+  gap: 0.15rem;
+}
+.navigation button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  padding: 0.6rem 0.95rem;
+  border: 1px solid transparent;
+  border-radius: 0.6rem;
+  color: var(--text-2);
+  font-size: 0.85rem;
+  font-weight: 550;
+}
+.navigation button[aria-pressed="true"] {
+  background: var(--bg);
+  color: var(--accent-ink);
+  border-color: var(--border);
+  box-shadow: 0 1px 3px #0001;
+}
+.directory,
+.report {
+  display: grid;
+  gap: 0.85rem;
+  min-width: 0;
+}
+.titleRow h2,
+.report h2 {
+  font-size: 1.18rem;
+  font-weight: 650;
+  letter-spacing: -0.035em;
+}
+.count {
+  padding: 0.12rem 0.55rem;
+  border-radius: 1rem;
+  background: var(--accent-tint);
+  color: var(--accent-ink);
+  font-size: 0.78rem;
+  font-weight: 650;
+}
+.filters {
+  display: grid;
+  grid-template-columns: 1.4fr 1fr 1fr 1fr;
+  gap: 0.75rem;
+  background: var(--bg-subtle);
+  padding: 1rem;
+  border: 1px solid var(--border);
+  border-radius: 1rem;
+}
+.batch {
+  justify-content: space-between;
+  flex-wrap: wrap;
+  padding: 0 0.25rem;
+}
+.cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 31rem), 1fr));
+  gap: 0.85rem;
+}
+.card {
+  min-width: 0;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 1rem;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.card:hover {
+  border-color: var(--border-strong);
+}
+.cardHead {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 1rem 1rem 0.55rem;
+}
+.identity {
+  min-width: 0;
+}
+.identity p:empty,
+.channels:empty {
+  display: none;
+}
+.identity p {
+  margin-top: 0.35rem;
+}
+.avatar {
+  width: 2.1rem;
+  height: 2.1rem;
+  border-radius: 0.7rem;
+  font-size: 0.78rem;
+  font-weight: 700;
+}
+.companyName {
+  font-size: 1rem;
+  font-weight: 650;
+  text-align: left;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+.companyName:hover {
+  text-decoration: underline;
+}
+.cardTools {
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  flex: none;
+}
+.channels {
+  padding: 0.25rem 1rem;
+  flex-wrap: wrap;
+  gap: 0.45rem 0.9rem;
+}
+.channels span {
+  font-size: 0.78rem;
+  color: var(--text-2);
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+.channels svg {
+  width: 13px;
+  height: 13px;
+  flex: none;
+  color: var(--text-3);
+}
+.activity {
+  margin: auto 0 0;
+  padding: 0.65rem 1rem 0.85rem;
+  font-size: 0.76rem;
+  color: var(--text-2);
+}
+.cardActions {
+  flex-wrap: wrap;
+  background: var(--bg-subtle);
+  border-top: 1px solid var(--border);
+  padding: 0.55rem 0.75rem;
+  gap: 0.35rem;
+}
+.cardActions :is(button, a) {
+  height: auto;
+  padding: 0.38rem 0.55rem;
+  font-size: 0.76rem;
+}
+.cardActions svg {
+  color: var(--accent-ink);
+}
+.report {
+  border: 1px solid var(--border);
+  border-radius: 1rem;
+  padding: 1rem;
+}
+.report h2 svg {
+  color: var(--accent-ink);
+}
+.report thead {
+  background: var(--bg-subtle);
+}
+.report tbody tr:hover {
+  background: var(--bg-subtle);
+}
+@media (max-width: 850px) {
+  .filters {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+@media (max-width: 600px) {
+  .masthead {
+    flex-wrap: wrap;
+    gap: 0.6rem;
+  }
+  .masthead > div {
+    flex: 1;
+    min-width: 10rem;
+  }
+  .masthead > a {
+    margin: 0;
+  }
+  .brandIcon {
+    width: 2.75rem;
+    height: 2.75rem;
+  }
+  .navigation {
+    display: grid;
+    width: 100%;
+    grid-template-columns: repeat(2, 1fr);
+  }
+  .navigation button {
+    justify-content: flex-start;
+    padding: 0.5rem;
+  }
+  .filters {
+    gap: 0.55rem;
+    padding: 0.75rem;
+  }
+  .filters > * {
+    min-width: 0;
+  }
+  .cardHead {
+    flex-wrap: wrap;
+  }
+  .cardTools {
+    margin-left: auto;
+  }
+  .cardActions {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .cardActions > * {
+    justify-content: flex-start;
+  }
+  .batch {
+    gap: 0.55rem;
+  }
+}

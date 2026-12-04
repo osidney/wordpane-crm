@@ -1,12 +1,23 @@
 "use client";
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   Building2,
+  MessageCircle,
+  Sparkles,
+  Megaphone,
+  ListFilter,
   ChartNoAxesCombined,
   ListChecks,
   Search,
   Settings2,
+  Radar,
+  Phone,
+  Mail,
+  Globe,
+  ArrowUpRight,
+  MapPin,
+  Activity,
 } from "lucide-react";
 import type { TeamDirectory } from "@/lib/work-queue";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -25,8 +36,9 @@ import {
 import { CampaignDialog, type SelectedCompany } from "./campaign-dialog";
 import { SearchPanel } from "./search";
 import { CompanyDetail } from "./company";
-import { QueuePanel } from "./outreach";
+import { QueuePanel, states } from "./outreach";
 import s from "./prospecting.module.css";
+import v from "./directory.module.css";
 
 const tabs = [
   { key: "search", label: "Buscar empresas", icon: Search },
@@ -44,6 +56,7 @@ export function ProspectingWorkspace({
   team,
   initialCompany,
   initialReports,
+  hasCompanies,
 }: {
   manage: boolean;
   campaigns: boolean;
@@ -52,9 +65,16 @@ export function ProspectingWorkspace({
   team: TeamDirectory;
   initialCompany: string;
   initialReports: boolean;
+  hasCompanies: boolean;
 }) {
   const [tab, setTab] = useState<Tab>(
-      initialCompany ? "companies" : initialReports ? "report" : "search",
+      initialCompany
+        ? "companies"
+        : initialReports
+          ? "report"
+          : hasCompanies
+            ? "companies"
+            : "search",
     ),
     [version, setVersion] = useState(0),
     [id, setId] = useState(initialCompany),
@@ -63,6 +83,16 @@ export function ProspectingWorkspace({
     [q, setQ] = useState(""),
     [status, setStatus] = useState(""),
     [service, setService] = useState("");
+  const [initialAction, setInitialAction] = useState<
+    "human" | "ai" | "funnel"
+  >();
+  const viewport = useRef<HTMLDivElement>(null);
+  const listPosition = useRef(0);
+  useEffect(() => {
+    viewport.current?.scrollTo({
+      top: tab === "companies" && !id ? listPosition.current : 0,
+    });
+  }, [tab, id]);
   const [selected, setSelected] = useState<SelectedCompany[]>([]);
   const [batch, setBatch] = useState<SelectedCompany[] | null>(null);
   const [queueCompany, setQueueCompany] = useState<{
@@ -87,7 +117,12 @@ export function ProspectingWorkspace({
     version,
   );
   const outreach = useData<Outreach>(
-    tab === "outreach" ? "/api/prospecting/outreach" : null,
+    tab === "outreach"
+      ? "/api/prospecting/outreach" +
+          (queueCompany
+            ? "?empresa=" + encodeURIComponent(queueCompany.id)
+            : "")
+      : null,
     version,
   );
   const report = useData<{ bySearch: ReportRow[]; byService: ReportRow[] }>(
@@ -109,11 +144,15 @@ export function ProspectingWorkspace({
     const t = setInterval(() => setVersion((v) => v + 1), 8000);
     return () => clearInterval(t);
   }, [pending]);
-  const open = (companyId: string) => {
+  const open = (companyId: string, action?: "human" | "ai" | "funnel") => {
+    if (tab === "companies" && !id)
+      listPosition.current = viewport.current?.scrollTop ?? 0;
+    setInitialAction(action);
     setId(companyId);
     setTab("companies");
   };
   const openSearch = (v: string) => {
+    listPosition.current = 0;
     setSearchId(v);
     setStatus("");
     setQ("");
@@ -133,9 +172,12 @@ export function ProspectingWorkspace({
           ? outreach
           : report;
   return (
-    <div className={s.page}>
+    <div className={s.page} ref={viewport}>
       <div className={s.wrap}>
-        <header className={s.hero}>
+        <header className={v.masthead}>
+          <span className={v.brandIcon}>
+            <Radar size={29} />
+          </span>
           <div>
             <h1>Prospecção</h1>
             <p>
@@ -153,7 +195,7 @@ export function ProspectingWorkspace({
             </Link>
           )}
         </header>
-        <nav className={s.tabs} aria-label="Áreas de prospecção">
+        <nav className={v.navigation} aria-label="Áreas de prospecção">
           {tabs.map((x) => (
             <button
               type="button"
@@ -190,14 +232,16 @@ export function ProspectingWorkspace({
           />
         )}
         {tab === "companies" && !id && (
-          <section className={s.panel}>
-            <div className={s.toolbar}>
+          <section className={v.directory}>
+            <div className={v.titleRow}>
               <h2>Empresas encontradas</h2>
               {companies.data && (
-                <span className={s.meta}>{companies.data.total} empresas</span>
+                <span className={v.count}>
+                  {companies.data.total.toLocaleString("pt-BR")}
+                </span>
               )}
             </div>
-            <div className={s.grid}>
+            <div className={v.filters}>
               <Field label="Buscar empresa">
                 <input
                   type="search"
@@ -254,7 +298,7 @@ export function ProspectingWorkspace({
             </div>
             {campaigns &&
               (!!companies.data?.items.length || selected.length > 0) && (
-                <div className={s.toolbar}>
+                <div className={v.batch}>
                   <label className="flex items-center gap-2 text-sm">
                     <input
                       type="checkbox"
@@ -308,62 +352,157 @@ export function ProspectingWorkspace({
                   </div>
                 </div>
               )}
-            {companies.data?.items.map((x) => (
-              <article key={x.id} className={s.record}>
-                <div className={s.row}>
-                  <div>
-                    <div className="flex items-center gap-2">
-                      {campaigns && (
-                        <input
-                          type="checkbox"
-                          aria-label={"Selecionar " + x.name}
-                          checked={selected.some((c) => c.id === x.id)}
-                          disabled={
-                            selected.length >= 100 &&
-                            !selected.some((c) => c.id === x.id)
-                          }
-                          onChange={(e) => {
-                            const checked = e.target.checked;
-                            setSelected((old) =>
-                              checked
-                                ? [...old, { id: x.id, name: x.name }]
-                                : old.filter((c) => c.id !== x.id),
-                            );
-                          }}
-                        />
-                      )}
-                      <strong>{x.name}</strong>
+            <div className={v.cards}>
+              {companies.data?.items.map((x) => (
+                <article key={x.id} className={v.card} data-status={x.status}>
+                  <div className={v.cardHead}>
+                    <div className={v.identity}>
+                      <div className="flex items-center gap-2">
+                        {campaigns && (
+                          <input
+                            type="checkbox"
+                            aria-label={"Selecionar " + x.name}
+                            checked={selected.some((c) => c.id === x.id)}
+                            disabled={
+                              selected.length >= 100 &&
+                              !selected.some((c) => c.id === x.id)
+                            }
+                            onChange={(e) => {
+                              const checked = e.target.checked;
+                              setSelected((old) =>
+                                checked
+                                  ? [...old, { id: x.id, name: x.name }]
+                                  : old.filter((c) => c.id !== x.id),
+                              );
+                            }}
+                          />
+                        )}
+                        <span aria-hidden="true" className={v.avatar}>
+                          {x.name
+                            .trim()
+                            .split(/\s+/)
+                            .slice(0, 2)
+                            .map((word) => word[0])
+                            .join("")
+                            .toLocaleUpperCase("pt-BR")}
+                        </span>
+                        <button
+                          className={v.companyName}
+                          onClick={() => open(x.id)}
+                        >
+                          {x.name}
+                        </button>
+                      </div>
+                      <p className={s.meta}>
+                        {[x.category, x.unit].filter(Boolean).join(" · ")}
+                      </p>
                     </div>
-                    <p className={s.meta}>
-                      {[x.category, x.unit, x.city, x.state]
-                        .filter(Boolean)
-                        .join(" · ")}
-                    </p>
+                    <div className={v.cardTools}>
+                      <Badge variant="secondary">
+                        {companyStatuses[x.status]}
+                      </Badge>
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => open(x.id)}
+                      >
+                        Abrir ficha <ArrowUpRight size={14} />
+                      </Button>
+                    </div>
                   </div>
-                  <Badge variant="secondary">{companyStatuses[x.status]}</Badge>
-                </div>
-                <p className={s.meta}>
-                  {[x.phone, x.email, x.website].filter(Boolean).join(" · ")}
-                </p>
-                <div className={s.actions}>
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    onClick={() => open(x.id)}
+                  <div className={v.channels}>
+                    {(x.city || x.state) && (
+                      <span>
+                        <MapPin />
+                        {[x.city, x.state].filter(Boolean).join(" · ")}
+                      </span>
+                    )}
+                    {x.phone && (
+                      <span>
+                        <Phone />
+                        {x.phone}
+                      </span>
+                    )}
+                    {x.email && (
+                      <span>
+                        <Mail />
+                        {x.email}
+                      </span>
+                    )}
+                    {x.website && (
+                      <span>
+                        <Globe />
+                        {x.website
+                          .replace(/^https?:\/\//i, "")
+                          .replace(/\/$/, "")}
+                      </span>
+                    )}
+                  </div>
+                  <p className={v.activity}>
+                    <Activity size={14} />
+                    {x.outreachState
+                      ? "Abordagem · " +
+                        (states[x.outreachState] || x.outreachState)
+                      : "Sem abordagem registrada"}
+                  </p>
+                  <div
+                    className={v.cardActions}
+                    role="group"
+                    aria-label={"Ações para " + x.name}
                   >
-                    Abrir ficha
-                  </Button>
-                  {x.leadId && (
-                    <Link
-                      className={s.link}
-                      href={"/pipeline?oferta=" + encodeURIComponent(x.leadId)}
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={() => open(x.id, "human")}
                     >
-                      Abrir negociação
-                    </Link>
-                  )}
-                </div>
-              </article>
-            ))}
+                      <MessageCircle size={15} />
+                      Contato humano
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={() => open(x.id, "ai")}
+                    >
+                      <Sparkles size={15} />
+                      Abordagem com IA
+                    </Button>
+                    {campaigns && (
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={() => setBatch([{ id: x.id, name: x.name }])}
+                      >
+                        <Megaphone size={15} />
+                        Adicionar à campanha
+                      </Button>
+                    )}
+                    {x.leadId ? (
+                      <Link
+                        className={buttonVariants({
+                          size: "sm",
+                          variant: "outline",
+                        })}
+                        href={
+                          "/pipeline?oferta=" + encodeURIComponent(x.leadId)
+                        }
+                      >
+                        <ListFilter size={15} />
+                        Abrir negociação
+                      </Link>
+                    ) : (
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={() => open(x.id, "funnel")}
+                      >
+                        <ListFilter size={15} />
+                        Adicionar ao funil
+                      </Button>
+                    )}
+                  </div>
+                </article>
+              ))}
+            </div>
             {companies.data && !companies.data.items.length && (
               <p className={s.empty}>
                 Nenhuma empresa para os filtros selecionados.
@@ -398,6 +537,8 @@ export function ProspectingWorkspace({
         {tab === "companies" && id && company.data && (
           <CompanyDetail
             key={id}
+            initialAction={initialAction}
+            autoEnabled={company.data.company.autoEnabled}
             company={company.data.company}
             team={team}
             onClose={() => setId("")}
@@ -477,8 +618,11 @@ function Report({
   name: (r: ReportRow) => string;
 }) {
   return (
-    <section className={s.panel}>
-      <h2>{title}</h2>
+    <section className={v.report}>
+      <h2>
+        <ChartNoAxesCombined size={18} />
+        {title}
+      </h2>
       {!rows.length ? (
         <p className={s.empty}>
           Os resultados aparecerão após as primeiras buscas.
