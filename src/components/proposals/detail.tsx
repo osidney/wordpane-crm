@@ -13,6 +13,7 @@ import {
   Pencil,
   Receipt,
   Send,
+  Trash2,
 } from "lucide-react";
 import { useData } from "@/components/prospecting/common";
 import {
@@ -80,6 +81,19 @@ export function ProposalDetail({
       setBusy(false);
     }
   }
+  async function remove() {
+    if (busy || !window.confirm(`Excluir “${p.title}”? Os links da proposta e do PDF deixarão de funcionar e os retornos vinculados serão removidos.`)) return;
+    setBusy(true);
+    setError("");
+    try {
+      await write("/api/proposals/" + p.id, "DELETE");
+      router.replace("/propostas");
+      router.refresh();
+    } catch (e) {
+      setError((e as Error).message);
+      setBusy(false);
+    }
+  }
   const bill = delivery.data;
   const canResend =
     !!bill?.invoiceUrl &&
@@ -110,6 +124,7 @@ export function ProposalDetail({
             <Pencil size={15} /> Editar
           </Link>
         )}
+        {canManage && p.status !== "accepted" && <button type="button" className={s.secondary} disabled={busy} onClick={() => void remove()}><Trash2 size={15} /> Excluir proposta</button>}
       </PageHead>
       <div className={s.editor}>
         <div className={s.stack}>

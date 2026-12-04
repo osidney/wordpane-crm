@@ -319,3 +319,15 @@ export async function saveProduct(
 export async function archiveProduct(org: string, id: string) {
   await getSql()`update proposal_product set archived_at=now() where organization_id=${org} and id=${id} and archived_at is null`;
 }
+
+export async function deleteProposal(org: string, id: string) {
+  const sql = getSql();
+  await sql.begin(async tx => {
+    const [proposal] = await tx`select status from crm_proposal where organization_id=${org} and id=${id} for update`;
+    if (!proposal) throw new ProposalError("Proposta não encontrada.", 404);
+    if (proposal.status === "accepted") throw new ProposalError("Propostas aceitas fazem parte do histórico financeiro.", 409);
+    const [operation] = await tx`select 1 from crm_proposal_operation where proposal_id=${id} and expires_at > now()`;
+    if (operation) throw new ProposalError("Há uma operação em andamento. Tente novamente em instantes.", 409);
+    await tx`delete from crm_proposal where organization_id=${org} and id=${id}`;
+  });
+}
