@@ -19,10 +19,12 @@ import type { FichaDto, FichaValue } from "@/lib/types";
 export function FichaPanel({
   ficha,
   onSave,
+  className,
 }: {
   ficha: FichaDto;
   /** Parche: solo lo que cambia. `null` borra la clave. */
   onSave: (patch: Record<string, FichaValue | null>) => Promise<void>;
+  className?: string;
 }) {
   const [editando, setEditando] = useState<string | null>(null);
   const [borrador, setBorrador] = useState("");
@@ -63,7 +65,7 @@ export function FichaPanel({
   }
 
   return (
-    <section className="border-b p-4">
+    <section className={className}>
       <div className="mb-2 flex items-center justify-between">
         <p className="kicker">
           Ficha

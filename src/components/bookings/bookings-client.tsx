@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import Link from "next/link";
 import { useEvents } from "@/components/use-events";
 import { Switch } from "@/components/ui/switch";
 import {
@@ -308,7 +309,13 @@ export function BookingsClient({
   if (!view || !range || !today) {
     return (
       <div className="flex h-full flex-col">
-        <header className="border-b px-4 py-3 sm:px-6 sm:py-4">
+        <header className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b px-4 py-3 sm:px-6 sm:py-4">
+          <Link
+            href="/agenda"
+            className="inline-flex h-8 items-center rounded-md border border-border px-2.5 text-xs font-semibold text-text-2 transition-colors hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-soft"
+          >
+            ← Agenda geral
+          </Link>
           <h2 className="text-[17px] font-bold tracking-tight">Agendamentos</h2>
         </header>
         <p className="p-6 text-sm text-text-3">Carregando…</p>

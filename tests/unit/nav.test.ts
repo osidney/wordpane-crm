@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
+  activeSettingsLink,
   appNavGroups,
   isNavActive,
+  orderNavGroups,
   SETTINGS_ITEM,
   settingsSections,
 } from "@/lib/nav";
@@ -65,6 +67,37 @@ describe("barra lateral agrupada", () => {
     expect(isNavActive("/settings/ai", "/settings")).toBe(true);
     expect(isNavActive("/settings/ai", "/agent")).toBe(false);
   });
+
+  it("conserva encabezados y separadores cuando el usuario reordena el menú", () => {
+    const defaults = appNavGroups({ role: "member" });
+    const reorderedWithin = orderNavGroups(defaults, [
+      "/inbox",
+      "/meu-dia",
+      "/pipeline",
+      "/contacts",
+      "/lab",
+      "/agent",
+      "/results",
+    ]);
+    expect(reorderedWithin.map((g) => g.title)).toEqual(["Trabalho", "Agente", undefined]);
+    expect(labels(reorderedWithin)).toEqual([
+      ["Caixa de entrada", "Meu dia", "Pipeline", "Contatos"],
+      ["Laboratório", "Agente"],
+      ["Resultados"],
+    ]);
+
+    const crossed = orderNavGroups(defaults, [
+      "/results",
+      "/inbox",
+      "/meu-dia",
+    ]);
+    expect(crossed.map((g) => g.title)).toEqual([undefined, "Trabalho", "Agente"]);
+    expect(labels(crossed)).toEqual([
+      ["Resultados"],
+      ["Caixa de entrada", "Meu dia", "Pipeline", "Contatos"],
+      ["Agente", "Laboratório"],
+    ]);
+  });
 });
 
 describe("ajustes en tres secciones", () => {
@@ -105,6 +138,29 @@ describe("ajustes en tres secciones", () => {
       Canais: ["WhatsApp"],
       Agente: ["IA"],
       Negócio: ["Marca", "Aparência", "Modelos", "Respostas rápidas", "Equipe", "Anúncios"],
+    });
+    expect(links(settingsSections({ uazapi: true }))).toEqual({
+      Canais: ["WhatsApp", "WhatsApp Uazapi"],
+      Agente: ["IA"],
+      Negócio: ["Marca", "Aparência", "Modelos", "Respostas rápidas", "Equipe"],
+    });
+  });
+
+  it("uazapi añade WhatsApp Uazapi en Canais tras WhatsApp y gana en ruta activa frente a Módulos", () => {
+    const sections = settingsSections({ uazapi: true, modules: true, instagram: true });
+    expect(sections[0]!.links.map((l) => l.label)).toEqual([
+      "Status",
+      "WhatsApp",
+      "WhatsApp Uazapi",
+      "Instagram",
+    ]);
+    expect(activeSettingsLink(sections, "/settings/modules/uazapi")).toEqual({
+      href: "/settings/modules/uazapi",
+      label: "WhatsApp Uazapi",
+    });
+    expect(activeSettingsLink(sections, "/settings/modules/calendar")).toEqual({
+      href: "/settings/modules",
+      label: "Módulos",
     });
   });
 

@@ -1,7 +1,7 @@
 import { tasksEnabled } from "@/server/tasks/access";
 import styles from "@/components/my-day/day.module.css";
 import Link from "next/link";
-import layout from "@/components/asaas/recurring-dashboard.module.css";
+import { PageHeader } from "@/components/ui/page-header";
 import {
   CalendarClock,
   CircleDollarSign,
@@ -117,7 +117,7 @@ export default async function MyDay({
     where o.organization_id=${org} and o.owner_id=${team.current} and o.state in ('task','deferred','replied')
       ${horizon ? sql`and o.due >= ${end.toISOString()}` : sql``} and o.due<${cutoff.toISOString()} and p.status<>'discarded' order by o.due`;
   const returns =
-    await sql`select c.id,p.name, extract(epoch from r.due)*1000 due from conversation_return r join conversation c on c.id=r.conversation_id join contact p on p.id=c.contact_id where r.organization_id=${org} and r.user_id=${s.userId} ${horizon ? sql`and r.due >= ${end.toISOString()} and r.due < ${cutoff.toISOString()}` : sql``} order by r.due`;
+    await sql`select c.id,p.name, extract(epoch from r.due)*1000 due from conversation_return r join conversation c on c.id=r.conversation_id join contact p on p.id=c.contact_id where r.organization_id=${org} and r.user_id=${s.userId} ${horizon ? sql`and r.due >= ${end.toISOString()} and r.due < ${cutoff.toISOString()}` : sql`and r.due < ${cutoff.toISOString()}`} order by r.due`;
   const time = new Intl.DateTimeFormat("pt-BR", {
     timeStyle: "short",
     timeZone: timezone,
@@ -259,33 +259,33 @@ export default async function MyDay({
     anchors[key] = first ? "item-" + first.id : "planejamento";
   }
   return (
-    <main className={layout.page}>
-      <div className={layout.content}>
-        <header className={styles.hero}>
-          <span className={styles.heroIcon}>
-            <CalendarClock size={27} aria-hidden />
-          </span>
-          <div>
-            <h1 className="text-2xl font-semibold tracking-tight">{greeting}{firstName ? ", " + firstName : ""}!</h1>
-            <p className="mt-1 text-sm text-text-2 first-letter:uppercase">
+    <main className={styles.page}>
+      <div className={styles.content}>
+        <PageHeader
+          icon={CalendarClock}
+          title={greeting + (firstName ? ", " + firstName : "") + "!"}
+          description={
+            <span className="inline-block first-letter:uppercase">
               {horizon
                 ? dayLabel(tomorrow) + " a " + dayLabel(lastDay)
                 : new Intl.DateTimeFormat("pt-BR", {
                     dateStyle: "full",
                     timeZone: timezone,
                   }).format(now)}
-            </p>
-          </div>
-          {agendaEnabled() && (
-            <Link
-              className="inline-flex items-center gap-2 rounded-full border px-4 py-2 text-sm font-medium hover:bg-accent"
-              href={"/agenda?vista=dia&data=" + (horizon ? tomorrow : today)}
-            >
-              <CalendarClock size={16} aria-hidden />
-              Abrir agenda
-            </Link>
-          )}
-        </header>
+            </span>
+          }
+          actions={
+            agendaEnabled() ? (
+              <Link
+                className="inline-flex items-center gap-2 rounded-full border bg-background px-4 py-2 text-sm font-medium transition-colors hover:bg-accent"
+                href={"/agenda?vista=dia&data=" + (horizon ? tomorrow : today)}
+              >
+                <CalendarClock size={16} aria-hidden />
+                Abrir agenda
+              </Link>
+            ) : undefined
+          }
+        />
         <PeriodNav horizon={horizon} />
         <nav
           aria-label="Resumo do período"
@@ -295,12 +295,7 @@ export default async function MyDay({
             <a
               key={id}
               href={"#" + anchors[id]}
-              className={
-                layout.metric +
-                " " +
-                styles.metric +
-                " hover:shadow-sm focus-visible:ring-2"
-              }
+              className={styles.metric + " hover:shadow-sm focus-visible:ring-2"}
             >
               <div>
                 <Icon size={17} aria-hidden />

@@ -1,0 +1,48 @@
+import type { ReactNode } from "react";
+import type { LucideIcon } from "lucide-react";
+import { cn } from "@/lib/utils";
+
+export function PageHeader({
+  icon: Icon,
+  title,
+  description,
+  actions,
+  className,
+}: {
+  icon?: LucideIcon;
+  title: ReactNode;
+  description?: ReactNode;
+  actions?: ReactNode;
+  className?: string;
+}) {
+  return (
+    <header
+      className={cn(
+        "flex shrink-0 flex-wrap items-center justify-between gap-3",
+        className
+      )}
+    >
+      <div className="flex min-w-0 items-center gap-3">
+        {Icon && (
+          <span
+            aria-hidden
+            className="inline-grid size-10 shrink-0 place-items-center rounded-xl border border-brand-soft bg-brand-tint text-brand-text"
+          >
+            <Icon className="h-5 w-5" strokeWidth={1.8} />
+          </span>
+        )}
+        <div className="min-w-0">
+          <h1 className="text-xl font-semibold tracking-tight text-foreground sm:text-2xl">
+            {title}
+          </h1>
+          {description && (
+            <p className="mt-0.5 text-sm text-text-2">{description}</p>
+          )}
+        </div>
+      </div>
+      {actions && (
+        <div className="flex flex-wrap items-center gap-2">{actions}</div>
+      )}
+    </header>
+  );
+}

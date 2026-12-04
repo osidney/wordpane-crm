@@ -59,6 +59,7 @@ export const GET = conSesion(async (session, req: Request) => {
   const leadJoin = and(eq(l.contactId, c.id), eq(l.organizationId, c.organizationId));
   const stageJoin = and(eq(st.id, l.stageId), isNull(l.removedFromFunnelAt));
   const priority = sql<typeof l.$inferSelect.priority>`case when ${l.removedFromFunnelAt} is null then ${l.priority} end`;
+  const hasConversation = sql<boolean>`exists(select 1 from ${schema.conversation} cv where cv.organization_id = ${c.organizationId} and cv.contact_id = ${c.id} and cv.is_test = false)`;
   const filter = scoped(c.organizationId, session.organizationId, search,
     includeArchived ? undefined : isNull(c.archivedAt), stage ? eq(st.name, stage) : undefined);
   const result = await db.transaction(async tx => {
@@ -67,13 +68,14 @@ export const GET = conSesion(async (session, req: Request) => {
     const pages = Math.max(1, Math.ceil(total / pageSize));
     const page = Math.min(requested, pages);
     const order = paginated ? [sql`case ${priority} when 'alta' then 0 when 'media' then 1 when 'baja' then 2 else 3 end`] : [];
-    const rows = await tx.select({ contact:c, stageName:st.name, priority, removedAt:l.removedFromFunnelAt }).from(c)
+    const rows = await tx.select({ contact:c, stageName:st.name, priority, removedAt:l.removedFromFunnelAt, hasConversation }).from(c)
       .leftJoin(l,leadJoin).leftJoin(st,stageJoin).where(filter)
       .orderBy(...order, desc(c.updatedAt), asc(c.id)).limit(pageSize).offset((page - 1) * pageSize);
     return {rows, page, pages, total};
   }, {isolationLevel:"repeatable read", accessMode:"read only"});
   const accounts = await uazDirectory(session.organizationId);
-  const contacts = result.rows.map(({contact,stageName,priority,removedAt}) => ({
+  const contacts = result.rows.map(({contact,stageName,priority,removedAt,hasConversation}) => ({
+    hasConversation: Boolean(hasConversation),
     removedFromFunnel: Boolean(removedAt),
     accountName: !contact.waIdentity.startsWith("form:") && contact.channel === "whatsapp" ? accounts.get(uazKey(contact.waIdentity))?.name : undefined,
     ...serializeContact(contact, stageName, priority)

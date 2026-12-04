@@ -17,6 +17,7 @@ import {
   Lock,
   Mic,
   Paperclip,
+  Plus,
   Send,
   X,
 } from "lucide-react";
@@ -99,6 +100,45 @@ export function Composer({
   const [dragging, setDragging] = useState(false);
   // 044 — La grabadora ocupa el lugar de la caja mientras está abierta.
   const [grabando, setGrabando] = useState(false);
+  const [maisAberto, setMaisAberto] = useState(false);
+  const maisRootRef = useRef<HTMLDivElement>(null);
+  const maisTriggerRef = useRef<HTMLButtonElement>(null);
+  const temMaisFerramentas = Boolean(
+    conversation.composer.uazapi || agenda || conversation.channel === "whatsapp"
+  );
+  const maisVisivel = maisAberto && !sending;
+
+  useEffect(() => {
+    if (sending) setMaisAberto(false);
+  }, [sending]);
+
+  useEffect(() => {
+    if (!maisVisivel) return;
+    function outside(event: PointerEvent) {
+      if (document.querySelector("dialog[open]")) return;
+      if (event.target instanceof Node && !maisRootRef.current?.contains(event.target)) {
+        setMaisAberto(false);
+      }
+    }
+    function escape(event: KeyboardEvent) {
+      if (event.key !== "Escape" || event.defaultPrevented) return;
+      if (document.querySelector("dialog[open]")) return;
+      event.preventDefault();
+      setMaisAberto(false);
+      maisTriggerRef.current?.focus();
+    }
+    function onDialogClose() {
+      setMaisAberto(false);
+    }
+    document.addEventListener("pointerdown", outside);
+    document.addEventListener("keydown", escape);
+    document.addEventListener("close", onDialogClose, true);
+    return () => {
+      document.removeEventListener("pointerdown", outside);
+      document.removeEventListener("keydown", escape);
+      document.removeEventListener("close", onDialogClose, true);
+    };
+  }, [maisVisivel]);
   // 049 — Respuestas rápidas: la lista de la organización (null = sin cargar),
   // el `/atajo` que se está escribiendo y la opción resaltada. `cerradoEn`
   // guarda dónde empezaba el token que se cerró con Escape: no vuelve a abrir
@@ -780,16 +820,22 @@ export function Composer({
           />
         )}
         <div role="group" aria-label="Ferramentas da resposta" className="flex shrink-0 items-center gap-0.5 sm:gap-1">
-          {conversation.composer.uazapi && <UazapiInteractive key={`interactive-${conversation.id}`} conversationId={conversation.id} onSent={onSent} />}
-          <EmojiPicker triggerClassName={chatTool} disabled={sending} onSelect={insertEmoji} />
-          {agendaAction}
-          {conversation.channel === "whatsapp" && <ConversationBilling contactId={conversation.contact.id} conversationId={conversation.id} onSent={onSent} />}
+          <EmojiPicker
+            triggerClassName={chatTool}
+            disabled={sending}
+            onSelect={insertEmoji}
+            onOpen={() => setMaisAberto(false)}
+          />
           {/* 028: solo lo que el canal puede mandar; en las redes, la caja sola.
               045: ubicación y contacto ya no se ofrecen (el servidor los sigue
               sabiendo enviar, para un cerebro conectado). */}
           {conversation.composer.media && (
             <button
-              onClick={() => fileRef.current?.click()}
+              type="button"
+              onClick={() => {
+                setMaisAberto(false);
+                fileRef.current?.click();
+              }}
               disabled={sending}
               aria-label="Anexar arquivo"
               title="Anexar imagem, vídeo, áudio ou documento"
@@ -797,6 +843,63 @@ export function Composer({
             >
               <Paperclip className="h-[18px] w-[18px]" strokeWidth={1.7} />
             </button>
+          )}
+          {temMaisFerramentas && (
+            <div ref={maisRootRef} className="relative flex items-center">
+              <button
+                ref={maisTriggerRef}
+                type="button"
+                disabled={sending}
+                aria-label="Mais ferramentas de atendimento"
+                title="Mais ações (agendar, cobrança, interativo)"
+                aria-expanded={maisVisivel}
+                aria-haspopup="dialog"
+                onClick={() => setMaisAberto((v) => !v)}
+                className={cn(chatTool, maisVisivel && "bg-brand-tint text-brand-ink")}
+              >
+                <Plus
+                  className={cn(
+                    "h-[18px] w-[18px] transition-transform duration-150",
+                    maisVisivel && "rotate-45"
+                  )}
+                  strokeWidth={1.7}
+                />
+              </button>
+              <div
+                role={maisVisivel ? "dialog" : undefined}
+                aria-label={maisVisivel ? "Mais ferramentas de atendimento" : undefined}
+                aria-hidden={!maisVisivel || undefined}
+                className={cn(
+                  "absolute bottom-full left-0 z-30 mb-2 flex items-center gap-1 rounded-xl border border-border-strong bg-popover p-1.5 text-popover-foreground shadow-xl transition-opacity [&_dialog]:visible [&_dialog]:pointer-events-auto [&_dialog]:opacity-100",
+                  !maisVisivel && "pointer-events-none invisible opacity-0"
+                )}
+              >
+                {conversation.composer.uazapi && (
+                  <UazapiInteractive
+                    key={`interactive-${conversation.id}`}
+                    conversationId={conversation.id}
+                    onSent={() => {
+                      setMaisAberto(false);
+                      onSent();
+                    }}
+                  />
+                )}
+                {agendaAction}
+                {conversation.channel === "whatsapp" && (
+                  <ConversationBilling
+                    contactId={conversation.contact.id}
+                    conversationId={conversation.id}
+                    onSent={() => {
+                      setMaisAberto(false);
+                      onSent();
+                    }}
+                  />
+                )}
+                <span className="hidden whitespace-nowrap px-2 py-1 text-xs text-text-3 only:block">
+                  Nenhuma ação extra configurada
+                </span>
+              </div>
+            </div>
           )}
         </div>
         <textarea

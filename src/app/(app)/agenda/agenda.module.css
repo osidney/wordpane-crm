@@ -124,11 +124,16 @@
   color: var(--text);
   font-size: .72rem;
 }
-.event[data-kind="message"] { --kind: #0284c7; }
-.event[data-kind="meet"] { --kind: #0d9488; }
-.event[data-kind="charge"] { --kind: #d97706; }
-.event[data-kind="task"] { --kind: #db2777; }
-.event[data-kind="action"] { --kind: #8b5cf6; }
+.dotMessage { background: var(--info); }
+.dotMeet { background: var(--accent); }
+.dotCharge { background: var(--warning); }
+.dotAction { background: var(--success); }
+.dotTask { background: var(--danger); }
+.event[data-kind="message"] { --kind: var(--info); }
+.event[data-kind="meet"] { --kind: var(--accent); }
+.event[data-kind="charge"] { --kind: var(--warning); }
+.event[data-kind="action"] { --kind: var(--success); }
+.event[data-kind="task"] { --kind: var(--danger); }
 @container (max-width: 44rem) {
   .metrics[data-tasks] { grid-template-columns: repeat(3,minmax(0,1fr)); }
   .metrics { grid-template-columns: repeat(4,minmax(0,1fr)); gap: .4rem; }

@@ -1,4 +1,5 @@
 import { extraInboxEnabled } from "@/server/zernio/inbox-extra";
+import { uazEnabled } from "@/server/uazapi/settings";
 import { Settings2 } from "lucide-react";
 import styles from "@/components/settings/settings-shell.module.css";
 import { SettingsNav } from "@/components/settings/settings-nav";
@@ -32,6 +33,7 @@ export default async function SettingsLayout({
           messenger={isChannelEnabled("messenger")}
           tiktok={isChannelEnabled("tiktok")}
           zernio={extraInboxEnabled() && configurador}
+          uazapi={uazEnabled() && configurador}
           modules={configurador}
           api={api}
         />

@@ -15,14 +15,31 @@ import {
   type DragEndEvent,
   type DragStartEvent,
 } from "@dnd-kit/core";
-import { MessageSquareText, Settings2, ChevronDown, Trophy, XCircle, Layers3, Clock3, Wallet } from "lucide-react";
+import {
+  ChevronDown,
+  Clock3,
+  Flame,
+  Kanban,
+  Layers3,
+  MessageSquareText,
+  Search,
+  Settings2,
+  Trophy,
+  UserRound,
+  Wallet,
+  X,
+  XCircle,
+} from "lucide-react";
 import type { LossReason, PriorityValue, StageDto } from "@/lib/types";
 import { formatMoneyCents, sumable } from "@/lib/money";
+import { matchesQuery } from "@/lib/search";
 import { cn } from "@/lib/utils";
 import { CustomerAvatar } from "@/components/inbox/customer-avatar";
 import { ChannelBadge } from "@/components/channel-badge";
 import { CHANNEL_LABEL } from "@/lib/channels";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { PageHeader } from "@/components/ui/page-header";
 import { formatTime } from "@/components/inbox/helpers";
 import { StageManager } from "./stage-manager";
 import { LossReasonDialog } from "./loss-reason-dialog";
@@ -45,9 +62,17 @@ export type BoardLead = {
 
 export function PipelineClient({initialLead=null}:{initialLead?:string|null}) {
   const [team,setTeam]=useState<TeamDirectory>({members:[],current:""});
+  const [query, setQuery] = useState("");
+  const [owner, setOwner] = useState("all");
+  const [priorityFilter, setPriorityFilter] = useState<"all" | PriorityValue>("all");
   const [lateOnly,setLateOnly]=useState(false);
   const [now,setNow]=useState(Date.now);
+  const searchInputRef = useRef<HTMLInputElement>(null);
   useEffect(()=>{const timer=setInterval(()=>setNow(Date.now()),30000);return ()=>clearInterval(timer);},[]);
+  useEffect(() => {
+    const typed = searchInputRef.current?.value ?? "";
+    if (typed) setQuery(typed);
+  }, []);
   const [funnels,setFunnels]=useState<{id:string;name:string}[]>([]);
   const [selection, setSelection] = useState<{ member: string; id: string } | null>(null);
   const funnel = funnels.find(f => f.id === selection?.id && selection.member === team.current)?.id
@@ -215,38 +240,276 @@ export function PipelineClient({initialLead=null}:{initialLead?:string|null}) {
   const late = current.filter(lead => lead.nextDue && Date.parse(lead.nextDue) < now);
   const value = totalesDeEtapa(open, currency);
   const openValue = open.length > value.sinMonto + value.otraMoneda ? formatMoneyCents(value.totalCents, currency) : "—";
+
+  const hasActiveFilters =
+    query.trim().length > 0 ||
+    owner !== "all" ||
+    priorityFilter !== "all" ||
+    lateOnly;
+
+  function clearFilters() {
+    setQuery("");
+    setOwner("all");
+    setPriorityFilter("all");
+    setLateOnly(false);
+  }
+
+  const filteredCurrent = hasActiveFilters
+    ? current.filter((lead) => {
+        if (
+          query.trim() &&
+          !matchesQuery(query, {
+            text: [
+              lead.contact.name,
+              lead.contact.accountName,
+              lead.contact.formName,
+            ],
+            phone: lead.contact.phone,
+          })
+        ) {
+          return false;
+        }
+        if (owner === "mine") {
+          if (
+            !team.current ||
+            (lead.nextOwner !== team.current &&
+              lead.conversationOwner !== team.current)
+          ) {
+            return false;
+          }
+        } else if (owner === "unassigned") {
+          if (lead.nextOwner || lead.conversationOwner) return false;
+        } else if (owner !== "all") {
+          if (
+            lead.nextOwner !== owner &&
+            lead.conversationOwner !== owner
+          ) {
+            return false;
+          }
+        }
+        if (priorityFilter !== "all" && lead.priority !== priorityFilter) {
+          return false;
+        }
+        if (lateOnly && !(lead.nextDue && Date.parse(lead.nextDue) < now)) {
+          return false;
+        }
+        return true;
+      })
+    : current;
+
   return (
     <div className="flex h-full min-h-0 flex-col gap-3 overflow-auto p-3 sm:p-6 lg:px-8">
-      <header className="flex flex-wrap items-center justify-between gap-2">
-        <h1 className="text-2xl font-semibold tracking-tight">Pipeline</h1>
-        <Button variant="outline" size="sm" onClick={() => setManaging(true)}>
-          <Settings2 className="h-4 w-4" /> Gerenciar etapas
-        </Button>
-      </header>
-      <div aria-label="Indicadores do funil selecionado" className="grid grid-cols-3 gap-2 text-xs sm:gap-3">
+      <PageHeader
+        icon={Kanban}
+        title="Pipeline"
+        description="Acompanhe negociações, valores e próximas ações por etapa."
+        actions={
+          <Button variant="outline" size="sm" onClick={() => setManaging(true)}>
+            <Settings2 className="h-4 w-4" /> Gerenciar etapas
+          </Button>
+        }
+      />
+
+      <div aria-label="Indicadores do funil selecionado" className="grid shrink-0 grid-cols-3 gap-2 text-xs sm:gap-3">
         {[
-          {label:"Em aberto",value:open.length,Icon:Layers3,style:"border-transparent bg-primary text-primary-foreground"},
-          {label:"Valor em aberto",value:openValue,Icon:Wallet,style:"border-brand-soft bg-brand-tint text-brand-ink"},
-          {label:"Ações atrasadas",value:late.length,Icon:Clock3,style:"bg-card"},
-        ].map(({label,value,Icon,style})=><div key={label} className={cn("min-w-0 rounded-xl border p-2.5 sm:rounded-2xl sm:px-4 sm:py-3",style)}>
-          <span className="flex items-center gap-1.5 font-medium"><Icon aria-hidden className="hidden size-4 sm:block"/>{label}</span>
-          <strong className="mt-1.5 block break-words text-base font-semibold leading-tight tabular-nums sm:text-2xl">{value}</strong>
-        </div>)}
+          {
+            label: "Em aberto",
+            value: open.length,
+            Icon: Layers3,
+            alert: false,
+          },
+          {
+            label: "Valor em aberto",
+            value: openValue,
+            Icon: Wallet,
+            alert: false,
+          },
+          {
+            label: "Ações atrasadas",
+            value: late.length,
+            Icon: Clock3,
+            alert: late.length > 0,
+          },
+        ].map(({ label, value, Icon, alert }) => (
+          <div
+            key={label}
+            className={cn(
+              "min-w-0 rounded-xl border p-2.5 sm:rounded-2xl sm:px-4 sm:py-3",
+              alert
+                ? "border-danger-soft bg-danger-tint text-danger-text"
+                : "bg-card text-foreground"
+            )}
+          >
+            <div className="flex items-center gap-2">
+              <span
+                aria-hidden
+                className={cn(
+                  "hidden size-7 shrink-0 place-items-center rounded-lg sm:inline-grid",
+                  alert
+                    ? "border border-danger-soft bg-card text-danger-text"
+                    : "bg-brand-tint text-brand-text"
+                )}
+              >
+                <Icon className="size-4" />
+              </span>
+              <span
+                className={cn(
+                  "truncate font-medium",
+                  alert ? "text-danger-text" : "text-text-2"
+                )}
+              >
+                {label}
+              </span>
+            </div>
+            <strong className="mt-1.5 block break-words text-base font-semibold leading-tight tabular-nums sm:mt-2 sm:text-2xl">
+              {value}
+            </strong>
+          </div>
+        ))}
       </div>
-      <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border bg-card px-3 py-2 sm:px-4">
-        <label className="flex min-w-0 max-w-full items-center gap-2 text-sm font-semibold">
+
+      <div
+        role="region"
+        aria-label="Filtros do pipeline"
+        className="flex shrink-0 flex-wrap items-center gap-2 rounded-xl border bg-card p-2.5 sm:px-4 sm:py-3"
+      >
+        <label className="flex min-w-0 max-w-full items-center gap-2 text-xs font-semibold text-text-2">
           <span>Funil</span>
-          <span className="relative inline-flex min-w-0 items-center gap-2 rounded-2xl border bg-background px-3 py-1.5 font-medium focus-within:ring-2 focus-within:ring-ring">
-            <span aria-hidden="true" className="min-w-0 [overflow-wrap:anywhere]">{funnels.find(f => f.id === activeFunnel)?.name ?? "Carregando…"}</span>
-            <ChevronDown size={15} aria-hidden="true" className="shrink-0" />
-            <select aria-label="Funil de vendas" className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
-              value={activeFunnel} onChange={e => chooseFunnel(e.target.value)} disabled={!funnels.length}>
-              {funnels.map(f => <option key={f.id} value={f.id}>{f.name}</option>)}
+          <span className="relative inline-flex h-9 min-w-0 items-center gap-2 rounded-md border border-input bg-background px-3 text-sm font-medium text-foreground shadow-sm focus-within:border-brand focus-within:ring-[3px] focus-within:ring-brand-soft">
+            <span aria-hidden="true" className="min-w-0 truncate">
+              {funnels.find((f) => f.id === activeFunnel)?.name ?? "Carregando…"}
+            </span>
+            <ChevronDown size={14} aria-hidden="true" className="shrink-0 text-muted-foreground" />
+            <select
+              aria-label="Funil de vendas"
+              className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
+              value={activeFunnel}
+              onChange={(e) => chooseFunnel(e.target.value)}
+              disabled={!funnels.length}
+            >
+              {funnels.map((f) => (
+                <option key={f.id} value={f.id}>
+                  {f.name}
+                </option>
+              ))}
             </select>
           </span>
         </label>
-        <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={lateOnly} onChange={e=>setLateOnly(e.target.checked)}/>Atrasadas</label>
+
+        <div className="relative min-w-[200px] flex-1 sm:max-w-xs">
+          <Search
+            aria-hidden
+            className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground"
+          />
+          <Input
+            ref={searchInputRef}
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder="Buscar por nome ou telefone…"
+            aria-label="Buscar por nome ou telefone"
+            className="pl-8 pr-8"
+          />
+          {query && (
+            <button
+              type="button"
+              onClick={() => setQuery("")}
+              aria-label="Limpar busca"
+              className="absolute right-2 top-1/2 -translate-y-1/2 rounded p-0.5 text-muted-foreground hover:bg-accent hover:text-foreground"
+            >
+              <X className="h-3.5 w-3.5" />
+            </button>
+          )}
+        </div>
+
+        <div className="relative inline-flex items-center">
+          <UserRound
+            aria-hidden
+            className="pointer-events-none absolute left-2.5 h-3.5 w-3.5 text-muted-foreground"
+          />
+          <select
+            aria-label="Filtrar por responsável"
+            value={owner}
+            onChange={(e) => setOwner(e.target.value)}
+            className="h-9 appearance-none rounded-md border border-input bg-background pl-8 pr-7 text-xs font-medium text-foreground shadow-sm transition-[border-color,box-shadow] focus-visible:border-brand focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-brand-soft"
+          >
+            <option value="all">Todos os responsáveis</option>
+            <option value="mine">Minhas negociações</option>
+            <option value="unassigned">Sem responsável</option>
+            {team.members.length > 1 &&
+              team.members.map((m) => (
+                <option key={m.id} value={m.id}>
+                  {m.name}
+                </option>
+              ))}
+          </select>
+          <ChevronDown
+            aria-hidden
+            className="pointer-events-none absolute right-2 h-3.5 w-3.5 text-muted-foreground"
+          />
+        </div>
+
+        <div className="relative inline-flex items-center">
+          <Flame
+            aria-hidden
+            className="pointer-events-none absolute left-2.5 h-3.5 w-3.5 text-muted-foreground"
+          />
+          <select
+            aria-label="Filtrar por prioridade"
+            value={priorityFilter}
+            onChange={(e) => setPriorityFilter(e.target.value as "all" | PriorityValue)}
+            className="h-9 appearance-none rounded-md border border-input bg-background pl-8 pr-7 text-xs font-medium text-foreground shadow-sm transition-[border-color,box-shadow] focus-visible:border-brand focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-brand-soft"
+          >
+            <option value="all">Qualquer prioridade</option>
+            <option value="alta">Alta</option>
+            <option value="media">Média</option>
+            <option value="baja">Baixa</option>
+          </select>
+          <ChevronDown
+            aria-hidden
+            className="pointer-events-none absolute right-2 h-3.5 w-3.5 text-muted-foreground"
+          />
+        </div>
+
+        <button
+          type="button"
+          aria-pressed={lateOnly}
+          onClick={() => setLateOnly((v) => !v)}
+          className={cn(
+            "inline-flex h-9 items-center gap-1.5 rounded-md border px-3 text-xs font-semibold shadow-sm transition-[color,background-color,border-color,box-shadow] focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-brand-soft",
+            lateOnly
+              ? "border-danger-soft bg-danger-tint text-danger-text"
+              : "border-input bg-background text-text-2 hover:bg-subtle hover:text-foreground"
+          )}
+        >
+          <Clock3 className="h-3.5 w-3.5" aria-hidden />
+          <span>Atrasadas</span>
+          {late.length > 0 && (
+            <span
+              className={cn(
+                "rounded-full px-1.5 py-0.5 text-[11px] font-semibold tabular-nums leading-none",
+                lateOnly
+                  ? "bg-card text-danger-text"
+                  : "bg-danger-tint text-danger-text"
+              )}
+            >
+              {late.length}
+            </span>
+          )}
+        </button>
+
+        {hasActiveFilters && (
+          <div className="flex items-center gap-2 sm:ml-auto">
+            <span className="text-xs tabular-nums text-text-2">
+              {filteredCurrent.length} de {current.length}
+            </span>
+            <Button variant="ghost" size="sm" onClick={clearFilters}>
+              <X className="h-3.5 w-3.5" />
+              Limpar filtros
+            </Button>
+          </div>
+        )}
       </div>
+
       {/* El tablero se arrastra en horizontal; en el teléfono cada columna
           se detiene en su sitio (snap) para no quedar a medio camino. */}
       <div className="min-h-64 flex-1 snap-x snap-mandatory overflow-x-auto pb-2 sm:snap-none">
@@ -261,17 +524,18 @@ export function PipelineClient({initialLead=null}:{initialLead?:string|null}) {
                 key={stage.id}
                 stage={stage}
                 currency={currency}
+                now={now}
                 onEditAmount={setEditandoMonto}
                 onOpen={(l) => setAbiertoId(l.id)}
-                leads={leads
-                  .filter((l) => l.stageId === stage.id && (!lateOnly || (l.nextDue && Date.parse(l.nextDue)<now)))
+                leads={filteredCurrent
+                  .filter((l) => l.stageId === stage.id)
                   .sort((a, b) => a.position - b.position)}
               />
             ))}
           </div>
           <DragOverlay>
             {activeLead ? (
-              <LeadCard lead={activeLead} currency={currency} overlay />
+              <LeadCard lead={activeLead} currency={currency} now={now} overlay />
             ) : null}
           </DragOverlay>
         </DndContext>
@@ -367,12 +631,14 @@ function StageColumn({
   stage,
   leads,
   currency,
+  now,
   onEditAmount,
   onOpen,
 }: {
   stage: StageDto;
   leads: BoardLead[];
   currency: string;
+  now: number;
   onEditAmount: (lead: BoardLead) => void;
   onOpen: (lead: BoardLead) => void;
 }) {
@@ -404,6 +670,7 @@ function StageColumn({
             key={lead.id}
             lead={lead}
             currency={currency}
+            now={now}
             onEditAmount={onEditAmount}
             onOpen={onOpen}
           />
@@ -448,11 +715,13 @@ function StageFooter({ leads, currency }: { leads: BoardLead[]; currency: string
 function DraggableLead({
   lead,
   currency,
+  now,
   onEditAmount,
   onOpen,
 }: {
   lead: BoardLead;
   currency: string;
+  now: number;
   onEditAmount: (lead: BoardLead) => void;
   onOpen: (lead: BoardLead) => void;
 }) {
@@ -481,7 +750,7 @@ function DraggableLead({
       aria-label={`Abrir negociação de ${lead.contact.name}`}
       className={cn(isDragging && "opacity-40")}
     >
-      <LeadCard lead={lead} currency={currency} onEditAmount={onEditAmount} />
+      <LeadCard lead={lead} currency={currency} now={now} onEditAmount={onEditAmount} />
     </div>
   );
 }
@@ -489,80 +758,137 @@ function DraggableLead({
 function LeadCard({
   lead,
   currency,
+  now,
   overlay = false,
   onEditAmount,
 }: {
   lead: BoardLead;
   currency: string;
+  now?: number;
   overlay?: boolean;
   onEditAmount?: (lead: BoardLead) => void;
 }) {
+  const isLate = Boolean(
+    lead.nextDue && Date.parse(lead.nextDue) < (now ?? Date.now())
+  );
+
   return (
     <div
       className={cn(
-        "cursor-grab rounded-xl border bg-card p-3 shadow-sm transition-shadow hover:shadow-md",
+        "cursor-grab rounded-xl border bg-card p-2.5 shadow-sm transition-shadow hover:shadow-md",
+        isLate && "border-l-[3px] border-l-danger",
         overlay && "rotate-2 shadow-pop"
       )}
     >
-      <div className="flex items-center gap-2.5">
-        <CustomerAvatar name={lead.contact.name} seed={lead.contact.id} channel={lead.contact.channel} size="sm" />
-        <div className="min-w-0 flex-1">
-          <div className="flex items-center gap-1.5">
-            <p className="truncate text-sm font-semibold">{lead.contact.name}</p>
-            {lead.priority && <PriorityBadge value={lead.priority} />}
-          </div>
-            {lead.contact.formName && <span className="block truncate text-xs text-brand-text">Formulário · {lead.contact.formName}</span>}
-            {lead.conversationId && <span className="flex items-center gap-1.5 text-xs text-text-2"><ChannelBadge channel={lead.contact.channel} />{CHANNEL_LABEL[lead.contact.channel]}{lead.contact.accountName && " · " + lead.contact.accountName}</span>}
-          {lead.nextAction && lead.nextDue && <div className="mt-1 text-xs">
-            <p className="break-words font-medium">{lead.nextAction}</p>
-            <p className={Date.parse(lead.nextDue)<Date.now()?"text-danger-text":"text-text-2"}>{Date.parse(lead.nextDue)<Date.now()?"Atrasada · ":""}{new Date(lead.nextDue).toLocaleString("pt-BR",{dateStyle:"short",timeStyle:"short"})} · {lead.nextOwnerName??"Sem responsável"}</p>
-          </div>}
-          <p className="text-[11px] text-muted-foreground">
-            {lead.lastActivityAt
-              ? `Última atividade: ${formatTime(lead.lastActivityAt)}`
-              : "Sem atividade"}
-          </p>
-        </div>
+      <div className="flex items-center gap-2">
+        <CustomerAvatar
+          name={lead.contact.name}
+          seed={lead.contact.id}
+          channel={lead.contact.channel}
+          size="sm"
+        />
+        <p className="min-w-0 flex-1 truncate text-sm font-semibold">
+          {lead.contact.name}
+        </p>
+        {lead.priority && (
+          <span className="shrink-0">
+            <PriorityBadge value={lead.priority} />
+          </span>
+        )}
         {lead.conversationId && (
           <Link
             href={`/inbox?contact=${lead.contact.id}`}
             onPointerDown={(e) => e.stopPropagation()}
             onClick={(e) => e.stopPropagation()}
+            title="Abrir conversa"
             aria-label="Abrir conversa"
-            className="rounded p-1 text-muted-foreground hover:bg-accent hover:text-foreground"
+            className="shrink-0 rounded-md p-1 text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
           >
             <MessageSquareText className="h-4 w-4" />
           </Link>
         )}
       </div>
-      {!overlay && onEditAmount && (
-        <button
-          // `stopPropagation` en pointerdown: sin esto, tocar el monto empieza
-          // un arrastre y el diálogo nunca abre.
-          onPointerDown={(e) => e.stopPropagation()}
-          // También en `click`: sin esto, tocar el monto abriría además el
-          // cajón, porque el evento sigue subiendo hasta la tarjeta.
-          onClick={(e) => {
-            e.stopPropagation();
-            onEditAmount(lead);
-          }}
+
+      {(lead.conversationId || lead.contact.formName) && (
+        <div className="mt-1.5 flex min-w-0 items-center gap-1.5 text-xs text-text-2">
+          {lead.conversationId ? (
+            <>
+              <span className="shrink-0">
+                <ChannelBadge channel={lead.contact.channel} />
+              </span>
+              <span className="truncate">
+                {CHANNEL_LABEL[lead.contact.channel]}
+                {lead.contact.accountName ? ` · ${lead.contact.accountName}` : ""}
+                {lead.contact.formName ? ` · Formulário: ${lead.contact.formName}` : ""}
+              </span>
+            </>
+          ) : (
+            <span className="truncate text-brand-text">
+              Formulário · {lead.contact.formName}
+            </span>
+          )}
+        </div>
+      )}
+
+      {lead.nextAction && lead.nextDue && (
+        <div
           className={cn(
-            "mt-1.5 w-full rounded px-1 py-0.5 text-right text-xs tabular-nums hover:bg-accent",
-            lead.amountCents === null
-              ? "text-text-3"
-              : "font-semibold text-foreground"
+            "mt-2 rounded-lg px-2 py-1 text-[11px]",
+            isLate
+              ? "bg-danger-tint text-danger-text"
+              : "bg-subtle text-foreground"
           )}
         >
-          {lead.amountCents === null
-            ? "+ valor"
-            : formatMoneyCents(lead.amountCents, lead.currency ?? currency)}
-        </button>
+          <p className="truncate font-medium" title={lead.nextAction}>
+            {lead.nextAction}
+          </p>
+          <p className={cn("truncate", isLate ? "text-danger-text" : "text-text-2")}>
+            {isLate ? "Atrasada · " : ""}
+            {new Date(lead.nextDue).toLocaleString("pt-BR", {
+              dateStyle: "short",
+              timeStyle: "short",
+            })}
+            {" · "}
+            {lead.nextOwnerName ?? "Sem responsável"}
+          </p>
+        </div>
       )}
-      {overlay && lead.amountCents !== null && (
-        <p className="mt-1.5 text-right text-xs font-semibold tabular-nums">
-          {formatMoneyCents(lead.amountCents, lead.currency ?? currency)}
-        </p>
-      )}
+
+      <div className="mt-2 flex items-center justify-between gap-2 border-t pt-1.5 text-[11px]">
+        <span className="truncate text-muted-foreground">
+          {lead.lastActivityAt
+            ? formatTime(lead.lastActivityAt)
+            : "Sem atividade"}
+        </span>
+        {!overlay && onEditAmount ? (
+          <button
+            type="button"
+            // `stopPropagation` en pointerdown: sin esto, tocar el monto empieza
+            // un arrastre y el diálogo nunca abre.
+            onPointerDown={(e) => e.stopPropagation()}
+            // También en `click`: sin esto, tocar el monto abriría además el
+            // cajón, porque el evento sigue subiendo hasta la tarjeta.
+            onClick={(e) => {
+              e.stopPropagation();
+              onEditAmount(lead);
+            }}
+            className={cn(
+              "shrink-0 rounded px-1.5 py-0.5 text-right text-xs tabular-nums transition-colors hover:bg-accent",
+              lead.amountCents === null
+                ? "text-text-3 hover:text-foreground"
+                : "font-semibold text-foreground"
+            )}
+          >
+            {lead.amountCents === null
+              ? "+ valor"
+              : formatMoneyCents(lead.amountCents, lead.currency ?? currency)}
+          </button>
+        ) : lead.amountCents !== null ? (
+          <span className="shrink-0 text-xs font-semibold tabular-nums">
+            {formatMoneyCents(lead.amountCents, lead.currency ?? currency)}
+          </span>
+        ) : null}
+      </div>
     </div>
   );
 }

@@ -166,6 +166,7 @@ export type ContactDto = {
   channel?: string;
   removedFromFunnel?: boolean;
   accountName?: string;
+  hasConversation?: boolean;
   id: string;
   name: string;
   /** null en contactos que llegaron solo con BSUID (003). */

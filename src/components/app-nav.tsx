@@ -22,7 +22,7 @@ import {
 import type { Branding } from "@/lib/branding";
 import type { Apariencia } from "@/lib/temas";
 import { cn, initials } from "@/lib/utils";
-import { appNavGroups, isNavActive, SETTINGS_ITEM, type NavItem } from "@/lib/nav";
+import { appNavGroups, isNavActive, orderNavGroups, SETTINGS_ITEM, type NavItem } from "@/lib/nav";
 import { signOut } from "@/lib/auth/client";
 import { useEvents } from "@/components/use-events";
 import {
@@ -231,9 +231,8 @@ export function AppNav({
   const defaults = appNavGroups({ agenda, role, recurring,campaigns,prospecting,tasks,proposals });
 
   const items = defaults.flatMap(group => group.items);
-  const rank = new Map(menuOrder.map((href,i)=>[href,i]));
-  const sorted = [...items].sort((a,b)=>(rank.get(a.href) ?? Infinity)-(rank.get(b.href) ?? Infinity));
-  const groups = menuOrder.length ? [{items:sorted, title:undefined}] : defaults;
+  const groups = orderNavGroups(defaults, menuOrder);
+  const sorted = groups.flatMap(group => group.items);
   function renderItem(item: NavItem) {
     const active = isNavActive(pathname, item.href);
     return (
@@ -354,11 +353,13 @@ export function AppNav({
           (Resultados) es una entrada suelta separada por el espacio. */}
       <nav className="flex flex-col gap-4" aria-label="Seções">
         {groups.map((group, i) => (
-          <div key={group.title ?? i} className="flex flex-col gap-0.5">
-            {group.title && (
+          <div key={`${group.title ?? "sec"}-${i}`} className="flex flex-col gap-0.5">
+            {group.title ? (
               <span className="kicker mb-1 block px-2.5" aria-hidden>
                 {group.title}
               </span>
+            ) : (
+              i > 0 && <span className="mx-2.5 mb-1 h-px bg-border" aria-hidden />
             )}
             {group.items.map(renderItem)}
           </div>
@@ -515,7 +516,7 @@ function Riel({
       </Link>
       <div className="mt-5 flex min-h-0 w-full flex-1 flex-col items-center gap-2.5 overflow-y-auto py-2">
         {groups.map((g, i) => (
-          <div key={g.title ?? i} className="flex flex-col items-center gap-2.5">
+          <div key={`${g.title ?? "sec"}-${i}`} className="flex flex-col items-center gap-2.5">
             {i > 0 && <span className="my-0.5 h-px w-6 bg-border" aria-hidden />}
             {g.items.map(boton)}
           </div>

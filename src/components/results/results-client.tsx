@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import {
+  ArrowUpRight,
   Radar,
   ChartNoAxesCombined,
   Megaphone,
@@ -9,6 +10,7 @@ import {
   ListChecks,
   Filter,
 } from "lucide-react";
+import { PageHeader } from "@/components/ui/page-header";
 import styles from "./results.module.css";
 import { useEffect, useState } from "react";
 import type {
@@ -130,26 +132,25 @@ export function ResultsClient({
   return (
     <main className={styles.page}>
       <div className={styles.content}>
-        <header className="flex flex-wrap items-center justify-between gap-4">
-          <div>
-            <h1 className="text-2xl font-semibold tracking-tight">
-              Resultados
-            </h1>
-            <p className="mt-1 text-sm text-text-2">
-              {tab === "Vendas"
-                ? "Desempenho comercial por período e funil."
-                : "Indicadores gerais da equipe."}
-            </p>
-          </div>
-          {tab !== "Pendências" && (
-            <RangePicker
-              value={range}
-              onChange={setRange}
-              today={today}
-              timezone={timezone}
-            />
-          )}
-        </header>
+        <PageHeader
+          icon={ChartNoAxesCombined}
+          title="Resultados"
+          description={
+            tab === "Vendas"
+              ? "Desempenho comercial por período e funil."
+              : "Indicadores gerais da equipe."
+          }
+          actions={
+            tab !== "Pendências" ? (
+              <RangePicker
+                value={range}
+                onChange={setRange}
+                today={today}
+                timezone={timezone}
+              />
+            ) : undefined
+          }
+        />
         <nav aria-label="Áreas de resultados" className={styles.tabs}>
           {[
             { label: "Vendas", Icon: ChartNoAxesCombined },
@@ -166,7 +167,17 @@ export function ResultsClient({
               {label}
             </button>
           ))}
-          {prospecting && <Link href="/prospeccao?aba=resultados"><Radar size={16} aria-hidden/>Prospecção</Link>}
+          {prospecting && (
+            <Link
+              href="/prospeccao?aba=resultados"
+              className={styles.externalTab}
+              title="Abrir painel de resultados de Prospecção"
+            >
+              <Radar size={16} aria-hidden />
+              Prospecção
+              <ArrowUpRight size={13} aria-hidden />
+            </Link>
+          )}
         </nav>
         {tab === "Vendas" && (
           <>

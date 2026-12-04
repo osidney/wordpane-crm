@@ -27,6 +27,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Input } from "@/components/ui/input";
+import { PageHeader } from "@/components/ui/page-header";
 import { SOURCE_LABELS } from "@/server/contact-source";
 import { PriorityBadge } from "@/components/pipeline/priority-picker";
 import { ImportContactsDialog } from "./import-contacts-dialog";
@@ -108,20 +109,30 @@ export function ContactsClient({billing=false,initialContact=null}:{billing?:boo
 
   return (
     <div className="flex h-full min-h-0 flex-col overflow-y-auto p-3 sm:p-6 lg:px-8">
-      <header className="mb-4 flex shrink-0 flex-wrap items-center justify-between gap-3 rounded-2xl bg-primary p-4 text-primary-foreground sm:p-6">
-        <div><h1 className="text-2xl font-semibold tracking-tight">Contatos</h1><p className="mt-1 text-sm">{loading ? "Carregando lista…" : failed ? "Lista indisponível" : pagination.total + (pagination.total === 1 ? " contato" : " contatos") + (query.trim() || stage !== "all" ? " nos filtros selecionados" : " na lista")}</p></div>
-        <div className="flex flex-wrap items-center gap-2">
-
-          <Button size="sm" variant="secondary" onClick={() => setCreando(true)}>
-            <UserPlus className="mr-1.5 h-4 w-4" strokeWidth={1.8} />
-            Novo contato
-          </Button>
-          <Button size="sm" variant="outline" className="border-current hover:bg-card hover:text-foreground" onClick={() => setImportando(true)}>
-            <Upload className="mr-1.5 h-4 w-4" strokeWidth={1.8} />
-            Importar
-          </Button>
-        </div>
-      </header>
+      <PageHeader
+        icon={Users}
+        title="Contatos"
+        className="mb-4"
+        description={
+          loading
+            ? "Carregando lista…"
+            : failed
+              ? "Lista indisponível"
+              : `${pagination.total} ${pagination.total === 1 ? "contato" : "contatos"}${query.trim() || stage !== "all" ? " nos filtros selecionados" : " na lista"}`
+        }
+        actions={
+          <>
+            <Button size="sm" variant="default" onClick={() => setCreando(true)}>
+              <UserPlus className="h-4 w-4" strokeWidth={1.8} />
+              Novo contato
+            </Button>
+            <Button size="sm" variant="outline" onClick={() => setImportando(true)}>
+              <Upload className="h-4 w-4" strokeWidth={1.8} />
+              Importar
+            </Button>
+          </>
+        }
+      />
       <section aria-label="Diretório de contatos" className={styles.directory + " flex min-h-52 flex-1 flex-col overflow-hidden rounded-2xl border bg-card"}>
         <div className="flex shrink-0 flex-wrap items-center gap-2 border-b p-3 sm:gap-3 sm:px-5">
           <label className="flex items-center gap-2 text-xs text-muted-foreground">
@@ -239,12 +250,42 @@ export function ContactsClient({billing=false,initialContact=null}:{billing?:boo
                     <span className={styles.mobileLabel}>Ações</span>
                     <div className={styles.actions} role="group" aria-label={`Ações para ${c.name}`}>
                       <Button variant="ghost" size="sm" onClick={() => setEditing(c)}>Editar</Button>
-                      <Button variant="ghost" size="icon" aria-label="Iniciar conversa" title="Iniciar conversa" onClick={() => setEscribiendo(c)}>
-                        <Send size={16} />
-                      </Button>
-                      <Link href={`/inbox?contact=${c.id}`} aria-label="Abrir conversa" title="Abrir conversa" className={buttonVariants({ variant: "ghost", size: "icon" })}>
-                        <MessageSquareText size={16} />
-                      </Link>
+                      {c.hasConversation ? (
+                        <Link
+                          href={`/inbox?contact=${c.id}`}
+                          aria-label="Abrir conversa"
+                          title="Abrir conversa"
+                          className={buttonVariants({ variant: "ghost", size: "icon" })}
+                        >
+                          <MessageSquareText size={16} />
+                        </Link>
+                      ) : (
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          disabled={!c.phone}
+                          aria-label={
+                            c.phone
+                              ? "Iniciar conversa"
+                              : "Contato sem telefone para iniciar conversa"
+                          }
+                          title={
+                            c.phone
+                              ? "Iniciar conversa"
+                              : "Contato sem telefone para iniciar conversa"
+                          }
+                          className={
+                            !c.phone
+                              ? "disabled:pointer-events-auto disabled:cursor-not-allowed disabled:hover:bg-transparent"
+                              : undefined
+                          }
+                          onClick={() => {
+                            if (c.phone) setEscribiendo(c);
+                          }}
+                        >
+                          <Send size={16} />
+                        </Button>
+                      )}
                       <Button variant="ghost" size="icon"
                         title={c.archivedAt ? "Desarquivar" : "Arquivar"} aria-label={c.archivedAt ? "Desarquivar" : "Arquivar"}
                         onClick={() => void patch(c.id, { archived: !c.archivedAt })}>

@@ -5,14 +5,14 @@ import { usePathname, useRouter } from "next/navigation";
 import {
   Activity, Bot, ChevronDown, Code2, FileText, Images, Layers3,
   Megaphone, MessageCircle, MessagesSquare, Music2, Network, Palette,
-  PanelsTopLeft, Phone, Plug, SlidersHorizontal, UsersRound, Zap,
+  PanelsTopLeft, Phone, Plug, SlidersHorizontal, Smartphone, UsersRound, Zap,
   type LucideIcon,
 } from "lucide-react";
 import styles from "./settings-shell.module.css";
-import { isNavActive, settingsSections } from "@/lib/nav";
+import { activeSettingsLink, settingsSections } from "@/lib/nav";
 
 const icons: Record<string, LucideIcon> = {
-  channels: Activity, whatsapp: Phone, instagram: Images, messenger: MessageCircle,
+  channels: Activity, whatsapp: Phone, uazapi: Smartphone, instagram: Images, messenger: MessageCircle,
   tiktok: Music2, zernio: Plug, ai: Bot, branding: Palette, appearance: PanelsTopLeft,
   templates: FileText, "quick-replies": Zap, team: UsersRound, modules: Layers3,
   funnels: Network, ads: Megaphone, api: Code2,
@@ -24,6 +24,7 @@ export function SettingsNav({
   messenger = false,
   tiktok = false,
   zernio = false,
+  uazapi = false,
   modules = false,
   api = false,
 }: {
@@ -32,13 +33,14 @@ export function SettingsNav({
   messenger?: boolean;
   tiktok?: boolean;
   zernio?: boolean;
+  uazapi?: boolean;
   modules?: boolean;
   api?: boolean;
 }) {
   const pathname = usePathname();
-  const sections = settingsSections({ atribucion, instagram, messenger, tiktok, zernio, modules, api });
+  const sections = settingsSections({ atribucion, instagram, messenger, tiktok, zernio, uazapi, modules, api });
   const router = useRouter();
-  const current = sections.flatMap((section) => section.links).find((link) => isNavActive(pathname, link.href));
+  const current = activeSettingsLink(sections, pathname);
 
   return (
     <nav aria-label="Configurações" className={styles.nav}>

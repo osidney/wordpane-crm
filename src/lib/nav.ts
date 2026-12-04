@@ -101,6 +101,39 @@ export function appNavGroups({
   ];
 }
 
+/**
+ * Aplica el orden personalizado conservando los encabezados de sección y los
+ * separadores visuales en cada cambio de categoría.
+ */
+export function orderNavGroups(defaults: NavGroup[], menuOrder: string[]): NavGroup[] {
+  if (menuOrder.length === 0) return defaults;
+  const rank = new Map(menuOrder.map((href, i) => [href, i]));
+  const metaByHref = new Map<string, { idx: number; title?: string }>();
+  for (const [idx, group] of defaults.entries()) {
+    for (const item of group.items) {
+      metaByHref.set(item.href, { idx, title: group.title });
+    }
+  }
+  const sorted = defaults
+    .flatMap((group) => group.items)
+    .sort((a, b) => (rank.get(a.href) ?? Infinity) - (rank.get(b.href) ?? Infinity));
+
+  const runs: { idx: number; title?: string; items: NavItem[] }[] = [];
+  const seenTitles = new Set<string>();
+  for (const item of sorted) {
+    const meta = metaByHref.get(item.href) ?? { idx: -1, title: undefined };
+    const last = runs[runs.length - 1];
+    if (last && last.idx === meta.idx) {
+      last.items.push(item);
+    } else {
+      const title = meta.title && !seenTitles.has(meta.title) ? meta.title : undefined;
+      if (meta.title) seenTitles.add(meta.title);
+      runs.push({ idx: meta.idx, title, items: [item] });
+    }
+  }
+  return runs.map(({ title, items }) => ({ title, items }));
+}
+
 export type SettingsLink = { href: string; label: string };
 
 export type SettingsSection = {
@@ -123,6 +156,7 @@ export function settingsSections({
   messenger = false,
   tiktok = false,
   zernio = false,
+  uazapi = false,
   modules = false,
   api = false,
 }: {
@@ -136,6 +170,7 @@ export function settingsSections({
   tiktok?: boolean;
   /** 069 — "API" solo con `API_V1=on` y para quien configura. */
   zernio?: boolean;
+  uazapi?: boolean;
   modules?: boolean;
   api?: boolean;
 }): SettingsSection[] {
@@ -146,6 +181,9 @@ export function settingsSections({
     canales.push({ href: "/settings/channels", label: "Status" });
   }
   canales.push({ href: "/settings/whatsapp", label: "WhatsApp" });
+  if (uazapi) {
+    canales.push({ href: "/settings/modules/uazapi", label: "WhatsApp Uazapi" });
+  }
   if (instagram) canales.push({ href: "/settings/instagram", label: "Instagram" });
   if (messenger) canales.push({ href: "/settings/messenger", label: "Messenger" });
   if (tiktok) canales.push({ href: "/settings/tiktok", label: "TikTok" });
@@ -184,4 +222,19 @@ export function settingsSections({
 /** Activa si la ruta es la entrada o cuelga de ella (`/inbox/cv_123`). */
 export function isNavActive(pathname: string, href: string): boolean {
   return pathname === href || pathname.startsWith(`${href}/`);
+}
+
+/**
+ * En Ajustes puede haber un atalho más específico que cuelga de otro enlace
+ * (`/settings/modules/uazapi` frente a `/settings/modules`): gana el prefijo
+ * más largo.
+ */
+export function activeSettingsLink(
+  sections: SettingsSection[],
+  pathname: string,
+): SettingsLink | undefined {
+  return sections
+    .flatMap((section) => section.links)
+    .filter((link) => isNavActive(pathname, link.href))
+    .sort((a, b) => b.href.length - a.href.length)[0];
 }

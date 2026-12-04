@@ -1,6 +1,7 @@
 "use client";
 import { useState } from "react";
 import { BillingLink } from "@/components/asaas/billing-link";
+import { useProposalsEnabled } from "@/components/proposals/module-context";
 import { Button } from "@/components/ui/button";
 import { parseMoneyToCents } from "@/lib/money";
 type Share = {
@@ -37,8 +38,16 @@ export function SalesTools({
   stage: string;
   amount?: number | null;
 }) {
-  const [mode, setMode] = useState(
-      fixed ?? (suggestFollow && conversation ? "follow" : "proposal"),
+  const proposalsEnabled = useProposalsEnabled();
+  const [mode, setMode] = useState<string>(
+      fixed ??
+        (proposalsEnabled
+          ? conversation
+            ? "follow"
+            : "booking"
+          : suggestFollow && conversation
+            ? "follow"
+            : "proposal"),
     ),
     [title, setTitle] = useState(""),
     [details, setDetails] = useState(""),
@@ -69,41 +78,58 @@ export function SalesTools({
       setBusy(false);
     }
   }
+  const effectiveMode =
+    !fixed && proposalsEnabled && mode === "proposal"
+      ? conversation
+        ? "follow"
+        : "booking"
+      : mode;
+  if (!fixed && proposalsEnabled && !conversation) return null;
   const field =
     "block w-full rounded-md border bg-background px-2 py-1.5 text-sm";
   return (
     <details
       open={(suggestFollow && !!conversation) || undefined}
-      className="my-2 rounded-lg border p-3 text-sm"
+      className={fixed === "follow" ? "mt-2 border-t pt-2 text-sm" : "text-sm"}
       onToggle={(e) => {
         if (e.currentTarget.open && fixed !== "follow") void refresh();
       }}
     >
       <summary className="cursor-pointer font-medium">
-        {fixed === "booking" ? "Cliente escolhe o horário" : fixed === "follow" ? "Agendar retorno da proposta" : "Propostas, retornos e agendamento"}
+        {fixed === "booking"
+          ? "Cliente escolhe o horário"
+          : fixed === "follow"
+            ? "Agendar retorno da proposta"
+            : proposalsEnabled
+              ? "Retornos e agendamento"
+              : "Propostas, retornos e agendamento"}
       </summary>
       <div className="mt-3 space-y-3">
-        {!fixed && <label>
-          Ação
-          <select
-            className={field}
-            value={mode}
-            onChange={(e) => {
-              setMode(e.target.value);
-              setTitle("");
-              setNotice("");
-            }}
-          >
-            <option value="proposal">Criar proposta comercial</option>
-            {conversation && (
-              <>
-                <option value="follow">Agendar retorno da proposta</option>
-                <option value="booking">Cliente escolhe o horário</option>
-              </>
-            )}
-          </select>
-        </label>}
-        {mode === "follow" ? (
+        {!fixed && (
+          <label className="block">
+            Ação
+            <select
+              className={field}
+              value={effectiveMode}
+              onChange={(e) => {
+                setMode(e.target.value);
+                setTitle("");
+                setNotice("");
+              }}
+            >
+              {!proposalsEnabled && (
+                <option value="proposal">Criar proposta comercial</option>
+              )}
+              {conversation && (
+                <>
+                  <option value="follow">Agendar retorno da proposta</option>
+                  <option value="booking">Cliente escolhe o horário</option>
+                </>
+              )}
+            </select>
+          </label>
+        )}
+        {effectiveMode === "follow" ? (
           <>
             <label>
               Retomar em dias úteis
@@ -141,7 +167,7 @@ export function SalesTools({
                 onChange={(e) => setTitle(e.target.value)}
               />
             </label>
-            {mode === "proposal" && (
+            {effectiveMode === "proposal" && (
               <>
                 <label>
                   Descrição e condições
@@ -172,7 +198,7 @@ export function SalesTools({
           onClick={() =>
             void run(async () => {
               const data = await salesAction({
-                action: mode,
+                action: effectiveMode,
                 proposalId: proposal?.id,
                 lead,
                 conversation,
@@ -184,7 +210,7 @@ export function SalesTools({
                 text: message,
               });
               setNotice(
-                mode === "follow"
+                effectiveMode === "follow"
                   ? "Retorno agendado para " +
                       new Date(data.due).toLocaleString("pt-BR")
                   : "Link criado. Disponível por 30 dias.",
@@ -193,7 +219,7 @@ export function SalesTools({
             })
           }
         >
-          {mode === "follow" ? "Agendar retorno" : "Gerar link"}
+          {effectiveMode === "follow" ? "Agendar retorno" : "Gerar link"}
         </Button>
         {rows.filter(r => !fixed || r.kind === fixed).map((r) => (
           <div key={r.id} className="space-y-1 border-t pt-2">
@@ -270,8 +296,8 @@ export function Snooze({ id, onSaved }: { id: string; onSaved: () => void }) {
     [error, setError] = useState(""),
     [busy, setBusy] = useState(false);
   return (
-    <details className="border-b p-4 text-sm">
-      <summary className="cursor-pointer">Adiar conversa</summary>
+    <details className="text-sm">
+      <summary className="cursor-pointer font-medium">Adiar conversa</summary>
       <label className="mt-2 block">
         Retomar em (horário local)
         <input

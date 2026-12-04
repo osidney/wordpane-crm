@@ -1,6 +1,7 @@
 "use client";
 
 import { useRef } from "react";
+import Link from "next/link";
 import { ChevronDown, ChevronLeft, ChevronRight, Plus } from "lucide-react";
 import { MAX_RANGE_DAYS, type CalendarView } from "@/lib/time/calendar";
 import { Button } from "@/components/ui/button";
@@ -56,6 +57,12 @@ export function CalendarToolbar({
 
   return (
     <header className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b px-4 py-3 sm:px-6">
+      <Link
+        href="/agenda"
+        className="inline-flex h-8 items-center rounded-md border border-border px-2.5 text-xs font-semibold text-text-2 transition-colors hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-soft"
+      >
+        ← Agenda geral
+      </Link>
       <h2 className="mr-1 text-[17px] font-bold tracking-tight">Agendamentos</h2>
 
       <div className="flex items-center gap-1">

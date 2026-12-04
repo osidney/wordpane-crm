@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
-import { CalendarDays, CheckSquare2, ChevronLeft, ChevronRight, Layers, ListChecks, MessageSquare, Receipt, Video } from "lucide-react";
+import { CalendarDays, CheckSquare2, ChevronLeft, ChevronRight, Clock, Layers, ListChecks, MessageSquare, Receipt, Video } from "lucide-react";
+import { PageHeader } from "@/components/ui/page-header";
 import { getSessionOrNull } from "@/lib/auth/session";
 import { addMonths, datesOf, isIsoDate, longDayLabel, monthWeeks, rangeLabel, shiftRange, visibleRange, weekdayShortNames } from "@/lib/time/calendar";
 import { todayInTz } from "@/lib/time/slots";
@@ -25,7 +26,13 @@ const types = {
   action: { label: "Próximas ações", icon: ListChecks },
 };
 const views = { dia: "Dia", semana: "Semana", mes: "Mês", ano: "Ano" };
-const dots = { message: "bg-sky-500", meet: "bg-teal-500", charge: "bg-amber-500", action: "bg-violet-500", task: "bg-pink-600" };
+const dots = {
+  message: styles.dotMessage,
+  meet: styles.dotMeet,
+  charge: styles.dotCharge,
+  action: styles.dotAction,
+  task: styles.dotTask,
+};
 type Params = { vista?: string; data?: string; tipo?: string; lista?: string };
 
 export default async function Agenda({ searchParams }: { searchParams: Promise<Params> }) {
@@ -69,7 +76,7 @@ export default async function Agenda({ searchParams }: { searchParams: Promise<P
       className={mini ? styles.mini : styles.cell} data-outside={date.slice(0, 7) !== activeMonth || undefined}>
       <span className={"inline-flex h-6 min-w-6 items-center justify-center rounded-full font-medium " + (date === today ? "bg-primary text-primary-foreground" : "")}>{Number(date.slice(8))}</span>
       {mini ? <span className="flex h-2 justify-center gap-0.5">{[...new Set(items.map(e => e.kind))].map(kind =>
-        <i key={kind} className={"size-1.5 rounded-full " + dots[kind]} />)}</span> : <>
+        <i key={kind} className={"size-1.5 rounded-full " + (dots[kind] ?? "")} />)}</span> : <>
         {items.slice(0, 3).map(e => <span key={e.kind + e.id} className={styles.event} data-kind={e.kind} title={[e.time, e.name,e.listName].filter(Boolean).join(" · ")}>
           {e.time && <b className="hidden font-semibold sm:inline">{e.time} </b>}{e.name}
         </span>)}
@@ -82,12 +89,23 @@ export default async function Agenda({ searchParams }: { searchParams: Promise<P
   return <main className={styles.page}>
     <div className={styles.content}>
       <RefreshAgenda />
-      <header className={styles.heading}>
-        <div className={styles.headingTitle}><span className={styles.emblem}><CalendarDays size={23} aria-hidden /></span>
-          <div><h1>Agenda</h1><p>Fuso horário · {timezone.replaceAll("_", " ")}</p></div>
-        </div>
-        <Link className={styles.manage} href="/bookings"><Video size={16} aria-hidden />Gerenciar reuniões</Link>
-      </header>
+      <PageHeader
+        icon={CalendarDays}
+        title="Agenda"
+        description={"Fuso horário · " + timezone.replaceAll("_", " ")}
+        actions={
+          <>
+            <Link className={styles.manage} href="/settings/modules/calendar">
+              <Clock size={16} aria-hidden />
+              Horários
+            </Link>
+            <Link className={styles.manage} href="/bookings">
+              <Video size={16} aria-hidden />
+              Gerenciar reuniões
+            </Link>
+          </>
+        }
+      />
       <nav aria-label="Filtrar agenda" className={styles.metrics} data-tasks={showTasks || undefined}>
         {Object.entries(types).filter(([key]) => key !== "task" || showTasks).map(([key, { label, icon: Icon }]) => <Link key={key} aria-label={label} aria-description={counts[key as keyof typeof types] + " compromissos no período"} href={href(view, day, key)}
           aria-current={key === filter ? "true" : undefined} className={styles.metric}>

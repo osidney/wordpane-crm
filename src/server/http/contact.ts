@@ -44,7 +44,14 @@ export const GET = conSesion(async (session, _req: Request, ctx: Params) => {
           kind: stageRow.stage.kind,
         }
       : null,
-    lead: stageRow ? { id: stageRow.lead.id } : null,
+    lead: stageRow
+      ? {
+          id: stageRow.lead.id,
+          amountCents: stageRow.lead.amountCents,
+          currency: stageRow.lead.currency,
+          priority: stageRow.lead.priority,
+        }
+      : null,
   });
 });
 
