@@ -27,12 +27,40 @@
   height: 2.8rem;
   flex: none;
 }
+.sourceField {
+  container-type: inline-size;
+  min-inline-size: 0;
+}
+.sourceMark {
+  width: 18px;
+  height: 18px;
+  object-fit: contain;
+}
 .sources {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(8rem, 100%), 1fr));
+  grid-template-columns: minmax(0, 1fr);
   gap: 0.45rem;
 }
+@container (min-width: 18.5rem) {
+  .sources {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@container (min-width: 28.5rem) {
+  .sources {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+@container (min-width: 38rem) {
+  .sources {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+.sources button > * {
+  flex-shrink: 0;
+}
 .sources button {
+  white-space: nowrap;
   display: flex;
   gap: 0.45rem;
   align-items: center;

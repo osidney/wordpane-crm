@@ -1,16 +1,14 @@
 "use client";
 import { useRef, useState } from "react";
 import Link from "next/link";
+import Image from "next/image";
+import { ChannelBadge } from "@/components/channel-badge";
 import {
   ArrowRight,
   Check,
   MapPin,
   Globe,
   Building2,
-  Camera,
-  Users,
-  Music2,
-  Video,
   BriefcaseBusiness,
   ChevronLeft,
   ChevronRight,
@@ -38,15 +36,25 @@ import {
 import s from "./prospecting.module.css";
 import a from "./approach.module.css";
 import v from "./search.module.css";
-const sourceIcons = {
-  maps: MapPin,
-  website: Globe,
-  linkedin: BriefcaseBusiness,
-  instagram: Camera,
-  facebook: Users,
-  tiktok: Music2,
-  youtube: Video,
-};
+function SourceIcon({ source }: { source: keyof typeof sources }) {
+  if (source === "website") return <Globe size={18} aria-hidden />;
+  if (source === "instagram" || source === "tiktok")
+    return (
+      <span aria-hidden="true">
+        <ChannelBadge channel={source} className="size-[18px] [&_svg]:size-3" />
+      </span>
+    );
+  return (
+    <Image
+      src={`/prospecting/${source}.svg`}
+      width={18}
+      height={18}
+      alt=""
+      unoptimized
+      className={v.sourceMark}
+    />
+  );
+}
 
 export function SearchPanel({
   data,
@@ -200,12 +208,11 @@ export function SearchPanel({
               placeholder="Ex.: criação de site"
             />
           </Field>
-          <fieldset className={a.sources}>
+          <fieldset className={`${a.sources} ${v.sourceField}`}>
             <legend className={s.legend}>Fontes da pesquisa</legend>
             <div className={v.sources}>
               {Object.entries(sources).map(([key, label]) => {
                 const k = key as keyof typeof sources;
-                const Icon = sourceIcons[k];
                 return (
                   <button
                     type="button"
@@ -220,8 +227,8 @@ export function SearchPanel({
                       );
                     }}
                   >
-                    <Icon size={16} aria-hidden />
-                    {label}
+                    <SourceIcon source={k} />
+                    <span>{label}</span>
                     {selected.includes(k) && (
                       <Check className={v.check} size={14} aria-hidden />
                     )}
