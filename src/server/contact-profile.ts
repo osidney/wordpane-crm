@@ -162,6 +162,7 @@ export async function writeContactProfile(
   org: string,
   id: string,
   input: ProfileInput,
+  registrationHash?: string,
 ) {
   const duplicate = () =>
     new ContactProfileError(
@@ -186,6 +187,11 @@ export async function writeContactProfile(
           409,
           "A ficha mudou enquanto você editava. Reabra o contato para ver as alterações.",
         );
+      if (registrationHash) {
+        if (before.archivedAt) throw new ContactProfileError(410,"Este cadastro não está disponível.");
+        const used = await tx.execute(sql`delete from contact_registration_link where organization_id=${org} and contact_id=${id} and token_hash=${registrationHash} and expires_at>now() returning contact_id`);
+        if (!used.length) throw new ContactProfileError(410,"Este link venceu ou já foi utilizado.");
+      }
       const phone = input.phone ? normalizeMx(input.phone) : null;
       let identity = before.waIdentity;
       const changedNumber =

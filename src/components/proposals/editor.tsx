@@ -1,5 +1,5 @@
 "use client";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -13,6 +13,8 @@ import {
   Trash2,
   UserPlus,
 } from "lucide-react";
+import { ProfileDialog } from "@/components/contacts/profile-dialog";
+import { RegistrationLink } from "@/components/contacts/registration-link";
 import { NewContactDialog } from "@/components/contacts/new-contact-dialog";
 import { useData } from "@/components/prospecting/common";
 import {
@@ -30,7 +32,7 @@ import type { ContactProfile } from "@/lib/contact-profile";
 import { PageHead, write } from "./shared";
 import s from "./proposals.module.css";
 type Selected = {
-  contact: { id: string; name: string | null; phone: string | null };
+  contact: { id: string; name: string; phone: string | null };
   profile: ContactProfile;
 };
 const emptyItem = (): Item => ({
@@ -68,6 +70,13 @@ export function ProposalEditor({
     );
   const [error, setError] = useState(""),
     [busy, setBusy] = useState(false);
+  const [editCustomer, setEditCustomer] = useState(false),
+    [revision, setRevision] = useState(0);
+  useEffect(() => {
+    const refresh = () => setRevision((n) => n + 1);
+    window.addEventListener("focus", refresh);
+    return () => window.removeEventListener("focus", refresh);
+  }, []);
   const options = useData<{ contacts: Selected["contact"][] }>(
     !customer ? "/api/contacts?page=1&q=" + encodeURIComponent(query) : null,
   );
@@ -75,6 +84,7 @@ export function ProposalEditor({
     customer
       ? "/api/contacts/" + encodeURIComponent(customer) + "/profile"
       : null,
+    revision,
   );
   const choose = (id: string) => {
     setCustomer(id);
@@ -202,17 +212,48 @@ export function ProposalEditor({
               </div>
             ) : (
               <>
-                <div className={s.panelHead}>
-                  <strong>
-                    {snapshot?.contact.name || "Contato selecionado"}
-                  </strong>
-                  <button
-                    type="button"
-                    className={s.secondary}
-                    onClick={() => setCustomer("")}
-                  >
-                    Trocar contato
-                  </button>
+                <div className={s.customerCard}>
+                  <div>
+                    <small>Cliente selecionado</small>
+                    <button
+                      type="button"
+                      onClick={() => setEditCustomer(true)}
+                      disabled={!snapshot}
+                    >
+                      <strong>
+                        {snapshot?.contact.name || "Contato selecionado"}
+                      </strong>
+                    </button>
+                  </div>
+                  <div className={s.actions}>
+                    <button
+                      type="button"
+                      className={s.secondary}
+                      disabled={!snapshot}
+                      onClick={() => setEditCustomer(true)}
+                    >
+                      Editar cadastro
+                    </button>
+                    <button
+                      className={s.secondary}
+                      type="button"
+                      onClick={() => setRevision((v) => v + 1)}
+                    >
+                      Atualizar dados
+                    </button>
+                    <button
+                      type="button"
+                      className={s.secondary}
+                      onClick={() => setCustomer("")}
+                    >
+                      Trocar contato
+                    </button>
+                  </div>
+                  <RegistrationLink
+                    key={customer}
+                    id={customer}
+                    phone={snapshot?.contact.phone}
+                  />
                 </div>
                 {selected.error && <p role="alert">{selected.error}</p>}
                 <fieldset>
@@ -410,7 +451,12 @@ export function ProposalEditor({
         </div>
         <aside className={s.side}>
           <section className={s.panel}>
-            <h2>Resumo comercial</h2>
+            <h2>
+              <FileText size={18} /> Resumo comercial
+            </h2>
+            <small>
+              {items.filter((i) => i.name.trim()).length} item(ns) na proposta
+            </small>
             <div className={s.total}>
               <span>Total</span>
               <strong>{brl(total(items))}</strong>
@@ -457,6 +503,16 @@ export function ProposalEditor({
           </section>
         </aside>
       </form>
+      {editCustomer && snapshot && (
+        <ProfileDialog
+          contact={snapshot.contact}
+          onClose={() => setEditCustomer(false)}
+          onSaved={() => {
+            setEditCustomer(false);
+            setRevision((v) => v + 1);
+          }}
+        />
+      )}
       {newContact && (
         <NewContactDialog
           onCreated={choose}

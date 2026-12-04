@@ -5,6 +5,7 @@ import { ConversationPipeline } from "./conversation-pipeline";
 import {FencePanel} from "@/components/clientfence/panel";
 
 import { ArchiveAction } from "./archive-action";
+import {RegistrationLink} from "@/components/contacts/registration-link";
 import { ConversationProposals } from "@/components/proposals/conversation-proposals";
 import { ConversationBilling } from "@/components/asaas/conversation-billing";
 import { ConversationNextAction } from "./conversation-next-action";
@@ -247,6 +248,7 @@ export function ContactPanel({
           </div>
 
           <ProspectContactLinks contactId={contactId} />
+          <RegistrationLink key={contactId} id={contactId} phone={conversation.contact.phone} onDraft={onInvoiceDraft}/>
             <FencePanel key={contactId} id={contactId} name={conversation.contact.name} onDraft={onInvoiceDraft}/>
         </section>
 

@@ -496,3 +496,114 @@
     align-items: flex-start;
   }
 }
+.workspace > .hero,
+.registration > .hero {
+  padding: clamp(1rem, 2vw, 1.8rem);
+  border: 1px solid var(--border);
+  border-radius: 1.25rem;
+  background: linear-gradient(110deg, var(--accent-tint), var(--bg) 74%);
+}
+.workspace .toolbar {
+  padding: 0.7rem;
+  background: var(--bg-2, var(--accent-tint));
+  border-radius: 0.9rem;
+}
+.workspace .toolbar .search {
+  flex: 1 1 14rem;
+  max-width: none;
+}
+.workspace a.entry {
+  border-radius: 0.85rem;
+  padding: 0.85rem;
+  transition: background 0.15s;
+}
+.workspace a.entry:hover,
+.workspace a.entry:focus-visible {
+  background: var(--accent-tint);
+}
+.workspace .side .total {
+  background: var(--accent);
+  color: var(--accent-fg);
+  border: 0;
+  border-radius: 1rem;
+  padding: 1rem;
+}
+.workspace .side .total strong {
+  color: inherit;
+  font-size: clamp(1.5rem, 3vw, 2rem);
+}
+.workspace .editor h2 > svg {
+  box-sizing: content-box;
+  padding: 0.48rem;
+  border-radius: 0.65rem;
+  background: var(--accent-tint);
+}
+.customerCard {
+  display: grid;
+  gap: 0.6rem;
+  padding: 1rem;
+  background: var(--accent-tint);
+  border-radius: 1rem;
+}
+.customerCard small,
+.customerCard strong {
+  display: block;
+}
+.customerCard strong {
+  font-size: 1rem;
+}
+.share {
+  display: grid;
+  justify-items: start;
+  gap: 0.45rem;
+  max-width: 100%;
+  min-width: 0;
+}
+.share input,
+.registration input,
+.registration select {
+  width: 100%;
+  min-width: 0;
+  border: 1px solid var(--border);
+  border-radius: 0.65rem;
+  background: var(--bg);
+  color: var(--text);
+  padding: 0.55rem 0.7rem;
+}
+.share small {
+  font-size: 0.75rem;
+}
+.registration {
+  width: min(100%, 48rem);
+  height: 100%;
+  overflow: auto;
+  margin: auto;
+  padding: clamp(1rem, 3vw, 2rem);
+  color: var(--text);
+}
+.registration > * + * {
+  margin-top: 1rem;
+}
+.registration .columns {
+  display: grid;
+  gap: 0.8rem;
+}
+.registration label {
+  display: grid;
+  gap: 0.3rem;
+  font-size: 0.88rem;
+}
+.registration .panel > * + * {
+  margin-top: 1rem;
+}
+@media (max-width: 550px) {
+  .registration .columns {
+    grid-template-columns: 1fr;
+  }
+  .workspace .toolbar select {
+    width: 100%;
+  }
+}
+.workspace .toolbar .search input {
+  width: 100%;
+}

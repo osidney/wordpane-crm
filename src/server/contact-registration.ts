@@ -1,0 +1,119 @@
+import { randomBytes, createHash } from "node:crypto";
+import { z } from "zod";
+import { getSql } from "@/lib/db";
+import { getEnv } from "@/lib/env";
+import {
+  contactPhone,
+  contactProfileSchema,
+  socialLabels,
+} from "@/lib/contact-profile";
+import {
+  readContactProfile,
+  writeContactProfile,
+  ContactProfileError,
+} from "./contact-profile";
+import {
+  registrationLabels,
+  type RegistrationField,
+} from "@/lib/contact-registration";
+const digest = (token: string) =>
+  createHash("sha256").update(token).digest("hex");
+const invalid = () =>
+  new ContactProfileError(
+    410,
+    "Este link venceu, foi substituído ou já foi utilizado. Solicite um novo link à equipe.",
+  );
+export async function issueRegistration(org: string, id: string) {
+  const token = randomBytes(32).toString("base64url");
+  const rows =
+    await getSql()`insert into contact_registration_link (organization_id,contact_id,token_hash,expires_at)
+    select organization_id,id,${digest(token)},now()+interval '7 days' from contact where organization_id=${org} and id=${id} and archived_at is null
+    on conflict (organization_id,contact_id) do update set token_hash=excluded.token_hash,expires_at=excluded.expires_at returning expires_at`;
+  if (!rows.length) throw new ContactProfileError(404, "Contato indisponível.");
+  const url = new URL("/completar-cadastro", getEnv().APP_BASE_URL);
+  url.hash = token;
+  const [chat] =
+    await getSql()`select id from conversation where organization_id=${org} and contact_id=${id} and channel='whatsapp' and not is_test order by updated_at desc limit 1`;
+  return { url: url.href, conversationId: chat?.id || null };
+}
+export const registrationBody = z
+  .object({
+    token: z.string().regex(/^[\w-]{43}$/),
+    submission: z
+      .object({
+        name: z.string().trim().max(120).default(""),
+        phone: contactPhone.default(""),
+        profile: contactProfileSchema,
+      })
+      .strict()
+      .optional(),
+  })
+  .strict();
+export async function useRegistration(input: z.infer<typeof registrationBody>) {
+  const hash = digest(input.token);
+  const [link] =
+    await getSql()`select l.organization_id,l.contact_id from contact_registration_link l join contact c on c.organization_id=l.organization_id and c.id=l.contact_id and c.archived_at is null where l.token_hash=${hash} and l.expires_at>now()`;
+  if (!link) throw invalid();
+  const current = await readContactProfile(
+    link.organization_id,
+    link.contact_id,
+  );
+  if (!current) throw invalid();
+  const { contact, profile } = current;
+  const missing = (
+    Object.keys(registrationLabels) as RegistrationField[]
+  ).filter((k) => !(k === "name" || k === "phone" ? contact[k] : profile[k]));
+  const socials = (
+    Object.keys(socialLabels) as (keyof typeof socialLabels)[]
+  ).filter((k) => !profile.socials[k]);
+  if (!input.submission)
+    return {
+      missing,
+      socials,
+      kind: profile.kind,
+      canChooseKind: !profile.cpfCnpj && !profile.people.length,
+      canAddPeople: !profile.people.length,
+    };
+  const submitted = input.submission,
+    next = { ...profile, socials: { ...profile.socials } };
+  for (const k of missing)
+    if (k !== "name" && k !== "phone" && submitted.profile[k])
+      next[k] = submitted.profile[k];
+  for (const k of socials)
+    if (submitted.profile.socials[k])
+      next.socials[k] = submitted.profile.socials[k];
+  if (!profile.cpfCnpj && !profile.people.length)
+    next.kind = submitted.profile.kind;
+  if (next.kind === "company" && !profile.people.length)
+    next.people = submitted.profile.people;
+  const parsed = contactProfileSchema.safeParse(next);
+  if (!parsed.success)
+    throw new ContactProfileError(
+      422,
+      "Confira o tipo de cadastro e os dados informados.",
+    );
+  const name = contact.name || submitted.name,
+    phone = contact.phone || submitted.phone;
+  if (!name)
+    throw new ContactProfileError(422, "Informe seu nome ou razão social.");
+  if (
+    name === contact.name &&
+    phone === (contact.phone || "") &&
+    JSON.stringify(next) === JSON.stringify(profile)
+  )
+    throw new ContactProfileError(422, "Preencha pelo menos um dado pendente.");
+  await writeContactProfile(
+    link.organization_id,
+    link.contact_id,
+    {
+      name,
+      phone,
+      notes: contact.notes || "",
+      aiPaused: contact.aiPaused,
+      revision: current.revision,
+      profile: parsed.data,
+    },
+    hash,
+  );
+  return { saved: true };
+}

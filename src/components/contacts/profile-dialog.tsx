@@ -29,10 +29,11 @@ import { CreateLinkedTask } from "@/components/tasks/create-linked-task";
 import { ProspectContactLinks } from "@/components/prospecting/contact-links";
 import { FencePanel } from "@/components/clientfence/panel";
 import { useProposalsEnabled } from "@/components/proposals/module-context";
+import {RegistrationLink} from "./registration-link";
 import s from "./profile-dialog.module.css";
 
 type Props = {
-  contact?: ContactDto;
+  contact?: Pick<ContactDto,"id"|"name"|"phone"> & Partial<Pick<ContactDto,"notes"|"aiPaused">>;
   billing?: boolean;
   onClose: () => void;
   onSaved: (id: string) => void;
@@ -313,6 +314,7 @@ export function ProfileDialog({
             <p role="status">Carregando ficha…</p>
           ) : page === "identity" ? (
             <div className={s.section}>
+              {contact && <RegistrationLink key={contact.id} id={contact.id} phone={phone}/>}
               {contact && (
                 <div className={s.tools}>
                   {profile.email && (

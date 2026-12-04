@@ -21,6 +21,13 @@ import {
 import { PageHead, Status, write } from "./shared";
 import s from "./proposals.module.css";
 
+function searchable(value: string) {
+  return value
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLocaleLowerCase("pt-BR")
+    .trim();
+}
 function Catalog({ products }: { products: Product[] }) {
   const router = useRouter();
   const [editing, setEditing] = useState<Product | null>(null),
@@ -186,9 +193,9 @@ export function ProposalWorkspace({
   const filtered = list.filter(
     (p) =>
       (!status || p.status === status) &&
-      (p.title + " " + p.customerName)
-        .toLocaleLowerCase("pt-BR")
-        .includes(search.toLocaleLowerCase("pt-BR")),
+      searchable([p.title, p.customerName, p.id].join(" ")).includes(
+        searchable(search),
+      ),
   );
   const contactQuery = contactId
     ? "&contactId=" + encodeURIComponent(contactId)
@@ -267,11 +274,20 @@ export function ProposalWorkspace({
                 <Search size={15} />
                 <input
                   aria-label="Buscar propostas"
-                  placeholder="Buscar proposta ou cliente"
+                  placeholder="Buscar por título, cliente ou código"
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
                 />
               </label>
+              {search && (
+                <button
+                  type="button"
+                  className={s.secondary}
+                  onClick={() => setSearch("")}
+                >
+                  Limpar busca
+                </button>
+              )}
               <select
                 aria-label="Filtrar por situação"
                 value={status}
@@ -285,6 +301,10 @@ export function ProposalWorkspace({
                 ))}
               </select>
             </div>
+            <small aria-live="polite">
+              {filtered.length}{" "}
+              {filtered.length === 1 ? "proposta" : "propostas"}
+            </small>
             {filtered.map((p) => (
               <Link
                 href={"/propostas?id=" + p.id}
@@ -294,7 +314,8 @@ export function ProposalWorkspace({
                 <div>
                   <strong>{p.title}</strong>
                   <small>
-                    {p.customerName} · Validade {localDate(p.validUntil)}
+                    {p.customerName} · {p.id.slice(0, 8).toUpperCase()} ·
+                    Validade {localDate(p.validUntil)}
                   </small>
                 </div>
                 <div className={s.actions}>

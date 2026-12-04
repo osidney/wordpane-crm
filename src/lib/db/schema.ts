@@ -1884,3 +1884,10 @@ export const financeSelection = pgTable("finance_selection", {
   providerId: text("provider_id").notNull(),
   title: text("title").notNull(),
 }, table => [primaryKey({columns:[table.organizationId, table.environment, table.providerId]})]);
+
+export const contactRegistrationLink = pgTable("contact_registration_link", {
+  organizationId: asaasTenant(),
+  contactId: text("contact_id").notNull().references(() => contact.id, {onDelete:"cascade"}),
+  tokenHash: text("token_hash").notNull().unique(),
+  expiresAt: timestamp("expires_at",{withTimezone:true}).notNull(),
+}, table => [primaryKey({columns:[table.organizationId,table.contactId]})]);

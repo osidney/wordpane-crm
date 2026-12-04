@@ -1,4 +1,5 @@
 "use client";
+import {RegistrationLink} from "@/components/contacts/registration-link";
 import Link from "next/link";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
@@ -132,6 +133,7 @@ export function ProposalDetail({
             </div>
             <h3>Cliente</h3>
             <strong>{p.customer.name}</strong>
+            <RegistrationLink key={p.contactId} id={p.contactId} phone={p.customer.phone}/>
             <dl className={s.customerFields}>
               {Object.entries(fields).map(([key, label]) => {
                 const val = p.customer[key as Field];
