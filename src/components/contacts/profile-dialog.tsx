@@ -549,8 +549,18 @@ export function ProfileDialog({
                   </div>
                   {contact && (p.email || p.phone) && (
                     <div className={s.tools + " mt-3"}>
-                      {p.email && <a href={"mailto:" + p.email}><Mail size={14} />E-mail</a>}
-                      {p.phone && <a href={"tel:+" + p.phone.replace(/\D/g, "")}><Phone size={14} />Ligar</a>}
+                      {p.email && (
+                        <a href={"mailto:" + p.email}>
+                          <Mail size={14} />
+                          E-mail
+                        </a>
+                      )}
+                      {p.phone && (
+                        <a href={"tel:+" + p.phone.replace(/\D/g, "")}>
+                          <Phone size={14} />
+                          Ligar
+                        </a>
+                      )}
                     </div>
                   )}
                 </section>

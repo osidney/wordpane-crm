@@ -33,6 +33,7 @@ type Delivery = {
   createState: string | null;
   delivery: string | null;
   proposalSentAt: string | null;
+  dispatchWarning: string | null;
   billingError: string | null;
 };
 export function ProposalDetail({
@@ -290,6 +291,7 @@ export function ProposalDetail({
               {message}
             </p>
           )}
+          {bill?.dispatchWarning && <p className={s.panel} role="status">{bill.dispatchWarning}</p>}
           {delivery.error && <p role="alert">{delivery.error}</p>}
         </aside>
       </div>

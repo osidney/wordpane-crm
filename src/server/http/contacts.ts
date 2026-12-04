@@ -131,11 +131,24 @@ export const POST = conSesion(async (session, req: Request) => {
             "Selecione uma etapa aberta da equipe.",
           );
       }
-      const duplicateResult = (duplicate?:{id:string;name:string}) => Response.json({
-        error:{code:"duplicate",message:"Já existe um contato com esse telefone nesta conta."},contact:duplicate
-      },{status:409});
+      const duplicateResult = (duplicate?: { id: string; name: string }) =>
+        Response.json(
+          {
+            error: {
+              code: "duplicate",
+              message: "Já existe um contato com esse telefone nesta conta.",
+            },
+            contact: duplicate,
+          },
+          { status: 409 },
+        );
       const account = selected ?? "principal";
-      const duplicate = await lockMatchingNumber(tx,session.organizationId,account,phone);
+      const duplicate = await lockMatchingNumber(
+        tx,
+        session.organizationId,
+        account,
+        phone,
+      );
       if (duplicate) return duplicateResult(duplicate);
       const inserted = await tx
         .insert(schema.contact)
@@ -165,8 +178,9 @@ export const POST = conSesion(async (session, req: Request) => {
         })
         .returning();
       if (!inserted[0]) {
-        return duplicateResult(await lockMatchingNumber(tx,session.organizationId,account,phone));
-
+        return duplicateResult(
+          await lockMatchingNumber(tx, session.organizationId, account, phone),
+        );
       }
 
       // Y su lead: un contacto sin lead es invisible en el Pipeline, que es la
