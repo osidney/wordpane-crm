@@ -1,0 +1,102 @@
+.header {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: space-between;
+  gap: .75rem;
+  padding: .75rem 1rem;
+  border-bottom: 1px solid var(--border);
+  background: var(--bg-raised);
+}
+.heading {
+  display: flex;
+  align-items: center;
+  gap: .65rem;
+  font-size: 1.05rem;
+  font-weight: 700;
+  letter-spacing: -.025em;
+}
+.headingIcon,
+.close {
+  display: inline-grid;
+  place-items: center;
+  flex-shrink: 0;
+}
+.headingIcon {
+  width: 2rem;
+  height: 2rem;
+  border-radius: .7rem;
+  background: var(--accent-tint);
+  color: var(--accent-text);
+}
+.close {
+  width: 2rem;
+  height: 2rem;
+  border: 1px solid var(--border);
+  border-radius: 50%;
+  color: var(--text-2);
+}
+.close:hover { background: var(--bg-subtle); }
+.body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: .75rem;
+  background: var(--bg-subtle);
+}
+.body > :is(section, form, details) {
+  margin: 0 0 .6rem;
+  padding: .9rem;
+  border: 1px solid var(--border);
+  border-radius: 1rem;
+  background: var(--bg-raised);
+}
+.body > :last-child { margin-bottom: 0; }
+.body > .identity {
+  background: linear-gradient(130deg, var(--accent-tint), var(--bg-raised) 86%);
+  border-color: var(--accent-soft);
+}
+.name {
+  overflow-wrap: anywhere;
+  font-size: 1.1rem;
+  line-height: 1.25;
+  font-weight: 700;
+  letter-spacing: -.025em;
+}
+.body :global(.kicker) {
+  font: inherit;
+  font-size: .875rem;
+  font-weight: 650;
+  letter-spacing: -.015em;
+  line-height: 1.4;
+  text-transform: none;
+  color: var(--text);
+}
+.channel {
+  display: inline-flex;
+  align-items: center;
+  gap: .35rem;
+  margin-top: .25rem;
+  font-size: .75rem;
+  font-weight: 550;
+  color: var(--text-2);
+  overflow-wrap: anywhere;
+}
+.amount {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .5rem;
+  width: 100%;
+  padding: .35rem .5rem;
+  border-radius: .55rem;
+  background: var(--bg-subtle);
+  color: var(--text-2);
+  text-align: start;
+}
+.amount:hover { background: var(--bg-hover); }
+.close:focus-visible, .amount:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}

@@ -1,7 +1,8 @@
 import Link from "next/link";
-import { CalendarDays, ListChecks, MessageSquare, Receipt, Video } from "lucide-react";
+import { CalendarCheck, CalendarDays, ListChecks, MessageSquare, Receipt, Video } from "lucide-react";
 import type { AgendaEntry } from "@/server/agenda/events";
 import { longDayLabel } from "@/lib/time/calendar";
+import styles from "./agenda.module.css";
 import { CancelMeeting, CancelSend } from "./cancel";
 
 const kinds = {
@@ -21,15 +22,15 @@ function period(entry: AgendaEntry) {
 function Row({ entry: e }: { entry: AgendaEntry }) {
   const { label, icon: Icon, style } = kinds[e.kind];
   const late = ["Atrasada", "Vencida", "Falha no envio"].includes(e.status);
-  return <li className="grid grid-cols-[3.2rem_minmax(0,1fr)] gap-x-3 px-3 py-3 sm:grid-cols-[4.5rem_minmax(0,1fr)_auto] sm:gap-x-5 sm:px-5">
-    <span className="border-r pt-0.5 text-sm font-semibold tabular-nums text-text-2 sm:text-base">{e.time || "No dia"}</span>
+  return <li className="grid grid-cols-[3.3rem_minmax(0,1fr)] gap-x-3 px-3 py-4 sm:grid-cols-[4.5rem_minmax(0,1fr)_auto] sm:gap-x-5 sm:px-5">
+    <span className="self-start rounded-lg bg-subtle px-1 py-1 text-center text-xs font-semibold tabular-nums text-text-2 sm:text-sm">{e.time || "No dia"}</span>
     <div className="min-w-0">
       <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
         <span className={`inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-xs font-medium ${style}`}><Icon size={13} aria-hidden />{label}</span>
-        <strong className="break-words text-sm">{e.name}</strong>
+        <strong className="break-words text-base tracking-tight">{e.name}</strong>
       </div>
       <p className="mt-1 whitespace-pre-wrap break-words text-sm text-text-2">{e.description}</p>
-      <div className="mt-1 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs font-medium text-brand-text [&_a:hover]:underline">
+      <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs font-semibold text-brand-text [&_a:hover]:underline">
         {e.leadId && <Link href={"/pipeline?oferta="+encodeURIComponent(e.leadId)}>Abrir oferta</Link>}
         {e.conversation && <Link href={"/inbox?conversation="+encodeURIComponent(e.conversation)}>Abrir conversa</Link>}
         {e.link && /^https?:\/\//i.test(e.link) && <a target="_blank" rel="noreferrer" href={e.link}>{e.kind==="charge"?"Abrir cobrança":"Entrar na reunião"}</a>}
@@ -49,16 +50,16 @@ export function AgendaTimeline({ entries, day, weekly, dayHref }: {
     const group = groups.get(key);
     if (group) group.push(entry); else groups.set(key, [entry]);
   }
-  return <section aria-label="Detalhes da agenda" className="mt-5 overflow-hidden rounded-xl border bg-card">
+  return <section aria-label="Detalhes da agenda" className={styles.timeline}>
     <header className="flex flex-wrap items-center justify-between gap-2 px-4 py-4 sm:px-5">
       <div className="flex items-center gap-3">
-        <CalendarDays size={20} className="shrink-0 text-brand-text" aria-hidden />
-        <div><h2 className="font-semibold first-letter:uppercase">{weekly?"Compromissos da semana":longDayLabel(day)}</h2>
+        <span className={styles.emblem}><CalendarDays size={20} aria-hidden /></span>
+        <div><h2 className="text-lg font-semibold tracking-tight first-letter:uppercase">{weekly?"Compromissos da semana":longDayLabel(day)}</h2>
           <p className="text-xs text-text-2">{entries.length} {entries.length===1?"compromisso":"compromissos"}</p></div>
       </div>
       {dayHref && <Link className="rounded-lg border px-3 py-1.5 text-xs font-medium hover:bg-accent" href={dayHref}>Abrir dia completo</Link>}
     </header>
-    {!entries.length && <p className="border-t p-5 text-sm text-text-2">Nenhum compromisso neste período com os filtros selecionados.</p>}
+    {!entries.length && <p className="mx-4 mb-4 flex items-center gap-3 rounded-xl border border-dashed bg-subtle px-4 py-5 text-sm text-text-2"><CalendarCheck size={19} className="shrink-0 text-brand-text" aria-hidden />Nenhum compromisso neste período com os filtros selecionados.</p>}
     {Array.from(groups, ([key, items]) => <div key={key}>
       <h3 className="border-y bg-subtle px-4 py-1.5 text-xs font-semibold text-text-2 first-letter:uppercase sm:px-5">{weekly?longDayLabel(key):key}</h3>
       <ol className="divide-y">{items.map(e=><Row key={e.kind+e.id} entry={e} />)}</ol>

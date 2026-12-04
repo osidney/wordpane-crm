@@ -5,7 +5,8 @@ import { BillingLink } from "@/components/asaas/billing-link";
 
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import { MessageSquareText, X } from "lucide-react";
+import panel from "@/components/customer-panel.module.css";
+import { BriefcaseBusiness, MessageSquareText, Pencil, X } from "lucide-react";
 import type {
   AnuncioDto,
   FichaDto,
@@ -126,35 +127,36 @@ export function LeadDrawer({
         role="dialog"
         aria-modal="true"
         aria-label={`Negociação de ${lead.contact.name}`}
-        className="fixed inset-y-0 right-0 z-50 flex w-[min(360px,92vw)] flex-col border-l bg-popover shadow-pop"
+        className="fixed inset-y-0 right-0 z-50 flex w-[min(25rem,100vw)] flex-col border-l bg-popover shadow-pop"
       >
-        <header className="flex items-center justify-between border-b px-4 py-3">
-          <h3 className="kicker text-text-2">
+        <header className={panel.header}>
+          <h3 className={panel.heading}>
+            <span className={panel.headingIcon}><BriefcaseBusiness size={17} aria-hidden /></span>
             Negociação
           </h3>
           <button
             onClick={onClose}
             aria-label="Fechar painel da negociação"
-            className="rounded p-1 text-text-3 hover:bg-accent hover:text-foreground"
+            className={panel.close}
           >
             <X className="h-4 w-4" strokeWidth={1.7} />
           </button>
         </header>
 
-        <div className="flex-1 overflow-y-auto">
+        <div className={panel.body}>
           {/* Quién */}
-          <section className="border-b p-4">
+          <section className={panel.identity}>
             <div className="flex items-center gap-3">
               <CustomerAvatar
                 name={lead.contact.name}
                 seed={lead.contact.id} channel={lead.contact.channel}
-                size="md"
+                size="lg"
               />
               <div className="min-w-0 flex-1">
-                <p className="truncate text-sm font-[650]">{lead.contact.name}</p>
+                <p className={panel.name}>{lead.contact.name}</p>
             {lead.contact.formName && <span className="block truncate text-xs text-brand-text">Formulário · {lead.contact.formName}</span>}
-            {lead.conversationId && <span className="flex items-center gap-1.5 text-xs text-text-2"><ChannelBadge channel={lead.contact.channel} />{CHANNEL_LABEL[lead.contact.channel]}{lead.contact.accountName && " · " + lead.contact.accountName}</span>}
-                <p className="text-xs text-text-3">
+            {lead.conversationId && <span className={panel.channel}><ChannelBadge channel={lead.contact.channel} />{CHANNEL_LABEL[lead.contact.channel]}{lead.contact.accountName && " · " + lead.contact.accountName}</span>}
+                <p className="mt-0.5 text-xs text-text-3">
                   {formatPhone(lead.contact.phone)}
                 </p>
               </div>
@@ -163,7 +165,7 @@ export function LeadDrawer({
             {lead.conversationId ? (
               <Link
                 href={`/inbox?contact=${lead.contact.id}`}
-                className="mt-3 flex w-full items-center justify-center gap-2 rounded-md border bg-secondary px-3 py-2 text-sm font-medium hover:bg-accent"
+                className="mt-3 flex w-full items-center justify-center gap-2 rounded-full bg-brand px-3 py-2 text-sm font-semibold text-brand-fg hover:bg-brand-hover"
               >
                 <MessageSquareText className="h-4 w-4" /> Abrir conversa
               </Link>
@@ -235,16 +237,12 @@ export function LeadDrawer({
               <button
                 onClick={() => setEditandoMonto(true)}
                 aria-label="Editar valor"
-                className={cn(
-                  "w-full rounded px-1 py-1 text-left text-sm tabular-nums hover:bg-accent",
-                  lead.amountCents === null
-                    ? "text-text-3"
-                    : "font-semibold text-foreground"
-                )}
+                className={panel.amount}
               >
-                {lead.amountCents === null
-                  ? "Sem valor · adicionar"
-                  : formatMoneyCents(lead.amountCents, moneda)}
+                <span className={lead.amountCents === null ? "text-sm" : "text-xl font-semibold tabular-nums text-foreground"}>
+                  {lead.amountCents === null ? "Sem valor · adicionar" : formatMoneyCents(lead.amountCents, moneda)}
+                </span>
+                <Pencil size={14} aria-hidden />
               </button>
             )}
           </section>

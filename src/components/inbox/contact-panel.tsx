@@ -33,6 +33,9 @@ import type {
 } from "@/lib/types";
 import { cn, formatPhone } from "@/lib/utils";
 import { AnuncioOrigen } from "@/components/anuncio-origen";
+import panel from "@/components/customer-panel.module.css";
+import { ChannelBadge } from "@/components/channel-badge";
+import { CHANNEL_LABEL } from "@/lib/channels";
 import { CustomerAvatar } from "./customer-avatar";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
@@ -204,39 +207,48 @@ export function ContactPanel({
 
   return (
     <div className="flex h-full flex-col">
-      {/* Por debajo de xl el panel flota (bg-popover, ver InboxClient): su
-          cabecera va del mismo tono para no dejar una franja más oscura. */}
-      <header className="sticky top-0 flex items-center justify-between border-b bg-background px-4 py-3 max-xl:bg-popover">
-        <h3 className="kicker text-text-2">Detalhes</h3>
+      <header className={panel.header}>
+        <h3 className={panel.heading}>
+          <span className={panel.headingIcon}><UserRound size={17} aria-hidden /></span>
+          Detalhes
+        </h3>
         <button
           onClick={onClose}
           aria-label="Ocultar painel"
-          className="rounded p-1 text-text-3 hover:bg-accent hover:text-foreground"
+          className={panel.close}
         >
           <ChevronRight className="h-4 w-4" strokeWidth={1.7} />
         </button>
       </header>
 
-      <div className="flex-1 overflow-y-auto">
+      <div className={panel.body}>
         {/* Contacto */}
-        <section className="border-b p-4">
+        <section className={panel.identity}>
           <div className="flex items-center gap-3">
             <CustomerAvatar
               name={conversation.contact.name}
               channel={conversation.channel} seed={conversation.contact.id}
-              size="md"
+              size="lg"
             />
             <div className="min-w-0">
-              <p className="truncate text-sm font-bold tracking-tight">
+              <p className={panel.name}>
                 {conversation.contact.name}
               </p>
-              <p className="text-xs text-text-3">
+              <span className={panel.channel}>
+                <ChannelBadge channel={conversation.channel} />
+                {CHANNEL_LABEL[conversation.channel]}
+              </span>
+              <p className="mt-0.5 text-xs text-text-3">
                 {formatPhone(conversation.contact.phone)}
               </p>
             </div>
           </div>
 
           <FencePanel key={contactId} id={contactId} name={conversation.contact.name} onDraft={onInvoiceDraft}/>
+        </section>
+
+        <section aria-label="Atendimento">
+          <p className="kicker">Atendimento</p>
           {conversation.handoffAt && (
             <div className="mt-3 rounded-md border border-warning-soft bg-warning-tint p-3">
               <p className="flex items-center gap-1.5 text-[13px] font-medium text-warning-text">

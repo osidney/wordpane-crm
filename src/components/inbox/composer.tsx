@@ -780,23 +780,25 @@ export function Composer({
           />
         )}
         {conversation.composer.uazapi && <UazapiInteractive key={`interactive-${conversation.id}`} conversationId={conversation.id} onSent={onSent} />}
-        <EmojiPicker disabled={sending} onSelect={insertEmoji} />
-        {agendaAction}
-        {conversation.channel === "whatsapp" && <ConversationBilling contactId={conversation.contact.id} conversationId={conversation.id} onSent={onSent} />}
-        {/* 028: solo lo que el canal puede mandar; en las redes, la caja sola.
-            045: ubicación y contacto ya no se ofrecen (el servidor los sigue
-            sabiendo enviar, para un cerebro conectado). */}
-        {conversation.composer.media && (
-          <button
-            onClick={() => fileRef.current?.click()}
-            disabled={sending}
-            aria-label="Anexar arquivo"
-            title="Anexar imagem, vídeo, áudio ou documento"
-            className="shrink-0 rounded p-1.5 text-text-3 transition-colors hover:bg-secondary hover:text-foreground"
-          >
-            <Paperclip className="h-[18px] w-[18px]" strokeWidth={1.7} />
-          </button>
-        )}
+        <div className={`flex shrink-0 items-center gap-2${conversation.composer.uazapi ? " mb-0.5" : ""}`}>
+          <EmojiPicker disabled={sending} onSelect={insertEmoji} />
+          {agendaAction}
+          {conversation.channel === "whatsapp" && <ConversationBilling contactId={conversation.contact.id} conversationId={conversation.id} onSent={onSent} />}
+          {/* 028: solo lo que el canal puede mandar; en las redes, la caja sola.
+              045: ubicación y contacto ya no se ofrecen (el servidor los sigue
+              sabiendo enviar, para un cerebro conectado). */}
+          {conversation.composer.media && (
+            <button
+              onClick={() => fileRef.current?.click()}
+              disabled={sending}
+              aria-label="Anexar arquivo"
+              title="Anexar imagem, vídeo, áudio ou documento"
+              className="shrink-0 rounded p-1.5 text-text-3 transition-colors hover:bg-secondary hover:text-foreground"
+            >
+              <Paperclip className="h-[18px] w-[18px]" strokeWidth={1.7} />
+            </button>
+          )}
+        </div>
         <textarea
           ref={taRef}
           placeholder={file ? "Legenda do anexo (opcional)…" : "Escreva uma resposta…"}
