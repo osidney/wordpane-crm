@@ -1,93 +1,64 @@
 import { notFound } from "next/navigation";
 import Link from "next/link";
-import {
-  Megaphone,
-  CalendarDays,
-  MessagesSquare,
-  Webhook,
-  ReceiptText,
-  ContactRound,
-} from "lucide-react";
+import { ArrowRight, LayoutGrid, Plus } from "lucide-react";
 import { canConfigure } from "@/lib/auth/roles";
 import { getSessionOrNull } from "@/lib/auth/session";
 import { modulesFor } from "@/server/modules/catalog";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { activateModule } from "./actions";
-const icons = {
- campaigns:Megaphone,
-  calendar: CalendarDays,
-  clientfence: ContactRound,
-  forms: Webhook,
-  asaas: ReceiptText,
-  uazapi: MessagesSquare,
-};
+import { moduleIcons } from "./module-icons";
+import styles from "./modules.module.css";
+
+
 export default async function Modules() {
-  const s = await getSessionOrNull();
-  if (!s || !canConfigure(s.role)) notFound();
-  const modules = await modulesFor(s.organizationId);
-  return (
-    <main className="mx-auto max-w-5xl space-y-6">
-      <header>
-        <h1 className="text-2xl font-semibold">Módulos</h1>
-        <p className="mt-1 text-sm text-text-2">
-          Ative e gerencie as integrações da equipe.
-        </p>
-      </header>
-      {[true, false].map((active) => {
-        const items = modules.filter((m) => m.active === active);
-        if (!items.length) return null;
-        return (
-          <section key={String(active)}>
-            <h2 className="mb-2 font-semibold">
-              {active ? "Módulos ativos" : "Disponíveis para ativar"}
-            </h2>
-            <div className="grid gap-3 lg:grid-cols-2">
-              {items.map((m) => {
-                const Icon = icons[m.id];
-                return (
-                  <article
-                    key={m.id}
-                    className="flex flex-col gap-3 rounded-xl border bg-background p-4"
-                  >
-                    <div className="flex items-center gap-3">
-                      <div className="rounded-lg bg-brand-tint p-2 text-brand-text">
-                        <Icon aria-hidden size={19} />
-                      </div>
-                      <h3 className="font-semibold">{m.name}</h3>
-                    </div>
-                    <p className="text-sm text-text-2">{m.description}</p>
-                    <div className="mt-auto flex flex-wrap items-center justify-between gap-2">
-                      {active ? (
-                        <>
-                          <span className="text-xs text-text-2">
-                            {m.detail}
-                          </span>
-                          <Link
-                            aria-label={"Gerenciar " + m.name}
-                            href={"/settings/modules/" + m.id}
-                            className={buttonVariants({
-                              variant: "outline",
-                              size: "sm",
-                            })}
-                          >
-                            Gerenciar
-                          </Link>
-                        </>
-                      ) : (
-                        <form action={activateModule.bind(null, m.id)}>
-                          <Button aria-label={"Ativar " + m.name} size="sm">
-                            Ativar módulo
-                          </Button>
-                        </form>
-                      )}
-                    </div>
-                  </article>
-                );
-              })}
+  const session = await getSessionOrNull();
+  if (!session || !canConfigure(session.role)) notFound();
+  const modules = await modulesFor(session.organizationId);
+  const groups = [
+    { title: "Módulos ativos", items: modules.filter(m => m.active) },
+    { title: "Disponíveis para ativar", items: modules.filter(m => !m.active) },
+  ] as const;
+
+  return <main className={styles.catalog}>
+    <header className={styles.hero}>
+      <div className={styles.intro}>
+        <span className={styles.heroIcon}><LayoutGrid size={24} aria-hidden /></span>
+        <div>
+          <h1>Módulos</h1>
+          <p>Ative e gerencie as integrações da equipe.</p>
+        </div>
+      </div>
+      <dl className={styles.totals}>
+        <div><dt>Ativos</dt><dd>{groups[0].items.length}</dd></div>
+        <div><dt>Para ativar</dt><dd>{groups[1].items.length}</dd></div>
+      </dl>
+    </header>
+
+    {groups.map(({ title, items }) => items.length > 0 && <section key={title}>
+      <h2 className={styles.sectionTitle}>{title}</h2>
+      <div className={styles.cards}>
+        {items.map(m => {
+          const Icon = moduleIcons[m.id];
+          return <article key={m.id} className={styles.card} data-active={m.active}>
+            <div className={styles.cardHeading}>
+              <span className={styles.moduleIcon}><Icon size={20} aria-hidden /></span>
+              <h3>{m.name}</h3>
             </div>
-          </section>
-        );
-      })}
-    </main>
-  );
+            <p>{m.description}</p>
+            <div className={styles.footer}>
+              {m.active ? <>
+                <span className={styles.detail}>{m.detail}</span>
+                <Link aria-label={"Gerenciar " + m.name} href={"/settings/modules/" + m.id}
+                  className={buttonVariants({ variant: "outline", size: "sm" })}>
+                  Gerenciar <ArrowRight size={14} aria-hidden />
+                </Link>
+              </> : <form action={activateModule.bind(null, m.id)}>
+                <Button aria-label={"Ativar " + m.name} size="sm"><Plus size={15} aria-hidden />Ativar módulo</Button>
+              </form>}
+            </div>
+          </article>;
+        })}
+      </div>
+    </section>)}
+  </main>;
 }

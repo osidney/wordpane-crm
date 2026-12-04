@@ -1,15 +1,20 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { ArrowLeft, ArrowRight, CircleCheck } from "lucide-react";
 import { canConfigure } from "@/lib/auth/roles";
 import { getSessionOrNull } from "@/lib/auth/session";
+import { cn } from "@/lib/utils";
 import { modulesFor } from "@/server/modules/catalog";
 import { UazapiSettings } from "@/components/settings/uazapi-settings";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import Calendar from "../calendar-settings";
 import Portal from "../portal-settings";
 import Forms from "../forms-settings";
 import Asaas from "../asaas-settings";
+import styles from "../modules.module.css";
+import { moduleIcons } from "../module-icons";
 import { activateModule } from "../actions";
+
 export default async function ModulePage({
   params,
   searchParams,
@@ -22,36 +27,62 @@ export default async function ModulePage({
   const { id } = await params;
   const selected = (await modulesFor(s.organizationId)).find((m) => m.id === id);
   if (!selected) notFound();
+  const Icon = moduleIcons[selected.id];
+
   return (
-    <div className="space-y-4">
-      <nav
-        aria-label="Localização"
-        className="flex flex-wrap items-center gap-2 text-sm"
-      >
-        <Link className="text-brand-text underline" href="/settings/modules">
-          Módulos
+    <div className={styles.catalog}>
+      <nav aria-label="Localização">
+        <Link href="/settings/modules" className={buttonVariants({ variant: "outline", size: "sm" })}>
+          <ArrowLeft size={15} aria-hidden /> Módulos
         </Link>
-        <span aria-hidden>/</span>
-        <span>{selected.name}</span>
       </nav>
-      {!selected.active ? (
-        <section className="space-y-3 rounded-xl border p-4">
-          <h1 className="font-semibold">{selected.name}</h1>
-          <p>{selected.description}</p>
+
+      <header className={styles.hero}>
+        <div className="flex min-w-0 items-start gap-3">
+          <span className={styles.heroIcon}>
+            <Icon size={22} aria-hidden />
+          </span>
+          <div className="min-w-0">
+            <h1>{selected.name}</h1>
+            <p className="max-w-prose">{selected.description}</p>
+          </div>
+        </div>
+        {selected.active ? (
+          <div>
+            <span className="inline-flex items-center gap-1.5 text-sm font-semibold"><CircleCheck size={15} aria-hidden /> Módulo ativo</span>
+            <p>{selected.detail}</p>
+          </div>
+        ) : (
           <form action={activateModule.bind(null, selected.id)}>
-            <Button>Ativar módulo</Button>
+            <Button variant="secondary">Ativar módulo</Button>
           </form>
-        </section>
-      ) : selected.id === "campaigns" ? <Link className="inline-block rounded-lg bg-brand px-4 py-2 text-brand-fg" href="/campanhas">Abrir campanhas</Link> : selected.id === "uazapi" ? (
-        <UazapiSettings />
-      ) : selected.id === "calendar" ? (
-        <Calendar searchParams={searchParams} />
-      ) : selected.id === "clientfence" ? (
-        <Portal />
-      ) : selected.id === "forms" ? (
-        <Forms />
-      ) : (
-        <Asaas />
+        )}
+      </header>
+
+      {selected.active && (
+        <div className={cn(
+          "min-w-0 space-y-4",
+          selected.id === "forms" && "[&>div>header]:hidden",
+          selected.id === "clientfence" && "[&>section>h1]:hidden",
+          (selected.id === "asaas" || selected.id === "clientfence") &&
+            "[&>section]:rounded-2xl [&>section]:border [&>section]:bg-card [&>section]:p-4 sm:[&>section]:p-6"
+        )}>
+          {selected.id === "campaigns" ? (
+            <Link href="/campanhas" className={buttonVariants()}>
+              Abrir campanhas <ArrowRight size={16} aria-hidden />
+            </Link>
+          ) : selected.id === "uazapi" ? (
+            <UazapiSettings />
+          ) : selected.id === "calendar" ? (
+            <Calendar searchParams={searchParams} />
+          ) : selected.id === "clientfence" ? (
+            <Portal />
+          ) : selected.id === "forms" ? (
+            <Forms />
+          ) : (
+            <Asaas />
+          )}
+        </div>
       )}
     </div>
   );

@@ -1,4 +1,6 @@
 import { extraInboxEnabled } from "@/server/zernio/inbox-extra";
+import { Settings2 } from "lucide-react";
+import styles from "@/components/settings/settings-shell.module.css";
 import { SettingsNav } from "@/components/settings/settings-nav";
 import { canConfigure } from "@/lib/auth/roles";
 import { getSessionOrNull } from "@/lib/auth/session";
@@ -18,12 +20,12 @@ export default async function SettingsLayout({
   const configurador = canConfigure((await getSessionOrNull())?.role);
   const api = apiV1Enabled() && configurador;
   return (
-    <div className="flex h-full flex-col">
-      <header className="border-b px-4 py-3 sm:px-6 sm:py-4">
-        <h2 className="text-[17px] font-bold tracking-tight">Configurações</h2>
+    <div className={styles.shell}>
+      <header className={styles.header}>
+        <span className={styles.headingIcon}><Settings2 size={21} aria-hidden /></span>
+        <h2>Configurações</h2>
       </header>
-      {/* En móvil las pestañas van arriba (en fila), no como columna lateral. */}
-      <div className="flex min-h-0 flex-1 flex-col sm:flex-row">
+      <div className={styles.layout}>
         <SettingsNav
           atribucion={atribucionEnabled()}
           instagram={isChannelEnabled("instagram")}
@@ -33,7 +35,7 @@ export default async function SettingsLayout({
           modules={configurador}
           api={api}
         />
-        <div className="min-w-0 flex-1 overflow-y-auto p-4 sm:p-6">{children}</div>
+        <div className={styles.content}>{children}</div>
       </div>
     </div>
   );

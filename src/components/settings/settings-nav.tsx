@@ -1,20 +1,23 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
-import { cn } from "@/lib/utils";
-import { settingsSections } from "@/lib/nav";
+import { usePathname, useRouter } from "next/navigation";
+import {
+  Activity, Bot, ChevronDown, Code2, FileText, Images, Layers3,
+  Megaphone, MessageCircle, MessagesSquare, Music2, Network, Palette,
+  PanelsTopLeft, Phone, Plug, SlidersHorizontal, UsersRound, Zap,
+  type LucideIcon,
+} from "lucide-react";
+import styles from "./settings-shell.module.css";
+import { isNavActive, settingsSections } from "@/lib/nav";
 
-/**
- * #87 — Ajustes en tres secciones (Canales, Agente, Negocio). Qué enlaces
- * existen lo decide el servidor y baja por prop: este es un componente de
- * cliente y no puede leer variables de entorno.
- *
- * Por debajo de `sm` las secciones van en una fila que se desplaza, cada una
- * con su encabezado delante de sus enlaces, para que en el teléfono siga
- * siendo una tira de pestañas navegable y no una columna que empuje el
- * contenido abajo.
- */
+const icons: Record<string, LucideIcon> = {
+  channels: Activity, whatsapp: Phone, instagram: Images, messenger: MessageCircle,
+  tiktok: Music2, zernio: Plug, ai: Bot, branding: Palette, appearance: PanelsTopLeft,
+  templates: FileText, "quick-replies": Zap, team: UsersRound, modules: Layers3,
+  funnels: Network, ads: Megaphone, api: Code2,
+};
+
 export function SettingsNav({
   atribucion = false,
   instagram = false,
@@ -34,38 +37,42 @@ export function SettingsNav({
 }) {
   const pathname = usePathname();
   const sections = settingsSections({ atribucion, instagram, messenger, tiktok, zernio, modules, api });
+  const router = useRouter();
+  const current = sections.flatMap((section) => section.links).find((link) => isNavActive(pathname, link.href));
+
   return (
-    <nav
-      aria-label="Configurações"
-      className="flex shrink-0 gap-4 overflow-x-auto border-b px-2 py-2 sm:w-48 sm:flex-col sm:gap-5 sm:overflow-visible sm:border-b-0 sm:border-r sm:p-3"
-    >
-      {sections.map((section) => (
-        <div
-          key={section.title}
-          className="flex shrink-0 items-center gap-1 sm:flex-col sm:items-stretch sm:gap-0.5"
-        >
-          <span className="kicker mr-1 shrink-0 sm:mb-1 sm:mr-0 sm:px-3">{section.title}</span>
-          {section.links.map((t) => {
-            const active = pathname.startsWith(t.href);
-            return (
-              <Link
-                key={t.href}
-                href={t.href}
-                aria-current={active ? "page" : undefined}
-                className={cn(
-                  "block shrink-0 whitespace-nowrap rounded-sm px-3 py-2 text-[13.5px] font-semibold transition-colors",
-                  "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                  active
-                    ? "bg-brand-tint text-brand-text"
-                    : "text-text-2 hover:bg-accent hover:text-foreground"
-                )}
-              >
-                {t.label}
-              </Link>
-            );
-          })}
-        </div>
-      ))}
+    <nav aria-label="Configurações" className={styles.nav}>
+      <label className={styles.mobilePicker}>
+        <SlidersHorizontal size={18} aria-hidden />
+        <span className="sr-only">Seção de configurações</span>
+        <select value={current?.href ?? ""} onChange={(event) => router.push(event.target.value)}>
+          {!current && <option disabled value="">Escolher seção</option>}
+          {sections.map((section) => (
+            <optgroup key={section.title} label={section.title}>
+              {section.links.map((link) => <option key={link.href} value={link.href}>{link.label}</option>)}
+            </optgroup>
+          ))}
+        </select>
+        <ChevronDown size={16} aria-hidden />
+      </label>
+      <div className={styles.groups}>
+        {sections.map((section) => (
+          <div key={section.title} className={styles.group}>
+            <p className={styles.groupLabel}>{section.title}</p>
+            {section.links.map((link) => {
+              const Icon = icons[link.href.split("/").at(-1) ?? ""] ?? MessagesSquare;
+              return (
+                <Link key={link.href} href={link.href}
+                  aria-current={current?.href === link.href ? "page" : undefined}
+                  className={styles.link}>
+                  <Icon size={16} aria-hidden />
+                  {link.label}
+                </Link>
+              );
+            })}
+          </div>
+        ))}
+      </div>
     </nav>
   );
 }
