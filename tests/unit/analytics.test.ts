@@ -133,9 +133,9 @@ describe("armarEmbudo", () => {
     expect(pasos.at(-1)!.advanceRate).toBeNull();
   });
 
-  it("sin etapa ganada configurada, el último paso sigue llamándose Ganado", () => {
+  it("sin etapa ganada configurada, el último paso usa o rótulo Ganho", () => {
     const pasos = armarEmbudo([etapas[0]!], [{ maxOpenPos: 0, won: 1 }]);
-    expect(pasos.at(-1)).toMatchObject({ name: "Ganado", kind: "won", reached: 1 });
+    expect(pasos.at(-1)).toMatchObject({ name: "Ganho", kind: "won", reached: 1 });
   });
 });
 

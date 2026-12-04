@@ -1,5 +1,6 @@
 "use client";
 
+import styles from "./results.module.css";
 import type { SalesBlockDto } from "@/lib/analytics";
 import { formatMoneyCents } from "@/lib/money";
 import { Funnel } from "./funnel";
@@ -30,12 +31,13 @@ export function SalesSection({
       loading={loading}
       error={error}
       hasData={!!data}
-      empty={!!data?.empty}
+
       emptyText="Nenhum lead novo ou fechamento neste período. Selecione um período mais amplo."
     >
       {data && (
         <div className="space-y-6">
-          <div className="grid grid-cols-2 gap-2.5 sm:gap-3 lg:grid-cols-3 xl:grid-cols-6">
+          {data.empty && <p className="text-sm text-text-2">Nenhum lead novo ou fechamento neste período.</p>}
+          <div className={styles.metrics}>
             <StatCard
               label="Novos leads"
               value={String(data.kpis.newLeads.current)}
@@ -97,7 +99,7 @@ export function SalesSection({
           <div className="grid gap-6 lg:grid-cols-2">
             <div>
               <Subhead>Funil dos leads que entraram neste período</Subhead>
-              <Funnel steps={data.funnel} />
+              <div className="grid gap-3">{(data.funnels??[{id:"principal",name:"Principal",steps:data.funnel}]).map(f=><section key={f.id} aria-label={"Funil "+f.name} className="rounded-xl border bg-card p-4"><h4 className="mb-3 font-semibold">{f.name}</h4><Funnel steps={f.steps}/></section>)}</div>
             </div>
 
             <div className="space-y-6">

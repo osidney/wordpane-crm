@@ -41,11 +41,11 @@ export function Section({
     <section
       id={id}
       aria-busy={loading}
-      className="rounded-lg border border-border-strong bg-card shadow-sm"
+      className="min-w-0 rounded-2xl border bg-card"
     >
       <header className="flex flex-wrap items-start justify-between gap-2 border-b px-4 py-3 sm:px-5">
         <div className="min-w-0">
-          <h3 className="text-[15px] font-bold tracking-tight">{title}</h3>
+          <h3 className="text-lg font-semibold tracking-tight">{title}</h3>
           {hint && <p className="mt-0.5 text-xs text-text-3">{hint}</p>}
         </div>
         {right}

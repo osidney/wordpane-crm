@@ -1,5 +1,5 @@
 import { asc, desc, eq, gte, inArray, lt, sql } from "drizzle-orm";
-import { getDb, schema } from "@/lib/db";
+import { getDb, getSql, schema } from "@/lib/db";
 import { scoped } from "@/lib/db/tenant";
 import { sumable } from "@/lib/money";
 import {
@@ -27,10 +27,16 @@ import { localDateExpr, notLabContact } from "@/server/analytics/shared";
  * Portado de Vocero Cloud sin el «dinero esperado»: necesita la probabilidad
  * de cierre del lead, una columna que el raíz no tiene (spec 019, D5).
  */
+export async function resultFunnels(org:string){
+ return getSql()<{id:string;name:string}[]>`select id,name from sales_funnel where organization_id=${org} order by (id='principal') desc,name,id`;
+}
+function stageScope(org:string,ids:string[]){
+ return ids.length?inArray(schema.lead.stageId,getDb().select({id:schema.pipelineStage.id}).from(schema.pipelineStage).where(scoped(schema.pipelineStage.organizationId,org,inArray(schema.pipelineStage.funnelId,ids)))):undefined;
+}
 export async function salesBlock(
   organizationId: string,
   period: ResolvedPeriod,
-  businessCurrency: string
+  businessCurrency: string, funnelIds:string[]=[]
 ): Promise<SalesBlockDto> {
   const { start, end, previousStart, previousEnd } = period;
 
@@ -38,22 +44,22 @@ export async function salesBlock(
   // indicadores, la serie y los motivos de pérdida. Si cada bloque lo dedujera
   // por su cuenta podrían contradecirse entre sí en la misma pantalla.
   const [desenlaces, desenlacesPrev] = await Promise.all([
-    desenlacesDelPeriodo(organizationId, start, end),
-    desenlacesDelPeriodo(organizationId, previousStart, previousEnd),
+    desenlacesDelPeriodo(organizationId, start, end,funnelIds),
+    desenlacesDelPeriodo(organizationId, previousStart, previousEnd,funnelIds),
   ]);
   const cerrados = clasificarCierres(desenlaces, businessCurrency);
   const cerradosPrev = clasificarCierres(desenlacesPrev, businessCurrency);
 
   const [nuevos, nuevosPrev, timeToWinDays, serie, embudo, tiempos, completeFrom, vivo] =
     await Promise.all([
-      contarNuevos(organizationId, start, end),
-      contarNuevos(organizationId, previousStart, previousEnd),
+      contarNuevos(organizationId, start, end,funnelIds),
+      contarNuevos(organizationId, previousStart, previousEnd,funnelIds),
       diasHastaGanar(organizationId, cerrados.won),
-      serieTemporal(organizationId, period, cerrados.won, businessCurrency),
-      embudoCohorte(organizationId, start, end),
-      tiemposPorEtapa(organizationId, start, end),
-      primerEventoReal(organizationId),
-      pipelineVivo(organizationId, businessCurrency),
+      serieTemporal(organizationId, period, cerrados.won, businessCurrency,funnelIds),
+      embudoCohorte(organizationId, start, end,funnelIds),
+      tiemposPorEtapa(organizationId, start, end,funnelIds),
+      primerEventoReal(organizationId,funnelIds),
+      pipelineVivo(organizationId, businessCurrency,funnelIds),
     ]);
 
   const wonCount = cerrados.won.length;
@@ -79,7 +85,8 @@ export async function salesBlock(
     },
     pipeline: vivo,
     series: serie,
-    funnel: embudo,
+    funnel: embudo[0]?.steps??[],
+    funnels:embudo,
     timing: tiempos,
     timeToWinDays,
     completeFrom,
@@ -94,7 +101,7 @@ export async function salesBlock(
 async function contarNuevos(
   organizationId: string,
   start: Date,
-  end: Date
+  end: Date, funnelIds:string[]
 ): Promise<number> {
   const rows = await getDb()
     .select({ n: sql<number>`count(*)::int` })
@@ -105,6 +112,7 @@ async function contarNuevos(
         organizationId,
         gte(schema.lead.createdAt, start),
         lt(schema.lead.createdAt, end),
+        stageScope(organizationId,funnelIds),
         notLabContact(schema.lead.contactId)
       )
     );
@@ -141,7 +149,7 @@ export type Desenlace = {
 async function desenlacesDelPeriodo(
   organizationId: string,
   start: Date,
-  end: Date
+  end: Date, funnelIds:string[]
 ): Promise<Desenlace[]> {
   return getDb()
     .selectDistinctOn([schema.leadStageEvent.leadId], {
@@ -159,6 +167,7 @@ async function desenlacesDelPeriodo(
         organizationId,
         gte(schema.leadStageEvent.occurredAt, start),
         lt(schema.leadStageEvent.occurredAt, end),
+        stageScope(organizationId,funnelIds),
         notLabContact(schema.leadStageEvent.contactId)
       )
     )
@@ -240,7 +249,7 @@ async function serieTemporal(
   organizationId: string,
   period: ResolvedPeriod,
   wonLeadIds: string[],
-  businessCurrency: string
+  businessCurrency: string, funnelIds:string[]
 ): Promise<SalesBlockDto["series"]> {
   const db = getDb();
   const { start, end, timezone } = period;
@@ -259,7 +268,8 @@ async function serieTemporal(
           organizationId,
           gte(schema.lead.createdAt, start),
           lt(schema.lead.createdAt, end),
-          notLabContact(schema.lead.contactId)
+          stageScope(organizationId,funnelIds),
+        notLabContact(schema.lead.contactId)
         )
       )
       // GROUP BY 1 (posición), no la expresión repetida: `localDateExpr` lleva
@@ -333,19 +343,20 @@ async function serieTemporal(
 async function embudoCohorte(
   organizationId: string,
   start: Date,
-  end: Date
-): Promise<FunnelStepDto[]> {
+  end: Date, funnelIds:string[]
+): Promise<{id:string;name:string;steps:FunnelStepDto[]}[]> {
   const db = getDb();
 
-  const [etapas, alcanzadas] = await Promise.all([
+  const [etapas, alcanzadas, funnels] = await Promise.all([
     db
       .select()
       .from(schema.pipelineStage)
-      .where(scoped(schema.pipelineStage.organizationId, organizationId))
+      .where(scoped(schema.pipelineStage.organizationId, organizationId, funnelIds.length?inArray(schema.pipelineStage.funnelId,funnelIds):undefined))
       .orderBy(asc(schema.pipelineStage.position)),
     db
       .select({
         leadId: schema.leadStageEvent.leadId,
+        funnelId:schema.pipelineStage.funnelId,
         maxOpenPos: sql<
           number | null
         >`max(case when ${schema.pipelineStage.kind} = 'open' then ${schema.pipelineStage.position} end)`,
@@ -353,7 +364,7 @@ async function embudoCohorte(
       })
       .from(schema.leadStageEvent)
       .innerJoin(schema.lead, eq(schema.lead.id, schema.leadStageEvent.leadId))
-      .leftJoin(
+      .innerJoin(
         schema.pipelineStage,
         eq(schema.pipelineStage.id, schema.leadStageEvent.toStageId)
       )
@@ -363,13 +374,16 @@ async function embudoCohorte(
           organizationId,
           gte(schema.lead.createdAt, start),
           lt(schema.lead.createdAt, end),
+          stageScope(organizationId,funnelIds),
+          sql`${schema.pipelineStage.funnelId}=(select st.funnel_id from pipeline_stage st where st.id=${schema.lead.stageId} and st.organization_id=${organizationId})`,
           notLabContact(schema.leadStageEvent.contactId)
         )
       )
-      .groupBy(schema.leadStageEvent.leadId),
+      .groupBy(schema.leadStageEvent.leadId,schema.pipelineStage.funnelId),
+     resultFunnels(organizationId),
   ]);
 
-  return armarEmbudo(etapas, alcanzadas);
+  return funnels.filter(f=>!funnelIds.length||funnelIds.includes(f.id)).map(f=>({...f,steps:armarEmbudo(etapas.filter(s=>s.funnelId===f.id),alcanzadas.filter(r=>r.funnelId===f.id))}));
 }
 
 /**
@@ -399,7 +413,7 @@ export function armarEmbudo(
 
   pasos.push({
     stageId: ganada?.id ?? null,
-    name: ganada?.name ?? "Ganado",
+    name: ganada?.name ?? "Ganho",
     kind: "won",
     reached: alcanzadas.filter((a) => a.won === 1).length,
     advanceRate: null,
@@ -419,17 +433,19 @@ export function armarEmbudo(
 async function tiemposPorEtapa(
   organizationId: string,
   start: Date,
-  end: Date
+  end: Date, funnelIds:string[]
 ): Promise<StageTimingDto[]> {
   const rows = await getDb()
     .select({
       stageId: schema.leadStageEvent.toStageId,
       name: schema.leadStageEvent.toStageName,
+      funnelId:schema.pipelineStage.funnelId,
+      funnelName:sql<string|null>`(select f.name from sales_funnel f where f.organization_id=${organizationId} and f.id=${schema.pipelineStage.funnelId})`,
       dias: sql<
         number | null
       >`extract(epoch from (lead(${schema.leadStageEvent.occurredAt}) over (partition by ${schema.leadStageEvent.leadId} order by ${schema.leadStageEvent.occurredAt}) - ${schema.leadStageEvent.occurredAt})) / 86400`,
     })
-    .from(schema.leadStageEvent)
+    .from(schema.leadStageEvent).leftJoin(schema.pipelineStage,eq(schema.pipelineStage.id,schema.leadStageEvent.toStageId)).innerJoin(schema.lead,eq(schema.lead.id,schema.leadStageEvent.leadId))
     .where(
       scoped(
         schema.leadStageEvent.organizationId,
@@ -437,15 +453,16 @@ async function tiemposPorEtapa(
         eq(schema.leadStageEvent.approximate, false),
         gte(schema.leadStageEvent.occurredAt, start),
         lt(schema.leadStageEvent.occurredAt, end),
+        stageScope(organizationId,funnelIds),
         notLabContact(schema.leadStageEvent.contactId)
       )
     );
 
   const porEtapa = new Map<string, { stageId: string | null; name: string; dias: number[] }>();
   for (const r of rows) {
-    if (r.dias === null) continue;
+    if (r.dias === null || (funnelIds.length && (!r.funnelId || !funnelIds.includes(r.funnelId)))) continue;
     const key = r.stageId ?? r.name;
-    const bucket = porEtapa.get(key) ?? { stageId: r.stageId, name: r.name, dias: [] };
+    const bucket = porEtapa.get(key) ?? { stageId: r.stageId, name: r.funnelName && funnelIds.length!==1 ? r.funnelName+" · "+r.name : r.name, dias: [] };
     bucket.dias.push(Number(r.dias));
     porEtapa.set(key, bucket);
   }
@@ -466,7 +483,8 @@ async function tiemposPorEtapa(
  * leads que ya existían); sin ellos el historial es completo desde el inicio y
  * no hay nada que advertir.
  */
-async function primerEventoReal(organizationId: string): Promise<string | null> {
+async function primerEventoReal(organizationId: string, funnelIds:string[]
+): Promise<string | null> {
   const rows = await getDb()
     .select({
       at: sql<Date | null>`min(${schema.leadStageEvent.occurredAt}) filter (where ${schema.leadStageEvent.approximate} = false)`.mapWith(
@@ -475,7 +493,7 @@ async function primerEventoReal(organizationId: string): Promise<string | null> 
       sembrados: sql<number>`count(*) filter (where ${schema.leadStageEvent.approximate} = true)::int`,
     })
     .from(schema.leadStageEvent)
-    .where(scoped(schema.leadStageEvent.organizationId, organizationId));
+    .innerJoin(schema.lead,eq(schema.lead.id,schema.leadStageEvent.leadId)).where(scoped(schema.leadStageEvent.organizationId, organizationId,stageScope(organizationId,funnelIds)));
   if (!rows[0]?.sembrados) return null;
   return rows[0].at?.toISOString() ?? null;
 }
@@ -510,7 +528,7 @@ export function motivosDePerdida(desenlaces: Desenlace[]): LossReasonRowDto[] {
  */
 async function pipelineVivo(
   organizationId: string,
-  businessCurrency: string
+  businessCurrency: string, funnelIds:string[]
 ): Promise<SalesBlockDto["pipeline"]> {
   const mismaMoneda = sql`coalesce(${schema.lead.currency}, ${businessCurrency}) = ${businessCurrency}`;
   const rows = await getDb()
@@ -526,6 +544,7 @@ async function pipelineVivo(
         schema.lead.organizationId,
         organizationId,
         eq(schema.pipelineStage.kind, "open"),
+        stageScope(organizationId,funnelIds),
         notLabContact(schema.lead.contactId)
       )
     );

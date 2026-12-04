@@ -1,3 +1,4 @@
+import {resultFunnels} from "@/server/analytics/sales";
 import { redirect } from "next/navigation";
 import { getSessionOrNull } from "@/lib/auth/session";
 import { todayInTz } from "@/lib/time/slots";
@@ -21,12 +22,14 @@ export default async function ResultsPage() {
   // resuelve primero.
   const session = await getSessionOrNull();
   if (!session) redirect("/login");
-  const [branding, timezone] = await Promise.all([
+  const [branding, timezone, funnels] = await Promise.all([
     getBranding(session.organizationId),
     businessTimezone(session.organizationId),
+    resultFunnels(session.organizationId),
   ]);
   return (
     <ResultsClient
+      funnels={funnels}
       currency={branding.currency}
       agenda={agendaEnabled()}
       today={todayInTz(new Date(), timezone)}

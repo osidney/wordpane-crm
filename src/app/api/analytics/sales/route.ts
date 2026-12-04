@@ -13,7 +13,7 @@ export const GET = withAuth(async (session, req: Request) => {
       getBranding(session.organizationId),
     ]);
     return Response.json(
-      await salesBlock(session.organizationId, period, branding.currency)
+      await salesBlock(session.organizationId, period, branding.currency,[...new Set(new URL(req.url).searchParams.getAll("funil"))])
     );
   } catch (err) {
     if (err instanceof PeriodError) {

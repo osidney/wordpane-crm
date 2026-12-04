@@ -153,6 +153,7 @@ export type SalesBlockDto = {
   };
   series: { bucket: string; newLeads: number; won: number; wonCents: number }[];
   funnel: FunnelStepDto[];
+  funnels?:{id:string;name:string;steps:FunnelStepDto[]}[];
   timing: StageTimingDto[];
   timeToWinDays: number | null;
   /**

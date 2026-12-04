@@ -1,5 +1,13 @@
 "use client";
 
+import {
+  ChartNoAxesCombined,
+  Megaphone,
+  Bot,
+  ListChecks,
+  Filter,
+} from "lucide-react";
+import styles from "./results.module.css";
 import { useEffect, useState } from "react";
 import type {
   AdsBlockDto,
@@ -15,7 +23,11 @@ import { SalesSection } from "./sales-section";
 
 type Block<T> = { data: T | null; loading: boolean; error: string | null };
 
-const inicial = <T,>(): Block<T> => ({ data: null, loading: true, error: null });
+const inicial = <T,>(): Block<T> => ({
+  data: null,
+  loading: true,
+  error: null,
+});
 
 /**
  * Pide un bloque y lo deja en su estado. Mientras llega, CONSERVA lo anterior
@@ -26,7 +38,7 @@ const inicial = <T,>(): Block<T> => ({ data: null, loading: true, error: null })
 async function cargar<T>(
   url: string,
   set: (update: (prev: Block<T>) => Block<T>) => void,
-  signal: AbortSignal
+  signal: AbortSignal,
 ): Promise<void> {
   set((prev) => ({ ...prev, loading: true, error: null }));
   let res: Response;
@@ -34,7 +46,11 @@ async function cargar<T>(
     res = await fetch(url, { signal });
   } catch {
     if (signal.aborted) return;
-    set(() => ({ data: null, loading: false, error: "Não foi possível carregar. Verifique a conexão." }));
+    set(() => ({
+      data: null,
+      loading: false,
+      error: "Não foi possível carregar. Verifique a conexão.",
+    }));
     return;
   }
   const body = (await res.json().catch(() => null)) as
@@ -45,7 +61,8 @@ async function cargar<T>(
     set(() => ({
       data: null,
       loading: false,
-      error: body?.error?.message ?? "Não foi possível calcular estes indicadores.",
+      error:
+        body?.error?.message ?? "Não foi possível calcular estes indicadores.",
     }));
     return;
   }
@@ -61,11 +78,13 @@ async function cargar<T>(
  * error sin tumbar el resto.
  */
 export function ResultsClient({
+  funnels,
   currency,
   agenda,
   today,
   timezone,
 }: {
+  funnels: { id: string; name: string }[];
   currency: string;
   agenda: boolean;
   /** Hoy en la zona del negocio (`YYYY-MM-DD`), resuelto en el servidor. */
@@ -78,10 +97,20 @@ export function ResultsClient({
   const [bot, setBot] = useState<Block<BotBlockDto>>(inicial);
   const [hygiene, setHygiene] = useState<Block<HygieneBlockDto>>(inicial);
 
+  const [selected, setSelected] = useState<string[]>([]);
+  const [tab, setTab] = useState("Vendas");
+  useEffect(() => {
+    const ctl = new AbortController();
+    const params = new URLSearchParams({ from: range.from, to: range.to });
+    for (const id of selected) params.append("funil", id);
+    setSales(inicial());
+    void cargar("/api/analytics/sales?" + params, setSales, ctl.signal);
+    return () => ctl.abort();
+  }, [range, selected]);
   useEffect(() => {
     const ctl = new AbortController();
     const q = `from=${range.from}&to=${range.to}`;
-    void cargar(`/api/analytics/sales?${q}`, setSales, ctl.signal);
+
     void cargar(`/api/analytics/ads?${q}`, setAds, ctl.signal);
     void cargar(`/api/analytics/bot?${q}`, setBot, ctl.signal);
     return () => ctl.abort();
@@ -95,23 +124,92 @@ export function ResultsClient({
   }, []);
 
   return (
-    <div className="flex h-full flex-col">
-      <header className="flex flex-wrap items-center justify-between gap-3 border-b px-4 py-3 sm:px-6 sm:py-4">
-        <div className="min-w-0">
-          <h2 className="text-[17px] font-bold tracking-tight">Resultados</h2>
-          <p className="text-xs text-text-3">
-            Vendas, atendimento do agente, origem dos contatos e pendências.
-          </p>
-        </div>
-        <RangePicker value={range} onChange={setRange} today={today} timezone={timezone} />
-      </header>
-
-      <div className="min-h-0 flex-1 space-y-4 overflow-y-auto p-3 sm:p-6">
-        <SalesSection {...sales} currency={currency} />
-        <AdsSection {...ads} />
-        <BotSection {...bot} agenda={agenda} />
-        <HygieneSection {...hygiene} currency={currency} />
+    <main className={styles.page}>
+      <div className={styles.content}>
+        <header className="flex flex-wrap items-center justify-between gap-4">
+          <div>
+            <h1 className="text-2xl font-semibold tracking-tight">
+              Resultados
+            </h1>
+            <p className="mt-1 text-sm text-text-2">
+              {tab === "Vendas"
+                ? "Desempenho comercial por período e funil."
+                : "Indicadores gerais da equipe."}
+            </p>
+          </div>
+          {tab !== "Pendências" && (
+            <RangePicker
+              value={range}
+              onChange={setRange}
+              today={today}
+              timezone={timezone}
+            />
+          )}
+        </header>
+        <nav aria-label="Áreas de resultados" className={styles.tabs}>
+          {[
+            { label: "Vendas", Icon: ChartNoAxesCombined },
+            { label: "Origem e anúncios", Icon: Megaphone },
+            { label: "Agente", Icon: Bot },
+            { label: "Pendências", Icon: ListChecks },
+          ].map(({ label, Icon }) => (
+            <button
+              key={label}
+              aria-pressed={tab === label}
+              onClick={() => setTab(label)}
+            >
+              <Icon size={16} aria-hidden />
+              {label}
+            </button>
+          ))}
+        </nav>
+        {tab === "Vendas" && (
+          <>
+            <section
+              aria-label="Funis de vendas"
+              className="space-y-3 rounded-2xl border bg-card p-4"
+            >
+              <h2 className="flex items-center gap-2 font-semibold">
+                <Filter size={16} aria-hidden />
+                Funis de vendas
+              </h2>
+              <div className={styles.filters}>
+                <button
+                  aria-pressed={!selected.length}
+                  onClick={() => setSelected([])}
+                >
+                  Todos os funis
+                </button>
+                {funnels.map((f) => (
+                  <button
+                    key={f.id}
+                    aria-pressed={selected.includes(f.id)}
+                    onClick={() =>
+                      setSelected((ids) =>
+                        ids.includes(f.id)
+                          ? ids.filter((id) => id !== f.id)
+                          : [...ids, f.id],
+                      )
+                    }
+                  >
+                    {f.name}
+                  </button>
+                ))}
+              </div>
+              <p className="text-xs text-text-2">
+                Selecione um ou mais funis. Os indicadores consideram o funil
+                atual de cada negociação.
+              </p>
+            </section>
+            <SalesSection {...sales} currency={currency} />
+          </>
+        )}
+        {tab === "Origem e anúncios" && <AdsSection {...ads} />}
+        {tab === "Agente" && <BotSection {...bot} agenda={agenda} />}
+        {tab === "Pendências" && (
+          <HygieneSection {...hygiene} currency={currency} />
+        )}
       </div>
-    </div>
+    </main>
   );
 }
