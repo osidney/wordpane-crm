@@ -34,6 +34,7 @@ import {
   type ReportRow,
 } from "./common";
 import { CampaignDialog, type SelectedCompany } from "./campaign-dialog";
+import { EnrichmentDialog } from "./enrichment-dialog";
 import { SearchPanel } from "./search";
 import { CompanyDetail } from "./company";
 import { QueuePanel, states } from "./outreach";
@@ -79,6 +80,9 @@ export function ProspectingWorkspace({
     [version, setVersion] = useState(0),
     [id, setId] = useState(initialCompany),
     [searchId, setSearchId] = useState("");
+  const [foundMode, setFoundMode] = useState(""),
+    [foundDay, setFoundDay] = useState(""),
+    [missing, setMissing] = useState("");
   const [page, setPage] = useState(1),
     [q, setQ] = useState(""),
     [status, setStatus] = useState(""),
@@ -93,7 +97,9 @@ export function ProspectingWorkspace({
       top: tab === "companies" && !id ? listPosition.current : 0,
     });
   }, [tab, id]);
+  const selectionLimit = campaigns ? 100 : 25;
   const [selected, setSelected] = useState<SelectedCompany[]>([]);
+  const [enrich, setEnrich] = useState<SelectedCompany[] | null>(null);
   const [batch, setBatch] = useState<SelectedCompany[] | null>(null);
   const [queueCompany, setQueueCompany] = useState<{
     id: string;
@@ -105,6 +111,9 @@ export function ProspectingWorkspace({
   if (q) params.set("q", q);
   if (status) params.set("status", status);
   if (searchId) params.set("searchId", searchId);
+  if (foundMode === "today") params.set("foundOn", "today");
+  if (foundMode === "date" && foundDay) params.set("foundOn", foundDay);
+  if (missing) params.set("missing", missing);
   if (service) params.set("service", service);
   const companies = useData<Page>(
     tab === "companies" && !id ? "/api/prospecting/companies?" + params : null,
@@ -154,6 +163,8 @@ export function ProspectingWorkspace({
   const openSearch = (v: string) => {
     listPosition.current = 0;
     setSearchId(v);
+    setFoundMode("");
+    setMissing("");
     setStatus("");
     setQ("");
     setService("");
@@ -241,6 +252,9 @@ export function ProspectingWorkspace({
                 </span>
               )}
             </div>
+            <Button size="sm" variant="ghost" onClick={() => setEnrich([])}>
+              Histórico de enriquecimento
+            </Button>
             <div className={v.filters}>
               <Field label="Buscar empresa">
                 <input
@@ -285,6 +299,47 @@ export function ProspectingWorkspace({
                   ))}
                 </select>
               </Field>
+              <Field label="Data da descoberta">
+                <select
+                  value={foundMode}
+                  onChange={(e) => {
+                    setFoundMode(e.target.value);
+                    setPage(1);
+                  }}
+                >
+                  <option value="">Qualquer dia</option>
+                  <option value="today">Encontradas hoje</option>
+                  <option value="date">Escolher data</option>
+                </select>
+              </Field>
+              {foundMode === "date" && (
+                <Field label="Dia da descoberta">
+                  <input
+                    type="date"
+                    value={foundDay}
+                    onChange={(e) => {
+                      setFoundDay(e.target.value);
+                      setPage(1);
+                    }}
+                  />
+                </Field>
+              )}
+              <Field label="Dado ausente">
+                <select
+                  value={missing}
+                  onChange={(e) => {
+                    setMissing(e.target.value);
+                    setPage(1);
+                  }}
+                >
+                  <option value="">Todos os cadastros</option>
+                  <option value="phone">Sem telefone</option>
+                  <option value="website">Sem site</option>
+                  <option value="email">Sem e-mail</option>
+                  <option value="instagram">Sem Instagram</option>
+                  <option value="whatsapp">Sem WhatsApp identificado</option>
+                </select>
+              </Field>
               <Field label="Serviço">
                 <input
                   value={service}
@@ -296,9 +351,9 @@ export function ProspectingWorkspace({
                 />
               </Field>
             </div>
-            {campaigns &&
-              (!!companies.data?.items.length || selected.length > 0) && (
-                <div className={v.batch}>
+            {(!!companies.data?.items.length || selected.length > 0) && (
+              <div className={v.batch}>
+                {(campaigns || manage) && (
                   <label className="flex items-center gap-2 text-sm">
                     <input
                       type="checkbox"
@@ -320,28 +375,47 @@ export function ProspectingWorkspace({
                                 ...visible.filter(
                                   (c) => !old.some((sel) => sel.id === c.id),
                                 ),
-                              ].slice(0, 100)
+                              ].slice(0, selectionLimit)
                             : old.filter((c) => !ids.has(c.id)),
                         );
                       }}
                     />{" "}
                     Selecionar esta página
                   </label>
-                  <div className={s.actions}>
-                    {selected.length > 0 && (
-                      <>
-                        <span className={s.meta}>
-                          {selected.length} de 100 selecionadas
-                        </span>
-                        <Button
-                          size="sm"
-                          variant="ghost"
-                          onClick={() => setSelected([])}
-                        >
-                          Limpar seleção
-                        </Button>
-                      </>
-                    )}
+                )}
+                <div className={s.actions}>
+                  {selected.length > 0 && (
+                    <>
+                      <span className={s.meta}>
+                        {selected.length} de {selectionLimit} selecionadas
+                      </span>
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        onClick={() => setSelected([])}
+                      >
+                        Limpar seleção
+                      </Button>
+                    </>
+                  )}
+
+                  {manage && (
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      disabled={!selected.length || selected.length > 25}
+                      onClick={() => setEnrich([...selected])}
+                    >
+                      <Search size={14} aria-hidden />
+                      Enriquecer seleção
+                    </Button>
+                  )}
+                  {manage && selected.length > 25 && (
+                    <span className={s.meta}>
+                      Selecione até 25 empresas por enriquecimento.
+                    </span>
+                  )}
+                  {campaigns && (
                     <Button
                       size="sm"
                       disabled={!selected.length}
@@ -349,22 +423,23 @@ export function ProspectingWorkspace({
                     >
                       Adicionar à campanha
                     </Button>
-                  </div>
+                  )}
                 </div>
-              )}
+              </div>
+            )}
             <div className={v.cards}>
               {companies.data?.items.map((x) => (
                 <article key={x.id} className={v.card} data-status={x.status}>
                   <div className={v.cardHead}>
                     <div className={v.identity}>
                       <div className="flex items-center gap-2">
-                        {campaigns && (
+                        {(campaigns || manage) && (
                           <input
                             type="checkbox"
                             aria-label={"Selecionar " + x.name}
                             checked={selected.some((c) => c.id === x.id)}
                             disabled={
-                              selected.length >= 100 &&
+                              selected.length >= selectionLimit &&
                               !selected.some((c) => c.id === x.id)
                             }
                             onChange={(e) => {
@@ -421,6 +496,12 @@ export function ProspectingWorkspace({
                       <span>
                         <Phone />
                         {x.phone}
+                      </span>
+                    )}
+                    {x.whatsapp && (
+                      <span>
+                        <MessageCircle aria-hidden />
+                        WhatsApp · {x.whatsapp}
                       </span>
                     )}
                     {x.email && (
@@ -543,6 +624,9 @@ export function ProspectingWorkspace({
             team={team}
             onClose={() => setId("")}
             onRefresh={refresh}
+            onEnrich={() =>
+              setEnrich([{ id, name: company.data!.company.name }])
+            }
             onCampaign={
               campaigns
                 ? () => setBatch([{ id, name: company.data!.company.name }])
@@ -572,6 +656,14 @@ export function ProspectingWorkspace({
             team={team}
             onRefresh={refresh}
             onOpen={open}
+          />
+        )}
+        {enrich && (
+          <EnrichmentDialog
+            companies={enrich}
+            manage={manage}
+            onClose={() => setEnrich(null)}
+            onUpdated={refresh}
           />
         )}
         {batch && (

@@ -44,11 +44,18 @@ export async function saveApify(
       max_charge_usd=excluded.max_charge_usd,monthly_budget_usd=excluded.monthly_budget_usd`;
   });
 }
-async function monthSpend(sql: Tx | ReturnType<typeof getSql>, org: string) {
-  const [r] =
-    await sql`select coalesce(sum(case when j.status='failed' and j.started_at is null then 0 else coalesce(j.cost_usd,j.max_charge_usd) end),0) as amount
-    from prospect_search_source j join prospect_search s on s.id=j.search_id where s.organization_id=${org}
-    and (j.status in ('queued','starting','running') or coalesce(j.started_at,s.created_at)>=date_trunc('month',now() at time zone 'UTC') at time zone 'UTC')`;
+export async function monthSpend(
+  sql: Tx | ReturnType<typeof getSql>,
+  org: string,
+) {
+  const [r] = await sql`with commitments as (
+      select j.status,j.cost_usd,j.max_charge_usd,j.started_at,s.created_at
+      from prospect_search_source j join prospect_search s on j.search_id=s.id where s.organization_id=${org}
+      union all
+      select r.status,r.cost_usd,r.max_charge_usd,r.started_at,e.created_at
+      from prospect_enrichment_source r join prospect_enrichment_job e on r.job_id=e.id where e.organization_id=${org}
+    ) select coalesce(sum(case when status='failed' and started_at is null then 0 else coalesce(cost_usd,max_charge_usd) end),0) amount
+      from commitments where status in ('queued','starting','running') or coalesce(started_at,created_at)>=date_trunc('month',now() at time zone 'UTC') at time zone 'UTC'`;
   return Number(r?.amount ?? 0);
 }
 

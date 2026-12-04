@@ -43,7 +43,7 @@ export async function convertCompany(
       (id=${selectedOwner} or (${selectedOwner}::text is null and user_id=${userId})) limit 1`);
     if (!owner)
       throw new CompanyError(422, "Selecione um responsável da equipe.");
-    const phone = companyPhone(p.phone as string | null),
+    const phone = companyPhone((p.whatsapp || p.phone) as string | null),
       email = String(p.email ?? "")
         .trim()
         .toLowerCase();

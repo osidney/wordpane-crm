@@ -4,6 +4,10 @@ import { listCompanies } from "@/server/prospecting/companies";
 import { companyRoute } from "@/server/prospecting/company-http";
 
 const query = z.object({
+  foundOn: z.union([z.literal("today"), z.iso.date()]).optional(),
+  missing: z
+    .enum(["phone", "email", "website", "instagram", "whatsapp"])
+    .optional(),
   q: z.string().trim().max(180).optional(),
   status: z.enum(["new", "qualified", "discarded"]).optional(),
   searchId: z.uuid().optional(),

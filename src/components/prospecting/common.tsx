@@ -84,6 +84,7 @@ export type Match = {
   lastInteraction: string | null;
 };
 export type Company = {
+  whatsapp?: string | null;
   outreachState?: string | null;
   autoEnabled?: boolean;
   units?: {

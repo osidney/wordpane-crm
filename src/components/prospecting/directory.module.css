@@ -120,7 +120,7 @@
 }
 .filters {
   display: grid;
-  grid-template-columns: 1.4fr 1fr 1fr 1fr;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 0.75rem;
   background: var(--bg-subtle);
   padding: 1rem;

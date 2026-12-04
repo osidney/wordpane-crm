@@ -15,6 +15,7 @@ import {
   Headset,
   Mail,
   Megaphone,
+  MessageCircle,
   Phone,
   Sparkles,
 } from "lucide-react";
@@ -53,6 +54,7 @@ export function CompanyDetail({
   onRefresh,
   onQueue,
   onCampaign,
+  onEnrich,
   billing,
   agenda,
   version,
@@ -65,6 +67,7 @@ export function CompanyDetail({
   onRefresh: () => void;
   onQueue: () => void;
   onCampaign?: () => void;
+  onEnrich?: () => void;
   billing: boolean;
   agenda: boolean;
   version: number;
@@ -121,6 +124,7 @@ export function CompanyDetail({
     digits.length <= 15
       ? "tel:" + (rawPhone.startsWith("+") ? "+" : "") + digits
       : null;
+  const whatsapp = company.whatsapp?.trim();
   const email = company.email?.trim() || "";
   const emailLink = /^[^\s@?#&]+@[^\s@?#&]+\.[^\s@?#&]+$/.test(email)
     ? "mailto:" + encodeURIComponent(email).replace("%40", "@")
@@ -201,10 +205,17 @@ export function CompanyDetail({
             <Building2 size={15} aria-hidden />
             Ficha da empresa
           </span>
-          <Button variant="outline" size="sm" onClick={onClose}>
-            <ArrowLeft size={14} aria-hidden />
-            Voltar à lista
-          </Button>
+          <div className={s.actions}>
+            {onEnrich && (
+              <Button variant="outline" size="sm" onClick={onEnrich}>
+                Enriquecer ficha
+              </Button>
+            )}
+            <Button variant="outline" size="sm" onClick={onClose}>
+              <ArrowLeft size={14} aria-hidden />
+              Voltar à lista
+            </Button>
+          </div>
         </div>
         <div className={s.companyProfileIdentity}>
           <div className={s.companyProfileMonogram} aria-hidden>
@@ -214,6 +225,12 @@ export function CompanyDetail({
             <h2>{company.name}</h2>
             <div className={s.companyProfileMeta}>
               {company.category && <span>{company.category}</span>}
+              {whatsapp && (
+                <span>
+                  <MessageCircle size={14} aria-hidden />
+                  WhatsApp · {whatsapp}
+                </span>
+              )}
               {company.unit && (
                 <span>
                   <Building2 size={14} aria-hidden />
@@ -309,7 +326,9 @@ export function CompanyDetail({
           <section className={s.actionPanel}>
             <h3>Contato humano</h3>
             <div className={s.companyLinks}>
-              {(phoneLink || savedContact?.channel === "whatsapp") && (
+              {(whatsapp ||
+                phoneLink ||
+                savedContact?.channel === "whatsapp") && (
                 <Button size="sm" onClick={onQueue}>
                   Mensagem individual no WhatsApp
                 </Button>
@@ -327,7 +346,8 @@ export function CompanyDetail({
                 </a>
               )}
             </div>
-            {!phoneLink &&
+            {!whatsapp &&
+              !phoneLink &&
               !emailLink &&
               savedContact?.channel !== "whatsapp" && (
                 <div>
@@ -469,7 +489,8 @@ export function CompanyDetail({
             }}
           >
             <h3>Converter em negociação</h3>
-            {!phoneLink &&
+            {!whatsapp &&
+              !phoneLink &&
               !emailLink &&
               !company.contactId &&
               !matches.length && (

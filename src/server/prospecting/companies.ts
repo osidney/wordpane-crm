@@ -1,4 +1,6 @@
 import { isDeepStrictEqual } from "node:util";
+import { getSettings } from "@/server/agenda/settings";
+import { addDaysISO, dayIsoInTz } from "@/lib/time/slots";
 import { randomUUID } from "node:crypto";
 import type postgres from "postgres";
 import { getSql } from "@/lib/db";
@@ -209,7 +211,7 @@ export async function ingestDiscovery(
 
 const projection = (
   sql: Database,
-) => sql`c.id,c.name,c.unit,c.address,c.city,c.state,c.website,c.phone,c.email,c.category,c.cnpj,c.size,
+) => sql`c.id,c.name,c.unit,c.address,c.city,c.state,c.website,c.phone,c.whatsapp,c.email,c.category,c.cnpj,c.size,
   c.profiles,c.people,c.evidence,c.permissions,c.status,c.notes,c.owner_id as "ownerId",c.next_action as "nextAction",c.next_due as "nextDue",
   c.contact_id as "contactId",c.lead_id as "leadId",c.converted_at as "convertedAt",c.created_at as "createdAt",c.updated_at as "updatedAt",
   array(select distinct d.service from prospect_discovery d where d.organization_id=c.organization_id and d.company_id=c.id order by d.service) services`;
@@ -219,6 +221,8 @@ export async function listCompanies(
   query: {
     q?: string;
     status?: string;
+    foundOn?: string;
+    missing?: "phone" | "email" | "website" | "instagram" | "whatsapp";
     searchId?: string;
     service?: string;
     page: number;
@@ -226,12 +230,30 @@ export async function listCompanies(
 ) {
   const sql = getSql();
   const pageSize = 30;
+  const zone = query.foundOn ? (await getSettings(org)).timezone : null;
+  const day =
+    query.foundOn === "today" && zone
+      ? dayIsoInTz(new Date(), zone)
+      : query.foundOn;
+  const found =
+    zone && day
+      ? sql`and d.found_at >= (${day}::date::timestamp at time zone ${zone})
+    and d.found_at < (${addDaysISO(day, 1)}::date::timestamp at time zone ${zone})`
+      : sql``;
+  const missing = {
+    phone: sql`and nullif(trim(c.phone),'') is null`,
+    website: sql`and nullif(trim(c.website),'') is null`,
+    email: sql`and nullif(trim(c.email),'') is null`,
+    instagram: sql`and not exists(select 1 from jsonb_array_elements(c.profiles) profile where lower(profile->>'platform')='instagram')`,
+    whatsapp: sql`and nullif(trim(c.whatsapp),'') is null`,
+  };
   const where = sql`c.organization_id=${org}
-    ${query.q ? sql`and concat_ws(' ',c.name,c.unit,c.city,c.email,c.category,c.cnpj,c.phone) ilike ${"%" + query.q.replace(/[\\%_]/g, "\\$&") + "%"}` : sql``}
+    ${query.q ? sql`and concat_ws(' ',c.name,c.unit,c.city,c.email,c.category,c.cnpj,c.phone,c.whatsapp) ilike ${"%" + query.q.replace(/[\\%_]/g, "\\$&") + "%"}` : sql``}
+    ${query.missing ? missing[query.missing] : sql``}
     ${query.status ? sql`and c.status=${query.status}` : sql``}
     ${
-      query.searchId || query.service
-        ? sql`and exists(select 1 from prospect_discovery d where d.organization_id=c.organization_id and d.company_id=c.id
+      query.searchId || query.service || day
+        ? sql`and exists(select 1 from prospect_discovery d where d.organization_id=c.organization_id and d.company_id=c.id ${found}
       ${query.searchId ? sql`and d.search_id=${query.searchId}` : sql``}
       ${query.service ? sql`and lower(d.service)=lower(${query.service})` : sql``})`
         : sql``
@@ -256,10 +278,11 @@ export async function crmMatches(
   company: {
     contactId?: string | null;
     phone?: string | null;
+    whatsapp?: string | null;
     email?: string | null;
   },
 ) {
-  const phone = companyPhone(company.phone);
+  const phone = companyPhone(company.whatsapp || company.phone);
   return sql`select c.id,c.name,c.phone,c.channel,c.wa_identity as identity,l.id as "leadId",
       l.stage_id as "stageId",stage.funnel_id as "funnelId", f.client_id as "clientFenceId", chats.id as "conversationId",chats.last_at as "lastInteraction"
     from contact c left join lead l on l.organization_id=c.organization_id and l.contact_id=c.id and l.removed_from_funnel_at is null
@@ -285,7 +308,7 @@ export async function companyDetails(org: string, id: string) {
     (matches.length === 1 ? matches[0] : null);
   const [permission] =
     await sql`select allowed,source,changed_at as date from wa_marketing_permission
-    where organization_id=${org} and phone=${companyPhone(row.phone)}`;
+    where organization_id=${org} and phone=${companyPhone(row.whatsapp || row.phone)}`;
   const discoveries =
     await sql`select search_id as "searchId",service,observations,found_at as "foundAt" from prospect_discovery
     where organization_id=${org} and company_id=${id} order by found_at desc`;
@@ -301,7 +324,8 @@ export async function companyDetails(org: string, id: string) {
     if (
       entry.channel === "whatsapp" &&
       permission?.allowed === false &&
-      companyPhone(entry.destination) === companyPhone(row.phone)
+      companyPhone(entry.destination) ===
+        companyPhone(row.whatsapp || row.phone)
     ) {
       return {
         ...entry,
@@ -361,7 +385,8 @@ export async function patchCompany(
       throw new CompanyError(422, "Contato indisponível.");
     if (patch.permissions) {
       const phone = companyPhone(
-        patch.phone === undefined ? current.phone : patch.phone,
+        current.whatsapp ||
+          (patch.phone === undefined ? current.phone : patch.phone),
       );
       const seen = new Set<string>();
       for (const permission of patch.permissions) {

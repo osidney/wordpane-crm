@@ -15,10 +15,10 @@ export async function resolveProspectRecipient(
   sender: string,
 ) {
   const [company] =
-    await tx`select contact_id,phone,email,name from prospect_company where organization_id=${org} and id=${companyId} and status<>'discarded' for update`;
+    await tx`select contact_id,phone,whatsapp,email,name from prospect_company where organization_id=${org} and id=${companyId} and status<>'discarded' for update`;
   if (!company) throw new OutreachError("Empresa indisponível.");
   let contactId = company.contact_id;
-  const phone = companyPhone(company.phone);
+  const phone = companyPhone(company.whatsapp || company.phone);
   if (!contactId) {
     if (!phone)
       throw new OutreachError(

@@ -35,7 +35,7 @@ export async function automaticRecipientProblem(
   campaignId: string | null = null,
 ) {
   const [company] =
-    await sql`select p.permissions,p.phone,p.status,p.email,p.contact_id,c.phone recipient_phone,
+    await sql`select p.permissions,coalesce(p.whatsapp,p.phone) as phone,p.status,p.email,p.contact_id,c.phone recipient_phone,
       exists(select 1 from wa_marketing_permission a where a.organization_id=p.organization_id and a.phone=${phone} and a.allowed) allowed
     from prospect_company p join contact c on c.id=p.contact_id and c.organization_id=p.organization_id and c.archived_at is null
     where p.organization_id=${org} and p.id=${companyId} and c.id=${contactId}`;
