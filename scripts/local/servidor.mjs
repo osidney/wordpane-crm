@@ -55,7 +55,7 @@ async function provider(req, res) {
     if (req.method === "POST" && ["/send/menu", "/send/text", "/send/carousel", "/send/media"].includes(path)) {
       const message = await body(req);
       const id = randomUUID();
-      state.messages.unshift({id, text:message.text || "", choices:message.choices || [], cards:(message.carousel || []).map(c=>({text:c.text,buttons:c.buttons.map(b=>b.text)})), time:new Date().toISOString()});
+      state.messages.unshift({id, number:message.number, text:message.text || "", choices:message.choices || [], cards:(message.carousel || []).map(c=>({text:c.text,buttons:c.buttons.map(b=>b.text)})), time:new Date().toISOString()});
       save();
       return json(res, 200, {messageid:id,status:"sent"});
     }
@@ -63,22 +63,24 @@ async function provider(req, res) {
   }
   if (!["api.asaas.com","api-sandbox.asaas.com"].includes(req.headers.host) ||
       req.headers.access_token !== process.env.ASAAS_SIM_TOKEN) return json(res, 401, {});
-  if (path === "/v3/customers" && req.method === "GET")
-    return json(res, 200, {data:state.customers.filter(c => c.cpfCnpj === url.searchParams.get("cpfCnpj"))});
+  const paginate = rows => {
+    const start=Number(url.searchParams.get("offset") || 0),limit=Number(url.searchParams.get("limit") || 20);
+    return {hasMore:start+limit<rows.length,data:rows.slice(start,start+limit)};
+  };
+  if (path === "/v3/customers" && req.method === "GET") {
+    const document = url.searchParams.get("cpfCnpj");
+    return json(res, 200, paginate(state.customers.filter(c => !document || c.cpfCnpj === document)));
+  }
   if (path.startsWith("/v3/customers/") && req.method === "GET") {
     const customer=state.customers.find(c=>path==="/v3/customers/"+c.id);
     return json(res,customer?200:404,customer??{});
   }
   if (path === "/v3/customers" && req.method === "POST") {
     const data = await body(req);
-    const customer = {id:"cus_local_"+randomUUID(),cpfCnpj:data.cpfCnpj,phone:data.phone,mobilePhone:data.mobilePhone};
+    const customer = {id:"cus_local_"+randomUUID(),name:data.name,cpfCnpj:data.cpfCnpj,phone:data.phone,mobilePhone:data.mobilePhone};
     state.customers.push(customer); save();
     return json(res, 200, customer);
   }
-  const paginate = rows => {
-    const start=Number(url.searchParams.get("offset") || 0),limit=Number(url.searchParams.get("limit") || 20);
-    return {hasMore:start+limit<rows.length,data:rows.slice(start,start+limit)};
-  };
   if(path==="/v3/subscriptions" && req.method==="GET"){
     const ref=url.searchParams.get("externalReference");
     return json(res,200,paginate(state.subscriptions.filter(s=>(!s.deleted||url.searchParams.has("includeDeleted"))&&(!ref||s.externalReference===ref))));
@@ -100,7 +102,9 @@ async function provider(req, res) {
   }
   if (path === "/v3/payments" && req.method === "GET") {
     const ref = url.searchParams.get("externalReference");
-    return json(res, 200, {data:state.payments.filter(p => !ref || p.externalReference === ref)});
+    const from=url.searchParams.get("dueDate[ge]"),to=url.searchParams.get("dueDate[le]"),status=url.searchParams.get("status");
+    return json(res, 200, paginate(state.payments.filter(p => !p.deleted && (!ref || p.externalReference===ref) &&
+      (!status || p.status===status) && (!from || p.dueDate>=from) && (!to || p.dueDate<=to))));
   }
   if (path === "/v3/payments" && req.method === "POST") {
     const data = await body(req);

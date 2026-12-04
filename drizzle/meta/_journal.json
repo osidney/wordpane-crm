@@ -477,6 +477,20 @@
       "when": 1796177279310,
       "tag": "0067_campaign_cadence",
       "breakpoints": true
+    },
+    {
+      "idx": 68,
+      "version": "7",
+      "when": 1796177279311,
+      "tag": "0068_asaas_payer_link",
+      "breakpoints": true
+    },
+    {
+      "idx": 69,
+      "version": "7",
+      "when": 1796177279312,
+      "tag": "0069_recurring_reminder_log",
+      "breakpoints": true
     }
   ]
 }

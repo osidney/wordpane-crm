@@ -1813,6 +1813,7 @@ export const scheduledChat = pgTable("scheduled_chat", {
   id: text("id").primaryKey(),
   organizationId: text("organization_id").notNull().references(() => organization.id, {onDelete:"cascade"}),
   conversationId: text("conversation_id").references(() => conversation.id, {onDelete:"cascade"}),
+  expectedPhone: text("expected_phone"), expectedUazInstance: text("expected_uaz_instance"), expectedMetaPhoneNumberId: text("expected_meta_phone_number_id"),
   mailbox: text("mailbox"), thread: text("thread"), parent: text("parent"),
   recipient: text("recipient").notNull(), channel: text("channel").notNull(),
   body: text("body").notNull(), due: timestamp("due").notNull(),

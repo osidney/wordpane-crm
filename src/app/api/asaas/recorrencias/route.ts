@@ -10,10 +10,28 @@ import {
   createTerms,
   invoices,
   manualInvoice,
+  findPayerContacts,
 } from "@/server/asaas/subscriptions";
 export const dynamic = "force-dynamic";
 export const GET = billingRoute(async (s, req: Request) => {
   const query = new URL(req.url).searchParams;
+  if (query.has("contactSearch")) {
+    const term = z
+      .string()
+      .trim()
+      .min(2)
+      .max(120)
+      .safeParse(query.get("contactSearch"));
+    if (!term.success)
+      return apiError(
+        422,
+        "invalid",
+        "Informe pelo menos dois caracteres para pesquisar.",
+      );
+    return Response.json({
+      contacts: await findPayerContacts(s.organizationId, term.data),
+    });
+  }
   if (!query.has("id")) return Response.json(await dashboard(s.organizationId));
   const params = z
     .object({
@@ -42,11 +60,29 @@ export const POST = billingRoute(async (s, req: Request) => {
         environment: z.enum(environments),
         id: z.string().regex(/^sub_[a-zA-Z0-9_-]+$/),
         payment: z.string().regex(/^pay_[a-zA-Z0-9_-]+$/),
+        source: z.literal("asaas").optional(),
+        contactId: z.string().min(1).max(160).optional(),
         delivery: z
-          .object({
-            conversation: z.string().min(1).max(160),
-            attempt: z.string().uuid(),
-          })
+          .union([
+            z
+              .object({
+                sender: z
+                  .string()
+                  .regex(/^(meta|uaz:[\w-]+)$/)
+                  .max(160),
+                source: z.literal("asaas").optional(),
+                contactId: z.string().min(1).max(160).optional(),
+                phone: z.string().regex(/^[1-9][0-9]{7,14}$/),
+                attempt: z.string().uuid(),
+              })
+              .strict(),
+            z
+              .object({
+                conversation: z.string().min(1).max(160),
+                attempt: z.string().uuid(),
+              })
+              .strict(),
+          ])
           .optional(),
       }),
       z.object({
@@ -70,6 +106,8 @@ export const POST = billingRoute(async (s, req: Request) => {
         input.data.id,
         input.data.payment,
         input.data.delivery,
+        input.data.contactId,
+        input.data.source,
       ),
     );
   if ("action" in input.data && input.data.action === "encerrar")

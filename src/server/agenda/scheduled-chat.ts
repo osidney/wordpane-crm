@@ -8,12 +8,30 @@ import { accountAccess, extraInboxEnabled } from "@/server/zernio/inbox-extra";
 import { replyToEmail } from "@/server/zernio/mail";
 import { isEmailPlatform } from "@/lib/zernio-inbox";
 import { agendaEnabled } from "./flag";
+import { invoiceUrl } from "@/server/asaas/client";
+import { paymentButtonLabel } from "@/server/asaas/types";
 
 const jobs = schema.scheduledChat;
 async function deliver(row: typeof jobs.$inferSelect) {
   const org = row.organizationId;
   if (row.conversationId) {
-    await sendText({organizationId:org, conversationId:row.conversationId, text:row.body});
+    const lastLine = row.body.lastIndexOf("\n");
+    const link = row.id.startsWith("rec-") && lastLine > 0
+      ? invoiceUrl(row.body.slice(lastLine + 1))
+      : null;
+    const summary = link ? row.body.slice(0, lastLine) : row.body;
+    await sendText({
+      organizationId: org,
+      conversationId: row.conversationId,
+      text: row.body,
+      expectedPhone: row.expectedPhone ?? undefined,
+      expectedUazInstance: row.expectedUazInstance ?? undefined,
+      expectedMetaPhoneNumberId: row.expectedMetaPhoneNumberId ?? undefined,
+      ...(link ? {
+        uazapiHistoryText: summary,
+        uazapiButtons: { type: "buttons", text: summary, buttons: [{type: "URL", text: paymentButtonLabel, id: link}] },
+      } : {}),
+    });
     await pausarIaTrasEnvioDeLaBandeja(org,row.conversationId).catch(() => {});
   } else {
     const access = extraInboxEnabled() && row.mailbox && await accountAccess(org,row.mailbox);

@@ -495,6 +495,8 @@ export async function sendText(input: {
   text: string;
   /** Versão interativa enviada pela Uazapi. O texto completo permanece no histórico e nos demais canais. */
   expectedUazInstance?: string;
+  expectedMetaPhoneNumberId?: string;
+  expectedPhone?: string;
   uazapiHistoryText?: string;
   uazapiButtons?: Extract<UazInteractive, { type: "buttons" }>;
   aiGenerated?: boolean;
@@ -507,6 +509,10 @@ export async function sendText(input: {
     input.organizationId,
     input.aiGenerated ?? false
   );
+  if (input.expectedMetaPhoneNumberId && target.credentials?.phoneNumberId !== input.expectedMetaPhoneNumberId)
+    throw new SendError("not_connected", "A conexão oficial selecionada mudou.");
+  if (input.expectedPhone && target.recipient !== input.expectedPhone)
+    throw new SendError("not_connected", "O telefone do destinatário mudou. Confira o contato.");
   if(input.expectedUazInstance && target.uazapi?.instanceId!==input.expectedUazInstance)throw new SendError("not_connected","A conexão da campanha mudou.");
   const { credentials } = target;
   const canal = target.conversation.channel;

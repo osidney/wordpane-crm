@@ -8,6 +8,8 @@ import { matchesOffer, target } from "./charges";
 import { requestAsaas,paymentSchema,invoiceUrl } from "./client";
 import { paymentButtonLabel,paymentSummary } from "./types";
 
+import { runRecurringPhase } from "./recurring-reminders";
+
 const {reminderLog:log,reminderRule:rule,asaasCharge:charge}=schema;
 const timezone="America/Sao_Paulo";
 export async function runBillingReminders(now=new Date()){
@@ -21,6 +23,11 @@ export async function runBillingReminders(now=new Date()){
       const step=settings[phase];
       if(!step.enabled)continue;
       const due=addDaysISO(today,phase==="before"?step.days:-step.days);
+      if (settings.recurringEnabled) {
+        try { await runRecurringPhase(org,settings,phase,due); }
+        catch { console.warn("[asaas] Falha ao consultar faturas recorrentes para lembrete."); }
+      }
+      if (settings.oneOffEnabled === false) continue;
       const rows=await db.select({c:charge}).from(charge).leftJoin(log,and(eq(log.chargeId,charge.id),eq(log.phase,phase)))
         .where(scoped(charge.organizationId,org,eq(charge.environment,"production"),eq(charge.delivery,"sent"),eq(charge.dueDate,due),
           inArray(charge.paymentStatus,["PENDING","OVERDUE"]),isNull(log.chargeId)));
@@ -33,7 +40,7 @@ export async function runBillingReminders(now=new Date()){
           if(payment.deleted || !["PENDING","OVERDUE"].includes(payment.status) || payment.id!==c.providerId ||
              !matchesOffer(c,payment) || invoiceUrl(payment.invoiceUrl)!==c.invoiceUrl)continue;
           const [current]=await db.select().from(rule).where(scoped(rule.organizationId,org));
-          if (!current?.settings[phase].enabled || current.settings[phase].days!==step.days || current.settings.hour!==hour)continue;
+          if (current?.settings.oneOffEnabled === false || !current?.settings[phase].enabled || current.settings[phase].days!==step.days || current.settings.hour!==hour)continue;
           const [claim]=await db.insert(log).values({chargeId:c.id,phase,status:"Sem confirmação"}).onConflictDoNothing().returning();
           if(!claim)continue;
           const text=current.settings[phase].text+"\n\n"+paymentSummary(c);

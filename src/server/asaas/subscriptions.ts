@@ -15,6 +15,18 @@ import {
 } from "./client";
 import { offerTerms, todayInBrazil } from "./types";
 
+import {
+  readPayer,
+  recipientPreview,
+  resolveRecipient,
+  recurringSenderRef,
+} from "./recurring-recipient";
+export {
+  recurringSenders,
+  findPayerContacts,
+  resolveRecurringReminderRecipient,
+} from "./recurring-recipient";
+
 const cycle = z.enum(Object.keys(cycles) as [Cycle, ...Cycle[]]);
 export const createTerms = offerTerms.extend({
   lead: z.string().min(1).max(160),
@@ -61,11 +73,49 @@ export async function dashboard(org: string) {
       );
     offset += page.data.length;
   }
+  const customerIds = [
+    ...new Set(
+      [...remote.values()]
+        .filter((sub) => !byRef.get(sub.externalReference)?.client_name)
+        .map((sub) => sub.customer),
+    ),
+  ];
+  const names = new Map<string, string>();
+  if (customerIds.length) {
+    const stored =
+      await sql`select l.customer_id,l.payer_name,l.fetched_at,p.name as contact_name
+      from asaas_payer_link l left join contact p on p.organization_id=l.organization_id and p.id=l.contact_id and p.archived_at is null
+      where l.organization_id=${org} and l.environment=${access.environment}`;
+    for (const row of stored)
+      if (row.payer_name || row.contact_name)
+        names.set(row.customer_id, row.payer_name || row.contact_name);
+    // Complete the visible list progressively without a provider request for every subscription.
+    const fresh = new Set(
+      stored
+        .filter(
+          (r) =>
+            r.fetched_at &&
+            new Date(r.fetched_at).getTime() > Date.now() - 86400000,
+        )
+        .map((r) => r.customer_id),
+    );
+    const missing = customerIds.filter((id) => !fresh.has(id)).slice(0, 4);
+    await Promise.all(
+      missing.map(async (id) => {
+        try {
+          const payer = await readPayer(org, access, id);
+          if (payer.name !== "Pagador Asaas") names.set(id, payer.name);
+        } catch (error) {
+          if (!(error instanceof BillingError)) throw error;
+        }
+      }),
+    );
+  }
   const rows = [...remote.values()].map((sub) => {
     const local = byRef.get(sub.externalReference);
     return {
       ...sub,
-      name: local?.client_name || sub.customer,
+      name: local?.client_name || names.get(sub.customer) || sub.customer,
       lead: local?.lead_id || null,
     };
   });
@@ -281,74 +331,72 @@ async function invoiceRecipient(
   const link = invoiceUrl(payment.invoiceUrl);
   if (!link)
     throw new BillingError("O link desta fatura ainda não está disponível.");
-  const sql = getSql();
-  const [local] =
-    await sql`select lead_id from recurring_billing where organization_id=${org} and environment=${access.environment} and provider_id=${subId}`;
-  let contacts;
-  if (local) {
-    const lead = await target(org, local.lead_id);
-    contacts =
-      lead?.conversationId && lead.phone
-        ? [{ id: lead.conversationId, name: lead.name, phone: lead.phone }]
-        : [];
-  } else {
-    const payer = await requestAsaas(
-      access,
-      "/customers/" + encodeURIComponent(payment.customer),
-      z.object({
-        id: z.string(),
-        mobilePhone: z.string().nullish(),
-        phone: z.string().nullish(),
-      }),
-    );
-    const phone = (payer.mobilePhone || payer.phone || "").replace(/\D/g, "");
-    if (payer.id !== payment.customer || phone.length < 10)
-      throw new BillingError(
-        "Confira o telefone do pagador no Asaas para localizar sua conversa.",
-      );
-    // O Asaas pode retornar o número brasileiro com ou sem o DDI.
-    const international = [10, 11].includes(phone.length)
-      ? "55" + phone
-      : phone;
-    contacts = await sql<
-      { id: string; name: string; phone: string }[]
-    >`select c.id,p.name,p.phone,coalesce(u.instance_name,'WhatsApp principal') as channel from contact p join conversation c on c.contact_id=p.id and c.organization_id=p.organization_id left join uazapi_credentials u on u.organization_id=p.organization_id and u.account_key=coalesce(substring(p.wa_identity from '^uazacct:([^:]+):'),'principal') where p.organization_id=${org} and p.archived_at is null and c.channel='whatsapp' and not c.is_test and regexp_replace(p.phone,'[^0-9]','','g') in (${international},${international.startsWith("55") && [12, 13].includes(international.length) ? international.slice(2) : international}) order by c.last_message_at desc nulls last`;
-  }
-  if (!contacts.length)
-    throw new BillingError(
-      "Abra uma conversa de WhatsApp no CRM com o telefone do pagador para reenviar esta fatura.",
-    );
-  return { contacts, body: invoiceMessage(payment, link) };
+  const payer = await readPayer(org, access, payment.customer);
+  return { payer, body: invoiceMessage(payment, link) };
 }
+
 export async function manualInvoice(
   org: string,
   env: string,
   subId: string,
   paymentId: string,
-  delivery?: { conversation: string; attempt: string },
+  delivery?:
+    | { conversation: string; attempt: string }
+    | {
+        sender: string;
+        phone: string;
+        contactId?: string;
+        source?: "asaas";
+        attempt: string;
+      },
+  previewContactId?: string,
+  source?: "asaas",
 ) {
   const access = await activeAccess(org, env);
   if (env !== "production" && process.env.WORDPANE_LOCAL_SIMULATOR !== "1")
     throw new BillingError("Envio ao cliente disponível apenas em produção.");
-  const { contacts, body } = await invoiceRecipient(
-    org,
-    access,
-    subId,
-    paymentId,
-  );
-  if (!delivery) return { contacts };
-  const recipient = contacts.find((c) => c.id === delivery.conversation);
-  if (!recipient)
-    throw new BillingError(
-      "A conversa do pagador mudou. Confira o destinatário.",
+  const { payer, body } = await invoiceRecipient(org, access, subId, paymentId);
+  if (!delivery)
+    return recipientPreview(org, access, payer, previewContactId, source);
+  let selected;
+  if ("conversation" in delivery) {
+    const preview = await recipientPreview(org, access, payer);
+    const existing = preview.contacts.find(
+      (c) => c.id === delivery.conversation,
     );
+    if (!existing)
+      throw new BillingError(
+        "A conversa do pagador mudou. Confira o destinatário.",
+      );
+    selected = {
+      sender: existing.sender,
+      phone: existing.phone,
+      conversation: existing.id,
+    };
+  } else selected = delivery;
+  const choice = {
+    ...selected,
+    ref: await recurringSenderRef(org, selected.sender),
+  };
   const prefix = manualPrefix(org, env, paymentId);
   await getSql().begin(async (tx) => {
     await tx`select pg_advisory_xact_lock(hashtextextended(${prefix},0))`;
     const [pending] =
-      await tx`select id from scheduled_chat where organization_id=${org} and starts_with(id,${prefix}) and status in ('pending','sending') limit 1`;
-    if (!pending)
-      await tx`insert into scheduled_chat(id,organization_id,conversation_id,recipient,channel,body,due) values(${prefix + delivery.attempt},${org},${recipient.id},${recipient.name},'whatsapp',${body},now()) on conflict(id) do nothing`;
+      await tx`select id,status from scheduled_chat where organization_id=${org} and starts_with(id,${prefix})
+      and (id=${prefix + delivery.attempt} or status in ('pending','sending')) order by (id=${prefix + delivery.attempt}) desc limit 1`;
+    if (pending) {
+      if (pending.id !== prefix + delivery.attempt)
+        throw new BillingError("Já existe um envio desta fatura em andamento.");
+      if (!["sent", "sending", "pending"].includes(pending.status))
+        throw new BillingError(
+          "Confira o resultado da tentativa anterior antes de reenviar.",
+        );
+      return;
+    }
+    const recipient = await resolveRecipient(tx, org, access, payer, choice);
+    await tx`insert into scheduled_chat(id,organization_id,conversation_id,recipient,channel,body,due,expected_phone,expected_uaz_instance,expected_meta_phone_number_id)
+       values(${prefix + delivery.attempt},${org},${recipient.id},${recipient.name},'whatsapp',${body},now(),${recipient.phone},
+       ${recipient.expectedUazInstance ?? null},${recipient.expectedMetaPhoneNumberId ?? null})`;
   });
   return { queued: true };
 }

@@ -1,6 +1,10 @@
 "use client";
 import {
   ArrowUpRight,
+  Send,
+  Bell,
+  MessageCircle,
+  Repeat2,
   CalendarDays,
   ChevronDown,
   CircleDollarSign,
@@ -52,6 +56,12 @@ const deliveryLabels: Record<string, string> = {
   failed: "Falha no envio. Confira a conversa.",
   uncertain: "Envio sem confirmação. Confira a conversa antes de repetir.",
 };
+type Recipient = { id: string; name: string; phone: string };
+type DeliveryOptions = {
+  payer: { id: string; name: string; phone: string | null };
+  linkedContact: Recipient | null;
+  senders: { id: string; name: string; provider: string }[];
+};
 function ResendInvoice({
   id,
   payment,
@@ -65,100 +75,289 @@ function ResendInvoice({
   status?: string;
   updated: () => void;
 }) {
-  type Recipient = {
-    id: string;
-    name: string;
-    phone: string;
-    channel?: string;
-  };
-  const [contacts, setContacts] = useState<Recipient[]>([]),
-    [selected, select] = useState(""),
-    [attempt, setAttempt] = useState(""),
-    [busy, setBusy] = useState(false),
-    [error, setError] = useState("");
-  async function submit(confirm: boolean) {
+  const [options, setOptions] = useState<DeliveryOptions | null>(null);
+  const [mode, setMode] = useState<"asaas" | "crm">("asaas");
+  const [contact, setContact] = useState<Recipient | null>(null);
+  const [query, setQuery] = useState("");
+  const [matches, setMatches] = useState<Recipient[]>([]);
+  const [searching, setSearching] = useState(false);
+  const [searchError, setSearchError] = useState("");
+  const [sender, setSender] = useState("");
+  const [attempt, setAttempt] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const post = (extra: Record<string, unknown>) =>
+    load<DeliveryOptions>(api, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        action: "reenviar",
+        id,
+        payment,
+        environment: env,
+        ...extra,
+      }),
+    });
+  async function preview(target?: Recipient | null, initial = false) {
+    setBusy(true);
+    setError("");
+    setSender("");
+    if (!initial && !target) {
+      setMode("asaas");
+      setContact(null);
+    }
+    setOptions((previous) => (previous ? { ...previous, senders: [] } : null));
+    try {
+      let next = await post(
+        target ? { contactId: target.id } : initial ? {} : { source: "asaas" },
+      );
+      if (initial && next.linkedContact) {
+        target = next.linkedContact;
+        next = await post({ contactId: target.id });
+      }
+      setOptions(next);
+      setContact(target ?? null);
+      setMode(target || !next.payer.phone ? "crm" : "asaas");
+      setSender(next.senders.length === 1 ? next.senders[0]!.id : "");
+      setAttempt(crypto.randomUUID());
+      setQuery("");
+      setMatches([]);
+    } catch (e) {
+      setError(
+        e instanceof Error ? e.message : "Falha ao consultar o pagador.",
+      );
+    } finally {
+      setBusy(false);
+    }
+  }
+  useEffect(() => {
+    setSearchError("");
+    setMatches([]);
+    setSearching(false);
+    if (!options || mode !== "crm" || contact || query.trim().length < 2)
+      return;
+    const a = new AbortController();
+    setSearching(true);
+    const timer = setTimeout(() => {
+      load<{ contacts: Recipient[] }>(
+        api + "?" + new URLSearchParams({ contactSearch: query.trim() }),
+        { signal: a.signal },
+      )
+        .then(({ contacts }) => {
+          if (!a.signal.aborted) setMatches(contacts);
+        })
+        .catch((e) => {
+          if (!a.signal.aborted) setSearchError(e.message);
+        })
+        .finally(() => {
+          if (!a.signal.aborted) setSearching(false);
+        });
+    }, 250);
+    return () => {
+      clearTimeout(timer);
+      a.abort();
+    };
+  }, [query, mode, contact, options]);
+  const recipient = mode === "crm" ? contact : options?.payer;
+  async function confirm() {
+    if (!recipient?.phone || !sender || !attempt) return;
     setBusy(true);
     setError("");
     try {
-      const response = await load<{ contacts?: Recipient[] }>(api, {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({
-          action: "reenviar",
-          id,
-          payment,
-          environment: env,
-          ...(confirm ? { delivery: { conversation: selected, attempt } } : {}),
-        }),
+      await post({
+        delivery: {
+          sender,
+          ...(mode === "asaas" ? { source: "asaas" } : {}),
+          attempt,
+          phone: recipient.phone,
+          ...(mode === "crm" && contact ? { contactId: contact.id } : {}),
+        },
       });
-      if (confirm) {
-        setContacts([]);
-        updated();
-      } else {
-        const choices = response.contacts ?? [];
-        setContacts(choices);
-        select(choices.length === 1 ? choices[0]!.id : "");
-        setAttempt(crypto.randomUUID());
-      }
+      setOptions(null);
+      updated();
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Falha ao reenviar.");
+      setError(
+        e instanceof Error ? e.message : "Falha ao solicitar o reenvio.",
+      );
     } finally {
       setBusy(false);
     }
   }
   return (
-    <div className="flex flex-wrap items-center gap-2">
+    <div className={styles.delivery}>
       {status && (
         <small role="status">{deliveryLabels[status] || status}</small>
       )}
-      {contacts.length ? (
-        <>
-          <label>
-            Enviar para{" "}
-            <select
-              aria-label="Conversa do pagador"
-              value={selected}
-              onChange={(e) => select(e.target.value)}
-            >
-              <option value="">Selecione a conversa</option>
-              {contacts.map((c, i) => (
-                <option key={c.id} value={c.id}>
-                  {c.name} · {c.phone}
-                  {contacts.length > 1
-                    ? " · " + (c.channel || "Conversa " + (i + 1))
-                    : ""}
-                </option>
-              ))}
-            </select>
-          </label>
-          <Button
-            size="sm"
-            disabled={busy || !selected}
-            onClick={() => void submit(true)}
-          >
-            Confirmar reenvio
-          </Button>
-          <Button
-            size="sm"
-            variant="ghost"
-            disabled={busy}
-            onClick={() => {
-              setContacts([]);
-              setError("");
-            }}
-          >
-            Cancelar
-          </Button>
-        </>
-      ) : (
+      {!options ? (
         <Button
           variant="outline"
           size="sm"
           disabled={busy || status === "pending" || status === "sending"}
-          onClick={() => void submit(false)}
+          onClick={() => void preview(null, true)}
         >
+          <Send size={14} aria-hidden />
           Reenviar pelo WhatsApp
         </Button>
+      ) : (
+        <section
+          className={styles.deliveryPanel}
+          aria-label="Reenvio pelo WhatsApp"
+        >
+          <div className={styles.deliveryTitle}>
+            <MessageCircle size={18} aria-hidden />
+            <strong>Reenviar pelo WhatsApp</strong>
+          </div>
+          <fieldset disabled={busy}>
+            <legend>Destinatário da fatura</legend>
+            <div className={styles.destinations}>
+              <label data-active={mode === "asaas"}>
+                <input
+                  type="radio"
+                  name={"dest-" + payment}
+                  checked={mode === "asaas"}
+                  disabled={!options.payer.phone}
+                  onChange={() => void preview(null)}
+                />
+                <span>
+                  <strong>Telefone do Asaas</strong>
+                  <small>
+                    {options.payer.phone || "Sem telefone cadastrado"}
+                  </small>
+                </span>
+              </label>
+              <label data-active={mode === "crm"}>
+                <input
+                  type="radio"
+                  name={"dest-" + payment}
+                  checked={mode === "crm"}
+                  onChange={() => {
+                    setMode("crm");
+                    setContact(null);
+                    setSender("");
+                    setError("");
+                    setQuery("");
+                  }}
+                />
+                <span>
+                  <strong>Contato do CRM</strong>
+                  <small>
+                    {options.linkedContact?.name || "Vincular um contato"}
+                  </small>
+                </span>
+              </label>
+            </div>
+            {mode === "crm" &&
+              (contact ? (
+                <div className={styles.chosen}>
+                  <span>
+                    <strong>{contact.name}</strong> · {contact.phone}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setContact(null);
+                      setSender("");
+                      setQuery("");
+                      setError("");
+                    }}
+                  >
+                    Trocar contato
+                  </button>
+                </div>
+              ) : (
+                <div className={styles.lookup}>
+                  <label>
+                    Buscar contato
+                    <input
+                      value={query}
+                      placeholder="Nome ou telefone"
+                      onChange={(e) => setQuery(e.target.value)}
+                    />
+                  </label>
+                  {query.trim().length >= 2 && (
+                    <div className={styles.matches}>
+                      {searching ? (
+                        <small role="status">Buscando contatos…</small>
+                      ) : searchError ? (
+                        <small role="alert">{searchError}</small>
+                      ) : matches.length ? (
+                        matches.map((c) => (
+                          <button key={c.id} onClick={() => void preview(c)}>
+                            <strong>{c.name}</strong>
+                            <span>{c.phone}</span>
+                          </button>
+                        ))
+                      ) : (
+                        <small>Nenhum contato encontrado.</small>
+                      )}
+                    </div>
+                  )}
+                </div>
+              ))}
+            {recipient?.phone && (
+              <>
+                <label className={styles.sender}>
+                  Conexão de WhatsApp
+                  <select
+                    value={sender}
+                    onChange={(e) => {
+                      setSender(e.target.value);
+                      setAttempt(crypto.randomUUID());
+                      setError("");
+                    }}
+                  >
+                    <option value="">Selecione a conexão</option>
+                    {options.senders.map((s) => (
+                      <option key={s.id} value={s.id}>
+                        {s.name}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                {!options.senders.length && (
+                  <small role="status">
+                    Nenhuma conexão disponível para este número.
+                  </small>
+                )}
+                <p className={styles.review}>
+                  Enviar a fatura para{" "}
+                  <strong>
+                    {recipient.name} · {recipient.phone}
+                  </strong>
+                  .{" "}
+                  {mode === "asaas" &&
+                    options.linkedContact &&
+                    "O telefone do Asaas será usado apenas neste envio. O contato vinculado continua sendo " +
+                      options.linkedContact.name +
+                      "."}
+                  {mode === "crm" &&
+                    options.linkedContact?.id !== contact?.id &&
+                    "Ao confirmar, esse contato será vinculado ao pagador."}
+                </p>
+              </>
+            )}
+          </fieldset>
+          <div className={styles.deliveryActions}>
+            <Button
+              size="sm"
+              disabled={busy || !recipient?.phone || !sender}
+              onClick={() => void confirm()}
+            >
+              Confirmar reenvio
+            </Button>
+            <Button
+              size="sm"
+              variant="ghost"
+              disabled={busy}
+              onClick={() => {
+                setOptions(null);
+                setError("");
+              }}
+            >
+              Cancelar
+            </Button>
+          </div>
+        </section>
       )}
       {error && <small role="alert">{error}</small>}
     </div>
@@ -213,21 +412,25 @@ function InvoiceList({
             : data.data.map((f) => {
                 const href = invoiceHref(f.invoiceUrl, simulated);
                 return (
-                  <div
-                    className="flex flex-wrap gap-x-4 border-b py-2"
-                    key={f.id}
-                  >
+                  <div className={styles.invoice} key={f.id}>
                     <strong>{formatBRL(Math.round(f.value * 100))}</strong>
-                    <span>Vencimento {date(f.dueDate)}</span>
-                    <span>{labels[f.status] || f.status}</span>
+                    <span className={styles.invoiceDue}>
+                      Vencimento {date(f.dueDate)}
+                    </span>
+                    <span
+                      className={styles.invoiceStatus}
+                      data-overdue={f.status === "OVERDUE"}
+                    >
+                      {labels[f.status] || f.status}
+                    </span>
                     {href && (
                       <a
                         href={href}
                         target="_blank"
                         rel="noreferrer"
-                        className="text-brand-text underline"
+                        className={styles.invoiceLink}
                       >
-                        Abrir fatura
+                        Abrir fatura <ArrowUpRight size={14} aria-hidden />
                       </a>
                     )}
                     {href &&
@@ -320,10 +523,13 @@ export function RecurringDashboard() {
   return (
     <main className={styles.page}>
       <div className={styles.content}>
-        <header className="flex flex-wrap items-center justify-between gap-2">
+        <header className={styles.hero}>
+          <span className={styles.heroIcon}>
+            <Repeat2 aria-hidden size={27} />
+          </span>
           <div>
-            <h1 className="text-2xl font-semibold">Recorrências</h1>
-            <p className="text-sm text-text-2">
+            <h1>Recorrências</h1>
+            <p>
               Assinaturas da conta Asaas{" "}
               {data &&
                 (data.simulated
@@ -333,14 +539,20 @@ export function RecurringDashboard() {
                     : "· Produção")}
             </p>
           </div>
-          <Button
-            variant="outline"
-            disabled={loading}
-            onClick={() => setVersion((v) => v + 1)}
-          >
-            <RefreshCw size={15} className={loading ? "animate-spin" : ""} />{" "}
-            Atualizar
-          </Button>
+          <div className={styles.heroActions}>
+            <Link href="/settings/modules/asaas#lembretes">
+              <Bell size={15} aria-hidden />
+              Configurar lembretes
+            </Link>
+            <Button
+              variant="outline"
+              disabled={loading}
+              onClick={() => setVersion((v) => v + 1)}
+            >
+              <RefreshCw size={15} className={loading ? "animate-spin" : ""} />{" "}
+              Atualizar
+            </Button>
+          </div>
         </header>
         {error && (
           <p role="alert">
@@ -415,7 +627,11 @@ export function RecurringDashboard() {
             ))}
             <section className={styles.list} aria-label="Assinaturas">
               <div className={styles.toolbar}>
-                <h2>Assinaturas</h2>
+                <div className={styles.directoryHeading}>
+                  <Layers3 size={20} aria-hidden />
+                  <h2>Assinaturas</h2>
+                  <span>{subscriptions.length}</span>
+                </div>
                 <label className={styles.search}>
                   <Search size={16} aria-hidden />
                   <input
@@ -495,7 +711,11 @@ export function RecurringDashboard() {
                 </div>
               )}
               {rows.slice(page * 20, page * 20 + 20).map((r) => (
-                <article className={styles.record} key={r.id}>
+                <article
+                  className={styles.record}
+                  data-open={expanded === r.id}
+                  key={r.id}
+                >
                   <div className={styles.row}>
                     <div className={styles.identity}>
                       <div
@@ -507,7 +727,11 @@ export function RecurringDashboard() {
                       </div>
                       <div>
                         <h3>{r.description || "Assinatura"}</h3>
-                        <span>{r.name}</span>
+                        <span>
+                          {r.name?.startsWith("cus_")
+                            ? "Cliente Asaas · " + r.name
+                            : r.name}
+                        </span>
                       </div>
                     </div>
                     <span
@@ -537,7 +761,7 @@ export function RecurringDashboard() {
                   </div>
                   {expanded === r.id && (
                     <div id={"faturas-" + r.id} className={styles.details}>
-                      <div className="flex flex-wrap items-center gap-4">
+                      <div className={styles.invoiceHeading}>
                         <strong className="mr-auto flex items-center gap-2">
                           <ReceiptText aria-hidden size={16} /> Faturas da
                           assinatura
