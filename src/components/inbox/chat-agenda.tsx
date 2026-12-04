@@ -2,7 +2,8 @@
 import { chatTool } from "./chat-layout";
 import { createPortal } from "react-dom";
 import { useEffect,useRef, useState } from "react";
-import { CalendarClock, X } from "lucide-react";
+import { PopupChoice } from "./popup-choice";
+import { MessageCircle, Video, CalendarClock, X } from "lucide-react";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
 
@@ -87,10 +88,10 @@ export function ChatAgenda({target,name,onSent,uazapi=false,meetingOnly=false,on
   const inputClass="mt-1 w-full rounded-lg border bg-background p-2 text-sm";
   return <>
     <button type="button" title="Agenda da conversa" aria-label={meetingOnly?"Preparar reunião":"Agenda da conversa"} onClick={()=>void open()} className={meetingOnly ? "inline-flex items-center gap-1.5 rounded p-1.5 text-text-3 hover:bg-secondary hover:text-foreground" : chatTool}><CalendarClock size={18} strokeWidth={1.7}/>{meetingOnly && " Preparar reunião"}</button>
-    {mounted && createPortal(<dialog ref={dialog} aria-label="Agenda da conversa" onCancel={e=>{if(busy)e.preventDefault();}} className="m-auto w-[min(94vw,28rem)] rounded-xl border bg-background p-5 text-foreground shadow-xl backdrop:bg-black/40">
-      <header className="mb-4 flex items-start justify-between"><div><h2 className="font-semibold">Agenda da conversa</h2><p className="text-sm text-text-2">{name}</p></div><button aria-label="Fechar" disabled={busy} onClick={()=>dialog.current?.close()}><X size={19}/></button></header>
-      {!meetingOnly && <div className="mb-4 flex gap-2">{(["message","meet"] as const).map(m=><Button key={m} disabled={busy} size="sm" variant={m===mode?"default":"outline"} onClick={()=>{setMode(m);setError("");setNotice("");}}>{m==="message"?"Agendar mensagem":"Google Meet"}</Button>)}</div>}
-      <form className="space-y-3" onSubmit={e=>{e.preventDefault();e.stopPropagation();void submit();}}>
+    {mounted && createPortal(<dialog ref={dialog} aria-label="Agenda da conversa" onCancel={e=>{if(busy)e.preventDefault();}} className="m-auto max-h-[88dvh] overflow-y-auto w-[min(94vw,34rem)] rounded-2xl border bg-background p-5 text-foreground shadow-xl backdrop:bg-black/40">
+      <header className="mb-4 flex items-start justify-between"><div><h2 className="flex items-center gap-2 text-lg font-semibold"><CalendarClock size={19} className="text-brand-text" aria-hidden/>Agenda da conversa</h2><p className="text-sm text-text-2">{name}</p></div><button aria-label="Fechar" disabled={busy} onClick={()=>dialog.current?.close()}><X size={19}/></button></header>
+      {!meetingOnly && <PopupChoice label="Tipo de agendamento" disabled={busy} options={[{label:"Agendar mensagem",icon:MessageCircle},{label:"Google Meet",icon:Video}]} value={mode==="message"?"Agendar mensagem":"Google Meet"} onChange={label=>{setMode(label==="Google Meet"?"meet":"message");setError("");setNotice("");}}/>}
+      <form className="space-y-4 rounded-xl border bg-card p-4 text-sm" onSubmit={e=>{e.preventDefault();e.stopPropagation();void submit();}}>
         {config && <p className="text-xs text-text-3">Fuso da agenda · {config.timezone}</p>}
         {mode==="message" ? <>
           <div className="grid grid-cols-2 gap-2"><label>Data<input required type="date" className={inputClass} value={date} onChange={e=>{setDate(e.target.value);key.current="";}}/></label><label>Horário<input required type="time" className={inputClass} value={time} onChange={e=>{setTime(e.target.value);key.current="";}}/></label></div>

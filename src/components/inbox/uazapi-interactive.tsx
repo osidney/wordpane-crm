@@ -1,7 +1,8 @@
 "use client";
 import { chatTool } from "./chat-layout";
 import { useRef, useState } from "react";
-import { GalleryHorizontalEnd, X } from "lucide-react";
+import { PopupChoice } from "./popup-choice";
+import { MousePointerClick, GalleryHorizontalEnd, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -37,7 +38,7 @@ function ButtonEditor({
   return (
     <div className="space-y-2">
       {items.map((b, i) => (
-        <fieldset key={i} className="grid gap-2 sm:grid-cols-2">
+        <fieldset key={i} className="grid gap-2 rounded-xl border bg-card p-3 sm:grid-cols-2">
           <legend className="text-sm font-medium">Botão {i + 1}</legend>
           <label className="grid gap-1 text-sm">
             Rótulo
@@ -234,7 +235,7 @@ export function UazapiInteractive({
       <dialog
         ref={dialog}
         aria-label="Mensagem interativa"
-        className="max-h-[85vh] w-[min(94vw,36rem)] overflow-y-auto rounded-xl border border-border bg-background p-5 text-foreground backdrop:bg-black/40"
+        className="max-h-[85vh] w-[min(94vw,36rem)] overflow-y-auto rounded-2xl border border-border bg-background p-5 text-foreground backdrop:bg-black/40"
       >
         <form
           onSubmit={(e) => {
@@ -244,7 +245,7 @@ export function UazapiInteractive({
           className="space-y-4"
         >
           <div className="flex items-center justify-between">
-            <h2 className="text-lg font-semibold">Mensagem interativa</h2>
+            <h2 className="flex items-center gap-2 text-lg font-semibold"><GalleryHorizontalEnd size={19} aria-hidden className="text-brand-text" />Mensagem interativa</h2>
             <button
               type="button"
               aria-label="Fechar"
@@ -262,18 +263,7 @@ export function UazapiInteractive({
             </select>
           </label>
           {selected && <Button type="button" variant="ghost" disabled={busy || loading} onClick={() => void storeTemplate(true)}>Excluir modelo selecionado</Button>}
-          <label className="grid gap-1 text-sm">
-            Formato
-            <select
-              className={selectClass}
-              aria-label="Formato"
-              value={type}
-              onChange={(e) => setType(e.target.value as typeof type)}
-            >
-              <option value="buttons">Botões</option>
-              <option value="carousel">Carrossel</option>
-            </select>
-          </label>
+          <PopupChoice label="Formato" disabled={busy} options={[{label:"Botões",icon:MousePointerClick},{label:"Carrossel",icon:GalleryHorizontalEnd}]} value={type==="buttons"?"Botões":"Carrossel"} onChange={label=>setType(label==="Botões"?"buttons":"carousel")} />
           <label className="grid gap-1 text-sm">
             Mensagem
             <Input
@@ -336,7 +326,7 @@ export function UazapiInteractive({
               )}
             </>
           )}
-          <div className="space-y-2 border-t pt-3">
+          <div className="space-y-2 rounded-xl border bg-subtle p-3">
             <label className="grid gap-1 text-sm">Nome do novo modelo
               <Input value={name} maxLength={80} onKeyDown={e => {
                 if (e.key === "Enter") { e.preventDefault(); if (name.trim()) void storeTemplate(); }
