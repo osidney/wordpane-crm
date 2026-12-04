@@ -1,3 +1,4 @@
+import { proposalLogo, type ProposalLogo } from "./logo";
 import { readIssuer } from "./issuer";
 import { createHash, createHmac } from "node:crypto";
 import { getSql } from "@/lib/db";
@@ -30,7 +31,7 @@ export class ProposalError extends Error {
 type Content = Pick<
   ProposalInput,
   "items" | "description" | "terms" | "deliveryTerms" | "visibleFields"
-> & Pick<Document,"issuer" | "issuerProfile">;
+> & Pick<Document,"issuer" | "issuerProfile"> & { logo?: ProposalLogo };
 type Customer = {
   name: string;
   phone: string;
@@ -213,6 +214,7 @@ export async function publishProposal(
 ) {
   const sql = getSql(),
     token = tokenFor(org, id);
+  const logo = await proposalLogo(org);
   await sql.begin(async (tx) => {
     const [row] = await tx<
       Row[]
@@ -250,6 +252,7 @@ export async function publishProposal(
     if (row.status !== "draft") return;
     const issuer = await readIssuer(org, tx);
     const content = jsonValue<Content>(row.content);
+    content.logo = logo;
     if (issuer) {
       content.issuer = issuer.companyName;
       content.issuerProfile = issuer;
@@ -268,6 +271,12 @@ async function publicRow(token: string) {
 export async function getPublicDocument(token: string) {
   const row = await publicRow(token);
   return row ? publicDocument(row) : null;
+}
+export async function getPublicPdfDocument(token: string) {
+  const row = await publicRow(token);
+  if (!row) return null;
+  const logo = jsonValue<Content>(row.content).logo ?? await proposalLogo(row.organization_id);
+  return { doc: publicDocument(row), logo };
 }
 export async function acceptProposal(token: string) {
   const row = await publicRow(token);

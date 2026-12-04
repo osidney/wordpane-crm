@@ -1,3 +1,4 @@
+import type { ProposalLogo } from "./logo";
 import { issuerLines } from "@/lib/proposal-issuer";
 import {
   PDFDocument,
@@ -25,7 +26,7 @@ const tint = rgb(0.93, 0.97, 0.95),
   rule = rgb(0.82, 0.87, 0.84),
   paper = rgb(1, 1, 1);
 
-export async function generateProposalPdf(doc: Document) {
+export async function generateProposalPdf(doc: Document, logo?: ProposalLogo) {
   const pdf = await PDFDocument.create();
   pdf.setTitle(doc.title);
   pdf.setAuthor(doc.issuer);
@@ -37,37 +38,34 @@ export async function generateProposalPdf(doc: Document) {
     Array.from(value.normalize("NFC").replaceAll("\t", "  "))
       .map((char) => (supported.has(char.codePointAt(0)!) ? char : "?"))
       .join("");
+  const image = logo?.png ? await pdf.embedPng(logo.png) : null;
   const number = doc.id.slice(0, 8).toUpperCase();
   let page: PDFPage,
     y = 0;
   function newPage() {
     page = pdf.addPage([width, height]);
-    page.drawRectangle({
-      x: 0,
-      y: height - 51,
-      width,
-      height: 51,
-      color: accent,
-    });
+    page.drawRectangle({x: 0, y: height - 51, width, height: 2, color: accent});
     const label = "PROPOSTA  /  " + number;
-    const maxBrandWidth = inner - bold.widthOfTextAtSize(label, 9) - 24;
-    let brand = printable(doc.issuer);
-    while (brand && bold.widthOfTextAtSize(brand, 13) > maxBrandWidth)
-      brand = brand.slice(0, -1);
-    page.drawText(brand, {
-      x: margin,
-      y: height - 32,
-      font: bold,
-      size: 13,
-      color: paper,
-    });
-    page.drawText(label, {
-      x: width - margin - bold.widthOfTextAtSize(label, 9),
-      y: height - 31,
-      font: bold,
-      size: 9,
-      color: paper,
-    });
+    let textX = margin;
+    if (image) {
+      const size = image.scaleToFit(logo?.wordmark ? 142 : 85, 30);
+      page.drawImage(image, { x: margin, y: height - 25 - size.height / 2, ...size });
+      textX += size.width + 12;
+    } else if (logo) {
+      const hex = /^#[0-9a-f]{6}$/i.test(logo.accent) ? logo.accent.slice(1) : "136947";
+      const [r, g, b] = [0, 2, 4].map(i => parseInt(hex.slice(i, i + 2), 16) / 255) as [number, number, number];
+      page.drawRectangle({x: margin, y: height - 39, width: 28, height: 28, color: rgb(r, g, b)});
+      const initial = printable(logo.initial);
+      page.drawText(initial, {x: margin + (28 - bold.widthOfTextAtSize(initial, 14)) / 2, y: height - 30,
+        size: 14, font: bold, color: r * .299 + g * .587 + b * .114 > .55 ? ink : paper});
+      textX += 39;
+    }
+    let brand = printable(logo?.wordmark ? (doc.issuerProfile || logo.name === doc.issuer ? "" : doc.issuer) : logo?.name || doc.issuer);
+    const maxBrandWidth = width - margin - bold.widthOfTextAtSize(label, 9) - 24 - textX;
+    while (brand && bold.widthOfTextAtSize(brand, 13) > maxBrandWidth) brand = brand.slice(0, -1);
+    page.drawText(brand, { x: textX, y: height - 30, font: bold, size: 13, color: ink });
+    page.drawText(label, { x: width - margin - bold.widthOfTextAtSize(label, 9), y: height - 29,
+      font: bold, size: 9, color: accent });
     y = height - 80;
   }
   function room(space: number) {
