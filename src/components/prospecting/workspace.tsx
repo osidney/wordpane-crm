@@ -520,50 +520,56 @@ export function ProspectingWorkspace({
                 <article key={x.id} className={v.card} data-status={x.status}>
                   <div className={v.cardHead}>
                     <div className={v.identity}>
-                      <div className="flex items-center gap-2">
-                        {(campaigns || manage) && (
-                          <input
-                            type="checkbox"
-                            aria-label={"Selecionar " + x.name}
-                            checked={selected.some((c) => c.id === x.id)}
-                            disabled={
-                              selected.length >= selectionLimit &&
-                              !selected.some((c) => c.id === x.id)
-                            }
-                            onChange={(e) => {
-                              const checked = e.target.checked;
-                              setSelected((old) =>
-                                checked
-                                  ? [...old, { id: x.id, name: x.name }]
-                                  : old.filter((c) => c.id !== x.id),
-                              );
-                            }}
-                          />
-                        )}
-                        <span aria-hidden="true" className={v.avatar}>
-                          {x.name
-                            .trim()
-                            .split(/\s+/)
-                            .slice(0, 2)
-                            .map((word) => word[0])
-                            .join("")
-                            .toLocaleUpperCase("pt-BR")}
-                        </span>
+                      {(campaigns || manage) && (
+                        <input
+                          type="checkbox"
+                          aria-label={"Selecionar " + x.name}
+                          checked={selected.some((c) => c.id === x.id)}
+                          disabled={
+                            selected.length >= selectionLimit &&
+                            !selected.some((c) => c.id === x.id)
+                          }
+                          onChange={(e) => {
+                            const checked = e.target.checked;
+                            setSelected((old) =>
+                              checked
+                                ? [...old, { id: x.id, name: x.name }]
+                                : old.filter((c) => c.id !== x.id),
+                            );
+                          }}
+                        />
+                      )}
+                      <span aria-hidden="true" className={v.avatar}>
+                        {x.name
+                          .trim()
+                          .split(/\s+/)
+                          .slice(0, 2)
+                          .map((word) => word[0])
+                          .join("")
+                          .toLocaleUpperCase("pt-BR")}
+                      </span>
+                      <div className={v.identityText}>
                         <button
                           className={v.companyName}
                           onClick={() => open(x.id)}
                         >
                           {x.name}
                         </button>
+                        <div className={v.companyMeta}>
+                          <Badge
+                            variant={
+                              x.status === "qualified" ? "success" : "secondary"
+                            }
+                          >
+                            {companyStatuses[x.status]}
+                          </Badge>
+                          <span>
+                            {[x.category, x.unit].filter(Boolean).join(" · ")}
+                          </span>
+                        </div>
                       </div>
-                      <p className={s.meta}>
-                        {[x.category, x.unit].filter(Boolean).join(" · ")}
-                      </p>
                     </div>
                     <div className={v.cardTools}>
-                      <Badge variant="secondary">
-                        {companyStatuses[x.status]}
-                      </Badge>
                       <Button
                         variant="ghost"
                         size="sm"
@@ -620,7 +626,7 @@ export function ProspectingWorkspace({
                       refresh();
                     }}
                   />
-                  <p className={v.activity}>
+                  <p className={v.activity} data-state={x.outreachState}>
                     <Activity size={14} />
                     {x.outreachState
                       ? "Abordagem · " +

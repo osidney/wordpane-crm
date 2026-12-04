@@ -138,6 +138,8 @@
   gap: 0.85rem;
 }
 .card {
+  --card-pad: 1rem;
+  container-type: inline-size;
   min-width: 0;
   background: var(--bg);
   border: 1px solid var(--border);
@@ -154,11 +156,34 @@
   align-items: flex-start;
   justify-content: space-between;
   gap: 0.5rem;
-  padding: 1rem 1rem 0.55rem;
+  padding: var(--card-pad) var(--card-pad) 0.65rem;
 }
 .identity {
+  display: flex;
+  gap: 0.6rem;
+  align-items: flex-start;
   min-width: 0;
 }
+.identity input {
+  flex: none;
+  margin-top: 0.65rem;
+}
+.identityText {
+  min-width: 0;
+}
+.companyMeta {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.3rem 0.55rem;
+  margin-top: 0.35rem;
+  color: var(--text-3);
+  font-size: 0.78rem;
+}
+.companyMeta span:empty {
+  display: none;
+}
+
 .identity p:empty,
 .channels:empty {
   display: none;
@@ -189,7 +214,8 @@
   flex: none;
 }
 .channels {
-  padding: 0.25rem 1rem;
+  padding: 0 var(--card-pad);
+  margin-bottom: 0.75rem;
   flex-wrap: wrap;
   gap: 0.45rem 0.9rem;
 }
@@ -207,20 +233,32 @@
 }
 .activity {
   margin: auto 0 0;
-  padding: 0.65rem 1rem 0.85rem;
+  padding: 0.75rem var(--card-pad);
   font-size: 0.76rem;
   color: var(--text-2);
 }
+.activity[data-state="failed"] svg,
+.activity[data-state="blocked"] svg {
+  color: var(--danger-text);
+}
 .cardActions {
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+
   background: var(--bg-subtle);
   border-top: 1px solid var(--border);
-  padding: 0.55rem 0.75rem;
-  gap: 0.35rem;
+  padding: 0.65rem var(--card-pad);
+  gap: 0.45rem;
 }
 .cardActions :is(button, a) {
   height: auto;
-  padding: 0.38rem 0.55rem;
+  min-height: 2.1rem;
+  min-width: 0;
+  justify-content: flex-start;
+  text-align: left;
+  white-space: normal;
+  line-height: 1.25;
+  padding: 0.4rem 0.65rem;
   font-size: 0.76rem;
 }
 .cardActions svg {
@@ -276,12 +314,6 @@
   }
   .filters > * {
     min-width: 0;
-  }
-  .cardHead {
-    flex-wrap: wrap;
-  }
-  .cardTools {
-    margin-left: auto;
   }
   .cardActions {
     display: grid;
@@ -345,4 +377,24 @@
 }
 .filterHeading svg {
   color: var(--accent-ink);
+}
+
+@container (min-width: 40rem) {
+  .cardActions {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+@container (min-width: 33rem) {
+  .cardActions:has(> :last-child:nth-child(3)) {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+@container (max-width: 23rem) {
+  .cardHead {
+    display: grid;
+    gap: 0.25rem;
+  }
+  .cardTools {
+    justify-self: end;
+  }
 }

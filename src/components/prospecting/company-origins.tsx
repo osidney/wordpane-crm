@@ -79,13 +79,15 @@ export function CompanyOrigins({
       <ul>
         {list.map((origin) => (
           <li key={origin.searchId}>
-            <div>
-              <strong>{title(origin)}</strong>
-              <p>
-                {origin.service} · {when(origin.foundAt)}
-              </p>
-              {origin.removedAt && <p>Retirada em {when(origin.removedAt)}</p>}
-            </div>
+            {origin !== primary && (
+              <div>
+                <strong>{title(origin)}</strong>
+                <p>
+                  {origin.service} · {when(origin.foundAt)}
+                </p>
+              </div>
+            )}
+            {origin.removedAt && <p>Retirada em {when(origin.removedAt)}</p>}
             <div className={s.actions}>
               {origin.searchId !== searchId && (
                 <Button
