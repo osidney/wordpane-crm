@@ -8,8 +8,12 @@ import { ArchiveAction } from "./archive-action";
 import { ConversationBilling } from "@/components/asaas/conversation-billing";
 import { ConversationNextAction } from "./conversation-next-action";
 
+import detail from "./conversation-detail.module.css";
+import { ConversationComments } from "./conversation-comments";
+import type { NotaDto } from "@/lib/notas";
+import { PanelsTopLeft, Kanban, MessagesSquare, Headset, NotebookPen, BriefcaseBusiness } from "lucide-react";
 import { HANDOFF_LABELS } from "@/lib/eventos-hilo";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import {
   Cable,
@@ -65,6 +69,7 @@ function textoPausaHasta(iso: string | null): string {
 
 export function ContactPanel({
   conversation,
+  comments, onComment,
   onInvoiceDraft,
   refreshKey = 0,
   onPatchConversation,
@@ -73,6 +78,8 @@ export function ContactPanel({
   onClose,
 }: {
   conversation: ConversationDto;
+  comments: NotaDto[];
+  onComment:(text:string)=>Promise<string|null>;
   /** Aumenta con cada evento SSE relevante: dispara un refetch en vivo. */
   onInvoiceDraft?:(text:string)=>void;
   refreshKey?: number;
@@ -87,6 +94,9 @@ export function ContactPanel({
   onDeleteConversation?: (alsoContact: boolean) => Promise<string | null>;
   onClose: () => void;
 }) {
+  const scroll = useRef<HTMLDivElement>(null);
+  const [view,setView] = useState<"summary"|"deal"|"team">("summary");
+  const [noteStatus,setNoteStatus] = useState("");
   const [confirmingDelete, setConfirmingDelete] = useState(false);
   // 076 — Al apagar la IA se pregunta por cuánto tiempo.
   const [eligiendoPausa, setEligiendoPausa] = useState(false);
@@ -139,7 +149,8 @@ export function ContactPanel({
       setAnuncio(detail.anuncio ?? null);
     }
     if (stagesRes) {setStages(stagesRes.stages);setFunnels(stagesRes.funnels);}
-    setNotesLoaded(true);
+    setNotesLoaded(Boolean(detail));
+    if (!detail) setNoteStatus("Não foi possível carregar as observações.");
   }, [contactId, loadBrain]);
 
   // Refetch en vivo (etapa/lead + quién responde) SIN tocar las notas, para
@@ -196,12 +207,14 @@ export function ContactPanel({
 
   async function saveNotes() {
     setSavingNotes(true);
-    await fetch(`/api/contacts/${contactId}`, {
+    setNoteStatus("");
+    const response = await fetch(`/api/contacts/${contactId}`, {
       method: "PATCH",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({ notes }),
     }).catch(() => null);
     setSavingNotes(false);
+    setNoteStatus(response?.ok ? "Observações salvas." : "Não foi possível salvar. Tente novamente.");
   }
 
   const currentStage = stages.find(s => s.id === currentStageId);
@@ -211,7 +224,7 @@ export function ContactPanel({
       <header className={panel.header}>
         <h3 className={panel.heading}>
           <span className={panel.headingIcon}><UserRound size={17} aria-hidden /></span>
-          Detalhes
+          Detalhes da conversa
         </h3>
         <button
           onClick={onClose}
@@ -222,9 +235,9 @@ export function ContactPanel({
         </button>
       </header>
 
-      <div className={panel.body}>
+      <div ref={scroll} className={detail.scroll}>
         {/* Contacto */}
-        <section className={panel.identity}>
+        <section className={detail.identity}>
           <div className="flex items-center gap-3">
             <CustomerAvatar
               name={conversation.contact.name}
@@ -237,7 +250,7 @@ export function ContactPanel({
               </p>
               <span className={panel.channel}>
                 <ChannelBadge channel={conversation.channel} />
-                {CHANNEL_LABEL[conversation.channel]}
+                {CHANNEL_LABEL[conversation.channel]}{conversation.accountName && " · " + conversation.accountName}
               </span>
               <p className="mt-0.5 text-xs text-text-3">
                 {formatPhone(conversation.contact.phone)}
@@ -245,12 +258,18 @@ export function ContactPanel({
             </div>
           </div>
 
+        </section>
+        <nav className={detail.views} aria-label="Seções dos detalhes">
+          {([{id:"summary",label:"Resumo",icon:PanelsTopLeft},{id:"deal",label:"Negociação",icon:Kanban},{id:"team",label:"Equipe",icon:MessagesSquare}] as const).map(({id,label,icon:Icon})=>
+            <button type="button" key={id} aria-pressed={view===id} onClick={()=>{setView(id);scroll.current?.scrollTo({top:0});}}><Icon size={15} aria-hidden/>{label}{id==="team" && comments.length>0 && <small>{comments.length}</small>}</button>)}
+        </nav>
+        <div className={detail.stack} hidden={view!=="summary"}>
+        <div className={detail.resources}>
           <ProspectContactLinks contactId={contactId} />
             <FencePanel key={contactId} id={contactId} name={conversation.contact.name} onDraft={onInvoiceDraft}/>
-        </section>
-
+        </div>
         <section aria-label="Atendimento">
-          <p className="kicker">Atendimento</p>
+          <h4 className={detail.title}><Headset size={16}/>Atendimento</h4>
           {conversation.handoffAt && (
             <div className="mt-3 rounded-md border border-warning-soft bg-warning-tint p-3">
               <p className="flex items-center gap-1.5 text-[13px] font-medium text-warning-text">
@@ -400,35 +419,20 @@ export function ContactPanel({
         </section>
 
         <Snooze key={conversation.id} id={conversation.id} onSaved={onArchiveChange}/>
-        {currentStage && leadId && (
-          <ConversationPipeline key={leadId+":"+currentStage.id} leadId={leadId} current={currentStage}
-            stages={stages} funnels={funnels} onSaved={stageId=>{setCurrentStageId(stageId);void refreshLive();}} />
-        )}
-
-        {leadId && (
-          <section aria-label="Ações da oferta" className="border-b p-4">
-            <p className="kicker mb-3">Ações da oferta</p>
-            {currentStage && <SalesTools key={leadId} lead={leadId} conversation={conversation.id} stage={currentStage.id}/>}
-            <div className="flex flex-wrap gap-2">
-              <ConversationNextAction key={leadId} leadId={leadId} />
-              {conversation.channel === "whatsapp" && <ConversationBilling key={conversation.id} detailsLead={leadId} contactId={contactId} conversationId={conversation.id} />}
-            </div>
-          </section>
-        )}
-
         {/* Ficha: lo que se SABE del lead. Va antes de Notas —lo que alguien
             OPINA— porque es lo que se consulta a mitad de una conversación. */}
         <FichaPanel ficha={ficha} onSave={saveFicha} />
 
         {/* Notas */}
         <section className={cn("p-4", onDeleteConversation && "border-b")}>
-          <p className="kicker mb-2">Observações do contato</p>
+          <label htmlFor="contact-observations" className={detail.title}><NotebookPen size={16}/>Observações do contato</label>
           <Textarea
-            rows={5}
-            placeholder="Dados do cliente, como endereço e forma de pagamento preferida. Use a nota interna para observações sobre esta conversa."
+            id="contact-observations"
+            rows={3}
+            placeholder="Endereço, preferência de pagamento ou outra informação do contato…"
             value={notes}
-            disabled={!notesLoaded}
-            onChange={(e) => setNotes(e.target.value)}
+            disabled={!notesLoaded || savingNotes}
+            onChange={(e) => {setNotes(e.target.value);setNoteStatus("");}}
           />
           <Button
             size="sm"
@@ -439,6 +443,7 @@ export function ContactPanel({
           >
             {savingNotes ? "Salvando…" : "Salvar observações"}
           </Button>
+          {noteStatus && <p role="status" className="mt-2 text-xs text-text-2">{noteStatus}</p>}
         </section>
 
         {/* 026 — Al fondo y sin color de alarma: está a la mano de quien la
@@ -456,6 +461,29 @@ export function ContactPanel({
             </button>
             )}
           </section>
+        </div>
+        <div className={detail.stack} hidden={view!=="deal"}>
+        {currentStage && leadId && (
+          <ConversationPipeline key={leadId+":"+currentStage.id} leadId={leadId} current={currentStage}
+            stages={stages} funnels={funnels} onSaved={stageId=>{setCurrentStageId(stageId);void refreshLive();}} />
+        )}
+
+        {leadId && (
+          <section aria-label="Ações da oferta" className="border-b p-4">
+            <h4 className={detail.title}><BriefcaseBusiness size={16}/>Ações da oferta</h4>
+            {currentStage && <SalesTools key={leadId} lead={leadId} conversation={conversation.id} stage={currentStage.id}/>}
+            <div className="flex flex-wrap gap-2">
+              <ConversationNextAction key={leadId} leadId={leadId} />
+              {conversation.channel === "whatsapp" && <ConversationBilling key={conversation.id} detailsLead={leadId} contactId={contactId} conversationId={conversation.id} />}
+            </div>
+          </section>
+        )}
+
+          {!leadId && <section className={detail.empty}><Kanban size={22}/><p>{notesLoaded ? "Nenhuma negociação vinculada a esta conversa." : "Consultando negociação…"}</p></section>}
+        </div>
+        <div className={detail.stack} hidden={view!=="team"}>
+          <ConversationComments comments={comments} onSave={onComment}/>
+        </div>
       </div>
 
       {confirmingDelete && onDeleteConversation && (

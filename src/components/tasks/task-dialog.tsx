@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
+import { initials } from "@/lib/utils";
 import {
   ArrowUpRight,
   Bell,
@@ -149,6 +150,7 @@ export function TaskDialog({
     <dialog
       ref={ref}
       className={s.dialog}
+      data-detail={!!id && !editing}
       aria-labelledby="task-panel-title"
       onCancel={(e) => {
         e.preventDefault();
@@ -334,6 +336,62 @@ export function TaskDialog({
               {notice}
             </p>
           )}
+          <div className={s.detailGrid}>
+          <section className={s.section} aria-label="Comentários da tarefa">
+            <h3>
+              <MessageSquare size={16} />
+              Comentários
+              {detail.comments.length > 0 && (
+                <small>{detail.comments.length}</small>
+              )}
+            </h3>
+            {!detail.comments.length && <p className={s.muted}>Nenhum comentário nesta tarefa.</p>}
+            <ol className={s.comments} aria-label="Histórico de comentários">
+              {detail.comments.map((c) => (
+                <li key={c.id}>
+                  <span className={s.avatar} aria-hidden>{initials(name(c.authorId))}</span>
+                  <div className={s.commentBubble}><header>
+                    <strong>{name(c.authorId)}</strong>
+                    <time dateTime={c.createdAt}>
+                      {dateTime(c.createdAt, timezone)}
+                    </time>
+                  </header>
+                  <p>{c.body}</p></div>
+                </li>
+              ))}
+            </ol>
+            <form
+              className={s.commentForm}
+              onSubmit={(e) => {
+                e.preventDefault();
+                if (comment.trim())
+                  void mutate(
+                    () =>
+                      request(path + "/comments", "POST", {
+                        body: comment.trim(),
+                      }),
+                    () => setComment(""),
+                  );
+              }}
+            >
+              <textarea
+                aria-label="Comentário da tarefa"
+                rows={2}
+                placeholder="Registrar um comentário para a equipe…"
+                maxLength={4000}
+                value={comment}
+                onChange={(e) => setComment(e.target.value)}
+              />
+              <Button
+                size="sm"
+                variant="outline"
+                disabled={busy || !comment.trim()}
+              >
+                Adicionar comentário
+              </Button>
+            </form>
+          </section>
+            <div className={s.resources}>
           <section className={s.section}>
             <div className={s.subhead}>
               <h3>
@@ -491,58 +549,8 @@ export function TaskDialog({
               ))}
             </ul>
           </section>
-          <section className={s.section}>
-            <h3>
-              <MessageSquare size={16} />
-              Comentários
-              {detail.comments.length > 0 && (
-                <small>{detail.comments.length}</small>
-              )}
-            </h3>
-            <ul className={s.comments}>
-              {detail.comments.map((c) => (
-                <li key={c.id}>
-                  <header>
-                    <strong>{name(c.authorId)}</strong>
-                    <time dateTime={c.createdAt}>
-                      {dateTime(c.createdAt, timezone)}
-                    </time>
-                  </header>
-                  <p>{c.body}</p>
-                </li>
-              ))}
-            </ul>
-            <form
-              className={s.commentForm}
-              onSubmit={(e) => {
-                e.preventDefault();
-                if (comment.trim())
-                  void mutate(
-                    () =>
-                      request(path + "/comments", "POST", {
-                        body: comment.trim(),
-                      }),
-                    () => setComment(""),
-                  );
-              }}
-            >
-              <textarea
-                aria-label="Comentário da tarefa"
-                rows={2}
-                placeholder="Registrar um comentário para a equipe…"
-                maxLength={4000}
-                value={comment}
-                onChange={(e) => setComment(e.target.value)}
-              />
-              <Button
-                size="sm"
-                variant="outline"
-                disabled={busy || !comment.trim()}
-              >
-                Adicionar comentário
-              </Button>
-            </form>
-          </section>
+            </div>
+          </div>
         </div>
       )}
     </dialog>

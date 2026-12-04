@@ -4,6 +4,12 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import {
   AlarmClock,
+  BriefcaseBusiness,
+  Send,
+  MessagesSquare,
+  Radar,
+  Receipt,
+  Video,
   ArrowUpRight,
   Calendar,
   CalendarDays,
@@ -61,6 +67,11 @@ type Entry = {
   task?: Task;
   href?: string;
 };
+const entryIcons = {
+  task: ListTodo, action: BriefcaseBusiness, booking: Video, charge: Receipt,
+  scheduled: Send, prospect: Radar, return: MessagesSquare,
+};
+
 const fullDay = (day: string) =>
   new Date(day + "T12:00:00Z").toLocaleDateString("pt-BR", {
     timeZone: "UTC",
@@ -250,42 +261,28 @@ export function TaskWorkspace({
           </Button>
         </header>
         <div className={s.layout}>
-          <aside className={s.rail} aria-label="Navegação de tarefas">
-            <h2>Planejamento</h2>
-            <div className={s.views}>
-              {views.map(({ id, label, icon: Icon }) => (
-                <button
-                  key={id}
-                  aria-pressed={view === id}
-                  onClick={() => setView(id)}
-                >
-                  <Icon size={16} />
-                  <span>{label}</span>
-                  {!busy && !failed && <b>{m.get(id)}</b>}
-                </button>
-              ))}
-            </div>
-            <h2>Responsabilidade</h2>
-            <div className={s.scopes}>
-              {scopes.map(({ id, label, icon: Icon }) => (
-                <button
-                  key={id}
-                  aria-pressed={scope === id}
-                  onClick={() => previousScope(id)}
-                >
-                  <Icon size={15} />
-                  {label}
-                </button>
-              ))}
-            </div>
-          </aside>
+          <nav className={s.views} aria-label="Planejamento de tarefas">
+            {views.map(({ id, label, icon: Icon }) => (
+              <button key={id} className={s.viewCard} aria-pressed={view === id}
+                onClick={() => setView(id)}>
+                <span className={s.viewIcon}><Icon size={19} aria-hidden /></span>
+                <strong aria-hidden={busy || !!failed}>{busy || failed ? "—" : m.get(id)}</strong>
+                <span className={s.viewLabel}>{label}</span>
+              </button>
+            ))}
+          </nav>
           <section className={s.list} aria-label="Lista de tarefas">
+            <nav aria-label="Responsabilidade" className={s.scopes}>
+              {scopes.map(({ id, label, icon: Icon }) => (
+                <button key={id} aria-pressed={scope === id} onClick={() => previousScope(id)}>
+                  <Icon size={15} aria-hidden />{label}
+                </button>
+              ))}
+            </nav>
             <div className={s.listHead}>
               <div>
-                <p className={s.context}>
-                  {scopes.find((x) => x.id === scope)?.label}
-                </p>
                 <h2>{views.find((x) => x.id === view)?.label}</h2>
+                {!busy && !failed && <p className={s.context}>{rows.length === 1 ? "1 item na lista" : rows.length + " itens na lista"}</p>}
               </div>
               {view === "next" && (
                 <select
@@ -386,30 +383,23 @@ export function TaskWorkspace({
                 </h3>
                 <ul>
                   {items.map((e) => {
+                    const Icon = e.done ? CircleCheck : entryIcons[e.kind];
                     const inner = (
                       <>
                         <span className={s.rowIcon} data-kind={e.kind}>
-                          {e.done ? (
-                            <CircleCheck size={17} />
-                          ) : e.kind === "task" ? (
-                            <ListTodo size={17} />
-                          ) : (
-                            <CalendarDays size={17} />
-                          )}
+                          <Icon size={18} aria-hidden />
                         </span>
                         <span className={s.rowText}>
                           <strong>{e.title}</strong>
-                          <small>
-                            {e.kind === "task"
-                              ? "Tarefa"
-                              : commitmentNames[e.kind]}
-                            {e.detail && " · " + e.detail}
+                          <small className={s.rowMeta}><span className={s.origin}>{e.kind === "task" ? "Tarefa" : commitmentNames[e.kind]}</span>
+                            {e.detail && <span>{e.detail}</span>}
                           </small>
                         </span>
                         <span className={s.due} data-late={late(e)}>
                           {e.iso && !e.done && (
                             <>
-                              <Clock3 size={12} />
+                              <Clock3 size={13} aria-hidden />
+                              {late(e) && <span>Atrasada · </span>}
                               {e.allDay ? "Dia todo" : time(e.iso, timezone)}
                             </>
                           )}

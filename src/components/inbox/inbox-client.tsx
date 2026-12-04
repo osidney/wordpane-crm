@@ -256,6 +256,24 @@ export function InboxClient({
     if (match) select(match.id);
   }, [contactParam, conversations, select]);
 
+  async function saveConversationNote(conversationId:string, texto:string) {
+    const id = conversationId;
+    const res = await fetch(`/api/conversations/${id}/notes`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ texto }),
+    }).catch(() => null);
+    if (!res?.ok) {
+      const d = (await res?.json().catch(() => null)) as { error?: { message?: string } } | null;
+      return d?.error?.message ?? "Não foi possível salvar a nota. Verifique a conexão.";
+    }
+    const { nota } = (await res.json()) as { nota: NotaDto };
+    if (selectedIdRef.current === id) {
+      setNotas((prev) => (prev.some((n) => n.id === nota.id) ? prev : [...prev, nota]));
+    }
+    return null;
+  }
+
   function refreshChangedMessage({ conversationId }: { conversationId: string }) {
     if (selectedIdRef.current === conversationId) void refetchMessages(conversationId);
     void refetchJunta();
@@ -650,23 +668,7 @@ export function InboxClient({
                   void refetchMessages(selectedIdRef.current);
                 void refetchConversations();
               }}
-              onNota={async (texto) => {
-                const id = selected.id;
-                const res = await fetch(`/api/conversations/${id}/notes`, {
-                  method: "POST",
-                  headers: { "content-type": "application/json" },
-                  body: JSON.stringify({ texto }),
-                }).catch(() => null);
-                if (!res?.ok) {
-                  const d = (await res?.json().catch(() => null)) as { error?: { message?: string } } | null;
-                  return d?.error?.message ?? "Não foi possível salvar a nota. Verifique a conexão.";
-                }
-                const { nota } = (await res.json()) as { nota: NotaDto };
-                if (selectedIdRef.current === id) {
-                  setNotas((prev) => (prev.some((n) => n.id === nota.id) ? prev : [...prev, nota]));
-                }
-                return null;
-              }}
+              onNota={(text)=>saveConversationNote(selected.id,text)}
             >
               <MessageThread
                 key={selected.id}
@@ -735,18 +737,19 @@ export function InboxClient({
       )}
 
       <section
+        inert={!panelOpen || !selected}
         className={cn(
           "shrink-0 overflow-hidden border-l transition-[width] duration-200 xl:tarjeta xl:border-l-0",
           // Debajo de xl no hay ancho para una tercera columna: el panel se
           // vuelve un cajón que entra desde la derecha, encima del hilo.
           "max-xl:fixed max-xl:inset-y-0 max-xl:right-0 max-xl:z-40 max-xl:w-auto max-xl:bg-popover max-xl:transition-transform",
           panelOpen && selected
-            ? "w-[320px] max-xl:translate-x-0 max-xl:shadow-pop"
+            ? "w-[350px] max-xl:translate-x-0 max-xl:shadow-pop"
             : "w-0 border-l-0 max-xl:translate-x-full xl:hidden"
         )}
       >
         {selected && (
-          <div className="h-full w-[320px] max-xl:w-[min(320px,88vw)]">
+          <div className="h-full w-[350px] max-xl:w-[min(350px,94vw)]">
             {/* 068: `key` por conversación. Sin ella, el estado local (notas,
                 borrador de la ficha, confirmación de borrado) sobrevivía al
                 cambio de chat, y guardar en ese instante escribía las notas
@@ -755,6 +758,8 @@ export function InboxClient({
               key={selected.id}
               conversation={selected}
               onInvoiceDraft={selected.channel==="whatsapp" && selected.windowOpen ? text=>{setDraft({conversationId:selected.id,text,nonce:Date.now(),append:true});togglePanel(false)}:undefined}
+              comments={notas}
+              onComment={text=>saveConversationNote(selected.id,text)}
               refreshKey={detailRev}
               onPatchConversation={patchConversation}
               onArchiveChange={()=>{setSelectedId(null);void refetchConversations();}}

@@ -220,21 +220,20 @@ function NotaInterna({ nota, onBorrar }: { nota: NotaDto; onBorrar?: (n: NotaDto
   return (
     <div
       data-nota-id={nota.id}
-      className="my-2 rounded-[12px] border border-warning-soft bg-warning-tint px-3 py-2 text-[13.5px] leading-[1.45] text-foreground shadow-sm"
+      className="mx-auto my-3 w-full max-w-xl rounded-xl border border-warning-soft bg-warning-tint px-3.5 py-2.5 text-[13.5px] leading-relaxed text-foreground"
     >
-      <div className="mb-0.5 flex items-center gap-1.5 text-[11.5px] font-semibold text-warning-text">
+      <div className="mb-1.5 flex flex-wrap items-center gap-1.5 text-xs font-semibold text-warning-text">
         <Lock className="h-3 w-3" strokeWidth={2} aria-hidden />
         <span>Nota interna</span>
-        <span className="font-normal opacity-80">
-          · {nota.autor?.nombre ?? "Alguém da equipe"} · {bubbleTime(nota.createdAt)}
-        </span>
+        <span className="border-l border-warning-soft pl-2">{nota.autor?.nombre ?? "Equipe"}</span>
+        <time dateTime={nota.createdAt} className="ml-auto font-normal">{bubbleTime(nota.createdAt)}</time>
         {nota.puedeBorrar && onBorrar && (
           <button
             type="button"
             onClick={() => onBorrar(nota)}
             aria-label="Excluir nota interna"
             title="Excluir nota"
-            className="ml-auto rounded p-0.5 opacity-70 hover:bg-warning-soft hover:opacity-100"
+            className="rounded p-1 hover:bg-warning-soft"
           >
             <Trash2 className="h-3.5 w-3.5" strokeWidth={1.8} />
           </button>

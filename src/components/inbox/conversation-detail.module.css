@@ -1,0 +1,27 @@
+.scroll { flex:1; min-height:0; overflow-y:auto; overscroll-behavior:contain; background:var(--bg-subtle); }
+.identity { padding:1.2rem 1rem; background:linear-gradient(120deg,var(--accent-tint),var(--bg-raised) 95%); border-bottom:1px solid var(--border); }
+.views { position:sticky; top:0; z-index:2; display:flex; gap:3px; padding:.45rem; background:var(--bg-raised); border-bottom:1px solid var(--border); }
+.views button { display:flex; flex:1; align-items:center; justify-content:center; gap:.3rem; padding:.55rem .15rem; border-radius:.65rem; color:var(--text-2); font-size:.78rem; font-weight:600; }
+.views button[aria-pressed=true] { color:var(--accent-text); background:var(--accent-tint); box-shadow:inset 0 0 0 1px var(--accent-soft); }
+.views small,.title small { font-size:.68rem; padding:0 .28rem; border-radius:.3rem; background:var(--bg-subtle); }
+.stack { display:grid; gap:.65rem; padding:.75rem; }
+.stack[hidden] { display:none; }
+.stack > :is(section,details,form),.resources:not(:empty) { min-width:0; border:1px solid var(--border); border-radius:1rem; background:var(--bg-raised); padding:.9rem; }
+.resources:empty { display:none; }
+.stack :global(.kicker),.title { font:inherit; font-size:.9rem; font-weight:650; line-height:1.4; text-transform:none; letter-spacing:-.02em; color:var(--text); }
+.title { display:flex; align-items:center; gap:.5rem; margin-bottom:.65rem; }
+.title svg,.empty svg { color:var(--accent-text); }
+.empty { display:grid; justify-items:start; gap:.6rem; }
+.empty p,.hint,.composer small,.history time { font-size:.78rem; color:var(--text-2); }
+.composer { display:grid; gap:.5rem; }
+.composer .title { margin:0; }
+.composer textarea { width:100%; resize:vertical; border:1px solid var(--border); padding:.65rem; border-radius:.65rem; background:var(--bg-subtle); font-size:.86rem; }
+.composer button { justify-self:end; }
+.composer [role=alert] { font-size:.8rem; color:var(--danger-text); }
+.history { list-style:none; padding:0; margin:0; }
+.history li { display:grid; grid-template-columns:1.8rem minmax(0,1fr); gap:.55rem; padding:.75rem 0; border-top:1px solid var(--border); }
+.history strong,.history time { display:block; }
+.history strong { font-size:.85rem; }
+.history p { white-space:pre-wrap; overflow-wrap:anywhere; margin-top:.35rem; font-size:.85rem; line-height:1.55; }
+.avatar { display:grid; place-items:center; width:1.8rem; height:1.8rem; border-radius:50%; color:var(--accent-text); background:var(--accent-tint); font-size:.66rem; font-weight:700; }
+@media (max-width:360px) { .views button { flex-direction:column; } }
