@@ -3,7 +3,7 @@
 import { TestAsClient } from "./test-as-client";
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import { Plus, Sparkles, Trash2 } from "lucide-react";
+import { BookOpen, Bot, ListChecks, Plus, SlidersHorizontal, Sparkles, Trash2 } from "lucide-react";
 import { BrainStatusCard } from "@/components/agent/brain-status-card";
 import { externalDown, type BrainStatusDto } from "@/lib/brain-status";
 import { Badge } from "@/components/ui/badge";
@@ -156,11 +156,14 @@ export function AgentClient() {
   const aiCallout =
     !aiConfigured && brainConnected && brain && !externalDown(brain);
 
+  const role = ROLES[profile.role as keyof typeof ROLES] ?? ROLES.calificador;
+  const tools = HERRAMIENTAS.filter(h => !h.agenda || agendaEnabled);
   return (
-    <div className="h-full overflow-y-auto">
-      <header className="flex flex-wrap items-center justify-between gap-2 border-b px-4 py-3 sm:px-6 sm:py-4">
-        <h2 className="text-[17px] font-bold tracking-tight">Agente de IA</h2>
-        <div className="flex items-center gap-3">
+    <main className="h-full overflow-y-auto"><div className="mx-auto grid max-w-[100rem] gap-5 p-4 sm:p-6 xl:p-9">
+      <header className="flex flex-wrap items-center justify-between gap-3">
+        <div><h1 className="text-2xl font-semibold tracking-tight">Agente de IA</h1>
+          <p className="mt-1 text-sm text-text-2">{profile.name || role.etiqueta}</p></div>
+        <div className="flex flex-wrap items-center gap-3 rounded-full border bg-card px-4 py-2">
           {presetError && <span role="alert" className="text-xs text-danger-text">Não foi possível carregar a função. Tente novamente.</span>}
           {saved && <span className="text-xs text-primary">Salvo ✓</span>}
           <span className="text-sm text-muted-foreground">
@@ -193,14 +196,24 @@ export function AgentClient() {
         )}
       </header>
 
+      <nav aria-label="Configurações do agente" className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        {[
+          {href:"#ferramentas",label:"Função do agente",value:role.etiqueta,icon:Bot},
+          {href:"#ferramentas",label:"Ferramentas ativas",value:tools.filter(h=>profile.tools.includes(h.clave)).length+" de "+tools.length,icon:ListChecks},
+          {href:"#comportamento",label:"Comportamento",value:profile.tone || "Configurar tom de voz",icon:SlidersHorizontal},
+          {href:"#conhecimento",label:"Base de conhecimento",value:entries.length+" "+(entries.length===1?"registro":"registros"),icon:BookOpen}
+        ].map(({href,label,value,icon:Icon},index)=><a key={label} href={href} className={"min-w-0 rounded-2xl border p-4 transition-shadow hover:shadow-sm sm:p-5 "+(index===0?"border-transparent bg-primary text-primary-foreground":index===1?"bg-brand-tint":"bg-card")}>
+          <span className="flex items-center gap-2 text-xs font-semibold sm:text-sm"><Icon size={16} className="shrink-0" aria-hidden/>{label}</span>
+          <strong className="mt-3 block truncate text-lg font-semibold tracking-tight sm:text-xl" title={String(value)}>{value}</strong></a>)}
+      </nav>
       {brain && (
-        <div className="mx-4 mt-4 sm:mx-6 sm:mt-6">
+        <div>
           <BrainStatusCard status={brain} />
         </div>
       )}
 
       {aiCallout && (
-        <div className="mx-4 mt-4 rounded-lg border border-brand-soft bg-brand-tint p-5 text-center sm:mx-6 sm:mt-6 sm:p-6">
+        <div className="rounded-2xl border border-brand-soft bg-brand-tint p-5 text-center sm:p-6">
           <Sparkles className="mx-auto mb-2 h-8 w-8 text-primary" />
           <p className="font-medium">
             {aiMensaje ? "O agente não consegue consultar o modelo de IA" : "Configure o provedor de IA do agente"}
@@ -219,7 +232,7 @@ export function AgentClient() {
         </div>
       )}
 
-      <div className="grid gap-4 p-4 sm:gap-6 sm:p-6 lg:grid-cols-2">
+      <div className="grid items-start gap-4 lg:grid-cols-2">
         <RolSection
           profile={profile}
           agendaEnabled={agendaEnabled}
@@ -229,7 +242,7 @@ export function AgentClient() {
         <ProfileSection profile={profile} onSave={saveProfile} />
         <KbSection entries={entries} kbSize={kbSize} onChanged={() => void refetch()} />
       </div>
-    </div>
+    </div></main>
   );
 }
 
@@ -259,7 +272,7 @@ function RolSection({
   }
 
   return (
-    <Card className="lg:col-span-2">
+    <Card id="ferramentas" className="scroll-mt-4 rounded-2xl border-border shadow-none lg:col-span-2">
       <CardHeader>
         <div className="flex flex-wrap items-start justify-between gap-2">
           <div>
@@ -274,9 +287,9 @@ function RolSection({
         </div>
       </CardHeader>
       <CardContent className="space-y-3">
-        <ul className="grid gap-3 sm:grid-cols-2">
+        <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
           {visibles.map((h) => (
-            <li key={h.clave} className="flex items-start justify-between gap-3 rounded-md border p-3">
+            <li key={h.clave} className="flex items-start justify-between gap-3 rounded-xl border bg-subtle p-3">
               <div>
                 <p className="text-sm font-medium">{h.etiqueta}</p>
                 <p className="text-xs text-muted-foreground">{h.descripcion}</p>
@@ -309,7 +322,7 @@ function ProfileSection({
   useEffect(() => setForm(profile), [profile]);
 
   return (
-    <Card>
+    <Card id="comportamento" className="min-w-0 scroll-mt-4 rounded-2xl border-border shadow-none">
       <CardHeader>
         <CardTitle>Comportamento</CardTitle>
         <CardDescription>
@@ -461,7 +474,7 @@ function KbSection({
   }
 
   return (
-    <Card>
+    <Card id="conhecimento" className="min-w-0 scroll-mt-4 rounded-2xl border-border shadow-none">
       <CardHeader>
         <div className="flex items-center justify-between">
           <div>

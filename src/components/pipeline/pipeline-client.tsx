@@ -15,7 +15,7 @@ import {
   type DragEndEvent,
   type DragStartEvent,
 } from "@dnd-kit/core";
-import { MessageSquareText, Settings2, Trophy, XCircle } from "lucide-react";
+import { MessageSquareText, Settings2, Trophy, XCircle, Layers3, Clock3, Wallet } from "lucide-react";
 import type { LossReason, PriorityValue, StageDto } from "@/lib/types";
 import { formatMoneyCents, sumable } from "@/lib/money";
 import { cn } from "@/lib/utils";
@@ -191,21 +191,39 @@ export function PipelineClient({initialLead=null}:{initialLead?:string|null}) {
     void moverLead(leadId, stageId);
   }
 
+  const kinds = new Map(stages.map(stage => [stage.id, stage.kind]));
+  const current = leads.filter(lead => kinds.has(lead.stageId));
+  const open = current.filter(lead => kinds.get(lead.stageId) === "open");
+  const late = current.filter(lead => lead.nextDue && Date.parse(lead.nextDue) < now);
+  const value = totalesDeEtapa(open, currency);
+  const openValue = open.length > value.sinMonto + value.otraMoneda ? formatMoneyCents(value.totalCents, currency) : "—";
   return (
-    <div className="flex h-full flex-col">
-      <header className="flex flex-wrap items-center justify-between gap-2 border-b px-4 py-3 sm:px-6 sm:py-4">
-        <h2 className="text-[17px] font-bold tracking-tight">Pipeline</h2>
-        <select aria-label="Funil de vendas" className="rounded-md border bg-background px-2 py-1 text-sm" value={activeFunnel} onChange={e=>{setAbiertoId(null);setFunnel(e.target.value);}}>
-          {funnels.map(f=><option key={f.id} value={f.id}>{f.name}</option>)}</select>
-        <label className="ml-auto flex items-center gap-2 text-sm"><input type="checkbox" checked={lateOnly} onChange={e=>setLateOnly(e.target.checked)}/>Atrasadas</label>
+    <div className="flex h-full min-h-0 flex-col gap-3 overflow-auto p-3 sm:p-6 lg:px-8">
+      <header className="flex flex-wrap items-center justify-between gap-2">
+        <h1 className="text-2xl font-semibold tracking-tight">Pipeline</h1>
         <Button variant="outline" size="sm" onClick={() => setManaging(true)}>
           <Settings2 className="h-4 w-4" /> Gerenciar etapas
         </Button>
       </header>
-
+      <div aria-label="Indicadores do funil selecionado" className="grid grid-cols-3 gap-2 text-xs sm:gap-3">
+        {[
+          {label:"Em aberto",value:open.length,Icon:Layers3,style:"border-transparent bg-primary text-primary-foreground"},
+          {label:"Valor em aberto",value:openValue,Icon:Wallet,style:"border-brand-soft bg-brand-tint text-brand-ink"},
+          {label:"Ações atrasadas",value:late.length,Icon:Clock3,style:"bg-card"},
+        ].map(({label,value,Icon,style})=><div key={label} className={cn("min-w-0 rounded-xl border p-2.5 sm:rounded-2xl sm:px-4 sm:py-3",style)}>
+          <span className="flex items-center gap-1.5 font-medium"><Icon aria-hidden className="hidden size-4 sm:block"/>{label}</span>
+          <strong className="mt-1.5 block break-words text-base font-semibold leading-tight tabular-nums sm:text-2xl">{value}</strong>
+        </div>)}
+      </div>
+      <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border bg-card px-3 py-2 sm:px-4">
+        <label className="flex min-w-0 items-center gap-2 text-sm font-semibold"><span>Funil</span>
+          <select aria-label="Funil de vendas" className="min-w-0 max-w-48 rounded-full border bg-background px-3 py-1.5 text-sm" value={activeFunnel} onChange={e=>{setAbiertoId(null);setFunnel(e.target.value);}}>
+            {funnels.map(f=><option key={f.id} value={f.id}>{f.name}</option>)}</select></label>
+        <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={lateOnly} onChange={e=>setLateOnly(e.target.checked)}/>Atrasadas</label>
+      </div>
       {/* El tablero se arrastra en horizontal; en el teléfono cada columna
           se detiene en su sitio (snap) para no quedar a medio camino. */}
-      <div className="flex-1 snap-x snap-mandatory overflow-x-auto p-3 sm:snap-none sm:p-4">
+      <div className="min-h-64 flex-1 snap-x snap-mandatory overflow-x-auto pb-2 sm:snap-none">
         <DndContext
           sensors={sensors}
           onDragStart={onDragStart}
@@ -331,19 +349,20 @@ function StageColumn({
     <div
       ref={setNodeRef}
       className={cn(
-        "flex h-full w-64 shrink-0 snap-start flex-col rounded-lg border border-border-strong bg-subtle transition-[box-shadow,border-color]",
+        "flex h-full w-64 max-w-[85vw] shrink-0 snap-start flex-col overflow-hidden rounded-2xl border bg-subtle transition-[box-shadow,border-color]",
         isOver && "border-brand ring-[3px] ring-brand-soft"
       )}
     >
-      <div className="flex items-center justify-between px-3 py-2.5">
-        <span className="flex items-center gap-1.5 text-[13.5px] font-bold tracking-tight">
+      <div className="flex items-center justify-between gap-2 border-b bg-card px-3 py-3">
+        <span className="flex min-w-0 items-center gap-1.5 break-words text-sm font-semibold tracking-tight">
           {stage.kind === "won" && <Trophy className="h-3.5 w-3.5 text-primary" />}
           {stage.kind === "lost" && (
             <XCircle className="h-3.5 w-3.5 text-muted-foreground" />
           )}
+          {stage.kind === "open" && <span className="size-2 shrink-0 rounded-full bg-brand" aria-hidden/>}
           {stage.name}
         </span>
-        <span className="rounded-full border border-border-strong bg-background px-2 py-0.5 font-mono text-[11px] text-text-3">
+        <span className="rounded-full bg-brand-tint px-2 py-0.5 text-xs font-semibold tabular-nums text-brand-text">
           {leads.length}
         </span>
       </div>
@@ -369,7 +388,7 @@ function StageFooter({ leads, currency }: { leads: BoardLead[]; currency: string
   const conMonto = leads.length - sinMonto - otraMoneda;
 
   return (
-    <div className="border-t px-3 py-2 text-[11px]">
+    <div className="border-t bg-card px-3 py-2.5 text-xs">
       {conMonto === 0 ? (
         // Un "$0.00" aquí se lee como un error del sistema, no como un dato.
         <p className="text-muted-foreground">Nenhum valor informado</p>
@@ -449,7 +468,7 @@ function LeadCard({
   return (
     <div
       className={cn(
-        "cursor-grab rounded-md border border-border-strong bg-card p-3 shadow-sm transition-shadow hover:shadow-md",
+        "cursor-grab rounded-xl border bg-card p-3 shadow-sm transition-shadow hover:shadow-md",
         overlay && "rotate-2 shadow-pop"
       )}
     >

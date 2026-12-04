@@ -3,7 +3,7 @@ import { chatHeader } from "./chat-layout";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
-import { ChevronLeft, PanelRight } from "lucide-react";
+import { ChevronLeft, MessageSquareText, PanelRight } from "lucide-react";
 import { cn, formatPhone } from "@/lib/utils";
 import { CustomerAvatar } from "./customer-avatar";
 import type { NotaDto } from "@/lib/notas";
@@ -704,11 +704,11 @@ export function InboxClient({
             </Composer>
           </>
         ) : (
-          <div className="thread-bg flex flex-1 flex-col items-center justify-center gap-2 bg-chat px-6 text-center lg:tarjeta">
-            <p className="font-serif text-[24px] italic leading-tight text-text-2">
-              Selecione uma conversa para ver as mensagens
-            </p>
-            <p className="kicker">Caixa de entrada · ao vivo</p>
+          <div className="thread-bg grid flex-1 place-items-center bg-chat p-6 lg:tarjeta">
+            <div className="flex max-w-xs flex-col items-center gap-3 rounded-2xl border bg-background p-6 text-center">
+              <span className="grid size-11 place-items-center rounded-xl bg-brand-tint text-brand-text"><MessageSquareText size={22} aria-hidden /></span>
+              <p className="text-base font-semibold tracking-tight">Selecione uma conversa para ver as mensagens</p>
+            </div>
           </div>
         )}
       </section>

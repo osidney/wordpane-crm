@@ -103,10 +103,11 @@ export function ContactsClient({billing=false}:{billing?:boolean}) {
   }
 
   return (
-    <div className="flex h-full flex-col">
-      <header className="flex flex-wrap items-center justify-between gap-3 border-b px-4 py-3 sm:gap-4 sm:px-6 sm:py-4">
+    <div className="flex h-full min-h-0 flex-col overflow-y-auto p-3 sm:p-6 lg:px-8">
+      <header className="mb-4 flex shrink-0 flex-wrap items-center justify-between gap-3">
+        <div><h1 className="text-2xl font-semibold tracking-tight">Contatos</h1><p className="mt-1 text-sm text-text-2">{loading ? "Carregando lista…" : failed ? "Lista indisponível" : pagination.total + (pagination.total === 1 ? " contato" : " contatos") + (query.trim() || stage !== "all" ? " nos filtros selecionados" : " na lista")}</p></div>
         <div className="flex flex-wrap items-center gap-2">
-          <h2 className="text-[17px] font-bold tracking-tight">Contatos</h2>
+
           <Button size="sm" onClick={() => setCreando(true)}>
             <UserPlus className="mr-1.5 h-4 w-4" strokeWidth={1.8} />
             Novo contato
@@ -116,7 +117,9 @@ export function ContactsClient({billing=false}:{billing?:boolean}) {
             Importar
           </Button>
         </div>
-        <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto sm:gap-3">
+      </header>
+      <section aria-label="Diretório de contatos" className="flex min-h-52 flex-1 flex-col overflow-hidden rounded-2xl border bg-card">
+        <div className="flex shrink-0 flex-wrap items-center gap-2 border-b p-3 sm:gap-3 sm:px-5">
           <label className="flex items-center gap-2 text-xs text-muted-foreground">
             <input
               type="checkbox"
@@ -141,7 +144,7 @@ export function ContactsClient({billing=false}:{billing?:boolean}) {
               ))}
             </select>
           )}
-          <div className="relative w-full sm:w-auto">
+          <div className="relative order-first w-full sm:mr-auto sm:w-auto">
             <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
             <Input
               ref={inputRef}
@@ -153,9 +156,7 @@ export function ContactsClient({billing=false}:{billing?:boolean}) {
             />
           </div>
         </div>
-      </header>
-
-      <div ref={listRef} aria-busy={loading} className="min-h-0 flex-1 overflow-y-auto p-4 sm:p-6">
+      <div ref={listRef} aria-busy={loading} className="min-h-0 flex-1 overflow-y-auto">
         {failed ? <p>Não foi possível carregar os contatos. <Button variant="ghost" onClick={refetch}>Tentar novamente</Button></p> : loading ? <p className="text-sm text-muted-foreground">Carregando contatos…</p> : contacts.length === 0 ? (
           query.trim() || stage !== "all" ? (
             <EmptyState
@@ -178,20 +179,17 @@ export function ContactsClient({billing=false}:{billing?:boolean}) {
             />
           )
         ) : (
-          <ul className="space-y-2">
+          <ul className="divide-y">
             {contacts.map((c) => (
               <li
                 key={c.id}
-                className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-lg border bg-card px-3 py-3 sm:flex-nowrap sm:gap-x-4 sm:px-4"
+                className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-3 gap-y-2 px-4 py-3 transition-colors hover:bg-subtle md:grid-cols-[auto_minmax(0,1fr)_minmax(0,1fr)_auto] sm:px-5"
               >
                 <CustomerAvatar name={c.name} seed={c.id} />
-                {/* El 60% mínimo es lo que empuja los botones a su propio
-                    renglón en el teléfono en vez de exprimir el nombre. */}
-                <div className="min-w-[60%] flex-1 sm:min-w-0">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="truncate text-sm font-medium">
-                      {c.name}
-                    </span>
+                <div className="min-w-0"><p className="truncate text-sm font-semibold">{c.name}</p>
+                  <p className="truncate text-xs text-text-2">{formatPhone(c.phone)}{c.notes ? ` · ${c.notes.slice(0,60)}` : ""}</p>
+                </div>
+                <div className="col-start-2 flex min-w-0 flex-wrap items-center gap-1.5 empty:hidden md:col-start-auto md:empty:flex">
                     {c.accountName && <Badge variant="outline">{c.accountName}</Badge>}
                     {c.priority && <PriorityBadge value={c.priority} />}
                     {c.stageName && (
@@ -217,13 +215,8 @@ export function ContactsClient({billing=false}:{billing?:boolean}) {
                         {SOURCE_LABELS[c.source.value]}
                       </Badge>
                     )}
-                  </div>
-                  <p className="text-xs text-muted-foreground">
-                    {formatPhone(c.phone)}
-                    {c.notes ? ` · ${c.notes.slice(0, 60)}` : ""}
-                  </p>
                 </div>
-                <div className="ml-auto flex shrink-0 items-center gap-1.5">
+                <div className="col-start-2 flex flex-wrap items-center gap-1 rounded-xl bg-subtle px-1 md:col-start-auto md:ml-auto">
                   <Button
                     variant="ghost"
                     size="sm"
@@ -277,6 +270,7 @@ export function ContactsClient({billing=false}:{billing?:boolean}) {
         </nav>
       )}
 
+      </section>
       {editing && (
         <EditDialog
           billing={billing}

@@ -71,7 +71,7 @@ export function appNavGroups({
   if (agenda) trabajo.splice(3, 0, { href: "/agenda", label: "Agenda", icon: CalendarDays });
 
   if(campaigns && canConfigure(role))trabajo.push({href:"/campanhas",label:"Campanhas",icon:Megaphone});
-  if (recurring && canConfigure(role)) trabajo.push({href:"/recorrencias",label:"Recorrências",icon:ReceiptText});
+
 
   const agente: NavItem[] = [];
   // Un miembro del equipo no puede hacer ninguno de los pasos de la guía.
@@ -87,7 +87,7 @@ export function appNavGroups({
     { title: "Trabalho", items: trabajo },
     { title: "Agente", items: agente },
     // 019 — Se mide al final: primero se atiende y se organiza.
-    { items: [{ href: "/results", label: "Resultados", icon: ChartColumn }] },
+    { items: [...(recurring && canConfigure(role) ? [{href:"/recorrencias",label:"Recorrências",icon:ReceiptText}] : []), { href: "/results", label: "Resultados", icon: ChartColumn }] },
   ];
 }
 

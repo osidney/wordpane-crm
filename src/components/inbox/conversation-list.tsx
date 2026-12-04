@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import styles from "./conversation-list.module.css";
 import { useSearchParams } from "next/navigation";
 import { Clock3, Hourglass, Inbox, Megaphone, SlidersHorizontal, Search, Sparkles, UserRound, X } from "lucide-react";
 import type { ConversationDto } from "@/lib/types";
@@ -332,36 +333,11 @@ export function ConversationList({
   }
 
   return (
-    // 061 · D3 — El buscador en cápsula, aparte y arriba; debajo, la lista en
-    // su tarjeta. En el teléfono va igual, sin el marco alrededor.
-    <div className="flex h-full flex-col bg-background lg:gap-[var(--hueco)] lg:bg-transparent">
-      <div className="px-4 pt-3 lg:p-0">
-        <div className="flex items-center gap-2 rounded-full border border-border-strong bg-chip px-3.5 py-[7px] shadow-sm transition-[border-color,box-shadow] focus-within:border-brand focus-within:ring-[3px] focus-within:ring-brand-soft lg:tarjeta lg:rounded-full lg:border-transparent lg:px-4 lg:py-3">
-          <Search className="h-4 w-4 shrink-0 text-text-3" strokeWidth={1.7} />
-          <input
-            ref={inputRef}
-            placeholder={onOpenMessage ? "Buscar conversas ou mensagens…" : "Buscar por nome ou telefone…"}
-            aria-label="Buscar conversa"
-            defaultValue=""
-            onChange={(e) => setQuery(e.target.value)}
-            className="w-full bg-transparent text-[13px] outline-none placeholder:text-text-3"
-          />
-          {query && (
-            <button
-              onClick={clearQuery}
-              aria-label="Limpar busca"
-              className="shrink-0 rounded-full p-0.5 text-text-3 hover:bg-accent hover:text-foreground"
-            >
-              <X className="h-3.5 w-3.5" strokeWidth={2} />
-            </button>
-          )}
-        </div>
-      </div>
-      <div className="flex min-h-0 flex-1 flex-col bg-background lg:tarjeta lg:overflow-hidden">
-      <header className="border-b px-4 pb-3 pt-3.5">
+    <section aria-labelledby="inbox-list-title" className="flex h-full min-h-0 flex-col bg-background lg:tarjeta lg:overflow-hidden">
+      <header className="px-3.5 pb-2 pt-3 sm:px-4">
         <div className="flex items-center gap-2">
-          <h2 className="whitespace-nowrap text-[17px] font-bold tracking-tight">Caixa de entrada</h2>
-          <span className="font-mono text-[12px] text-text-3">{conversations.length+scopedEmails.length}</span>
+          <h2 id="inbox-list-title" className="whitespace-nowrap text-xl font-semibold tracking-tight">Caixa de entrada</h2>
+          <span className={styles.total}>{conversations.length+scopedEmails.length}</span>
           <div ref={menuRef} className="relative ml-auto shrink-0">
             <button
               type="button"
@@ -450,8 +426,8 @@ export function ConversationList({
           </div>
         </div>
           {(connected.channels.length > 0 || showEmail) && (
-            <div aria-label="Canais" role="group" className="mt-2 flex flex-wrap items-center gap-1.5">
-              {showEmail && <button title="Ver somente e-mails" aria-pressed={inbox==="email"} className="flex items-center gap-1 rounded-full border px-2 text-xs" onClick={()=>setInbox(inbox==="email"?"all":"email")}><Mail size={14}/> {scopedEmails.length}</button>}
+            <div aria-label="Canais" role="group" className={styles.channels}>
+              {showEmail && <button title="Ver somente e-mails" aria-pressed={inbox==="email"} className={styles.channel} aria-label={`E-mails · ${scopedEmails.length}`} onClick={()=>setInbox(inbox==="email"?"all":"email")}><Mail size={14}/> {scopedEmails.length}</button>}
               {connected.channels.map((ch) => {
                 const on = inbox === ch;
                 return (
@@ -464,14 +440,8 @@ export function ConversationList({
                         ? "Ver todas as caixas de entrada"
                         : `Ver somente ${CHANNEL_LABEL[ch]}`
                     }
-                    className={cn(
-                      "flex items-center gap-1 rounded-full border py-[3px] pl-[5px] pr-2 text-[11.5px] font-medium transition-colors",
-                      FOCO_SEPARADO,
-                      on
-                        ? "border-brand bg-brand-veil text-foreground"
-                        : "text-text-3 hover:bg-accent",
-                      inbox !== "all" && !on && "opacity-45"
-                    )}
+                    aria-label={`${CHANNEL_LABEL[ch]} · ${inboxCount(ch)}`}
+                    className={styles.channel}
                   >
                     <ChannelBadge
                       channel={ch}
@@ -483,29 +453,43 @@ export function ConversationList({
               })}
             </div>
           )}
+        <div className={styles.search}>
+          <Search className="h-4 w-4 shrink-0 text-text-3" strokeWidth={1.7} />
+          <input
+            ref={inputRef}
+            placeholder={onOpenMessage ? "Buscar conversas ou mensagens…" : "Buscar por nome ou telefone…"}
+            aria-label="Buscar conversa"
+            defaultValue=""
+            onChange={(e) => setQuery(e.target.value)}
+            className="w-full bg-transparent text-[13px] outline-none placeholder:text-text-3"
+          />
+          {query && (
+            <button
+              onClick={clearQuery}
+              aria-label="Limpar busca"
+              className="shrink-0 rounded-full p-0.5 text-text-3 hover:bg-accent hover:text-foreground"
+            >
+              <X className="h-3.5 w-3.5" strokeWidth={2} />
+            </button>
+          )}
+        </div>
       </header>
 
       {/* 052 (enmienda) — «Todas | No leídas» y un solo botón «Filtrar»: la
           etapa, «Por vencer» y «De anuncios» viven en su menú, y lo elegido
           se ve abajo como etiquetas que se quitan con ✕. */}
-      <div className="border-b px-2">
+      <div className="border-b px-2 pb-2 sm:px-3">
         {/* 077 — Con «Esperando» son tres pestañas: más juntas, y «Filtrar»
             queda en su icono para que quepa en el celular. */}
         <div className="flex items-center gap-2">
-          <div role="tablist" aria-label="Conversas exibidas" className="flex w-full min-w-0 items-center justify-between gap-1 overflow-x-auto">
+          <div role="tablist" aria-label="Conversas exibidas" className={styles.tabs}>
             {pestanas.map((f) => (
               <button
                 key={f.id}
                 role="tab"
                 aria-selected={filter === f.id}
                 onClick={() => setFilter(f.id)}
-                className={cn(
-                  "flex shrink-0 items-center gap-1 whitespace-nowrap border-b-2 py-2.5 text-xs font-semibold transition-colors",
-                  FOCO_SEPARADO,
-                  filter === f.id
-                    ? "border-brand text-foreground"
-                    : "border-transparent text-text-3 hover:text-foreground"
-                )}
+                className={styles.tab}
               >
                 {f.label}
                 <span
@@ -525,16 +509,16 @@ export function ConversationList({
         </div>
 
         {nFiltros > 0 && (
-          <div className="flex flex-wrap gap-1.5 pb-2.5">
+          <div className="mt-2 flex flex-wrap gap-1.5">
             {ownership!=="all" && <FiltroPuesto texto={ownership==="mine"?"Minhas":"Sem responsável"} onQuitar={()=>setOwnership("all")}/>}
             {stage !== "all" && (
               <FiltroPuesto texto={`Etapa: ${stage}`} onQuitar={() => setStage("all")} />
             )}
             {soloPorVencer && (
-              <FiltroPuesto texto="Por vencer" onQuitar={() => setSoloPorVencer(false)} />
+              <FiltroPuesto texto="Perto do vencimento" onQuitar={() => setSoloPorVencer(false)} />
             )}
             {soloAnuncios && (
-              <FiltroPuesto texto="De anuncios" onQuitar={() => setSoloAnuncios(false)} />
+              <FiltroPuesto texto="De anúncios" onQuitar={() => setSoloAnuncios(false)} />
             )}
           </div>
         )}
@@ -562,12 +546,12 @@ export function ConversationList({
                 : archivedOnly ? "Nenhuma conversa fechada para este filtro." : "Nenhum resultado para este filtro."}
           </p>
         ) : (
-          <ul data-lista-chats>
+          <ul data-lista-chats className={styles.rows}>
             {combined.map((c) => {
-              if ("account" in c) return <li key={c.key} className="border-b border-border"><button
+              if ("account" in c) return <li key={c.key}><button
                 aria-current={emailSelected===c.key || undefined} onClick={()=>onEmail(c)}
-                className={cn("flex w-full items-start gap-3 px-4 py-[var(--row-py)] text-left hover:bg-row-hover",emailSelected===c.key && "bg-[var(--bg-active)]")}>
-                <Mail className="mt-1 shrink-0 text-brand-ink" size={20}/><span className="min-w-0 flex-1">
+                className={styles.row}>
+                <span className={styles.mailAvatar}><Mail size={20} aria-hidden/></span><span className="min-w-0 flex-1">
                 <span className="flex justify-between gap-2"><span className={cn("truncate text-sm",c.unread && "font-semibold")}>{c.name}</span>
                 {c.time && <time className="shrink-0 text-xs text-text-3">{formatTime(c.time)}</time>}</span>
                 <span className="block truncate text-xs text-text-3">E-mail · {c.account.name}</span>
@@ -578,16 +562,12 @@ export function ConversationList({
               const active = selectedId === c.id;
               const minutos = estaEsperando(c, ahora) ? minutosDeEspera(c.espera!.desde, ahora) : null;
               return (
-                <li key={c.id} className="group relative border-b border-border">
+                <li key={c.id} className="group relative">
                   <button
                     onClick={() => onSelect(c.id)}
                     // 055 — Cuál está abierta, para Alt+J/K y los lectores de pantalla.
                     aria-current={active ? "true" : undefined}
-                    className={cn(
-                      "flex w-full items-start gap-[11px] px-4 py-[var(--row-py)] text-left transition-colors",
-                      "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
-                      active ? "bg-[var(--bg-active)]" : "hover:bg-row-hover"
-                    )}
+                    className={styles.row}
                   >
                     <span className="relative shrink-0">
                       <CustomerAvatar name={c.contact.name} channel={c.channel} seed={c.contact.id} size="lg" />
@@ -723,8 +703,7 @@ export function ConversationList({
           <ResultadosMensajes query={query} multiChannel={multiChannel} onOpen={onOpenMessage!} />
         )}
       </div>
-      </div>
-    </div>
+    </section>
   );
 }
 

@@ -105,3 +105,8 @@ export function Rate({
 export function Subhead({ children }: { children: ReactNode }) {
   return <h4 className="mb-2 text-[13px] font-semibold text-text-2">{children}</h4>;
 }
+
+
+export function ReportPanel({title,icon:Icon,children}:{title:string;icon:import("lucide-react").LucideIcon;children:ReactNode}){
+ return <section aria-label={title} className="min-w-0 overflow-hidden rounded-2xl border bg-card"><h4 className="flex items-center gap-2 border-b bg-subtle px-4 py-3 text-sm font-semibold"><Icon size={17} aria-hidden className="shrink-0 text-brand-text"/>{title}</h4><div className="p-4">{children}</div></section>;
+}

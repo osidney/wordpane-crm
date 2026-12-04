@@ -44,7 +44,7 @@ export function BrainStatusCard({
   const lastSeenAt = status.external.lastSeenAt;
 
   return (
-    <Card data-brain-card data-warning={status.warning ?? "ninguno"}>
+    <Card className="rounded-2xl border-border shadow-none" data-brain-card data-warning={status.warning ?? "ninguno"}>
       <CardHeader className="pb-4">
         <CardTitle>Quem responde aos clientes</CardTitle>
         <CardDescription>

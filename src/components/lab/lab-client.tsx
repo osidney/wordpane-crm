@@ -10,6 +10,8 @@ import {
   ChevronDown,
   ChevronUp,
   FlaskConical,
+  History,
+  Gauge,
   Play,
   Sparkles,
   TrendingDown,
@@ -52,7 +54,7 @@ type Case = {
   transcript: { role: "cliente" | "agente" | "sistema"; text: string }[];
 };
 
-const VEREDICTO_LABELS = { verde: "Verdes", amarillo: "Amarelos", rojo: "Vermelhos" } as const;
+const VEREDICTO_LABELS = { verde: "Aprovados", amarillo: "Em atenção", rojo: "Reprovados" } as const;
 
 const TIPO_LABELS: Record<Hallazgo["tipo"], string> = {
   alucinacion: "Alucinação",
@@ -140,9 +142,9 @@ export function LabClient() {
   // el aviso va arriba y solo se apaga el botón de correr.
   if (!aiConfigured && brainConnected) {
     return (
-      <div className="flex h-full flex-col">
+      <div className="mx-auto flex h-full max-w-[100rem] flex-col gap-5 overflow-y-auto p-4 sm:p-6 xl:p-9">
         <Header running={false} launching={false} onLaunch={() => {}} disabled />
-        <div className="m-4 rounded-lg border border-brand-soft bg-brand-tint p-6 text-center sm:m-6 sm:p-8">
+        <div className="rounded-2xl border border-brand-soft bg-brand-tint p-6 text-center sm:p-8">
           <Sparkles className="mx-auto mb-2 h-8 w-8 text-primary" />
           <p className="font-medium">
             Configure o provedor de IA para usar o laboratório
@@ -165,7 +167,7 @@ export function LabClient() {
   const running = runs.some((r) => r.status === "running");
 
   return (
-    <div className="flex h-full flex-col overflow-y-auto">
+    <div className="mx-auto flex h-full max-w-[100rem] flex-col gap-5 overflow-y-auto p-4 sm:p-6 xl:p-9">
       <Header
         running={running}
         launching={launching}
@@ -178,7 +180,7 @@ export function LabClient() {
         <div
           role="status"
           data-lab-sin-cerebro
-          className="mx-4 mt-4 flex items-start gap-3 rounded-lg border bg-subtle p-4 sm:mx-6 sm:mt-6"
+          className="flex items-start gap-3 rounded-2xl border bg-subtle p-4"
         >
           <Cable aria-hidden className="mt-0.5 h-5 w-5 shrink-0 text-text-3" strokeWidth={1.7} />
           <div className="min-w-0 text-sm">
@@ -200,7 +202,7 @@ export function LabClient() {
       )}
 
       {running && progress && (
-        <div className="mx-6 mt-4 rounded-lg border bg-card p-4">
+        <div className="rounded-2xl border bg-card p-4">
           <div className="mb-2 flex items-center justify-between text-sm">
             <span className="font-medium">Avaliando perfis…</span>
             <span className="text-muted-foreground">
@@ -216,7 +218,7 @@ export function LabClient() {
         </div>
       )}
 
-      <div className="grid gap-4 p-4 sm:gap-6 sm:p-6 lg:grid-cols-[280px_1fr]">
+      <div className="grid items-start gap-4 lg:grid-cols-[15rem_minmax(0,1fr)] xl:gap-6">
         <HistoryList
           runs={runs}
           selectedRunId={selectedRunId}
@@ -255,12 +257,12 @@ function Header({
   disabled: boolean;
 }) {
   return (
-    <header className="flex flex-wrap items-center justify-between gap-2 border-b px-4 py-3 sm:px-6 sm:py-4">
+    <header className="flex flex-wrap items-center justify-between gap-3">
       <div>
-        <h2 className="flex items-center gap-2 text-[17px] font-bold tracking-tight">
-          <FlaskConical className="h-4 w-4 text-primary" /> Laboratório
-        </h2>
-        <p className="text-xs text-muted-foreground">
+        <h1 className="flex items-center gap-2 text-2xl font-semibold tracking-tight">
+          <FlaskConical className="h-6 w-6 text-brand-text" aria-hidden /> Laboratório
+        </h1>
+        <p className="mt-1 text-sm text-text-2">
           Ambiente de testes · sem envio de mensagens reais
         </p>
       </div>
@@ -282,18 +284,18 @@ function HistoryList({
   onSelect: (id: string) => void;
 }) {
   return (
-    <div className="space-y-2">
-      <p className="kicker">
-        Histórico
-      </p>
+    <aside aria-label="Histórico de avaliações" className="min-w-0 rounded-2xl border bg-card p-3">
+      <h2 className="mb-3 flex items-center gap-2 px-1 text-base font-semibold"><History size={17} className="text-brand-text" aria-hidden/>Histórico</h2>
+      <div className="flex gap-2 overflow-x-auto pb-1 lg:max-h-[65vh] lg:flex-col lg:overflow-y-auto">
       {runs.length === 0 && (
         <p className="text-xs text-muted-foreground">Nenhuma avaliação ainda.</p>
       )}
       {runs.map((run) => (
         <button
           key={run.id}
+          aria-pressed={selectedRunId===run.id}
           onClick={() => onSelect(run.id)}
-          className={`w-full rounded-lg border p-3 text-left transition-colors hover:bg-accent ${
+          className={`min-w-36 shrink-0 rounded-xl border p-3 text-left lg:w-full transition-colors hover:bg-accent ${
             selectedRunId === run.id ? "border-brand bg-brand-tint" : "border-border-strong bg-card"
           }`}
         >
@@ -325,7 +327,7 @@ function HistoryList({
           </p>
         </button>
       ))}
-    </div>
+    </div></aside>
   );
 }
 
@@ -347,11 +349,11 @@ function Report({
   const { run, cases } = detail;
   return (
     <div className="space-y-4">
-      <Card>
+      <Card className="rounded-2xl border-border shadow-none">
         <CardHeader>
           <div className="flex items-center justify-between">
-            <CardTitle>Relatório</CardTitle>
-            <ScoreBadge run={run} />
+            <div><CardTitle>Relatório da avaliação</CardTitle><p className="mt-1 text-xs text-text-2">{new Date(run.startedAt).toLocaleString("pt-BR",{dateStyle:"long",timeStyle:"short"})}</p></div>
+            {run.status!=="done" && <ScoreBadge run={run}/>}
           </div>
           {run.status === "failed" && (
             <p className="text-sm text-destructive">
@@ -366,13 +368,15 @@ function Report({
         </CardHeader>
         {run.status === "done" && (
           <CardContent>
-            <div className="grid grid-cols-3 gap-3 text-center text-sm">
+            <div className="grid grid-cols-2 gap-2 sm:gap-3 xl:grid-cols-4">
+              <div className="rounded-2xl bg-primary p-4 text-primary-foreground"><span className="flex items-center gap-2 text-xs font-semibold"><Gauge size={16} aria-hidden/>Pontuação</span><p className="mt-3 text-3xl font-semibold tabular-nums">{run.score??"—"}<span className="ml-1 text-sm">/ 100</span></p></div>
               {(["verde", "amarillo", "rojo"] as const).map((v) => (
-                <div key={v} className="rounded-md border p-3">
-                  <p className="text-2xl font-bold">
+                <div key={v} className={"rounded-2xl border p-4 "+(v==="verde"?"bg-brand-tint":"bg-card")}>
+                  <span className="flex items-center gap-2 text-xs font-semibold"><span aria-hidden className={"size-2 rounded-full "+(v==="verde"?"bg-success":v==="amarillo"?"bg-warning":"bg-destructive")}/>{VEREDICTO_LABELS[v]}</span>
+                  <p className="mt-3 text-3xl font-semibold tabular-nums">
                     {cases.filter((c) => c.veredicto === v).length}
                   </p>
-                  <p className="capitalize text-muted-foreground">{VEREDICTO_LABELS[v]}</p>
+
                 </div>
               ))}
             </div>
@@ -390,9 +394,10 @@ function Report({
         )}
       </Card>
 
+      {cases.length>0 && <section className="min-w-0 overflow-hidden rounded-2xl border bg-card"><h2 className="border-b px-4 py-3 font-semibold">Cenários avaliados <span className="ml-1 text-xs text-text-2">{cases.length}</span></h2>
       {cases.map((c) => (
         <CaseCard key={c.id} testCase={c} onApplied={onApplied} />
-      ))}
+      ))}</section>}
     </div>
   );
 }
@@ -412,10 +417,11 @@ function CaseCard({ testCase, onApplied }: { testCase: Case; onApplied: () => vo
     );
 
   return (
-    <Card>
-      <CardHeader className="pb-3">
+    <div className="border-b last:border-0">
+      <div className="px-4 py-3">
         <button
-          className="flex w-full items-center justify-between"
+          aria-expanded={open}
+          className="flex w-full flex-wrap items-center justify-between gap-2 text-left"
           onClick={() => setOpen(!open)}
         >
           <span className="flex items-center gap-2 text-sm font-semibold">
@@ -429,11 +435,12 @@ function CaseCard({ testCase, onApplied }: { testCase: Case; onApplied: () => vo
             )}
           </span>
           <span className="flex items-center gap-2 text-xs text-muted-foreground">
+            {c.veredicto && <Badge variant={c.veredicto==="verde"?"success":c.veredicto==="amarillo"?"warning":"destructive"}>{{verde:"Aprovado",amarillo:"Em atenção",rojo:"Reprovado"}[c.veredicto]}</Badge>}
             {c.hallazgos.length > 0 && `${c.hallazgos.length} ${c.hallazgos.length === 1 ? "observação" : "observações"}`}
             {open ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
           </span>
         </button>
-      </CardHeader>
+      </div>
       {open && (
         <CardContent className="space-y-3">
           {c.hallazgos.map((h, i) => (
@@ -469,7 +476,7 @@ function CaseCard({ testCase, onApplied }: { testCase: Case; onApplied: () => vo
           </div>
         </CardContent>
       )}
-    </Card>
+    </div>
   );
 }
 

@@ -1,14 +1,21 @@
 "use client";
 
+import styles from "./results.module.css";
+import { Megaphone, Waypoints } from "lucide-react";
 import type { ReactNode } from "react";
 import type { AdRowDto, AdsBlockDto, RateDto } from "@/lib/analytics";
 import { etiquetaDeOrigen, titularDeOrigen } from "@/lib/anuncios";
 import { cn } from "@/lib/utils";
 import { MiniaturaDeAnuncio } from "@/components/anuncio-origen";
-import { Section, Subhead } from "./section";
+import { Section, ReportPanel } from "./section";
 import { RateCard, StatCard } from "./stat-card";
 
-type Conteos = { conversations: number; leads: number; won: number; winRate: RateDto };
+type Conteos = {
+  conversations: number;
+  leads: number;
+  won: number;
+  winRate: RateDto;
+};
 
 /**
  * 019 — De dónde llegan: por origen y por anuncio, en conteos.
@@ -38,12 +45,11 @@ export function AdsSection({
       loading={loading}
       error={error}
       hasData={!!data}
-      empty={!!data?.empty}
       emptyText="Nenhuma conversa começou neste período."
     >
       {data && (
         <div className="space-y-6">
-          <div className="grid grid-cols-2 gap-2.5 sm:gap-3 lg:max-w-xl">
+          <div className={styles.metrics + " " + styles.four}>
             <StatCard
               label="Novas conversas"
               value={String(data.conversations.current)}
@@ -54,10 +60,22 @@ export function AdsSection({
               rate={data.adShare}
               unit={data.adShare.sample === 1 ? "conversa" : "conversas"}
             />
+            <StatCard
+              label="Leads no período"
+              value={String(data.sources.reduce((n, r) => n + r.leads, 0))}
+            />
+            <StatCard
+              label="Vendas desses leads"
+              value={String(data.sources.reduce((n, r) => n + r.won, 0))}
+            />
           </div>
 
-          <div>
-            <Subhead>Por origem</Subhead>
+          <ReportPanel title="Por origem" icon={Waypoints}>
+            {!data.sources.length && (
+              <p className="text-sm text-text-2">
+                Nenhuma origem registrada neste período.
+              </p>
+            )}
             <Filas
               primera="Origem"
               filas={data.sources.map((s) => ({
@@ -66,13 +84,12 @@ export function AdsSection({
                 conteos: s,
               }))}
             />
-          </div>
-
-          <div>
-            <Subhead>Por anúncio</Subhead>
+          </ReportPanel>
+          <ReportPanel title="Por anúncio" icon={Megaphone}>
             {data.ads.length === 0 ? (
               <p className="text-sm text-text-3">
-                Nenhuma conversa deste período veio de anúncios que direcionam para o WhatsApp.
+                Nenhuma conversa deste período veio de anúncios que direcionam
+                para o WhatsApp.
               </p>
             ) : (
               <Filas
@@ -85,23 +102,34 @@ export function AdsSection({
                 }))}
               />
             )}
-          </div>
-
-          <div className="space-y-1 text-[11px] text-text-3">
+          </ReportPanel>
+          <details className="space-y-2 text-xs text-text-2">
+            <summary className="cursor-pointer font-semibold">
+              Como os indicadores são calculados
+            </summary>
             <p>
-              As vendas incluem os leads do período que chegaram à etapa ganha. A taxa de fechamento divide as vendas pelo número de leads. Amostras com menos de dez leads aparecem atenuadas.
+              As vendas incluem os leads do período que chegaram à etapa ganha.
+              A taxa de fechamento divide as vendas pelo número de leads.
+              Amostras com menos de dez leads aparecem atenuadas.
             </p>
             <p>
-              O relatório usa a origem informada no contato ou a identificação de anúncio fornecida pela Meta. Para calcular o custo por lead e o retorno, também seriam necessários os gastos de cada anúncio.
+              O relatório usa a origem informada no contato ou a identificação
+              de anúncio fornecida pela Meta. Para calcular o custo por lead e o
+              retorno, também seriam necessários os gastos de cada anúncio.
             </p>
-          </div>
+          </details>
         </div>
       )}
     </Section>
   );
 }
 
-type Fila = { key: string; titulo: ReactNode; conteos: Conteos; sourceId?: string | null };
+type Fila = {
+  key: string;
+  titulo: ReactNode;
+  conteos: Conteos;
+  sourceId?: string | null;
+};
 
 /** La misma lista como tabla (desde `sm`) o como tarjetas (teléfono). */
 function Filas({ primera, filas }: { primera: string; filas: Fila[] }) {
@@ -109,7 +137,11 @@ function Filas({ primera, filas }: { primera: string; filas: Fila[] }) {
     <>
       <ul className="divide-y border-y text-sm sm:hidden">
         {filas.map((f) => (
-          <li key={f.key} className="py-2.5" data-anuncio={f.sourceId ?? undefined}>
+          <li
+            key={f.key}
+            className="py-2.5"
+            data-anuncio={f.sourceId ?? undefined}
+          >
             {f.titulo}
             <dl className="mt-2 grid grid-cols-4 gap-2 text-center">
               <Dato etiqueta="Conversas" valor={f.conteos.conversations} />
@@ -121,7 +153,9 @@ function Filas({ primera, filas }: { primera: string; filas: Fila[] }) {
                   <TasaCorta rate={f.conteos.winRate} conDenominador={false} />
                 </dd>
                 <dd className="truncate text-[11px] text-text-3">
-                  {f.conteos.winRate.value === null ? "Fechamento" : `de ${f.conteos.winRate.sample} ${f.conteos.winRate.sample === 1 ? "lead" : "leads"}`}
+                  {f.conteos.winRate.value === null
+                    ? "Fechamento"
+                    : `de ${f.conteos.winRate.sample} ${f.conteos.winRate.sample === 1 ? "lead" : "leads"}`}
                 </dd>
               </div>
             </dl>
@@ -144,7 +178,11 @@ function Filas({ primera, filas }: { primera: string; filas: Fila[] }) {
           </thead>
           <tbody>
             {filas.map((f) => (
-              <tr key={f.key} className="border-b last:border-0" data-anuncio={f.sourceId ?? undefined}>
+              <tr
+                key={f.key}
+                className="border-b last:border-0"
+                data-anuncio={f.sourceId ?? undefined}
+              >
                 <td className="py-2 pr-3">{f.titulo}</td>
                 <Cell>{f.conteos.conversations}</Cell>
                 <Cell>{f.conteos.leads}</Cell>
@@ -165,7 +203,10 @@ function Anuncio({ anuncio: a }: { anuncio: AdRowDto }) {
   const titular = titularDeOrigen(a.headline, a.sourceType);
   return (
     <div className="flex min-w-0 items-center gap-2.5">
-      <MiniaturaDeAnuncio imageAssetId={a.imageAssetId} alt={`Imagem do anúncio: ${titular}`} />
+      <MiniaturaDeAnuncio
+        imageAssetId={a.imageAssetId}
+        alt={`Imagem do anúncio: ${titular}`}
+      />
       <div className="min-w-0">
         <p className="truncate font-medium sm:max-w-[20rem]" title={titular}>
           {titular}
@@ -207,7 +248,13 @@ function Cell({ children }: { children: ReactNode }) {
  * La tasa de una fila: el porcentaje con su denominador, atenuada con muestra
  * chica (la nota al pie lo explica) para no ensanchar la columna.
  */
-function TasaCorta({ rate, conDenominador = true }: { rate: RateDto; conDenominador?: boolean }) {
+function TasaCorta({
+  rate,
+  conDenominador = true,
+}: {
+  rate: RateDto;
+  conDenominador?: boolean;
+}) {
   if (rate.value === null) return <span className="text-text-3">—</span>;
   return (
     <span
@@ -215,7 +262,9 @@ function TasaCorta({ rate, conDenominador = true }: { rate: RateDto; conDenomina
       title={`${rate.value}% de ${rate.sample} ${rate.sample === 1 ? "lead" : "leads"}${rate.reliable ? "" : " · amostra pequena"}`}
     >
       {rate.value}%
-      {conDenominador && <span className="ml-1 text-[11px] text-text-3">de {rate.sample}</span>}
+      {conDenominador && (
+        <span className="ml-1 text-[11px] text-text-3">de {rate.sample}</span>
+      )}
     </span>
   );
 }
