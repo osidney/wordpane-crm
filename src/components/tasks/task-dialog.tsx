@@ -13,6 +13,7 @@ import {
   FileText,
   Link2,
   ListTodo,
+  LockKeyhole,
   MessageSquare,
   Paperclip,
   Pencil,
@@ -76,6 +77,15 @@ export function TaskDialog({
     canEdit =
       !!task &&
       (task.creatorId === team.current || task.assigneeId === team.current);
+  const dayFormat = new Intl.DateTimeFormat("pt-BR", { dateStyle: "long", timeZone: timezone });
+  const clockFormat = new Intl.DateTimeFormat("pt-BR", { timeStyle: "short", timeZone: timezone });
+  const commentsByDay = new Map<string, TaskDetail["comments"]>();
+  for (const entry of [...(detail?.comments ?? [])].sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt))) {
+    const day = dayFormat.format(new Date(entry.createdAt));
+    const group = commentsByDay.get(day);
+    if (group) group.push(entry);
+    else commentsByDay.set(day, [entry]);
+  }
   const name = (id: string | null) =>
     team.members.find((m) => m.id === id)?.name || "Membro removido";
   useEffect(() => {
@@ -346,20 +356,31 @@ export function TaskDialog({
               )}
             </h3>
             {!detail.comments.length && <p className={s.muted}>Nenhum comentário nesta tarefa.</p>}
-            <ol className={s.comments} aria-label="Histórico de comentários">
-              {detail.comments.map((c) => (
-                <li key={c.id}>
-                  <span className={s.avatar} aria-hidden>{initials(name(c.authorId))}</span>
-                  <div className={s.commentBubble}><header>
-                    <strong>{name(c.authorId)}</strong>
-                    <time dateTime={c.createdAt}>
-                      {dateTime(c.createdAt, timezone)}
-                    </time>
-                  </header>
-                  <p>{c.body}</p></div>
-                </li>
-              ))}
-            </ol>
+            {detail.comments.length > 0 && (
+              <div className={s.commentHistory} aria-label="Histórico de comentários" role="region">
+                {Array.from(commentsByDay, ([day, entries]) => (
+                  <div key={day}>
+                    <h4 className={s.commentDay}>{day}</h4>
+                    <ol className={s.comments}>
+                      {entries.map((entry) => (
+                        <li key={entry.id}>
+                          <span className={s.avatar} aria-hidden>{initials(name(entry.authorId))}</span>
+                          <div className={s.commentBubble}>
+                            <header>
+                              <strong>{name(entry.authorId)}</strong>
+                              <time dateTime={entry.createdAt} title={dateTime(entry.createdAt, timezone)}>
+                                {clockFormat.format(new Date(entry.createdAt))}
+                              </time>
+                            </header>
+                            <p>{entry.body}</p>
+                          </div>
+                        </li>
+                      ))}
+                    </ol>
+                  </div>
+                ))}
+              </div>
+            )}
             <form
               className={s.commentForm}
               onSubmit={(e) => {
@@ -382,6 +403,8 @@ export function TaskDialog({
                 value={comment}
                 onChange={(e) => setComment(e.target.value)}
               />
+              <div className={s.commentFooter}>
+                <span><LockKeyhole size={13} aria-hidden /> Interno da tarefa</span>
               <Button
                 size="sm"
                 variant="outline"
@@ -389,6 +412,7 @@ export function TaskDialog({
               >
                 Adicionar comentário
               </Button>
+              </div>
             </form>
           </section>
             <div className={s.resources}>
