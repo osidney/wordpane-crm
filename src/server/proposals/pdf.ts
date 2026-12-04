@@ -1,3 +1,4 @@
+import { issuerLines } from "@/lib/proposal-issuer";
 import {
   PDFDocument,
   StandardFonts,
@@ -154,11 +155,36 @@ export async function generateProposalPdf(doc: Document) {
   newPage();
   paragraph(doc.title, bold, 23);
   y -= 4;
-  paragraph("Preparada para " + doc.customer.name, bold, 12);
-  for (const [key, label] of Object.entries(fields)) {
+  const clientLines = Object.entries(fields).flatMap(([key, label]) => {
     const value = doc.customer[key as keyof typeof fields];
-    if (value) paragraph(label + " · " + value, regular, 10, muted);
+    return value ? [label + " · " + value] : [];
+  });
+  const parties = [
+    ...(doc.issuerProfile ? [{ label: "Empresa emitente", name: doc.issuer, lines: issuerLines(doc.issuerProfile) }] : []),
+    { label: "Preparada para", name: doc.customer.name, lines: clientLines },
+  ];
+  const gap = 16;
+  const columnWidth = (inner - gap * (parties.length - 1)) / parties.length;
+  const columns = parties.map(party => [
+    { text: party.label, font: bold, size: 9, color: accent },
+    { text: party.name, font: bold, size: 12, color: ink },
+    ...party.lines.map(text => ({ text, font: regular, size: 9, color: muted })),
+  ].flatMap(style => wrap(style.text, style.font, style.size, columnWidth - 6)
+    .map(text => ({ ...style, text }))));
+  room(52);
+  const maxRows = Math.max(...columns.map(column => column.length));
+  for (let row = 0; row < maxRows; row++) {
+    const leading = Math.max(...columns.map(column => (column[row]?.size ?? 0) + 5));
+    room(leading);
+    columns.forEach((column, index) => {
+      const cell = column[row];
+      if (cell) page.drawText(cell.text, {
+        x: margin + index * (columnWidth + gap), y, font: cell.font, size: cell.size, color: cell.color,
+      });
+    });
+    y -= leading;
   }
+  y -= 7;
   room(66);
   y -= 3;
   page!.drawRectangle({

@@ -1,0 +1,32 @@
+.parties {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(15rem, 100%), 1fr));
+  gap: .85rem;
+}
+.parties:empty { display: none; }
+.parties > section {
+  padding: 1rem 1.1rem;
+  border: 1px solid var(--border);
+  border-radius: .9rem;
+  background: var(--bg);
+  overflow-wrap: anywhere;
+}
+.parties > section h2 { color: var(--accent-text); font-size: .83rem; }
+.parties > section > strong { display: block; margin-bottom: .45rem; }
+.parties > section p, .clientFacts { color: var(--text-2); font-size: .86rem; line-height: 1.55; }
+.clientFacts > div { margin-top: .25rem; }
+.clientFacts dt, .clientFacts dd { display: inline; }
+.clientFacts dt { font-weight: 600; margin-right: .4rem; }
+.items { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.items :is(th,td) { text-align: right; padding: .7rem .55rem; vertical-align: top; white-space: nowrap; }
+.items :is(th,td):first-child { text-align: left; width: 100%; white-space: normal; overflow-wrap: anywhere; }
+.items th { font-size: .77rem; color: var(--text-2); background: var(--bg-subtle); }
+.items td { font-size: .88rem; border-bottom: 1px solid var(--border); }
+.items td p, .mobilePrice { margin-top: .25rem; color: var(--text-2); }
+.items + div { margin-top: .9rem; }
+.mobilePrice { display: none; }
+@media(max-width: 36rem) {
+  .items :is(th,td):is(:nth-child(2),:nth-child(3)) { display: none; }
+  .mobilePrice { display: block; }
+  .items :is(th,td) { padding-inline: .25rem; }
+}

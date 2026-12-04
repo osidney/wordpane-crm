@@ -136,7 +136,6 @@
   overflow: hidden;
 }
 .listHead,
-.tools,
 .subhead,
 .formFooter,
 .actions,
@@ -168,10 +167,31 @@
   letter-spacing: -0.04em;
 }
 .tools {
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr);
+  gap: .8rem;
+  align-items: start;
   padding: 0 1.25rem 1rem;
   border-bottom: 1px solid var(--border);
 }
+.tools:has(> :nth-child(3)) {
+  grid-template-columns: minmax(0, 1.6fr) minmax(0, 1.1fr) minmax(0, 1fr);
+}
+.toolField, .tools .listPickerRow label {
+  display: grid;
+  gap: .35rem;
+  min-width: 0;
+  color: var(--text-2);
+  font-size: .78rem;
+  line-height: 1.2;
+  font-weight: 600;
+}
+.tools :is(select, .search, .listPickerRow button) {
+  min-width: 0;
+  height: 2.5rem;
+}
+.tools select { width: 100%; font-weight: 400; }
+.tools .listPickerRow button { width: 2.5rem; flex: none; padding: 0; border-radius: .65rem; }
 .tools select,
 .listHead select,
 .form input:not([type="checkbox"]),
@@ -188,17 +208,16 @@
 }
 .search {
   min-width: 0;
-  max-width: 22rem;
   display: flex;
   align-items: center;
   gap: 0.45rem;
-  flex: 1 1 12rem;
   padding: 0.5rem 0.7rem;
   border: 1px solid var(--border-strong);
   border-radius: 0.65rem;
   color: var(--text-3);
 }
 .search input {
+  font-weight: normal;
   background: transparent;
   outline: 0;
   min-width: 0;
@@ -731,6 +750,13 @@
 @media (max-width: 700px) {
   .detailGrid { grid-template-columns: minmax(0, 1fr); }
 }
+@container (max-width: 42rem) {
+  .tools, .tools:has(> :nth-child(3)) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .tools > :first-child, .tools:not(:has(> :nth-child(3))) > :last-child { grid-column: 1 / -1; }
+}
+@container (max-width: 24rem) {
+  .tools, .tools:has(> :nth-child(3)) { grid-template-columns: minmax(0, 1fr); }
+}
 @container (max-width: 34rem) {
   .views { grid-template-columns: repeat(6,minmax(0,1fr)); }
   .viewCard { grid-column: span 2; gap: .4rem; padding: .65rem; }
@@ -759,3 +785,21 @@
 .peopleMenu button { text-align:left; padding:.3rem .5rem; border-radius:.5rem; }
 .peopleMenu button:hover { background:var(--accent-tint); }
 .peopleMenu small { color:var(--text-2); }
+
+.listDialog {
+  width: min(25rem, calc(100vw - 2rem));
+  margin: auto;
+  padding: 1.4rem;
+  border: 1px solid var(--border);
+  border-radius: 1rem;
+  background: var(--bg);
+  color: var(--text);
+  box-shadow: 0 1.25rem 4rem #0002;
+}
+.listDialog::backdrop { background: #101c1b70; }
+.listDialog h2 { display: flex; align-items: center; gap: .6rem; font-size: 1.15rem; font-weight: 650; }
+.listDialog h2 svg { color: var(--accent-text); }
+.listDialog label { display: grid; gap: .4rem; margin-top: 1rem; font-size: .85rem; font-weight: 600; }
+.listDialog input { width: 100%; border: 1px solid var(--border-strong); border-radius: .65rem; padding: .62rem .75rem; background: var(--bg); color: var(--text); font-weight: 400; }
+.listDialog :focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+.listDialogActions { display: flex; justify-content: flex-end; gap: .5rem; margin-top: 1.25rem; }

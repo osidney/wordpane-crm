@@ -100,3 +100,31 @@
   outline: 2px solid var(--ring);
   outline-offset: 2px;
 }
+
+.offerActions {
+  display: grid;
+  gap: .45rem;
+  margin-top: .7rem;
+}
+.offerActions:empty { display: none; }
+.offerAction {
+  display: flex;
+  width: 100%;
+  min-width: 0;
+  min-height: 2.4rem;
+  align-items: center;
+  justify-content: center;
+  gap: .5rem;
+  padding: .45rem .75rem;
+  border: 1px solid var(--border);
+  border-radius: .8rem;
+  background: var(--bg-subtle);
+  color: var(--text);
+  text-align: center;
+  font-size: .875rem;
+  font-weight: 550;
+  overflow-wrap: anywhere;
+}
+.offerAction:hover { background: var(--bg-hover); border-color: var(--border-strong); }
+.offerAction:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.offerAction svg { flex: none; width: 1rem; height: 1rem; stroke-width: 1.75; }

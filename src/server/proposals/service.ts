@@ -1,3 +1,4 @@
+import { readIssuer } from "./issuer";
 import { createHash, createHmac } from "node:crypto";
 import { getSql } from "@/lib/db";
 import {
@@ -29,7 +30,7 @@ export class ProposalError extends Error {
 type Content = Pick<
   ProposalInput,
   "items" | "description" | "terms" | "deliveryTerms" | "visibleFields"
-> & { issuer: string };
+> & Pick<Document,"issuer" | "issuerProfile">;
 type Customer = {
   name: string;
   phone: string;
@@ -106,6 +107,7 @@ function publicDocument(row: Row): Document {
   return {
     id: row.id,
     issuer,
+    issuerProfile: content.issuerProfile,
     title: row.title,
     customer,
     items,
@@ -146,9 +148,10 @@ export async function saveProposal(
   input: ProposalInput,
   id?: string,
 ) {
-  const [record, branding] = await Promise.all([
+  const [record, branding, issuer] = await Promise.all([
     readContactProfile(org, input.contactId),
     getBranding(org),
+    readIssuer(org),
   ]);
   if (!record) throw new ProposalError("Contato não encontrado.", 404);
   const { profile, contact } = record;
@@ -168,7 +171,8 @@ export async function saveProposal(
     country: profile.country,
   };
   const content: Content = {
-    issuer: branding.name,
+    issuer: issuer?.companyName || branding.name,
+    issuerProfile: issuer ?? undefined,
     items: input.items,
     description: input.description,
     terms: input.terms,
@@ -244,7 +248,13 @@ export async function publishProposal(
         409,
       );
     if (row.status !== "draft") return;
-    await tx`update crm_proposal set status='published',token_hash=${hash(token)},updated_at=now() where organization_id=${org} and id=${id}`;
+    const issuer = await readIssuer(org, tx);
+    const content = jsonValue<Content>(row.content);
+    if (issuer) {
+      content.issuer = issuer.companyName;
+      content.issuerProfile = issuer;
+    }
+    await tx`update crm_proposal set content=${JSON.stringify(content)},status='published',token_hash=${hash(token)},updated_at=now() where organization_id=${org} and id=${id}`;
   });
   return links(org, id);
 }

@@ -202,9 +202,11 @@ export function LeadDrawer({
               </p>
             )}
 
-            <CreateLinkedTask kind="lead" id={lead.id} title={"Acompanhar negociação com " + lead.contact.name} />
-            <ProspectContactLinks contactId={lead.contact.id} />
-            <div className="mt-2"><BillingLink leadId={lead.id} /></div>
+            <div className={panel.offerActions}>
+              <CreateLinkedTask className={panel.offerAction} kind="lead" id={lead.id} title={"Acompanhar negociação com " + lead.contact.name} />
+              <ProspectContactLinks className={panel.offerAction} contactId={lead.contact.id} />
+              <BillingLink className={panel.offerAction} leadId={lead.id} />
+            </div>
 
             {anuncio && (
               <div className="mt-3">

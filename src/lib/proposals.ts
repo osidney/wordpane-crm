@@ -1,3 +1,4 @@
+import type { ProposalIssuer } from "./proposal-issuer";
 import { z } from "zod";
 
 const maxMoney = 2147483647;
@@ -71,6 +72,7 @@ export type Document = Omit<ProposalInput, "contactId" | "visibleFields"> & {
   status: Summary["status"];
   totalCents: number;
   issuer: string;
+  issuerProfile?: ProposalIssuer;
 };
 export function total(items: Item[]): number {
   return items.reduce((sum, i) => sum + i.unitCents * i.quantity, 0);

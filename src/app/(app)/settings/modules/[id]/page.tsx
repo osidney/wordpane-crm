@@ -1,3 +1,6 @@
+import { IssuerSettings } from "@/components/proposals/issuer-settings";
+import { readIssuer } from "@/server/proposals/issuer";
+import { getBranding } from "@/server/branding";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft, ArrowRight, CircleCheck } from "lucide-react";
@@ -68,6 +71,7 @@ export default async function ModulePage({
           (selected.id === "asaas" || selected.id === "clientfence") &&
             "[&>section]:rounded-2xl [&>section]:border [&>section]:bg-card [&>section]:p-4 sm:[&>section]:p-6"
         )}>
+          {selected.id === "proposals" && <IssuerSettings initial={await readIssuer(s.organizationId)} brand={(await getBranding(s.organizationId)).name} />}
           {selected.id === "tasks" || selected.id === "proposals" ? (
             <section className="space-y-3 rounded-2xl border bg-card p-5">
               <Link href={selected.id === "tasks" ? "/tarefas" : "/propostas"} className={buttonVariants()}>Abrir {selected.id === "tasks" ? "tarefas" : "propostas"} <ArrowRight size={16} /></Link>

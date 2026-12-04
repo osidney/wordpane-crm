@@ -11,8 +11,8 @@ import {
   Plus,
   Save,
   Trash2,
-  UserPlus,
 } from "lucide-react";
+import { ContactPicker } from "./contact-picker";
 import { ProfileDialog } from "@/components/contacts/profile-dialog";
 import { RegistrationLink } from "@/components/contacts/registration-link";
 import { NewContactDialog } from "@/components/contacts/new-contact-dialog";
@@ -62,7 +62,6 @@ export function ProposalEditor({
   const [customer, setCustomer] = useState(
       initial?.contactId || contactId || "",
     ),
-    [query, setQuery] = useState(""),
     [newContact, setNewContact] = useState(false);
   const [items, setItems] = useState<Item[]>(initial?.items || [emptyItem()]),
     [visible, setVisible] = useState<Field[]>(
@@ -77,9 +76,6 @@ export function ProposalEditor({
     window.addEventListener("focus", refresh);
     return () => window.removeEventListener("focus", refresh);
   }, []);
-  const options = useData<{ contacts: Selected["contact"][] }>(
-    !customer ? "/api/contacts?page=1&q=" + encodeURIComponent(query) : null,
-  );
   const selected = useData<Selected>(
     customer
       ? "/api/contacts/" + encodeURIComponent(customer) + "/profile"
@@ -89,7 +85,6 @@ export function ProposalEditor({
   const choose = (id: string) => {
     setCustomer(id);
     setNewContact(false);
-    setQuery("");
   };
   const changeItem = (i: number, patch: Partial<Item>) =>
     setItems((old) =>
@@ -177,39 +172,7 @@ export function ProposalEditor({
               <ContactRound size={18} /> Cliente
             </h2>
             {!customer ? (
-              <div className={s.stack}>
-                <div className={s.actions}>
-                  <input
-                    value={query}
-                    onChange={(e) => setQuery(e.target.value)}
-                    placeholder="Buscar nome ou telefone"
-                    aria-label="Buscar contato"
-                  />
-                  <button
-                    type="button"
-                    className={s.secondary}
-                    onClick={() => setNewContact(true)}
-                  >
-                    <UserPlus size={15} /> Cadastrar contato
-                  </button>
-                </div>
-                {options.error && <p role="alert">{options.error}</p>}
-                <div className={s.picker}>
-                  {options.data?.contacts.map((c) => (
-                    <button
-                      type="button"
-                      key={c.id}
-                      onClick={() => choose(c.id)}
-                    >
-                      <strong>{c.name || c.phone}</strong>
-                      <small>{c.phone}</small>
-                    </button>
-                  ))}
-                  {options.data && !options.data.contacts.length && (
-                    <p>Nenhum contato encontrado.</p>
-                  )}
-                </div>
-              </div>
+              <ContactPicker onSelect={choose} onCreate={() => setNewContact(true)} />
             ) : (
               <>
                 <div className={s.customerCard}>

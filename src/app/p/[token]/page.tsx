@@ -1,3 +1,4 @@
+import { issuerLines } from "@/lib/proposal-issuer";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Download, FileText } from "lucide-react";
@@ -5,6 +6,7 @@ import { Accept } from "@/components/proposals/accept";
 import { getPublicDocument } from "@/server/proposals/service";
 import { todayInBrazil } from "@/server/asaas/types";
 import { fields, brl, localDate, paymentMethods } from "@/lib/proposals";
+import layout from "./document.module.css";
 import s from "@/components/proposals/proposals.module.css";
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = {
@@ -50,12 +52,19 @@ export default async function PublicProposal({
               <strong>{localDate(doc.dueDate)}</strong>
             </div>
           </div>
+          <div className={layout.parties}>
+          {doc.issuerProfile && <section className={s.issuerBlock}>
+            <h2>Empresa emitente</h2>
+            <strong>{doc.issuer}</strong>
+            {issuerLines(doc.issuerProfile).map((line,i) => <p key={i}>{line}</p>)}
+          </section>}
           {Object.entries(fields).some(
             ([k]) => doc.customer[k as keyof typeof fields],
           ) && (
             <section>
               <h2>Dados do cliente</h2>
-              <dl className={s.customerFields}>
+              <strong>{doc.customer.name}</strong>
+              <dl className={layout.clientFacts}>
                 {Object.entries(fields).map(([k, label]) => {
                   const value = doc.customer[k as keyof typeof fields];
                   return value ? (
@@ -68,6 +77,7 @@ export default async function PublicProposal({
               </dl>
             </section>
           )}
+          </div>
           {doc.description && (
             <section>
               <h2>Escopo da proposta</h2>
@@ -76,18 +86,25 @@ export default async function PublicProposal({
           )}
           <section>
             <h2>Produtos e serviços</h2>
-            {doc.items.map((item, i) => (
-              <div className={s.lineItem} key={i}>
-                <div>
-                  <strong>{item.name}</strong>
-                  {item.description && <p>{item.description}</p>}
-                  <small>
-                    {item.quantity} × {brl(item.unitCents)}
-                  </small>
-                </div>
-                <strong>{brl(item.quantity * item.unitCents)}</strong>
-              </div>
-            ))}
+            <table className={layout.items}>
+              <thead><tr>
+                <th scope="col">Produto ou serviço</th>
+                <th scope="col">Qtd.</th>
+                <th scope="col">Unitário</th>
+                <th scope="col">Subtotal</th>
+              </tr></thead>
+              <tbody>{doc.items.map((item, i) => (
+                <tr key={i}>
+                  <td><strong>{item.name}</strong>
+                    {item.description && <p>{item.description}</p>}
+                    <small className={layout.mobilePrice}>{item.quantity} × {brl(item.unitCents)}</small>
+                  </td>
+                  <td>{item.quantity}</td>
+                  <td>{brl(item.unitCents)}</td>
+                  <td><strong>{brl(item.quantity * item.unitCents)}</strong></td>
+                </tr>
+              ))}</tbody>
+            </table>
             <div className={s.total}>
               <span>Total da proposta</span>
               <strong>{brl(doc.totalCents)}</strong>

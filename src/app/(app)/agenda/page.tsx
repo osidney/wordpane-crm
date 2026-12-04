@@ -40,18 +40,19 @@ export default async function Agenda({ searchParams }: { searchParams: Promise<P
   const filter = params.tipo && (showTasks || params.tipo!=="task") && Object.hasOwn(types, params.tipo) ? params.tipo : "all";
   const year = day.slice(0, 4);
   const month = day.slice(0, 7);
-  const range = view === "ano" ? { from: year + "-01-01", to: year + "-12-31" } : visibleRange(view, day);
+  const range = view === "ano" ? { from: year + "-01-01", to: year + "-12-31" } : visibleRange(view === "dia" ? "semana" : view, day);
   const [events, lists] = await Promise.all([agendaEntries(session.organizationId, range.from, range.to, timezone, "all", showTasks ? session.userId : undefined), showTasks ? myTaskLists(session) : []]);
   const listFilter = filter === "task" && (params.lista === "none" || lists.some(l => l.id === params.lista)) ? params.lista : "";
   const counts = { all: 0, message: 0, meet: 0, charge: 0, action: 0, task: 0 };
   const byDay = new Map<string, AgendaEntry[]>();
   for (const event of events) {
-    if (view !== "mes" || event.day.startsWith(month)) {
-      counts[event.kind]++;
+    const matchesList = !listFilter || (event.listId || "none") === listFilter;
+    if ((view !== "dia" || event.day === day) && (view !== "mes" || event.day.startsWith(month))) {
+      if (event.kind !== "task" || matchesList) counts[event.kind]++;
       counts.all++;
     }
     if (filter !== "all" && event.kind !== filter) continue;
-    if (listFilter && (event.listId || "none") !== listFilter) continue;
+    if (!matchesList) continue;
     const group = byDay.get(event.day);
     if (group) group.push(event);
     else byDay.set(event.day, [event]);
@@ -106,11 +107,22 @@ export default async function Agenda({ searchParams }: { searchParams: Promise<P
         </header>
         {showTasks && (filter === "all" || filter === "task") &&
           <ListFilter lists={lists} value={listFilter || ""} view={view} day={day}/>}
-        {view === "dia" ? <nav aria-label="Dias da semana" className="grid grid-cols-7 gap-1 p-2">
-          {datesOf(visibleRange("semana", day)).map((date, i) => <Link key={date} href={href("dia", date)} aria-current={date === day ? "date" : undefined} aria-label={longDayLabel(date)}
-            className={"flex flex-col items-center gap-0.5 rounded-lg py-2 hover:bg-accent " + (date === day ? "bg-brand-tint text-brand-text ring-1 ring-inset ring-brand" : "text-text-2")}>
-            <span className="text-[10px] uppercase">{weekdayShortNames()[i]}</span><strong className="text-base tabular-nums">{Number(date.slice(8))}</strong>
-          </Link>)}
+        {view === "dia" ? <nav aria-label="Dias da semana" className={styles.dayStrip}>
+          {datesOf(range).map((date, i) => {
+            const items = byDay.get(date) ?? [];
+            const kinds = [...new Set(items.map(item => item.kind))].sort();
+            const count = items.length === 1 ? "1 compromisso" : items.length + " compromissos";
+            const label = [longDayLabel(date), date === today && "hoje", count, ...kinds.map(kind => types[kind].label)].filter(Boolean).join(" · ");
+            return <Link key={date} href={href("dia", date)} scroll={false}
+              aria-current={date === day ? "date" : undefined} aria-label={label} title={label}
+              className={styles.stripDay}>
+              <span className={styles.stripWeekday}>{weekdayShortNames()[i]}</span>
+              <strong className={styles.stripNumber}>{Number(date.slice(8))}</strong>
+              <span className={styles.stripDots} aria-hidden="true">{kinds.map(kind =>
+                <i key={kind} className={dots[kind]} />)}
+              </span>
+            </Link>;
+          })}
         </nav> : view === "ano" ? <div className="grid gap-3 p-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
           {Array.from({ length: 12 }, (_, i) => {
             const activeMonth = year + "-" + String(i + 1).padStart(2, "0"), first = activeMonth + "-01";

@@ -293,31 +293,37 @@ export function TaskWorkspace({
               )}
             </div>
             <div className={s.tools}>
-              <label className={s.search}>
-                <Search size={16} />
-                <input
-                  aria-label="Buscar na lista"
-                  type="search"
-                  value={query}
-                  onChange={(e) => setQuery(e.target.value)}
-                  placeholder="Buscar na lista"
-                />
+              <label className={s.toolField}>
+                Buscar tarefa
+                <span className={s.search}>
+                  <Search size={16} aria-hidden />
+                  <input
+                    aria-label="Buscar na lista"
+                    type="search"
+                    value={query}
+                    onChange={(e) => setQuery(e.target.value)}
+                    placeholder="Buscar na lista"
+                  />
+                </span>
               </label>
               <TaskListPicker label="Filtrar por lista" value={listId} onChange={id => { setListId(id); if (id) {setView("all");setFilter("");} }} filter/>
               {scope === "mine" && view !== "all" && (
-                <select
-                  aria-label="Origem das tarefas"
-                  value={filter}
-                  onChange={(e) => setFilter(e.target.value)}
-                >
-                  <option value="">Todas as origens</option>
-                  <option value="task">Tarefas da equipe</option>
-                  {Object.entries(commitmentNames).map(([k, v]) => (
-                    <option value={k} key={k}>
-                      {v}
-                    </option>
-                  ))}
-                </select>
+                <label className={s.toolField}>
+                  Origem
+                  <select
+                    aria-label="Origem das tarefas"
+                    value={filter}
+                    onChange={(e) => setFilter(e.target.value)}
+                  >
+                    <option value="">Todas as origens</option>
+                    <option value="task">Tarefas da equipe</option>
+                    {Object.entries(commitmentNames).map(([k, v]) => (
+                      <option value={k} key={k}>
+                        {v}
+                      </option>
+                    ))}
+                  </select>
+                </label>
               )}
             </div>
             {failed && (

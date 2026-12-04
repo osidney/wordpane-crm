@@ -617,6 +617,13 @@
       "when": 1796177289320,
       "tag": "0087_registration_completion",
       "breakpoints": true
+    },
+    {
+      "idx": 88,
+      "version": "7",
+      "when": 1796177290320,
+      "tag": "0088_proposal_issuer",
+      "breakpoints": true
     }
   ]
 }

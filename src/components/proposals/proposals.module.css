@@ -607,3 +607,13 @@
 .workspace .toolbar .search input {
   width: 100%;
 }
+
+.issuerBlock {
+  border-inline-start: 3px solid var(--accent);
+  background: var(--bg-subtle);
+  border-radius: .5rem;
+  padding: 1rem 1.25rem;
+  overflow-wrap: anywhere;
+}
+.documentBody .issuerBlock h2 { font-size: .85rem; color: var(--text-2); margin-bottom: .35rem; }
+.issuerBlock p { margin: .25rem 0 0; }
