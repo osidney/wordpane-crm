@@ -309,6 +309,8 @@ export function CampaignWorkspace({ initialId }: { initialId?: string }) {
                         <div>
                           <strong>{c.sent} envios</strong>
                           <small>{c.total} destinatários</small>
+                          {c.spec.cadence && <small>{c.spec.cadence.batchSize} por lote · pausa de {c.spec.cadence.pauseMinutes} min</small>}
+                          {c.state==="scheduled" && c.resumeAt && new Date(c.resumeAt).getTime()>Date.now() && <small>Em intervalo até {new Date(c.resumeAt).toLocaleString("pt-BR")}</small>}
                         </div>
                         <div className="flex flex-wrap items-center gap-3">
                           {c.state === "draft" ? (

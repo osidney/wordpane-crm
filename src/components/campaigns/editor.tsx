@@ -1,4 +1,5 @@
 "use client";
+import { cadence, defaultCadence } from "@/lib/wa-campaign";
 import { useState } from "react";
 import { ContactPicker } from "./contact-picker";
 import { Button } from "@/components/ui/button";
@@ -315,7 +316,8 @@ export function Editor({
   const blank = (sender: string): Content =>
     sender === "meta" ? { kind: "meta", model: "", variables: [] } : newText();
   const [s, set] = useState<Spec>(
-      row?.spec ?? {
+      row?.spec ? { ...row.spec, cadence: row.spec.cadence ?? defaultCadence } : {
+        cadence: defaultCadence,
         name: "",
         sender: initial,
         filters: emptySegment,
@@ -349,6 +351,7 @@ export function Editor({
     }
   };
   async function save() {
+    if (!cadence.safeParse(s.cadence).success) throw Error("Informe de 1 a 10.000 mensagens por lote e de 1 a 10.080 minutos de pausa.");
     const r = await request<{ id: string; revision: string }>("", { op: "save", id, spec: s, revision });
     setId(r.id);
     setRevision(r.revision);
@@ -544,6 +547,16 @@ export function Editor({
             Enviar teste
           </Button>
         </details>
+        <section aria-label="Cadência de envio" className="space-y-2">
+          <h3>Cadência de envio</h3>
+          <div className="campaign-fields">
+            <label>Mensagens por lote<input type="number" min={1} max={10000} step={1} value={s.cadence?.batchSize || ""}
+              onChange={e=>update({cadence:{...(s.cadence ?? defaultCadence),batchSize:Number(e.target.value)}})} /></label>
+            <label>Pausa entre lotes (minutos)<input type="number" min={1} max={10080} step={1} value={s.cadence?.pauseMinutes || ""}
+              onChange={e=>update({cadence:{...(s.cadence ?? defaultCadence),pauseMinutes:Number(e.target.value)}})} /></label>
+          </div>
+          <p className="text-sm text-text-2">A primeira mensagem e os retornos compartilham a cadência desta campanha.</p>
+        </section>
         <div className="campaign-fields">
           <label>
             Quando enviar
@@ -612,6 +625,7 @@ export function Editor({
                 ? "Envio após confirmação"
                 : new Date(date).toLocaleString("pt-BR")}
             </p>
+            {s.cadence && <p>Lotes para a primeira mensagem: {Math.ceil(p.count / s.cadence.batchSize)}. Até {s.cadence.batchSize} por lote, com pausa de {s.cadence.pauseMinutes} min.</p>}
             {p.sample.length > 0 && <p>Amostra: {p.sample.join(", ")}</p>}
             {Object.entries(p.excluded).map(([k, v]) => (
               <p key={k}>

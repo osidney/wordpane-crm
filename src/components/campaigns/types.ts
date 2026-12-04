@@ -7,6 +7,7 @@ export type CampaignRow = {
   name: string;
   state: string;
   due: string | null;
+  resumeAt?: string | null;
   spec: Spec;
   total: number;
   sent: number;

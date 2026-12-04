@@ -88,7 +88,16 @@ export async function dispatch() {
   await sql`update wa_campaign_job set state='uncertain',detail='Confira a conversa antes de qualquer novo envio.' where state='sending' and claimed<now()-interval '15 minutes'`;
   await sql`update wa_campaign c set state='completed' where state='scheduled' and not exists(select 1 from wa_campaign_job j where j.campaign_id=c.id and j.state in ('pending','sending'))`;
   const [j] =
-    await sql`update wa_campaign_job j set state='sending',claimed=now() from(select j.id from wa_campaign_job j join wa_campaign c on c.id=j.campaign_id where j.state='pending' and j.due<=now() and c.state='scheduled' order by j.due,j.id for update of j skip locked limit 1) q where j.id=q.id returning j.*`;
+    await sql`with picked as (
+      select j.id,j.campaign_id from wa_campaign_job j join wa_campaign c on c.id=j.campaign_id
+      where j.state='pending' and j.due<=now() and c.state='scheduled' and c.cadence_job_id is null
+        and (c.cadence_resume_at is null or c.cadence_resume_at<=now())
+      order by j.due,j.id limit 1 for update of c,j skip locked
+    ), reserved as (
+      update wa_campaign c set cadence_job_id=p.id from picked p
+      where c.id=p.campaign_id and c.cadence_job_id is null returning p.id
+    )
+    update wa_campaign_job j set state='sending',claimed=now() from reserved r where j.id=r.id returning j.*`;
   if (!j) return false;
   let attempted = false;
   try {

@@ -35,7 +35,13 @@ export const content = z.discriminatedUnion("kind", [
   }),
 ]);
 export const contactIds = z.array(z.string().min(1).max(160));
+export const cadence = z.object({
+  batchSize: z.number().int().min(1).max(10000),
+  pauseMinutes: z.number().int().min(1).max(10080),
+});
+export const defaultCadence = { batchSize: 10, pauseMinutes: 5 };
 export const campaign = z.object({
+  cadence: cadence.optional(),
   name: z.string().trim().min(1).max(100),
   sender: z.string().min(1).max(160),
   filters: segment,

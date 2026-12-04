@@ -470,6 +470,13 @@
       "when": 1796177279309,
       "tag": "0066_prospect_campaign_receipt",
       "breakpoints": true
+    },
+    {
+      "idx": 67,
+      "version": "7",
+      "when": 1796177279310,
+      "tag": "0067_campaign_cadence",
+      "breakpoints": true
     }
   ]
 }
