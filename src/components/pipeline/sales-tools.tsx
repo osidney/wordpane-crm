@@ -26,8 +26,11 @@ export function SalesTools({
   conversation,
   stage,
   amount,
+  fixed, proposal,
   suggestFollow = false,
 }: {
+  fixed?: "booking" | "follow";
+  proposal?: {id:string;title:string};
   suggestFollow?: boolean;
   lead: string;
   conversation: string | null;
@@ -35,7 +38,7 @@ export function SalesTools({
   amount?: number | null;
 }) {
   const [mode, setMode] = useState(
-      suggestFollow && conversation ? "follow" : "proposal",
+      fixed ?? (suggestFollow && conversation ? "follow" : "proposal"),
     ),
     [title, setTitle] = useState(""),
     [details, setDetails] = useState(""),
@@ -44,7 +47,7 @@ export function SalesTools({
     );
   const [days, setDays] = useState(2),
     [message, setMessage] = useState(
-      "Olá! Conseguiu avaliar a proposta? Posso esclarecer alguma dúvida?",
+      proposal ? ("Olá! Conseguiu avaliar a proposta “" + proposal.title + "”?").slice(0,1000) : "Olá! Conseguiu avaliar a proposta? Posso esclarecer alguma dúvida?",
     );
   const [rows, setRows] = useState<Share[]>([]),
     [busy, setBusy] = useState(false),
@@ -73,14 +76,14 @@ export function SalesTools({
       open={(suggestFollow && !!conversation) || undefined}
       className="my-2 rounded-lg border p-3 text-sm"
       onToggle={(e) => {
-        if (e.currentTarget.open) void refresh();
+        if (e.currentTarget.open && fixed !== "follow") void refresh();
       }}
     >
       <summary className="cursor-pointer font-medium">
-        Propostas, retornos e agendamento
+        {fixed === "booking" ? "Cliente escolhe o horário" : fixed === "follow" ? "Agendar retorno da proposta" : "Propostas, retornos e agendamento"}
       </summary>
       <div className="mt-3 space-y-3">
-        <label>
+        {!fixed && <label>
           Ação
           <select
             className={field}
@@ -99,7 +102,7 @@ export function SalesTools({
               </>
             )}
           </select>
-        </label>
+        </label>}
         {mode === "follow" ? (
           <>
             <label>
@@ -170,6 +173,7 @@ export function SalesTools({
             void run(async () => {
               const data = await salesAction({
                 action: mode,
+                proposalId: proposal?.id,
                 lead,
                 conversation,
                 stage,
@@ -191,7 +195,7 @@ export function SalesTools({
         >
           {mode === "follow" ? "Agendar retorno" : "Gerar link"}
         </Button>
-        {rows.map((r) => (
+        {rows.filter(r => !fixed || r.kind === fixed).map((r) => (
           <div key={r.id} className="space-y-1 border-t pt-2">
             <strong>{r.title}</strong>
             <p className="text-xs text-text-3">

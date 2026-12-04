@@ -412,18 +412,19 @@ export function ContactPanel({
             stages={stages} funnels={funnels} onSaved={stageId=>{setCurrentStageId(stageId);void refreshLive();}} />
         )}
 
+        {leadId && currentStage && <section className="border-b p-4" aria-label="Agendamento"><SalesTools fixed="booking" key={leadId} lead={leadId} conversation={conversation.id} stage={currentStage.id}/></section>}
         {leadId && (
           <section aria-label="Ações da oferta" className="border-b p-4">
             <p className="kicker mb-3">Ações da oferta</p>
-            {currentStage && <SalesTools key={leadId} lead={leadId} conversation={conversation.id} stage={currentStage.id}/>}
-            <div className="flex flex-wrap gap-2">
+            <div className={panel.offerActions}>
+              <ConversationProposals contactId={contactId} context={currentStage ? {lead:leadId,stage:currentStage.id,conversation:conversation.id} : undefined}/>
               <ConversationNextAction key={leadId} leadId={leadId} />
               {conversation.channel === "whatsapp" && <ConversationBilling key={conversation.id} detailsLead={leadId} contactId={contactId} conversationId={conversation.id} />}
             </div>
           </section>
         )}
 
-        <ConversationProposals contactId={contactId}/>
+        {!leadId && <ConversationProposals contactId={contactId}/>}
 
         {/* Ficha: lo que se SABE del lead. Va antes de Notas —lo que alguien
             OPINA— porque es lo que se consulta a mitad de una conversación. */}

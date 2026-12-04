@@ -1,4 +1,6 @@
 "use client";
+import css from "@/components/customer-panel.module.css";
+import { SalesTools } from "@/components/pipeline/sales-tools";
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { FileText, Plus } from "lucide-react";
@@ -19,12 +21,13 @@ type Row = {
 };
 type Result = { proposals: Row[]; canManage: boolean };
 
-export function ConversationProposals({ contactId }: { contactId: string }) {
+type Props = { contactId: string; context?: { lead:string; stage:string; conversation:string } };
+export function ConversationProposals({ contactId, context }: Props) {
   const enabled = useProposalsEnabled();
-  return enabled ? <Panel key={contactId} contactId={contactId} /> : null;
+  return enabled ? <Panel key={contactId} contactId={contactId} context={context} /> : null;
 }
 
-function Panel({ contactId }: { contactId: string }) {
+function Panel({ contactId, context }: Props) {
   const [open, setOpen] = useState(false);
   const [result, setResult] = useState<Result | null>(null);
   const [busy, setBusy] = useState("");
@@ -83,10 +86,10 @@ function Panel({ contactId }: { contactId: string }) {
   }
   return (
     <details
-      className="border-b p-4"
+      className="min-w-0"
       onToggle={(e) => setOpen(e.currentTarget.open)}
     >
-      <summary className="cursor-pointer text-sm font-semibold">
+      <summary className={css.offerAction + " cursor-pointer"}>
         <FileText
           size={15}
           aria-hidden
@@ -116,6 +119,7 @@ function Panel({ contactId }: { contactId: string }) {
             <p className="text-xs text-muted-foreground">
               {brl(p.totalCents)} · {statuses[p.status]}
             </p>
+            {context && p.status === "published" && <SalesTools fixed="follow" proposal={p} {...context} />}
             {p.billingError && (
               <p className="text-xs text-muted-foreground">{p.billingError}</p>
             )}

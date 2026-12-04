@@ -38,6 +38,7 @@ const body = z.discriminatedUnion("action", [
   z.object({
     action: z.literal("follow"),
     ...offer,
+    proposalId: z.uuid().optional(),
     stage: ref,
     days: z.number().int().min(1).max(30),
     text: z.string().trim().min(1).max(1000),
@@ -149,6 +150,10 @@ export const POST = withAuth(async (s, req: Request) => {
           "stage",
           "Confira a etapa, a conversa e a agenda.",
         );
+      if (input.proposalId) {
+        const [proposal] = await tx`select id from crm_proposal where id=${input.proposalId} and organization_id=${org} and contact_id=${lead.contact_id} and status='published' and exists(select 1 from settings_module where organization_id=${org} and module='proposals') for update`;
+        if (!proposal) return apiError(409,"proposal","Confira a proposta e se ela ainda aguarda aceite.");
+      }
       const now = new Date(),
         tz = settings.timezone;
       let day = dayIsoInTz(now, tz),
@@ -160,8 +165,8 @@ export const POST = withAuth(async (s, req: Request) => {
       const due = zonedWallClockToUtc(day, timeInTz(now.toISOString(), tz), tz);
       if (!due)
         return apiError(422, "time", "Não foi possível determinar o horário.");
-      await tx`update scheduled_chat set status='cancelled',detail='Retorno substituído.' where organization_id=${org} and follow_lead=${input.lead} and status='pending'`;
-      await tx`insert into scheduled_chat(id,organization_id,conversation_id,recipient,channel,body,due,follow_lead,creator_user_id) values(${randomUUID()},${org},${chat.id},${lead.name},${chat.channel},${input.text},${due.toISOString()}::timestamptz,${input.lead},${s.userId})`;
+      await tx`update scheduled_chat set status='cancelled',detail='Retorno substituído.' where organization_id=${org} and follow_lead=${input.lead} and follow_proposal is not distinct from ${input.proposalId ?? null}::uuid and status='pending'`;
+      await tx`insert into scheduled_chat(id,organization_id,conversation_id,recipient,channel,body,due,follow_lead,follow_proposal,creator_user_id) values(${randomUUID()},${org},${chat.id},${lead.name},${chat.channel},${input.text},${due.toISOString()}::timestamptz,${input.lead},${input.proposalId ?? null},${s.userId})`;
       return Response.json({ ok: true, due });
     }
     if (

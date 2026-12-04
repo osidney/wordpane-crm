@@ -1,4 +1,5 @@
 "use client";
+import panel from "@/components/customer-panel.module.css";
 import { chatTool } from "@/components/inbox/chat-layout";
 import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
@@ -47,7 +48,7 @@ export function ConversationBilling({contactId, conversationId, onSent, detailsL
   }
   if (!lead) return null;
   return <>
-    {detailsLead ? <Button size="sm" variant="outline" aria-haspopup="dialog" onClick={() => void open()}>Ver cobranças</Button> : <button
+    {detailsLead ? <button type="button" className={panel.offerAction} aria-haspopup="dialog" onClick={() => void open()}><ReceiptText aria-hidden />Ver cobranças</button> : <button
       type="button"
       aria-label="Cobrar"
       title="Cobrar"
