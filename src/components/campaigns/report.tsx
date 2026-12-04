@@ -6,6 +6,7 @@ import { CheckCheck, Eye, MessageCircleReply, RefreshCw, Send, TriangleAlert } f
 import { Button } from "@/components/ui/button";
 import { CreateLinkedTask } from "@/components/tasks/create-linked-task";
 import { historyFilters, variantName, type HistoryFilter, type ReportData, type VariantStats } from "@/lib/campaign-report";
+import type { Content, Spec } from "@/lib/wa-campaign";
 import { labels, request, type CampaignRow } from "./types";
 
 const formatDate = new Intl.DateTimeFormat("pt-BR", {
@@ -21,7 +22,17 @@ const metrics = [
   { key: "failed", title: "Falhas confirmadas", icon: TriangleAlert },
 ] as const;
 
-function VariantComparison({ groups }: { groups: VariantStats[] }) {
+function previewText(message: Content | undefined) {
+  if (!message) return "";
+  switch (message.kind) {
+    case "text": return message.body;
+    case "interactive": return message.data.text;
+    case "media": return message.caption || message.fileName;
+    case "poll": return message.question;
+    case "meta": return ["Modelo de marketing", message.model, ...message.variables].filter(Boolean).join(" · ");
+  }
+}
+function VariantComparison({ groups, spec }: { groups: VariantStats[]; spec: Spec }) {
   return (
     <section className="campaign-panel">
       <h3>Comparativo de variações</h3>
@@ -31,7 +42,7 @@ function VariantComparison({ groups }: { groups: VariantStats[] }) {
           <thead><tr>{["Mensagem", "Público", "Contatados", "Entregas", "Leituras", "Responderam", "Taxa de resposta"].map((label) => <th scope="col" key={label}>{label}</th>)}</tr></thead>
           <tbody>{groups.map((group) => (
             <tr key={group.variant}>
-              <th scope="row">{variantName(group.variant)}</th>
+              <th scope="row">{variantName(group.variant)}<small className="campaign-variant-preview">{previewText(group.variant === 1 ? spec.first : spec.alternatives?.[group.variant - 2]?.message)}</small></th>
               <td>{group.recipients}</td><td>{group.contacted}</td><td>{group.delivered}</td>
               <td>{group.seen}</td><td>{group.replies}</td>
               <td>{group.contacted ? percent.format(group.replies / group.contacted) : "—"}</td>
@@ -78,7 +89,7 @@ export function Report({ row, back }: { row: CampaignRow; back: () => void }) {
         <div className="campaign-metrics campaign-delivery-metrics">
           {metrics.map(({ key, title, icon: Icon }) => <section key={key}><span><Icon size={16}/>{title}</span><strong>{groups.reduce((n, g) => n + g[key], 0)}</strong></section>)}
         </div>
-        {groups.length > 1 && <VariantComparison groups={groups} />}
+        {groups.length > 1 && <VariantComparison groups={groups} spec={row.spec} />}
       </>}
       <section className="campaign-panel" aria-busy={loading}>
         <div className="campaign-heading">

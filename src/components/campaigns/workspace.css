@@ -221,3 +221,5 @@
 @container (max-width: 45rem) {
   .campaign-history-entry { grid-template-columns: minmax(0, 1fr); }
 }
+
+.campaign-variant-preview { max-width: 26rem; white-space: normal; overflow-wrap: anywhere; font-weight: 400; }
