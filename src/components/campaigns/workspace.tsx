@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import {
   CalendarClock,
@@ -111,7 +111,8 @@ function Report({ row, back }: { row: CampaignRow; back: () => void }) {
     </section>
   );
 }
-export function CampaignWorkspace() {
+export function CampaignWorkspace({ initialId }: { initialId?: string }) {
+  const opened = useRef(false);
   const [data, D] = useState<Overview | null>(null),
     [version, V] = useState(0),
     [tab, T] = useState("Campanhas"),
@@ -129,12 +130,22 @@ export function CampaignWorkspace() {
   useEffect(() => {
     let alive = true;
     request<Overview>()
-      .then((d) => alive && D(d))
+      .then((d) => {
+        if (!alive) return;
+        D(d);
+        if (initialId && !opened.current) {
+          opened.current = true;
+          const row = d.campaigns.find((c) => c.id === initialId);
+          if (!row) N("Esta campanha está indisponível.");
+          else if (row.state === "draft") E(row);
+          else R(row);
+        }
+      })
       .catch((e) => alive && N(e.message));
     return () => {
       alive = false;
     };
-  }, [version]);
+  }, [version, initialId]);
   const run = async (fn: () => Promise<void>) => {
     B(true);
     N("");

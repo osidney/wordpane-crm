@@ -1,4 +1,5 @@
 "use client";
+import { ProspectContactLinks } from "@/components/prospecting/contact-links";
 
 import {SalesTools} from "./sales-tools";
 import { BillingLink } from "@/components/asaas/billing-link";
@@ -200,6 +201,7 @@ export function LeadDrawer({
               </p>
             )}
 
+            <ProspectContactLinks contactId={lead.contact.id} />
             <div className="mt-2"><BillingLink leadId={lead.id} /></div>
 
             {anuncio && (

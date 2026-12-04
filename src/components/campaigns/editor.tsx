@@ -325,6 +325,7 @@ export function Editor({
       },
     ),
     [id, setId] = useState<string | null>(row?.id ?? null),
+    [revision, setRevision] = useState(row?.revision),
     [p, setP] = useState<Preview | null>(null),
     [when, setWhen] = useState("now"),
     [date, setDate] = useState(""),
@@ -348,8 +349,9 @@ export function Editor({
     }
   };
   async function save() {
-    const r = await request<{ id: string }>("", { op: "save", id, spec: s });
+    const r = await request<{ id: string; revision: string }>("", { op: "save", id, spec: s, revision });
     setId(r.id);
+    setRevision(r.revision);
     refresh();
     return r.id;
   }
@@ -622,7 +624,7 @@ export function Editor({
                 void run(async () => {
                   await request("", {
                     op: "launch",
-                    id,
+                    id, revision,
                     spec: s,
                     token: p.token,
                     date:

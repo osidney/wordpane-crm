@@ -26,6 +26,7 @@ import { deliver } from "@/server/campaigns/worker";
 import { getOrCreateConversation } from "@/server/inbox/ingest";
 const id = z.string().uuid(),
   phone = z.string().regex(/^[1-9][0-9]{7,14}$/);
+const revision = z.string().regex(/^[a-f0-9]{32}$/).optional();
 const actions = z.discriminatedUnion("op", [
   z.object({
     op: z.literal("contacts"),
@@ -35,11 +36,11 @@ const actions = z.discriminatedUnion("op", [
     ids: contactIds.optional(),
   }),
   z.object({ op: z.literal("sync") }),
-  z.object({ op: z.literal("save"), id: id.nullable(), spec: draftCampaign }),
+  z.object({ op: z.literal("save"), id: id.nullable(), spec: draftCampaign, revision }),
   z.object({ op: z.literal("preview"), spec: campaign }),
   z.object({
     op: z.literal("launch"),
-    id,
+    id, revision,
     spec: campaign,
     token: z.string().length(64),
     date: z.iso.datetime().nullable(),
@@ -108,11 +109,12 @@ export const POST = withAuth(async (s, req: Request) => {
     if (a.op === "save") {
       const key = a.id || randomUUID();
       const saved = a.id
-        ? await sql`update wa_campaign set spec=${JSON.stringify(a.spec)}::jsonb,name=${a.spec.name} where id=${key} and organization_id=${org} and state='draft' returning id`
-        : await sql`insert into wa_campaign(id,organization_id,name,spec) values(${key},${org},${a.spec.name},${JSON.stringify(a.spec)}::jsonb) returning id`;
+        ? await sql`update wa_campaign set spec=${JSON.stringify(a.spec)}::text::jsonb,name=${a.spec.name} where id=${key} and organization_id=${org} and state='draft'
+          and (md5(spec::text)=${a.revision ?? null} or (${a.revision ?? null}::text is null and spec=${JSON.stringify(a.spec)}::text::jsonb)) returning id,md5(spec::text) revision`
+        : await sql`insert into wa_campaign(id,organization_id,name,spec) values(${key},${org},${a.spec.name},${JSON.stringify(a.spec)}::text::jsonb) returning id,md5(spec::text) revision`;
       if (!saved.length)
         throw new CampaignError("O rascunho mudou. Atualize a página.");
-      return Response.json({ id: key });
+      return Response.json({ id: key, revision: saved[0]!.revision });
     }
     if (a.op === "preview") {
       const p = await preview(org, a.spec);
@@ -123,7 +125,7 @@ export const POST = withAuth(async (s, req: Request) => {
         token: p.token,
       });
     }
-    if (a.op === "launch") await launch(org, a.id, a.spec, a.token, a.date);
+    if (a.op === "launch") await launch(org, a.id, a.spec, a.token, a.date, a.revision);
     if (a.op === "pause" || a.op === "resume") {
       const changed =
         await sql`update wa_campaign set state=${a.op === "pause" ? "paused" : "scheduled"} where organization_id=${org} and id=${a.id} and state=${a.op === "pause" ? "scheduled" : "paused"} returning id`;

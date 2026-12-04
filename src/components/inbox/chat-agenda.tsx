@@ -40,6 +40,15 @@ export function ChatAgenda({target,name,onSent,uazapi=false}:{target:Target;uaza
     } catch(e){setError(e instanceof Error ? e.message : "Falha ao carregar a agenda.");}
     finally {setBusy(false);}
   }
+  const conversationId = "conversationId" in target ? target.conversationId : null;
+  useEffect(() => {
+    if (!mounted || !conversationId) return;
+    const location = new URL(window.location.href);
+    if (location.searchParams.get("acao") !== "agendar" || location.searchParams.get("conversation") !== conversationId) return;
+    location.searchParams.delete("acao");
+    window.history.replaceState(window.history.state, "", location);
+    void open();
+  }, [mounted, conversationId]);
   async function submit() {
     if (busy) return;
     setBusy(true);setError("");setNotice("");

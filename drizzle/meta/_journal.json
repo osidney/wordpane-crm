@@ -463,6 +463,13 @@
       "when": 1796177279308,
       "tag": "0065_prospect_outreach",
       "breakpoints": true
+    },
+    {
+      "idx": 66,
+      "version": "7",
+      "when": 1796177279309,
+      "tag": "0066_prospect_campaign_receipt",
+      "breakpoints": true
     }
   ]
 }

@@ -259,12 +259,12 @@ export async function crmMatches(
 ) {
   const phone = companyPhone(company.phone);
   return sql`select c.id,c.name,c.phone,c.channel,c.wa_identity as identity,l.id as "leadId",
-      l.stage_id as "stageId",stage.funnel_id as "funnelId", f.client_id as "clientFenceId", chats.last_at as "lastInteraction"
+      l.stage_id as "stageId",stage.funnel_id as "funnelId", f.client_id as "clientFenceId", chats.id as "conversationId",chats.last_at as "lastInteraction"
     from contact c left join lead l on l.organization_id=c.organization_id and l.contact_id=c.id and l.removed_from_funnel_at is null
     left join pipeline_stage stage on stage.organization_id=c.organization_id and stage.id=l.stage_id
     left join (select link.* from clientfence_link link join clientfence_connection conn on conn.organization_id=link.organization_id and conn.base_url=link.base_url and conn.enabled) f
       on f.organization_id=c.organization_id and f.contact_id=c.id
-    left join lateral(select max(last_message_at) last_at from conversation where organization_id=c.organization_id and contact_id=c.id and not is_test) chats on true
+    left join lateral(select id,last_message_at last_at from conversation where organization_id=c.organization_id and contact_id=c.id and not is_test order by last_message_at desc nulls last,updated_at desc,id limit 1) chats on true
     where c.organization_id=${org} and c.archived_at is null and
     (c.id=${company.contactId ?? null} or (${phone}::text is not null and regexp_replace(c.phone,'[^0-9]','','g')=${phone}) or
      (${company.email ?? null}::text is not null and lower(coalesce(c.ficha->>'E-mail',c.ficha->>'email',c.ficha->>'Email'))=lower(${company.email ?? null})))

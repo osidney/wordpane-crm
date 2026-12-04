@@ -17,6 +17,7 @@ import {
   type Pipeline,
 } from "./common";
 import s from "./prospecting.module.css";
+import { CompanyCampaigns } from "./company-campaigns";
 
 function PublicLink({ url, label }: { url: string; label: string }) {
   const href = safeUrl(url);
@@ -34,12 +35,20 @@ export function CompanyDetail({
   onClose,
   onRefresh,
   onQueue,
+  onCampaign,
+  billing,
+  agenda,
+  version,
 }: {
   company: Company;
   team: TeamDirectory;
   onClose: () => void;
   onRefresh: () => void;
   onQueue: () => void;
+  onCampaign?: () => void;
+  billing: boolean;
+  agenda: boolean;
+  version: number;
 }) {
   const [busy, setBusy] = useState(""),
     [error, setError] = useState(""),
@@ -54,6 +63,11 @@ export function CompanyDetail({
     matches.find((m) => m.id === chosenContact) ||
     (matches.length === 1 ? matches[0] : undefined);
   const existing = linked?.leadId ? linked : undefined;
+  const savedContact = company.contactId
+    ? matches.find((m) => m.id === company.contactId)
+    : undefined;
+  const conversationId = savedContact?.conversationId;
+  const leadId = company.leadId || savedContact?.leadId;
   const funnelId =
     existing?.funnelId || funnel || pipeline.data?.funnels[0]?.id || "";
   const url = "/api/prospecting/companies/" + encodeURIComponent(company.id);
@@ -95,6 +109,47 @@ export function CompanyDetail({
           Voltar à lista
         </Button>
       </div>
+      <div className={s.actions}>
+        <Button size="sm" onClick={onQueue}>
+          Mensagem individual
+        </Button>
+        {onCampaign && (
+          <Button size="sm" variant="outline" onClick={onCampaign}>
+            Adicionar à campanha
+          </Button>
+        )}
+        {conversationId && (
+          <Link
+            className={buttonVariants({ size: "sm", variant: "outline" })}
+            href={"/inbox?conversation=" + encodeURIComponent(conversationId)}
+          >
+            Abrir conversa
+          </Link>
+        )}
+        {agenda && conversationId && (
+          <Link
+            className={buttonVariants({ size: "sm", variant: "outline" })}
+            href={
+              "/inbox?conversation=" +
+              encodeURIComponent(conversationId) +
+              "&acao=agendar"
+            }
+          >
+            Agendar
+          </Link>
+        )}
+        {billing && leadId && (
+          <Link
+            className={buttonVariants({ size: "sm", variant: "outline" })}
+            href={"/pipeline/" + encodeURIComponent(leadId) + "/cobrancas"}
+          >
+            Ver cobranças
+          </Link>
+        )}
+      </div>
+      {onCampaign && (
+        <CompanyCampaigns companyId={company.id} version={version} />
+      )}
       <Notice message={error} error />
       <Notice message={notice} />
       <form

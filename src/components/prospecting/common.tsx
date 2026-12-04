@@ -72,6 +72,7 @@ export type Person = {
   url?: string;
 };
 export type Match = {
+  conversationId?: string | null;
   stageId?: string | null;
   funnelId?: string | null;
   id: string;

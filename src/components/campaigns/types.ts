@@ -3,6 +3,7 @@ import type { Spec, Filters } from "@/lib/wa-campaign";
 import type { UazInteractive } from "@/lib/uazapi-interactive";
 export type CampaignRow = {
   id: string;
+  revision: string;
   name: string;
   state: string;
   due: string | null;

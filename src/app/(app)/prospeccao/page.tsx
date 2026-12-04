@@ -2,6 +2,9 @@ import { notFound, redirect } from "next/navigation";
 import { getSessionOrNull } from "@/lib/auth/session";
 import { canConfigure } from "@/lib/auth/roles";
 import { prospectingEnabled } from "@/server/prospecting/access";
+import { enabled as campaignsEnabled } from "@/server/campaigns/service";
+import { agendaEnabled } from "@/server/agenda/flag";
+import { asaasEnabled } from "@/server/asaas/access";
 import { teamDirectory } from "@/server/team/directory";
 import { ProspectingWorkspace } from "@/components/prospecting/workspace";
 
@@ -29,6 +32,9 @@ export default async function Page({
       initialCompany={company}
       initialReports={aba === "resultados"}
       manage={manage}
+      campaigns={manage && (await campaignsEnabled(session.organizationId))}
+      billing={manage && asaasEnabled()}
+      agenda={agendaEnabled()}
       team={await teamDirectory(session.organizationId, session.userId)}
     />
   );

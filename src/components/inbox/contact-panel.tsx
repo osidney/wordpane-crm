@@ -1,4 +1,5 @@
 "use client";
+import { ProspectContactLinks } from "@/components/prospecting/contact-links";
 import {SalesTools,Snooze} from "@/components/pipeline/sales-tools";
 import { ConversationPipeline } from "./conversation-pipeline";
 import {FencePanel} from "@/components/clientfence/panel";
@@ -244,7 +245,8 @@ export function ContactPanel({
             </div>
           </div>
 
-          <FencePanel key={contactId} id={contactId} name={conversation.contact.name} onDraft={onInvoiceDraft}/>
+          <ProspectContactLinks contactId={contactId} />
+            <FencePanel key={contactId} id={contactId} name={conversation.contact.name} onDraft={onInvoiceDraft}/>
         </section>
 
         <section aria-label="Atendimento">

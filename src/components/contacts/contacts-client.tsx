@@ -1,4 +1,5 @@
 "use client";
+import { ProspectContactLinks } from "@/components/prospecting/contact-links";
 import {FencePanel} from "@/components/clientfence/panel";
 
 import { useEffect, useRef, useState } from "react";
@@ -414,7 +415,8 @@ function EditDialog({
         onClick={(e) => e.stopPropagation()}
       >
         <h3 className="mb-4 font-semibold">Editar contato</h3>
-        <FencePanel key={contact.id} id={contact.id} name={contact.name}/>
+        <ProspectContactLinks contactId={contact.id} />
+            <FencePanel key={contact.id} id={contact.id} name={contact.name}/>
         {billing && <Link className="mb-4 block text-sm text-brand-text underline" href={`/contacts/${contact.id}/faturamento`}>Dados de faturamento</Link>}
         <div className="space-y-3">
           <div className="space-y-1.5">

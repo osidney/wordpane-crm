@@ -38,18 +38,27 @@ const fitLevels = {
 
 export function QueuePanel({
   data,
+  company,
+  onShowAll,
   team,
   onRefresh,
   onOpen,
 }: {
   data: Outreach;
+  company: { id: string; name: string; service: string } | null;
+  onShowAll: () => void;
   team: TeamDirectory;
   onRefresh: () => void;
   onOpen: (id: string) => void;
 }) {
   const [filter, setFilter] = useState("");
   const [fitFilter, setFitFilter] = useState("");
-  const items = data.items.filter(
+  const [saving, setSaving] = useState(false),
+    [saveError, setSaveError] = useState("");
+  const scoped = company
+    ? data.items.filter((i) => i.companyId === company.id)
+    : data.items;
+  const items = scoped.filter(
     (i) =>
       (!filter || i.state === filter) &&
       (!fitFilter || (i.fit ?? "unrated") === fitFilter),
@@ -58,7 +67,8 @@ export function QueuePanel({
     <section className={s.panel}>
       <div className={s.toolbar}>
         <div>
-          <h2>Fila de abordagens</h2>
+          <h2>{company ? "Mensagem individual" : "Fila de abordagens"}</h2>
+          {company && <p className="text-sm font-semibold">{company.name}</p>}
           <p className={s.meta}>
             {items.length} {items.length === 1 ? "registro" : "registros"}
           </p>
@@ -89,7 +99,68 @@ export function QueuePanel({
           </Field>
         </div>
       </div>
-      {!items.length && (
+      {company && (
+        <div className={s.actions}>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => onOpen(company.id)}
+          >
+            Voltar à ficha
+          </Button>
+          <Button variant="ghost" size="sm" onClick={onShowAll}>
+            Ver toda a fila
+          </Button>
+        </div>
+      )}
+      {company && !scoped.length && (
+        <form
+          className={s.record}
+          onSubmit={async (e) => {
+            e.preventDefault();
+            const f = new FormData(e.currentTarget);
+            setSaving(true);
+            setSaveError("");
+            try {
+              await api("/api/prospecting/outreach", {
+                action: "save",
+                companyId: company.id,
+                service: String(f.get("service")).trim(),
+                draft: String(f.get("draft")).trim(),
+              });
+              onRefresh();
+            } catch (err) {
+              setSaveError((err as Error).message);
+            } finally {
+              setSaving(false);
+            }
+          }}
+        >
+          <Field label="Serviço da abordagem">
+            <input
+              name="service"
+              required
+              maxLength={150}
+              defaultValue={company.service}
+            />
+          </Field>
+          <Field label="Mensagem para o cliente">
+            <textarea
+              required
+              name="draft"
+              maxLength={950}
+              placeholder="Escreva sua mensagem…"
+            />
+          </Field>
+          <Notice message={saveError} error />
+          <div>
+            <Button size="sm" disabled={saving}>
+              {saving ? "Salvando…" : "Salvar rascunho"}
+            </Button>
+          </div>
+        </form>
+      )}
+      {!items.length && (!company || scoped.length > 0) && (
         <p className={s.empty}>
           {filter || fitFilter
             ? "Nenhuma abordagem corresponde aos filtros selecionados."
@@ -100,6 +171,7 @@ export function QueuePanel({
         <QueueItem
           key={item.id}
           item={item}
+          initiallyExpanded={!!company}
           team={team}
           data={data}
           onRefresh={onRefresh}
@@ -111,18 +183,20 @@ export function QueuePanel({
 }
 function QueueItem({
   item,
+  initiallyExpanded,
   team,
   data,
   onRefresh,
   onOpen,
 }: {
   item: Entry;
+  initiallyExpanded: boolean;
   team: TeamDirectory;
   data: Outreach;
   onRefresh: () => void;
   onOpen: (id: string) => void;
 }) {
-  const [expanded, setExpanded] = useState(false);
+  const [expanded, setExpanded] = useState(initiallyExpanded);
   const [busy, setBusy] = useState(false),
     [error, setError] = useState(""),
     [notice, setNotice] = useState("");
@@ -366,7 +440,8 @@ function QueueItem({
                     ))}
                   {!item.contactId && (
                     <p className={s.meta}>
-                      Com telefone válido e autorização explícita, o CRM vincula o contato ao aprovar o envio.
+                      Com telefone válido e autorização explícita, o CRM vincula
+                      o contato ao aprovar o envio.
                     </p>
                   )}
                   <label className="text-sm">

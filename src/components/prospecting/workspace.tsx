@@ -22,6 +22,7 @@ import {
   type Outreach,
   type ReportRow,
 } from "./common";
+import { CampaignDialog, type SelectedCompany } from "./campaign-dialog";
 import { SearchPanel } from "./search";
 import { CompanyDetail } from "./company";
 import { QueuePanel } from "./outreach";
@@ -37,11 +38,17 @@ type Tab = (typeof tabs)[number]["key"];
 type Page = { items: Company[]; total: number; page: number; pageSize: number };
 export function ProspectingWorkspace({
   manage,
+  campaigns,
+  billing,
+  agenda,
   team,
   initialCompany,
   initialReports,
 }: {
   manage: boolean;
+  campaigns: boolean;
+  billing: boolean;
+  agenda: boolean;
   team: TeamDirectory;
   initialCompany: string;
   initialReports: boolean;
@@ -56,6 +63,13 @@ export function ProspectingWorkspace({
     [q, setQ] = useState(""),
     [status, setStatus] = useState(""),
     [service, setService] = useState("");
+  const [selected, setSelected] = useState<SelectedCompany[]>([]);
+  const [batch, setBatch] = useState<SelectedCompany[] | null>(null);
+  const [queueCompany, setQueueCompany] = useState<{
+    id: string;
+    name: string;
+    service: string;
+  } | null>(null);
   const apify = useData<Apify>("/api/prospecting/apify", version);
   const params = new URLSearchParams({ page: String(page) });
   if (q) params.set("q", q);
@@ -147,6 +161,7 @@ export function ProspectingWorkspace({
               aria-pressed={tab === x.key}
               onClick={() => {
                 setTab(x.key);
+                setQueueCompany(null);
                 setId("");
               }}
             >
@@ -237,11 +252,88 @@ export function ProspectingWorkspace({
                 />
               </Field>
             </div>
+            {campaigns &&
+              (!!companies.data?.items.length || selected.length > 0) && (
+                <div className={s.toolbar}>
+                  <label className="flex items-center gap-2 text-sm">
+                    <input
+                      type="checkbox"
+                      disabled={!companies.data?.items.length}
+                      checked={
+                        !!companies.data?.items.length &&
+                        companies.data.items.every((c) =>
+                          selected.some((sel) => sel.id === c.id),
+                        )
+                      }
+                      onChange={(e) => {
+                        const checked = e.target.checked;
+                        const visible = companies.data?.items || [];
+                        const ids = new Set(visible.map((c) => c.id));
+                        setSelected((old) =>
+                          checked
+                            ? [
+                                ...old,
+                                ...visible.filter(
+                                  (c) => !old.some((sel) => sel.id === c.id),
+                                ),
+                              ].slice(0, 100)
+                            : old.filter((c) => !ids.has(c.id)),
+                        );
+                      }}
+                    />{" "}
+                    Selecionar esta página
+                  </label>
+                  <div className={s.actions}>
+                    {selected.length > 0 && (
+                      <>
+                        <span className={s.meta}>
+                          {selected.length} de 100 selecionadas
+                        </span>
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          onClick={() => setSelected([])}
+                        >
+                          Limpar seleção
+                        </Button>
+                      </>
+                    )}
+                    <Button
+                      size="sm"
+                      disabled={!selected.length}
+                      onClick={() => setBatch([...selected])}
+                    >
+                      Adicionar à campanha
+                    </Button>
+                  </div>
+                </div>
+              )}
             {companies.data?.items.map((x) => (
               <article key={x.id} className={s.record}>
                 <div className={s.row}>
                   <div>
-                    <strong>{x.name}</strong>
+                    <div className="flex items-center gap-2">
+                      {campaigns && (
+                        <input
+                          type="checkbox"
+                          aria-label={"Selecionar " + x.name}
+                          checked={selected.some((c) => c.id === x.id)}
+                          disabled={
+                            selected.length >= 100 &&
+                            !selected.some((c) => c.id === x.id)
+                          }
+                          onChange={(e) => {
+                            const checked = e.target.checked;
+                            setSelected((old) =>
+                              checked
+                                ? [...old, { id: x.id, name: x.name }]
+                                : old.filter((c) => c.id !== x.id),
+                            );
+                          }}
+                        />
+                      )}
+                      <strong>{x.name}</strong>
+                    </div>
                     <p className={s.meta}>
                       {[x.category, x.unit, x.city, x.state]
                         .filter(Boolean)
@@ -310,15 +402,42 @@ export function ProspectingWorkspace({
             team={team}
             onClose={() => setId("")}
             onRefresh={refresh}
-            onQueue={() => setTab("outreach")}
+            onCampaign={
+              campaigns
+                ? () => setBatch([{ id, name: company.data!.company.name }])
+                : undefined
+            }
+            billing={billing}
+            agenda={agenda}
+            version={version}
+            onQueue={() => {
+              const c = company.data!.company;
+              setQueueCompany({
+                id: c.id,
+                name: c.name,
+                service: c.services[0] || "",
+              });
+              setTab("outreach");
+              refresh();
+            }}
           />
         )}
         {tab === "outreach" && outreach.data && (
           <QueuePanel
+            key={queueCompany?.id || "all"}
+            company={queueCompany}
+            onShowAll={() => setQueueCompany(null)}
             data={outreach.data}
             team={team}
             onRefresh={refresh}
             onOpen={open}
+          />
+        )}
+        {batch && (
+          <CampaignDialog
+            companies={batch}
+            onSaved={refresh}
+            onClose={() => setBatch(null)}
           />
         )}
         {tab === "report" && report.data && (

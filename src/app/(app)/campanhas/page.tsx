@@ -3,10 +3,21 @@ import { getSessionOrNull } from "@/lib/auth/session";
 import { canConfigure } from "@/lib/auth/roles";
 import { enabled } from "@/server/campaigns/service";
 import { CampaignWorkspace } from "@/components/campaigns/workspace";
-export default async function Page() {
+export default async function Page({
+  searchParams,
+}: {
+  searchParams: Promise<{ rascunho?: string; campanha?: string }>;
+}) {
   const s = await getSessionOrNull();
   if (!s || !canConfigure(s.role)) notFound();
   if (!(await enabled(s.organizationId)))
     redirect("/settings/modules/campaigns");
-  return <CampaignWorkspace />;
+  const params = await searchParams;
+  const target = params.rascunho || params.campanha;
+  return (
+    <CampaignWorkspace
+      key={target}
+      initialId={typeof target === "string" ? target : undefined}
+    />
+  );
 }
