@@ -1,3 +1,4 @@
+import { tasksEnabled } from "@/server/tasks/access";
 import styles from "@/components/my-day/day.module.css";
 import Link from "next/link";
 import layout from "@/components/asaas/recurring-dashboard.module.css";
@@ -146,10 +147,16 @@ export default async function MyDay({
         detail,
         day: dayIsoInTz(due, timezone),
         time: time.format(due),
-        overdue: kind === "Minha ação" && due < now,
+        overdue: (kind === "Minha ação" || kind === "Minha tarefa") && due < now,
         href,
       });
   };
+  if (await tasksEnabled(org)) {
+    const tasks = await sql`select id,title,due_at from crm_task where organization_id=${org}
+      and assignee_id=${team.current} and status='open' and due_at<${cutoff.toISOString()}
+      ${horizon ? sql`and due_at>=${end.toISOString()}` : sql``} order by due_at`;
+    for (const task of tasks) addTimed(task.id,"Minha tarefa",task.title,"Tarefas",new Date(task.due_at),"/tarefas?tarefa="+task.id);
+  }
   for (const a of actions)
     if (a.due)
       addTimed(

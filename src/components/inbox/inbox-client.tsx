@@ -227,6 +227,17 @@ export function InboxClient({
   // 056 — Al tocar un aviso del sistema: /inbox?conversation=<id>. Se aplica
   // una vez por aviso; si no, cada refresco de la lista volvería a saltar ahí.
   const conversationParam = searchParams.get("conversation");
+  const messageParam = searchParams.get("message");
+  useEffect(() => {
+    if (conversationParam && messageParam) abrirMensaje({conversationId:conversationParam,messageId:messageParam});
+  }, [conversationParam,messageParam,abrirMensaje]);
+  const mailAccount = searchParams.get("emailAccount"), mailThread = searchParams.get("emailThread"), mailProof = searchParams.get("emailProof");
+  useEffect(() => {
+    const account = emailAccounts.find(a=>a.accountId===mailAccount);
+    if (!account || !mailThread || !mailProof) return;
+    setSelectedId(null);
+    setEmail({account,id:mailThread,proof:mailProof,key:JSON.stringify([account.accountId,mailThread]),name:"Conversa de e-mail",preview:""});
+  }, [emailAccounts,mailAccount,mailThread,mailProof]);
   const [pedida, setPedida] = useState<string | null>(null);
   useEffect(() => setPedida(conversationParam), [conversationParam]);
   useEffect(() => {

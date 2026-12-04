@@ -1,4 +1,5 @@
 "use client";
+import { CreateLinkedTask } from "@/components/tasks/create-linked-task";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -206,6 +207,7 @@ export function CompanyDetail({
             Ficha da empresa
           </span>
           <div className={s.actions}>
+            <CreateLinkedTask kind="prospect" id={company.id} title={"Acompanhar " + company.name} />
             {onEnrich && (
               <Button variant="outline" size="sm" onClick={onEnrich}>
                 Enriquecer ficha

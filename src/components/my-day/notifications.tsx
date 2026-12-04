@@ -1,7 +1,7 @@
 "use client";
 import { Bell } from "lucide-react";
 import { Section } from "./section";
-import { useActionReminders } from "@/components/pipeline/action-reminders";
+import { reminderHref,useActionReminders } from "@/components/pipeline/action-reminders";
 import { useEsperas } from "@/components/esperando/estado";
 import { textoMinutos, UMBRAL_AVISO_MIN } from "@/lib/esperando";
 import { urlDeConversacion } from "@/lib/avisos-sistema";
@@ -13,7 +13,7 @@ export function DayNotifications({ timezone }: { timezone: string }) {
   return <Section title="Notificações" icon={Bell} rows={[
     ...reminders.map(item => ({
       id: "action-" + item.id, title: item.action, detail: item.contact + " · Prazo " + fmt.format(new Date(item.due)),
-      href: "/pipeline?oferta=" + encodeURIComponent(item.id),
+      href: reminderHref(item),
     })),
     ...waits.filter(wait => wait.minutos >= UMBRAL_AVISO_MIN).map(wait => ({
       id: "wait-" + wait.id, title: wait.nombre, detail: "Aguardando resposta há " + textoMinutos(wait.minutos),

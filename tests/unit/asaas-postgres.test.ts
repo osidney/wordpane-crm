@@ -1,6 +1,7 @@
 import {
   collectionLink,
   readProfile,
+  saveProfile,
   submitProfile,
 } from "@/server/asaas/profile";
 import { POST as billingBot } from "@/app/api/bot/billing/route";
@@ -12,7 +13,7 @@ import { eq } from "drizzle-orm";
 import { getDb, getSql, schema } from "@/lib/db";
 import { saveCredentials } from "@/server/whatsapp/credentials";
 import { charges } from "@/server/asaas/schema";
-import { createCharge, removeCharge, resumeCharge, view } from "@/server/asaas/charges";
+import { createCharge, prepareTaskCharge, removeCharge, resumeCharge, view } from "@/server/asaas/charges";
 import { saveConnection } from "@/server/asaas/access";
 import { paymentSchema } from "@/server/asaas/client";
 import { asaasWebhook } from "@/server/asaas/webhook";
@@ -499,4 +500,29 @@ describe.runIf(enabled)("Asaas + PostgreSQL + transporte do WhatsApp", () => {
       ).status
     ).toBe(409);
   });
+  it("prepara o link da tarefa sem disparar mensagem, mesmo ao repetir a emissão", async () => {
+    await setup("production");
+    const profile = {
+      name:"Pessoa de teste", cpfCnpj:"12345678909", email:"teste@example.test", phone:"51999990000",
+      address:"Rua B",addressNumber:"12",postalCode:"90000000",complement:"",province:"Centro",city:"Porto Alegre",state:"RS"
+    };
+    await saveProfile(org,contactId,profile);
+    const userId=crypto.randomUUID(), db=getDb();
+    await db.insert(schema.user).values({id:userId,name:"Pessoa",email:userId+"@example.test"});
+    try {
+      const terms={...input,description:"Preparação em tarefa",profileVersion:(await view(org,leadId)).profile!.version};
+      const before=sent.length, count=remote.size;
+      await expect(prepareTaskCharge(org,leadId,{...terms,profileVersion:"stale"},userId)).rejects.toThrow(/cadastro/);
+      const result=await prepareTaskCharge(org,leadId,terms,userId);
+      expect(await prepareTaskCharge(org,leadId,terms,userId)).toEqual(result);
+      expect(remote.size).toBe(count+1);
+      expect(sent.length).toBe(before);
+      expect((await db.select().from(charges).where(eq(charges.id,result.id)))[0]).toMatchObject({
+        delivery:"held",createState:"ready",creatorUserId:userId,invoiceUrl:expect.stringMatching(/^https:/)
+      });
+    } finally {
+      await db.delete(schema.user).where(eq(schema.user.id,userId));
+    }
+  });
+
 });

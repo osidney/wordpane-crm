@@ -15,15 +15,16 @@ async function request(url:string, data?:unknown) {
   if (!response.ok) throw new RequestError(result.error?.message ?? "Não foi possível concluir.",result.error?.code);
   return result;
 }
-export function ChatAgenda({target,name,onSent,uazapi=false}:{target:Target;uazapi?:boolean;name:string;onSent:()=>void}) {
+export function ChatAgenda({target,name,onSent,uazapi=false,meetingOnly=false,onBooked}:{meetingOnly?:boolean;onBooked?:(booking:{id:string;meetingLink?:string|null})=>void;target:Target;uazapi?:boolean;name:string;onSent:()=>void}) {
   const [mounted,setMounted]=useState(false);
   useEffect(()=>setMounted(true),[]);
   const dialog = useRef<HTMLDialogElement>(null);
-  const [mode,setMode] = useState<"message"|"meet">("message");
+  const [mode,setMode] = useState<"message"|"meet">(meetingOnly?"meet":"message");
   const [config,setConfig] = useState<Config>();
   const [slots,setSlots] = useState<Slot[]>([]);
   const [date,setDate] = useState(""), [time,setTime] = useState(""), [body,setBody] = useState("");
   const [title,setTitle]=useState(""), [host,setHost]=useState("");
+  const [customerReminders,setCustomerReminders]=useState(!meetingOnly);
   const [meetingLink,setMeetingLink]=useState("");
   const [slot,setSlot] = useState(""), [invite,setInvite] = useState("");
   const [booked,setBooked] = useState(false), [busy,setBusy] = useState(false);
@@ -59,7 +60,8 @@ export function ChatAgenda({target,name,onSent,uazapi=false}:{target:Target;uaza
         window.dispatchEvent(new Event("agenda:mensagens-atualizadas"));
         setNotice("Mensagem agendada. Acompanhe o envio na Agenda.");setBody("");key.current="";
       } else if (!booked) {
-        const booking=await request("/api/agenda/chat",{action:"meet",target,startUtc:slot,title:title.trim(),hostName:host.trim()});
+        const booking=await request("/api/agenda/chat",{action:"meet",target,customerReminders,startUtc:slot,title:title.trim(),hostName:host.trim()});
+        onBooked?.({id:booking.bookingId, meetingLink:booking.meetingLink});
         setBooked(true);inviteKey.current=crypto.randomUUID();
         if (booking.meetingLink) {setInvite(booking.inviteText);setMeetingLink(booking.meetingLink);setNotice("Reunião criada. O convite está pronto para enviar.");}
         else setNotice("Horário reservado. Consulte o link em Gerenciar reuniões na Agenda.");
@@ -83,10 +85,10 @@ export function ChatAgenda({target,name,onSent,uazapi=false}:{target:Target;uaza
   }
   const inputClass="mt-1 w-full rounded-lg border bg-background p-2 text-sm";
   return <>
-    <button type="button" title="Agenda da conversa" aria-label="Agenda da conversa" onClick={()=>void open()} className="shrink-0 rounded p-1.5 text-text-3 hover:bg-secondary hover:text-foreground"><CalendarClock size={16}/></button>
+    <button type="button" title="Agenda da conversa" aria-label={meetingOnly?"Preparar reunião":"Agenda da conversa"} onClick={()=>void open()} className="shrink-0 rounded p-1.5 text-text-3 hover:bg-secondary hover:text-foreground"><CalendarClock className="inline-block" size={16}/>{meetingOnly && " Preparar reunião"}</button>
     {mounted && createPortal(<dialog ref={dialog} aria-label="Agenda da conversa" onCancel={e=>{if(busy)e.preventDefault();}} className="m-auto w-[min(94vw,28rem)] rounded-xl border bg-background p-5 text-foreground shadow-xl backdrop:bg-black/40">
       <header className="mb-4 flex items-start justify-between"><div><h2 className="font-semibold">Agenda da conversa</h2><p className="text-sm text-text-2">{name}</p></div><button aria-label="Fechar" disabled={busy} onClick={()=>dialog.current?.close()}><X size={19}/></button></header>
-      <div className="mb-4 flex gap-2">{(["message","meet"] as const).map(m=><Button key={m} disabled={busy} size="sm" variant={m===mode?"default":"outline"} onClick={()=>{setMode(m);setError("");setNotice("");}}>{m==="message"?"Agendar mensagem":"Google Meet"}</Button>)}</div>
+      {!meetingOnly && <div className="mb-4 flex gap-2">{(["message","meet"] as const).map(m=><Button key={m} disabled={busy} size="sm" variant={m===mode?"default":"outline"} onClick={()=>{setMode(m);setError("");setNotice("");}}>{m==="message"?"Agendar mensagem":"Google Meet"}</Button>)}</div>}
       <form className="space-y-3" onSubmit={e=>{e.preventDefault();e.stopPropagation();void submit();}}>
         {config && <p className="text-xs text-text-3">Fuso da agenda · {config.timezone}</p>}
         {mode==="message" ? <>
@@ -94,10 +96,11 @@ export function ChatAgenda({target,name,onSent,uazapi=false}:{target:Target;uaza
           <label className="block">Mensagem<textarea required rows={4} maxLength={10000} value={body} onChange={e=>{setBody(e.target.value);key.current="";}} className={inputClass}/></label>
           <Button disabled={busy || !config || !body.trim()}>Agendar envio</Button>
         </> : config?.connector !== "google" ? <Link className="text-brand-text underline" href="/settings/calendar">Configurar Google Calendar e Meet</Link> : booked ? <>
-          {invite && <><p className="whitespace-pre-line break-words rounded-lg bg-muted p-3 text-sm">{invite}{"\n"}{meetingLink}</p><Button disabled={busy}>Enviar link na conversa</Button></>}
+          {invite && <><p className="whitespace-pre-line break-words rounded-lg bg-muted p-3 text-sm">{invite}{"\n"}{meetingLink}</p>{!meetingOnly && <Button disabled={busy}>Enviar link na conversa</Button>}</>}
           <Button type="button" variant="ghost" disabled={busy} onClick={()=>{setBooked(false);setInvite("");setTitle("");setMeetingLink("");setSlot("");key.current="";setNotice("");void open();}}>Outra reunião</Button>
         </> : <><label className="block">Título da reunião<input className={inputClass} required maxLength={150} value={title} placeholder="Ex.: Apresentação da proposta" onChange={e=>setTitle(e.target.value)}/></label>
           <label className="block">Reunião com<input className={inputClass} maxLength={120} value={host} placeholder="Usar meu nome no CRM" onChange={e=>setHost(e.target.value)}/></label>
+          {meetingOnly && <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={customerReminders} onChange={e=>setCustomerReminders(e.target.checked)}/> Enviar ao cliente os lembretes configurados na agenda</label>}
           <label className="block">Horário disponível<select required value={slot} onChange={e=>setSlot(e.target.value)} className={inputClass}><option value="">Selecione um horário</option>{slots.map(s=><option key={s.startUtc} value={s.startUtc}>{s.dayIso.split("-").reverse().join("/")} · {s.time}</option>)}</select></label><Button disabled={busy || !slot || !title.trim()}>Gerar reunião</Button></>}
       </form>
       {notice && <p role="status" className="mt-3 text-sm">{notice} <Link href="/agenda" className="underline">Ver agenda</Link></p>}

@@ -1,6 +1,8 @@
 "use client";
 
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
+import { TasksModuleContext } from "@/components/tasks/module-context";
+import { useContext, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import {
   AlertTriangle,
   Check,
@@ -9,7 +11,7 @@ import {
   CheckCheck,
   Clock3,
   Copy,
-  FileText,
+  FileText, ListTodo,
   Forward,
   Lock,
   MapPin,
@@ -383,6 +385,7 @@ function bubbleTime(iso: string): string {
 }
 
 export function MessageThread({
+  emailSource,
   onSentChanged,
   senderLabels,
   messages,
@@ -400,6 +403,7 @@ export function MessageThread({
 }: {
   /** 079 — Mensaje al que saltar (buscador de la Bandeja). `nonce` distingue dos saltos al mismo. */
   irA?: { messageId: string; nonce: number } | null;
+  emailSource?: {accountId:string;thread:string;proof:string};
   messages: MessageDto[];
   onSentChanged?: (m: MessageDto) => void;
   senderLabels?: Record<string, string | undefined>;
@@ -428,6 +432,8 @@ export function MessageThread({
   /** 072 — Por qué no se puede reaccionar ahora (ventana cerrada), o null. */
   reaccionBloqueada?: string | null;
 }) {
+  const tasks = useContext(TasksModuleContext);
+  const router = useRouter();
   const scrollRef = useRef<HTMLDivElement>(null);
   // 045 — El hilo se queda abajo mientras crece (una foto o un audio que
   // terminan de cargar), salvo que el operador haya subido a leer.
@@ -558,6 +564,14 @@ export function MessageThread({
       {menuDe && (
         <MenuMensaje
           message={menuDe}
+          onTask={tasks ? () => {
+            const origem = emailSource ? JSON.stringify([emailSource.accountId,emailSource.thread,emailSource.proof,menuDe.id]) : menuDe.id;
+            try {
+              sessionStorage.setItem("crm:task-message-draft", JSON.stringify({id:origem,text:(menuDe.text ?? "").slice(0,16000)}));
+            } catch { /* O vínculo também funciona com armazenamento local desabilitado. */ }
+            const params = new URLSearchParams({nova:"1", tipo:emailSource?"emailMessage":"message", origem, titulo:"Retornar contato de " + contactName});
+            router.push("/tarefas?" + params);
+          } : undefined}
           onEdit={onSentChanged && menuDe.sentActions?.edit ? () => setChange({ message: menuDe, editing: true }) : undefined}
           onRemove={onSentChanged && menuDe.sentActions?.remove ? () => setChange({ message: menuDe, editing: false }) : undefined}
           onClose={() => setMenuDe(null)}
@@ -604,7 +618,7 @@ export function MessageThread({
         const textoCopiable = m.media ? m.media.caption : m.text;
         const reaccion = accionReaccion(m);
         const canChange = Boolean(onSentChanged && m.sentActions?.remove);
-        const tieneMenu = canChange ||
+        const tieneMenu = tasks || canChange ||
           puedeCitar || puedeReenviar || Boolean(textoCopiable) || Boolean(reaccion);
 
         return (
@@ -768,14 +782,14 @@ export function MessageThread({
               {/* 059 · D5 — Con ratón, dos iconos al pasar por la burbuja. En
                   una pantalla táctil no se pintan: ahí se desliza o se
                   mantiene presionado (D6). */}
-              {(canChange || puedeCitar || puedeReenviar || reaccion) && (
+              {(tasks || canChange || puedeCitar || puedeReenviar || reaccion) && (
                 <span
                   className={cn(
                     "hidden shrink-0 items-center [@media(hover:hover)]:flex",
                     out ? "flex-row-reverse" : "flex-row"
                   )}
                 >
-                  {canChange && (
+                  {(tasks || canChange) && (
                     <button type="button" aria-label="Mais ações da mensagem" title="Mais ações da mensagem" className={ICONO_ACCION} onClick={() => setMenuDe(m)}>
                       <MoreHorizontal className="h-4 w-4" />
                     </button>
@@ -846,6 +860,7 @@ const ICONO_ACCION =
  * la fila de reacciones, como en WhatsApp.
  */
 function MenuMensaje({
+  onTask,
   message,
   onClose,
   onReply,
@@ -859,6 +874,7 @@ function MenuMensaje({
   onClose: () => void;
   onReply?: () => void;
   onForward?: () => void;
+  onTask?: () => void;
   onEdit?: () => void;
   onRemove?: () => void;
   onCopied: (ok: boolean) => void;
@@ -937,6 +953,7 @@ function MenuMensaje({
             <FilaReacciones reaccion={reaccion} onElegido={onClose} />
           </div>
         )}
+        {onTask && item("Criar tarefa", ListTodo, onTask)}
         {onEdit && item("Editar mensagem", Pencil, onEdit)}
         {onRemove && item("Apagar para todos", Trash2, onRemove)}
         {onReply && item("Responder", Reply, onReply)}

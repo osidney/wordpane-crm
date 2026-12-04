@@ -8,6 +8,7 @@ import { Menu } from "lucide-react";
 import type { Branding } from "@/lib/branding";
 import type { Apariencia } from "@/lib/temas";
 import type { ResolvedCommit } from "@/lib/version";
+import { TasksModuleContext } from "@/components/tasks/module-context";
 import { AppNav } from "@/components/app-nav";
 import { BrandLogo } from "@/components/brand-mark";
 import { cn } from "@/lib/utils";
@@ -35,6 +36,7 @@ export function AppShell({
   role,
   apariencia,
   commit,
+  tasks=false,
   prospecting=false,
   campaigns=false,
   recurring = false,
@@ -52,6 +54,7 @@ export function AppShell({
   /** Commit resuelto en el servidor, con su procedencia (ver `resolveCommit`). */
   commit?: ResolvedCommit;
   /** 015 — ¿esta instancia tiene agenda? Lo decide el servidor. */
+  tasks?:boolean;
   prospecting?:boolean;
   campaigns?:boolean;
   recurring?: boolean;
@@ -97,7 +100,7 @@ export function AppShell({
   return (
     // 061 · D1 — El marco: en escritorio la app son tarjetas separadas sobre
     // un fondo suave; en el teléfono la pantalla entera es la tarjeta.
-    <RemindersProvider>
+    <TasksModuleContext.Provider value={tasks}><RemindersProvider>
     <div className="app-marco app-escala flex overflow-hidden lg:gap-[var(--hueco)] lg:p-[var(--hueco)]">
       {navOpen && (
         <button
@@ -114,6 +117,7 @@ export function AppShell({
         userName={userName} userPhoto={userPhoto}
         role={role}
         apariencia={apariencia}
+        tasks={tasks}
         prospecting={prospecting}
         campaigns={campaigns}
         recurring={recurring}
@@ -166,6 +170,6 @@ export function AppShell({
         </main>
       </div>
     </div>
-    </RemindersProvider>
+    </RemindersProvider></TasksModuleContext.Provider>
   );
 }

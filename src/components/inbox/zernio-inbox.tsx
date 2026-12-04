@@ -7,6 +7,7 @@ import { EmailConversation } from "./email-conversation";
 import { ContactAvatar } from "@/components/avatar";
 import { useEffect, useState } from "react";
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import {
@@ -119,6 +120,15 @@ export function Thread({
   });
   if (history.length) query.set("cursor", history[history.length - 1]!);
   const data = usePage<ZernioMessage>(query.toString(), revision, Boolean(thread.subject));
+  const params = useSearchParams();
+  const targetMessage = params.get("emailAccount") === accountId && params.get("emailThread") === thread.id ? params.get("emailMessage") : null;
+  useEffect(() => {
+    if (!targetMessage || !data?.page || data.page.items.some(m=>m.id===targetMessage)) return;
+    const cursor = data.page.next;
+    if (cursor && !history.includes(cursor)) setHistory(previous=>previous.includes(cursor)?previous:[...previous,cursor]);
+  }, [targetMessage,data,history]);
+  const missingTarget = targetMessage && data?.page && !data.page.items.some(m=>m.id===targetMessage)
+    && (!data.page.next || history.includes(data.page.next));
   const eligible = data?.page?.items.filter(m=>m.canReply);
   const parent = eligible?.filter(m=>!m.outgoing).at(-1) ?? eligible?.at(-1);
 
@@ -160,7 +170,7 @@ export function Thread({
       setSending(false);
     }
   }
-  if (assignment || thread.subject) return <EmailConversation thread={thread} items={data?.page?.items}
+  if (assignment || thread.subject) return <EmailConversation accountId={accountId} thread={thread} items={data?.page?.items}
     actions={<>{assignment}{onArchived && <ArchiveAction archived={thread.archived} target={{accountId,thread}} onDone={onArchived}/>}</>}
     notes={agenda && <ScheduledNotes query={new URLSearchParams({accountId,thread:thread.id,proof:thread.proof}).toString()}/>}
     agendaAction={agenda && parent && <ChatAgenda key={JSON.stringify([accountId,thread.id])} target={{accountId,thread:thread.id,proof:thread.proof,parent:parent.id}} name={thread.name} onSent={()=>{refresh(n=>n+1);refreshList();}}/>}
@@ -174,7 +184,7 @@ export function Thread({
         return null;
       } catch { return "Falha de conexão. Atualize a lista e tente novamente."; }
     })}
-    recipient={parent?.replyAddress || parent?.sender} draft={draft} sending={sending} error={data?.error} notice={notice}
+    recipient={parent?.replyAddress || parent?.sender} draft={draft} sending={sending} error={data?.error} notice={missingTarget ? "A mensagem vinculada já não está disponível nesta conversa." : notice}
     onDraft={v=>{setDraft(v);setKey("");}} onSend={()=>void send()} onBack={onBack} onRefresh={()=>refresh(n=>n+1)}/>;
   return (
     <section className="flex min-h-0 min-w-0 flex-1 flex-col gap-4 overflow-y-auto bg-background p-4" aria-label="Mensagens">

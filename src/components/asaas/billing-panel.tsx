@@ -39,6 +39,7 @@ const statuses: Record<string, string> = {
   DELETED: "Removida",
 };
 const deliveryLabels = {
+  held: "Link preparado na tarefa",
   sent: "Enviada pelo WhatsApp",
   pending: "Envio pendente",
   sending: "Aguardando confirmação do envio",
@@ -479,6 +480,7 @@ export function BillingPanel({
             return (
               <article
                 key={c.id}
+                id={"charge-"+c.id}
                 className="space-y-2 rounded-md border p-3 text-sm"
               >
                 <div className="flex flex-wrap justify-between gap-2">
@@ -535,7 +537,7 @@ export function BillingPanel({
                           : c.delivery === "uncertain" ||
                               c.delivery === "sending"
                             ? "Verificar envio"
-                            : "Consultar e concluir envio"}
+                            : c.delivery === "held" ? "Enviar pelo WhatsApp" : "Consultar e concluir envio"}
                       </Button>
                     )}
                   {canRemove && removing !== c.id && <Button size="sm" variant="ghost" className="text-danger-text" disabled={busy}

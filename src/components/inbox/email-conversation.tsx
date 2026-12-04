@@ -1,5 +1,6 @@
 "use client";
 
+import { useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ChevronLeft, Mail, RefreshCw, Send, Trash2 } from "lucide-react";
 import { ContactAvatar } from "@/components/avatar";
@@ -20,6 +21,7 @@ function emailText(value: string) {
 }
 
 type Props = {
+  accountId:string;
   thread: ZernioThread;
   items?: ZernioMessage[];
   recipient?: string;
@@ -37,8 +39,11 @@ type Props = {
   onSend: () => void;
 };
 
-export function EmailConversation({ thread, items, recipient, draft, sending, notice, error,
+export function EmailConversation({ accountId, thread, items, recipient, draft, sending, notice, error,
   onDraft, onRefresh, onBack, onSend, onDelete, actions, notes, agendaAction }: Props) {
+  const params = useSearchParams();
+  const messageId = params.get("emailAccount") === accountId && params.get("emailThread") === thread.id ? params.get("emailMessage") : null;
+  const jump = useMemo(()=>messageId?{messageId,nonce:0}:null,[messageId]);
   const [confirming, setConfirming] = useState(false);
   const input = useRef<HTMLTextAreaElement>(null);
   useEffect(() => { if (!draft && input.current) input.current.style.height = "auto"; }, [draft]);
@@ -67,7 +72,7 @@ export function EmailConversation({ thread, items, recipient, draft, sending, no
       {confirming && onDelete && <DeleteConversationDialog email contactName={thread.name} onCancel={() => setConfirming(false)} onConfirm={onDelete}/>}
       <div className={chatSurface}>
         {(error || !items || !items.length) && <p role="status" className="px-4 pt-3 text-center text-sm text-text-2">{error || (items ? "Sem mensagens disponíveis." : "Carregando mensagens…")}</p>}
-        <MessageThread messages={messages} contactName={thread.name} senderLabels={items && Object.fromEntries(items.map(m=>[m.id,m.sender]))}/>
+        <MessageThread irA={jump} emailSource={{accountId,thread:thread.id,proof:thread.proof}} messages={messages} contactName={thread.name} senderLabels={items && Object.fromEntries(items.map(m=>[m.id,m.sender]))}/>
         {notes}
         <form className="shrink-0 border-t bg-background px-3 py-2.5 md:px-[18px]" onSubmit={e=>{e.preventDefault(); if(sendable) onSend();}}>
           {recipient && <p className="mb-1.5 truncate text-xs text-text-3" title={recipient}>Responder para {recipient}</p>}

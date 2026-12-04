@@ -1,16 +1,16 @@
 import { and, eq, gte, lt, lte, sql } from "drizzle-orm";
-import { getDb, schema } from "@/lib/db";
+import { getDb, getSql, schema } from "@/lib/db";
 import { scoped } from "@/lib/db/tenant";
 import { addDaysISO, dayIsoInTz, timeInTz, zonedWallClockToUtc } from "@/lib/time/slots";
 
-export type AgendaEntry = {id:string;kind:"meet"|"message"|"charge"|"action";leadId?:string;isTest?:boolean;day:string;time:string;name:string;description:string;status:string;link?:string|null;conversation?:string|null;canCancel?:boolean};
+export type AgendaEntry = {id:string;kind:"meet"|"message"|"charge"|"action"|"task";leadId?:string;isTest?:boolean;day:string;time:string;name:string;description:string;status:string;link?:string|null;conversation?:string|null;canCancel?:boolean};
 const sentStatus:Record<string,string>={pending:"Agendada",sending:"Enviando",sent:"Enviada",failed:"Falha no envio",uncertain:"Verificar envio",cancelled:"Cancelada"};
 const paidStatus:Record<string,string>={PENDING:"Pendente",RECEIVED:"Recebida",CONFIRMED:"Confirmada",OVERDUE:"Vencida",REFUNDED:"Estornada",RECEIVED_IN_CASH:"Recebida em dinheiro",DELETED:"Excluída"};
 const bookingStatus={agendada:"Agendada",realizada:"Realizada",no_show:"Ausência",cancelada:"Cancelada"};
-export async function agendaEntries(org:string,from:string,to:string,tz:string,filter:string):Promise<AgendaEntry[]> {
+export async function agendaEntries(org:string,from:string,to:string,tz:string,filter:string,userId?:string):Promise<AgendaEntry[]> {
   const db=getDb(), {scheduledChat:j,booking:b,asaasCharge:c,contact,conversation}=schema;
   const start=zonedWallClockToUtc(from,"00:00",tz)!, end=zonedWallClockToUtc(addDaysISO(to,1),"00:00",tz)!;
-  const [messages,meetings,charges,actions]=await Promise.all([
+  const [messages,meetings,charges,actions,tasks]=await Promise.all([
     filter==="all" || filter==="message" ? db.select().from(j).where(scoped(j.organizationId,org,gte(j.due,start),lt(j.due,end))) : [],
     filter==="all" || filter==="meet" ? db.select({booking:b,name:contact.name}).from(b).leftJoin(contact,and(eq(contact.id,b.contactId),eq(contact.organizationId,b.organizationId)))
       .where(scoped(b.organizationId,org,eq(b.kind,"session"),sql`${b.status} <> 'cancelada'`,gte(b.scheduledAt,start),lt(b.scheduledAt,end))) : [],
@@ -22,9 +22,21 @@ export async function agendaEntries(org:string,from:string,to:string,tz:string,f
       .from(schema.lead).innerJoin(contact,eq(contact.id,schema.lead.contactId))
       .leftJoin(schema.member,eq(schema.member.id,schema.lead.nextOwner)).leftJoin(schema.user,eq(schema.user.id,schema.member.userId))
       .where(scoped(schema.lead.organizationId,org,gte(schema.lead.nextDue,start),lt(schema.lead.nextDue,end))) : [],
+    userId && (filter==="all" || filter==="task") ? getSql()<{
+      id:string;title:string;description:string;due:Date|string;status:string
+    }[]>`select t.id,t.title,left(t.description,500) description,t.due_at due,t.status
+      from crm_task t join member m on m.id=t.assignee_id and m.organization_id=t.organization_id
+      join settings_module s on s.organization_id=t.organization_id and s.module='tasks'
+      where t.organization_id=${org} and m.user_id=${userId}
+      and t.due_at>=${start.toISOString()} and t.due_at<${end.toISOString()}` : [],
   ]);
   const when=(d:Date)=>({day:dayIsoInTz(d,tz),time:timeInTz(d.toISOString(),tz)});
   const result:AgendaEntry[]=[
+    ...tasks.map(t=>{
+      const due = new Date(t.due);
+      return {id:t.id,kind:"task" as const,...when(due),name:t.title,description:t.description,
+        status:t.status==="done"?"Concluída":due.getTime()<Date.now()?"Atrasada":"Pendente"};
+    }),
     ...actions.map(a=>({id:a.id,leadId:a.id,kind:"action" as const,...when(a.due!),name:a.name,description:a.title+" · "+(a.owner??"Sem responsável"),status:a.due!.getTime()<Date.now()?"Atrasada":"Pendente"})),
     ...messages.map(m=>({id:m.id,kind:"message" as const,...when(m.due),name:m.recipient,description:[m.channel==="email"?"E-mail":m.channel,m.body,m.detail].filter(Boolean).join(" · "),status:sentStatus[m.status]??m.status,conversation:m.conversationId,canCancel:m.status==="pending"})),
     ...meetings.map(({booking:m,name})=>({id:m.id,isTest:m.isTest,kind:"meet" as const,canCancel:m.status==="agendada",...when(m.scheduledAt),name:m.title || name || m.notes || "Reunião",description:[m.title && (name || m.notes),m.hostName && `Com: ${m.hostName}`,m.connector==="google"?"Google Meet":"Reunião",m.durationMinutes+" min",m.linkPending?"Link pendente":null,m.isTest?"Teste":null].filter(Boolean).join(" · "),status:m.attendance==="confirmed" && m.status==="agendada"?"Presença confirmada":bookingStatus[m.status],link:m.meetingLink,conversation:m.conversationId})),

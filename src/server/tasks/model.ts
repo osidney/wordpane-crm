@@ -1,0 +1,56 @@
+import { z } from "zod";
+
+export class TaskError extends Error {
+  constructor(
+    readonly status: number,
+    message: string,
+  ) {
+    super(message);
+  }
+}
+const memberId = z.string().min(1).max(200);
+const link = z
+  .object({ kind: z.string().min(1).max(30), id: z.string().min(1).max(6000) })
+  .strict();
+const fields = z.object({
+  title: z.string().trim().min(1).max(250),
+  description: z.string().trim().max(16000),
+  assigneeId: memberId,
+  participantIds: z.array(memberId).max(100),
+  dueAt: z.iso.datetime({ offset: true }).nullable(),
+  reminderMinutes: z.number().int().min(0).max(525600).nullable(),
+  links: z.array(link).max(30),
+});
+export const createInput = fields
+  .partial()
+  .required({ title: true })
+  .extend({ requestId: z.uuid().optional() })
+  .strict();
+export const patchInput = fields
+  .partial()
+  .extend({
+    status: z.enum(["open", "done"]).optional(),
+    revision: z.number().int().positive(),
+  })
+  .strict();
+export type CreateInput = z.infer<typeof createInput>;
+export type PatchInput = z.infer<typeof patchInput>;
+export type TaskLink = z.infer<typeof link>;
+export type TaskRow = {
+  id: string;
+  title: string;
+  description: string;
+  creatorId: string | null;
+  assigneeId: string | null;
+  participantIds: string[];
+  dueAt: string | null;
+  reminderMinutes: number | null;
+  links: TaskLink[];
+  status: "open" | "done";
+  createdAt: string;
+  updatedAt: string;
+  completedAt: string | null;
+  revision: number;
+};
+export const scopeSchema = z.enum(["mine", "shared", "delegated"]);
+export type Scope = z.infer<typeof scopeSchema>;

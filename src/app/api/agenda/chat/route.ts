@@ -21,7 +21,7 @@ const ref = z.string().min(1).max(2048);
 const target = z.union([z.object({conversationId:ref}), z.object({accountId:ref,thread:ref,parent:ref,proof:z.string().length(64)})]);
 const action = z.discriminatedUnion("action", [
   z.object({action:z.literal("message"), target, id:z.uuid(), date:z.string(), time:z.string(), body:z.string().trim().min(1).max(10000)}),
-  z.object({action:z.literal("meet"), target, startUtc:z.iso.datetime(),title:z.string().trim().min(1).max(150).optional(),hostName:z.string().trim().max(120).optional()}),
+  z.object({action:z.literal("meet"),customerReminders:z.boolean().optional(), target, startUtc:z.iso.datetime(),title:z.string().trim().min(1).max(150).optional(),hostName:z.string().trim().max(120).optional()}),
 ]);
 const jobs = schema.scheduledChat;
 const querySchema=z.union([z.object({conversationId:ref}),z.object({accountId:ref,thread:ref,proof:z.string().length(64)})]);
@@ -77,7 +77,7 @@ export const POST = withAuth(async (session, req:Request) => {
       const title = input.title || "Reunião com "+recipient;
       const [user] = await getDb().select({name:schema.user.name}).from(schema.user).where(eq(schema.user.id,session.userId)).limit(1);
       const hostName = input.hostName || user?.name || "Equipe de atendimento";
-      const booking = await createSessionBooking({organizationId:org, startUtc:input.startUtc,title,hostName,
+      const booking = await createSessionBooking({organizationId:org,creatorUserId:session.userId,customerReminders:input.customerReminders, startUtc:input.startUtc,title,hostName,
         conversationId:"conversationId" in dest ? dest.conversationId : undefined,
         reminderEmail:"thread" in dest ? {accountId:dest.accountId,thread:dest.thread,parent:dest.parent} : undefined,
         emailRecipient:"thread" in dest ? recipient : undefined, notes:"thread" in dest ? recipient : undefined,
@@ -88,7 +88,7 @@ export const POST = withAuth(async (session, req:Request) => {
   const due = isIsoDate(input.date) && zonedWallClockToUtc(input.date,input.time,settings.timezone);
   if (!due || due.getTime()<=Date.now() || partsInTz(due.toISOString(),settings.timezone).time!==input.time)
     return apiError(422,"time","Escolha uma data e um horário futuros válidos no fuso da agenda.");
-  const [created] = await getDb().insert(jobs).values({id:input.id,organizationId:org,recipient,channel,body:input.body,due,
+  const [created] = await getDb().insert(jobs).values({id:input.id,organizationId:org,creatorUserId:session.userId,recipient,channel,body:input.body,due,
     ...("conversationId" in dest ? {conversationId:dest.conversationId} : {mailbox:dest.accountId,thread:dest.thread,parent:dest.parent})})
     .onConflictDoNothing().returning({id:jobs.id});
   if (!created) {

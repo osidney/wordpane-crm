@@ -183,13 +183,18 @@ async function validateChannel(org: string, conversationId: string) {
   }
 }
 
-async function createAndSend(
+async function issueOffer(
   org: string,
   leadId: string,
   input: ChargeInput,
-  details?: BillingDetails,
-  agentIssued = false
+  options: {
+    details?: BillingDetails;
+    agentIssued?: boolean;
+    creatorUserId?: string;
+    prepareOnly?: boolean;
+  } = {}
 ) {
+  const { details, agentIssued = false, creatorUserId, prepareOnly = false } = options;
   const lead = await target(org, leadId);
   if (!lead)
     throw new BillingError(
@@ -247,7 +252,7 @@ async function createAndSend(
         "Esta oferta já tem uma emissão com outro pagador. Consulte o histórico."
       );
     }
-    return resume(org, leadId, prior.id);
+    return resume(org, leadId, prior.id, prepareOnly);
   }
   if (input.dueDate < todayInBrazil())
     throw new BillingError("Escolha um vencimento a partir de hoje.", 422);
@@ -257,13 +262,13 @@ async function createAndSend(
     );
   let conversationId = lead.conversationId;
   if (!conversationId) {
-    if (lead.channelState !== "uazapi")
+    if (!prepareOnly && lead.channelState !== "uazapi")
       throw new BillingError(
         "Conecte a Uazapi e informe o telefone com código do país. Pela API oficial, inicie a conversa com um modelo aprovado e aguarde a resposta do cliente."
       );
     conversationId = (await getOrCreateConversation(org, lead.contactId)).id;
   }
-  if (input.environment === "production")
+  if (!prepareOnly && input.environment === "production")
     await validateChannel(org, conversationId);
   const id = randomUUID();
   await getDb().transaction(async (tx) => {
@@ -277,6 +282,8 @@ async function createAndSend(
         environment: input.environment,
         fingerprint,
         agentIssued,
+        creatorUserId,
+        delivery: prepareOnly ? "held" : "pending",
         payer,
         payerKey,
         amountCents: input.amountCents,
@@ -318,7 +325,7 @@ async function createAndSend(
   if (!row) throw new BillingError("Oferta indisponível.");
   if (row.payerKey !== payerKey)
     throw new BillingError("Esta oferta já tem uma emissão com outro pagador.");
-  return resume(org, leadId, row.id);
+  return resume(org, leadId, row.id, prepareOnly);
 }
 
 const payerSchema = billingDetails.or(
@@ -601,7 +608,7 @@ async function deliver(c: Charge, access: Access) {
     await pausarIaTrasEnvioDeLaBandeja(c.organizationId, c.conversationId);
 }
 
-async function resume(org: string, leadId: string, id: string) {
+async function resume(org: string, leadId: string, id: string, prepareOnly = false) {
   const where = scoped(
     charges.organizationId,
     org,
@@ -626,11 +633,17 @@ async function resume(org: string, leadId: string, id: string) {
       "O Asaas recusou a solicitação. Revise e confirme os dados no formulário."
     );
   const access = await credentials(org, c.environment);
-  if (c.createState === "draft" && c.environment === "production")
+  if (!prepareOnly && (c.createState === "draft" || c.delivery === "held") && c.environment === "production")
     await validateChannel(org, c.conversationId);
   if (c.createState !== "ready") await issue(c, access);
   const [created] = await getDb().select().from(charges).where(where);
-  if (created?.createState === "ready") await deliver(created, access);
+  if (!prepareOnly && created?.createState === "ready") {
+    if (created.delivery === "held" && c.environment === "production") {
+      await getDb().update(charges).set({ delivery: "pending" }).where(and(where, eq(charges.delivery, "held")));
+      created.delivery = "pending";
+    }
+    await deliver(created, access);
+  }
   return view(org, leadId);
 }
 
@@ -648,8 +661,35 @@ async function withBillingLock<T>(org: string, operation: () => Promise<T>) {
     return operation();
   });
 }
-export function createCharge(org: string, leadId: string, input: ChargeInput) {
-  return withBillingLock(org, () => createAndSend(org, leadId, input));
+export function createCharge(org: string, leadId: string, input: ChargeInput, creatorUserId?: string) {
+  return withBillingLock(org, () => issueOffer(org, leadId, input, { creatorUserId }));
+}
+export function prepareTaskCharge(
+  org: string,
+  leadId: string,
+  input: OfferTerms & { profileVersion: string },
+  creatorUserId: string
+) {
+  return withBillingLock(org, async () => {
+    const recipient = await target(org, leadId);
+    const profile = recipient && await readProfile(org, recipient.contactId);
+    if (!profile || profileVersion(profile) !== input.profileVersion)
+      throw new BillingError("Revise o cadastro de faturamento do contato antes de emitir a cobrança.");
+    const result = await issueOffer(
+      org,
+      leadId,
+      { ...input, action: "create", customerName: profile.name, cpfCnpj: profile.cpfCnpj },
+      { details: profile, creatorUserId, prepareOnly: true }
+    );
+    const charge = result.charges.find(c =>
+      c.description === input.description && c.dueDate === input.dueDate &&
+      c.billingType === input.billingType && c.amountCents === input.amountCents &&
+      c.environment === input.environment
+    );
+    if (!charge?.invoiceUrl || charge.createState !== "ready" || charge.paymentStatus === "DELETED")
+      throw new BillingError("O link da cobrança ainda não está disponível. Consulte o histórico da oferta.");
+    return { id: charge.id };
+  });
 }
 export function resumeCharge(org: string, leadId: string, id: string) {
   return withBillingLock(org, () => resume(org, leadId, id));
@@ -663,7 +703,7 @@ export function removeCharge(org: string, leadId: string, id: string, localOnly:
     if (!c) return view(org, leadId);
     if (localOnly) {
       const removed = await db.delete(charges).where(and(where, isNull(charges.providerId),
-        sql`${charges.createState} in ('draft', 'rejected')`, eq(charges.delivery,"pending"))).returning({id:charges.id});
+        sql`${charges.createState} in ('draft', 'rejected')`, sql`${charges.delivery} in ('pending','held')`)).returning({id:charges.id});
       if (!removed.length) throw new BillingError("A tentativa mudou. Atualize o histórico antes de remover.");
       return view(org, leadId);
     }
@@ -754,7 +794,7 @@ export function chargeFromProfile(
       throw new BillingError(
         "O cadastro de faturamento mudou. Revise o pagador."
       );
-    return createAndSend(
+    return issueOffer(
       org,
       id,
       {
@@ -763,8 +803,7 @@ export function chargeFromProfile(
         customerName: profile.name,
         cpfCnpj: profile.cpfCnpj,
       },
-      profile,
-      Boolean(conversationId)
+      { details: profile, agentIssued: Boolean(conversationId) }
     );
   });
 }

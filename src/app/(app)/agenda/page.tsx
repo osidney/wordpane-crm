@@ -1,9 +1,10 @@
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
-import { CalendarDays, ChevronLeft, ChevronRight, Layers, ListChecks, MessageSquare, Receipt, Video } from "lucide-react";
+import { CalendarDays, CheckSquare2, ChevronLeft, ChevronRight, Layers, ListChecks, MessageSquare, Receipt, Video } from "lucide-react";
 import { getSessionOrNull } from "@/lib/auth/session";
 import { addMonths, datesOf, isIsoDate, longDayLabel, monthWeeks, rangeLabel, shiftRange, visibleRange, weekdayShortNames } from "@/lib/time/calendar";
 import { todayInTz } from "@/lib/time/slots";
+import { tasksEnabled } from "@/server/tasks/access";
 import { agendaEnabled } from "@/server/agenda/flag";
 import { getSettings } from "@/server/agenda/settings";
 import { agendaEntries, type AgendaEntry } from "@/server/agenda/events";
@@ -18,27 +19,28 @@ const types = {
   message: { label: "Mensagens", icon: MessageSquare },
   meet: { label: "Reuniões", icon: Video },
   charge: { label: "Cobranças", icon: Receipt },
+  task: { label: "Tarefas", icon: CheckSquare2 },
   action: { label: "Próximas ações", icon: ListChecks },
 };
 const views = { dia: "Dia", semana: "Semana", mes: "Mês", ano: "Ano" };
-const dots = { message: "bg-sky-500", meet: "bg-teal-500", charge: "bg-amber-500", action: "bg-violet-500" };
+const dots = { message: "bg-sky-500", meet: "bg-teal-500", charge: "bg-amber-500", action: "bg-violet-500", task: "bg-pink-600" };
 type Params = { vista?: string; data?: string; tipo?: string };
 
 export default async function Agenda({ searchParams }: { searchParams: Promise<Params> }) {
   if (!agendaEnabled()) notFound();
   const session = await getSessionOrNull();
   if (!session) redirect("/login");
-  const { timezone } = await getSettings(session.organizationId);
+  const [{ timezone },showTasks] = await Promise.all([getSettings(session.organizationId),tasksEnabled(session.organizationId)]);
   const params = await searchParams;
   const today = todayInTz(new Date(), timezone);
   const day = isIsoDate(params.data) ? params.data : today;
   const view = params.vista === "dia" || params.vista === "semana" || params.vista === "ano" ? params.vista : "mes";
-  const filter = params.tipo && Object.hasOwn(types, params.tipo) ? params.tipo : "all";
+  const filter = params.tipo && (showTasks || params.tipo!=="task") && Object.hasOwn(types, params.tipo) ? params.tipo : "all";
   const year = day.slice(0, 4);
   const month = day.slice(0, 7);
   const range = view === "ano" ? { from: year + "-01-01", to: year + "-12-31" } : visibleRange(view, day);
-  const events = await agendaEntries(session.organizationId, range.from, range.to, timezone, "all");
-  const counts = { all: 0, message: 0, meet: 0, charge: 0, action: 0 };
+  const events = await agendaEntries(session.organizationId, range.from, range.to, timezone, "all", showTasks ? session.userId : undefined);
+  const counts = { all: 0, message: 0, meet: 0, charge: 0, action: 0, task: 0 };
   const byDay = new Map<string, AgendaEntry[]>();
   for (const event of events) {
     if (view !== "mes" || event.day.startsWith(month)) {
@@ -81,8 +83,8 @@ export default async function Agenda({ searchParams }: { searchParams: Promise<P
         </div>
         <Link className={styles.manage} href="/bookings"><Video size={16} aria-hidden />Gerenciar reuniões</Link>
       </header>
-      <nav aria-label="Filtrar agenda" className={styles.metrics}>
-        {Object.entries(types).map(([key, { label, icon: Icon }]) => <Link key={key} aria-label={label} aria-description={counts[key as keyof typeof types] + " compromissos no período"} href={href(view, day, key)}
+      <nav aria-label="Filtrar agenda" className={styles.metrics} data-tasks={showTasks || undefined}>
+        {Object.entries(types).filter(([key]) => key !== "task" || showTasks).map(([key, { label, icon: Icon }]) => <Link key={key} aria-label={label} aria-description={counts[key as keyof typeof types] + " compromissos no período"} href={href(view, day, key)}
           aria-current={key === filter ? "true" : undefined} className={styles.metric}>
           <span><Icon size={16} aria-hidden />{label}</span><strong>{counts[key as keyof typeof types]}</strong>
         </Link>)}

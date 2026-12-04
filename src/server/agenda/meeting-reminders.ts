@@ -18,7 +18,7 @@ export async function dispatchMeetingReminders() {
     join calendar_settings s using (organization_id)
     cross join lateral (select min(n) minutes from unnest(s.reminder_minutes) n where
       b.scheduled_at - n * interval '1 minute' between b.created_at and now()) rule
-    where b.kind='session' and b.status='agendada' and not b.is_test and b.scheduled_at>now()
+    where b.kind='session' and b.status='agendada' and b.customer_reminders and not b.is_test and b.scheduled_at>now()
       and b.scheduled_at<=now()+interval '7 days' and rule.minutes is not null
       and (b.conversation_id is not null or b.reminder_email is not null)
       and not exists(select 1 from meeting_reminder_delivery d where d.booking_id=b.id and d.scheduled_at=b.scheduled_at and d.minutes=rule.minutes)
@@ -29,7 +29,7 @@ export async function dispatchMeetingReminders() {
     let status="uncertain";
     try {
       const [b]=await sql`select b.*,extract(epoch from b.scheduled_at)*1000 as start_ms,s.timezone from booking b join calendar_settings s using(organization_id)
-        where b.id=${job.booking_id} and b.status='agendada' and b.scheduled_at=${job.scheduled_at} and b.scheduled_at>now()
+        where b.id=${job.booking_id} and b.status='agendada' and b.customer_reminders and b.scheduled_at=${job.scheduled_at} and b.scheduled_at>now()
         and ${job.minutes} = any(s.reminder_minutes)`;
       if (!b) status="skipped";
       else {

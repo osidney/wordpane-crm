@@ -1,4 +1,5 @@
 "use client";
+import { CreateLinkedTask } from "@/components/tasks/create-linked-task";
 import { ProspectContactLinks } from "@/components/prospecting/contact-links";
 
 import {SalesTools} from "./sales-tools";
@@ -201,6 +202,7 @@ export function LeadDrawer({
               </p>
             )}
 
+            <CreateLinkedTask kind="lead" id={lead.id} title={"Acompanhar negociação com " + lead.contact.name} />
             <ProspectContactLinks contactId={lead.contact.id} />
             <div className="mt-2"><BillingLink leadId={lead.id} /></div>
 

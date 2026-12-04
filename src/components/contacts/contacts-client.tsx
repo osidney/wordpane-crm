@@ -1,4 +1,5 @@
 "use client";
+import { CreateLinkedTask } from "@/components/tasks/create-linked-task";
 import { ProspectContactLinks } from "@/components/prospecting/contact-links";
 import {FencePanel} from "@/components/clientfence/panel";
 
@@ -35,14 +36,14 @@ import { ImportContactsDialog } from "./import-contacts-dialog";
 import { NewContactDialog } from "./new-contact-dialog";
 import { StartConversation } from "./start-conversation";
 
-export function ContactsClient({billing=false}:{billing?:boolean}) {
+export function ContactsClient({billing=false,initialContact=null}:{billing?:boolean;initialContact?:ContactDto|null}) {
   const router = useRouter();
   const [contacts, setContacts] = useState<ContactDto[]>([]);
   const [query, setQuery] = useState("");
   const [stage, setStage] = useState("all");
   const [stages, setStages] = useState<string[]>([]);
   const [showArchived, setShowArchived] = useState(false);
-  const [editing, setEditing] = useState<ContactDto | null>(null);
+  const [editing, setEditing] = useState<ContactDto | null>(initialContact);
   const [creando, setCreando] = useState(false);
   const [importando, setImportando] = useState(false);
   const [escribiendo, setEscribiendo] = useState<ContactDto | null>(null);
@@ -415,7 +416,8 @@ function EditDialog({
         onClick={(e) => e.stopPropagation()}
       >
         <h3 className="mb-4 font-semibold">Editar contato</h3>
-        <ProspectContactLinks contactId={contact.id} />
+        <CreateLinkedTask kind="contact" id={contact.id} title={"Retornar contato de " + contact.name} />
+            <ProspectContactLinks contactId={contact.id} />
             <FencePanel key={contact.id} id={contact.id} name={contact.name}/>
         {billing && <Link className="mb-4 block text-sm text-brand-text underline" href={`/contacts/${contact.id}/faturamento`}>Dados de faturamento</Link>}
         <div className="space-y-3">

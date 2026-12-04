@@ -4,7 +4,8 @@ import Link from "next/link";
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
 import { Bell, X } from "lucide-react";
 
-type Reminder = { id: string; version: number; contact: string; action: string; due: string };
+type Reminder = { kind?:"task"; id: string; version: number; contact: string; action: string; due: string };
+export const reminderHref = (item: Reminder) => (item.kind === "task" ? "/tarefas?tarefa=" : "/pipeline?oferta=") + encodeURIComponent(item.id);
 const endpoint = "/api/pipeline/action-reminders";
 const RemindersContext = createContext<Reminder[]>([]);
 export function useActionReminders() {
@@ -42,7 +43,7 @@ export function ActionReminders() {
   if (!first) return null;
   async function dismiss(reminder: Reminder) {
     const res = await fetch(endpoint, { method: "PATCH", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ id: reminder.id, version: reminder.version }) }).catch(() => null);
+      body: JSON.stringify({ kind: reminder.kind, id: reminder.id, version: reminder.version }) }).catch(() => null);
     if (res?.ok) window.dispatchEvent(new Event("action-reminders-changed"));
   }
   return <aside aria-label="Lembrete de ação" className={floatingNoticeClass}>
@@ -60,7 +61,7 @@ export function ActionReminders() {
       </button>
     </div>
     <div className="mt-3 flex items-center justify-between gap-2">
-      <Link href={`/pipeline?oferta=${encodeURIComponent(first.id)}`} className="rounded-md bg-brand px-3 py-1.5 text-[13px] font-semibold text-brand-fg hover:bg-brand-hover">Abrir oferta</Link>
+      <Link href={reminderHref(first)} className="rounded-md bg-brand px-3 py-1.5 text-[13px] font-semibold text-brand-fg hover:bg-brand-hover">{first.kind==="task"?"Abrir tarefa":"Abrir oferta"}</Link>
       {items.length>1 && <span className="text-xs text-text-3">+{items.length-1} na fila</span>}
     </div>
   </aside>;

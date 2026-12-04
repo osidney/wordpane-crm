@@ -1,6 +1,7 @@
-import { Radar, CalendarDays, ContactRound, Megaphone, MessagesSquare, ReceiptText, Webhook } from "lucide-react";
+import { ListTodo, Radar, CalendarDays, ContactRound, Megaphone, MessagesSquare, ReceiptText, Webhook } from "lucide-react";
 
 export const moduleIcons = {
+  tasks: ListTodo,
   prospecting: Radar,
   campaigns: Megaphone,
   calendar: CalendarDays,

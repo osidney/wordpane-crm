@@ -77,6 +77,7 @@ export function AppNav({
   role,
   apariencia,
   commit,
+  tasks=false,
   prospecting=false,
   campaigns=false,
   recurring = false,
@@ -103,6 +104,7 @@ export function AppNav({
    * deduce de los datos: una instancia con la agenda encendida pero sin citas
    * todavía debe ver la entrada igual.
    */
+  tasks?:boolean;
   prospecting?:boolean;
   campaigns?:boolean;
   recurring?: boolean;
@@ -219,7 +221,7 @@ export function AppNav({
   const version = commit ?? { commit: BUILD_COMMIT, verified: BUILD_COMMIT !== "" };
   // #87 — Qué hay en el menú y en qué grupo lo decide `appNavGroups`; aquí
   // solo se pinta.
-  const groups = appNavGroups({ agenda, role, recurring,campaigns,prospecting });
+  const groups = appNavGroups({ agenda, role, recurring,campaigns,prospecting,tasks });
 
   function renderItem(item: NavItem) {
     const active = isNavActive(pathname, item.href);

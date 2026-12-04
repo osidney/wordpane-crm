@@ -955,6 +955,8 @@ export const booking = pgTable(
     /** Instante UTC. El horario semanal es de pared; esto ya está resuelto. */
     scheduledAt: timestamp("scheduled_at").notNull(),
     title: text("title"),
+    creatorUserId: text("creator_user_id").references(() => user.id, { onDelete: "set null" }),
+    customerReminders: boolean("customer_reminders").default(true).notNull(),
     hostName: text("host_name"),
     reminderEmail: jsonb("reminder_email").$type<{accountId:string;thread:string;parent:string}>(),
     attendance: text("attendance"),
@@ -1772,6 +1774,7 @@ export const asaasCharge = pgTable("asaas_charge", {
   id: text("id").primaryKey(), organizationId: asaasTenant(), leadId: text("lead_id").notNull(),
   conversationId: text("conversation_id").notNull(),
   environment: text("environment").$type<AsaasEnvironment>().notNull(),
+  creatorUserId: text("creator_user_id").references(() => user.id, { onDelete: "set null" }),
   agentIssued:boolean("agent_issued").notNull().default(false),
   fingerprint: text("fingerprint").notNull(), payerKey: text("payer_key").notNull(), amountCents: integer("amount_cents").notNull(),
   description: text("description").notNull(), dueDate: text("due_date").notNull(),
@@ -1779,7 +1782,7 @@ export const asaasCharge = pgTable("asaas_charge", {
   payer: jsonb("payer").$type<AsaasEncryptedValue>(), customerId: text("customer_id"),
   createState: text("create_state").$type<"draft"|"requested"|"ready"|"rejected">().notNull().default("draft"),
   providerId: text("provider_id"), invoiceUrl: text("invoice_url"), paymentStatus: text("payment_status"),
-  delivery: text("delivery").$type<"pending"|"sending"|"sent"|"uncertain">().notNull().default("pending"),
+  delivery: text("delivery").$type<"pending"|"sending"|"sent"|"uncertain"|"held">().notNull().default("pending"),
   messageId: text("message_id"), createdAt: timestamp("created_at").notNull().defaultNow(),
 }, (t) => [
   index("asaas_charge_reminder_date").on(t.organizationId,t.dueDate).where(sql`${t.delivery}='sent' and ${t.environment}='production'`),
@@ -1813,6 +1816,7 @@ export const scheduledChat = pgTable("scheduled_chat", {
   id: text("id").primaryKey(),
   organizationId: text("organization_id").notNull().references(() => organization.id, {onDelete:"cascade"}),
   conversationId: text("conversation_id").references(() => conversation.id, {onDelete:"cascade"}),
+  creatorUserId: text("creator_user_id").references(() => user.id, { onDelete: "set null" }),
   expectedPhone: text("expected_phone"), expectedUazInstance: text("expected_uaz_instance"), expectedMetaPhoneNumberId: text("expected_meta_phone_number_id"),
   mailbox: text("mailbox"), thread: text("thread"), parent: text("parent"),
   recipient: text("recipient").notNull(), channel: text("channel").notNull(),

@@ -1,11 +1,12 @@
 import Link from "next/link";
-import { CalendarCheck, CalendarDays, ListChecks, MessageSquare, Receipt, Video } from "lucide-react";
+import { CalendarCheck, CheckSquare2, CalendarDays, ListChecks, MessageSquare, Receipt, Video } from "lucide-react";
 import type { AgendaEntry } from "@/server/agenda/events";
 import { longDayLabel } from "@/lib/time/calendar";
 import styles from "./agenda.module.css";
 import { CancelMeeting, CancelSend } from "./cancel";
 
 const kinds = {
+  task: { label: "Tarefa", icon: CheckSquare2, style: "bg-pink-500/10 text-pink-700 dark:text-pink-300" },
   message: { label: "Mensagem", icon: MessageSquare, style: "bg-sky-500/10 text-sky-700 dark:text-sky-300" },
   meet: { label: "Reunião", icon: Video, style: "bg-teal-500/10 text-teal-700 dark:text-teal-300" },
   charge: { label: "Cobrança", icon: Receipt, style: "bg-amber-500/10 text-amber-700 dark:text-amber-300" },
@@ -22,7 +23,7 @@ function period(entry: AgendaEntry) {
 function Row({ entry: e }: { entry: AgendaEntry }) {
   const { label, icon: Icon, style } = kinds[e.kind];
   const late = ["Atrasada", "Vencida", "Falha no envio"].includes(e.status);
-  return <li className="grid grid-cols-[3.3rem_minmax(0,1fr)] gap-x-3 px-3 py-4 sm:grid-cols-[4.5rem_minmax(0,1fr)_auto] sm:gap-x-5 sm:px-5">
+  return <li id={e.kind+"-"+e.id} className="grid grid-cols-[3.3rem_minmax(0,1fr)] gap-x-3 px-3 py-4 sm:grid-cols-[4.5rem_minmax(0,1fr)_auto] sm:gap-x-5 sm:px-5">
     <span className="self-start rounded-lg bg-subtle px-1 py-1 text-center text-xs font-semibold tabular-nums text-text-2 sm:text-sm">{e.time || "No dia"}</span>
     <div className="min-w-0">
       <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
@@ -31,6 +32,7 @@ function Row({ entry: e }: { entry: AgendaEntry }) {
       </div>
       <p className="mt-1 whitespace-pre-wrap break-words text-sm text-text-2">{e.description}</p>
       <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs font-semibold text-brand-text [&_a:hover]:underline">
+        {e.kind==="task" && <Link href={"/tarefas?tarefa="+encodeURIComponent(e.id)}>Abrir tarefa</Link>}
         {e.leadId && <Link href={"/pipeline?oferta="+encodeURIComponent(e.leadId)}>Abrir oferta</Link>}
         {e.conversation && <Link href={"/inbox?conversation="+encodeURIComponent(e.conversation)}>Abrir conversa</Link>}
         {e.link && /^https?:\/\//i.test(e.link) && <a target="_blank" rel="noreferrer" href={e.link}>{e.kind==="charge"?"Abrir cobrança":"Entrar na reunião"}</a>}

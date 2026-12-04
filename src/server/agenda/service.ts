@@ -96,6 +96,8 @@ export async function createSessionBooking(input: {
    */
   title?: string;
   hostName?: string;
+  creatorUserId?: string;
+  customerReminders?: boolean;
   reminderEmail?: {accountId:string;thread:string;parent:string};
   bookingId?: string;
   emailRecipient?: string;
@@ -204,6 +206,8 @@ export async function createSessionBooking(input: {
         isTest,
         title: input.title,
         hostName: input.hostName,
+        creatorUserId: input.creatorUserId,
+        customerReminders: input.customerReminders ?? true,
         reminderEmail: input.reminderEmail,
         notes: input.notes ?? null,
       })

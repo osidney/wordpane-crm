@@ -88,6 +88,7 @@ export const POST = conSesion(async (session, req: Request) => {
     }
 
     const result = await createSessionBooking({
+      creatorUserId: session.userId,
       organizationId: session.organizationId,
       contactId: body.data.contactId,
       conversationId: body.data.conversationId ?? null,

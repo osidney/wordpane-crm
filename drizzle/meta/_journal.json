@@ -505,6 +505,27 @@
       "when": 1796177279314,
       "tag": "0071_discovery_removal",
       "breakpoints": true
+    },
+    {
+      "idx": 72,
+      "version": "7",
+      "when": 1796177279315,
+      "tag": "0072_tasks",
+      "breakpoints": true
+    },
+    {
+      "idx": 73,
+      "version": "7",
+      "when": 1796177279316,
+      "tag": "0073_task_source_creators",
+      "breakpoints": true
+    },
+    {
+      "idx": 74,
+      "version": "7",
+      "when": 1796177279317,
+      "tag": "0074_booking_customer_reminders",
+      "breakpoints": true
     }
   ]
 }

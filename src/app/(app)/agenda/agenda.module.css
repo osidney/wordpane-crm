@@ -51,6 +51,7 @@
   grid-template-columns: repeat(5, minmax(0, 1fr));
   gap: .65rem;
 }
+.metrics[data-tasks] { grid-template-columns: repeat(6,minmax(0, 1fr)); }
 .metric {
   display: flex;
   flex-direction: column;
@@ -99,18 +100,20 @@
 .event[data-kind="message"] { --kind: #0284c7; }
 .event[data-kind="meet"] { --kind: #0d9488; }
 .event[data-kind="charge"] { --kind: #d97706; }
+.event[data-kind="task"] { --kind: #db2777; }
 .event[data-kind="action"] { --kind: #8b5cf6; }
 @container (max-width: 44rem) {
+  .metrics[data-tasks] { grid-template-columns: repeat(3,minmax(0,1fr)); }
   .metrics { grid-template-columns: repeat(4,minmax(0,1fr)); gap: .4rem; }
   .metric { padding: .62rem; gap: .55rem; border-radius: .75rem; }
-  .metric:first-child { grid-column: 1/-1; flex-direction: row; align-items: center; }
+  .metrics:not([data-tasks]) .metric:first-child { grid-column: 1/-1; flex-direction: row; align-items: center; }
   .metric span { font-size: .72rem; }
   .cell { padding: .22rem; min-height: 4rem; }
   .event { padding: .08rem .12rem; font-size: .63rem; }
   .toolbar { padding: .65rem; }
 }
 @container (max-width: 30rem) {
-  .metrics { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .metrics, .metrics[data-tasks] { grid-template-columns: repeat(2,minmax(0,1fr)); }
   .metric { flex-direction: row; align-items: center; }
   .metric strong { font-size: 1.2rem; }
   .metric span { flex-wrap: nowrap; }

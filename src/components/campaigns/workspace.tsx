@@ -1,4 +1,5 @@
 "use client";
+import { CreateLinkedTask } from "@/components/tasks/create-linked-task";
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import {
@@ -55,7 +56,8 @@ function Report({ row, back }: { row: CampaignRow; back: () => void }) {
           <h2>{row.name}</h2>
         </div>
         <div className="flex gap-2">
-          <Button variant="outline" onClick={() => V(v + 1)}>
+          <CreateLinkedTask kind="campaign" id={row.id} title={"Acompanhar campanha " + row.name} />
+            <Button variant="outline" onClick={() => V(v + 1)}>
             Atualizar
           </Button>
           <Button variant="ghost" onClick={back}>

@@ -1,0 +1,138 @@
+import { dayIsoInTz } from "@/lib/time/slots";
+
+export const linkKinds = {
+  conversation: "Conversa",
+  message: "Mensagem",
+  emailThread: "Conversa de e-mail",
+  emailMessage: "Mensagem de e-mail",
+  contact: "Contato",
+  lead: "Negociação",
+  booking: "Reunião",
+  charge: "Cobrança",
+  campaign: "Campanha",
+  prospect: "Empresa prospectada",
+};
+export type LinkKind = keyof typeof linkKinds;
+export type TaskLink = { kind: LinkKind; id: string };
+export type ResolvedLink = TaskLink & {
+  label: string;
+  href: string;
+  externalUrl?: string | null;
+};
+export type Task = {
+  id: string;
+  title: string;
+  description: string;
+  assigneeId: string | null;
+  creatorId: string | null;
+  participantIds: string[];
+  links: TaskLink[];
+  dueAt: string | null;
+  reminderMinutes: number | null;
+  status: "open" | "done";
+  createdAt: string;
+  updatedAt: string;
+  completedAt: string | null;
+  revision: number;
+};
+export type TaskDetail = {
+  task: Task;
+  resolvedLinks: ResolvedLink[];
+  comments: {
+    id: string;
+    authorId: string | null;
+    body: string;
+    createdAt: string;
+  }[];
+  attachments: {
+    id: string;
+    name: string;
+    size: number;
+    uploadedBy: string | null;
+    createdAt: string;
+    url: string;
+  }[];
+};
+export const commitmentNames = {
+  action: "Ação do funil",
+  booking: "Reunião",
+  charge: "Cobrança",
+  scheduled: "Mensagem agendada",
+  prospect: "Prospecção",
+  return: "Retorno",
+};
+export type Commitment = {
+  id: string;
+  kind: keyof typeof commitmentNames;
+  title: string;
+  detail: string;
+  dueAt: string;
+  day: string;
+  allDay: boolean;
+  href: string;
+  externalUrl?: string | null;
+};
+export type Scope = "mine" | "shared" | "delegated";
+export type DraftOrigin = { link: TaskLink; title: string };
+export function sameLink(a: TaskLink, b: TaskLink) {
+  return a.id === b.id && a.kind === b.kind;
+}
+export function time(iso: string, tz: string) {
+  return new Date(iso).toLocaleTimeString("pt-BR", {
+    timeZone: tz,
+    hour: "2-digit",
+    minute: "2-digit",
+    hourCycle: "h23",
+  });
+}
+export function dateTime(iso: string, tz: string) {
+  return new Date(iso).toLocaleString("pt-BR", {
+    timeZone: tz,
+    day: "2-digit",
+    month: "2-digit",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+    hourCycle: "h23",
+  });
+}
+export function localInput(iso: string | null, tz: string) {
+  return iso ? dayIsoInTz(new Date(iso), tz) + "T" + time(iso, tz) : "";
+}
+export class RequestError extends Error {
+  constructor(
+    readonly status: number,
+    message: string,
+  ) {
+    super(message);
+  }
+}
+export async function request<T>(
+  url: string,
+  method = "GET",
+  data?: unknown,
+  signal?: AbortSignal,
+): Promise<T> {
+  const multipart = data instanceof FormData;
+  const res = await fetch(url, {
+    method,
+    cache: "no-store",
+    signal,
+    headers:
+      data !== undefined && !multipart
+        ? { "Content-Type": "application/json" }
+        : undefined,
+    body:
+      data === undefined ? undefined : multipart ? data : JSON.stringify(data),
+  });
+  const result = await res.json().catch(() => null);
+  if (!res.ok)
+    throw new RequestError(
+      res.status,
+      result?.error?.message ||
+        (typeof result?.error === "string"
+          ? result.error
+          : "Não foi possível concluir. Tente novamente."),
+    );
+  return result;
+}

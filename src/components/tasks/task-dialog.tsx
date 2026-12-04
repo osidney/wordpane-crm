@@ -1,0 +1,550 @@
+"use client";
+import { useEffect, useRef, useState } from "react";
+import Link from "next/link";
+import {
+  ArrowUpRight,
+  Bell,
+  Calendar,
+  Check,
+  Copy,
+  Download,
+  ExternalLink,
+  FileText,
+  Link2,
+  ListTodo,
+  MessageSquare,
+  Paperclip,
+  Pencil,
+  RotateCcw,
+  UserRound,
+  UsersRound,
+  X,
+} from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { ChatAgenda } from "@/components/inbox/chat-agenda";
+import type { TeamDirectory } from "@/lib/work-queue";
+import { useData } from "@/components/prospecting/common";
+import { TaskCharge } from "./task-charge";
+import { TaskForm } from "./task-form";
+import {
+  dateTime,
+  linkKinds,
+  request,
+  sameLink,
+  type DraftOrigin,
+  type Task,
+  type TaskDetail,
+  type TaskLink,
+} from "./model";
+import s from "./tasks.module.css";
+
+type Props = {
+  id: string | null;
+  team: TeamDirectory;
+  timezone: string;
+  origin: DraftOrigin | null;
+  canBook: boolean;
+  canCharge: boolean;
+  onClose: () => void;
+  onCreated: (id: string) => void;
+  onUpdated: () => void;
+};
+export function TaskDialog({
+  id,
+  team,
+  timezone,
+  origin,
+  canBook,
+  canCharge,
+  onClose,
+  onCreated,
+  onUpdated,
+}: Props) {
+  const ref = useRef<HTMLDialogElement>(null),
+    file = useRef<HTMLInputElement>(null);
+  const [version, setVersion] = useState(0),
+    [editing, setEditing] = useState(false),
+    [busy, setBusy] = useState(false),
+    [error, setError] = useState(""),
+    [notice, setNotice] = useState(""),
+    [comment, setComment] = useState("");
+  const [pendingLinks, setPendingLinks] = useState<TaskLink[]>([]);
+  const path = id ? "/api/tasks/" + encodeURIComponent(id) : null;
+  const { data: detail, error: failure } = useData<TaskDetail>(path, version);
+  const task = detail?.task,
+    canEdit =
+      !!task &&
+      (task.creatorId === team.current || task.assigneeId === team.current);
+  const name = (id: string | null) =>
+    team.members.find((m) => m.id === id)?.name || "Membro removido";
+  useEffect(() => {
+    const d = ref.current;
+    d?.showModal();
+    return () => d?.close();
+  }, []);
+  const refresh = () => {
+    setVersion((v) => v + 1);
+    onUpdated();
+  };
+  async function mutate(fn: () => Promise<unknown>, after?: () => void) {
+    if (busy) return;
+    setBusy(true);
+    setError("");
+    setNotice("");
+    try {
+      await fn();
+      after?.();
+      refresh();
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+  async function attach(link: TaskLink) {
+    if (!path) return;
+    setPendingLinks((v) =>
+      v.some((x) => sameLink(x, link)) ? v : [...v, link],
+    );
+    setError("");
+    setBusy(true);
+    try {
+      const { task: fresh } = await request<TaskDetail>(path);
+      if (!fresh.links.some((x) => sameLink(x, link)))
+        await request(path, "PATCH", {
+          revision: fresh.revision,
+          links: [...fresh.links, link],
+        });
+      setPendingLinks((v) => v.filter((x) => !sameLink(x, link)));
+      setNotice(
+        link.kind === "booking"
+          ? "Reunião vinculada à tarefa."
+          : "Cobrança vinculada à tarefa.",
+      );
+      refresh();
+    } catch (e) {
+      setError(
+        "O registro foi criado. Tente vincular o registro existente à tarefa. " +
+          (e as Error).message,
+      );
+    } finally {
+      setBusy(false);
+    }
+  }
+  async function copy(url: string) {
+    try {
+      await navigator.clipboard.writeText(url);
+      setNotice("Link copiado.");
+      setError("");
+    } catch {
+      setError(
+        "O navegador não permitiu copiar. Use a opção de copiar o endereço do link.",
+      );
+    }
+  }
+  const close = () => {
+    if (!busy) onClose();
+  };
+  return (
+    <dialog
+      ref={ref}
+      className={s.dialog}
+      aria-labelledby="task-panel-title"
+      onCancel={(e) => {
+        e.preventDefault();
+        close();
+      }}
+    >
+      <header className={s.dialogHead}>
+        <div>
+          <span className={s.dialogIcon}>
+            <ListTodo size={20} />
+          </span>
+          <h2 id="task-panel-title">
+            {!id
+              ? "Nova tarefa"
+              : editing
+                ? "Editar tarefa"
+                : "Detalhes da tarefa"}
+          </h2>
+        </div>
+        <button
+          type="button"
+          aria-label="Fechar tarefa"
+          onClick={close}
+          disabled={busy}
+        >
+          <X size={19} />
+        </button>
+      </header>
+      {failure && (
+        <div className={s.panelBody}>
+          <p className={s.alert} role="alert">
+            {failure}
+          </p>
+          <Button variant="outline" onClick={() => setVersion((v) => v + 1)}>
+            Tentar novamente
+          </Button>
+        </div>
+      )}
+      {!failure && id && !detail && (
+        <p role="status" className={s.loading}>
+          Carregando tarefa…
+        </p>
+      )}
+      {(!id || (editing && detail)) && (
+        <TaskForm
+          detail={detail}
+          origin={origin}
+          timezone={timezone}
+          team={team}
+          setWorking={setBusy}
+          onCancel={() => (id ? setEditing(false) : close())}
+          onReload={() => {
+            setEditing(false);
+            refresh();
+          }}
+          onSave={(t: Task) => {
+            if (!id) onCreated(t.id);
+            else {
+              setEditing(false);
+              setNotice("Alterações salvas.");
+              refresh();
+            }
+          }}
+        />
+      )}
+      {!editing && detail && task && path && (
+        <div className={s.panelBody}>
+          <section className={s.taskTitle}>
+            <span className={s.state} data-done={task.status === "done"}>
+              {task.status === "done" ? "Concluída" : "Em aberto"}
+            </span>
+            <h3>{task.title}</h3>
+            {task.description && <p>{task.description}</p>}
+            {canEdit && (
+              <div className={s.actions}>
+                <Button
+                  size="sm"
+                  disabled={busy}
+                  onClick={() =>
+                    void mutate(() =>
+                      request(path, "PATCH", {
+                        revision: task.revision,
+                        status: task.status === "done" ? "open" : "done",
+                      }),
+                    )
+                  }
+                >
+                  {task.status === "done" ? (
+                    <RotateCcw size={14} />
+                  ) : (
+                    <Check size={14} />
+                  )}{" "}
+                  {task.status === "done"
+                    ? "Reabrir tarefa"
+                    : "Concluir tarefa"}
+                </Button>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  disabled={busy}
+                  onClick={() => {
+                    setError("");
+                    setNotice("");
+                    setEditing(true);
+                  }}
+                >
+                  <Pencil size={14} />
+                  Editar tarefa
+                </Button>
+              </div>
+            )}
+          </section>
+          <dl className={s.facts}>
+            <div>
+              <dt>
+                <UserRound size={14} />
+                Responsável
+              </dt>
+              <dd>
+                {task.assigneeId ? name(task.assigneeId) : "Sem responsável"}
+              </dd>
+            </div>
+            <div>
+              <dt>
+                <Calendar size={14} />
+                Prazo
+              </dt>
+              <dd>
+                {task.dueAt ? dateTime(task.dueAt, timezone) : "Sem prazo"}
+              </dd>
+            </div>
+            <div>
+              <dt>
+                <Bell size={14} />
+                Lembrete
+              </dt>
+              <dd>
+                {task.reminderMinutes === null
+                  ? "Sem lembrete"
+                  : task.reminderMinutes === 0
+                    ? "No horário"
+                    : task.reminderMinutes % 1440 === 0
+                      ? task.reminderMinutes / 1440 +
+                        (task.reminderMinutes === 1440
+                          ? " dia antes"
+                          : " dias antes")
+                      : task.reminderMinutes % 60 === 0
+                        ? task.reminderMinutes / 60 + " h antes"
+                        : task.reminderMinutes + " min antes"}
+              </dd>
+            </div>
+            <div>
+              <dt>
+                <UsersRound size={14} />
+                Criada por
+              </dt>
+              <dd>{name(task.creatorId)}</dd>
+            </div>
+            {task.participantIds.length > 0 && (
+              <div className={s.wide}>
+                <dt>Compartilhada com</dt>
+                <dd>{task.participantIds.map(name).join(", ")}</dd>
+              </div>
+            )}
+          </dl>
+          {error && (
+            <div role="alert" className={s.alert}>
+              {error}{" "}
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => {
+                  setError("");
+                  setVersion((v) => v + 1);
+                }}
+              >
+                Atualizar tarefa
+              </button>
+            </div>
+          )}
+          {notice && (
+            <p className={s.notice} role="status">
+              {notice}
+            </p>
+          )}
+          <section className={s.section}>
+            <div className={s.subhead}>
+              <h3>
+                <Link2 size={16} />
+                Vínculos com o CRM
+              </h3>
+              {canEdit && (
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => setEditing(true)}
+                >
+                  Gerenciar vínculos
+                </button>
+              )}
+            </div>
+            {!task.links.length && (
+              <p className={s.muted}>
+                Vincule uma conversa, negociação ou outro registro à tarefa.
+              </p>
+            )}
+            <ul className={s.linkList}>
+              {task.links.map((link) => {
+                const l = detail.resolvedLinks.find((r) => sameLink(r, link));
+                return (
+                  <li key={link.kind + link.id}>
+                    <div className={s.linkInfo}>
+                      <small>{linkKinds[link.kind]}</small>
+                      {l?.href ? (
+                        <Link href={l.href}>
+                          {l.label}
+                          <ArrowUpRight size={14} />
+                        </Link>
+                      ) : (
+                        <span>Registro indisponível</span>
+                      )}
+                      {l?.externalUrl && (
+                        <div className={s.linkActions}>
+                          <a
+                            href={l.externalUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                          >
+                            <ExternalLink size={13} />
+                            {l.kind === "charge"
+                              ? "Abrir pagamento"
+                              : "Abrir reunião"}
+                          </a>
+                          <button
+                            type="button"
+                            onClick={() => void copy(l.externalUrl!)}
+                          >
+                            <Copy size={13} />
+                            Copiar link
+                          </button>
+                        </div>
+                      )}
+                      {l &&
+                        canEdit &&
+                        task.status === "open" &&
+                        link.kind === "conversation" &&
+                        canBook && (
+                          <ChatAgenda
+                            meetingOnly
+                            target={{ conversationId: link.id }}
+                            name={l.label}
+                            onSent={() => {}}
+                            onBooked={(b) =>
+                              void attach({ kind: "booking", id: b.id })
+                            }
+                          />
+                        )}
+                      {l &&
+                        canEdit &&
+                        task.status === "open" &&
+                        link.kind === "lead" &&
+                        canCharge && (
+                          <TaskCharge
+                            leadId={link.id}
+                            onCreated={(id) =>
+                              void attach({ kind: "charge", id })
+                            }
+                          />
+                        )}
+                    </div>
+                  </li>
+                );
+              })}
+            </ul>
+            {pendingLinks.map((l) => (
+              <Button
+                key={l.id}
+                size="sm"
+                variant="outline"
+                disabled={busy}
+                onClick={() => void attach(l)}
+              >
+                Vincular{" "}
+                {l.kind === "charge" ? "cobrança criada" : "reunião criada"}
+              </Button>
+            ))}
+          </section>
+          <section className={s.section}>
+            <div className={s.subhead}>
+              <h3>
+                <Paperclip size={16} />
+                Anexos
+                {detail.attachments.length > 0 && (
+                  <small>{detail.attachments.length}</small>
+                )}
+              </h3>
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => file.current?.click()}
+              >
+                Anexar arquivo
+              </button>
+              <input
+                type="file"
+                hidden
+                ref={file}
+                aria-label="Arquivo da tarefa"
+                accept=".pdf,.jpg,.jpeg,.png,.webp,.txt"
+                onChange={(e) => {
+                  const f = e.target.files?.[0];
+                  e.target.value = "";
+                  if (!f) return;
+                  if (f.size > 5 * 1024 * 1024) {
+                    setError("O anexo pode ter até 5 MB.");
+                    return;
+                  }
+                  const data = new FormData();
+                  data.append("file", f);
+                  void mutate(
+                    () => request(path + "/attachments", "POST", data),
+                    () => setNotice("Arquivo anexado."),
+                  );
+                }}
+              />
+            </div>
+            <p className={s.muted}>
+              PDF, JPG, PNG, WebP ou TXT · até 5 MB por arquivo.
+            </p>
+            <ul className={s.attachments}>
+              {detail.attachments.map((f) => (
+                <li key={f.id}>
+                  <FileText size={16} />
+                  <a href={f.url} download={f.name}>
+                    {f.name}
+                  </a>
+                  <small>{Math.max(1, Math.ceil(f.size / 1024))} KB</small>
+                  <Download size={15} aria-hidden />
+                </li>
+              ))}
+            </ul>
+          </section>
+          <section className={s.section}>
+            <h3>
+              <MessageSquare size={16} />
+              Comentários
+              {detail.comments.length > 0 && (
+                <small>{detail.comments.length}</small>
+              )}
+            </h3>
+            <ul className={s.comments}>
+              {detail.comments.map((c) => (
+                <li key={c.id}>
+                  <header>
+                    <strong>{name(c.authorId)}</strong>
+                    <time dateTime={c.createdAt}>
+                      {dateTime(c.createdAt, timezone)}
+                    </time>
+                  </header>
+                  <p>{c.body}</p>
+                </li>
+              ))}
+            </ul>
+            <form
+              className={s.commentForm}
+              onSubmit={(e) => {
+                e.preventDefault();
+                if (comment.trim())
+                  void mutate(
+                    () =>
+                      request(path + "/comments", "POST", {
+                        body: comment.trim(),
+                      }),
+                    () => setComment(""),
+                  );
+              }}
+            >
+              <textarea
+                aria-label="Comentário da tarefa"
+                rows={2}
+                placeholder="Registrar um comentário para a equipe…"
+                maxLength={4000}
+                value={comment}
+                onChange={(e) => setComment(e.target.value)}
+              />
+              <Button
+                size="sm"
+                variant="outline"
+                disabled={busy || !comment.trim()}
+              >
+                Adicionar comentário
+              </Button>
+            </form>
+          </section>
+        </div>
+      )}
+    </dialog>
+  );
+}

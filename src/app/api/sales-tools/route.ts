@@ -161,7 +161,7 @@ export const POST = withAuth(async (s, req: Request) => {
       if (!due)
         return apiError(422, "time", "Não foi possível determinar o horário.");
       await tx`update scheduled_chat set status='cancelled',detail='Retorno substituído.' where organization_id=${org} and follow_lead=${input.lead} and status='pending'`;
-      await tx`insert into scheduled_chat(id,organization_id,conversation_id,recipient,channel,body,due,follow_lead) values(${randomUUID()},${org},${chat.id},${lead.name},${chat.channel},${input.text},${due.toISOString()}::timestamptz,${input.lead})`;
+      await tx`insert into scheduled_chat(id,organization_id,conversation_id,recipient,channel,body,due,follow_lead,creator_user_id) values(${randomUUID()},${org},${chat.id},${lead.name},${chat.channel},${input.text},${due.toISOString()}::timestamptz,${input.lead},${s.userId})`;
       return Response.json({ ok: true, due });
     }
     if (

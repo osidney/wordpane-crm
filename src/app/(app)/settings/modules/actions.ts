@@ -10,6 +10,15 @@ export async function activateModule(id: ModuleId) {
   if (!s || !canConfigure(s.role) || !availableModules().includes(id))
     notFound();
   await getSql()`insert into settings_module(organization_id,module) values(${s.organizationId},${id}) on conflict do nothing`;
+  revalidatePath("/", "layout");
   revalidatePath("/settings/modules");
   redirect("/settings/modules/" + id);
+}
+
+export async function deactivateTasks() {
+  const session = await getSessionOrNull();
+  if (!session || !canConfigure(session.role)) notFound();
+  await getSql()`delete from settings_module where organization_id=${session.organizationId} and module='tasks'`;
+  revalidatePath("/", "layout");
+  redirect("/settings/modules/tasks");
 }
