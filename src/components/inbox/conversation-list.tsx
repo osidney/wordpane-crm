@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import Link from "next/link";
 import styles from "./conversation-list.module.css";
 import { useSearchParams } from "next/navigation";
 import { Clock3, Hourglass, Inbox, Megaphone, SlidersHorizontal, Search, Sparkles, UserRound, X } from "lucide-react";
@@ -338,7 +339,10 @@ export function ConversationList({
         <div className="flex items-center gap-2">
           <h2 id="inbox-list-title" className="whitespace-nowrap text-xl font-semibold tracking-tight">Caixa de entrada</h2>
           <span className={styles.total}>{conversations.length+scopedEmails.length}</span>
-          <div ref={menuRef} className="relative ml-auto shrink-0">
+          <Link href="/meu-dia#conversas-para-retomar" className="ml-auto inline-flex items-center gap-1 rounded-md px-1 py-1.5 text-xs font-medium text-brand-text hover:bg-accent">
+            <Clock3 size={14} aria-hidden /> Adiadas
+          </Link>
+          <div ref={menuRef} className="relative shrink-0">
             <button
               type="button"
               onClick={() => setMenuFiltros((v) => !v)}
