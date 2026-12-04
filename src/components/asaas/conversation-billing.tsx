@@ -2,7 +2,6 @@
 import panel from "@/components/customer-panel.module.css";
 import { chatTool } from "@/components/inbox/chat-layout";
 import { useEffect, useRef, useState } from "react";
-import { Button } from "@/components/ui/button";
 import { ReceiptText } from "lucide-react";
 import { createPortal } from "react-dom";
 import type { BillingView } from "@/server/asaas/charges";
