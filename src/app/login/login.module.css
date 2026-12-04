@@ -9,12 +9,12 @@
 }
 .layout {
   position: relative;
-  width: min(100%, 64rem);
+  width: min(100%, 76rem);
   margin: auto;
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(20rem, 25.5rem);
   grid-template-areas: "brand card" "intro card";
-  column-gap: clamp(2.5rem, 7vw, 7rem);
+  column-gap: clamp(2rem, 4.5vw, 5rem);
   row-gap: 2.75rem;
 }
 .brand { grid-area: brand; align-self: end; }
@@ -28,7 +28,7 @@
   text-wrap: balance;
 }
 .intro h2 span { color: var(--accent-text); }
-.features { display: grid; gap: 1.25rem; margin-top: 2rem; }
+.features { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr)); gap: 1.25rem 1rem; margin-top: 2rem; }
 .features li { display: flex; align-items: flex-start; gap: .85rem; }
 .icon {
   flex: none;
@@ -57,5 +57,5 @@
   .brand { justify-self: center; }
   .intro { padding: .75rem .5rem 0; }
   .intro h2 { font-size: 2rem; }
-  .features { gap: 1rem; margin-top: 1.25rem; }
+  .features { grid-template-columns: 1fr; gap: 1rem; margin-top: 1.25rem; }
 }

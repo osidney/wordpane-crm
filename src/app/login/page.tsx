@@ -1,4 +1,4 @@
-import { CalendarDays, Columns3, MessagesSquare } from "lucide-react";
+import { CalendarDays, Columns3, FileText, ListChecks, Megaphone, MessagesSquare, Radar, ReceiptText } from "lucide-react";
 import { redirect } from "next/navigation";
 import { BrandLogo } from "@/components/brand-mark";
 import LoginForm from "@/components/login-form";
@@ -6,6 +6,7 @@ import { DEFAULT_BRANDING } from "@/lib/branding";
 import { needsInstallation } from "@/server/auth/registration";
 import { getBranding } from "@/server/branding";
 import { agendaEnabled } from "@/server/agenda/flag";
+import { asaasEnabled } from "@/server/asaas/access";
 import styles from "./login.module.css";
 
 export const dynamic = "force-dynamic";
@@ -14,12 +15,15 @@ export default async function LoginPage() {
   if (await needsInstallation()) redirect("/instalar");
   const branding = await getBranding().catch(() => DEFAULT_BRANDING);
   const features = [
-    { icon: MessagesSquare, title: "Caixa de entrada", description: "Responda aos clientes e acompanhe o histórico de cada conversa." },
-    { icon: Columns3, title: "Pipeline de vendas", description: "Veja em que etapa está cada negociação e combine a próxima ação." },
+    { icon: MessagesSquare, title: "Caixa de entrada", description: "Converse com clientes, consulte o histórico e deixe notas para a equipe." },
+    { icon: Radar, title: "Prospecção", description: "Encontre empresas, enriqueça suas fichas e escolha quem abordar." },
+    { icon: Columns3, title: "Pipeline de vendas", description: "Acompanhe cada negociação e defina a próxima ação do responsável." },
+    { icon: Megaphone, title: "Campanhas de WhatsApp", description: "Selecione os contatos, programe os envios e compare variações de mensagem." },
+    { icon: FileText, title: "Propostas comerciais", description: "Envie o link e o PDF com sua marca e acompanhe o aceite do cliente." },
+    ...(asaasEnabled() ? [{ icon: ReceiptText, title: "Financeiro", description: "Acompanhe cobranças avulsas, assinaturas e próximos vencimentos." }] : []),
+    { icon: ListChecks, title: "Tarefas e Meu dia", description: "Delegue subtarefas e consulte suas ações de hoje e dos próximos dias." },
+    ...(agendaEnabled() ? [{ icon: CalendarDays, title: "Agenda da equipe", description: "Organize reuniões, mensagens agendadas e lembretes de atendimento." }] : []),
   ];
-  if (agendaEnabled()) {
-    features.push({ icon: CalendarDays, title: "Agenda da equipe", description: "Consulte reuniões, mensagens agendadas e vencimentos do dia." });
-  }
 
   return (
     <main className={styles.page}>
