@@ -1,4 +1,6 @@
 "use client";
+import { ContactRound, ChevronDown } from "lucide-react";
+import panel from "@/components/customer-panel.module.css";
 import { useEffect, useState } from "react";
 import type { ContactProfile } from "@/lib/contact-profile";
 import { Button } from "@/components/ui/button";
@@ -53,10 +55,12 @@ export function FencePanel({
   id,
   name,
   onDraft,
+  inConversation = false,
   onProfileCompleted,
 }: {
   id: string;
   name: string;
+  inConversation?: boolean;
   onDraft?: (text: string) => void;
   onProfileCompleted?: (changes:Changes) => void;
 }) {
@@ -137,14 +141,14 @@ export function FencePanel({
   }
   if (!state?.enabled) return null;
   return (
-    <section className="my-3 space-y-2 rounded-md border p-3 text-sm">
+    <section className={inConversation ? "space-y-2 text-sm" : "my-3 space-y-2 rounded-md border p-3 text-sm"}>
       <button
         type="button"
-        className="w-full text-left font-semibold"
+        className={inConversation ? panel.offerAction : "w-full text-left font-semibold"}
         aria-expanded={open}
         onClick={() => setOpen(!open)}
       >
-        Área de clientes · WordPane {open ? "▴" : "▾"}
+        {inConversation && <ContactRound aria-hidden />} Área de clientes · WordPane {inConversation ? <ChevronDown aria-hidden className={open ? "rotate-180" : ""} /> : open ? "▴" : "▾"}
       </button>
       {open && (
         <>

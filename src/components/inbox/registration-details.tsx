@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
+import panel from "@/components/customer-panel.module.css";
 import { BadgeCheck } from "lucide-react";
 import { RegistrationLink } from "@/components/contacts/registration-link";
 import { type ContactProfile, socialLabels } from "@/lib/contact-profile";
@@ -45,7 +46,7 @@ export function RegistrationDetails({ id, phone, onDraft, refreshKey }: Props) {
 
   if (failed) return <button type="button" onClick={() => setRetry(v => v + 1)}>Tentar carregar cadastro</button>;
   if (!data) return null;
-  if (!data.registrationCompletedAt) return <RegistrationLink id={id} phone={phone} onDraft={onDraft} />;
+  if (!data.registrationCompletedAt) return <RegistrationLink actionClassName={panel.offerAction} id={id} phone={phone} onDraft={onDraft} />;
 
   const values = { ...data.profile, ...data.contact };
   const fields = Object.entries(registrationLabels).map(([key, label]) => [label, values[key as RegistrationField]]);

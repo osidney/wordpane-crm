@@ -5,9 +5,11 @@ import s from "@/components/proposals/proposals.module.css";
 export function RegistrationLink({
   id,
   phone,
+  actionClassName,
   onDraft,
 }: {
   id: string;
+  actionClassName?: string;
   phone?: string | null;
   onDraft?: (text: string) => void;
 }) {
@@ -66,7 +68,7 @@ export function RegistrationLink({
         <button
           type="button"
           disabled={busy}
-          className={s.secondary}
+          className={actionClassName ?? s.secondary}
           onClick={() => void action("generate")}
         >
           <Link2 size={15} /> Solicitar dados ao cliente

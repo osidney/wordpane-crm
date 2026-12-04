@@ -250,8 +250,10 @@ export function ContactPanel({
           </div>
 
           <ProspectContactLinks contactId={contactId} />
-          <RegistrationDetails refreshKey={registrationRev} key={contactId} id={contactId} phone={conversation.contact.phone} onDraft={onInvoiceDraft}/>
-            <FencePanel key={contactId} id={contactId} name={conversation.contact.name} onDraft={onInvoiceDraft}/>
+          <div className={panel.offerActions}>
+            <RegistrationDetails refreshKey={registrationRev} key={contactId} id={contactId} phone={conversation.contact.phone} onDraft={onInvoiceDraft}/>
+            <FencePanel inConversation key={contactId} id={contactId} name={conversation.contact.name} onDraft={onInvoiceDraft}/>
+          </div>
         </section>
 
         <section aria-label="Atendimento">
