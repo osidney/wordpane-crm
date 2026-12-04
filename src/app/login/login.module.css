@@ -1,0 +1,40 @@
+.page {
+  isolation: isolate;
+  position: relative;
+  display: grid;
+  min-height: 100svh;
+  place-items: center;
+  overflow: hidden;
+  padding: 2rem 1rem;
+  background: radial-gradient(ellipse at 82% 15%, var(--accent-soft), transparent 62%), var(--bg-subtle);
+}
+
+/* Duas curvas amplas retomam o desenho contínuo da marca. */
+.page::before, .page::after {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  pointer-events: none;
+  width: clamp(28rem, 62vw, 70rem);
+  aspect-ratio: 1.65;
+  border: clamp(1rem, 2.6vw, 3rem) solid color-mix(in srgb, var(--accent) 8%, transparent);
+  border-radius: 40%;
+  transform: rotate(-38deg);
+}
+.page::before { bottom: 36%; left: -27%; }
+.page::after { top: 44%; right: -25%; }
+.card {
+  width: min(100%, 26rem);
+  padding: clamp(1.5rem, 4vw, 2.75rem);
+  border: 1px solid var(--border);
+  border-radius: 1.75rem;
+  background: var(--bg-raised);
+  box-shadow: 0 20px 64px -32px rgb(15 55 40 / .29);
+}
+.brand {
+  display: flex;
+  align-items: center;
+  padding-bottom: 1.5rem;
+  margin-bottom: 1.75rem;
+  border-bottom: 1px solid var(--border);
+}

@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { ArrowRight } from "lucide-react";
+import { ArrowRight, Eye, EyeOff } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { signIn } from "@/lib/auth/client";
@@ -13,6 +13,7 @@ import { Label } from "@/components/ui/label";
 export default function LoginForm({ allowRegistration }: { allowRegistration: boolean }) {
   const router = useRouter();
   const [email, setEmail] = useState("");
+  const [visible, setVisible] = useState(false);
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
@@ -46,12 +47,13 @@ export default function LoginForm({ allowRegistration }: { allowRegistration: bo
 
   return (
     <section aria-labelledby="login-heading">
-      <h1 id="login-heading" className="text-2xl font-semibold tracking-tight">Entrar</h1>
-      <p className="mb-5 mt-1 text-sm text-muted-foreground">Use o e-mail e a senha da sua conta.</p>
+      <h1 id="login-heading" className="mb-6 text-3xl font-semibold tracking-tight">Acesse sua conta</h1>
       <form onSubmit={onSubmit} className="space-y-4">
         <div className="space-y-1.5">
           <Label htmlFor="email">E-mail</Label>
           <Input
+            className="h-12 rounded-xl"
+            placeholder="voce@empresa.com.br"
             id="email"
             type="email"
             autoComplete="email"
@@ -62,17 +64,25 @@ export default function LoginForm({ allowRegistration }: { allowRegistration: bo
         </div>
         <div className="space-y-1.5">
           <Label htmlFor="password">Senha</Label>
-          <Input
-            id="password"
-            type="password"
-            autoComplete="current-password"
-            required
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-          />
+          <div className="relative">
+            <Input
+              id="password"
+              type={visible ? "text" : "password"}
+              className="h-12 rounded-xl pr-12"
+              autoComplete="current-password"
+              required
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+            />
+            <button type="button" aria-label={visible ? "Ocultar senha" : "Mostrar senha"} aria-controls="password"
+              onClick={() => setVisible(!visible)}
+              className="absolute inset-y-1 right-1 grid w-10 place-items-center rounded-lg text-text-2 hover:bg-subtle focus-visible:ring-2 focus-visible:ring-ring">
+              {visible ? <EyeOff size={17} aria-hidden /> : <Eye size={17} aria-hidden />}
+            </button>
+          </div>
         </div>
         {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
-        <Button type="submit" className="w-full" size="lg" disabled={loading}>
+        <Button type="submit" className="mt-2 h-12 w-full justify-between rounded-xl px-5" size="lg" disabled={loading}>
           {loading ? "Entrando…" : "Entrar"}
           {!loading && <ArrowRight aria-hidden size={16} />}
         </Button>
