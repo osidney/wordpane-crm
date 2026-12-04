@@ -13,7 +13,7 @@ export const catalog = {
     description: "Horários de atendimento, reuniões, conectores e lembretes.",
   },
   clientfence: {
-    name: "Área de clientes (WordPane)",
+    name: "Área de clientes",
     description:
       "Vínculo com clientes, serviços, faturas e tickets de atendimento.",
   },

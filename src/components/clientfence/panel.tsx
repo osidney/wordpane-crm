@@ -148,7 +148,7 @@ export function FencePanel({
         aria-expanded={open}
         onClick={() => setOpen(!open)}
       >
-        {inConversation && <ContactRound aria-hidden />} Área de clientes · WordPane {inConversation ? <ChevronDown aria-hidden className={open ? "rotate-180" : ""} /> : open ? "▴" : "▾"}
+        {inConversation && <ContactRound aria-hidden />} Área de clientes {inConversation ? <ChevronDown aria-hidden className={open ? "rotate-180" : ""} /> : open ? "▴" : "▾"}
       </button>
       {open && (
         <>

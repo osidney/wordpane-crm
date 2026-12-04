@@ -226,7 +226,7 @@ async function processOrders() {
         message +
           (url
             ? " Pagar fatura: " + url
-            : " Acompanhe pela Área de clientes WordPane."),
+            : " Acompanhe pela Área de clientes."),
         url ? [{ type: "URL", text: "Pagar fatura", id: url }] : undefined,
       );
       await sql`update portal_offer set state='done' where code=${job.code}`;
@@ -312,7 +312,7 @@ async function processSupport() {
         j.conversation_id,
         "Abri o chamado #" +
           ticket +
-          " na Área de clientes WordPane. Nossa equipe vai revisar sua solicitação e responder por lá assim que possível.",
+          " na Área de clientes. Nossa equipe vai revisar sua solicitação e responder por lá assim que possível.",
       );
       await sql`update portal_case set state='ticketed' where id=${j.id}`;
     } catch {
