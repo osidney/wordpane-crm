@@ -83,7 +83,16 @@ export type Match = {
   clientFenceId: string | null;
   lastInteraction: string | null;
 };
+export type SearchOrigin = {
+  searchId: string;
+  query: string | null;
+  location: string | null;
+  service: string;
+  foundAt: string;
+  removedAt: string | null;
+};
 export type Company = {
+  origins?: SearchOrigin[];
   whatsapp?: string | null;
   outreachState?: string | null;
   autoEnabled?: boolean;
@@ -95,10 +104,7 @@ export type Company = {
     city: string | null;
     state: string | null;
   }[];
-  discoveries?: {
-    searchId: string;
-    service: string;
-    foundAt: string;
+  discoveries?: (SearchOrigin & {
     observations?: {
       source: string;
       website?: string;
@@ -106,7 +112,7 @@ export type Company = {
       email?: string;
       evidence?: Evidence[];
     }[];
-  }[];
+  })[];
   whatsappPermission?: {
     allowed: boolean;
     source: string;
@@ -163,6 +169,8 @@ export type Entry = {
   updatedAt: string;
 };
 export type Outreach = {
+  canConfigure?: boolean;
+  aiProblem?: string | null;
   items: Entry[];
   senders: { id: string; name: string; provider: string }[];
   templates: { id: string; name: string; body: string }[];
@@ -171,20 +179,6 @@ export type Outreach = {
     templateId: string | null;
     enabled: boolean;
   };
-};
-export type ReportRow = {
-  query?: string;
-  costPerCompanyUsd?: number | null;
-  costPerQualifiedUsd?: number | null;
-  meetings?: number;
-  won?: number;
-  revenueCents?: number;
-  costUsd?: number | null;
-  searchId?: string;
-  service: string;
-  found: number;
-  qualified: number;
-  converted: number;
 };
 export type Pipeline = {
   funnels: { id: string; name: string }[];

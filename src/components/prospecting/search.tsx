@@ -4,6 +4,16 @@ import Link from "next/link";
 import {
   ArrowRight,
   Check,
+  MapPin,
+  Globe,
+  Building2,
+  Camera,
+  Users,
+  Music2,
+  Video,
+  BriefcaseBusiness,
+  ChevronLeft,
+  ChevronRight,
   Clock3,
   History,
   Search,
@@ -23,20 +33,33 @@ import {
   usd,
   when,
   type Apify,
+  useData,
 } from "./common";
 import s from "./prospecting.module.css";
 import a from "./approach.module.css";
+import v from "./search.module.css";
+const sourceIcons = {
+  maps: MapPin,
+  website: Globe,
+  linkedin: BriefcaseBusiness,
+  instagram: Camera,
+  facebook: Users,
+  tiktok: Music2,
+  youtube: Video,
+};
 
 export function SearchPanel({
   data,
   manage,
+  version = 0,
   onChange,
   onOpen,
 }: {
   data: Apify;
   manage: boolean;
+  version?: number;
   onChange: () => void;
-  onOpen: (id: string) => void;
+  onOpen: (id: string, label?: string) => void;
 }) {
   const [selected, setSelected] = useState<(keyof typeof sources)[]>(["maps"]);
   const [busy, setBusy] = useState(false);
@@ -45,6 +68,21 @@ export function SearchPanel({
   const [error, setError] = useState(""),
     [notice, setNotice] = useState("");
   const attempt = useRef<{ payload: string; id: string } | null>(null);
+  const [term, setTerm] = useState("");
+  const [page, setPage] = useState(1);
+  const filtered = Boolean(term.trim()) || page !== 1;
+  const history = useData<{ items: Apify["searches"]; hasMore: boolean }>(
+    filtered
+      ? "/api/prospecting/apify?" +
+          new URLSearchParams({ historyPage: String(page), term: term.trim() })
+      : null,
+    version,
+  );
+  const searches = filtered ? history.data?.items : data.searches.slice(0, 6);
+  const hasMore = filtered ? history.data?.hasMore : data.searches.length > 6;
+  const cost = data.maxChargeUsd * selected.length;
+  const available = Math.max(0, data.monthlyBudgetUsd - data.reservedUsd);
+  const overBudget = cost > available + 0.000001;
   async function submit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const form = e.currentTarget;
@@ -80,6 +118,8 @@ export function SearchPanel({
       setNotice(
         "Busca adicionada à fila. Acompanhe os resultados no histórico.",
       );
+      setTerm("");
+      setPage(1);
       onChange();
     } catch (e) {
       setError((e as Error).message);
@@ -110,11 +150,17 @@ export function SearchPanel({
           if (e.target.getAttribute("name") !== "consent") setConsented(false);
         }}
       >
-        <header className={a.heading}>
-          <span className={a.symbol}>
+        <header className={v.formHead}>
+          <span className={v.headerIcon}>
             <Search size={20} />
           </span>
-          <h2>Nova busca de empresas</h2>
+          <div>
+            <h2>Nova busca de empresas</h2>
+            <p>
+              Escolha o público, a região e o serviço que sua equipe vai
+              oferecer.
+            </p>
+          </div>
         </header>
         <div className={a.body}>
           {!data.configured && (
@@ -156,9 +202,10 @@ export function SearchPanel({
           </Field>
           <fieldset className={a.sources}>
             <legend className={s.legend}>Fontes da pesquisa</legend>
-            <div className={s.chips}>
+            <div className={v.sources}>
               {Object.entries(sources).map(([key, label]) => {
                 const k = key as keyof typeof sources;
+                const Icon = sourceIcons[k];
                 return (
                   <button
                     type="button"
@@ -173,8 +220,11 @@ export function SearchPanel({
                       );
                     }}
                   >
-                    {selected.includes(k) && <Check size={14} aria-hidden />}
+                    <Icon size={16} aria-hidden />
                     {label}
+                    {selected.includes(k) && (
+                      <Check className={v.check} size={14} aria-hidden />
+                    )}
                   </button>
                 );
               })}
@@ -234,10 +284,26 @@ export function SearchPanel({
             <h3>
               <Wallet size={16} /> Orçamento da busca
             </h3>
-            <p className={s.meta}>
-              Orçamento mensal: {usd(data.monthlyBudgetUsd)} · Comprometido no
-              mês: {usd(data.reservedUsd)}
-            </p>
+            <dl className={v.budgetStats}>
+              <div>
+                <dt>Teto desta execução</dt>
+                <dd>{usd(cost)}</dd>
+              </div>
+              <div>
+                <dt>Disponível no mês</dt>
+                <dd>{usd(available)}</dd>
+              </div>
+              <div>
+                <dt>Orçamento mensal</dt>
+                <dd>{usd(data.monthlyBudgetUsd)}</dd>
+              </div>
+            </dl>
+            {overBudget && (
+              <Notice
+                error
+                message="O custo máximo da busca excede o saldo do mês. Reduza as fontes ou ajuste o orçamento do módulo."
+              />
+            )}
             <label className="flex items-start gap-2 text-sm">
               <input
                 className="mt-1"
@@ -257,7 +323,11 @@ export function SearchPanel({
           <Notice message={error} error />
           <Notice message={notice} />
           <div>
-            <Button disabled={busy || !selected.length || !data.configured}>
+            <Button
+              disabled={
+                busy || !selected.length || !data.configured || overBudget
+              }
+            >
               <Search size={16} />
               {busy ? "Aguarde…" : "Iniciar busca"}
             </Button>
@@ -270,16 +340,37 @@ export function SearchPanel({
             <History size={20} />
           </span>
           <h2>Histórico de buscas</h2>
-          <span className={a.count}>{data.searches.length}</span>
         </header>
-        <div className={a.history}>
-          {!data.searches.length && (
-            <p className={s.empty}>
-              As buscas realizadas pela equipe aparecerão aqui.
+        <div className={v.history}>
+          <label className={v.historyFilter}>
+            <Search size={16} aria-hidden />
+            <input
+              type="search"
+              aria-label="Pesquisar no histórico de buscas"
+              placeholder="Buscar por termo, região ou serviço"
+              maxLength={160}
+              value={term}
+              onChange={(e) => {
+                setTerm(e.target.value);
+                setPage(1);
+              }}
+            />
+          </label>
+          <Notice error message={history.error} />
+          {!searches && !history.error && (
+            <p className={s.meta} role="status">
+              Carregando buscas…
             </p>
           )}
-          {data.searches.map((item) => (
-            <article key={item.id} className={a.historyItem}>
+          {searches?.length === 0 && (
+            <p className={s.empty}>
+              {term
+                ? "Nenhuma busca encontrada com esse filtro."
+                : "Nenhuma busca nesta página."}
+            </p>
+          )}
+          {searches?.map((item) => (
+            <article key={item.id} className={v.historyItem}>
               <div className={s.row}>
                 <strong>{item.query}</strong>
                 <Badge
@@ -298,16 +389,24 @@ export function SearchPanel({
                   {searchStatuses[item.status]}
                 </Badge>
               </div>
-              <p className={s.meta}>
-                {[item.location, item.service].filter(Boolean).join(" · ")}
-              </p>
+              <div className={v.info}>
+                {item.location && (
+                  <span>
+                    <MapPin size={14} aria-hidden />
+                    {item.location}
+                  </span>
+                )}
+                <span>
+                  <BriefcaseBusiness size={14} aria-hidden />
+                  {item.service}
+                </span>
+              </div>
               <p className={a.metadata}>
                 <Clock3 size={13} />
                 {when(item.createdAt)}
               </p>
               <p className={s.meta}>
-                {item.sources.map((k) => sources[k]).join(", ")} · {item.found}{" "}
-                resultados
+                {item.sources.map((k) => sources[k]).join(", ")}
               </p>
               {item.cadence !== "once" && (
                 <p className={s.meta}>
@@ -322,9 +421,17 @@ export function SearchPanel({
                 <button
                   type="button"
                   className={buttonVariants({ size: "sm", variant: "outline" })}
-                  onClick={() => onOpen(item.id)}
+                  onClick={() =>
+                    onOpen(
+                      item.id,
+                      [item.query, item.location, item.service]
+                        .filter(Boolean)
+                        .join(" · "),
+                    )
+                  }
                 >
-                  Ver empresas <ArrowRight size={14} />
+                  <Building2 size={14} /> Ver empresas ({item.found}){" "}
+                  <ArrowRight size={14} />
                 </button>
                 {item.cadence !== "once" && item.active && (
                   <Button
@@ -339,6 +446,31 @@ export function SearchPanel({
               </div>
             </article>
           ))}
+          {(page > 1 || hasMore) && (
+            <nav className={v.pagination} aria-label="Páginas do histórico">
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                disabled={page === 1}
+                onClick={() => setPage(page - 1)}
+              >
+                <ChevronLeft size={14} />
+                Anterior
+              </Button>
+              <span>Página {page}</span>
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                disabled={!hasMore}
+                onClick={() => setPage(page + 1)}
+              >
+                Próxima
+                <ChevronRight size={14} />
+              </Button>
+            </nav>
+          )}
         </div>
       </section>
     </div>

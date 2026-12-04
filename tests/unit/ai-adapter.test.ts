@@ -1,3 +1,4 @@
+import { qualificationFailure } from "@/server/prospecting/outreach-diagnostics";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 import { chatJson, extractJson } from "@/lib/ai";
@@ -105,13 +106,18 @@ describe("chatJson (reintentos y errores tipados)", () => {
     const fetchMock = vi
       .fn()
       .mockImplementation(() =>
-        Promise.resolve(new Response("boom", { status: 500 }))
+        Promise.resolve(new Response('{"error":"falha JSON com marcador privado"}', { status: 500 }))
       );
     vi.stubGlobal("fetch", fetchMock);
 
     const result = await chatJson(schema, [{ role: "user", content: "hola" }]);
     expect(result.ok).toBe(false);
-    if (!result.ok) expect(result.error).toBe("provider_error");
+    if (!result.ok) {
+      expect(result.error).toBe("provider_error");
+      expect(result.failure).toEqual({kind:"http",status:500});
+      expect(qualificationFailure(result.failure)).toContain("HTTP 500");
+      expect(qualificationFailure(result.failure)).not.toContain("privado");
+    }
     expect(fetchMock).toHaveBeenCalledTimes(3); // agotó los 3 intentos
   });
 
@@ -125,7 +131,10 @@ describe("chatJson (reintentos y errores tipados)", () => {
 
     const result = await chatJson(schema, [{ role: "user", content: "hola" }]);
     expect(result.ok).toBe(false);
-    if (!result.ok) expect(result.error).toBe("invalid_output");
+    if (!result.ok) {
+      expect(result.error).toBe("invalid_output");
+      expect(qualificationFailure(result.failure)).toContain("formato da qualificação");
+    }
   });
 
   it("sin token → not_configured sin tocar la red", async () => {
@@ -173,6 +182,7 @@ describe("chatJson (reintentos y errores tipados)", () => {
     expect(result.ok).toBe(false);
     if (!result.ok) expect(result.error).toBe("provider_error");
     expect(fetchMock).toHaveBeenCalledTimes(1);
+    if (!result.ok) expect(qualificationFailure(result.failure)).toContain("chave de acesso");
     expect(marcas).toEqual([{ status: 401, nuevo: "paused_invalid_token" }]);
   });
 
@@ -208,6 +218,7 @@ describe("chatJson (reintentos y errores tipados)", () => {
     if (!result.ok) {
       expect(result.error).toBe("not_configured");
       expect(result.detail).toContain("saldo");
+      expect(qualificationFailure(result.failure)).toContain("crédito");
     }
     expect(fetchMock).not.toHaveBeenCalled();
   });

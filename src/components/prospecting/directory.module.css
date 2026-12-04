@@ -294,3 +294,55 @@
     gap: 0.55rem;
   }
 }
+
+.listScope {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.2rem;
+  background: var(--bg-subtle);
+  padding: 0.22rem;
+  border-radius: 1rem;
+}
+.listScope button {
+  font-size: 0.82rem;
+  padding: 0.45rem 0.8rem;
+  border-radius: 0.85rem;
+}
+.listScope button[aria-pressed="true"] {
+  background: var(--accent-tint);
+  color: var(--accent-ink);
+  font-weight: 650;
+}
+
+.directorySearch {
+  min-width: 0;
+  border: 1px solid var(--border);
+  border-radius: 1rem;
+  overflow: hidden;
+  background: var(--bg-subtle);
+}
+.directorySearch .filters {
+  border: 0;
+  border-radius: 0;
+}
+.filterHeading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.6rem 1rem;
+  border-bottom: 1px solid var(--border);
+  background: var(--bg);
+  min-height: 2.6rem;
+}
+.filterHeading h3 {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.87rem;
+  font-weight: 600;
+}
+.filterHeading svg {
+  color: var(--accent-ink);
+}

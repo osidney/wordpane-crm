@@ -155,7 +155,7 @@ export async function convertCompany(
         "Essa negociação já está vinculada a outra empresa ou unidade.",
       );
     const [origin] = await tx.execute(
-      sql`select service from prospect_discovery where organization_id=${org} and company_id=${id} order by found_at,search_id limit 1`,
+      sql`select service from prospect_discovery where organization_id=${org} and company_id=${id} and removed_at is null order by found_at,search_id limit 1`,
     );
     const title = String(
       input.nextAction ??

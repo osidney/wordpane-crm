@@ -76,7 +76,7 @@ export async function ingestDiscovery(
     await tx`select pg_advisory_xact_lock(hashtextextended(${"prospecting:ingest:" + org},0))`;
     const searchSites = items.some((item) => item.matchedCompanyId)
       ? await tx`select c.id,c.website from prospect_company c join prospect_discovery d on d.organization_id=c.organization_id and d.company_id=c.id
-          where c.organization_id=${org} and d.search_id=${searchId} and c.website is not null for share of c`
+          where c.organization_id=${org} and d.search_id=${searchId} and d.removed_at is null and c.website is not null for share of c`
       : [];
     const ids = new Set<string>();
     let created = 0;
@@ -195,10 +195,12 @@ export async function ingestDiscovery(
         ),
         observation,
       ].slice(-40);
-      await tx`insert into prospect_discovery(organization_id,search_id,company_id,service,observations)
+      const [link] =
+        await tx`insert into prospect_discovery(organization_id,search_id,company_id,service,observations)
         values(${org},${searchId},${id},${service.trim().slice(0, 250)},${jsonb(tx, observations)})
-        on conflict(organization_id,search_id,company_id) do update set observations=excluded.observations`;
-      ids.add(id);
+        on conflict(organization_id,search_id,company_id) do update set observations=excluded.observations
+        returning removed_at`;
+      if (!link!.removed_at) ids.add(id);
     }
     return {
       found: ids.size,
@@ -214,7 +216,7 @@ const projection = (
 ) => sql`c.id,c.name,c.unit,c.address,c.city,c.state,c.website,c.phone,c.whatsapp,c.email,c.category,c.cnpj,c.size,
   c.profiles,c.people,c.evidence,c.permissions,c.status,c.notes,c.owner_id as "ownerId",c.next_action as "nextAction",c.next_due as "nextDue",
   c.contact_id as "contactId",c.lead_id as "leadId",c.converted_at as "convertedAt",c.created_at as "createdAt",c.updated_at as "updatedAt",
-  array(select distinct d.service from prospect_discovery d where d.organization_id=c.organization_id and d.company_id=c.id order by d.service) services`;
+  array(select distinct d.service from prospect_discovery d where d.organization_id=c.organization_id and d.company_id=c.id and d.removed_at is null order by d.service) services`;
 
 export async function listCompanies(
   org: string,
@@ -224,6 +226,7 @@ export async function listCompanies(
     foundOn?: string;
     missing?: "phone" | "email" | "website" | "instagram" | "whatsapp";
     searchId?: string;
+    removed?: boolean;
     service?: string;
     page: number;
   },
@@ -252,14 +255,21 @@ export async function listCompanies(
     ${query.missing ? missing[query.missing] : sql``}
     ${query.status ? sql`and c.status=${query.status}` : sql``}
     ${
-      query.searchId || query.service || day
-        ? sql`and exists(select 1 from prospect_discovery d where d.organization_id=c.organization_id and d.company_id=c.id ${found}
+      query.searchId || query.service || day || query.removed
+        ? sql`and exists(select 1 from prospect_discovery d where d.organization_id=c.organization_id and d.company_id=c.id and ${query.removed ? sql`d.removed_at is not null` : sql`d.removed_at is null`} ${found}
       ${query.searchId ? sql`and d.search_id=${query.searchId}` : sql``}
       ${query.service ? sql`and lower(d.service)=lower(${query.service})` : sql``})`
-        : sql``
+        : sql`and (not exists(select 1 from prospect_discovery d where d.organization_id=c.organization_id and d.company_id=c.id) or exists(select 1 from prospect_discovery d where d.organization_id=c.organization_id and d.company_id=c.id and d.removed_at is null))`
     }`;
   const [items, counts] = await Promise.all([
     sql`select ${projection(sql)},
+      coalesce((select jsonb_agg(jsonb_build_object(
+        'searchId',d.search_id,'query',s.spec->>'query','location',s.spec->>'location',
+        'service',d.service,'foundAt',d.found_at,'removedAt',d.removed_at)
+        order by d.found_at desc,d.search_id)
+        from prospect_discovery d join prospect_search s on s.organization_id=d.organization_id and s.id=d.search_id
+        where d.organization_id=c.organization_id and d.company_id=c.id
+        and ${query.removed ? sql`d.removed_at is not null` : sql`d.removed_at is null`}), '[]') origins,
       (select o.state from prospect_outreach o where o.organization_id=c.organization_id and o.company_id=c.id) as "outreachState"
       from prospect_company c where ${where} order by c.updated_at desc,c.id limit ${pageSize} offset ${(query.page - 1) * pageSize}`,
     sql`select count(*)::int total from prospect_company c where ${where}`,
@@ -310,8 +320,10 @@ export async function companyDetails(org: string, id: string) {
     await sql`select allowed,source,changed_at as date from wa_marketing_permission
     where organization_id=${org} and phone=${companyPhone(row.whatsapp || row.phone)}`;
   const discoveries =
-    await sql`select search_id as "searchId",service,observations,found_at as "foundAt" from prospect_discovery
-    where organization_id=${org} and company_id=${id} order by found_at desc`;
+    await sql`select d.search_id as "searchId",s.spec->>'query' as query,s.spec->>'location' as location,
+    d.service,d.observations,d.found_at as "foundAt",d.removed_at as "removedAt" from prospect_discovery d
+    join prospect_search s on s.organization_id=d.organization_id and s.id=d.search_id
+    where d.organization_id=${org} and d.company_id=${id} order by d.found_at desc,d.search_id`;
   const units =
     await sql`select c.id,c.name,c.unit,c.city,c.state,c.address,c.cnpj from prospect_company c
     where c.organization_id=${org} and c.id<>${id} and
@@ -462,4 +474,18 @@ export async function patchCompany(
       where organization_id=${org} and id=${id}`;
   });
   return companyDetails(org, id);
+}
+
+export async function setDiscoveryRemoved(
+  org: string,
+  companyId: string,
+  searchId: string,
+  removed: boolean,
+) {
+  const [link] =
+    await getSql()`update prospect_discovery set removed_at=case when ${removed} then coalesce(removed_at,now()) else null end
+    where organization_id=${org} and company_id=${companyId} and search_id=${searchId} returning removed_at as "removedAt"`;
+  if (!link)
+    throw new CompanyError(404, "Origem não encontrada para esta empresa.");
+  return link;
 }

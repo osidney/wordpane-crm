@@ -26,16 +26,16 @@ import {
   companyStatuses,
   Field,
   Notice,
-  usd,
   useData,
   type Apify,
   type Company,
   type Outreach,
-  type ReportRow,
 } from "./common";
 import { CampaignDialog, type SelectedCompany } from "./campaign-dialog";
 import { EnrichmentDialog } from "./enrichment-dialog";
+import { ProspectReport, type ReportData } from "./report";
 import { SearchPanel } from "./search";
+import { CompanyOrigins } from "./company-origins";
 import { CompanyDetail } from "./company";
 import { QueuePanel, states } from "./outreach";
 import s from "./prospecting.module.css";
@@ -80,6 +80,9 @@ export function ProspectingWorkspace({
     [version, setVersion] = useState(0),
     [id, setId] = useState(initialCompany),
     [searchId, setSearchId] = useState("");
+  const [removed, setRemoved] = useState(false);
+  const [originNotice, setOriginNotice] = useState("");
+  const [selectedSearchLabel, setSelectedSearchLabel] = useState("");
   const [foundMode, setFoundMode] = useState(""),
     [foundDay, setFoundDay] = useState(""),
     [missing, setMissing] = useState("");
@@ -111,6 +114,7 @@ export function ProspectingWorkspace({
   if (q) params.set("q", q);
   if (status) params.set("status", status);
   if (searchId) params.set("searchId", searchId);
+  if (removed) params.set("removed", "true");
   if (foundMode === "today") params.set("foundOn", "today");
   if (foundMode === "date" && foundDay) params.set("foundOn", foundDay);
   if (missing) params.set("missing", missing);
@@ -119,6 +123,12 @@ export function ProspectingWorkspace({
     tab === "companies" && !id ? "/api/prospecting/companies?" + params : null,
     version,
   );
+  const lastPage =
+    companies.data &&
+    Math.max(1, Math.ceil(companies.data.total / companies.data.pageSize));
+  useEffect(() => {
+    if (lastPage && page > lastPage) setPage(lastPage);
+  }, [lastPage, page]);
   const company = useData<{ company: Company }>(
     tab === "companies" && id
       ? "/api/prospecting/companies/" + encodeURIComponent(id)
@@ -134,7 +144,7 @@ export function ProspectingWorkspace({
       : null,
     version,
   );
-  const report = useData<{ bySearch: ReportRow[]; byService: ReportRow[] }>(
+  const report = useData<ReportData>(
     tab === "report" ? "/api/prospecting/report" : null,
     version,
   );
@@ -160,7 +170,11 @@ export function ProspectingWorkspace({
     setId(companyId);
     setTab("companies");
   };
-  const openSearch = (v: string) => {
+  const openSearch = (v: string, label = "") => {
+    setSelected([]);
+    setRemoved(false);
+    setSelectedSearchLabel(label);
+    setOriginNotice("");
     listPosition.current = 0;
     setSearchId(v);
     setFoundMode("");
@@ -237,6 +251,7 @@ export function ProspectingWorkspace({
         {tab === "search" && apify.data && (
           <SearchPanel
             data={apify.data}
+            version={version}
             manage={manage}
             onChange={refresh}
             onOpen={openSearch}
@@ -252,104 +267,177 @@ export function ProspectingWorkspace({
                 </span>
               )}
             </div>
-            <Button size="sm" variant="ghost" onClick={() => setEnrich([])}>
-              Histórico de enriquecimento
-            </Button>
-            <div className={v.filters}>
-              <Field label="Buscar empresa">
-                <input
-                  type="search"
-                  value={q}
-                  onChange={(e) => {
-                    setPage(1);
-                    setQ(e.target.value);
-                  }}
-                  placeholder="Nome, segmento ou telefone"
-                />
-              </Field>
-              <Field label="Qualificação">
-                <select
-                  value={status}
-                  onChange={(e) => {
-                    setStatus(e.target.value);
-                    setPage(1);
-                  }}
-                >
-                  <option value="">Todas</option>
-                  {Object.entries(companyStatuses).map(([k, v]) => (
-                    <option key={k} value={k}>
-                      {v}
-                    </option>
-                  ))}
-                </select>
-              </Field>
-              <Field label="Busca de origem">
-                <select
-                  value={searchId}
-                  onChange={(e) => {
-                    setSearchId(e.target.value);
-                    setPage(1);
-                  }}
-                >
-                  <option value="">Todas as buscas</option>
-                  {apify.data?.searches.map((x) => (
-                    <option key={x.id} value={x.id}>
-                      {x.query} · {x.location} · {x.service}
-                    </option>
-                  ))}
-                </select>
-              </Field>
-              <Field label="Data da descoberta">
-                <select
-                  value={foundMode}
-                  onChange={(e) => {
-                    setFoundMode(e.target.value);
-                    setPage(1);
-                  }}
-                >
-                  <option value="">Qualquer dia</option>
-                  <option value="today">Encontradas hoje</option>
-                  <option value="date">Escolher data</option>
-                </select>
-              </Field>
-              {foundMode === "date" && (
-                <Field label="Dia da descoberta">
-                  <input
-                    type="date"
-                    value={foundDay}
-                    onChange={(e) => {
-                      setFoundDay(e.target.value);
+            <div className={s.actions}>
+              <div
+                className={v.listScope}
+                role="group"
+                aria-label="Visibilidade das empresas"
+              >
+                {[
+                  { key: false, label: "Lista de empresas" },
+                  { key: true, label: "Retiradas de buscas" },
+                ].map((item) => (
+                  <button
+                    key={item.label}
+                    type="button"
+                    aria-pressed={removed === item.key}
+                    onClick={() => {
+                      setRemoved(item.key);
                       setPage(1);
+                      setSelected([]);
+                      setOriginNotice("");
                     }}
+                  >
+                    {item.label}
+                  </button>
+                ))}
+              </div>
+              <Button size="sm" variant="ghost" onClick={() => setEnrich([])}>
+                Histórico de enriquecimento
+              </Button>
+            </div>
+            {originNotice && (
+              <p role="status" className={s.meta}>
+                {originNotice}
+              </p>
+            )}
+            <div className={v.directorySearch}>
+              <div className={v.filterHeading}>
+                <h3>
+                  <Search size={16} aria-hidden /> Pesquisar na lista
+                </h3>
+                {(q ||
+                  searchId ||
+                  service ||
+                  status ||
+                  foundMode ||
+                  missing) && (
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="ghost"
+                    onClick={() => {
+                      setQ("");
+                      setService("");
+                      setStatus("");
+                      setSearchId("");
+                      setSelectedSearchLabel("");
+                      setFoundMode("");
+                      setFoundDay("");
+                      setMissing("");
+                      setPage(1);
+                      setSelected([]);
+                    }}
+                  >
+                    Limpar filtros
+                  </Button>
+                )}
+              </div>
+              <div className={v.filters}>
+                <Field label="Buscar empresa">
+                  <input
+                    type="search"
+                    value={q}
+                    onChange={(e) => {
+                      setPage(1);
+                      setQ(e.target.value);
+                    }}
+                    placeholder="Nome, segmento ou telefone"
                   />
                 </Field>
-              )}
-              <Field label="Dado ausente">
-                <select
-                  value={missing}
-                  onChange={(e) => {
-                    setMissing(e.target.value);
-                    setPage(1);
-                  }}
-                >
-                  <option value="">Todos os cadastros</option>
-                  <option value="phone">Sem telefone</option>
-                  <option value="website">Sem site</option>
-                  <option value="email">Sem e-mail</option>
-                  <option value="instagram">Sem Instagram</option>
-                  <option value="whatsapp">Sem WhatsApp identificado</option>
-                </select>
-              </Field>
-              <Field label="Serviço">
-                <input
-                  value={service}
-                  onChange={(e) => {
-                    setPage(1);
-                    setService(e.target.value);
-                  }}
-                  placeholder="Filtrar por serviço"
-                />
-              </Field>
+                <Field label="Qualificação">
+                  <select
+                    value={status}
+                    onChange={(e) => {
+                      setStatus(e.target.value);
+                      setPage(1);
+                    }}
+                  >
+                    <option value="">Todas</option>
+                    {Object.entries(companyStatuses).map(([k, v]) => (
+                      <option key={k} value={k}>
+                        {v}
+                      </option>
+                    ))}
+                  </select>
+                </Field>
+                <Field label="Busca de origem">
+                  <select
+                    value={searchId}
+                    onChange={(e) => {
+                      setSearchId(e.target.value);
+                      setSelectedSearchLabel(
+                        e.target.selectedOptions[0]?.textContent || "",
+                      );
+                      setPage(1);
+                    }}
+                  >
+                    <option value="">Todas as buscas</option>
+                    {searchId &&
+                      !apify.data?.searches.some((r) => r.id === searchId) && (
+                        <option value={searchId}>
+                          {selectedSearchLabel || "Busca selecionada"}
+                        </option>
+                      )}
+                    {apify.data?.searches.map((x) => (
+                      <option key={x.id} value={x.id}>
+                        {x.query} · {x.location} · {x.service}
+                      </option>
+                    ))}
+                  </select>
+                </Field>
+                <Field label="Data da descoberta">
+                  <select
+                    value={foundMode}
+                    onChange={(e) => {
+                      setFoundMode(e.target.value);
+                      setPage(1);
+                    }}
+                  >
+                    <option value="">Qualquer dia</option>
+                    <option value="today">Encontradas hoje</option>
+                    <option value="date">Escolher data</option>
+                  </select>
+                </Field>
+                {foundMode === "date" && (
+                  <Field label="Dia da descoberta">
+                    <input
+                      type="date"
+                      value={foundDay}
+                      onChange={(e) => {
+                        setFoundDay(e.target.value);
+                        setPage(1);
+                      }}
+                    />
+                  </Field>
+                )}
+                <Field label="Dado ausente">
+                  <select
+                    value={missing}
+                    onChange={(e) => {
+                      setMissing(e.target.value);
+                      setPage(1);
+                    }}
+                  >
+                    <option value="">Todos os cadastros</option>
+                    <option value="phone">Sem telefone</option>
+                    <option value="website">Sem site</option>
+                    <option value="email">Sem e-mail</option>
+                    <option value="instagram">Sem Instagram</option>
+                    <option value="whatsapp">Sem WhatsApp identificado</option>
+                  </select>
+                </Field>
+                <Field label="Serviço">
+                  <input
+                    value={service}
+                    onChange={(e) => {
+                      setPage(1);
+                      setService(e.target.value);
+                    }}
+                    placeholder="Nome do serviço"
+                  />
+                </Field>
+              </div>
             </div>
             {(!!companies.data?.items.length || selected.length > 0) && (
               <div className={v.batch}>
@@ -519,6 +607,19 @@ export function ProspectingWorkspace({
                       </span>
                     )}
                   </div>
+                  <CompanyOrigins
+                    company={x}
+                    searchId={searchId}
+                    onFilter={(sid, label) => {
+                      openSearch(sid, label);
+                      setRemoved(removed);
+                    }}
+                    onChanged={(message) => {
+                      setOriginNotice(message);
+                      setSelected((old) => old.filter((c) => c.id !== x.id));
+                      refresh();
+                    }}
+                  />
                   <p className={v.activity}>
                     <Activity size={14} />
                     {x.outreachState
@@ -674,106 +775,21 @@ export function ProspectingWorkspace({
           />
         )}
         {tab === "report" && report.data && (
-          <>
-            <Report
-              title="Resultados por serviço"
-              rows={report.data.byService}
-              name={(r) => r.service}
-            />
-            <Report
-              title="Resultados por busca"
-              rows={report.data.bySearch}
-              name={(r) => {
-                const sr = apify.data?.searches.find(
-                  (x) => x.id === r.searchId,
-                );
-                return sr
-                  ? [sr.query, sr.location, r.service]
-                      .filter(Boolean)
-                      .join(" · ")
-                  : [r.query, r.service].filter(Boolean).join(" · ") || "Busca";
-              }}
-            />
-          </>
+          <ProspectReport
+            data={report.data}
+            onOpen={(row, status) => {
+              openSearch(
+                row.searchId || "",
+                [row.query, row.location, row.service]
+                  .filter(Boolean)
+                  .join(" · "),
+              );
+              if (!row.searchId) setService(row.service);
+              setStatus(status || "");
+            }}
+          />
         )}
       </div>
     </div>
-  );
-}
-function Report({
-  title,
-  rows,
-  name,
-}: {
-  title: string;
-  rows: ReportRow[];
-  name: (r: ReportRow) => string;
-}) {
-  return (
-    <section className={v.report}>
-      <h2>
-        <ChartNoAxesCombined size={18} />
-        {title}
-      </h2>
-      {!rows.length ? (
-        <p className={s.empty}>
-          Os resultados aparecerão após as primeiras buscas.
-        </p>
-      ) : (
-        <div className={s.tableWrap}>
-          <table className={s.table}>
-            <thead>
-              <tr>
-                {[
-                  "Origem",
-                  "Encontradas",
-                  "Qualificadas",
-                  "Convertidas",
-                  "Reuniões",
-                  "Vendas",
-                  "Receita recebida",
-                  "Custo",
-                  "Custo por empresa",
-                  "Custo por qualificada",
-                ].map((v) => (
-                  <th key={v}>{v}</th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {rows.map((r, i) => (
-                <tr key={r.searchId || r.service || i}>
-                  <td>{name(r)}</td>
-                  <td>{r.found}</td>
-                  <td>{r.qualified}</td>
-                  <td>{r.converted}</td>
-                  <td>{r.meetings ?? "—"}</td>
-                  <td>{r.won ?? "—"}</td>
-                  <td>
-                    {r.revenueCents == null
-                      ? "—"
-                      : (r.revenueCents / 100).toLocaleString("pt-BR", {
-                          style: "currency",
-                          currency: "BRL",
-                        })}
-                  </td>
-                  <td>{r.costUsd == null ? "—" : usd(r.costUsd)}</td>
-                  <td>
-                    {r.costPerCompanyUsd == null
-                      ? "—"
-                      : usd(r.costPerCompanyUsd)}
-                  </td>
-                  <td>
-                    {r.costPerQualifiedUsd == null
-                      ? "—"
-                      : usd(r.costPerQualifiedUsd)}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
-    </section>
   );
 }

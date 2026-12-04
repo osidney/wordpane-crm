@@ -134,6 +134,14 @@ export function ProspectingSettings() {
         {o.data && (
           <form className={s.panel} onSubmit={(e) => void save(e, "outreach")}>
             <h2>Envio automático</h2>
+            <p className={s.meta}>
+              A IA prepara o rascunho. O envio automático exige uma conexão de
+              WhatsApp e autorização registrada na ficha da empresa.
+            </p>
+            {o.data.aiProblem && <Notice message={o.data.aiProblem} error />}
+            <Link className={s.link} href="/settings/ai">
+              Revisar provedor de IA
+            </Link>
             <label className="flex items-center gap-2 text-sm">
               <input
                 name="enabled"

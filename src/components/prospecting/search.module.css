@@ -1,0 +1,130 @@
+.formHead {
+  display: flex;
+  align-items: center;
+  gap: 0.85rem;
+  padding: 1.3rem clamp(1rem, 2vw, 1.5rem);
+  border-radius: 1.2rem 1.2rem 0 0;
+  border-bottom: 1px solid var(--border);
+  background: linear-gradient(110deg, var(--accent-tint), var(--bg));
+}
+.formHead h2 {
+  font-weight: 650;
+  font-size: 1.2rem;
+  letter-spacing: -0.035em;
+}
+.formHead p {
+  margin-top: 0.2rem;
+  color: var(--text-2);
+  font-size: 0.83rem;
+}
+.headerIcon {
+  display: grid;
+  place-items: center;
+  background: var(--accent);
+  color: var(--accent-fg);
+  border-radius: 0.85rem;
+  width: 2.8rem;
+  height: 2.8rem;
+  flex: none;
+}
+.sources {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(8rem, 100%), 1fr));
+  gap: 0.45rem;
+}
+.sources button {
+  display: flex;
+  gap: 0.45rem;
+  align-items: center;
+  min-height: 2.55rem;
+  padding: 0.55rem 0.65rem;
+  border: 1px solid var(--border);
+  border-radius: 0.7rem;
+  font-size: 0.82rem;
+  color: var(--text-2);
+}
+.sources button[aria-pressed="true"] {
+  color: var(--accent-ink);
+  background: var(--accent-tint);
+  border-color: var(--ring);
+  font-weight: 600;
+}
+.check {
+  margin-left: auto;
+}
+.budgetStats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.9rem 1.65rem;
+  margin: 0.25rem 0 0.5rem;
+}
+.budgetStats dt,
+.pagination span {
+  color: var(--text-3);
+  font-size: 0.76rem;
+}
+.budgetStats dd {
+  font-size: 1.05rem;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+.budgetStats div:first-child dd {
+  color: var(--accent-ink);
+}
+.history {
+  display: grid;
+  gap: 0.75rem;
+  background: var(--bg-subtle);
+  border-radius: 0 0 1.2rem 1.2rem;
+  padding: clamp(0.85rem, 1.5vw, 1.25rem);
+}
+.historyFilter {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  border: 1px solid var(--border-strong);
+  border-radius: 0.7rem;
+  padding: 0.55rem 0.75rem;
+  color: var(--text-3);
+  background: var(--bg);
+}
+.historyFilter:focus-within {
+  outline: 2px solid var(--ring);
+}
+.historyFilter input {
+  flex: 1;
+  min-width: 0;
+  background: transparent;
+  color: var(--text);
+  font-size: 0.83rem;
+  outline: none;
+}
+.historyItem {
+  display: grid;
+  gap: 0.55rem;
+  min-width: 0;
+  padding: 1rem;
+  border: 1px solid var(--border);
+  background: var(--bg);
+  border-radius: 0.9rem;
+  overflow-wrap: anywhere;
+}
+.historyItem strong {
+  font-weight: 650;
+}
+.info,
+.info span,
+.pagination {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  flex-wrap: wrap;
+}
+.info {
+  gap: 0.45rem 1rem;
+  color: var(--text-2);
+  font-size: 0.83rem;
+}
+.pagination {
+  justify-content: space-between;
+}

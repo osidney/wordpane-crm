@@ -57,7 +57,7 @@ async function seedWebsites(job: Job) {
     { id: string; website: string }[]
   >`select c.id,c.website from prospect_company c join prospect_discovery d
     on d.company_id=c.id and d.organization_id=c.organization_id where d.search_id=${job.search_id} and c.organization_id=${job.organization_id}
-    and c.website is not null order by d.found_at,c.id`;
+    and d.removed_at is null and c.website is not null order by d.found_at,c.id`;
   const sites = new Map<string, (typeof rows)[number] | null>();
   for (const row of rows) {
     const host = siteHost(row.website);

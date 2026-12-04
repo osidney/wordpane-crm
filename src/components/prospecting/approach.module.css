@@ -181,3 +181,60 @@
     align-items: flex-start;
   }
 }
+
+.readiness {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+  gap: 0.75rem;
+}
+.readiness > div,
+.problem {
+  padding: 0.85rem 1rem;
+  border: 1px solid var(--border);
+  border-radius: 0.85rem;
+  background: var(--bg);
+  font-size: 0.85rem;
+}
+.readiness > div {
+  display: grid;
+  gap: 0.25rem;
+}
+.readiness span {
+  color: var(--text-2);
+}
+.readiness a,
+.problem a,
+.problem button {
+  color: var(--accent-ink);
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+  justify-self: start;
+}
+.problem {
+  display: flex;
+  align-items: start;
+  gap: 0.6rem;
+  background: var(--bg-subtle);
+}
+.problem svg {
+  flex: none;
+  color: var(--warning-text);
+}
+.problem p {
+  margin: 0.2rem 0;
+}
+.problem a,
+.problem button {
+  margin-right: 1rem;
+}
+.problem button:disabled {
+  opacity: 0.55;
+}
+.queuePages {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.65rem;
+  font-size: 0.8rem;
+}

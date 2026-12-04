@@ -10,6 +10,10 @@ const query = z.object({
     .optional(),
   q: z.string().trim().max(180).optional(),
   status: z.enum(["new", "qualified", "discarded"]).optional(),
+  removed: z
+    .enum(["true", "false"])
+    .transform((v) => v === "true")
+    .optional(),
   searchId: z.uuid().optional(),
   service: z.string().trim().max(250).optional(),
   page: z.coerce.number().int().min(1).max(100000).default(1),

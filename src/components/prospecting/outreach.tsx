@@ -2,6 +2,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import {
+  AlertCircle,
   ArrowUpRight,
   Building2,
   CalendarClock,
@@ -73,6 +74,8 @@ export function QueuePanel({
 }) {
   const [filter, setFilter] = useState("");
   const [fitFilter, setFitFilter] = useState("");
+  const [mode, setMode] = useState("");
+  const [page, setPage] = useState(1);
   const [saving, setSaving] = useState(false),
     [saveError, setSaveError] = useState("");
   const scoped = company
@@ -81,8 +84,17 @@ export function QueuePanel({
   const items = scoped.filter(
     (i) =>
       (!filter || i.state === filter) &&
-      (!fitFilter || (i.fit ?? "unrated") === fitFilter),
+      (!fitFilter || (i.fit ?? "unrated") === fitFilter) &&
+      (!mode || i.mode === mode),
   );
+  const pageSize = 15;
+  const pages = Math.max(1, Math.ceil(items.length / pageSize));
+  const currentPage = Math.min(page, pages);
+  const visible = items.slice(
+    (currentPage - 1) * pageSize,
+    currentPage * pageSize,
+  );
+  const autoSender = data.senders.find((s) => s.id === data.policy?.sender);
   return (
     <section className={a.surface}>
       <div className={a.queueToolbar}>
@@ -102,10 +114,29 @@ export function QueuePanel({
         </div>
         {!company && (
           <div className={a.filters}>
+            <Field label="Tipo de abordagem">
+              <select
+                value={mode}
+                onChange={(e) => {
+                  setMode(e.target.value);
+                  setPage(1);
+                }}
+              >
+                <option value="">Todos</option>
+                {Object.entries(modes).map(([id, label]) => (
+                  <option key={id} value={id}>
+                    {label}
+                  </option>
+                ))}
+              </select>
+            </Field>
             <Field label="Aderência comercial">
               <select
                 value={fitFilter}
-                onChange={(e) => setFitFilter(e.target.value)}
+                onChange={(e) => {
+                  setFitFilter(e.target.value);
+                  setPage(1);
+                }}
               >
                 <option value="">Todas</option>
                 {Object.entries(fitLevels).map(([key, level]) => (
@@ -118,7 +149,10 @@ export function QueuePanel({
             <Field label="Situação">
               <select
                 value={filter}
-                onChange={(e) => setFilter(e.target.value)}
+                onChange={(e) => {
+                  setFilter(e.target.value);
+                  setPage(1);
+                }}
               >
                 <option value="">Todas</option>
                 {Object.entries(states).map(([k, v]) => (
@@ -132,6 +166,32 @@ export function QueuePanel({
         )}
       </div>
       <div className={a.queueBody}>
+        {!company && (
+          <div className={a.readiness}>
+            <div>
+              <strong>IA para rascunhos</strong>
+              <span>{data.aiProblem || "Credencial configurada"}</span>
+              {data.canConfigure && (
+                <Link href="/settings/ai">Configurar IA</Link>
+              )}
+            </div>
+            <div>
+              <strong>Envio automático</strong>
+              <span>
+                {data.policy?.enabled
+                  ? autoSender
+                    ? autoSender.name
+                    : "Conexão indisponível"
+                  : "Desativado"}
+              </span>
+              {data.canConfigure && (
+                <Link href="/settings/modules/prospecting">
+                  Configurar envio
+                </Link>
+              )}
+            </div>
+          </div>
+        )}
         {company && (
           <div className={s.actions}>
             <Button
@@ -196,12 +256,12 @@ export function QueuePanel({
         {!items.length && (!company || scoped.length > 0) && (
           <p className={a.empty}>
             <Inbox size={22} />
-            {filter || fitFilter
+            {filter || fitFilter || mode
               ? "Nenhuma abordagem corresponde aos filtros selecionados."
               : "Nenhuma abordagem nesta fila."}
           </p>
         )}
-        {items.map((item) => (
+        {visible.map((item) => (
           <QueueItem
             key={item.id}
             item={item}
@@ -212,6 +272,29 @@ export function QueuePanel({
             onOpen={onOpen}
           />
         ))}
+        {pages > 1 && (
+          <nav aria-label="Páginas de abordagens" className={a.queuePages}>
+            <Button
+              size="sm"
+              variant="outline"
+              disabled={currentPage === 1}
+              onClick={() => setPage(currentPage - 1)}
+            >
+              Anterior
+            </Button>
+            <span>
+              Página {currentPage} de {pages}
+            </span>
+            <Button
+              size="sm"
+              variant="outline"
+              disabled={currentPage === pages}
+              onClick={() => setPage(currentPage + 1)}
+            >
+              Próxima
+            </Button>
+          </nav>
+        )}
       </div>
     </section>
   );
@@ -275,13 +358,16 @@ function QueueItem({
       setBusy(false);
     }
   }
-  const final = [
-    "discarded",
-    "sent",
-    "replied",
-    "queued",
-    "generating",
-  ].includes(item.state);
+  const failedAnalysis = item.state === "failed" && !item.campaignId;
+  const needsAttention = failedAnalysis || item.state === "blocked";
+  const legacyUnknown =
+    item.reason ===
+    "A IA não concluiu a análise. Revise a configuração ou prepare o texto manualmente.";
+  const final =
+    !!item.campaignId ||
+    ["discarded", "sent", "replied", "queued", "generating"].includes(
+      item.state,
+    );
   return (
     <article className={a.queueItem}>
       <div className={s.row}>
@@ -299,7 +385,9 @@ function QueueItem({
           </div>
         </div>
         <Badge variant={stateColors[item.state] || "secondary"}>
-          {states[item.state] || item.state}
+          {item.state === "ready" && item.mode === "auto"
+            ? "Aguardando envio automático"
+            : states[item.state] || item.state}
         </Badge>
       </div>
       <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
@@ -334,7 +422,60 @@ function QueueItem({
             : ""}
         </p>
       )}
-      {item.reason && <p className={s.meta}>{item.reason}</p>}
+      {needsAttention ? (
+        <div className={a.problem}>
+          <AlertCircle size={17} aria-hidden />
+          <div>
+            <strong>
+              {failedAnalysis
+                ? "Falha ao preparar o rascunho"
+                : item.campaignId
+                  ? "Entrega pelo WhatsApp"
+                  : "Abordagem bloqueada"}
+            </strong>
+            <p>
+              {legacyUnknown
+                ? "Esta análise anterior terminou sem rascunho. O motivo técnico não foi registrado."
+                : item.reason ||
+                  "Confira a ficha e a configuração da abordagem."}
+            </p>
+            {failedAnalysis && (
+              <>
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => void action("generate")}
+                >
+                  Gerar novamente para revisão
+                </button>
+                {data.canConfigure && (
+                  <Link href="/settings/ai">Ver configuração da IA</Link>
+                )}
+              </>
+            )}
+            {!failedAnalysis && !item.campaignId && (
+              <button type="button" onClick={() => onOpen(item.companyId)}>
+                Revisar ficha
+              </button>
+            )}
+          </div>
+        </div>
+      ) : (
+        item.reason && <p className={s.meta}>{item.reason}</p>
+      )}
+      {item.mode === "auto" &&
+        item.state === "ready" &&
+        !data.policy?.enabled && (
+          <p className={s.meta}>
+            O envio aguarda a ativação da política de abordagens automáticas.
+          </p>
+        )}
+      {!expanded && (
+        <>
+          <Notice message={error} error />
+          <Notice message={notice} />
+        </>
+      )}
       <div className={s.actions}>
         <Button
           size="sm"

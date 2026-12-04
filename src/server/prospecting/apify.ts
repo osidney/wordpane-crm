@@ -151,28 +151,28 @@ export async function scheduleDueSearch() {
   });
 }
 
-export async function apifyOverview(org: string) {
+export async function searchHistory(
+  org: string,
+  term: string,
+  page: number,
+  size = 6,
+) {
   const sql = getSql();
-  const [[conf], rows, reservedUsd] = await Promise.all([
-    sql<
-      Config[]
-    >`select max_results,max_charge_usd,monthly_budget_usd from prospect_apify_config where organization_id=${org}`,
-    sql`select s.id,s.spec,s.enabled,s.next_at,s.cadence,s.created_at,
-      (select count(distinct d.company_id)::int from prospect_discovery d where d.search_id=s.id and d.organization_id=s.organization_id) found,
+  const rows = await sql`with page_ids as (
+      select s.id from prospect_search s where s.organization_id=${org}
+      and exists(select 1 from prospect_search_source j where j.search_id=s.id)
+      ${term ? sql`and strpos(lower(concat_ws(' ',s.spec->>'query',s.spec->>'location',s.spec->>'service')),lower(${term}))>0` : sql``}
+      order by s.enabled desc,s.created_at desc,s.id desc limit ${size + 1} offset ${(page - 1) * size}
+    ) select s.id,s.spec,s.enabled,s.next_at,s.cadence,s.created_at,
+      (select count(*)::int from prospect_discovery d where d.search_id=s.id and d.organization_id=s.organization_id and d.removed_at is null) found,
       case when bool_and(j.status='queued') then 'queued' when bool_or(j.status in ('queued','starting','running')) then 'running'
         when bool_and(j.status='completed') then 'completed' when bool_and(j.status='failed') then 'failed' else 'partial' end status,
       string_agg(distinct j.error,' · ') filter(where j.error is not null) error
-      from prospect_search s join prospect_search_source j on j.search_id=s.id where s.organization_id=${org}
-      group by s.id order by s.enabled desc,s.created_at desc limit 80`,
-    monthSpend(sql, org),
-  ]);
+      from page_ids join prospect_search s using(id) join prospect_search_source j on j.search_id=s.id
+      group by s.id order by s.enabled desc,s.created_at desc,s.id desc`;
   return {
-    configured: !!conf,
-    maxResults: conf?.max_results ?? 25,
-    maxChargeUsd: Number(conf?.max_charge_usd ?? 0.5),
-    monthlyBudgetUsd: Number(conf?.monthly_budget_usd ?? 20),
-    reservedUsd,
-    searches: rows.map((r) => ({
+    hasMore: rows.length > size,
+    items: rows.slice(0, size).map((r) => ({
       id: r.id,
       query: r.spec.query,
       location: r.spec.location,
@@ -187,5 +187,24 @@ export async function apifyOverview(org: string) {
       found: r.found,
       error: r.error,
     })),
+  };
+}
+
+export async function apifyOverview(org: string) {
+  const sql = getSql();
+  const [[conf], rows, reservedUsd] = await Promise.all([
+    sql<
+      Config[]
+    >`select max_results,max_charge_usd,monthly_budget_usd from prospect_apify_config where organization_id=${org}`,
+    searchHistory(org, "", 1, 80),
+    monthSpend(sql, org),
+  ]);
+  return {
+    configured: !!conf,
+    maxResults: conf?.max_results ?? 25,
+    maxChargeUsd: Number(conf?.max_charge_usd ?? 0.5),
+    monthlyBudgetUsd: Number(conf?.monthly_budget_usd ?? 20),
+    reservedUsd,
+    searches: rows.items,
   };
 }

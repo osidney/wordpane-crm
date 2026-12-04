@@ -869,8 +869,18 @@ export function CompanyDetail({
               </summary>
               {company.discoveries.map((d) => (
                 <div className={s.record} key={d.searchId}>
-                  <strong>{d.service}</strong>
-                  <p className={s.meta}>{when(d.foundAt)}</p>
+                  <strong>
+                    {[d.query, d.location].filter(Boolean).join(" · ") ||
+                      d.service}
+                  </strong>
+                  <p className={s.meta}>
+                    {d.service} · {when(d.foundAt)}
+                  </p>
+                  {d.removedAt && (
+                    <p className={s.meta}>
+                      Retirada desta busca em {when(d.removedAt)}
+                    </p>
+                  )}
                   {d.observations?.map((o, i) => (
                     <p className="text-sm" key={i}>
                       <PublicLink

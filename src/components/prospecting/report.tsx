@@ -1,0 +1,317 @@
+"use client";
+import { useState } from "react";
+import {
+  ArrowUpRight,
+  Banknote,
+  BriefcaseBusiness,
+  Building2,
+  Search,
+  Target,
+} from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { usd, when } from "./common";
+import s from "./report.module.css";
+
+type ReportRow = {
+  searchId: string | null;
+  service: string;
+  query: string | null;
+  location: string | null;
+  lastSearchAt: string | null;
+  searchCount: number;
+  found: number;
+  listed: number;
+  fresh: number;
+  qualified: number;
+  discarded: number;
+  converted: number;
+  meetings: number;
+  won: number;
+  revenueCents: number;
+  costUsd: number | null;
+  costPerCompanyUsd: number | null;
+  costPerQualifiedUsd: number | null;
+};
+export type ReportData = {
+  total: ReportRow;
+  bySearch: ReportRow[];
+  byService: ReportRow[];
+};
+type Status = "new" | "qualified" | "discarded";
+type Open = (row: ReportRow, status?: Status) => void;
+const money = new Intl.NumberFormat("pt-BR", {
+  style: "currency",
+  currency: "BRL",
+});
+const unitCost = new Intl.NumberFormat("pt-BR", {
+  style: "currency",
+  currency: "USD",
+  maximumFractionDigits: 4,
+});
+const percent = new Intl.NumberFormat("pt-BR", {
+  style: "percent",
+  maximumFractionDigits: 1,
+});
+const searches = (n: number) => (n === 1 ? "1 busca" : n + " buscas");
+function ResultCard({ row, onOpen }: { row: ReportRow; onOpen: Open }) {
+  const states = [
+    { label: "Novas", value: row.fresh, status: "new" },
+    { label: "Qualificadas", value: row.qualified, status: "qualified" },
+    { label: "Descartadas", value: row.discarded, status: "discarded" },
+  ] as const;
+  return (
+    <article className={s.card}>
+      <header className={s.cardHead}>
+        <div>
+          <h3>{row.searchId ? row.query : row.service}</h3>
+          <p>
+            {row.searchId
+              ? [row.service, row.location].filter(Boolean).join(" · ")
+              : searches(row.searchCount)}
+            {row.lastSearchAt && (
+              <>
+                {" "}
+                · {row.searchId ? "" : "Última busca em "}
+                {when(row.lastSearchAt)}
+              </>
+            )}
+          </p>
+        </div>
+        <Button
+          variant="outline"
+          size="sm"
+          disabled={!row.listed}
+          onClick={() => onOpen(row)}
+        >
+          Ver empresas <ArrowUpRight size={14} aria-hidden />
+        </Button>
+      </header>
+      <div className={s.breakdown}>
+        <div className={s.quantity}>
+          <strong>{row.listed}</strong>
+          <span>
+            {row.listed === 1 ? "empresa na lista" : "empresas na lista"}
+          </span>
+        </div>
+        <div className={s.stages}>
+          <div className={s.bar} aria-hidden>
+            {states.map((st) => (
+              <span
+                key={st.status}
+                data-stage={st.status}
+                style={{ flexGrow: st.value }}
+              />
+            ))}
+          </div>
+          <div className={s.legend}>
+            {states.map((st) => (
+              <button
+                key={st.status}
+                type="button"
+                disabled={!st.value}
+                onClick={() => onOpen(row, st.status)}
+                aria-label={`Ver empresas ${st.label.toLowerCase()}: ${st.value}`}
+              >
+                <i data-stage={st.status} />
+                {st.label}
+                <b>{st.value}</b>
+              </button>
+            ))}
+          </div>
+        </div>
+      </div>
+      <dl className={s.outcomes}>
+        <div>
+          <dt>Negociações</dt>
+          <dd>{row.converted}</dd>
+        </div>
+        <div>
+          <dt>Reuniões</dt>
+          <dd>{row.meetings}</dd>
+        </div>
+        <div>
+          <dt>Vendas</dt>
+          <dd>{row.won}</dd>
+        </div>
+        <div>
+          <dt>Receita recebida</dt>
+          <dd>{money.format(row.revenueCents / 100)}</dd>
+        </div>
+      </dl>
+      <details className={s.detail}>
+        <summary>Custos e indicadores</summary>
+        <dl>
+          <div>
+            <dt>Empresas encontradas no histórico</dt>
+            <dd>{row.found}</dd>
+          </div>
+          <div>
+            <dt>Empresas retiradas da lista</dt>
+            <dd>{row.found - row.listed}</dd>
+          </div>
+          <div>
+            <dt>Qualificadas na lista</dt>
+            <dd>
+              {row.listed ? percent.format(row.qualified / row.listed) : "—"}
+            </dd>
+          </div>
+          <div>
+            <dt>Vendas por negociação</dt>
+            <dd>
+              {row.converted ? percent.format(row.won / row.converted) : "—"}
+            </dd>
+          </div>
+          <div>
+            <dt>Custo das buscas</dt>
+            <dd>{row.costUsd === null ? "Indisponível" : usd(row.costUsd)}</dd>
+          </div>
+          <div>
+            <dt>Custo por empresa encontrada</dt>
+            <dd>
+              {row.costPerCompanyUsd === null
+                ? "—"
+                : unitCost.format(row.costPerCompanyUsd)}
+            </dd>
+          </div>
+          <div>
+            <dt>Custo por qualificada na lista</dt>
+            <dd>
+              {row.costPerQualifiedUsd === null
+                ? "—"
+                : unitCost.format(row.costPerQualifiedUsd)}
+            </dd>
+          </div>
+        </dl>
+      </details>
+    </article>
+  );
+}
+export function ProspectReport({
+  data,
+  onOpen,
+}: {
+  data: ReportData;
+  onOpen: Open;
+}) {
+  const [mode, setMode] = useState<"service" | "search">("service");
+  const [service, setService] = useState("");
+  const [limit, setLimit] = useState(10);
+  const selected = data.byService.find((r) => r.service === service);
+  const total = selected || data.total;
+  const rows = (mode === "search" ? data.bySearch : data.byService).filter(
+    (r) =>
+      !selected ||
+      r.service.toLocaleLowerCase("pt-BR") ===
+        selected.service.toLocaleLowerCase("pt-BR"),
+  );
+  return (
+    <section className={s.report} aria-label="Resultados da prospecção">
+      <div className={s.heading}>
+        <div>
+          <h2>Resultados da prospecção</h2>
+          <p>
+            {searches(total.searchCount)} ·{" "}
+            {selected ? selected.service : "Todos os serviços"}
+          </p>
+        </div>
+        <label>
+          Serviço
+          <select
+            aria-label="Serviço"
+            value={selected?.service || ""}
+            onChange={(e) => {
+              setService(e.target.value);
+              setLimit(10);
+            }}
+          >
+            <option value="">Todos os serviços</option>
+            {data.byService.map((r) => (
+              <option key={r.service} value={r.service}>
+                {r.service}
+              </option>
+            ))}
+          </select>
+        </label>
+      </div>
+      <div className={s.metrics}>
+        {[
+          { label: "Empresas na lista", value: total.listed, Icon: Building2 },
+          { label: "Qualificadas", value: total.qualified, Icon: Target },
+          {
+            label: "Negociações geradas",
+            value: total.converted,
+            Icon: BriefcaseBusiness,
+          },
+          {
+            label: "Receita recebida",
+            value: money.format(total.revenueCents / 100),
+            Icon: Banknote,
+          },
+        ].map(({ Icon, label, value }) => (
+          <div key={label}>
+            <span>
+              <Icon size={16} aria-hidden />
+              {label}
+            </span>
+            <strong>{value}</strong>
+          </div>
+        ))}
+      </div>
+      <div className={s.sectionHead}>
+        <h3>
+          {mode === "service"
+            ? "Resultados por serviço"
+            : "Resultados por busca"}
+        </h3>
+        <div className={s.switch} aria-label="Agrupar resultados">
+          {(["service", "search"] as const).map((k) => (
+            <button
+              type="button"
+              key={k}
+              aria-pressed={mode === k}
+              onClick={() => {
+                setMode(k);
+                setLimit(10);
+              }}
+            >
+              {k === "service" ? "Por serviço" : "Por busca"}
+            </button>
+          ))}
+        </div>
+      </div>
+      {rows.length ? (
+        <>
+          <div className={s.cards}>
+            {rows.slice(0, limit).map((row) => (
+              <ResultCard
+                key={row.searchId || row.service}
+                row={row}
+                onOpen={onOpen}
+              />
+            ))}
+          </div>
+          {rows.length > limit && (
+            <Button variant="outline" onClick={() => setLimit((v) => v + 10)}>
+              Ver mais resultados ({rows.length - limit})
+            </Button>
+          )}
+        </>
+      ) : (
+        <div className={s.empty}>
+          <Search size={22} />
+          <strong>Nenhuma busca para analisar</strong>
+          <p>Os resultados aparecerão depois da primeira busca de empresas.</p>
+        </div>
+      )}
+      {rows.length > 0 && (
+        <p className={s.note}>
+          Cada empresa conta uma vez por serviço e uma vez no total.
+          Negociações, reuniões, vendas e recebimentos ficam com a primeira
+          busca que encontrou a empresa, inclusive após sua retirada da lista. O
+          custo considera as buscas com valor informado pela Apify e aparece
+          quando todas as fontes informam o valor.
+        </p>
+      )}
+    </section>
+  );
+}

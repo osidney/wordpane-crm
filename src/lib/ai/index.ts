@@ -22,9 +22,12 @@ export type ChatMessage = {
   content: string;
 };
 
+export type AiFailure =
+  | { kind: "credentials" | "model" | "invalid_key" | "credit" | "timeout" | "network" | "empty" | "format" }
+  | { kind: "http"; status: number };
 export type ChatJsonResult<T> =
   | { ok: true; data: T; raw: string }
-  | { ok: false; error: "not_configured" | "provider_error" | "invalid_output"; detail: string };
+  | { ok: false; error: "not_configured" | "provider_error" | "invalid_output"; detail: string; failure: AiFailure };
 
 const MAX_ATTEMPTS = 3;
 const RETRY_DELAY_MS = 500;
@@ -60,6 +63,7 @@ export async function chatJson<T>(
       ok: false,
       error: "not_configured",
       detail: detalleNoConfigurado(resolved.estado),
+      failure: { kind: resolved.estado.motivo === "sin_configurar" ? "credentials" : resolved.estado.motivo === "sin_saldo" ? "credit" : "invalid_key" },
     };
   }
   const provider = resolved.provider;
@@ -69,14 +73,16 @@ export async function chatJson<T>(
     return {
       ok: false,
       error: "not_configured",
+      failure: { kind: "model" },
       detail: "Configure o modelo em Configurações → IA ou na variável OPENROUTER_MODEL.",
     };
   }
 
   let lastDetail = "";
+  let failure: AiFailure = { kind: "network" };
   for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
     const attemptMessages: ChatMessage[] =
-      attempt === 1
+      attempt === 1 || failure.kind !== "format"
         ? messages
         : [
             ...messages,
@@ -95,11 +101,13 @@ export async function chatJson<T>(
       );
       const extracted = extractJson(raw);
       if (extracted === null) {
+        failure = { kind: "format" };
         lastDetail = `Nenhum JSON encontrado (raw=${truncate(raw)})`;
         continue;
       }
       const parsed = schema.safeParse(extracted);
       if (!parsed.success) {
+        failure = { kind: "format" };
         lastDetail = `A resposta não corresponde ao esquema: ${parsed.error.issues
           .map((i) => i.path.join(".") + " " + i.message)
           .join("; ")} (raw=${truncate(raw)})`;
@@ -108,6 +116,11 @@ export async function chatJson<T>(
       return { ok: true, data: parsed.data, raw };
     } catch (err) {
       lastDetail = err instanceof Error ? err.message : String(err);
+      if (err instanceof ProviderHttpError) failure = { kind: "http", status: err.status };
+      else if (err instanceof Error && (err.name === "AbortError" || err.name === "TimeoutError")) failure = { kind: "timeout" };
+      else if (err instanceof EmptyProviderResponse) failure = { kind: "empty" };
+      else if (err instanceof SyntaxError) failure = { kind: "format" };
+      else failure = { kind: "network" };
       /**
        * El estado de la credencial lo dicta QUIEN COBRA, no la UI.
        *
@@ -138,7 +151,8 @@ export async function chatJson<T>(
 
   return {
     ok: false,
-    error: lastDetail.includes("esquema") || lastDetail.includes("JSON")
+    failure,
+    error: failure.kind === "format"
       ? "invalid_output"
       : "provider_error",
     detail: lastDetail,
@@ -155,6 +169,8 @@ function detalleNoConfigurado(estado: Exclude<EstadoIa, { activa: true }>): stri
       return `A chave de IA (…${estado.last4}) foi pausada porque a conta está sem saldo.`;
   }
 }
+
+class EmptyProviderResponse extends Error {}
 
 async function callProvider(
   provider: AiProvider,
@@ -184,7 +200,7 @@ async function callProvider(
     };
     const content = json.choices?.[0]?.message?.content;
     if (typeof content !== "string" || content.length === 0) {
-      throw new Error("O provedor retornou uma resposta vazia.");
+      throw new EmptyProviderResponse("O provedor retornou uma resposta vazia.");
     }
     return content;
   } finally {
