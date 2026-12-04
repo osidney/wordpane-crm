@@ -1,3 +1,4 @@
+import { dispatchScheduledChat } from "@/server/agenda/scheduled-chat";
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { getDb, getSql, schema } from "@/lib/db";
@@ -55,11 +56,18 @@ describe.runIf(isolated)(
         preview,
         source,
       );
+    const sent: string[] = [];
     beforeAll(async () => {
       vi.stubEnv("ASAAS", "on");
       vi.stubEnv("UAZAPI_ENABLED", "true");
-      vi.stubGlobal("fetch", async (raw: string) => {
+      vi.stubGlobal("fetch", async (raw: string, init: RequestInit = {}) => {
         const url = new URL(raw);
+        if (url.hostname === "qa.uazapi.com" && url.pathname === "/send/menu") {
+          const msg = JSON.parse(String(init.body));
+          expect(msg.choices).toEqual(["Pagar agora|url:https://www.asaas.com/i/test"]);
+          sent.push(msg.number);
+          return Response.json({ messageid: randomUUID(), status: "sent" });
+        }
         if (url.hostname !== "api.asaas.com")
           throw Error("Destino de teste inesperado");
         if (url.pathname === "/v3/payments") return Response.json({ data: [] });
@@ -98,19 +106,17 @@ describe.runIf(isolated)(
         token: "qa-meta",
       });
       const tok = encryptSecret("qa-uaz");
-      await db
-        .insert(schema.uazapiCredentials)
-        .values({
-          organizationId: org,
-          accountKey: "vendas",
-          instanceId: "qa-vendas",
-          instanceName: "Vendas",
-          baseUrl: "https://example.test",
-          tokenIv: tok.iv,
-          tokenCipher: tok.cipher,
-          tokenTag: tok.tag,
-          connected: true,
-        });
+      await db.insert(schema.uazapiCredentials).values({
+        organizationId: org,
+        accountKey: "vendas",
+        instanceId: "qa-vendas",
+        instanceName: "Vendas",
+        baseUrl: "https://qa.uazapi.com",
+        tokenIv: tok.iv,
+        tokenCipher: tok.cipher,
+        tokenTag: tok.tag,
+        connected: true,
+      });
     });
     afterAll(async () => {
       await getSql()`delete from organization where id in (${org},${other})`;
@@ -192,6 +198,16 @@ describe.runIf(isolated)(
           attempt: randomUUID(),
         }),
       ).rejects.toThrow(/24 horas/);
+      // Mudança no cadastro depois da confirmação não autoriza entrega ao novo telefone.
+      await sql`update contact set phone='5551999990009' where id=${reminder.contactId} and organization_id=${org}`;
+      await dispatchScheduledChat();
+      expect(sent).toEqual([phone, phone]);
+      const states =
+        await sql`select status,count(*)::int n from scheduled_chat where organization_id=${org} group by status order by status`;
+      expect(states).toEqual([
+        { status: "failed", n: 1 },
+        { status: "sent", n: 2 },
+      ]);
     });
   },
 );
