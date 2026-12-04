@@ -84,9 +84,16 @@ export async function validateContent(org: string, sender: string, c: Content) {
     "Selecione um modelo compatível e preencha todas as variáveis.",
   );
 }
-export async function candidates(org: string, sender: string, f: Filters) {
+export async function candidates(
+  org: string,
+  sender: string,
+  f: Filters,
+  selection?: string[],
+  lookup?: { search: string; page: number },
+) {
   const key = sender === "meta" ? "principal" : sender.slice(4);
-  return getSql()<
+  const sql = getSql();
+  return sql<
     {
       id: string;
       phone: string;
@@ -103,18 +110,20 @@ export async function candidates(org: string, sender: string, f: Filters) {
  left join lateral(select o.id,o.stage_id,o.next_owner,s.funnel_id from lead o join pipeline_stage s on s.id=o.stage_id where o.organization_id=p.organization_id and o.contact_id=p.id and (${f.funnel}='' or s.funnel_id=${f.funnel}) and (${f.stage}='' or s.id=${f.stage}) and (${f.owner}='' or coalesce(o.next_owner,c.assignee_id)=${f.owner}) order by o.updated_at desc limit 1)l on true
  left join wa_marketing_permission a on a.organization_id=p.organization_id and a.phone=regexp_replace(p.phone,'[^0-9]','','g')
  where p.organization_id=${org} and p.channel='whatsapp' and p.archived_at is null
+ ${selection === undefined ? sql`` : sql`and p.id=any(${selection}::text[])`}
+ ${lookup?.search ? sql`and (strpos(lower(p.name),lower(${lookup.search}))>0 or strpos(regexp_replace(coalesce(p.phone,''),'[^0-9]','','g'),nullif(${lookup.search.replace(/\D/g, "")} ,''))>0)` : sql``}
  and not exists(select 1 from conversation t where t.contact_id=p.id and t.is_test)
  and coalesce(substring(p.wa_identity from '^uazacct:([^:]+):'),'principal')=${key}
  and ((${f.stage}='' and ${f.funnel}='' and ${f.owner}='') or l.id is not null or (${f.stage}='' and ${f.funnel}='' and c.assignee_id=${f.owner}))
  and (${f.service}='' or strpos(lower(coalesce(p.ficha->>'Serviço de interesse','')),lower(${f.service}))>0)
  and (${f.idle}::int=0 or coalesce(c.last_message_at,p.created_at)<=now()-${f.idle}::int*interval '1 day')
- order by (c.id is null),p.name,p.id`;
+ order by (c.id is null),p.name,p.id ${lookup ? sql`limit 26 offset ${lookup.page * 25}` : sql``}`;
 }
 export async function preview(org: string, s: Spec) {
   const ref = await senderRef(org, s.sender);
   await validateContent(org, s.sender, s.first);
   if (s.follow) await validateContent(org, s.sender, s.follow);
-  const list = await candidates(org, s.sender, s.filters),
+  const list = await candidates(org, s.sender, s.filters, s.contactIds),
     seen = new Set<string>(),
     excluded: Record<string, number> = {};
   const booking = [s.first, s.follow].some(

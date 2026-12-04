@@ -1,5 +1,6 @@
 "use client";
 import { useState } from "react";
+import { ContactPicker } from "./contact-picker";
 import { Button } from "@/components/ui/button";
 import {
   emptySegment,
@@ -378,6 +379,7 @@ export function Editor({
               onChange={(e) =>
                 update({
                   sender: e.target.value,
+                  contactIds: s.contactIds ? [] : undefined,
                   first: blank(e.target.value),
                   follow: null,
                 })
@@ -394,30 +396,56 @@ export function Editor({
         </div>
         <h3>Público</h3>
         <label>
-          Usar público salvo
+          Destinatários da campanha
           <select
-            defaultValue=""
+            value={s.contactIds === undefined ? "segment" : "manual"}
             onChange={(e) =>
               update({
-                filters:
-                  data.segments.find((f) => f.id === e.target.value)?.filters ??
-                  emptySegment,
+                contactIds: e.target.value === "manual" ? [] : undefined,
+                filters: emptySegment,
               })
             }
           >
-            <option value="">Personalizar público</option>
-            {data.segments.map((f) => (
-              <option key={f.id} value={f.id}>
-                {f.name}
-              </option>
-            ))}
+            <option value="segment">Usar filtros de público</option>
+            <option value="manual">Escolher contatos</option>
           </select>
         </label>
-        <FilterFields
-          data={data}
-          value={s.filters}
-          onChange={(filters) => update({ filters })}
-        />
+        {s.contactIds !== undefined ? (
+          <ContactPicker
+            key={s.sender}
+            sender={s.sender}
+            ids={s.contactIds}
+            change={(contactIds) => update({ contactIds })}
+          />
+        ) : (
+          <>
+            <label>
+              Usar público salvo
+              <select
+                defaultValue=""
+                onChange={(e) =>
+                  update({
+                    filters:
+                      data.segments.find((f) => f.id === e.target.value)
+                        ?.filters ?? emptySegment,
+                  })
+                }
+              >
+                <option value="">Personalizar público</option>
+                {data.segments.map((f) => (
+                  <option key={f.id} value={f.id}>
+                    {f.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <FilterFields
+              data={data}
+              value={s.filters}
+              onChange={(filters) => update({ filters })}
+            />
+          </>
+        )}
         {((s.first.kind === "text" && s.first.actions) ||
           (s.follow?.kind === "text" && s.follow.actions)) && (
           <label>
@@ -562,6 +590,8 @@ export function Editor({
                   !(new Date(date).getTime() > Date.now())
                 )
                   throw Error("Escolha uma data futura.");
+                if (s.contactIds?.length === 0)
+                  throw Error("Selecione pelo menos um contato.");
                 await save();
                 setP(await request<Preview>("", { op: "preview", spec: s }));
               })

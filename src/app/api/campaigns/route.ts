@@ -8,6 +8,7 @@ import { getSql } from "@/lib/db";
 import {
   campaign,
   draftCampaign,
+  contactIds,
   segment,
   emptySegment,
 } from "@/lib/wa-campaign";
@@ -26,6 +27,13 @@ import { getOrCreateConversation } from "@/server/inbox/ingest";
 const id = z.string().uuid(),
   phone = z.string().regex(/^[1-9][0-9]{7,14}$/);
 const actions = z.discriminatedUnion("op", [
+  z.object({
+    op: z.literal("contacts"),
+    sender: z.string().min(1).max(160),
+    search: z.string().trim().max(150),
+    page: z.number().int().min(0).max(100000),
+    ids: contactIds.optional(),
+  }),
   z.object({ op: z.literal("sync") }),
   z.object({ op: z.literal("save"), id: id.nullable(), spec: draftCampaign }),
   z.object({ op: z.literal("preview"), spec: campaign }),
@@ -80,6 +88,19 @@ export const POST = withAuth(async (s, req: Request) => {
   const a = parsed.data,
     sql = getSql();
   try {
+    if (a.op === "contacts") {
+      await senderRef(org, a.sender);
+      const rows = await candidates(org, a.sender, emptySegment, a.ids, {
+        search: a.search,
+        page: a.page,
+      });
+      return Response.json({
+        rows: rows
+          .slice(0, 25)
+          .map(({ id, name, phone, reason }) => ({ id, name, phone, reason })),
+        more: rows.length > 25,
+      });
+    }
     if (a.op === "sync") {
       await syncTemplates(org, true);
       return Response.json({ ok: true });

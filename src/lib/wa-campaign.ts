@@ -34,10 +34,12 @@ export const content = z.discriminatedUnion("kind", [
     variables: z.array(z.string().trim().min(1).max(250)).max(10),
   }),
 ]);
+export const contactIds = z.array(z.string().min(1).max(160));
 export const campaign = z.object({
   name: z.string().trim().min(1).max(100),
   sender: z.string().min(1).max(160),
   filters: segment,
+  contactIds: contactIds.optional(),
   first: content,
   follow: content.nullable(),
   replyStage: z.string().max(160).optional(),
