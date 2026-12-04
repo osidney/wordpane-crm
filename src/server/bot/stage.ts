@@ -1,4 +1,4 @@
-import { asc, eq } from "drizzle-orm";
+import { asc, eq, isNull } from "drizzle-orm";
 import { getDb, schema } from "@/lib/db";
 import { scoped } from "@/lib/db/tenant";
 import { herramientasEfectivas } from "@/lib/agent-roles";
@@ -134,7 +134,7 @@ export async function moverEtapaPorElCerebro(input: {
       .select({ id: schema.lead.id, stageId: schema.lead.stageId })
       .from(schema.lead)
       .where(
-        scoped(schema.lead.organizationId, organizationId, eq(schema.lead.contactId, conv.contactId))
+        scoped(schema.lead.organizationId, organizationId, eq(schema.lead.contactId, conv.contactId), isNull(schema.lead.removedFromFunnelAt))
       )
       .limit(1),
     db

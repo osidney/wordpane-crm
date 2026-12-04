@@ -1,5 +1,6 @@
 import { conSesion } from "@/server/http/compartido";
-import { and, eq } from "drizzle-orm";
+import { mismoOrigen } from "@/server/oauth/puerta";
+import { and, eq, isNull, sql } from "drizzle-orm";
 import { z } from "zod";
 import { apiError, parseBody } from "@/lib/api";
 import { getDb, schema } from "@/lib/db";
@@ -89,6 +90,7 @@ export const PATCH = conSesion(async (session, req: Request, ctx: Params) => {
         scoped(
           schema.lead.organizationId,
           session.organizationId,
+          isNull(schema.lead.removedFromFunnelAt),
           eq(schema.lead.id, id)
         )
       )
@@ -148,4 +150,35 @@ export const PATCH = conSesion(async (session, req: Request, ctx: Params) => {
   }
 
   return Response.json({ lead: res.lead });
+});
+
+// A negociação mantém o identificador usado por faturas e pelo histórico.
+export const DELETE = conSesion(async (session, req: Request, ctx: Params) => {
+  if (!mismoOrigen(req) || req.headers.get("sec-fetch-site") === "cross-site") {
+    return apiError(403, "origin", "Origem inválida.");
+  }
+  const { id } = await ctx.params;
+  const org = session.organizationId;
+  const { lead, conversation } = schema;
+  const db = getDb();
+  const result = await db.transaction(async tx => {
+    const scope = scoped(lead.organizationId, org, eq(lead.id, id));
+    const [offer] = await tx.select({ contactId: lead.contactId, removedAt: lead.removedFromFunnelAt })
+      .from(lead).where(scope).for("update");
+    if (!offer) return null;
+    if (offer.removedAt) return [];
+    const now = new Date();
+    await tx.update(lead).set({
+      removedFromFunnelAt: now, updatedAt: now,
+      nextAction: null, nextDue: null, nextOwner: null, reminderSeenVersion: null,
+      nextVersion: sql`${lead.nextVersion} + 1`,
+    }).where(scope);
+    return tx.select({ id: conversation.id }).from(conversation)
+      .where(scoped(conversation.organizationId, org, eq(conversation.contactId, offer.contactId), eq(conversation.isTest, false)));
+  });
+  if (!result) return apiError(404, "not_found", "Negociação não encontrada.");
+  for (const chat of result) {
+    publish(org, { type: "conversation.updated", data: { conversation: { id: chat.id } } });
+  }
+  return Response.json({ removed: true });
 });

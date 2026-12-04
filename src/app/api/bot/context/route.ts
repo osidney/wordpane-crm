@@ -1,7 +1,7 @@
 import {config as portalConfig} from "@/server/clientfence/service";
 import { uazKey } from "@/lib/uaz-account";
 import { uazCredentials } from "@/server/uazapi/settings";
-import { and, eq } from "drizzle-orm";
+import { and, eq, isNull } from "drizzle-orm";
 import { getDb, schema } from "@/lib/db";
 import { apiError } from "@/lib/api";
 import { requireBotKey, resolveInstanceOrg } from "@/server/bot/auth";
@@ -116,6 +116,7 @@ export async function GET(req: Request) {
       .where(
         and(
           eq(schema.lead.organizationId, organizationId),
+          isNull(schema.lead.removedFromFunnelAt),
           eq(schema.lead.contactId, contact.id)
         )
       )

@@ -435,6 +435,13 @@
       "when": 1796177279304,
       "tag": "0061_whatsapp_campaigns",
       "breakpoints": true
+    },
+    {
+      "idx": 62,
+      "version": "7",
+      "when": 1796177279305,
+      "tag": "0062_remove_from_funnel",
+      "breakpoints": true
     }
   ]
 }

@@ -89,7 +89,7 @@ export const GET = withAuth(async (s, req: Request) => {
       });
     }
     const [lead] =
-      await sql`select p.name,l.next_action,st.name stage from conversation c join contact p on p.id=c.contact_id left join lead l on l.contact_id=p.id and l.organization_id=c.organization_id left join pipeline_stage st on st.id=l.stage_id where c.id=${id} and c.organization_id=${s.organizationId} limit 1`;
+      await sql`select p.name,l.next_action,st.name stage from conversation c join contact p on p.id=c.contact_id left join lead l on l.removed_from_funnel_at is null and l.contact_id=p.id and l.organization_id=c.organization_id and l.removed_from_funnel_at is null left join pipeline_stage st on st.id=l.stage_id where c.id=${id} and c.organization_id=${s.organizationId} limit 1`;
     if (!lead) return apiError(404, "missing", "Conversa indisponível.");
     const msgs =
       await sql`select distinct on(direction) direction,left(text,500) text from message where conversation_id=${id} and organization_id=${s.organizationId} and nullif(text,'') is not null order by direction,created_at desc`;
@@ -135,7 +135,7 @@ export const POST = withAuth(async (s, req: Request) => {
   const settings = await getSettings(org);
   return sql.begin(async (tx) => {
     const [lead] =
-      await tx`select l.stage_id,l.contact_id,p.name from lead l join contact p on p.id=l.contact_id where l.organization_id=${org} and l.id=${input.lead} for update of l`;
+      await tx`select l.stage_id,l.contact_id,p.name from lead l join contact p on p.id=l.contact_id where l.organization_id=${org} and l.id=${input.lead} and l.removed_from_funnel_at is null for update of l`;
     if (!lead) return apiError(404, "missing", "Oferta indisponível.");
     const [chat] = input.conversation
       ? await tx`select id,channel from conversation where organization_id=${org} and contact_id=${lead.contact_id} and id=${input.conversation} and not is_test for update`

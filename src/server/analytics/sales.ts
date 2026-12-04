@@ -1,4 +1,4 @@
-import { asc, desc, eq, gte, inArray, lt, sql } from "drizzle-orm";
+import { asc, desc, eq, gte, inArray, isNull, lt, sql } from "drizzle-orm";
 import { getDb, getSql, schema } from "@/lib/db";
 import { scoped } from "@/lib/db/tenant";
 import { sumable } from "@/lib/money";
@@ -543,6 +543,7 @@ async function pipelineVivo(
       scoped(
         schema.lead.organizationId,
         organizationId,
+        isNull(schema.lead.removedFromFunnelAt),
         eq(schema.pipelineStage.kind, "open"),
         stageScope(organizationId,funnelIds),
         notLabContact(schema.lead.contactId)

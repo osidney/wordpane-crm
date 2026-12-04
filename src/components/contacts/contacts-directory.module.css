@@ -1,0 +1,48 @@
+.directory { container-type: inline-size; }
+.table { width: 100%; border-collapse: separate; border-spacing: 0; table-layout: fixed; }
+.table th, .table td { padding: .75rem .6rem; text-align: left; vertical-align: middle; }
+.table th:first-child, .table td:first-child { padding-left: 1.15rem; }
+.table th:last-child, .table td:last-child { padding-right: 1.15rem; text-align: right; }
+.table th {
+  position: sticky;
+  z-index: 1;
+  top: 0;
+  border-bottom: 1px solid var(--border);
+  background: var(--bg-panel);
+  color: var(--text-2);
+  font-size: .75rem;
+  font-weight: 650;
+}
+.table tbody tr + tr td { border-top: 1px solid var(--border); }
+.table tbody tr:hover { background: var(--bg-subtle); }
+.table td { font-size: .875rem; overflow-wrap: anywhere; }
+.table th:nth-child(1) { width: 31%; }
+.table th:nth-child(2) { width: 20%; }
+.table th:nth-child(3) { width: 17%; }
+.table th:nth-child(5) { width: 11.75rem; }
+.mobileLabel { display: none; }
+.actions { display: inline-flex; align-items: center; gap: .125rem; }
+.actions :is(button,a) { height: 2rem; }
+.actions :is(button,a):not(:first-child) { width: 2rem; }
+@container (max-width: 52rem) {
+  .table { display: block; }
+  .table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .table tbody { display: grid; gap: .65rem; padding: .65rem; background: var(--bg-subtle); }
+  .table tbody tr {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0,1fr));
+    align-items: start;
+    gap: .65rem .85rem;
+    padding: .9rem;
+    border: 1px solid var(--border);
+    border-radius: .85rem;
+    background: var(--bg);
+  }
+  .table tbody tr:hover { background: var(--bg); }
+  .table td, .table td:first-child, .table td:last-child { min-width: 0; padding: 0; text-align: left; }
+  .table tbody tr + tr td { border: 0; }
+  .table td:first-child, .table td:last-child { grid-column: 1 / -1; }
+  .table td:nth-child(2) { grid-column: 1 / -1; }
+  .table td:last-child { display: flex; align-items: center; justify-content: space-between; border-top: 1px solid var(--border); padding-top: .45rem; }
+  .mobileLabel { display: block; margin-bottom: .15rem; font-size: .72rem; font-weight: 600; color: var(--text-3); }
+}

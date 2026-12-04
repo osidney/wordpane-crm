@@ -256,6 +256,7 @@ export const lead = pgTable(
      */
     priority: text("priority", { enum: ["alta", "media", "baja"] }),
     adOrigin: jsonb("ad_origin").$type<Record<string,string>>(),
+    removedFromFunnelAt: timestamp("removed_from_funnel_at"),
     nextAction: text("next_action"),
     nextDue: timestamp("next_due"),
     nextOwner: text("next_owner").references(() => member.id, { onDelete: "set null" }),

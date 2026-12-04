@@ -66,7 +66,7 @@ export async function listConversations(
   const stageSql = sql<string | null>`(
     select s.name from lead l
     join pipeline_stage s on s.id = l.stage_id
-    where l.contact_id = ${schema.contact.id}
+    where l.contact_id = ${schema.contact.id} and l.removed_from_funnel_at is null
     limit 1
   )`;
 

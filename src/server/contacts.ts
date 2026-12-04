@@ -1,4 +1,4 @@
-import { eq } from "drizzle-orm";
+import { eq, isNull } from "drizzle-orm";
 import { getDb, schema } from "@/lib/db";
 import { scoped } from "@/lib/db/tenant";
 import { effectiveSource } from "@/server/contact-source";
@@ -13,6 +13,7 @@ export function serializeContact(
 ) {
   return {
     id: c.id,
+    channel: c.waIdentity?.startsWith("form:") ? "form" : c.channel,
     name: c.name,
     phone: c.phone,
     notes: c.notes,
@@ -63,6 +64,7 @@ export async function getContactStage(
       scoped(
         schema.lead.organizationId,
         organizationId,
+        isNull(schema.lead.removedFromFunnelAt),
         eq(schema.lead.contactId, contactId)
       )
     )

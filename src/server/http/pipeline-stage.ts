@@ -1,10 +1,10 @@
 import { conSesion } from "@/server/http/compartido";
-import { count, eq } from "drizzle-orm";
+import { count, eq, isNull } from "drizzle-orm";
 import { z } from "zod";
 import { apiError, parseBody } from "@/lib/api";
 import { getDb, schema } from "@/lib/db";
 import { scoped } from "@/lib/db/tenant";
-import { relocateLeadsFromStage } from "@/server/leads/stage-history";
+import { relocateDetachedStageReferences, relocateLeadsFromStage } from "@/server/leads/stage-history";
 
 
 type Params = { params: Promise<{ id: string }> };
@@ -77,6 +77,7 @@ export const DELETE = conSesion(async (session, req: Request, ctx: Params) => {
       scoped(
         schema.lead.organizationId,
         session.organizationId,
+        isNull(schema.lead.removedFromFunnelAt),
         eq(schema.lead.stageId, id)
       )
     );
@@ -114,6 +115,7 @@ export const DELETE = conSesion(async (session, req: Request, ctx: Params) => {
     });
   }
 
+  await relocateDetachedStageReferences(session.organizationId, id, stage.funnelId);
   await db
     .delete(schema.pipelineStage)
     .where(

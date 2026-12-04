@@ -163,6 +163,8 @@ export type FichaValue = string | number | boolean;
 export type FichaDto = Record<string, FichaValue>;
 
 export type ContactDto = {
+  channel?: string;
+  removedFromFunnel?: boolean;
   accountName?: string;
   id: string;
   name: string;

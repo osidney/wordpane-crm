@@ -88,6 +88,7 @@ async function leadsEnSilencio(organizationId: string, businessCurrency: string,
         schema.lead.organizationId,
         organizationId,
         eq(schema.pipelineStage.kind, "open"),
+        isNull(schema.lead.removedFromFunnelAt),
         isNull(schema.contact.archivedAt),
         notLabContact(schema.lead.contactId),
         // El instante va como texto con cast explícito: dentro de un

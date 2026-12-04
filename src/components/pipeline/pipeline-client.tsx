@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { TeamDirectory } from "@/lib/work-queue";
 import { useEvents } from "@/components/use-events";
 import Link from "next/link";
@@ -78,7 +78,9 @@ export function PipelineClient({initialLead=null}:{initialLead?:string|null}) {
     useSensor(PointerSensor, { activationConstraint: { distance: 6 } })
   );
 
+  const boardRequest = useRef(0);
   const refetch = useCallback(async () => {
+    const request = ++boardRequest.current;
     const res = await fetch("/api/pipeline/board").catch(() => null);
     if (!res?.ok) return;
     const data = (await res.json()) as {
@@ -88,6 +90,7 @@ export function PipelineClient({initialLead=null}:{initialLead?:string|null}) {
       team:TeamDirectory;
       currency?: string;
     };
+    if (request !== boardRequest.current) return;
     setFunnels(data.funnels);
     setTeam(data.team);
     if (data.currency) setCurrency(data.currency);
@@ -263,10 +266,16 @@ export function PipelineClient({initialLead=null}:{initialLead?:string|null}) {
           después queda encima, y el motivo de pérdida debe tapar al cajón. */}
       {abierto && (
         <LeadDrawer
+          key={abierto.id}
           team={team} onChanged={refetch} lead={abierto} destinations={allStages.filter(s=>s.kind==="open" && s.funnelId!==activeFunnel).map(s=>({id:s.id,name:(funnels.find(f=>f.id===s.funnelId)?.name??"Funil")+" · "+s.name}))}
           stages={stages}
           currency={currency}
           onClose={() => setAbiertoId(null)}
+          onRemoved={(id) => {
+            setLeads((current) => current.filter((lead) => lead.id !== id));
+            setAbiertoId(null);
+            void refetch();
+          }}
           onMoveStage={(stageId) => moverDesdeCajon(abierto.id, stageId)}
           onAmount={(cents) => void guardarMonto(abierto.id, cents)}
           onPriority={(p) => void guardarPrioridad(abierto.id, p)}

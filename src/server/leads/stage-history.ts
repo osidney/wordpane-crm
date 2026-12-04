@@ -1,4 +1,4 @@
-﻿import { and, asc, eq } from "drizzle-orm";
+﻿import { and, asc, eq, isNull, ne, isNotNull } from "drizzle-orm";
 import { getDb, schema } from "@/lib/db";
 import { newId } from "@/lib/db/ids";
 import { scoped } from "@/lib/db/tenant";
@@ -73,6 +73,7 @@ export async function moveLeadToStage(input: MoveInput): Promise<MoveResult> {
         scoped(
           schema.lead.organizationId,
           input.organizationId,
+          isNull(schema.lead.removedFromFunnelAt),
           eq(schema.lead.id, input.leadId)
         )
       )
@@ -117,6 +118,7 @@ export async function moveLeadToStage(input: MoveInput): Promise<MoveResult> {
         scoped(
           schema.lead.organizationId,
           input.organizationId,
+          isNull(schema.lead.removedFromFunnelAt),
           eq(schema.lead.id, input.leadId)
         )
       )
@@ -240,6 +242,7 @@ export async function relocateLeadsFromStage(input: {
       scoped(
         schema.lead.organizationId,
         input.organizationId,
+        isNull(schema.lead.removedFromFunnelAt),
         eq(schema.lead.stageId, input.fromStageId)
       )
     )
@@ -309,4 +312,17 @@ export async function lastLossReason(
     note: last.lossNote,
     at: last.occurredAt,
   };
+}
+
+// Ao excluir uma etapa, a chave estrangeira dos registros já retirados do
+// funil precisa de um destino. O histórico conserva a etapa original.
+export async function relocateDetachedStageReferences(org: string, stageId: string, funnelId: string) {
+  const db = getDb();
+  const stage = schema.pipelineStage;
+  const [dest] = await db.select({ id: stage.id }).from(stage)
+    .where(scoped(stage.organizationId, org, eq(stage.funnelId, funnelId), ne(stage.id, stageId)))
+    .orderBy(asc(stage.position)).limit(1);
+  if (!dest) return;
+  await db.update(schema.lead).set({ stageId: dest.id })
+    .where(scoped(schema.lead.organizationId, org, eq(schema.lead.stageId, stageId), isNotNull(schema.lead.removedFromFunnelAt)));
 }

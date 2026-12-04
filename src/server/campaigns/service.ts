@@ -107,7 +107,7 @@ export async function candidates(
  select p.id,regexp_replace(coalesce(p.phone,''),'[^0-9]','','g') phone,p.name,c.id as conversation,l.id as lead,a.allowed,
  case when regexp_replace(coalesce(p.phone,''),'[^0-9]','','g') !~ '^[1-9][0-9]{7,14}$' then 'Telefone inválido' when a.allowed=false then 'Descadastrado' when a.allowed is null then 'Sem autorização' else '' end reason
  from contact p left join lateral(select cv.* from conversation cv where cv.organization_id=p.organization_id and cv.contact_id=p.id and not cv.is_test and cv.channel='whatsapp' order by cv.updated_at desc limit 1)c on true
- left join lateral(select o.id,o.stage_id,o.next_owner,s.funnel_id from lead o join pipeline_stage s on s.id=o.stage_id where o.organization_id=p.organization_id and o.contact_id=p.id and (${f.funnel}='' or s.funnel_id=${f.funnel}) and (${f.stage}='' or s.id=${f.stage}) and (${f.owner}='' or coalesce(o.next_owner,c.assignee_id)=${f.owner}) order by o.updated_at desc limit 1)l on true
+ left join lateral(select o.id,o.stage_id,o.next_owner,s.funnel_id from lead o join pipeline_stage s on s.id=o.stage_id where o.organization_id=p.organization_id and o.contact_id=p.id and o.removed_from_funnel_at is null and (${f.funnel}='' or s.funnel_id=${f.funnel}) and (${f.stage}='' or s.id=${f.stage}) and (${f.owner}='' or coalesce(o.next_owner,c.assignee_id)=${f.owner}) order by o.updated_at desc limit 1)l on true
  left join wa_marketing_permission a on a.organization_id=p.organization_id and a.phone=regexp_replace(p.phone,'[^0-9]','','g')
  where p.organization_id=${org} and p.channel='whatsapp' and p.archived_at is null
  ${selection === undefined ? sql`` : sql`and p.id=any(${selection}::text[])`}

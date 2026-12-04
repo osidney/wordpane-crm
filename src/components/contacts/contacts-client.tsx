@@ -9,17 +9,22 @@ import {
   ArchiveRestore,
   BotOff,
   MessageSquareText,
+  Mail,
+  ClipboardList,
   Search,
   Send,
   Upload,
   UserPlus,
   Users,
 } from "lucide-react";
+import { CHANNEL_LABEL, isChannel } from "@/lib/channels";
+import { ChannelBadge } from "@/components/channel-badge";
+import styles from "./contacts-directory.module.css";
 import type { ContactDto } from "@/lib/types";
 import { formatPhone } from "@/lib/utils";
 import { CustomerAvatar } from "@/components/inbox/customer-avatar";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -104,21 +109,21 @@ export function ContactsClient({billing=false}:{billing?:boolean}) {
 
   return (
     <div className="flex h-full min-h-0 flex-col overflow-y-auto p-3 sm:p-6 lg:px-8">
-      <header className="mb-4 flex shrink-0 flex-wrap items-center justify-between gap-3">
-        <div><h1 className="text-2xl font-semibold tracking-tight">Contatos</h1><p className="mt-1 text-sm text-text-2">{loading ? "Carregando lista…" : failed ? "Lista indisponível" : pagination.total + (pagination.total === 1 ? " contato" : " contatos") + (query.trim() || stage !== "all" ? " nos filtros selecionados" : " na lista")}</p></div>
+      <header className="mb-4 flex shrink-0 flex-wrap items-center justify-between gap-3 rounded-2xl bg-primary p-4 text-primary-foreground sm:p-6">
+        <div><h1 className="text-2xl font-semibold tracking-tight">Contatos</h1><p className="mt-1 text-sm">{loading ? "Carregando lista…" : failed ? "Lista indisponível" : pagination.total + (pagination.total === 1 ? " contato" : " contatos") + (query.trim() || stage !== "all" ? " nos filtros selecionados" : " na lista")}</p></div>
         <div className="flex flex-wrap items-center gap-2">
 
-          <Button size="sm" onClick={() => setCreando(true)}>
+          <Button size="sm" variant="secondary" onClick={() => setCreando(true)}>
             <UserPlus className="mr-1.5 h-4 w-4" strokeWidth={1.8} />
             Novo contato
           </Button>
-          <Button size="sm" variant="secondary" onClick={() => setImportando(true)}>
+          <Button size="sm" variant="outline" className="border-current hover:bg-card hover:text-foreground" onClick={() => setImportando(true)}>
             <Upload className="mr-1.5 h-4 w-4" strokeWidth={1.8} />
             Importar
           </Button>
         </div>
       </header>
-      <section aria-label="Diretório de contatos" className="flex min-h-52 flex-1 flex-col overflow-hidden rounded-2xl border bg-card">
+      <section aria-label="Diretório de contatos" className={styles.directory + " flex min-h-52 flex-1 flex-col overflow-hidden rounded-2xl border bg-card"}>
         <div className="flex shrink-0 flex-wrap items-center gap-2 border-b p-3 sm:gap-3 sm:px-5">
           <label className="flex items-center gap-2 text-xs text-muted-foreground">
             <input
@@ -157,7 +162,7 @@ export function ContactsClient({billing=false}:{billing?:boolean}) {
           </div>
         </div>
       <div ref={listRef} aria-busy={loading} className="min-h-0 flex-1 overflow-y-auto">
-        {failed ? <p>Não foi possível carregar os contatos. <Button variant="ghost" onClick={refetch}>Tentar novamente</Button></p> : loading ? <p className="text-sm text-muted-foreground">Carregando contatos…</p> : contacts.length === 0 ? (
+        {failed ? <p className="p-4 text-sm">Não foi possível carregar os contatos. <Button variant="ghost" onClick={refetch}>Tentar novamente</Button></p> : loading ? <p className="p-4 text-sm text-muted-foreground">Carregando contatos…</p> : contacts.length === 0 ? (
           query.trim() || stage !== "all" ? (
             <EmptyState
               icon={Search}
@@ -179,83 +184,77 @@ export function ContactsClient({billing=false}:{billing?:boolean}) {
             />
           )
         ) : (
-          <ul className="divide-y">
-            {contacts.map((c) => (
-              <li
-                key={c.id}
-                className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-3 gap-y-2 px-4 py-3 transition-colors hover:bg-subtle md:grid-cols-[auto_minmax(0,1fr)_minmax(0,1fr)_auto] sm:px-5"
-              >
-                <CustomerAvatar name={c.name} seed={c.id} />
-                <div className="min-w-0"><p className="truncate text-sm font-semibold">{c.name}</p>
-                  <p className="truncate text-xs text-text-2">{formatPhone(c.phone)}{c.notes ? ` · ${c.notes.slice(0,60)}` : ""}</p>
-                </div>
-                <div className="col-start-2 flex min-w-0 flex-wrap items-center gap-1.5 empty:hidden md:col-start-auto md:empty:flex">
-                    {c.accountName && <Badge variant="outline">{c.accountName}</Badge>}
-                    {c.priority && <PriorityBadge value={c.priority} />}
-                    {c.stageName && (
+          <table className={styles.table} aria-label="Lista de contatos">
+            <thead>
+              <tr>
+                <th scope="col">Contato</th>
+                <th scope="col">Canal / conta</th>
+                <th scope="col">Etapa</th>
+                <th scope="col">Prioridade</th>
+                <th scope="col">Ações</th>
+              </tr>
+            </thead>
+            <tbody>
+              {contacts.map((c) => (
+                <tr key={c.id}>
+                  <td>
+                    <div className="flex min-w-0 items-center gap-3">
+                      <CustomerAvatar name={c.name} seed={c.id} channel={c.channel} />
+                      <div className="min-w-0">
+                        <p className="font-semibold">{c.name}</p>
+                        <p className="text-xs text-text-2">{formatPhone(c.phone)}</p>
+                        {c.notes && <p title={c.notes} className="truncate text-xs text-text-3">{c.notes}</p>}
+                        <div className="mt-1 flex flex-wrap gap-1 empty:hidden">
+                          {c.archivedAt && <Badge variant="secondary">Arquivado</Badge>}
+                          {c.aiPaused && (
+                            <Badge variant="warning" title="Sua equipe atende este contato manualmente">
+                              <BotOff aria-hidden size={12} className="mr-1" /> Sem agente
+                            </Badge>
+                          )}
+                          {c.source?.source === "capturada" && <Badge variant="secondary">{SOURCE_LABELS[c.source.value]}</Badge>}
+                        </div>
+                      </div>
+                    </div>
+                  </td>
+                  <td>
+                    <span className={styles.mobileLabel}>Canal / conta</span>
+                    <ContactChannel contact={c} />
+                  </td>
+                  <td>
+                    <span className={styles.mobileLabel}>Etapa</span>
+                    {c.removedFromFunnel ? (
+                      <RestoreDeal contactId={c.id} onRestored={refetch} />
+                    ) : c.stageName ? (
                       <Badge variant="outline">{c.stageName}</Badge>
-                    )}
-                    {c.archivedAt && (
-                      <Badge variant="secondary">Arquivado</Badge>
-                    )}
-                    {c.aiPaused && (
-                      <Badge
-                        variant="warning"
-                        title="Sua equipe atende este contato manualmente"
-                      >
-                        <BotOff className="mr-1 h-3 w-3" strokeWidth={1.8} />
-                        Sem agente
-                      </Badge>
-                    )}
-                    {/* Solo la fuente que alguien capturó: presentar una
-                        deducción como dato la volvería un número inventado en
-                        cuanto se cuente por fuente. */}
-                    {c.source?.source === "capturada" && (
-                      <Badge variant="secondary">
-                        {SOURCE_LABELS[c.source.value]}
-                      </Badge>
-                    )}
-                </div>
-                <div className="col-start-2 flex flex-wrap items-center gap-1 rounded-xl bg-subtle px-1 md:col-start-auto md:ml-auto">
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    onClick={() => setEditing(c)}
-                  >
-                    Editar
-                  </Button>
-                  {/* A quien nunca escribió hay que abrirle la conversación con
-                      una plantilla: es regla de Meta, no del CRM. */}
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    aria-label="Iniciar conversa"
-                    title="Iniciar conversa"
-                    onClick={() => setEscribiendo(c)}
-                  >
-                    <Send className="h-4 w-4" />
-                  </Button>
-                  <Link href={`/inbox?contact=${c.id}`}>
-                    <Button variant="ghost" size="icon" aria-label="Abrir conversa">
-                      <MessageSquareText className="h-4 w-4" />
-                    </Button>
-                  </Link>
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    aria-label={c.archivedAt ? "Desarquivar" : "Arquivar"}
-                    onClick={() => void patch(c.id, { archived: !c.archivedAt })}
-                  >
-                    {c.archivedAt ? (
-                      <ArchiveRestore className="h-4 w-4" />
                     ) : (
-                      <Archive className="h-4 w-4" />
+                      <span className="text-xs text-text-3">Sem negociação</span>
                     )}
-                  </Button>
-                </div>
-              </li>
-            ))}
-          </ul>
+                  </td>
+                  <td>
+                    <span className={styles.mobileLabel}>Prioridade</span>
+                    {c.priority ? <PriorityBadge value={c.priority} /> : <span className="text-xs text-text-3">{c.stageName ? "Sem prioridade" : "Não se aplica"}</span>}
+                  </td>
+                  <td>
+                    <span className={styles.mobileLabel}>Ações</span>
+                    <div className={styles.actions} role="group" aria-label={`Ações para ${c.name}`}>
+                      <Button variant="ghost" size="sm" onClick={() => setEditing(c)}>Editar</Button>
+                      <Button variant="ghost" size="icon" aria-label="Iniciar conversa" title="Iniciar conversa" onClick={() => setEscribiendo(c)}>
+                        <Send size={16} />
+                      </Button>
+                      <Link href={`/inbox?contact=${c.id}`} aria-label="Abrir conversa" title="Abrir conversa" className={buttonVariants({ variant: "ghost", size: "icon" })}>
+                        <MessageSquareText size={16} />
+                      </Link>
+                      <Button variant="ghost" size="icon"
+                        title={c.archivedAt ? "Desarquivar" : "Arquivar"} aria-label={c.archivedAt ? "Desarquivar" : "Arquivar"}
+                        onClick={() => void patch(c.id, { archived: !c.archivedAt })}>
+                        {c.archivedAt ? <ArchiveRestore size={16} /> : <Archive size={16} />}
+                      </Button>
+                    </div>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
         )}
       </div>
 
@@ -333,6 +332,59 @@ export function ContactsClient({billing=false}:{billing?:boolean}) {
           }}
         />
       )}
+    </div>
+  );
+}
+
+function RestoreDeal({ contactId, onRestored }: { contactId: string; onRestored: () => void }) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState(false);
+
+  async function restore() {
+    setBusy(true);
+    setError(false);
+    try {
+      const response = await fetch(`/api/contacts/${encodeURIComponent(contactId)}/restore-funnel`, { method: "POST" });
+      if (!response.ok) throw Error();
+      onRestored();
+    } catch {
+      setError(true);
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="space-y-1">
+      <p className="text-xs text-text-3">Fora do funil</p>
+      <Button variant="outline" size="sm" disabled={busy} onClick={() => void restore()}>
+        {busy ? "Recolocando…" : "Recolocar no funil"}
+      </Button>
+      {error && <p role="alert" className="text-xs text-danger-text">Falha ao recolocar a negociação. Tente novamente.</p>}
+    </div>
+  );
+}
+
+function ContactChannel({ contact }: { contact: ContactDto }) {
+  const channel = contact.channel;
+  let label = "Não informado";
+  let icon = null;
+  if (channel && isChannel(channel)) {
+    label = CHANNEL_LABEL[channel];
+    icon = <ChannelBadge channel={channel} />;
+  } else if (channel === "email") {
+    label = "E-mail";
+    icon = <Mail size={15} />;
+  } else if (channel === "form") {
+    label = "Formulário";
+    icon = <ClipboardList size={15} />;
+  }
+  return (
+    <div>
+      <span className="flex items-center gap-1.5 text-sm font-medium">
+        {icon && <span aria-hidden className="inline-flex text-brand-ink">{icon}</span>}
+        {label}
+      </span>
+      {contact.accountName && <p className="mt-0.5 text-xs text-text-2">{contact.accountName}</p>}
     </div>
   );
 }

@@ -3,10 +3,10 @@
 import {SalesTools} from "./sales-tools";
 import { BillingLink } from "@/components/asaas/billing-link";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import panel from "@/components/customer-panel.module.css";
-import { BriefcaseBusiness, MessageSquareText, Pencil, X } from "lucide-react";
+import { BriefcaseBusiness, MessageSquareText, Pencil, Trash2, X } from "lucide-react";
 import type {
   AnuncioDto,
   FichaDto,
@@ -42,6 +42,7 @@ export function LeadDrawer({
   stages,
   currency,
   onClose,
+  onRemoved,
   onMoveStage,
   onAmount,
   onPriority,
@@ -52,6 +53,7 @@ export function LeadDrawer({
   /** Moneda del negocio, para el lead que aún no tiene la suya. */
   currency: string;
   onClose: () => void;
+  onRemoved: (leadId: string) => void;
   /** Pasa por el mismo camino que el arrastre: perder exige motivo. */
   onMoveStage: (stageId: string) => void;
   onAmount: (cents: number | null) => void;
@@ -62,6 +64,29 @@ export function LeadDrawer({
   const [anuncio, setAnuncio] = useState<AnuncioDto | null>(null);
   const [monto, setMonto] = useState("");
   const [editandoMonto, setEditandoMonto] = useState(false);
+
+  const removalDialog = useRef<HTMLDialogElement>(null);
+  const [removing, setRemoving] = useState(false);
+  const [removalError, setRemovalError] = useState("");
+
+  async function removeLead() {
+    if (removing) return;
+    setRemoving(true);
+    setRemovalError("");
+    try {
+      const response = await fetch(`/api/pipeline/leads/${encodeURIComponent(lead.id)}`, { method: "DELETE" });
+      if (!response.ok) {
+        const data = await response.json().catch(() => null);
+        throw new Error(data?.error?.message || "Não foi possível remover a negociação do funil.");
+      }
+      removalDialog.current?.close();
+      onRemoved(lead.id);
+    } catch (error) {
+      setRemovalError(error instanceof TypeError ? "Falha de conexão. Tente novamente." :
+        error instanceof Error ? error.message : "Não foi possível remover a negociação do funil.");
+      setRemoving(false);
+    }
+  }
 
   const contactId = lead.contact.id;
   const moneda = lead.currency ?? currency;
@@ -87,7 +112,7 @@ export function LeadDrawer({
   // revisa el tablero con el teclado.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
+      if (e.key === "Escape" && !removalDialog.current?.open) onClose();
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
@@ -293,7 +318,31 @@ export function LeadDrawer({
             <Button size="sm" variant="outline">Transferir oferta</Button></form>}
           {/* Qué se sabe */}
           <FichaPanel ficha={ficha} onSave={guardarFicha} />
+          <div className="px-1 py-2">
+            <Button size="sm" variant="ghost" className="text-danger-text" onClick={() => {
+              setRemovalError("");
+              removalDialog.current?.showModal();
+            }}>
+              <Trash2 size={15} aria-hidden /> Remover do funil
+            </Button>
+          </div>
         </div>
+        <dialog ref={removalDialog} aria-labelledby="remove-lead-title" aria-describedby="remove-lead-description"
+          onCancel={(event) => { if (removing) event.preventDefault(); }}
+          className="m-auto w-[min(25rem,calc(100%-2rem))] rounded-2xl border bg-popover p-5 text-foreground shadow-pop backdrop:bg-overlay">
+          <h3 id="remove-lead-title" className="text-lg font-bold">Remover do funil?</h3>
+          <p id="remove-lead-description" className="mt-2 text-sm leading-relaxed text-text-2">
+            A negociação de <strong>{lead.contact.name}</strong> será removida do pipeline.
+            A próxima ação será encerrada. O contato, as conversas, o histórico e as cobranças continuam disponíveis.
+          </p>
+          {removalError && <p role="alert" className="mt-3 text-sm text-danger-text">{removalError}</p>}
+          <div className="mt-5 flex flex-wrap justify-end gap-2">
+            <Button size="sm" variant="outline" disabled={removing} onClick={() => removalDialog.current?.close()}>Cancelar</Button>
+            <Button size="sm" variant="destructive" disabled={removing} onClick={() => void removeLead()}>
+              {removing ? "Removendo…" : "Confirmar remoção"}
+            </Button>
+          </div>
+        </dialog>
       </aside>
     </>
   );

@@ -4,3 +4,4 @@ import * as http from "@/server/http/pipeline-lead";
 export const dynamic = "force-dynamic";
 
 export const PATCH = withAuth(http.PATCH);
+export const DELETE = withAuth(http.DELETE);
