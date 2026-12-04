@@ -153,7 +153,7 @@ async function scheduleApproach(
         );
         const [inserted] =
           await tx`insert into contact(id,organization_id,name,name_source,phone,wa_identity,channel,source,ficha)
-          values(${newId("contact")},${org},${company.name},'manual',${phone},${identity},'whatsapp','otro',${JSON.stringify({ Origem: "Prospecção" })}::jsonb)
+          values(${newId("contact")},${org},${company.name},'manual',${phone},${identity},'whatsapp','otro',${JSON.stringify({ Origem: "Prospecção" })}::text::jsonb)
           on conflict do nothing returning id`;
         if (!inserted)
           throw new OutreachError(
@@ -199,7 +199,7 @@ async function scheduleApproach(
       hours: 48,
       contactIds: [recipient.id],
     };
-    await tx`insert into wa_campaign(id,organization_id,name,spec,state,due,sender_ref) values(${campaignId},${org},${title},${JSON.stringify(spec)}::jsonb,'scheduled',now(),${ref})`;
+    await tx`insert into wa_campaign(id,organization_id,name,spec,state,due,sender_ref) values(${campaignId},${org},${title},${JSON.stringify(spec)}::text::jsonb,'scheduled',now(),${ref})`;
     await tx`insert into wa_campaign_job(id,organization_id,campaign_id,contact_id,phone,name,lead_id,conversation_id,step,due)
       values(${randomUUID()},${org},${campaignId},${recipient.id},${recipient.phone},${recipient.name},${recipient.lead},${recipient.conversation},1,now())`;
     await tx`update prospect_outreach set campaign_id=${campaignId},mode=${automatic ? "auto" : "review"},draft=${draft},state='queued',reason='',revision=revision+1,updated_at=now() where id=${row.id}`;
@@ -326,7 +326,7 @@ async function qualifyOne() {
     const evidence = answer.data.sourceIndexes
       .filter((i) => i < facts.length)
       .map((i) => facts[i]);
-    await sql`update prospect_outreach set summary=${answer.data.summary},fit=${evidence.length ? answer.data.fit : null},fit_reason=${answer.data.fitReason},draft=${answer.data.draft},evidence=${JSON.stringify(evidence)}::jsonb,state=${item.mode === "auto" && !evidence.length ? "blocked" : "ready"},reason=${item.mode === "auto" && !evidence.length ? "Revise a abordagem. A análise não indicou uma evidência da empresa." : ""},updated_at=now()
+    await sql`update prospect_outreach set summary=${answer.data.summary},fit=${evidence.length ? answer.data.fit : null},fit_reason=${answer.data.fitReason},draft=${answer.data.draft},evidence=${JSON.stringify(evidence)}::text::jsonb,state=${item.mode === "auto" && !evidence.length ? "blocked" : "ready"},reason=${item.mode === "auto" && !evidence.length ? "Revise a abordagem. A análise não indicou uma evidência da empresa." : ""},updated_at=now()
       where id=${item.id} and revision=${item.revision} and state='generating'`;
   } catch (error) {
     await sql`update prospect_outreach set state='failed',reason=${error instanceof OutreachError ? error.message : "Não foi possível analisar a ficha."},updated_at=now() where id=${item.id} and revision=${item.revision} and state='generating'`;

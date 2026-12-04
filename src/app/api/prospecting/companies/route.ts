@@ -3,10 +3,20 @@ import { apiError } from "@/lib/api";
 import { listCompanies } from "@/server/prospecting/companies";
 import { companyRoute } from "@/server/prospecting/company-http";
 
-const query=z.object({q:z.string().trim().max(180).optional(),status:z.enum(["new","qualified","discarded"]).optional(),
-  searchId:z.uuid().optional(),service:z.string().trim().max(250).optional(),page:z.coerce.number().int().min(1).max(100000).default(1)});
-export const GET=companyRoute(async(session,req)=>{
-  const input=query.safeParse(Object.fromEntries([...new URL(req.url).searchParams].filter(([,v])=>v.trim())));
-  if(!input.success)return apiError(422,"invalid_query","Confira os filtros de prospecção.");
-  return Response.json(await listCompanies(session.organizationId,input.data));
+const query = z.object({
+  q: z.string().trim().max(180).optional(),
+  status: z.enum(["new", "qualified", "discarded"]).optional(),
+  searchId: z.uuid().optional(),
+  service: z.string().trim().max(250).optional(),
+  page: z.coerce.number().int().min(1).max(100000).default(1),
+});
+export const GET = companyRoute(async (session, req) => {
+  const input = query.safeParse(
+    Object.fromEntries(
+      [...new URL(req.url).searchParams].filter(([, v]) => v.trim()),
+    ),
+  );
+  if (!input.success)
+    return apiError(422, "invalid_query", "Confira os filtros de prospecção.");
+  return Response.json(await listCompanies(session.organizationId, input.data));
 });

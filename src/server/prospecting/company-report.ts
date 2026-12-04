@@ -1,9 +1,9 @@
 import { getSql } from "@/lib/db";
 
 /** Empresas são únicas por serviço. Reuniões, vendas e recebimentos são atribuídos à primeira busca que descobriu a empresa. */
-export async function companyReport(org:string) {
-  const sql=getSql();
-  const rows=await sql`with searches as (
+export async function companyReport(org: string) {
+  const sql = getSql();
+  const rows = await sql`with searches as (
       select s.id,s.spec->>'service' service,s.spec->>'query' query,
         case when count(j.id)>0 and count(j.cost_usd)=count(j.id) then sum(j.cost_usd) end cost
       from prospect_search s left join prospect_search_source j on j.search_id=s.id
@@ -38,5 +38,8 @@ export async function companyReport(org:string) {
       round(g.cost/nullif(count(o.id) filter(where o.status='qualified'),0),4)::float8 "costPerQualifiedUsd"
     from groups g left join membership m on m.kind=g.kind and m.key=g.key left join outcomes o on o.id=m.company_id
     group by g.kind,g.key,g."searchId",g.service,g.query,g.cost order by found desc,g.service,g."searchId"`;
-  return {bySearch:rows.filter(r=>r.kind==="search"),byService:rows.filter(r=>r.kind==="service")};
+  return {
+    bySearch: rows.filter((r) => r.kind === "search"),
+    byService: rows.filter((r) => r.kind === "service"),
+  };
 }
