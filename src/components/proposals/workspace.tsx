@@ -1,0 +1,319 @@
+"use client";
+import Link from "next/link";
+import { useState } from "react";
+import { useRouter } from "next/navigation";
+import {
+  ArrowUpRight,
+  Package,
+  Plus,
+  Search,
+  Trash2,
+  Pencil,
+  FileText,
+} from "lucide-react";
+import {
+  brl,
+  localDate,
+  statuses,
+  type Product,
+  type Summary,
+} from "@/lib/proposals";
+import { PageHead, Status, write } from "./shared";
+import s from "./proposals.module.css";
+
+function Catalog({ products }: { products: Product[] }) {
+  const router = useRouter();
+  const [editing, setEditing] = useState<Product | null>(null),
+    [error, setError] = useState(""),
+    [busy, setBusy] = useState(false);
+  const empty: Product = { id: "", name: "", description: "", unitCents: 0 };
+  async function save(form: HTMLFormElement) {
+    if (!editing || busy) return;
+    setError("");
+    setBusy(true);
+    const data = new FormData(form),
+      item = {
+        name: String(data.get("name")),
+        description: String(data.get("description")),
+        unitCents: Math.round(Number(data.get("price")) * 100),
+      };
+    try {
+      await write(
+        "/api/proposals/catalog" + (editing.id ? "/" + editing.id : ""),
+        editing.id ? "PATCH" : "POST",
+        item,
+      );
+      setEditing(null);
+      router.refresh();
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+  async function archive(id: string) {
+    if (
+      !window.confirm(
+        "Remover este produto do catálogo? As propostas já criadas preservam o item.",
+      )
+    )
+      return;
+    setBusy(true);
+    setError("");
+    try {
+      await write("/api/proposals/catalog/" + id, "DELETE");
+      router.refresh();
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <section className={s.panel}>
+      <div className={s.panelHead}>
+        <h2>
+          <Package size={18} /> Catálogo de produtos e serviços
+        </h2>
+        <button className={s.secondary} onClick={() => setEditing(empty)}>
+          <Plus size={15} /> Novo item
+        </button>
+      </div>
+      {editing && (
+        <form
+          key={editing.id}
+          className={s.stack}
+          onSubmit={(e) => {
+            e.preventDefault();
+            void save(e.currentTarget);
+          }}
+        >
+          <div className={s.columns}>
+            <label>
+              Nome do produto ou serviço
+              <input
+                autoFocus
+                required
+                name="name"
+                maxLength={180}
+                defaultValue={editing.name}
+              />
+            </label>
+            <label>
+              Valor unitário (R$)
+              <input
+                required
+                name="price"
+                type="number"
+                min="0"
+                step=".01"
+                defaultValue={editing.unitCents / 100}
+              />
+            </label>
+          </div>
+          <label>
+            Descrição
+            <textarea
+              name="description"
+              maxLength={1200}
+              defaultValue={editing.description}
+            />
+          </label>
+          <div className={s.actions}>
+            <button className={s.primary} disabled={busy}>
+              Salvar item
+            </button>
+            <button
+              className={s.secondary}
+              type="button"
+              onClick={() => setEditing(null)}
+            >
+              Cancelar
+            </button>
+          </div>
+        </form>
+      )}
+      {error && <p role="alert">{error}</p>}
+      {products.map((p) => (
+        <div className={s.entry} key={p.id}>
+          <div>
+            <strong>{p.name}</strong>
+            <small>{p.description}</small>
+          </div>
+          <div className={s.actions}>
+            {brl(p.unitCents)}
+            <button
+              className={s.iconBtn}
+              onClick={() => setEditing(p)}
+              aria-label={"Editar " + p.name}
+            >
+              <Pencil size={16} />
+            </button>
+            <button
+              className={s.iconBtn}
+              disabled={busy}
+              onClick={() => archive(p.id)}
+              aria-label={"Remover " + p.name}
+            >
+              <Trash2 size={16} />
+            </button>
+          </div>
+        </div>
+      ))}
+      {!products.length && !editing && (
+        <p className={s.empty}>
+          Cadastre os produtos e serviços que sua equipe inclui nas propostas.
+        </p>
+      )}
+    </section>
+  );
+}
+export function ProposalWorkspace({
+  list,
+  products,
+  contactId,
+  catalog,
+  today,
+}: {
+  list: Summary[];
+  products: Product[];
+  contactId?: string;
+  catalog: boolean;
+  today: string;
+}) {
+  const [search, setSearch] = useState(""),
+    [status, setStatus] = useState("");
+  const filtered = list.filter(
+    (p) =>
+      (!status || p.status === status) &&
+      (p.title + " " + p.customerName)
+        .toLocaleLowerCase("pt-BR")
+        .includes(search.toLocaleLowerCase("pt-BR")),
+  );
+  const contactQuery = contactId
+    ? "&contactId=" + encodeURIComponent(contactId)
+    : "";
+  return (
+    <main className={s.workspace}>
+      <PageHead
+        title="Propostas"
+        subtitle="Orçamentos, serviços e aceites dos clientes"
+      >
+        <Link className={s.primary} href={"/propostas?nova=1" + contactQuery}>
+          <Plus size={17} /> Nova proposta
+        </Link>
+      </PageHead>
+      <nav className={s.tabs} aria-label="Seções de propostas">
+        <Link
+          aria-current={!catalog ? "page" : undefined}
+          href={
+            contactId
+              ? "/propostas?contactId=" + encodeURIComponent(contactId)
+              : "/propostas"
+          }
+        >
+          <FileText size={16} /> Propostas
+        </Link>
+        <Link
+          aria-current={catalog ? "page" : undefined}
+          href={"/propostas?catalogo=1" + contactQuery}
+        >
+          <Package size={16} /> Catálogo
+        </Link>
+      </nav>
+      {catalog ? (
+        <Catalog products={products} />
+      ) : (
+        <>
+          <div className={s.metrics}>
+            <div>
+              <small>Em rascunho</small>
+              <strong>{list.filter((p) => p.status === "draft").length}</strong>
+            </div>
+            <div>
+              <small>Aguardando aceite</small>
+              <strong>
+                {
+                  list.filter(
+                    (p) => p.status === "published" && p.validUntil >= today,
+                  ).length
+                }
+              </strong>
+            </div>
+            <div>
+              <small>Valor aceito</small>
+              <strong>
+                {brl(
+                  list
+                    .filter((p) => p.status === "accepted")
+                    .reduce((v, p) => v + p.totalCents, 0),
+                )}
+              </strong>
+            </div>
+          </div>
+          <section className={s.panel}>
+            <div className={s.panelHead}>
+              <h2>
+                {contactId ? "Propostas do contato" : "Todas as propostas"}
+              </h2>
+              {contactId && (
+                <Link className={s.secondary} href="/propostas">
+                  Ver todos os contatos
+                </Link>
+              )}
+            </div>
+            <div className={s.toolbar}>
+              <label className={s.search}>
+                <Search size={15} />
+                <input
+                  aria-label="Buscar propostas"
+                  placeholder="Buscar proposta ou cliente"
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                />
+              </label>
+              <select
+                aria-label="Filtrar por situação"
+                value={status}
+                onChange={(e) => setStatus(e.target.value)}
+              >
+                <option value="">Todas as situações</option>
+                {Object.entries(statuses).map(([id, label]) => (
+                  <option key={id} value={id}>
+                    {label}
+                  </option>
+                ))}
+              </select>
+            </div>
+            {filtered.map((p) => (
+              <Link
+                href={"/propostas?id=" + p.id}
+                className={s.entry}
+                key={p.id}
+              >
+                <div>
+                  <strong>{p.title}</strong>
+                  <small>
+                    {p.customerName} · Validade {localDate(p.validUntil)}
+                  </small>
+                </div>
+                <div className={s.actions}>
+                  <Status status={p.status} expired={p.validUntil < today} />
+                  <b>{brl(p.totalCents)}</b>
+                  <ArrowUpRight size={16} />
+                </div>
+              </Link>
+            ))}
+            {!filtered.length && (
+              <p className={s.empty}>
+                {list.length
+                  ? "Nenhuma proposta corresponde ao filtro."
+                  : "Nenhuma proposta cadastrada."}
+              </p>
+            )}
+          </section>
+        </>
+      )}
+    </main>
+  );
+}

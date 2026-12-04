@@ -1,7 +1,5 @@
 "use client";
-import { CreateLinkedTask } from "@/components/tasks/create-linked-task";
-import { ProspectContactLinks } from "@/components/prospecting/contact-links";
-import {FencePanel} from "@/components/clientfence/panel";
+import { ProfileDialog } from "./profile-dialog";
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
@@ -29,7 +27,6 @@ import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Input } from "@/components/ui/input";
-import { Textarea } from "@/components/ui/textarea";
 import { SOURCE_LABELS } from "@/server/contact-source";
 import { PriorityBadge } from "@/components/pipeline/priority-picker";
 import { ImportContactsDialog } from "./import-contacts-dialog";
@@ -203,7 +200,9 @@ export function ContactsClient({billing=false,initialContact=null}:{billing?:boo
                     <div className="flex min-w-0 items-center gap-3">
                       <CustomerAvatar name={c.name} seed={c.id} channel={c.channel} />
                       <div className="min-w-0">
-                        <p className="font-semibold">{c.name}</p>
+                        <button type="button" className="text-left font-semibold hover:text-brand-ink hover:underline" onClick={() => setEditing(c)} aria-label={`Abrir ficha de ${c.name}`}>
+                          {c.name}
+                        </button>
                         <p className="text-xs text-text-2">{formatPhone(c.phone)}</p>
                         {c.notes && <p title={c.notes} className="truncate text-xs text-text-3">{c.notes}</p>}
                         <div className="mt-1 flex flex-wrap gap-1 empty:hidden">
@@ -273,12 +272,12 @@ export function ContactsClient({billing=false,initialContact=null}:{billing?:boo
 
       </section>
       {editing && (
-        <EditDialog
+        <ProfileDialog
           billing={billing}
           contact={editing}
           onClose={() => setEditing(null)}
-          onSave={async (patchBody) => {
-            await patch(editing.id, patchBody);
+          onSaved={() => {
+            void refetch();
             setEditing(null);
           }}
         />
@@ -330,7 +329,7 @@ export function ContactsClient({billing=false,initialContact=null}:{billing?:boo
           }}
           onOpenExisting={(contactId) => {
             setCreando(false);
-            router.push(`/inbox?contact=${contactId}`);
+            router.push(`/contacts?contato=${encodeURIComponent(contactId)}`);
           }}
         />
       )}
@@ -387,97 +386,6 @@ function ContactChannel({ contact }: { contact: ContactDto }) {
         {label}
       </span>
       {contact.accountName && <p className="mt-0.5 text-xs text-text-2">{contact.accountName}</p>}
-    </div>
-  );
-}
-
-function EditDialog({
-  billing,
-  contact,
-  onClose,
-  onSave,
-}: {
-  billing:boolean;
-  contact: ContactDto;
-  onClose: () => void;
-  onSave: (patch: { name: string; notes: string; aiPaused?: boolean }) => Promise<void>;
-}) {
-  const [name, setName] = useState(contact.name);
-  const [notes, setNotes] = useState(contact.notes ?? "");
-  const [aiPaused, setAiPaused] = useState(contact.aiPaused ?? false);
-
-  return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-overlay p-4"
-      onClick={onClose}
-    >
-      <div
-        className="max-h-[85dvh] w-full max-w-md overflow-y-auto rounded-lg border bg-popover p-5 shadow-xl"
-        onClick={(e) => e.stopPropagation()}
-      >
-        <h3 className="mb-4 font-semibold">Editar contato</h3>
-        <CreateLinkedTask kind="contact" id={contact.id} title={"Retornar contato de " + contact.name} />
-            <ProspectContactLinks contactId={contact.id} />
-            <FencePanel key={contact.id} id={contact.id} name={contact.name}/>
-        {billing && <Link className="mb-4 block text-sm text-brand-text underline" href={`/contacts/${contact.id}/faturamento`}>Dados de faturamento</Link>}
-        <div className="space-y-3">
-          <div className="space-y-1.5">
-            <label className="text-sm font-medium" htmlFor="edit-name">
-              Nome
-            </label>
-            <Input
-              id="edit-name"
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-            />
-          </div>
-          <div className="space-y-1.5">
-            <label className="text-sm font-medium" htmlFor="edit-notes">
-              Notas
-            </label>
-            <Textarea
-              id="edit-notes"
-              rows={4}
-              value={notes}
-              onChange={(e) => setNotes(e.target.value)}
-            />
-          </div>
-          {/* 027 */}
-          <label className="flex items-start gap-2 text-sm">
-            <input
-              type="checkbox"
-              checked={aiPaused}
-              onChange={(e) => setAiPaused(e.target.checked)}
-              className="mt-0.5 accent-primary"
-            />
-            <span>
-              Atendimento sem agente
-              <span className="block text-[11px] text-text-3">
-                As mensagens chegam à caixa de entrada para atendimento pela sua equipe.
-              </span>
-            </span>
-          </label>
-        </div>
-        <div className="mt-4 flex justify-end gap-2">
-          <Button variant="ghost" onClick={onClose}>
-            Cancelar
-          </Button>
-          <Button
-            disabled={!name.trim()}
-            onClick={() =>
-              void onSave({
-                name: name.trim(),
-                notes,
-                // Solo si cambió: mandarlo siempre reescribiría el interruptor
-                // de la Bandeja cada vez que alguien corrige un nombre.
-                ...(aiPaused !== (contact.aiPaused ?? false) ? { aiPaused } : {}),
-              })
-            }
-          >
-            Salvar
-          </Button>
-        </div>
-      </div>
     </div>
   );
 }

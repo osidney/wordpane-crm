@@ -227,6 +227,16 @@ export async function resolveRecipient(
     throw new BillingError(
       "O telefone do pagador mudou. Confira o destinatário.",
     );
+  const destination = await resolveWhatsappDestination(tx, org, { ...chosen, phone }, choice);
+  if (choice.contactId && !choice.source)
+    await tx`update asaas_payer_link set linked=true,contact_id=${choice.contactId}
+       where organization_id=${org} and environment=${access.environment} and customer_id=${payer.id}`;
+  return destination;
+}
+
+export async function resolveWhatsappDestination(tx: TransactionSql, org: string,
+  chosen: Recipient, choice: { sender: string; ref: string; conversation?: string }) {
+  const phone = chosen.phone;
   const key = choice.sender === "meta" ? PRIMARY_UAZ : choice.sender.slice(4);
   await tx`select pg_advisory_xact_lock(hashtextextended(${[org, key, phone].join(":")},0))`;
   const candidates = await matches(tx, org, phone, key);
@@ -280,9 +290,6 @@ export async function resolveRecipient(
   }
   if (!conversation)
     throw new BillingError("Não foi possível localizar a conversa do pagador.");
-  if (choice.contactId && !choice.source)
-    await tx`update asaas_payer_link set linked=true,contact_id=${choice.contactId}
-       where organization_id=${org} and environment=${access.environment} and customer_id=${payer.id}`;
   return {
     id: conversation,
     name: String(recipient.name),

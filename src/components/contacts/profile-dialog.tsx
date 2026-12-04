@@ -1,0 +1,655 @@
+"use client";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import Link from "next/link";
+import {
+  Building2,
+  ContactRound,
+  ExternalLink,
+  Globe,
+  Mail,
+  MapPin,
+  Phone,
+  Plus,
+  Trash2,
+  Users,
+  Workflow,
+  X,
+} from "lucide-react";
+import { Button } from "@/components/ui/button";
+import {
+  contactProfileSchema,
+  contactPhone,
+  emptyContactProfile,
+  socialLabels,
+  webLink,
+  type ContactProfile,
+} from "@/lib/contact-profile";
+import type { ContactDto, SourceValue, StageDto } from "@/lib/types";
+import { CreateLinkedTask } from "@/components/tasks/create-linked-task";
+import { ProspectContactLinks } from "@/components/prospecting/contact-links";
+import { FencePanel } from "@/components/clientfence/panel";
+import { useProposalsEnabled } from "@/components/proposals/module-context";
+import s from "./profile-dialog.module.css";
+
+type Props = {
+  contact?: ContactDto;
+  billing?: boolean;
+  onClose: () => void;
+  onSaved: (id: string) => void;
+  onExisting?: (id: string) => void;
+};
+type Page = "identity" | "address" | "networks" | "people" | "crm";
+type Field =
+  | "postalCode"
+  | "address"
+  | "addressNumber"
+  | "complement"
+  | "province"
+  | "city"
+  | "state"
+  | "country";
+const addressFields: [Field, string][] = [
+  ["postalCode", "CEP"],
+  ["address", "Logradouro"],
+  ["addressNumber", "Número"],
+  ["complement", "Complemento"],
+  ["province", "Bairro"],
+  ["city", "Cidade"],
+  ["state", "Estado / UF"],
+  ["country", "País"],
+];
+const sources = {
+  referido: "Indicação",
+  organico: "Conteúdo orgânico",
+  conocido: "Conhecido",
+  anuncio: "Anúncio",
+  otro: "Outro",
+};
+function FieldLabel({
+  label,
+  children,
+  full = false,
+}: {
+  label: string;
+  children: ReactNode;
+  full?: boolean;
+}) {
+  return (
+    <label className={s.field + " " + (full ? s.full : "")}>
+      <span>{label}</span>
+      {children}
+    </label>
+  );
+}
+function Shortcut({ value, label }: { value: string; label: string }) {
+  const url = webLink.safeParse(value);
+  return url.success && url.data ? (
+    <a href={url.data} target="_blank" rel="noopener noreferrer">
+      {label}
+      <ExternalLink size={13} />
+    </a>
+  ) : null;
+}
+
+export function ProfileDialog({
+  contact,
+  billing,
+  onClose,
+  onSaved,
+  onExisting,
+}: Props) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  const [page, setPage] = useState<Page>("identity");
+  const [profile, setProfile] = useState(emptyContactProfile);
+  const [name, setName] = useState(contact?.name ?? "");
+  const [phone, setPhone] = useState(contact?.phone ?? "");
+  const [notes, setNotes] = useState(contact?.notes ?? "");
+  const [paused, setPaused] = useState(contact?.aiPaused ?? false);
+  const [revision, setRevision] = useState("");
+  const [source, setSource] = useState<SourceValue>("referido");
+  const [account, setAccount] = useState("");
+  const [stage, setStage] = useState("");
+  const [stages, setStages] = useState<StageDto[]>([]);
+  const [accounts, setAccounts] = useState<{ key: string; name: string }[]>([]);
+  const [error, setError] = useState("");
+  const [saving, setSaving] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [existing, setExisting] = useState("");
+  const proposalsEnabled = useProposalsEnabled();
+  useEffect(() => {
+    const d = dialog.current;
+    d?.showModal();
+    return () => d?.close();
+  }, []);
+  useEffect(() => {
+    const abort = new AbortController();
+    async function load() {
+      setLoading(true);
+      try {
+        if (contact) {
+          const res = await fetch(
+            "/api/contacts/" + encodeURIComponent(contact.id) + "/profile",
+            { signal: abort.signal, cache: "no-store" },
+          );
+          if (!res.ok)
+            throw Error(
+              "Não foi possível carregar a ficha. Feche e abra o contato novamente.",
+            );
+          const data = await res.json();
+          setProfile(data.profile);
+          setRevision(data.revision);
+          setName(data.contact.name);
+          setPhone(data.contact.phone ?? "");
+          setNotes(data.contact.notes ?? "");
+          setPaused(data.contact.aiPaused);
+        } else {
+          const [stageRes, accountRes] = await Promise.all([
+            fetch("/api/pipeline/stages", { signal: abort.signal }),
+            fetch("/api/settings/uazapi", { signal: abort.signal }),
+          ]);
+          if (!stageRes.ok) throw Error("Não foi possível carregar as etapas.");
+          const available: StageDto[] = (await stageRes.json()).stages.filter(
+            (v: StageDto) => v.kind === "open",
+          );
+          setStages(available);
+          setStage(available[0]?.id ?? "");
+          if (accountRes.ok) {
+            const rows: { key: string; name: string }[] =
+              (await accountRes.json()).accounts ?? [];
+            setAccounts(rows);
+            setAccount(
+              rows.find((v) => v.key === "principal")?.key ??
+                rows[0]?.key ??
+                "",
+            );
+          }
+        }
+      } catch (e) {
+        if (!abort.signal.aborted) setError((e as Error).message);
+      } finally {
+        if (!abort.signal.aborted) setLoading(false);
+      }
+    }
+    void load();
+    return () => abort.abort();
+  }, [contact]);
+  function field<K extends keyof ContactProfile>(
+    key: K,
+    value: ContactProfile[K],
+  ) {
+    setProfile((prev) => ({ ...prev, [key]: value }));
+  }
+  async function save() {
+    if (saving || loading) return;
+    setExisting("");
+    setError("");
+    const parsed = contactProfileSchema.safeParse(profile);
+    if (!parsed.success) {
+      const issue = parsed.error.issues[0]!;
+      const key = String(issue.path[0]);
+      setPage(
+        key === "people"
+          ? "people"
+          : key === "socials" || key === "website"
+            ? "networks"
+            : addressFields.some(([k]) => k === key)
+              ? "address"
+              : "identity",
+      );
+      setError(issue.message);
+      return;
+    }
+    const number = contactPhone.safeParse(phone);
+    if (!number.success || (!contact && !number.data)) {
+      setPage("identity");
+      setError("Informe o telefone com DDI e DDD.");
+      return;
+    }
+    setSaving(true);
+    try {
+      const res = await fetch(
+        contact
+          ? "/api/contacts/" + encodeURIComponent(contact.id) + "/profile"
+          : "/api/contacts",
+        {
+          method: contact ? "PUT" : "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({
+            name: name.trim(),
+            phone: number.data,
+            notes,
+            profile: parsed.data,
+            ...(contact
+              ? { aiPaused: paused, revision }
+              : {
+                  accountKey: account || undefined,
+                  stageId: stage || undefined,
+                  source,
+                }),
+          }),
+        },
+      );
+      const data = await res.json();
+      if (!res.ok) {
+        if (data.contact?.id) setExisting(data.contact.id);
+        throw Error(
+          data.error?.message ?? "Não foi possível salvar o contato.",
+        );
+      }
+      onSaved(data.contact.id);
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setSaving(false);
+    }
+  }
+  const tabs = [
+    { key: "identity", label: "Cadastro", Icon: ContactRound },
+    { key: "address", label: "Endereço", Icon: MapPin },
+    { key: "networks", label: "Presença digital", Icon: Globe },
+    ...(profile.kind === "company"
+      ? [{ key: "people", label: "Pessoas", Icon: Users }]
+      : []),
+    ...(contact ? [{ key: "crm", label: "CRM", Icon: Workflow }] : []),
+  ];
+  const updatePerson = (
+    index: number,
+    key: keyof ContactProfile["people"][number],
+    value: string,
+  ) =>
+    setProfile((prev) => ({
+      ...prev,
+      people: prev.people.map((p, i) =>
+        i === index ? { ...p, [key]: value } : p,
+      ),
+    }));
+  return (
+    <dialog
+      ref={dialog}
+      className={s.dialog}
+      aria-labelledby="contact-profile-title"
+      onCancel={(e) => {
+        e.preventDefault();
+        if (!saving) onClose();
+      }}
+    >
+      <div className={s.frame}>
+        <header className={s.hero}>
+          <span className={s.avatar}>
+            {profile.kind === "company" ? <Building2 /> : <ContactRound />}
+          </span>
+          <div className="min-w-0 flex-1">
+            <small>{contact ? "Ficha do contato" : "Contatos"}</small>
+            <h2 id="contact-profile-title">
+              {contact ? contact.name : "Novo contato"}
+            </h2>
+          </div>
+          <Button
+            variant="ghost"
+            size="icon"
+            type="button"
+            onClick={onClose}
+            disabled={saving}
+            aria-label="Fechar ficha"
+          >
+            <X size={18} />
+          </Button>
+        </header>
+        <nav className={s.tabs} aria-label="Seções da ficha">
+          {tabs.map(({ key, label, Icon }) => (
+            <button
+              type="button"
+              key={key}
+              aria-pressed={key === page}
+              onClick={() => setPage(key as Page)}
+            >
+              <Icon size={15} />
+              {label}
+            </button>
+          ))}
+        </nav>
+        <div className={s.content}>
+          {loading ? (
+            <p role="status">Carregando ficha…</p>
+          ) : page === "identity" ? (
+            <div className={s.section}>
+              {contact && (
+                <div className={s.tools}>
+                  {profile.email && (
+                    <a href={"mailto:" + profile.email}>
+                      <Mail size={14} />
+                      E-mail
+                    </a>
+                  )}
+                  {phone && (
+                    <a href={"tel:+" + phone.replace(/\D/g, "")}>
+                      <Phone size={14} />
+                      Ligar
+                    </a>
+                  )}
+                  <Shortcut value={profile.website} label="Site" />
+                  {Object.entries(socialLabels).map(([key, label]) => (
+                    <Shortcut
+                      key={key}
+                      label={label}
+                      value={
+                        profile.socials[key as keyof typeof socialLabels] ?? ""
+                      }
+                    />
+                  ))}
+                </div>
+              )}
+              <div className={s.grid}>
+                <FieldLabel label="Tipo de contato">
+                  <select
+                    value={profile.kind}
+                    onChange={(e) => {
+                      if (
+                        e.target.value === "person" &&
+                        profile.people.length
+                      ) {
+                        setError(
+                          "Remova os contatos adicionais antes de alterar para pessoa física.",
+                        );
+                        return;
+                      }
+                      field("kind", e.target.value as ContactProfile["kind"]);
+                      setError("");
+                    }}
+                  >
+                    <option value="person">Pessoa física</option>
+                    <option value="company">Empresa</option>
+                  </select>
+                </FieldLabel>
+                <FieldLabel
+                  label={
+                    profile.kind === "company"
+                      ? "Razão social ou nome da empresa"
+                      : "Nome completo"
+                  }
+                >
+                  <input
+                    required
+                    maxLength={120}
+                    value={name}
+                    onChange={(e) => setName(e.target.value)}
+                    autoComplete="off"
+                  />
+                </FieldLabel>
+                <FieldLabel label="Telefone com DDI e DDD">
+                  <input
+                    type="tel"
+                    placeholder="+55 11 99999-9999"
+                    value={phone}
+                    onChange={(e) => setPhone(e.target.value)}
+                  />
+                </FieldLabel>
+                <FieldLabel label="E-mail">
+                  <input
+                    type="email"
+                    maxLength={254}
+                    value={profile.email}
+                    onChange={(e) => field("email", e.target.value)}
+                  />
+                </FieldLabel>
+                <FieldLabel label={profile.kind === "company" ? "CNPJ" : "CPF"}>
+                  <input
+                    inputMode="numeric"
+                    maxLength={20}
+                    value={profile.cpfCnpj}
+                    onChange={(e) => field("cpfCnpj", e.target.value)}
+                  />
+                </FieldLabel>
+                {!contact && (
+                  <>
+                    <FieldLabel label="Origem">
+                      <select
+                        value={source}
+                        onChange={(e) =>
+                          setSource(e.target.value as SourceValue)
+                        }
+                      >
+                        {Object.entries(sources).map(([v, label]) => (
+                          <option key={v} value={v}>
+                            {label}
+                          </option>
+                        ))}
+                      </select>
+                    </FieldLabel>
+                    <FieldLabel label="Etapa inicial">
+                      <select
+                        value={stage}
+                        onChange={(e) => setStage(e.target.value)}
+                      >
+                        {stages.map((v) => (
+                          <option key={v.id} value={v.id}>
+                            {v.name}
+                          </option>
+                        ))}
+                      </select>
+                    </FieldLabel>
+                    {accounts.length > 0 && (
+                      <FieldLabel label="Conta WhatsApp">
+                        <select
+                          value={account}
+                          onChange={(e) => setAccount(e.target.value)}
+                        >
+                          {accounts.map((v) => (
+                            <option key={v.key} value={v.key}>
+                              {v.name}
+                            </option>
+                          ))}
+                        </select>
+                      </FieldLabel>
+                    )}
+                  </>
+                )}
+                <FieldLabel label="Notas" full>
+                  <textarea
+                    rows={3}
+                    maxLength={4000}
+                    value={notes}
+                    onChange={(e) => setNotes(e.target.value)}
+                  />
+                </FieldLabel>
+              </div>
+              {!contact && !stages.length && (
+                <p className="text-sm text-warning-text">
+                  Crie uma etapa aberta no pipeline para cadastrar o contato.
+                </p>
+              )}
+            </div>
+          ) : page === "address" ? (
+            <div className={s.grid}>
+              {addressFields.map(([key, label]) => (
+                <FieldLabel key={key} label={label} full={key === "address"}>
+                  <input
+                    value={profile[key]}
+                    onChange={(e) => field(key, e.target.value)}
+                  />
+                </FieldLabel>
+              ))}
+            </div>
+          ) : page === "networks" ? (
+            <div className={s.grid}>
+              <FieldLabel label="Site" full>
+                <input
+                  placeholder="https://empresa.com.br"
+                  value={profile.website}
+                  onChange={(e) => field("website", e.target.value)}
+                />
+              </FieldLabel>
+              {Object.entries(socialLabels).map(([k, label]) => {
+                const key = k as keyof typeof socialLabels;
+                return (
+                  <FieldLabel key={key} label={label}>
+                    <input
+                      placeholder="Link do perfil"
+                      value={profile.socials[key] ?? ""}
+                      onChange={(e) =>
+                        field("socials", {
+                          ...profile.socials,
+                          [key]: e.target.value,
+                        })
+                      }
+                    />
+                  </FieldLabel>
+                );
+              })}
+            </div>
+          ) : page === "people" ? (
+            <div className={s.section}>
+              {!profile.people.length && (
+                <p className="text-sm text-text-2">
+                  Cadastre as pessoas com quem sua equipe fala nesta empresa.
+                </p>
+              )}
+              {profile.people.map((p, i) => (
+                <section className={s.person} key={i}>
+                  <header>
+                    <strong>{p.name || "Contato adicional"}</strong>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon"
+                      aria-label={"Remover contato adicional " + (i + 1)}
+                      onClick={() =>
+                        field(
+                          "people",
+                          profile.people.filter((_, n) => n !== i),
+                        )
+                      }
+                    >
+                      <Trash2 size={15} />
+                    </Button>
+                  </header>
+                  <div className={s.grid}>
+                    {(
+                      [
+                        ["name", "Nome"],
+                        ["role", "Cargo ou área"],
+                        ["email", "E-mail"],
+                        ["phone", "Telefone com DDI"],
+                      ] as const
+                    ).map(([k, label]) => (
+                      <FieldLabel key={k} label={label}>
+                        <input
+                          type={
+                            k === "email"
+                              ? "email"
+                              : k === "phone"
+                                ? "tel"
+                                : "text"
+                          }
+                          value={p[k]}
+                          onChange={(e) => updatePerson(i, k, e.target.value)}
+                        />
+                      </FieldLabel>
+                    ))}
+                  </div>
+                  {contact && (p.email || p.phone) && (
+                    <div className={s.tools + " mt-3"}>
+                      {p.email && <a href={"mailto:" + p.email}><Mail size={14} />E-mail</a>}
+                      {p.phone && <a href={"tel:+" + p.phone.replace(/\D/g, "")}><Phone size={14} />Ligar</a>}
+                    </div>
+                  )}
+                </section>
+              ))}
+              <Button
+                type="button"
+                variant="outline"
+                className="justify-self-start"
+                disabled={profile.people.length >= 40}
+                onClick={() =>
+                  field("people", [
+                    ...profile.people,
+                    { name: "", role: "", email: "", phone: "" },
+                  ])
+                }
+              >
+                <Plus size={15} />
+                Adicionar pessoa
+              </Button>
+            </div>
+          ) : (
+            contact && (
+              <div className={s.section}>
+                <div className={s.tools}>
+                  {billing && (
+                    <Link href={"/contacts/" + contact.id + "/faturamento"}>
+                      Dados de faturamento
+                    </Link>
+                  )}
+                  {proposalsEnabled && (
+                    <Link
+                      href={
+                        "/propostas?contactId=" + encodeURIComponent(contact.id)
+                      }
+                    >
+                      Propostas do contato
+                    </Link>
+                  )}
+                  <CreateLinkedTask
+                    kind="contact"
+                    id={contact.id}
+                    title={"Retornar contato de " + contact.name}
+                  />
+                </div>
+                <ProspectContactLinks contactId={contact.id} />
+                <FencePanel id={contact.id} name={contact.name} />
+                <label className="flex items-center gap-2 text-sm">
+                  <input
+                    type="checkbox"
+                    checked={paused}
+                    onChange={(e) => setPaused(e.target.checked)}
+                  />
+                  Atendimento sem agente
+                </label>
+              </div>
+            )
+          )}
+        </div>
+        {error && (
+          <div role="alert" className={s.error}>
+            {error}
+            {existing && onExisting && (
+              <button
+                type="button"
+                className="ml-2 underline"
+                onClick={() => onExisting(existing)}
+              >
+                Usar contato existente
+              </button>
+            )}
+          </div>
+        )}
+        <footer className={s.footer}>
+          <Button
+            type="button"
+            variant="ghost"
+            onClick={onClose}
+            disabled={saving}
+          >
+            Cancelar
+          </Button>
+          <Button
+            type="button"
+            onClick={() => void save()}
+            disabled={
+              saving ||
+              loading ||
+              !name.trim() ||
+              (contact ? !revision : !stage)
+            }
+          >
+            {saving
+              ? "Salvando…"
+              : contact
+                ? "Salvar alterações"
+                : "Criar contato"}
+          </Button>
+        </footer>
+      </div>
+    </dialog>
+  );
+}

@@ -15,10 +15,11 @@ export async function activateModule(id: ModuleId) {
   redirect("/settings/modules/" + id);
 }
 
-export async function deactivateTasks() {
+export async function deactivateModule(id: "tasks" | "proposals") {
+  if (id !== "tasks" && id !== "proposals") notFound();
   const session = await getSessionOrNull();
   if (!session || !canConfigure(session.role)) notFound();
-  await getSql()`delete from settings_module where organization_id=${session.organizationId} and module='tasks'`;
+  await getSql()`delete from settings_module where organization_id=${session.organizationId} and module=${id}`;
   revalidatePath("/", "layout");
-  redirect("/settings/modules/tasks");
+  redirect("/settings/modules/" + id);
 }

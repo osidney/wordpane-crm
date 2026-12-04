@@ -72,6 +72,9 @@ export const DELETE = withAuth(async (session, req: Request, ctx: Params) => {
 
   const resultado = await eliminarConversacion(session.organizationId, id, alcance);
   if (!resultado.ok) {
+    if (resultado.motivo === "propostas_vinculadas") {
+      return apiError(409, "propostas_vinculadas", "Este contato possui propostas. Para manter o histórico comercial, exclua apenas a conversa ou arquive o contato.");
+    }
     if (resultado.motivo === "cita_pendiente") {
       return apiError(
         409,

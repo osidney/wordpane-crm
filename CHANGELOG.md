@@ -1,5 +1,11 @@
 # Histórico do WordPane CRM
 
+## 2.12.1-br.4
+
+- Contatos ganham ficha de pessoa ou empresa, edição do telefone, canais digitais, endereço e pessoas de referência.
+- O módulo Propostas reúne catálogo de produtos, itens avulsos, página de aceite e PDF. A proposta aceita gera uma cobrança no Asaas vinculada ao atendimento e à agenda.
+- Para atualizar a partir de 2.12.1-br.3, reutilize o banco e os volumes existentes. As migrações são aplicadas na inicialização. Ative Propostas em Configurações → Módulos quando quiser disponibilizar o recurso à equipe.
+
 ## 2.12.1-br.3
 
 - Modelos de botões e carrosséis compartilhados pela equipe no editor de mensagens da Uazapi.

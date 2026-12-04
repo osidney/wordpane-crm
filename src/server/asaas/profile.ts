@@ -7,6 +7,7 @@ import { scoped } from "@/lib/db/tenant";
 import { encryptSecret, decryptSecret } from "@/lib/crypto";
 import { getEnv } from "@/lib/env";
 import { billingDetails, type BillingDetails } from "@/lib/billing-profile";
+import { readContactProfile } from "@/server/contact-profile";
 import { BillingError } from "./client";
 
 const p = schema.billingProfile;
@@ -26,9 +27,13 @@ export async function readProfile(org: string, id: string) {
     .select({ details: p.details })
     .from(p)
     .where(scoped(p.organizationId, org, eq(p.contactId, id)));
-  return row?.details
-    ? billingDetails.parse(JSON.parse(decryptSecret(row.details)))
-    : null;
+  if (row?.details) return billingDetails.parse(JSON.parse(decryptSecret(row.details)));
+  const directory = await readContactProfile(org, id);
+  if (!directory) return null;
+  const result = billingDetails.safeParse({
+    ...directory.profile, name: directory.contact.name, phone: directory.contact.phone,
+  });
+  return result.success ? result.data : null;
 }
 export async function saveProfile(
   org: string,

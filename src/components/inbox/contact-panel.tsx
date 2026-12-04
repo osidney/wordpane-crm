@@ -5,6 +5,7 @@ import { ConversationPipeline } from "./conversation-pipeline";
 import {FencePanel} from "@/components/clientfence/panel";
 
 import { ArchiveAction } from "./archive-action";
+import { ConversationProposals } from "@/components/proposals/conversation-proposals";
 import { ConversationBilling } from "@/components/asaas/conversation-billing";
 import { ConversationNextAction } from "./conversation-next-action";
 
@@ -415,6 +416,8 @@ export function ContactPanel({
             </div>
           </section>
         )}
+
+        <ConversationProposals contactId={contactId}/>
 
         {/* Ficha: lo que se SABE del lead. Va antes de Notas —lo que alguien
             OPINA— porque es lo que se consulta a mitad de una conversación. */}

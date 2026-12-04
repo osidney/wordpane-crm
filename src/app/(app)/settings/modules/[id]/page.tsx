@@ -14,7 +14,7 @@ import Forms from "../forms-settings";
 import Asaas from "../asaas-settings";
 import styles from "../modules.module.css";
 import { moduleIcons } from "../module-icons";
-import { activateModule, deactivateTasks } from "../actions";
+import { activateModule, deactivateModule } from "../actions";
 
 export default async function ModulePage({
   params,
@@ -68,11 +68,11 @@ export default async function ModulePage({
           (selected.id === "asaas" || selected.id === "clientfence") &&
             "[&>section]:rounded-2xl [&>section]:border [&>section]:bg-card [&>section]:p-4 sm:[&>section]:p-6"
         )}>
-          {selected.id === "tasks" ? (
+          {selected.id === "tasks" || selected.id === "proposals" ? (
             <section className="space-y-3 rounded-2xl border bg-card p-5">
-              <Link href="/tarefas" className={buttonVariants()}>Abrir tarefas <ArrowRight size={16} /></Link>
-              <p className="text-sm text-text-2">Ao desativar, as tarefas ficam guardadas para a próxima ativação.</p>
-              <form action={deactivateTasks}><Button variant="outline">Desativar módulo</Button></form>
+              <Link href={selected.id === "tasks" ? "/tarefas" : "/propostas"} className={buttonVariants()}>Abrir {selected.id === "tasks" ? "tarefas" : "propostas"} <ArrowRight size={16} /></Link>
+              <p className="text-sm text-text-2">{selected.id === "tasks" ? "Ao desativar, as tarefas ficam guardadas para a próxima ativação." : "Ao desativar, as propostas ficam guardadas e os links públicos ficam indisponíveis até a reativação."}</p>
+              <form action={deactivateModule.bind(null, selected.id)}><Button variant="outline">Desativar módulo</Button></form>
             </section>
           ) : selected.id === "prospecting" ? <ProspectingSettings /> : selected.id === "campaigns" ? (
             <Link href="/campanhas" className={buttonVariants()}>

@@ -1,4 +1,4 @@
-import { billingDetails, type BillingDetails } from "@/lib/billing-profile";
+import { billingDetails } from "@/lib/billing-profile";
 import { readProfile, profileVersion } from "./profile";
 import { offerTerms, type OfferTerms } from "./types";
 import { uazKey, PRIMARY_UAZ } from "@/lib/uaz-account";
@@ -188,10 +188,11 @@ async function issueOffer(
   leadId: string,
   input: ChargeInput,
   options: {
-    details?: BillingDetails;
+    details?: InvoicePayer;
     agentIssued?: boolean;
     creatorUserId?: string;
     prepareOnly?: boolean;
+    proposalId?: string;
   } = {}
 ) {
   const { details, agentIssued = false, creatorUserId, prepareOnly = false } = options;
@@ -207,7 +208,7 @@ async function issueOffer(
   const payerKey = createHmac("sha256", getEnv().ENCRYPTION_KEY)
     .update(JSON.stringify([org, input.cpfCnpj]))
     .digest("hex");
-  const fingerprint = createHash("sha256")
+  const fingerprint = options.proposalId ? "proposta:" + options.proposalId : createHash("sha256")
     .update(
       JSON.stringify([
         input.amountCents,
@@ -222,7 +223,7 @@ async function issueOffer(
     org,
     eq(charges.leadId, leadId),
     eq(charges.environment, input.environment),
-    eq(charges.fingerprint, fingerprint)
+    options.proposalId ? eq(charges.id, options.proposalId) : eq(charges.fingerprint, fingerprint)
   );
   const [prior] = await getDb().select().from(charges).where(sameOffer);
   const payer = encryptSecret(
@@ -270,7 +271,7 @@ async function issueOffer(
   }
   if (!prepareOnly && input.environment === "production")
     await validateChannel(org, conversationId);
-  const id = randomUUID();
+  const id = options.proposalId ?? randomUUID();
   await getDb().transaction(async (tx) => {
     const inserted = await tx
       .insert(charges)
@@ -328,15 +329,17 @@ async function issueOffer(
   return resume(org, leadId, row.id, prepareOnly);
 }
 
-const payerSchema = billingDetails.or(
-  z.object({ name: z.string(), cpfCnpj: z.string() })
-);
+const payerSchema = billingDetails.partial().extend({
+  name: z.string(),
+  cpfCnpj: z.string(),
+});
+export type InvoicePayer = z.infer<typeof payerSchema>;
 export async function ensureCustomer(c: Pick<Charge,"customerId"|"payer"|"organizationId">, access: Access) {
   if (c.customerId) return c.customerId;
   if (!c.payer) throw new BillingError("Dados de cobrança indisponíveis.");
   const payer = payerSchema.parse(JSON.parse(decryptSecret(c.payer)));
   const phone =
-    "phone" in payer ? payer.phone.replace(/^55(?=\d{10,11}$)/, "") : undefined;
+    payer.phone?.replace(/^55(?=\d{10,11}$)/, "");
   const key = createHmac("sha256", getEnv().ENCRYPTION_KEY)
     .update(
       JSON.stringify([c.organizationId, access.environment, payer.cpfCnpj])
@@ -375,17 +378,13 @@ export async function ensureCustomer(c: Pick<Charge,"customerId"|"payer"|"organi
     try {
       customerId = (
         await requestAsaas(access, "/customers", customerSchema, {
-          ...("postalCode" in payer
-            ? {
-                email: payer.email,
-                ...(phone?.length === 11 ? { mobilePhone: phone } : { phone }),
-                address: payer.address,
-                addressNumber: payer.addressNumber,
-                complement: payer.complement,
-                province: payer.province,
-                postalCode: payer.postalCode,
-              }
-            : {}),
+          email: payer.email,
+          ...(phone?.length === 11 ? { mobilePhone: phone } : { phone }),
+          address: payer.address,
+          addressNumber: payer.addressNumber,
+          complement: payer.complement,
+          province: payer.province,
+          postalCode: payer.postalCode,
           name: payer.name,
           cpfCnpj: payer.cpfCnpj,
           externalReference: key,
@@ -513,8 +512,9 @@ export function paymentText(
   return `${paymentSummary(c)}\nFatura Asaas: ${c.invoiceUrl}`;
 }
 
-async function deliver(c: Charge, access: Access) {
-  if (c.environment === "sandbox" || c.delivery === "sent") return;
+async function deliver(c: Charge, access: Access, options: { repeat?: boolean; expectedPhone?: string } = {}) {
+  const repeating = options.repeat === true && c.delivery === "sent";
+  if (c.environment === "sandbox" || (c.delivery === "sent" && !repeating)) return;
   const where = chargeScope(c.organizationId, c.id);
   const text = paymentText(c);
   if (c.delivery === "sending" || c.delivery === "uncertain") {
@@ -529,6 +529,7 @@ async function deliver(c: Charge, access: Access) {
           eq(m.conversationId, c.conversationId),
           eq(m.direction, "out"),
           eq(m.text, text),
+          ...(c.messageId ? [sql`${m.createdAt} > (select created_at from message where organization_id = ${c.organizationId} and id = ${c.messageId})`] : []),
           eq(m.origin, c.agentIssued ? "ai" : "operator")
         )
       );
@@ -564,7 +565,7 @@ async function deliver(c: Charge, access: Access) {
   const [claim] = await getDb()
     .update(charges)
     .set({ delivery: "sending" })
-    .where(and(where, eq(charges.delivery, "pending")))
+    .where(and(where, eq(charges.delivery, repeating ? "sent" : "pending")))
     .returning({ id: charges.id });
   if (!claim) return;
   try {
@@ -572,6 +573,7 @@ async function deliver(c: Charge, access: Access) {
       organizationId: c.organizationId,
       conversationId: c.conversationId,
       text,
+      expectedPhone: options.expectedPhone,
       aiGenerated: c.agentIssued,
       uazapiButtons: {
         type: "buttons",
@@ -596,7 +598,7 @@ async function deliver(c: Charge, access: Access) {
       ].includes(err.code);
     await getDb()
       .update(charges)
-      .set({ delivery: rejected ? "pending" : "uncertain" })
+      .set({ delivery: rejected ? (repeating ? "sent" : "pending") : "uncertain" })
       .where(where);
     throw new BillingError(
       rejected
@@ -663,6 +665,26 @@ async function withBillingLock<T>(org: string, operation: () => Promise<T>) {
 }
 export function createCharge(org: string, leadId: string, input: ChargeInput, creatorUserId?: string) {
   return withBillingLock(org, () => issueOffer(org, leadId, input, { creatorUserId }));
+}
+// A proposta tem identidade própria: duas propostas com valores e prazos iguais
+// geram cobranças distintas; novas tentativas do mesmo aceite reutilizam o ID.
+export function fulfillProposalCharge(org: string, leadId: string, proposalId: string, input: ChargeInput,
+  options: { payer?: InvoicePayer; creatorUserId?: string; expectedPhone: string; repeat?: boolean }) {
+  return withBillingLock(org, async () => {
+    const state = await issueOffer(org, leadId, input, {
+      details: options.payer, creatorUserId: options.creatorUserId, proposalId, prepareOnly: true,
+    });
+    const entry = state.charges.find(c => c.id === proposalId);
+    if (!entry || entry.createState !== "ready" || !entry.invoiceUrl)
+      throw new BillingError("A emissão aguarda confirmação do Asaas.");
+    const where = chargeScope(org, proposalId);
+    if (entry.environment === "production") {
+      await getDb().update(charges).set({ delivery: "pending" }).where(and(where, eq(charges.delivery, "held")));
+      const [charge] = await getDb().select().from(charges).where(where);
+      if (!charge) throw new BillingError("Cobrança indisponível.");
+      await deliver(charge, await credentials(org, entry.environment), options);
+    }
+  });
 }
 export function prepareTaskCharge(
   org: string,

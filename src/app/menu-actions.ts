@@ -7,7 +7,7 @@ import { appNavGroups } from "@/lib/nav";
 
 export async function saveMenuOrder(value: string[]) {
   const session = await requireSession();
-  const allowed = new Set(appNavGroups({role:"owner",tasks:true,prospecting:true,campaigns:true,agenda:true,recurring:true}).flatMap(group=>group.items.map(item=>item.href)));
+  const allowed = new Set(appNavGroups({role:"owner",proposals:true,tasks:true,prospecting:true,campaigns:true,agenda:true,recurring:true}).flatMap(group=>group.items.map(item=>item.href)));
   const order = z.array(z.string().refine(path=>allowed.has(path))).max(allowed.size).parse(value);
   if (new Set(order).size !== order.length) throw new Error("Ordem inválida.");
   const sql = getSql();

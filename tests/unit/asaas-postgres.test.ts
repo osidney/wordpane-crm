@@ -524,5 +524,45 @@ describe.runIf(enabled)("Asaas + PostgreSQL + transporte do WhatsApp", () => {
       await db.delete(schema.user).where(eq(schema.user.id,userId));
     }
   });
+  it("separa propostas de mesmo valor, reconcilia o aceite e reenvia só uma vez por pedido", async () => {
+    const {sendProposedDocument,fulfillAcceptedProposal} = await import("@/server/proposals/fulfillment");
+    const {acceptProposal,proposalDetail} = await import("@/server/proposals/service");
+    const {agendaEntries} = await import("@/server/agenda/events");
+    const sql = getSql();
+    await setup("production");
+    await sql`insert into settings_module(organization_id,module) values(${org},'proposals')`;
+    const payer = encryptSecret(JSON.stringify({name:input.customerName,cpfCnpj:input.cpfCnpj,phone:"5551999990000"}));
+    const content = {visibleFields:[],issuer:"CRM QA",items:[],description:"",terms:"",deliveryTerms:""};
+    const make = async () => {
+      const id = crypto.randomUUID(), sendId=crypto.randomUUID();
+      await sql`insert into crm_proposal(id,organization_id,contact_id,title,total_cents,billing_type,due_date,valid_until,payer_snapshot,content)
+        values(${id},${org},${contactId},'Mesma proposta',${input.amountCents},'PIX',${input.dueDate},${input.dueDate},${JSON.stringify(payer)}::jsonb,${JSON.stringify(content)}::jsonb)`;
+      await expect(fulfillAcceptedProposal(org,id)).rejects.toThrow(/aceite/);
+      const n = menus.length;
+      await sendProposedDocument(org,id,sendId);
+      await sendProposedDocument(org,id,sendId);
+      expect(menus).toHaveLength(n+1);
+      const {links} = await proposalDetail(org,id);
+      expect(menus[n]?.choices).toEqual(["Abrir proposta|url:"+links!.url,"Abrir PDF|url:"+links!.pdfUrl]);
+      await acceptProposal(new URL(links!.url).pathname.split("/").pop()!);
+      return id;
+    };
+    const id=await make(), start=remote.size, before=menus.length;
+    failAfterPayment=true;
+    await expect(fulfillAcceptedProposal(org,id)).rejects.toThrow(/inconclusiva/);
+    expect(remote.size).toBe(start+1);
+    await fulfillAcceptedProposal(org,id,{manual:true});
+    await fulfillAcceptedProposal(org,id);
+    expect(menus).toHaveLength(before+1);
+    const requestId=crypto.randomUUID();
+    await fulfillAcceptedProposal(org,id,{resendPayment:true,requestId});
+    await fulfillAcceptedProposal(org,id,{resendPayment:true,requestId});
+    expect(menus).toHaveLength(before+2);
+    const another=await make();
+    await fulfillAcceptedProposal(org,another);
+    expect(remote.size).toBe(start+2);
+    const dates=await agendaEntries(org,input.dueDate,input.dueDate,"America/Sao_Paulo","charge");
+    expect(dates.map(d=>d.id)).toEqual(expect.arrayContaining([id,another]));
+  },30000);
 
 });

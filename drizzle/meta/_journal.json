@@ -533,6 +533,27 @@
       "when": 1796177279318,
       "tag": "0075_member_menu_order",
       "breakpoints": true
+    },
+    {
+      "idx": 76,
+      "version": "7",
+      "when": 1796177279319,
+      "tag": "0076_contact_directory",
+      "breakpoints": true
+    },
+    {
+      "idx": 77,
+      "version": "7",
+      "when": 1796177279320,
+      "tag": "0077_proposals",
+      "breakpoints": true
+    },
+    {
+      "idx": 78,
+      "version": "7",
+      "when": 1796177280320,
+      "tag": "0078_proposal_delivery",
+      "breakpoints": true
     }
   ]
 }

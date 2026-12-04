@@ -39,7 +39,7 @@ export type ResultadoEliminar =
       /** En `hilo`, una. En `contacto`, todas las reales de esa persona. */
       conversaciones: ConversacionEliminada[];
     }
-  | { ok: false; motivo: "no_encontrada" }
+  | { ok: false; motivo: "no_encontrada" | "propostas_vinculadas" }
   | { ok: false; motivo: "cita_pendiente"; cuando: Date };
 
 export async function eliminarConversacion(
@@ -87,6 +87,12 @@ export async function eliminarConversacion(
     if (!fila || fila.conversation.isTest) return { ok: false, motivo: "no_encontrada" };
     const { contact } = fila;
     const todoElContacto = alcance === "contacto";
+
+    if (todoElContacto) {
+      const propostas = await tx.execute(sql`select 1 from crm_proposal
+        where organization_id=${organizationId} and contact_id=${contact.id} limit 1`);
+      if (propostas.length) return { ok: false, motivo: "propostas_vinculadas" };
+    }
 
     const conversaciones = todoElContacto
       ? await tx

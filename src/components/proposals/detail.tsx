@@ -1,0 +1,298 @@
+"use client";
+import Link from "next/link";
+import { useState } from "react";
+import { useRouter } from "next/navigation";
+import {
+  ArrowLeft,
+  ArrowUpRight,
+  Check,
+  Download,
+  FileText,
+  MessageCircle,
+  Pencil,
+  Receipt,
+  Send,
+} from "lucide-react";
+import { useData } from "@/components/prospecting/common";
+import {
+  brl,
+  fields,
+  localDate,
+  paymentMethods,
+  type Document,
+  type Field,
+} from "@/lib/proposals";
+import { PageHead, Status, write } from "./shared";
+import s from "./proposals.module.css";
+type Delivery = {
+  environment: "sandbox" | "production" | null;
+  billingComplete: boolean | null;
+  chargeId: string | null;
+  invoiceUrl: string | null;
+  paymentStatus: string | null;
+  createState: string | null;
+  delivery: string | null;
+  proposalSentAt: string | null;
+  billingError: string | null;
+};
+export function ProposalDetail({
+  proposal: p,
+  links,
+  canManage,
+  today,
+}: {
+  proposal: Document & { contactId: string; visibleFields: Field[] };
+  links: { url: string; pdfUrl: string } | null;
+  canManage: boolean;
+  today: string;
+}) {
+  const router = useRouter(),
+    [revision, setRevision] = useState(0),
+    [busy, setBusy] = useState(false),
+    [message, setMessage] = useState(""),
+    [error, setError] = useState("");
+  const delivery = useData<Delivery>(
+    "/api/proposals/" + p.id + "/delivery",
+    revision,
+  );
+  async function action(kind: "send" | "billing" | "resendPayment") {
+    if (busy) return;
+    setBusy(true);
+    setError("");
+    setMessage("");
+    try {
+      const result = await write<Delivery>(
+        "/api/proposals/" + p.id + "/delivery",
+        "POST",
+        { action: kind, requestId: crypto.randomUUID() },
+      );
+      if (kind === "send" && result.proposalSentAt)
+        setMessage("Proposta enviada pelo WhatsApp.");
+      if (kind !== "send")
+        setMessage(result.billingError || "Situação da cobrança atualizada.");
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setRevision((n) => n + 1);
+      router.refresh();
+      setBusy(false);
+    }
+  }
+  const bill = delivery.data;
+  const canResend =
+    !!bill?.invoiceUrl &&
+    bill.billingComplete &&
+    bill.environment === "production" &&
+    bill.delivery === "sent" &&
+    ["PENDING", "OVERDUE"].includes(bill.paymentStatus || "");
+  const deliveryLabel =
+    bill?.delivery === "sent"
+      ? "Enviada pelo WhatsApp"
+      : bill?.environment === "sandbox"
+        ? "Ambiente de testes"
+        : bill?.delivery === "sending"
+          ? "Envio em andamento"
+          : "Envio pendente";
+  return (
+    <main className={s.workspace}>
+      <Link className={s.back} href="/propostas">
+        <ArrowLeft size={15} /> Propostas
+      </Link>
+      <PageHead title={p.title} subtitle={p.customer.name}>
+        <Status status={p.status} expired={p.validUntil < today} />
+        {p.status === "draft" && (
+          <Link
+            href={"/propostas?id=" + p.id + "&editar=1"}
+            className={s.secondary}
+          >
+            <Pencil size={15} /> Editar
+          </Link>
+        )}
+      </PageHead>
+      <div className={s.editor}>
+        <div className={s.stack}>
+          <section className={s.panel}>
+            <h2>
+              <FileText size={18} /> Proposta comercial
+            </h2>
+            <div className={s.documentMeta}>
+              <div>
+                <small>Validade</small>
+                <strong>{localDate(p.validUntil)}</strong>
+              </div>
+              <div>
+                <small>Vencimento</small>
+                <strong>{localDate(p.dueDate)}</strong>
+              </div>
+              <div>
+                <small>Forma de pagamento</small>
+                <strong>{paymentMethods[p.billingType]}</strong>
+              </div>
+            </div>
+            <h3>Cliente</h3>
+            <strong>{p.customer.name}</strong>
+            <dl className={s.customerFields}>
+              {Object.entries(fields).map(([key, label]) => {
+                const val = p.customer[key as Field];
+                return val ? (
+                  <div key={key}>
+                    <dt>{label}</dt>
+                    <dd>{val}</dd>
+                  </div>
+                ) : null;
+              })}
+            </dl>
+            {p.description && (
+              <>
+                <h3>Escopo</h3>
+                <p className={s.prose}>{p.description}</p>
+              </>
+            )}
+          </section>
+          <section className={s.panel}>
+            <h2>Produtos e serviços</h2>
+            {p.items.map((i, index) => (
+              <div className={s.lineItem} key={index}>
+                <div>
+                  <strong>{i.name}</strong>
+                  {i.description && <p>{i.description}</p>}
+                  <small>
+                    {i.quantity} × {brl(i.unitCents)}
+                  </small>
+                </div>
+                <strong>{brl(i.unitCents * i.quantity)}</strong>
+              </div>
+            ))}
+            <div className={s.total}>
+              <span>Total da proposta</span>
+              <strong>{brl(p.totalCents)}</strong>
+            </div>
+          </section>
+          {(p.deliveryTerms || p.terms) && (
+            <section className={s.panel}>
+              {p.deliveryTerms && (
+                <>
+                  <h2>Prazos de entrega</h2>
+                  <p className={s.prose}>{p.deliveryTerms}</p>
+                </>
+              )}
+              {p.terms && (
+                <>
+                  <h2>Condições e observações</h2>
+                  <p className={s.prose}>{p.terms}</p>
+                </>
+              )}
+            </section>
+          )}
+        </div>
+        <aside className={s.side}>
+          <section className={s.panel}>
+            <h2>
+              <MessageCircle size={18} /> Envio ao cliente
+            </h2>
+            {bill?.proposalSentAt && (
+              <p className={s.muted}>
+                <Check size={15} /> Enviada em{" "}
+                {new Date(bill.proposalSentAt).toLocaleString("pt-BR")}
+              </p>
+            )}
+            {canManage ? (
+              <button
+                className={s.primary}
+                disabled={
+                  busy || (p.status !== "accepted" && p.validUntil < today)
+                }
+                onClick={() => action("send")}
+              >
+                <Send size={15} />
+                {busy
+                  ? "Processando…"
+                  : bill?.proposalSentAt
+                    ? "Reenviar proposta"
+                    : "Enviar pelo WhatsApp"}
+              </button>
+            ) : (
+              <p className={s.muted}>
+                Um administrador pode publicar e enviar este documento.
+              </p>
+            )}
+            {links && (
+              <div className={s.actions}>
+                <a
+                  className={s.secondary}
+                  target="_blank"
+                  rel="noreferrer"
+                  href={links.url}
+                >
+                  Abrir proposta <ArrowUpRight size={14} />
+                </a>
+                <a
+                  className={s.secondary}
+                  href={links.pdfUrl}
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  <Download size={14} /> PDF
+                </a>
+              </div>
+            )}
+            {p.status === "draft" && (
+              <p className={s.muted}>
+                O cliente recebe os links da proposta e do PDF. O conteúdo fica
+                fixo após a publicação.
+              </p>
+            )}
+          </section>
+          {p.status === "accepted" && (
+            <section className={s.panel}>
+              <h2>
+                <Receipt size={18} /> Cobrança
+              </h2>
+              <p className={s.muted}>
+                {bill?.invoiceUrl
+                  ? "Cobrança emitida."
+                  : "Aguardando emissão da cobrança."}
+              </p>
+              {bill?.chargeId && <small>{deliveryLabel}</small>}
+              {bill?.billingError && <p role="alert">{bill.billingError}</p>}
+              {bill?.invoiceUrl && (
+                <a
+                  className={s.secondary}
+                  href={bill.invoiceUrl}
+                  rel="noreferrer"
+                  target="_blank"
+                >
+                  Abrir cobrança <ArrowUpRight size={15} />
+                </a>
+              )}
+              {canManage && (canResend || !bill?.billingComplete) && (
+                <button
+                  className={s.secondary}
+                  disabled={busy}
+                  onClick={() =>
+                    action(canResend ? "resendPayment" : "billing")
+                  }
+                >
+                  {canResend
+                    ? "Reenviar cobrança"
+                    : "Consultar e concluir envio"}
+                </button>
+              )}
+            </section>
+          )}
+          {error && (
+            <p className={s.panel} role="alert">
+              {error}
+            </p>
+          )}
+          {message && (
+            <p className={s.panel} role="status">
+              {message}
+            </p>
+          )}
+          {delivery.error && <p role="alert">{delivery.error}</p>}
+        </aside>
+      </div>
+    </main>
+  );
+}

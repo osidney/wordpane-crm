@@ -80,6 +80,7 @@ export function AppNav({
   apariencia,
   commit,
   menuOrder = [],
+  proposals=false,
   tasks=false,
   prospecting=false,
   campaigns=false,
@@ -108,6 +109,7 @@ export function AppNav({
    * todavía debe ver la entrada igual.
    */
   menuOrder?: string[];
+  proposals?:boolean;
   tasks?:boolean;
   prospecting?:boolean;
   campaigns?:boolean;
@@ -226,7 +228,7 @@ export function AppNav({
   // #87 — Qué hay en el menú y en qué grupo lo decide `appNavGroups`; aquí
   // solo se pinta.
   const [editingMenu,setEditingMenu] = useState(false);
-  const defaults = appNavGroups({ agenda, role, recurring,campaigns,prospecting,tasks });
+  const defaults = appNavGroups({ agenda, role, recurring,campaigns,prospecting,tasks,proposals });
 
   const items = defaults.flatMap(group => group.items);
   const rank = new Map(menuOrder.map((href,i)=>[href,i]));

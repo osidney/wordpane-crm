@@ -8,6 +8,7 @@ import { Menu } from "lucide-react";
 import type { Branding } from "@/lib/branding";
 import type { Apariencia } from "@/lib/temas";
 import type { ResolvedCommit } from "@/lib/version";
+import { ProposalsModuleContext } from "@/components/proposals/module-context";
 import { TasksModuleContext } from "@/components/tasks/module-context";
 import { AppNav } from "@/components/app-nav";
 import { BrandLogo } from "@/components/brand-mark";
@@ -37,6 +38,7 @@ export function AppShell({
   apariencia,
   commit,
   menuOrder = [],
+  proposals=false,
   tasks=false,
   prospecting=false,
   campaigns=false,
@@ -56,6 +58,7 @@ export function AppShell({
   commit?: ResolvedCommit;
   /** 015 — ¿esta instancia tiene agenda? Lo decide el servidor. */
   menuOrder?: string[];
+  proposals?:boolean;
   tasks?:boolean;
   prospecting?:boolean;
   campaigns?:boolean;
@@ -102,7 +105,7 @@ export function AppShell({
   return (
     // 061 · D1 — El marco: en escritorio la app son tarjetas separadas sobre
     // un fondo suave; en el teléfono la pantalla entera es la tarjeta.
-    <TasksModuleContext.Provider value={tasks}><RemindersProvider>
+    <ProposalsModuleContext.Provider value={proposals}><TasksModuleContext.Provider value={tasks}><RemindersProvider>
     <div className="app-marco app-escala flex overflow-hidden lg:gap-[var(--hueco)] lg:p-[var(--hueco)]">
       {navOpen && (
         <button
@@ -120,6 +123,7 @@ export function AppShell({
         role={role}
         apariencia={apariencia}
         menuOrder={menuOrder}
+        proposals={proposals}
         tasks={tasks}
         prospecting={prospecting}
         campaigns={campaigns}
@@ -173,6 +177,6 @@ export function AppShell({
         </main>
       </div>
     </div>
-    </RemindersProvider></TasksModuleContext.Provider>
+    </RemindersProvider></TasksModuleContext.Provider></ProposalsModuleContext.Provider>
   );
 }

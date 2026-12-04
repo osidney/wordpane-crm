@@ -25,6 +25,7 @@ export async function register(): Promise<void> {
     startPortal();
     const { startBillingReminders } = await import("./server/asaas/reminders");
     startBillingReminders();
+    (await import("./server/proposals/fulfillment")).startProposalFulfillment();
     const {startFunnelConversions}=await import("./server/funnels/worker");
     startFunnelConversions();
     (await import("./server/prospecting/apify-worker")).startProspectingApify();

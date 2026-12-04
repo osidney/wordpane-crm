@@ -1,5 +1,6 @@
 import {
   ListTodo, Radar, Megaphone,CalendarDays,
+  FileSignature,
   ReceiptText,
   ChartColumn,
   CalendarCheck,
@@ -50,6 +51,7 @@ export const SETTINGS_ITEM: NavItem = {
  * cada día, lo que configura al agente y, al final, cómo va el negocio.
  */
 export function appNavGroups({
+  proposals=false,
   tasks=false,
   prospecting=false,
   campaigns=false,
@@ -58,6 +60,7 @@ export function appNavGroups({
   role,
 }: {
   /** 015 — "Agendamentos" solo existe si esta instancia encendió la agenda. */
+  proposals?:boolean;
   tasks?:boolean;
   prospecting?:boolean;
   campaigns?:boolean;
@@ -74,6 +77,7 @@ export function appNavGroups({
   ];
   if (agenda) trabajo.splice(3, 0, { href: "/agenda", label: "Agenda", icon: CalendarDays });
 
+  if (proposals) trabajo.push({ href: "/propostas", label: "Propostas", icon: FileSignature });
   if (prospecting) trabajo.splice(2, 0, { href: "/prospeccao", label: "Prospecção", icon: Radar });
   if(campaigns && canConfigure(role))trabajo.push({href:"/campanhas",label:"Campanhas",icon:Megaphone});
 

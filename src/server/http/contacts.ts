@@ -1,3 +1,6 @@
+import { lockMatchingNumber } from "@/server/contact-profile";
+import { contactProfileSchema, contactPhone } from "@/lib/contact-profile";
+import { encryptSecret } from "@/lib/crypto";
 import { uazKey, uazIdentity } from "@/lib/uaz-account";
 import { uazDirectory, uazCredentials } from "@/server/uazapi/settings";
 import { conSesion } from "@/server/http/compartido";
@@ -88,10 +91,8 @@ const createSchema = z.object({
    * diez dígitos son válidos en varios, y asumir mal produce un número
    * silenciosamente equivocado.
    */
-  phone: z
-    .string()
-    .trim()
-    .regex(/^\d{7,15}$/, "Informe o telefone com DDI e DDD, usando apenas números (ex.: 5511999999999)"),
+  phone: contactPhone.pipe(z.string().min(1,"Informe o telefone com DDI.")),
+  profile: contactProfileSchema.optional(),
   notes: z.string().max(4000).optional(),
   source: z.enum(["anuncio", "organico", "referido", "conocido", "otro"]).optional(),
   /** Etapa inicial del lead; si no viene, la primera abierta del tablero. */
@@ -106,54 +107,98 @@ export const POST = conSesion(async (session, req: Request) => {
   // 003: la identidad WhatsApp se deriva del teléfono normalizado.
   const phone = normalizeMx(body.data.phone);
   const selected = body.data.accountKey;
-  if (selected && !(await uazCredentials(session.organizationId, selected))) return apiError(422, "account", "Selecione uma conta Uazapi ativa.");
-  const inserted = await db
-    .insert(schema.contact)
-    .values({
-      id: newId("contact"),
-      organizationId: session.organizationId,
-      name: body.data.name,
-      phone,
-      waIdentity: selected ? uazIdentity(selected, phone) : phone,
-      notes: body.data.notes ?? null,
-      source: body.data.source ?? null,
-    })
-    // El canal entra en el target porque entra en el índice único desde 014
-    // (`contact_org_channel_identity_uq`). Postgres exige que el ON CONFLICT
-    // nombre EXACTAMENTE las columnas de un índice existente: sin `channel`,
-    // el alta manual falla con "no unique or exclusion constraint matching".
-    .onConflictDoNothing({
-      target: [
-        schema.contact.organizationId,
-        schema.contact.channel,
-        schema.contact.waIdentity,
-      ],
-    })
-    .returning();
-  if (!inserted[0]) {
-    return apiError(409, "duplicate", "Já existe um contato com esse telefone nesta conta");
-  }
+  if (selected && !(await uazCredentials(session.organizationId, selected)))
+    return apiError(422, "account", "Selecione uma conta Uazapi ativa.");
+  try {
+    return await db.transaction(async (tx) => {
+      if (body.data.stageId) {
+        const stage = schema.pipelineStage;
+        const [exists] = await tx
+          .select({ id: stage.id })
+          .from(stage)
+          .where(
+            scoped(
+              stage.organizationId,
+              session.organizationId,
+              eq(stage.id, body.data.stageId),
+              eq(stage.kind, "open"),
+            ),
+          );
+        if (!exists)
+          return apiError(
+            422,
+            "no_stage",
+            "Selecione uma etapa aberta da equipe.",
+          );
+      }
+      const duplicateResult = (duplicate?:{id:string;name:string}) => Response.json({
+        error:{code:"duplicate",message:"Já existe um contato com esse telefone nesta conta."},contact:duplicate
+      },{status:409});
+      const account = selected ?? "principal";
+      const duplicate = await lockMatchingNumber(tx,session.organizationId,account,phone);
+      if (duplicate) return duplicateResult(duplicate);
+      const inserted = await tx
+        .insert(schema.contact)
+        .values({
+          id: newId("contact"),
+          organizationId: session.organizationId,
+          name: body.data.name,
+          nameSource: "manual",
+          directoryProfile: body.data.profile
+            ? encryptSecret(JSON.stringify(body.data.profile))
+            : null,
+          phone,
+          waIdentity: selected ? uazIdentity(selected, phone) : phone,
+          notes: body.data.notes ?? null,
+          source: body.data.source ?? null,
+        })
+        // El canal entra en el target porque entra en el índice único desde 014
+        // (`contact_org_channel_identity_uq`). Postgres exige que el ON CONFLICT
+        // nombre EXACTAMENTE las columnas de un índice existente: sin `channel`,
+        // el alta manual falla con "no unique or exclusion constraint matching".
+        .onConflictDoNothing({
+          target: [
+            schema.contact.organizationId,
+            schema.contact.channel,
+            schema.contact.waIdentity,
+          ],
+        })
+        .returning();
+      if (!inserted[0]) {
+        return duplicateResult(await lockMatchingNumber(tx,session.organizationId,account,phone));
 
-  // Y su lead: un contacto sin lead es invisible en el Pipeline, que es la
-  // pantalla donde se trabaja el embudo. Dar de alta a alguien y no verlo ahí
-  // es la mitad de la función.
-  const lead = await createLeadForContact({
-    organizationId: session.organizationId,
-    contactId: inserted[0].id,
-    stageId: body.data.stageId,
-    source: "dueno",
-    actorUserId: session.userId,
-  });
-  if (!lead) {
+      }
+
+      // Y su lead: un contacto sin lead es invisible en el Pipeline, que es la
+      // pantalla donde se trabaja el embudo. Dar de alta a alguien y no verlo ahí
+      // es la mitad de la función.
+      const lead = await createLeadForContact(
+        {
+          organizationId: session.organizationId,
+          contactId: inserted[0].id,
+          stageId: body.data.stageId,
+          source: "dueno",
+          actorUserId: session.userId,
+        },
+        tx,
+      );
+      if (!lead) throw new Error("contact_no_stage");
+      return Response.json(
+        { contact: serializeContact(inserted[0]), lead: { id: lead.id } },
+        { status: 201 },
+      );
+    });
+  } catch (error) {
+    if (error instanceof Error && error.message === "contact_no_stage")
+      return apiError(
+        422,
+        "no_stage",
+        "Crie uma etapa aberta no pipeline para adicionar a oferta.",
+      );
     return apiError(
-      422,
-      "no_stage",
-      "Crie uma etapa aberta no pipeline para adicionar a oferta"
+      500,
+      "create_contact",
+      "Não foi possível cadastrar o contato.",
     );
   }
-
-  return Response.json(
-    { contact: serializeContact(inserted[0]), lead: { id: lead.id } },
-    { status: 201 }
-  );
 });
