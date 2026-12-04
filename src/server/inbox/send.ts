@@ -56,6 +56,7 @@ import { serializeMessage } from "@/server/inbox/ingest";
 import { conCita, type CitaEncontrada } from "@/server/inbox/quotes";
 import {
   saveMediaFile,
+  readMediaFile,
   uploadGraphMedia,
   validateOutgoing,
 } from "@/server/whatsapp/media";
@@ -78,6 +79,7 @@ export class SendError extends Error {
     | "reply_unavailable";
   /** 008: presente cuando el fallo ocurrió TRAS persistir el mensaje (failed). */
   buttonRejected?: boolean;
+  providerRejectionStatus?: number;
   messageId?: string;
   /** 068: código numérico de Meta (`errors[0].code`) cuando el rechazo vino de Graph. */
   metaCode?: number | null;
@@ -869,17 +871,18 @@ export async function callGraphSend(
     if (err instanceof MetaApiError) {
       if (err.isAuthError) {
         await markReconnectRequired(credentials.organizationId);
-        throw new SendError(
-          "reconnect_required",
-          "O token do WhatsApp expirou: religar o número em Configuração"
-        );
+        const failure = new SendError("reconnect_required", "O token do WhatsApp expirou. Reconecte o número em Configurações.");
+        if (err.status >= 400 && err.status < 500) failure.providerRejectionStatus = err.status;
+        throw failure;
       }
       if (err.status === 0 || err.status >= 500) {
         throw new SendError("meta_unavailable", "A Meta está indisponível no momento", {
           metaCode: err.code,
         });
       }
-      throw new SendError("meta_error", err.message, { metaCode: err.code });
+      const failure = new SendError("meta_error", err.message, { metaCode: err.code });
+      if (err.status >= 400 && err.status < 500 && err.status !== 408) failure.providerRejectionStatus = err.status;
+      throw failure;
     }
     throw err;
   }
@@ -1039,6 +1042,7 @@ async function callUaz(target:SendTarget,path:string,payload:object) {
     if (!(err instanceof UazapiError)) throw err;
     const code = [401,403].includes(err.status) ? "reconnect_required" : err.status>=500 || err.status===429 ? "meta_unavailable":"meta_error";
     const error = new SendError(code,err.message);
+    if (err.status >= 400 && err.status < 500 && err.status !== 408) error.providerRejectionStatus = err.status;
     error.buttonRejected = path === "/send/menu" && [400,404,405,415,422].includes(err.status);
     throw error;
   }
@@ -1053,4 +1057,35 @@ export async function sendUazInteractive(organizationId:string, conversationId:s
   const messageId=await persistOutbound({organizationId,conversationId,waMessageId,type:"text",
     interactive:data,text:`${data.text}\n${summary}`,status:"sent",origin:"operator"});
   return {messageId};
+}
+
+export async function sendUazPoll(organizationId: string, conversationId: string, expectedInstance: string,
+  question: string, choices: string[], multiple: boolean) {
+  const target = await prepareSend(conversationId, organizationId);
+  if (!target.uazapi || target.uazapi.instanceId !== expectedInstance)
+    throw new SendError("not_connected", "A conexão da campanha mudou.");
+  const waMessageId = await callUaz(target, "/send/menu", {
+    type: "poll", text: question, choices, selectableCount: multiple ? choices.length : 1,
+  });
+  const text = [`Enquete · ${question}`, ...choices.map((choice) => `• ${choice}`)].join("\n");
+  const messageId = await persistOutbound({ organizationId, conversationId, waMessageId, type: "text", text, status: "sent", origin: "operator" });
+  return { messageId };
+}
+
+export async function sendUazCampaignMedia(organizationId: string, conversationId: string, expectedInstance: string,
+  asset: typeof schema.mediaAsset.$inferSelect, caption: string) {
+  const target = await prepareSend(conversationId, organizationId);
+  if (!target.uazapi || target.uazapi.instanceId !== expectedInstance)
+    throw new SendError("not_connected", "A conexão da campanha mudou.");
+  if (asset.organizationId !== organizationId || !(asset.kind === "image" || asset.kind === "document"))
+    throw new SendError("upload_failed", "Arquivo indisponível para a campanha.");
+  const file = await readMediaFile(organizationId, asset.id);
+  const waMessageId = await callUaz(target, "/send/media", {
+    type: asset.kind, file: file.toString("base64"), mimetype: asset.mimeType,
+    docName: asset.fileName, text: caption || undefined,
+  });
+  // O anexo é compartilhado pela campanha. Cada mensagem guarda sua própria legenda.
+  const messageId = await persistOutbound({ organizationId, conversationId, waMessageId,
+    type: asset.kind, text: caption || null, status: "sent", origin: "operator", mediaAssetId: asset.id, media: asset });
+  return { messageId };
 }

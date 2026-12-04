@@ -1,3 +1,4 @@
+import { mediaCaption } from "@/lib/media-caption";
 import { and, eq } from "drizzle-orm";
 import { getDb, schema } from "@/lib/db";
 import { scoped } from "@/lib/db/tenant";
@@ -81,7 +82,7 @@ export async function forwardImage(input: {
     conversationId: input.conversationId,
     file: { data, mimeType: asset.mimeType, fileName: asset.fileName ?? undefined },
     // Sin `caption` se conserva el del original; con «» se manda sin pie.
-    caption: (input.caption ?? asset.caption ?? "") || undefined,
+    caption: (input.caption ?? mediaCaption(asset, source.message.text) ?? "") || undefined,
   });
 }
 

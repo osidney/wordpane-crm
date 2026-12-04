@@ -204,3 +204,20 @@
     padding: 0.85rem;
   }
 }
+
+.campaign-report-view { display: grid; gap: 1rem; min-width: 0; }
+.campaign-delivery-metrics { grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr)); }
+.campaign-table-scroll { overflow: auto; }
+.campaign-variant-table { width: 100%; border-collapse: collapse; font-size: .88rem; }
+.campaign-variant-table td, .campaign-variant-table th { white-space: nowrap; padding: .65rem .8rem; text-align: right; border-bottom: 1px solid var(--border); }
+.campaign-variant-table th:first-child { text-align: left; }
+.campaign-variant-table thead { background: var(--bg-subtle); color: var(--text-2); font-size: .79rem; }
+.campaign-report-filters { display: flex; flex-wrap: wrap; align-items: end; gap: .65rem; }
+.campaign-history-entry { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr) auto; align-items: center; gap: .8rem; border-top: 1px solid var(--border); padding: .85rem 0; font-size: .88rem; }
+.campaign-history-entry small { margin-top: .15rem; overflow-wrap: anywhere; }
+.campaign-excerpt { margin-top: .3rem; color: var(--text-2); overflow-wrap: anywhere; }
+.campaign-history-status { display: grid; justify-items: start; }
+.campaign-history-status [data-state="failed"], .campaign-history-status [data-state="uncertain"] { color: var(--text); background: var(--bg-subtle); border: 1px dashed var(--border); }
+@container (max-width: 45rem) {
+  .campaign-history-entry { grid-template-columns: minmax(0, 1fr); }
+}

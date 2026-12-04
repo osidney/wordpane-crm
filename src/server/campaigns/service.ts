@@ -1,5 +1,6 @@
 import { createHash, randomUUID } from "node:crypto";
 import { getSql } from "@/lib/db";
+import { campaignAsset } from "./media";
 import { countVariables } from "@/lib/templates";
 import { listUazAccounts, uazCredentials } from "@/server/uazapi/settings";
 import { carouselPayload, type CardLayout } from "@/lib/wa-carousel";
@@ -11,6 +12,7 @@ import { getSettings } from "@/server/agenda/settings";
 import { agendaEnabled } from "@/server/agenda/flag";
 import { getGoogleCredentials } from "@/server/agenda/connectors/google-credentials";
 import { type Spec, type Content, type Filters } from "@/lib/wa-campaign";
+import { assignVariants, groupSizes } from "./variants";
 export class CampaignError extends Error {}
 export async function enabled(org: string) {
   const [r] =
@@ -68,6 +70,11 @@ export async function validateContent(org: string, sender: string, c: Content) {
       await getSql()`select body from template where organization_id=${org} and id=${c.model} and status='approved' and upper(category)='MARKETING'`;
     if (m && countVariables(m.body) === c.variables.length) return;
   } else if (sender.startsWith("uaz:") && c.kind !== "meta") {
+    if (c.kind === "media") {
+      const asset = await campaignAsset(org, c.assetId);
+      if (!asset || asset.fileName !== c.fileName)
+        throw new CampaignError("O arquivo desta mensagem não está disponível. Selecione-o novamente.");
+    }
     if (
       c.kind === "text" &&
       c.booking &&
@@ -121,12 +128,13 @@ export async function candidates(
 }
 export async function preview(org: string, s: Spec) {
   const ref = await senderRef(org, s.sender);
-  await validateContent(org, s.sender, s.first);
-  if (s.follow) await validateContent(org, s.sender, s.follow);
+  const messages = [s.first, ...(s.alternatives ?? []).map((v) => v.message)];
+  if (s.follow) messages.push(s.follow);
+  for (const message of messages) await validateContent(org, s.sender, message);
   const list = await candidates(org, s.sender, s.filters, s.contactIds),
     seen = new Set<string>(),
     excluded: Record<string, number> = {};
-  const booking = [s.first, s.follow].some(
+  const booking = messages.some(
     (c) => c?.kind === "text" && c.booking,
   );
   const recipients = list.filter((r) => {
@@ -144,6 +152,9 @@ export async function preview(org: string, s: Spec) {
     seen.add(r.phone);
     return true;
   });
+  const groups = groupSizes(recipients.length, s.alternatives ?? []);
+  if (groups.length > 1 && groups[0]! < 1)
+    throw new CampaignError(`O público elegível tem ${recipients.length} contato(s). Ajuste as quantidades para reservar pelo menos um contato para cada variação, incluindo a variação A.`);
   const token = createHash("sha256")
     .update(
       JSON.stringify([
@@ -154,14 +165,17 @@ export async function preview(org: string, s: Spec) {
       ]),
     )
     .digest("hex");
-  return { ref, recipients, excluded, token };
+  return { ref, recipients, excluded, token, groups };
 }
 export async function overview(org: string) {
   const sql = getSql();
   const [connections, campaigns, models, official, stages, owners, segments] =
     await Promise.all([
       senders(org),
-      sql`select c.id,c.name,c.state,c.due,c.cadence_resume_at as "resumeAt",c.spec::text spec,md5(c.spec::text) as revision,count(j.id) filter(where step=1)::int total,count(j.id) filter(where j.state='sent')::int sent,count(distinct j.phone) filter(where j.replied is not null)::int replies,count(j.id) filter(where m.status in ('delivered','read'))::int delivered,count(j.id) filter(where m.status='read')::int seen,count(j.id) filter(where j.state='uncertain' or m.status='failed')::int attention from wa_campaign c left join wa_campaign_job j on j.campaign_id=c.id left join message m on m.id=j.message_id and m.organization_id=c.organization_id where c.organization_id=${org} group by c.id order by c.created_at desc`,
+      sql`select c.id,c.name,c.state,c.due,c.cadence_resume_at as "resumeAt",
+        case when c.dispatch_day=(now() at time zone 'America/Sao_Paulo')::date then c.dispatch_count else 0 end as "todayAttempts",
+        wa_campaign_slot_open(jsonb_strip_nulls(jsonb_build_object('window', c.spec->'deliveryRules'->'window')),now(),null,null,0) as "inWindow",
+        c.spec::text spec,md5(c.spec::text) as revision,count(j.id) filter(where step=1)::int total,count(j.id) filter(where j.state='sent')::int sent,count(distinct j.phone) filter(where j.replied is not null)::int replies,count(j.id) filter(where m.status in ('delivered','read'))::int delivered,count(j.id) filter(where m.status='read')::int seen,count(j.id) filter(where j.state in ('failed','uncertain') or m.status='failed')::int attention from wa_campaign c left join wa_campaign_job j on j.campaign_id=c.id left join message m on m.id=j.message_id and m.organization_id=c.organization_id where c.organization_id=${org} group by c.id order by c.created_at desc`,
       sql`select id,name,content::text content from uazapi_template where organization_id=${org} order by name`,
       sql`select id,name,body,language from template where organization_id=${org} and status='approved' and upper(category)='MARKETING' order by name`,
       sql`select s.id,s.name,s.kind,f.id funnel,f.name funnel_name from pipeline_stage s join sales_funnel f on f.id=s.funnel_id where s.organization_id=${org} order by f.name,s.position`,
@@ -201,6 +215,7 @@ export async function launch(
     sql = getSql();
   if (!p.recipients.length || p.token !== token)
     throw new CampaignError("O público mudou ou está vazio. Revise a prévia.");
+  date = s.startsAt ?? date;
   if (date && Date.parse(date) <= Date.now())
     throw new CampaignError("Selecione uma data futura.");
   await sql.begin(async (tx) => {
@@ -211,6 +226,7 @@ export async function launch(
       throw new CampaignError(
         "O rascunho mudou ou já foi programado. Atualize e revise o público.",
       );
+    const assignments = assignVariants(id, p.recipients.map((r) => r.id), p.groups);
     for (let i = 0; i < p.recipients.length; i += 500) {
       const rows = p.recipients.slice(i, i + 500).map((r) => ({
         id: randomUUID(),
@@ -222,6 +238,7 @@ export async function launch(
         lead_id: r.lead,
         conversation_id: r.conversation,
         step: 1,
+        variant: assignments.get(r.id)!,
         due: saved[0]!.due,
       }));
       await tx`insert into wa_campaign_job ${tx(rows)}`;

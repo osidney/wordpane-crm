@@ -1,3 +1,4 @@
+import { mediaCaption } from "@/lib/media-caption";
 import { sentMessageActions } from "@/lib/sent-message-actions";
 import { and, eq, sql } from "drizzle-orm";
 import { getDb, schema } from "@/lib/db";
@@ -726,7 +727,7 @@ export function serializeMessage(
           mimeType: media.mimeType,
           fileName: media.fileName,
           fileSize: media.fileSize,
-          caption: media.caption,
+          caption: mediaCaption(media, m.text),
           fetchStatus: media.fetchStatus,
           // 074: sin la URL firmada de origen de los canales sociales.
           payload: payloadPublico(media.payload),

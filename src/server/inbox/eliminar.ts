@@ -203,6 +203,7 @@ export async function eliminarConversacion(
           and(
             eq(schema.mediaAsset.organizationId, organizationId),
             inArray(schema.mediaAsset.id, candidatos),
+            sql`${schema.mediaAsset.payload}->>'source' is distinct from 'campaign-upload'`,
             notExists(
               tx
                 .select({ uno: sql`1` })

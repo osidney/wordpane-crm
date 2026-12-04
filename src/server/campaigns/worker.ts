@@ -5,7 +5,8 @@ import { campaign, personalize, type Content } from "@/lib/wa-campaign";
 import { interactiveSchema } from "@/lib/uazapi-interactive";
 import { uazKey } from "@/lib/uaz-account";
 import { getOrCreateConversation } from "@/server/inbox/ingest";
-import { sendText, sendUazInteractive } from "@/server/inbox/send";
+import { SendError, sendText, sendUazInteractive, sendUazPoll, sendUazCampaignMedia } from "@/server/inbox/send";
+import { campaignAsset } from "./media";
 import { sendTemplate } from "@/server/whatsapp/templates";
 import { shareUrl } from "@/server/sales/shares";
 import { CampaignError, enabled, senderRef, validateContent } from "./service";
@@ -20,6 +21,13 @@ type Target = {
 };
 export async function deliver(t: Target, c: Content) {
   const render = (s: string) => personalize(s, t.name);
+  if (c.kind === "poll")
+    return sendUazPoll(t.org, t.conv, t.ref, render(c.question), c.choices, c.multiple);
+  if (c.kind === "media") {
+    const asset = await campaignAsset(t.org, c.assetId);
+    if (!asset) throw new CampaignError("O arquivo desta mensagem não está disponível.");
+    return sendUazCampaignMedia(t.org, t.conv, t.ref, asset, render(c.caption));
+  }
   if (c.kind === "meta")
     return sendTemplate({
       organizationId: t.org,
@@ -92,6 +100,7 @@ export async function dispatch() {
     await sql`with picked as (
       select j.id,j.campaign_id from wa_campaign_job j join wa_campaign c on c.id=j.campaign_id
       where j.state='pending' and j.due<=now() and c.state='scheduled' and c.cadence_job_id is null
+        and wa_campaign_slot_open(c.spec->'deliveryRules',now(),c.last_dispatch_at,c.dispatch_day,c.dispatch_count)
         and (c.cadence_resume_at is null or c.cadence_resume_at<=now())
       order by j.due,j.id limit 1 for update of c,j skip locked
     ), reserved as (
@@ -147,12 +156,26 @@ export async function dispatch() {
       if (replied) throw new CampaignError("O cliente já respondeu.");
     }
     await sql`update wa_campaign_job set conversation_id=${conv} where id=${j.id}`;
-    const c = j.step === 1 ? s.first : s.follow;
+    const initial = j.variant === 1 ? s.first : s.alternatives?.[j.variant - 2]?.message;
+    const c = j.step === 1 ? initial : s.follow;
     if (!c) throw new CampaignError("Etapa indisponível.");
     await validateContent(j.organization_id, s.sender, c);
     if (prospect?.mode === "auto") {
       const problem = await automaticRecipientProblem(sql, j.organization_id, prospect.company_id, j.contact_id, j.phone, j.campaign_id);
       if (problem) throw new CampaignError(problem);
+    }
+    // Reserve the daily allowance at dispatch, including ambiguous provider outcomes.
+    const [slot] = await sql`with instant as materialized (select clock_timestamp() as t)
+      update wa_campaign c set last_dispatch_at=t,
+        dispatch_day=(t at time zone 'America/Sao_Paulo')::date,
+        dispatch_count=case when dispatch_day=(t at time zone 'America/Sao_Paulo')::date then dispatch_count+1 else 1 end
+      from instant where c.id=${j.campaign_id} and c.organization_id=${j.organization_id}
+        and c.cadence_job_id=${j.id} and c.state='scheduled'
+        and wa_campaign_slot_open(c.spec->'deliveryRules',t,c.last_dispatch_at,c.dispatch_day,c.dispatch_count)
+      returning c.id`;
+    if (!slot) {
+      await sql`update wa_campaign_job set state='pending' where id=${j.id} and state='sending'`;
+      return true;
     }
     attempted = true;
     const { messageId } = await deliver(
@@ -171,10 +194,15 @@ export async function dispatch() {
       await tx`update wa_campaign_job set state='sent',message_id=${messageId},sent=now() where id=${j.id}`;
       await tx`insert into conversation_note(id,organization_id,conversation_id,texto) values(${randomUUID()},${j.organization_id},${conv},${"Campanha · " + r.title + (j.step === 2 ? " · Retorno" : "")})`;
       if (j.step === 1 && s.follow)
-        await tx`insert into wa_campaign_job(id,organization_id,campaign_id,contact_id,conversation_id,phone,name,lead_id,step,due) values(${randomUUID()},${j.organization_id},${j.campaign_id},${j.contact_id},${conv},${j.phone},${j.name},${j.lead_id},2,now()+${s.hours}::int*interval '1 hour') on conflict do nothing`;
+        await tx`insert into wa_campaign_job(id,organization_id,campaign_id,contact_id,conversation_id,phone,name,lead_id,step,variant,due) values(${randomUUID()},${j.organization_id},${j.campaign_id},${j.contact_id},${conv},${j.phone},${j.name},${j.lead_id},2,${j.variant},now()+${s.hours}::int*interval '1 hour') on conflict do nothing`;
     });
   } catch (e) {
-    await sql`update wa_campaign_job set state=${attempted ? "uncertain" : "skipped"},detail=${e instanceof CampaignError ? e.message : attempted ? "Envio sem confirmação. Confira a conversa." : "Não foi possível preparar o envio."} where id=${j.id}`;
+    const rejection = attempted && e instanceof SendError && e.providerRejectionStatus;
+    const state = rejection ? "failed" : attempted ? "uncertain" : "skipped";
+    const detail = rejection ? `Envio recusado pelo provedor (HTTP ${rejection}).`
+      : e instanceof CampaignError ? e.message
+      : attempted ? "Envio sem confirmação. Confira a conversa." : "Não foi possível preparar o envio.";
+    await sql`update wa_campaign_job set state=${state},detail=${detail},message_id=${rejection && e instanceof SendError ? e.messageId ?? null : null} where id=${j.id}`;
   }
   return true;
 }

@@ -1,3 +1,4 @@
+import { mediaCaption } from "@/lib/media-caption";
 import { and, eq } from "drizzle-orm";
 import { getDb, schema } from "@/lib/db";
 import { scoped } from "@/lib/db/tenant";
@@ -83,7 +84,7 @@ export async function forwardMessage(input: {
     file: { data, mimeType: asset!.mimeType, fileName: asset!.fileName ?? undefined },
     // Como en la 042: sin `caption` se conserva el del original; con «» sale sin pie.
     caption: llevaPie({ media })
-      ? (input.caption ?? asset!.caption ?? "") || undefined
+      ? (input.caption ?? mediaCaption(asset!, message.text) ?? "") || undefined
       : undefined,
     // Una nota de voz (Ogg/Opus) sigue siendo nota de voz.
     voz: asset!.kind === "audio" && /^audio\/(ogg|opus)/.test(asset!.mimeType),

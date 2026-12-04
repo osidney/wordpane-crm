@@ -1,3 +1,5 @@
+import { campaignReport } from "@/server/campaigns/report";
+import { historyFilters } from "@/lib/campaign-report";
 import { syncTemplates } from "@/server/whatsapp/templates";
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
@@ -57,7 +59,7 @@ const actions = z.discriminatedUnion("op", [
     allowed: z.boolean(),
     source: z.string().trim().min(3).max(200),
   }),
-  z.object({ op: z.literal("test"), spec: campaign, phone }),
+  z.object({ op: z.literal("test"), spec: campaign, phone, variant: z.number().int().min(1).max(5).optional() }),
 ]);
 export const dynamic = "force-dynamic";
 export const GET = withAuth(async (s, req: Request) => {
@@ -68,15 +70,16 @@ export const GET = withAuth(async (s, req: Request) => {
       "forbidden",
       "Ative o módulo com uma conta administrativa.",
     );
-  const q = new URL(req.url).searchParams,
-    sql = getSql();
+  const q = new URL(req.url).searchParams;
   if (q.has("id")) {
     const ref = id.safeParse(q.get("id"));
     if (!ref.success) return apiError(422, "invalid", "Campanha inválida.");
-    const page = Math.max(0, Math.floor(Number(q.get("page")) || 0));
-    const items =
-      await sql`select j.name,j.phone,j.step,j.state,j.detail,j.replied,j.conversation_id,m.status receipt from wa_campaign_job j left join message m on m.id=j.message_id and m.organization_id=j.organization_id where j.organization_id=${org} and j.campaign_id=${ref.data} order by j.name,j.phone,j.step offset ${page * 50} limit 51`;
-    return Response.json({ rows: items.slice(0, 50), more: items.length > 50 });
+    const page = z.coerce.number().int().min(0).max(100000).safeParse(q.get("page") ?? 0);
+    const variant = z.coerce.number().int().min(0).max(5).safeParse(q.get("variant") ?? 0);
+    const status = z.enum(Object.keys(historyFilters) as [keyof typeof historyFilters, ...(keyof typeof historyFilters)[]]).safeParse(q.get("status") || "all");
+    if (!page.success || !variant.success || !status.success)
+      return apiError(422, "invalid", "Filtros do histórico inválidos.");
+    return Response.json(await campaignReport(org, ref.data, page.data, variant.data, status.data));
   }
   return Response.json(await overview(org));
 });
@@ -120,6 +123,7 @@ export const POST = withAuth(async (s, req: Request) => {
       const p = await preview(org, a.spec);
       return Response.json({
         count: p.recipients.length,
+        groups: p.groups,
         sample: p.recipients.slice(0, 5).map((r) => r.name),
         excluded: p.excluded,
         token: p.token,
@@ -144,7 +148,10 @@ export const POST = withAuth(async (s, req: Request) => {
       await sql`insert into wa_marketing_permission(organization_id,phone,allowed,source) values(${org},${a.phone},${a.allowed},${a.source}) on conflict(organization_id,phone) do update set allowed=excluded.allowed,source=excluded.source,changed_at=now()`;
     if (a.op === "test") {
       const ref = await senderRef(org, a.spec.sender);
-      await validateContent(org, a.spec.sender, a.spec.first);
+      const variant = a.variant ?? 1;
+      const message = variant === 1 ? a.spec.first : a.spec.alternatives?.[variant - 2]?.message;
+      if (!message) throw new CampaignError("Escolha uma variação disponível.");
+      await validateContent(org, a.spec.sender, message);
       const r = (await candidates(org, a.spec.sender, emptySegment)).find(
         (r) => r.phone === a.phone,
       );
@@ -163,7 +170,7 @@ export const POST = withAuth(async (s, req: Request) => {
           sender: a.spec.sender,
           lead: r.lead,
         },
-        a.spec.first,
+        message,
       );
     }
     return Response.json({ ok: true });

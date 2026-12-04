@@ -1,6 +1,8 @@
 "use client";
-import { cadence, defaultCadence } from "@/lib/wa-campaign";
+import { DeliveryControls } from "./delivery-controls";
+import { cadence, defaultCadence, deliveryRules } from "@/lib/wa-campaign";
 import { useState } from "react";
+import { CampaignMediaField } from "./media-field";
 import { ContactPicker } from "./contact-picker";
 import { Button } from "@/components/ui/button";
 import {
@@ -119,9 +121,17 @@ function MessageFields({
       <label>
         Formato e modelo
         <select
-          value={value.kind === "text" ? "text" : value.model}
+          value={"model" in value ? value.model : value.kind}
           onChange={(e) => {
             const id = e.target.value;
+            if (!official && id === "media") {
+              onChange({ kind: "media", assetId: "", fileName: "", caption: "" });
+              return;
+            }
+            if (!official && id === "poll") {
+              onChange({ kind: "poll", question: "", choices: ["", ""], multiple: false });
+              return;
+            }
             if (id === "text") {
               onChange(newText());
               return;
@@ -152,7 +162,11 @@ function MessageFields({
           {official ? (
             <option value="">Escolha um modelo aprovado</option>
           ) : (
-            <option value="text">Texto personalizado</option>
+            <>
+              <option value="text">Texto personalizado</option>
+              <option value="media">Imagem ou PDF</option>
+              <option value="poll">Enquete</option>
+            </>
           )}
           {official
             ? data.official.map((m) => (
@@ -169,6 +183,24 @@ function MessageFields({
               ))}
         </select>
       </label>
+      {value.kind === "media" && <CampaignMediaField value={value} onChange={onChange} />}
+      {value.kind === "poll" && <>
+        <label>Pergunta da enquete
+          <input maxLength={240} value={value.question} onChange={(e) => onChange({ ...value, question: e.target.value })} />
+        </label>
+        {value.choices.map((choice, index) => <div key={index} className="flex items-end gap-2">
+          <label className="flex-1">Opção {index + 1}
+            <input value={choice} maxLength={90} onChange={(e) =>
+              onChange({ ...value, choices: value.choices.map((v, i) => i === index ? e.target.value : v) })} />
+          </label>
+          {value.choices.length > 2 && <button type="button" aria-label={`Remover opção ${index + 1}`}
+            onClick={() => onChange({ ...value, choices: value.choices.filter((_, i) => i !== index) })}>Remover</button>}
+        </div>)}
+        {value.choices.length < 12 && <Button type="button" variant="secondary"
+          onClick={() => onChange({ ...value, choices: [...value.choices, ""] })}>Adicionar opção</Button>}
+        <label className="campaign-check"><input type="checkbox" checked={value.multiple}
+          onChange={(e) => onChange({ ...value, multiple: e.target.checked })} />Permitir mais de uma resposta</label>
+      </>}
       {value.kind === "text" && (
         <>
           <label>
@@ -277,8 +309,11 @@ function MessageFields({
                   model?.body || "",
                   value.variables.map((v) => personalize(v, "Ana Silva")),
                 )
-              : personalize(value.data.text, "Ana Silva")}
+              : value.kind === "interactive" ? personalize(value.data.text, "Ana Silva")
+              : value.kind === "media" ? [value.fileName, personalize(value.caption, "Ana Silva")].filter(Boolean).join(" · ")
+              : personalize(value.question || "Enquete", "Ana Silva")}
         </p>
+        {value.kind === "poll" && value.choices.filter(Boolean).map((choice, i) => <b key={i}>{choice}</b>)}
         {value.kind === "interactive" &&
           (value.data.type === "buttons"
             ? value.data.buttons.map((b) => <b key={b.id}>{b.text}</b>)
@@ -329,9 +364,14 @@ export function Editor({
     [id, setId] = useState<string | null>(row?.id ?? null),
     [revision, setRevision] = useState(row?.revision),
     [p, setP] = useState<Preview | null>(null),
-    [when, setWhen] = useState("now"),
-    [date, setDate] = useState(""),
+    [when, setWhen] = useState(row?.spec?.startsAt ? "later" : "now"),
+    [date, setDate] = useState(() => {
+      if (!row?.spec?.startsAt) return "";
+      const start = new Date(row.spec.startsAt);
+      return new Date(start.getTime() - start.getTimezoneOffset() * 60000).toISOString().slice(0,16);
+    }),
     [test, setTest] = useState(""),
+    [testVariant, setTestVariant] = useState(1),
     [busy, B] = useState(false),
     [notice, N] = useState("");
   const update = (v: Partial<Spec>) => {
@@ -351,6 +391,10 @@ export function Editor({
     }
   };
   async function save() {
+    if (s.alternatives?.some(({ quantity }) => !Number.isInteger(quantity) || quantity < 1))
+      throw Error("Informe uma quantidade inteira de contatos para cada variação.");
+    if (when === "later" && !s.startsAt) throw Error("Informe a data e a hora de início.");
+    if (s.deliveryRules && !deliveryRules.safeParse(s.deliveryRules).success) throw Error("Confira os limites e selecione pelo menos um dia com horário final posterior ao inicial.");
     if (!cadence.safeParse(s.cadence).success) throw Error("Informe de 1 a 10.000 mensagens por lote e de 1 a 10.080 minutos de pausa.");
     const r = await request<{ id: string; revision: string }>("", { op: "save", id, spec: s, revision });
     setId(r.id);
@@ -359,6 +403,11 @@ export function Editor({
     return r.id;
   }
   const account = data.connections.find((c) => c.id === s.sender);
+  const alternatives = s.alternatives ?? [];
+  const selectedTestVariant = Math.min(testVariant, alternatives.length + 1);
+  function changeAlternative(index: number, values: Partial<(typeof alternatives)[number]>) {
+    update({ alternatives: alternatives.map((group, i) => i === index ? { ...group, ...values } : group) });
+  }
   return (
     <section className="campaign-panel">
       <div className="campaign-heading">
@@ -386,6 +435,7 @@ export function Editor({
                   sender: e.target.value,
                   contactIds: s.contactIds ? [] : undefined,
                   first: blank(e.target.value),
+                  alternatives: [],
                   follow: null,
                 })
               }
@@ -451,8 +501,7 @@ export function Editor({
             />
           </>
         )}
-        {((s.first.kind === "text" && s.first.actions) ||
-          (s.follow?.kind === "text" && s.follow.actions)) && (
+        {[s.first, s.follow, ...alternatives.map((v) => v.message)].some((m) => m?.kind === "text" && m.actions) && (
           <label>
             Etapa ao clicar em “Quero conversar”
             <select
@@ -478,13 +527,44 @@ export function Editor({
             </small>
           </label>
         )}
-        <h3>Primeira mensagem</h3>
+        <h3>{alternatives.length ? "Primeira mensagem · Variação A" : "Primeira mensagem"}</h3>
         <MessageFields
           data={data}
           sender={s.sender}
           value={s.first}
           onChange={(first) => update({ first })}
         />
+        <section aria-label="Teste A/B" className="rounded-2xl border border-line p-4 space-y-4">
+          <div className="campaign-heading">
+            <div>
+              <h3>Teste A/B</h3>
+              <p className="text-sm text-text-2">Compare até cinco versões da primeira mensagem. Cada contato recebe uma versão.</p>
+            </div>
+            <Button variant="outline" disabled={!s.sender || alternatives.length >= 4}
+              onClick={() => update({ alternatives: [...alternatives, { quantity: 1, message: blank(s.sender) }] })}>
+              Adicionar variação
+            </Button>
+          </div>
+          {alternatives.length > 0 && <p className="text-sm text-text-2">
+            A variação A vai para os contatos restantes. Defina abaixo a quantidade de contatos das outras versões.
+          </p>}
+          {alternatives.map((group, i) => {
+            const label = String.fromCharCode(66 + i);
+            return <fieldset key={i} className="space-y-3 border-t border-line pt-3">
+              <legend className="font-semibold">Variação {label}</legend>
+              <div className="flex flex-wrap items-end justify-between gap-2">
+                <label>Quantidade de contatos
+                  <input aria-label={`Quantidade de contatos da variação ${label}`} type="number" min={1} step={1} value={group.quantity || ""}
+                    onChange={(e) => changeAlternative(i, { quantity: Number(e.target.value) })} />
+                </label>
+                <Button variant="ghost" aria-label={`Remover variação ${label}`}
+                  onClick={() => update({ alternatives: alternatives.filter((_, index) => index !== i) })}>Remover</Button>
+              </div>
+              <MessageFields data={data} sender={s.sender} value={group.message}
+                onChange={(message) => changeAlternative(i, { message })} />
+            </fieldset>;
+          })}
+        </section>
         <label className="campaign-check">
           <input
             type="checkbox"
@@ -517,6 +597,12 @@ export function Editor({
         )}
         <details>
           <summary>Teste em um único número</summary>
+          {alternatives.length > 0 && <label>Variação para testar
+            <select value={selectedTestVariant} onChange={(e) => setTestVariant(Number(e.target.value))}>
+              {[s.first, ...alternatives.map((v) => v.message)].map((_, i) =>
+                <option key={i} value={i + 1}>Variação {String.fromCharCode(65 + i)}</option>)}
+            </select>
+          </label>}
           <label>
             Seu telefone de teste cadastrado, com DDI
             <input
@@ -531,12 +617,13 @@ export function Editor({
               void run(async () => {
                 if (
                   !window.confirm(
-                    "Enviar a primeira mensagem de teste para " + test + "?",
+                    "Enviar a mensagem de teste para " + test + "?",
                   )
                 )
                   return;
                 await request("", {
                   op: "test",
+                  variant: selectedTestVariant,
                   spec: s,
                   phone: test.replace(/\D/g, ""),
                 });
@@ -547,6 +634,7 @@ export function Editor({
             Enviar teste
           </Button>
         </details>
+        <DeliveryControls value={s.deliveryRules} change={deliveryRules => update({deliveryRules})} />
         <section aria-label="Cadência de envio" className="space-y-2">
           <h3>Cadência de envio</h3>
           <div className="campaign-fields">
@@ -564,6 +652,7 @@ export function Editor({
               value={when}
               onChange={(e) => {
                 setWhen(e.target.value);
+                update({ startsAt: e.target.value === "later" && date ? new Date(date).toISOString() : undefined });
                 setP(null);
               }}
             >
@@ -573,12 +662,13 @@ export function Editor({
           </label>
           {when === "later" && (
             <label>
-              Data e hora local
+              Data e hora de início ({Intl.DateTimeFormat().resolvedOptions().timeZone})
               <input
                 type="datetime-local"
                 value={date}
                 onChange={(e) => {
                   setDate(e.target.value);
+                  update({ startsAt: e.target.value ? new Date(e.target.value).toISOString() : undefined });
                   setP(null);
                 }}
               />
@@ -625,7 +715,15 @@ export function Editor({
                 ? "Envio após confirmação"
                 : new Date(date).toLocaleString("pt-BR")}
             </p>
+            {s.deliveryRules?.window && <p>Janela de Brasília · {s.deliveryRules.window.days.map(day => ["Seg", "Ter", "Qua", "Qui", "Sex", "Sáb", "Dom"][day - 1]).join(", ")} · {s.deliveryRules.window.start} às {s.deliveryRules.window.end}</p>}
+            {s.deliveryRules?.dailyLimit && <p>Até {s.deliveryRules.dailyLimit} envios por dia.</p>}
+            {!!s.deliveryRules?.delaySeconds && <p>Intervalo mínimo entre mensagens de {s.deliveryRules.delaySeconds} segundos.</p>}
             {s.cadence && <p>Lotes para a primeira mensagem: {Math.ceil(p.count / s.cadence.batchSize)}. Até {s.cadence.batchSize} por lote, com pausa de {s.cadence.pauseMinutes} min.</p>}
+            {p.groups?.length > 1 && <ul aria-label="Distribuição das variações" className="flex flex-wrap gap-2">
+              {p.groups.map((size, i) => <li key={i} className="rounded-full border border-line px-3 py-1 text-sm">
+                Variação {String.fromCharCode(65 + i)} · {size} {size === 1 ? "contato" : "contatos"}
+              </li>)}
+            </ul>}
             {p.sample.length > 0 && <p>Amostra: {p.sample.join(", ")}</p>}
             {Object.entries(p.excluded).map(([k, v]) => (
               <p key={k}>

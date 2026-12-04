@@ -15,6 +15,19 @@ export const emptySegment = {
   service: "",
   idle: 0,
 };
+const campaignMedia = z.object({
+  kind: z.literal("media"),
+  assetId: z.string().uuid(),
+  fileName: z.string().trim().min(1).max(160),
+  caption: z.string().trim().max(950),
+});
+const campaignPoll = z.object({
+  kind: z.literal("poll"),
+  question: z.string().trim().min(1).max(240),
+  choices: z.array(z.string().trim().min(1).max(90)).min(2).max(12)
+    .refine((values) => new Set(values.map((s) => s.toLocaleLowerCase("pt-BR"))).size === values.length, "Use opções diferentes na enquete."),
+  multiple: z.boolean(),
+});
 export const content = z.discriminatedUnion("kind", [
   z.object({
     kind: z.literal("text"),
@@ -33,6 +46,8 @@ export const content = z.discriminatedUnion("kind", [
     model: z.string().min(1).max(160),
     variables: z.array(z.string().trim().min(1).max(250)).max(10),
   }),
+  campaignMedia,
+  campaignPoll,
 ]);
 export const contactIds = z.array(z.string().min(1).max(160));
 export const cadence = z.object({
@@ -40,13 +55,27 @@ export const cadence = z.object({
   pauseMinutes: z.number().int().min(1).max(10080),
 });
 export const defaultCadence = { batchSize: 10, pauseMinutes: 5 };
+const clockTime = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/);
+export const deliveryRules = z.object({
+  delaySeconds: z.number().int().min(0).max(86400).optional(),
+  dailyLimit: z.number().int().min(1).max(1000000).optional(),
+  window: z.object({
+    days: z.array(z.number().int().min(1).max(7)).min(1).max(7),
+    start: clockTime,
+    end: clockTime,
+  }).refine(w => w.end > w.start, "O fim da janela deve ser depois do início.").optional(),
+});
+const quantity = z.number().int().min(1).max(2147483647);
 export const campaign = z.object({
+  deliveryRules: deliveryRules.optional(),
+  startsAt: z.iso.datetime().optional(),
   cadence: cadence.optional(),
   name: z.string().trim().min(1).max(100),
   sender: z.string().min(1).max(160),
   filters: segment,
   contactIds: contactIds.optional(),
   first: content,
+  alternatives: z.array(z.object({ quantity, message: content })).max(4).optional(),
   follow: content.nullable(),
   replyStage: z.string().max(160).optional(),
   hours: z.number().int().min(1).max(720),
@@ -76,9 +105,12 @@ const draftContent = z.discriminatedUnion("kind", [
     model: z.string().max(160),
     variables: z.array(z.string().max(250)).max(10),
   }),
+  campaignMedia.extend({ assetId: z.string().max(36), fileName: z.string().max(160) }),
+  campaignPoll.extend({ question: z.string().max(240), choices: z.array(z.string().max(90)).max(12) }),
 ]);
 export const draftCampaign = campaign.extend({
   sender: z.string().max(160),
   first: draftContent,
+  alternatives: z.array(z.object({ quantity, message: draftContent })).max(4).optional(),
   follow: draftContent.nullable(),
 });

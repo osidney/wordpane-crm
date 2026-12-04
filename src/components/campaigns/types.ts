@@ -7,6 +7,8 @@ export type CampaignRow = {
   name: string;
   state: string;
   due: string | null;
+  todayAttempts: number;
+  inWindow: boolean;
   resumeAt?: string | null;
   spec: Spec;
   total: number;
@@ -38,6 +40,7 @@ export type Overview = {
   segments: { id: string; name: string; filters: Filters }[];
 };
 export type Preview = {
+  groups: number[];
   count: number;
   sample: string[];
   excluded: Record<string, number>;

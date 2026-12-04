@@ -1,0 +1,123 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import Link from "next/link";
+import { CheckCheck, Eye, MessageCircleReply, RefreshCw, Send, TriangleAlert } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { CreateLinkedTask } from "@/components/tasks/create-linked-task";
+import { historyFilters, variantName, type HistoryFilter, type ReportData, type VariantStats } from "@/lib/campaign-report";
+import { labels, request, type CampaignRow } from "./types";
+
+const formatDate = new Intl.DateTimeFormat("pt-BR", {
+  dateStyle: "short", timeStyle: "short", timeZone: "America/Sao_Paulo",
+});
+const percent = new Intl.NumberFormat("pt-BR", { style: "percent", maximumFractionDigits: 1 });
+const mediaLabels: Record<string, string> = { image: "Imagem", document: "Documento", video: "Vídeo", audio: "Áudio", interactive: "Mensagem interativa", template: "Modelo de mensagem", poll: "Enquete" };
+const metrics = [
+  { key: "sent", title: "Envios aceitos", icon: Send },
+  { key: "delivered", title: "Entregas confirmadas", icon: CheckCheck },
+  { key: "seen", title: "Leituras confirmadas", icon: Eye },
+  { key: "replies", title: "Pessoas que responderam", icon: MessageCircleReply },
+  { key: "failed", title: "Falhas confirmadas", icon: TriangleAlert },
+] as const;
+
+function VariantComparison({ groups }: { groups: VariantStats[] }) {
+  return (
+    <section className="campaign-panel">
+      <h3>Comparativo de variações</h3>
+      <p>A taxa de resposta considera os contatos que receberam um envio aceito em cada grupo. Cada pessoa conta uma vez, inclusive quando responde ao retorno.</p>
+      <div className="campaign-table-scroll">
+        <table className="campaign-variant-table">
+          <thead><tr>{["Mensagem", "Público", "Contatados", "Entregas", "Leituras", "Responderam", "Taxa de resposta"].map((label) => <th scope="col" key={label}>{label}</th>)}</tr></thead>
+          <tbody>{groups.map((group) => (
+            <tr key={group.variant}>
+              <th scope="row">{variantName(group.variant)}</th>
+              <td>{group.recipients}</td><td>{group.contacted}</td><td>{group.delivered}</td>
+              <td>{group.seen}</td><td>{group.replies}</td>
+              <td>{group.contacted ? percent.format(group.replies / group.contacted) : "—"}</td>
+            </tr>
+          ))}</tbody>
+        </table>
+      </div>
+    </section>
+  );
+}
+
+export function Report({ row, back }: { row: CampaignRow; back: () => void }) {
+  const [page, setPage] = useState(0);
+  const [variant, setVariant] = useState(0);
+  const [status, setStatus] = useState<HistoryFilter>("all");
+  const [result, setResult] = useState<ReportData | null>(null);
+  const [error, setError] = useState("");
+  const [loading, setLoading] = useState(true);
+  const [refresh, setRefresh] = useState(0);
+  useEffect(() => {
+    let active = true;
+    setError("");
+    setLoading(true);
+    const params = new URLSearchParams({ id: row.id, page: String(page), variant: String(variant), status });
+    request<ReportData>("?" + params)
+      .then((data) => { if (active) setResult(data); })
+      .catch((e) => { if (active) setError(e.message); })
+      .finally(() => { if (active) setLoading(false); });
+    return () => { active = false; };
+  }, [row.id, page, variant, status, refresh]);
+  const groups = result?.variants || [];
+  return (
+    <div className="campaign-report-view">
+      <header className="campaign-heading">
+        <div><small>Relatório da campanha · {labels[row.state]}</small><h2>{row.name}</h2></div>
+        <div className="flex flex-wrap gap-2">
+          <CreateLinkedTask kind="campaign" id={row.id} title={"Acompanhar campanha " + row.name} />
+          <Button variant="outline" onClick={() => setRefresh(r => r + 1)} disabled={loading}><RefreshCw size={14} />Atualizar</Button>
+          <Button variant="ghost" onClick={back}>Voltar</Button>
+        </div>
+      </header>
+      {error && <p role="alert" className="campaign-review">{error}</p>}
+      {result && <>
+        <div className="campaign-metrics campaign-delivery-metrics">
+          {metrics.map(({ key, title, icon: Icon }) => <section key={key}><span><Icon size={16}/>{title}</span><strong>{groups.reduce((n, g) => n + g[key], 0)}</strong></section>)}
+        </div>
+        {groups.length > 1 && <VariantComparison groups={groups} />}
+      </>}
+      <section className="campaign-panel" aria-busy={loading}>
+        <div className="campaign-heading">
+          <div><h3>Histórico de mensagens</h3><small>Horários de Brasília. Entregas e leituras dependem dos recibos do WhatsApp.</small></div>
+          <div className="campaign-report-filters">
+            {groups.length > 1 && <label>Variação<select value={variant} onChange={e => { setVariant(Number(e.target.value)); setPage(0); }}>
+              <option value={0}>Todas as variações</option>
+              {groups.map(g => <option key={g.variant} value={g.variant}>{variantName(g.variant)}</option>)}
+            </select></label>}
+            <label>Situação<select value={status} onChange={e => {setStatus(e.target.value as HistoryFilter); setPage(0);}}>
+              {Object.entries(historyFilters).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
+            </select></label>
+          </div>
+        </div>
+        {loading ? <p role="status">Consultando envios…</p> : !error && result && <>
+          {!result.rows.length && <div className="campaign-empty"><Send size={23}/><p>{status !== "all" || variant ? "Nenhuma mensagem corresponde aos filtros." : "A campanha ainda não tem mensagens programadas."}</p></div>}
+          {result.rows.map(entry => {
+            const timestamp = entry.sent || entry.claimed || entry.due;
+            return <article className="campaign-history-entry" key={entry.id}>
+              <div><strong>{entry.name}</strong><small>+{entry.phone} · {entry.step === 1 ? "Primeira mensagem" : "Retorno"}{groups.length > 1 && " · " + variantName(entry.variant)}</small>
+                {(entry.excerpt || mediaLabels[entry.format || ""]) && <p className="campaign-excerpt">{entry.excerpt || mediaLabels[entry.format!]}</p>}
+              </div>
+              <div className="campaign-history-status">
+                <span className="campaign-pill" data-state={entry.disposition}>{historyFilters[entry.disposition] || "A conferir"}</span>
+                <small>{entry.sent ? "Enviada" : entry.claimed ? "Tentativa" : "Programada"} · {formatDate.format(new Date(timestamp))}</small>
+                {entry.detail && <small>{entry.detail}</small>}
+                {entry.replied && <small className="text-brand-text">Respondeu · {formatDate.format(new Date(entry.replied))}</small>}
+              </div>
+              {entry.conversation_id && <Link className="text-brand-text" href={"/inbox?conversation=" + encodeURIComponent(entry.conversation_id)}>Abrir conversa</Link>}
+            </article>;
+          })}
+          {(page > 0 || result.more) && <nav className="campaign-heading" aria-label="Paginação do histórico">
+            <small>Página {page + 1}</small><div className="flex gap-2">
+              <Button variant="outline" disabled={page === 0} onClick={() => setPage(p => p - 1)}>Anterior</Button>
+              <Button variant="outline" disabled={!result.more} onClick={() => setPage(p => p + 1)}>Próxima página</Button>
+            </div>
+          </nav>}
+        </>}
+      </section>
+    </div>
+  );
+}

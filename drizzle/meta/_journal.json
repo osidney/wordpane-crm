@@ -575,6 +575,20 @@
       "when": 1796177283320,
       "tag": "0081_audio_notes",
       "breakpoints": true
+    },
+    {
+      "idx": 82,
+      "version": "7",
+      "when": 1796177284320,
+      "tag": "0082_campaign_delivery_window",
+      "breakpoints": true
+    },
+    {
+      "idx": 83,
+      "version": "7",
+      "when": 1796177285320,
+      "tag": "0083_campaign_variants",
+      "breakpoints": true
     }
   ]
 }

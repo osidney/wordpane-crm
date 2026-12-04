@@ -1,5 +1,5 @@
 "use client";
-import { CreateLinkedTask } from "@/components/tasks/create-linked-task";
+import { Report } from "./report";
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import {
@@ -20,99 +20,6 @@ import { emptySegment } from "@/lib/wa-campaign";
 import { Editor, FilterFields } from "./editor";
 import { request, labels, type Overview, type CampaignRow } from "./types";
 import "./workspace.css";
-type Result = {
-  name: string;
-  phone: string;
-  step: number;
-  state: string;
-  detail: string | null;
-  replied: string | null;
-  conversation_id: string | null;
-  receipt: string | null;
-};
-function Report({ row, back }: { row: CampaignRow; back: () => void }) {
-  const [page, P] = useState(0),
-    [result, R] = useState<{ rows: Result[]; more: boolean } | null>(null),
-    [error, E] = useState(""),
-    [v, V] = useState(0);
-  useEffect(() => {
-    let active = true;
-    R(null);
-    E("");
-    request<{ rows: Result[]; more: boolean }>(
-      "?id=" + row.id + "&page=" + page,
-    )
-      .then((d) => active && R(d))
-      .catch((e) => active && E(e.message));
-    return () => {
-      active = false;
-    };
-  }, [row.id, page, v]);
-  return (
-    <section className="campaign-panel">
-      <div className="campaign-heading">
-        <div>
-          <small>Resultados por destinatário</small>
-          <h2>{row.name}</h2>
-        </div>
-        <div className="flex gap-2">
-          <CreateLinkedTask kind="campaign" id={row.id} title={"Acompanhar campanha " + row.name} />
-            <Button variant="outline" onClick={() => V(v + 1)}>
-            Atualizar
-          </Button>
-          <Button variant="ghost" onClick={back}>
-            Voltar
-          </Button>
-        </div>
-      </div>
-      {error && <p role="alert">{error}</p>}
-      {!result && !error && <p>Consultando envios…</p>}
-      {result?.rows.map((r) => (
-        <article className="campaign-report" key={r.phone + r.step}>
-          <div>
-            <strong>{r.name}</strong>
-            <small>
-              {r.phone} · {r.step === 1 ? "Primeira mensagem" : "Retorno"}
-            </small>
-          </div>
-          <div>
-            <span className="campaign-pill">
-              {r.replied
-                ? "Respondeu"
-                : labels[r.receipt || r.state] || labels[r.state] || r.state}
-            </span>
-            {r.detail && <small>{r.detail}</small>}
-          </div>
-          {r.conversation_id && (
-            <Link
-              className="text-brand-text"
-              href={
-                "/inbox?conversation=" + encodeURIComponent(r.conversation_id)
-              }
-            >
-              Abrir conversa
-            </Link>
-          )}
-        </article>
-      ))}
-      {result && !result.rows.length && (
-        <p>A campanha ainda não tem destinatários programados.</p>
-      )}
-      <div className="flex gap-2">
-        {page > 0 && (
-          <Button variant="outline" onClick={() => P(page - 1)}>
-            Anterior
-          </Button>
-        )}
-        {result?.more && (
-          <Button variant="outline" onClick={() => P(page + 1)}>
-            Próxima página
-          </Button>
-        )}
-      </div>
-    </section>
-  );
-}
 export function CampaignWorkspace({ initialId }: { initialId?: string }) {
   const opened = useRef(false);
   const [data, D] = useState<Overview | null>(null),
@@ -302,8 +209,8 @@ export function CampaignWorkspace({ initialId }: { initialId?: string }) {
                               (n) => n.id === c.spec.sender,
                             )?.name || c.spec.sender}{" "}
                             ·{" "}
-                            {c.due
-                              ? new Date(c.due).toLocaleString("pt-BR")
+                            {(c.due || c.spec.startsAt)
+                              ? new Date((c.due || c.spec.startsAt)!).toLocaleString("pt-BR")
                               : "Sem agendamento"}
                           </small>
                         </div>
@@ -311,6 +218,10 @@ export function CampaignWorkspace({ initialId }: { initialId?: string }) {
                         <div>
                           <strong>{c.sent} envios</strong>
                           <small>{c.total} destinatários</small>
+                          {c.spec.deliveryRules?.dailyLimit && <small>{c.todayAttempts} de {c.spec.deliveryRules.dailyLimit} envios hoje</small>}
+                          {c.state === "scheduled" && c.spec.deliveryRules?.dailyLimit && c.todayAttempts >= c.spec.deliveryRules.dailyLimit
+                            ? <small>Limite diário atingido</small>
+                            : c.state === "scheduled" && !c.inWindow && <small>Aguardando a janela de envio</small>}
                           {c.spec.cadence && <small>{c.spec.cadence.batchSize} por lote · pausa de {c.spec.cadence.pauseMinutes} min</small>}
                           {c.state==="scheduled" && c.resumeAt && new Date(c.resumeAt).getTime()>Date.now() && <small>Em intervalo até {new Date(c.resumeAt).toLocaleString("pt-BR")}</small>}
                         </div>
