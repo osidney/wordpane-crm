@@ -1,12 +1,12 @@
 "use client";
 
 import { useState } from "react";
+import { ArrowRight } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { signIn } from "@/lib/auth/client";
 import { siguienteSeguro } from "@/lib/oauth-next";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 
@@ -45,46 +45,44 @@ export default function LoginForm({ allowRegistration }: { allowRegistration: bo
   }
 
   return (
-    <Card className="shadow-md">
-      <CardHeader>
-        <CardTitle>Entrar</CardTitle>
-      </CardHeader>
-      <CardContent>
-        <form onSubmit={onSubmit} className="space-y-4">
-          <div className="space-y-1.5">
-            <Label htmlFor="email">E-mail</Label>
-            <Input
-              id="email"
-              type="email"
-              autoComplete="email"
-              required
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-            />
-          </div>
-          <div className="space-y-1.5">
-            <Label htmlFor="password">Senha</Label>
-            <Input
-              id="password"
-              type="password"
-              autoComplete="current-password"
-              required
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-            />
-          </div>
-          {error && <p className="text-sm text-destructive">{error}</p>}
-          <Button type="submit" className="w-full" disabled={loading}>
-            {loading ? "Entrando…" : "Entrar"}
-          </Button>
-          {allowRegistration && <p className="text-center text-sm text-muted-foreground">
-            Precisa de uma conta?{" "}
-            <Link href="/register" className="text-primary hover:underline">
-              Criar conta
-            </Link>
-          </p>}
-        </form>
-      </CardContent>
-    </Card>
+    <section aria-labelledby="login-heading">
+      <h1 id="login-heading" className="text-2xl font-semibold tracking-tight">Entrar</h1>
+      <p className="mb-5 mt-1 text-sm text-muted-foreground">Use o e-mail e a senha da sua conta.</p>
+      <form onSubmit={onSubmit} className="space-y-4">
+        <div className="space-y-1.5">
+          <Label htmlFor="email">E-mail</Label>
+          <Input
+            id="email"
+            type="email"
+            autoComplete="email"
+            required
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+          />
+        </div>
+        <div className="space-y-1.5">
+          <Label htmlFor="password">Senha</Label>
+          <Input
+            id="password"
+            type="password"
+            autoComplete="current-password"
+            required
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+          />
+        </div>
+        {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
+        <Button type="submit" className="w-full" size="lg" disabled={loading}>
+          {loading ? "Entrando…" : "Entrar"}
+          {!loading && <ArrowRight aria-hidden size={16} />}
+        </Button>
+        {allowRegistration && <p className="text-center text-sm text-muted-foreground">
+          Precisa de uma conta?{" "}
+          <Link href="/register" className="font-semibold text-brand-ink hover:underline">
+            Criar conta
+          </Link>
+        </p>}
+      </form>
+    </section>
   );
 }
