@@ -36,6 +36,7 @@ export function AppShell({
   role,
   apariencia,
   commit,
+  menuOrder = [],
   tasks=false,
   prospecting=false,
   campaigns=false,
@@ -54,6 +55,7 @@ export function AppShell({
   /** Commit resuelto en el servidor, con su procedencia (ver `resolveCommit`). */
   commit?: ResolvedCommit;
   /** 015 — ¿esta instancia tiene agenda? Lo decide el servidor. */
+  menuOrder?: string[];
   tasks?:boolean;
   prospecting?:boolean;
   campaigns?:boolean;
@@ -117,6 +119,7 @@ export function AppShell({
         userName={userName} userPhoto={userPhoto}
         role={role}
         apariencia={apariencia}
+        menuOrder={menuOrder}
         tasks={tasks}
         prospecting={prospecting}
         campaigns={campaigns}

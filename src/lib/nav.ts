@@ -78,7 +78,7 @@ export function appNavGroups({
   if(campaigns && canConfigure(role))trabajo.push({href:"/campanhas",label:"Campanhas",icon:Megaphone});
 
 
-  if (tasks) trabajo.splice(1, 0, { href: "/tarefas", label: "Tarefas", icon: ListTodo });
+  if (tasks) trabajo.splice(2, 0, { href: "/tarefas", label: "Tarefas", icon: ListTodo });
   const agente: NavItem[] = [];
   // Un miembro del equipo no puede hacer ninguno de los pasos de la guía.
   if (canConfigure(role)) {

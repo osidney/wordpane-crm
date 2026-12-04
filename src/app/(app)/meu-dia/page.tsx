@@ -151,7 +151,8 @@ export default async function MyDay({
         href,
       });
   };
-  if (await tasksEnabled(org)) {
+  const showTasks = await tasksEnabled(org);
+  if (showTasks) {
     const tasks = await sql`select id,title,due_at from crm_task where organization_id=${org}
       and assignee_id=${team.current} and status='open' and due_at<${cutoff.toISOString()}
       ${horizon ? sql`and due_at>=${end.toISOString()}` : sql``} order by due_at`;
@@ -208,7 +209,13 @@ export default async function MyDay({
       time: "",
       href: "/pipeline?oferta=" + encodeURIComponent(b.lead),
     });
+  const firstName = team.members.find(member => member.id === team.current)?.name.trim().split(/\s+/)[0];
+  const hour = Number(new Intl.DateTimeFormat("pt-BR",{timeZone:timezone,hour:"2-digit",hourCycle:"h23"}).format(now));
+  const greeting = hour < 5 || hour >= 18 ? "Boa noite" : hour < 12 ? "Bom dia" : "Boa tarde";
+  const taskRows = planning.filter(item => item.kind === "Minha tarefa" && (horizon || item.day === today));
+  const taskIds = new Set(taskRows.map(t=>t.id));
   const indicators = [
+    ...(showTasks ? [{id:"tarefas",label:horizon ? "Tarefas do período" : "Tarefas de hoje",value:taskRows.length,icon:ListChecks}] : []),
     {
       id: "acoes",
       label: "Minhas ações",
@@ -242,7 +249,7 @@ export default async function MyDay({
         ]
       : []),
   ];
-  const anchors: Record<string, string> = { conversas: "conversas" };
+  const anchors: Record<string, string> = { conversas: "conversas", tarefas: "tarefas" };
   for (const [key, kind] of Object.entries({
     acoes: "Minha ação",
     reunioes: "Reunião da equipe",
@@ -259,7 +266,7 @@ export default async function MyDay({
             <CalendarClock size={27} aria-hidden />
           </span>
           <div>
-            <h1 className="text-2xl font-semibold tracking-tight">Meu dia</h1>
+            <h1 className="text-2xl font-semibold tracking-tight">{greeting}{firstName ? ", " + firstName : ""}!</h1>
             <p className="mt-1 text-sm text-text-2 first-letter:uppercase">
               {horizon
                 ? dayLabel(tomorrow) + " a " + dayLabel(lastDay)
@@ -305,7 +312,10 @@ export default async function MyDay({
         </nav>
         <div className="grid items-start gap-3 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] lg:gap-5">
           <div className="grid min-w-0 gap-3">
-            <Planning items={planning} today={today} agenda={agendaEnabled()} />
+            {showTasks && <Section id="tarefas" title={horizon ? "Minhas tarefas do período" : "Minhas tarefas de hoje"} icon={ListChecks}
+              empty={horizon ? "Nenhuma tarefa pendente neste período." : "Nenhuma tarefa pendente para hoje."}
+              rows={taskRows.map(t=>({id:t.id,title:t.title,detail:horizon ? dayLabel(t.day) : "Hoje",time:t.time,href:t.href,overdue:t.overdue?"Atrasada":undefined}))}/>}
+            <Planning items={planning.filter(item=>item.kind!=="Minha tarefa" || !taskIds.has(item.id))} today={today} agenda={agendaEnabled()} />
           </div>
           <aside className="grid min-w-0 gap-3">
             <Section

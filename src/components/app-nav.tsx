@@ -5,6 +5,8 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { AlertTriangle, Bell, BellOff, UserRound, LogOut, X } from "lucide-react";
 import { PhotoOverlay } from "@/components/avatar";
+import { MenuOrganizer } from "./menu-organizer";
+import { ListOrdered } from "lucide-react";
 import { BrandTile } from "@/components/brand-mark";
 import { BotonInstalar } from "@/components/pwa";
 import { BotonActivarAvisos } from "@/components/activar-avisos";
@@ -65,7 +67,7 @@ export function navItemClass(active: boolean) {
     // así que contrasta con la barra (≥ 3.5:1) sea cual sea el white-label.
     "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
     active
-      ? "bg-brand-tint text-brand-text"
+      ? "bg-brand text-brand-fg"
       : "text-text-2 hover:bg-accent hover:text-foreground"
   );
 }
@@ -77,6 +79,7 @@ export function AppNav({
   role,
   apariencia,
   commit,
+  menuOrder = [],
   tasks=false,
   prospecting=false,
   campaigns=false,
@@ -104,6 +107,7 @@ export function AppNav({
    * deduce de los datos: una instancia con la agenda encendida pero sin citas
    * todavía debe ver la entrada igual.
    */
+  menuOrder?: string[];
   tasks?:boolean;
   prospecting?:boolean;
   campaigns?:boolean;
@@ -221,8 +225,13 @@ export function AppNav({
   const version = commit ?? { commit: BUILD_COMMIT, verified: BUILD_COMMIT !== "" };
   // #87 — Qué hay en el menú y en qué grupo lo decide `appNavGroups`; aquí
   // solo se pinta.
-  const groups = appNavGroups({ agenda, role, recurring,campaigns,prospecting,tasks });
+  const [editingMenu,setEditingMenu] = useState(false);
+  const defaults = appNavGroups({ agenda, role, recurring,campaigns,prospecting,tasks });
 
+  const items = defaults.flatMap(group => group.items);
+  const rank = new Map(menuOrder.map((href,i)=>[href,i]));
+  const sorted = [...items].sort((a,b)=>(rank.get(a.href) ?? Infinity)-(rank.get(b.href) ?? Infinity));
+  const groups = menuOrder.length ? [{items:sorted, title:undefined}] : defaults;
   function renderItem(item: NavItem) {
     const active = isNavActive(pathname, item.href);
     return (
@@ -233,7 +242,7 @@ export function AppNav({
         aria-current={active ? "page" : undefined}
       >
         <item.icon
-          className={cn("h-5 w-5 shrink-0", active ? "text-brand" : "text-text-3")}
+          className={cn("h-5 w-5 shrink-0", active ? "text-brand-fg" : "text-text-3")}
           strokeWidth={1.8}
           aria-hidden
         />
@@ -289,7 +298,9 @@ export function AppNav({
 
   return (
     <>
+    {editingMenu && <MenuOrganizer items={sorted} defaults={items} onClose={()=>setEditingMenu(false)} />}
     <Riel
+      organize={()=>setEditingMenu(true)}
       branding={branding}
       groups={groups}
       pathname={pathname}
@@ -360,6 +371,7 @@ export function AppNav({
       <BotonInstalar className={navItemClass(false)} />
 
       {/* Ajustes va abajo, solo: no es trabajo del día. */}
+      <button className={navItemClass(false)} onClick={()=>setEditingMenu(true)}><ListOrdered size={19}/>Organizar menu</button>
       {renderItem(SETTINGS_ITEM)}
       {renderItem({ label: "Meu perfil", icon: UserRound, href: "/perfil" })}
 
@@ -417,6 +429,7 @@ export function AppNav({
  * campana, Ajustes y la cuenta. La activa va rellena con la tinta del tema.
  */
 function Riel({
+  organize,
   branding,
   groups,
   pathname,
@@ -441,6 +454,7 @@ function Riel({
   campana: React.ReactNode;
   version: React.ReactNode;
   versionTitulo: string;
+  organize: () => void;
   onSalir: () => void;
 }) {
   const [cuenta, setCuenta] = useState(false);
@@ -475,7 +489,7 @@ function Riel({
           "relative flex h-11 w-11 items-center justify-center rounded-full border transition-colors",
           "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
           active
-            ? "border-transparent bg-riel-activo text-riel-activo-texto"
+            ? "border-transparent bg-brand text-brand-fg"
             : "border-border-strong text-text-2 hover:bg-accent hover:text-foreground"
         )}
       >
@@ -536,6 +550,7 @@ function Riel({
                 Tema
                 <ThemeToggle initial={apariencia} />
               </div>
+              <button onClick={()=>{setCuenta(false);organize();}} className={navItemClass(false)}><ListOrdered size={19}/>Organizar menu</button>
               <Link href="/perfil" className={navItemClass(pathname === "/perfil")} onClick={() => setCuenta(false)}>
                 <UserRound className="h-5 w-5" strokeWidth={1.8} /> Meu perfil
               </Link>

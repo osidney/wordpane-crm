@@ -38,9 +38,7 @@ export default function LoginForm({ allowRegistration }: { allowRegistration: bo
       window.location.assign(next);
       return;
     }
-    // A la raíz, no a la Bandeja: ahí se decide si toca la guía de inicio
-    // (#86) o la Bandeja de siempre.
-    router.push("/");
+    router.replace("/meu-dia");
     router.refresh();
   }
 

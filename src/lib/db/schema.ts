@@ -88,6 +88,7 @@ export const organization = pgTable("organization", {
 });
 
 export const member = pgTable("member", {
+  menuOrder: text("menu_order").array().notNull().default(sql`'{}'::text[]`),
   id: text("id").primaryKey(),
   organizationId: text("organization_id")
     .notNull()

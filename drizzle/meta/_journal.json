@@ -526,6 +526,13 @@
       "when": 1796177279317,
       "tag": "0074_booking_customer_reminders",
       "breakpoints": true
+    },
+    {
+      "idx": 75,
+      "version": "7",
+      "when": 1796177279318,
+      "tag": "0075_member_menu_order",
+      "breakpoints": true
     }
   ]
 }

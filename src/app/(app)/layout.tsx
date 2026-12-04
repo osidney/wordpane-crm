@@ -1,3 +1,4 @@
+import { readMenuOrder } from "@/server/menu-order";
 import { tasksEnabled } from "@/server/tasks/access";
 import { prospectingEnabled } from "@/server/prospecting/access";
 import {enabled as campaignsEnabled} from "@/server/campaigns/service";
@@ -40,6 +41,7 @@ export default async function AppLayout({
 
   return (
     <AppShell
+      menuOrder={await readMenuOrder(session)}
       branding={branding}
       userPhoto={authSession ? profilePhoto(authSession.user.email, authSession.user.image) : undefined}
       userName={authSession?.user.name ?? "Usuário"}
