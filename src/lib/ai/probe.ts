@@ -196,7 +196,8 @@ const MAX_MODELS = 1000;
  */
 export async function listModels(input: {
   baseUrl: string;
-  token: string;
+  token?: string;
+  outputModality?: "transcription" | "text";
   timeoutMs?: number;
   /** Solo para tests. */
   fetchImpl?: typeof fetch;
@@ -205,6 +206,10 @@ export async function listModels(input: {
   try {
     url = modelsUrl(input.baseUrl);
     const parsed = new URL(url);
+    if (input.outputModality) {
+      parsed.searchParams.set("output_modalities", input.outputModality);
+      url = parsed.href;
+    }
     if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
       throw new Error("protocolo");
     }
@@ -226,7 +231,7 @@ export async function listModels(input: {
     const res = await (input.fetchImpl ?? fetch)(url, {
       method: "GET",
       headers: {
-        Authorization: `Bearer ${input.token}`,
+        ...(input.token ? { Authorization: `Bearer ${input.token}` } : {}),
         Accept: "application/json",
       },
       signal: controller.signal,
@@ -255,6 +260,13 @@ export async function listModels(input: {
     } | null;
     if (!json || !Array.isArray(json.data)) return noSoportado(res.status);
     const modelos = json.data
+      .filter((m) => {
+        if (!input.outputModality) return true;
+        const architecture = m?.architecture;
+        const source = input.outputModality === "transcription" ? "audio" : "text";
+        return Array.isArray(architecture?.input_modalities) && architecture.input_modalities.includes(source)
+          && Array.isArray(architecture?.output_modalities) && architecture.output_modalities.includes(input.outputModality);
+      })
       .map((m) => {
         if (!m || typeof m !== "object") return null;
         const r = m as { id?: unknown; name?: unknown };

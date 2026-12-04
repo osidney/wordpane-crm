@@ -147,3 +147,20 @@ describe("listModels", () => {
     if (!r.ok) expect(r.code).toBe("invalid_token");
   });
 });
+
+describe("catálogo público de modelos de áudio", () => {
+  it.each([
+    ["transcription", "exemplo/voz"],
+    ["text", "exemplo/resumo"],
+  ] as const)("consulta %s e mostra apenas modelos compatíveis", async (outputModality, id) => {
+    const data = [
+      { id: "exemplo/voz", architecture: { input_modalities: ["audio"], output_modalities: ["transcription"] } },
+      { id: "exemplo/resumo", architecture: { input_modalities: ["text","image"], output_modalities: ["text"] } },
+      { id: "exemplo/legenda", architecture: { input_modalities: ["image"], output_modalities: ["text"] } },
+    ];
+    const fetchImpl = vi.fn().mockResolvedValue(respuesta(200, {data}));
+    expect(await listModels({baseUrl:"https://openrouter.ai/api", outputModality, fetchImpl})).toEqual({ok:true,modelos:[{id,nombre:null}]});
+    expect(fetchImpl.mock.calls[0]?.[0]).toBe("https://openrouter.ai/api/v1/models?output_modalities="+outputModality);
+    expect(fetchImpl.mock.calls[0]?.[1].headers).not.toHaveProperty("Authorization");
+  });
+});
