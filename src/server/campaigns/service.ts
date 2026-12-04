@@ -90,9 +90,9 @@ export async function candidates(
   f: Filters,
   selection?: string[],
   lookup?: { search: string; page: number },
+  sql: ReturnType<typeof getSql> | import("postgres").TransactionSql = getSql(),
 ) {
   const key = sender === "meta" ? "principal" : sender.slice(4);
-  const sql = getSql();
   return sql<
     {
       id: string;

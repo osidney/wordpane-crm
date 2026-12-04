@@ -1,3 +1,4 @@
+import { prospectingEnabled } from "@/server/prospecting/access";
 import {enabled as campaignsEnabled} from "@/server/campaigns/service";
 import {canConfigure} from "@/lib/auth/roles";
 import {asaasEnabled} from "@/server/asaas/access";
@@ -50,6 +51,7 @@ export default async function AppLayout({
       // Qué módulos opcionales existen se decide en el servidor y baja por
       // prop, igual que los canales de la Bandeja. El nav es un componente de
       // cliente: no puede —ni debe— leer variables de entorno.
+      prospecting={await prospectingEnabled(session.organizationId)}
       campaigns={canConfigure(session.role)&&await campaignsEnabled(session.organizationId)}
       recurring={asaasEnabled()}
       agenda={agendaEnabled()}

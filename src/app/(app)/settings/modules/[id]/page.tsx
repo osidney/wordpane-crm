@@ -7,6 +7,7 @@ import { cn } from "@/lib/utils";
 import { modulesFor } from "@/server/modules/catalog";
 import { UazapiSettings } from "@/components/settings/uazapi-settings";
 import { Button, buttonVariants } from "@/components/ui/button";
+import { ProspectingSettings } from "@/components/prospecting/settings";
 import Calendar from "../calendar-settings";
 import Portal from "../portal-settings";
 import Forms from "../forms-settings";
@@ -67,7 +68,7 @@ export default async function ModulePage({
           (selected.id === "asaas" || selected.id === "clientfence") &&
             "[&>section]:rounded-2xl [&>section]:border [&>section]:bg-card [&>section]:p-4 sm:[&>section]:p-6"
         )}>
-          {selected.id === "campaigns" ? (
+          {selected.id === "prospecting" ? <ProspectingSettings /> : selected.id === "campaigns" ? (
             <Link href="/campanhas" className={buttonVariants()}>
               Abrir campanhas <ArrowRight size={16} aria-hidden />
             </Link>

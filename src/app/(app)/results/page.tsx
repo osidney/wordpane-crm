@@ -1,3 +1,4 @@
+import {prospectingEnabled} from "@/server/prospecting/access";
 import {resultFunnels} from "@/server/analytics/sales";
 import { redirect } from "next/navigation";
 import { getSessionOrNull } from "@/lib/auth/session";
@@ -22,13 +23,15 @@ export default async function ResultsPage() {
   // resuelve primero.
   const session = await getSessionOrNull();
   if (!session) redirect("/login");
-  const [branding, timezone, funnels] = await Promise.all([
+  const [branding, timezone, funnels, prospecting] = await Promise.all([
     getBranding(session.organizationId),
     businessTimezone(session.organizationId),
     resultFunnels(session.organizationId),
+    prospectingEnabled(session.organizationId),
   ]);
   return (
     <ResultsClient
+      prospecting={prospecting}
       funnels={funnels}
       currency={branding.currency}
       agenda={agendaEnabled()}

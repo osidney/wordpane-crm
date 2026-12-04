@@ -105,7 +105,18 @@ export async function dispatch() {
       await sql`update wa_campaign_job set state='pending' where id=${j.id}`;
       return true;
     }
-    if (r.state !== "scheduled" || !(await enabled(j.organization_id)))
+    const [prospect] = await sql`select o.mode, p.status, sm.module, cfg.enabled as auto_enabled, cfg.sender as auto_sender,
+      cfg.template_id as auto_template, exists(select 1 from message m join conversation cv on cv.id=m.conversation_id
+         where cv.organization_id=o.organization_id and cv.contact_id=${j.contact_id} and m.direction='in' and m.created_at>=o.updated_at) as answered
+      from prospect_outreach o join prospect_company p on p.id=o.company_id and p.organization_id=o.organization_id
+      left join settings_module sm on sm.organization_id=o.organization_id and sm.module='prospecting'
+      left join prospect_policy cfg on cfg.organization_id=o.organization_id where o.organization_id=${j.organization_id} and o.campaign_id=${j.campaign_id}`;
+    if (prospect && (!prospect.module || prospect.status === "discarded" || prospect.answered ||
+      (prospect.mode === "auto" && (!prospect.auto_enabled || prospect.auto_sender !== JSON.parse(r.spec).sender ||
+        (prospect.auto_sender === "meta" && prospect.auto_template !== JSON.parse(r.spec).first.model))))) {
+      throw new CampaignError("Abordagem suspensa. Confira o relacionamento e as regras de envio.");
+    }
+    if (r.state !== "scheduled" || (!prospect && !(await enabled(j.organization_id))))
       throw new CampaignError("Campanha indisponível.");
     const s = campaign.parse(JSON.parse(r.spec)),
       key = s.sender === "meta" ? "principal" : s.sender.slice(4);

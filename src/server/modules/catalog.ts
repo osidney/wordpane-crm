@@ -4,6 +4,7 @@ import { asaasEnabled } from "@/server/asaas/access";
 import { uazEnabled } from "@/server/uazapi/settings";
 
 export const catalog = {
+  prospecting: {name:"Prospecção",description:"Encontre empresas, qualifique oportunidades e organize a abordagem comercial."},
   campaigns:{name:"Campanhas de WhatsApp",description:"Públicos, mensagens e envios agendados pelas conexões da equipe."},
   calendar: {
     name: "Agenda",
@@ -31,6 +32,7 @@ export const catalog = {
 export type ModuleId = keyof typeof catalog;
 export function availableModules() {
   const flags: Record<ModuleId, boolean> = {
+    prospecting:true,
     campaigns:true,
     calendar: agendaEnabled(),
     asaas: asaasEnabled(),
@@ -57,6 +59,7 @@ export async function modulesFor(org: string) {
  (select count(*)::int from uazapi_credentials where organization_id=${org} and active and connected) connected`;
   if(!row) throw new Error("Não foi possível consultar os módulos.");
   const used: Record<ModuleId, boolean> = {
+    prospecting:false,
     campaigns:false,
     calendar: row.calendar || row.google || row.zoom || row.booked,
     clientfence: row.portal,
@@ -65,6 +68,7 @@ export async function modulesFor(org: string) {
     uazapi: row.accounts > 0,
   };
   const detail: Record<ModuleId, string> = {
+    prospecting:"Apify e abordagem comercial",
     campaigns:"Envios e públicos",
     calendar: used.calendar
       ? "Agenda em uso"

@@ -1,6 +1,8 @@
 "use client";
 
+import Link from "next/link";
 import {
+  Radar,
   ChartNoAxesCombined,
   Megaphone,
   Bot,
@@ -78,12 +80,14 @@ async function cargar<T>(
  * error sin tumbar el resto.
  */
 export function ResultsClient({
+  prospecting,
   funnels,
   currency,
   agenda,
   today,
   timezone,
 }: {
+  prospecting?: boolean;
   funnels: { id: string; name: string }[];
   currency: string;
   agenda: boolean;
@@ -162,6 +166,7 @@ export function ResultsClient({
               {label}
             </button>
           ))}
+          {prospecting && <Link href="/prospeccao?aba=resultados"><Radar size={16} aria-hidden/>Prospecção</Link>}
         </nav>
         {tab === "Vendas" && (
           <>

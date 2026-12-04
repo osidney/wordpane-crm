@@ -1,5 +1,5 @@
 import {
-  Megaphone,CalendarDays,
+  Radar, Megaphone,CalendarDays,
   ReceiptText,
   ChartColumn,
   CalendarCheck,
@@ -50,12 +50,14 @@ export const SETTINGS_ITEM: NavItem = {
  * cada día, lo que configura al agente y, al final, cómo va el negocio.
  */
 export function appNavGroups({
+  prospecting=false,
   campaigns=false,
   recurring = false,
   agenda = false,
   role,
 }: {
   /** 015 — "Agendamentos" solo existe si esta instancia encendió la agenda. */
+  prospecting?:boolean;
   campaigns?:boolean;
   recurring?: boolean;
   agenda?: boolean;
@@ -70,6 +72,7 @@ export function appNavGroups({
   ];
   if (agenda) trabajo.splice(3, 0, { href: "/agenda", label: "Agenda", icon: CalendarDays });
 
+  if (prospecting) trabajo.splice(2, 0, { href: "/prospeccao", label: "Prospecção", icon: Radar });
   if(campaigns && canConfigure(role))trabajo.push({href:"/campanhas",label:"Campanhas",icon:Megaphone});
 
 

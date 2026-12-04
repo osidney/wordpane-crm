@@ -80,6 +80,11 @@ export default async function MyDay() {
           .orderBy(asc(c.dueDate))
       : [],
   ]);
+  const prospectTasks=await getSql()`select o.id,p.id company,p.name,o.service,o.due,o.state from prospect_outreach o
+    join prospect_company p on p.id=o.company_id and p.organization_id=o.organization_id
+    join settings_module sm on sm.organization_id=o.organization_id and sm.module='prospecting'
+    where o.organization_id=${org} and o.owner_id=${team.current} and o.state in ('task','deferred','replied')
+      and o.due<${end.toISOString()} and p.status<>'discarded' order by o.due`;
   const returns =
     await getSql()`select c.id,p.name, extract(epoch from r.due)*1000 due from conversation_return r join conversation c on c.id=r.conversation_id join contact p on p.id=c.contact_id where r.organization_id=${org} and r.user_id=${s.userId} order by r.due`;
   const time = new Intl.DateTimeFormat("pt-BR", {
@@ -193,6 +198,8 @@ export default async function MyDay() {
                 href: "/pipeline?oferta=" + encodeURIComponent(a.id),
               }))}
             />
+            {prospectTasks.length>0 && <Section id="prospeccao" title="Prospecção" icon={MessagesSquare} empty="Nenhuma abordagem pendente."
+              rows={prospectTasks.map(t=>({id:t.id,title:t.name,detail:(t.state==="replied"?"Responder ao cliente · ":"")+t.service,time:time.format(new Date(t.due)),href:"/prospeccao?empresa="+t.company}))}/>}
             <ConversationReturns
               rows={returns.map((r) => ({
                 id: r.id,

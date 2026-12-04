@@ -35,6 +35,7 @@ export function AppShell({
   role,
   apariencia,
   commit,
+  prospecting=false,
   campaigns=false,
   recurring = false,
   agenda = false,
@@ -51,6 +52,7 @@ export function AppShell({
   /** Commit resuelto en el servidor, con su procedencia (ver `resolveCommit`). */
   commit?: ResolvedCommit;
   /** 015 — ¿esta instancia tiene agenda? Lo decide el servidor. */
+  prospecting?:boolean;
   campaigns?:boolean;
   recurring?: boolean;
   agenda?: boolean;
@@ -112,6 +114,7 @@ export function AppShell({
         userName={userName} userPhoto={userPhoto}
         role={role}
         apariencia={apariencia}
+        prospecting={prospecting}
         campaigns={campaigns}
         recurring={recurring}
         agenda={agenda}

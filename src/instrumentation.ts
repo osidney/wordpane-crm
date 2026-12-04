@@ -19,6 +19,7 @@ export async function register(): Promise<void> {
     resumeWebhooks();
     const { startScheduledChat } = await import("./server/agenda/scheduled-chat");
     startScheduledChat();
+    (await import("./server/prospecting/outreach")).startProspectOutreach();
     (await import("./server/campaigns/worker")).startCampaigns();
     const {startPortal}=await import("./server/clientfence/workflows");
     startPortal();
@@ -26,5 +27,6 @@ export async function register(): Promise<void> {
     startBillingReminders();
     const {startFunnelConversions}=await import("./server/funnels/worker");
     startFunnelConversions();
+    (await import("./server/prospecting/apify-worker")).startProspectingApify();
   }
 }
