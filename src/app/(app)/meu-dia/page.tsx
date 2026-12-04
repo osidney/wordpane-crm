@@ -8,10 +8,15 @@ import {
 } from "lucide-react";
 import { ConversationReturns } from "@/components/my-day/conversation-returns";
 import { getSql } from "@/lib/db";
+import {
+  Planning,
+  PeriodNav,
+  type PlannedItem,
+} from "@/components/my-day/planning";
 import { Section } from "@/components/my-day/section";
 import { DayNotifications } from "@/components/my-day/notifications";
 import { redirect } from "next/navigation";
-import { asc, eq, inArray, lt } from "drizzle-orm";
+import { asc, eq, gte, inArray, lt } from "drizzle-orm";
 import { getSessionOrNull } from "@/lib/auth/session";
 import { getDb, schema } from "@/lib/db";
 import { scoped } from "@/lib/db/tenant";
@@ -24,7 +29,13 @@ import { getSettings } from "@/server/agenda/settings";
 import { addDaysISO, dayIsoInTz, zonedWallClockToUtc } from "@/lib/time/slots";
 import { asaasEnabled } from "@/server/asaas/access";
 export const dynamic = "force-dynamic";
-export default async function MyDay() {
+export default async function MyDay({
+  searchParams,
+}: {
+  searchParams: Promise<{ dias?: string }>;
+}) {
+  const { dias } = await searchParams;
+  const horizon = dias === "7" ? 7 : dias === "30" ? 30 : 0;
   const s = await getSessionOrNull();
   if (!s) redirect("/login");
   const org = s.organizationId,
@@ -34,10 +45,15 @@ export default async function MyDay() {
   const [{ timezone }, team, chats] = await Promise.all([
     getSettings(org),
     teamDirectory(org, s.userId),
-    listConversations(org),
+    horizon ? [] : listConversations(org),
   ]);
   const today = dayIsoInTz(now, timezone),
-    end = zonedWallClockToUtc(addDaysISO(today, 1), "00:00", timezone)!;
+    tomorrow = addDaysISO(today, 1),
+    end = zonedWallClockToUtc(tomorrow, "00:00", timezone)!;
+  const lastDay = addDaysISO(today, horizon);
+  const cutoff = horizon
+    ? zonedWallClockToUtc(addDaysISO(lastDay, 1), "00:00", timezone)!
+    : end;
   const [actions, meetings, bills] = await Promise.all([
     db
       .select({
@@ -53,11 +69,20 @@ export default async function MyDay() {
           lead.organizationId,
           org,
           eq(lead.nextOwner, team.current),
-          lt(lead.nextDue, end),
+          horizon ? gte(lead.nextDue, end) : undefined,
+          lt(lead.nextDue, cutoff),
         ),
       )
       .orderBy(asc(lead.nextDue)),
-    agendaEnabled() ? agendaEntries(org, today, today, timezone, "meet") : [],
+    agendaEnabled()
+      ? agendaEntries(
+          org,
+          horizon ? tomorrow : today,
+          lastDay,
+          timezone,
+          "meet",
+        )
+      : [],
     asaasEnabled()
       ? db
           .select({
@@ -74,19 +99,22 @@ export default async function MyDay() {
               eq(c.environment, "production"),
               eq(c.delivery, "sent"),
               inArray(c.paymentStatus, ["OVERDUE", "PENDING"]),
-              lt(c.dueDate, addDaysISO(today, 1)),
+              horizon ? gte(c.dueDate, tomorrow) : undefined,
+              lt(c.dueDate, addDaysISO(lastDay, 1)),
             ),
           )
           .orderBy(asc(c.dueDate))
       : [],
   ]);
-  const prospectTasks=await getSql()`select o.id,p.id company,p.name,o.service,o.due,o.state from prospect_outreach o
+  const sql = getSql();
+  const prospectTasks =
+    await sql`select o.id,p.id company,p.name,o.service,o.due,o.state from prospect_outreach o
     join prospect_company p on p.id=o.company_id and p.organization_id=o.organization_id
     join settings_module sm on sm.organization_id=o.organization_id and sm.module='prospecting'
     where o.organization_id=${org} and o.owner_id=${team.current} and o.state in ('task','deferred','replied')
-      and o.due<${end.toISOString()} and p.status<>'discarded' order by o.due`;
+      ${horizon ? sql`and o.due >= ${end.toISOString()}` : sql``} and o.due<${cutoff.toISOString()} and p.status<>'discarded' order by o.due`;
   const returns =
-    await getSql()`select c.id,p.name, extract(epoch from r.due)*1000 due from conversation_return r join conversation c on c.id=r.conversation_id join contact p on p.id=c.contact_id where r.organization_id=${org} and r.user_id=${s.userId} order by r.due`;
+    await sql`select c.id,p.name, extract(epoch from r.due)*1000 due from conversation_return r join conversation c on c.id=r.conversation_id join contact p on p.id=c.contact_id where r.organization_id=${org} and r.user_id=${s.userId} ${horizon ? sql`and r.due >= ${end.toISOString()} and r.due < ${cutoff.toISOString()}` : sql``} order by r.due`;
   const time = new Intl.DateTimeFormat("pt-BR", {
     timeStyle: "short",
     timeZone: timezone,
@@ -102,6 +130,94 @@ export default async function MyDay() {
       estaEsperando(x),
   );
   const upcoming = meetings.filter((m) => m.canCancel && !m.isTest);
+  const planning: PlannedItem[] = [];
+  const addTimed = (
+    id: string,
+    kind: string,
+    title: string,
+    detail: string,
+    due: Date,
+    href: string,
+  ) => {
+    if (due >= end && due < cutoff)
+      planning.push({
+        id,
+        kind,
+        title,
+        detail,
+        day: dayIsoInTz(due, timezone),
+        time: time.format(due),
+        href,
+      });
+  };
+  if (horizon) {
+    for (const a of actions)
+      if (a.due)
+        addTimed(
+          a.id,
+          "Minha ação",
+          a.title || "Próxima ação",
+          a.name,
+          a.due,
+          "/pipeline?oferta=" + encodeURIComponent(a.id),
+        );
+    for (const t of prospectTasks)
+      addTimed(
+        t.id,
+        "Prospecção",
+        t.name,
+        t.service,
+        new Date(t.due),
+        "/prospeccao?empresa=" + encodeURIComponent(t.company),
+      );
+    for (const r of returns)
+      addTimed(
+        r.id,
+        "Retorno de conversa",
+        r.name,
+        "Retomar atendimento",
+        new Date(Number(r.due)),
+        "/inbox?conversation=" + encodeURIComponent(r.id),
+      );
+    for (const m of upcoming)
+      if (m.day > today)
+        planning.push({
+          id: m.id,
+          kind: "Reunião da equipe",
+          title: m.name,
+          detail: m.description,
+          day: m.day,
+          time: m.time,
+          href: m.conversation
+            ? "/inbox?conversation=" + encodeURIComponent(m.conversation)
+            : "/agenda?vista=dia&data=" + m.day,
+        });
+    for (const b of bills)
+      if (b.due > today)
+        planning.push({
+          id: b.id,
+          kind: "Cobrança da equipe",
+          title: b.title,
+          detail: "Vencimento da fatura",
+          day: b.due,
+          time: "",
+          href: "/pipeline?oferta=" + encodeURIComponent(b.lead),
+        });
+    return (
+      <main className={layout.page}>
+        <div className={layout.content}>
+          <h1 className="text-2xl font-semibold tracking-tight">Meu dia</h1>
+          <PeriodNav horizon={horizon} />
+          <Planning
+            items={planning}
+            from={addDaysISO(today, 1)}
+            to={lastDay}
+            agenda={agendaEnabled()}
+          />
+        </div>
+      </main>
+    );
+  }
   const indicators = [
     {
       id: "acoes",
@@ -159,6 +275,7 @@ export default async function MyDay() {
             </Link>
           )}
         </header>
+        <PeriodNav horizon={horizon} />
         <nav
           aria-label="Resumo do dia"
           className="grid grid-cols-2 gap-3 lg:grid-flow-col lg:auto-cols-fr lg:grid-cols-none"
@@ -198,8 +315,23 @@ export default async function MyDay() {
                 href: "/pipeline?oferta=" + encodeURIComponent(a.id),
               }))}
             />
-            {prospectTasks.length>0 && <Section id="prospeccao" title="Prospecção" icon={MessagesSquare} empty="Nenhuma abordagem pendente."
-              rows={prospectTasks.map(t=>({id:t.id,title:t.name,detail:(t.state==="replied"?"Responder ao cliente · ":"")+t.service,time:time.format(new Date(t.due)),href:"/prospeccao?empresa="+t.company}))}/>}
+            {prospectTasks.length > 0 && (
+              <Section
+                id="prospeccao"
+                title="Prospecção"
+                icon={MessagesSquare}
+                empty="Nenhuma abordagem pendente."
+                rows={prospectTasks.map((t) => ({
+                  id: t.id,
+                  title: t.name,
+                  detail:
+                    (t.state === "replied" ? "Responder ao cliente · " : "") +
+                    t.service,
+                  time: time.format(new Date(t.due)),
+                  href: "/prospeccao?empresa=" + t.company,
+                }))}
+              />
+            )}
             <ConversationReturns
               rows={returns.map((r) => ({
                 id: r.id,
