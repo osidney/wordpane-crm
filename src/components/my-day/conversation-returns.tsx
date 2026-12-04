@@ -1,4 +1,5 @@
 "use client";
+import { RotateCcw } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
@@ -16,8 +17,13 @@ export function ConversationReturns({
   }, [router]);
   if (!rows.length) return null;
   return (
-    <section className="rounded-xl border bg-background p-4">
-      <h2 className="font-semibold">Conversas para retomar</h2>
+    <section className="rounded-2xl border bg-card p-4 sm:p-5">
+      <h2 className="flex items-center gap-3 text-base font-semibold tracking-tight">
+        <span className="grid size-8 place-items-center rounded-lg bg-brand-tint text-brand-text">
+          <RotateCcw size={17} aria-hidden />
+        </span>
+        Conversas para retomar
+      </h2>
       {rows.map((r) => (
         <div
           className="mt-2 flex flex-wrap items-center justify-between gap-2 border-t pt-2 text-sm"
@@ -32,6 +38,7 @@ export function ConversationReturns({
           )}
           <span>{new Date(r.due).toLocaleString("pt-BR")}</span>
           <button
+            className="rounded-full border px-3 py-1 text-xs font-medium hover:bg-accent"
             onClick={async () => {
               try {
                 await salesAction({ action: "dismiss", conversation: r.id });
