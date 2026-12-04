@@ -9,17 +9,19 @@ export function ProspectContactLinks({ contactId }: { contactId: string }) {
   }>("/api/prospecting/contact-links?contact=" + encodeURIComponent(contactId));
   if (!data?.items.length) return null;
   return (
-    <div className="my-2 grid gap-1">
+    <div className="my-2 grid min-w-0 gap-2">
       {data.items.map((c) => (
         <Link
           key={c.id}
-          href={"/prospeccao?empresa=" + c.id}
-          className="flex items-center gap-2 text-sm font-semibold text-brand-text"
+          href={"/prospeccao?empresa=" + encodeURIComponent(c.id)}
+          className="flex w-full min-w-0 items-center justify-center gap-2 rounded-md border bg-secondary px-3 py-2 text-center text-sm font-medium hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
-          <Radar size={15} aria-hidden />
-          {data.items.length === 1
-            ? "Ficha de prospecção"
-            : [c.name, c.unit].filter(Boolean).join(" · ")}
+          <Radar size={15} className="shrink-0" aria-hidden />
+          <span className="min-w-0 break-words">
+            {data.items.length === 1
+              ? "Ficha de prospecção"
+              : [c.name, c.unit].filter(Boolean).join(" · ")}
+          </span>
         </Link>
       ))}
     </div>
