@@ -15,7 +15,7 @@ import {
   type DragEndEvent,
   type DragStartEvent,
 } from "@dnd-kit/core";
-import { MessageSquareText, Settings2, Trophy, XCircle, Layers3, Clock3, Wallet } from "lucide-react";
+import { MessageSquareText, Settings2, ChevronDown, Trophy, XCircle, Layers3, Clock3, Wallet } from "lucide-react";
 import type { LossReason, PriorityValue, StageDto } from "@/lib/types";
 import { formatMoneyCents, sumable } from "@/lib/money";
 import { cn } from "@/lib/utils";
@@ -49,7 +49,16 @@ export function PipelineClient({initialLead=null}:{initialLead?:string|null}) {
   const [now,setNow]=useState(Date.now);
   useEffect(()=>{const timer=setInterval(()=>setNow(Date.now()),30000);return ()=>clearInterval(timer);},[]);
   const [funnels,setFunnels]=useState<{id:string;name:string}[]>([]);
-  const [funnel,setFunnel]=useState("principal");
+  const [selection, setSelection] = useState<{ member: string; id: string } | null>(null);
+  const funnel = funnels.find(f => f.id === selection?.id && selection.member === team.current)?.id
+    ?? funnels[0]?.id ?? "principal";
+  function chooseFunnel(id: string) {
+    setAbiertoId(null);
+    setSelection({ member: team.current, id });
+    try {
+      localStorage.setItem("pipeline:last-funnel:" + team.current, id);
+    } catch { /* A seleção continua disponível nesta tela. */ }
+  }
   const [allStages, setStages] = useState<StageDto[]>([]);
   const [currency, setCurrency] = useState("BRL");
   const [leads, setLeads] = useState<BoardLead[]>([]);
@@ -91,6 +100,12 @@ export function PipelineClient({initialLead=null}:{initialLead?:string|null}) {
       currency?: string;
     };
     if (request !== boardRequest.current) return;
+    let saved: string | null = null;
+    try {
+      saved = localStorage.getItem("pipeline:last-funnel:" + data.team.current);
+    } catch { /* O navegador pode bloquear o armazenamento local. */ }
+    setSelection(previous => previous?.member === data.team.current
+      ? previous : { member: data.team.current, id: saved ?? "principal" });
     setFunnels(data.funnels);
     setTeam(data.team);
     if (data.currency) setCurrency(data.currency);
@@ -219,9 +234,17 @@ export function PipelineClient({initialLead=null}:{initialLead?:string|null}) {
         </div>)}
       </div>
       <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border bg-card px-3 py-2 sm:px-4">
-        <label className="flex min-w-0 items-center gap-2 text-sm font-semibold"><span>Funil</span>
-          <select aria-label="Funil de vendas" className="min-w-0 max-w-48 rounded-full border bg-background px-3 py-1.5 text-sm" value={activeFunnel} onChange={e=>{setAbiertoId(null);setFunnel(e.target.value);}}>
-            {funnels.map(f=><option key={f.id} value={f.id}>{f.name}</option>)}</select></label>
+        <label className="flex min-w-0 max-w-full items-center gap-2 text-sm font-semibold">
+          <span>Funil</span>
+          <span className="relative inline-flex min-w-0 items-center gap-2 rounded-2xl border bg-background px-3 py-1.5 font-medium focus-within:ring-2 focus-within:ring-ring">
+            <span aria-hidden="true" className="min-w-0 [overflow-wrap:anywhere]">{funnels.find(f => f.id === activeFunnel)?.name ?? "Carregando…"}</span>
+            <ChevronDown size={15} aria-hidden="true" className="shrink-0" />
+            <select aria-label="Funil de vendas" className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
+              value={activeFunnel} onChange={e => chooseFunnel(e.target.value)} disabled={!funnels.length}>
+              {funnels.map(f => <option key={f.id} value={f.id}>{f.name}</option>)}
+            </select>
+          </span>
+        </label>
         <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={lateOnly} onChange={e=>setLateOnly(e.target.checked)}/>Atrasadas</label>
       </div>
       {/* El tablero se arrastra en horizontal; en el teléfono cada columna
