@@ -37,10 +37,10 @@ export function RecurringForm({
     [busy, setBusy] = useState(false);
   const cents = Math.round(Number(amount.replace(",", ".")) * 100);
   return (
-    <details className="rounded-xl border p-4">
-      <summary className="cursor-pointer font-semibold">
+    <section className="rounded-xl border p-4">
+      <h2 className="font-semibold">
         Nova cobrança recorrente
-      </summary>
+      </h2>
       <Link
         href="/recorrencias?aba=assinaturas"
         className="my-2 inline-block text-sm text-brand-text underline"
@@ -201,6 +201,6 @@ export function RecurringForm({
           {message}
         </p>
       )}
-    </details>
+    </section>
   );
 }

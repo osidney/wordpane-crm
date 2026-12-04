@@ -3,7 +3,7 @@ import {RecurringForm} from "./recurring-form";
 import {ProfileForm} from "./profile-form";
 import type {BillingDetails} from "@/lib/billing-profile";
 import Link from "next/link";
-import { ExternalLink } from "lucide-react";
+import { CheckCircle2, ExternalLink, ReceiptText, Repeat2 } from "lucide-react";
 import { useState } from "react";
 import type { BillingView } from "@/server/asaas/charges";
 import {
@@ -81,6 +81,7 @@ export function BillingPanel({
   const [description, setDescription] = useState(accepted?.title??"");
   const [date, setDate] = useState(todayInBrazil);
   const [method, setMethod] = useState<BillingMethod>("PIX");
+  const [kind, setKind] = useState<"single" | "recurring">("single");
   const [review, setReview] = useState<ChargeInput | null>(null);
   const [notice, setNotice] = useState("");
   const [removing,setRemoving] = useState<string|null>(null);
@@ -138,7 +139,7 @@ export function BillingPanel({
   }
   return (
     <div className="h-full overflow-auto">
-      <main className="mx-auto max-w-2xl space-y-6 p-4 sm:p-6">
+      <main className="mx-auto max-w-2xl space-y-4 p-4 sm:p-6">
         <div>
           {!inConversation && (
             <Link
@@ -148,7 +149,7 @@ export function BillingPanel({
               Voltar ao pipeline
             </Link>
           )}
-          <h1 className="mt-3 text-xl font-bold">Cobranças da oferta</h1>
+          <h1 className="mt-2 flex items-center gap-2 text-xl font-bold tracking-tight"><ReceiptText aria-hidden className="size-5 text-brand-text" />Cobranças da oferta</h1>
           {data.localSimulator && (
             <p className="text-sm font-medium text-brand-text">
               Simulador local · faturas e mensagens de WhatsApp fictícias
@@ -158,7 +159,7 @@ export function BillingPanel({
             {data.lead.name} {data.lead.phone && "· " + data.lead.phone}
           </p>
         </div>
-        <section className="space-y-1 rounded-lg border p-3 text-sm">
+        <section className="space-y-1 rounded-xl border bg-subtle p-4 text-sm">
           <h2 className="font-semibold">Dados de faturamento</h2>
           <p>
             {data.profile
@@ -201,7 +202,24 @@ export function BillingPanel({
             </Button>
           </section>
         )}
-        {data.environment && <RecurringForm lead={leadId} environment={data.environment} ready={Boolean(data.profile)} initialAmount={amount} conversation={Boolean(data.lead.conversationId)} />}
+        {data.environment && (
+          <fieldset className="grid grid-cols-1 gap-2 min-[420px]:grid-cols-2">
+            <legend className="mb-2 text-sm font-semibold">Tipo de cobrança</legend>
+            {([
+              { value: "single", label: "Cobrança avulsa", detail: "Pagamento único", Icon: ReceiptText },
+              { value: "recurring", label: "Cobrança recorrente", detail: "Assinatura por período", Icon: Repeat2 },
+            ] as const).map(({ value, label, detail, Icon }) => (
+              <label key={value} className={`flex cursor-pointer items-center gap-3 rounded-xl border p-3 focus-within:ring-2 focus-within:ring-brand-soft ${kind === value ? "border-brand-text bg-brand-tint" : "bg-card hover:bg-subtle"}`}>
+                <input className="sr-only" type="radio" name="charge-kind" value={value} checked={kind === value} onChange={() => setKind(value)} />
+                <Icon aria-hidden className="size-5 shrink-0 text-brand-text" />
+                <span className="min-w-0"><strong className="block text-sm">{label}</strong><span className="text-xs text-text-2">{detail}</span></span>
+                {kind === value && <CheckCircle2 aria-hidden className="ml-auto size-4 shrink-0 text-brand-text" />}
+              </label>
+            ))}
+          </fieldset>
+        )}
+        {data.environment && <div hidden={kind !== "recurring"}><RecurringForm lead={leadId} environment={data.environment} ready={Boolean(data.profile)} initialAmount={amount} conversation={Boolean(data.lead.conversationId)} /></div>}
+        <div hidden={kind !== "single"}>
         {!data.environment ? (
           <p className="rounded-md border p-3 text-sm">
             Para emitir cobranças,{" "}
@@ -357,7 +375,7 @@ export function BillingPanel({
                 ? "Simular cobrança"
                 : data.environment === "sandbox"
                   ? "Nova cobrança de teste"
-                  : "Nova cobrança"}
+                  : "Nova cobrança avulsa"}
             </h2>
             {!data.profile && (
               <>
@@ -461,6 +479,7 @@ export function BillingPanel({
             </div>
           </form>
         )}
+        </div>
         {notice && (
           <p role="status" className="rounded-md border p-3 text-sm">
             {notice}
