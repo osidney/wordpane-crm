@@ -19,7 +19,11 @@ export type ResolvedLink = TaskLink & {
   href: string;
   externalUrl?: string | null;
 };
+export type TaskList = { id: string; name: string };
 export type Task = {
+  parentId?: string | null;
+  listId?: string | null;
+  listName?: string | null;
   id: string;
   title: string;
   description: string;
@@ -36,9 +40,12 @@ export type Task = {
   revision: number;
 };
 export type TaskDetail = {
+  parent?: {id: string; title: string; canManage: boolean} | null;
   task: Task;
   resolvedLinks: ResolvedLink[];
+  hasOlderComments: boolean;
   comments: {
+    mentionedIds: string[];
     id: string;
     authorId: string | null;
     body: string;

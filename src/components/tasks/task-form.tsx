@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import type { TeamDirectory } from "@/lib/work-queue";
 import { zonedWallClockToUtc } from "@/lib/time/slots";
 import { Button } from "@/components/ui/button";
+import { TaskListPicker } from "./task-list-picker";
 import { LinkPicker } from "./link-picker";
 import {
   linkKinds,
@@ -19,6 +20,7 @@ import s from "./tasks.module.css";
 
 export function TaskForm({
   detail,
+  initialListId = "",
   team,
   timezone,
   origin,
@@ -28,6 +30,7 @@ export function TaskForm({
   setWorking,
 }: {
   detail?: TaskDetail;
+  initialListId?: string;
   team: TeamDirectory;
   timezone: string;
   origin: DraftOrigin | null;
@@ -37,6 +40,7 @@ export function TaskForm({
   setWorking: (b: boolean) => void;
 }) {
   const task = detail?.task;
+  const [listId, setListId] = useState(task?.listId || initialListId);
   const [title, setTitle] = useState(task?.title || origin?.title || ""),
     [description, setDescription] = useState(task?.description || "");
   const [assignee, setAssignee] = useState(task?.assigneeId || team.current),
@@ -130,6 +134,7 @@ export function TaskForm({
         task ? "PATCH" : "POST",
         {
           title: title.trim(),
+          ...(listId !== (task?.listId || "") ? { listId: listId || null } : {}),
           description: description.trim(),
           assigneeId: assignee,
           participantIds: people.filter((id) => id !== assignee),
@@ -161,6 +166,7 @@ export function TaskForm({
           placeholder="Ex.: Revisar a proposta com o cliente"
         />
       </label>
+      <TaskListPicker label="Minha lista" value={listId} onChange={setListId} inherited={!!task?.parentId}/>
       <label>
         Descrição
         <textarea

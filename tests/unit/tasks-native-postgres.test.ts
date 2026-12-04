@@ -3,13 +3,17 @@ import { beforeAll, afterAll, describe, it, expect, vi } from "vitest";
 import { getSql } from "@/lib/db";
 import {
   createTask,
+  setMyTaskList,
   patchTask,
   listTasks,
+  listSubtasks,
   taskDetails,
   addTaskComment,
+  olderTaskComments,
   attachTaskFile,
   readTaskFile,
 } from "@/server/tasks/service";
+import { createTaskList, myTaskLists } from "@/server/tasks/lists";
 import { parseAttachment, readUpload } from "@/server/tasks/attachments";
 vi.mock("@/server/tasks/sources", () => ({
   validateTaskLinks: vi.fn(),
@@ -44,6 +48,37 @@ describe.runIf(enabled)(
       for (const id of [org, other])
         await getSql()`delete from organization where id=${id}`;
       for (const id of users) await getSql()`delete from "user" where id=${id}`;
+    });
+    it("pagina comentários e notifica apenas participantes da tarefa mencionados", async () => {
+      const task = await createTask(ctx(0), {title:"Discussão da proposta",participantIds:[members[2]!]});
+      await expect(addTaskComment(ctx(0),task.id,"Revisar",[members[3]!])).rejects.toMatchObject({status:422});
+      for (let i=0;i<31;i++) await addTaskComment(ctx(0),task.id,"Comentário "+i);
+      const comment = await addTaskComment(ctx(0),task.id,"Confira a proposta",[members[2]!,members[2]!]);
+      const detail = await taskDetails(ctx(2),task.id);
+      expect(detail.comments).toHaveLength(30);
+      expect(detail.hasOlderComments).toBe(true);
+      expect(detail.comments[0]).toMatchObject({id:comment.id,mentionedIds:[members[2]]});
+      const older = await olderTaskComments(ctx(2),task.id,detail.comments.at(-1)!.id);
+      expect(older.comments.map(c=>c.body)).toEqual(["Comentário 1","Comentário 0"]);
+      expect(older.hasOlderComments).toBe(false);
+      await expect(olderTaskComments(ctx(4),task.id,comment.id)).rejects.toMatchObject({status:404});
+    });
+    it("organiza uma tarefa compartilhada sem expor a lista de outra pessoa", async () => {
+      const own = await createTaskList(ctx(0), "Trabalho"), personal = await createTaskList(ctx(1), "Pessoal");
+      expect((await myTaskLists(ctx(1))).map(l => l.name)).toEqual(["Pessoal"]);
+      await expect(createTaskList(ctx(0), "trabalho")).rejects.toMatchObject({status:409});
+      const task = await createTask(ctx(0), {title:"Preparar orçamento", participantIds:[members[1]!], listId:own.id});
+      expect(task.listName).toBe("Trabalho");
+      expect((await taskDetails(ctx(1),task.id)).task.listName).toBeNull();
+      await setMyTaskList(ctx(1), task.id, personal.id);
+      await expect(setMyTaskList(ctx(1), task.id,own.id)).rejects.toMatchObject({status:422});
+      await expect(setMyTaskList(ctx(4), task.id,own.id)).rejects.toMatchObject({status:404});
+      expect((await taskDetails(ctx(0),task.id)).task.listName).toBe("Trabalho");
+      expect((await listTasks(ctx(1),"shared")).items.find(t=>t.id===task.id)?.listName).toBe("Pessoal");
+      const child=await createTask(ctx(0),{parentId:task.id,title:"Enviar proposta",assigneeId:members[1]!});
+      expect((await taskDetails(ctx(1), child.id)).task.listName).toBe("Pessoal");
+      await setMyTaskList(ctx(1),task.id,null);
+      expect((await taskDetails(ctx(1), child.id)).task.listName).toBeNull();
     });
     it("delega, compartilha e protege comentários e arquivos por organização e participante", async () => {
       const task = await createTask(ctx(0), {
@@ -99,6 +134,29 @@ describe.runIf(enabled)(
       await expect(
         patchTask(ctx(1), task.id, { revision: 2, assigneeId: members[4] }),
       ).rejects.toMatchObject({ status: 422 });
+    });
+    it("delega subtarefas, isola a principal e mantém lembrete e conclusão independentes", async () => {
+      const parent = await createTask(ctx(0), {
+        title: "Preparar lançamento", assigneeId: members[1], participantIds: [members[2]!],
+      });
+      const child = await createTask(ctx(1), {
+        parentId: parent.id, title: "Revisar conteúdo", assigneeId: members[3],
+        dueAt: "2026-12-10T12:00:00Z", reminderMinutes: 15,
+      });
+      expect((await listSubtasks(ctx(2), parent.id)).map(row => row.id)).toEqual([child.id]);
+      expect((await taskDetails(ctx(0), child.id)).parent?.canManage).toBe(true);
+      expect((await listTasks(ctx(3))).items.find(row=>row.id===child.id)?.reminderMinutes).toBe(15);
+      expect((await taskDetails(ctx(3), child.id)).parent).toBeNull();
+      await expect(taskDetails(ctx(3), parent.id)).rejects.toMatchObject({status:404});
+      await expect(taskDetails(ctx(4), child.id)).rejects.toMatchObject({status:404});
+      await expect(createTask(ctx(2), {parentId:parent.id,title:"Sem acesso"})).rejects.toMatchObject({status:403});
+      await expect(createTask(ctx(3), {parentId:child.id,title:"Outro nível"})).rejects.toMatchObject({status:422});
+      await expect(patchTask(ctx(1), parent.id, {revision:parent.revision,status:"done"})).rejects.toMatchObject({status:409});
+      const completed = await patchTask(ctx(3), child.id, {revision:child.revision,status:"done"});
+      expect(completed.status).toBe("done");
+      expect((await taskDetails(ctx(1),parent.id)).task.status).toBe("open");
+      await patchTask(ctx(1), parent.id, {revision:parent.revision,status:"done"});
+      await expect(patchTask(ctx(3),child.id,{revision:completed.revision,status:"open"})).rejects.toMatchObject({status:409});
     });
     it("garante idempotência, conflitos de versão e renovação de lembrete", async () => {
       const args = {

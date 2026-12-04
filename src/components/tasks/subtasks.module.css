@@ -1,0 +1,12 @@
+.progress { width: 100%; height: .3rem; accent-color: var(--accent); }
+.row, .link, .reminder, .actions, .check { display: flex; align-items: center; }
+.row { gap: .7rem; padding: .65rem 0; border-bottom: 1px solid var(--border); }
+.link { justify-content: space-between; gap: .5rem; flex: 1; min-width: 0; }
+.link strong { display: block; overflow-wrap: anywhere; font-size: .88rem; }
+.link small, .empty { color: var(--text-2); font-size: .8rem; }
+.reminder { display: inline-flex; gap: .25rem; margin-left: .5rem; }
+.check { flex: none; justify-content: center; border: 1px solid var(--border-strong); border-radius: .35rem; height: 1.3rem; width: 1.3rem; }
+.check[aria-checked=true] { background: var(--accent); border-color: var(--accent); color: var(--accent-fg); }
+.check:disabled { opacity: .6; }
+.form { padding: .85rem 0 0; }
+.actions { justify-content: flex-end; gap: .5rem; }

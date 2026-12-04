@@ -28,6 +28,7 @@ function Row({ entry: e }: { entry: AgendaEntry }) {
     <div className="min-w-0">
       <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
         <span className={`inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-xs font-medium ${style}`}><Icon size={13} aria-hidden />{label}</span>
+        {e.listName && <span className="rounded-md bg-brand-tint px-1.5 py-0.5 text-xs text-brand-text">{e.listName}</span>}
         <strong className="break-words text-base tracking-tight">{e.name}</strong>
       </div>
       <p className="mt-1 whitespace-pre-wrap break-words text-sm text-text-2">{e.description}</p>

@@ -1,8 +1,10 @@
 "use client";
 import { useEffect, useState } from "react";
+import type { ContactProfile } from "@/lib/contact-profile";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-type State = { enabled: boolean; revision: string; clientId: number | null };
+type State = { enabled: boolean; canComplete?: boolean; revision: string; clientId: number | null };
+type Changes = {previousRevision:string;revision:string;patch:ContactProfile;phone:string};
 type Match = { id: number; name: string; email: string };
 type Item = {
   id: number;
@@ -51,10 +53,12 @@ export function FencePanel({
   id,
   name,
   onDraft,
+  onProfileCompleted,
 }: {
   id: string;
   name: string;
   onDraft?: (text: string) => void;
+  onProfileCompleted?: (changes:Changes) => void;
 }) {
   const url = "/api/contacts/" + encodeURIComponent(id) + "/clientfence";
   const [state, setState] = useState<State | null>(null),
@@ -69,6 +73,7 @@ export function FencePanel({
     [busy, setBusy] = useState(false),
     [error, setError] = useState(""),
     [refresh, reload] = useState(0),
+    [notice,setNotice]=useState(""),
     [searched, setSearched] = useState("");
   useEffect(() => {
     const ac = new AbortController();
@@ -122,6 +127,7 @@ export function FencePanel({
         revision: state.revision,
       });
       setPage(1);
+      setNotice("");
       setState({ ...state, clientId: remove ? null : clientId });
     } catch (e) {
       setError(e instanceof Error ? e.message : "Falha ao alterar o vínculo.");
@@ -155,6 +161,20 @@ export function FencePanel({
                   Desvincular
                 </button>
               </p>
+              {state.canComplete && <div className="space-y-1">
+                <Button type="button" size="sm" variant="outline" disabled={busy} onClick={async () => {
+                  setBusy(true); setError(""); setNotice("");
+                  try {
+                    const data = await remote<{count:number; conflict:boolean; changes?:Changes}>(url, {
+                      action:"completeProfile",revision:state.revision,clientId:state.clientId,includeChanges:!!onProfileCompleted
+                    });
+                    if (data.changes) onProfileCompleted?.(data.changes);
+                    setNotice(data.conflict ? "Os documentos divergem. Revise o vínculo antes de completar o cadastro." : data.count ? data.count+" campo(s) preenchido(s) no contato." : "O cadastro já contém todos os dados disponíveis.");
+                  } catch (e) { setError(e instanceof Error ? e.message : "Falha ao completar o cadastro."); }
+                  finally {setBusy(false);}
+                }}>Completar cadastro do contato</Button>
+                {notice && <p role="status">{notice}</p>}
+              </div>}
               <div className="flex flex-wrap gap-1">
                 {(Object.keys(tabs) as Kind[]).map((k) => (
                   <Button

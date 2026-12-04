@@ -121,12 +121,14 @@ export async function importPortal(
         selected.some((r) => r.action === "review")
       )
         throw new FenceError("Seleção inválida. Revise a prévia.");
+      const bindings: {id:string; clientId:number}[] = [];
       let created = 0,
         linked = 0,
         existing = 0;
       for (const r of selected) {
         if (r.action === "existing") {
           existing++;
+          bindings.push({id:r.contactId!,clientId:r.id});
           continue;
         }
         let id = r.contactId;
@@ -162,8 +164,9 @@ export async function importPortal(
         if (!saved)
           throw new FenceError("O vínculo mudou. Gere outra prévia.", 409);
         linked++;
+        bindings.push({id:id!,clientId:r.id});
       }
-      return { created, linked, existing };
+      return { created, linked, existing, bindings, revision:conf.revision };
     },
     { isolationLevel: "serializable" }
   );

@@ -1,11 +1,12 @@
 "use client";
 import { useEffect, useState } from "react";
+import {completeLinked} from "./complete-linked";
 import { Button } from "@/components/ui/button";
 import type { PreviewRow } from "@/lib/fence-import";
 const labels = {
   create: "Criar e vincular",
   link: "Vincular contato",
-  existing: "Já vinculado",
+  existing: "Completar contato já vinculado",
   review: "Revisão necessária",
 };
 const url = "/api/settings/clientfence/import";
@@ -53,11 +54,12 @@ export function ImportPortal() {
       if (!r.ok) throw Error(d.error?.message ?? "Falha na importação.");
       if (apply) {
         setPreview(null);
+        const result = await completeLinked(setNotice,d);
         setNotice(
           d.created +
             " contato(s) criado(s), " +
             d.linked +
-            " vínculo(s) gravado(s)."
+            " vínculo(s) gravado(s). " + result
         );
       } else {
         setPreview(d);
@@ -80,7 +82,14 @@ export function ImportPortal() {
   }
   return (
     <section className="space-y-3 border-t pt-4">
-      <h2 className="font-semibold">Importar contatos do ClientFence</h2>
+      <h2 className="font-semibold">Importar contatos da Área de clientes</h2>
+      <p className="text-sm">Importe clientes para o canal escolhido ou complete apenas os dados que faltam nos contatos já vinculados de todos os canais.</p>
+      <Button type="button" variant="outline" disabled={busy} onClick={async () => {
+        setBusy(true);setNotice("");
+        try {setNotice(await completeLinked(setNotice));}
+        catch(e){setNotice(e instanceof Error?e.message:"Falha ao completar os cadastros.");}
+        finally{setBusy(false);}
+      }}>Completar cadastros já vinculados</Button>
       <label className="block text-sm">
         Canal de WhatsApp
         <select
@@ -141,7 +150,7 @@ export function ImportPortal() {
                   type="checkbox"
                   checked={ids.has(r.id)}
                   disabled={
-                    busy || r.action === "existing" || r.action === "review"
+                    busy || r.action === "review"
                   }
                   onChange={() =>
                     setIds((prev) => {
@@ -165,7 +174,7 @@ export function ImportPortal() {
           </Button>
         </>
       )}
-      <p role="status">{busy ? "Processando…" : notice}</p>
+      <p role="status">{notice || (busy ? "Processando…" : "")}</p>
     </section>
   );
 }

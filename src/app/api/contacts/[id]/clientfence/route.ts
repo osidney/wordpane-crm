@@ -13,6 +13,7 @@ import {
   billingSuggestion,
 } from "@/server/clientfence/service";
 import { customer, FenceError } from "@/server/clientfence/api";
+import { completeLinkedProfile } from "@/server/clientfence/enrichment";
 type Context = { params: Promise<{ id: string }> };
 const actions = z.discriminatedUnion("action", [
   z.object({
@@ -35,6 +36,7 @@ const actions = z.discriminatedUnion("action", [
     page: z.number().int().positive().max(100000),
   }),
   z.object({ action: z.literal("billing") }),
+  z.object({ action: z.literal("completeProfile"), clientId:z.number().int().positive(), revision:z.string().uuid(), includeChanges:z.boolean().optional() }),
 ]);
 async function contact(org: string, id: string) {
   const r = await getContactById(org, id);
@@ -49,6 +51,7 @@ export const GET = fenceRoute(false, async (s, _req: Request, ctx: Context) => {
   const link = await binding(org, id, conf.baseUrl);
   return Response.json({
     enabled: true,
+    canComplete: canConfigure(s.role),
     clientId: link?.clientId ?? null,
     revision: conf.revision,
   });
@@ -59,6 +62,10 @@ export const POST = fenceRoute(false, async (s, req: Request, ctx: Context) => {
     b = await parseBody(req, actions);
   if (!b.ok) return b.response;
   await contact(org, id);
+  if (b.data.action === "completeProfile") {
+    if (!canConfigure(s.role)) throw new FenceError("Acesso restrito à administração.",403);
+    return Response.json(await completeLinkedProfile(org,id,b.data.clientId,b.data.revision,b.data.includeChanges));
+  }
   const api = await service(org),
     input = b.data,
     table = schema.clientfenceLink;

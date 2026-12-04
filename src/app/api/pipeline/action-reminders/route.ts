@@ -21,20 +21,37 @@ export const GET = withAuth(async session => {
       sql`${lead.nextDue} > (now() at time zone 'UTC')`,
       sql`${lead.nextDue} <= (now() at time zone 'UTC') + ${lead.reminderMinutes} * interval '1 minute'`
     )).orderBy(asc(lead.nextDue)).limit(10);
-  const tasks = await tasksEnabled(session.organizationId) ? await getSql()
-    `select t.id, t.revision version, t.title action, t.due_at due, 'Tarefa' contact, 'task' kind
+  const enabled = await tasksEnabled(session.organizationId);
+  const tasks = enabled ? await getSql()
+    `select t.id, t.revision version, t.title action, t.due_at due, case when t.parent_id is null then 'Tarefa' else 'Subtarefa' end contact, 'task' kind
      from crm_task t join member m on m.id=t.assignee_id and m.organization_id=t.organization_id
      where t.organization_id=${session.organizationId} and m.user_id=${session.userId} and t.status='open'
        and t.reminder_seen_at is null and t.due_at - t.reminder_minutes * interval '1 minute' <= now()
      order by t.due_at limit 10` : [];
-  const items = [...reminders,...tasks].sort((a,b)=>new Date(a.due ?? 0).getTime()-new Date(b.due ?? 0).getTime());
+  const mentions = enabled ? await getSql()`select c.id, t.id as "taskId",1 as version,
+    t.title as contact, coalesce(u.name,'Uma pessoa da equipe') || ' mencionou você' as action,
+    c.created_at as due, 'mention' as kind from crm_task_mention n
+    join member m on m.id=n.member_id join crm_task_comment c on c.id=n.comment_id
+    join crm_task t on t.id=c.task_id and t.organization_id=m.organization_id
+    left join member author on author.id=c.author_id and author.organization_id=t.organization_id
+    left join "user" u on u.id=author.user_id
+    where m.organization_id=${session.organizationId} and m.user_id=${session.userId}
+    and (m.id=t.creator_id or m.id=t.assignee_id or m.id=any(t.participant_ids))
+    and n.seen_at is null order by c.created_at limit 30` : [];
+  const items = [...reminders,...tasks,...mentions].sort((a,b)=>new Date(a.due ?? 0).getTime()-new Date(b.due ?? 0).getTime());
   return Response.json(items, { headers: { "Cache-Control": "private, no-store" } });
 });
 
 export const PATCH = withAuth(async (session, request: Request) => {
-  const parsed = await parseBody(request, z.object({ kind:z.literal("task").optional(), id: z.string(), version: z.number().int().nonnegative() }));
+  const parsed = await parseBody(request, z.object({ kind:z.enum(["task","mention"]).optional(), id: z.string(), version: z.number().int().nonnegative() }));
   if (!parsed.ok) return parsed.response;
   const { id, version } = parsed.data;
+  if (parsed.data.kind === "mention") {
+    if (!z.uuid().safeParse(id).success || !await tasksEnabled(session.organizationId)) return new Response(null,{status:404});
+    await getSql()`update crm_task_mention n set seen_at=now() from member m where m.id=n.member_id
+      and m.organization_id=${session.organizationId} and m.user_id=${session.userId} and n.comment_id=${id} and n.seen_at is null`;
+    return new Response(null,{status:204});
+  }
   if (parsed.data.kind === "task") {
     if (!z.string().uuid().safeParse(id).success || !await tasksEnabled(session.organizationId)) return new Response(null,{status:404});
     await getSql()`update crm_task t set reminder_seen_at=now() from member m

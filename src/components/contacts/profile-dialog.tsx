@@ -29,6 +29,7 @@ import { CreateLinkedTask } from "@/components/tasks/create-linked-task";
 import { ProspectContactLinks } from "@/components/prospecting/contact-links";
 import { FencePanel } from "@/components/clientfence/panel";
 import { useProposalsEnabled } from "@/components/proposals/module-context";
+import {fillPortalProfile} from "@/lib/fence-profile";
 import {RegistrationLink} from "./registration-link";
 import s from "./profile-dialog.module.css";
 
@@ -608,7 +609,12 @@ export function ProfileDialog({
                   />
                 </div>
                 <ProspectContactLinks contactId={contact.id} />
-                <FencePanel id={contact.id} name={contact.name} />
+                <FencePanel id={contact.id} name={contact.name} onProfileCompleted={changes => {
+                  if (revision !== changes.previousRevision) throw Error("Cadastro atualizado. Reabra a ficha para revisar as alterações simultâneas.");
+                  setProfile(current => fillPortalProfile(current,changes.patch).profile);
+                  setPhone(current => current || changes.phone);
+                  setRevision(changes.revision);
+                }} />
                 <label className="flex items-center gap-2 text-sm">
                   <input
                     type="checkbox"

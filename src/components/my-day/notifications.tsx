@@ -12,7 +12,7 @@ export function DayNotifications({ timezone }: { timezone: string }) {
   const fmt = new Intl.DateTimeFormat("pt-BR", { dateStyle: "short", timeStyle: "short", timeZone: timezone });
   return <Section title="Notificações" icon={Bell} rows={[
     ...reminders.map(item => ({
-      id: "action-" + item.id, title: item.action, detail: item.contact + " · Prazo " + fmt.format(new Date(item.due)),
+      id: "action-" + item.id, title: item.action, detail: item.contact + (item.kind === "mention" ? " · Comentário " : " · Prazo ") + fmt.format(new Date(item.due)),
       href: reminderHref(item),
     })),
     ...waits.filter(wait => wait.minutos >= UMBRAL_AVISO_MIN).map(wait => ({

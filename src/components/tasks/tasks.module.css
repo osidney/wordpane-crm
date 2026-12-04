@@ -59,7 +59,7 @@
 }
 .views {
   display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
+  grid-template-columns: repeat(6, minmax(0, 1fr));
   gap: .65rem;
 }
 .viewCard {
@@ -734,10 +734,28 @@
 @container (max-width: 34rem) {
   .views { grid-template-columns: repeat(6,minmax(0,1fr)); }
   .viewCard { grid-column: span 2; gap: .4rem; padding: .65rem; }
-  .viewCard:nth-last-child(-n+2) { grid-column: span 3; }
+
   .viewIcon { width: 1.7rem; height: 1.7rem; }
   .viewIcon svg { width: 1rem; }
   .scopes { padding: .6rem .5rem; gap: .25rem; }
   .scopes button { font-size: .76rem; padding: .4rem .5rem; }
   .due[data-late="true"] { flex-wrap: wrap; max-width: 5.6rem; justify-content: center; gap: .12rem; }
 }
+
+.detailContent { max-width: 83rem; margin: auto; padding: clamp(.6rem, 2.2vw, 2rem); }
+.detailContent .dialogHead { position: static; border: 0; padding-inline: 0; margin-bottom: .75rem; }
+.detailContent .dialogHead h2 { font-size: 1.45rem; }
+.detailContent .dialogHead > button { border: 1px solid var(--border); border-radius: 2rem; padding: .42rem .85rem; }
+.detailContent .panelBody { padding: 0; background: transparent; }
+
+.listPicker { display: grid; gap: .45rem; min-width: 0; }
+.listPickerRow { display: flex; align-items: end; gap: .4rem; min-width: 0; }
+.listPickerRow label { display: grid; gap: .25rem; font-size: .8rem; font-weight: 600; min-width: 0; flex: 1; }
+.listPickerRow select, .listPickerRow input { width: 100%; min-width: 0; border: 1px solid var(--border); background: var(--bg); color: var(--text); border-radius: .6rem; padding: .45rem .6rem; }
+.listTag { display: inline-flex; align-items: center; gap: .25rem; border-radius: .45rem; background: var(--accent-tint); color: var(--accent-text); padding: .08rem .45rem; overflow-wrap: anywhere; }
+.mentionLink { justify-self:start; color:var(--accent-text); font-size:.82rem; font-weight:600; }
+.mentionChip { border-radius:2rem; padding:.25rem .6rem; color:var(--accent-text); background:var(--accent-tint); }
+.peopleMenu { display:grid; gap:.3rem; padding:.65rem; border:1px solid var(--border); border-radius:.75rem; }
+.peopleMenu button { text-align:left; padding:.3rem .5rem; border-radius:.5rem; }
+.peopleMenu button:hover { background:var(--accent-tint); }
+.peopleMenu small { color:var(--text-2); }

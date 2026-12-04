@@ -1,6 +1,9 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
+import {useRouter} from "next/navigation";
+import { Subtasks } from "./subtasks";
+import { TaskListAssignment } from "./task-list-assignment";
 import { initials } from "@/lib/utils";
 import {
   ArrowUpRight,
@@ -42,6 +45,7 @@ import s from "./tasks.module.css";
 
 type Props = {
   id: string | null;
+  initialListId?: string;
   team: TeamDirectory;
   timezone: string;
   origin: DraftOrigin | null;
@@ -53,6 +57,7 @@ type Props = {
 };
 export function TaskDialog({
   id,
+  initialListId,
   team,
   timezone,
   origin,
@@ -70,17 +75,41 @@ export function TaskDialog({
     [error, setError] = useState(""),
     [notice, setNotice] = useState(""),
     [comment, setComment] = useState("");
+  const [mentions, setMentions] = useState<string[]>([]);
+  const [choosing, setChoosing] = useState(false);
+  const [older, setOlder] = useState<TaskDetail["comments"]>([]);
+  const [hasMore, setHasMore] = useState<boolean | null>(null);
+  const [loadingOlder, setLoadingOlder] = useState(false);
   const [pendingLinks, setPendingLinks] = useState<TaskLink[]>([]);
   const path = id ? "/api/tasks/" + encodeURIComponent(id) : null;
   const { data: detail, error: failure } = useData<TaskDetail>(path, version);
   const task = detail?.task,
     canEdit =
       !!task &&
-      (task.creatorId === team.current || task.assigneeId === team.current);
+      (task.creatorId === team.current || task.assigneeId === team.current || !!detail?.parent?.canManage);
   const dayFormat = new Intl.DateTimeFormat("pt-BR", { dateStyle: "long", timeZone: timezone });
   const clockFormat = new Intl.DateTimeFormat("pt-BR", { timeStyle: "short", timeZone: timezone });
   const commentsByDay = new Map<string, TaskDetail["comments"]>();
-  for (const entry of [...(detail?.comments ?? [])].sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt))) {
+  const history = [...new Map([...(detail?.comments ?? []),...older].map(row=>[row.id,row])).values()];
+  const candidates = team.members.filter(m => task && m.id !== team.current &&
+    [task.creatorId,task.assigneeId,...task.participantIds].includes(m.id));
+  const fragment = comment.match(/(?:^|\s)@([^@\n]{0,45})$/u);
+  const choosePerson = (id: string, label: string) => {
+    setMentions(old => old.includes(id) ? old : [...old,id]);
+    if (fragment) setComment(current=>current.slice(0,current.lastIndexOf("@"))+"@"+label+" ");
+    setChoosing(false);
+  };
+  async function loadOlder() {
+    if (!path || !history.length || loadingOlder) return;
+    setLoadingOlder(true);
+    try {
+      const data = await request<Pick<TaskDetail,"comments"|"hasOlderComments">>(path+"/comments?before="+history[history.length-1]!.id);
+      setOlder(old=>[...old,...data.comments]);
+      setHasMore(data.hasOlderComments);
+    } catch (e) { setError((e as Error).message); }
+    finally { setLoadingOlder(false); }
+  }
+  for (const entry of history) {
     const day = dayFormat.format(new Date(entry.createdAt));
     const group = commentsByDay.get(day);
     if (group) group.push(entry);
@@ -156,18 +185,10 @@ export function TaskDialog({
   const close = () => {
     if (!busy) onClose();
   };
-  return (
-    <dialog
-      ref={ref}
-      className={s.dialog}
-      data-detail={!!id && !editing}
-      aria-labelledby="task-panel-title"
-      onCancel={(e) => {
-        e.preventDefault();
-        close();
-      }}
-    >
+  const panel = (
+    <>
       <header className={s.dialogHead}>
+
         <div>
           <span className={s.dialogIcon}>
             <ListTodo size={20} />
@@ -182,11 +203,11 @@ export function TaskDialog({
         </div>
         <button
           type="button"
-          aria-label="Fechar tarefa"
+          aria-label={id ? "Voltar às tarefas" : "Fechar tarefa"}
           onClick={close}
           disabled={busy}
         >
-          <X size={19} />
+          {id ? "Voltar às tarefas" : <X size={19} />}
         </button>
       </header>
       {failure && (
@@ -207,6 +228,7 @@ export function TaskDialog({
       {(!id || (editing && detail)) && (
         <TaskForm
           detail={detail}
+          initialListId={initialListId}
           origin={origin}
           timezone={timezone}
           team={team}
@@ -273,6 +295,8 @@ export function TaskDialog({
               </div>
             )}
           </section>
+          {detail.parent && <Link className="text-brand-text" href={"/tarefas/"+detail.parent.id}>Tarefa principal · {detail.parent.title}</Link>}
+          <TaskListAssignment task={task} onUpdated={refresh} />
           <dl className={s.facts}>
             <div>
               <dt>
@@ -346,14 +370,13 @@ export function TaskDialog({
               {notice}
             </p>
           )}
+          {!task.parentId && <Subtasks task={task} team={team} timezone={timezone} onUpdated={refresh} />}
           <div className={s.detailGrid}>
           <section className={s.section} aria-label="Comentários da tarefa">
             <h3>
               <MessageSquare size={16} />
               Comentários
-              {detail.comments.length > 0 && (
-                <small>{detail.comments.length}</small>
-              )}
+
             </h3>
             {!detail.comments.length && <p className={s.muted}>Nenhum comentário nesta tarefa.</p>}
             {detail.comments.length > 0 && (
@@ -373,6 +396,7 @@ export function TaskDialog({
                               </time>
                             </header>
                             <p>{entry.body}</p>
+                            {entry.mentionedIds?.length > 0 && <small>{entry.mentionedIds.map(id=>"@"+name(id)).join(" · ")}</small>}
                           </div>
                         </li>
                       ))}
@@ -381,6 +405,7 @@ export function TaskDialog({
                 ))}
               </div>
             )}
+            {(hasMore ?? detail.hasOlderComments) && <Button size="sm" variant="ghost" disabled={loadingOlder} onClick={()=>void loadOlder()}>{loadingOlder ? "Carregando…" : "Ver comentários anteriores"}</Button>}
             <form
               className={s.commentForm}
               onSubmit={(e) => {
@@ -389,9 +414,9 @@ export function TaskDialog({
                   void mutate(
                     () =>
                       request(path + "/comments", "POST", {
-                        body: comment.trim(),
+                        body: comment.trim(), mentions,
                       }),
-                    () => setComment(""),
+                    () => {setComment("");setMentions([]);setChoosing(false);setOlder([]);setHasMore(null);},
                   );
               }}
             >
@@ -401,8 +426,14 @@ export function TaskDialog({
                 placeholder="Registrar um comentário para a equipe…"
                 maxLength={4000}
                 value={comment}
-                onChange={(e) => setComment(e.target.value)}
+                onChange={(e) => {setComment(e.target.value);setChoosing(/(?:^|\s)@[^@\n]*$/u.test(e.target.value));}}
               />
+              {mentions.length > 0 && <div className="flex flex-wrap gap-2">{mentions.map(id=><button type="button" key={id} aria-label={"Remover menção a "+name(id)} className={s.mentionChip} onClick={()=>setMentions(ids=>ids.filter(x=>x!==id))}>@{name(id)} ×</button>)}</div>}
+              <button type="button" className={s.mentionLink} aria-expanded={choosing} onClick={()=>setChoosing(v=>!v)}>@ Mencionar pessoa</button>
+              {choosing && <div className={s.peopleMenu} aria-label="Pessoas nesta tarefa">
+                {candidates.filter(m=>!mentions.includes(m.id) && (!fragment || m.name.toLocaleLowerCase().includes(fragment[1]!.trim().toLocaleLowerCase()))).map(m=><button key={m.id} type="button" onClick={()=>choosePerson(m.id,m.name)}>{m.name}</button>)}
+                <small>Para mencionar outra pessoa da equipe, inclua-a em Editar tarefa → Compartilhar.</small>
+              </div>}
               <div className={s.commentFooter}>
                 <span><LockKeyhole size={13} aria-hidden /> Interno da tarefa</span>
               <Button
@@ -577,6 +608,13 @@ export function TaskDialog({
           </div>
         </div>
       )}
-    </dialog>
+    </>
   );
+  if (id) return <main className={s.page}><div className={s.detailContent}>{panel}</div></main>;
+  return <dialog ref={ref} className={s.dialog} aria-labelledby="task-panel-title" onCancel={e=>{e.preventDefault();close();}}>{panel}</dialog>;
+}
+
+export function TaskPage(props: Pick<Props,"id"|"team"|"timezone"|"canBook"|"canCharge">) {
+  const router = useRouter();
+  return <TaskDialog {...props} origin={null} onClose={()=>router.push("/tarefas")} onCreated={id=>router.push("/tarefas/"+id)} onUpdated={()=>window.dispatchEvent(new Event("action-reminders-changed"))}/>;
 }

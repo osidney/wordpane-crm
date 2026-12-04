@@ -4,8 +4,8 @@ import Link from "next/link";
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
 import { Bell, X } from "lucide-react";
 
-type Reminder = { kind?:"task"; id: string; version: number; contact: string; action: string; due: string };
-export const reminderHref = (item: Reminder) => (item.kind === "task" ? "/tarefas?tarefa=" : "/pipeline?oferta=") + encodeURIComponent(item.id);
+type Reminder = { kind?:"task"|"mention"; taskId?:string; id: string; version: number; contact: string; action: string; due: string };
+export const reminderHref = (item: Reminder) => item.kind ? "/tarefas/" + encodeURIComponent(item.taskId ?? item.id) : "/pipeline?oferta=" + encodeURIComponent(item.id);
 const endpoint = "/api/pipeline/action-reminders";
 const RemindersContext = createContext<Reminder[]>([]);
 export function useActionReminders() {
@@ -54,14 +54,14 @@ export function ActionReminders() {
       <div role="status" className="min-w-0 flex-1 break-words">
         <p className="text-[14px] font-semibold leading-snug">{first.action}</p>
         <p className="mt-1 text-[12.5px] text-text-2">{first.contact}</p>
-        <p className="text-[12.5px] text-text-2">Prazo · {new Date(first.due).toLocaleString("pt-BR",{day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"})}</p>
+        <p className="text-[12.5px] text-text-2">{first.kind==="mention"?"Comentário":"Prazo"} · {new Date(first.due).toLocaleString("pt-BR",{day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"})}</p>
       </div>
       <button type="button" onClick={()=>void dismiss(first)} aria-label="Dispensar lembrete" className="shrink-0 rounded-md p-1 text-text-3 hover:bg-accent hover:text-foreground">
         <X className="h-4 w-4" />
       </button>
     </div>
     <div className="mt-3 flex items-center justify-between gap-2">
-      <Link href={reminderHref(first)} className="rounded-md bg-brand px-3 py-1.5 text-[13px] font-semibold text-brand-fg hover:bg-brand-hover">{first.kind==="task"?"Abrir tarefa":"Abrir oferta"}</Link>
+      <Link onClick={()=>{if(first.kind==="mention") void dismiss(first);}} href={reminderHref(first)} className="rounded-md bg-brand px-3 py-1.5 text-[13px] font-semibold text-brand-fg hover:bg-brand-hover">{first.kind?"Abrir tarefa":"Abrir oferta"}</Link>
       {items.length>1 && <span className="text-xs text-text-3">+{items.length-1} na fila</span>}
     </div>
   </aside>;

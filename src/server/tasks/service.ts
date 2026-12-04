@@ -1,6 +1,7 @@
 import { createHash, randomUUID } from "node:crypto";
 import type { ISql, TransactionSql } from "postgres";
 import { getSql } from "@/lib/db";
+import { personalListJoin, writeTaskList } from "./lists";
 import { teamDirectory } from "@/server/team/directory";
 import { validateTaskLinks, resolveTaskLinks } from "./sources";
 import {
@@ -15,7 +16,7 @@ import type { SessionContext } from "@/lib/auth/session";
 type Context = Pick<SessionContext, "organizationId" | "userId">;
 const fields = (
   sql: ISql,
-) => sql`t.id,t.title,t.description,t.creator_id as "creatorId",t.assignee_id as "assigneeId",
+) => sql`t.id,t.parent_id as "parentId",t.title,t.description,t.creator_id as "creatorId",t.assignee_id as "assigneeId",
   t.participant_ids as "participantIds",t.due_at as "dueAt",t.reminder_minutes as "reminderMinutes",
   t.status,t.links,t.revision,t.created_at as "createdAt",t.updated_at as "updatedAt",t.completed_at as "completedAt"`;
 async function memberId(sql: ISql, ctx: Context) {
@@ -25,7 +26,21 @@ async function memberId(sql: ISql, ctx: Context) {
   return String(member.id);
 }
 const visible = (sql: ISql, member: string) =>
-  sql`(t.creator_id=${member} or t.assignee_id=${member} or t.participant_ids @> array[${member}::text])`;
+  sql`(t.creator_id=${member} or t.assignee_id=${member} or t.participant_ids @> array[${member}::text]
+    or exists(select 1 from crm_task parent where parent.id=t.parent_id and parent.organization_id=t.organization_id
+      and (parent.creator_id=${member} or parent.assignee_id=${member} or parent.participant_ids @> array[${member}::text])))`;
+async function parentForMember(sql: ISql, org: string, id: string | null, member: string) {
+  if (!id) return null;
+  const [parent] = await sql<{id:string;title:string;canManage:boolean}[]>`
+    select id,title,coalesce(creator_id=${member} or assignee_id=${member},false) as "canManage"
+    from crm_task where id=${id} and organization_id=${org}
+      and (creator_id=${member} or assignee_id=${member} or participant_ids @> array[${member}::text])`;
+  return parent ?? null;
+}
+async function canManageTask(sql: ISql, org: string, member: string, task: TaskRow) {
+  return member === task.creatorId || member === task.assigneeId ||
+    !!(await parentForMember(sql, org, task.parentId, member))?.canManage;
+}
 async function accessible(
   sql: ISql,
   ctx: Context,
@@ -35,8 +50,8 @@ async function accessible(
 ) {
   const [task] = await sql<
     TaskRow[]
-  >`select ${fields(sql)} from crm_task t where t.organization_id=${ctx.organizationId} and t.id=${id} and ${visible(sql, member)}
- ${lock === "update" ? sql`for update` : lock === "share" ? sql`for share` : sql``}`;
+  >`select ${fields(sql)},personal_list.id as "listId",personal_list.name as "listName" from crm_task t ${personalListJoin(sql, member)} where t.organization_id=${ctx.organizationId} and t.id=${id} and ${visible(sql, member)}
+ ${lock === "update" ? sql`for update of t` : lock === "share" ? sql`for share of t` : sql``}`;
   if (!task) throw new TaskError(404, "Tarefa não encontrada.");
   return task;
 }
@@ -71,7 +86,7 @@ export async function listTasks(ctx: Context, scope: Scope = "mine") {
         : visible(sql, member);
   const items = await sql<
     TaskRow[]
-  >`select ${fields(sql)} from crm_task t where t.organization_id=${ctx.organizationId} and ${filter}
+  >`select ${fields(sql)},personal_list.id as "listId",personal_list.name as "listName" from crm_task t ${personalListJoin(sql, member)} where t.organization_id=${ctx.organizationId} and ${filter}
  order by t.status='done',t.due_at asc nulls last,t.updated_at desc,t.id`;
   return { items, team };
 }
@@ -97,6 +112,8 @@ export async function createTask(ctx: Context, input: CreateInput) {
           links,
           due,
           minutes,
+          ...(input.parentId ? [{parentId: input.parentId}] : []),
+          ...(input.listId ? [input.listId] : []),
         ]),
       )
       .digest("hex");
@@ -111,13 +128,21 @@ export async function createTask(ctx: Context, input: CreateInput) {
         );
       return accessible(tx, ctx, me, existing.id);
     }
+    if (input.parentId) {
+      const parent = await accessible(tx, ctx, me, input.parentId, "update");
+      if (parent.creatorId !== me && parent.assigneeId !== me)
+        throw new TaskError(403, "Somente o criador ou o responsável pode adicionar subtarefas.");
+      if (parent.parentId) throw new TaskError(422, "Escolha uma tarefa principal.");
+      if (parent.status === "done") throw new TaskError(409, "Reabra a tarefa principal para adicionar subtarefas.");
+    }
     await validateMembers(tx, ctx.organizationId, [assignee, ...participants]);
     const [task] = await tx<
       TaskRow[]
-    >`insert into crm_task as t (organization_id,creator_id,assignee_id,participant_ids,title,description,due_at,reminder_minutes,links,request_id,request_hash)
-    values(${ctx.organizationId},${me},${assignee},${tx.array(participants)},${input.title},${input.description ?? ""},${due?.toISOString() ?? null},${minutes},${JSON.stringify(links)}::text::jsonb,${requestId},${hash})
+    >`insert into crm_task as t (organization_id,parent_id,creator_id,assignee_id,participant_ids,title,description,due_at,reminder_minutes,links,request_id,request_hash)
+    values(${ctx.organizationId},${input.parentId ?? null},${me},${assignee},${tx.array(participants)},${input.title},${input.description ?? ""},${due?.toISOString() ?? null},${minutes},${JSON.stringify(links)}::text::jsonb,${requestId},${hash})
     returning ${fields(tx)}`;
-    return task!;
+    if (input.listId) await writeTaskList(tx, ctx.organizationId, me, task!.id, input.listId);
+    return accessible(tx, ctx, me, task!.id);
   });
 }
 export async function patchTask(ctx: Context, id: string, input: PatchInput) {
@@ -125,7 +150,7 @@ export async function patchTask(ctx: Context, id: string, input: PatchInput) {
     const sql = getSql(),
       member = await memberId(sql, ctx);
     const saved = await accessible(sql, ctx, member, id);
-    if (member !== saved.creatorId && member !== saved.assigneeId)
+    if (!(await canManageTask(sql, ctx.organizationId, member, saved)))
       throw new TaskError(
         403,
         "Somente o criador e o responsável podem editar esta tarefa.",
@@ -139,7 +164,7 @@ export async function patchTask(ctx: Context, id: string, input: PatchInput) {
   return getSql().begin(async (tx) => {
     const me = await memberId(tx, ctx),
       prior = await accessible(tx, ctx, me, id, "update");
-    if (me !== prior.creatorId && me !== prior.assigneeId)
+    if (!(await canManageTask(tx, ctx.organizationId, me, prior)))
       throw new TaskError(
         403,
         "Somente o criador e o responsável podem editar esta tarefa.",
@@ -174,6 +199,15 @@ export async function patchTask(ctx: Context, id: string, input: PatchInput) {
       ]);
     const links = input.links ? uniqueLinks(input.links) : prior.links;
     const status = input.status ?? prior.status;
+    if (status === "done" && prior.status !== "done" && !prior.parentId) {
+      const [open] = await tx`select 1 from crm_task where organization_id=${ctx.organizationId}
+        and parent_id=${id} and status='open' limit 1`;
+      if (open) throw new TaskError(409, "Conclua as subtarefas em aberto antes de concluir a tarefa principal.");
+    }
+    if (status === "open" && prior.status === "done" && prior.parentId) {
+      const [parent] = await tx`select status from crm_task where organization_id=${ctx.organizationId} and id=${prior.parentId} for update`;
+      if (parent?.status === "done") throw new TaskError(409, "Reabra a tarefa principal antes de reabrir esta subtarefa.");
+    }
     const reset =
       due !== priorDue ||
       minutes !== prior.reminderMinutes ||
@@ -187,6 +221,7 @@ export async function patchTask(ctx: Context, id: string, input: PatchInput) {
     reminder_seen_at=case when ${reset} then null else reminder_seen_at end,
     links=${JSON.stringify(links)}::text::jsonb,revision=revision+1,updated_at=now()
     where id=${id} and organization_id=${ctx.organizationId} returning ${fields(tx)}`;
+    if (input.listId !== undefined) await writeTaskList(tx, ctx.organizationId, me, id, input.listId);
     return task!;
   });
 }
@@ -194,28 +229,45 @@ export async function taskDetails(ctx: Context, id: string) {
   const detail = await getSql().begin(async (tx) => {
     const me = await memberId(tx, ctx),
       task = await accessible(tx, ctx, me, id, "share");
-    const comments =
-      await tx`select id,author_id as "authorId",body,created_at as "createdAt" from crm_task_comment where task_id=${id} order by created_at,id`;
+    const {comments,hasOlderComments} = await commentPage(tx,id);
     const files =
       await tx`select id,name,mime,size,uploaded_by as "uploadedBy",created_at as "createdAt" from crm_task_attachment where task_id=${id} order by created_at,id`;
     const attachments = files.map((f) => ({
       ...f,
       url: `/api/tasks/${id}/attachments/${f.id}`,
     }));
-    return { task, comments, attachments };
+    return { task, comments, hasOlderComments, attachments, parent: await parentForMember(tx, ctx.organizationId, task.parentId, me) };
   });
   const resolvedLinks = detail.task.links.length
     ? await resolveTaskLinks(ctx.organizationId, detail.task.links, ctx.userId)
     : [];
   return { ...detail, resolvedLinks };
 }
-export async function addTaskComment(ctx: Context, id: string, body: string) {
+async function commentPage(tx: TransactionSql, id: string, before?: string) {
+  const rows = await tx`select c.id,c.author_id as "authorId",c.body,c.created_at as "createdAt",
+    array(select m.member_id from crm_task_mention m where m.comment_id=c.id order by m.member_id) as "mentionedIds"
+    from crm_task_comment c where c.task_id=${id}
+    ${before ? tx`and (c.created_at,c.id)<(select prev.created_at,prev.id from crm_task_comment prev where prev.id=${before} and prev.task_id=${id})` : tx``}
+    order by c.created_at desc,c.id desc limit 31`;
+  return { comments: rows.slice(0,30), hasOlderComments: rows.length>30 };
+}
+export async function olderTaskComments(ctx: Context,id:string,before:string) {
+  return getSql().begin(async tx => {
+    await accessible(tx,ctx,await memberId(tx,ctx),id,"share");
+    return commentPage(tx,id,before);
+  });
+}
+export async function addTaskComment(ctx: Context, id: string, body: string, mentions: string[] = []) {
   return getSql().begin(async (tx) => {
     const me = await memberId(tx, ctx);
-    await accessible(tx, ctx, me, id, "share");
-    const [row] =
-      await tx`insert into crm_task_comment(task_id,author_id,body) values(${id},${me},${body}) returning id,author_id as "authorId",body,created_at as "createdAt"`;
-    return row!;
+    const task = await accessible(tx, ctx, me, id, "share");
+    const mentioned = [...new Set(mentions)].filter(id=>id!==me);
+    const people = new Set([task.creatorId,task.assigneeId,...task.participantIds]);
+    if (mentioned.some(id=>!people.has(id))) throw new TaskError(422,"Compartilhe a tarefa com a pessoa antes de mencioná-la.");
+    if (mentioned.length) await validateMembers(tx,ctx.organizationId,mentioned);
+    const [row] = await tx<{id:string;authorId:string;body:string;createdAt:Date}[]>`insert into crm_task_comment(task_id,author_id,body) values(${id},${me},${body}) returning id,author_id as "authorId",body,created_at as "createdAt"`;
+    if (mentioned.length) await tx`insert into crm_task_mention(comment_id,member_id) select ${row!.id}::uuid,unnest(${tx.array(mentioned)}::text[])`;
+    return {...row!,mentionedIds:mentioned};
   });
 }
 export async function attachTaskFile(
@@ -245,5 +297,23 @@ export async function readTaskFile(
     >`select name,mime,content from crm_task_attachment where task_id=${id} and id=${attachmentId}`;
     if (!file) throw new TaskError(404, "Anexo não encontrado.");
     return file;
+  });
+}
+
+export async function setMyTaskList(ctx: Context, taskId: string, listId: string | null) {
+  return getSql().begin(async (tx) => {
+    const member = await memberId(tx, ctx);
+    await accessible(tx, ctx, member, taskId, "share");
+    await writeTaskList(tx, ctx.organizationId, member, taskId, listId);
+  });
+}
+
+export async function listSubtasks(ctx: Context, id: string) {
+  return getSql().begin(async (tx) => {
+    const me = await memberId(tx, ctx);
+    await accessible(tx, ctx, me, id, "share");
+    return tx<TaskRow[]>`select ${fields(tx)} from crm_task t
+      where t.organization_id=${ctx.organizationId} and t.parent_id=${id}
+      order by t.status='done', t.due_at nulls last,t.created_at,t.id`;
   });
 }

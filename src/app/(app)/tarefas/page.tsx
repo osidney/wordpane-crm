@@ -34,6 +34,7 @@ export default async function TasksPage({
     teamDirectory(session.organizationId, session.userId),
   ]);
   const { tipo, origem, nova, tarefa, titulo } = params;
+  if (typeof tarefa === "string" && tarefa) redirect("/tarefas/" + encodeURIComponent(tarefa));
   const origin =
     typeof tipo === "string" &&
     Object.hasOwn(linkKinds, tipo) &&
@@ -52,7 +53,6 @@ export default async function TasksPage({
       canBook={agendaEnabled()}
       canCharge={asaasEnabled() && canConfigure(session.role)}
       timezone={settings.timezone}
-      initialTask={typeof tarefa === "string" ? tarefa : null}
       initialNew={nova === "1"}
       origin={origin}
     />

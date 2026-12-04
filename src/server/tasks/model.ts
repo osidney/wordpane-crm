@@ -13,6 +13,7 @@ const link = z
   .object({ kind: z.string().min(1).max(30), id: z.string().min(1).max(6000) })
   .strict();
 const fields = z.object({
+  listId: z.uuid().nullable(),
   title: z.string().trim().min(1).max(250),
   description: z.string().trim().max(16000),
   assigneeId: memberId,
@@ -24,7 +25,7 @@ const fields = z.object({
 export const createInput = fields
   .partial()
   .required({ title: true })
-  .extend({ requestId: z.uuid().optional() })
+  .extend({ requestId: z.uuid().optional(), parentId: z.uuid().optional() })
   .strict();
 export const patchInput = fields
   .partial()
@@ -37,6 +38,9 @@ export type CreateInput = z.infer<typeof createInput>;
 export type PatchInput = z.infer<typeof patchInput>;
 export type TaskLink = z.infer<typeof link>;
 export type TaskRow = {
+  parentId: string | null;
+  listId?: string | null;
+  listName?: string | null;
   id: string;
   title: string;
   description: string;

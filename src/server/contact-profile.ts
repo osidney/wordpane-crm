@@ -56,7 +56,7 @@ export function isContactPayer(
     sameNumber(phone.replace(/\D/g, ""), payer.phone)
   );
 }
-function detail(
+export function contactProfileDetail(
   row: typeof c.$inferSelect,
   encryptedPayer?: EncryptedValue | null,
 ) {
@@ -114,7 +114,7 @@ export async function readContactProfile(org: string, id: string) {
       and(eq(b.contactId, c.id), eq(b.organizationId, c.organizationId)),
     )
     .where(scoped(c.organizationId, org, eq(c.id, id)));
-  return row ? detail(row.contact, row.details) : null;
+  return row ? contactProfileDetail(row.contact, row.details) : null;
 }
 export class ContactProfileError extends Error {
   constructor(
@@ -181,7 +181,7 @@ export async function writeContactProfile(
         .from(b)
         .where(billingScope)
         .for("update");
-      const current = detail(before, stored?.details);
+      const current = contactProfileDetail(before, stored?.details);
       if (current.revision !== input.revision)
         throw new ContactProfileError(
           409,
@@ -274,7 +274,7 @@ export async function writeContactProfile(
               eq(chat.isTest, false),
             ),
           );
-      return detail(after!);
+      return contactProfileDetail(after!);
     });
   } catch (error) {
     const e = error as { code?: string; cause?: { code?: string } };

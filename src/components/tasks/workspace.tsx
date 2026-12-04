@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import {
   AlarmClock,
   BriefcaseBusiness,
@@ -18,6 +19,7 @@ import {
   CircleCheck,
   Clock3,
   FileCheck2,
+  Folder,
   Inbox,
   ListChecks,
   ListTodo,
@@ -31,6 +33,7 @@ import { Button } from "@/components/ui/button";
 import type { TeamDirectory } from "@/lib/work-queue";
 import { addDaysISO, dayIsoInTz } from "@/lib/time/slots";
 import { useData } from "@/components/prospecting/common";
+import { TaskListPicker } from "./task-list-picker";
 import { TaskDialog } from "./task-dialog";
 import {
   commitmentNames,
@@ -43,6 +46,7 @@ import {
 import s from "./tasks.module.css";
 
 const views = [
+  { id: "all", label: "Todas as tarefas", icon: ListTodo },
   { id: "today", label: "Hoje", icon: CalendarDays },
   { id: "next", label: "Próximos dias", icon: Calendar },
   { id: "late", label: "Atrasadas", icon: AlarmClock },
@@ -84,7 +88,6 @@ const fullDay = (day: string) =>
 export function TaskWorkspace({
   team,
   timezone,
-  initialTask,
   initialNew,
   origin,
   canBook = true,
@@ -92,20 +95,20 @@ export function TaskWorkspace({
 }: {
   team: TeamDirectory;
   timezone: string;
-  initialTask: string | null;
   initialNew: boolean;
   origin: DraftOrigin | null;
   canBook?: boolean;
   canCharge?: boolean;
 }) {
+  const router = useRouter();
   const [view, setView] = useState<View>("today"),
     [scope, setScope] = useState<Scope>("mine"),
     [span, setSpan] = useState(7);
+  const [listId, setListId] = useState("");
   const [filter, setFilter] = useState(""),
     [query, setQuery] = useState(""),
     [version, setVersion] = useState(0);
-  const [selected, setSelected] = useState<string | null>(initialTask),
-    [creating, setCreating] = useState(!initialTask && initialNew);
+  const [creating, setCreating] = useState(initialNew);
   const [initialOrigin, setInitialOrigin] = useState(origin);
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
@@ -159,10 +162,11 @@ export function TaskWorkspace({
         done: false,
         href: c.href,
       });
+  const listed = listId ? entries.filter(e => e.task && (e.task.listId || "none") === listId) : entries;
   const late = (e: Entry) =>
     !e.done && !!e.iso && (e.allDay ? e.day < today : Date.parse(e.iso) < now);
   const matches = (e: Entry, v: View) =>
-    v === "done"
+    v === "all" ? !!e.task : v === "done"
       ? e.done
       : !e.done &&
         (v === "today"
@@ -178,10 +182,10 @@ export function TaskWorkspace({
       .normalize("NFD")
       .replace(/[\u0300-\u036f]/g, "");
   const text = normalize(query.trim());
-  const rows = entries.filter(
+  const rows = listed.filter(
     (e) =>
       matches(e, view) &&
-      (!filter || e.kind === filter) &&
+      (view === "all" || !filter || e.kind === filter) &&
       (!text || normalize(e.title + " " + e.detail).includes(text)),
   );
   const groupDay = (e: Entry) =>
@@ -208,16 +212,9 @@ export function TaskWorkspace({
     setQuery("");
   };
   const open = (id: string) => {
-    setSelected(id);
-    setCreating(false);
-    window.history.replaceState(
-      null,
-      "",
-      window.location.pathname + "?" + new URLSearchParams({ tarefa: id }),
-    );
+    router.push("/tarefas/" + encodeURIComponent(id));
   };
   const close = () => {
-    setSelected(null);
     setCreating(false);
     setInitialOrigin(null);
     if (window.location.search)
@@ -236,7 +233,7 @@ export function TaskWorkspace({
     (scope === "mine" && !commitments.data && !commitments.error);
   const failed = native.error || (scope === "mine" && commitments.error);
   const m = new Map(
-    views.map((v) => [v.id, entries.filter((e) => matches(e, v.id)).length]),
+    views.map((v) => [v.id, listed.filter((e) => matches(e, v.id)).length]),
   );
   return (
     <main className={s.page}>
@@ -251,7 +248,6 @@ export function TaskWorkspace({
           </div>
           <Button
             onClick={() => {
-              setSelected(null);
               setCreating(true);
               setInitialOrigin(null);
             }}
@@ -307,7 +303,8 @@ export function TaskWorkspace({
                   placeholder="Buscar na lista"
                 />
               </label>
-              {scope === "mine" && (
+              <TaskListPicker label="Filtrar por lista" value={listId} onChange={id => { setListId(id); if (id) {setView("all");setFilter("");} }} filter/>
+              {scope === "mine" && view !== "all" && (
                 <select
                   aria-label="Origem das tarefas"
                   value={filter}
@@ -342,7 +339,7 @@ export function TaskWorkspace({
                   <FileCheck2 size={27} />
                 </span>
                 <h3>
-                  {filter || query
+                  {filter || query || listId
                     ? "Nenhum resultado"
                     : view === "done"
                       ? "Nenhuma tarefa concluída"
@@ -350,11 +347,12 @@ export function TaskWorkspace({
                         ? "Nenhuma tarefa atrasada"
                         : "Nenhuma tarefa para esta lista"}
                 </h3>
-                {filter || query ? (
+                {filter || query || listId ? (
                   <button
                     onClick={() => {
                       setQuery("");
                       setFilter("");
+                      setListId("");
                     }}
                   >
                     Limpar filtros
@@ -364,7 +362,6 @@ export function TaskWorkspace({
                     size="sm"
                     variant="outline"
                     onClick={() => {
-                      setSelected(null);
                       setCreating(true);
                       setInitialOrigin(null);
                     }}
@@ -391,8 +388,10 @@ export function TaskWorkspace({
                         </span>
                         <span className={s.rowText}>
                           <strong>{e.title}</strong>
-                          <small className={s.rowMeta}><span className={s.origin}>{e.kind === "task" ? "Tarefa" : commitmentNames[e.kind]}</span>
+                          <small className={s.rowMeta}><span className={s.origin}>{e.kind === "task" ? (e.task?.parentId ? "Subtarefa" : "Tarefa") : commitmentNames[e.kind]}</span>
+                            {e.task?.listName && <span className={s.listTag}><Folder size={12}/>{e.task.listName}</span>}
                             {e.detail && <span>{e.detail}</span>}
+                            {view === "all" && e.done && <span>Concluída</span>}
                           </small>
                         </span>
                         <span className={s.due} data-late={late(e)}>
@@ -434,10 +433,9 @@ export function TaskWorkspace({
           </section>
         </div>
       </div>
-      {(creating || selected) && (
+      {creating && (
         <TaskDialog
-          key={selected || "create"}
-          id={selected}
+          id={null}
           team={team}
           timezone={timezone}
           origin={creating ? initialOrigin : null}

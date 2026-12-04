@@ -1,13 +1,15 @@
 import { and, eq, gte, lt, lte, sql } from "drizzle-orm";
 import { getDb, getSql, schema } from "@/lib/db";
+import { personalListJoin } from "@/server/tasks/lists";
 import { scoped } from "@/lib/db/tenant";
 import { addDaysISO, dayIsoInTz, timeInTz, zonedWallClockToUtc } from "@/lib/time/slots";
 
-export type AgendaEntry = {id:string;kind:"meet"|"message"|"charge"|"action"|"task";leadId?:string;isTest?:boolean;day:string;time:string;name:string;description:string;status:string;link?:string|null;conversation?:string|null;canCancel?:boolean};
+export type AgendaEntry = {id:string;kind:"meet"|"message"|"charge"|"action"|"task";listId?:string|null;listName?:string|null;leadId?:string;isTest?:boolean;day:string;time:string;name:string;description:string;status:string;link?:string|null;conversation?:string|null;canCancel?:boolean};
 const sentStatus:Record<string,string>={pending:"Agendada",sending:"Enviando",sent:"Enviada",failed:"Falha no envio",uncertain:"Verificar envio",cancelled:"Cancelada"};
 const paidStatus:Record<string,string>={PENDING:"Pendente",RECEIVED:"Recebida",CONFIRMED:"Confirmada",OVERDUE:"Vencida",REFUNDED:"Estornada",RECEIVED_IN_CASH:"Recebida em dinheiro",DELETED:"Excluída"};
 const bookingStatus={agendada:"Agendada",realizada:"Realizada",no_show:"Ausência",cancelada:"Cancelada"};
 export async function agendaEntries(org:string,from:string,to:string,tz:string,filter:string,userId?:string):Promise<AgendaEntry[]> {
+  const pg=getSql();
   const db=getDb(), {scheduledChat:j,booking:b,asaasCharge:c,contact,conversation}=schema;
   const start=zonedWallClockToUtc(from,"00:00",tz)!, end=zonedWallClockToUtc(addDaysISO(to,1),"00:00",tz)!;
   const [messages,meetings,charges,actions,tasks]=await Promise.all([
@@ -22,10 +24,11 @@ export async function agendaEntries(org:string,from:string,to:string,tz:string,f
       .from(schema.lead).innerJoin(contact,eq(contact.id,schema.lead.contactId))
       .leftJoin(schema.member,eq(schema.member.id,schema.lead.nextOwner)).leftJoin(schema.user,eq(schema.user.id,schema.member.userId))
       .where(scoped(schema.lead.organizationId,org,gte(schema.lead.nextDue,start),lt(schema.lead.nextDue,end))) : [],
-    userId && (filter==="all" || filter==="task") ? getSql()<{
-      id:string;title:string;description:string;due:Date|string;status:string
-    }[]>`select t.id,t.title,left(t.description,500) description,t.due_at due,t.status
+    userId && (filter==="all" || filter==="task") ? pg<{
+      id:string;title:string;description:string;due:Date|string;status:string;listId:string|null;listName:string|null
+    }[]>`select t.id,t.title,left(t.description,500) description,t.due_at due,t.status,personal_list.id as "listId",personal_list.name as "listName"
       from crm_task t join member m on m.id=t.assignee_id and m.organization_id=t.organization_id
+      ${personalListJoin(pg)}
       join settings_module s on s.organization_id=t.organization_id and s.module='tasks'
       where t.organization_id=${org} and m.user_id=${userId}
       and t.due_at>=${start.toISOString()} and t.due_at<${end.toISOString()}` : [],
@@ -34,7 +37,7 @@ export async function agendaEntries(org:string,from:string,to:string,tz:string,f
   const result:AgendaEntry[]=[
     ...tasks.map(t=>{
       const due = new Date(t.due);
-      return {id:t.id,kind:"task" as const,...when(due),name:t.title,description:t.description,
+      return {id:t.id,kind:"task" as const,...when(due),name:t.title,description:t.description,listId:t.listId,listName:t.listName,
         status:t.status==="done"?"Concluída":due.getTime()<Date.now()?"Atrasada":"Pendente"};
     }),
     ...actions.map(a=>({id:a.id,leadId:a.id,kind:"action" as const,...when(a.due!),name:a.name,description:a.title+" · "+(a.owner??"Sem responsável"),status:a.due!.getTime()<Date.now()?"Atrasada":"Pendente"})),

@@ -4,6 +4,8 @@ import { CalendarDays, CheckSquare2, ChevronLeft, ChevronRight, Layers, ListChec
 import { getSessionOrNull } from "@/lib/auth/session";
 import { addMonths, datesOf, isIsoDate, longDayLabel, monthWeeks, rangeLabel, shiftRange, visibleRange, weekdayShortNames } from "@/lib/time/calendar";
 import { todayInTz } from "@/lib/time/slots";
+import { myTaskLists } from "@/server/tasks/lists";
+import { ListFilter } from "./list-filter";
 import { tasksEnabled } from "@/server/tasks/access";
 import { agendaEnabled } from "@/server/agenda/flag";
 import { getSettings } from "@/server/agenda/settings";
@@ -24,7 +26,7 @@ const types = {
 };
 const views = { dia: "Dia", semana: "Semana", mes: "Mês", ano: "Ano" };
 const dots = { message: "bg-sky-500", meet: "bg-teal-500", charge: "bg-amber-500", action: "bg-violet-500", task: "bg-pink-600" };
-type Params = { vista?: string; data?: string; tipo?: string };
+type Params = { vista?: string; data?: string; tipo?: string; lista?: string };
 
 export default async function Agenda({ searchParams }: { searchParams: Promise<Params> }) {
   if (!agendaEnabled()) notFound();
@@ -39,7 +41,8 @@ export default async function Agenda({ searchParams }: { searchParams: Promise<P
   const year = day.slice(0, 4);
   const month = day.slice(0, 7);
   const range = view === "ano" ? { from: year + "-01-01", to: year + "-12-31" } : visibleRange(view, day);
-  const events = await agendaEntries(session.organizationId, range.from, range.to, timezone, "all", showTasks ? session.userId : undefined);
+  const [events, lists] = await Promise.all([agendaEntries(session.organizationId, range.from, range.to, timezone, "all", showTasks ? session.userId : undefined), showTasks ? myTaskLists(session) : []]);
+  const listFilter = filter === "task" && (params.lista === "none" || lists.some(l => l.id === params.lista)) ? params.lista : "";
   const counts = { all: 0, message: 0, meet: 0, charge: 0, action: 0, task: 0 };
   const byDay = new Map<string, AgendaEntry[]>();
   for (const event of events) {
@@ -48,11 +51,12 @@ export default async function Agenda({ searchParams }: { searchParams: Promise<P
       counts.all++;
     }
     if (filter !== "all" && event.kind !== filter) continue;
+    if (listFilter && (event.listId || "none") !== listFilter) continue;
     const group = byDay.get(event.day);
     if (group) group.push(event);
     else byDay.set(event.day, [event]);
   }
-  const href = (v: string = view, d: string = day, t: string = filter) => "/agenda?" + new URLSearchParams({ vista: v, data: d, tipo: t });
+  const href = (v: string = view, d: string = day, t: string = filter) => "/agenda?" + new URLSearchParams({ vista: v, data: d, tipo: t, ...(listFilter && t === "task" ? {lista:listFilter} : {}) });
   const shift = (n: 1 | -1) => view === "ano" ? addMonths(day, 12 * n) : shiftRange(view, day, n).anchor;
   const title = view === "ano" ? year : rangeLabel(view, day);
   const details = view === "semana" ? Array.from(byDay.values()).flat() : byDay.get(day) ?? [];
@@ -65,7 +69,7 @@ export default async function Agenda({ searchParams }: { searchParams: Promise<P
       <span className={"inline-flex h-6 min-w-6 items-center justify-center rounded-full font-medium " + (date === today ? "bg-primary text-primary-foreground" : "")}>{Number(date.slice(8))}</span>
       {mini ? <span className="flex h-2 justify-center gap-0.5">{[...new Set(items.map(e => e.kind))].map(kind =>
         <i key={kind} className={"size-1.5 rounded-full " + dots[kind]} />)}</span> : <>
-        {items.slice(0, 3).map(e => <span key={e.kind + e.id} className={styles.event} data-kind={e.kind} title={[e.time, e.name].filter(Boolean).join(" · ")}>
+        {items.slice(0, 3).map(e => <span key={e.kind + e.id} className={styles.event} data-kind={e.kind} title={[e.time, e.name,e.listName].filter(Boolean).join(" · ")}>
           {e.time && <b className="hidden font-semibold sm:inline">{e.time} </b>}{e.name}
         </span>)}
         {items.length > 3 && <span className="mt-1 block text-xs font-semibold text-brand-text">+{items.length - 3} mais</span>}
@@ -100,6 +104,8 @@ export default async function Agenda({ searchParams }: { searchParams: Promise<P
           <nav aria-label="Visualização da agenda" className={styles.mode}>{Object.entries(views).map(([key, label]) =>
             <Link key={key} aria-current={key === view ? "page" : undefined} href={href(key)}>{label}</Link>)}</nav>
         </header>
+        {showTasks && (filter === "all" || filter === "task") &&
+          <ListFilter lists={lists} value={listFilter || ""} view={view} day={day}/>}
         {view === "dia" ? <nav aria-label="Dias da semana" className="grid grid-cols-7 gap-1 p-2">
           {datesOf(visibleRange("semana", day)).map((date, i) => <Link key={date} href={href("dia", date)} aria-current={date === day ? "date" : undefined} aria-label={longDayLabel(date)}
             className={"flex flex-col items-center gap-0.5 rounded-lg py-2 hover:bg-accent " + (date === day ? "bg-brand-tint text-brand-text ring-1 ring-inset ring-brand" : "text-text-2")}>
