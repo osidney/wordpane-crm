@@ -25,6 +25,16 @@ type Info = {
   canAddPeople: boolean;
 };
 export function RegistrationForm() {
+  const [token,setToken]=useState<string|null>(null);
+  useEffect(()=>{
+    const update=()=>setToken(window.location.hash.slice(1));
+    update();
+    window.addEventListener("hashchange",update);
+    return ()=>window.removeEventListener("hashchange",update);
+  },[]);
+  return token===null?null:<RegistrationFields key={token} token={token}/>;
+}
+function RegistrationFields({token}:{token:string}) {
   const [info, setInfo] = useState<Info | null>(null),
     [kind, setKind] = useState<Info["kind"]>("person"),
     [people, setPeople] = useState<number[]>([]),
@@ -37,7 +47,7 @@ export function RegistrationForm() {
       method: "POST",
       signal: c.signal,
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ token: location.hash.slice(1) }),
+      body: JSON.stringify({ token }),
     })
       .then(async (r) => {
         if (!r.ok)
@@ -52,7 +62,7 @@ export function RegistrationForm() {
         if (!c.signal.aborted) setError(e.message);
       });
     return () => c.abort();
-  }, []);
+  }, [token]);
   async function submit(form: HTMLFormElement) {
     if (!info || busy) return;
     const data = new FormData(form),
@@ -76,7 +86,7 @@ export function RegistrationForm() {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          token: location.hash.slice(1),
+          token,
           submission: { name: value("name"), phone: value("phone"), profile },
         }),
       });
