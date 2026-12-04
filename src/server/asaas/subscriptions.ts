@@ -33,7 +33,7 @@ export const createTerms = offerTerms.extend({
   notify: z.boolean(),
   cycle,
 });
-const subscription = z.object({
+export const subscription = z.object({
   id: z.string(),
   customer: z.string(),
   cycle,
@@ -45,7 +45,7 @@ const subscription = z.object({
   deleted: z.boolean().optional(),
 });
 const subList = z.object({ hasMore: z.boolean(), data: z.array(subscription) });
-async function activeAccess(org: string, environment?: string) {
+export async function activeAccess(org: string, environment?: string) {
   const active = await connection(org);
   if (!active || (environment && active.environment !== environment))
     throw new BillingError("Confira a conexão e o ambiente do Asaas.");
@@ -58,20 +58,26 @@ export async function dashboard(org: string) {
     await sql`select id,lead_id,client_name,description,state,provider_id from recurring_billing where organization_id=${org} and environment=${access.environment} order by created_at desc`;
   const byRef = new Map(local.map((r) => [r.id, r]));
   const remote = new Map<string, z.infer<typeof subscription>>();
-  let offset = 0;
-  while (true) {
-    const page = await requestAsaas(
-      access,
-      "/subscriptions?includeDeleted=true&limit=100&offset=" + offset,
-      subList,
+  const selections =
+    await sql`select provider_id from finance_selection where organization_id=${org} and environment=${access.environment} and left(provider_id,4)='sub_'`;
+  const ids = [
+    ...new Set(
+      [...local, ...selections]
+        .map((row) => row.provider_id as string)
+        .filter(Boolean),
+    ),
+  ];
+  for (let i = 0; i < ids.length; i += 5) {
+    await Promise.all(
+      ids.slice(i, i + 5).map(async (id) => {
+        const sub = await requestAsaas(
+          access,
+          "/subscriptions/" + encodeURIComponent(id),
+          subscription,
+        );
+        remote.set(id, sub);
+      }),
     );
-    for (const sub of page.data) remote.set(sub.id, sub);
-    if (!page.hasMore) break;
-    if (!page.data.length)
-      throw new BillingError(
-        "O Asaas retornou uma lista incompleta. Atualize o painel.",
-      );
-    offset += page.data.length;
   }
   const customerIds = [
     ...new Set(

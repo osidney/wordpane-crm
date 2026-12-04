@@ -15,6 +15,7 @@ import {
   Search,
   UsersRound,
 } from "lucide-react";
+import { FinanceLedger } from "./finance-ledger";
 import styles from "./recurring-dashboard.module.css";
 import Link from "next/link";
 import { useEffect, useState } from "react";
@@ -469,7 +470,14 @@ function InvoiceList({
     </div>
   );
 }
-export function RecurringDashboard() {
+export function RecurringDashboard({
+  initialSubscriptions = false,
+}: {
+  initialSubscriptions?: boolean;
+}) {
+  const [tab, setTab] = useState(
+    initialSubscriptions ? "Assinaturas" : "Cobranças",
+  );
   const [data, setData] = useState<Overview | null>(null),
     [version, setVersion] = useState(0),
     [error, setError] = useState(""),
@@ -479,6 +487,7 @@ export function RecurringDashboard() {
     [expanded, setExpanded] = useState(""),
     [status, setStatus] = useState("all");
   useEffect(() => {
+    if (tab !== "Assinaturas") return;
     const a = new AbortController();
     setLoading(true);
     setError("");
@@ -497,7 +506,7 @@ export function RecurringDashboard() {
         if (!a.signal.aborted) setLoading(false);
       });
     return () => a.abort();
-  }, [version]);
+  }, [version, tab]);
   const isActive = (row: Overview["rows"][number]) =>
     !row.deleted && row.status === "ACTIVE";
   const subscriptions = data?.rows ?? [];
@@ -528,10 +537,11 @@ export function RecurringDashboard() {
             <Repeat2 aria-hidden size={27} />
           </span>
           <div>
-            <h1>Recorrências</h1>
+            <h1>Financeiro</h1>
             <p>
-              Assinaturas da conta Asaas{" "}
-              {data &&
+              Cobranças e assinaturas acompanhadas pelo CRM{" "}
+              {tab === "Assinaturas" &&
+                data &&
                 (data.simulated
                   ? "· Simulador local"
                   : data.environment === "sandbox"
@@ -546,7 +556,7 @@ export function RecurringDashboard() {
             </Link>
             <Button
               variant="outline"
-              disabled={loading}
+              disabled={tab === "Assinaturas" && loading}
               onClick={() => setVersion((v) => v + 1)}
             >
               <RefreshCw size={15} className={loading ? "animate-spin" : ""} />{" "}
@@ -554,7 +564,26 @@ export function RecurringDashboard() {
             </Button>
           </div>
         </header>
-        {error && (
+        <nav className={styles.filters} aria-label="Visões do financeiro">
+          {["Cobranças", "Assinaturas"].map((t) => (
+            <button key={t} aria-pressed={tab === t} onClick={() => setTab(t)}>
+              {t}
+            </button>
+          ))}
+        </nav>
+        {tab === "Cobranças" && (
+          <FinanceLedger
+            version={version}
+            openSubscription={(id) => {
+              setExpanded(id);
+              setQuery(id);
+              setStatus("all");
+              setPage(0);
+              setTab("Assinaturas");
+            }}
+          />
+        )}
+        {tab === "Assinaturas" && error && (
           <p role="alert">
             {error}{" "}
             <Link className="underline" href="/settings/modules/asaas">
@@ -562,8 +591,10 @@ export function RecurringDashboard() {
             </Link>
           </p>
         )}
-        {loading && <p role="status">Consultando assinaturas…</p>}
-        {data && (
+        {tab === "Assinaturas" && loading && (
+          <p role="status">Consultando assinaturas…</p>
+        )}
+        {tab === "Assinaturas" && data && (
           <>
             <div className={styles.metrics}>
               {[

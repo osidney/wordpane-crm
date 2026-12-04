@@ -42,7 +42,7 @@ export function RecurringForm({
         Nova cobrança recorrente
       </summary>
       <Link
-        href="/recorrencias"
+        href="/recorrencias?aba=assinaturas"
         className="my-2 inline-block text-sm text-brand-text underline"
       >
         Ver recorrências e MRR

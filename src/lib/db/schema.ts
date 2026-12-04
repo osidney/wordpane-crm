@@ -1877,3 +1877,10 @@ export const clientfenceLink=pgTable("clientfence_link",{
  organizationId:text("organization_id").notNull().references(()=>organization.id,{onDelete:"cascade"}),
  baseUrl:text("base_url").notNull(),clientId:integer("client_id").notNull()
 });
+
+export const financeSelection = pgTable("finance_selection", {
+  organizationId: asaasTenant(),
+  environment: text("environment").$type<AsaasEnvironment>().notNull(),
+  providerId: text("provider_id").notNull(),
+  title: text("title").notNull(),
+}, table => [primaryKey({columns:[table.organizationId, table.environment, table.providerId]})]);

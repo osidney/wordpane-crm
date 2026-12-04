@@ -1,0 +1,307 @@
+"use client";
+import { useEffect, useState } from "react";
+import Link from "next/link";
+import {
+  CalendarDays,
+  CircleDollarSign,
+  Clock3,
+  ReceiptText,
+  Search,
+} from "lucide-react";
+import { financeStates, withinDuePeriod } from "@/lib/finance-ledger";
+import type { financeLedger } from "@/server/asaas/finance";
+import { formatBRL } from "@/server/asaas/types";
+import styles from "./recurring-dashboard.module.css";
+type Ledger = Awaited<ReturnType<typeof financeLedger>>;
+const api = "/api/asaas/financeiro";
+const date = (s: string) => s.split("-").reverse().join("/");
+export function FinanceLedger({
+  version,
+  openSubscription,
+}: {
+  version: number;
+  openSubscription: (id: string) => void;
+}) {
+  const [data, setData] = useState<Ledger | null>(null),
+    [error, setError] = useState(""),
+    [refresh, setRefresh] = useState(0);
+  const [id, setId] = useState(""),
+    [busy, setBusy] = useState(false),
+    [selectionError, setSelectionError] = useState("");
+  const [query, setQuery] = useState(""),
+    [kind, setKind] = useState("all"),
+    [status, setStatus] = useState("all"),
+    [period, setPeriod] = useState("all"),
+    [page, setPage] = useState(0);
+  useEffect(() => {
+    const controller = new AbortController();
+    setError("");
+    setData(null);
+    fetch(api, { cache: "no-store", signal: controller.signal })
+      .then(async (res) => {
+        const body = await res.json();
+        if (!res.ok)
+          throw Error(body.error?.message || "Falha ao carregar o financeiro.");
+        if (!controller.signal.aborted) setData(body);
+      })
+      .catch((e) => {
+        if (!controller.signal.aborted) setError(e.message);
+      });
+    return () => controller.abort();
+  }, [refresh, version]);
+  async function select(item: string, remove: boolean) {
+    if (!data) return;
+    setBusy(true);
+    setSelectionError("");
+    try {
+      const res = await fetch(api, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          id: item.trim(),
+          remove,
+          environment: data.environment,
+        }),
+      });
+      if (!res.ok)
+        throw Error(
+          (await res.json()).error?.message || "Falha ao atualizar o vínculo.",
+        );
+      setId("");
+      setRefresh((v) => v + 1);
+    } catch (e) {
+      setSelectionError(e instanceof Error ? e.message : "Falha ao salvar.");
+    } finally {
+      setBusy(false);
+    }
+  }
+  if (error)
+    return (
+      <p role="alert">
+        {error} <Link href="/settings/modules/asaas">Configurar Asaas</Link>
+      </p>
+    );
+  if (!data) return <p role="status">Carregando cobranças…</p>;
+  const term = query.trim().toLocaleLowerCase("pt-BR");
+  const scope = data.rows.filter(
+    (r) =>
+      (kind === "all" || kind === r.kind) &&
+      withinDuePeriod(r.due, data.today, period) &&
+      [r.title, r.name, r.id, r.origin]
+        .join(" ")
+        .toLocaleLowerCase("pt-BR")
+        .includes(term),
+  );
+  const rows = scope.filter((r) => status === "all" || r.state === status);
+  const total = (...states: string[]) =>
+    formatBRL(
+      scope.reduce(
+        (sum, r) => sum + (states.includes(r.state) ? r.cents : 0),
+        0,
+      ),
+    );
+  const next = scope.find((r) => r.state === "open" && r.due >= data.today);
+  const pages = Math.max(1, Math.ceil(rows.length / 25)),
+    current = Math.min(page, pages - 1);
+  return (
+    <>
+      {data.failures.length > 0 && (
+        <p role="alert">
+          Dados parciais. O Asaas não retornou {data.failures.length}{" "}
+          vínculo(s). Atualize para consultar novamente.
+        </p>
+      )}
+      <div className={styles.metrics}>
+        {[
+          [
+            ReceiptText,
+            "Total cobrado",
+            total("open", "overdue", "received", "confirmed"),
+          ],
+          [CircleDollarSign, "Recebido", total("received")],
+          [CalendarDays, "A receber", total("open", "overdue")],
+          [Clock3, "Em atraso", total("overdue")],
+        ].map(([IconValue, label, value]) => {
+          const Icon = IconValue as typeof ReceiptText;
+          return (
+            <article key={String(label)} className={styles.metric}>
+              <div>
+                <Icon size={17} />
+                {String(label)}
+              </div>
+              <strong>{String(value)}</strong>
+            </article>
+          );
+        })}
+      </div>
+      <section className={styles.list}>
+        <div className={styles.toolbar}>
+          <div>
+            <h2>Cobranças por vencimento</h2>
+            <small>
+              {data.environment === "production"
+                ? "Produção"
+                : "Ambiente de teste"}{" "}
+              · A compensar {total("confirmed")}
+              {next && " · Próximo vencimento em " + date(next.due)}
+            </small>
+          </div>
+        </div>
+        <div className={styles.financeFilters}>
+          <label className={styles.search}>
+            <Search size={15} />
+            <input
+              aria-label="Buscar cobranças"
+              placeholder="Cliente, serviço ou identificador"
+              value={query}
+              onChange={(e) => {
+                setQuery(e.target.value);
+                setPage(0);
+              }}
+            />
+          </label>
+          <select
+            aria-label="Tipo de cobrança"
+            value={kind}
+            onChange={(e) => {
+              setKind(e.target.value);
+              setPage(0);
+            }}
+          >
+            <option value="all">Todos os tipos</option>
+            <option>Avulsa</option>
+            <option>Recorrente</option>
+          </select>
+          <select
+            aria-label="Situação da cobrança"
+            value={status}
+            onChange={(e) => {
+              setStatus(e.target.value);
+              setPage(0);
+            }}
+          >
+            <option value="all">Todas as situações</option>
+            {Object.entries(financeStates).map(([v, t]) => (
+              <option key={v} value={v}>
+                {t}
+              </option>
+            ))}
+          </select>
+          <select
+            aria-label="Período de vencimento"
+            value={period}
+            onChange={(e) => {
+              setPeriod(e.target.value);
+              setPage(0);
+            }}
+          >
+            <option value="all">Todos os vencimentos</option>
+            <option value="today">Vencem hoje</option>
+            {[7, 15, 30].map((n) => (
+              <option key={n} value={n}>
+                Próximos {n} dias
+              </option>
+            ))}
+          </select>
+        </div>
+        {rows.slice(current * 25, current * 25 + 25).map((r) => (
+          <article key={r.id} className={styles.financeRow}>
+            <div>
+              <strong>{r.title}</strong>
+              <small>
+                {r.name} · {r.kind} · {r.origin}
+              </small>
+            </div>
+            <div>
+              <strong>{formatBRL(r.cents)}</strong>
+              <small>Vencimento · {date(r.due)}</small>
+            </div>
+            <span
+              className={r.state === "received" ? styles.active : styles.status}
+              data-late={r.state === "overdue"}
+            >
+              {financeStates[r.state]}
+            </span>
+            <div className={styles.financeLinks}>
+              {r.invoice && (
+                <a href={r.invoice} target="_blank" rel="noreferrer">
+                  Abrir fatura
+                </a>
+              )}
+              {r.subscription ? (
+                <button onClick={() => openSubscription(r.subscription!)}>
+                  Ver assinatura
+                </button>
+              ) : (
+                r.lead && (
+                  <Link
+                    href={
+                      "/pipeline/" + encodeURIComponent(r.lead) + "/cobrancas"
+                    }
+                  >
+                    Ver oferta
+                  </Link>
+                )
+              )}
+            </div>
+          </article>
+        ))}
+        {!rows.length && (
+          <p className={styles.empty}>
+            Nenhuma cobrança para os filtros selecionados.
+          </p>
+        )}
+        <div className={styles.toolbar}>
+          <small>
+            {rows.length} cobrança(s) · Página {current + 1} de {pages}
+          </small>
+          <div className={styles.filters}>
+            <button disabled={!current} onClick={() => setPage(current - 1)}>
+              Anterior
+            </button>
+            <button
+              disabled={current + 1 >= pages}
+              onClick={() => setPage(current + 1)}
+            >
+              Próxima
+            </button>
+          </div>
+        </div>
+      </section>
+      <details className={styles.financeSelection}>
+        <summary>Vincular serviços ou cobranças do Asaas</summary>
+        <p>
+          As cobranças do CRM entram automaticamente. Para acompanhar uma
+          assinatura ou cobrança criada no Asaas, informe o identificador dela.
+        </p>
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            void select(id, false);
+          }}
+        >
+          <input
+            required
+            aria-label="Identificador no Asaas"
+            pattern="(sub|pay)_[a-zA-Z0-9_\-]+"
+            placeholder="sub_… ou pay_…"
+            value={id}
+            onChange={(e) => setId(e.target.value)}
+          />
+          <button disabled={busy}>Vincular</button>
+        </form>
+        {selectionError && <p role="alert">{selectionError}</p>}
+        {data.choices.map((c) => (
+          <div key={c.id}>
+            <span>
+              {c.title} · {c.id}
+            </span>
+            <button disabled={busy} onClick={() => void select(c.id, true)}>
+              Desvincular do painel
+            </button>
+          </div>
+        ))}
+      </details>
+    </>
+  );
+}

@@ -97,7 +97,7 @@ export function appNavGroups({
     { title: "Trabalho", items: trabajo },
     { title: "Agente", items: agente },
     // 019 — Se mide al final: primero se atiende y se organiza.
-    { items: [...(recurring && canConfigure(role) ? [{href:"/recorrencias",label:"Recorrências",icon:ReceiptText}] : []), { href: "/results", label: "Resultados", icon: ChartColumn }] },
+    { items: [...(recurring && canConfigure(role) ? [{href:"/recorrencias",label:"Financeiro",icon:ReceiptText}] : []), { href: "/results", label: "Resultados", icon: ChartColumn }] },
   ];
 }
 
