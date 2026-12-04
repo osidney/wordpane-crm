@@ -65,9 +65,13 @@ async function provider(req, res) {
       req.headers.access_token !== process.env.ASAAS_SIM_TOKEN) return json(res, 401, {});
   if (path === "/v3/customers" && req.method === "GET")
     return json(res, 200, {data:state.customers.filter(c => c.cpfCnpj === url.searchParams.get("cpfCnpj"))});
+  if (path.startsWith("/v3/customers/") && req.method === "GET") {
+    const customer=state.customers.find(c=>path==="/v3/customers/"+c.id);
+    return json(res,customer?200:404,customer??{});
+  }
   if (path === "/v3/customers" && req.method === "POST") {
     const data = await body(req);
-    const customer = {id:"cus_local_"+randomUUID(),cpfCnpj:data.cpfCnpj};
+    const customer = {id:"cus_local_"+randomUUID(),cpfCnpj:data.cpfCnpj,phone:data.phone,mobilePhone:data.mobilePhone};
     state.customers.push(customer); save();
     return json(res, 200, customer);
   }

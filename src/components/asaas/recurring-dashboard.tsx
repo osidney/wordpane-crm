@@ -45,6 +45,125 @@ const labels: Record<string, string> = {
 function date(s?: string | null) {
   return s ? s.split("-").reverse().join("/") : "—";
 }
+const deliveryLabels: Record<string, string> = {
+  pending: "Reenvio na fila",
+  sending: "Enviando pelo WhatsApp",
+  sent: "Enviado pelo WhatsApp",
+  failed: "Falha no envio. Confira a conversa.",
+  uncertain: "Envio sem confirmação. Confira a conversa antes de repetir.",
+};
+function ResendInvoice({
+  id,
+  payment,
+  env,
+  status,
+  updated,
+}: {
+  id: string;
+  payment: string;
+  env: string;
+  status?: string;
+  updated: () => void;
+}) {
+  type Recipient = {
+    id: string;
+    name: string;
+    phone: string;
+    channel?: string;
+  };
+  const [contacts, setContacts] = useState<Recipient[]>([]),
+    [selected, select] = useState(""),
+    [attempt, setAttempt] = useState(""),
+    [busy, setBusy] = useState(false),
+    [error, setError] = useState("");
+  async function submit(confirm: boolean) {
+    setBusy(true);
+    setError("");
+    try {
+      const response = await load<{ contacts?: Recipient[] }>(api, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          action: "reenviar",
+          id,
+          payment,
+          environment: env,
+          ...(confirm ? { delivery: { conversation: selected, attempt } } : {}),
+        }),
+      });
+      if (confirm) {
+        setContacts([]);
+        updated();
+      } else {
+        const choices = response.contacts ?? [];
+        setContacts(choices);
+        select(choices.length === 1 ? choices[0]!.id : "");
+        setAttempt(crypto.randomUUID());
+      }
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Falha ao reenviar.");
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <div className="flex flex-wrap items-center gap-2">
+      {status && (
+        <small role="status">{deliveryLabels[status] || status}</small>
+      )}
+      {contacts.length ? (
+        <>
+          <label>
+            Enviar para{" "}
+            <select
+              aria-label="Conversa do pagador"
+              value={selected}
+              onChange={(e) => select(e.target.value)}
+            >
+              <option value="">Selecione a conversa</option>
+              {contacts.map((c, i) => (
+                <option key={c.id} value={c.id}>
+                  {c.name} · {c.phone}
+                  {contacts.length > 1
+                    ? " · " + (c.channel || "Conversa " + (i + 1))
+                    : ""}
+                </option>
+              ))}
+            </select>
+          </label>
+          <Button
+            size="sm"
+            disabled={busy || !selected}
+            onClick={() => void submit(true)}
+          >
+            Confirmar reenvio
+          </Button>
+          <Button
+            size="sm"
+            variant="ghost"
+            disabled={busy}
+            onClick={() => {
+              setContacts([]);
+              setError("");
+            }}
+          >
+            Cancelar
+          </Button>
+        </>
+      ) : (
+        <Button
+          variant="outline"
+          size="sm"
+          disabled={busy || status === "pending" || status === "sending"}
+          onClick={() => void submit(false)}
+        >
+          Reenviar pelo WhatsApp
+        </Button>
+      )}
+      {error && <small role="alert">{error}</small>}
+    </div>
+  );
+}
 function InvoiceList({
   id,
   env,
@@ -55,11 +174,12 @@ function InvoiceList({
   simulated: boolean;
 }) {
   const [offset, setOffset] = useState(0),
+    [version, refresh] = useState(0),
     [data, setData] = useState<Payments | null>(null),
     [error, setError] = useState("");
   useEffect(() => {
     const a = new AbortController();
-    setData(null);
+    if (!version) setData(null);
     setError("");
     load<Payments>(
       api +
@@ -72,7 +192,17 @@ function InvoiceList({
         if (!a.signal.aborted) setError(e.message);
       });
     return () => a.abort();
-  }, [id, env, offset]);
+  }, [id, env, offset, version]);
+  useEffect(() => {
+    if (
+      !data?.data.some(
+        (f) => f.delivery === "pending" || f.delivery === "sending",
+      )
+    )
+      return;
+    const timer = setTimeout(() => refresh((v) => v + 1), 3500);
+    return () => clearTimeout(timer);
+  }, [data]);
   return (
     <div className="mt-3 space-y-2 border-t pt-3">
       {error ||
@@ -100,6 +230,18 @@ function InvoiceList({
                         Abrir fatura
                       </a>
                     )}
+                    {href &&
+                      (env === "production" || simulated) &&
+                      ["PENDING", "OVERDUE"].includes(f.status) && (
+                        <ResendInvoice
+                          key={f.id}
+                          id={id}
+                          payment={f.id}
+                          env={env}
+                          status={f.delivery}
+                          updated={() => refresh((v) => v + 1)}
+                        />
+                      )}
                   </div>
                 );
               }))}
