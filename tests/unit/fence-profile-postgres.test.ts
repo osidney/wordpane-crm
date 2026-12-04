@@ -38,9 +38,10 @@ describe.runIf(process.env.CRM_FENCE_PROFILE_TEST==="1" && ["localhost","127.0.0
     const before=await readContactProfile(org,id);
     const first=await completeLinkedProfile(org,id,42,revision,true);
     expect(first.count).toBeGreaterThan(4);
-    expect(first.changes?.previousRevision).toBe(before?.revision);
+    if (!("changes" in first)) throw Error("Alterações não retornadas ao formulário");
+    expect(first.changes.previousRevision).toBe(before?.revision);
     const after=await readContactProfile(org,id);
-    expect(after?.revision).toBe(first.changes?.revision);
+    expect(after?.revision).toBe(first.changes.revision);
     expect(after?.profile).toMatchObject({cpfCnpj:"11222333000181",kind:"company",email:remote.email,city:remote.city,socials:{instagram:remote.instagram}});
     expect((await completeLinkedProfile(org,id,42,revision)).count).toBe(0);
     const [row]=await getSql()`select directory_profile::text payload from contact where id=${id}`;
