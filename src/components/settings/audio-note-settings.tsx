@@ -9,17 +9,25 @@ import {
   CardTitle,
   CardDescription,
 } from "@/components/ui/card";
-import type { AudioSettings } from "@/lib/audio/notes";
+import {
+  audioDefaultModels,
+  audioProviderLabels,
+  audioProviders,
+  type AudioProvider,
+  type AudioSettingsView,
+} from "@/lib/audio/notes";
 const path = "/api/settings/ai/audio";
 function ModelField({
   title,
   value,
   output,
+  provider,
   onChange,
 }: {
   title: string;
   value: string;
   output: "transcription" | "text";
+  provider: AudioProvider;
   onChange: (id: string) => void;
 }) {
   const [models, setModels] = useState<
@@ -32,7 +40,7 @@ function ModelField({
     setLoading(true);
     setError("");
     try {
-      const response = await fetch(path + "/models?output=" + output);
+      const response = await fetch(path + "/models?" + new URLSearchParams({ output, provider }));
       const data = await response.json();
       if (!response.ok)
         throw Error(
@@ -124,9 +132,10 @@ function ModelField({
   );
 }
 export function AudioNoteSettings() {
-  const [settings, setSettings] = useState<AudioSettings | null>(null),
+  const [settings, setSettings] = useState<AudioSettingsView | null>(null),
     [notice, setNotice] = useState(""),
-    [saving, setSaving] = useState(false);
+    [saving, setSaving] = useState(false),
+    [tokens, setTokens] = useState<Partial<Record<AudioProvider, string>>>({});
   useEffect(() => {
     const c = new AbortController();
     fetch(path, { signal: c.signal })
@@ -147,11 +156,15 @@ export function AudioNoteSettings() {
       const r = await fetch(path, {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(settings),
+        body: JSON.stringify({
+          ...settings,
+          tokens: Object.fromEntries(audioProviders.filter(p => tokens[p]?.trim()).map(p => [p, tokens[p]?.trim()])),
+        }),
       });
       const d = await r.json();
       if (!r.ok) throw Error(d.error?.message || "Falha ao salvar.");
       setSettings(d);
+      setTokens({});
       setNotice("Preferências de áudio salvas.");
     } catch (e) {
       setNotice((e as Error).message);
@@ -166,8 +179,7 @@ export function AudioNoteSettings() {
           <AudioLines size={20} /> Áudios recebidos
         </CardTitle>
         <CardDescription>
-          A OpenRouter processa os novos áudios e a equipe vê o resultado em uma
-          nota interna abaixo de cada mensagem.
+          Escolha quem processa cada etapa. A equipe vê o resultado em uma nota interna na conversa.
         </CardDescription>
       </CardHeader>
       <CardContent>
@@ -184,17 +196,19 @@ export function AudioNoteSettings() {
                 {
                   flag: "transcript",
                   model: "speechModel",
+                  providerKey: "speechProvider",
                   label: "Exibir transcrição",
                   title: "Modelo de transcrição",
                 },
                 {
                   flag: "summary",
                   model: "summaryModel",
+                  providerKey: "summaryProvider",
                   label: "Gerar resumo",
                   title: "Modelo de resumo",
                 },
               ] as const
-            ).map(({ flag, model, label, title }) => (
+            ).map(({ flag, model, providerKey, label, title }) => (
               <div key={flag} className="rounded-xl border p-4 space-y-3">
                 <label className="flex gap-2 items-center font-medium">
                   <input
@@ -206,7 +220,24 @@ export function AudioNoteSettings() {
                   />
                   {label}
                 </label>
+                <label className="grid gap-1 text-sm">
+                  Provedor {flag === "transcript" ? "da transcrição" : "do resumo"}
+                  <select
+                    className="w-full rounded-lg border bg-background px-3 py-2"
+                    value={settings[providerKey]}
+                    onChange={(e) => {
+                      const provider = e.target.value as AudioProvider;
+                      setSettings({ ...settings, [providerKey]: provider, [model]: audioDefaultModels[provider][model] });
+                    }}
+                  >
+                    {audioProviders.map(provider => (
+                      <option key={provider} value={provider}>{audioProviderLabels[provider]}</option>
+                    ))}
+                  </select>
+                </label>
                 <ModelField
+                  key={settings[providerKey]}
+                  provider={settings[providerKey]}
                   title={title}
                   value={settings[model]}
                   output={flag === "transcript" ? "transcription" : "text"}
@@ -214,10 +245,33 @@ export function AudioNoteSettings() {
                 />
               </div>
             ))}
+            <fieldset className="grid gap-3 rounded-xl border p-4 sm:grid-cols-2">
+              <legend className="px-1 text-sm font-medium">Chaves de API para áudio</legend>
+              {audioProviders.map(provider => {
+                const credential = settings.credentials[provider];
+                return (
+                  <label key={provider} className="grid gap-1 text-sm">
+                    Chave da {audioProviderLabels[provider]}
+                    <input
+                      type="password"
+                      autoComplete="off"
+                      className="w-full rounded-lg border bg-background px-3 py-2"
+                      placeholder={credential ? "••••" + credential.last4 : (provider === "openai" ? "sk-…" : "sk-or-…")}
+                      value={tokens[provider] || ""}
+                      onChange={e => setTokens({ ...tokens, [provider]: e.target.value })}
+                    />
+                    {credential && <span className="text-xs text-text-2">{{
+                      audio: "Chave exclusiva para áudio",
+                      agent: "Usa a chave do provedor do agente",
+                      environment: "Usa a chave do ambiente",
+                    }[credential.source]}</span>}
+                  </label>
+                );
+              })}
+            </fieldset>
             <p className="text-xs text-text-3">
               Ao ativar apenas o resumo, o áudio também é transcrito para
-              produzi-lo. Só o resumo aparece na conversa. O uso é cobrado na
-              sua conta OpenRouter.
+              produzi-lo. Só o resumo aparece na conversa. Cada etapa é cobrada na conta do provedor selecionado. Salve as novas chaves antes de buscar modelos.
             </p>
             <Button type="submit" disabled={saving}>
               Salvar preferências de áudio
