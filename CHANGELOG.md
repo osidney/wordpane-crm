@@ -1,5 +1,11 @@
 # Histórico do WordPane CRM
 
+## 2.12.1-br.5
+
+- Corrige o teste da conexão com a API oficial da OpenAI e informa separadamente falhas de modelo e de cota.
+- Permite escolher OpenAI ou OpenRouter e configurar uma chave e um modelo para cada etapa de áudio.
+- Para atualizar a partir de 2.12.1-br.4, mantenha o banco e os volumes existentes. A migração preserva a OpenRouter nas configurações de áudio existentes.
+
 ## 2.12.1-br.4
 
 - Contatos ganham ficha de pessoa ou empresa, edição do telefone, canais digitais, endereço e pessoas de referência.
