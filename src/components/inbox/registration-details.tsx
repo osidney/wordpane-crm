@@ -1,6 +1,5 @@
 "use client";
 import { useEffect, useState } from "react";
-import panel from "@/components/customer-panel.module.css";
 import { BadgeCheck } from "lucide-react";
 import { RegistrationLink } from "@/components/contacts/registration-link";
 import { type ContactProfile, socialLabels } from "@/lib/contact-profile";
@@ -44,37 +43,57 @@ export function RegistrationDetails({ id, phone, onDraft, refreshKey }: Props) {
     return () => controller.abort();
   }, [id, refreshKey, retry]);
 
-  if (failed) return <button type="button" onClick={() => setRetry(v => v + 1)}>Tentar carregar cadastro</button>;
-  if (!data) return null;
-  if (!data.registrationCompletedAt) return <RegistrationLink actionClassName={panel.offerAction} id={id} phone={phone} onDraft={onDraft} />;
+  if (failed) {
+    return (
+      <p role="alert" className="text-sm">
+        Não foi possível carregar o cadastro.{" "}
+        <button type="button" className="underline" onClick={() => setRetry((v) => v + 1)}>
+          Tentar novamente
+        </button>
+      </p>
+    );
+  }
+  if (!data) return <p role="status" className="text-sm text-text-3">Carregando cadastro…</p>;
+  if (!data.registrationCompletedAt) {
+    return <RegistrationLink id={id} phone={phone} onDraft={onDraft} />;
+  }
 
   const values = { ...data.profile, ...data.contact };
   const fields = Object.entries(registrationLabels).map(([key, label]) => [label, values[key as RegistrationField]]);
   for (const [key, label] of Object.entries(socialLabels)) {
     fields.push([label, data.profile.socials[key as keyof typeof socialLabels] || ""]);
   }
+  const filled = fields.filter(([, value]) => value);
   return (
-    <details className="rounded-xl border bg-background px-3 py-2 text-sm">
-      <summary className="cursor-pointer font-medium">
-        <BadgeCheck aria-hidden="true" size={16} className="mr-1 inline text-brand-text" />
+    <div className="space-y-2 text-sm">
+      <p className="flex items-center gap-1 font-medium">
+        <BadgeCheck aria-hidden="true" size={16} className="text-brand-text" />
         Cadastro preenchido pelo cliente
-      </summary>
-      <dl className="mt-3 space-y-2">
-        {fields.filter(([, value]) => value).map(([label, value]) => (
-          <div key={label}>
-            <dt className="text-xs text-text-3">{label}</dt>
-            <dd className="break-words">{value}</dd>
-          </div>
-        ))}
-      </dl>
+      </p>
+      {filled.length === 0 ? (
+        <p className="text-text-3">O cliente concluiu o cadastro.</p>
+      ) : (
+        <dl className="space-y-2">
+          {filled.map(([label, value]) => (
+            <div key={label}>
+              <dt className="text-xs text-text-3">{label}</dt>
+              <dd className="break-words">{value}</dd>
+            </div>
+          ))}
+        </dl>
+      )}
       {data.profile.people.length > 0 && (
-        <section className="mt-3 border-t pt-2">
+        <section className="border-t pt-2">
           <h4 className="text-xs text-text-3">Contatos da empresa</h4>
-          <ul>{data.profile.people.map((person, index) => (
-            <li key={index} className="mt-1 break-words">{[person.name, person.role, person.email, person.phone].filter(Boolean).join(" · ")}</li>
-          ))}</ul>
+          <ul>
+            {data.profile.people.map((person, index) => (
+              <li key={index} className="mt-1 break-words">
+                {[person.name, person.role, person.email, person.phone].filter(Boolean).join(" · ")}
+              </li>
+            ))}
+          </ul>
         </section>
       )}
-    </details>
+    </div>
   );
 }
