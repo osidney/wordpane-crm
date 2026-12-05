@@ -1,5 +1,23 @@
 # Histórico do WordPane CRM
 
+## 2.12.1-br.7
+
+### Implementações
+
+- A Área de clientes abre um popup responsivo com serviços, faturas em aberto, chamados e cadastro. A solicitação de dados e o preenchimento pelo portal ficam na coluna Cadastro.
+- Os painéis da Caixa de Entrada e do Pipeline têm seções por abas. O Pipeline ganha busca, filtros de responsável e prioridade, além de destaque para ações atrasadas.
+- A Agenda abre o bloqueio de horário na data selecionada. O botão Adiadas da Caixa de Entrada abre uma lista que inclui retornos futuros.
+- Cabeçalhos padronizados, ação de conversa contextual nos Contatos, menu de ações compacto no chat e acesso direto à Uazapi nas Configurações quando habilitada.
+
+### Correções
+
+- O filtro Hoje do Meu Dia respeita o período. Conversas adiadas para outras datas ficam acessíveis pela lista Adiadas.
+- Os painéis exibem um aviso quando o salvamento das observações falha e permitem tentar novamente.
+
+### Atualização
+
+- Ao atualizar da versão 2.12.1-br.6, reutilize as variáveis de ambiente, o banco e os volumes existentes. Use o Nea 2.0.2-br.7.
+
 ## 2.12.1-br.6
 
 - O agente Nea reaproveita a transcrição de áudios recebidos e usa o provedor de áudio do CRM quando precisa transcrever.
