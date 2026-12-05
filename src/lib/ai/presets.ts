@@ -8,6 +8,8 @@
  * propio…), que es la única frontera con el LLM que admite la constitución.
  */
 
+export const OPENAI_BASE_URL = "https://api.openai.com/v1";
+
 export const OPENROUTER_BASE_URL = "https://openrouter.ai/api";
 
 export const AI_PROVIDERS = ["openrouter", "openai_compatible"] as const;
@@ -47,7 +49,7 @@ export const AI_PROVIDER_PRESETS: Record<AiProviderId, AiProviderPreset> = {
 };
 
 export const AI_STATUS_LABEL: Record<AiStatus, string> = {
-  active: "Activo",
+  active: "Ativo",
   paused_invalid_token: "Pausado: chave rejeitada",
   paused_no_credit: "Pausado: sem saldo",
 };

@@ -1,3 +1,5 @@
+import { after } from "next/server";
+import { cancelarDigitacaoUazapi } from "@/server/whatsapp/escribiendo";
 import { and, eq } from "drizzle-orm";
 import { z } from "zod";
 import { getDb, schema } from "@/lib/db";
@@ -42,6 +44,8 @@ export async function POST(req: Request) {
     .select({
       id: schema.conversation.id,
       handoffAt: schema.conversation.handoffAt,
+      channel: schema.conversation.channel,
+      isTest: schema.conversation.isTest,
     })
     .from(schema.conversation)
     .where(
@@ -64,6 +68,7 @@ export async function POST(req: Request) {
         updatedAt: new Date(),
       })
       .where(eq(schema.conversation.id, conv.id));
+    after(() => cancelarDigitacaoUazapi(organizationId, conv));
     publish(organizationId, {
       type: "conversation.updated",
       data: { conversation: { id: conv.id } },

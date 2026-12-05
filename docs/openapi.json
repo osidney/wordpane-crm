@@ -247,6 +247,17 @@
           "409": { "description": "`no_org` ou `no_connection`.", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } } },
           "422": { "$ref": "#/components/responses/Invalido" }
         }
+      },
+      "post": {
+        "summary": "Transcrever áudio recebido",
+        "description": "Consulta a transcrição existente ou solicita a transcrição ao provedor de áudio configurado no CRM.",
+        "parameters": [{ "name": "mediaId", "in": "path", "required": true, "schema": { "type": "string" } }],
+        "responses": {
+          "200": { "description": "Transcrição", "content": { "application/json": { "schema": { "type": "object", "required": ["transcript"], "properties": { "transcript": { "type": "string" } } } } } },
+          "404": { "description": "Áudio recebido não encontrado." },
+          "409": { "description": "Organização, conversa ou conta indisponível para transcrição." },
+          "503": { "description": "O processamento do áudio está indisponível no momento." }
+        }
       }
     },
     "/api/bot/reset": {

@@ -353,6 +353,23 @@ export function ContactPanel({
             </div>
           </div>
 
+          <div className={panel.offerActions}>
+            <FencePanel
+              inConversation
+              key={contactId}
+              id={contactId}
+              name={conversation.contact.name}
+              onDraft={onInvoiceDraft}
+              renderRegistration={insert => (
+                <RegistrationDetails
+                  refreshKey={registrationRev}
+                  id={contactId}
+                  phone={conversation.contact.phone}
+                  onDraft={insert}
+                />
+              )}
+            />
+          </div>
           {conversation.handoffAt && (
             <div className="mt-2.5 rounded-lg border border-warning-soft bg-warning-tint p-2.5">
               <div className="flex items-center justify-between gap-2">
@@ -687,13 +704,6 @@ export function ContactPanel({
                   conversationId={conversation.id}
                 />
               )}
-              <FencePanel
-                inConversation
-                key={contactId}
-                id={contactId}
-                name={conversation.contact.name}
-                onDraft={onInvoiceDraft}
-              />
             </div>
           </>
         )}
@@ -748,16 +758,6 @@ export function ContactPanel({
                 </div>
               )}
             </section>
-
-            <div className={panel.offerActions}>
-              <RegistrationDetails
-                refreshKey={registrationRev}
-                key={contactId}
-                id={contactId}
-                phone={conversation.contact.phone}
-                onDraft={onInvoiceDraft}
-              />
-            </div>
 
             <section className="space-y-3">
               <ArchiveAction

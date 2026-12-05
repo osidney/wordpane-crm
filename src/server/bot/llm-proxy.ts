@@ -1,4 +1,4 @@
-import { apiRoot } from "@/lib/ai/presets";
+import { apiRoot, OPENAI_BASE_URL } from "@/lib/ai/presets";
 import { resolveAiProvider } from "@/lib/ai/provider";
 import { marcarEstadoPorRespuesta } from "@/server/ai/credentials";
 
@@ -12,15 +12,36 @@ import { marcarEstadoPorRespuesta } from "@/server/ai/credentials";
  * cuando el proveedor la rechaza (401, o 402 sin saldo) es el CRM quien se
  * entera y la pausa en la pantalla, igual que con el agente que traía.
  *
- * No interpreta el cuerpo: se reenvía como llegó. Entenderlo convertiría al
- * CRM en un mini-OpenRouter que hay que actualizar cada vez que un proveedor
- * agrega un campo.
+ * Conserva el cuerpo, salvo los ajustes de Chat Completions necesarios al
+ * hablar directamente con la API oficial de OpenAI.
  *
  * Sin lista de modelos permitidos, a diferencia de cloud (spec 036, D4): allá
  * el cerebro puede ser de un tercero; aquí lo pone quien instala y entra con
  * la misma `BOT_API_KEY` que ya escribe en la bandeja. El perfil le dice qué
  * modelo eligió el negocio (`llm.model`).
  */
+
+function openAiChatBody(raw: string): string {
+  try {
+    const body = JSON.parse(raw);
+    if (!body || typeof body !== "object" || Array.isArray(body)) return raw;
+    let changed = false;
+    for (const key of ["reasoning", "provider"]) {
+      if (Object.hasOwn(body, key)) {
+        delete body[key];
+        changed = true;
+      }
+    }
+    if (typeof body.model === "string" && /^gpt-6-(luna|sol)(?:-|$)/.test(body.model)
+        && Array.isArray(body.tools) && body.tools.some((tool: { type?: string } | null) => tool?.type === "function")) {
+      body.reasoning_effort = "none";
+      changed = true;
+    }
+    return changed ? JSON.stringify(body) : raw;
+  } catch {
+    return raw;
+  }
+}
 
 /** Cuánto se espera a que el proveedor piense antes de rendirse. */
 export const LLM_PROXY_TIMEOUT_MS = 120_000;
@@ -49,18 +70,22 @@ export async function pensarPorElCerebro(input: {
     };
   }
   const { provider } = r;
+  const base = apiRoot(provider.baseUrl);
+  const body = base === OPENAI_BASE_URL && input.ruta === "chat/completions"
+    ? openAiChatBody(input.cuerpoCrudo)
+    : input.cuerpoCrudo;
 
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), LLM_PROXY_TIMEOUT_MS);
   try {
-    const res = await fetch(`${apiRoot(provider.baseUrl)}/${input.ruta}`, {
+    const res = await fetch(`${base}/${input.ruta}`, {
       method: "POST",
       headers: {
         // La llave se pone AQUÍ y solo aquí: no se loguea ni vuelve al cerebro.
         Authorization: `Bearer ${provider.token}`,
         "Content-Type": input.contentType ?? "application/json",
       },
-      body: input.cuerpoCrudo,
+      body,
       signal: controller.signal,
     });
     const cuerpo = await res.text();

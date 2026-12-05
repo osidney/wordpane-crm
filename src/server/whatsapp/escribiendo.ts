@@ -48,20 +48,15 @@ export async function mostrarEscribiendo(
     const wamid = msgs[0]?.waMessageId;
     if (!wamid) return { ok: false, reason: "no_inbound" };
 
-      const [contact]=await getDb().select({phone:schema.contact.phone,identity:schema.contact.waIdentity})
-        .from(schema.conversation).innerJoin(schema.contact,eq(schema.conversation.contactId,schema.contact.id))
-        .where(and(eq(schema.conversation.organizationId,organizationId),eq(schema.conversation.id,conv.id))).limit(1);
-    const number=contact?.phone ?? (contact ? uazAddress(contact.identity) : null);
-    const key = uazKey(contact?.identity ?? "");
-    const uaz = await uazCredentials(organizationId, key);
+    const { uaz, key, number } = await identificaConexao(organizationId, conv.id);
     if (!uaz && key !== PRIMARY_UAZ) return {ok:false,reason:"no_connection"};
     if (uaz) {
-      const id=rawUazId(wamid);
-      if(!id)return {ok:false,reason:"no_inbound"};
-      if(!number)return {ok:false,reason:"no_connection"};
-      await uazRequest(uaz,"/message/markread",{id:[id]});
-      await uazRequest(uaz,"/message/presence",{number,presence:"composing"});
-      return {ok:true};
+      const id = rawUazId(wamid);
+      if (!id) return { ok: false, reason: "no_inbound" };
+      if (!number) return { ok: false, reason: "no_connection" };
+      await uazRequest(uaz, "/message/markread", { id: [id] });
+      await uazRequest(uaz, "/message/presence", { number, presence: "composing", delay: 25000 });
+      return { ok: true };
     }
     const creds = await getCredentialsByOrg(organizationId);
     if (!creds) return { ok: false, reason: "no_connection" };
@@ -79,5 +74,31 @@ export async function mostrarEscribiendo(
     return { ok: true };
   } catch {
     return { ok: false, reason: "meta_error" };
+  }
+}
+
+
+async function identificaConexao(organizationId: string, conversationId: string) {
+  const [contact] = await getDb()
+    .select({ phone: schema.contact.phone, identity: schema.contact.waIdentity })
+    .from(schema.conversation)
+    .innerJoin(schema.contact, eq(schema.conversation.contactId, schema.contact.id))
+    .where(and(eq(schema.conversation.organizationId, organizationId), eq(schema.conversation.id, conversationId)))
+    .limit(1);
+  const key = uazKey(contact?.identity ?? "");
+  const number = contact?.phone ?? (contact ? uazAddress(contact.identity) : null);
+  return { number, key, uaz: await uazCredentials(organizationId, key) };
+}
+
+export async function cancelarDigitacaoUazapi(
+  organizationId: string,
+  conv: Pick<typeof schema.conversation.$inferSelect, "id" | "isTest" | "channel">,
+) {
+  if (conv.isTest || conv.channel !== "whatsapp") return;
+  try {
+    const { uaz, number } = await identificaConexao(organizationId, conv.id);
+    if (uaz && number) await uazRequest(uaz, "/message/presence", { number, presence: "paused" });
+  } catch {
+    // O indicador também vence com o limite configurado na solicitação.
   }
 }

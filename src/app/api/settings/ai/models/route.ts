@@ -1,4 +1,5 @@
 import { apiError, parseBody, withAuth } from "@/lib/api";
+import { canConfigure } from "@/lib/auth/roles";
 import { listModels } from "@/lib/ai/probe";
 import {
   aiModelsSchema,
@@ -14,19 +15,21 @@ export const dynamic = "force-dynamic";
  * (`soportado: false`) y el modelo se escribe a mano.
  */
 export const POST = withAuth(async (session, req: Request) => {
+  if (!canConfigure(session.role) || req.headers.get("sec-fetch-site") === "cross-site")
+    return apiError(403, "forbidden", "Acesso restrito à administração.");
   const body = await parseBody(req, aiModelsSchema);
   if (!body.ok) return body.response;
 
-  const llave = await llaveParaProbar(session.organizationId, body.data.token);
+  const baseUrl = baseUrlEfectiva(body.data.provider, body.data.baseUrl);
+  const llave = await llaveParaProbar(session.organizationId, baseUrl, body.data.token);
   if (!llave) {
     return apiError(
       422,
       "sin_token",
-      "Cole a chave do provedor para carregar os modelos disponíveis."
+      "Informe a chave correspondente a esse provedor para carregar os modelos."
     );
   }
 
-  const baseUrl = baseUrlEfectiva(body.data.provider, body.data.baseUrl);
   const result = await listModels({ baseUrl, token: llave.token });
   if (result.ok) {
     return Response.json({ soportado: true, modelos: result.modelos });

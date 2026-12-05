@@ -1,8 +1,8 @@
 import { randomUUID } from "node:crypto";
 import { getSql } from "@/lib/db";
-import { resolveAiProvider } from "@/lib/ai/provider";
-import { presetDeBaseUrl } from "@/lib/ai/presets";
-import { audioFormat } from "@/lib/audio/notes";
+import { apiRoot } from "@/lib/ai/presets";
+import { audioFormat, audioProviderLabels, type AudioProvider } from "@/lib/audio/notes";
+import { audioBaseUrls, audioCredential } from "./audio-credentials";
 import { ensureAssetAvailable, leerAdjunto } from "@/server/whatsapp/media";
 
 class ProcessingError extends Error {
@@ -13,29 +13,83 @@ class ProcessingError extends Error {
     super(message);
   }
 }
-async function routerRequest(token: string, path: string, body: unknown) {
-  const res = await fetch("https://openrouter.ai/api/v1/" + path, {
+async function requestAudioProvider(
+  org: string,
+  provider: AudioProvider,
+  path: "audio/transcriptions" | "chat/completions",
+  body: object | FormData,
+  timeoutMs = 80_000,
+) {
+  const label = audioProviderLabels[provider];
+  const credential = await audioCredential(org, provider);
+  if (!credential) throw new ProcessingError(`Configure uma chave da ${label} para processar os áudios.`, true);
+  const multipart = body instanceof FormData;
+  const res = await fetch(`${apiRoot(audioBaseUrls[provider])}/${path}`, {
     method: "POST",
     headers: {
-      Authorization: "Bearer " + token,
-      "Content-Type": "application/json",
+      Authorization: "Bearer " + credential.token,
+      ...(!multipart && { "Content-Type": "application/json" }),
     },
-    body: JSON.stringify(body),
+    body: multipart ? body : JSON.stringify(body),
     redirect: "error",
     cache: "no-store",
-    signal: AbortSignal.timeout(80000),
+    signal: AbortSignal.timeout(timeoutMs),
   });
-  if (!res.ok)
+  if (!res.ok) {
+    const error = await res.json().catch(() => null);
+    const billing = [401, 402, 403].includes(res.status) || error?.error?.code === "insufficient_quota";
     throw new ProcessingError(
-      [401, 402, 403].includes(res.status)
-        ? "Confira a chave e o saldo da OpenRouter."
-        : res.status === 400 || res.status === 404
-          ? "Confira o modelo e o formato do áudio."
-          : "OpenRouter temporariamente indisponível.",
-      [400, 401, 402, 403, 404, 413, 422].includes(res.status),
+      billing
+        ? `Confira a chave, as permissões e o saldo da ${label}.`
+        : [400, 404, 413, 422].includes(res.status)
+          ? `Confira o modelo e os dados enviados à ${label}.`
+          : `${label} temporariamente indisponível.`,
+      billing || [400, 404, 413, 422].includes(res.status),
     );
+  }
   return res.json();
 }
+
+function transcriptionBody(provider: AudioProvider, model: string, data: Buffer, format: string) {
+  if (provider === "openrouter") {
+    return { model, input_audio: { format, data: data.toString("base64") } };
+  }
+  if (format === "aac")
+    throw new ProcessingError("A OpenAI não recebe áudio AAC bruto. Use a OpenRouter para esse formato.", true);
+  const form = new FormData();
+  form.set("model", model);
+  form.set("response_format", "json");
+  if (model.includes("-diarize")) form.set("chunking_strategy", "auto");
+  form.set("file", new Blob([Uint8Array.from(data)]), `audio.${format}`);
+  return form;
+}
+
+export async function transcribeAudioAsset(
+  org: string,
+  mediaId: string,
+  provider: AudioProvider,
+  model: string,
+  timeoutMs?: number,
+): Promise<string> {
+  const asset = await ensureAssetAvailable(org, mediaId);
+  if (!asset || asset.kind !== "audio" || asset.fetchStatus !== "available")
+    throw new ProcessingError("Não foi possível obter o áudio.");
+  const maxBytes = 25 * 1024 * 1024;
+  if ((asset.fileSize || 0) > maxBytes)
+    throw new ProcessingError("O áudio excede 25 MB.", true);
+  const stored = await leerAdjunto(org, asset);
+  if (!stored?.data.length) throw new ProcessingError("Áudio indisponível.");
+  if (stored.data.length > maxBytes) throw new ProcessingError("O áudio excede 25 MB.", true);
+  const format = audioFormat(stored.asset.mimeType, stored.data);
+  if (!format) throw new ProcessingError("Formato de áudio incompatível.", true);
+  const result = await requestAudioProvider(
+    org, provider, "audio/transcriptions", transcriptionBody(provider, model, stored.data, format), timeoutMs,
+  );
+  const transcript = typeof result.text === "string" ? result.text.trim() : "";
+  if (!transcript) throw new ProcessingError("Nenhuma fala identificada no áudio.", true);
+  return transcript;
+}
+
 export async function processNextAudioNote() {
   const sql = getSql(),
     lease = randomUUID();
@@ -47,39 +101,15 @@ export async function processNextAudioNote() {
   const org = job.organization_id,
     id = job.message_id;
   try {
-    const p = await resolveAiProvider(org);
-    if (!p.ok || presetDeBaseUrl(p.provider.baseUrl) !== "openrouter")
-      throw new ProcessingError("Confira a conexão com a OpenRouter.", true);
     const [msg] =
       await sql`select media_asset_id from message where id=${id} and organization_id=${org} and direction='in' and type<>'revoked'`;
     if (!msg?.media_asset_id)
       throw new ProcessingError("Áudio indisponível.", true);
     let transcript = job.transcript as string | null;
     if (!transcript) {
-      const asset = await ensureAssetAvailable(org, msg.media_asset_id);
-      if (!asset || asset.kind !== "audio" || asset.fetchStatus !== "available")
-        throw new ProcessingError("Não foi possível obter o áudio.");
-      if ((asset.fileSize || 0) > 25 * 1024 * 1024)
-        throw new ProcessingError("O áudio excede 25 MB.", true);
-      const stored = await leerAdjunto(org, asset);
-      if (!stored?.data.length)
-        throw new ProcessingError("Áudio indisponível.");
-      if (stored.data.length > 25 * 1024 * 1024)
-        throw new ProcessingError("O áudio excede 25 MB.", true);
-      const format = audioFormat(stored.asset.mimeType, stored.data);
-      if (!format)
-        throw new ProcessingError("Formato de áudio incompatível.", true);
-      const result = await routerRequest(
-        p.provider.token,
-        "audio/transcriptions",
-        {
-          model: job.speech_model,
-          input_audio: { format, data: stored.data.toString("base64") },
-        },
+      transcript = await transcribeAudioAsset(
+        org, msg.media_asset_id, job.speech_provider as AudioProvider, job.speech_model,
       );
-      transcript = typeof result.text === "string" ? result.text.trim() : null;
-      if (!transcript)
-        throw new ProcessingError("Nenhuma fala identificada no áudio.", true);
       const saved =
         await sql`update audio_note set transcript=${transcript},attempts=0 where organization_id=${org} and message_id=${id} and lease=${lease} returning show_summary`;
       if (!saved.length) return true;
@@ -88,10 +118,10 @@ export async function processNextAudioNote() {
     }
     let summary: string | null = null;
     if (job.show_summary) {
-      const result = await routerRequest(p.provider.token, "chat/completions", {
+      const provider = job.summary_provider as AudioProvider;
+      const result = await requestAudioProvider(org, provider, "chat/completions", {
         model: job.summary_model,
-        temperature: 0,
-        max_tokens: 300,
+        ...(provider === "openai" ? { max_completion_tokens: 1024 } : { temperature: 0, max_tokens: 300 }),
         messages: [
           {
             role: "system",

@@ -2,6 +2,7 @@ import { z } from "zod";
 import {
   AI_PROVIDERS,
   AI_PROVIDER_PRESETS,
+  apiRoot,
   last4,
   type AiProviderId,
 } from "@/lib/ai/presets";
@@ -104,11 +105,14 @@ export function baseUrlEfectiva(
  */
 export async function llaveParaProbar(
   organizationId: string,
+  baseUrl: string,
   escrita: string | undefined
 ): Promise<{ token: string; guardada: boolean } | null> {
   if (escrita) return { token: escrita, guardada: false };
   const cred = await getAiCredentialSecret(organizationId);
-  return cred ? { token: cred.token, guardada: true } : null;
+  return cred && apiRoot(cred.baseUrl) === apiRoot(baseUrl)
+    ? { token: cred.token, guardada: true }
+    : null;
 }
 
 export type AiSettingsView = {

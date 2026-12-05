@@ -1892,9 +1892,20 @@ export const contactRegistrationLink = pgTable("contact_registration_link", {
   expiresAt: timestamp("expires_at",{withTimezone:true}).notNull(),
 }, table => [primaryKey({columns:[table.organizationId,table.contactId]})]);
 
+export const audioNoteCredential = pgTable("audio_note_credential", {
+  organizationId: text("organization_id").notNull().references(() => organization.id, { onDelete: "cascade" }),
+  provider: text("provider").notNull(),
+  tokenCipher: text("token_cipher").notNull(),
+  tokenIv: text("token_iv").notNull(),
+  tokenTag: text("token_tag").notNull(),
+  tokenLast4: text("token_last4").notNull(),
+}, table => [primaryKey({ columns: [table.organizationId, table.provider] })]);
+
 export const audioNoteSettings = pgTable("audio_note_settings", {
   organizationId: text("organization_id").primaryKey().references(()=>organization.id,{onDelete:"cascade"}),
   transcript:boolean("transcript").notNull(), summary:boolean("summary").notNull(),
+  speechProvider: text("speech_provider").notNull().default("openrouter"),
+  summaryProvider: text("summary_provider").notNull().default("openrouter"),
   speechModel:text("speech_model").notNull(), summaryModel:text("summary_model").notNull(),
 });
 export const audioNote = pgTable("audio_note", {
@@ -1902,6 +1913,8 @@ export const audioNote = pgTable("audio_note", {
   organizationId:text("organization_id").notNull().references(()=>organization.id,{onDelete:"cascade"}),
   conversationId:text("conversation_id").notNull().references(()=>conversation.id,{onDelete:"cascade"}),
   showTranscript:boolean("show_transcript").notNull(),showSummary:boolean("show_summary").notNull(),
+  speechProvider: text("speech_provider").notNull().default("openrouter"),
+  summaryProvider: text("summary_provider").notNull().default("openrouter"),
   speechModel:text("speech_model").notNull(),summaryModel:text("summary_model").notNull(),
   transcript:text("transcript"),summary:text("summary"),state:text("state").notNull().default("pending"),
   attempts:integer("attempts").notNull().default(0),retryAt:timestamp("retry_at",{withTimezone:true}).notNull().defaultNow(),

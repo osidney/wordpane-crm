@@ -60,3 +60,29 @@ replace("turn.py", '                getattr(runtime, "_profile", None),\n       
 replace("turn.py", "from app.tools import (", "from app import portal\nfrom app.tools import (")
 replace("tools.py", '            if name == "billing_offer":',
         '            from app import portal\n            if name in portal.GROUPS:\n                return await portal.execute(self,name,args)\n            if name == "billing_offer":')
+
+
+# Reutiliza a transcrição e o provedor de áudio do CRM. Mantém o fluxo antigo
+# quando conectado a outro CRM ou a uma instalação sem transcrição dedicada.
+audio_start = """async def _audio(ctx: AppContext, msg: InboundMessage) -> MediaPart:
+    if not msg.media_id:
+        return _honest_failure(msg)
+"""
+replace("media.py", audio_start + '    data, mime = await ctx.crm.get_media(msg.media_id)\n',
+        audio_start + '''    if msg.media_id.startswith("ma_") and hasattr(ctx.crm, "_request"):
+        response = await ctx.crm._request(
+            "POST", f"/api/bot/media/{msg.media_id}", timeout=65.0
+        )
+        content_type = response.headers.get("content-type", "")
+        if content_type.startswith("application/json"):
+            payload = response.json()
+            transcript = payload.get("transcript")
+            if isinstance(transcript, str) and transcript.strip():
+                kind = "Nota de voz" if msg.media_voice else "Áudio"
+                return MediaPart(text=f"[{kind} do cliente, transcrito]: {transcript}")
+            if response.status_code != 405 and payload.get("error", {}).get("code") != "audio_provider_unconfigured":
+                return _honest_failure(msg)
+        elif response.status_code not in (200, 404, 405):
+            return _honest_failure(msg)
+    data, mime = await ctx.crm.get_media(msg.media_id)
+''')
