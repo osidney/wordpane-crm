@@ -94,7 +94,7 @@ export function LeadDrawer({
   const [savedNotes, setSavedNotes] = useState("");
   const [notesLoaded, setNotesLoaded] = useState(false);
   const [savingNotes, setSavingNotes] = useState(false);
-  const [notesStatus, setNotesStatus] = useState<"idle" | "saved">("idle");
+  const [notesStatus, setNotesStatus] = useState<"idle" | "saved" | "error">("idle");
   const [aiPaused, setAiPaused] = useState(false);
 
   // 018: de qué anuncio llegó; null si escribió por su cuenta.
@@ -218,6 +218,8 @@ export function LeadDrawer({
     if (res?.ok) {
       setSavedNotes(valueToSave);
       setNotesStatus("saved");
+    } else {
+      setNotesStatus("error");
     }
   }
 
@@ -559,12 +561,17 @@ export function LeadDrawer({
                   disabled={!notesLoaded}
                   onChange={(e) => {
                     setNotes(e.target.value);
-                    if (notesStatus === "saved") setNotesStatus("idle");
+                    if (notesStatus !== "idle") setNotesStatus("idle");
                   }}
                   onBlur={() => {
                     if (notesDirty) void guardarNotas(notes);
                   }}
                 />
+                {notesStatus === "error" && (
+                  <p role="alert" className="mt-2 text-xs text-danger-text">
+                    Não foi possível salvar as observações. Tente salvar novamente.
+                  </p>
+                )}
                 {notesDirty && (
                   <div className="mt-2 flex justify-end">
                     <Button

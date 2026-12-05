@@ -6,7 +6,9 @@ import { useEffect, useState } from "react";
 import { salesAction } from "@/components/pipeline/sales-tools";
 export function ConversationReturns({
   rows,
+  timezone,
 }: {
+  timezone: string;
   rows: { id: string; name: string; due: number }[];
 }) {
   const router = useRouter(),
@@ -36,7 +38,7 @@ export function ConversationReturns({
               {r.name}
             </Link>
           )}
-          <span>{new Date(r.due).toLocaleString("pt-BR")}</span>
+          <span>{new Date(r.due).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short", timeZone: timezone })}</span>
           <button
             className="rounded-full border px-3 py-1 text-xs font-medium hover:bg-accent"
             onClick={async () => {

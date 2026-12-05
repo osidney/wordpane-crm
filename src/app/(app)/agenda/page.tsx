@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
-import { CalendarDays, CheckSquare2, ChevronLeft, ChevronRight, Clock, Layers, ListChecks, MessageSquare, Receipt, Video } from "lucide-react";
+import { CalendarDays, CalendarX, CheckSquare2, ChevronLeft, ChevronRight, Clock, Layers, ListChecks, MessageSquare, Receipt, Video } from "lucide-react";
 import { PageHeader } from "@/components/ui/page-header";
 import { getSessionOrNull } from "@/lib/auth/session";
 import { addMonths, datesOf, isIsoDate, longDayLabel, monthWeeks, rangeLabel, shiftRange, visibleRange, weekdayShortNames } from "@/lib/time/calendar";
@@ -99,7 +99,11 @@ export default async function Agenda({ searchParams }: { searchParams: Promise<P
               <Clock size={16} aria-hidden />
               Horários
             </Link>
-            <Link className={styles.manage} href="/bookings">
+            <Link className={styles.manage} href={`/bookings?fecha=${day}&bloquear=1`}>
+              <CalendarX size={16} aria-hidden />
+              Bloquear horário
+            </Link>
+            <Link className={styles.manage} href={`/bookings?fecha=${day}`}>
               <Video size={16} aria-hidden />
               Gerenciar reuniões
             </Link>

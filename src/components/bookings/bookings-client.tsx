@@ -75,12 +75,14 @@ function writePref(key: string, value: string) {
 const keyOf = (r: DateRange) => `${r.from}|${r.to}`;
 
 export function BookingsClient({
+  initialBlock,
   initialView,
   initialDate,
   initialListTo,
   timezone: initialTimezone,
   weeklyHours: initialWeeklyHours,
 }: {
+  initialBlock: boolean;
   initialView: CalendarView | null;
   initialDate: string;
   initialListTo: string | null;
@@ -101,7 +103,11 @@ export function BookingsClient({
   const [showTests, setShowTests] = useState(false);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [snapshot, setSnapshot] = useState<Booking | null>(null);
-  const [blockDraft, setBlockDraft] = useState<{ day: string; time: string } | null>(null);
+  const [blockDraft, setBlockDraft] = useState<{ day: string; time: string } | null>(() => {
+    if (!initialBlock) return null;
+    const start = workingBands(initialWeeklyHours, initialDate)[0]?.startMin ?? 9 * 60;
+    return { day: initialDate, time: hhmm(start) };
+  });
   const [notice, setNotice] = useState<string | null>(null);
   const [now, setNow] = useState<number | null>(null);
   const seq = useRef(0);
