@@ -1,2 +1,46 @@
-image: wordpane-crm:dokploy
-pull_policy: build
+# O Dokploy publica o serviço app na porta interna 3000.
+services:
+  app:
+    image: wordpane-crm:dokploy
+    pull_policy: build
+    build:
+      context: .
+      args:
+        SOURCE_COMMIT: ${SOURCE_COMMIT:-}
+    restart: unless-stopped
+    env_file:
+      - /etc/dokploy/vocero-crm/app.env
+    environment:
+      NODE_OPTIONS: --max-old-space-size=256
+    volumes:
+      - vocero_app_data:/data
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  nea:
+    image: wordpane-nea:2.0.2-br.6
+    pull_policy: never
+    restart: unless-stopped
+    env_file:
+      - /etc/dokploy/vocero-crm/nea.env
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    env_file:
+      - /etc/dokploy/vocero-crm/postgres.env
+    volumes:
+      - vocero_pg:/var/lib/postgresql/data
+    healthcheck:
+      test: [CMD-SHELL, pg_isready -U postgres -d vocero]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  vocero_app_data:
+  vocero_pg:
