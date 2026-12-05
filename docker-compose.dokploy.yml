@@ -1,0 +1,2 @@
+image: wordpane-crm:dokploy
+pull_policy: build
