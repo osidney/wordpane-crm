@@ -38,7 +38,7 @@ describe("probeProvider", () => {
   });
 
   it("usa o limite de conclusão da OpenAI ao testar a chave e o modelo", async () => {
-    const fetchImpl = vi.fn(async (_url: string, init?: RequestInit) => {
+    const fetchImpl = vi.fn<typeof fetch>(async (_url, init) => {
       const payload = JSON.parse(init!.body as string);
       if ("max_tokens" in payload) return respuesta(400, {
         error: { message: "Unsupported parameter: 'max_tokens' is not supported with this model." },

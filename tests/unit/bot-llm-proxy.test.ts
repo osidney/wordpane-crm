@@ -31,12 +31,12 @@ const PROVEEDOR = (source: "org" | "env" = "org"): AiResolution => ({
 
 const CUERPO = JSON.stringify({ model: "m/uno", messages: [{ role: "user", content: "hola" }], extra: { x: 1 } });
 
-function peticion(headers: Record<string, string>, ruta = ["chat", "completions"]) {
+function peticion(headers: Record<string, string>, ruta = ["chat", "completions"], body = CUERPO) {
   return POST(
     new Request("http://crm.test/api/bot/llm/" + ruta.join("/"), {
       method: "POST",
       headers: { "content-type": "application/json", ...headers },
-      body: CUERPO,
+      body,
     }),
     { params: Promise.resolve({ ruta }) }
   );
@@ -90,6 +90,19 @@ describe("/api/bot/llm — el reenvío", () => {
     expect((init.headers as Record<string, string>).Authorization).toBe(`Bearer ${LLAVE_IA}`);
     expect(res.status).toBe(200);
     expect(await res.json()).toEqual({ choices: [{ message: { content: "hola!" } }] });
+  });
+
+  it("pede ferramentas sem raciocínio para GPT-6 Luna na OpenAI", async () => {
+    resolveAiProvider.mockResolvedValue({
+      ok: true, provider: { source: "org", baseUrl: "https://api.openai.com/v1",
+        model: "gpt-6-luna", judgeModel: "gpt-6-luna", token: LLAVE_IA },
+    });
+    const tools = [{ type: "function", function: { name: "exemplo" } }];
+    const request = { model: "gpt-6-luna", messages: [], tools, tool_choice: "auto" };
+    const res = await peticion({ "x-api-key": LLAVE_BOT }, ["chat", "completions"],
+      JSON.stringify({ ...request, reasoning: { effort: "minimal" }, provider: { sort: "latency" } }));
+    expect(res.status).toBe(200);
+    expect(JSON.parse(fetchMock.mock.calls[0]![1].body)).toEqual({ ...request, reasoning_effort: "none" });
   });
 
   it("el código del proveedor pasa tal cual (429)", async () => {

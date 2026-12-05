@@ -3,6 +3,7 @@ import { apiError } from "@/lib/api";
 import { getDb, schema } from "@/lib/db";
 import { scoped } from "@/lib/db/tenant";
 import { requireBotKey, resolveInstanceOrg } from "@/server/bot/auth";
+import { agentAudioTranscript } from "@/server/bot/audio-transcript";
 import { getCredentialsByOrg } from "@/server/whatsapp/credentials";
 import {
   downloadGraphMedia,
@@ -79,6 +80,17 @@ export async function GET(
     }
     return apiError(502, "media_download_failed", "Não foi possível baixar o anexo.");
   }
+}
+
+/** Solicita ao CRM a transcrição de um áudio já recebido. */
+export async function POST(req: Request, ctx: { params: Promise<{ mediaId: string }> }) {
+  const denied = requireBotKey(req);
+  if (denied) return denied;
+  const organizationId = await resolveInstanceOrg();
+  if (!organizationId) return apiError(409, "no_org", "Esta instância ainda não tem uma organização.");
+  const { mediaId } = await ctx.params;
+  if (!ID_INTERNO.test(mediaId)) return apiError(404, "not_found", "Áudio recebido não encontrado.");
+  return agentAudioTranscript(organizationId, mediaId);
 }
 
 /** 074 — Un adjunto ya registrado en esta organización, por su id interno. */
