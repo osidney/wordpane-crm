@@ -113,7 +113,7 @@ export function ContactPanel({
 
   const [notes, setNotes] = useState("");
   const [savedNotes, setSavedNotes] = useState("");
-  const [notesStatus, setNotesStatus] = useState<"idle" | "saved">("idle");
+  const [notesStatus, setNotesStatus] = useState<"idle" | "saved" | "error">("idle");
   const [ficha, setFicha] = useState<FichaDto>({});
   const [notesLoaded, setNotesLoaded] = useState(false);
   const [savingNotes, setSavingNotes] = useState(false);
@@ -261,6 +261,8 @@ export function ContactPanel({
     if (res?.ok) {
       setSavedNotes(valueToSave);
       setNotesStatus("saved");
+    } else {
+      setNotesStatus("error");
     }
   }
 
@@ -721,12 +723,17 @@ export function ContactPanel({
                 disabled={!notesLoaded}
                 onChange={(e) => {
                   setNotes(e.target.value);
-                  if (notesStatus === "saved") setNotesStatus("idle");
+                  if (notesStatus !== "idle") setNotesStatus("idle");
                 }}
                 onBlur={() => {
                   if (notesDirty) void saveNotes(notes);
                 }}
               />
+              {notesStatus === "error" && (
+                <p role="alert" className="mt-2 text-xs text-danger-text">
+                  Não foi possível salvar as observações. Tente salvar novamente.
+                </p>
+              )}
               {notesDirty && (
                 <div className="mt-2 flex justify-end">
                   <Button

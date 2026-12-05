@@ -3,6 +3,7 @@ import styles from "@/components/my-day/day.module.css";
 import Link from "next/link";
 import { PageHeader } from "@/components/ui/page-header";
 import {
+  ArrowLeft,
   CalendarClock,
   CircleDollarSign,
   ListChecks,
@@ -35,18 +36,53 @@ export const dynamic = "force-dynamic";
 export default async function MyDay({
   searchParams,
 }: {
-  searchParams: Promise<{ dias?: string }>;
+  searchParams: Promise<{ dias?: string; aba?: string }>;
 }) {
-  const { dias } = await searchParams;
+  const { dias, aba } = await searchParams;
   const horizon = dias === "7" ? 7 : dias === "30" ? 30 : 0;
   const s = await getSessionOrNull();
   if (!s) redirect("/login");
-  const org = s.organizationId,
-    db = getDb(),
-    now = new Date(),
-    { lead, contact, asaasCharge: c } = schema;
-  const [{ timezone }, team, chats] = await Promise.all([
-    getSettings(org),
+  const { organizationId: org, userId } = s;
+  const now = new Date();
+  const { timezone } = await getSettings(org);
+  const sql = getSql();
+  function loadReturns(from?: Date, until?: Date) {
+    return sql<{ id: string; name: string; due: string }[]>`
+      select c.id, p.name, extract(epoch from r.due) * 1000 as due
+      from conversation_return r
+      join conversation c on c.id = r.conversation_id and c.organization_id = r.organization_id
+      join contact p on p.id = c.contact_id and p.organization_id = r.organization_id
+      where r.organization_id = ${org} and r.user_id = ${userId}
+        ${from ? sql`and r.due >= ${from.toISOString()}` : sql``}
+        ${until ? sql`and r.due < ${until.toISOString()}` : sql``}
+      order by r.due, c.id`;
+  }
+  if (aba === "adiadas") {
+    const returns = await loadReturns();
+    return (
+      <main className={styles.page}>
+        <div className={styles.content}>
+          <PageHeader
+            icon={CalendarClock}
+            title="Conversas adiadas"
+            actions={
+              <Link href="/inbox" className="inline-flex items-center gap-2 rounded-full border px-4 py-2 text-sm font-medium hover:bg-accent">
+                <ArrowLeft size={16} aria-hidden />
+                Caixa de entrada
+              </Link>
+            }
+          />
+          <ConversationReturns
+            rows={returns.map(r => ({ ...r, due: Number(r.due) }))}
+            timezone={timezone}
+          />
+        </div>
+      </main>
+    );
+  }
+  const db = getDb();
+  const { lead, contact, asaasCharge: c } = schema;
+  const [team, chats] = await Promise.all([
     teamDirectory(org, s.userId),
     listConversations(org),
   ]);
@@ -109,15 +145,13 @@ export default async function MyDay({
           .orderBy(asc(c.dueDate))
       : [],
   ]);
-  const sql = getSql();
   const prospectTasks =
     await sql`select o.id,p.id company,p.name,o.service,o.due,o.state from prospect_outreach o
     join prospect_company p on p.id=o.company_id and p.organization_id=o.organization_id
     join settings_module sm on sm.organization_id=o.organization_id and sm.module='prospecting'
     where o.organization_id=${org} and o.owner_id=${team.current} and o.state in ('task','deferred','replied')
       ${horizon ? sql`and o.due >= ${end.toISOString()}` : sql``} and o.due<${cutoff.toISOString()} and p.status<>'discarded' order by o.due`;
-  const returns =
-    await sql`select c.id,p.name, extract(epoch from r.due)*1000 due from conversation_return r join conversation c on c.id=r.conversation_id join contact p on p.id=c.contact_id where r.organization_id=${org} and r.user_id=${s.userId} ${horizon ? sql`and r.due >= ${end.toISOString()} and r.due < ${cutoff.toISOString()}` : sql`and r.due < ${cutoff.toISOString()}`} order by r.due`;
+  const returns = await loadReturns(horizon ? end : undefined, cutoff);
   const time = new Intl.DateTimeFormat("pt-BR", {
     timeStyle: "short",
     timeZone: timezone,
@@ -184,7 +218,9 @@ export default async function MyDay({
       r.name,
       "Retomar atendimento",
       new Date(Number(r.due)),
-      "/inbox?conversation=" + encodeURIComponent(r.id),
+      Number(r.due) > now.getTime()
+        ? "/meu-dia?aba=adiadas"
+        : "/inbox?conversation=" + encodeURIComponent(r.id),
     );
   for (const m of upcoming)
     planning.push({
@@ -327,6 +363,7 @@ export default async function MyDay({
             />
             <DayNotifications timezone={timezone} />
             <ConversationReturns
+              timezone={timezone}
               rows={returns.map((r) => ({
                 id: r.id,
                 name: r.name,
