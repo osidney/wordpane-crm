@@ -251,8 +251,21 @@ export function ContactPanel({
 
           <ProspectContactLinks contactId={contactId} />
           <div className={panel.offerActions}>
-            <RegistrationDetails refreshKey={registrationRev} key={contactId} id={contactId} phone={conversation.contact.phone} onDraft={onInvoiceDraft}/>
-            <FencePanel inConversation key={contactId} id={contactId} name={conversation.contact.name} onDraft={onInvoiceDraft}/>
+            <FencePanel
+              inConversation
+              key={contactId}
+              id={contactId}
+              name={conversation.contact.name}
+              onDraft={onInvoiceDraft}
+              renderRegistration={insert => (
+                <RegistrationDetails
+                  refreshKey={registrationRev}
+                  id={contactId}
+                  phone={conversation.contact.phone}
+                  onDraft={insert}
+                />
+              )}
+            />
           </div>
         </section>
 

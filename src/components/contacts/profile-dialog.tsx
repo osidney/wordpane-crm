@@ -315,7 +315,20 @@ export function ProfileDialog({
             <p role="status">Carregando ficha…</p>
           ) : page === "identity" ? (
             <div className={s.section}>
-              {contact && <RegistrationLink key={contact.id} id={contact.id} phone={phone}/>}
+              {contact && (
+                <FencePanel
+                  key={contact.id}
+                  id={contact.id}
+                  name={contact.name}
+                  renderRegistration={() => <RegistrationLink id={contact.id} phone={phone} />}
+                  onProfileCompleted={changes => {
+                    if (revision !== changes.previousRevision) throw Error("Cadastro atualizado. Reabra a ficha para revisar as alterações simultâneas.");
+                    setProfile(current => fillPortalProfile(current, changes.patch).profile);
+                    setPhone(current => current || changes.phone);
+                    setRevision(changes.revision);
+                  }}
+                />
+              )}
               {contact && (
                 <div className={s.tools}>
                   {profile.email && (
@@ -609,12 +622,7 @@ export function ProfileDialog({
                   />
                 </div>
                 <ProspectContactLinks contactId={contact.id} />
-                <FencePanel id={contact.id} name={contact.name} onProfileCompleted={changes => {
-                  if (revision !== changes.previousRevision) throw Error("Cadastro atualizado. Reabra a ficha para revisar as alterações simultâneas.");
-                  setProfile(current => fillPortalProfile(current,changes.patch).profile);
-                  setPhone(current => current || changes.phone);
-                  setRevision(changes.revision);
-                }} />
+
                 <label className="flex items-center gap-2 text-sm">
                   <input
                     type="checkbox"

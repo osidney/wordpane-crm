@@ -1,10 +1,11 @@
 "use client";
-import { ContactRound, ChevronDown } from "lucide-react";
+import { BriefcaseBusiness, ChevronLeft, ChevronRight, ContactRound, ExternalLink, ReceiptText, Ticket, X } from "lucide-react";
 import panel from "@/components/customer-panel.module.css";
-import { useEffect, useState } from "react";
+import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import type { ContactProfile } from "@/lib/contact-profile";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import styles from "./panel.module.css";
 type State = { enabled: boolean; canComplete?: boolean; revision: string; clientId: number | null };
 type Changes = {previousRevision:string;revision:string;patch:ContactProfile;phone:string};
 type Match = { id: number; name: string; email: string };
@@ -17,12 +18,12 @@ type Item = {
   currency: string;
   url: string | null;
 };
-const tabs = {
-  orders: "Serviços",
-  invoices: "Faturas em aberto",
-  tickets: "Chamados",
+const records = {
+  orders: { label: "Serviços", icon: BriefcaseBusiness, empty: "Nenhum serviço encontrado." },
+  invoices: { label: "Faturas em aberto", icon: ReceiptText, empty: "Nenhuma fatura em aberto." },
+  tickets: { label: "Chamados", icon: Ticket, empty: "Nenhum chamado encontrado." },
 };
-type Kind = keyof typeof tabs;
+type Kind = keyof typeof records;
 const statuses: Record<string, string> = {
   active: "Ativo",
   suspended: "Suspenso",
@@ -51,270 +52,290 @@ async function remote<T>(
   if (!r.ok) throw Error(d.error?.message || "Falha na consulta.");
   return d;
 }
+
+function RecordColumn({ url, kind, onDraft }: {
+  url: string;
+  kind: Kind;
+  onDraft?: (text: string) => void;
+}) {
+  const { label, icon: Icon, empty } = records[kind];
+  const [page, setPage] = useState(1);
+  const [result, setResult] = useState<{ pages: number; items: Item[] } | null>(null);
+  const [error, setError] = useState("");
+  const [retry, setRetry] = useState(0);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    setResult(null);
+    setError("");
+    void remote<{ pages: number; items: Item[] }>(
+      url, { action: "records", kind, page }, controller.signal,
+    ).then(data => {
+      if (!controller.signal.aborted) setResult(data);
+    }).catch((failure: Error) => {
+      if (!controller.signal.aborted) setError(failure.message);
+    });
+    return () => controller.abort();
+  }, [url, kind, page, retry]);
+
+  return (
+    <section className={styles.column} aria-label={label}>
+      <h3 className="flex items-center gap-2 text-sm font-semibold">
+        <span className={styles.columnIcon}><Icon size={17} aria-hidden /></span>
+        {label}
+      </h3>
+      {error ? (
+        <div className="space-y-2">
+          <p className="text-xs text-danger-text" role="alert">{error}</p>
+          <Button type="button" size="sm" variant="outline" onClick={() => setRetry(value => value + 1)}>
+            Tentar novamente
+          </Button>
+        </div>
+      ) : !result ? (
+        <p className="text-xs text-text-2" role="status">Carregando…</p>
+      ) : result.items.length === 0 ? (
+        <p className="text-xs text-text-2">{empty}</p>
+      ) : (
+        <ul className="divide-y rounded-lg border px-2.5">
+          {result.items.map(item => (
+            <li key={item.id} className="grid gap-1.5 break-words py-2.5">
+              <strong className="text-sm">{item.title}</strong>
+              <p className="text-xs text-text-2">
+                {[
+                  statuses[item.status] || item.status,
+                  item.amount && item.currency + " " + item.amount,
+                  item.date && item.date.split("-").reverse().join("/"),
+                ].filter(Boolean).join(" · ")}
+              </p>
+              {kind === "invoices" && item.url && (
+                <div className="flex flex-wrap gap-x-3 gap-y-1 text-xs font-medium text-brand-text">
+                  <a className="inline-flex items-center gap-1 hover:underline" href={item.url} rel="noreferrer" target="_blank">
+                    Abrir fatura <ExternalLink size={12} aria-hidden />
+                  </a>
+                  {onDraft && (
+                    <button type="button" className="hover:underline" onClick={() => {
+                      onDraft("Segue o link da sua fatura " + item.title + ": " + item.url);
+                    }}>Inserir na conversa</button>
+                  )}
+                </div>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+      {result && result.pages > 1 && (
+        <nav aria-label={"Páginas de " + label.toLowerCase()} className="flex items-center justify-between gap-1 text-xs">
+          <Button type="button" size="icon" variant="outline" aria-label="Página anterior" disabled={page <= 1} onClick={() => setPage(page - 1)}>
+            <ChevronLeft size={16} />
+          </Button>
+          <span>{page} de {result.pages}</span>
+          <Button type="button" size="icon" variant="outline" aria-label="Próxima página" disabled={page >= result.pages} onClick={() => setPage(page + 1)}>
+            <ChevronRight size={16} />
+          </Button>
+        </nav>
+      )}
+    </section>
+  );
+}
+
 export function FencePanel({
   id,
   name,
   onDraft,
   inConversation = false,
   onProfileCompleted,
+  renderRegistration,
 }: {
   id: string;
   name: string;
   inConversation?: boolean;
   onDraft?: (text: string) => void;
-  onProfileCompleted?: (changes:Changes) => void;
+  onProfileCompleted?: (changes: Changes) => void;
+  renderRegistration?: (insertInConversation?: (text: string) => void) => ReactNode;
 }) {
   const url = "/api/contacts/" + encodeURIComponent(id) + "/clientfence";
-  const [state, setState] = useState<State | null>(null),
-    [open, setOpen] = useState(false),
-    [query, setQuery] = useState(name),
-    [matches, setMatches] = useState<Match[]>([]),
-    [kind, setKind] = useState<Kind>("orders"),
-    [page, setPage] = useState(1),
-    [result, setResult] = useState<{ pages: number; items: Item[] } | null>(
-      null
-    ),
-    [busy, setBusy] = useState(false),
-    [error, setError] = useState(""),
-    [refresh, reload] = useState(0),
-    [notice,setNotice]=useState(""),
-    [searched, setSearched] = useState("");
+  const dialog = useRef<HTMLDialogElement>(null);
+  const heading = useId();
+  const [state, setState] = useState<State | null>(null);
+  const [open, setOpen] = useState(false);
+  const [query, setQuery] = useState(name);
+  const [matches, setMatches] = useState<Match[] | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
+  const [connectionError, setConnectionError] = useState(false);
+  const [connectionRetry, setConnectionRetry] = useState(0);
+
   useEffect(() => {
-    const ac = new AbortController();
-    remote<State>(url, undefined, ac.signal)
-      .then(setState)
-      .catch(() => {});
-    return () => ac.abort();
-  }, [url]);
-  useEffect(() => {
-    if (!state?.enabled || !open) return;
-    const ac = new AbortController();
-    setError("");
-    setResult(null);
-    setMatches([]);
-    setBusy(true);
-    async function load() {
-      if (state!.clientId) {
-        setResult(
-          await remote(url, { action: "records", kind, page }, ac.signal)
-        );
-      } else {
-        const search = searched || name.trim();
-        if (search.length < 2) return;
-        const d = await remote<{ items: Match[]; revision: string }>(
-          url,
-          { action: "search", query: search },
-          ac.signal
-        );
-        if (d.revision !== state!.revision)
-          throw Error("A conexão mudou. Reabra a conversa.");
-        setMatches(d.items);
-      }
-    }
-    load()
-      .catch((e) => {
-        if (!ac.signal.aborted) setError(e.message);
-      })
-      .finally(() => {
-        if (!ac.signal.aborted) setBusy(false);
-      });
-    return () => ac.abort();
-  }, [url, state, open, kind, page, searched, name, refresh]);
-  async function bind(clientId: number, remove = false) {
-    if (!state) return;
+    const controller = new AbortController();
+    setConnectionError(false);
+    void remote<State>(url, undefined, controller.signal).then(data => {
+      if (!controller.signal.aborted) setState(data);
+    }).catch(() => {
+      if (!controller.signal.aborted) setConnectionError(true);
+    });
+    return () => controller.abort();
+  }, [url, connectionRetry]);
+
+  async function perform(action: () => Promise<void>) {
     setBusy(true);
     setError("");
+    setNotice("");
     try {
-      await remote(url, {
-        action: remove ? "unlink" : "link",
-        clientId,
-        revision: state.revision,
-      });
-      setPage(1);
-      setNotice("");
-      setState({ ...state, clientId: remove ? null : clientId });
-    } catch (e) {
-      setError(e instanceof Error ? e.message : "Falha ao alterar o vínculo.");
+      await action();
+    } catch (failure) {
+      setError(failure instanceof Error ? failure.message : "Não foi possível concluir a operação.");
     } finally {
       setBusy(false);
     }
   }
-  if (!state?.enabled) return null;
+
+  function search() {
+    if (!state?.enabled || query.trim().length < 2) return;
+    void perform(async () => {
+      const found = await remote<{ items: Match[]; revision: string }>(url, { action: "search", query: query.trim() });
+      if (found.revision !== state.revision) {
+        setConnectionRetry(value => value + 1);
+        throw Error("A conexão mudou. Tente buscar novamente.");
+      }
+      setMatches(found.items);
+    });
+  }
+
+  function bind(clientId: number, remove = false) {
+    if (!state?.enabled) return;
+    void perform(async () => {
+      await remote(url, { action: remove ? "unlink" : "link", clientId, revision: state.revision });
+      setMatches(null);
+      setState({ ...state, clientId: remove ? null : clientId });
+    });
+  }
+
+  function completeProfile() {
+    if (!state?.clientId) return;
+    void perform(async () => {
+      const result = await remote<{ count: number; conflict: boolean; changes?: Changes }>(
+        url, { action: "completeProfile", revision: state.revision, clientId: state.clientId, includeChanges: !!onProfileCompleted },
+      );
+      if (result.changes) onProfileCompleted?.(result.changes);
+      if (result.conflict) {
+        setError("Os documentos divergem. Revise o vínculo antes de completar o cadastro.");
+      } else {
+        setNotice(result.count
+          ? `${result.count} ${result.count === 1 ? "campo preenchido" : "campos preenchidos"} no contato.`
+          : "O cadastro já contém todos os dados disponíveis.");
+      }
+    });
+  }
+
+  if (!state?.enabled && !renderRegistration) return null;
+  const title = state?.enabled || state === null ? "Área de clientes" : "Cadastro do cliente";
+  const linked = Boolean(state?.enabled && state.clientId);
+  const insert = onDraft ? (text: string) => {
+    dialog.current?.close();
+    onDraft(text);
+  } : undefined;
+
   return (
-    <section className={inConversation ? "space-y-2 text-sm" : "my-3 space-y-2 rounded-md border p-3 text-sm"}>
+    <>
       <button
         type="button"
-        className={inConversation ? panel.offerAction : "w-full text-left font-semibold"}
-        aria-expanded={open}
-        onClick={() => setOpen(!open)}
+        className={inConversation ? panel.offerAction : "inline-flex items-center gap-2 rounded-full border px-3 py-2 text-sm font-medium hover:bg-subtle"}
+        aria-haspopup="dialog"
+        onClick={() => {
+          dialog.current?.showModal();
+          setOpen(true);
+          if (state?.enabled && !state.clientId && !matches && !busy) search();
+        }}
       >
-        {inConversation && <ContactRound aria-hidden />} Área de clientes {inConversation ? <ChevronDown aria-hidden className={open ? "rotate-180" : ""} /> : open ? "▴" : "▾"}
+        <ContactRound size={16} aria-hidden /> {title}
       </button>
-      {open && (
-        <>
-          {state.clientId ? (
-            <>
-              <p>
-                Cliente #{state.clientId}{" "}
-                <button
-                  type="button"
-                  className="underline"
-                  disabled={busy}
-                  onClick={() => bind(state.clientId!, true)}
-                >
-                  Desvincular
-                </button>
-              </p>
-              {state.canComplete && <div className="space-y-1">
-                <Button type="button" size="sm" variant="outline" disabled={busy} onClick={async () => {
-                  setBusy(true); setError(""); setNotice("");
-                  try {
-                    const data = await remote<{count:number; conflict:boolean; changes?:Changes}>(url, {
-                      action:"completeProfile",revision:state.revision,clientId:state.clientId,includeChanges:!!onProfileCompleted
-                    });
-                    if (data.changes) onProfileCompleted?.(data.changes);
-                    setNotice(data.conflict ? "Os documentos divergem. Revise o vínculo antes de completar o cadastro." : data.count ? data.count+" campo(s) preenchido(s) no contato." : "O cadastro já contém todos os dados disponíveis.");
-                  } catch (e) { setError(e instanceof Error ? e.message : "Falha ao completar o cadastro."); }
-                  finally {setBusy(false);}
-                }}>Completar cadastro do contato</Button>
-                {notice && <p role="status">{notice}</p>}
-              </div>}
-              <div className="flex flex-wrap gap-1">
-                {(Object.keys(tabs) as Kind[]).map((k) => (
-                  <Button
-                    key={k}
-                    size="sm"
-                    variant={kind === k ? "default" : "outline"}
-                    onClick={() => {
-                      setKind(k);
-                      setPage(1);
-                    }}
-                  >
-                    {tabs[k]}
-                  </Button>
-                ))}
+      <dialog
+        ref={dialog}
+        className={styles.dialog}
+        data-compact={!linked || undefined}
+        aria-labelledby={heading}
+        onClose={() => setOpen(false)}
+        onCancel={event => {
+          event.stopPropagation();
+          if (busy) event.preventDefault();
+        }}
+      >
+        <div className={styles.frame}>
+          <header className={panel.header}>
+            <div className="flex min-w-0 items-center gap-3">
+              <span className={panel.headingIcon}><ContactRound size={19} aria-hidden /></span>
+              <div className="min-w-0">
+                <h2 className={panel.heading} id={heading}>{title}</h2>
+                <p className="break-words text-sm text-text-2">{name}{linked ? ` · Cliente #${state?.clientId}` : ""}</p>
               </div>
-              {result?.items.map((r) => (
-                <article key={r.id} className="border-t py-2">
-                  <strong>{r.title}</strong>
-                  <p>
-                    {[
-                      statuses[r.status] || r.status,
-                      r.amount && r.currency + " " + r.amount,
-                      r.date && r.date.split("-").reverse().join("/"),
-                    ]
-                      .filter(Boolean)
-                      .join(" · ")}
-                  </p>
-                  {r.url && (
-                    <div className="flex flex-wrap gap-2">
-                      <a
-                        className="underline"
-                        href={r.url}
-                        rel="noreferrer"
-                        target="_blank"
-                      >
-                        Abrir fatura
-                      </a>
-                      {onDraft && (
-                        <button
-                          type="button"
-                          className="underline"
-                          onClick={() =>
-                            onDraft(
-                              "Segue o link da sua fatura " +
-                                r.title +
-                                ": " +
-                                r.url
-                            )
-                          }
-                        >
-                          Inserir na conversa
-                        </button>
-                      )}
+            </div>
+            <button type="button" className={panel.close} aria-label="Fechar área de clientes" disabled={busy} onClick={() => dialog.current?.close()}>
+              <X size={17} aria-hidden />
+            </button>
+          </header>
+          {open && <div className={styles.body + " space-y-3 p-3 sm:p-4"}>
+            {connectionError && (
+              <p className="rounded-lg border bg-card p-3 text-sm" role="alert">
+                Não foi possível consultar a área de clientes.{" "}
+                <button type="button" className="font-medium underline" onClick={() => setConnectionRetry(value => value + 1)}>Tentar novamente</button>
+              </p>
+            )}
+            {!state && !connectionError && <p className="text-sm text-text-2" role="status">Consultando a integração…</p>}
+            <div className={styles.grid} data-linked={linked || undefined}>
+              {linked ? (Object.keys(records) as Kind[]).map(kind => (
+                <RecordColumn key={state?.clientId + "-" + kind} url={url} kind={kind} onDraft={insert} />
+              )) : state?.enabled && (
+                <section className={styles.column} aria-label="Vincular cliente">
+                  <h3 className="text-sm font-semibold">Vincular cliente</h3>
+                  <p className="text-xs text-text-2">O vínculo libera serviços, faturas e chamados neste painel.</p>
+                  <label className="grid gap-1 text-sm">
+                    Nome ou e-mail
+                    <Input value={query} maxLength={120} onChange={event => setQuery(event.target.value)}
+                      onKeyDown={event => {
+                        if (event.key === "Enter") {
+                          event.preventDefault();
+                          if (!busy) search();
+                        }
+                      }} />
+                  </label>
+                  <Button type="button" size="sm" variant="outline" disabled={busy || query.trim().length < 2} onClick={search}>Buscar cliente</Button>
+                  {matches?.map(match => (
+                    <div key={match.id} className="grid gap-1 border-t py-2 text-sm">
+                      <strong className="break-words">{match.name} · #{match.id}</strong>
+                      <p className="break-words text-xs text-text-2">{match.email}</p>
+                      <button type="button" className="justify-self-start text-xs font-medium text-brand-text underline" disabled={busy} onClick={() => bind(match.id)}>Confirmar vínculo</button>
                     </div>
+                  ))}
+                  {matches?.length === 0 && <p className="text-xs text-text-2">Nenhum cliente encontrado.</p>}
+                </section>
+              )}
+              {(renderRegistration || linked) && (
+                <section className={styles.column} aria-label="Cadastro">
+                  <h3 className="flex items-center gap-2 text-sm font-semibold">
+                    <span className={styles.columnIcon}><ContactRound size={17} aria-hidden /></span>
+                    Cadastro
+                  </h3>
+                  {linked && state?.canComplete && (
+                    <Button type="button" size="sm" variant="outline" className="h-auto whitespace-normal py-2" disabled={busy} onClick={completeProfile}>
+                      Completar pela área de clientes
+                    </Button>
                   )}
-                </article>
-              ))}
-              {result && !result.items.length && (
-                <p>Nenhum registro nesta página.</p>
+                  {renderRegistration?.(insert)}
+                  {linked && state?.clientId && (
+                    <button type="button" className="justify-self-start text-xs font-medium text-text-2 hover:underline" disabled={busy} onClick={() => bind(state.clientId!, true)}>
+                      Desvincular cliente
+                    </button>
+                  )}
+                </section>
               )}
-              {result && result.pages > 1 && (
-                <div className="flex gap-2">
-                  <button
-                    disabled={page === 1}
-                    onClick={() => setPage(page - 1)}
-                  >
-                    Anterior
-                  </button>
-                  <span>
-                    {page} de {result.pages}
-                  </span>
-                  <button
-                    disabled={page >= result.pages}
-                    onClick={() => setPage(page + 1)}
-                  >
-                    Próxima
-                  </button>
-                </div>
-              )}
-            </>
-          ) : (
-            <>
-              <label>
-                Buscar cliente por nome ou e-mail
-                <Input
-                  value={query}
-                  onChange={(e) => setQuery(e.target.value)}
-                />
-              </label>
-              <Button
-                size="sm"
-                type="button"
-                variant="outline"
-                disabled={busy || query.trim().length < 2}
-                onClick={() => {
-                  setSearched(query.trim());
-                  reload((n) => n + 1);
-                }}
-              >
-                Buscar
-              </Button>
-              {matches.map((m) => (
-                <div key={m.id} className="border-t py-2">
-                  <strong>
-                    {m.name} · #{m.id}
-                  </strong>
-                  <p>{m.email}</p>
-                  <button
-                    type="button"
-                    className="text-brand-text underline"
-                    disabled={busy}
-                    onClick={() => bind(m.id)}
-                  >
-                    Confirmar vínculo
-                  </button>
-                </div>
-              ))}
-              {!busy && !error && !matches.length && (
-                <p>Nenhum cliente encontrado.</p>
-              )}
-            </>
-          )}
-          {busy && <p role="status">Consultando…</p>}
-          {error && (
-            <p role="alert">
-              {error}{" "}
-              <button
-                className="underline"
-                onClick={() => reload((n) => n + 1)}
-              >
-                Tentar novamente
-              </button>
-            </p>
-          )}
-        </>
-      )}
-    </section>
+            </div>
+            {busy && <p role="status" className="text-sm text-text-2">Consultando…</p>}
+            {notice && <p role="status" className="text-sm text-brand-text">{notice}</p>}
+            {error && <p role="alert" className="text-sm text-danger-text">{error}</p>}
+          </div>}
+        </div>
+      </dialog>
+    </>
   );
 }
