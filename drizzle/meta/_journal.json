@@ -631,6 +631,13 @@
       "when": 1796177291320,
       "tag": "0089_proposal_follow",
       "breakpoints": true
+    },
+    {
+      "idx": 90,
+      "version": "7",
+      "when": 1796177292320,
+      "tag": "0090_audio_providers",
+      "breakpoints": true
     }
   ]
 }

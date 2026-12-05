@@ -37,6 +37,27 @@ describe("probeProvider", () => {
     expect(JSON.stringify(body)).not.toContain("sk-secreta");
   });
 
+  it("usa o limite de conclusão da OpenAI ao testar a chave e o modelo", async () => {
+    const fetchImpl = vi.fn(async (_url: string, init?: RequestInit) => {
+      const payload = JSON.parse(init!.body as string);
+      if ("max_tokens" in payload) return respuesta(400, {
+        error: { message: "Unsupported parameter: 'max_tokens' is not supported with this model." },
+      });
+      expect(payload.max_completion_tokens).toBeGreaterThan(0);
+      return respuesta(200, { choices: [{ message: { content: "ok" } }] });
+    });
+    const result = await probeProvider({
+      baseUrl: "https://api.openai.com/v1/",
+      model: "gpt-5",
+      token: "sk-simulada",
+      fetchImpl,
+    });
+    expect(result.ok).toBe(true);
+    expect(clasificarFallo(400, "Unsupported parameter: 'max_tokens' is not supported with this model.").code)
+      .toBe("provider_error");
+    expect(clasificarFallo(429, '{"error":{"code":"insufficient_quota"}}').code).toBe("no_credit");
+  });
+
   it("clasifica los códigos del proveedor", () => {
     expect(clasificarFallo(401, "").code).toBe("invalid_token");
     expect(clasificarFallo(403, "").code).toBe("invalid_token");

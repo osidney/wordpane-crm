@@ -1,22 +1,36 @@
 import { z } from "zod";
-const model = z
-  .string()
-  .trim()
-  .max(180)
-  .regex(/^[\w.-]+\/[\w.:-]+$/, "Informe o identificador completo do modelo.");
+export const audioProviders = ["openrouter", "openai"] as const;
+export type AudioProvider = (typeof audioProviders)[number];
+export const audioProviderLabels = { openrouter: "OpenRouter", openai: "OpenAI" } as const;
+export const audioDefaultModels = {
+  openrouter: { speechModel: "openai/whisper-large-v3-turbo", summaryModel: "mistralai/mistral-nemo" },
+  openai: { speechModel: "gpt-4o-mini-transcribe", summaryModel: "gpt-4.1-mini" },
+};
+const modelId = z.string().trim().max(180).regex(/^[\w.:/-]+$/, "Informe o identificador do modelo.");
+const token = z.string().trim().min(8).max(4096);
 export const audioSettings = z.object({
   transcript: z.boolean(),
   summary: z.boolean(),
-  speechModel: model,
-  summaryModel: model,
+  speechProvider: z.enum(audioProviders),
+  summaryProvider: z.enum(audioProviders),
+  speechModel: modelId,
+  summaryModel: modelId,
+});
+export const audioSettingsPut = audioSettings.extend({
+  tokens: z.object({ openai: token.optional(), openrouter: token.optional() }).optional(),
 });
 export type AudioSettings = z.infer<typeof audioSettings>;
+export type AudioSettingsView = AudioSettings & {
+  credentials: Record<AudioProvider, { last4: string; source: "audio" | "agent" | "environment" } | null>;
+};
 export const defaultAudioSettings: AudioSettings = {
   transcript: false,
   summary: false,
-  speechModel: "openai/whisper-large-v3-turbo",
-  summaryModel: "mistralai/mistral-nemo",
+  speechProvider: "openrouter",
+  summaryProvider: "openrouter",
+  ...audioDefaultModels.openrouter,
 };
+
 export type AudioNote = {
   id: string;
   transcript: string | null;

@@ -1,4 +1,4 @@
-import { chatCompletionsUrl, modelsUrl } from "@/lib/ai/presets";
+import { apiRoot, chatCompletionsUrl, modelsUrl, OPENAI_BASE_URL } from "@/lib/ai/presets";
 
 /**
  * Sonda del proveedor para Ajustes → IA: «Probar conexión» y «Traer modelos».
@@ -74,7 +74,9 @@ export async function probeProvider(input: {
       body: JSON.stringify({
         model: input.model,
         messages: [{ role: "user", content: "Responde apenas: ok" }],
-        max_tokens: 5,
+        ...(apiRoot(input.baseUrl) === OPENAI_BASE_URL
+          ? { max_completion_tokens: 64 }
+          : { max_tokens: 5 }),
       }),
       signal: controller.signal,
     });
@@ -129,15 +131,15 @@ export function clasificarFallo(
       message: `O fornecedor recusou a chave (${status})${detalle}`,
     };
   }
-  if (status === 402) {
+  if (status === 402 || (status === 429 && /"code"\s*:\s*"insufficient_quota"/.test(body))) {
     return {
       ok: false,
       code: "no_credit",
       httpStatus: status,
-      message: `A conta não tem saldo (402)${detalle}`,
+      message: `A conta está sem saldo ou atingiu o limite da API (${status})${detalle}`,
     };
   }
-  if (status === 404 || (status === 400 && /model/i.test(body))) {
+  if (status === 404 || (status === 400 && /model_not_found|model.{0,100}(does not exist|not found|unavailable|not have access)|unknown model|not a valid model/i.test(body))) {
     return {
       ok: false,
       code: "model_not_found",
@@ -197,6 +199,7 @@ const MAX_MODELS = 1000;
 export async function listModels(input: {
   baseUrl: string;
   token?: string;
+  redirect?: RequestRedirect;
   outputModality?: "transcription" | "text";
   timeoutMs?: number;
   /** Solo para tests. */
@@ -230,6 +233,7 @@ export async function listModels(input: {
   try {
     const res = await (input.fetchImpl ?? fetch)(url, {
       method: "GET",
+      ...(input.redirect ? { redirect: input.redirect } : {}),
       headers: {
         ...(input.token ? { Authorization: `Bearer ${input.token}` } : {}),
         Accept: "application/json",
