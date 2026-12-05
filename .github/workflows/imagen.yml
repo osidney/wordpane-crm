@@ -10,6 +10,8 @@ permissions:
 
 jobs:
   publicar:
+    outputs:
+      digest: ${{ steps.imagem.outputs.digest }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -24,6 +26,7 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
       - name: Compilar e publicar no GitHub Container Registry
+        id: imagem
         uses: docker/build-push-action@v7
         with:
           context: .
@@ -64,3 +67,60 @@ jobs:
           fi
           gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" \
             --verify-tag --title "WordPane CRM $version" --notes-file "$notes" --latest
+
+  producao:
+    name: Implantar no Dokploy
+    needs: [publicar, release]
+    if: vars.WORDPANE_DOKPLOY_HOST != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    concurrency:
+      group: wordpane-crm-producao
+      cancel-in-progress: false
+    permissions:
+      actions: read
+      packages: read
+    steps:
+      - name: Aguardar verificações da main para este commit
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          for tentativa in {1..45}; do
+            estado="$(gh api --method GET \
+              "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs" \
+              -f head_sha="$GITHUB_SHA" -f branch=main -f event=push -F per_page=10 \
+              --jq '.workflow_runs[0] | .conclusion // .status // "aguardando"')"
+            case "$estado" in
+              success) exit 0 ;;
+              failure|cancelled|timed_out|action_required|startup_failure|skipped|neutral)
+                echo "As verificações do commit terminaram com estado $estado." >&2
+                exit 1
+                ;;
+            esac
+            sleep 20
+          done
+          echo "As verificações deste commit na main ainda não passaram." >&2
+          exit 1
+      - name: Implantar e conferir a versão em produção
+        env:
+          DOKPLOY_HOST: ${{ vars.WORDPANE_DOKPLOY_HOST }}
+          DOKPLOY_KNOWN_HOSTS: ${{ vars.WORDPANE_DOKPLOY_KNOWN_HOSTS }}
+          DOKPLOY_KEY: ${{ secrets.WORDPANE_DOKPLOY_DEPLOY_KEY }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          IMAGE_DIGEST: ${{ needs.publicar.outputs.digest }}
+        run: |
+          set -euo pipefail
+          : "${DOKPLOY_KEY:?Chave de implantação ausente}"
+          : "${DOKPLOY_KNOWN_HOSTS:?Chave pública do servidor ausente}"
+          umask 077
+          arquivos="$(mktemp -d)"
+          trap 'rm -rf "$arquivos"' EXIT
+          printf '%s\n' "$DOKPLOY_KEY" > "$arquivos/key"
+          printf '%s\n' "$DOKPLOY_KNOWN_HOSTS" > "$arquivos/known_hosts"
+          jq -cn --arg version "${GITHUB_REF_NAME#v}" --arg commit "$GITHUB_SHA" \
+            --arg digest "$IMAGE_DIGEST" \
+            '{version:$version,commit:$commit,digest:$digest,token:env.GH_TOKEN}' |
+            ssh -i "$arquivos/key" -o BatchMode=yes -o IdentitiesOnly=yes \
+              -o UserKnownHostsFile="$arquivos/known_hosts" -o StrictHostKeyChecking=yes \
+              -o ConnectTimeout=15 -- "root@$DOKPLOY_HOST" publicar

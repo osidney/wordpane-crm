@@ -1,5 +1,9 @@
 # Histórico do WordPane CRM
 
+## 2.12.1-br.8
+
+- O GitHub Actions implanta a imagem de cada release no Dokploy depois que as verificações do mesmo commit passam na `main`. O workflow confirma a versão em produção pelo endpoint de saúde do CRM.
+
 ## 2.12.1-br.7
 
 ### Implementações
