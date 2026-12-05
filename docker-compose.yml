@@ -23,7 +23,7 @@
 # ============================================================
 services:
   app:
-    image: ghcr.io/osidney/wordpane-crm:${WORDPANE_CRM_VERSION:-${VOCERO_CRM_VERSION:-2.12.1-br.5}}
+    image: ghcr.io/osidney/wordpane-crm:${WORDPANE_CRM_VERSION:-${VOCERO_CRM_VERSION:-2.12.1-br.6}}
     pull_policy: ${WORDPANE_PULL_POLICY:-missing}
     build:
       context: .
@@ -86,7 +86,7 @@ services:
   # con la que Nea le contesta al CRM. Sin dominio público: el CRM le habla
   # por la red interna.
   nea:
-    image: wordpane-nea:2.0.2-br.6
+    image: wordpane-nea:2.0.2-br.7
     build: ./docker/nea
     pull_policy: build
     restart: unless-stopped

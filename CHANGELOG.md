@@ -1,5 +1,11 @@
 # Histórico do WordPane CRM
 
+## 2.12.1-br.6
+
+- O agente Nea reaproveita a transcrição de áudios recebidos e usa o provedor de áudio do CRM quando precisa transcrever.
+- Corrige chamadas com ferramentas do GPT-6 Luna na OpenAI e limita a digitação na Uazapi, encerrando o indicador no repasse à equipe.
+- Para atualizar a partir de 2.12.1-br.5, atualize o CRM e o Nea (2.0.2-br.7) juntos, reaproveitando o banco e os volumes da instalação.
+
 ## 2.12.1-br.5
 
 - Corrige o teste da conexão com a API oficial da OpenAI e informa separadamente falhas de modelo e de cota.
