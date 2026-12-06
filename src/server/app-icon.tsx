@@ -26,9 +26,10 @@ const DIBUJABLES = new Set(["image/png", "image/jpeg", "image/svg+xml"]);
 
 export async function appIconResponse(
   size: AppIconSize,
-  purpose: AppIconPurpose
+  purpose: AppIconPurpose,
+  organizationId?: string,
 ): Promise<Response> {
-  const ctx = await getBrandingContext().catch(() => null);
+  const ctx = await getBrandingContext(organizationId).catch(() => null);
   const branding = ctx?.branding ?? DEFAULT_BRANDING;
   const logo = await logoSubido(ctx?.organizationId ?? null, branding);
   if (!logo && isWordPaneName(branding.name)) {

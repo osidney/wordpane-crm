@@ -98,6 +98,7 @@ export const member = pgTable("member", {
     .notNull()
     .references(() => user.id, { onDelete: "cascade" }),
   role: text("role").notNull().default("member"),
+  teamInvitationPending: boolean("team_invitation_pending").notNull().default(false),
   createdAt: timestamp("created_at").notNull().defaultNow(),
 });
 

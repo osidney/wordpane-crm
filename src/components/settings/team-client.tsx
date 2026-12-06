@@ -1,7 +1,8 @@
 "use client";
 
+import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
-import { UserPlus } from "lucide-react";
+import { KeyRound, MailPlus, Send, UserPlus } from "lucide-react";
 import { ContactAvatar } from "@/components/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -15,149 +16,153 @@ type Member = {
   name: string;
   email: string;
   photo?: string;
-  createdAt: string;
+  invitationPending: boolean;
 };
+type Directory = { members: Member[]; smtpEnabled: boolean; canManage: boolean };
+type Mode = "invite" | "manual";
 
 export function TeamClient() {
-  const [members, setMembers] = useState<Member[]>([]);
+  const [directory, setDirectory] = useState<Directory>();
+  const [mode, setMode] = useState<Mode>();
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [tempPassword, setTempPassword] = useState("");
   const [created, setCreated] = useState<{ email: string; password: string } | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
   const [saving, setSaving] = useState(false);
+  const [resending, setResending] = useState("");
 
   const refetch = useCallback(async () => {
-    const res = await fetch("/api/settings/team").catch(() => null);
-    if (!res?.ok) return;
-    const data = (await res.json()) as { members: Member[] };
-    setMembers(data.members);
-  }, []);
-
-  useEffect(() => {
-    void refetch();
-  }, [refetch]);
-
-  function generatePassword() {
-    const alphabet =
-      "abcdefghijkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789";
-    const bytes = new Uint32Array(14);
-    crypto.getRandomValues(bytes);
-    setTempPassword(
-      Array.from(bytes, (b) => alphabet[b % alphabet.length]).join("")
-    );
-  }
-
-  async function create() {
-    setSaving(true);
-    setError(null);
-    setCreated(null);
-    const res = await fetch("/api/settings/team", {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ name, email, password: tempPassword }),
-    }).catch(() => null);
-    setSaving(false);
+    const res = await fetch("/api/settings/team", { cache: "no-store" }).catch(() => null);
     if (!res?.ok) {
-      const data = (await res?.json().catch(() => null)) as {
-        error?: { message?: string };
-      } | null;
-      setError(data?.error?.message ?? "Não foi possível criar a conta");
+      setError("Não foi possível carregar a equipe.");
       return;
     }
-    setCreated({ email, password: tempPassword });
-    setName("");
-    setEmail("");
-    setTempPassword("");
-    void refetch();
+    setDirectory(await res.json());
+  }, []);
+
+  useEffect(() => { void refetch(); }, [refetch]);
+
+  const invitation = !!directory?.smtpEnabled && mode !== "manual";
+
+  function generatePassword() {
+    const alphabet = "abcdefghijkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+    const bytes = new Uint32Array(14);
+    crypto.getRandomValues(bytes);
+    setTempPassword(Array.from(bytes, value => alphabet[value % alphabet.length]).join(""));
+  }
+
+  async function create(event: React.FormEvent) {
+    event.preventDefault();
+    setSaving(true);
+    setError("");
+    setNotice("");
+    setCreated(null);
+    try {
+      const res = await fetch("/api/settings/team", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ name, email, password: invitation ? undefined : tempPassword }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error?.message ?? "Não foi possível criar a conta.");
+      if (!invitation) setCreated({ email, password: tempPassword });
+      if (data.delivery === "failed") {
+        setError(invitation
+          ? "Conta criada. O SMTP não aceitou o convite. Confira a configuração e reenvie pela lista de membros."
+          : "Conta criada. O SMTP não aceitou o e-mail de boas-vindas.");
+      } else if (data.delivery === "accepted") {
+        setNotice(invitation ? "Convite aceito pelo servidor SMTP." : "E-mail de boas-vindas aceito pelo servidor SMTP.");
+      }
+      setName("");
+      setEmail("");
+      setTempPassword("");
+      await refetch();
+    } catch (failure) {
+      setError(failure instanceof Error ? failure.message : "Não foi possível criar a conta.");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function resend(member: Member) {
+    setResending(member.id);
+    setError("");
+    setNotice("");
+    try {
+      const res = await fetch("/api/settings/team", {
+        method: "PATCH", headers: { "content-type": "application/json" }, body: JSON.stringify({ memberId: member.id }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error?.message ?? "Não foi possível reenviar o convite.");
+      setNotice(`O servidor SMTP aceitou o convite para ${member.name}.`);
+    } catch (failure) {
+      setError(failure instanceof Error ? failure.message : "Não foi possível reenviar o convite.");
+    } finally {
+      setResending("");
+    }
   }
 
   return (
-    <div className="max-w-2xl space-y-6">
-      <Card>
+    <div className="max-w-2xl space-y-5">
+      {directory?.canManage && <Card>
         <CardHeader>
-          <CardTitle>Criar conta para a equipe</CardTitle>
-          <CardDescription>
-            A senha temporária será exibida uma única vez. Compartilhe-a diretamente com a pessoa da equipe.
-          </CardDescription>
+          <CardTitle>Adicionar à equipe</CardTitle>
+          <CardDescription>{invitation
+            ? "A pessoa recebe um convite para definir a senha e entrar no CRM."
+            : "Compartilhe a senha temporária diretamente com a pessoa da equipe."}</CardDescription>
         </CardHeader>
-        <CardContent className="space-y-4">
-          <div className="grid gap-4 md:grid-cols-2">
-            <div className="space-y-1.5">
-              <Label htmlFor="team-name">Nome</Label>
-              <Input
-                id="team-name"
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-              />
-            </div>
-            <div className="space-y-1.5">
-              <Label htmlFor="team-email">E-mail</Label>
-              <Input
-                id="team-email"
-                type="email"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-              />
-            </div>
-          </div>
-          <div className="space-y-1.5">
-            <Label htmlFor="team-password">Senha temporária</Label>
-            <div className="flex gap-2">
-              <Input
-                id="team-password"
-                value={tempPassword}
-                onChange={(e) => setTempPassword(e.target.value)}
-                placeholder="mínimo de 8 caracteres"
-              />
-              <Button variant="outline" onClick={generatePassword}>
-                Gerar
-              </Button>
-            </div>
-          </div>
-          {error && <p className="text-sm text-destructive">{error}</p>}
-          {created && (
-            <div className="rounded-md border border-success-soft bg-success-tint p-3 text-sm">
-              <p className="font-medium text-success-text">Conta criada ✓</p>
-              <p className="mt-1 text-success-text opacity-90">
-                Salve os dados de acesso agora. Eles só serão exibidos uma vez.
-                <br />
-                <code>{created.email}</code> · senha{" "}
-                <code>{created.password}</code>
-              </p>
-            </div>
-          )}
-          <Button
-            disabled={
-              saving || !name.trim() || !email.trim() || tempPassword.length < 8
-            }
-            onClick={() => void create()}
-          >
-            <UserPlus className="h-4 w-4" />
-            {saving ? "Criando…" : "Criar conta"}
-          </Button>
+        <CardContent>
+          <form className="space-y-4" onSubmit={create}>
+            {directory.smtpEnabled ? <div className="flex flex-wrap gap-2" aria-label="Forma de criar a conta">
+              <Button type="button" variant={invitation ? "default" : "outline"} aria-pressed={invitation} disabled={saving} onClick={() => setMode("invite")}><MailPlus size={16} aria-hidden />Convite por e-mail</Button>
+              <Button type="button" variant={invitation ? "outline" : "default"} aria-pressed={!invitation} disabled={saving} onClick={() => setMode("manual")}><KeyRound size={16} aria-hidden />Senha temporária</Button>
+            </div> : <p className="text-sm text-muted-foreground"><Link className="font-medium text-brand-text hover:underline" href="/settings/smtp">Configurar SMTP</Link> para enviar convites e e-mails de boas-vindas.</p>}
+            <fieldset className="space-y-4" disabled={saving}>
+              <div className="grid gap-4 md:grid-cols-2">
+                <div className="space-y-2"><Label htmlFor="team-name">Nome</Label>
+                  <Input id="team-name" required maxLength={120} value={name} onChange={e => setName(e.target.value)} />
+                </div>
+                <div className="space-y-2"><Label htmlFor="team-email">E-mail</Label>
+                  <Input id="team-email" type="email" required value={email} onChange={e => setEmail(e.target.value)} />
+                </div>
+              </div>
+              {!invitation && <div className="space-y-2"><Label htmlFor="team-password">Senha temporária</Label>
+                <div className="flex gap-2">
+                  <Input id="team-password" autoComplete="new-password" minLength={8} maxLength={128} required value={tempPassword} onChange={e => setTempPassword(e.target.value)} placeholder="Mínimo de 8 caracteres" />
+                  <Button type="button" variant="outline" onClick={generatePassword}>Gerar</Button>
+                </div>
+              </div>}
+            </fieldset>
+            {created && <div className="rounded-lg border border-success-soft bg-success-tint p-3 text-sm text-success-text">
+              <p className="font-medium">Conta criada</p>
+              <p className="mt-1">Salve os dados agora. <code>{created.email}</code> · senha <code>{created.password}</code></p>
+            </div>}
+            <Button type="submit" disabled={saving || !name.trim() || !email.trim() || (!invitation && tempPassword.length < 8)}>
+              <UserPlus size={16} aria-hidden />{saving ? "Aguarde…" : invitation ? "Enviar convite" : "Criar conta"}
+            </Button>
+          </form>
         </CardContent>
-      </Card>
-
+      </Card>}
+      {notice && <p role="status" className="text-sm text-brand-text">{notice}</p>}
+      {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
       <div className="space-y-2">
-        <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
-          Membros
-        </p>
-        {members.map((m) => (
-          <div
-            key={m.id}
-            className="flex items-center gap-3 rounded-lg border bg-card px-4 py-3"
-          >
-            <ContactAvatar src={m.photo} name={m.name} seed={m.id} size="sm" />
-            <div className="min-w-0 flex-1">
-              <p className="truncate text-sm font-medium">{m.name}</p>
-              <p className="text-xs text-muted-foreground">{m.email}</p>
-            </div>
-            <Badge variant={m.role === "owner" ? "default" : "secondary"}>
-              {m.role === "owner" ? "Proprietário" : "Membro"}
-            </Badge>
+        <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Membros</p>
+        {directory?.members.map(member => <div key={member.id} className="flex flex-wrap items-center gap-3 rounded-lg border bg-card px-4 py-3">
+          <ContactAvatar src={member.photo} name={member.name} seed={member.id} size="sm" />
+          <div className="min-w-32 flex-1">
+            <p className="truncate text-sm font-medium">{member.name}</p>
+            <p className="break-all text-xs text-muted-foreground">{member.email}</p>
           </div>
-        ))}
+          <Badge variant={member.role === "owner" ? "default" : "secondary"}>
+            {member.role === "owner" ? "Proprietário" : member.invitationPending ? "Convite pendente" : "Membro"}
+          </Badge>
+          {member.invitationPending && directory.canManage && directory.smtpEnabled &&
+            <Button size="sm" variant="outline" disabled={!!resending} onClick={() => void resend(member)}>
+              <Send size={14} aria-hidden />{resending === member.id ? "Reenviando…" : "Reenviar convite"}
+            </Button>}
+        </div>)}
       </div>
     </div>
   );

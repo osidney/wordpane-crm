@@ -17,6 +17,16 @@ const nextConfig: NextConfig = {
   // (abajo a la izquierda) y tapaba el clic. Solo existe en dev; los errores
   // de compilación se siguen mostrando en su panel.
   devIndicators: false,
+  async headers() {
+    return [{
+      source: "/redefinir-senha",
+      headers: [
+        { key: "Referrer-Policy", value: "no-referrer" },
+        { key: "Cache-Control", value: "private, no-store" },
+        { key: "X-Robots-Tag", value: "noindex" },
+      ],
+    }];
+  },
   // Se congelan al construir: lo que queda aquí va dentro del binario y no
   // cambia en tiempo de ejecución. El commit solo se congela si `SOURCE_COMMIT`
   // llega AL BUILD (build arg `SOURCE_COMMIT`; con docker compose,

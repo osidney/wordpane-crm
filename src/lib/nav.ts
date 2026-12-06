@@ -187,6 +187,7 @@ export function settingsSections({
   uazapi = false,
   modules = false,
   api = false,
+  smtp = false,
 }: {
   /** 016 — "Anúncios" existe solo con la bandera ATRIBUCION. */
   atribucion?: boolean;
@@ -201,6 +202,7 @@ export function settingsSections({
   uazapi?: boolean;
   modules?: boolean;
   api?: boolean;
+  smtp?: boolean;
 }): SettingsSection[] {
   const canales: SettingsLink[] = [];
   // 023 — "Status" reúne todos los canales; con WhatsApp solo no aporta nada
@@ -232,6 +234,7 @@ export function settingsSections({
     { href: "/settings/quick-replies", label: "Respostas rápidas" },
     { href: "/settings/team", label: "Equipe" },
   ];
+  if (smtp) negocio.push({ href: "/settings/smtp", label: "E-mails do CRM" });
   if (modules) {
     negocio.unshift({href:"/settings/modules",label:"Módulos"});
     negocio.push({href:"/settings/funnels",label:"Funis e conversões"});

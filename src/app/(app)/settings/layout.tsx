@@ -18,7 +18,8 @@ export default async function SettingsLayout({
   children,
 }: Readonly<{ children: React.ReactNode }>) {
   // 069 — Ajustes → API solo existe con la bandera y para quien configura.
-  const configurador = canConfigure((await getSessionOrNull())?.role);
+  const session = await getSessionOrNull();
+  const configurador = canConfigure(session?.role);
   const api = apiV1Enabled() && configurador;
   return (
     <div className={styles.shell}>
@@ -36,6 +37,7 @@ export default async function SettingsLayout({
           uazapi={uazEnabled() && configurador}
           modules={configurador}
           api={api}
+          smtp={session?.role === "owner"}
         />
         <div className={styles.content}>{children}</div>
       </div>

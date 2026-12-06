@@ -4,7 +4,8 @@ import { BrandLogo } from "@/components/brand-mark";
 import LoginForm from "@/components/login-form";
 import { DEFAULT_BRANDING } from "@/lib/branding";
 import { needsInstallation } from "@/server/auth/registration";
-import { getBranding } from "@/server/branding";
+import { smtpEnabled } from "@/server/mail/smtp";
+import { getBrandingContext } from "@/server/branding";
 import { agendaEnabled } from "@/server/agenda/flag";
 import { asaasEnabled } from "@/server/asaas/access";
 import styles from "./login.module.css";
@@ -13,7 +14,8 @@ export const dynamic = "force-dynamic";
 
 export default async function LoginPage() {
   if (await needsInstallation()) redirect("/instalar");
-  const branding = await getBranding().catch(() => DEFAULT_BRANDING);
+  const { branding, organizationId } = await getBrandingContext().catch(() => ({ branding: DEFAULT_BRANDING, organizationId: null }));
+  const canRecover = organizationId ? await smtpEnabled(organizationId) : false;
   const features = [
     { icon: MessagesSquare, title: "Caixa de entrada", description: "Converse com clientes, consulte o histórico e deixe notas para a equipe." },
     { icon: Radar, title: "Prospecção", description: "Encontre empresas, enriqueça suas fichas e escolha quem abordar." },
@@ -43,7 +45,7 @@ export default async function LoginPage() {
             ))}
           </ul>
         </section>
-        <div className={`${styles.card} crm-panel-heading crm-card`}><LoginForm allowRegistration={process.env.ALLOW_SIGNUP === "true"} /></div>
+        <div className={`${styles.card} crm-panel-heading crm-card`}><LoginForm canRecover={canRecover} allowRegistration={process.env.ALLOW_SIGNUP === "true"} /></div>
       </div>
     </main>
   );

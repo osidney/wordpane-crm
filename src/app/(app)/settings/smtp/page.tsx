@@ -1,0 +1,31 @@
+import { Mail } from "lucide-react";
+import { notFound } from "next/navigation";
+import { getSessionOrNull } from "@/lib/auth/session";
+import { SmtpClient } from "@/components/settings/smtp-client";
+import { PageHeader } from "@/components/ui/page-header";
+import { getBranding } from "@/server/branding";
+import { smtpSettings } from "@/server/mail/smtp";
+import { mailTemplates, renderAccountEmail, type MailKind } from "@/server/mail/templates";
+
+export default async function SmtpPage() {
+  const session = await getSessionOrNull();
+  if (session?.role !== "owner") notFound();
+  const [branding, settings] = await Promise.all([getBranding(session.organizationId), smtpSettings(session.organizationId)]);
+  const previews = (Object.keys(mailTemplates) as MailKind[]).map(kind => ({
+    id: kind, label: mailTemplates[kind],
+    ...renderAccountEmail({
+      kind, branding, name: "Mariana", url: "https://crm.example/" + (kind === "welcome" ? "login" : "redefinir-senha"),
+      logoUrl: "/api/branding/app-icon?size=192",
+    }),
+  }));
+  const initial = settings ? {
+    enabled: settings.enabled, host: settings.host, port: settings.port, security: settings.security,
+    username: settings.username, fromEmail: settings.fromEmail, replyTo: settings.replyTo, hasPassword: !!settings.password,
+  } : null;
+
+  return <div className="max-w-6xl space-y-5">
+    <PageHeader title="E-mails do CRM" icon={Mail} variant="featured"
+      description="Configure os envios de boas-vindas, convites e redefinição de senha." />
+    <SmtpClient initial={initial} previews={previews} />
+  </div>;
+}

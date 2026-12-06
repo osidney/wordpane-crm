@@ -10,7 +10,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 
-export default function LoginForm({ allowRegistration }: { allowRegistration: boolean }) {
+export default function LoginForm({ allowRegistration, canRecover = false }: { allowRegistration: boolean; canRecover?: boolean }) {
   const router = useRouter();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -60,7 +60,10 @@ export default function LoginForm({ allowRegistration }: { allowRegistration: bo
           />
         </div>
         <div className="space-y-1.5">
-          <Label htmlFor="password">Senha</Label>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <Label htmlFor="password">Senha</Label>
+            {canRecover && <Link href="/recuperar-senha" className="text-xs font-medium text-brand-text hover:underline">Esqueci minha senha</Link>}
+          </div>
           <Input
             id="password"
             type="password"

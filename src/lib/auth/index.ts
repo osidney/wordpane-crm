@@ -1,3 +1,7 @@
+import { after } from "next/server";
+import { and, eq, like } from "drizzle-orm";
+import { invitationDelivery } from "@/server/mail/team-links";
+import { sendAccountEmail } from "@/server/mail/smtp";
 import { AsyncLocalStorage } from "node:async_hooks";
 import { timingSafeEqual, createHash } from "node:crypto";
 import { PRODUCT_NAME } from "@/lib/brand";
@@ -11,6 +15,7 @@ import { AUTH_RATE_LIMIT, checkRateLimit, clientIp } from "@/lib/rate-limit";
 import {
   onUserCreated,
   resolveActiveOrganizationId,
+  resolveMembership,
 } from "@/server/auth/on-signup";
 import { isPublicSignupAllowed, needsInstallation } from "@/server/auth/registration";
 
@@ -64,6 +69,36 @@ function createAuth() {
       enabled: true,
       requireEmailVerification: false,
       minPasswordLength: 8,
+      resetPasswordTokenExpiresIn: 60 * 60,
+      revokeSessionsOnPasswordReset: true,
+      sendResetPassword: async ({ user, token }) => {
+        const invitation = invitationDelivery.getStore();
+        const url = new URL("/redefinir-senha", env.APP_BASE_URL);
+        url.searchParams.set("token", token);
+        if (invitation?.userId === user.id) {
+          url.searchParams.set("convite", "1");
+          invitation.delivered = await sendAccountEmail({
+            org: invitation.org, to: user.email, name: user.name, url: url.href, kind: "invitation",
+          }).catch(() => false);
+          return;
+        }
+        after(async () => {
+          const member = await resolveMembership(user.id);
+          if (member) await sendAccountEmail({
+            org: member.organizationId, to: user.email, name: user.name, url: url.href, kind: "reset",
+          }).catch(() => false);
+        });
+      },
+      onPasswordReset: async ({ user }) => {
+        const db = getDb();
+        await db.transaction(async tx => {
+          await tx.update(schema.member)
+            .set({ teamInvitationPending: false })
+            .where(and(eq(schema.member.userId, user.id), eq(schema.member.teamInvitationPending, true)));
+          await tx.delete(schema.verification)
+            .where(and(eq(schema.verification.value, user.id), like(schema.verification.identifier, "reset-password:%")));
+        });
+      },
     },
     plugins: [organization({ creatorRole: "owner" })],
     hooks: {
@@ -77,6 +112,13 @@ function createAuth() {
               message: "Demasiados intentos; espera unos minutos",
             });
           }
+        }
+        if (ctx.path === "/request-password-reset" && !invitationDelivery.getStore()) {
+          const { allowed } = checkRateLimit(`password-reset:${clientIp(ctx.headers)}`, { max: 12, windowMs: 15 * 60 * 1000 });
+          if (!allowed) throw new APIError("TOO_MANY_REQUESTS", { message: "Muitas tentativas. Aguarde alguns minutos." });
+          const email = typeof ctx.body?.email === "string" ? ctx.body.email.trim().toLowerCase() : "";
+          if (email && !checkRateLimit(`password-reset-account:${email}`, { max: 3, windowMs: 15 * 60 * 1000 }).allowed)
+            return ctx.json({ status: true });
         }
         // Registro público cerrado tras la primera organización (FR-060).
         if (ctx.path === "/sign-up/email") {

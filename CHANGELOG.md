@@ -1,5 +1,11 @@
 # Histórico do WordPane CRM
 
+## 2.12.1-br.35
+
+- Adiciona Configurações → E-mails do CRM, com SMTP protegido por TLS, teste de envio e prévia dos modelos com a marca do painel.
+- Envia boas-vindas para contas criadas manualmente e permite convidar pessoas da equipe por e-mail para que definam a senha.
+- Oferece redefinição na tela de login depois de ativar o SMTP, com links de uma hora e uso único.
+
 ## 2.12.1-br.34
 
 - Adiciona Configurações → Equipe → Permissões, com perfis por pessoa, grupos, triagem e níveis de acesso por módulo.
