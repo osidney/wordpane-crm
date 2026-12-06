@@ -48,7 +48,7 @@ export async function moduleEntries(input: {
       join contact c on c.id=p.contact_id and c.organization_id=p.organization_id
       where p.organization_id=${org} and p.status='published' and f.proposal_sent_at is not null
         and p.valid_until between ${from}::date and ${to}::date` : [],
-    wants("campaign") ? pg<{ id: string; name: string; state: string; eventAt: Date; started: boolean; hasWindow: boolean }[]>`
+    wants("campaign") ? pg<{ id: string; name: string; state: string; eventAt: Date | string; started: boolean; hasWindow: boolean }[]>`
       select c.id,c.name,c.state,e.at as "eventAt",delivery.first_sent is not null as started,
         c.spec->'deliveryRules'->'window' is not null as "hasWindow"
       from wa_campaign c
@@ -65,13 +65,13 @@ export async function moduleEntries(input: {
         and e.at >= ${startIso}::timestamptz and e.at < ${endIso}::timestamptz
         and not exists (select 1 from prospect_outreach o
           where o.organization_id=c.organization_id and o.campaign_id=c.id)` : [],
-    viewer && wants("email") ? pg<{ id: string; thread: string; subject: string; account: string; at: Date; state: string }[]>`
+    viewer && wants("email") ? pg<{ id: string; thread: string; subject: string; account: string; at: Date | string; state: string }[]>`
       select m.id,m.thread_id as thread,m.subject,b.name as account,m.due_at as at,m.state
       from crm_mail_message m join crm_mailbox b on b.id=m.mailbox_id and b.active
       where b.organization_id=${org} ${mailboxScope(viewer)} and m.creator_id=${viewer.userId}
         and m.outgoing and m.trashed_at is null and m.state in ('queued','sending') and m.due_at > m.created_at
         and m.due_at >= ${startIso}::timestamptz and m.due_at < ${endIso}::timestamptz` : [],
-    wants("prospect") ? pg<{ id: string; name: string; action: string; owner: string | null; at: Date }[]>`
+    wants("prospect") ? pg<{ id: string; name: string; action: string; owner: string | null; at: Date | string }[]>`
       select p.id,p.name,p.next_action as action,u.name as owner,p.next_due as at
       from prospect_company p
       left join member m on m.id=p.owner_id and m.organization_id=p.organization_id
@@ -80,7 +80,10 @@ export async function moduleEntries(input: {
         and nullif(btrim(p.next_action),'') is not null
         and p.next_due >= ${startIso}::timestamptz and p.next_due < ${endIso}::timestamptz` : [],
   ]);
-  const when = (at: Date) => ({ day: dayIsoInTz(at, timezone), time: timeInTz(at.toISOString(), timezone) });
+  const when = (value: Date | string) => {
+    const at = new Date(value);
+    return { day: dayIsoInTz(at, timezone), time: timeInTz(at.toISOString(), timezone) };
+  };
   const today = todayInBrazil();
   return [
     ...proposals.map(p => ({
@@ -104,7 +107,7 @@ export async function moduleEntries(input: {
     ...prospects.map(p => ({
       id: p.id, kind: "prospect" as const, ...when(p.at), name: p.name,
       description: p.action + (p.owner ? " · " + p.owner : ""),
-      status: p.at.getTime() < Date.now() ? "Atrasada" : "Pendente",
+      status: new Date(p.at).getTime() < Date.now() ? "Atrasada" : "Pendente",
       recordHref: "/prospeccao?empresa=" + encodeURIComponent(p.id), recordLabel: "Abrir empresa",
     })),
   ];
