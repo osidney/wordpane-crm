@@ -16,6 +16,8 @@ import {
   type DragStartEvent,
 } from "@dnd-kit/core";
 import {
+  ArrowUpRight,
+  CalendarClock,
   ChevronDown,
   Clock3,
   Flame,
@@ -24,6 +26,7 @@ import {
   MessageSquareText,
   Search,
   Settings2,
+  Sparkles,
   Trophy,
   UserRound,
   Wallet,
@@ -35,7 +38,6 @@ import { formatMoneyCents, sumable } from "@/lib/money";
 import { matchesQuery } from "@/lib/search";
 import { cn } from "@/lib/utils";
 import { CustomerAvatar } from "@/components/inbox/customer-avatar";
-import { ChannelBadge } from "@/components/channel-badge";
 import { CHANNEL_LABEL } from "@/lib/channels";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -46,6 +48,7 @@ import { LossReasonDialog } from "./loss-reason-dialog";
 import { AmountDialog } from "./amount-dialog";
 import { PriorityBadge } from "./priority-picker";
 import { LeadDrawer } from "./lead-drawer";
+import styles from "./pipeline-board.module.css";
 
 export type BoardLead = {
   aiSuggestion?: boolean;
@@ -299,85 +302,33 @@ export function PipelineClient({initialLead=null}:{initialLead?:string|null}) {
     : current;
 
   return (
-    <div className="flex h-full min-h-0 flex-col gap-3 overflow-auto p-3 sm:p-6 lg:px-8">
-      <PageHeader variant="featured"
-        icon={Kanban}
-        title="Pipeline"
-        description="Acompanhe negociações, valores e próximas ações por etapa."
-        actions={
-          <Button variant="outline" size="sm" onClick={() => setManaging(true)}>
-            <Settings2 className="h-4 w-4" /> Gerenciar etapas
-          </Button>
-        }
-      />
+    <div className={styles.workspace}>
+      <section aria-label="Controles do pipeline" className={styles.masthead}>
+        <PageHeader
+          className={styles.heading}
+          icon={Kanban}
+          title="Pipeline"
+          actions={
+            <>
+              <dl className={styles.indicators} aria-label="Indicadores do funil selecionado">
+                <div><dt><Layers3 size={14} aria-hidden /> Em aberto</dt><dd>{open.length}</dd></div>
+                <div><dt><Wallet size={14} aria-hidden /> Valor em aberto</dt><dd>{openValue}</dd></div>
+                <div data-late={late.length > 0}>
+                  <dt><Clock3 size={14} aria-hidden /> Ações atrasadas</dt><dd>{late.length}</dd>
+                </div>
+              </dl>
+              <Button variant="outline" size="sm" onClick={() => setManaging(true)}>
+                <Settings2 className="h-4 w-4" /> Gerenciar etapas
+              </Button>
+            </>
+          }
+        />
 
-      <div aria-label="Indicadores do funil selecionado" className="grid shrink-0 grid-cols-3 gap-2 text-xs sm:gap-3">
-        {[
-          {
-            label: "Em aberto",
-            value: open.length,
-            Icon: Layers3,
-            alert: false,
-          },
-          {
-            label: "Valor em aberto",
-            value: openValue,
-            Icon: Wallet,
-            alert: false,
-          },
-          {
-            label: "Ações atrasadas",
-            value: late.length,
-            Icon: Clock3,
-            alert: late.length > 0,
-          },
-        ].map(({ label, value, Icon, alert }) => (
-          <div
-            key={label}
-            className={cn(
-              "min-w-0 rounded-xl border p-2.5 sm:rounded-2xl sm:px-4 sm:py-3",
-              alert
-                ? "border-danger-soft bg-danger-tint text-danger-text"
-                : "bg-card text-foreground"
-            )}
-          >
-            <div className="flex items-center gap-2">
-              <span
-                aria-hidden
-                className={cn(
-                  "hidden size-7 shrink-0 place-items-center rounded-lg sm:inline-grid",
-                  alert
-                    ? "border border-danger-soft bg-card text-danger-text"
-                    : "bg-brand-tint text-brand-text"
-                )}
-              >
-                <Icon className="size-4" />
-              </span>
-              <span
-                className={cn(
-                  "truncate font-medium",
-                  alert ? "text-danger-text" : "text-text-2"
-                )}
-              >
-                {label}
-              </span>
-            </div>
-            <strong className="mt-1.5 block break-words text-base font-semibold leading-tight tabular-nums sm:mt-2 sm:text-2xl">
-              {value}
-            </strong>
-          </div>
-        ))}
-      </div>
-
-      <div
-        role="region"
-        aria-label="Filtros do pipeline"
-        className="flex shrink-0 flex-wrap items-center gap-2 rounded-xl border bg-card p-2.5 sm:px-4 sm:py-3"
-      >
+        <div role="region" aria-label="Filtros do pipeline" className={styles.filters}>
         <label className="flex min-w-0 max-w-full items-center gap-2 text-xs font-semibold text-text-2">
           <span>Funil</span>
-          <span className="relative inline-flex h-9 min-w-0 items-center gap-2 rounded-md border border-input bg-background px-3 text-sm font-medium text-foreground shadow-sm focus-within:border-brand focus-within:ring-[3px] focus-within:ring-brand-soft">
-            <span aria-hidden="true" className="min-w-0 truncate">
+          <span className={styles.funnelSelect}>
+            <span aria-hidden="true" className="min-w-0 break-words">
               {funnels.find((f) => f.id === activeFunnel)?.name ?? "Carregando…"}
             </span>
             <ChevronDown size={14} aria-hidden="true" className="shrink-0 text-muted-foreground" />
@@ -397,7 +348,7 @@ export function PipelineClient({initialLead=null}:{initialLead?:string|null}) {
           </span>
         </label>
 
-        <div className="relative min-w-[200px] flex-1 sm:max-w-xs">
+        <div className={styles.search}>
           <Search
             aria-hidden
             className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground"
@@ -408,7 +359,7 @@ export function PipelineClient({initialLead=null}:{initialLead?:string|null}) {
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Buscar por nome ou telefone…"
             aria-label="Buscar por nome ou telefone"
-            className="pl-8 pr-8"
+            className="pl-8 pr-8 shadow-none"
           />
           {query && (
             <button
@@ -422,7 +373,7 @@ export function PipelineClient({initialLead=null}:{initialLead?:string|null}) {
           )}
         </div>
 
-        <div className="relative inline-flex items-center">
+        <div className={styles.filterSelect}>
           <UserRound
             aria-hidden
             className="pointer-events-none absolute left-2.5 h-3.5 w-3.5 text-muted-foreground"
@@ -431,7 +382,7 @@ export function PipelineClient({initialLead=null}:{initialLead?:string|null}) {
             aria-label="Filtrar por responsável"
             value={owner}
             onChange={(e) => setOwner(e.target.value)}
-            className="h-9 appearance-none rounded-md border border-input bg-background pl-8 pr-7 text-xs font-medium text-foreground shadow-sm transition-[border-color,box-shadow] focus-visible:border-brand focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-brand-soft"
+            className={styles.selectInput}
           >
             <option value="all">Todos os responsáveis</option>
             <option value="mine">Minhas negociações</option>
@@ -449,7 +400,7 @@ export function PipelineClient({initialLead=null}:{initialLead?:string|null}) {
           />
         </div>
 
-        <div className="relative inline-flex items-center">
+        <div className={styles.filterSelect}>
           <Flame
             aria-hidden
             className="pointer-events-none absolute left-2.5 h-3.5 w-3.5 text-muted-foreground"
@@ -458,7 +409,7 @@ export function PipelineClient({initialLead=null}:{initialLead?:string|null}) {
             aria-label="Filtrar por prioridade"
             value={priorityFilter}
             onChange={(e) => setPriorityFilter(e.target.value as "all" | PriorityValue)}
-            className="h-9 appearance-none rounded-md border border-input bg-background pl-8 pr-7 text-xs font-medium text-foreground shadow-sm transition-[border-color,box-shadow] focus-visible:border-brand focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-brand-soft"
+            className={styles.selectInput}
           >
             <option value="all">Qualquer prioridade</option>
             <option value="alta">Alta</option>
@@ -476,7 +427,7 @@ export function PipelineClient({initialLead=null}:{initialLead?:string|null}) {
           aria-pressed={lateOnly}
           onClick={() => setLateOnly((v) => !v)}
           className={cn(
-            "inline-flex h-9 items-center gap-1.5 rounded-md border px-3 text-xs font-semibold shadow-sm transition-[color,background-color,border-color,box-shadow] focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-brand-soft",
+            "inline-flex h-9 items-center gap-1.5 rounded-md border px-3 text-xs font-semibold transition-[color,background-color,border-color,box-shadow] focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-brand-soft",
             lateOnly
               ? "border-danger-soft bg-danger-tint text-danger-text"
               : "border-input bg-background text-text-2 hover:bg-subtle hover:text-foreground"
@@ -509,17 +460,16 @@ export function PipelineClient({initialLead=null}:{initialLead?:string|null}) {
             </Button>
           </div>
         )}
-      </div>
+        </div>
+      </section>
 
-      {/* El tablero se arrastra en horizontal; en el teléfono cada columna
-          se detiene en su sitio (snap) para no quedar a medio camino. */}
-      <div className="min-h-64 flex-1 snap-x snap-mandatory overflow-x-auto pb-2 sm:snap-none">
+      <div className={styles.boardScroll} aria-label="Quadro de negociações">
         <DndContext
           sensors={sensors}
           onDragStart={onDragStart}
           onDragEnd={(e) => void onDragEnd(e)}
         >
-          <div className="flex h-full gap-3">
+          <div className={styles.board}>
             {stages.map((stage) => (
               <StageColumn
                 key={stage.id}
@@ -559,6 +509,7 @@ export function PipelineClient({initialLead=null}:{initialLead?:string|null}) {
           stages={stages}
           funnelName={funnels.find((f) => f.id === activeFunnel)?.name ?? "Funil de vendas"}
           currency={currency}
+          now={now}
           onClose={() => setAbiertoId(null)}
           onRemoved={(id) => {
             setLeads((current) => current.filter((lead) => lead.id !== id));
@@ -645,28 +596,34 @@ function StageColumn({
   onOpen: (lead: BoardLead) => void;
 }) {
   const { setNodeRef, isOver } = useDroppable({ id: stage.id });
+  const { totalCents, sinMonto, otraMoneda } = totalesDeEtapa(leads, currency);
+  const hasTotal = leads.length > sinMonto + otraMoneda;
+
   return (
-    <div
+    <section
       ref={setNodeRef}
-      className={cn(
-        "flex h-full w-64 max-w-[85vw] shrink-0 snap-start flex-col overflow-hidden rounded-2xl border bg-subtle transition-[box-shadow,border-color]",
-        isOver && "border-brand ring-[3px] ring-brand-soft"
-      )}
+      aria-label={stage.name}
+      data-kind={stage.kind}
+      data-over={isOver}
+      className={styles.stage}
     >
-      <div className="flex items-center justify-between gap-2 border-b bg-card px-3 py-3">
-        <span className="flex min-w-0 items-center gap-1.5 break-words text-sm font-semibold tracking-tight">
-          {stage.kind === "won" && <Trophy className="h-3.5 w-3.5 text-primary" />}
-          {stage.kind === "lost" && (
-            <XCircle className="h-3.5 w-3.5 text-muted-foreground" />
-          )}
-          {stage.kind === "open" && <span className="size-2 shrink-0 rounded-full bg-brand" aria-hidden/>}
-          {stage.name}
-        </span>
-        <span className="rounded-full bg-brand-tint px-2 py-0.5 text-xs font-semibold tabular-nums text-brand-text">
-          {leads.length}
-        </span>
-      </div>
-      <div className="flex-1 space-y-2 overflow-y-auto p-2">
+      <header className={styles.stageHeader}>
+        <div className={styles.stageTitle}>
+          {stage.kind === "won" && <Trophy size={15} className="text-success-text" aria-hidden />}
+          {stage.kind === "lost" && <XCircle size={15} className="text-text-3" aria-hidden />}
+          {stage.kind === "open" && <span className={styles.stageMarker} aria-hidden />}
+          <h2>{stage.name}</h2>
+          <span className={styles.stageCount} aria-label={`${leads.length} negociações`}>{leads.length}</span>
+        </div>
+        {leads.length > 0 && (
+          <div className={styles.stageTotal}>
+            <span>{hasTotal ? (sinMonto > 0 ? `${sinMonto} sem valor` : "Total da etapa") : "Sem valor informado"}</span>
+            {hasTotal && <strong>{formatMoneyCents(totalCents, currency)}</strong>}
+            {otraMoneda > 0 && <small>{otraMoneda} em outra moeda, fora do total</small>}
+          </div>
+        )}
+      </header>
+      <div className={styles.stageLeads}>
         {leads.map((lead) => (
           <DraggableLead
             key={lead.id}
@@ -677,40 +634,9 @@ function StageColumn({
             onOpen={onOpen}
           />
         ))}
+        {leads.length === 0 && <p className={styles.empty}>Nenhuma negociação</p>}
       </div>
-      <StageFooter leads={leads} currency={currency} />
-    </div>
-  );
-}
-
-/** Cuánto dinero hay en esta etapa, y qué quedó fuera de la cuenta. */
-function StageFooter({ leads, currency }: { leads: BoardLead[]; currency: string }) {
-  const { totalCents, sinMonto, otraMoneda } = totalesDeEtapa(leads, currency);
-  const conMonto = leads.length - sinMonto - otraMoneda;
-
-  return (
-    <div className="border-t bg-card px-3 py-2.5 text-xs">
-      {conMonto === 0 ? (
-        // Un "$0.00" aquí se lee como un error del sistema, no como un dato.
-        <p className="text-muted-foreground">Nenhum valor informado</p>
-      ) : (
-        <div className="flex items-baseline justify-between gap-2">
-          <span className="text-muted-foreground">
-            Total{sinMonto > 0 ? ` · ${sinMonto} sem valor` : ""}
-          </span>
-          <span className="font-semibold tabular-nums">
-            {formatMoneyCents(totalCents, currency)}
-          </span>
-        </div>
-      )}
-      {otraMoneda > 0 && (
-        // Descartarlos en silencio haría que el total mintiera sin que nadie
-        // pudiera notarlo.
-        <p className="mt-0.5 text-warning-text">
-          {otraMoneda} em outra moeda, fora do total
-        </p>
-      )}
-    </div>
+    </section>
   );
 }
 
@@ -727,29 +653,14 @@ function DraggableLead({
   onEditAmount: (lead: BoardLead) => void;
   onOpen: (lead: BoardLead) => void;
 }) {
-  const { attributes, listeners, setNodeRef, isDragging } = useDraggable({
+  const { listeners, setNodeRef, isDragging } = useDraggable({
     id: lead.id,
   });
   return (
     <div
       ref={setNodeRef}
       {...listeners}
-      {...attributes}
-      // Abrir y arrastrar conviven porque el sensor solo activa el arrastre a
-      // los 6 px de movimiento: un clic quieto nunca llega a ser un arrastre.
-      // Los controles de dentro de la tarjeta cortan la propagación, para que
-      // tocar "+ monto" no abra además el cajón.
       onClick={() => onOpen(lead)}
-      // dnd-kit ya deja el nodo con `role="button"` y `tabIndex`, pero un div
-      // no dispara `click` con el teclado: sin esto, el cajón sería alcanzable
-      // solo con el ratón.
-      onKeyDown={(e) => {
-        if (e.key === "Enter" || e.key === " ") {
-          e.preventDefault();
-          onOpen(lead);
-        }
-      }}
-      aria-label={`Abrir negociação de ${lead.contact.name}`}
       className={cn(isDragging && "opacity-40")}
     >
       <LeadCard lead={lead} currency={currency} now={now} onEditAmount={onEditAmount} />
@@ -774,124 +685,79 @@ function LeadCard({
     lead.nextDue && Date.parse(lead.nextDue) < (now ?? Date.now())
   );
 
+  const heading = lead.contact.name;
+  const amount = lead.amountCents === null ? null : formatMoneyCents(lead.amountCents, lead.currency ?? currency);
+  const origin = lead.conversationId ? [
+    CHANNEL_LABEL[lead.contact.channel],
+    lead.contact.accountName,
+    lead.contact.formName && "Formulário: " + lead.contact.formName,
+  ].filter(Boolean).join(" · ") : lead.contact.formName ? "Formulário · " + lead.contact.formName : "";
+
   return (
-    <div
-      className={cn(
-        "cursor-grab rounded-xl border bg-card p-2.5 shadow-sm transition-shadow hover:shadow-md",
-        isLate && "border-l-[3px] border-l-danger",
-        overlay && "rotate-2 shadow-pop"
-      )}
-    >
-      <div className="flex items-center gap-2">
-        <CustomerAvatar
-          name={lead.contact.name}
-          seed={lead.contact.id}
-          channel={lead.contact.channel}
-          size="sm"
-        />
-        <p className="min-w-0 flex-1 truncate text-sm font-semibold">
-          {lead.contact.name}
-        </p>
-        {lead.priority && (
-          <span className="shrink-0">
-            <PriorityBadge value={lead.priority} />
-          </span>
-        )}
-        {lead.conversationId && (
+    <article className={styles.lead} data-late={isLate} data-overlay={overlay}>
+      <div className={styles.leadIdentity}>
+        <CustomerAvatar name={heading} seed={lead.contact.id} channel={lead.contact.channel} size="sm" />
+        <div className={styles.leadTitle}>
+          {overlay ? <strong>{heading}</strong> : (
+            <button type="button" aria-label={`Abrir negociação de ${heading}`} title={heading}>{heading}</button>
+          )}
+          {origin && <span title={origin}>{origin}</span>}
+        </div>
+        {lead.conversationId && !overlay && (
           <Link
             href={`/inbox?contact=${lead.contact.id}`}
-            onPointerDown={(e) => e.stopPropagation()}
-            onClick={(e) => e.stopPropagation()}
+            onPointerDown={(event) => event.stopPropagation()}
+            onClick={(event) => event.stopPropagation()}
             title="Abrir conversa"
             aria-label="Abrir conversa"
-            className="shrink-0 rounded-md p-1 text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
-          >
-            <MessageSquareText className="h-4 w-4" />
-          </Link>
+            className={styles.chatLink}
+          ><MessageSquareText size={16} aria-hidden /></Link>
         )}
       </div>
 
-      {(lead.conversationId || lead.contact.formName) && (
-        <div className="mt-1.5 flex min-w-0 items-center gap-1.5 text-xs text-text-2">
-          {lead.conversationId ? (
-            <>
-              <span className="shrink-0">
-                <ChannelBadge channel={lead.contact.channel} />
-              </span>
-              <span className="truncate">
-                {CHANNEL_LABEL[lead.contact.channel]}
-                {lead.contact.accountName ? ` · ${lead.contact.accountName}` : ""}
-                {lead.contact.formName ? ` · Formulário: ${lead.contact.formName}` : ""}
-              </span>
-            </>
-          ) : (
-            <span className="truncate text-brand-text">
-              Formulário · {lead.contact.formName}
-            </span>
-          )}
-        </div>
-      )}
-
-      {lead.aiSuggestion && <span className="mt-2 inline-flex rounded-full bg-brand-tint px-2 py-0.5 text-xs font-medium text-brand-text">Sugestão da IA</span>}
-      {lead.nextAction && lead.nextDue && (
-        <div
-          className={cn(
-            "mt-2 rounded-lg px-2 py-1 text-[11px]",
-            isLate
-              ? "bg-danger-tint text-danger-text"
-              : "bg-subtle text-foreground"
-          )}
-        >
-          <p className="truncate font-medium" title={lead.nextAction}>
-            {lead.nextAction}
-          </p>
-          <p className={cn("truncate", isLate ? "text-danger-text" : "text-text-2")}>
-            {isLate ? "Atrasada · " : ""}
-            {new Date(lead.nextDue).toLocaleString("pt-BR", {
-              dateStyle: "short",
-              timeStyle: "short",
-            })}
-            {" · "}
-            {lead.nextOwnerName ?? "Sem responsável"}
-          </p>
-        </div>
-      )}
-
-      <div className="mt-2 flex items-center justify-between gap-2 border-t pt-1.5 text-[11px]">
-        <span className="truncate text-muted-foreground">
-          {lead.lastActivityAt
-            ? formatTime(lead.lastActivityAt)
-            : "Sem atividade"}
-        </span>
+      <div className={styles.leadValue}>
         {!overlay && onEditAmount ? (
           <button
             type="button"
-            // `stopPropagation` en pointerdown: sin esto, tocar el monto empieza
-            // un arrastre y el diálogo nunca abre.
-            onPointerDown={(e) => e.stopPropagation()}
-            // También en `click`: sin esto, tocar el monto abriría además el
-            // cajón, porque el evento sigue subiendo hasta la tarjeta.
-            onClick={(e) => {
-              e.stopPropagation();
+            aria-label={`Editar valor de ${heading}`}
+            onPointerDown={(event) => event.stopPropagation()}
+            onClick={(event) => {
+              event.stopPropagation();
               onEditAmount(lead);
             }}
-            className={cn(
-              "shrink-0 rounded px-1.5 py-0.5 text-right text-xs tabular-nums transition-colors hover:bg-accent",
-              lead.amountCents === null
-                ? "text-text-3 hover:text-foreground"
-                : "font-semibold text-foreground"
-            )}
+            data-empty={!amount}
           >
-            {lead.amountCents === null
-              ? "+ valor"
-              : formatMoneyCents(lead.amountCents, lead.currency ?? currency)}
+            {amount ?? "+ Valor"}{amount && <ArrowUpRight size={13} aria-hidden />}
           </button>
-        ) : lead.amountCents !== null ? (
-          <span className="shrink-0 text-xs font-semibold tabular-nums">
-            {formatMoneyCents(lead.amountCents, lead.currency ?? currency)}
-          </span>
-        ) : null}
+        ) : amount && <strong>{amount}</strong>}
+        {lead.priority && <PriorityBadge value={lead.priority} />}
       </div>
-    </div>
+
+      {lead.nextAction && (
+        <div className={styles.leadAction}>
+          <CalendarClock size={16} aria-hidden />
+          <div>
+            <p title={lead.nextAction}>{lead.nextAction}</p>
+            {(lead.nextDue || lead.nextOwnerName) && <small>
+              {isLate && <strong>Atrasada · </strong>}
+              {lead.nextDue && <time dateTime={lead.nextDue}>{new Date(lead.nextDue).toLocaleString("pt-BR", {
+                dateStyle: "short", timeStyle: "short",
+              })}</time>}
+              {lead.nextDue && lead.nextOwnerName && " · "}
+              {lead.nextOwnerName}
+            </small>}
+          </div>
+        </div>
+      )}
+
+      {(lead.aiSuggestion || lead.lastActivityAt) && (
+        <div className={styles.leadMeta}>
+          {lead.aiSuggestion && <span className={styles.aiLabel}><Sparkles size={12} aria-hidden /> Sugestão da IA</span>}
+          {lead.lastActivityAt && (
+            <time title="Última atividade" dateTime={lead.lastActivityAt}>{formatTime(lead.lastActivityAt)}</time>
+          )}
+        </div>
+      )}
+    </article>
   );
 }

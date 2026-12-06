@@ -1,5 +1,10 @@
 # Histórico do WordPane CRM
 
+## 2.12.1-br.60
+
+- Refina o Pipeline com cabeçalho e filtros compactos, totais junto às etapas e cartões que destacam cliente, valor e próxima ação.
+- Resume etapa e valor no painel da negociação e destaca prazo e responsável pela próxima ação.
+
 ## 2.12.1-br.59
 
 - Permite excluir tarefas pela lista ou pelo editor, com confirmação e acesso restrito ao criador ou responsável com permissão de operação.

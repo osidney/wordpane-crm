@@ -72,6 +72,7 @@ export type LeadDrawerProps = {
   stages: StageDto[];
   /** Moneda del negocio, para el lead que aún no tiene la suya. */
   currency: string;
+  now: number;
   onClose: () => void;
   onRemoved: (leadId: string) => void;
   /** Pasa por el mismo camino que el arrastre: perder exige motivo. */
@@ -96,6 +97,7 @@ export function LeadDrawer({
   destinations,
   stages,
   currency,
+  now,
   onClose,
   onRemoved,
   onMoveStage,
@@ -111,6 +113,18 @@ export function LeadDrawer({
   const [transferring, setTransferring] = useState(false);
   const [transferError, setTransferError] = useState("");
   const historyRef = useRef<HTMLDivElement>(null);
+  const closeRef = useRef<HTMLButtonElement>(null);
+  const stage = stages.find(item => item.id === lead.stageId);
+  const actionLate = !!lead.nextDue && Date.parse(lead.nextDue) < now;
+
+  useEffect(() => {
+    const previouslyFocused = document.activeElement;
+    closeRef.current?.focus({ preventScroll: true });
+    return () => {
+      if (previouslyFocused instanceof HTMLElement && previouslyFocused.isConnected)
+        previouslyFocused.focus({ preventScroll: true });
+    };
+  }, []);
 
   function openHistory() {
     setActiveTab("ficha");
@@ -279,6 +293,7 @@ export function LeadDrawer({
             Negociação
           </h3>
           <button
+            ref={closeRef}
             onClick={onClose}
             aria-label="Fechar painel da negociação"
             className={panel.close}
@@ -318,6 +333,18 @@ export function LeadDrawer({
                 </div>
               </div>
             </div>
+
+            <dl className={styles.summary}>
+              <div>
+                <dt>Etapa</dt>
+                <dd>{stage?.name ?? "—"}</dd>
+                <span title={funnelName}>{funnelName}</span>
+              </div>
+              <div>
+                <dt>Valor da negociação</dt>
+                <dd>{lead.amountCents === null ? "Sem valor" : formatMoneyCents(lead.amountCents, moneda)}</dd>
+              </div>
+            </dl>
 
             <div className={styles.identityActions}>
               {lead.conversationId ? (
@@ -392,6 +419,24 @@ export function LeadDrawer({
             {/* Aba Atendimento */}
             {activeTab === "atendimento" && (
               <>
+                <details className={styles.nextAction} data-late={actionLate}>
+                  <summary className={styles.disclosure}>
+                    <span className={styles.icon}><CalendarClock size={17} aria-hidden /></span>
+                    <span className={styles.actionLabel}>
+                      <strong>Próxima ação</strong>
+                      <span>{lead.nextAction || "Definir próxima ação"}</span>
+                      {(lead.nextDue || lead.nextOwnerName) && (
+                        <span className={styles.actionMeta}>
+                          {actionLate && <b>Atrasada</b>}
+                          {lead.nextDue && <time dateTime={lead.nextDue}>{new Date(lead.nextDue).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" })}</time>}
+                          {lead.nextOwnerName && <span>{lead.nextOwnerName}</span>}
+                        </span>
+                      )}
+                    </span>
+                    <ChevronDown size={16} aria-hidden />
+                  </summary>
+                  <NextAction key={lead.id + ":" + lead.nextVersion} lead={lead} team={team} onChanged={onChanged} />
+                </details>
                 <LeadAiSuggestion key={lead.id+":"+lead.stageId} id={lead.id} onChanged={onChanged} />
                 <section>
                   <div className={styles.cardHeading}>
@@ -454,18 +499,7 @@ export function LeadDrawer({
                   )}
                 </section>
 
-                <details className={styles.nextAction}>
-                  <summary className={styles.disclosure}>
-                    <span className={styles.icon}><CalendarClock size={17} aria-hidden /></span>
-                    <span className={styles.actionLabel}>
-                      <strong>Próxima ação</strong>
-                      <span>{lead.nextAction || "Agendar ação"}</span>
-                      {lead.nextDue && <time dateTime={lead.nextDue}>{new Date(lead.nextDue).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" })}</time>}
-                    </span>
-                    <ChevronDown size={16} aria-hidden />
-                  </summary>
-                  <NextAction key={lead.id + ":" + lead.nextVersion} lead={lead} team={team} onChanged={onChanged} />
-                </details>
+
 
                 <section>
                   <div className={styles.cardHeading}>
