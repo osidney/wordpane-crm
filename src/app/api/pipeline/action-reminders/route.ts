@@ -1,3 +1,5 @@
+import { markMentionSeen, unreadMentions } from "@/server/mentions";
+import { mismoOrigen } from "@/server/oauth/puerta";
 import { canUseModule } from "@/lib/auth/crm-access";
 import { contactScope, taskVisibility } from "@/server/access/scope";
 import { readableLead } from "@/server/access/authorize";
@@ -43,14 +45,21 @@ export const GET = withAuth(async session => {
     where m.organization_id=${session.organizationId} and m.user_id=${session.userId}
     and (m.id=t.creator_id or m.id=t.assignee_id or m.id=any(t.participant_ids))
     and n.seen_at is null ${taskVisibility(pg, session)} order by c.created_at limit 30` : [];
-  const items = [...reminders,...tasks,...mentions].sort((a,b)=>new Date(a.due ?? 0).getTime()-new Date(b.due ?? 0).getTime());
+  const otherMentions = await unreadMentions(session);
+  const items = [...reminders,...tasks,...mentions,...otherMentions].sort((a,b)=>new Date(a.due ?? 0).getTime()-new Date(b.due ?? 0).getTime());
   return Response.json(items, { headers: { "Cache-Control": "private, no-store" } });
 });
 
 export const PATCH = withAuth(async (session, request: Request) => {
-  const parsed = await parseBody(request, z.object({ kind:z.enum(["task","mention"]).optional(), id: z.string(), version: z.number().int().nonnegative() }));
+  const parsed = await parseBody(request, z.object({ kind:z.enum(["task","mention","crmMention"]).optional(), id: z.string(), version: z.number().int().nonnegative() }));
   if (!parsed.ok) return parsed.response;
   const { id, version } = parsed.data;
+  if (parsed.data.kind === "crmMention") {
+    if (!mismoOrigen(request)) return new Response(null,{status:403});
+    if (!z.uuid().safeParse(id).success) return new Response(null,{status:404});
+    await markMentionSeen(session,id);
+    return new Response(null,{status:204});
+  }
   if (parsed.data.kind && !canUseModule(session, "tasks")) return new Response(null, { status: 404 });
   if (parsed.data.kind === "mention") {
     if (!z.uuid().safeParse(id).success || !await tasksEnabled(session.organizationId)) return new Response(null,{status:404});

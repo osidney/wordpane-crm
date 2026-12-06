@@ -1,5 +1,8 @@
 "use client";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { mentionElementId } from "@/lib/mentions";
+import { mentionBody, MentionPicker, type MentionPerson } from "@/components/mentions/picker";
+import { useMentionFocus, useMentionNote } from "@/components/mentions/use-note-focus";
 import { Button } from "@/components/ui/button";
 import { CalendarCheck2, CalendarClock, Clock3, History, Layers3, LockKeyhole, NotebookPen, TrendingUp } from "lucide-react";
 import styles from "./lead-drawer.module.css";
@@ -22,6 +25,12 @@ export function LeadActivity({id, version, stage}:{id:string;version:number;stag
   const [loading,setLoading] = useState(true);
   const [saving,setSaving] = useState(false);
   const [draft,setDraft] = useState("");
+  const [people,setPeople] = useState<MentionPerson[]>([]);
+  const [highlight,setHighlight] = useState<Entry>();
+  const target=useMentionNote();
+  const body=mentionBody(draft,people);
+  const visibleEntries=highlight && !entries.some(entry=>entry.id===highlight.id) ? [highlight,...entries] : entries;
+  useMentionFocus(target,visibleEntries.some(entry=>entry.id === "a-"+target));
   const [message,setMessage] = useState("");
   const [failed,setFailed] = useState(false);
   const requestNumber = useRef(0);
@@ -31,39 +40,41 @@ export function LeadActivity({id, version, stage}:{id:string;version:number;stag
     setLoading(true);
     setFailed(false);
     try {
-      const query = last ? "?" + new URLSearchParams({before:last.moment,last:last.id}) : "";
+      const query = last ? "?" + new URLSearchParams({before:last.moment,last:last.id})
+        : target ? "?"+new URLSearchParams({nota:target}) : "";
       const res = await fetch(url+query,{cache:"no-store"});
       if (!res.ok) throw new Error();
       const data = await res.json();
       if (number === requestNumber.current) {
         setEntries(previous => last ? [...previous,...data.items] : data.items);
         setMore(data.more);
+        if (!last) setHighlight(data.highlight);
       }
     } catch {
       if (number === requestNumber.current) setFailed(true);
     } finally {
       if (number === requestNumber.current) setLoading(false);
     }
-  },[url]);
+  },[url,target]);
   useEffect(() => {
     void load();
     return () => { requestNumber.current++; };
   },[load,version,stage]);
 
   async function save() {
-    if (!draft.trim() || saving) return;
+    if (!draft.trim() || body.length>4000 || saving) return;
     noteId.current ||= crypto.randomUUID();
     setSaving(true);
     setMessage("");
     try {
       const res = await fetch(url,{method:"POST",headers:{"Content-Type":"application/json"},
-        body:JSON.stringify({id:noteId.current,body:draft.trim()})});
-      if (!res.ok) throw new Error();
-      setDraft("");
+        body:JSON.stringify({id:noteId.current,body,mentions:people.map(person=>person.id)})});
+      if (!res.ok) throw new Error((await res.json()).error?.message);
+      setDraft("");setPeople([]);
       noteId.current = "";
       setMessage("Anotação salva.");
       await load();
-    } catch { setMessage("Não foi possível confirmar o registro. Tente novamente."); }
+    } catch (error) { setMessage((error instanceof Error && error.message) || "Não foi possível confirmar o registro. Tente novamente."); }
     finally { setSaving(false); }
   }
   return <section aria-label="Histórico da negociação" className={styles.history}>
@@ -78,15 +89,18 @@ export function LeadActivity({id, version, stage}:{id:string;version:number;stag
           placeholder="Registre o que foi combinado com o cliente…"
           className="mt-1 block w-full rounded-xl border bg-background p-2 text-sm" />
       </label>
+      <MentionPicker kind="lead" record={id} text={draft} onText={setDraft} people={people}
+        onPeople={value=>{setPeople(value);noteId.current="";}} disabled={saving} />
+      {body.length>4000 && <p className="text-xs text-destructive">Reduza a anotação para incluir as menções.</p>}
       <div className={styles.noteFooter}>
         <p className="flex items-center gap-1.5 text-xs text-text-2"><LockKeyhole size={14} aria-hidden />Visível apenas para a equipe.</p>
-        <Button size="sm" disabled={saving || !draft.trim()} onClick={()=>void save()}>{saving?"Salvando…":"Salvar anotação"}</Button>
+        <Button size="sm" disabled={saving || !draft.trim() || body.length>4000} onClick={()=>void save()}>{saving?"Salvando…":"Salvar anotação"}</Button>
       </div>
       {message && <p role="status" className="text-xs">{message}</p>}
     </div>
-    <ol className={styles.timeline}>{entries.map(entry => {
+    <ol className={styles.timeline}>{visibleEntries.map(entry => {
       const { label, icon: Icon } = activityTypes[entry.kind];
-      return <li key={entry.id} className={styles.event}>
+      return <li key={entry.id} className={styles.event} id={entry.kind==="note"?mentionElementId(entry.id.slice(2)):undefined} tabIndex={entry.kind==="note"?-1:undefined}>
         <span className={styles.icon}><Icon size={14} aria-hidden /></span>
         <div className="min-w-0">
           <strong>{label}</strong>

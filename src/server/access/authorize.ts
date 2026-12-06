@@ -38,7 +38,7 @@ export async function authorizeCrmRequest(session: SessionContext, req: Request)
   const write = req.method !== "GET" && req.method !== "HEAD";
   const url = new URL(req.url);
 
-  if (resource === "events" || resource === "profile") return;
+  if (resource === "events" || resource === "profile" || resource === "mentions") return; // Menções validam módulo e registro no próprio serviço.
   if (resource === "settings" && id === "uazapi" && !write && canUseModule(session,"inbox")) return;
   if (resource === "team-access" || (resource === "settings" && (id === "team-access" || id === "connection-access"))) {
     return hasPermission(session, "managePermissions") ? undefined : denied();

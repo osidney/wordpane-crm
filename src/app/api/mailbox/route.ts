@@ -1,3 +1,5 @@
+import { mentionIds } from "@/lib/mentions";
+import { MentionError } from "@/server/mentions";
 import { z } from "zod";
 import { apiError, parseBody, withAuth } from "@/lib/api";
 import { composeMail } from "@/lib/mailbox";
@@ -31,7 +33,7 @@ export const GET = withAuth(async (session,request:Request) => {
     }
     const view = params.get("view") ?? "inbox";
     const page = Math.min(10000,Math.max(1, Number.parseInt(params.get("page") ?? "",10) || 1));
-    const data = thread ? await readThread(session,thread,view === "trash") : {
+    const data = thread ? await readThread(session,thread,view === "trash",params.get("nota") ?? "") : {
       boxes: await mailboxes(session),
       threads: await threadList(session,{box:params.get("box") ?? "",q:(params.get("q") ?? "").slice(0,160),view,page,prospect:canUseModule(session,"prospecting") ? (z.uuid().safeParse(params.get("prospect")).data ?? "") : ""}),
     };
@@ -52,7 +54,7 @@ const intent = z.discriminatedUnion("action",[
   z.object({ action:z.literal("trash"), id:z.uuid(), trash:z.boolean() }),
   z.object({ action:z.literal("cancel"), id:z.uuid() }),
   z.object({ action:z.literal("sync") }),
-  z.object({ action:z.literal("note"), thread:z.uuid(), body:z.string().trim().min(1).max(10000) }),
+  z.object({ action:z.literal("note"), thread:z.uuid(), body:z.string().trim().min(1).max(10000), mentions:mentionIds }),
   z.object({ action:z.literal("meeting"), id:z.uuid(), message:z.uuid(), title:z.string().trim().min(1).max(150),
     day:z.iso.date(), time:z.string().regex(/^([01][0-9]|2[0-3]):[0-5][0-9]$/) }),
 ]);
@@ -69,7 +71,7 @@ export const POST = withAuth(async (session,request:Request) => {
     switch (input.action) {
       case "compose": return Response.json(await saveMessage(session,input.message));
       case "meeting": return Response.json(await meetingFromEmail(session,input));
-      case "note": await addInternalNote(session,input.thread,input.body); break;
+      case "note": await addInternalNote(session,input.thread,input.body,input.mentions); break;
       case "thread": await updateThread(session,input.thread,input); break;
       case "new_contact": return Response.json(await createContactFromEmail(session,input.thread,input.name));
       case "contact": return Response.json(await linkContact(session,input.thread,input.contact,input.stage));
@@ -95,7 +97,7 @@ export const POST = withAuth(async (session,request:Request) => {
     }
     return Response.json({ok:true});
   } catch (error) {
-    if (error instanceof MailboxError) return apiError(error.status,"mailbox",error.message);
+    if (error instanceof MailboxError || error instanceof MentionError) return apiError(error.status,"mailbox",error.message);
     throw error;
   }
 });

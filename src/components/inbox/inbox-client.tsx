@@ -637,12 +637,12 @@ export function InboxClient({
                   void refetchMessages(selectedIdRef.current);
                 void refetchConversations();
               }}
-              onNota={async (texto) => {
+              onNota={async (texto, mentions) => {
                 const id = selected.id;
                 const res = await fetch(`/api/conversations/${id}/notes`, {
                   method: "POST",
                   headers: { "content-type": "application/json" },
-                  body: JSON.stringify({ texto }),
+                  body: JSON.stringify({ texto, mentions }),
                 }).catch(() => null);
                 if (!res?.ok) {
                   const d = (await res?.json().catch(() => null)) as { error?: { message?: string } } | null;

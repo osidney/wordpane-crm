@@ -7,6 +7,9 @@ import { useRouter } from "next/navigation";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { guardarBorrador, leerBorrador } from "@/lib/borradores";
 import { MailComposer, type MailComposerForm } from "./composer";
+import { mentionElementId } from "@/lib/mentions";
+import { mentionBody, MentionPicker, type MentionPerson } from "@/components/mentions/picker";
+import { useMentionFocus, useMentionNote } from "@/components/mentions/use-note-focus";
 import { MailMessageBody } from "./message-body";
 import { mailboxFetch } from "./api";
 import styles from "./mailbox.module.css";
@@ -45,6 +48,10 @@ export function MailboxWorkspace({ features, initialThread, initialRecipient, in
   const [busy,setBusy] = useState(false);
   const [form,setForm] = useState<MailComposerForm|null>(null);
   const [note,setNote] = useState("");
+  const [notePeople,setNotePeople] = useState<MentionPerson[]>([]);
+  const targetNote=useMentionNote();
+  useMentionFocus(targetNote,Boolean(detail?.notes.some(note=>note.id===targetNote)));
+  const noteBody=mentionBody(note,notePeople);
   const [meeting,setMeeting] = useState<{message:Message;id:string}|null>(null);
   const [relating,setRelating] = useState(false);
   const [selectedText,setSelectedText] = useState("");
@@ -82,14 +89,14 @@ export function MailboxWorkspace({ features, initialThread, initialRecipient, in
     if (!thread) return;
     let current=true;
     async function update() {
-      try { const result = await mailboxFetch<Viewer>("/api/mailbox?" + new URLSearchParams({thread,...(trash ? {view:"trash"} : {})}));
+      try { const result = await mailboxFetch<Viewer>("/api/mailbox?" + new URLSearchParams({thread,...(trash ? {view:"trash"} : {}),...(targetNote ? {nota:targetNote} : {})}));
         if(current) setDetail(result);
       } catch(error) {if(current){setDetail(null);setError((error as Error).message);}}
     }
     void update();
     const refresh=setInterval(()=>void update(),12000);
     return ()=>{current=false;clearInterval(refresh);};
-  },[thread,reload,trash]);
+  },[thread,reload,trash,targetNote]);
 
   useEffect(()=>{
     if (!initialMessage || openedMessage.current === initialMessage || !detail?.messages.some(m=>m.id===initialMessage)) return;
@@ -107,7 +114,7 @@ export function MailboxWorkspace({ features, initialThread, initialRecipient, in
 
   function select(id:string) {
     if (reader.current) reader.current.scrollTop = 0;
-    setDetail(null);setThread(id);setSelectedText("");setNote("");setRelating(false);setError("");
+    setDetail(null);setThread(id);setSelectedText("");setNote("");setNotePeople([]);setRelating(false);setError("");
     const url = id ? "/emails?thread="+encodeURIComponent(id) : "/emails";
     window.history.replaceState(null,"",url);
     if (id && features.write && !trash) void mailboxFetch("/api/mailbox",{action:"thread",thread:id,unread:false}).then(()=>setReload(n=>n+1)).catch(()=>{});
@@ -288,12 +295,15 @@ export function MailboxWorkspace({ features, initialThread, initialRecipient, in
           </article>)}
           {(detail.notes.length>0||activeBox?.canSend)&&<section className={styles.card}>
             <h3 className="mb-2 font-semibold">Notas internas</h3>
-            {detail.notes.map(item=><div className="mb-3 rounded-xl border p-3" key={item.id}>
+            {detail.notes.map(item=><div className="mb-3 rounded-xl border p-3" key={item.id} id={mentionElementId(item.id)} tabIndex={-1}>
               <p className={styles.muted}>{item.name||"Equipe"} · {date(item.createdAt)}</p><p className="whitespace-pre-wrap break-words">{item.body}</p></div>)}
             {activeBox?.canSend&&<form className="grid gap-2" onSubmit={async event=>{event.preventDefault();
-              if(await action({action:"note",thread,body:note},"Nota adicionada."))setNote("");}}>
+              if(await action({action:"note",thread,body:noteBody,mentions:notePeople.map(person=>person.id)},"Nota adicionada.")){setNote("");setNotePeople([]);}}}>
               <label className={styles.field}>Adicionar nota<textarea rows={2} value={note} onChange={e=>setNote(e.target.value)} maxLength={10000}/></label>
-              <Button type="submit" size="sm" variant="outline" className="justify-self-start" disabled={busy||!note.trim()}>Salvar nota</Button>
+              <MentionPicker kind="mail" record={thread} text={note} onText={setNote}
+                people={notePeople} onPeople={setNotePeople} disabled={busy} />
+              {noteBody.length>10000 && <p className="text-xs text-destructive">Reduza a nota para incluir as menções.</p>}
+              <Button type="submit" size="sm" variant="outline" className="justify-self-start" disabled={busy||!note.trim()||noteBody.length>10000}>Salvar nota</Button>
             </form>}
           </section>}
         </>}

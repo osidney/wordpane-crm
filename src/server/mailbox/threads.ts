@@ -43,7 +43,7 @@ export async function threadList(session: SessionContext, options: MailboxFilter
     order by head.created_at desc,t.id limit 31 offset ${(page-1)*30}`;
 }
 
-export async function readThread(session: SessionContext, id: string, trash = false) {
+export async function readThread(session: SessionContext, id: string, trash = false, note = "") {
   const row = await mailboxThread(session,id);
   if (!row) throw new MailboxError("Conversa de e-mail indisponível.",404);
   const pg = getSql();
@@ -67,7 +67,7 @@ export async function readThread(session: SessionContext, id: string, trash = fa
     left join "user" u on u.id=n.author_id
     join crm_mail_thread t on t.id=n.thread_id join crm_mailbox b on b.id=t.mailbox_id and b.active
     where t.id=${id} and b.organization_id=${session.organizationId} ${mailboxScope(session)}
-    order by n.created_at desc limit 50`;
+    order by (n.id=${note}) desc,n.created_at desc limit 50`;
   const bookings = canUseModule(session,"calendar") ? await pg`select bk.id,bk.title,bk.scheduled_at as date
     from crm_mail_booking link join booking bk on bk.id=link.booking_id and bk.organization_id=${session.organizationId}
     where link.thread_id=${id} and bk.status <> 'cancelada' order by bk.scheduled_at limit 10` : [];

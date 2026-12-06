@@ -11,6 +11,7 @@ import { getSettings } from "@/server/agenda/settings";
 import { BookingError, createSessionBooking } from "@/server/agenda/service";
 import { bookingErrorStatus } from "@/server/agenda/http";
 import { canReadContact } from "@/server/access/scope";
+import { requireMentionRecipients, writePgMentions } from "@/server/mentions";
 import { mailboxScope } from "./access";
 import { MailboxError } from "./transport";
 
@@ -45,12 +46,16 @@ export async function meetingFromEmail(session: SessionContext,input:{id:string;
   }
 }
 
-export async function addInternalNote(session:SessionContext,thread:string,body:string) {
+export async function addInternalNote(session:SessionContext,thread:string,body:string,mentions?:string[]) {
+  const recipients=await requireMentionRecipients(session,"mail",thread,mentions);
   const pg=getSql();
-  const [note]=await pg`insert into crm_mail_note(id,thread_id,author_id,body)
-    select ${randomUUID()},t.id,${session.userId},${body} from crm_mail_thread t join crm_mailbox b on b.id=t.mailbox_id and b.active
-    where t.id=${thread} and b.organization_id=${session.organizationId} ${mailboxScope(session,true)}
-      and exists(select 1 from crm_mail_message m where m.thread_id=t.id and m.state in ('received','sent'))
-    returning id`;
-  if (!note) throw new MailboxError("Conversa indisponível para notas.",404);
+  await pg.begin(async tx=>{
+    const [note]=await tx`insert into crm_mail_note(id,thread_id,author_id,body)
+      select ${randomUUID()},t.id,${session.userId},${body} from crm_mail_thread t join crm_mailbox b on b.id=t.mailbox_id and b.active
+      where t.id=${thread} and b.organization_id=${session.organizationId} ${mailboxScope(session,true)}
+        and exists(select 1 from crm_mail_message m where m.thread_id=t.id and m.state in ('received','sent'))
+      returning id`;
+    if (!note) throw new MailboxError("Conversa indisponível para notas.",404);
+    await writePgMentions(tx,session,{kind:"mail",record:thread,note:note.id},recipients);
+  });
 }

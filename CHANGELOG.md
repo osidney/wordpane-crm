@@ -1,5 +1,10 @@
 # Histórico do WordPane CRM
 
+## 2.12.1-br.54
+
+- Adiciona menções à equipe em notas internas da Caixa de entrada, Pipeline e Caixa de e-mail, e em comentários internos de Prospecção e Propostas.
+- Centraliza as notificações de menções no Meu dia e nos avisos do CRM, com acesso direto à nota e respeito às permissões de cada registro.
+
 ## 2.12.1-br.53
 
 - Redesenha o login com uma apresentação dos módulos, formulário em destaque e controle de visibilidade da senha.

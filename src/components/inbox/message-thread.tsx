@@ -1,5 +1,8 @@
 "use client";
 
+import { mentionElementId } from "@/lib/mentions";
+import { useMentionFocus, useMentionNote } from "@/components/mentions/use-note-focus";
+
 import { useRouter } from "next/navigation";
 import { TasksModuleContext } from "@/components/tasks/module-context";
 import { useContext, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
@@ -220,6 +223,8 @@ function dayLabel(iso: string): string {
 function NotaInterna({ nota, onBorrar }: { nota: NotaDto; onBorrar?: (n: NotaDto) => void }) {
   return (
     <div
+      id={mentionElementId(nota.id)}
+      tabIndex={-1}
       data-nota-id={nota.id}
       className="my-2 rounded-[12px] border border-warning-soft bg-warning-tint px-3 py-2 text-[13.5px] leading-[1.45] text-foreground shadow-sm"
     >
@@ -434,6 +439,8 @@ export function MessageThread({
   reaccionBloqueada?: string | null;
 }) {
   const audioNotes=useAudioNotes(messages);
+  const focusedNote=useMentionNote();
+  useMentionFocus(focusedNote,Boolean(notas?.some(note=>note.id===focusedNote)));
   const tasks = useContext(TasksModuleContext);
   const router = useRouter();
   const scrollRef = useRef<HTMLDivElement>(null);

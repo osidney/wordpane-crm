@@ -1,4 +1,6 @@
 "use client";
+
+import { InternalComments } from "@/components/mentions/comments";
 import {RegistrationLink} from "@/components/contacts/registration-link";
 import Link from "next/link";
 import { useState } from "react";
@@ -313,6 +315,7 @@ export function ProposalDetail({
           )}
           {bill?.dispatchWarning && <p className={s.panel} role="status">{bill.dispatchWarning}</p>}
           {delivery.error && <p role="alert">{delivery.error}</p>}
+          <InternalComments key={p.id} kind="proposal" record={p.id} />
         </aside>
       </div>
     </main>

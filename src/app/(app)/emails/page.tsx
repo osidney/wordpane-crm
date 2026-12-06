@@ -7,11 +7,11 @@ import { mailboxAdmin, mailboxEnabled } from "@/server/mailbox/access";
 import { agendaEnabled } from "@/server/agenda/flag";
 import { tasksEnabled } from "@/server/tasks/access";
 
-export default async function Emails({searchParams}:{searchParams:Promise<{thread?:string;to?:string;message?:string;prospect?:string}>}) {
+export default async function Emails({searchParams}:{searchParams:Promise<{thread?:string;to?:string;message?:string;prospect?:string;nota?:string}>}) {
   const session=await getSessionOrNull();
   if(!session||!canUseModule(session,"mailbox")||!await mailboxEnabled(session.organizationId)) notFound();
-  const {thread,to,message,prospect}=await searchParams;
-  return <MailboxWorkspace initialThread={z.uuid().safeParse(thread).data} initialMessage={z.uuid().safeParse(message).data}
+  const {thread,to,message,prospect,nota}=await searchParams;
+  return <MailboxWorkspace key={nota} initialThread={z.uuid().safeParse(thread).data} initialMessage={z.uuid().safeParse(message).data}
     prospect={canUseModule(session,"prospecting") ? z.uuid().safeParse(prospect).data : undefined}
     initialRecipient={z.email().max(254).safeParse(to).data} features={{
       write:canUseModule(session,"mailbox",true),

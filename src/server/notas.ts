@@ -4,6 +4,7 @@ import { getDb, schema } from "@/lib/db";
 import { newId } from "@/lib/db/ids";
 import { scoped } from "@/lib/db/tenant";
 import { NOTA_MAX, puedeBorrarNota, type NotaDto } from "@/lib/notas";
+import { writeMentions } from "@/server/mentions";
 import { publish } from "@/server/events/bus";
 
 /**
@@ -73,7 +74,8 @@ export async function listarNotas(quien: Quien, conversationId: string): Promise
 export async function crearNota(
   quien: Quien,
   conversationId: string,
-  texto: string
+  texto: string,
+  recipients: string[] = []
 ): Promise<NotaDto> {
   await conversacionDeLaOrganizacion(quien.organizationId, conversationId);
   const [autor] = await getDb()
@@ -81,16 +83,18 @@ export async function crearNota(
     .from(schema.user)
     .where(eq(schema.user.id, quien.userId))
     .limit(1);
-  const [fila] = await getDb()
-    .insert(schema.conversationNote)
-    .values({
-      id: newId("conversationNote"),
-      organizationId: quien.organizationId,
-      conversationId,
-      authorUserId: quien.userId,
-      texto,
-    })
-    .returning();
+  const fila = await getDb().transaction(async tx => {
+    const [saved] = await tx.insert(schema.conversationNote)
+      .values({
+        id: newId("conversationNote"),
+        organizationId: quien.organizationId,
+        conversationId,
+        authorUserId: quien.userId,
+        texto,
+      }).returning();
+    if (saved) await writeMentions(tx,quien,{kind:"conversation",record:conversationId,note:saved.id},recipients);
+    return saved;
+  });
   const dto = aDto(fila!, autor?.name ?? null, quien);
   // Al resto del equipo le llega con `puedeBorrar` calculado para el autor;
   // cada cliente lo corrige con lo que sabe de sí mismo (ver inbox-client).

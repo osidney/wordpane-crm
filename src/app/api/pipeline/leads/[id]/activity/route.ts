@@ -1,3 +1,6 @@
+import { mentionIds } from "@/lib/mentions";
+import { MentionError, requireMentionRecipients, writeMentions } from "@/server/mentions";
+import { mismoOrigen } from "@/server/oauth/puerta";
 import { eq } from "drizzle-orm";
 import { z } from "zod";
 import { apiError, parseBody, withAuth } from "@/lib/api";
@@ -5,13 +8,21 @@ import { getDb, getSql, schema } from "@/lib/db";
 import { scoped } from "@/lib/db/tenant";
 
 type Params = { params: Promise<{id: string}> };
-const input = z.object({ id: z.uuid(), body: z.string().trim().min(1).max(4000) });
+const input = z.object({ id: z.uuid(), body: z.string().trim().min(1).max(4000), mentions:mentionIds });
 const notFound = () => apiError(404, "not_found", "Negociação não encontrada.");
 
 export const POST = withAuth(async (session, request: Request, ctx: Params) => {
   const { id } = await ctx.params;
   const parsed = await parseBody(request, input);
   if (!parsed.ok) return parsed.response;
+  let recipients: string[];
+  try {
+    if (parsed.data.mentions?.length && !mismoOrigen(request)) return apiError(403,"origin","Origem não autorizada.");
+    recipients = await requireMentionRecipients(session,"lead",id,parsed.data.mentions);
+  } catch (error) {
+    if (error instanceof MentionError) return apiError(error.status,"mention",error.message);
+    throw error;
+  }
   const { lead, leadActivity } = schema;
   return getDb().transaction(async tx => {
     const [offer] = await tx.select({ id: lead.id }).from(lead)
@@ -24,6 +35,8 @@ export const POST = withAuth(async (session, request: Request, ctx: Params) => {
       const [existing] = await tx.select().from(leadActivity).where(eq(leadActivity.id,note.id));
       if (existing?.leadId !== id || existing.actorId !== session.userId || existing.body !== note.body)
         return apiError(409, "note_conflict", "Anotação já registrada com outro conteúdo.");
+    } else {
+      await writeMentions(tx,session,{kind:"lead",record:id,note:note.id},recipients);
     }
     return Response.json({id: note.id});
   });
@@ -36,7 +49,7 @@ export const GET = withAuth(async (session, request: Request, ctx: Params) => {
     .where(scoped(lead.organizationId, session.organizationId, eq(lead.id,id)));
   if (!offer) return notFound();
   const search = new URL(request.url).searchParams;
-  const before = search.get("before"), last = search.get("last");
+  const before = search.get("before"), last = search.get("last"), note = search.get("nota");
   if ((before || last) && (!before || !last || !z.iso.datetime().safeParse(before).success))
     return apiError(400,"invalid_cursor","Página inválida.");
   const sql = getSql();
@@ -61,5 +74,8 @@ export const GET = withAuth(async (session, request: Request, ctx: Params) => {
     SELECT id, kind, body, due, author, to_char(moment,'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS moment
     FROM activity ${before && last ? sql`WHERE (moment,id) < (${before}::timestamp,${last})` : sql``}
     ORDER BY moment DESC, id DESC LIMIT 26`;
-  return Response.json({items:rows.slice(0,25), more:rows.length>25}, {headers:{"Cache-Control":"private, no-store"}});
+  const [highlight] = note && !before ? await sql`
+    select 'a-' || a.id as id,a.kind,a.body,a.due,u.name as author,to_char(a.created_at,'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') as moment
+    from lead_activity a left join "user" u on u.id=a.actor_id where a.lead_id=${id} and a.id=${note} and a.kind='note'` : [];
+  return Response.json({items:rows.slice(0,25), more:rows.length>25, highlight}, {headers:{"Cache-Control":"private, no-store"}});
 });

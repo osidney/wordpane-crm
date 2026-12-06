@@ -1,4 +1,6 @@
 "use client";
+
+import { InternalComments } from "@/components/mentions/comments";
 import { CreateLinkedTask } from "@/components/tasks/create-linked-task";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
@@ -1190,6 +1192,7 @@ export function CompanyDetail({
           {campaigns && (
             <CompanyCampaigns companyId={company.id} version={version} />
           )}
+          <InternalComments key={company.id} kind="prospect" record={company.id} />
         </aside>
       </div>
     </section>

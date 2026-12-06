@@ -47,6 +47,7 @@ import { FichaPanel } from "@/components/ficha-panel";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
+import { useMentionNote } from "@/components/mentions/use-note-focus";
 import { LeadActivity } from "./lead-activity";
 import { NextAction } from "./next-action";
 import type { TeamDirectory } from "@/lib/work-queue";
@@ -101,7 +102,10 @@ export function LeadDrawer({
   onPriority,
 }: LeadDrawerProps) {
   const tabsId = useId();
-  const [activeTab, setActiveTab] = useState<DrawerTab>("atendimento");
+  const focusedNote=useMentionNote();
+  const [tab,setTab] = useState<{note:string;value:DrawerTab}>();
+  const activeTab = tab?.note === focusedNote ? tab.value : focusedNote ? "ficha" : "atendimento";
+  const setActiveTab = (value:DrawerTab) => setTab({note:focusedNote,value});
   const [openingProfile, setOpeningProfile] = useState(false);
   const [transferring, setTransferring] = useState(false);
   const [transferError, setTransferError] = useState("");

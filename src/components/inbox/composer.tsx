@@ -39,6 +39,8 @@ import { TemplateSender } from "./template-sender";
 import { validarImagenAdjunta } from "@/lib/imagen-adjunta";
 import { EmojiPicker } from "./emoji-picker";
 import { insertAtSelection } from "@/lib/emojis";
+import { mentionBody, MentionPicker, type MentionPerson } from "@/components/mentions/picker";
+import { NOTA_MAX } from "@/lib/notas";
 import { VoiceRecorder, type NotaGrabada } from "./voice-recorder";
 import { QuickReplyMenu } from "./quick-reply-menu";
 import { guardarBorrador, leerBorrador } from "@/lib/borradores";
@@ -80,7 +82,7 @@ export function Composer({
    * las pestañas «Responder | Nota interna», también con la ventana cerrada.
    * Devuelve el error a mostrar, o `null`.
    */
-  onNota?: (texto: string) => Promise<string | null>;
+  onNota?: (texto: string, mentions: string[]) => Promise<string | null>;
 }) {
   // 051 — Lo que quedó escrito en esta conversación vuelve al regresar a ella.
   const [text, setText] = useState(() => leerBorrador("responder", conversation.id));
@@ -171,6 +173,8 @@ export function Composer({
     return () => window.removeEventListener("keydown", onKey);
   }, [hayNotas]);
   const [nota, setNota] = useState(() => leerBorrador("nota", conversation.id));
+  const [notePeople,setNotePeople] = useState<MentionPerson[]>([]);
+  const noteBody = mentionBody(nota,notePeople);
   const [guardandoNota, setGuardandoNota] = useState(false);
   // Hay caja de texto libre (ventana normal, o la humana de Instagram/Messenger).
   const textoLibre = conversation.windowOpen || Boolean(conversation.humanWindow?.open);
@@ -557,14 +561,13 @@ export function Composer({
   ) : null;
 
   async function guardarNota() {
-    const texto = nota.trim();
-    if (!onNota || !texto || guardandoNota) return;
+    if (!onNota || !nota.trim() || noteBody.length > NOTA_MAX || guardandoNota) return;
     setGuardandoNota(true);
     setError(null);
-    const err = await onNota(texto);
+    const err = await onNota(noteBody,notePeople.map(person=>person.id));
     setGuardandoNota(false);
     if (err) setError(err);
-    else setNota("");
+    else {setNota("");setNotePeople([]);}
   }
 
   if (onNota && modo === "nota") {
@@ -580,6 +583,7 @@ export function Composer({
           <textarea
             ref={notaRef}
             value={nota}
+            maxLength={NOTA_MAX}
             rows={2}
             autoFocus
             placeholder="Nota interna visível somente para sua equipe…"
@@ -597,7 +601,7 @@ export function Composer({
           />
           <button
             onClick={() => void guardarNota()}
-            disabled={guardandoNota || !nota.trim()}
+            disabled={guardandoNota || !nota.trim() || noteBody.length>NOTA_MAX}
             className={cn(
               "shrink-0 rounded-full bg-foreground px-3 py-1.5 text-xs font-semibold text-background transition-opacity",
               (guardandoNota || !nota.trim()) && "opacity-40"
@@ -606,6 +610,9 @@ export function Composer({
             {guardandoNota ? "Salvando…" : "Salvar nota"}
           </button>
         </div>
+        <MentionPicker kind="conversation" record={conversation.id} text={nota} onText={setNota}
+          people={notePeople} onPeople={setNotePeople} disabled={guardandoNota} />
+        {noteBody.length>NOTA_MAX && <p className="text-xs text-destructive">Reduza a nota para incluir as menções.</p>}
         <div className="mt-1.5 flex items-center justify-between">
           {error ? (
             <p role="alert" className="text-xs text-destructive">

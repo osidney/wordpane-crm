@@ -6,6 +6,7 @@ type Item = {
   title: string;
   detail: string;
   href: string;
+  onOpen?: () => void;
   time?: string;
   overdue?: string;
 };
@@ -52,6 +53,7 @@ export function Section({
             <li key={row.id}>
               <Link
                 href={row.href}
+                onClick={row.onOpen}
                 className="flex items-center gap-3 px-4 py-3 hover:bg-accent focus-visible:bg-accent"
               >
                 {row.time && (
