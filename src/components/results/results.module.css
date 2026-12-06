@@ -89,6 +89,15 @@
   .metrics > div {
     padding: 0.75rem;
   }
+  .tabs {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scroll-snap-type: x proximity;
+  }
+  .tabs button {
+    flex: 0 0 auto;
+    scroll-snap-align: start;
+  }
   .tabs a,
   .tabs button,
   .filters button {

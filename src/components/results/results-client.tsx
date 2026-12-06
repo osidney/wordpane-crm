@@ -1,231 +1,129 @@
 "use client";
 
-import Link from "next/link";
 import {
-  ArrowUpRight,
-  Radar,
-  ChartNoAxesCombined,
-  Megaphone,
-  Bot,
-  ListChecks,
-  Filter,
+  Bot, CalendarDays, ChartNoAxesCombined, ClipboardCheck, FileText, Filter,
+  Headset, ListChecks, Megaphone, Radar, ReceiptText,
 } from "lucide-react";
-import { PageHeader } from "@/components/ui/page-header";
-import styles from "./results.module.css";
 import { useEffect, useState } from "react";
-import type {
-  AdsBlockDto,
-  BotBlockDto,
-  HygieneBlockDto,
-  SalesBlockDto,
-} from "@/lib/analytics";
+import { PageHeader } from "@/components/ui/page-header";
+import type { AdsBlockDto, BotBlockDto, HygieneBlockDto, SalesBlockDto } from "@/lib/analytics";
+import type { Channel } from "@/lib/channels";
+import type { ResultsAccess } from "@/lib/results-navigation";
+import type { PipelineInsightsDto } from "@/server/analytics/pipeline-insights";
+import type { prospectingResults, proposalResults } from "@/server/analytics/results-commercial";
+import type { resultsAgenda, resultsFinance, resultsTasks } from "@/server/analytics/results-operations";
+import type { campaignsResultsBlock, supportBlock } from "@/server/analytics/results-support";
 import { AdsSection } from "./ads-section";
 import { BotSection } from "./bot-section";
 import { HygieneSection } from "./hygiene-section";
 import { defaultRange, RangePicker, type Range } from "./range-picker";
 import { SalesSection } from "./sales-section";
+import { PipelineInsightsSection } from "./pipeline-insights-section";
+import { ProspectingResultsSection, ProposalResultsSection } from "./commercial-section";
+import { AgendaResults, FinanceResults, TasksResults } from "./operations-section";
+import { CampaignsResultsSection, SupportSection } from "./support-section";
+import styles from "./results.module.css";
 
 type Block<T> = { data: T | null; loading: boolean; error: string | null };
-
-const inicial = <T,>(): Block<T> => ({
-  data: null,
-  loading: true,
-  error: null,
-});
-
-/**
- * Pide un bloque y lo deja en su estado. Mientras llega, CONSERVA lo anterior
- * (la sección lo atenúa): vaciar en cada cambio de rango haría saltar la
- * pantalla. Una respuesta que llega tarde, de un rango que ya no es el
- * elegido, se descarta con el `AbortSignal`.
- */
-async function cargar<T>(
-  url: string,
-  set: (update: (prev: Block<T>) => Block<T>) => void,
-  signal: AbortSignal,
-): Promise<void> {
-  set((prev) => ({ ...prev, loading: true, error: null }));
-  let res: Response;
-  try {
-    res = await fetch(url, { signal });
-  } catch {
-    if (signal.aborted) return;
-    set(() => ({
-      data: null,
-      loading: false,
-      error: "Não foi possível carregar. Verifique a conexão.",
-    }));
-    return;
-  }
-  const body = (await res.json().catch(() => null)) as
-    | (T & { error?: { message?: string } })
-    | null;
-  if (signal.aborted) return;
-  if (!res.ok || !body) {
-    set(() => ({
-      data: null,
-      loading: false,
-      error:
-        body?.error?.message ?? "Não foi possível calcular estes indicadores.",
-    }));
-    return;
-  }
-  set(() => ({ data: body, loading: false, error: null }));
+function useReport<T>(url:string|null):Block<NonNullable<T>> {
+  const [block,setBlock]=useState<Block<NonNullable<T>>>({data:null,loading:true,error:null});
+  useEffect(()=>{
+    if (!url) return;
+    const controller=new AbortController();
+    setBlock(last=>({...last,loading:true,error:null}));
+    void (async()=>{
+      try {
+        const response=await fetch(url,{signal:controller.signal,cache:"no-store"});
+        const body=await response.json().catch(()=>null);
+        if (controller.signal.aborted) return;
+        if (!response.ok || !body) {
+          setBlock({data:null,loading:false,error:body?.error?.message ?? "Não foi possível calcular estes indicadores."});
+        } else setBlock({data:body,loading:false,error:null});
+      } catch {
+        if (!controller.signal.aborted) setBlock({data:null,loading:false,error:"Não foi possível carregar. Verifique a conexão."});
+      }
+    })();
+    return ()=>controller.abort();
+  },[url]);
+  return block;
 }
 
-/**
- * 019 — Pantalla Resultados.
- *
- * Cada bloque carga por su cuenta: son una veintena de consultas repartidas en
- * cuatro grupos, y en una sola respuesta el más lento retrasaría a los tres
- * rápidos. Así la pantalla pinta en cascada y un bloque roto muestra su propio
- * error sin tumbar el resto.
- */
-export function ResultsClient({
-  prospecting,
-  funnels,
-  currency,
-  agenda,
-  today,
-  timezone,
-}: {
-  prospecting?: boolean;
-  funnels: { id: string; name: string }[];
-  currency: string;
-  agenda: boolean;
-  /** Hoy en la zona del negocio (`YYYY-MM-DD`), resuelto en el servidor. */
-  today: string;
-  timezone: string;
+const tabs=[
+  {id:"sales",label:"Vendas",icon:ChartNoAxesCombined,key:"pipeline"},
+  {id:"prospecting",label:"Prospecção",icon:Radar,key:"prospecting"},
+  {id:"proposals",label:"Propostas",icon:FileText,key:"proposals"},
+  {id:"support",label:"Atendimento",icon:Headset,key:"support"},
+  {id:"finance",label:"Financeiro",icon:ReceiptText,key:"finance"},
+  {id:"campaigns",label:"Campanhas",icon:Megaphone,key:"campaigns"},
+  {id:"calendar",label:"Agenda",icon:CalendarDays,key:"calendar"},
+  {id:"tasks",label:"Tarefas",icon:ClipboardCheck,key:"tasks"},
+  {id:"ads",label:"Origem e anúncios",icon:Filter,key:"ads"},
+  {id:"bot",label:"Agente",icon:Bot,key:"bot"},
+  {id:"hygiene",label:"Pendências",icon:ListChecks,key:"hygiene"},
+] as const;
+type Tab=(typeof tabs)[number]["id"];
+
+export function ResultsClient({access,funnels,currency,agenda,today,timezone}:{
+  access:ResultsAccess;funnels:{id:string;name:string}[];currency:string;agenda:boolean;today:string;timezone:string;
 }) {
-  const [range, setRange] = useState<Range>(() => defaultRange(today));
-  const [sales, setSales] = useState<Block<SalesBlockDto>>(inicial);
-  const [ads, setAds] = useState<Block<AdsBlockDto>>(inicial);
-  const [bot, setBot] = useState<Block<BotBlockDto>>(inicial);
-  const [hygiene, setHygiene] = useState<Block<HygieneBlockDto>>(inicial);
+  const available=tabs.filter(item=>access[item.key]);
+  const [current,setTab]=useState<Tab>("sales");
+  const tab=available.some(item=>item.id===current)?current:available[0]?.id;
+  const [range,setRange]=useState<Range>(()=>defaultRange(today));
+  const [selected,setSelected]=useState<string[]>([]);
+  const [channel,setChannel]=useState<Channel>();
+  const query=new URLSearchParams({from:range.from,to:range.to});
+  const funnelQuery=new URLSearchParams(query);
+  for(const funnelId of selected) funnelQuery.append("funil",funnelId);
+  const channelQuery=new URLSearchParams(query);
+  if(channel) channelQuery.set("channel",channel);
+  const url=(id:string,params:URLSearchParams|null=query)=>"/api/analytics/"+id+(params?"?"+params:"");
+  const sales=useReport<SalesBlockDto>(tab==="sales"&&access.sales?url("sales",funnelQuery):null);
+  const insights=useReport<PipelineInsightsDto>(tab==="sales"?url("pipeline-insights",funnelQuery):null);
+  const ads=useReport<AdsBlockDto>(tab==="ads"?url("ads"):null);
+  const bot=useReport<BotBlockDto>(tab==="bot"?url("bot"):null);
+  const hygiene=useReport<HygieneBlockDto>(tab==="hygiene"?url("hygiene",null):null);
+  const prospecting=useReport<Awaited<ReturnType<typeof prospectingResults>>>(tab==="prospecting"?url("prospecting"):null);
+  const proposals=useReport<Awaited<ReturnType<typeof proposalResults>>>(tab==="proposals"?url("proposals"):null);
+  const support=useReport<Awaited<ReturnType<typeof supportBlock>>>(tab==="support"?url("support",channelQuery):null);
+  const campaigns=useReport<Awaited<ReturnType<typeof campaignsResultsBlock>>>(tab==="campaigns"?url("campaigns"):null);
+  const finance=useReport<Awaited<ReturnType<typeof resultsFinance>>>(tab==="finance"?url("finance"):null);
+  const calendar=useReport<Awaited<ReturnType<typeof resultsAgenda>>>(tab==="calendar"?url("calendar"):null);
+  const tasks=useReport<Awaited<ReturnType<typeof resultsTasks>>>(tab==="tasks"?url("tasks"):null);
 
-  const [selected, setSelected] = useState<string[]>([]);
-  const [tab, setTab] = useState("Vendas");
-  useEffect(() => {
-    const ctl = new AbortController();
-    const params = new URLSearchParams({ from: range.from, to: range.to });
-    for (const id of selected) params.append("funil", id);
-    setSales(inicial());
-    void cargar("/api/analytics/sales?" + params, setSales, ctl.signal);
-    return () => ctl.abort();
-  }, [range, selected]);
-  useEffect(() => {
-    const ctl = new AbortController();
-    const q = `from=${range.from}&to=${range.to}`;
-
-    void cargar(`/api/analytics/ads?${q}`, setAds, ctl.signal);
-    void cargar(`/api/analytics/bot?${q}`, setBot, ctl.signal);
-    return () => ctl.abort();
-  }, [range]);
-
-  // La higiene describe el AHORA: no depende del rango elegido.
-  useEffect(() => {
-    const ctl = new AbortController();
-    void cargar("/api/analytics/hygiene", setHygiene, ctl.signal);
-    return () => ctl.abort();
-  }, []);
-
-  return (
-    <main className={styles.page}>
-      <div className={styles.content}>
-        <PageHeader variant="featured"
-          icon={ChartNoAxesCombined}
-          title="Resultados"
-          description={
-            tab === "Vendas"
-              ? "Desempenho comercial por período e funil."
-              : "Indicadores gerais da equipe."
-          }
-          actions={
-            tab !== "Pendências" ? (
-              <RangePicker
-                value={range}
-                onChange={setRange}
-                today={today}
-                timezone={timezone}
-              />
-            ) : undefined
-          }
-        />
-        <nav aria-label="Áreas de resultados" className={styles.tabs}>
-          {[
-            { label: "Vendas", Icon: ChartNoAxesCombined },
-            { label: "Origem e anúncios", Icon: Megaphone },
-            { label: "Agente", Icon: Bot },
-            { label: "Pendências", Icon: ListChecks },
-          ].map(({ label, Icon }) => (
-            <button
-              key={label}
-              aria-pressed={tab === label}
-              onClick={() => setTab(label)}
-            >
-              <Icon size={16} aria-hidden />
-              {label}
-            </button>
-          ))}
-          {prospecting && (
-            <Link
-              href="/prospeccao?aba=resultados"
-              className={styles.externalTab}
-              title="Abrir painel de resultados de Prospecção"
-            >
-              <Radar size={16} aria-hidden />
-              Prospecção
-              <ArrowUpRight size={13} aria-hidden />
-            </Link>
-          )}
-        </nav>
-        {tab === "Vendas" && (
-          <>
-            <section
-              aria-label="Funis de vendas"
-              className="space-y-3 rounded-2xl border bg-card p-4"
-            >
-              <h2 className="flex items-center gap-2 font-semibold">
-                <Filter size={16} aria-hidden />
-                Funis de vendas
-              </h2>
-              <div className={styles.filters}>
-                <button
-                  aria-pressed={!selected.length}
-                  onClick={() => setSelected([])}
-                >
-                  Todos os funis
-                </button>
-                {funnels.map((f) => (
-                  <button
-                    key={f.id}
-                    aria-pressed={selected.includes(f.id)}
-                    onClick={() =>
-                      setSelected((ids) =>
-                        ids.includes(f.id)
-                          ? ids.filter((id) => id !== f.id)
-                          : [...ids, f.id],
-                      )
-                    }
-                  >
-                    {f.name}
-                  </button>
-                ))}
-              </div>
-              <p className="text-xs text-text-2">
-                Selecione um ou mais funis. Os indicadores consideram o funil
-                atual de cada negociação.
-              </p>
-            </section>
-            <SalesSection {...sales} currency={currency} />
-          </>
-        )}
-        {tab === "Origem e anúncios" && <AdsSection {...ads} />}
-        {tab === "Agente" && <BotSection {...bot} agenda={agenda} />}
-        {tab === "Pendências" && (
-          <HygieneSection {...hygiene} currency={currency} />
-        )}
-      </div>
-    </main>
-  );
+  return <main className={styles.page}>
+    <div className={styles.content}>
+      <PageHeader variant="featured" icon={ChartNoAxesCombined} title="Resultados"
+        description="Acompanhe o desempenho do CRM e explore os registros de cada indicador."
+        actions={tab&&tab!=="hygiene"?<RangePicker value={range} onChange={setRange} today={today} timezone={timezone}/>:undefined}/>
+      {tab?<nav aria-label="Áreas de resultados" className={styles.tabs}>
+        {available.map(({id,label,icon:Icon})=><button key={id} type="button" aria-pressed={tab===id} onClick={()=>setTab(id)}>
+          <Icon size={16} aria-hidden/>{label}
+        </button>)}
+      </nav>:<p className="rounded-2xl border bg-card p-5 text-sm text-text-2">Nenhum relatório disponível com as permissões atuais.</p>}
+      {tab==="sales"&&<>
+        <section aria-label="Funis de vendas" className="space-y-3 rounded-2xl border bg-card p-4">
+          <h2 className="flex items-center gap-2 font-semibold"><Filter size={16} aria-hidden/> Funis de vendas</h2>
+          <div className={styles.filters}>
+            <button type="button" aria-pressed={!selected.length} onClick={()=>setSelected([])}>Todos os funis</button>
+            {funnels.map(f=><button type="button" key={f.id} aria-pressed={selected.includes(f.id)}
+              onClick={()=>setSelected(ids=>ids.includes(f.id)?ids.filter(id=>id!==f.id):[...ids,f.id])}>{f.name}</button>)}
+          </div>
+          <p className="text-xs text-text-2">O filtro considera o funil atual de cada negociação.</p>
+        </section>
+        {access.sales&&<SalesSection {...sales} currency={currency}/>}
+        <PipelineInsightsSection {...insights}/>
+      </>}
+      {tab==="ads"&&<AdsSection {...ads}/>}
+      {tab==="bot"&&<BotSection {...bot} agenda={agenda}/>}
+      {tab==="hygiene"&&<HygieneSection {...hygiene} currency={currency}/>}
+      {tab==="prospecting"&&<ProspectingResultsSection {...prospecting}/>}
+      {tab==="proposals"&&<ProposalResultsSection {...proposals}/>}
+      {tab==="support"&&<SupportSection {...support} channel={channel} onChannelChange={setChannel}/>}
+      {tab==="campaigns"&&<CampaignsResultsSection {...campaigns}/>}
+      {tab==="finance"&&<FinanceResults {...finance}/>}
+      {tab==="calendar"&&<AgendaResults {...calendar}/>}
+      {tab==="tasks"&&<TasksResults {...tasks}/>}
+    </div>
+  </main>;
 }

@@ -1,4 +1,5 @@
-import { withAuth } from "@/lib/api";
+import { legacyResultsAccess } from "@/server/analytics/report-access";
+import { apiError, withAuth } from "@/lib/api";
 import { getBranding } from "@/server/branding";
 import { hygieneBlock } from "@/server/analytics/hygiene";
 
@@ -6,6 +7,7 @@ export const dynamic = "force-dynamic";
 
 /** 019 — Higiene. Sin rango: describe el AHORA, no un periodo. */
 export const GET = withAuth(async (session) => {
+  if (!legacyResultsAccess(session,"hygiene")) return apiError(403,"permission","Seu perfil não permite consultar este relatório.");
   const branding = await getBranding(session.organizationId);
   return Response.json(await hygieneBlock(session.organizationId, branding.currency));
 });

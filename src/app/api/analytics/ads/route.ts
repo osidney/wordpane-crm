@@ -1,3 +1,4 @@
+import { legacyResultsAccess } from "@/server/analytics/report-access";
 import { apiError, withAuth } from "@/lib/api";
 import { PeriodError, periodFromRequest } from "@/server/analytics/period";
 import { adsBlock } from "@/server/analytics/ads";
@@ -9,6 +10,7 @@ export const dynamic = "force-dynamic";
  * anuncio. Solo conteos: sin gasto, sin costo, sin retorno (spec 019, D1-D2).
  */
 export const GET = withAuth(async (session, req: Request) => {
+  if (!legacyResultsAccess(session,"ads")) return apiError(403,"permission","Seu perfil não permite consultar este relatório.");
   try {
     const period = await periodFromRequest(session.organizationId, new URL(req.url));
     return Response.json(await adsBlock(session.organizationId, period));

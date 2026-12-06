@@ -54,6 +54,17 @@ import {
   type RespuestaRapida,
 } from "@/lib/respuestas-rapidas";
 
+const editorFrame = "relative space-y-2 rounded-xl border border-border bg-card p-2.5 shadow-sm focus-within:border-brand/50";
+const editorInput = "block min-h-11 max-h-[120px] w-full resize-none bg-transparent px-1 text-sm leading-relaxed outline-none placeholder:text-text-3";
+const editorFooter = "flex flex-wrap items-center justify-between gap-2 border-t border-border pt-1.5";
+const editorAction = "ml-auto inline-flex h-9 shrink-0 items-center gap-2 rounded-lg bg-primary px-3 text-sm font-semibold text-primary-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 disabled:opacity-40";
+
+function growEditor(element?: HTMLTextAreaElement | null) {
+  if (!element) return;
+  element.style.height = "auto";
+  element.style.height = `${Math.min(element.scrollHeight,120)}px`;
+}
+
 export function Composer({
   conversation, agenda=false, showConversationTools = false,
   onSend,
@@ -286,10 +297,7 @@ export function Composer({
   }, [text]);
 
   function autogrow() {
-    const el = taRef.current;
-    if (!el) return;
-    el.style.height = "auto";
-    el.style.height = `${Math.min(el.scrollHeight, 120)}px`;
+    growEditor(taRef.current);
   }
 
   /** 049 — Relee el `/atajo` que hay antes del cursor (al teclear, hacer clic o moverse). */
@@ -602,7 +610,7 @@ export function Composer({
     const err = await onNota(noteBody,notePeople.map(person=>person.id));
     setGuardandoNota(false);
     if (err) setError(err);
-    else {setNota("");setNotePeople([]);}
+    else {setNota("");setNotePeople([]);if (notaRef.current) notaRef.current.style.height = "";}
   }
 
   if (onNota && modo === "nota") {
@@ -610,19 +618,15 @@ export function Composer({
       <div className="px-[18px] pb-3.5 pt-2">
         {pestanas}
         <div {...painel}>
-        {agendaAction}
-        <div
-          data-modo="nota"
-          className="rounded-xl border border-warning-soft bg-warning-tint p-2.5"
-        >
+        <div data-modo="nota" className={cn(editorFrame,"focus-within:border-warning-soft")}>
           <textarea
             ref={notaRef}
             value={nota}
             maxLength={NOTA_MAX}
             rows={2}
-            placeholder="Nota interna visível somente para sua equipe…"
+            placeholder="Escreva uma nota interna…"
             aria-label="Nota interna"
-            onChange={(e) => setNota(e.target.value)}
+            onChange={(e) => {setNota(e.target.value);growEditor(e.currentTarget);}}
             onKeyDown={(e) => {
               if (e.nativeEvent.isComposing) return;
               if (e.key === "Enter" && !e.shiftKey) {
@@ -633,21 +637,18 @@ export function Composer({
                 requestAnimationFrame(() => tabsRef.current?.querySelector<HTMLButtonElement>('[data-tab="responder"]')?.focus());
               }
             }}
-            className="max-h-[120px] w-full resize-none self-center bg-transparent py-1 text-sm leading-relaxed text-foreground outline-none placeholder:text-warning-text placeholder:opacity-70"
+            className={editorInput}
           />
-          <div className="flex flex-wrap items-start justify-between gap-2 border-t border-warning-soft pt-2">
-            <MentionPicker kind="conversation" record={conversation.id} text={nota} onText={setNota}
-              people={notePeople} onPeople={setNotePeople} disabled={guardandoNota} />
-          <button
-            onClick={() => void guardarNota()}
-            disabled={guardandoNota || !nota.trim() || noteBody.length>NOTA_MAX}
-            className={cn(
-              "shrink-0 rounded-full bg-foreground px-3 py-1.5 text-xs font-semibold text-background transition-opacity",
-              (guardandoNota || !nota.trim()) && "opacity-40"
-            )}
-          >
-            {guardandoNota ? "Salvando…" : "Salvar nota"}
-          </button>
+          <div className={editorFooter}>
+            <div className="min-w-0 max-w-full">
+              <MentionPicker kind="conversation" record={conversation.id} text={nota} onText={setNota}
+                people={notePeople} onPeople={setNotePeople} disabled={guardandoNota} />
+            </div>
+            <button type="button" onClick={() => void guardarNota()}
+              disabled={guardandoNota || !nota.trim() || noteBody.length>NOTA_MAX} className={editorAction}>
+              <Lock size={16} aria-hidden />
+              {guardandoNota ? "Salvando…" : "Salvar nota"}
+            </button>
           </div>
         </div>
         {noteBody.length>NOTA_MAX && <p className="text-xs text-destructive">Reduza a nota para incluir as menções.</p>}
@@ -847,7 +848,7 @@ export function Composer({
           }}
         />
       ) : (
-      <div className="relative space-y-2 rounded-xl border border-border bg-card p-2.5 shadow-sm focus-within:border-brand/50">
+      <div className={editorFrame}>
         <input
           ref={fileRef}
           type="file"
@@ -931,9 +932,9 @@ export function Composer({
               onReplyChange?.(null);
             }
           }}
-          className="block min-h-11 max-h-[120px] w-full resize-none bg-transparent px-1 text-sm leading-relaxed outline-none placeholder:text-text-3"
+          className={editorInput}
         />
-        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border pt-1.5">
+        <div className={editorFooter}>
         <div role="group" aria-label="Ferramentas da resposta" className="flex min-w-0 flex-wrap items-center gap-0.5 sm:gap-1">
           <EmojiPicker
             triggerClassName={chatTool}
@@ -1049,10 +1050,7 @@ export function Composer({
             disabled={sending}
             aria-label="Gravar mensagem de voz"
             title="Gravar mensagem de voz"
-            className={cn(
-              "inline-flex h-9 shrink-0 items-center gap-2 rounded-lg bg-primary px-3 text-sm font-semibold text-primary-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2",
-              sending && "opacity-40"
-            )}
+            className={editorAction}
           >
             <Mic className="h-[18px] w-[18px]" strokeWidth={1.8} />
           </button>
@@ -1061,10 +1059,7 @@ export function Composer({
             onClick={() => void submit()}
             disabled={sending || !canSubmit}
             aria-label="Enviar"
-            className={cn(
-              "inline-flex h-9 shrink-0 items-center gap-2 rounded-lg bg-primary px-3 text-sm font-semibold text-primary-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2",
-              (sending || !canSubmit) && "opacity-40"
-            )}
+            className={editorAction}
           >
             <Send className="size-4" strokeWidth={1.8} />
             <span>{sending ? "Enviando…" : "Enviar"}</span>

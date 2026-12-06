@@ -1,5 +1,10 @@
 # Histórico do WordPane CRM
 
+## 2.12.1-br.57
+
+- Amplia Resultados com indicadores de Pipeline, Prospecção, Propostas, Atendimento, Campanhas, Financeiro, Agenda e Tarefas, com filtros por período, comparação e links para os registros.
+- Alinha o editor de notas internas ao de respostas e mantém o aviso de visibilidade para a equipe.
+
 ## 2.12.1-br.56
 
 - Adiciona modos Manual, Sugestões e Automático por funil, com critérios de qualificação por etapa.
