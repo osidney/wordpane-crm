@@ -1,5 +1,9 @@
 # Histórico do WordPane CRM
 
+## 2.12.1-br.49
+
+- Move o botão Área de clientes para Ações da conversa no painel de detalhes, quando a integração está ativa.
+
 ## 2.12.1-br.48
 
 - Adiciona seleção de conversas na Entrada de e-mails, com envio à lixeira das selecionadas, da página inteira ou de todos os resultados da conta e busca.

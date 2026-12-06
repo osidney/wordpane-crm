@@ -318,15 +318,6 @@ export function ContactPanel({
           <ConversationContactIdentity conversation={conversation} inDetails nameClassName={panel.name} />
 
           <ProspectContactLinks contactId={contactId} />
-          <div className={`${panel.offerActions} ${panel.alignedActions}`}>
-            <FencePanel
-              inConversation
-              key={contactId}
-              id={contactId}
-              name={conversation.contact.name}
-              onDraft={onInvoiceDraft}
-            />
-          </div>
         </section>
 
         <section aria-label="Atendimento">
@@ -539,6 +530,13 @@ export function ContactPanel({
                 <Pencil aria-hidden />
                 Editar contato
               </button>
+              <FencePanel
+                inConversation
+                key={contactId}
+                id={contactId}
+                name={conversation.contact.name}
+                onDraft={onInvoiceDraft}
+              />
               <RegistrationDetails
                 refreshKey={registrationRev}
                 id={contactId}

@@ -15,7 +15,7 @@
 #   railway up
 #
 # Ao usar uma imagem de registro em vez da compilação do repositório, forneça a
-# credencial de leitura do pacote ghcr.io/osidney/wordpane-crm:2.12.1-br.48 e
+# credencial de leitura do pacote ghcr.io/osidney/wordpane-crm:2.12.1-br.49 e
 # configure no serviço a rota /api/health. Para habilitar o agente, configure
 # BOT_API_KEY e os endereços privados de BRAIN_HEALTH_URL e BRAIN_DISPATCH_URL.
 
