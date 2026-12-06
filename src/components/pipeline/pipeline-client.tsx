@@ -556,6 +556,7 @@ export function PipelineClient({initialLead=null}:{initialLead?:string|null}) {
           key={abierto.id}
           team={team} onChanged={refetch} lead={abierto} destinations={allStages.filter(s=>s.kind==="open" && s.funnelId!==activeFunnel).map(s=>({id:s.id,name:(funnels.find(f=>f.id===s.funnelId)?.name??"Funil")+" · "+s.name}))}
           stages={stages}
+          funnelName={funnels.find((f) => f.id === activeFunnel)?.name ?? "Funil de vendas"}
           currency={currency}
           onClose={() => setAbiertoId(null)}
           onRemoved={(id) => {

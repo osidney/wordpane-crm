@@ -1,5 +1,10 @@
 # Histórico do WordPane CRM
 
+## 2.12.1-br.24
+
+- Reorganiza o painel de negociação do Pipeline nas seções Atendimento, Comercial e Ficha e Notas. Destaca o funil e a etapa atual e agrupa as ações de acompanhamento e faturamento.
+- Exibe a próxima ação e a transferência de funil em cartões expansíveis e apresenta o histórico com ícones por tipo de registro.
+
 ## 2.12.1-br.23
 
 - Corrige textos residuais em espanhol e traduz nomes de etapas legadas e os respectivos rótulos do histórico do pipeline.

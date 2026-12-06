@@ -7,15 +7,27 @@ import { FencePanel } from "@/components/clientfence/panel";
 import { SalesTools } from "./sales-tools";
 import { BillingLink } from "@/components/asaas/billing-link";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useRef, useState } from "react";
 import Link from "next/link";
 import panel from "@/components/customer-panel.module.css";
+import styles from "./lead-drawer.module.css";
 import {
+  ArrowLeftRight,
   BriefcaseBusiness,
+  CalendarClock,
+  Check,
+  ChevronDown,
+  ChevronRight,
   ContactRound,
+  Flag,
+  History,
+  Layers3,
   MessageSquareText,
+  NotebookPen,
   Pencil,
+  Route,
   Trash2,
+  Wallet,
   X,
 } from "lucide-react";
 import type {
@@ -43,15 +55,16 @@ import type { BoardLead } from "./pipeline-client";
 
 type DrawerTab = "atendimento" | "comercial" | "ficha";
 
-const DRAWER_TABS: { id: DrawerTab; label: string }[] = [
-  { id: "atendimento", label: "Atendimento" },
-  { id: "comercial", label: "Comercial" },
-  { id: "ficha", label: "Ficha e Notas" },
-];
+const DRAWER_TABS = [
+  { id: "atendimento", label: "Atendimento", icon: Route },
+  { id: "comercial", label: "Comercial", icon: Wallet },
+  { id: "ficha", label: "Ficha e Notas", icon: NotebookPen },
+] as const;
 
 export type LeadDrawerProps = {
   destinations: { id: string; name: string }[];
   team: TeamDirectory;
+  funnelName: string;
   onChanged: () => Promise<void>;
   lead: BoardLead;
   stages: StageDto[];
@@ -75,6 +88,7 @@ export type LeadDrawerProps = {
  */
 export function LeadDrawer({
   team,
+  funnelName,
   onChanged,
   lead,
   destinations,
@@ -86,8 +100,17 @@ export function LeadDrawer({
   onAmount,
   onPriority,
 }: LeadDrawerProps) {
+  const tabsId = useId();
   const [activeTab, setActiveTab] = useState<DrawerTab>("atendimento");
   const [openingProfile, setOpeningProfile] = useState(false);
+  const [transferring, setTransferring] = useState(false);
+  const [transferError, setTransferError] = useState("");
+  const historyRef = useRef<HTMLDivElement>(null);
+
+  function openHistory() {
+    setActiveTab("ficha");
+    requestAnimationFrame(() => historyRef.current?.focus());
+  }
 
   const [ficha, setFicha] = useState<FichaDto>({});
   const [notes, setNotes] = useState("");
@@ -241,11 +264,11 @@ export function LeadDrawer({
         role="dialog"
         aria-modal="true"
         aria-label={`Negociação de ${lead.contact.name}`}
-        className="fixed inset-y-0 right-0 z-50 flex w-[min(25rem,100vw)] flex-col border-l bg-popover shadow-pop"
+        className={styles.drawer}
       >
-        <header className={panel.header}>
+        <header className={cn(panel.header, styles.header)}>
           <h3 className={panel.heading}>
-            <span className={panel.headingIcon}>
+            <span className={cn(panel.headingIcon, "crm-heading-icon")}>
               <BriefcaseBusiness size={17} aria-hidden />
             </span>
             Negociação
@@ -259,10 +282,10 @@ export function LeadDrawer({
           </button>
         </header>
 
-        <div className={panel.body}>
+        <div className={cn(panel.body, styles.body)}>
           {/* Topo sempre visível: identidade + ações rápidas */}
-          <section className={panel.identity}>
-            <div className="flex items-start gap-3">
+          <section className={cn(panel.identity, styles.identity)}>
+            <div className="flex items-center gap-3">
               <CustomerAvatar
                 name={lead.contact.name}
                 seed={lead.contact.id}
@@ -291,11 +314,11 @@ export function LeadDrawer({
               </div>
             </div>
 
-            <div className="mt-3 flex flex-wrap items-center gap-2">
+            <div className={styles.identityActions}>
               {lead.conversationId ? (
                 <Link
                   href={`/inbox?contact=${lead.contact.id}`}
-                  className="inline-flex flex-1 items-center justify-center gap-2 rounded-full bg-brand px-3 py-2 text-sm font-semibold text-brand-fg hover:bg-brand-hover"
+                  className={cn(styles.identityButton, styles.chatButton)}
                 >
                   <MessageSquareText className="h-4 w-4 shrink-0" />
                   Abrir conversa
@@ -309,299 +332,349 @@ export function LeadDrawer({
               <button
                 type="button"
                 onClick={() => setOpeningProfile(true)}
-                className={cn(
-                  "inline-flex items-center justify-center gap-1.5 rounded-full border border-border bg-background/85 px-3 py-2 text-xs font-medium text-text-2 transition-colors hover:bg-background hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                  !lead.conversationId && "w-full"
-                )}
+                className={styles.identityButton}
               >
                 <ContactRound size={14} aria-hidden />
-                Cadastro completo
+                Ver cadastro
               </button>
             </div>
           </section>
 
-          {/* Barra de 3 abas */}
-          <div role="tablist" aria-label="Seções da negociação" className={panel.tabs}>
-            {DRAWER_TABS.map((tab) => (
+          <div
+            role="tablist"
+            aria-label="Seções da negociação"
+            className={cn(panel.tabs, styles.tabs)}
+            onKeyDown={(event) => {
+              const index = DRAWER_TABS.findIndex((tab) => tab.id === activeTab);
+              let next: number;
+              switch (event.key) {
+                case "ArrowRight": next = (index + 1) % DRAWER_TABS.length; break;
+                case "ArrowLeft": next = (index + DRAWER_TABS.length - 1) % DRAWER_TABS.length; break;
+                case "Home": next = 0; break;
+                case "End": next = DRAWER_TABS.length - 1; break;
+                default: return;
+              }
+              event.preventDefault();
+              const tab = DRAWER_TABS[next]!;
+              setActiveTab(tab.id);
+              document.getElementById(tabsId + "-" + tab.id)?.focus();
+            }}
+          >
+            {DRAWER_TABS.map(({ id, label, icon: Icon }) => (
               <button
-                key={tab.id}
+                key={id}
+                id={tabsId + "-" + id}
                 type="button"
                 role="tab"
-                aria-selected={activeTab === tab.id}
-                onClick={() => setActiveTab(tab.id)}
+                aria-controls={tabsId + "-painel"}
+                aria-selected={activeTab === id}
+                tabIndex={activeTab === id ? 0 : -1}
+                onClick={() => setActiveTab(id)}
                 className={panel.tab}
               >
-                {tab.label}
+                <Icon size={15} aria-hidden />
+                {label}
               </button>
             ))}
           </div>
 
-          {/* Aba Atendimento */}
-          {activeTab === "atendimento" && (
-            <>
-              <section>
-                <p className="kicker mb-2">Etapa</p>
-                <div className="flex flex-wrap gap-1.5">
-                  {stages.map((s) => {
-                    const actual = s.id === lead.stageId;
-                    return (
-                      <button
-                        key={s.id}
-                        type="button"
-                        onClick={() => !actual && onMoveStage(s.id)}
-                        aria-pressed={actual}
-                        aria-label={`Mover para ${s.name}`}
-                        className={cn(
-                          "rounded-full border px-2.5 py-1 text-xs transition-colors",
-                          actual
-                            ? "border-brand bg-brand-tint font-semibold text-brand-text"
-                            : "border-border text-text-2 hover:bg-accent"
-                        )}
-                      >
-                        {s.name}
-                      </button>
-                    );
-                  })}
-                </div>
-              </section>
-
-              {destinations.length > 0 && (
-                <form
-                  className="space-y-2"
-                  onSubmit={async (e) => {
-                    e.preventDefault();
-                    const stageId = new FormData(e.currentTarget).get("to");
-                    const res = await fetch("/api/pipeline/leads/" + lead.id, {
-                      method: "PATCH",
-                      headers: { "Content-Type": "application/json" },
-                      body: JSON.stringify({ stageId, transfer: true }),
-                    }).catch(() => null);
-                    if (res?.ok) await onChanged();
-                    else window.alert("Não foi possível transferir a oferta.");
-                  }}
-                >
-                  <label className="block text-xs">
-                    Transferir para outro funil
-                    <select
-                      required
-                      defaultValue=""
-                      name="to"
-                      className="mt-1 block w-full rounded-md border bg-background p-2 text-sm"
-                    >
-                      <option value="">Escolher etapa</option>
-                      {destinations.map((s) => (
-                        <option key={s.id} value={s.id}>
-                          {s.name}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-                  <Button size="sm" variant="outline">
-                    Transferir oferta
-                  </Button>
-                </form>
-              )}
-
-              <NextAction
-                key={lead.id + ":" + lead.nextVersion}
-                lead={lead}
-                team={team}
-                onChanged={onChanged}
-              />
-
-              <div className={panel.offerActions}>
-                <CreateLinkedTask
-                  className={panel.offerAction}
-                  kind="lead"
-                  id={lead.id}
-                  title={"Acompanhar negociação com " + lead.contact.name}
-                />
-                <ProspectContactLinks className={panel.offerAction} contactId={contactId} />
-              </div>
-
-              {anuncio && (
-                <div className={panel.block}>
-                  <AnuncioOrigen anuncio={anuncio} />
-                </div>
-              )}
-
-              <LeadActivity key={lead.id} id={lead.id} version={lead.nextVersion} stage={lead.stageId} />
-            </>
-          )}
-
-          {/* Aba Comercial */}
-          {activeTab === "comercial" && (
-            <>
-              <section>
-                <p className="kicker mb-2">Valor ({moneda})</p>
-                {editandoMonto ? (
-                  <>
-                    <Input
-                      autoFocus
-                      value={monto}
-                      onChange={(e) => setMonto(e.target.value)}
-                      onKeyDown={(e) => {
-                        if (e.key === "Enter" && !montoInvalido) {
-                          setEditandoMonto(false);
-                          onAmount(montoParseado);
+          <div
+            role="tabpanel"
+            id={tabsId + "-painel"}
+            aria-labelledby={tabsId + "-" + activeTab}
+            className={cn(panel.body, styles.tabContent)}
+          >
+            {/* Aba Atendimento */}
+            {activeTab === "atendimento" && (
+              <>
+                <section>
+                  <div className={styles.cardHeading}>
+                    <span className={styles.icon}><Layers3 size={17} aria-hidden /></span>
+                    <div><h4>Etapa do pipeline</h4><p>{funnelName}</p></div>
+                  </div>
+                  <div className={styles.stages} role="group" aria-label="Etapas do funil">
+                    {stages.map((stage) => {
+                      const selected = stage.id === lead.stageId;
+                      return (
+                        <button key={stage.id} type="button" aria-pressed={selected}
+                          aria-label={selected ? `Etapa atual: ${stage.name}` : `Mover para ${stage.name}`}
+                          onClick={() => { if (!selected) onMoveStage(stage.id); }}>
+                          {selected && <Check size={14} aria-hidden />}
+                          {stage.name}
+                        </button>
+                      );
+                    })}
+                  </div>
+                  {destinations.length > 0 && (
+                    <details className={styles.transfer}>
+                      <summary className={styles.disclosure}>
+                        <ArrowLeftRight size={16} aria-hidden />
+                        Transferir para outro funil
+                        <ChevronDown size={15} aria-hidden />
+                      </summary>
+                      <form className={styles.transferForm} onSubmit={async (event) => {
+                        event.preventDefault();
+                        const stageId = new FormData(event.currentTarget).get("to");
+                        if (!stageId || transferring) return;
+                        setTransferring(true);
+                        setTransferError("");
+                        try {
+                          const res = await fetch("/api/pipeline/leads/" + lead.id, {
+                            method: "PATCH",
+                            headers: { "Content-Type": "application/json" },
+                            body: JSON.stringify({ stageId, transfer: true }),
+                          });
+                          if (!res.ok) throw new Error();
+                          await onChanged();
+                        } catch {
+                          setTransferError("Não foi possível transferir a negociação.");
+                        } finally {
+                          setTransferring(false);
                         }
-                        if (e.key === "Escape") setEditandoMonto(false);
-                      }}
-                      placeholder="12.500,00"
-                      aria-label="Valor da negociação"
-                      className="h-8 text-sm"
-                    />
-                    <p className="mt-1 text-xs text-text-3">
-                      {montoInvalido
-                        ? "Valor inválido."
-                        : montoParseado === null
-                          ? "Deixe em branco para remover o valor."
-                          : `Valor a salvar: ${formatMoneyCents(montoParseado, moneda)}`}
-                    </p>
-                    <div className="mt-2 flex gap-1.5">
-                      <Button
-                        size="sm"
-                        disabled={montoInvalido}
-                        onClick={() => {
-                          setEditandoMonto(false);
-                          onAmount(montoParseado);
-                        }}
-                      >
-                        Salvar
-                      </Button>
-                      <Button
-                        size="sm"
-                        variant="ghost"
-                        onClick={() => setEditandoMonto(false)}
-                      >
-                        Cancelar
-                      </Button>
-                    </div>
-                  </>
-                ) : (
-                  <button
-                    type="button"
-                    onClick={() => setEditandoMonto(true)}
-                    aria-label="Editar valor"
-                    className={panel.amount}
-                  >
-                    <span
-                      className={
-                        lead.amountCents === null
-                          ? "text-sm"
-                          : "text-xl font-semibold tabular-nums text-foreground"
-                      }
-                    >
-                      {lead.amountCents === null
-                        ? "Sem valor · adicionar"
-                        : formatMoneyCents(lead.amountCents, moneda)}
+                      }}>
+                        <label>
+                          Funil e etapa de destino
+                          <select required defaultValue="" name="to" disabled={transferring}>
+                            <option value="">Escolher etapa</option>
+                            {destinations.map((stage) => <option key={stage.id} value={stage.id}>{stage.name}</option>)}
+                          </select>
+                        </label>
+                        {transferError && <p role="alert" className="text-sm text-danger-text">{transferError}</p>}
+                        <Button size="sm" variant="outline" disabled={transferring}>
+                          {transferring ? "Transferindo…" : "Transferir negociação"}
+                        </Button>
+                      </form>
+                    </details>
+                  )}
+                </section>
+
+                <details className={styles.nextAction}>
+                  <summary className={styles.disclosure}>
+                    <span className={styles.icon}><CalendarClock size={17} aria-hidden /></span>
+                    <span className={styles.actionLabel}>
+                      <strong>Próxima ação</strong>
+                      <span>{lead.nextAction || "Agendar ação"}</span>
+                      {lead.nextDue && <time dateTime={lead.nextDue}>{new Date(lead.nextDue).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" })}</time>}
                     </span>
-                    <Pencil size={14} aria-hidden />
-                  </button>
-                )}
-              </section>
+                    <ChevronDown size={16} aria-hidden />
+                  </summary>
+                  <NextAction key={lead.id + ":" + lead.nextVersion} lead={lead} team={team} onChanged={onChanged} />
+                </details>
 
-              <section>
-                <p className="kicker mb-2">Prioridade</p>
-                <PriorityPicker value={lead.priority} onChange={onPriority} />
-              </section>
+                <section>
+                  <div className={styles.cardHeading}>
+                    <span className={styles.icon}><BriefcaseBusiness size={17} aria-hidden /></span>
+                    <h4>Acompanhamento</h4>
+                  </div>
+                  <div className={cn(panel.offerActions, panel.alignedActions)}>
+                    <CreateLinkedTask className={panel.offerAction} kind="lead" id={lead.id} title={"Acompanhar negociação com " + lead.contact.name} />
+                    <ProspectContactLinks className={panel.offerAction} contactId={contactId} />
+                    <button type="button" className={cn(panel.offerAction, styles.historyShortcut)} onClick={openHistory}>
+                      <History aria-hidden /> Histórico da negociação <ChevronRight aria-hidden />
+                    </button>
+                  </div>
+                </section>
 
-              <SalesTools
-                key={lead.id + lead.stageId}
-                suggestFollow={/proposta/i.test(
-                  stages.find((s) => s.id === lead.stageId)?.name ?? ""
-                )}
-                lead={lead.id}
-                stage={lead.stageId}
-                conversation={lead.conversationId}
-                amount={lead.currency === "BRL" ? lead.amountCents : null}
-              />
-
-              <div className={panel.offerActions}>
-                <ConversationProposals
-                  contactId={contactId}
-                  context={
-                    lead.conversationId
-                      ? {
-                          lead: lead.id,
-                          stage: lead.stageId,
-                          conversation: lead.conversationId,
-                        }
-                      : undefined
-                  }
-                />
-                <BillingLink className={panel.offerAction} leadId={lead.id} />
-                <FencePanel inConversation key={contactId} id={contactId} name={lead.contact.name} />
-              </div>
-            </>
-          )}
-
-          {/* Aba Ficha e Notas */}
-          {activeTab === "ficha" && (
-            <>
-              <FichaPanel ficha={ficha} onSave={guardarFicha} />
-
-              <section>
-                <div className="mb-2 flex items-center justify-between gap-2">
-                  <p className="kicker">Observações do contato</p>
-                  {savingNotes ? (
-                    <span className="text-[11px] text-text-3" role="status">
-                      Salvando…
-                    </span>
-                  ) : notesStatus === "saved" && !notesDirty ? (
-                    <span className="text-[11px] text-text-3" role="status">
-                      Salvo automaticamente
-                    </span>
-                  ) : null}
-                </div>
-                <Textarea
-                  rows={4}
-                  placeholder="Dados do cliente, como endereço e forma de pagamento preferida."
-                  value={notes}
-                  disabled={!notesLoaded}
-                  onChange={(e) => {
-                    setNotes(e.target.value);
-                    if (notesStatus !== "idle") setNotesStatus("idle");
-                  }}
-                  onBlur={() => {
-                    if (notesDirty) void guardarNotas(notes);
-                  }}
-                />
-                {notesStatus === "error" && (
-                  <p role="alert" className="mt-2 text-xs text-danger-text">
-                    Não foi possível salvar as observações. Tente salvar novamente.
-                  </p>
-                )}
-                {notesDirty && (
-                  <div className="mt-2 flex justify-end">
-                    <Button
-                      size="sm"
-                      variant="secondary"
-                      disabled={savingNotes || !notesLoaded}
-                      onMouseDown={(e) => e.preventDefault()}
-                      onClick={() => void guardarNotas(notes)}
-                    >
-                      {savingNotes ? "Salvando…" : "Salvar"}
-                    </Button>
+                {anuncio && (
+                  <div className={panel.block}>
+                    <AnuncioOrigen anuncio={anuncio} />
                   </div>
                 )}
-              </section>
 
-              <div className="px-1 py-2">
-                <Button
-                  size="sm"
-                  variant="ghost"
-                  className="text-danger-text"
-                  onClick={() => {
-                    setRemovalError("");
-                    removalDialog.current?.showModal();
-                  }}
-                >
-                  <Trash2 size={15} aria-hidden /> Remover do funil
-                </Button>
-              </div>
-            </>
-          )}
+              </>
+            )}
+
+            {/* Aba Comercial */}
+            {activeTab === "comercial" && (
+              <>
+                <section className={styles.valueCard}>
+                  <div className={styles.cardHeading}>
+                    <span className={styles.icon}><Wallet size={17} aria-hidden /></span>
+                    <div><h4>Valor da negociação</h4><p>{moneda}</p></div>
+                  </div>
+                  {editandoMonto ? (
+                    <>
+                      <Input
+                        autoFocus
+                        value={monto}
+                        onChange={(e) => setMonto(e.target.value)}
+                        onKeyDown={(e) => {
+                          if (e.key === "Enter" && !montoInvalido) {
+                            setEditandoMonto(false);
+                            onAmount(montoParseado);
+                          }
+                          if (e.key === "Escape") setEditandoMonto(false);
+                        }}
+                        placeholder="12.500,00"
+                        aria-label="Valor da negociação"
+                        className="h-8 text-sm"
+                      />
+                      <p className="mt-1 text-xs text-text-3">
+                        {montoInvalido
+                          ? "Valor inválido."
+                          : montoParseado === null
+                            ? "Deixe em branco para remover o valor."
+                            : `Valor a salvar: ${formatMoneyCents(montoParseado, moneda)}`}
+                      </p>
+                      <div className="mt-2 flex gap-1.5">
+                        <Button
+                          size="sm"
+                          disabled={montoInvalido}
+                          onClick={() => {
+                            setEditandoMonto(false);
+                            onAmount(montoParseado);
+                          }}
+                        >
+                          Salvar
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          onClick={() => setEditandoMonto(false)}
+                        >
+                          Cancelar
+                        </Button>
+                      </div>
+                    </>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => setEditandoMonto(true)}
+                      aria-label="Editar valor"
+                      className={panel.amount}
+                    >
+                      <span
+                        className={
+                          lead.amountCents === null
+                            ? "text-sm"
+                            : "text-xl font-semibold tabular-nums text-foreground"
+                        }
+                      >
+                        {lead.amountCents === null
+                          ? "Sem valor · adicionar"
+                          : formatMoneyCents(lead.amountCents, moneda)}
+                      </span>
+                      <Pencil size={14} aria-hidden />
+                    </button>
+                  )}
+                </section>
+
+                <section>
+                  <div className={styles.cardHeading}>
+                    <span className={styles.icon}><Flag size={17} aria-hidden /></span>
+                    <h4>Prioridade</h4>
+                  </div>
+                  <PriorityPicker value={lead.priority} onChange={onPriority} />
+                </section>
+
+                <SalesTools
+                  key={lead.id + lead.stageId}
+                  suggestFollow={/proposta/i.test(
+                    stages.find((s) => s.id === lead.stageId)?.name ?? ""
+                  )}
+                  lead={lead.id}
+                  stage={lead.stageId}
+                  conversation={lead.conversationId}
+                  amount={lead.currency === "BRL" ? lead.amountCents : null}
+                />
+
+                <section>
+                  <div className={styles.cardHeading}>
+                    <span className={styles.icon}><BriefcaseBusiness size={17} aria-hidden /></span>
+                    <h4>Propostas e faturamento</h4>
+                  </div>
+                  <div className={cn(panel.offerActions, panel.alignedActions)}>
+                    <ConversationProposals
+                      contactId={contactId}
+                      context={
+                        lead.conversationId
+                          ? {
+                              lead: lead.id,
+                              stage: lead.stageId,
+                              conversation: lead.conversationId,
+                            }
+                          : undefined
+                      }
+                    />
+                    <BillingLink className={panel.offerAction} leadId={lead.id} />
+                    <FencePanel inConversation key={contactId} id={contactId} name={lead.contact.name} />
+                  </div>
+                </section>
+              </>
+            )}
+
+            {/* Aba Ficha e Notas */}
+            {activeTab === "ficha" && (
+              <>
+                <div ref={historyRef} tabIndex={-1} className={styles.historyAnchor}>
+                  <LeadActivity key={lead.id} id={lead.id} version={lead.nextVersion} stage={lead.stageId} />
+                </div>
+
+                <FichaPanel ficha={ficha} onSave={guardarFicha} />
+
+                <section>
+                  <div className="mb-2 flex items-center justify-between gap-2">
+                    <label htmlFor={tabsId + "-notes"} className="kicker">Observações do contato</label>
+                    {savingNotes ? (
+                      <span className="text-[11px] text-text-3" role="status">
+                        Salvando…
+                      </span>
+                    ) : notesStatus === "saved" && !notesDirty ? (
+                      <span className="text-[11px] text-text-3" role="status">
+                        Salvo automaticamente
+                      </span>
+                    ) : null}
+                  </div>
+                  <Textarea
+                    id={tabsId + "-notes"}
+                    rows={4}
+                    placeholder="Dados do cliente, como endereço e forma de pagamento preferida."
+                    value={notes}
+                    disabled={!notesLoaded}
+                    onChange={(e) => {
+                      setNotes(e.target.value);
+                      if (notesStatus !== "idle") setNotesStatus("idle");
+                    }}
+                    onBlur={() => {
+                      if (notesDirty) void guardarNotas(notes);
+                    }}
+                  />
+                  {notesStatus === "error" && (
+                    <p role="alert" className="mt-2 text-xs text-danger-text">
+                      Não foi possível salvar as observações. Tente salvar novamente.
+                    </p>
+                  )}
+                  {notesDirty && (
+                    <div className="mt-2 flex justify-end">
+                      <Button
+                        size="sm"
+                        variant="secondary"
+                        disabled={savingNotes || !notesLoaded}
+                        onMouseDown={(e) => e.preventDefault()}
+                        onClick={() => void guardarNotas(notes)}
+                      >
+                        {savingNotes ? "Salvando…" : "Salvar"}
+                      </Button>
+                    </div>
+                  )}
+                </section>
+
+                <div className="px-1 py-2">
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    className="text-danger-text"
+                    onClick={() => {
+                      setRemovalError("");
+                      removalDialog.current?.showModal();
+                    }}
+                  >
+                    <Trash2 size={15} aria-hidden /> Remover do funil
+                  </Button>
+                </div>
+              </>
+            )}
+          </div>
         </div>
 
         {openingProfile && (

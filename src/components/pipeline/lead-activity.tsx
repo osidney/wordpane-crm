@@ -1,13 +1,18 @@
 "use client";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
-import { LockKeyhole } from "lucide-react";
+import { CalendarCheck2, CalendarClock, Clock3, History, Layers3, LockKeyhole, NotebookPen, TrendingUp } from "lucide-react";
+import styles from "./lead-drawer.module.css";
 
-const labels = {
-  conversion:"Conversão de anúncio", note: "Anotação interna", scheduled: "Ação agendada", updated: "Ação atualizada",
-  completed: "Ação concluída", stage: "Etapa da negociação",
+const activityTypes = {
+  conversion: { label: "Conversão de anúncio", icon: TrendingUp },
+  note: { label: "Anotação interna", icon: NotebookPen },
+  scheduled: { label: "Ação agendada", icon: CalendarClock },
+  updated: { label: "Ação atualizada", icon: Clock3 },
+  completed: { label: "Ação concluída", icon: CalendarCheck2 },
+  stage: { label: "Etapa da negociação", icon: Layers3 },
 };
-type Entry = {id:string; kind:keyof typeof labels; body:string; author:string|null; moment:string; due:string|null};
+type Entry = {id:string; kind:keyof typeof activityTypes; body:string; author:string|null; moment:string; due:string|null};
 const format = (iso:string) => new Date(iso).toLocaleString("pt-BR",{dateStyle:"short",timeStyle:"short"});
 
 export function LeadActivity({id, version, stage}:{id:string;version:number;stage:string}) {
@@ -61,23 +66,36 @@ export function LeadActivity({id, version, stage}:{id:string;version:number;stag
     } catch { setMessage("Não foi possível confirmar o registro. Tente novamente."); }
     finally { setSaving(false); }
   }
-  return <section aria-label="Histórico da negociação" className="space-y-3 border-b p-4">
-    <h3 className="font-semibold">Histórico da negociação</h3>
-    <label className="block text-sm font-medium">Anotação interna
-      <textarea value={draft} maxLength={4000} disabled={saving} rows={3}
-        onChange={e=>{setDraft(e.target.value);noteId.current="";setMessage("");}}
-        placeholder="Registre o que foi combinado com o cliente…"
-        className="mt-1 block w-full rounded-md border bg-background p-2 text-sm" />
-    </label>
-    <p className="flex items-center gap-1.5 text-xs text-text-2"><LockKeyhole size={14}/>Visível apenas para a equipe.</p>
-    <Button size="sm" disabled={saving || !draft.trim()} onClick={()=>void save()}>{saving?"Salvando…":"Salvar anotação"}</Button>
-    {message && <p role="status" className="text-xs">{message}</p>}
-    <ol className="divide-y">{entries.map(entry=><li key={entry.id} className="py-2 text-sm">
-      <strong>{labels[entry.kind]}</strong>
-      <p className="whitespace-pre-wrap break-words">{entry.body}</p>
-      {entry.due && <p className="text-xs text-text-2">Prazo · {format(entry.due)}</p>}
-      <p className="mt-1 text-xs text-text-2">{entry.author ?? "Sistema ou equipe"} · {format(entry.moment)}</p>
-    </li>)}</ol>
+  return <section aria-label="Histórico da negociação" className={styles.history}>
+    <div className={styles.cardHeading}>
+      <span className={styles.icon}><History size={17} aria-hidden /></span>
+      <h4>Histórico da negociação</h4>
+    </div>
+    <div className={styles.noteComposer}>
+      <label className="block text-sm font-medium">Anotação interna
+        <textarea value={draft} maxLength={4000} disabled={saving} rows={3}
+          onChange={e=>{setDraft(e.target.value);noteId.current="";setMessage("");}}
+          placeholder="Registre o que foi combinado com o cliente…"
+          className="mt-1 block w-full rounded-xl border bg-background p-2 text-sm" />
+      </label>
+      <div className={styles.noteFooter}>
+        <p className="flex items-center gap-1.5 text-xs text-text-2"><LockKeyhole size={14} aria-hidden />Visível apenas para a equipe.</p>
+        <Button size="sm" disabled={saving || !draft.trim()} onClick={()=>void save()}>{saving?"Salvando…":"Salvar anotação"}</Button>
+      </div>
+      {message && <p role="status" className="text-xs">{message}</p>}
+    </div>
+    <ol className={styles.timeline}>{entries.map(entry => {
+      const { label, icon: Icon } = activityTypes[entry.kind];
+      return <li key={entry.id} className={styles.event}>
+        <span className={styles.icon}><Icon size={14} aria-hidden /></span>
+        <div className="min-w-0">
+          <strong>{label}</strong>
+          <p className={styles.eventBody}>{entry.body}</p>
+          {entry.due && <p className={styles.eventMeta}>Prazo · {format(entry.due)}</p>}
+          <p className={styles.eventMeta}><Clock3 size={12} aria-hidden /> <time dateTime={entry.moment}>{format(entry.moment)}</time> · {entry.author ?? "Sistema ou equipe"}</p>
+        </div>
+      </li>;
+    })}</ol>
     {failed && <p role="alert" className="text-sm">Não foi possível carregar o histórico. <button onClick={()=>void load()} className="underline">Tentar novamente</button></p>}
     {loading && <p role="status" className="text-xs text-text-2">Carregando histórico…</p>}
     {!failed && !loading && !entries.length && <p className="text-sm text-text-2">Nenhum registro nesta negociação.</p>}
