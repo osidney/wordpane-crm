@@ -1,13 +1,13 @@
 "use client";
 
 import { useState } from "react";
-import { ArrowDown, ArrowUp, Trash2 } from "lucide-react";
+import { ArrowDown, ArrowUp, Columns3, Plus, Settings2, Trash2 } from "lucide-react";
 import type { StageDto } from "@/lib/types";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { CrmDialog } from "@/components/ui/crm-dialog";
 import { Input } from "@/components/ui/input";
 
-/** Gestión de etapas: renombrar, reordenar, agregar, eliminar (con reasignación). */
 export function StageManager({
   stages,
   onClose,
@@ -20,15 +20,21 @@ export function StageManager({
   const [newName, setNewName] = useState("");
   const [deleting, setDeleting] = useState<StageDto | null>(null);
   const [moveTo, setMoveTo] = useState("");
+  const [adding, setAdding] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   async function rename(stage: StageDto, name: string) {
-    if (!name.trim() || name === stage.name) return;
-    await fetch(`/api/pipeline/stages/${stage.id}`, {
+    if (!name.trim() || name.trim() === stage.name) return;
+    setError(null);
+    const res = await fetch(`/api/pipeline/stages/${stage.id}`, {
       method: "PATCH",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({ name: name.trim() }),
     }).catch(() => null);
+    if (!res?.ok) {
+      setError("Não foi possível renomear a etapa.");
+      return;
+    }
     onChanged();
   }
 
@@ -37,7 +43,8 @@ export function StageManager({
     const idx = sorted.findIndex((s) => s.id === stage.id);
     const swap = sorted[idx + dir];
     if (!swap) return;
-    await Promise.all([
+    setError(null);
+    const responses = await Promise.all([
       fetch(`/api/pipeline/stages/${stage.id}`, {
         method: "PATCH",
         headers: { "content-type": "application/json" },
@@ -49,16 +56,24 @@ export function StageManager({
         body: JSON.stringify({ position: stage.position }),
       }),
     ]).catch(() => null);
+    if (!responses?.every((res) => res.ok)) setError("Não foi possível atualizar a ordem das etapas.");
     onChanged();
   }
 
   async function add() {
-    if (!newName.trim()) return;
-    await fetch("/api/pipeline/stages", {
+    if (!newName.trim() || adding) return;
+    setAdding(true);
+    setError(null);
+    const res = await fetch("/api/pipeline/stages", {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ name: newName.trim(),funnelId:stages[0]?.funnelId }),
+      body: JSON.stringify({ name: newName.trim(), funnelId: stages[0]?.funnelId }),
     }).catch(() => null);
+    setAdding(false);
+    if (!res?.ok) {
+      setError("Não foi possível adicionar a etapa.");
+      return;
+    }
     setNewName("");
     onChanged();
   }
@@ -69,16 +84,20 @@ export function StageManager({
       ? `/api/pipeline/stages/${stage.id}?moveTo=${moveToId}`
       : `/api/pipeline/stages/${stage.id}`;
     const res = await fetch(url, { method: "DELETE" }).catch(() => null);
-    if (!res) return;
-    if (res.status === 409) {
+    if (res?.status === 409) {
       const data = (await res.json().catch(() => null)) as {
         error?: { code?: string; message?: string };
       } | null;
       if (data?.error?.code === "stage_has_leads") {
         setDeleting(stage);
+        setMoveTo("");
         return;
       }
       setError(data?.error?.message ?? "Não foi possível excluir");
+      return;
+    }
+    if (!res?.ok) {
+      setError("Não foi possível excluir a etapa.");
       return;
     }
     setDeleting(null);
@@ -89,114 +108,98 @@ export function StageManager({
   const sorted = [...stages].sort((a, b) => a.position - b.position);
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-overlay p-4"
-      onClick={onClose}
+    <CrmDialog
+      title="Gerenciar etapas"
+      description="Organize as etapas deste funil."
+      icon={Columns3}
+      onClose={onClose}
+      busy={adding}
+      footer={
+        <Button variant="outline" size="sm" onClick={onClose} disabled={adding}>Concluir</Button>
+      }
     >
-      <div
-        className="max-h-[85dvh] w-full max-w-lg overflow-y-auto rounded-lg border bg-popover p-5 shadow-xl"
-        onClick={(e) => e.stopPropagation()}
+      <form
+        className="mb-4 space-y-1.5 rounded-xl border bg-subtle p-3"
+        onSubmit={(event) => {
+          event.preventDefault();
+          void add();
+        }}
       >
-        <h3 className="mb-4 font-semibold">Etapas do pipeline</h3>
-        <a href="/settings/funnels" className="mb-3 inline-block text-sm text-brand-text underline">Configurar funis e conversões</a>
-        <ul className="space-y-2">
-          {sorted.map((s, i) => (
-            <li key={s.id} className="flex items-center gap-2">
-              <Input
-                defaultValue={s.name}
-                onBlur={(e) => void rename(s, e.target.value)}
-                className="flex-1"
-              />
-              {s.kind !== "open" ? (
-                <Badge variant={s.kind === "won" ? "success" : "secondary"}>
-                  {s.kind === "won" ? "Ganho" : "Perdido"}
+        <label className="block text-sm font-medium" htmlFor="new-stage-name">Nova etapa</label>
+        <div className="flex min-w-0 flex-wrap items-center gap-2">
+          <Input
+            id="new-stage-name"
+            className="min-w-32 flex-1 bg-card"
+            placeholder="Ex.: Em negociação"
+            value={newName}
+            disabled={adding}
+            onChange={(event) => setNewName(event.target.value)}
+          />
+          <Button type="submit" size="sm" disabled={!newName.trim() || adding}>
+            <Plus size={16} /> {adding ? "Adicionando…" : "Adicionar"}
+          </Button>
+        </div>
+      </form>
+      <p className="mb-2 text-xs text-text-2">Edite o nome diretamente ou use as setas para mudar a ordem.</p>
+      <ul className="divide-y overflow-hidden rounded-xl border bg-card">
+        {sorted.map((stage, index) => (
+          <li key={stage.id} className="flex flex-wrap items-center gap-x-2 gap-y-1 px-2 py-2">
+            <Input
+              key={stage.name}
+              aria-label={`Nome da etapa ${stage.name}`}
+              defaultValue={stage.name}
+              onBlur={(event) => {
+                const input = event.currentTarget;
+                if (!input.value.trim()) input.value = stage.name;
+                void rename(stage, input.value);
+              }}
+              onKeyDown={(event) => {
+                if (event.key === "Enter") event.currentTarget.blur();
+              }}
+              className="min-w-28 flex-1"
+            />
+            <div className="ml-auto flex shrink-0 items-center gap-1">
+              {stage.kind !== "open" ? (
+                <Badge variant={stage.kind === "won" ? "success" : "secondary"}>
+                  {stage.kind === "won" ? "Ganho" : "Perdido"}
                 </Badge>
               ) : (
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  aria-label="Excluir etapa"
-                  onClick={() => void remove(s, null)}
-                >
-                  <Trash2 className="h-4 w-4" />
+                <Button variant="ghost" size="icon" className="size-8 text-danger-text" aria-label={`Excluir etapa ${stage.name}`} title="Excluir etapa" onClick={() => void remove(stage, null)}>
+                  <Trash2 size={16} />
                 </Button>
               )}
-              <Button
-                variant="ghost"
-                size="icon"
-                disabled={i === 0}
-                aria-label="Mover para cima"
-                onClick={() => void move(s, -1)}
-              >
-                <ArrowUp className="h-4 w-4" />
+              <Button variant="ghost" size="icon" className="size-8" disabled={index === 0} aria-label={`Mover ${stage.name} para cima`} title="Mover para cima" onClick={() => void move(stage, -1)}>
+                <ArrowUp size={16} />
               </Button>
-              <Button
-                variant="ghost"
-                size="icon"
-                disabled={i === sorted.length - 1}
-                aria-label="Mover para baixo"
-                onClick={() => void move(s, 1)}
-              >
-                <ArrowDown className="h-4 w-4" />
-              </Button>
-            </li>
-          ))}
-        </ul>
-
-        {deleting && (
-          <div className="mt-4 rounded-md border border-warning-soft bg-warning-tint p-3">
-            <p className="text-sm text-warning-text">
-              &quot;{deleting.name}&quot; contém cartões. Para qual etapa deseja movê-los?
-            </p>
-            <div className="mt-2 flex gap-2">
-              <select
-                value={moveTo}
-                onChange={(e) => setMoveTo(e.target.value)}
-                className="h-9 flex-1 rounded-md border border-input bg-card px-3 text-sm"
-              >
-                <option value="">Etapa de destino…</option>
-                {sorted
-                  .filter((s) => s.id !== deleting.id)
-                  .map((s) => (
-                    <option key={s.id} value={s.id}>
-                      {s.name}
-                    </option>
-                  ))}
-              </select>
-              <Button
-                variant="destructive"
-                size="sm"
-                disabled={!moveTo}
-                onClick={() => void remove(deleting, moveTo)}
-              >
-                Mover e excluir
+              <Button variant="ghost" size="icon" className="size-8" disabled={index === sorted.length - 1} aria-label={`Mover ${stage.name} para baixo`} title="Mover para baixo" onClick={() => void move(stage, 1)}>
+                <ArrowDown size={16} />
               </Button>
             </div>
+          </li>
+        ))}
+      </ul>
+
+      {deleting && (
+        <div className="mt-3 space-y-2 rounded-xl border border-warning-soft bg-warning-tint p-3">
+          <p className="text-sm text-warning-text">A etapa “{deleting.name}” contém negociações. Escolha para onde movê-las antes de excluir.</p>
+          <label htmlFor="stage-destination" className="block text-xs font-medium">Etapa de destino</label>
+          <select id="stage-destination" value={moveTo} onChange={(event) => setMoveTo(event.target.value)} className="h-9 w-full rounded-md border border-input bg-card px-3 text-sm">
+            <option value="">Selecione uma etapa</option>
+            {sorted.filter((stage) => stage.id !== deleting.id).map((stage) => (
+              <option key={stage.id} value={stage.id}>{stage.name}</option>
+            ))}
+          </select>
+          <div className="flex flex-wrap justify-end gap-2">
+            <Button variant="ghost" size="sm" onClick={() => { setDeleting(null); setMoveTo(""); }}>Cancelar exclusão</Button>
+            <Button variant="destructive" size="sm" disabled={!moveTo} onClick={() => void remove(deleting, moveTo)}>Mover e excluir</Button>
           </div>
-        )}
-
-        {error && <p className="mt-3 text-sm text-destructive">{error}</p>}
-
-        <div className="mt-4 flex gap-2 border-t pt-4">
-          <Input
-            placeholder="Nova etapa…"
-            value={newName}
-            onChange={(e) => setNewName(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === "Enter") void add();
-            }}
-          />
-          <Button onClick={() => void add()} disabled={!newName.trim()}>
-            Adicionar
-          </Button>
         </div>
+      )}
 
-        <div className="mt-4 flex justify-end">
-          <Button variant="ghost" onClick={onClose}>
-            Fechar
-          </Button>
-        </div>
-      </div>
-    </div>
+      {error && <p role="alert" className="mt-3 text-sm text-danger-text">{error}</p>}
+      <a href="/settings/funnels" className="mt-4 inline-flex items-center gap-2 text-sm text-brand-text hover:underline">
+        <Settings2 size={16} aria-hidden /> Configurar funis e conversões
+      </a>
+    </CrmDialog>
   );
 }

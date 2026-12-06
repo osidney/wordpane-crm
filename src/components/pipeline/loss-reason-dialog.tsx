@@ -1,5 +1,7 @@
-﻿"use client";
+"use client";
 
+import { CircleX } from "lucide-react";
+import { CrmDialog } from "@/components/ui/crm-dialog";
 import { useState } from "react";
 import { LOSS_REASON_LABEL, type LossReason } from "@/lib/types";
 import { Button } from "@/components/ui/button";
@@ -26,65 +28,60 @@ export function LossReasonDialog({
   const [note, setNote] = useState("");
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-overlay p-4"
-      onClick={onCancel}
-    >
-      <div
-        role="dialog"
-        aria-label="Motivo da perda"
-        className="w-full max-w-md rounded-lg border bg-popover p-5 shadow-xl"
-        onClick={(e) => e.stopPropagation()}
-      >
-        <h3 className="mb-1 font-semibold">Por que a negociação foi perdida?</h3>
-        <p className="mb-4 text-xs text-text-3">
-          A negociação com {leadName} será registrada como perdida. Selecione o motivo para acompanhar as perdas nos resultados.
-        </p>
-
-        <div className="space-y-2">
-          {REASONS.map((r) => (
-            <button
-              key={r}
-              type="button"
-              onClick={() => setReason(r)}
-              aria-pressed={reason === r}
-              className={
-                reason === r
-                  ? "w-full rounded-md border border-brand bg-brand-tint px-3 py-2 text-left text-sm font-medium"
-                  : "w-full rounded-md border px-3 py-2 text-left text-sm hover:bg-subtle"
-              }
-            >
-              {LOSS_REASON_LABEL[r]}
-            </button>
-          ))}
-        </div>
-
-        <div className="mt-3 space-y-1.5">
-          <label className="text-sm font-medium" htmlFor="loss-note">
-            Observação (opcional)
-          </label>
-          <Textarea
-            id="loss-note"
-            value={note}
-            onChange={(e) => setNote(e.target.value)}
-            rows={2}
-            maxLength={500}
-            placeholder="Contratou uma agência local pela metade do preço"
-          />
-        </div>
-
-        <div className="mt-4 flex justify-end gap-2">
-          <Button variant="ghost" onClick={onCancel}>
+    <CrmDialog
+      title="Motivo da perda"
+      description={leadName}
+      icon={CircleX}
+      onClose={onCancel}
+      footer={
+        <>
+          <Button variant="outline" onClick={onCancel}>
             Cancelar
           </Button>
           <Button
             disabled={!reason}
             onClick={() => reason && onConfirm(reason, note.trim())}
           >
-            Marcar como perdida
-          </Button>
-        </div>
+          Marcar como perdida
+        </Button>
+      </>
+    }
+  >
+      <p className="mb-4 text-xs text-text-3">
+        Selecione o motivo para acompanhar as perdas nos resultados.
+      </p>
+
+      <div className="grid gap-2 sm:grid-cols-2">
+        {REASONS.map((r) => (
+          <button
+            key={r}
+            type="button"
+            onClick={() => setReason(r)}
+            aria-pressed={reason === r}
+            className={
+              reason === r
+                ? "w-full rounded-md border border-brand bg-brand-tint px-3 py-2 text-left text-sm font-medium"
+                : "w-full rounded-md border px-3 py-2 text-left text-sm hover:bg-subtle"
+            }
+          >
+            {LOSS_REASON_LABEL[r]}
+          </button>
+        ))}
       </div>
-    </div>
+
+      <div className="mt-3 space-y-1.5">
+        <label className="text-sm font-medium" htmlFor="loss-note">
+          Observação (opcional)
+        </label>
+        <Textarea
+          id="loss-note"
+          value={note}
+          onChange={(e) => setNote(e.target.value)}
+          rows={2}
+          maxLength={500}
+          placeholder="Contratou uma agência local pela metade do preço"
+        />
+      </div>
+    </CrmDialog>
   );
 }

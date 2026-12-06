@@ -1,6 +1,7 @@
 "use client";
 import { CreateLinkedTask } from "@/components/tasks/create-linked-task";
 import { ProspectContactLinks } from "@/components/prospecting/contact-links";
+import { CrmDialog } from "@/components/ui/crm-dialog";
 import { ProfileDialog } from "@/components/contacts/profile-dialog";
 import { ConversationProposals } from "@/components/proposals/conversation-proposals";
 import { FencePanel } from "@/components/clientfence/panel";
@@ -144,7 +145,7 @@ export function LeadDrawer({
   const [monto, setMonto] = useState("");
   const [editandoMonto, setEditandoMonto] = useState(false);
 
-  const removalDialog = useRef<HTMLDialogElement>(null);
+  const [showRemoval, setShowRemoval] = useState(false);
   const [removing, setRemoving] = useState(false);
   const [removalError, setRemovalError] = useState("");
 
@@ -160,7 +161,7 @@ export function LeadDrawer({
         const data = await response.json().catch(() => null);
         throw new Error(data?.error?.message || "Não foi possível remover a negociação do funil.");
       }
-      removalDialog.current?.close();
+      setShowRemoval(false);
       onRemoved(lead.id);
     } catch (error) {
       setRemovalError(
@@ -220,13 +221,13 @@ export function LeadDrawer({
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== "Escape") return;
-      if (removalDialog.current?.open || openingProfile) return;
+      if (showRemoval || openingProfile) return;
       if (document.querySelector('dialog[open], [role="dialog"]:not([data-lead-drawer])')) return;
       onClose();
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [onClose, openingProfile]);
+  }, [onClose, openingProfile, showRemoval]);
 
   async function guardarFicha(patch: Record<string, FichaValue | null>) {
     setFicha((prev) => {
@@ -706,7 +707,7 @@ export function LeadDrawer({
                     className="text-danger-text"
                     onClick={() => {
                       setRemovalError("");
-                      removalDialog.current?.showModal();
+                      setShowRemoval(true);
                     }}
                   >
                     <Trash2 size={15} aria-hidden /> Remover do funil
@@ -735,47 +736,31 @@ export function LeadDrawer({
           />
         )}
 
-        <dialog
-          ref={removalDialog}
-          aria-labelledby="remove-lead-title"
-          aria-describedby="remove-lead-description"
-          onCancel={(event) => {
-            if (removing) event.preventDefault();
-          }}
-          className="m-auto w-[min(25rem,calc(100%-2rem))] rounded-2xl border bg-popover p-5 text-foreground shadow-pop backdrop:bg-overlay"
-        >
-          <h3 id="remove-lead-title" className="text-lg font-bold">
-            Remover do funil?
-          </h3>
-          <p id="remove-lead-description" className="mt-2 text-sm leading-relaxed text-text-2">
-            A negociação de <strong>{lead.contact.name}</strong> será removida do pipeline. A
-            próxima ação será encerrada. O contato, as conversas, o histórico e as cobranças
-            continuam disponíveis.
-          </p>
-          {removalError && (
-            <p role="alert" className="mt-3 text-sm text-danger-text">
-              {removalError}
+        {showRemoval && (
+          <CrmDialog
+            title="Remover do funil?"
+            description={lead.contact.name}
+            icon={Trash2}
+            busy={removing}
+            onClose={() => setShowRemoval(false)}
+            footer={
+              <>
+                <Button size="sm" variant="outline" disabled={removing} onClick={() => setShowRemoval(false)}>
+                  Cancelar
+                </Button>
+                <Button size="sm" variant="destructive" disabled={removing} onClick={() => void removeLead()}>
+                  {removing ? "Removendo…" : "Confirmar remoção"}
+                </Button>
+              </>
+            }
+          >
+            <p className="text-sm leading-relaxed text-text-2">
+              A negociação será removida do pipeline e a próxima ação será encerrada.
+              O contato, as conversas, o histórico e as cobranças continuam disponíveis.
             </p>
-          )}
-          <div className="mt-5 flex flex-wrap justify-end gap-2">
-            <Button
-              size="sm"
-              variant="outline"
-              disabled={removing}
-              onClick={() => removalDialog.current?.close()}
-            >
-              Cancelar
-            </Button>
-            <Button
-              size="sm"
-              variant="destructive"
-              disabled={removing}
-              onClick={() => void removeLead()}
-            >
-              {removing ? "Removendo…" : "Confirmar remoção"}
-            </Button>
-          </div>
-        </dialog>
+            {removalError && <p role="alert" className="mt-3 text-sm text-danger-text">{removalError}</p>}
+          </CrmDialog>
+        )}
       </aside>
     </>
   );

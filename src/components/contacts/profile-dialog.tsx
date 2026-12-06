@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import Link from "next/link";
 import {
   Building2,
@@ -35,6 +35,7 @@ import {RegistrationLink} from "./registration-link";
 import { CONTACT_ATTENDANCE_TITLE, ContactAttendanceFields } from "@/components/ficha-panel";
 import { normalizeLookupCode } from "@/lib/contact-lookup";
 import { LookupFeedback, useContactLookup } from "./contact-lookup";
+import { useModalDialog } from "@/components/ui/crm-dialog";
 import s from "./profile-dialog.module.css";
 
 type Props = {
@@ -105,7 +106,7 @@ export function ProfileDialog({
   onSaved,
   onExisting,
 }: Props) {
-  const dialog = useRef<HTMLDialogElement>(null);
+  const dialog = useModalDialog();
   const contactId = contact?.id;
   const [page, setPage] = useState<Page>("identity");
   const [profile, setProfile] = useState(emptyContactProfile);
@@ -132,11 +133,6 @@ export function ProfileDialog({
       setProfile(current => ({ ...current, ...patch }));
     },
   });
-  useEffect(() => {
-    const d = dialog.current;
-    d?.showModal();
-    return () => d?.close();
-  }, []);
   useEffect(() => {
     const abort = new AbortController();
     async function load() {
@@ -294,7 +290,7 @@ export function ProfileDialog({
     >
       <div className={s.frame}>
         <header className={s.hero}>
-          <span className={s.avatar}>
+          <span className={s.avatar} aria-hidden>
             {profile.kind === "company" ? <Building2 /> : <ContactRound />}
           </span>
           <div className="min-w-0 flex-1">
@@ -304,14 +300,15 @@ export function ProfileDialog({
             </h2>
           </div>
           <Button
-            variant="ghost"
+            variant="outline"
             size="icon"
+            className="size-8 shrink-0 rounded-full"
             type="button"
             onClick={onClose}
             disabled={saving}
             aria-label="Fechar ficha"
           >
-            <X size={18} />
+            <X size={16} />
           </Button>
         </header>
         <nav className={s.tabs} aria-label="Seções da ficha">

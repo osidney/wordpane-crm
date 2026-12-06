@@ -1,5 +1,10 @@
 # Histórico do WordPane CRM
 
+## 2.12.1-br.61
+
+- Reorganiza a listagem de Contatos, seus filtros, ações e ficha de cadastro.
+- Padroniza as janelas de Contatos e do Pipeline, incluindo o gerenciamento de etapas e a confirmação de remoção da negociação.
+
 ## 2.12.1-br.60
 
 - Refina o Pipeline com cabeçalho e filtros compactos, totais junto às etapas e cartões que destacam cliente, valor e próxima ação.

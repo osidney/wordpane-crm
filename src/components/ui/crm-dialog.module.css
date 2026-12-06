@@ -1,0 +1,51 @@
+.dialog {
+  inset: 0;
+  margin: auto;
+  padding: 0;
+  width: min(36rem, calc(100% - 1.5rem));
+  max-width: none;
+  max-height: calc(100dvh - 1.5rem);
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: 1.15rem;
+  background: var(--bg);
+  color: var(--text);
+  box-shadow: var(--crm-surface-shadow);
+}
+
+.dialog::backdrop { background: var(--overlay); }
+.shell {
+  display: flex;
+  flex-direction: column;
+  max-height: calc(100dvh - 1.5rem - 2px);
+}
+.header, .footer {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: .75rem;
+  padding: .85rem clamp(.8rem, 3vw, 1.25rem);
+}
+.header { border-bottom: 1px solid var(--border); background: var(--bg); }
+.icon {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 2.25rem;
+  height: 2.25rem;
+  border-radius: .7rem;
+  background: var(--accent-tint);
+  color: var(--accent-text);
+}
+.body {
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 1rem clamp(.8rem, 3vw, 1.25rem);
+}
+.footer {
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  border-top: 1px solid var(--border);
+  background: var(--bg-subtle);
+}

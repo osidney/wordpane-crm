@@ -1,5 +1,7 @@
 "use client";
 
+import { CircleDollarSign } from "lucide-react";
+import { CrmDialog } from "@/components/ui/crm-dialog";
 import { useState } from "react";
 import { formatMoneyCents, parseMoneyToCents } from "@/lib/money";
 import { Button } from "@/components/ui/button";
@@ -41,56 +43,52 @@ export function AmountDialog({
   const invalido = texto.trim().length > 0 && parsed === null;
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-overlay p-4"
-      role="dialog"
-      aria-modal="true"
-      aria-label="Valor e prioridade"
-    >
-      <div className="w-full max-w-sm rounded-lg border bg-popover p-4 shadow-pop">
-        <h3 className="font-semibold">Valor e prioridade</h3>
-        <p className="mt-0.5 text-xs text-text-3">{leadName}</p>
-
-        <label className="mt-3 block text-xs font-medium" htmlFor="monto">
-          Valor da negociação ({currency})
-        </label>
-        <Input
-          id="monto"
-          value={texto}
-          inputMode="decimal"
-          autoFocus
-          onChange={(e) => setTexto(e.target.value)}
-          placeholder="12.500,00"
-          className="mt-1"
-        />
-        {invalido ? (
-          <p className="mt-1 text-xs text-danger-text">
-            Digite um valor como 12500 ou 12.500,00.
-          </p>
-        ) : (
-          <p className="mt-1 text-xs text-text-3">
-            {parsed === null
-              ? "Deixe em branco para remover o valor."
-              : `Valor a salvar: ${formatMoneyCents(parsed, currency)}`}
-          </p>
-        )}
-
-        <div className="mt-4">
-          <p className="text-xs font-medium">Prioridade</p>
-          <div className="mt-1.5">
-            <PriorityPicker value={priority} onChange={onPriorityChange} />
-          </div>
-        </div>
-
-        <div className="mt-4 flex justify-end gap-2">
-          <Button variant="ghost" onClick={onCancel}>
+    <CrmDialog
+      title="Valor e prioridade"
+      description={leadName}
+      icon={CircleDollarSign}
+      onClose={onCancel}
+      footer={
+        <>
+          <Button variant="outline" onClick={onCancel}>
             Cancelar
           </Button>
           <Button disabled={invalido} onClick={() => onSave(parsed)}>
             Salvar
           </Button>
+        </>
+      }
+    >
+      <label className="block text-sm font-medium" htmlFor="monto">
+        Valor da negociação ({currency})
+      </label>
+      <Input
+        id="monto"
+        value={texto}
+        inputMode="decimal"
+        autoFocus
+        onChange={(e) => setTexto(e.target.value)}
+        placeholder="12.500,00"
+        className="mt-1"
+      />
+      {invalido ? (
+        <p className="mt-1 text-xs text-danger-text">
+          Digite um valor como 12500 ou 12.500,00.
+        </p>
+      ) : (
+        <p className="mt-1 text-xs text-text-3">
+          {parsed === null
+            ? "Deixe em branco para remover o valor."
+            : `Valor a salvar: ${formatMoneyCents(parsed, currency)}`}
+        </p>
+      )}
+
+      <div className="mt-4">
+        <p className="text-xs font-medium">Prioridade</p>
+        <div className="mt-1.5">
+          <PriorityPicker value={priority} onChange={onPriorityChange} />
         </div>
       </div>
-    </div>
+    </CrmDialog>
   );
 }
