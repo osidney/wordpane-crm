@@ -25,7 +25,7 @@ export function CampaignMediaField({ value, onChange }: { value: Media; onChange
       });
       const result = await res.json();
       if (!res.ok) throw Error(result.error?.message || "Não foi possível carregar o arquivo.");
-      latest.current.onChange({ ...latest.current.value, assetId: result.assetId, fileName: result.fileName });
+      latest.current.onChange({ ...latest.current.value, assetId: result.assetId, fileName: result.fileName, ...(result.kind === "audio" ? { caption: "" } : {}) });
     } catch (err) {
       if (!request.signal.aborted) setError(err instanceof Error ? err.message : "Falha ao carregar o arquivo.");
     } finally {
@@ -34,15 +34,15 @@ export function CampaignMediaField({ value, onChange }: { value: Media; onChange
   }
 
   return <>
-    <label>Imagem ou PDF
-      <input type="file" disabled={uploading} accept="image/jpeg,image/png,image/webp,application/pdf"
+    <label>Imagem, PDF ou áudio
+      <input type="file" disabled={uploading} accept="image/jpeg,image/png,image/webp,application/pdf,audio/ogg,.ogg"
         onChange={(e) => { const file = e.target.files?.[0]; if (file) void upload(file); e.target.value = ""; }} />
     </label>
-    <small role="status">{uploading ? "Carregando arquivo…" : value.fileName || "JPEG, PNG ou WebP até 5 MB. PDF até 16 MB."}</small>
+    <small role="status">{uploading ? "Carregando arquivo…" : value.fileName || "JPEG, PNG ou WebP até 5 MB. PDF ou Ogg/Opus até 16 MB."}</small>
     {error && <p role="alert">{error}</p>}
-    <label>Legenda (opcional)
+    {!value.fileName.toLowerCase().endsWith(".ogg") && <label>Legenda (opcional)
       <textarea rows={2} maxLength={950} value={value.caption}
         onChange={(e) => onChange({ ...value, caption: e.target.value })} />
-    </label>
+    </label>}
   </>;
 }

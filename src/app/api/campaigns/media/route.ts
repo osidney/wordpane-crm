@@ -1,3 +1,4 @@
+import { isOggOpusMono } from "@/lib/audio/ogg-opus";
 import { randomUUID } from "node:crypto";
 import { apiError, withAuth } from "@/lib/api";
 import { canUseModule } from "@/lib/auth/crm-access";
@@ -24,15 +25,17 @@ export const POST = withAuth(async (session, req: Request) => {
     size += value.byteLength;
     if (size > maxSize) {
       await reader.cancel();
-      return apiError(413, "too_large", "O limite por PDF é de 16 MB.");
+      return apiError(413, "too_large", "O limite por arquivo é de 16 MB.");
     }
     chunks.push(value);
   }
   const bytes = Buffer.concat(chunks, size);
-  const mime = bytes.subarray(0, 5).toString("ascii") === "%PDF-" ? "application/pdf" : sniffFaviconMime(bytes);
-  if (!mime || !["application/pdf", "image/jpeg", "image/webp", "image/png"].includes(mime))
-    return apiError(422, "unsupported", "Escolha um PDF ou uma imagem JPEG, PNG ou WebP.");
-  const kind = mime === "application/pdf" ? "document" : "image";
+  const audio = isOggOpusMono(bytes);
+  const mime = audio ? "audio/ogg" : bytes.subarray(0, 5).toString("ascii") === "%PDF-" ? "application/pdf" : sniffFaviconMime(bytes);
+  if (!mime || !["audio/ogg", "application/pdf", "image/jpeg", "image/webp", "image/png"].includes(mime))
+    return apiError(422, "unsupported", "Escolha um áudio Ogg/Opus mono, um PDF ou uma imagem JPEG, PNG ou WebP.");
+  const kind = audio ? "audio" : mime === "application/pdf" ? "document" : "image";
+  const name = audio && !fileName.toLowerCase().endsWith(".ogg") ? fileName.slice(0, 155) + ".ogg" : fileName;
   if (kind === "image" && size > 5 * 1024 * 1024)
     return apiError(413, "too_large", "O limite por imagem é de 5 MB.");
   const assetId = randomUUID();
@@ -40,11 +43,11 @@ export const POST = withAuth(async (session, req: Request) => {
   try {
     await getDb().insert(schema.mediaAsset).values({
       id: assetId, organizationId: org, kind, mimeType: mime, fileSize: size,
-      fileName, storagePath, fetchStatus: "available", payload: { source: "campaign-upload" },
+      fileName: name, storagePath, fetchStatus: "available", payload: { source: "campaign-upload" },
     });
   } catch (error) {
     await deleteMediaFile(org, assetId);
     throw error;
   }
-  return Response.json({ assetId, fileName });
+  return Response.json({ assetId, fileName: name, kind });
 });

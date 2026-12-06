@@ -96,6 +96,8 @@ export class SendError extends Error {
   }
 }
 
+export class VoiceReplyPaused extends Error {}
+
 type SendResult = { messageId: string };
 
 type SendTarget = {
@@ -445,6 +447,7 @@ async function persistOutbound(input: {
   aiGenerated?: boolean;
   agentTrace?: import("@/lib/types").AgentTrace;
   origin: "ai" | "operator";
+  voiceReplyKey?: string;
   mediaAssetId?: string | null;
   media?: typeof schema.mediaAsset.$inferSelect | null;
   /** 039: el mensaje citado, ya validado por `resolverMensajeCitado`. */
@@ -464,6 +467,7 @@ async function persistOutbound(input: {
       interactivePreview: input.interactive ? interactivePreview(input.interactive) : null,
       status: input.status,
       error: input.error ?? null,
+      aiVoiceReplyKey: input.voiceReplyKey,
       agentTrace:input.agentTrace,
       aiGenerated: input.aiGenerated ?? false,
       origin: input.origin,
@@ -502,6 +506,7 @@ export async function sendText(input: {
   uazapiHistoryText?: string;
   uazapiButtons?: Extract<UazInteractive, { type: "buttons" }>;
   aiGenerated?: boolean;
+  voiceReplyKey?: string;
   agentTrace?: import("@/lib/types").AgentTrace;
   /** 039: id local del mensaje al que se responde citando. */
   replyToMessageId?: string;
@@ -511,6 +516,8 @@ export async function sendText(input: {
     input.organizationId,
     input.aiGenerated ?? false
   );
+  if (input.voiceReplyKey && input.aiGenerated && (!target.conversation.aiEnabled || target.conversation.handoffAt))
+    throw new VoiceReplyPaused("A IA está pausada nesta conversa.");
   if (input.expectedMetaPhoneNumberId && target.credentials?.phoneNumberId !== input.expectedMetaPhoneNumberId)
     throw new SendError("not_connected", "A conexão oficial selecionada mudou.");
   if (input.expectedPhone && target.recipient !== input.expectedPhone)
@@ -605,6 +612,7 @@ export async function sendText(input: {
       ? "pending"
       : "sent",
     agentTrace:input.agentTrace,
+    voiceReplyKey: input.voiceReplyKey,
     aiGenerated: input.aiGenerated,
     origin: input.aiGenerated ? "ai" : "operator",
     cita,
@@ -628,6 +636,7 @@ export async function sendMediaMessage(input: {
   replyToMessageId?: string;
   /** 044: grabado en el compositor; sale como nota de voz si es Ogg/Opus. */
   voz?: boolean;
+  ai?: { spokenText: string; trace?: import("@/lib/types").AgentTrace; voiceReplyKey?: string; sendWritten: boolean };
 }): Promise<SendResult> {
   // 044: un WebM grabado se pasa a Ogg antes de validar (WhatsApp no acepta WebM).
   const audio = input.file.mimeType.startsWith("audio/")
@@ -637,7 +646,9 @@ export async function sendMediaMessage(input: {
   // Validación previa (FR-007): tipo y tamaño antes de tocar disco o red.
   const kind = validateOutgoing(file.mimeType, file.data.byteLength);
 
-  const target = await prepareSend(input.conversationId, input.organizationId);
+  const target = await prepareSend(input.conversationId, input.organizationId, !!input.ai);
+  if (input.ai && (!target.conversation.aiEnabled || target.conversation.handoffAt))
+    throw new VoiceReplyPaused("A IA está pausada nesta conversa.");
   const { credentials } = target;
   if (target.uazapi && file.data.byteLength > 16*1024*1024) throw new SendError("upload_failed","O limite por arquivo via Uazapi é de 16 MB.");
   const sendCaps = capabilitiesFor(target.conversation.channel);
@@ -647,6 +658,10 @@ export async function sendMediaMessage(input: {
       `Ainda não é possível enviar anexos pelo ${sendCaps.label}. Envie o texto`
     );
   }
+  const ai = input.ai;
+  const persistedVoice = ai ? {
+    aiGenerated: true, origin: "ai" as const, voiceReplyKey: ai.voiceReplyKey, agentTrace: ai.trace, text: ai.spokenText,
+  } : { origin: "operator" as const, text: null };
   const cita = await resolverMensajeCitado(target, input.replyToMessageId);
 
   const db = getDb();
@@ -666,7 +681,8 @@ export async function sendMediaMessage(input: {
       mimeType: file.mimeType,
       fileName: file.fileName ?? null,
       fileSize: file.data.byteLength,
-      caption: input.caption ?? null,
+      caption: ai?.spokenText ?? input.caption ?? null,
+      ...(ai ? { payload: { sendWritten: ai.sendWritten } } : {}),
       storagePath,
       fetchStatus: "available",
     })
@@ -712,9 +728,8 @@ export async function sendMediaMessage(input: {
       conversationId: input.conversationId,
       waMessageId,
       type: kind,
-      text: null,
+      ...persistedVoice,
       status: target.uazapi ? "sent" : "pending",
-      origin: "operator",
       mediaAssetId: assetId,
       media: asset,
       cita,
@@ -743,10 +758,9 @@ export async function sendMediaMessage(input: {
       conversationId: input.conversationId,
       waMessageId: null,
       type: kind,
-      text: null,
+      ...persistedVoice,
       status: "failed",
       error: sendErr.message,
-      origin: "operator",
       mediaAssetId: assetId,
       media: asset,
       cita,
@@ -1077,11 +1091,11 @@ export async function sendUazCampaignMedia(organizationId: string, conversationI
   const target = await prepareSend(conversationId, organizationId);
   if (!target.uazapi || target.uazapi.instanceId !== expectedInstance)
     throw new SendError("not_connected", "A conexão da campanha mudou.");
-  if (asset.organizationId !== organizationId || !(asset.kind === "image" || asset.kind === "document"))
+  if (asset.organizationId !== organizationId || !(asset.kind === "image" || asset.kind === "document" || (asset.kind === "audio" && asset.mimeType === "audio/ogg")))
     throw new SendError("upload_failed", "Arquivo indisponível para a campanha.");
   const file = await readMediaFile(organizationId, asset.id);
   const waMessageId = await callUaz(target, "/send/media", {
-    type: asset.kind, file: file.toString("base64"), mimetype: asset.mimeType,
+    type: asset.kind === "audio" ? "ptt" : asset.kind, file: file.toString("base64"), mimetype: asset.mimeType,
     docName: asset.fileName, text: caption || undefined,
   });
   // O anexo é compartilhado pela campanha. Cada mensagem guarda sua própria legenda.

@@ -666,6 +666,13 @@
       "when": 1796608502529,
       "tag": "0094_smtp_team_email",
       "breakpoints": true
+    },
+    {
+      "idx": 95,
+      "version": "7",
+      "when": 1796608502530,
+      "tag": "0095_whatsapp_ai_voice",
+      "breakpoints": true
     }
   ]
 }

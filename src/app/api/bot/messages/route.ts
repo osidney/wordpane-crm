@@ -8,10 +8,13 @@ import {
   pideCallarSiSuperado,
 } from "@/server/bot/respuesta";
 import { despachoDe, despachoSuperado } from "@/server/dispatch/outbox";
-import { SendError, sendText } from "@/server/inbox/send";
+import { replyWithConfiguredVoice } from "@/server/ai/voice-reply";
+import { SendError, VoiceReplyPaused } from "@/server/inbox/send";
 import { guardarRespuestaDePrueba } from "@/server/lab/sandbox";
 
 export const dynamic = "force-dynamic";
+const paused = () => apiError(409, "ai_paused", "A IA está pausada nesta conversa.");
+const superseded = () => apiError(409, "dispatch_superado", MENSAJE_SUPERADO);
 
 /**
  * Envío del cerebro externo A TRAVÉS del CRM: el token de WhatsApp nunca sale
@@ -44,7 +47,7 @@ export async function POST(req: Request) {
   // relee aquí porque entre que el bot pidió el contexto y armó su respuesta
   // (segundos de un LLM) el dueño pudo haber tomado la conversación.
   const db = getDb();
-  const convs = await db
+  const readConversation = () => db
     .select({
       aiEnabled: schema.conversation.aiEnabled,
       handoffAt: schema.conversation.handoffAt,
@@ -58,15 +61,17 @@ export async function POST(req: Request) {
       )
     )
     .limit(1);
-  const conv = convs[0];
+  const [conv] = await readConversation();
   if (!conv) return apiError(404, "not_found", "Conversa não encontrada.");
 
   /**
    * 075 — Con `dispatchId`, el cerebro dice qué turno contesta. Sin él, todo
    * sigue como antes: un cerebro que no lo conoce no nota nada.
    */
+  let currentDispatch: Awaited<ReturnType<typeof despachoDe>> = null;
   if (body.data.dispatchId) {
     const despacho = await despachoDe(organizationId, body.data.dispatchId);
+    currentDispatch = despacho;
     if (!despacho) {
       return apiError(404, "dispatch_desconocido", "Envio não encontrado.");
     }
@@ -87,12 +92,12 @@ export async function POST(req: Request) {
       console.info(
         `[bot] ${despacho.id} substituída em ${despacho.conversationId}: o cliente enviou outra mensagem. Responda à solicitação mais recente.`
       );
-      return apiError(409, "dispatch_superado", MENSAJE_SUPERADO);
+      return superseded();
     }
   }
 
   if (!conv.aiEnabled || conv.handoffAt) {
-    return apiError(409, "ai_paused", "A IA está pausada nesta conversa.");
+    return paused();
   }
   if (conv.isTest) {
     const guardada = await guardarRespuestaDePrueba({
@@ -104,15 +109,20 @@ export async function POST(req: Request) {
   }
 
   try {
-    const result = await sendText({
-      conversationId: body.data.conversationId,
+    const result = await replyWithConfiguredVoice({
+      ...body.data,
       organizationId,
-      text: body.data.text,
-      aiGenerated: true,
-      agentTrace:body.data.trace,
+      messageIds: currentDispatch?.messageIds ?? undefined,
+      beforeSend: async () => {
+        const [latest] = await readConversation();
+        if (!latest?.aiEnabled || latest.handoffAt || latest.isTest) throw paused();
+        if (currentDispatch && await despachoSuperado(currentDispatch)) throw superseded();
+      },
     });
-    return Response.json({ messageId: result.messageId });
+    return Response.json(result);
   } catch (err) {
+    if (err instanceof Response) return err;
+    if (err instanceof VoiceReplyPaused) return paused();
     if (err instanceof SendError) {
       if (err.code === "window_closed") {
         return apiError(409, "window_closed", err.message);

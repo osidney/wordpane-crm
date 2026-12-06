@@ -518,6 +518,7 @@ export const message = pgTable(
       .notNull()
       .default("pending"),
     error: text("error"),
+    aiVoiceReplyKey: text("ai_voice_reply_key"),
     agentTrace: jsonb("agent_trace").$type<import("@/lib/types").AgentTrace>(),
     aiGenerated: boolean("ai_generated").notNull().default(false),
     /**

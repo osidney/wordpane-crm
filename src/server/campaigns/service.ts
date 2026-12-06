@@ -74,6 +74,8 @@ export async function validateContent(org: string, sender: string, c: Content) {
       const asset = await campaignAsset(org, c.assetId);
       if (!asset || asset.fileName !== c.fileName)
         throw new CampaignError("O arquivo desta mensagem não está disponível. Selecione-o novamente.");
+      if (asset.kind === "audio" && c.caption.trim())
+        throw new CampaignError("O WhatsApp envia a nota de voz sem legenda. Remova a legenda para continuar.");
     }
     if (
       c.kind === "text" &&

@@ -1,4 +1,6 @@
 "use client";
+
+import { ProspectingVoiceDraft } from "./voice-draft";
 import { useState } from "react";
 import Link from "next/link";
 import {
@@ -576,6 +578,7 @@ function QueueItem({
                   Gerar com IA
                 </Button>
               </div>
+              <ProspectingVoiceDraft text={text} />
               <details className={a.fold} open={initiallyExpanded || undefined}>
                 <summary className="cursor-pointer text-sm font-semibold">
                   Revisar e autorizar envio

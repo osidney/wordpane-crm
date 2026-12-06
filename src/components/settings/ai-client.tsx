@@ -1,4 +1,5 @@
 "use client";
+import { VoiceReplySettings } from "./voice-reply-settings";
 import {AudioNoteSettings} from "./audio-note-settings";
 
 import { useCallback, useEffect, useState } from "react";
@@ -420,6 +421,7 @@ export function AiClient() {
         </CardContent>
       </Card>
       <AudioNoteSettings/>
+      <VoiceReplySettings />
     </div>
   );
 }

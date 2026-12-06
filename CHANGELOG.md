@@ -1,5 +1,11 @@
 # Histórico do WordPane CRM
 
+## 2.12.1-br.36
+
+- Adiciona voz da IA no WhatsApp, com ElevenLabs, seleção de modelo e voz e prévia em Configurações → IA.
+- Permite escolher resposta por voz após áudio ou em todas as respostas, com apresentação personalizada e opção de enviar os detalhes por escrito.
+- Permite gerar áudio a partir de abordagens da Prospecção e anexar notas de voz a campanhas Uazapi.
+
 ## 2.12.1-br.35
 
 - Adiciona Configurações → E-mails do CRM, com SMTP protegido por TLS, teste de envio e prévia dos modelos com a marca do painel.

@@ -22,6 +22,7 @@ export const cuerpoRespuesta = z.object({
    * que ser un despacho de esa misma conversación.
    */
   dispatchId: z.string().trim().min(1).optional(),
+  speechText: z.string().trim().min(1).max(3500).optional(),
   /**
    * 075 — Con `dispatchId`, pide que la respuesta NO salga si el cliente ya
    * escribió otra vez y hay un despacho posterior: el CRM contesta

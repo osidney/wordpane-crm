@@ -136,6 +136,7 @@ describe("074 · la URL de origen no sale a la bandeja", () => {
         status: "delivered",
         error: null,
         agentTrace: null,
+      aiVoiceReplyKey: null,
         aiGenerated: false,
         origin: "operator",
         mediaAssetId: "ma_1",
