@@ -4,6 +4,7 @@ import Link from "next/link";
 import { PageHeader } from "@/components/ui/page-header";
 import {
   ArrowLeft,
+  ChevronRight,
   CalendarClock,
   CircleDollarSign,
   ListChecks,
@@ -322,33 +323,33 @@ export default async function MyDay({
             ) : undefined
           }
         />
-        <PeriodNav horizon={horizon} />
-        <nav
-          aria-label="Resumo do período"
-          className="grid grid-cols-2 gap-3 lg:grid-flow-col lg:auto-cols-fr lg:grid-cols-none"
-        >
-          {indicators.map(({ id, label, value, icon: Icon }) => (
-            <a
-              key={id}
-              href={"#" + anchors[id]}
-              className={styles.metric + " hover:shadow-sm focus-visible:ring-2"}
-            >
-              <div>
-                <Icon size={17} aria-hidden />
-                {label}
-              </div>
-              <strong>{value}</strong>
-            </a>
-          ))}
-        </nav>
-        <div className="grid items-start gap-3 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] lg:gap-5">
-          <div className="grid min-w-0 gap-3">
+        <section className={styles.overview} aria-labelledby="day-overview">
+          <header className={styles.overviewHeader}>
+            <h2 id="day-overview">Meu dia</h2>
+            <PeriodNav horizon={horizon} />
+          </header>
+          <nav aria-label="Resumo do período" className={styles.metrics}>
+            {indicators.map(({ id, label, value, icon: Icon }) => (
+              <a
+                key={id}
+                href={"#" + anchors[id]}
+                className={styles.metric}
+                data-kind={id}
+              >
+                <span className={styles.metricIcon}><Icon size={17} aria-hidden /></span>
+                <ChevronRight size={15} className={styles.metricArrow} aria-hidden />
+                <strong>{value}</strong>
+                <span className={styles.metricLabel}>{label}</span>
+              </a>
+            ))}
+          </nav>
+        </section>
+        <div className={styles.dashboard}>
+          <Planning items={planning.filter(item=>item.kind!=="Minha tarefa" || !taskIds.has(item.id))} today={today} agenda={agendaEnabled()} />
+          <aside className="grid min-w-0 gap-3">
             {showTasks && <Section id="tarefas" title={horizon ? "Minhas tarefas do período" : "Minhas tarefas de hoje"} icon={ListChecks}
               empty={horizon ? "Nenhuma tarefa pendente neste período." : "Nenhuma tarefa pendente para hoje."}
               rows={taskRows.map(t=>({id:t.id,title:t.title,detail:horizon ? dayLabel(t.day) : "Hoje",time:t.time,href:t.href,overdue:t.overdue?"Atrasada":undefined}))}/>}
-            <Planning items={planning.filter(item=>item.kind!=="Minha tarefa" || !taskIds.has(item.id))} today={today} agenda={agendaEnabled()} />
-          </div>
-          <aside className="grid min-w-0 gap-3">
             <Section
               id="conversas"
               empty="Nenhuma conversa aguardando atendimento."

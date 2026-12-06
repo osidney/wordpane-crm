@@ -428,7 +428,7 @@ export function parseRangeQuery(from: string | null, to: string | null): RangeQu
     return { ok: false, message: "Datas inválidas. Use o formato AAAA-MM-DD" };
   }
   const span = daysBetween(from, to);
-  if (span < 0) return { ok: false, message: "La fecha inicial va antes que la final" };
+  if (span < 0) return { ok: false, message: "A data inicial deve ser anterior ou igual à data final" };
   if (span + 1 > MAX_RANGE_DAYS) {
     return { ok: false, message: `O período máximo é de ${MAX_RANGE_DAYS} dias` };
   }

@@ -13,6 +13,8 @@ import {
   MessageCircle,
   Plus,
   RefreshCw,
+  Search,
+  Users,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { UazapiInteractive } from "@/components/inbox/uazapi-interactive";
@@ -29,7 +31,8 @@ export function CampaignWorkspace({ initialId }: { initialId?: string }) {
     [report, R] = useState<CampaignRow | null>(null),
     [err, N] = useState(""),
     [busy, B] = useState(false),
-    [filter, F] = useState("all");
+    [filter, F] = useState("all"),
+    [search, setSearch] = useState("");
   const [segment, S] = useState(emptySegment),
     [name, Name] = useState(""),
     [phone, Phone] = useState(""),
@@ -68,6 +71,10 @@ export function CampaignWorkspace({ initialId }: { initialId?: string }) {
     }
   };
   const cs = data?.campaigns || [];
+  const searchText = (value: string) => value.normalize("NFD").replace(/\p{Diacritic}/gu, "").toLocaleLowerCase("pt-BR");
+  const filtered = cs.filter((c) =>
+    (filter === "all" || c.state === filter) && searchText(c.name).includes(searchText(search.trim())),
+  );
   if (data && editing !== undefined && tab === "Campanhas") {
     return (
       <main className="campaign-page">
@@ -168,9 +175,14 @@ export function CampaignWorkspace({ initialId }: { initialId?: string }) {
               (report ? (
                 <Report row={report} back={() => R(null)} />
               ) : (
-                <section className="campaign-panel">
+                <section className="campaign-panel campaign-directory">
                   <div className="campaign-heading">
-                    <h2>Suas campanhas</h2>
+                    <div><h2>Suas campanhas</h2><small aria-live="polite">{filtered.length} {filtered.length === 1 ? "campanha" : "campanhas"}</small></div>
+                    <div className="campaign-directory-filters">
+                    <div className="campaign-search">
+                      <Search size={15} aria-hidden />
+                      <input aria-label="Buscar campanhas" placeholder="Buscar pelo nome" value={search} onChange={(e) => setSearch(e.target.value)} />
+                    </div>
                     <select
                       aria-label="Filtrar por situação"
                       value={filter}
@@ -185,13 +197,14 @@ export function CampaignWorkspace({ initialId }: { initialId?: string }) {
                         ),
                       )}
                     </select>
+                    </div>
                   </div>
-                  {!cs.some((c) => filter === "all" || c.state === filter) && (
+                  {!filtered.length && (
                     <div className="campaign-empty">
                       <Megaphone size={26} />
                       <h3>
                         {cs.length
-                          ? "Nenhuma campanha nessa situação"
+                          ? "Nenhuma campanha corresponde aos filtros"
                           : "Crie sua primeira campanha"}
                       </h3>
                       <p>
@@ -200,26 +213,26 @@ export function CampaignWorkspace({ initialId }: { initialId?: string }) {
                       </p>
                     </div>
                   )}
-                  {cs
-                    .filter((c) => filter === "all" || c.state === filter)
-                    .map((c) => (
-                      <article key={c.id} className="campaign-row">
-                        <div>
+                  <div className="campaign-directory-grid">
+                    {filtered.map((c) => (
+                      <article key={c.id} className="campaign-tile" data-state={c.state}>
+                        <header className="campaign-tile-heading">
+                          <span className="campaign-editor-icon"><Megaphone size={19} aria-hidden /></span>
+                          <span className="campaign-pill">{labels[c.state]}</span>
+                        </header>
+                        <div className="campaign-tile-title">
                           <h3>{c.name}</h3>
-                          <small>
-                            {data.connections.find(
-                              (n) => n.id === c.spec.sender,
-                            )?.name || c.spec.sender}{" "}
-                            ·{" "}
-                            {(c.due || c.spec.startsAt)
-                              ? new Date((c.due || c.spec.startsAt)!).toLocaleString("pt-BR")
-                              : "Sem agendamento"}
-                          </small>
+                          <small>{data.connections.find((n) => n.id === c.spec.sender)?.name || (c.spec.sender ? "Conexão indisponível" : "Sem conexão")}</small>
                         </div>
-                        <span className="campaign-pill">{labels[c.state]}</span>
-                        <div>
-                          <strong>{c.sent} envios</strong>
-                          <small>{c.total} destinatários</small>
+                        <dl className="campaign-tile-stats">
+                          <div><dt><Users size={14} aria-hidden /> Público</dt><dd>{c.total}</dd></div>
+                          <div><dt><CheckCheck size={14} aria-hidden /> Enviadas</dt><dd>{c.sent}</dd></div>
+                          <div><dt><MessageCircle size={14} aria-hidden /> Respostas</dt><dd>{c.replies}</dd></div>
+                        </dl>
+                        <div className="campaign-tile-schedule">
+                          <small><CalendarClock size={14} aria-hidden />{(c.due || c.spec.startsAt)
+                            ? new Date((c.due || c.spec.startsAt)!).toLocaleString("pt-BR")
+                            : "Sem agendamento"}</small>
                           {c.spec.deliveryRules?.dailyLimit && <small>{c.todayAttempts} de {c.spec.deliveryRules.dailyLimit} envios hoje</small>}
                           {c.state === "scheduled" && c.spec.deliveryRules?.dailyLimit && c.todayAttempts >= c.spec.deliveryRules.dailyLimit
                             ? <small>Limite diário atingido</small>
@@ -227,14 +240,14 @@ export function CampaignWorkspace({ initialId }: { initialId?: string }) {
                           {c.spec.cadence && <small>{c.spec.cadence.batchSize} por lote · pausa de {c.spec.cadence.pauseMinutes} min</small>}
                           {c.state==="scheduled" && c.resumeAt && new Date(c.resumeAt).getTime()>Date.now() && <small>Em intervalo até {new Date(c.resumeAt).toLocaleString("pt-BR")}</small>}
                         </div>
-                        <div className="flex flex-wrap items-center gap-3">
+                        <div className="campaign-tile-actions">
                           {c.state === "draft" ? (
-                            <button onClick={() => E(c)}>Editar</button>
+                            <Button variant="outline" size="sm" onClick={() => E(c)}>Editar</Button>
                           ) : (
-                            <button onClick={() => R(c)}>
+                            <Button variant="outline" size="sm" onClick={() => R(c)}>
                               Ver resultados{" "}
-                              <ChevronRight className="inline" size={14} />
-                            </button>
+                              <ChevronRight size={14} />
+                            </Button>
                           )}
                           {["scheduled", "paused"].includes(c.state) && (
                             <button
@@ -270,6 +283,7 @@ export function CampaignWorkspace({ initialId }: { initialId?: string }) {
                         </div>
                       </article>
                     ))}
+                  </div>
                 </section>
               ))}
             {tab === "Resultados" &&

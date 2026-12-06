@@ -1,6 +1,6 @@
 import styles from "./day.module.css";
 import Link from "next/link";
-import { CalendarDays, ChevronRight } from "lucide-react";
+import { CalendarDays, ChevronRight, CircleDollarSign, ClipboardList, ListChecks, Phone, Video } from "lucide-react";
 
 export type PlannedItem = {
   id: string;
@@ -41,6 +41,13 @@ export function dayLabel(day: string, full = false) {
     timeZone: "UTC",
   }).format(new Date(day + "T12:00:00Z"));
 }
+const activityTypes = {
+  "Minha ação": { icon: ListChecks, tone: "action" },
+  "Minha tarefa": { icon: ClipboardList, tone: "task" },
+  "Reunião da equipe": { icon: Video, tone: "meeting" },
+  "Cobrança da equipe": { icon: CircleDollarSign, tone: "billing" },
+};
+
 export function Planning({
   items,
   today,
@@ -80,7 +87,7 @@ export function Planning({
         </p>
       )}
       {[...days].map(([day, rows]) => (
-        <section key={day}>
+        <section key={day} className={styles.dayGroup}>
           <header className={styles.date}>
             <h3>
               {day === today ? "Hoje · " : ""}
@@ -92,13 +99,14 @@ export function Planning({
               </Link>
             )}
           </header>
-          <ul className="divide-y">
-            {rows.map((r) => (
-              <li key={r.kind + r.id} id={"item-" + r.id}>
-                <Link className={styles.entry} href={r.href}>
+          <ul className={styles.timeline}>
+            {rows.map((r) => {
+              const { icon: Icon, tone } = activityTypes[r.kind as keyof typeof activityTypes] ?? { icon: Phone, tone: "other" };
+              return <li key={r.kind + r.id} id={"item-" + r.id}>
+                <Link className={styles.entry} href={r.href} data-tone={tone}>
                   <span className={styles.time}>{r.time || "Dia todo"}</span>
                   <div className={styles.details}>
-                    <span className={styles.kind}>{r.kind}</span>
+                    <span className={styles.kind}><Icon size={13} aria-hidden />{r.kind}</span>
                     {r.overdue && (
                       <span className={styles.late}>
                         {r.kind === "Cobrança da equipe"
@@ -115,8 +123,8 @@ export function Planning({
                     className="shrink-0 text-text-3"
                   />
                 </Link>
-              </li>
-            ))}
+              </li>;
+            })}
           </ul>
         </section>
       ))}

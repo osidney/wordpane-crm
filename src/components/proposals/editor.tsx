@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
+  CalendarClock,
   ArrowLeft,
   Clock,
   ContactRound,
@@ -147,6 +148,7 @@ export function ProposalEditor({
           .join(", ")
       : "",
   };
+  const namedItems = items.filter((item) => item.name.trim());
   return (
     <main className={s.workspace}>
       <Link
@@ -280,7 +282,10 @@ export function ProposalEditor({
             {items.map((row, i) => (
               <div className={s.itemEditor} key={i}>
                 <div className={s.panelHead}>
-                  <b>Item {i + 1}</b>
+                  <div>
+                    <b>{row.name.trim() || "Item " + (i + 1)}</b>
+                    {row.name.trim() && <small>{brl(row.quantity * row.unitCents)}</small>}
+                  </div>
                   <button
                     type="button"
                     className={s.iconBtn}
@@ -413,17 +418,24 @@ export function ProposalEditor({
           </section>
         </div>
         <aside className={s.side}>
-          <section className={s.panel}>
-            <h2>
-              <FileText size={18} /> Resumo comercial
-            </h2>
-            <small>
-              {items.filter((i) => i.name.trim()).length} item(ns) na proposta
-            </small>
-            <div className={s.total}>
-              <span>Total</span>
-              <strong>{brl(total(items))}</strong>
+          <section className={s.quoteSummary} aria-label="Resumo comercial">
+            <div className={s.quoteSummaryIntro}>
+              <small>Total da proposta</small>
+              <output>{brl(total(items))}</output>
             </div>
+            {namedItems.length > 0 ? (
+              <ul className={s.quoteSummaryItems}>
+                {namedItems.map((item, i) => (
+                  <li key={i}>
+                    <span>{item.quantity} × {item.name}</span>
+                    <strong>{brl(item.quantity * item.unitCents)}</strong>
+                  </li>
+                ))}
+              </ul>
+            ) : <p>Os itens adicionados aparecem aqui.</p>}
+          </section>
+          <section className={s.panel}>
+            <h2><CalendarClock size={18} /> Validade e pagamento</h2>
             <label>
               Validade da proposta
               <input

@@ -108,7 +108,7 @@ export function resolvePeriod(input: {
     throw new PeriodError(FORMATO);
   }
   if (daysApart(from, to) < 0) {
-    throw new PeriodError("La fecha inicial va antes que la final");
+    throw new PeriodError("A data inicial deve ser anterior ou igual à data final");
   }
 
   const days = daysApart(from, to) + 1;

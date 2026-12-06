@@ -169,7 +169,7 @@ export function MessengerClient() {
               · token com final ····{connection.tokenLast4}
             </p>
           </div>
-          <Badge variant="success">Messenger activo</Badge>
+          <Badge variant="success">Messenger ativo</Badge>
         </div>
       )}
 

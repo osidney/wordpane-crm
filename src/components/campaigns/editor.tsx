@@ -106,11 +106,13 @@ function MessageFields({
   sender,
   value,
   onChange,
+  showPreview = true,
 }: {
   data: Overview;
   sender: string;
   value: Content;
   onChange: (v: Content) => void;
+  showPreview?: boolean;
 }) {
   const official = sender === "meta";
   const model =
@@ -300,8 +302,15 @@ function MessageFields({
             </fieldset>
           );
         })}
+      {showPreview && <MessagePreview data={data} value={value} />}
+
+    </div>
+  );
+}
+function MessagePreview({ data, value }: { data: Overview; value: Content }) {
+  const model = value.kind === "meta" ? data.official.find((m) => m.id === value.model) : null;
+  return (
       <div className="campaign-bubble campaign-editor-preview">
-        <small>Prévia · Ana Silva</small>
         <p>
           {value.kind === "text"
             ? personalize(value.body || "…", "Ana Silva")
@@ -334,7 +343,6 @@ function MessageFields({
           </>
         )}
       </div>
-    </div>
   );
 }
 function EditorSection({ id, title, icon: Icon, children }: { id: string; title: string; icon: LucideIcon; children: ReactNode }) {
@@ -552,6 +560,7 @@ export function Editor({
           data={data}
           sender={s.sender}
           value={s.first}
+          showPreview={false}
           onChange={(first) => update({ first })}
         />
         <section aria-label="Teste A/B" className="rounded-2xl border border-line p-4 space-y-4">
@@ -700,6 +709,11 @@ export function Editor({
         </EditorSection>
         </div>
         <aside className="campaign-editor-summary campaign-panel" aria-label="Resumo do envio">
+          <header><span className="campaign-editor-icon"><MessageCircle aria-hidden /></span><h2>Prévia da primeira mensagem</h2></header>
+          <div className="campaign-preview-thread">
+            <small>Destinatária de exemplo · Ana Silva</small>
+            <MessagePreview data={data} value={s.first} />
+          </div>
           <header><span className="campaign-editor-icon"><ListChecks aria-hidden /></span><h2>Resumo do envio</h2></header>
           <div className="campaign-summary-rows">{summary.map(({id,icon:Icon,label,value})=>
             <button key={id} type="button" aria-label={"Ir para "+label} onClick={()=>{

@@ -28,9 +28,9 @@ export function Section({
     <section
       id={id}
       aria-label={title}
-      className="min-w-0 scroll-mt-4 overflow-hidden rounded-2xl border bg-card"
+      className="min-w-0 scroll-mt-4 overflow-hidden rounded-2xl border bg-card crm-card"
     >
-      <h2 className="flex items-center gap-3 px-4 py-4 text-base font-semibold tracking-tight sm:px-5">
+      <h2 className="flex items-center gap-3 px-4 py-4 crm-panel-heading text-base font-semibold tracking-tight sm:px-5">
         <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-brand-tint text-brand-text">
           <Icon size={17} aria-hidden />
         </span>

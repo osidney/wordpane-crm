@@ -4,6 +4,9 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import {
   ArrowUpRight,
+  CalendarClock,
+  CircleCheck,
+  UserRound,
   Package,
   Plus,
   Search,
@@ -234,11 +237,11 @@ export function ProposalWorkspace({
         <>
           <div className={s.metrics}>
             <div>
-              <small>Em rascunho</small>
+              <small><FileText size={16} aria-hidden /> Em rascunho</small>
               <strong>{list.filter((p) => p.status === "draft").length}</strong>
             </div>
             <div>
-              <small>Aguardando aceite</small>
+              <small><CalendarClock size={16} aria-hidden /> Aguardando aceite</small>
               <strong>
                 {
                   list.filter(
@@ -248,7 +251,7 @@ export function ProposalWorkspace({
               </strong>
             </div>
             <div>
-              <small>Valor aceito</small>
+              <small><CircleCheck size={16} aria-hidden /> Valor aceito</small>
               <strong>
                 {brl(
                   list
@@ -301,30 +304,32 @@ export function ProposalWorkspace({
                 ))}
               </select>
             </div>
-            <small aria-live="polite">
+            <small aria-live="polite" className={s.resultCount}>
               {filtered.length}{" "}
               {filtered.length === 1 ? "proposta" : "propostas"}
             </small>
-            {filtered.map((p) => (
-              <Link
-                href={"/propostas?id=" + p.id}
-                className={s.entry}
-                key={p.id}
-              >
-                <div>
-                  <strong>{p.title}</strong>
-                  <small>
-                    {p.customerName} · {p.id.slice(0, 8).toUpperCase()} ·
-                    Validade {localDate(p.validUntil)}
-                  </small>
-                </div>
-                <div className={s.actions}>
-                  <Status status={p.status} expired={p.validUntil < today} />
-                  <b>{brl(p.totalCents)}</b>
-                  <ArrowUpRight size={16} />
-                </div>
-              </Link>
-            ))}
+            <div className={s.proposalGrid}>
+              {filtered.map((p) => (
+                <Link href={"/propostas?id=" + p.id} className={s.proposalCard} key={p.id}>
+                  <div className={s.proposalCardTop}>
+                    <span className={s.proposalIcon}><FileText size={19} aria-hidden /></span>
+                    <Status status={p.status} expired={p.validUntil < today} />
+                  </div>
+                  <div className={s.proposalIdentity}>
+                    <strong>{p.title}</strong>
+                    <small><UserRound size={14} aria-hidden /> {p.customerName}</small>
+                  </div>
+                  <dl className={s.proposalDates}>
+                    <div><dt>Validade</dt><dd>{localDate(p.validUntil)}</dd></div>
+                    <div><dt>Vencimento</dt><dd>{localDate(p.dueDate)}</dd></div>
+                  </dl>
+                  <div className={s.proposalCardFoot}>
+                    <b>{brl(p.totalCents)}</b>
+                    <span>Abrir proposta <ArrowUpRight size={15} aria-hidden /></span>
+                  </div>
+                </Link>
+              ))}
+            </div>
             {!filtered.length && (
               <p className={s.empty}>
                 {list.length

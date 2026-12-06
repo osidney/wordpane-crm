@@ -41,9 +41,9 @@ const RUTA_API: Record<string, string> = {
 
 const PANTALLA: Record<string, string> = {
   "/agent": "Agente",
-  "/settings/whatsapp": "Ajustes → WhatsApp",
+  "/settings/whatsapp": "Configurações → WhatsApp",
   "/settings/ai": "Configurações → IA",
-  "/settings/calendar": "Ajustes → Agenda",
+  "/settings/calendar": "Configurações → Agenda",
 };
 
 export type Pendiente = {

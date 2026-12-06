@@ -1,5 +1,12 @@
 # Histórico do WordPane CRM
 
+## 2.12.1-br.23
+
+- Corrige textos residuais em espanhol e traduz nomes de etapas legadas e os respectivos rótulos do histórico do pipeline.
+- Redesenha a listagem de propostas, o editor e os detalhes para destacar cliente, validade, vencimento e valor.
+- Organiza campanhas em cartões pesquisáveis, com público, envios e respostas. A prévia da primeira mensagem fica no resumo do editor.
+- Reorganiza o Meu dia em um painel de indicadores, uma linha do tempo e uma coluna de atendimento e tarefas nas três visões de período.
+
 ## 2.12.1-br.22
 
 - Aplica o acabamento visual da Agenda aos cabeçalhos e painéis das principais áreas do CRM, incluindo atendimento, vendas, tarefas, financeiro, configurações e páginas de entrada.

@@ -181,10 +181,6 @@ export function ProposalDetail({
                 <strong>{brl(i.unitCents * i.quantity)}</strong>
               </div>
             ))}
-            <div className={s.total}>
-              <span>Total da proposta</span>
-              <strong>{brl(p.totalCents)}</strong>
-            </div>
           </section>
           {(p.deliveryTerms || p.terms) && (
             <section className={s.panel}>
@@ -204,6 +200,13 @@ export function ProposalDetail({
           )}
         </div>
         <aside className={s.side}>
+          <section className={s.quoteSummary} aria-label="Valor da proposta">
+            <div className={s.quoteSummaryIntro}>
+              <small>Total da proposta</small>
+              <strong>{brl(p.totalCents)}</strong>
+            </div>
+            <p>{p.items.length} {p.items.length === 1 ? "item" : "itens"} · {paymentMethods[p.billingType]}</p>
+          </section>
           <section className={s.panel}>
             <h2>
               <MessageCircle size={18} /> Envio ao cliente

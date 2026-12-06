@@ -120,7 +120,7 @@ export function sameInstant(a: string, b: string): boolean {
  */
 export const CABECERA_HUECOS =
   "Horários disponíveis nesta conversa. Para book_slot, use o startUtc " +
-  "EXACTO de la columna derecha, copiado tal cual:";
+  "exato da coluna da direita, sem alterações:";
 
 /**
  * Los huecos vigentes, en la forma en que el modelo puede usarlos.
