@@ -124,6 +124,16 @@
 .labelRow a, .cardFooter a { color: var(--accent-text); font-weight: 650; }
 .labelRow a { font-size: .85rem; }
 .labelRow a:hover, .cardFooter a:hover { text-decoration: underline; }
+.textAction {
+  justify-self: center;
+  color: var(--accent-text);
+  font-size: .85rem;
+  font-weight: 650;
+}
+.textAction:hover { text-decoration: underline; }
+.textAction:disabled { opacity: .6; }
+.fieldHint { color: var(--text-2); font-size: .84rem; }
+.alternative { height: 3rem; border-radius: .75rem; }
 .fieldControl { display: flex; align-items: center; position: relative; }
 .fieldControl > svg { position: absolute; inset-inline-start: .85rem; color: var(--text-2); pointer-events: none; }
 .fieldControl input { min-width: 0; height: 3.1rem; padding-inline-start: 2.5rem; border-radius: .75rem; }

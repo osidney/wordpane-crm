@@ -4,11 +4,14 @@ import type { SmtpInput } from "@/lib/smtp";
 import { getBranding } from "@/server/branding";
 import { renderAccountEmail, type MailKind } from "./templates";
 
-type Settings = Omit<SmtpInput, "password"> & { password: EncryptedValue | null };
+type Settings = Omit<SmtpInput, "password" | "pinLoginEnabled"> & {
+  password: EncryptedValue | null;
+  pinLoginEnabled: boolean;
+};
 
 export async function smtpSettings(org: string) {
   const [row] = await getSql()<Settings[]>`
-    select enabled, host, port, security, username, password, from_email as "fromEmail",
+    select enabled, pin_login_enabled as "pinLoginEnabled", host, port, security, username, password, from_email as "fromEmail",
            coalesce(reply_to, '') as "replyTo"
     from smtp_settings where organization_id=${org}`;
   return row ?? null;
@@ -19,33 +22,41 @@ export async function smtpEnabled(org: string) {
   return row?.enabled === true;
 }
 
+export async function emailLoginEnabled(org: string) {
+  const [row] = await getSql()`select 1 from smtp_settings where organization_id=${org} and enabled and pin_login_enabled`;
+  return Boolean(row);
+}
+
 export async function saveSmtpSettings(org: string, input: SmtpInput) {
   const pg = getSql();
   return pg.begin(async tx => {
     await tx`select pg_advisory_xact_lock(hashtextextended(${"smtp:" + org}, 0))`;
-    const [old] = await tx<{ username: string; host: string; password: EncryptedValue | null }[]>`
-      select username, host, password from smtp_settings where organization_id=${org}`;
+    const [old] = await tx<{ username: string; host: string; password: EncryptedValue | null; pinLoginEnabled: boolean }[]>`
+      select username, host, password, pin_login_enabled as "pinLoginEnabled" from smtp_settings where organization_id=${org}`;
     const reusePassword = old && old.host === input.host && old.username === input.username;
     const password = input.username
       ? input.password ? encryptSecret(input.password) : reusePassword ? old.password : null
       : null;
     if (input.username && !password) return false;
 
-    await tx`insert into smtp_settings(organization_id, enabled, host, port, security, username, password, from_email, reply_to)
-      values(${org},${input.enabled},${input.host},${input.port},${input.security},${input.username},
+    const pinLoginEnabled = input.enabled && (input.pinLoginEnabled ?? old?.pinLoginEnabled ?? false);
+    await tx`insert into smtp_settings(organization_id, enabled, pin_login_enabled, host, port, security, username, password, from_email, reply_to)
+      values(${org},${input.enabled},${pinLoginEnabled},${input.host},${input.port},${input.security},${input.username},
         ${password ? JSON.stringify(password) : null}::jsonb,${input.fromEmail},${input.replyTo || null})
-      on conflict(organization_id) do update set enabled=excluded.enabled, host=excluded.host, port=excluded.port,
+      on conflict(organization_id) do update set enabled=excluded.enabled, pin_login_enabled=excluded.pin_login_enabled,
+        host=excluded.host, port=excluded.port,
         security=excluded.security, username=excluded.username, password=excluded.password,
         from_email=excluded.from_email, reply_to=excluded.reply_to`;
+    if (!pinLoginEnabled && old?.pinLoginEnabled) await tx`delete from login_email_code where organization_id=${org}`;
     return true;
   });
 }
 
 export async function sendAccountEmail(input: {
-  org: string; to: string; name: string; url: string; kind: MailKind | "test";
-}) {
+  org: string; to: string; name: string; url: string;
+} & ({ kind: Exclude<MailKind, "loginCode"> | "test" } | { kind: "loginCode"; code: string })) {
   const settings = await smtpSettings(input.org);
-  if (!settings?.enabled) return false;
+  if (!settings?.enabled || (input.kind === "loginCode" && !settings.pinLoginEnabled)) return false;
   const branding = await getBranding(input.org);
   let icon: Buffer | undefined;
   try {

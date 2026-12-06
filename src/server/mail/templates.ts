@@ -4,6 +4,7 @@ export const mailTemplates = {
   welcome: "Boas-vindas",
   invitation: "Convite para a equipe",
   reset: "Redefinição de senha",
+  loginCode: "Código de acesso",
 } as const;
 
 export type MailKind = keyof typeof mailTemplates;
@@ -13,8 +14,8 @@ const escapeHtml = (value: string) => value
   .replaceAll('"', "&quot;").replaceAll("'", "&#39;");
 
 export function renderAccountEmail({
-  kind, branding, name, url, logoUrl,
-}: { kind: MailKind | "test"; branding: Branding; name: string; url: string; logoUrl: string }) {
+  kind, branding, name, url, logoUrl, code,
+}: { kind: MailKind | "test"; branding: Branding; name: string; url: string; logoUrl: string; code?: string }) {
   const brand = branding.name.replace(/[\r\n]+/g, " ").trim();
   const content = {
     welcome: {
@@ -35,6 +36,12 @@ export function renderAccountEmail({
       action: "Redefinir minha senha",
       note: "O link vale por 1 hora. Se você não pediu essa alteração, ignore este e-mail.",
     },
+    loginCode: {
+      title: "Seu código de acesso",
+      body: `Digite este código na tela de login de ${brand}.`,
+      action: "Abrir o CRM",
+      note: "O código vale por 10 minutos e pode ser usado uma vez. Se você não pediu o código, ignore este e-mail.",
+    },
     test: {
       title: "Teste de envio concluído",
       body: `Este e-mail confirma que o servidor SMTP aceitou o envio de ${brand} para o seu endereço.`,
@@ -47,8 +54,9 @@ export function renderAccountEmail({
   const { accent, fg, soft, tint, text: ink } = resolveAccentSet(branding.accent);
   const brandLabel = escapeHtml(brand);
   const actionUrl = escapeHtml(url);
+  const loginCode = kind === "loginCode" ? (code ?? "") : null;
   const text = [
-    brand, content.title, greeting, content.body, `${content.action} – ${url}`, content.note,
+    brand, content.title, greeting, content.body, loginCode ?? `${content.action} – ${url}`, content.note,
   ].join("\n\n");
   // Outlook e leitores sem gradiente ainda recebem a cor sólida da faixa.
   const band = "#102722";
@@ -82,21 +90,21 @@ export function renderAccountEmail({
         <tr><td style="padding:24px;font-size:15px;line-height:1.55">
           <p style="margin:0 0 8px;font-weight:bold">${escapeHtml(greeting)}</p>
           <p style="margin:0 0 20px">${escapeHtml(content.body)}</p>
-          <table role="presentation" cellspacing="0" cellpadding="0">
+          ${loginCode !== null ? `<p style="margin:0;font:bold 30px monospace;letter-spacing:.24em;color:${ink}">${escapeHtml(loginCode)}</p>` : `<table role="presentation" cellspacing="0" cellpadding="0">
             <tr><td bgcolor="${accent}" style="border-radius:10px;mso-padding-alt:12px 18px">
               <a href="${actionUrl}" style="display:inline-block;padding:12px 18px;mso-padding-alt:0;font-size:14px;font-weight:bold;color:${fg};text-decoration:none">${content.action}</a>
             </td></tr>
-          </table>
+          </table>`}
           <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin-top:22px">
             <tr><td bgcolor="${tint}" style="padding:12px 14px;border:1px solid ${soft};border-left:3px solid ${accent};border-radius:9px;color:#233a30;font-size:13px;line-height:1.5">
               ${escapeHtml(content.note)}
             </td></tr>
           </table>
         </td></tr>
-        <tr><td bgcolor="#f8faf9" style="padding:15px 24px;border-top:1px solid #dce7e2;border-radius:0 0 17px 17px;color:#475751;font-size:12px;line-height:1.55;word-break:break-word;overflow-wrap:anywhere">
+        ${loginCode !== null ? "" : `<tr><td bgcolor="#f8faf9" style="padding:15px 24px;border-top:1px solid #dce7e2;border-radius:0 0 17px 17px;color:#475751;font-size:12px;line-height:1.55;word-break:break-word;overflow-wrap:anywhere">
           Se o botão não abrir, copie este endereço<br>
           <a href="${actionUrl}" style="color:${ink};text-decoration:underline;word-break:break-all">${actionUrl}</a>
-        </td></tr>
+        </td></tr>`}
       </table>
       <!--[if mso]></td></tr></table><![endif]-->
     </td></tr>

@@ -750,6 +750,13 @@
       "when": 1796608502541,
       "tag": "0106_funnel_quote_execution",
       "breakpoints": true
+    },
+    {
+      "idx": 107,
+      "version": "7",
+      "when": 1796608502542,
+      "tag": "0107_email_login_code",
+      "breakpoints": true
     }
   ]
 }

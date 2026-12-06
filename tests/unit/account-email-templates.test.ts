@@ -29,4 +29,15 @@ describe("E-mails de conta", () => {
     expect(reset.text).toContain("Redefinir minha senha – " + inputs.url);
     expect(reset.text).toContain("O link vale por 1 hora");
   });
+
+  it("mostra o código de acesso na mensagem com a marca da empresa e sem link de redefinição", () => {
+    const mail = renderAccountEmail({ ...inputs, kind: "loginCode", code: "048256" });
+    expect(mail.subject).toBe("Seu código de acesso · CRM & Equipe");
+    expect(mail.html).toContain("CRM &amp; Equipe");
+    expect(mail.html).toContain("048256");
+    expect(mail.text).toContain("\n\n048256\n\n");
+    expect(mail.text).toContain("10 minutos");
+    expect(mail.text).not.toContain(inputs.url);
+    expect(mail.html).not.toContain("redefinir-senha");
+  });
 });

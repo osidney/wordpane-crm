@@ -4,7 +4,8 @@ import { BrandLogo } from "@/components/brand-mark";
 import LoginForm from "@/components/login-form";
 import { DEFAULT_BRANDING } from "@/lib/branding";
 import { needsInstallation } from "@/server/auth/registration";
-import { getBranding } from "@/server/branding";
+import { getBrandingContext } from "@/server/branding";
+import { emailLoginEnabled } from "@/server/mail/smtp";
 import { agendaEnabled } from "@/server/agenda/flag";
 import { asaasEnabled } from "@/server/asaas/access";
 import styles from "./login.module.css";
@@ -13,7 +14,9 @@ export const dynamic = "force-dynamic";
 
 export default async function LoginPage() {
   if (await needsInstallation()) redirect("/instalar");
-  const branding = await getBranding().catch(() => DEFAULT_BRANDING);
+  const { branding, organizationId } = await getBrandingContext()
+    .catch(() => ({ branding: DEFAULT_BRANDING, organizationId: null }));
+  const showCodeLogin = organizationId ? await emailLoginEnabled(organizationId) : false;
   const finance = asaasEnabled();
   const calendar = agendaEnabled();
   const features = [
@@ -32,7 +35,7 @@ export default async function LoginPage() {
       <div aria-hidden className={styles.brandSurface} />
       <header className={styles.brand}><BrandLogo branding={branding} size="lg" /></header>
       <div className={styles.access}>
-        <LoginForm allowRegistration={process.env.ALLOW_SIGNUP === "true"} />
+        <LoginForm allowRegistration={process.env.ALLOW_SIGNUP === "true"} codeLoginEnabled={showCodeLogin} />
       </div>
       <section className={styles.intro} aria-labelledby="crm-overview">
         <div className={styles.content}>

@@ -1,5 +1,10 @@
 # Histórico do WordPane CRM
 
+## 2.12.1-br.76
+
+- Adiciona a opção de entrar com código enviado por e-mail quando o proprietário a habilita nas configurações SMTP.
+- A migração cria o armazenamento de códigos de uso único e mantém a opção desativada nas instalações existentes.
+
 ## 2.12.1-br.75
 
 - Reabre a conversa após um envio da equipe e atualiza a Caixa de entrada, mantendo o atendimento com o responsável atual.

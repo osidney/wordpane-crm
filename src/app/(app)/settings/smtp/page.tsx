@@ -17,16 +17,18 @@ export default async function SmtpPage() {
     ...renderAccountEmail({
       kind, branding, name: "Mariana", url: "https://crm.example/" + (kind === "welcome" ? "login" : "redefinir-senha"),
       logoUrl: "/api/branding/app-icon?size=192",
+      code: kind === "loginCode" ? "482916" : undefined,
     }),
   }));
   const initial = settings ? {
-    enabled: settings.enabled, host: settings.host, port: settings.port, security: settings.security,
+    enabled: settings.enabled, pinLoginEnabled: settings.pinLoginEnabled,
+    host: settings.host, port: settings.port, security: settings.security,
     username: settings.username, fromEmail: settings.fromEmail, replyTo: settings.replyTo, hasPassword: !!settings.password,
   } : null;
 
   return <div className={styles.page}>
     <TechnicalHero title="E-mails do CRM" icon={Mail}
-      description="Configure os envios de boas-vindas, convites e redefinição de senha." />
+      description="Configure os envios da conta e as opções de acesso por e-mail." />
     <SmtpClient initial={initial} previews={previews} />
   </div>;
 }

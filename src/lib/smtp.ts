@@ -2,6 +2,7 @@ import { z } from "zod";
 
 export const smtpInput = z.object({
   enabled: z.boolean(),
+  pinLoginEnabled: z.boolean().optional(),
   host: z.string().trim().min(1).max(253)
     .regex(/^[a-zA-Z0-9]+(?:[.-][a-zA-Z0-9]+)*$/, "Informe apenas o endereço do servidor SMTP."),
   port: z.number().int().min(1).max(65535),
@@ -13,4 +14,7 @@ export const smtpInput = z.object({
 });
 
 export type SmtpInput = z.infer<typeof smtpInput>;
-export type SmtpView = Omit<SmtpInput, "password"> & { hasPassword: boolean };
+export type SmtpView = Omit<SmtpInput, "password" | "pinLoginEnabled"> & {
+  hasPassword: boolean;
+  pinLoginEnabled: boolean;
+};

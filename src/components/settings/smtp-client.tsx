@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { MailCheck, Send, Server, MailOpen, Mail, KeyRound, UserRoundPlus } from "lucide-react";
+import { MailCheck, Send, Server, MailOpen, Mail, KeyRound, UserRoundPlus, Hash } from "lucide-react";
 import { TechnicalHeading } from "./technical-heading";
 import styles from "./technical-settings.module.css";
 import { Button } from "@/components/ui/button";
@@ -9,12 +9,12 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import type { SmtpInput, SmtpView } from "@/lib/smtp";
 
-type Preview = { id: "welcome" | "invitation" | "reset"; label: string; subject: string; html: string };
+type Preview = { id: "welcome" | "invitation" | "reset" | "loginCode"; label: string; subject: string; html: string };
 
-const previewIcons = { welcome: Mail, invitation: UserRoundPlus, reset: KeyRound };
+const previewIcons = { welcome: Mail, invitation: UserRoundPlus, reset: KeyRound, loginCode: Hash };
 
 const defaults: SmtpView = {
-  enabled: false, host: "", port: 587, security: "starttls", username: "",
+  enabled: false, pinLoginEnabled: false, host: "", port: 587, security: "starttls", username: "",
   hasPassword: false, fromEmail: "", replyTo: "",
 };
 
@@ -101,9 +101,20 @@ export function SmtpClient({ initial, previews }: { initial: SmtpView | null; pr
           <Input id="smtp-reply" type="email" value={form.replyTo} onChange={event => change({ replyTo: event.target.value })} />
         </div>
         <label className="flex items-center gap-2 rounded-xl border bg-subtle p-3 text-sm font-medium">
-          <input type="checkbox" checked={form.enabled} onChange={event => change({ enabled: event.target.checked })} />
+          <input type="checkbox" checked={form.enabled} onChange={event => {
+            const enabled = event.target.checked;
+            change(enabled ? { enabled } : { enabled, pinLoginEnabled: false });
+          }} />
           Ativar e-mails de conta
         </label>
+        <div className="space-y-2 rounded-xl border bg-subtle p-3">
+          <label className="flex items-center gap-2 text-sm font-medium">
+            <input type="checkbox" checked={form.pinLoginEnabled} disabled={!form.enabled}
+              onChange={event => change({ pinLoginEnabled: event.target.checked })} />
+            Permitir entrada com código por e-mail
+          </label>
+          <p className="text-xs text-text-2">Com o SMTP ativo, a equipe pode escolher entre receber um código e entrar com a senha.</p>
+        </div>
       </fieldset>
       <div className="flex flex-wrap gap-2">
         <Button type="submit" disabled={!!busy}><MailCheck size={16} aria-hidden />{busy === "save" ? "Salvando…" : "Salvar configuração"}</Button>
