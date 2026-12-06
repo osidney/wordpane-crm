@@ -400,10 +400,11 @@ export function TaskWorkspace({
                   {items.map((e) => {
                     const Icon = e.done ? CircleCheck : entryIcons[e.kind];
                     const overdue = late(e);
+                    const stamp = view === "done" && e.task ? e.task.completedAt || e.task.updatedAt : e.iso;
                     const inner = (
                       <>
                         <span className={s.rowTime}>
-                          {e.iso && (e.allDay ? "Dia todo" : <time dateTime={e.iso}>{time(e.iso, timezone)}</time>)}
+                          {e.allDay ? "Dia todo" : stamp && <time dateTime={stamp}>{time(stamp, timezone)}</time>}
                         </span>
                         <span className={s.rowIcon} data-kind={e.kind}>
                           <Icon size={18} aria-hidden />
