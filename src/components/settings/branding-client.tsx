@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { Check, Eye, Inbox, Palette, Store } from "lucide-react";
 import {
   ACCENT_PRESETS,
+  BRANDING_DESCRIPTION_MAX_LENGTH,
   DEFAULT_BRANDING,
   isValidHex,
   resolveAccentSet,
@@ -60,6 +61,7 @@ export function BrandingClient({
   const router = useRouter();
   const mode = useResolvedTheme();
   const [name, setName] = useState("");
+  const [description, setDescription] = useState(DEFAULT_BRANDING.description);
   const [accent, setAccent] = useState<string>(DEFAULT_BRANDING.accent);
   const [currency, setCurrency] = useState<Currency>(DEFAULT_CURRENCY);
   const [loaded, setLoaded] = useState(false);
@@ -73,6 +75,7 @@ export function BrandingClient({
       .then((d: { branding: Branding } | null) => {
         if (d) {
           setName(d.branding.name);
+          setDescription(d.branding.description ?? "");
           setAccent(d.branding.accent);
           if (d.branding.currency) setCurrency(d.branding.currency);
         }
@@ -95,7 +98,7 @@ export function BrandingClient({
     const res = await fetch("/api/settings/branding", {
       method: "PUT",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ name: name.trim(), accent, currency }),
+      body: JSON.stringify({ name: name.trim(), description: description.trim(), accent, currency }),
     }).catch(() => null);
     setSaving(false);
     if (!res?.ok) {
@@ -139,6 +142,16 @@ export function BrandingClient({
                   </label>
                 </div>
                 <p className={styles.hint} id="brand-currency-info">O pipeline soma as negociações na moeda da empresa. Valores em outras moedas aparecem nos cartões.</p>
+                <label className={styles.field}>
+                  Descrição do CRM no navegador
+                  <Input id="brand-description" maxLength={BRANDING_DESCRIPTION_MAX_LENGTH}
+                    value={description} onChange={e => setDescription(e.target.value)}
+                    placeholder="Ex. Atendimento e vendas em um só lugar"
+                    aria-describedby="brand-description-info" />
+                </label>
+                <p className={styles.hint} id="brand-description-info">
+                  Aparece ao lado do nome na aba do navegador. Deixe em branco para usar o texto padrão.
+                </p>
               </div>
             </section>
             <section className={styles.panel}>

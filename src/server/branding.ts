@@ -60,18 +60,20 @@ export async function getBranding(
 
 export async function saveBranding(
   organizationId: string,
-  branding: Branding
+  changes: Partial<Branding>
 ): Promise<void> {
-  const db = getDb();
-  const rows = await db
-    .select({ metadata: schema.organization.metadata })
-    .from(schema.organization)
-    .where(eq(schema.organization.id, organizationId))
-    .limit(1);
-  const meta = parseMetadata(rows[0]?.metadata ?? null);
-  meta.branding = normalizeBranding(branding);
-  await db
-    .update(schema.organization)
-    .set({ metadata: JSON.stringify(meta) })
-    .where(eq(schema.organization.id, organizationId));
+  await getDb().transaction(async tx => {
+    const [row] = await tx
+      .select({ metadata: schema.organization.metadata })
+      .from(schema.organization)
+      .where(eq(schema.organization.id, organizationId))
+      .for("update");
+    if (!row) return;
+    const meta = parseMetadata(row.metadata);
+    const current = normalizeBranding((meta.branding as Partial<Branding> | undefined) ?? null);
+    meta.branding = normalizeBranding({ ...current, ...changes });
+    await tx.update(schema.organization)
+      .set({ metadata: JSON.stringify(meta) })
+      .where(eq(schema.organization.id, organizationId));
+  });
 }

@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { apiError, parseBody, withAuth } from "@/lib/api";
 import { getSessionOrNull } from "@/lib/auth/session";
-import { isValidHex, resolveAccentSet } from "@/lib/branding";
+import { BRANDING_DESCRIPTION_MAX_LENGTH, isValidHex, resolveAccentSet } from "@/lib/branding";
 import { CURRENCIES } from "@/lib/money";
 import { getBranding, saveBranding } from "@/server/branding";
 
@@ -16,6 +16,7 @@ export async function GET() {
 
 const putSchema = z.object({
   name: z.string().trim().min(1).max(30),
+  description: z.string().trim().max(BRANDING_DESCRIPTION_MAX_LENGTH).optional(),
   accent: z.string().refine(isValidHex, "Cor hexadecimal inválida (#rrggbb)"),
   /** La moneda del negocio: la única que el tablero suma. */
   currency: z.enum(CURRENCIES),
@@ -27,13 +28,6 @@ export const PUT = withAuth(async (session, req: Request) => {
   }
   const body = await parseBody(req, putSchema);
   if (!body.ok) return body.response;
-  // El icono se conserva: este formulario es de nombre, color y moneda, y se
-  // sube y se quita por su propia ruta. Sin esto, guardar el nombre borraría
-  // el logo sin que nadie lo pidiera.
-  const actual = await getBranding(session.organizationId);
-  await saveBranding(session.organizationId, {
-    ...body.data,
-    favicon: actual.favicon,
-  });
+  await saveBranding(session.organizationId, body.data);
   return Response.json({ ok: true });
 });

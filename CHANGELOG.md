@@ -1,5 +1,9 @@
 # Histórico do WordPane CRM
 
+## 2.12.1-br.77
+
+- Permite personalizar a descrição do CRM na aba do navegador e nos metadados da página e do aplicativo instalado.
+
 ## 2.12.1-br.76
 
 - Adiciona a opção de entrar com código enviado por e-mail quando o proprietário a habilita nas configurações SMTP.

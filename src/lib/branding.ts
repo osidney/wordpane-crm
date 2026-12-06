@@ -38,6 +38,7 @@ export type BrandingFavicon = {
 
 export type Branding = {
   name: string;
+  description: string;
   accent: string; // hex del acento base elegido
   /** Moneda del negocio: la única que el tablero suma. */
   currency: Currency;
@@ -47,10 +48,13 @@ export type Branding = {
 
 export const DEFAULT_BRANDING: Branding = {
   name: PRODUCT_NAME,
+  description: "",
   accent: "#00d164",
   currency: DEFAULT_CURRENCY,
   favicon: null,
 };
+
+export const BRANDING_DESCRIPTION_MAX_LENGTH = 120;
 
 /**
  * Presets. El primero es la marca Vocero (valores exactos de la landing); los
@@ -302,5 +306,8 @@ export function normalizeBranding(input: Partial<Branding> | null): Branding {
     f && typeof f.mime === "string" && Number.isFinite(f.version)
       ? { mime: f.mime, version: Math.max(1, Math.floor(f.version)) }
       : null;
-  return { name, accent, currency, favicon };
+  const description = typeof input?.description === "string"
+    ? input.description.trim().slice(0, BRANDING_DESCRIPTION_MAX_LENGTH)
+    : DEFAULT_BRANDING.description;
+  return { name, description, accent, currency, favicon };
 }

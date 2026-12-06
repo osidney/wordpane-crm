@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import {
   ACCENT_PRESETS,
+  BRANDING_DESCRIPTION_MAX_LENGTH,
   accentCssVariables,
   DEFAULT_BRANDING,
   isValidHex,
@@ -210,6 +211,13 @@ describe("tema oscuro: las superficies se distinguen", () => {
 });
 
 describe("white-label: normalización", () => {
+  it("conserva a descrição personalizada e aceita marcas sem descrição", () => {
+    expect(normalizeBranding(null).description).toBe("");
+    expect(normalizeBranding({ description: "   " }).description).toBe("");
+    expect(normalizeBranding({ description: "  Atendimento e vendas  " }).description).toBe("Atendimento e vendas");
+    expect(normalizeBranding({ description: "x".repeat(150) }).description).toHaveLength(BRANDING_DESCRIPTION_MAX_LENGTH);
+  });
+
   it("nombre vacío o nulo → default 'WordPane CRM'; se recorta a 30", () => {
     expect(normalizeBranding(null).name).toBe("WordPane CRM");
     expect(normalizeBranding({ name: "   " }).name).toBe("WordPane CRM");
