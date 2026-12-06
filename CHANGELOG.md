@@ -3,6 +3,7 @@
 ## 2.12.1-br.66
 
 - Corrige o contraste do cabeçalho da edição de tarefas e organiza dados, planejamento, vínculos e ações em cartões responsivos no padrão do Meu dia.
+- Ajusta o contraste do selo “Sem conjunto de dados” em Conversões de anúncios.
 
 ## 2.12.1-br.65
 

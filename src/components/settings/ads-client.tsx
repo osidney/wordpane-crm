@@ -144,7 +144,12 @@ export function AdsClient() {
   return (
     <div className={styles.page}>
       <TechnicalHero icon={ChartNoAxesCombined} title="Conversões de anúncios" description="Configure quais etapas do funil serão enviadas à API de Conversões da Meta e acompanhe o resultado dos envios." actions={
-        <Badge variant={capi ? "success" : "outline"}>{capi ? "Conectado à Meta" : "Sem conjunto de dados"}</Badge>
+        <Badge
+          variant={capi ? "success" : "outline"}
+          className={capi ? undefined : "crm-band-muted border-white/25"}
+        >
+          {capi ? "Conectado à Meta" : "Sem conjunto de dados"}
+        </Badge>
       } />
       <div className={styles.twoColumns}>
       <Card className={styles.panel}>
