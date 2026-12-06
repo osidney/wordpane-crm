@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
 import panel from "@/components/customer-panel.module.css";
-import { BadgeCheck } from "lucide-react";
+import { BadgeCheck, ChevronDown, RefreshCw } from "lucide-react";
 import { RegistrationLink } from "@/components/contacts/registration-link";
 import { type ContactProfile, socialLabels } from "@/lib/contact-profile";
 import { registrationLabels, type RegistrationField } from "@/lib/contact-registration";
@@ -44,7 +44,14 @@ export function RegistrationDetails({ id, phone, onDraft, refreshKey }: Props) {
     return () => controller.abort();
   }, [id, refreshKey, retry]);
 
-  if (failed) return <button type="button" onClick={() => setRetry(v => v + 1)}>Tentar carregar cadastro</button>;
+  if (failed) {
+    return (
+      <button type="button" className={panel.offerAction} onClick={() => setRetry(v => v + 1)}>
+        <RefreshCw aria-hidden />
+        Tentar carregar cadastro
+      </button>
+    );
+  }
   if (!data) return null;
   if (!data.registrationCompletedAt) return <RegistrationLink actionClassName={panel.offerAction} id={id} phone={phone} onDraft={onDraft} />;
 
@@ -54,10 +61,11 @@ export function RegistrationDetails({ id, phone, onDraft, refreshKey }: Props) {
     fields.push([label, data.profile.socials[key as keyof typeof socialLabels] || ""]);
   }
   return (
-    <details className="rounded-xl border bg-background px-3 py-2 text-sm">
-      <summary className="cursor-pointer font-medium">
-        <BadgeCheck aria-hidden="true" size={16} className="mr-1 inline text-brand-text" />
-        Cadastro preenchido pelo cliente
+    <details className="text-sm">
+      <summary className={`${panel.offerAction} ${panel.disclosure} cursor-pointer`}>
+        <BadgeCheck aria-hidden />
+        Ver dados enviados
+        <ChevronDown aria-hidden />
       </summary>
       <dl className="mt-3 space-y-2">
         {fields.filter(([, value]) => value).map(([label, value]) => (

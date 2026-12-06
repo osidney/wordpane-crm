@@ -355,14 +355,6 @@ export function ContactPanel({
               id={contactId}
               name={conversation.contact.name}
               onDraft={onInvoiceDraft}
-              renderRegistration={insert => (
-                <RegistrationDetails
-                  refreshKey={registrationRev}
-                  id={contactId}
-                  phone={conversation.contact.phone}
-                  onDraft={insert}
-                />
-              )}
             />
           </div>
         </section>
@@ -533,8 +525,8 @@ export function ContactPanel({
 
         <section aria-label="Acompanhamento do cliente">
           <h4 className="kicker">Acompanhamento do cliente</h4>
-          <div className="mt-3" role="group" aria-label="Retornos e agenda">
-            <h5 className="text-xs font-semibold text-text-2">Retornos e agenda</h5>
+          <div className="mt-3" role="group" aria-label="Ações da conversa">
+            <h5 className="text-xs font-semibold text-text-2">Ações da conversa</h5>
             <div className={`${panel.offerActions} ${panel.alignedActions}`}>
               {leadId && (
                 <ConversationNextAction key={leadId} leadId={leadId} contactName={conversation.contact.name} />
@@ -549,6 +541,12 @@ export function ContactPanel({
                 />
               )}
               <Snooze key={conversation.id} id={conversation.id} onSaved={onArchiveChange} />
+              <RegistrationDetails
+                refreshKey={registrationRev}
+                id={contactId}
+                phone={conversation.contact.phone}
+                onDraft={onInvoiceDraft}
+              />
             </div>
           </div>
           {(leadId || proposalsEnabled) && (

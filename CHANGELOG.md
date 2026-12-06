@@ -1,5 +1,10 @@
 # Histórico do WordPane CRM
 
+## 2.12.1-br.14
+
+- Move a solicitação de cadastro para Ações da conversa, em Acompanhamento do cliente. Quando o cliente preenche o cadastro, a mesma ação dá acesso aos dados enviados.
+- Exibe Área de clientes no cartão do contato quando a integração está ativa.
+
 ## 2.12.1-br.13
 
 - Padroniza o botão de fechar o pop-up de cobranças na conversa com o ícone de Próxima ação.
