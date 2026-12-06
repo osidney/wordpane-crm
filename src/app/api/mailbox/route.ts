@@ -5,7 +5,7 @@ import { canUseModule } from "@/lib/auth/crm-access";
 import { getSql } from "@/lib/db";
 import { mailboxEnabled, mailboxScope, mailboxes } from "@/server/mailbox/access";
 import { saveMessage } from "@/server/mailbox/delivery";
-import { createContactFromEmail, downloadAttachment, linkContact, moveToTrash, readMessageHtml, readThread, threadList, updateThread } from "@/server/mailbox/threads";
+import { createContactFromEmail, downloadAttachment, linkContact, moveToTrash, readMessageHtml, readThread, threadList, trashInboxThreads, updateThread } from "@/server/mailbox/threads";
 import { mismoOrigen } from "@/server/oauth/puerta";
 import { addInternalNote, meetingFromEmail } from "@/server/mailbox/meeting";
 import { MailboxError } from "@/server/mailbox/transport";
@@ -47,6 +47,8 @@ const intent = z.discriminatedUnion("action",[
   z.object({ action:z.literal("thread"),thread:z.uuid(),archived:z.boolean().optional(),unread:z.boolean().optional(),assignee:z.string().max(100).nullable().optional() }),
   z.object({ action:z.literal("new_contact"), thread:z.uuid(), name:z.string().trim().min(1).max(120) }),
   z.object({ action:z.literal("contact"),thread:z.uuid(),contact:z.string().min(1).max(100),stage:z.string().min(1).max(100).optional() }),
+  z.object({ action:z.literal("trash_inbox"), box:z.uuid().or(z.literal("")), q:z.string().max(160),
+    prospect:z.uuid().optional(), selection:z.union([z.literal("all"), z.array(z.uuid()).min(1).max(30)]) }),
   z.object({ action:z.literal("trash"), id:z.uuid(), trash:z.boolean() }),
   z.object({ action:z.literal("cancel"), id:z.uuid() }),
   z.object({ action:z.literal("sync") }),
@@ -71,6 +73,11 @@ export const POST = withAuth(async (session,request:Request) => {
       case "thread": await updateThread(session,input.thread,input); break;
       case "new_contact": return Response.json(await createContactFromEmail(session,input.thread,input.name));
       case "contact": return Response.json(await linkContact(session,input.thread,input.contact,input.stage));
+      case "trash_inbox": {
+        if (input.prospect && !canUseModule(session,"prospecting")) return apiError(403,"mailbox","Filtro indisponível.");
+        return Response.json(await trashInboxThreads(session,{...input,prospect:input.prospect ?? ""},
+          input.selection === "all" ? undefined : input.selection));
+      }
       case "trash": await moveToTrash(session,input.id,input.trash); break;
       case "cancel": {
         const [cancelled] = await pg`update crm_mail_message m set state='cancelled' from crm_mailbox b

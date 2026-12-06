@@ -74,3 +74,36 @@
   background: white;
   margin-block: 0.75rem 1rem;
 }
+
+.selectionBar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.55rem 0.75rem;
+  padding: 0.65rem 1rem;
+  border-bottom: 1px solid var(--border);
+  background: var(--bg-subtle);
+}
+.selectionBar label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.55rem;
+  font-size: 0.8rem;
+}
+.rowItem {
+  display: flex;
+  align-items: center;
+  border-bottom: 1px solid var(--border);
+}
+.rowItem[data-selected="true"] { background: var(--accent-tint); }
+.rowItem .row { min-width: 0; border-bottom: 0; }
+.rowItem > input { margin-inline-start: 1rem; }
+.rowItem > input + .row { padding-inline-start: 0.65rem; }
+.workspace :is(.selectionBar, .rowItem) input[type="checkbox"] {
+  width: 1rem;
+  height: 1rem;
+  min-height: 0;
+  padding: 0;
+  flex-shrink: 0;
+  accent-color: var(--accent);
+}

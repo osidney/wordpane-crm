@@ -1,5 +1,9 @@
 # Histórico do WordPane CRM
 
+## 2.12.1-br.48
+
+- Adiciona seleção de conversas na Entrada de e-mails, com envio à lixeira das selecionadas, da página inteira ou de todos os resultados da conta e busca.
+
 ## 2.12.1-br.47
 
 - Adiciona a lixeira recuperável da Caixa de e-mail no CRM.

@@ -12,25 +12,34 @@ import { mailboxScope, mailboxThread } from "./access";
 import { renderMailHtml } from "./html";
 import { MailboxError } from "./transport";
 
-export async function threadList(session: SessionContext, options: { box: string; q: string; view: string; page: number; prospect: string }) {
+type MailboxFilter = { box: string; q: string; prospect: string };
+
+function threadFilters(session: SessionContext, {box,q,prospect}: MailboxFilter, view: string) {
   const pg = getSql();
-  const { box,q,view,page,prospect } = options;
+  return pg`b.organization_id=${session.organizationId} ${mailboxScope(session)} and (${!box} or b.id=${box})
+    and (${!prospect} or t.prospect_id::text=${prospect})
+    and case ${view} when 'archived' then t.archived when 'unread' then t.unread and not t.archived
+      when 'inbox' then not t.archived else true end
+    and (${!q} or exists(select 1 from crm_mail_message m where m.thread_id=t.id
+      and (m.trashed_at is not null)=${view === "trash"}
+      and (m.state not in ('draft','queued','cancelled') or m.creator_id=${session.userId})
+      and strpos(lower(concat_ws(' ',m.subject,m.sender,m.body)),lower(${q}))>0))`;
+}
+
+export async function threadList(session: SessionContext, options: MailboxFilter & { view: string; page: number }) {
+  const pg = getSql();
+  const {view,page} = options;
   return pg`select t.id,t.subject,t.unread,t.archived,head.created_at as "updatedAt",b.name as account,
-      head.sender,head.preview,head.state
+      head.sender,head.preview,head.state,
+      exists(select 1 from crm_mail_message m where m.thread_id=t.id and m.trashed_at is null
+        and m.state in ('received','sent','failed')) as "canTrash"
     from crm_mail_thread t join crm_mailbox b on b.id=t.mailbox_id and b.active
     join lateral (select m.sender,left(m.body,180) preview,m.state,m.created_at from crm_mail_message m
       where m.thread_id=t.id and (m.trashed_at is not null)=${view === 'trash'} and (m.state not in ('draft','queued','cancelled') or m.creator_id=${session.userId})
         and case ${view} when 'draft' then m.state='draft' when 'scheduled' then m.state='queued'
           when 'sent' then m.state='sent' else m.state not in ('draft','queued','cancelled') end
       order by m.created_at desc,m.id limit 1) head on true
-    where b.organization_id=${session.organizationId} ${mailboxScope(session)} and (${!box} or b.id=${box})
-      and (${!prospect} or t.prospect_id::text=${prospect})
-      and case ${view} when 'archived' then t.archived when 'unread' then t.unread and not t.archived
-        when 'inbox' then not t.archived else true end
-      and (${!q} or exists(select 1 from crm_mail_message m where m.thread_id=t.id
-        and (m.trashed_at is not null)=${view === "trash"}
-        and (m.state not in ('draft','queued','cancelled') or m.creator_id=${session.userId})
-        and strpos(lower(concat_ws(' ',m.subject,m.sender,m.body)),lower(${q}))>0))
+    where ${threadFilters(session,options,view)}
     order by head.created_at desc,t.id limit 31 offset ${(page-1)*30}`;
 }
 
@@ -74,6 +83,19 @@ export async function moveToTrash(session: SessionContext, id: string, trash: bo
       and m.id=${id} and m.state in ('received','sent','failed') ${mailboxScope(session)}
     returning m.id`;
   if (!moved) throw new MailboxError("Mensagem indisponível.",404);
+}
+
+export async function trashInboxThreads(session: SessionContext, filter: MailboxFilter, ids?: string[]) {
+  const pg = getSql();
+  const selected = ids ? pg`and t.id=any(${pg.array(ids)}::text[])` : pg``;
+  const [result] = await pg<{threads: number}[]>`with moved as (
+    update crm_mail_message m set trashed_at=now()
+    from crm_mail_thread t join crm_mailbox b on b.id=t.mailbox_id and b.active
+    where m.thread_id=t.id and m.mailbox_id=b.id and m.trashed_at is null and m.state in ('received','sent','failed')
+      and ${threadFilters(session,filter,"inbox")} ${selected}
+    returning m.thread_id
+  ) select count(distinct thread_id)::int as threads from moved`;
+  return { moved: result?.threads ?? 0 };
 }
 
 export async function readMessageHtml(session: SessionContext, id: string, remote: boolean) {

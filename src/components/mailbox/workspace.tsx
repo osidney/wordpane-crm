@@ -12,7 +12,7 @@ import { mailboxFetch } from "./api";
 import styles from "./mailbox.module.css";
 
 type Box = { id:string; name:string; email:string; canSend:boolean; syncedAt:string|null; error:string|null };
-type Row = {id:string;subject:string;unread:boolean;updatedAt:string;account:string;preview:string;sender:string};
+type Row = {id:string;subject:string;unread:boolean;updatedAt:string;account:string;preview:string;sender:string;canTrash:boolean};
 type Message = {id:string;subject:string;sender:string;createdAt:string;body:string;hasHtml:boolean;outgoing:boolean;state:string;error:string|null;
   recipients:{to:string[];cc:string[];bcc?:string[]}; attachments:{name:string;index:number}[];due:string|null};
 type Viewer = {notes:{id:string;name:string|null;body:string;createdAt:string}[];bookings:{id:string;title:string;date:string}[];thread:{id:string;mailbox:string;unread:boolean;archived:boolean;subject:string;leadId:string|null;assigneeId:string|null}; messages:Message[];
@@ -49,21 +49,34 @@ export function MailboxWorkspace({ features, initialThread, initialRecipient, in
   const [relating,setRelating] = useState(false);
   const [selectedText,setSelectedText] = useState("");
   const [reload,setReload] = useState(0);
+  const [selected,setSelected] = useState<string[]>([]);
+  const [listKey,setListKey] = useState("");
+  const bulkDialog = useRef<HTMLDialogElement>(null);
+  const pageCheckbox = useRef<HTMLInputElement>(null);
+  const listParams = new URLSearchParams({box,view,q,page:String(page),...(prospect?{prospect}:{})}).toString();
+  const selectionEnabled = features.write && view === "inbox" && listKey === listParams;
+  const pageIds = data.threads.slice(0,30).filter(row=>row.canTrash).map(row=>row.id);
+  const checkedIds = pageIds.filter(id=>selected.includes(id));
+  const allChecked = pageIds.length > 0 && checkedIds.length === pageIds.length;
+
+  useEffect(()=>{
+    if (pageCheckbox.current) pageCheckbox.current.indeterminate = checkedIds.length > 0 && !allChecked;
+  },[checkedIds.length,allChecked]);
   const openedRecipient = useRef(false);
   const openedMessage = useRef<string | undefined>(undefined);
   const canSend = data.boxes.some(b=>b.canSend);
-  const loadList = useCallback(async () => mailboxFetch<{boxes:Box[];threads:Row[]}>("/api/mailbox?" + new URLSearchParams({box,view,q,page:String(page),...(prospect?{prospect}:{})})),[box,view,q,page,prospect]);
+  const loadList = useCallback(async () => mailboxFetch<{boxes:Box[];threads:Row[]}>("/api/mailbox?" + listParams),[listParams]);
 
   useEffect(()=>{
     let current = true;
     async function update() {
-      try { const list = await loadList(); if(current) {setData(list);setLoading(false);} }
+      try { const list = await loadList(); if(current) {setData(list);setListKey(listParams);setLoading(false);} }
       catch(error) {if(current){setError((error as Error).message);setLoading(false);}}
     }
     const wait=setTimeout(()=>void update(),200);
     const refresh=setInterval(()=>void update(),12000);
     return ()=>{current=false;clearTimeout(wait);clearInterval(refresh);};
-  },[loadList,reload]);
+  },[loadList,listParams,reload]);
 
   useEffect(()=>{
     if (!thread) return;
@@ -115,6 +128,32 @@ export function MailboxWorkspace({ features, initialThread, initialRecipient, in
     if (moved && detail?.messages.length === 1) select("");
   }
 
+  function toggleRow(id:string) {
+    setSelected(current=>current.includes(id) ? current.filter(item=>item!==id) : [...current,id]);
+  }
+
+  async function moveInboxSelection(selection:string[] | "all") {
+    setBusy(true);setError("");setNotice("");
+    try {
+      const {moved} = await mailboxFetch<{moved:number}>("/api/mailbox",{
+        action:"trash_inbox",box,q,...(prospect?{prospect}:{}),selection,
+      });
+      bulkDialog.current?.close();
+      setSelected([]);
+      setPage(1);
+      if (selection === "all" || selection.includes(thread)) select("");
+      setReload(n=>n+1);
+      setNotice(moved > 0
+        ? moved + (moved === 1 ? " conversa movida para a lixeira." : " conversas movidas para a lixeira.")
+        : "Nenhuma conversa disponível para mover.");
+    } catch (error) {
+      bulkDialog.current?.close();
+      setError((error as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
   function compose(mode:MailComposerForm["kind"],message?:Message) {
     const reply = mode==="reply" || mode==="all";
     const mailbox = message ? detail?.thread.mailbox : data.boxes.find(b=>b.id===box&&b.canSend)?.id || data.boxes.find(b=>b.canSend)?.id;
@@ -156,21 +195,51 @@ export function MailboxWorkspace({ features, initialThread, initialRecipient, in
     {notice && <div className="rounded-xl border p-3" role="status">{notice}</div>}
     <div className={styles.layout} data-open={!!thread}>
       <nav className={styles.nav} aria-label="Pastas e contas">
-        <label className={styles.field}>Conta<select value={box} onChange={e=>{setBox(e.target.value);setPage(1);select("");}}>
+        <label className={styles.field}>Conta<select value={box} onChange={e=>{setBox(e.target.value);setSelected([]);setPage(1);select("");}}>
           <option value="">Todas as contas</option>{data.boxes.map(b=><option key={b.id} value={b.id}>{b.name}</option>)}</select>
         </label>
-        {folders.map(([id,label,Icon])=><button key={id} aria-current={view===id} onClick={()=>{setView(id);setPage(1);select("");}}><Icon size={17}/>{label}</button>)}
+        {folders.map(([id,label,Icon])=><button key={id} aria-current={view===id} onClick={()=>{setView(id);setSelected([]);setPage(1);select("");}}><Icon size={17}/>{label}</button>)}
         {data.boxes.filter(b=>b.error&&(!box||b.id===box)).map(b=><p className="mt-3 text-xs" key={b.id}>{b.name} · {b.error}</p>)}
       </nav>
       <div className={styles.listing} role="region" aria-label="Lista de e-mails" tabIndex={0}>
         <div className={styles.listHeader}><label className={styles.field}><span className={styles.identity}><span>Buscar e-mails</span><Search size={15}/></span>
-          <input value={q} onChange={e=>{setQ(e.target.value);setPage(1);}} placeholder="Assunto, remetente ou mensagem" maxLength={160}/></label></div>
+          <input value={q} onChange={e=>{setQ(e.target.value);setSelected([]);setPage(1);}} placeholder="Assunto, remetente ou mensagem" maxLength={160}/></label></div>
         {!data.threads.length && <div className={styles.empty}><Inbox size={24}/><p>{loading ? "Carregando e-mails…" : data.boxes.length ? "Nenhum e-mail nesta lista." : "Nenhuma conta disponível."}</p></div>}
-        {data.threads.slice(0,30).map(row=><button className={styles.row} key={row.id} onClick={()=>select(row.id)} aria-current={thread===row.id}>
-          <span className={styles.identity}><span className={styles.muted}>{row.sender || row.account}</span><time className={styles.muted}>{date(row.updatedAt)}</time></span>
-          <strong>{row.unread ? "● " : ""}{row.subject}</strong><p className={styles.muted}>{row.preview}</p>
-        </button>)}
-        {(page>1||data.threads.length>30) && <div className="flex justify-between gap-2 p-3"><Button variant="outline" size="sm" disabled={page===1} onClick={()=>setPage(n=>n-1)}>Anterior</Button><Button variant="outline" size="sm" disabled={data.threads.length<=30} onClick={()=>setPage(n=>n+1)}>Próxima</Button></div>}
+        {selectionEnabled && pageIds.length > 0 && (
+          <div className={styles.selectionBar}>
+            <label>
+              <input ref={pageCheckbox} type="checkbox" checked={allChecked} disabled={busy}
+                onChange={()=>setSelected(allChecked ? [] : pageIds)} />
+              Selecionar página
+            </label>
+            {checkedIds.length > 0 && <>
+              <span aria-live="polite" className={styles.muted}>
+                {checkedIds.length} {checkedIds.length === 1 ? "conversa selecionada" : "conversas selecionadas"}
+              </span>
+              <Button size="sm" variant="outline" disabled={busy} onClick={()=>void moveInboxSelection(checkedIds)}>
+                <Trash2 size={15} aria-hidden /> Mover selecionadas
+              </Button>
+            </>}
+            {allChecked && (page>1 || data.threads.length>30) &&
+              <Button size="sm" variant="ghost" disabled={busy} onClick={()=>bulkDialog.current?.showModal()}>Mover todos os resultados</Button>}
+          </div>
+        )}
+        {data.threads.slice(0,30).map(row=>(
+          <div className={styles.rowItem} data-selected={selectionEnabled && checkedIds.includes(row.id)} key={row.id}>
+            {selectionEnabled && row.canTrash && (
+              <input type="checkbox" aria-label={"Selecionar " + row.subject} disabled={busy}
+                checked={checkedIds.includes(row.id)} onChange={()=>toggleRow(row.id)} />
+            )}
+            <button type="button" className={styles.row} onClick={()=>select(row.id)} aria-current={thread===row.id}>
+              <span className={styles.identity}><span className={styles.muted}>{row.sender || row.account}</span><time className={styles.muted}>{date(row.updatedAt)}</time></span>
+              <strong>{row.unread ? "● " : ""}{row.subject}</strong><p className={styles.muted}>{row.preview}</p>
+            </button>
+          </div>
+        ))}
+        {(page>1||data.threads.length>30) && <div className="flex justify-between gap-2 p-3">
+          <Button variant="outline" size="sm" disabled={busy||page===1} onClick={()=>{setSelected([]);setPage(n=>n-1);}}>Anterior</Button>
+          <Button variant="outline" size="sm" disabled={busy||data.threads.length<=30} onClick={()=>{setSelected([]);setPage(n=>n+1);}}>Próxima</Button>
+        </div>}
       </div>
       <div ref={reader} className={styles.reading} role="region" aria-label="Leitura da conversa" tabIndex={0}>
         {thread && <Button className="mb-3 md:hidden" variant="outline" size="sm" onClick={()=>select("")}><ArrowLeft size={15}/> Voltar à lista</Button>}
@@ -230,6 +299,17 @@ export function MailboxWorkspace({ features, initialThread, initialRecipient, in
         </>}
       </div>
     </div>
+    <dialog ref={bulkDialog} className={styles.compose} aria-labelledby="mailbox-bulk-trash-title"
+      onCancel={event=>{if(busy) event.preventDefault();}}>
+        <h2 id="mailbox-bulk-trash-title" className="text-lg font-semibold">Mover todos os resultados para a lixeira?</h2>
+        <p className="my-3 text-sm text-text-2">
+          Serão movidas as mensagens de todas as conversas da Entrada que correspondem à conta e à busca atuais, incluindo as outras páginas. Você pode restaurá-las na Lixeira.
+        </p>
+        <div className="flex flex-wrap justify-end gap-2">
+          <Button variant="outline" disabled={busy} onClick={()=>bulkDialog.current?.close()}>Cancelar</Button>
+          <Button disabled={busy} onClick={()=>void moveInboxSelection("all")}><Trash2 size={15} aria-hidden /> Mover todos</Button>
+        </div>
+    </dialog>
     {meeting&&activeBox&&<MeetingDraft id={meeting.id} message={meeting.message} close={()=>setMeeting(null)} saved={text=>{
       setForm({kind:"reply",id:crypto.randomUUID(),mailbox:activeBox.id,reply:meeting.message.id,subject:"Convite · "+meeting.message.subject,
         body:text,to:meeting.message.sender,cc:"",bcc:"",due:""});
