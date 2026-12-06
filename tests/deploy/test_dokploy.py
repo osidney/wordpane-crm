@@ -1,7 +1,10 @@
 import importlib.util
+import io
+import json
 import unittest
 from pathlib import Path
-from unittest.mock import Mock, patch
+from types import SimpleNamespace
+from unittest.mock import Mock, mock_open, patch
 
 module_path = Path(__file__).resolve().parents[2] / "scripts" / "deploy-wordpane-dokploy.py"
 spec = importlib.util.spec_from_file_location("wordpane_deploy", module_path)
@@ -60,3 +63,30 @@ class DeployRecoveryTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "recuperação automática falhou"):
             self.release()
         self.operations.wait.assert_not_called()
+
+
+class DeployCredentialTest(unittest.TestCase):
+    def call_receiver(self, token):
+        request = {
+            "version": "2.12.1-br.45",
+            "commit": "a" * 40,
+            "digest": "sha256:" + "b" * 64,
+            "token": token,
+        }
+        stdin = SimpleNamespace(buffer=io.BytesIO(json.dumps(request).encode()))
+        with patch.dict(deploy.os.environ, {"SSH_ORIGINAL_COMMAND": "publicar"}), \
+             patch.object(deploy.sys, "stdin", stdin), \
+             patch.object(deploy.fcntl, "flock"), patch("builtins.open", mock_open()), \
+             patch.object(deploy, "deploy") as run:
+            deploy.main()
+            return run
+
+    def test_passes_opaque_credential_with_punctuation(self):
+        token = "fake-token.example_123"
+        self.call_receiver(token).assert_called_once_with(
+            "2.12.1-br.45", "a" * 40, "sha256:" + "b" * 64, token
+        )
+
+    def test_refuses_multiline_credential(self):
+        with self.assertRaisesRegex(ValueError, "Credencial do registro inválida"):
+            self.call_receiver("fake-token\nextra")

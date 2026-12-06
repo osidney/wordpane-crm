@@ -214,7 +214,8 @@ def main():
     release_number(version)
     if not re.fullmatch(r"[0-9a-f]{40}", commit) or not re.fullmatch(r"sha256:[0-9a-f]{64}", digest):
         raise ValueError("Identificação inválida da imagem.")
-    if not re.fullmatch(r"[A-Za-z0-9_]+", token):
+    # O token é opaco e chega ao Docker exclusivamente por stdin.
+    if not isinstance(token, str) or not re.fullmatch(r"[!-~]{1,4096}", token):
         raise ValueError("Credencial do registro inválida.")
     with open("/run/lock/wordpane-crm-deploy.lock", "w", encoding="utf-8") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
