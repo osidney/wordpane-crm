@@ -1,4 +1,4 @@
-import { uazKey, uazAddress, messageScope, PRIMARY_UAZ } from "@/lib/uaz-account";
+import { uazKey, uazRecipient, messageScope, PRIMARY_UAZ } from "@/lib/uaz-account";
 import { applyUazReceipt } from "@/server/uazapi/receipts";
 import { uazCredentials } from "@/server/uazapi/settings";
 import { rawUazId, uazSend, UazapiError, type UazapiAccess } from "@/server/uazapi/client";
@@ -317,8 +317,7 @@ export async function prepareSend(
   if (!uazapi && key !== PRIMARY_UAZ) throw new SendError("not_connected", "Reconecte a conta Uazapi desta conversa.");
   if (uazapi) {
     if (!uazapi.connected) throw new SendError("reconnect_required", "Vincule a instância Uazapi ao WhatsApp em Configurações.");
-    const recipient = row.contact.phone?.replace(/[^0-9]/g, "") ??
-      (uazAddress(row.contact.waIdentity).endsWith("@lid") ? uazAddress(row.contact.waIdentity) : null);
+    const recipient = uazRecipient(row.contact.phone, row.contact.waIdentity);
     if (!recipient) throw new SendError("meta_error", "Este contato não tem telefone ou identificador Uazapi.");
     return {conversation:row.conversation,credentials:null,recipient,destinatario:{to:recipient},uazapi};
   }

@@ -47,6 +47,7 @@ export async function uazRequest(
   path: string,
   body?: object,
   maxBytes = 1024 * 1024,
+  timeoutMs = 25000,
 ): Promise<unknown> {
   const url = uazapiOrigin(access.baseUrl) + path;
   try {
@@ -56,7 +57,7 @@ export async function uazRequest(
       cache: "no-store",
       headers: { token: access.token, "Content-Type": "application/json" },
       body: body === undefined ? undefined : JSON.stringify(body),
-      signal: AbortSignal.timeout(25000),
+      signal: AbortSignal.timeout(timeoutMs),
     });
     if (!response.ok) {
       await response.body?.cancel();

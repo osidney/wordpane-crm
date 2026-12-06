@@ -1,8 +1,10 @@
 import { createHash } from "node:crypto";
+import { after } from "next/server";
 import { decryptSecret } from "@/lib/crypto";
 import { getSql } from "@/lib/db";
 import { planSpokenReply } from "@/lib/audio/reply-speech";
 import { getBranding } from "@/server/branding";
+import { iniciarGravacaoUazapi } from "@/server/whatsapp/escribiendo";
 import { SendError, sendMediaMessage, sendText } from "@/server/inbox/send";
 import { storedVoice, synthesizeVoice } from "./voice-provider";
 import type { CuerpoRespuesta } from "@/server/bot/respuesta";
@@ -74,20 +76,26 @@ export async function replyWithConfiguredVoice(input: Reply): Promise<Sent> {
       });
       if (plan) {
         await input.beforeSend();
-        const file = await Promise.resolve().then(() => synthesizeVoice(decryptSecret(stored.key), stored.settings, plan.speech)).catch(() => null);
-        if (file) {
-          await input.beforeSend();
-          try {
-            const audio = await sendMediaMessage({
-              organizationId, conversationId, file, voz: true,
-              ai: { spokenText: plan.speech, trace: input.trace, voiceReplyKey: voiceKey, sendWritten: plan.sendWritten },
-            });
-            audioId = audio.messageId;
-            if (!plan.sendWritten) return { messageId: audioId, voiceMessageId: audioId };
-          } catch (err) {
-            // Rejeições de formato são definitivas. Falhas de rede podem ter entregue o áudio.
-            if (!(err instanceof SendError) || ![400, 415, 422].includes(err.providerRejectionStatus ?? 0)) throw err;
+        const stopRecording = iniciarGravacaoUazapi(organizationId, conversationId);
+        try {
+          const file = await Promise.resolve().then(() => synthesizeVoice(decryptSecret(stored.key), stored.settings, plan.speech)).catch(() => null);
+          if (file) {
+            await input.beforeSend();
+            try {
+              const audio = await sendMediaMessage({
+                organizationId, conversationId, file, voz: true,
+                ai: { spokenText: plan.speech, trace: input.trace, voiceReplyKey: voiceKey, sendWritten: plan.sendWritten },
+              });
+              audioId = audio.messageId;
+              if (!plan.sendWritten) return { messageId: audioId, voiceMessageId: audioId };
+            } catch (err) {
+              // Rejeições de formato são definitivas. Falhas de rede podem ter entregue o áudio.
+              if (!(err instanceof SendError) || ![400, 415, 422].includes(err.providerRejectionStatus ?? 0)) throw err;
+            }
           }
+        } finally {
+          const cleanup = stopRecording();
+          after(() => cleanup);
         }
       }
     }

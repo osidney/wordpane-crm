@@ -1,5 +1,10 @@
 # Histórico do WordPane CRM
 
+## 2.12.1-br.58
+
+- Mostra o indicador nativo de gravação enquanto a IA prepara uma nota de voz no WhatsApp conectado via Uazapi.
+- Ajusta a largura dos filtros de Resultados em telas pequenas.
+
 ## 2.12.1-br.57
 
 - Amplia Resultados com indicadores de Pipeline, Prospecção, Propostas, Atendimento, Campanhas, Financeiro, Agenda e Tarefas, com filtros por período, comparação e links para os registros.

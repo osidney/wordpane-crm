@@ -7,8 +7,13 @@
   max-width: 100rem;
   margin: auto;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 1.15rem;
   padding: clamp(1rem, 2.3vw, 2.5rem);
+}
+.content > header > div {
+  min-width: 0;
+  max-width: 100%;
 }
 .tabs,
 .filters {

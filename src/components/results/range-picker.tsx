@@ -28,7 +28,7 @@ export function RangePicker({
   );
 
   return (
-    <div className="flex flex-wrap items-center gap-2">
+    <div className="flex min-w-0 max-w-full flex-wrap items-center gap-2">
       <div className="flex flex-wrap gap-1" role="group" aria-label="Período">
         {atajos.map((a) => (
           <button
@@ -48,13 +48,13 @@ export function RangePicker({
           </button>
         ))}
       </div>
-      <div className="flex items-center gap-1.5 text-xs text-text-3">
+      <div className="flex min-w-0 max-w-full items-center gap-1.5 text-xs text-text-3">
         <input
           type="date"
           value={value.from}
           max={value.to}
           onChange={(e) => e.target.value && onChange({ ...value, from: e.target.value })}
-          className="h-8 rounded-md border border-input bg-background px-2 text-xs text-foreground"
+          className="h-8 min-w-0 rounded-md border border-input bg-background px-2 text-xs text-foreground"
           aria-label="De"
         />
         <span aria-hidden>a</span>
@@ -63,7 +63,7 @@ export function RangePicker({
           value={value.to}
           min={value.from}
           onChange={(e) => e.target.value && onChange({ ...value, to: e.target.value })}
-          className="h-8 rounded-md border border-input bg-background px-2 text-xs text-foreground"
+          className="h-8 min-w-0 rounded-md border border-input bg-background px-2 text-xs text-foreground"
           aria-label="Até"
         />
       </div>

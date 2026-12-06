@@ -1,10 +1,30 @@
-import { uazKey, uazAddress, PRIMARY_UAZ } from "@/lib/uaz-account";
-import { rawUazId,uazRequest } from "@/server/uazapi/client";
+import { uazKey, uazAddress, uazRecipient, PRIMARY_UAZ } from "@/lib/uaz-account";
+import { rawUazId, uazRequest, type UazapiAccess } from "@/server/uazapi/client";
 import { uazCredentials } from "@/server/uazapi/settings";
 import { and, desc, eq, isNotNull } from "drizzle-orm";
 import { getDb, schema } from "@/lib/db";
 import { graphRequest } from "@/lib/meta/client";
 import { getCredentialsByOrg } from "@/server/whatsapp/credentials";
+
+const RECORDING_DURATION_MS = 9000;
+const PRESENCE_TIMEOUT_MS = 1500;
+const PRESENCE_MAX_BYTES = 32 * 1024;
+
+type Typing = { cancelled: boolean; composing?: Promise<unknown> };
+type Activity = { typing?: Typing; stopRecording?: () => Promise<void> };
+const activities = new Map<string, Activity>();
+
+function activityFor(organizationId: string, conversationId: string) {
+  const key = JSON.stringify([organizationId, conversationId]);
+  const activity = activities.get(key) ?? {};
+  activities.set(key, activity);
+  return {
+    activity,
+    release() {
+      if (!activity.typing && !activity.stopRecording && activities.get(key) === activity) activities.delete(key);
+    },
+  };
+}
 
 export type ResultadoEscribiendo =
   | { ok: true }
@@ -26,12 +46,13 @@ export async function mostrarEscribiendo(
   organizationId: string,
   conv: Pick<typeof schema.conversation.$inferSelect, "id" | "isTest" | "channel">
 ): Promise<ResultadoEscribiendo> {
-  try {
-    // Sandbox del Laboratorio: jamás toca la API real (guardrail del repo).
-    if (conv.isTest) return { ok: false, reason: "sandbox" };
-    // Instagram, Messenger y TikTok no tienen este indicador por esta vía.
-    if (conv.channel !== "whatsapp") return { ok: false, reason: "canal_sin_soporte" };
+  if (conv.isTest) return { ok: false, reason: "sandbox" };
+  if (conv.channel !== "whatsapp") return { ok: false, reason: "canal_sin_soporte" };
 
+  const { activity, release } = activityFor(organizationId, conv.id);
+  const typing: Typing = { cancelled: !!activity.stopRecording };
+  activity.typing ??= typing;
+  try {
     const msgs = await getDb()
       .select({ waMessageId: schema.message.waMessageId })
       .from(schema.message)
@@ -54,8 +75,12 @@ export async function mostrarEscribiendo(
       const id = rawUazId(wamid);
       if (!id) return { ok: false, reason: "no_inbound" };
       if (!number) return { ok: false, reason: "no_connection" };
+      if (typing.cancelled || activity.typing !== typing) return { ok: true };
       await uazRequest(uaz, "/message/markread", { id: [id] });
-      await uazRequest(uaz, "/message/presence", { number, presence: "composing", delay: 25000 });
+      if (typing.cancelled) return { ok: true };
+      typing.composing = uazRequest(uaz, "/message/presence", { number, presence: "composing", delay: 25000 },
+        PRESENCE_MAX_BYTES, PRESENCE_TIMEOUT_MS);
+      await typing.composing;
       return { ok: true };
     }
     const creds = await getCredentialsByOrg(organizationId);
@@ -74,20 +99,72 @@ export async function mostrarEscribiendo(
     return { ok: true };
   } catch {
     return { ok: false, reason: "meta_error" };
+  } finally {
+    if (activity.typing === typing) delete activity.typing;
+    release();
   }
 }
-
 
 async function identificaConexao(organizationId: string, conversationId: string) {
   const [contact] = await getDb()
     .select({ phone: schema.contact.phone, identity: schema.contact.waIdentity })
     .from(schema.conversation)
-    .innerJoin(schema.contact, eq(schema.conversation.contactId, schema.contact.id))
-    .where(and(eq(schema.conversation.organizationId, organizationId), eq(schema.conversation.id, conversationId)))
+    .innerJoin(schema.contact, and(
+      eq(schema.conversation.contactId, schema.contact.id),
+      eq(schema.conversation.organizationId, schema.contact.organizationId),
+    ))
+    .where(and(
+      eq(schema.conversation.organizationId, organizationId),
+      eq(schema.conversation.id, conversationId),
+      eq(schema.conversation.channel, "whatsapp"),
+      eq(schema.conversation.isTest, false),
+    ))
     .limit(1);
   const key = uazKey(contact?.identity ?? "");
   const number = contact?.phone ?? (contact ? uazAddress(contact.identity) : null);
-  return { number, key, uaz: await uazCredentials(organizationId, key) };
+  const recipient = contact ? uazRecipient(contact.phone, contact.identity) : null;
+  return { number, recipient, key, uaz: await uazCredentials(organizationId, key) };
+}
+
+/** Inicia em paralelo à síntese e devolve a limpeza idempotente do turno. */
+export function iniciarGravacaoUazapi(organizationId: string, conversationId: string) {
+  const { activity, release } = activityFor(organizationId, conversationId);
+  const previousRecording = activity.stopRecording?.();
+  const typing = activity.typing;
+  if (typing) typing.cancelled = true;
+
+  let stopped = false;
+  let stopping: Promise<void> | undefined;
+  const connection = (async () => {
+    const { uaz, recipient: number } = await identificaConexao(organizationId, conversationId);
+    if (!uaz?.connected || !number) return;
+    // Uma digitação em trânsito deve terminar antes de trocar para gravação.
+    await Promise.allSettled([previousRecording, typing?.composing]);
+    if (!stopped) {
+      await uazRequest(uaz, "/message/presence", { number, presence: "recording", delay: RECORDING_DURATION_MS },
+        PRESENCE_MAX_BYTES, PRESENCE_TIMEOUT_MS).catch(() => undefined);
+    }
+    return { uaz, number };
+  })().catch(() => undefined);
+
+  function stop() {
+    stopped = true;
+    stopping ??= connection.then(async (target) => {
+      if (target && activity.stopRecording === stop) await suspenderPresenca(target.uaz, target.number);
+    }).finally(() => {
+      if (activity.stopRecording === stop) delete activity.stopRecording;
+      release();
+    });
+    return stopping;
+  }
+
+  activity.stopRecording = stop;
+  return stop;
+}
+
+async function suspenderPresenca(uaz: UazapiAccess, number: string) {
+  await uazRequest(uaz, "/message/presence", { number, presence: "paused" },
+    PRESENCE_MAX_BYTES, PRESENCE_TIMEOUT_MS).catch(() => undefined);
 }
 
 export async function cancelarDigitacaoUazapi(
@@ -95,10 +172,18 @@ export async function cancelarDigitacaoUazapi(
   conv: Pick<typeof schema.conversation.$inferSelect, "id" | "isTest" | "channel">,
 ) {
   if (conv.isTest || conv.channel !== "whatsapp") return;
+  const { activity, release } = activityFor(organizationId, conv.id);
   try {
+    if (activity.stopRecording) return await activity.stopRecording();
+    if (activity.typing) {
+      activity.typing.cancelled = true;
+      await activity.typing.composing?.catch(() => undefined);
+    }
     const { uaz, number } = await identificaConexao(organizationId, conv.id);
-    if (uaz && number) await uazRequest(uaz, "/message/presence", { number, presence: "paused" });
+    if (uaz && number && !activity.stopRecording) await suspenderPresenca(uaz, number);
   } catch {
     // O indicador também vence com o limite configurado na solicitação.
+  } finally {
+    release();
   }
 }
