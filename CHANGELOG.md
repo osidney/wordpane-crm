@@ -1,5 +1,9 @@
 # Histórico do WordPane CRM
 
+## 2.12.1-br.67
+
+- Afasta o indicador de conversa aberta da caixa de seleção na Caixa de e-mail.
+
 ## 2.12.1-br.66
 
 - Corrige o contraste do cabeçalho da edição de tarefas e organiza dados, planejamento, vínculos e ações em cartões responsivos no padrão do Meu dia.
