@@ -32,9 +32,9 @@ export function ConversationDialog({
       aria-labelledby={heading}
       onClose={onClose}
       onCancel={onCancel}
-      className={`m-auto max-h-[88dvh] ${width} overflow-y-auto overscroll-contain rounded-2xl border border-border bg-background p-0 text-foreground shadow-xl backdrop:bg-black/40`}
+      className={`m-auto max-h-[88dvh] ${width} overflow-hidden rounded-2xl border border-border bg-background p-0 text-foreground shadow-xl open:flex open:flex-col backdrop:bg-black/40`}
     >
-      <header className={`${panel.header} crm-panel-heading sticky top-0 z-10`}>
+      <header className={`${panel.header} crm-panel-heading`}>
         <div className="flex min-w-0 items-center gap-3">
           <span className={panel.headingIcon}><Icon size={18} aria-hidden /></span>
           <div className="min-w-0">
@@ -52,7 +52,9 @@ export function ConversationDialog({
           <X size={17} aria-hidden />
         </button>
       </header>
-      {children}
+      <div className="mb-1 mr-1 min-h-0 overflow-x-hidden overflow-y-auto overscroll-contain [scrollbar-gutter:stable]">
+        {children}
+      </div>
     </dialog>
   );
 }

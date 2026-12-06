@@ -138,7 +138,7 @@ export function BillingPanel({
     }
   }
   return (
-    <div className="h-full overflow-auto">
+    <div className={inConversation ? undefined : "h-full overflow-auto"}>
       <main className={`mx-auto max-w-2xl space-y-4 p-4 ${inConversation ? "sm:p-5" : "sm:p-6"}`}>
         {(!inConversation || data.localSimulator) && <div>
           {!inConversation && (

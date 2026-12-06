@@ -1,5 +1,9 @@
 # Histórico do WordPane CRM
 
+## 2.12.1-br.30
+
+- Mantém a rolagem dentro dos pop-ups da conversa e estabiliza o tamanho dos cards ao alternar as opções de agendamento.
+
 ## 2.12.1-br.29
 
 - Move o link para o cliente escolher o horário para a janela Agenda da conversa, junto do Google Meet.
