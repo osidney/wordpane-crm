@@ -129,6 +129,10 @@
 .content [data-kind="proposal"] { --kind: #6574d8; }
 .content [data-kind="campaign"] { --kind: #e97824; }
 .content [data-kind="email"] { --kind: #1599a8; }
+.content [data-kind="barber"] { --kind: #559342; }
+.content [data-kind="clinic"] { --kind: #2197aa; }
+.content [data-kind="petshop"] { --kind: #ce762e; }
+.content [data-kind="gym"] { --kind: #14897c; }
 .content [data-kind="prospect"] { --kind: #75a42d; }
 
 .weekday { padding-block: .6rem; text-align: center; color: var(--text-2); background: var(--bg-subtle); }

@@ -1,3 +1,6 @@
+import { FoodMetrics } from "../cardapios/metrics";
+import { foodMetrics } from "@/server/food/service";
+import { verticalActive } from "@/server/verticals/access";
 import { notFound, redirect } from "next/navigation";
 import { canUseModule } from "@/lib/auth/crm-access";
 import { getSessionOrNull } from "@/lib/auth/session";
@@ -32,7 +35,8 @@ export default async function ResultsPage() {
     canUseModule(session,"tasks") && tasksEnabled(org),
     canUseModule(session,"mailbox") && mailboxEnabled(org),
   ]);
-  return <ResultsClient
+  const food=canUseModule(session,"food") && await verticalActive(org,"food") ? await foodMetrics(org) : null;
+  return <ResultsClient food={food&&<section className="space-y-4 rounded-2xl border bg-card p-5"><h2 className="text-lg font-bold">Cardápio e Pedidos · últimos 30 dias</h2><FoodMetrics metrics={food}/></section>}
     access={{pipeline, sales:legacyResultsAccess(session,"sales"),ads:legacyResultsAccess(session,"ads"),
       bot:legacyResultsAccess(session,"bot"),hygiene:legacyResultsAccess(session,"hygiene"),
       prospecting,proposals,campaigns,tasks,support:canUseModule(session,"inbox")||mailbox,

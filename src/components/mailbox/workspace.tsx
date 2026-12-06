@@ -22,7 +22,7 @@ type Row = {id:string;subject:string;unread:boolean;updatedAt:string;account:str
 type Viewer = {notes:{id:string;name:string|null;body:string;createdAt:string}[];bookings:{id:string;title:string;date:string}[];thread:{id:string;mailbox:string;unread:boolean;archived:boolean;subject:string;leadId:string|null;assigneeId:string|null}; messages:MailMessage[];
   contact:{id:string;name:string;phone:string|null}|null;conversationId:string|null;assignees:{id:string;name:string}[]};
 type Stages = {stages:{id:string;name:string;kind:string;funnelId:string}[];funnels:{id:string;name:string}[]};
-export type MailboxFeatures = { write:boolean; task:boolean; contacts:boolean; pipeline:boolean; agenda:boolean; settings:boolean };
+export type MailboxFeatures = { write:boolean; task:boolean; contacts:boolean; pipeline:boolean; agenda:boolean; settings:boolean; legal?:boolean };
 const folders = [
   ["inbox","Entrada",Inbox],["unread","Não lidos",Mail],["sent","Enviados",Send],
   ["draft","Rascunhos",Pencil],["scheduled","Agendados",CalendarPlus],["archived","Arquivados",Archive],["trash","Lixeira",Trash2],
@@ -261,6 +261,7 @@ export function MailboxWorkspace({ features, initialThread, initialRecipient, in
               {features.contacts && features.write && <Button size="sm" variant="outline" onClick={()=>setRelating(v=>!v)}><Kanban size={15}/> {detail.contact ? "Editar vínculo" : "Vincular contato"}</Button>}
               {detail.contact && <Link className={buttonVariants({size:"sm",variant:"outline"})} href={"/contacts?contato="+detail.contact.id}>{detail.contact.name}</Link>}
               {detail.thread.leadId && <Link className={buttonVariants({size:"sm",variant:"outline"})} href={"/pipeline?oferta="+detail.thread.leadId}>Ver negociação</Link>}
+              {features.legal && detail.contact && !trash && <Link className={buttonVariants({size:"sm",variant:"outline"})} href={"/advocacia?guia=triagem&email="+encodeURIComponent(thread)}>Abrir triagem jurídica</Link>}
               {features.agenda && <Link className={buttonVariants({size:"sm",variant:"outline"})} href="/agenda"><CalendarPlus size={15}/> Abrir agenda</Link>}
             </div>
             {features.write && detail.assignees.length>0 && <label className="mt-3 flex flex-wrap items-center gap-2 text-sm">Responsável<select className="!w-auto" value={detail.thread.assigneeId||""} disabled={busy}

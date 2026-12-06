@@ -1,3 +1,5 @@
+import { BusinessModuleLabel } from "@/components/ui/business-module-label";
+import { isVerticalId, verticalCatalog } from "@/lib/verticals";
 import { MailboxSettings } from "@/components/mailbox/settings";
 import { businessTimezone } from "@/server/analytics/period";
 import { mailboxSettingsView } from "@/server/mailbox/accounts";
@@ -50,7 +52,7 @@ export default async function ModulePage({
             <Icon size={22} aria-hidden />
           </span>
           <div className="min-w-0">
-            <h1>{selected.name}</h1>
+            <div className="flex flex-wrap items-center gap-x-2 gap-y-1"><h1>{selected.name}</h1>{(selected.id === "gym" || isVerticalId(selected.id)) && <BusinessModuleLabel />}</div>
             <p className="crm-band-muted max-w-prose">{selected.description}</p>
           </div>
         </div>
@@ -97,6 +99,34 @@ export default async function ModulePage({
             <UazapiSettings />
           ) : selected.id === "calendar" ? (
             <Calendar searchParams={searchParams} />
+          ) : isVerticalId(selected.id) ? (
+            <section className="space-y-4 rounded-2xl border bg-card p-5">
+              <h2 className="text-lg font-bold">{selected.detail}</h2>
+              <Link href={verticalCatalog[selected.id].path} className={buttonVariants()}>
+                Acessar {selected.name} <ArrowRight size={16} aria-hidden />
+              </Link>
+              <form action={deactivateModule.bind(null, selected.id)}><Button variant="outline">Desativar módulo</Button></form>
+            </section>
+          ) : selected.id === "gym" ? (
+            <section className="space-y-4 rounded-2xl border bg-card p-5">
+              <h2 className="text-lg font-bold">Operação da academia</h2>
+              <p className="text-sm text-text-2">Cadastre as unidades e os planos para começar a registrar matrículas.</p>
+              <Link href="/academias?guia=catalog" className={buttonVariants()}>Abrir Academias <ArrowRight size={16} aria-hidden /></Link>
+              <form action={deactivateModule.bind(null,"gym")}><Button variant="outline">Desativar módulo</Button></form>
+            </section>
+          ) : selected.id === "customer_portal" ? (
+            <section className="space-y-4 rounded-2xl border bg-card p-5">
+              <div>
+                <h2 className="text-lg font-bold">Acesso e atendimento</h2>
+                <p className="text-sm text-text-2">Use o SMTP do CRM para entregar convites, códigos e avisos. Escolha quem vai acessar o portal e responda às solicitações na fila de atendimento.</p>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                <Link href="/atendimento-portal" className={buttonVariants()}>Abrir atendimento <ArrowRight size={16} aria-hidden /></Link>
+                <Link href="/portal" target="_blank" className={buttonVariants({ variant: "outline" })}>Ver portal</Link>
+                <Link href="/settings/smtp" className={buttonVariants({ variant: "outline" })}>Configurar SMTP</Link>
+              </div>
+              <form action={deactivateModule.bind(null, "customer_portal")}><Button variant="outline">Desativar módulo</Button></form>
+            </section>
           ) : selected.id === "clientfence" ? (
             <Portal />
           ) : selected.id === "forms" ? (

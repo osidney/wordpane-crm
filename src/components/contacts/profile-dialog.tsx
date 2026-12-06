@@ -385,6 +385,7 @@ export function ProfileDialog({
                       }
                       lookup.cancel("cnpj");
                       field("kind", e.target.value as ContactProfile["kind"]);
+                      if (e.target.value === "company") field("birthDate", null);
                       setError("");
                     }}
                   >
@@ -423,6 +424,17 @@ export function ProfileDialog({
                     onChange={(e) => field("email", e.target.value)}
                   />
                 </FieldLabel>
+                {profile.kind === "person" && <FieldLabel label="Data de nascimento" full>
+                  <span className="grid grid-cols-3 gap-2">
+                    <input type="number" min={1} max={31} aria-label="Dia de nascimento" placeholder="Dia" value={profile.birthDate?.day || ""}
+                      onChange={e => field("birthDate", { day: Number(e.target.value), month: profile.birthDate?.month ?? 0, year: profile.birthDate?.year ?? null })} />
+                    <input type="number" min={1} max={12} aria-label="Mês de nascimento" placeholder="Mês" value={profile.birthDate?.month || ""}
+                      onChange={e => field("birthDate", { day: profile.birthDate?.day ?? 0, month: Number(e.target.value), year: profile.birthDate?.year ?? null })} />
+                    <input type="number" min={1900} max={new Date().getFullYear()} aria-label="Ano de nascimento (opcional)" placeholder="Ano (opcional)" value={profile.birthDate?.year ?? ""}
+                      onChange={e => field("birthDate", { day: profile.birthDate?.day ?? 0, month: profile.birthDate?.month ?? 0, year: e.target.value ? Number(e.target.value) : null })} />
+                  </span>
+                  {profile.birthDate && <button type="button" className="w-fit text-sm underline" onClick={() => field("birthDate", null)}>Remover data</button>}
+                </FieldLabel>}
                 <FieldLabel label={profile.kind === "company" ? "CNPJ" : "CPF"} feedback={profile.kind === "company" &&
                   <LookupFeedback kind="cnpj" value={profile.cpfCnpj} status={lookup.status.cnpj}
                     onRetry={() => lookup.run("cnpj", profile.cpfCnpj, true)} />}>

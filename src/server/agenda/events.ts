@@ -10,7 +10,7 @@ import { addDaysISO, dayIsoInTz, timeInTz, zonedWallClockToUtc } from "@/lib/tim
 
 import { moduleEntries, type agendaModuleKinds } from "./module-events";
 
-export type AgendaEntry = {id:string;kind:"meet"|"message"|"charge"|"action"|"task"|"proposal"|"campaign"|"email"|"prospect";recordHref?:string;recordLabel?:string;listId?:string|null;listName?:string|null;leadId?:string;isTest?:boolean;day:string;time:string;name:string;description:string;status:string;link?:string|null;conversation?:string|null;canCancel?:boolean};
+export type AgendaEntry = {id:string;kind:"meet"|"message"|"charge"|"action"|"task"|"proposal"|"campaign"|"email"|"prospect"|"gym"|"barber"|"clinic"|"petshop"|"legal";recordHref?:string;recordLabel?:string;listId?:string|null;listName?:string|null;leadId?:string;isTest?:boolean;day:string;time:string;name:string;description:string;status:string;link?:string|null;conversation?:string|null;canCancel?:boolean};
 const sentStatus:Record<string,string>={pending:"Agendada",sending:"Enviando",sent:"Enviada",failed:"Falha no envio",uncertain:"Verificar envio",cancelled:"Cancelada"};
 const paidStatus:Record<string,string>={PENDING:"Pendente",RECEIVED:"Recebida",CONFIRMED:"Confirmada",OVERDUE:"Vencida",REFUNDED:"Estornada",RECEIVED_IN_CASH:"Recebida em dinheiro",DELETED:"Excluída"};
 const bookingStatus={agendada:"Agendada",realizada:"Realizada",no_show:"Ausência",cancelada:"Cancelada"};

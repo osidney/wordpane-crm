@@ -1,5 +1,5 @@
-import {
-  ListTodo, Radar, Megaphone,CalendarDays,
+import { Utensils, Scale,
+  BriefcaseBusiness, Scissors, PawPrint, Stethoscope, WandSparkles, ListTodo, Radar, Megaphone, CalendarDays, Dumbbell,
   FileSignature,
   ReceiptText,
   ChartColumn,
@@ -13,6 +13,7 @@ import {
   Users,
   type LucideIcon,
 } from "lucide-react";
+import { verticalCatalog, verticalIds, type VerticalId } from "@/lib/verticals";
 import { canConfigure } from "@/lib/auth/roles";
 
 /**
@@ -46,9 +47,11 @@ export const SETTINGS_ITEM: NavItem = {
   icon: Settings,
 };
 
-type AppNavModule = "tasks" | "agenda" | "mailbox" | "prospecting" | "proposals" | "campaigns" | "recurring";
+type AppNavModule = VerticalId | "gym" | "tasks" | "agenda" | "mailbox" | "prospecting" | "proposals" | "campaigns" | "recurring";
 type AppNavOptions = Partial<Record<AppNavModule, boolean>> & { role?: string | null; delegated?: boolean };
 type DefaultNavItem = NavItem & { module?: AppNavModule; configureOnly?: boolean; canDelegate?: boolean };
+
+const verticalIcons = { agency: BriefcaseBusiness, aesthetics: WandSparkles, barber: Scissors, petshop: PawPrint, clinic: Stethoscope, legal: Scale, food: Utensils };
 
 const defaultNav: readonly (readonly DefaultNavItem[])[] = [
   [
@@ -61,6 +64,8 @@ const defaultNav: readonly (readonly DefaultNavItem[])[] = [
     { href: "/emails", label: "Caixa de e-mail", icon: Mail, module: "mailbox" },
     { href: "/prospeccao", label: "Prospecção", icon: Radar, module: "prospecting" },
     { href: "/propostas", label: "Propostas", icon: FileSignature, module: "proposals" },
+    ...verticalIds.map(id => ({ href: verticalCatalog[id].path, label: verticalCatalog[id].name, icon: verticalIcons[id], module: id })),
+    { href: "/academias", label: "Academias", icon: Dumbbell, module: "gym" },
     { href: "/campanhas", label: "Campanhas", icon: Megaphone, module: "campaigns", configureOnly: true, canDelegate: true },
   ],
   [
@@ -172,6 +177,7 @@ export function settingsSections({
   modules = false,
   api = false,
   smtp = false,
+  birthdays = false,
 }: {
   /** 016 — "Anúncios" existe solo con la bandera ATRIBUCION. */
   atribucion?: boolean;
@@ -187,6 +193,7 @@ export function settingsSections({
   /** A central de integrações está disponível para administradores sem a API v1. */
   api?: boolean;
   smtp?: boolean;
+  birthdays?: boolean;
 }): SettingsSection[] {
   const canales: SettingsLink[] = [];
   // 023 — "Status" reúne todos los canales; con WhatsApp solo no aporta nada
@@ -231,6 +238,7 @@ export function settingsSections({
     { title: "Canais", links: canales },
     { title: "Agente", links: agente },
     { title: "Negócio", links: negocio },
+    ...(birthdays ? [{ title: "Automações", links: [{ href: "/settings/birthdays", label: "Aniversários" }] }] : []),
   ];
 }
 

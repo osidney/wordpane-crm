@@ -1,3 +1,4 @@
+import { birthdayKey } from "@/lib/birthday";
 import { connectionAllowed } from "@/server/channels/connection-access";
 import { canReadContact, contactScope } from "@/server/access/scope";
 import { lockMatchingNumber } from "@/server/contact-profile";
@@ -163,6 +164,7 @@ export const POST = conSesion(async (session, req: Request) => {
           organizationId: session.organizationId,
           name: body.data.name,
           nameSource: "manual",
+          birthdayKey: body.data.profile ? birthdayKey(body.data.profile) : null,
           directoryProfile: body.data.profile
             ? encryptSecret(JSON.stringify(body.data.profile))
             : null,

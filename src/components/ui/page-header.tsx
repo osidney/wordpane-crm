@@ -1,3 +1,4 @@
+import { BusinessModuleLabel } from "./business-module-label";
 import type { ReactNode } from "react";
 import type { LucideIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -7,6 +8,7 @@ export function PageHeader({
   title,
   description,
   actions,
+  businessModule,
   className,
   variant = "featured",
 }: {
@@ -14,6 +16,7 @@ export function PageHeader({
   title: ReactNode;
   description?: ReactNode;
   actions?: ReactNode;
+  businessModule?: boolean;
   className?: string;
   variant?: "standard" | "featured";
 }) {
@@ -38,9 +41,10 @@ export function PageHeader({
           </span>
         )}
         <div className="min-w-0">
-          <h1 className="text-xl font-semibold tracking-tight text-foreground sm:text-2xl">
-            {title}
-          </h1>
+          <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+            <h1 className="text-xl font-semibold tracking-tight text-foreground sm:text-2xl">{title}</h1>
+            {businessModule && <BusinessModuleLabel />}
+          </div>
           {description && (
             <p className={cn("mt-1 text-sm", variant === "featured" ? "crm-band-muted" : "text-text-2")}>{description}</p>
           )}

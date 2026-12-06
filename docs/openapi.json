@@ -9,6 +9,135 @@
   "servers": [{ "url": "https://tu-crm.example.com" }],
   "security": [{ "botKey": [] }],
   "paths": {
+    "/api/bot/cardapio": {
+      "get": {
+        "operationId": "consultarCardapio",
+        "summary": "Lista lojas publicadas ou consulta itens disponíveis de uma loja.",
+        "parameters": [
+          {
+            "name": "loja",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Lojas ou catálogo da loja selecionada"
+          },
+          "401": {
+            "description": "Chave de agente inválida"
+          },
+          "404": {
+            "description": "Loja indisponível"
+          }
+        }
+      },
+      "post": {
+        "operationId": "prepararCarrinho",
+        "summary": "Prepara carrinho revisável para o cliente confirmar no cardápio.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "shop",
+                  "conversationId",
+                  "items"
+                ],
+                "properties": {
+                  "shop": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "conversationId": {
+                    "type": "string"
+                  },
+                  "items": {
+                    "type": "array",
+                    "minItems": 1,
+                    "maxItems": 30,
+                    "items": {
+                      "type": "object",
+                      "required": [
+                        "product",
+                        "qty"
+                      ],
+                      "properties": {
+                        "product": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "qty": {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 30
+                        },
+                        "size": {
+                          "type": "string"
+                        },
+                        "extras": {
+                          "type": "object",
+                          "additionalProperties": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          }
+                        },
+                        "note": {
+                          "type": "string",
+                          "maxLength": 240
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Link para revisão e subtotal do carrinho, em centavos",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "url",
+                    "subtotal",
+                    "requiresCustomerConfirmation"
+                  ],
+                  "properties": {
+                    "url": {
+                      "type": "string",
+                      "format": "uri"
+                    },
+                    "subtotal": {
+                      "type": "integer"
+                    },
+                    "requiresCustomerConfirmation": {
+                      "const": true
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Chave de agente inválida"
+          },
+          "409": {
+            "description": "Carrinho ou conversa indisponível"
+          }
+        }
+      }
+    },
     "/api/bot/clientfence": {
       "post": {
         "operationId": "consultarAreaDoCliente",

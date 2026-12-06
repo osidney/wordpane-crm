@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { birthDate } from "./birthday";
 import { normalizeLookupCode } from "./contact-lookup";
 
 export const socialLabels = {
@@ -76,6 +77,7 @@ export const contactProfileSchema = z
   .object({
     kind: z.enum(["person", "company"]).default("person"),
     email,
+    birthDate: birthDate.nullable().default(null),
     companyName: line(120),
     cpfCnpj: document,
     website: webLink.default(""),

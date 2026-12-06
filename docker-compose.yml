@@ -23,7 +23,7 @@
 # ============================================================
 services:
   app:
-    image: ghcr.io/osidney/wordpane-crm:${WORDPANE_CRM_VERSION:-${VOCERO_CRM_VERSION:-2.12.1-br.78}}
+    image: ghcr.io/osidney/wordpane-crm:${WORDPANE_CRM_VERSION:-${VOCERO_CRM_VERSION:-2.12.1-br.83}}
     pull_policy: ${WORDPANE_PULL_POLICY:-missing}
     build:
       context: .
@@ -58,6 +58,7 @@ services:
       UAZAPI_ALLOWED_HOSTS: ${UAZAPI_ALLOWED_HOSTS:-}
       ZERNIO_INBOX: ${ZERNIO_INBOX:-}
       ASAAS: ${ASAAS:-}
+      IFOOD_FOOD_ENABLED: ${IFOOD_FOOD_ENABLED:-}
       AGENDA: ${AGENDA:-}
       API_V1: ${API_V1:-}
       ATRIBUCION: ${ATRIBUCION:-}

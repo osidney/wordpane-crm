@@ -19,12 +19,14 @@ import { useCallback, useEffect, useState, type ReactNode } from "react";
 import Link from "next/link";
 import {
   Archive,
+  Scale,
   Cable,
   CalendarClock,
   ChevronDown,
   ChevronRight,
   Clock,
   Inbox,
+  Headset,
   NotebookPen,
   Pause,
   StickyNote,
@@ -83,6 +85,8 @@ export function ContactPanel({
   assignment,
   visibility,
   agenda,
+  customerPortal,
+  legal,
   onAgendaSent,
   onInvoiceDraft,
   refreshKey = 0,
@@ -97,6 +101,8 @@ export function ContactPanel({
   assignment?: ReactNode;
   visibility?: ReactNode;
   agenda?: boolean;
+  customerPortal?: boolean;
+  legal?: boolean;
   onAgendaSent: () => void;
   /** Aumenta con cada evento SSE relevante: dispara un refetch en vivo. */
   onInvoiceDraft?: (text: string) => void;
@@ -732,6 +738,10 @@ export function ContactPanel({
                 sidebar
               />
             )}
+            {legal && <Link className={panel.offerAction} href={`/advocacia?guia=triagem&conversa=${encodeURIComponent(conversation.id)}`}><Scale aria-hidden /> Abrir triagem jurídica</Link>}
+            {customerPortal && <Link className={panel.offerAction} href={`/atendimento-portal?contato=${encodeURIComponent(contactId)}`}>
+              <Headset aria-hidden /> Portal do cliente
+            </Link>}
             <FencePanel
               inConversation
               key={contactId}

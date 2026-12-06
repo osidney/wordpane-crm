@@ -25,10 +25,12 @@ export async function register(): Promise<void> {
     startScheduledChat();
     (await import("./server/prospecting/outreach")).startProspectOutreach();
     (await import("./server/campaigns/worker")).startCampaigns();
+    (await import("./server/birthdays/worker")).startBirthdays();
     const {startPortal}=await import("./server/clientfence/workflows");
     startPortal();
     const { startBillingReminders } = await import("./server/asaas/reminders");
     startBillingReminders();
+    (await import("./server/food/worker")).startFoodWorker();
     (await import("./server/proposals/fulfillment")).startProposalFulfillment();
     const {startFunnelConversions}=await import("./server/funnels/worker");
     startFunnelConversions();

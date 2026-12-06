@@ -14,6 +14,7 @@ import {
 } from "./client";
 import { environments } from "./types";
 import {sendInvoice} from "./subscriptions";
+import { saveFoodPix } from "@/server/food/payment";
 import { matchesOffer } from "./charges";
 
 const eventSchema = z.object({
@@ -51,6 +52,13 @@ export async function asaasWebhook(
   const { event, payment } = parsed.data;
   if (!event.startsWith("PAYMENT_") || !payment)
     return Response.json({ received: true });
+
+  if(payment.externalReference?.startsWith("food:")) {
+    try {
+      await saveFoodPix(org,env.data,payment.id,payment.externalReference,{environment:env.data,key:decryptSecret(config.apiKey)});
+      return Response.json({received:true});
+    } catch { return new Response(null,{status:503}); }
+  }
 
   if(payment.subscription){
     try {

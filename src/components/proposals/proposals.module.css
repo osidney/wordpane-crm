@@ -325,33 +325,6 @@
 .picker small {
   color: var(--text-3);
 }
-.checks {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
-  gap: 0.5rem;
-  margin-top: 0.5rem;
-}
-.workspace .checks label {
-  display: flex;
-  align-items: flex-start;
-  flex-direction: row;
-  gap: 0.45rem;
-  padding: 0.55rem;
-  border: 1px solid var(--border);
-  border-radius: 0.6rem;
-}
-.checks input {
-  margin-top: 0.16rem;
-  accent-color: var(--accent);
-}
-.checks span {
-  min-width: 0;
-  overflow-wrap: anywhere;
-}
-.checks small {
-  font-size: 0.71rem;
-  font-weight: 400;
-}
 .itemEditor,
 .documentMeta {
   border-radius: 0.85rem;
@@ -551,19 +524,131 @@
   border-radius: 0.65rem;
   background: var(--accent-tint);
 }
+.customerPanel {
+  container: proposal-client / inline-size;
+}
 .customerCard {
   display: grid;
-  gap: 0.6rem;
-  padding: 1rem;
-  background: var(--accent-tint);
-  border-radius: 1rem;
+  gap: 0.8rem;
+  padding: clamp(0.85rem, 2cqi, 1.1rem);
+  background: var(--bg-subtle);
+  border: 1px solid var(--border);
+  border-radius: 0.85rem;
 }
-.customerCard small,
-.customerCard strong {
+.customerIdentity strong {
   display: block;
+  font-size: clamp(1rem, 2.4cqi, 1.26rem);
+  line-height: 1.25;
+  letter-spacing: -0.025em;
+  overflow-wrap: anywhere;
 }
-.customerCard strong {
-  font-size: 1rem;
+.customerActions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 0.45rem;
+}
+.customerActions .secondary {
+  min-height: 2.35rem;
+  padding: 0.45rem 0.7rem;
+  border-radius: 0.6rem;
+}
+.customerActions .customerRequest {
+  background: var(--accent-tint);
+  border-color: var(--accent-soft);
+  color: var(--accent-text);
+}
+.customerActions .customerRequest:hover {
+  background: var(--bg);
+  border-color: var(--accent);
+}
+.customerActions > .share {
+  flex: 0 1 auto;
+  max-width: 100%;
+}
+.customerActions > .share:has(input) {
+  flex: 1 1 100%;
+  padding-top: 0.65rem;
+  border-top: 1px solid var(--border);
+}
+.customerVisibility {
+  min-inline-size: 0;
+}
+.customerVisibility legend {
+  margin-bottom: 0.45rem;
+  color: var(--text-2);
+  font-size: 0.875rem;
+  font-weight: 650;
+}
+.checks {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.4rem;
+}
+.workspace .checks label {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 0.55rem;
+  min-height: 3.4rem;
+  padding: 0.58rem 0.68rem;
+  border: 1px solid var(--border);
+  border-radius: 0.6rem;
+  color: var(--text);
+  cursor: pointer;
+}
+.checks label:has(input:checked) {
+  background: var(--accent-tint);
+}
+.checks label:has(input:focus-visible) {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.checks label:hover {
+  border-color: var(--border-strong);
+}
+.checks svg {
+  color: var(--text-2);
+  margin-top: 0.12rem;
+}
+.checks label:has(input:checked) svg {
+  color: var(--accent-text);
+}
+.checks b {
+  font-weight: 650;
+}
+.checks input {
+  width: 1rem;
+  height: 1rem;
+  margin-top: 0.1rem;
+  accent-color: var(--accent);
+}
+.checks span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.workspace .checks small {
+  color: var(--text-2);
+  font-size: 0.76rem;
+  font-weight: 400;
+  line-height: 1.35;
+  margin-top: 0.13rem;
+}
+.customerAddress {
+  grid-column: span 2;
+}
+@container proposal-client (max-width: 43rem) {
+  .checks {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@container proposal-client (max-width: 23rem) {
+  .checks {
+    grid-template-columns: 1fr;
+  }
+  .customerAddress {
+    grid-column: auto;
+  }
 }
 .share {
   display: grid;

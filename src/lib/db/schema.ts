@@ -151,6 +151,7 @@ export const contact = pgTable(
      * cerebros externos que dependen de el.
      */
     waIdentity: text("wa_identity").notNull(),
+    birthdayKey: integer("birthday_key"),
     directoryProfile: jsonb("directory_profile").$type<AsaasEncryptedValue>(),
     /** Teléfono como ATRIBUTO opcional (003): falta en contactos BSUID. */
     phone: text("phone"),

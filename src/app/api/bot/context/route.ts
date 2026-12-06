@@ -1,3 +1,5 @@
+import { botMenu } from "@/server/food/cart";
+import { gymEnabled,gymPlans,gymUnits } from "@/server/gym/service";
 import {config as portalConfig} from "@/server/clientfence/service";
 import { uazKey } from "@/lib/uaz-account";
 import { uazCredentials } from "@/server/uazapi/settings";
@@ -108,6 +110,7 @@ export async function GET(req: Request) {
     return apiError(404, "not_found", "Conversa não encontrada.");
   }
 
+  const foodStores = !conversation.isTest && conversation.channel === "whatsapp" ? await botMenu(organizationId) : [];
   const [leadRows, booking, anuncio] = await Promise.all([
     db
       .select({ lead: schema.lead, stage: schema.pipelineStage })
@@ -147,7 +150,15 @@ export async function GET(req: Request) {
     guidance: "O cliente já preencheu o cadastro. Consulte os campos disponíveis e solicite somente o que ainda for indispensável.",
   } : null;
   const portal=await portalConfig(organizationId).catch(()=>null);
+  const academy = !conversation.isTest && await gymEnabled(organizationId)
+    ? await Promise.all([gymUnits(organizationId),gymPlans(organizationId)]).then(([units,plans])=>({
+      plans:plans.filter(plan=>plan.active && units.some(unit=>unit.id===plan.unitId&&unit.active))
+        .slice(0,25).map(plan=>({name:plan.name,unit:plan.unit,priceCents:plan.price,cycle:plan.cycle,currency:"BRL"})),
+      guidance:"Consulte a Agenda antes de oferecer uma aula experimental individual. Para confirmar matrícula, pagamento ou vagas em turmas, encaminhe para a equipe.",
+    })) : null;
   return Response.json({
+    ...(foodStores.length ? { food: { stores:foodStores, endpoint:"/api/bot/cardapio", flow:"Gere um carrinho revisável e ofereça o link para confirmação do cliente." } } : {}),
+    ...(academy ? { academy } : {}),
     portalTools:portal?.enabled && !conversation.isTest ? [...portal.agentTools,...(conversation.channel==="whatsapp" && portal.saleProducts.length ? ["portal_sales"]:[]),...(conversation.channel==="whatsapp" && portal.helpdeskId ? ["portal_resolution"]:[])] : [],
     contact: {
       id: contact.id,

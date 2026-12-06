@@ -34,6 +34,7 @@ export default async function SettingsLayout({
           uazapi={uazEnabled() && configurador}
           modules={configurador}
           api={configurador}
+          birthdays={configurador}
           smtp={session?.role === "owner"}
         />
         <div className={styles.content}>{children}</div>

@@ -1,4 +1,5 @@
 "use server";
+import { isVerticalId, type VerticalId } from "@/lib/verticals";
 import { redirect, notFound } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { canUseModule, needsConversationFilter } from "@/lib/auth/crm-access";
@@ -16,11 +17,17 @@ export async function activateModule(id: ModuleId) {
   redirect("/settings/modules/" + id);
 }
 
-export async function deactivateModule(id: "tasks" | "proposals" | "mailbox") {
-  if (id !== "tasks" && id !== "proposals" && id !== "mailbox") notFound();
+export async function deactivateModule(id: "tasks" | "proposals" | "mailbox" | "customer_portal" | "gym" | VerticalId) {
+  if (id !== "tasks" && id !== "proposals" && id !== "mailbox" && id !== "customer_portal" && id !== "gym" && !isVerticalId(id)) notFound();
   const session = await getSessionOrNull();
   if (!session || !canConfigure(session.role) || !canUseModule(session, "settings", true) || needsConversationFilter(session)) notFound();
-  await getSql()`delete from settings_module where organization_id=${session.organizationId} and module=${id}`;
+  await getSql().begin(async tx => {
+    await tx`delete from settings_module where organization_id=${session.organizationId} and module=${id}`;
+    if (id === "customer_portal") {
+      await tx`delete from customer_portal_session where organization_id=${session.organizationId}`;
+      await tx`delete from customer_portal_code where organization_id=${session.organizationId}`;
+    }
+  });
   revalidatePath("/", "layout");
   redirect("/settings/modules/" + id);
 }

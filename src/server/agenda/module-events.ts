@@ -4,6 +4,9 @@ import { getSql } from "@/lib/db";
 import { dayIsoInTz, timeInTz } from "@/lib/time/slots";
 import { todayInBrazil } from "@/server/asaas/types";
 import { mailboxScope } from "@/server/mailbox/access";
+import { petshopAgendaRows } from "@/server/petshop/service";
+import { scheduleAgendaRows } from "@/server/vertical-scheduling/service";
+import { legalAgendaRows } from "@/server/legal/service";
 import type { AgendaEntry } from "./events";
 
 const modules = {
@@ -11,12 +14,14 @@ const modules = {
   campaign: "campaigns",
   email: "mailbox",
   prospect: "prospecting",
+  gym: "gym",
+  barber: "barber", clinic: "clinic", petshop: "petshop", legal: "legal",
 } as const;
 type Kind = keyof typeof modules;
 
 export async function agendaModuleKinds(org: string, viewer?: SessionContext) {
   const rows = await getSql()<{ module: string }[]>`select module from settings_module
-    where organization_id=${org} and module in ('proposals','campaigns','mailbox','prospecting')`;
+    where organization_id=${org} and module in ('proposals','campaigns','mailbox','prospecting','gym','barber','clinic','petshop','legal')`;
   const active = new Set(rows.map(row => row.module));
   return new Set((Object.keys(modules) as Kind[]).filter(kind =>
     active.has(modules[kind]) && (!viewer || canUseModule(viewer, modules[kind])),
@@ -41,7 +46,7 @@ export async function moduleEntries(input: {
   const kinds = input.kinds ?? await agendaModuleKinds(org, viewer);
   const wants = (kind: Kind) => kinds.has(kind) && (filter === "all" || filter === kind);
   const startIso = start.toISOString(), endIso = end.toISOString();
-  const [proposals, campaigns, emails, prospects] = await Promise.all([
+  const [proposals, campaigns, emails, prospects, classes, barber, legal, clinic, pets] = await Promise.all([
     wants("proposal") ? pg<{ id: string; title: string; name: string; day: string }[]>`
       select p.id,p.title,c.name,p.valid_until::text as day
       from crm_proposal p
@@ -84,6 +89,14 @@ export async function moduleEntries(input: {
         and p.next_due < ${endIso}::timestamptz
         ${myDay ? pg`` : pg`and p.next_due >= ${startIso}::timestamptz`}
         ${myDay && !myDay.team ? pg`and p.owner_id=${myDay.memberId}` : pg``}` : [],
+    wants("gym") && (!myDay || myDay.team) ? pg<{id:string;title:string;unit:string;instructor:string;at:Date;capacity:number}[]>`
+      select g.id,g.title,u.name as unit,g.instructor,g.starts_at as at,g.capacity
+      from gym_class g join gym_unit u on u.organization_id=g.organization_id and u.id=g.unit_id
+      where g.organization_id=${org} and not g.cancelled and g.starts_at>=${startIso}::timestamptz and g.starts_at<${endIso}::timestamptz` : [],
+    wants("barber") ? scheduleAgendaRows(org,"barber",start,end,timezone,myDay&&!myDay.team?viewer?.userId??"":undefined) : [],
+    viewer && wants("legal") ? legalAgendaRows(viewer,start,end,timezone,!!myDay&&!myDay.team) : [],
+    wants("clinic") ? scheduleAgendaRows(org,"clinic",start,end,timezone,myDay&&!myDay.team?viewer?.userId??"":undefined) : [],
+    wants("petshop") && (!myDay || myDay.team) ? petshopAgendaRows(org,start,end,timezone) : [],
   ]);
   const when = (value: Date | string) => {
     const at = new Date(value);
@@ -91,6 +104,11 @@ export async function moduleEntries(input: {
   };
   const today = todayInBrazil();
   return [
+    ...barber, ...clinic, ...pets, ...legal,
+    ...classes.map(c=>({id:c.id,kind:"gym" as const,...when(c.at),name:c.title,
+      description:[c.unit,c.instructor,`${c.capacity} vagas`].filter(Boolean).join(" · "),
+      status:new Date(c.at)>new Date()?"Programada":"Realizada",
+      recordHref:"/academias?guia=classes&turma="+encodeURIComponent(c.id),recordLabel:"Abrir turma"})),
     ...proposals.map(p => ({
       id: p.id, kind: "proposal" as const, day: p.day, time: "", name: p.title,
       description: "Validade da proposta enviada · " + p.name,

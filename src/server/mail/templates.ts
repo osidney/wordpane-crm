@@ -8,6 +8,7 @@ export const mailTemplates = {
 } as const;
 
 export type MailKind = keyof typeof mailTemplates;
+export type PortalMailKind = "portalInvite" | "portalCode" | "portalUpdate";
 
 const escapeHtml = (value: string) => value
   .replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;")
@@ -15,7 +16,7 @@ const escapeHtml = (value: string) => value
 
 export function renderAccountEmail({
   kind, branding, name, url, logoUrl, code,
-}: { kind: MailKind | "test"; branding: Branding; name: string; url: string; logoUrl: string; code?: string }) {
+}: { kind: MailKind | PortalMailKind | "test"; branding: Branding; name: string; url: string; logoUrl: string; code?: string }) {
   const brand = branding.name.replace(/[\r\n]+/g, " ").trim();
   const content = {
     welcome: {
@@ -42,6 +43,24 @@ export function renderAccountEmail({
       action: "Abrir o CRM",
       note: "O código vale por 10 minutos e pode ser usado uma vez. Se você não pediu o código, ignore este e-mail.",
     },
+    portalInvite: {
+      title: "Seu acesso ao Portal do cliente",
+      body: `Você recebeu acesso ao portal de ${brand}. Entre com este e-mail para receber seu código.`,
+      action: "Acessar o portal",
+      note: "No portal você encontra as informações que a empresa compartilhou com sua conta.",
+    },
+    portalCode: {
+      title: "Seu código do Portal do cliente",
+      body: `Digite este código para acessar o portal de ${brand}.`,
+      action: "Acessar o portal",
+      note: "O código vale por 10 minutos e pode ser usado uma vez. Se você não pediu o código, ignore este e-mail.",
+    },
+    portalUpdate: {
+      title: "Sua solicitação foi atualizada",
+      body: `A equipe de ${brand} publicou uma atualização. Acesse o portal para acompanhá-la.`,
+      action: "Ver solicitação",
+      note: "O histórico e as respostas ficam disponíveis no portal.",
+    },
     test: {
       title: "Teste de envio concluído",
       body: `Este e-mail confirma que o servidor SMTP aceitou o envio de ${brand} para o seu endereço.`,
@@ -54,7 +73,7 @@ export function renderAccountEmail({
   const { accent, fg, soft, tint, text: ink } = resolveAccentSet(branding.accent);
   const brandLabel = escapeHtml(brand);
   const actionUrl = escapeHtml(url);
-  const loginCode = kind === "loginCode" ? (code ?? "") : null;
+  const loginCode = (kind === "loginCode" || kind === "portalCode") ? (code ?? "") : null;
   const text = [
     brand, content.title, greeting, content.body, loginCode ?? `${content.action} – ${url}`, content.note,
   ].join("\n\n");

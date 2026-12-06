@@ -66,6 +66,7 @@ const DRAWER_TABS = [
 ] as const;
 
 export type LeadDrawerProps = {
+  legal?: boolean;
   destinations: { id: string; name: string }[];
   team: TeamDirectory;
   funnelName: string;
@@ -92,6 +93,7 @@ export type LeadDrawerProps = {
  * donde uno la hace.
  */
 export function LeadDrawer({
+  legal,
   team,
   funnelName,
   onChanged,
@@ -349,6 +351,7 @@ export function LeadDrawer({
             </dl>
 
             <div className={styles.identityActions}>
+              {legal && <Link href={"/advocacia?guia=triagem&negociacao="+encodeURIComponent(lead.id)} className={styles.identityButton}>Abrir triagem jurídica</Link>}
               {lead.conversationId ? (
                 <Link
                   href={`/inbox?contact=${lead.contact.id}`}

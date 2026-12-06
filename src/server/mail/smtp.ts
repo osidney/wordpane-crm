@@ -2,7 +2,7 @@ import { getSql } from "@/lib/db";
 import { encryptSecret, decryptSecret, type EncryptedValue } from "@/lib/crypto";
 import type { SmtpInput } from "@/lib/smtp";
 import { getBranding } from "@/server/branding";
-import { renderAccountEmail, type MailKind } from "./templates";
+import { renderAccountEmail, type MailKind, type PortalMailKind } from "./templates";
 
 type Settings = Omit<SmtpInput, "password" | "pinLoginEnabled"> & {
   password: EncryptedValue | null;
@@ -54,7 +54,7 @@ export async function saveSmtpSettings(org: string, input: SmtpInput) {
 
 export async function sendAccountEmail(input: {
   org: string; to: string; name: string; url: string;
-} & ({ kind: Exclude<MailKind, "loginCode"> | "test" } | { kind: "loginCode"; code: string })) {
+} & ({ kind: Exclude<MailKind | PortalMailKind, "loginCode" | "portalCode"> | "test" } | { kind: "loginCode" | "portalCode"; code: string })) {
   const settings = await smtpSettings(input.org);
   if (!settings?.enabled || (input.kind === "loginCode" && !settings.pinLoginEnabled)) return false;
   const branding = await getBranding(input.org);

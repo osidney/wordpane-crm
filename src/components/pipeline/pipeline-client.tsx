@@ -132,7 +132,7 @@ function orderColumn(leads: BoardLead[], { stageId, leadId, targetId, placement 
   });
 }
 
-export function PipelineClient({initialLead=null}:{initialLead?:string|null}) {
+export function PipelineClient({initialLead=null,legal=false}:{initialLead?:string|null;legal?:boolean}) {
   const [team,setTeam]=useState<TeamDirectory>({members:[],current:""});
   const [query, setQuery] = useState("");
   const [owner, setOwner] = useState("all");
@@ -637,6 +637,7 @@ export function PipelineClient({initialLead=null}:{initialLead?:string|null}) {
           después queda encima, y el motivo de pérdida debe tapar al cajón. */}
       {abierto && (
         <LeadDrawer
+          legal={legal}
           key={abierto.id}
           team={team} onChanged={refetch} lead={abierto} destinations={allStages.filter(s=>s.kind==="open" && s.funnelId!==activeFunnel).map(s=>({id:s.id,name:(funnels.find(f=>f.id===s.funnelId)?.name??"Funil")+" · "+s.name}))}
           stages={stages}

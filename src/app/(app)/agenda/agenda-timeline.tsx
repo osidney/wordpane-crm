@@ -1,11 +1,16 @@
 import Link from "next/link";
-import { CalendarCheck, CheckSquare2, CalendarDays, ChevronDown, ChevronRight, FileText, ListChecks, Mail, Megaphone, Radar, MessageSquare, Receipt, Video } from "lucide-react";
+import { Scale, Dumbbell, Scissors, Stethoscope, PawPrint, CalendarCheck, CheckSquare2, CalendarDays, ChevronDown, ChevronRight, FileText, ListChecks, Mail, Megaphone, Radar, MessageSquare, Receipt, Video } from "lucide-react";
 import type { AgendaEntry } from "@/server/agenda/events";
 import { longDayLabel, rangeLabel } from "@/lib/time/calendar";
 import styles from "./agenda.module.css";
 import { CancelMeeting, CancelSend } from "./cancel";
 
 const kinds = {
+  legal: { label: "Advocacia", icon: Scale, style: "bg-brand-tint text-brand-text" },
+  barber: { label: "Barbearia", icon: Scissors, style: "bg-emerald-500/10 text-emerald-700 dark:text-emerald-300" },
+  clinic: { label: "Consulta", icon: Stethoscope, style: "bg-cyan-500/10 text-cyan-700 dark:text-cyan-300" },
+  petshop: { label: "Pet shop", icon: PawPrint, style: "bg-orange-500/10 text-orange-700 dark:text-orange-300" },
+  gym: { label: "Turma", icon: Dumbbell, style: "bg-teal-500/10 text-teal-700 dark:text-teal-300" },
   task: { label: "Tarefa", icon: CheckSquare2, style: "bg-pink-500/10 text-pink-700 dark:text-pink-300" },
   message: { label: "Mensagem", icon: MessageSquare, style: "bg-sky-500/10 text-sky-700 dark:text-sky-300" },
   meet: { label: "Reunião", icon: Video, style: "bg-teal-500/10 text-teal-700 dark:text-teal-300" },

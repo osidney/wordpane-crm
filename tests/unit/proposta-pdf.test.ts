@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { PDFDocument } from "pdf-lib";
+import { readFile } from "node:fs/promises";
+import { PDFDict, PDFDocument, PDFName } from "pdf-lib";
 import type { Document } from "@/lib/proposals";
 import { generateProposalPdf } from "@/server/proposals/pdf";
 
@@ -34,7 +35,8 @@ describe("PDF comercial", () => {
     expect(file.getPageCount()).toBe(1);
     expect(file.getPage(0).getWidth()).toBeCloseTo(595.28);
   });
-  it("pagina descrições e itens extensos", async () => {
+  it("repete a marca nas páginas de propostas longas", async () => {
+    const mark = await readFile("public/brand/wordpane/logo-light.png", "base64");
     const full = {
       ...document,
       items: Array.from({ length: 40 }, (_, n) => ({
@@ -43,7 +45,19 @@ describe("PDF comercial", () => {
         description: "Implantação com treinamento. ".repeat(25),
       })),
     };
-    const file = await PDFDocument.load(await generateProposalPdf(full));
+    const file = await PDFDocument.load(await generateProposalPdf(full, {
+      name: "WordPane", initial: "W", accent: "#087a49", png: mark, wordmark: true,
+    }));
     expect(file.getPageCount()).toBeGreaterThan(2);
+    for (const page of file.getPages()) {
+      const images = page.node.Resources()?.lookup(PDFName.of("XObject"), PDFDict);
+      expect(images?.keys()).toHaveLength(1);
+    }
+  });
+  it("mantém o documento disponível quando a imagem da marca está inválida", async () => {
+    const file = await PDFDocument.load(await generateProposalPdf(document, {
+      name: "WordPane", initial: "W", accent: "#087a49", png: "inválido",
+    }));
+    expect(file.getPageCount()).toBe(1);
   });
 });

@@ -7,6 +7,14 @@ import {
   ArrowLeft,
   Clock,
   ContactRound,
+  Fingerprint,
+  Globe2,
+  Mail,
+  MapPin,
+  Pencil,
+  Phone,
+  RefreshCw,
+  Repeat2,
   FileText,
   Package,
   Plus,
@@ -29,6 +37,7 @@ import {
   type Product,
   type Document,
 } from "@/lib/proposals";
+import { formatPhone } from "@/lib/utils";
 import type { ContactProfile } from "@/lib/contact-profile";
 import { PageHead, write } from "./shared";
 import s from "./proposals.module.css";
@@ -36,6 +45,13 @@ type Selected = {
   contact: { id: string; name: string; phone: string | null };
   profile: ContactProfile;
 };
+const customerFields = [
+  { field: "cpfCnpj", icon: Fingerprint },
+  { field: "phone", icon: Phone },
+  { field: "email", icon: Mail },
+  { field: "website", icon: Globe2 },
+  { field: "address", icon: MapPin },
+] as const;
 const emptyItem = (): Item => ({
   productId: null,
   name: "",
@@ -130,7 +146,7 @@ export function ProposalEditor({
     detail = snapshot?.profile;
   const values: Record<Field, string> = {
     email: detail?.email || "",
-    phone: snapshot?.contact.phone || "",
+    phone: snapshot?.contact.phone ? formatPhone(snapshot.contact.phone) : "",
     cpfCnpj: detail?.cpfCnpj || "",
     website: detail?.website || "",
     address: detail
@@ -169,8 +185,8 @@ export function ProposalEditor({
         }}
       >
         <div className={s.stack}>
-          <section className={s.panel}>
-            <h2>
+          <section className={`${s.panel} ${s.customerPanel}`} aria-labelledby="proposal-client">
+            <h2 id="proposal-client">
               <ContactRound size={18} /> Cliente
             </h2>
             {!customer ? (
@@ -178,74 +194,67 @@ export function ProposalEditor({
             ) : (
               <>
                 <div className={s.customerCard}>
-                  <div>
-                    <small>Cliente selecionado</small>
-                    <button
-                      type="button"
-                      onClick={() => setEditCustomer(true)}
-                      disabled={!snapshot}
-                    >
-                      <strong>
-                        {snapshot?.contact.name || "Contato selecionado"}
-                      </strong>
-                    </button>
+                  <div className={s.customerIdentity}>
+                    <strong>
+                      {snapshot?.contact.name || (selected.error ? "Contato selecionado" : "Carregando contato…")}
+                    </strong>
                   </div>
-                  <div className={s.actions}>
+                  <div className={s.customerActions}>
                     <button
                       type="button"
                       className={s.secondary}
                       disabled={!snapshot}
                       onClick={() => setEditCustomer(true)}
                     >
-                      Editar cadastro
+                      <Pencil size={14} aria-hidden /> Editar cadastro
                     </button>
                     <button
                       className={s.secondary}
                       type="button"
                       onClick={() => setRevision((v) => v + 1)}
                     >
-                      Atualizar dados
+                      <RefreshCw size={14} aria-hidden /> Atualizar dados
                     </button>
                     <button
                       type="button"
                       className={s.secondary}
                       onClick={() => setCustomer("")}
                     >
-                      Trocar contato
+                      <Repeat2 size={15} aria-hidden /> Trocar contato
                     </button>
+                    <RegistrationLink
+                      key={customer}
+                      id={customer}
+                      phone={snapshot?.contact.phone}
+                      actionClassName={`${s.secondary} ${s.customerRequest}`}
+                    />
                   </div>
-                  <RegistrationLink
-                    key={customer}
-                    id={customer}
-                    phone={snapshot?.contact.phone}
-                  />
                 </div>
                 {selected.error && <p role="alert">{selected.error}</p>}
-                <fieldset>
+                <fieldset className={s.customerVisibility}>
                   <legend>Dados exibidos na proposta e no PDF</legend>
                   <div className={s.checks}>
-                    {Object.entries(fields).map(([key, label]) => {
-                      const field = key as Field;
-                      return (
-                        <label key={key}>
-                          <input
-                            type="checkbox"
-                            checked={visible.includes(field)}
-                            onChange={(e) =>
-                              setVisible((old) =>
-                                e.target.checked
-                                  ? [...old, field]
-                                  : old.filter((f) => f !== field),
-                              )
-                            }
-                          />
-                          <span>
-                            {label}
-                            <small>{values[field] || "Sem cadastro"}</small>
-                          </span>
-                        </label>
-                      );
-                    })}
+                    {customerFields.map(({ field, icon: Icon }) => (
+                      <label key={field} className={field === "address" ? s.customerAddress : undefined}>
+                        <Icon size={16} aria-hidden />
+                        <span>
+                          <b>{fields[field]}</b>
+                          <small>{values[field] || (snapshot ? "Sem cadastro" : "—")}</small>
+                        </span>
+                        <input
+                          type="checkbox"
+                          aria-label={fields[field]}
+                          checked={visible.includes(field)}
+                          onChange={(e) =>
+                            setVisible((old) =>
+                              e.target.checked
+                                ? [...old, field]
+                                : old.filter((f) => f !== field),
+                            )
+                          }
+                        />
+                      </label>
+                    ))}
                   </div>
                 </fieldset>
               </>

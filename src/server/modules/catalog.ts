@@ -1,9 +1,11 @@
+import { verticalCatalog } from "@/lib/verticals";
 import { getSql } from "@/lib/db";
 import { agendaEnabled } from "@/server/agenda/flag";
 import { asaasEnabled } from "@/server/asaas/access";
 import { uazEnabled } from "@/server/uazapi/settings";
 
 export const catalog = {
+  ...verticalCatalog,
   mailbox: { name: "Caixa de e-mail", description: "Receba, responda e acompanhe e-mails do atendimento e comercial." },
   proposals: { name: "Propostas", description: "Monte propostas comerciais, compartilhe pelo WhatsApp e acompanhe o aceite e a cobrança." },
   tasks: {name:"Tarefas",description:"Organize compromissos, delegue tarefas e acompanhe o trabalho da equipe."},
@@ -13,6 +15,8 @@ export const catalog = {
     name: "Agenda",
     description: "Horários de atendimento, reuniões, conectores e lembretes.",
   },
+  gym: { name: "Academias", description: "Matrículas, planos, turmas, frequência e renovações." },
+  customer_portal: { name: "Portal do cliente", description: "Acesso dos clientes a solicitações, faturas, propostas e serviços." },
   clientfence: {
     name: "Área de clientes",
     description:
@@ -45,6 +49,9 @@ export function availableModules() {
     uazapi: uazEnabled(),
     forms: true,
     clientfence: true,
+    customer_portal: true,
+    gym: true,
+    agency: true, aesthetics: true, barber: true, petshop: true, clinic: true, legal: true, food: true,
   };
   return (Object.keys(catalog) as ModuleId[]).filter((id) => flags[id]);
 }
@@ -72,6 +79,9 @@ export async function modulesFor(org: string) {
     campaigns:false,
     calendar: row.calendar || row.google || row.zoom || row.booked,
     clientfence: row.portal,
+    customer_portal: false,
+    gym: false,
+    agency: false, aesthetics: false, barber: false, petshop: false, clinic: false, legal: false, food: false,
     forms: row.hooks > 0,
     asaas: !!row.billing,
     uazapi: row.accounts > 0,
@@ -85,6 +95,11 @@ export async function modulesFor(org: string) {
     calendar: used.calendar
       ? "Agenda em uso"
       : "Configure os horários da equipe",
+    gym: "Unidades, turmas e atendimento de alunos",
+    agency: "Projetos e entregas", aesthetics: "Procedimentos e sessões",
+    barber: "Agenda e planos de cortes", petshop: "Reservas e atendimento de pets",
+    clinic: "Agenda e recepção de pacientes", legal: "Atendimentos, casos e portal jurídico", food: "Loja pública, pagamentos e cozinha",
+    customer_portal: "Atendimento, convites e acesso externo",
     clientfence: row.portal_on
       ? "Integração habilitada"
       : row.portal

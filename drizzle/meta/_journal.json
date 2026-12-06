@@ -757,6 +757,76 @@
       "when": 1796608502542,
       "tag": "0107_email_login_code",
       "breakpoints": true
+    },
+    {
+      "idx": 108,
+      "version": "7",
+      "when": 1796608502543,
+      "tag": "0108_customer_portal",
+      "breakpoints": true
+    },
+    {
+      "idx": 109,
+      "version": "7",
+      "when": 1796608502544,
+      "tag": "0109_birthdays_gym",
+      "breakpoints": true
+    },
+    {
+      "idx": 110,
+      "version": "7",
+      "when": 1796608502545,
+      "tag": "0110_agency",
+      "breakpoints": true
+    },
+    {
+      "idx": 111,
+      "version": "7",
+      "when": 1796608502546,
+      "tag": "0111_aesthetics",
+      "breakpoints": true
+    },
+    {
+      "idx": 112,
+      "version": "7",
+      "when": 1796608502547,
+      "tag": "0112_petshop",
+      "breakpoints": true
+    },
+    {
+      "idx": 113,
+      "version": "7",
+      "when": 1796608502548,
+      "tag": "0113_vertical_scheduling",
+      "breakpoints": true
+    },
+    {
+      "idx": 114,
+      "version": "7",
+      "when": 1796608502549,
+      "tag": "0114_barber",
+      "breakpoints": true
+    },
+    {
+      "idx": 115,
+      "version": "7",
+      "when": 1796608502550,
+      "tag": "0115_clinic",
+      "breakpoints": true
+    },
+    {
+      "idx": 116,
+      "version": "7",
+      "when": 1796608502551,
+      "tag": "0116_legal",
+      "breakpoints": true
+    },
+    {
+      "idx": 117,
+      "version": "7",
+      "when": 1796608502552,
+      "tag": "0117_food_orders",
+      "breakpoints": true
     }
   ]
 }

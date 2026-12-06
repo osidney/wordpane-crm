@@ -660,6 +660,11 @@
 .metric:is([data-tone="open"], [data-tone="forecast"]) .metricIcon { background: var(--info-tint); color: var(--info-text); }
 .metric[data-tone="overdue"] .metricIcon { background: var(--danger-tint); color: var(--danger-text); }
 .ledgerHeading, .subscriptions > .toolbar { padding-block: .8rem; background: var(--bg-subtle); }
+.subscriptions > .filters {
+  gap: .35rem;
+  padding-block: .65rem;
+  border-top: 1px solid var(--border);
+}
 .ledgerMeta { display: flex; align-items: center; flex-wrap: wrap; gap: .45rem .85rem; color: var(--text-2); font-size: .77rem; }
 .ledgerMeta > span { background: var(--bg-subtle); border: 1px solid var(--border); border-radius: 1rem; padding: .23rem .55rem; }
 .ledgerMeta strong { color: var(--text); }

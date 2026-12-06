@@ -33,6 +33,20 @@ de skills, scripts ni plugins de ningún asistente.
 
 ## Cómo correrlo
 
+**Validação local do WordPane CRM.** Use sempre `http://127.0.0.1:3220` para
+a versão entregue ao usuário. Com o ambiente local já configurado, preserve
+os volumes de teste e atualize apenas o serviço `app`:
+
+```bash
+docker compose --env-file .env.local-test -f docker-compose.local.yml build app
+docker compose --env-file .env.local-test -f docker-compose.local.yml up -d --no-deps app
+curl -fsS http://127.0.0.1:3220/api/health
+```
+
+Confirme que a versão da resposta corresponde à versão em `package.json`
+antes de informar que a atualização local está disponível.
+
+
 ```bash
 pnpm install
 docker compose -f docker-compose.dev.yml up -d postgres   # Postgres local

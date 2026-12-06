@@ -1,3 +1,4 @@
+import { verticalActive } from "@/server/verticals/access";
 import { ContactsClient } from "@/components/contacts/contacts-client";
 
 export const dynamic = "force-dynamic";
@@ -22,6 +23,7 @@ export default async function ContactsPage({
     <ContactsClient
       key={selected?.id ?? "list"}
       initialContact={selected ? serializeContact(selected, null, null) : null}
+      food={canUseModule(session,"food")&&await verticalActive(session.organizationId,"food")}
       billing={asaasEnabled() && canUseModule(session, "finance")}
       canExport={hasPermission(session, "exportContacts")}
     />

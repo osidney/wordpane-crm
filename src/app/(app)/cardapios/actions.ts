@@ -1,0 +1,127 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
+import { z } from "zod";
+import type { ActionFeedback } from "@/components/automation/action-form";
+import { canUseModule } from "@/lib/auth/crm-access";
+import { getSql } from "@/lib/db";
+import { FoodError,foodPhone,foodState,recipeSchema } from "@/lib/food";
+import { credentials, asaasEnabled } from "@/server/asaas/access";
+import { getSettings } from "@/server/agenda/settings";
+import { answerIFood,configureIFood,ifoodCommand,pollIFood } from "@/server/food/ifood";
+import { foodShops,receiveOnsite,transitionFood } from "@/server/food/service";
+import { requireVertical } from "@/server/verticals/access";
+
+const clean=(max:number)=>z.string().trim().min(1).max(max);
+const optional=(max:number)=>z.string().trim().max(max).default("");
+const id=z.uuid();
+const price=(min:number)=>z.string().trim().regex(/^\d{1,5}([,.]\d{1,2})?$/).transform(s=>Math.round(Number(s.replace(",","."))*100)).pipe(z.number().int().min(min).max(10000000));
+const slug=z.string().trim().toLowerCase().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/).min(3).max(64);
+const time=z.string().regex(/^(?:[01]\d|2[0-3]):[0-5]\d$/);
+const safePhoto=z.union([z.literal(""),z.url({protocol:/^https$/}).max(1000)]).default("");
+function failure(error:unknown):ActionFeedback{
+  if(error instanceof FoodError)return {error:error.message};
+  if(error instanceof z.ZodError||error instanceof SyntaxError)return {error:"Confira os campos antes de continuar."};
+  if((error as {code?:string})?.code==="23505")return {error:"Esse endereço público ou essa loja do iFood já está em uso."};
+  return {error:"Não foi possível concluir a operação."};
+}
+export async function createFoodShop(_:ActionFeedback,form:FormData):Promise<ActionFeedback>{
+  const actor=await requireVertical("food",true);
+  let shopId:string;
+  try {
+    const input=z.object({name:clean(100),slug}).parse(Object.fromEntries(form));
+    const {timezone}=await getSettings(actor.organizationId);
+    const [shop]=await getSql()<{id:string}[]>`insert into food_shop(organization_id,name,slug,timezone)
+      values(${actor.organizationId},${input.name},${input.slug},${timezone}) returning id`;
+    if(!shop)throw new FoodError("Não foi possível criar a loja.");
+    shopId=shop.id;
+  }catch(error){return failure(error);}
+  redirect("/cardapios?loja="+shopId+"&guia=loja");
+}
+export async function manageFood(shopId:string,operation:string,_:ActionFeedback,form:FormData):Promise<ActionFeedback>{
+  const actor=await requireVertical("food",true);
+  const org=actor.organizationId,pg=getSql();
+  try{
+    const shop=(await foodShops(org)).find(item=>item.id===shopId);
+    if(!shop)throw new FoodError("Loja indisponível.");
+    const input=Object.fromEntries(form);
+    switch(operation){
+      case "shop":{
+        const data=z.object({name:clean(100),description:optional(500),phone:optional(30),logo:safePhoto,pickupAddress:optional(240),opens:time,closes:time,
+          prep:z.coerce.number().int().min(5).max(1440),capacity:z.coerce.number().int().min(1).max(1000),
+          pix:z.enum(["","sandbox","production"]),weekdays:z.array(z.coerce.number().int().min(1).max(7)).min(1).max(7),
+        }).parse({...input,weekdays:form.getAll("weekday")});
+        if(data.opens>=data.closes)throw new FoodError("O fechamento precisa acontecer depois da abertura, no mesmo dia.");
+        if((data.pix||null)!==shop.pix&&(!canUseModule(actor,"finance",true)||!asaasEnabled()))throw new FoodError("É necessário acesso ao Financeiro e uma conta Asaas.");
+        if(data.pix&&(data.pix||null)!==shop.pix)await credentials(org,data.pix).catch(()=>{throw new FoodError("Conecte uma conta Asaas nesse ambiente.");});
+        await pg`update food_shop set name=${data.name},description=${data.description},phone=${foodPhone(data.phone)},logo=${data.logo},
+          pickup_address=${data.pickupAddress},opens_at=${data.opens},closes_at=${data.closes},weekdays=${pg.array(data.weekdays)}::smallint[],
+          prep_minutes=${data.prep},capacity=${data.capacity},pix_environment=${data.pix||null},published=${input.published==="on"},
+          pickup=${input.pickup==="on"},pay_at_store=${input.onsite==="on"},scheduled=${input.scheduled==="on"},notify_whatsapp=${input.notify==="on"}
+          where organization_id=${org} and id=${shop.id}`;
+        break;
+      }
+      case "pause":
+        await pg`update food_shop set paused=${input.pause==="yes"} where organization_id=${org} and id=${shop.id}`;break;
+      case "product":{
+        const data=z.object({product:id.optional(),name:clean(100),category:clean(60),description:optional(450),photo:safePhoto,price:price(1),recipe:z.string().max(20000)}).parse(input);
+        const recipe=JSON.stringify(recipeSchema.parse(JSON.parse(data.recipe)));
+        if(data.product){
+          await pg`update food_product set name=${data.name},category=${data.category},description=${data.description},photo=${data.photo},price=${data.price},
+            recipe=${recipe}::text::jsonb,available=${input.available==="on"} where organization_id=${org} and shop_id=${shop.id} and id=${data.product}`;
+        }else{
+          await pg`insert into food_product(organization_id,shop_id,name,category,description,photo,price,recipe,available)
+            values(${org},${shop.id},${data.name},${data.category},${data.description},${data.photo},${data.price},${recipe}::text::jsonb,${input.available==="on"})`;
+        }
+        break;
+      }
+      case "availability":
+        await pg`update food_product set available=${input.available==="yes"} where organization_id=${org} and shop_id=${shop.id} and id=${id.parse(input.product)}`;break;
+      case "zone":{
+        const zip=z.string().max(9).transform(value=>value.replace(/\D/g,"")).pipe(z.string().regex(/^\d{8}$/)).transform(Number);
+        const data=z.object({zone:id.optional(),name:clean(80),first:zip,last:zip,fee:price(0),minutes:z.coerce.number().int().min(0).max(720)}).parse(input);
+        if(data.first>data.last)throw new FoodError("O CEP final deve ser igual ou maior que o inicial.");
+        if(data.zone){
+          await pg`update food_zone set name=${data.name},cep_from=${data.first},cep_through=${data.last},fee=${data.fee},delivery_minutes=${data.minutes},active=${input.active==="on"}
+            where organization_id=${org} and shop_id=${shop.id} and id=${data.zone}`;
+        }else{
+          await pg`insert into food_zone(organization_id,shop_id,name,cep_from,cep_through,fee,delivery_minutes)
+            values(${org},${shop.id},${data.name},${data.first},${data.last},${data.fee},${data.minutes})`;
+        }
+        break;
+      }
+      case "transition":{
+        const order=id.parse(input.order), next=foodState.parse(input.next);
+        await transitionFood(org,shop.id,order,next,actor.userId);break;
+      }
+      case "receipt":
+        await receiveOnsite(org,shop.id,id.parse(input.order),actor.userId);break;
+      case "link":{
+        if(!canUseModule(actor,"contacts"))throw new FoodError("A lista de contatos está indisponível.");
+        const contact=clean(160).parse(input.contact), order=id.parse(input.order);
+        const found=await pg`update food_order o set contact_id=p.id from contact p
+          where o.organization_id=${org} and o.shop_id=${shop.id} and o.id=${order} and o.source<>'ifood'
+          and p.organization_id=o.organization_id and p.id=${contact} and p.archived_at is null returning o.id`;
+        if(!found.length)throw new FoodError("Contato ou pedido indisponível.");
+        break;
+      }
+      case "ifood":
+        if(!canUseModule(actor,"settings",true))throw new FoodError("Só quem gerencia as configurações pode conectar uma loja.");
+        if(input.disconnect==="yes"){await configureIFood(org,shop.id,"",null);break;}
+        await configureIFood(org,shop.id,id.parse(input.merchant),{
+          clientId:clean(200).parse(input.clientId),clientSecret:clean(500).parse(input.clientSecret),
+        });break;
+      case "ifoodPoll":
+        if(!canUseModule(actor,"settings",true))throw new FoodError("Você precisa de acesso às configurações.");
+        await pollIFood();break;
+      case "ifoodCommand":
+        await ifoodCommand(org,shop.id,id.parse(input.order),z.union([foodState,z.literal("confirm")]).parse(input.next),optional(160).parse(input.reason));break;
+      case "ifoodAnswer":
+        await answerIFood(org,shop.id,id.parse(input.dispute),z.enum(["accept","reject"]).parse(input.decision),optional(160).parse(input.reason));break;
+      default:throw new FoodError("Operação indisponível.");
+    }
+    revalidatePath("/cardapios");revalidatePath("/cardapio/"+shop.slug);revalidatePath("/results");
+    return {notice:"Alteração salva."};
+  }catch(error){return failure(error);}
+}

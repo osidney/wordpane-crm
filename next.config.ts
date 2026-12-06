@@ -30,6 +30,14 @@ const nextConfig: NextConfig = {
         ],
       },
       {
+        source: "/portal/:path*",
+        headers: [
+          { key: "Cache-Control", value: "private, no-store" },
+          { key: "Referrer-Policy", value: "no-referrer" },
+          { key: "X-Robots-Tag", value: "noindex, nofollow" },
+        ],
+      },
+      {
         source: "/redefinir-senha",
         headers: [
           { key: "Referrer-Policy", value: "no-referrer" },

@@ -1,4 +1,4 @@
-import { Mail, FileSignature, ListTodo, Radar, CalendarDays, ContactRound, Megaphone, MessagesSquare, ReceiptText, Webhook } from "lucide-react";
+import { Utensils, Scale, BriefcaseBusiness, Sparkles, Scissors, PawPrint, Stethoscope, Dumbbell, Building2, Mail, FileSignature, ListTodo, Radar, CalendarDays, ContactRound, Megaphone, MessagesSquare, ReceiptText, Webhook } from "lucide-react";
 
 export const moduleIcons = {
   mailbox: Mail,
@@ -8,6 +8,9 @@ export const moduleIcons = {
   campaigns: Megaphone,
   calendar: CalendarDays,
   clientfence: ContactRound,
+  customer_portal: Building2,
+  gym: Dumbbell,
+  agency: BriefcaseBusiness, aesthetics: Sparkles, barber: Scissors, petshop: PawPrint, clinic: Stethoscope, legal: Scale, food: Utensils,
   forms: Webhook,
   asaas: ReceiptText,
   uazapi: MessagesSquare,

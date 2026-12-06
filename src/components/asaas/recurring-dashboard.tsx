@@ -474,9 +474,11 @@ function InvoiceList({
 }
 export function RecurringDashboard({
   initialSubscriptions = false,
+  food = false,
   ledgerFilters,
 }: {
   initialSubscriptions?: boolean;
+  food?: boolean;
   ledgerFilters?: LedgerFilters;
 }) {
   const [tab, setTab] = useState(
@@ -576,6 +578,7 @@ export function RecurringDashboard({
               </p>
             </div>
             <div className={`${styles.heroActions} crm-band-actions`}>
+              {food&&<Link className="crm-band-button" href="/cardapios?guia=resultados">Pedidos do cardápio</Link>}
               <Link className="crm-band-button" href="/settings/modules/asaas#lembretes">
                 <Bell size={15} aria-hidden />
                 Configurar lembretes

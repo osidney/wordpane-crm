@@ -1,5 +1,42 @@
 # Histórico do WordPane CRM
 
+## 2.12.1-br.83
+
+- Adiciona o módulo Cardápio e Pedidos com lojas públicas, tamanhos e adicionais, checkout, retirada, entrega e fila de cozinha.
+- Integra Pix via Asaas, carrinhos da NEA, atualizações por WhatsApp e indicadores de pedidos.
+- Adiciona conector iFood para configuração e homologação, desabilitado por padrão.
+- Inclui Portal do cliente, novo PDF de propostas e melhorias no cadastro do cliente dentro da proposta.
+- Inclui Academias, Agências, Estéticas, Barbearias, Pet shops, Clínicas e Advocacia como módulos ativáveis.
+- Acrescenta automação de aniversários, login em tela cheia, recuperação de senha e entrada por código de e-mail quando habilitada.
+- Inclui melhorias na Caixa de entrada, na NEA e em Integrações e IA.
+
+## 2.12.1-br.82
+
+- Adiciona Advocacia com triagem, revisão de conflitos, casos, documentos, permissões e portal.
+- Integra Advocacia com conversas, e-mail, Pipeline, Propostas, Financeiro, Agenda, Meu dia e Tarefas.
+- Identifica os sete módulos setoriais com a etiqueta Negócios.
+
+## 2.12.1-br.81
+
+- Adiciona Agências, Estéticas, Barbearias, Pet shops e Clínicas como módulos ativáveis.
+- Integra os registros dos nichos com contatos, Agenda e Portal do cliente, conforme as permissões de cada fluxo.
+- Ajusta o espaçamento dos filtros de Assinaturas no Financeiro.
+- As migrações desta versão são aditivas. Os módulos começam desativados.
+
+## 2.12.1-br.80
+
+- Adiciona data de nascimento opcional e automação de aniversário com Meu dia, tarefas e WhatsApp autorizado.
+- Adiciona Academias com unidades, planos, matrículas, recorrência, aulas experimentais, turmas, vagas, frequência e check-in por QR Code.
+- Integra turmas com Agenda, matrículas com Pipeline e Financeiro, e reservas com o Portal do cliente.
+- A migração 0109 adiciona as tabelas de academias e a automação de aniversários. Academias e envio de felicitações começam desativados.
+
+## 2.12.1-br.79
+
+- Adiciona o módulo Portal do cliente com acesso por convite e código de e-mail, solicitações com anexos, financeiro, propostas, serviços e atualização de cadastro.
+- Vincula solicitações a tarefas internas e envia avisos de atendimento pelo SMTP configurado no CRM.
+- Redesenha a seção Cliente do editor e o PDF comercial das propostas.
+- A migração 0108 cria o armazenamento do portal. Habilite o módulo e configure o SMTP para entregar os convites.
+
 ## 2.12.1-br.78
 
 - Corrige a abertura de Integrações e IA ao exibir datas de sincronização da Caixa de e-mail e de briefings da Prospecção.

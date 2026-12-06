@@ -1,4 +1,6 @@
 import { canUseModule, hasPermission, needsConversationFilter, pageModule } from "@/lib/auth/crm-access";
+import { enabledVerticals } from "@/server/verticals/access";
+import { gymEnabled } from "@/server/gym/service";
 import { mailboxEnabled } from "@/server/mailbox/access";
 import { readMenuOrder } from "@/server/menu-order";
 import { proposalsEnabled } from "@/server/proposals/access";
@@ -67,6 +69,8 @@ export default async function AppLayout({
       // cliente: no puede —ni debe— leer variables de entorno.
       mailbox={canUseModule(session, "mailbox") && await mailboxEnabled(session.organizationId)}
       proposals={await proposalsEnabled(session.organizationId)}
+      verticals={await enabledVerticals(session.organizationId)}
+      gym={canUseModule(session,"gym") && await gymEnabled(session.organizationId)}
       tasks={await tasksEnabled(session.organizationId)}
       prospecting={await prospectingEnabled(session.organizationId)}
       campaigns={canUseModule(session, "campaigns") && await campaignsEnabled(session.organizationId)}

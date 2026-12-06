@@ -71,6 +71,10 @@ function links(org: string, id: string) {
   const url = new URL("/p/" + tokenFor(org, id), getEnv().APP_BASE_URL).href;
   return { url, pdfUrl: url + "/pdf" };
 }
+/** Usado só após a consulta da proposta pelo contato autenticado no portal. */
+export function portalProposalPaths(org: string, id: string, tokenHash: string) {
+  return hash(tokenFor(org, id)) === tokenHash ? links(org, id) : null;
+}
 function jsonValue<T>(value: T | string): T {
   return typeof value === "string" ? JSON.parse(value) : value;
 }

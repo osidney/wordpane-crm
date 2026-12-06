@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
-  Activity, Bot, ChevronDown, Code2, FileText, Images, Layers3,
+  Activity, Cake, Bot, ChevronDown, Code2, FileText, Images, Layers3,
   Mail, Megaphone, MessageCircle, MessagesSquare, Music2, Network, Palette,
   PanelsTopLeft, Phone, Plug, SlidersHorizontal, Smartphone, UsersRound, Zap,
   type LucideIcon,
@@ -15,7 +15,7 @@ const icons: Record<string, LucideIcon> = {
   channels: Activity, whatsapp: Phone, uazapi: Smartphone, instagram: Images, messenger: MessageCircle,
   tiktok: Music2, zernio: Plug, ai: Bot, branding: Palette, appearance: PanelsTopLeft,
   templates: FileText, "quick-replies": Zap, team: UsersRound, modules: Layers3,
-  funnels: Network, ads: Megaphone, api: Code2, smtp: Mail,
+  funnels: Network, ads: Megaphone, api: Code2, smtp: Mail, birthdays: Cake,
 };
 
 export function SettingsNav({
@@ -28,6 +28,7 @@ export function SettingsNav({
   modules = false,
   api = false,
   smtp = false,
+  birthdays = false,
 }: {
   atribucion?: boolean;
   instagram?: boolean;
@@ -38,9 +39,10 @@ export function SettingsNav({
   modules?: boolean;
   api?: boolean;
   smtp?: boolean;
+  birthdays?: boolean;
 }) {
   const pathname = usePathname();
-  const sections = settingsSections({ atribucion, instagram, messenger, tiktok, zernio, uazapi, modules, api, smtp });
+  const sections = settingsSections({ atribucion, instagram, messenger, tiktok, zernio, uazapi, modules, api, smtp, birthdays });
   const router = useRouter();
   const current = activeSettingsLink(sections, pathname);
 

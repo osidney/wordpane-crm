@@ -10,6 +10,7 @@ import { Menu } from "lucide-react";
 import type { Branding } from "@/lib/branding";
 import type { Apariencia } from "@/lib/temas";
 import type { ResolvedCommit } from "@/lib/version";
+import type { VerticalId } from "@/lib/verticals";
 import { ProposalsModuleContext } from "@/components/proposals/module-context";
 import { TasksModuleContext } from "@/components/tasks/module-context";
 import { AppNav } from "@/components/app-nav";
@@ -44,6 +45,8 @@ export function AppShell({
   proposals=false,
   tasks=false,
   prospecting=false,
+  gym=false,
+  verticals=[],
   mailbox=false,
   campaigns=false,
   recurring = false,
@@ -66,6 +69,8 @@ export function AppShell({
   proposals?:boolean;
   tasks?:boolean;
   prospecting?:boolean;
+  gym?:boolean;
+  verticals?:VerticalId[];
   mailbox?:boolean;
   campaigns?:boolean;
   recurring?: boolean;
@@ -133,6 +138,8 @@ export function AppShell({
         proposals={proposals}
         tasks={tasks}
         prospecting={prospecting}
+        gym={gym}
+        verticals={verticals}
         mailbox={mailbox}
         campaigns={campaigns}
         recurring={recurring}
@@ -171,7 +178,7 @@ export function AppShell({
         {/* 056 — El tiempo real caído se ve desde cualquier pantalla. */}
         <BandaSinConexion />
         {/* 055 — Ctrl+K y «?» desde cualquier pantalla. */}
-        <AtajosGlobales access={access} role={role} modules={{ agenda, campaigns, mailbox, proposals, prospecting, recurring, tasks }} />
+        <AtajosGlobales access={access} role={role} modules={{ ...Object.fromEntries(verticals.map(id => [id, true])), agenda, campaigns, gym, mailbox, proposals, prospecting, recurring, tasks }} />
 
         {/* La Bandeja trae sus propias tarjetas (lista, hilo, panel); el resto
             de las pantallas vive en una sola. */}

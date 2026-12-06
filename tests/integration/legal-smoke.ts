@@ -1,0 +1,85 @@
+import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
+import { getSql } from "@/lib/db";
+import type { SessionContext } from "@/lib/auth/session";
+import type { PortalMember } from "@/server/customer-portal/access";
+import { changeLegalCase, createLegalCase, downloadLegal, legalAgendaRows, legalContacts, legalDetails, legalList, legalPortal, legalReminder, uploadLegalPortal } from "@/server/legal/service";
+
+async function main() {
+  assert.match(new URL(process.env.DATABASE_URL??"").pathname,/^\/wordpane_advocacia_qa$/);
+  const sql=getSql(), key=randomUUID();
+  const org="law-"+key, other=org+"-other", staff=org+"-staff", member=org+"-member", reviewer=org+"-reviewer";
+  const secondMember=org+"-second", first=org+"-contact", second=org+"-second-contact";
+  const admin:SessionContext={organizationId:org,userId:staff,role:"owner"};
+  const teammate:SessionContext={organizationId:org,userId:reviewer,role:"member"};
+  const portal:PortalMember={org,id:"portal",contactId:first,email:"cliente@example.test",name:"Cliente",role:"support"};
+  const otherPortal={...portal,contactId:second};
+  const detail=(actor:SessionContext,id:string)=>legalDetails(actor,id,{proposals:false,team:false});
+  const source={title:"Caso de teste",practice:"Contratos",source:"site",conversation:"",lead:"",mail:"",summary:"Relato interno"};
+  const file={name:"teste.txt",data:Buffer.from("documento-sigiloso")};
+  try {
+    await sql`insert into organization(id,name) values(${org},'Escritório fictício'),(${other},'Outro escritório')`;
+    await sql`insert into "user"(id,name,email) values(${staff},'Advogado',${staff+"@example.test"}),(${reviewer},'Equipe',${reviewer+"@example.test"})`;
+    await sql`insert into member(id,organization_id,user_id,role) values(${member},${org},${staff},'owner'),(${secondMember},${org},${reviewer},'member')`;
+    await sql`insert into contact(id,organization_id,wa_identity,name) values(${first},${org},${first},'João da Silva'),(${second},${org},${second},'Companhia ABC')`;
+    assert.equal((await legalContacts(admin,"João",{}))[0]?.id,first);
+    const caseId=await createLegalCase(admin,{...source,contact:first});
+    await createLegalCase(admin,{...source,contact:second});
+    await assert.rejects(createLegalCase({...admin,organizationId:other},{...source,contact:first}));
+    await changeLegalCase(admin,caseId,{op:"party",name:"Companhia ABC",role:"opposing",document:""});
+    assert.equal((await detail(admin,caseId))?.matches,1);
+    assert.equal(await detail(teammate,caseId),null);
+    assert.equal((await legalList(teammate,"")).length,0);
+    const activate={op:"details",title:source.title,practice:source.practice,summary:source.summary,process:"",stage:"active"} as const;
+    await assert.rejects(changeLegalCase(admin,caseId,activate),/conflitos/);
+    await changeLegalCase(admin,caseId,{op:"review",acknowledged:true});
+    await changeLegalCase(admin,caseId,activate);
+    await changeLegalCase(admin,caseId,{op:"access",member:secondMember,mode:"grant"});
+    assert.equal((await detail(teammate,caseId))?.row.id,caseId);
+    await assert.rejects(changeLegalCase(teammate,caseId,{op:"portal",title:"Caso",enabled:true}),/gestão/);
+    await changeLegalCase(admin,caseId,{op:"portal",title:"Caso compartilhado",enabled:true});
+    await changeLegalCase(admin,caseId,{op:"update",body:"Visível ao cliente",shared:true});
+    await changeLegalCase(admin,caseId,{op:"update",body:"Interno",shared:false});
+    await changeLegalCase(admin,caseId,{op:"document",file});
+    const auditView=await legalDetails(admin,caseId,{proposals:false,team:true});
+    assert.ok(auditView?.history.length);
+    assert.ok(auditView.history.every(row=>Number.isFinite(new Date(row.at).getTime())));
+    const snapshot=await detail(admin,caseId);
+    assert.ok(snapshot?.documents[0]);
+    const document=snapshot.documents[0].id;
+    assert.equal(await downloadLegal({client:portal},document),null);
+    await changeLegalCase(admin,caseId,{op:"documentVisibility",record:document,shared:true});
+    assert.equal((await downloadLegal({client:portal},document))?.data.toString(),file.data.toString());
+    assert.equal(await downloadLegal({client:otherPortal},document),null);
+    assert.equal(await downloadLegal({staff:{...admin,organizationId:other}},document),null);
+    const [stored]=await sql<{content:unknown}[]>`select content from legal_document where id=${document}`;
+    assert.ok(!JSON.stringify(stored?.content).includes(file.data.toString("base64")));
+    await uploadLegalPortal(portal,caseId,{...file,name:"cliente.txt"});
+    assert.deepEqual((await legalPortal(portal,caseId)).current?.updates.map(u=>u.body),["Visível ao cliente"]);
+    assert.equal((await legalPortal(portal,caseId)).current?.documents.length,2);
+    assert.equal((await legalPortal(otherPortal,caseId)).current,null);
+    const eventDate=new Date(Date.now()+3*86400000);
+    const end=new Date(Date.now()+5*86400000);
+    await changeLegalCase(admin,caseId,{op:"event",title:"Prazo interno",kind:"deadline",at:eventDate});
+    const event=(await detail(admin,caseId))?.events[0];
+    assert.ok(event);
+    assert.equal((await legalAgendaRows(admin,new Date(),end,"America/Sao_Paulo",false)).length,0);
+    await changeLegalCase(admin,caseId,{op:"eventState",record:event.id,state:"confirmed",shared:false});
+    const events=await legalAgendaRows(teammate,new Date(),end,"America/Sao_Paulo",false);
+    assert.equal(events[0]?.name,"Prazo jurídico");
+    assert.ok(!JSON.stringify(events).includes("Prazo interno"));
+    await Promise.all([legalReminder(admin,caseId,event.id,15),legalReminder(admin,caseId,event.id,15)]);
+    assert.ok((await detail(admin,caseId))?.events[0]?.taskId);
+    await changeLegalCase(admin,caseId,{op:"access",member:secondMember,mode:"revoke"});
+    assert.equal(await downloadLegal({staff:teammate},document),null);
+    assert.equal((await legalAgendaRows(teammate,new Date(),end,"America/Sao_Paulo",false)).length,0);
+    console.log("Advocacia: triagem, link de contato, conflitos, permissões, documentos criptografados, portal, Agenda e lembrete sem duplicação validados.");
+  } finally {
+    await sql`delete from legal_case where organization_id=${org}`;
+    await sql`delete from organization where id in (${org},${other})`;
+    await sql`delete from "user" where id in (${staff},${reviewer})`;
+    await sql.end();
+  }
+}
+
+void main();

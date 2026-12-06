@@ -24,6 +24,7 @@ import {
 import type { Branding } from "@/lib/branding";
 import type { Apariencia } from "@/lib/temas";
 import { cn, initials } from "@/lib/utils";
+import type { VerticalId } from "@/lib/verticals";
 import { appNavGroups, isNavActive, orderNavGroups, SETTINGS_ITEM, type NavItem } from "@/lib/nav";
 import { signOut } from "@/lib/auth/client";
 import { useEvents } from "@/components/use-events";
@@ -86,6 +87,8 @@ export function AppNav({
   proposals=false,
   tasks=false,
   prospecting=false,
+  gym=false,
+  verticals=[],
   mailbox=false,
   campaigns=false,
   recurring = false,
@@ -115,6 +118,8 @@ export function AppNav({
   proposals?:boolean;
   tasks?:boolean;
   prospecting?:boolean;
+  gym?:boolean;
+  verticals?:VerticalId[];
   mailbox?:boolean;
   campaigns?:boolean;
   recurring?: boolean;
@@ -235,7 +240,7 @@ export function AppNav({
   // solo se pinta.
   const [editingMenu,setEditingMenu] = useState(false);
   const user = { role, access };
-  const defaults = appNavGroups({ mailbox, agenda, role, recurring, campaigns, prospecting, tasks, proposals, delegated: !!access?.policy })
+  const defaults = appNavGroups({ ...Object.fromEntries(verticals.map(id => [id, true])), mailbox, agenda, role, recurring, campaigns, gym, prospecting, tasks, proposals, delegated: !!access?.policy })
     .map(group => ({ ...group, items: group.items.filter(item => {
       const section = pageModule(item.href);
       return !section || !access?.policy && !access?.confidential && !access?.connectionLimited || canUseModule(user, section);

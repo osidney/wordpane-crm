@@ -63,6 +63,8 @@ export function InboxClient({
   channels,
   canDelete = false,
   canManageAccess = false,
+  customerPortal = false,
+  legal = false,
   team, emailAccounts, agenda = false, showConversationTools = false, copilotEnabled = false,
 }: {
   team: TeamDirectory;
@@ -72,6 +74,8 @@ export function InboxClient({
   canDelete?: boolean;
   canManageAccess?: boolean;
   copilotEnabled?: boolean;
+  customerPortal?: boolean;
+  legal?: boolean;
 }) {
   const mail = useEmailInbox(emailAccounts);
   const [email,setEmail] = useState<InboxEmail | null>(null);
@@ -753,6 +757,8 @@ export function InboxClient({
               assignment={<Assignment id={selected.id} owner={selected.assigneeId} team={team} fullWidth refresh={() => void refetchJunta()} />}
               visibility={canManageAccess && <ConversationAccess id={selected.id} team={team} />}
               agenda={agenda}
+              customerPortal={customerPortal}
+              legal={legal}
               onAgendaSent={() => {
                 void refetchMessages(selected.id);
                 void refetchConversations();

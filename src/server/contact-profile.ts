@@ -1,4 +1,5 @@
 import { completeRegistration, publishRegistration } from "./registration-completion";
+import { birthdayKey } from "@/lib/birthday";
 import { createHash } from "node:crypto";
 import { and, eq, ne, notLike, or, sql } from "drizzle-orm";
 import { getDb, schema } from "@/lib/db";
@@ -233,7 +234,8 @@ export async function writeContactProfile(
           notes: input.notes || null,
           aiPaused: input.aiPaused,
           updatedAt: new Date(),
-          directoryProfile: encryptSecret(JSON.stringify(input.profile)),
+          birthdayKey: birthdayKey(input.profile),
+          directoryProfile: encryptSecret(JSON.stringify(input.profile.kind === "person" ? input.profile : { ...input.profile, birthDate: null })),
         })
         .where(where)
         .returning();

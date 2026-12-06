@@ -6,6 +6,8 @@ import Link from "next/link";
 import { PageHeader } from "@/components/ui/page-header";
 import {
   AlarmClock,
+  Cake,
+  Dumbbell,
   ArrowLeft,
   ArrowDownRight,
   ArrowRight,
@@ -43,6 +45,8 @@ import { getSettings } from "@/server/agenda/settings";
 import { addDaysISO, dayIsoInTz, zonedWallClockToUtc } from "@/lib/time/slots";
 import { asaasEnabled } from "@/server/asaas/access";
 import { canConfigure } from "@/lib/auth/roles";
+import { birthdaysToday } from "@/server/birthdays/service";
+import { gymAttention,gymEnabled } from "@/server/gym/service";
 import { commercialDay } from "@/server/my-day/attention";
 import { commercialReview } from "@/server/my-day/commercial-review";
 import { formatMoneyCents } from "@/lib/money";
@@ -119,7 +123,7 @@ export default async function MyDay({
   const firstDay = horizon ? tomorrow : today;
   const start = zonedWallClockToUtc(firstDay, "00:00", timezone)!;
   const historyStart = zonedWallClockToUtc(addDaysISO(today, -29), "00:00", timezone)!;
-  const [actions, meetings, bills, commercial, returns, commercialReviewRows] = await Promise.all([
+  const [actions, meetings, bills, commercial, returns, commercialReviewRows,birthdays,academy] = await Promise.all([
     canUseModule(s, "pipeline") ? db
       .select({
         id: lead.id,
@@ -184,6 +188,8 @@ export default async function MyDay({
       start, end: cutoff, historyStart, now, timezone, billing }),
     loadReturns(cutoff),
     commercialReview(s, team.current, teamView),
+    canUseModule(s,"contacts") ? birthdaysToday(s,timezone) : [],
+    canUseModule(s,"gym") && await gymEnabled(org) ? gymAttention(org,timezone) : [],
   ]);
   const prospectTasks =
     canUseModule(s, "prospecting") ? await sql`select o.id,p.id company,p.name,o.service,o.due,o.state from prospect_outreach o
@@ -279,6 +285,8 @@ export default async function MyDay({
     campaign: "Campanha",
     email: "E-mail agendado",
     prospect: "Prospecção",
+    gym: "Turma",
+    barber: "Barbearia", clinic: "Consulta", petshop: "Pet shop", legal: "Advocacia",
   } as const;
   const proposalRows = commercial.accepted.map(row => ({
     id: row.id, title: row.title, detail: row.name + " · Aceita, cobrança pendente",
@@ -486,6 +494,10 @@ export default async function MyDay({
             empty="Nenhuma pendência urgente no momento." rows={attention} limit={3} />
           <Planning items={planning.filter(item=>item.kind!==taskKind || !taskIds.has(item.id))} today={today} agenda={agenda} />
           <aside className={styles.sidebar} aria-label="Acompanhamento">
+            {!!birthdays.length && <Section id="aniversarios" title="Aniversários de hoje" icon={Cake} limit={5}
+              rows={birthdays.map(c=>({id:c.id,title:c.name,detail:c.state==="sent"?"Mensagem enviada":c.state==="task"?"Tarefa criada":"Aniversário hoje",href:"/contacts?contato="+encodeURIComponent(c.id)}))} />}
+            {!!academy.length && <Section id="academia" title="Acompanhamento da academia" icon={Dumbbell} limit={5}
+              rows={academy.map(a=>({id:a.id,title:a.name,detail:a.hint,href:"/academias?guia=members&matricula="+encodeURIComponent(a.id)}))} />}
             {commercialReviewRows.length > 0 && (
               <Section id="revisao-comercial" title="Revisão comercial" icon={BriefcaseBusiness}
                 rows={commercialReviewRows} limit={3} />

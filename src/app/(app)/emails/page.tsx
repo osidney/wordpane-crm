@@ -1,4 +1,5 @@
 import { notFound } from "next/navigation";
+import { verticalActive } from "@/server/verticals/access";
 import { z } from "zod";
 import { getSessionOrNull } from "@/lib/auth/session";
 import { canUseModule } from "@/lib/auth/crm-access";
@@ -14,6 +15,7 @@ export default async function Emails({searchParams}:{searchParams:Promise<{threa
   return <MailboxWorkspace key={nota} initialThread={z.uuid().safeParse(thread).data} initialMessage={z.uuid().safeParse(message).data}
     prospect={canUseModule(session,"prospecting") ? z.uuid().safeParse(prospect).data : undefined}
     initialRecipient={z.email().max(254).safeParse(to).data} features={{
+      legal:canUseModule(session,"legal",true)&&canUseModule(session,"contacts")&&await verticalActive(session.organizationId,"legal"),
       write:canUseModule(session,"mailbox",true),
       settings:mailboxAdmin(session),contacts:canUseModule(session,"contacts",true),
       pipeline:canUseModule(session,"pipeline",true),

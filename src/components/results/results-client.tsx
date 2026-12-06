@@ -4,7 +4,7 @@ import {
   Bot, CalendarDays, ChartNoAxesCombined, ClipboardCheck, FileText, Filter,
   Headset, ListChecks, Megaphone, Radar, ReceiptText,
 } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { PageHeader } from "@/components/ui/page-header";
 import type { AdsBlockDto, BotBlockDto, HygieneBlockDto, SalesBlockDto } from "@/lib/analytics";
 import type { Channel } from "@/lib/channels";
@@ -63,8 +63,8 @@ const tabs=[
 ] as const;
 type Tab=(typeof tabs)[number]["id"];
 
-export function ResultsClient({access,funnels,currency,agenda,today,timezone}:{
-  access:ResultsAccess;funnels:{id:string;name:string}[];currency:string;agenda:boolean;today:string;timezone:string;
+export function ResultsClient({access,funnels,currency,agenda,today,timezone,food}:{
+  food?:ReactNode; access:ResultsAccess;funnels:{id:string;name:string}[];currency:string;agenda:boolean;today:string;timezone:string;
 }) {
   const available=tabs.filter(item=>access[item.key]);
   const [current,setTab]=useState<Tab>("sales");
@@ -134,6 +134,7 @@ export function ResultsClient({access,funnels,currency,agenda,today,timezone}:{
       {tab==="finance"&&<FinanceResults {...finance}/>}
       {tab==="calendar"&&<AgendaResults {...calendar}/>}
       {tab==="tasks"&&<TasksResults {...tasks}/>}
+      {food}
     </div>
   </main>;
 }

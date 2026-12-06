@@ -6,6 +6,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   Archive,
+  ShoppingBag,
   ArchiveRestore,
   BotOff,
   Pencil,
@@ -36,7 +37,7 @@ import { ImportContactsDialog } from "./import-contacts-dialog";
 import { NewContactDialog } from "./new-contact-dialog";
 import { StartConversation } from "./start-conversation";
 
-export function ContactsClient({billing=false,initialContact=null,canExport=false}:{billing?:boolean;initialContact?:ContactDto|null;canExport?:boolean}) {
+export function ContactsClient({billing=false,initialContact=null,canExport=false,food=false}:{food?:boolean;billing?:boolean;initialContact?:ContactDto|null;canExport?:boolean}) {
   const router = useRouter();
   const [contacts, setContacts] = useState<ContactDto[]>([]);
   const [query, setQuery] = useState("");
@@ -284,6 +285,7 @@ export function ContactsClient({billing=false,initialContact=null,canExport=fals
                             <Send size={16} />
                           </Button>
                         )}
+                        {food&&<Link className={buttonVariants({variant:"ghost",size:"icon"})} title="Ver pedidos do contato" aria-label={`Ver pedidos de ${c.name}`} href={"/cardapios?contato="+encodeURIComponent(c.id)}><ShoppingBag size={16} aria-hidden/></Link>}
                         <Button variant="ghost" size="icon" title="Editar contato" aria-label={`Editar ${c.name}`} onClick={() => setEditing(c)}>
                           <Pencil size={15} />
                         </Button>

@@ -1,3 +1,5 @@
+import { BusinessModuleLabel } from "@/components/ui/business-module-label";
+import { isVerticalId } from "@/lib/verticals";
 import { notFound } from "next/navigation";
 import Link from "next/link";
 import { ArrowRight, LayoutGrid, Plus } from "lucide-react";
@@ -42,7 +44,7 @@ export default async function Modules() {
           return <article key={m.id} className={styles.card} data-active={m.active}>
             <div className={styles.cardHeading}>
               <span className={styles.moduleIcon}><Icon size={20} aria-hidden /></span>
-              <h3>{m.name}</h3>
+              <div className="flex flex-wrap items-center gap-x-2 gap-y-1"><h3>{m.name}</h3>{(m.id === "gym" || isVerticalId(m.id)) && <BusinessModuleLabel />}</div>
             </div>
             <p>{m.description}</p>
             <div className={styles.footer}>

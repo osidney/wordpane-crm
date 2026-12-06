@@ -1,8 +1,12 @@
 import { z } from "zod";
+import { isVerticalId, verticalCatalog, verticalIds } from "@/lib/verticals";
 
 export const modules = {
   mailbox: "Caixa de e-mail", inbox: "Caixa de entrada", contacts: "Contatos", pipeline: "Pipeline", tasks: "Tarefas",
-  calendar: "Agenda", proposals: "Propostas", prospecting: "Prospecção", campaigns: "Campanhas",
+  agency: verticalCatalog.agency.name, aesthetics: verticalCatalog.aesthetics.name,
+  barber: verticalCatalog.barber.name, petshop: verticalCatalog.petshop.name, clinic: verticalCatalog.clinic.name,
+  legal: verticalCatalog.legal.name, food: verticalCatalog.food.name,
+  gym: "Academias", calendar: "Agenda", proposals: "Propostas", prospecting: "Prospecção", campaigns: "Campanhas",
   finance: "Financeiro", results: "Resultados", agent: "Agente de IA", lab: "Laboratório", settings: "Configurações",
 } as const;
 export const moduleKeys = Object.keys(modules) as (keyof typeof modules)[];
@@ -52,7 +56,7 @@ export function needsConversationFilter(user: User) {
 
 export function moduleLevel(user: User, module: CrmModule): AccessLevel {
   if (user.role === "owner") return "operate";
-  if (needsConversationFilter(user) && ["prospecting", "proposals", "campaigns", "results", "agent", "lab"].includes(module)) return "none";
+  if (needsConversationFilter(user) && ((isVerticalId(module) && module !== "legal") || ["gym", "prospecting", "proposals", "campaigns", "results", "agent", "lab"].includes(module))) return "none";
   if (user.access?.policy) return user.access.policy.modules[module] ?? "none";
   if (["settings", "finance", "campaigns"].includes(module) && user.role !== "admin") return "none";
   return "operate";
@@ -70,10 +74,12 @@ export function hasPermission(user: User, permission: SensitivePermission) {
 }
 
 export function pageModule(path: string): CrmModule | undefined {
+  const vertical = verticalIds.find(id => path === verticalCatalog[id].path || path.startsWith(verticalCatalog[id].path + "/"));
+  if (vertical) return vertical;
   if (path.endsWith("/cobrancas") || path.endsWith("/faturamento")) return "finance";
   return ({
     emails: "mailbox", inbox: "inbox", contacts: "contacts", pipeline: "pipeline", tarefas: "tasks", agenda: "calendar", bookings: "calendar",
-    propostas: "proposals", prospeccao: "prospecting", campanhas: "campaigns", recorrencias: "finance",
+    academias: "gym", propostas: "proposals", prospeccao: "prospecting", campanhas: "campaigns", recorrencias: "finance",
     results: "results", agent: "agent", lab: "lab", settings: "settings", onboarding: "settings",
   } as Record<string, CrmModule>)[path.split("/")[1] ?? ""];
 }

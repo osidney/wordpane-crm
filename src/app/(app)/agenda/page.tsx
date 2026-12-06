@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
-import { CalendarDays, CalendarX, CalendarRange, CheckSquare2, FileText, Mail, Megaphone, Radar, ChevronLeft, ChevronRight, Clock, LayoutGrid, Layers, ListChecks, MessageSquare, Receipt, Video } from "lucide-react";
+import { Scale, CalendarDays, Dumbbell, Scissors, Stethoscope, PawPrint, CalendarX, CalendarRange, CheckSquare2, FileText, Mail, Megaphone, Radar, ChevronLeft, ChevronRight, Clock, LayoutGrid, Layers, ListChecks, MessageSquare, Receipt, Video } from "lucide-react";
 import { PageHeader } from "@/components/ui/page-header";
 import { getSessionOrNull } from "@/lib/auth/session";
 import { addMonths, datesOf, isIsoDate, longDayLabel, monthWeeks, rangeLabel, shiftRange, visibleRange, weekdayShortNames } from "@/lib/time/calendar";
@@ -29,6 +29,11 @@ const types = {
   campaign: { label: "Campanhas", icon: Megaphone },
   email: { label: "E-mails", icon: Mail },
   prospect: { label: "Prospecção", icon: Radar },
+  gym: { label: "Turmas", icon: Dumbbell },
+  barber: { label: "Barbearias", icon: Scissors },
+  clinic: { label: "Clínicas", icon: Stethoscope },
+  legal: { label: "Advocacia", icon: Scale },
+  petshop: { label: "Pet shops", icon: PawPrint },
 };
 const views = {
   dia: { label: "Dia", icon: CalendarDays },
@@ -46,6 +51,8 @@ const dots = {
   campaign: styles.dotCampaign,
   email: styles.dotEmail,
   prospect: styles.dotProspect,
+  gym: styles.dotMeet,
+  barber: styles.dotProspect, clinic: styles.dotEmail, petshop: styles.dotCampaign, legal: styles.dotProposal,
 };
 type Params = { vista?: string; data?: string; tipo?: string; lista?: string };
 
@@ -59,7 +66,7 @@ export default async function Agenda({ searchParams }: { searchParams: Promise<P
     agendaModuleKinds(session.organizationId,session),
   ]);
   const visibleTypes = Object.entries(types).filter(([key]) =>
-    key === "task" ? showTasks : key === "proposal" || key === "campaign" || key === "email" || key === "prospect"
+    key === "task" ? showTasks : key === "proposal" || key === "campaign" || key === "email" || key === "prospect" || key === "gym" || key === "barber" || key === "clinic" || key === "petshop" || key === "legal"
       ? moduleKinds.has(key) : true,
   );
   const params = await searchParams;
@@ -77,7 +84,7 @@ export default async function Agenda({ searchParams }: { searchParams: Promise<P
     if (view === "mes") return date.startsWith(month);
     return true;
   };
-  const counts = { all: 0, message: 0, meet: 0, charge: 0, action: 0, task: 0, proposal: 0, campaign: 0, email: 0, prospect: 0 };
+  const counts = { all: 0, message: 0, meet: 0, charge: 0, action: 0, task: 0, proposal: 0, campaign: 0, email: 0, prospect: 0, gym: 0, barber: 0, clinic: 0, petshop: 0, legal: 0 };
   const byDay = new Map<string, AgendaEntry[]>();
   for (const event of events) {
     const matchesList = !listFilter || (event.listId || "none") === listFilter;

@@ -1,3 +1,4 @@
+import { verticalActive } from "@/server/verticals/access";
 import { notFound, redirect } from "next/navigation";
 import { getSessionOrNull } from "@/lib/auth/session";
 import { canUseModule } from "@/lib/auth/crm-access";
@@ -18,6 +19,7 @@ export default async function Page({
   const through = typeof ate === "string" && /^\d{4}-\d{2}-\d{2}$/.test(ate) ? ate : undefined;
   return (
     <RecurringDashboard
+      food={canUseModule(s,"food")&&await verticalActive(s.organizationId,"food")}
       initialSubscriptions={aba === "assinaturas"}
       ledgerFilters={{
         status,

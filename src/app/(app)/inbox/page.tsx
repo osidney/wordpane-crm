@@ -1,9 +1,11 @@
-import { canUseModule, hasPermission, hasConversationPolicy } from "@/lib/auth/crm-access";
+import { verticalActive } from "@/server/verticals/access";
+import { canUseModule, hasPermission, hasConversationPolicy, needsConversationFilter } from "@/lib/auth/crm-access";
 import { allowedConnections } from "@/server/channels/connection-access";
 import { agendaEnabled } from "@/server/agenda/flag";
 import { isEmailPlatform } from "@/lib/zernio-inbox";
 import { teamDirectory } from "@/server/team/directory";
 import Link from "next/link";
+import { portalEnabled } from "@/server/customer-portal/access";
 import { extraInboxEnabled, listedAccounts } from "@/server/zernio/inbox-extra";
 import { InboxClient } from "@/components/inbox/inbox-client";
 import { canConfigure } from "@/lib/auth/roles";
@@ -29,7 +31,9 @@ export default async function InboxPage() {
   const session = await getSessionOrNull();
 
   const otherAccounts = session && extraInboxEnabled() && !hasConversationPolicy(session) ? await allowedConnections(session,await listedAccounts(session.organizationId),account=>"zernio:"+account.accountId) : [];
-  const inbox = <InboxClient copilotEnabled={!!session && canUseModule(session, "inbox", true)} team={session ? await teamDirectory(session.organizationId,session.userId) : {members:[],current:""}} agenda={agendaEnabled()} showConversationTools={process.env.WORDPANE_LOCAL_SIMULATOR === "1"} emailAccounts={otherAccounts.filter(a=>isEmailPlatform(a.platform))} channels={channels} canDelete={canConfigure(session?.role) && !!session && canUseModule(session, "inbox", true)} canManageAccess={!!session && hasPermission(session, "managePermissions") && canUseModule(session, "inbox", true)} />;
+  const customerPortal = !!session && canUseModule(session, "inbox") && !needsConversationFilter(session) && await portalEnabled(session.organizationId);
+  const legal = !!session && canUseModule(session,"legal",true) && canUseModule(session,"contacts") && await verticalActive(session.organizationId,"legal");
+  const inbox = <InboxClient legal={legal} customerPortal={customerPortal} copilotEnabled={!!session && canUseModule(session, "inbox", true)} team={session ? await teamDirectory(session.organizationId,session.userId) : {members:[],current:""}} agenda={agendaEnabled()} showConversationTools={process.env.WORDPANE_LOCAL_SIMULATOR === "1"} emailAccounts={otherAccounts.filter(a=>isEmailPlatform(a.platform))} channels={channels} canDelete={canConfigure(session?.role) && !!session && canUseModule(session, "inbox", true)} canManageAccess={!!session && hasPermission(session, "managePermissions") && canUseModule(session, "inbox", true)} />;
   if (!otherAccounts.some(a=>!isEmailPlatform(a.platform))) return inbox;
   return <div className="flex h-full min-h-0 flex-col">
     <div className="border-b px-4 py-2 text-sm"><Link className="text-primary" href="/inbox/zernio">Conversas de outras redes · Zernio</Link></div>
