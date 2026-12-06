@@ -1,5 +1,9 @@
 # Histórico do WordPane CRM
 
+## 2.12.1-br.78
+
+- Corrige a abertura de Integrações e IA ao exibir datas de sincronização da Caixa de e-mail e de briefings da Prospecção.
+
 ## 2.12.1-br.77
 
 - Permite personalizar a descrição do CRM na aba do navegador e nos metadados da página e do aplicativo instalado.

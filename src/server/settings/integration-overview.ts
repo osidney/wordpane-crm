@@ -144,8 +144,10 @@ async function mailboxCard(session: SessionContext, active: boolean, timezone: s
   if (!active) return card;
   const boxes = await mailboxes(session);
   const failed = boxes.filter(box => box.error).length;
-  const latest = boxes.map(box => box.syncedAt as Date | null)
-    .reduce<Date | null>((newest, date) => date && (!newest || date > newest) ? date : newest, null);
+  const latest = boxes.reduce<number | null>((newest, box) => {
+    const instant = timestamp(box.syncedAt);
+    return instant !== null && (newest === null || instant > newest) ? instant : newest;
+  }, null);
   return {
     ...card,
     state: failed ? state("Falha de sincronização", "attention") : boxes.length ? state("Contas ativas", "active") : state("Sem contas ativas para você"),
@@ -153,14 +155,20 @@ async function mailboxCard(session: SessionContext, active: boolean, timezone: s
       { label: "Contas que você pode acessar", value: String(boxes.length) },
       { label: "Contas em que você pode enviar", value: String(boxes.filter(box => box.canSend).length) },
       ...(boxes.length ? [
-        { label: "Última sincronização", value: latest ? dateLabel(latest, timezone) : "Aguardando sincronização" },
+        { label: "Última sincronização", value: latest === null ? "Aguardando sincronização" : dateLabel(latest, timezone) },
       ] : []),
     ],
     notice: failed ? `${failed} ${failed === 1 ? "conta precisa" : "contas precisam"} de atenção no IMAP.` : undefined,
   };
 }
 
-function dateLabel(date: Date, timeZone: string) {
+function timestamp(value: unknown): number | null {
+  const instant = value instanceof Date ? value.getTime()
+    : typeof value === "string" ? Date.parse(value) : NaN;
+  return Number.isFinite(instant) ? instant : null;
+}
+
+function dateLabel(date: number, timeZone: string) {
   return new Intl.DateTimeFormat("pt-BR", { dateStyle: "short", timeStyle: "short", timeZone }).format(date);
 }
 
@@ -174,10 +182,11 @@ async function researchCard(org: string, manage: boolean, active: boolean, timez
   if (!active) return card;
   const [usage, [latest]] = await Promise.all([
     apifyUsage(org),
-    getSql()<{ status: string; completedAt: Date }[]>`
+    getSql()<{ status: string; completedAt: Date | string }[]>`
       select status, completed_at as "completedAt" from prospect_research_job
       where organization_id=${org} and completed_at is not null order by completed_at desc limit 1`,
   ]);
+  const completedAt = timestamp(latest?.completedAt);
   const usd = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "USD" });
   return {
     ...card,
@@ -188,7 +197,7 @@ async function researchCard(org: string, manage: boolean, active: boolean, timez
         { label: "Limite por execução", value: usd.format(usage.maxChargeUsd) },
         { label: "Orçamento mensal comprometido", value: `${usd.format(usage.reservedUsd)} de ${usd.format(usage.monthlyBudgetUsd)}` },
       ] : []),
-      ...(latest ? [{ label: "Último briefing finalizado", value: dateLabel(latest.completedAt, timezone) }] : []),
+      ...(completedAt === null ? [] : [{ label: "Último briefing finalizado", value: dateLabel(completedAt, timezone) }]),
     ],
   };
 }

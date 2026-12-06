@@ -81,7 +81,9 @@ describe("visão geral das integrações", () => {
       },
     };
     mocks.mailboxes.mockResolvedValue([
-      { canSend: false, syncedAt: new Date("2026-12-06T16:00:00Z"), error: "Mensagem interna" },
+      { canSend: false, syncedAt: "2026-12-06 16:00:00+00", error: "Mensagem interna" },
+      { canSend: false, syncedAt: new Date("2026-12-06T15:59:00Z"), error: null },
+      { canSend: false, syncedAt: "infinity", error: null },
     ]);
     const result = await integrationOverview(viewer);
     expect(mocks.mailboxes).toHaveBeenCalledWith(viewer);
@@ -92,11 +94,26 @@ describe("visão geral das integrações", () => {
       href: "/emails",
       state: { tone: "attention" },
       facts: [
-        { label: "Contas que você pode acessar", value: "1" },
+        { label: "Contas que você pode acessar", value: "3" },
         { label: "Contas em que você pode enviar", value: "0" },
         { label: "Última sincronização", value: "06/12/2026, 13:00" },
       ],
     }]);
     expect(JSON.stringify(result)).not.toContain("Mensagem interna");
+  });
+
+  it("formata a conclusão do briefing retornada como texto pelo banco", async () => {
+    const viewer: SessionContext = { ...session, role: "owner" };
+    mocks.modules.mockResolvedValue([{ id: "prospecting", active: true }]);
+    mocks.usage.mockResolvedValue({ configured: false });
+    mocks.sql.mockImplementation((query: TemplateStringsArray) => Promise.resolve(
+      query[0]?.includes("from prospect_research_job")
+        ? [{ status: "complete", completedAt: "2026-12-06 17:00:00+00" }]
+        : [],
+    ));
+    const result = await integrationOverview(viewer);
+    expect(result.research.find(card => card.id === "research")?.facts).toContainEqual({
+      label: "Último briefing finalizado", value: "06/12/2026, 14:00",
+    });
   });
 });
