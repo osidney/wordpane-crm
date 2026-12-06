@@ -43,7 +43,7 @@ export async function GET(req: Request) {
         void (async () => {
           // Releia a política em conexões abertas antes de expor eventos da organização.
           const access = session.role === "owner" ? null : await readCrmAccess(organizationId, session.userId);
-          const limited = access?.policy || access?.confidential;
+          const limited = access?.policy || access?.confidential || access?.connectionLimited;
           const viewer = { ...session, ...(access ? { access } : {}) };
           let visible = !limited;
           if (limited && event.type === "booking.updated") {

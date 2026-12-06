@@ -1,3 +1,4 @@
+import { allowedConnections } from "@/server/channels/connection-access";
 import { mismoOrigen } from "@/server/oauth/puerta";
 import { z } from "zod";
 import { apiError, parseBody, withAuth } from "@/lib/api";
@@ -41,7 +42,7 @@ async function result(action: () => Promise<unknown>) {
 export const GET = withAuth(async (session) => {
   if (!uazEnabled()) return unavailable();
   return result(async () => {
-    const accounts = await listUazAccounts(session.organizationId);
+    const accounts = await allowedConnections(session,await listUazAccounts(session.organizationId),account=>"whatsapp:"+account.key);
     const summary = accounts.find(a => a.connected) ?? accounts[0];
     const access = session.role === "owner" && summary ? await uazCredentials(session.organizationId, summary.key) : null;
     return {

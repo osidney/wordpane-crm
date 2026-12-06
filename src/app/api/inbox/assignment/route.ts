@@ -1,6 +1,7 @@
+import { connectionAllowed } from "@/server/channels/connection-access";
 import { conversationScope } from "@/server/access/scope";
 import {randomUUID} from "node:crypto";
-import { eq, isNull, sql } from "drizzle-orm";
+import { and, eq, isNull, sql } from "drizzle-orm";
 import { z } from "zod";
 import { apiError, parseBody, withAuth } from "@/lib/api";
 import { getDb, schema } from "@/lib/db";
@@ -25,7 +26,7 @@ export const PUT = withAuth(async (session, request: Request) => {
   const {member, conversation, emailAssignment: mail} = schema;
   let mailbox: string | undefined;
   if (email) {
-    const access = verifyThread(org, email.accountId, id, email.proof) && await accountAccess(org, email.accountId);
+    const access = verifyThread(org, email.accountId, id, email.proof) && await connectionAllowed(session,"zernio:"+email.accountId) && await accountAccess(org, email.accountId);
     if (!access || !isEmailPlatform(access.platform)) return apiError(404, "not_found", "Conversa não encontrada.");
     mailbox = access.mailbox;
   }
@@ -34,6 +35,15 @@ export const PUT = withAuth(async (session, request: Request) => {
       const [target] = await tx.select({id:member.id}).from(member)
         .where(scoped(member.organizationId, org, eq(member.id, assignee))).for("key share");
       if (!target) return apiError(422, "invalid_member", "Selecione um integrante da equipe.");
+      const [account] = email
+        ? [{key:"zernio:"+email.accountId}]
+        : await tx.select({key:sql<string | null>`crm_contact_connection(${schema.contact.channel},${schema.contact.waIdentity})`})
+          .from(conversation).innerJoin(schema.contact,and(eq(schema.contact.organizationId,org),eq(schema.contact.id,conversation.contactId)))
+          .where(scoped(conversation.organizationId,org,eq(conversation.id,id),conversationScope(session)));
+      if (!account) return apiError(404,"not_found","Conversa não encontrada.");
+      const [access] = await tx.select({allowed:sql<boolean>`crm_can_use_connection(${org},${account.key},${assignee})`}).from(member)
+        .where(scoped(member.organizationId,org,eq(member.id,assignee)));
+      if (!access?.allowed) return apiError(422,"connection_scope","Este usuário precisa ter acesso à conexão para receber a conversa.");
     }
     if (mailbox) {
       const where = scoped(mail.organizationId,org,eq(mail.mailbox,mailbox),eq(mail.threadId,id));

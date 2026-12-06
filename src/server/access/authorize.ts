@@ -1,5 +1,5 @@
 import { getSql } from "@/lib/db";
-import { canUseModule, hasPermission, needsConversationFilter, type CrmModule } from "@/lib/auth/crm-access";
+import { canUseModule, hasConversationPolicy, hasPermission, needsConversationFilter, type CrmModule } from "@/lib/auth/crm-access";
 import type { SessionContext } from "@/lib/auth/session";
 import { canReadBooking, canReadContact, canReadConversation } from "./scope";
 
@@ -39,7 +39,8 @@ export async function authorizeCrmRequest(session: SessionContext, req: Request)
   const url = new URL(req.url);
 
   if (resource === "events" || resource === "profile") return;
-  if (resource === "team-access" || (resource === "settings" && id === "team-access")) {
+  if (resource === "settings" && id === "uazapi" && !write && canUseModule(session,"inbox")) return;
+  if (resource === "team-access" || (resource === "settings" && (id === "team-access" || id === "connection-access"))) {
     return hasPermission(session, "managePermissions") ? undefined : denied();
   }
   if (resource === "pipeline" && id === "action-reminders") return; // Cada fonte verifica seu módulo e escopo.
@@ -82,7 +83,8 @@ export async function authorizeCrmRequest(session: SessionContext, req: Request)
 
   // Caixas externas e consultas agregadas devem ter o próprio escopo antes
   // de serem disponibilizadas a quem usa visibilidade limitada.
-  if (["zernio", "contact-registration", "billing-registration", "sales-tools"].includes(resource)) return denied();
+  if (resource === "zernio") return hasConversationPolicy(session) ? denied() : undefined;
+  if (["contact-registration", "billing-registration", "sales-tools"].includes(resource)) return denied();
   if (resource === "contacts" && id && !["import", "export"].includes(id) && !await canReadContact(session, id)) return missing();
   if (resource === "contacts" && id === "import") return denied();
   if (resource === "conversations" && id && id !== "search-messages") {
@@ -103,7 +105,8 @@ export async function authorizeCrmRequest(session: SessionContext, req: Request)
   }
   if (resource === "inbox" && ["archive", "assignment"].includes(id ?? "")) {
     const body = await bodyOf(req);
-    if (body.email || body.accountId || !await canReadConversation(session, String(body.id ?? body.conversationId ?? ""))) return missing();
+    if (body.email || body.accountId) return hasConversationPolicy(session) ? missing() : undefined;
+    if (!await canReadConversation(session, String(body.id ?? body.conversationId ?? ""))) return missing();
     if (id === "assignment" && body.previous == null && body.assignee !== session.access.memberId &&
         !hasPermission(session, "managePermissions")) return denied();
   }
@@ -134,6 +137,7 @@ export async function authorizeCrmRequest(session: SessionContext, req: Request)
         conversationId = target?.conversationId ?? null;
       }
     }
-    if (typeof conversationId !== "string" || !await canReadConversation(session, conversationId)) return missing();
+    if (typeof conversationId !== "string") return hasConversationPolicy(session) ? missing() : undefined;
+    if (!await canReadConversation(session, conversationId)) return missing();
   }
 }

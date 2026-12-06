@@ -1,8 +1,9 @@
+import { connectionAllowed } from "@/server/channels/connection-access";
 import { canReadContact, contactScope } from "@/server/access/scope";
 import { lockMatchingNumber } from "@/server/contact-profile";
 import { contactProfileSchema, contactPhone } from "@/lib/contact-profile";
 import { encryptSecret } from "@/lib/crypto";
-import { uazKey, uazIdentity } from "@/lib/uaz-account";
+import { PRIMARY_UAZ, uazKey, uazIdentity } from "@/lib/uaz-account";
 import { uazDirectory, uazCredentials } from "@/server/uazapi/settings";
 import { conSesion } from "@/server/http/compartido";
 import { and, asc, count, desc, eq, isNull, or, sql } from "drizzle-orm";
@@ -110,6 +111,8 @@ export const POST = conSesion(async (session, req: Request) => {
   // 003: la identidad WhatsApp se deriva del teléfono normalizado.
   const phone = normalizeMx(body.data.phone);
   const selected = body.data.accountKey;
+  if (!await connectionAllowed(session,"whatsapp:"+(selected ?? PRIMARY_UAZ)))
+    return apiError(403,"account_scope","Escolha uma conexão de WhatsApp que você tenha permissão para usar.");
   if (selected && !(await uazCredentials(session.organizationId, selected)))
     return apiError(422, "account", "Selecione uma conta Uazapi ativa.");
   try {

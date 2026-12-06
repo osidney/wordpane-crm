@@ -1,4 +1,5 @@
-import { canUseModule, hasPermission, needsConversationFilter } from "@/lib/auth/crm-access";
+import { canUseModule, hasPermission, hasConversationPolicy } from "@/lib/auth/crm-access";
+import { allowedConnections } from "@/server/channels/connection-access";
 import { agendaEnabled } from "@/server/agenda/flag";
 import { isEmailPlatform } from "@/lib/zernio-inbox";
 import { teamDirectory } from "@/server/team/directory";
@@ -27,8 +28,8 @@ export default async function InboxPage() {
   // servidor lo exige en la ruta; esto solo decide si la opción se enseña.
   const session = await getSessionOrNull();
 
-  const otherAccounts = session && extraInboxEnabled() ? await listedAccounts(session.organizationId) : [];
-  const inbox = <InboxClient team={session ? await teamDirectory(session.organizationId,session.userId) : {members:[],current:""}} agenda={agendaEnabled()} showConversationTools={process.env.WORDPANE_LOCAL_SIMULATOR === "1"} emailAccounts={otherAccounts.filter(a=>isEmailPlatform(a.platform) && (!session || !needsConversationFilter(session)))} channels={channels} canDelete={canConfigure(session?.role) && !!session && canUseModule(session, "inbox", true)} canManageAccess={!!session && hasPermission(session, "managePermissions") && canUseModule(session, "inbox", true)} />;
+  const otherAccounts = session && extraInboxEnabled() && !hasConversationPolicy(session) ? await allowedConnections(session,await listedAccounts(session.organizationId),account=>"zernio:"+account.accountId) : [];
+  const inbox = <InboxClient team={session ? await teamDirectory(session.organizationId,session.userId) : {members:[],current:""}} agenda={agendaEnabled()} showConversationTools={process.env.WORDPANE_LOCAL_SIMULATOR === "1"} emailAccounts={otherAccounts.filter(a=>isEmailPlatform(a.platform))} channels={channels} canDelete={canConfigure(session?.role) && !!session && canUseModule(session, "inbox", true)} canManageAccess={!!session && hasPermission(session, "managePermissions") && canUseModule(session, "inbox", true)} />;
   if (!otherAccounts.some(a=>!isEmailPlatform(a.platform))) return inbox;
   return <div className="flex h-full min-h-0 flex-col">
     <div className="border-b px-4 py-2 text-sm"><Link className="text-primary" href="/inbox/zernio">Conversas de outras redes · Zernio</Link></div>

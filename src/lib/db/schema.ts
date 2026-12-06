@@ -3,6 +3,7 @@ import type { EncryptedValue as AsaasEncryptedValue } from "@/lib/crypto";
 import type { BillingMethod as AsaasBillingMethod, Environment as AsaasEnvironment } from "@/server/asaas/types";
 import {
   boolean,
+  foreignKey,
   check,
   index,
   integer,
@@ -1980,3 +1981,17 @@ export const crmMailBooking = pgTable("crm_mail_booking", {
   threadId:text("thread_id").notNull().references(()=>crmMailThread.id,{onDelete:"cascade"}),
   bookingId:text("booking_id").notNull().references(()=>booking.id,{onDelete:"cascade"}),
 },t=>[primaryKey({columns:[t.threadId,t.bookingId]})]);
+
+export const crmConnectionAccess = pgTable("crm_connection_access", {
+  organizationId:text("organization_id").notNull().references(()=>organization.id,{onDelete:"cascade"}),
+  connectionKey:text("connection_key").notNull(),
+},t=>[primaryKey({columns:[t.organizationId,t.connectionKey]})]);
+
+export const crmConnectionUser = pgTable("crm_connection_user", {
+  organizationId:text("organization_id").notNull(),
+  connectionKey:text("connection_key").notNull(),
+  memberId:text("member_id").notNull().references(()=>member.id,{onDelete:"cascade"}),
+},t=>[
+  primaryKey({columns:[t.organizationId,t.connectionKey,t.memberId]}),
+  foreignKey({columns:[t.organizationId,t.connectionKey],foreignColumns:[crmConnectionAccess.organizationId,crmConnectionAccess.connectionKey]}).onDelete("cascade"),
+]);

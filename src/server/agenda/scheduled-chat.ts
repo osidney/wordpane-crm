@@ -1,6 +1,6 @@
 import {dispatchMeetingReminders,syncCancelledMeetings} from "./meeting-reminders";
 import { and, asc, eq, lte, lt, like } from "drizzle-orm";
-import { getDb, schema } from "@/lib/db";
+import { getDb, getSql, schema } from "@/lib/db";
 import { scoped } from "@/lib/db/tenant";
 import { sendText, SendError } from "@/server/inbox/send";
 import { pausarIaTrasEnvioDeLaBandeja } from "@/server/inbox/pausa-manual";
@@ -12,8 +12,21 @@ import { invoiceUrl } from "@/server/asaas/client";
 import { paymentButtonLabel } from "@/server/asaas/types";
 
 const jobs = schema.scheduledChat;
+class ScheduledConnectionError extends Error {}
+
+async function stillAuthorized(row: typeof jobs.$inferSelect) {
+  if (!row.creatorUserId) return true;
+  const [access] = await getSql()`select crm_can_use_connection(m.organization_id,
+      coalesce(case when ${row.mailbox}::text is not null then 'zernio:'||${row.mailbox}::text end,
+        (select crm_contact_connection(p.channel,p.wa_identity) from conversation c
+          join contact p on p.id=c.contact_id and p.organization_id=c.organization_id
+          where c.id=${row.conversationId} and c.organization_id=m.organization_id)),m.id) allowed
+    from member m where m.organization_id=${row.organizationId} and m.user_id=${row.creatorUserId}`;
+  return access?.allowed === true;
+}
 async function deliver(row: typeof jobs.$inferSelect) {
   const org = row.organizationId;
+  if (!await stillAuthorized(row)) throw new ScheduledConnectionError("O responsável perdeu acesso a esta conexão.");
   if (row.conversationId) {
     const lastLine = row.body.lastIndexOf("\n");
     const link = row.id.startsWith("rec-") && lastLine > 0
@@ -54,7 +67,7 @@ export async function dispatchScheduledChat() {
     if (!row) continue;
     let status = "sent", detail: string | null = null;
     try { await deliver(row); } catch (error) {
-      const rejected = error instanceof SendError && error.code !== "meta_unavailable";
+      const rejected = error instanceof ScheduledConnectionError || (error instanceof SendError && error.code !== "meta_unavailable");
       status = rejected ? "failed" : "uncertain";
       detail = rejected ? error.message : "Envio sem confirmação. Confira a conversa.";
     }

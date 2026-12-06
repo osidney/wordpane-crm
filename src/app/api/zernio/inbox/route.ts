@@ -1,3 +1,4 @@
+import { connectionAllowed } from "@/server/channels/connection-access";
 import { eq } from "drizzle-orm";
 import { getDb,schema } from "@/lib/db";
 import { scoped } from "@/lib/db/tenant";
@@ -52,7 +53,7 @@ export const GET = withAuth(async (session, request: Request) => {
     return apiError(422, "invalid_query", "Selecione uma conta válida.");
   const { accountId, conversationId, proof, cursor } = parsed.data;
   const org = session.organizationId;
-  const access = await accountAccess(org, accountId);
+  const access = await connectionAllowed(session,"zernio:"+accountId) && await accountAccess(org, accountId);
   if (
     !access ||
     (conversationId &&
@@ -89,7 +90,7 @@ export const POST = withAuth(async (session, request: Request) => {
   const parsed = await parseBody(request, send);
   if (!parsed.ok) return parsed.response;
   const { accountId, conversationId, proof, text, requestId } = parsed.data;
-  const access = await accountAccess(session.organizationId, accountId);
+  const access = await connectionAllowed(session,"zernio:"+accountId) && await accountAccess(session.organizationId, accountId);
   if (
     !access ||
     !verifyThread(session.organizationId, accountId, conversationId, proof)
@@ -121,7 +122,7 @@ export const DELETE = withAuth(async (session, request: Request) => {
   const { accountId, conversationId, proof } = parsed.data;
   const org = session.organizationId;
   if (!verifyThread(org, accountId, conversationId, proof)) return forbidden();
-  const access = await accountAccess(org, accountId);
+  const access = await connectionAllowed(session,"zernio:"+accountId) && await accountAccess(org, accountId);
   if (!access || !isEmailPlatform(access.platform)) return forbidden();
   const dismissedAt = await dismissEmail(org, accountId, conversationId);
   await restoreEmail(org,access.mailbox,conversationId);

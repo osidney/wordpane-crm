@@ -1,3 +1,4 @@
+import { connectionAllowed } from "@/server/channels/connection-access";
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import { apiError, parseBody, withAuth } from "@/lib/api";
@@ -63,7 +64,7 @@ export const GET = withAuth(async (s, req: Request) => {
           account,
           id,
           params.get("proof") || "",
-        ) && (await accountAccess(s.organizationId, account));
+        ) && await connectionAllowed(s,"zernio:"+account) && (await accountAccess(s.organizationId, account));
       if (!access) return apiError(404, "missing", "Caixa indisponível.");
       const [last] =
         await sql`select summary from email_handoff where organization_id=${s.organizationId} and mailbox=${access.mailbox} and thread=${id}`;

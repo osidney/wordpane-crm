@@ -1,3 +1,4 @@
+import { connectionAllowed } from "@/server/channels/connection-access";
 import { needsConversationFilter } from "@/lib/auth/crm-access";
 import type { SessionContext } from "@/lib/auth/session";
 import { linkModuleVisible, nativeLinkFilter } from "@/server/access/scope";
@@ -106,7 +107,7 @@ function catalog(org: string, kind: string, m: Member) {
       return null;
   }
 }
-async function emailRef(org: string, ref: TaskRef): Promise<SourceLink | null> {
+async function emailRef(org: string, ref: TaskRef, viewer?: SessionContext): Promise<SourceLink | null> {
   if (!extraInboxEnabled()) return null;
   let fields: unknown;
   try {
@@ -121,7 +122,7 @@ async function emailRef(org: string, ref: TaskRef): Promise<SourceLink | null> {
   )
     return null;
   const [account, thread, proof, message] = fields as string[];
-  if (!verifyThread(org, account!, thread!, proof!)) return null;
+  if (!verifyThread(org, account!, thread!, proof!) || (viewer && !await connectionAllowed(viewer,"zernio:"+account))) return null;
   const [box] =
     await getSql()`select platform,display_name from zernio_inbox_account where organization_id=${org} and account_id=${account!}`;
   if (!box || !isEmailPlatform(box.platform)) return null;
@@ -181,7 +182,7 @@ async function queryLinks(
   if (kind === "emailThread" || kind === "emailMessage") {
     if (viewer && needsConversationFilter(viewer)) return [];
     const rows = await Promise.all(
-      (query.ids ?? []).map((id) => emailRef(org, { kind, id })),
+      (query.ids ?? []).map((id) => emailRef(org, { kind, id }, viewer)),
     );
     return rows.filter((v): v is SourceLink => v !== null);
   }

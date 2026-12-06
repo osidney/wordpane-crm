@@ -32,7 +32,7 @@ export default async function AppLayout({
   const path = requestHeaders.get("x-crm-page") ?? "";
   const section = pageModule(path);
   const managesPermissions = hasPermission(session, "managePermissions");
-  const permissionPage = path === "/settings/team" || path === "/settings/team/permissions";
+  const permissionPage = path === "/settings/team" || path === "/settings/team/permissions" || path === "/settings/team/connections";
   if (section && (session.access?.policy || needsConversationFilter(session)) &&
       (!canUseModule(session, section) || (section === "settings" && needsConversationFilter(session))) &&
       !(permissionPage && managesPermissions)) notFound();

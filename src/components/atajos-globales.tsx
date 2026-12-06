@@ -111,7 +111,7 @@ function BarraDeComandos({
     const pantallas = [...appNavGroups({ agenda, role, proposals }).flatMap((g) => g.items), SETTINGS_ITEM]
       .filter(item => {
         const section = pageModule(item.href);
-        return (!section || (!access?.policy && !access?.confidential) || canUseModule({ access, role }, section)) &&
+        return (!section || (!access?.policy && !access?.confidential && !access?.connectionLimited) || canUseModule({ access, role }, section)) &&
           matchesQuery(q, { text: [item.label] });
       })
       .map((item) => ({ clase: "pantalla" as const, item }));

@@ -10,7 +10,10 @@ export default async function TeamSettingsPage() {
   const session = await getSessionOrNull();
   return <div className="space-y-4">
     {session && hasPermission(session, "managePermissions") && (
-      <Link className={buttonVariants({ variant: "outline" })} href="/settings/team/permissions">Permissões</Link>
+      <div className="flex flex-wrap gap-2">
+        <Link className={buttonVariants({ variant:"outline" })} href="/settings/team/permissions">Permissões</Link>
+        <Link className={buttonVariants({ variant:"outline" })} href="/settings/team/connections">Acesso às conexões</Link>
+      </div>
     )}
     <TeamClient />
   </div>;

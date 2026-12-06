@@ -1,8 +1,10 @@
+import { connectionAllowed } from "@/server/channels/connection-access";
+import { canReadConversation } from "@/server/access/scope";
 import { meetingInvitation } from "@/lib/meeting-invite";
 import { and,asc,eq,inArray } from "drizzle-orm";
 import { z } from "zod";
 import { apiError, parseBody, withAuth } from "@/lib/api";
-import { getDb, schema } from "@/lib/db";
+import { getDb, getSql, schema } from "@/lib/db";
 import { scoped } from "@/lib/db/tenant";
 import { isIsoDate } from "@/lib/time/calendar";
 import { partsInTz, zonedWallClockToUtc } from "@/lib/time/slots";
@@ -32,10 +34,11 @@ export const GET=withAuth(async(session,req:Request)=>{
   if(!parsed.success) return apiError(422,"query","Selecione uma conversa.");
   const dest=parsed.data, org=session.organizationId;
   let condition;
+  if ("conversationId" in dest && !await canReadConversation(session,dest.conversationId)) return apiError(404,"missing","Conversa indisponível.");
   if ("conversationId" in dest) condition=eq(jobs.conversationId,dest.conversationId);
   else {
     if (!extraInboxEnabled() || !verifyThread(org,dest.accountId,dest.thread,dest.proof)) return apiError(403,"scope","Conversa indisponível.");
-    const access=await accountAccess(org,dest.accountId);
+    const access=await connectionAllowed(session,"zernio:"+dest.accountId) && await accountAccess(org,dest.accountId);
     if(!access || !isEmailPlatform(access.platform)) return apiError(404,"mailbox","Caixa desconectada.");
     condition=and(eq(jobs.mailbox,dest.accountId),eq(jobs.thread,dest.thread));
   }
@@ -62,7 +65,7 @@ export const POST = withAuth(async (session, req:Request) => {
       return apiError(422,"length",textLimitMessage(row.conversation.channel));
   } else {
     if (!extraInboxEnabled() || !verifyThread(org,dest.accountId,dest.thread,dest.proof)) return apiError(403,"scope","Conversa indisponível.");
-    const access = await accountAccess(org,dest.accountId);
+    const access = await connectionAllowed(session,"zernio:"+dest.accountId) && await accountAccess(org,dest.accountId);
     if (!access || !isEmailPlatform(access.platform)) return apiError(404,"missing","Caixa desconectada.");
     const history = await emailHistory({...access,accountId:dest.accountId},dest.thread,access.token);
     const parent = history.items.find(m=>m.id===dest.parent && m.canReply);
@@ -105,6 +108,9 @@ export const DELETE = withAuth(async (session,req:Request) => {
   if (!sameOriginWrite(req)) return apiError(403,"origin","Origem inválida.");
   const parsed = await parseBody(req,z.object({id:z.uuid()}));
   if (!parsed.ok) return parsed.response;
+  const [job] = await getSql()`select mailbox,conversation_id from scheduled_chat where id::text=${parsed.data.id} and organization_id=${session.organizationId}`;
+  if (!job || (job.mailbox && !await connectionAllowed(session,"zernio:"+job.mailbox)) ||
+      (job.conversation_id && !await canReadConversation(session,job.conversation_id))) return apiError(404,"missing","Agendamento indisponível.");
   const removed = await getDb().update(jobs).set({status:"cancelled"}).where(scoped(jobs.organizationId,session.organizationId,
     eq(jobs.id,parsed.data.id),eq(jobs.status,"pending"))).returning({id:jobs.id});
   return removed.length ? Response.json({ok:true}) : apiError(409,"changed","Esta mensagem já saiu da fila.");

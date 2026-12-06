@@ -5,15 +5,19 @@ import { accessSchema, canUseModule, needsConversationFilter, type CrmAccess } f
 import type { SessionContext } from "@/lib/auth/session";
 
 export async function readCrmAccess(org: string, userId: string): Promise<CrmAccess> {
-  const [row] = await getSql()<{ id: string; policy: unknown; confidential: boolean }[]>`
+  const [row] = await getSql()<{ id: string; policy: unknown; confidential: boolean; connection_limited: boolean }[]>`
     select id, crm_policy as policy,
-      exists(select 1 from conversation where organization_id = ${org} and crm_confidential) confidential
-    from member where organization_id = ${org} and user_id = ${userId}`;
+      exists(select 1 from conversation where organization_id = ${org} and crm_confidential) confidential,
+      exists(select 1 from crm_connection_access a
+        where a.organization_id=m.organization_id
+          and not crm_can_use_connection(m.organization_id,a.connection_key,m.id)) connection_limited
+    from member m where m.organization_id = ${org} and m.user_id = ${userId}`;
   if (!row) throw new Error("Membro indisponível.");
   return {
     memberId: row.id,
     policy: row.policy === null ? null : accessSchema.parse(row.policy),
     confidential: row.confidential,
+    connectionLimited: row.connection_limited,
   };
 }
 
@@ -27,7 +31,8 @@ export function contactScope(session: SessionContext | undefined, alias = "conta
   const chat = conversationScope(session, "access_chat");
   if (!chat) return undefined;
   const contact = sql.identifier(alias);
-  return sql`not exists (
+  return sql`crm_can_use_connection(${contact}.organization_id,
+    crm_contact_connection(${contact}.channel,${contact}.wa_identity),${session!.access!.memberId}) and not exists (
     select 1 from conversation access_chat where access_chat.organization_id = ${contact}.organization_id
       and access_chat.contact_id = ${contact}.id and not access_chat.is_test and not ${chat}
   )`;
@@ -45,12 +50,9 @@ export async function canReadConversation(session: SessionContext, id: string) {
 export async function canReadContact(session: SessionContext, id: string) {
   if (!needsConversationFilter(session)) return true;
   const { memberId, policy } = session.access!;
-  const [row] = await getSql()`select id from contact
-    where organization_id = ${session.organizationId} and id = ${id}
-      and not exists(select 1 from conversation c
-        where c.organization_id = ${session.organizationId} and c.contact_id = contact.id and not c.is_test
-        and not crm_can_read_conversation(c, ${memberId}, ${policy?.scope ?? "all"}, ${policy?.triage ?? true}))`;
-  return !!row;
+  const [row] = await getSql()`select crm_can_read_contact(${session.organizationId},${id},${memberId},
+      ${policy?.scope ?? "all"},${policy?.triage ?? true}) allowed`;
+  return row?.allowed === true;
 }
 
 export function nativeVisibility(pg: ISql, session: SessionContext, alias: string) {

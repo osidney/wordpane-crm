@@ -1,5 +1,10 @@
 # Histórico do WordPane CRM
 
+## 2.12.1-br.40
+
+- Permite definir acesso individual ou compartilhado às conexões de WhatsApp, Instagram, Messenger, TikTok e Zernio em Configurações → Equipe → Acesso às conexões.
+- Aplica a regra na Caixa de entrada, contatos, conversas vinculadas e envios por conta. As caixas de e-mail do CRM têm acesso por membro nas configurações do módulo.
+
 ## 2.12.1-br.39
 
 - Corrige a altura do cabeçalho da Caixa de e-mail em telas altas.

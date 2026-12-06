@@ -239,7 +239,7 @@ export function AppNav({
   const defaults = appNavGroups({ mailbox, agenda, role, recurring, campaigns, prospecting, tasks, proposals, delegated: !!access?.policy })
     .map(group => ({ ...group, items: group.items.filter(item => {
       const section = pageModule(item.href);
-      return !section || !access?.policy && !access?.confidential || canUseModule(user, section);
+      return !section || !access?.policy && !access?.confidential && !access?.connectionLimited || canUseModule(user, section);
     }) })).filter(group => group.items.length > 0);
   const settingsItem = !access?.policy || canUseModule(user, "settings")
     ? SETTINGS_ITEM

@@ -1,3 +1,4 @@
+import { allowedConnections, connectionAllowed } from "@/server/channels/connection-access";
 import { withAuth } from "@/lib/api";
 import { CHANNEL_ORDER, type Channel } from "@/lib/channels";
 import { isEmailPlatform } from "@/lib/zernio-inbox";
@@ -10,7 +11,8 @@ import { listUazAccounts } from "@/server/uazapi/settings";
 import { accountAccess, extraInboxEnabled, listedAccounts } from "@/server/zernio/inbox-extra";
 import { accountHealth, fetchZernioAccounts, type ZernioAccount } from "@/server/zernio/cuentas";
 
-export const GET = withAuth(async ({ organizationId: org }) => {
+export const GET = withAuth(async session => {
+  const org=session.organizationId;
   const enabled = enabledChannels();
   const [wa, uaz, instagram, messenger, tiktok, extra] = await Promise.all([
     getCredentialsByOrg(org), listUazAccounts(org),
@@ -20,7 +22,9 @@ export const GET = withAuth(async ({ organizationId: org }) => {
     extraInboxEnabled() ? listedAccounts(org) : [],
   ]);
   const connected = new Set<Channel>();
-  if (wa?.status === "connected" || uaz.some(a => a.connected)) connected.add("whatsapp");
+  const visibleNumbers=await allowedConnections(session,uaz,number=>"whatsapp:"+number.key);
+  if ((wa?.status==="connected" && await connectionAllowed(session,"whatsapp:principal")) ||
+       visibleNumbers.some(account=>account.connected)) connected.add("whatsapp");
 
   const lookups = new Map<string, Promise<ZernioAccount[]>>();
   function accountsFor(token: string) {
@@ -33,7 +37,7 @@ export const GET = withAuth(async ({ organizationId: org }) => {
   const social = { instagram, messenger, tiktok };
   const [mailboxes] = await Promise.all([
     Promise.all(extra.filter(a => isEmailPlatform(a.platform)).map(async a => {
-      const access = await accountAccess(org, a.accountId);
+      const access = await connectionAllowed(session,"zernio:"+a.accountId) && await accountAccess(org, a.accountId);
       if (!access) return null;
       const account = (await accountsFor(access.token)).find(row => row._id === a.accountId);
       return account && account.isActive !== false && account.enabled !== false && !account.needsReconnection
@@ -41,7 +45,7 @@ export const GET = withAuth(async ({ organizationId: org }) => {
     })),
     Promise.all((Object.keys(social) as (keyof typeof social)[]).map(async channel => {
       const credentials = social[channel];
-      if (credentials?.status !== "connected") return;
+      if (credentials?.status !== "connected" || !await connectionAllowed(session,channel+":principal")) return;
       if (credentials.source === "zernio") {
         const account = (await accountsFor(credentials.token)).find(a => a._id === credentials.accountRef);
         if (accountHealth(account, channel).level !== "ok") return;

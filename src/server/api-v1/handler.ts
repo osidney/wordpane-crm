@@ -134,7 +134,7 @@ export async function autenticarLlave(
   }
   if (role !== "owner") {
     const access = await readCrmAccess(llave.organizationId, llave.createdByUserId);
-    if (access.policy || access.confidential)
+    if (access.policy || access.confidential || access.connectionLimited)
       return apiError(403, "insufficient_scope", "Esta conta exige permissões individuais no CRM.");
   }
   const permitidas = capacidadesDe(llave.scopes).filter((c) => rolPuede(role, c));

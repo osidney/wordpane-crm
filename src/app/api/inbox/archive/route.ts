@@ -1,3 +1,4 @@
+import { connectionAllowed } from "@/server/channels/connection-access";
 import { eq } from "drizzle-orm";
 import { z } from "zod";
 import { apiError, parseBody, withAuth } from "@/lib/api";
@@ -27,7 +28,7 @@ export const POST=withAuth(async(session,req:Request)=>{
   } else {
     const {proof,...snapshot}=input.thread;
     if(!extraInboxEnabled() || !verifyThread(org,input.accountId,snapshot.id,proof))return apiError(403,"scope","Conversa indisponível.");
-    const account=await accountAccess(org,input.accountId);
+    const account=await connectionAllowed(session,"zernio:"+input.accountId) && await accountAccess(org,input.accountId);
     if(!account || !isEmailPlatform(account.platform))return apiError(404,"mailbox","Caixa indisponível.");
     if(input.archived){
       const receivedAt=new Date(snapshot.receivedAt);

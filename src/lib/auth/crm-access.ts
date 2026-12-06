@@ -20,7 +20,7 @@ export const accessSchema = z.object({
   actions: z.array(z.enum(permissionKeys)).max(permissionKeys.length),
 });
 export type CrmPolicy = z.infer<typeof accessSchema>;
-export type CrmAccess = { memberId: string; policy: CrmPolicy | null; confidential: boolean };
+export type CrmAccess = { memberId: string; policy: CrmPolicy | null; confidential: boolean; connectionLimited?: boolean };
 type User = { role: string; access?: CrmAccess };
 export type AccessLevel = "none" | "read" | "operate";
 
@@ -42,8 +42,12 @@ export const presets: Record<string, CrmPolicy> = {
   },
 };
 
-export function needsConversationFilter(user: User) {
+export function hasConversationPolicy(user: User) {
   return user.role !== "owner" && !!(user.access && (user.access.confidential || (user.access.policy && (user.access.policy.scope !== "all" || !user.access.policy.triage))));
+}
+
+export function needsConversationFilter(user: User) {
+  return hasConversationPolicy(user) || (user.role !== "owner" && user.access?.connectionLimited === true);
 }
 
 export function moduleLevel(user: User, module: CrmModule): AccessLevel {
