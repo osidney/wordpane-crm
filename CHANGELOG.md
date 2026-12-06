@@ -1,5 +1,10 @@
 # Histórico do WordPane CRM
 
+## 2.12.1-br.25
+
+- Reorganiza a lista de tarefas com grupos por data, cartões de atividade e destaque para prazo e situação.
+- Atualiza os detalhes da tarefa com ações no cabeçalho, resumo de responsáveis e prazos, e seções próprias para subtarefas, comentários, listas, vínculos e anexos.
+
 ## 2.12.1-br.24
 
 - Reorganiza o painel de negociação do Pipeline nas seções Atendimento, Comercial e Ficha e Notas. Destaca o funil e a etapa atual e agrupa as ações de acompanhamento e faturamento.

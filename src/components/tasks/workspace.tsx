@@ -76,6 +76,8 @@ const entryIcons = {
   scheduled: Send, prospect: Radar, return: MessagesSquare,
 };
 
+const shortMonth = new Intl.DateTimeFormat("pt-BR", { month: "short", timeZone: "UTC" });
+
 const fullDay = (day: string) =>
   new Date(day + "T12:00:00Z").toLocaleDateString("pt-BR", {
     timeZone: "UTC",
@@ -259,7 +261,7 @@ export function TaskWorkspace({
         <div className={s.layout}>
           <nav className={s.views} aria-label="Planejamento de tarefas">
             {views.map(({ id, label, icon: Icon }) => (
-              <button key={id} className={s.viewCard} aria-pressed={view === id}
+              <button key={id} className={s.viewCard} data-view={id} aria-pressed={view === id}
                 onClick={() => setView(id)}>
                 <span className={s.viewIcon}><Icon size={19} aria-hidden /></span>
                 <strong aria-hidden={busy || !!failed}>{busy || failed ? "—" : m.get(id)}</strong>
@@ -276,9 +278,12 @@ export function TaskWorkspace({
               ))}
             </nav>
             <div className={s.listHead}>
-              <div>
-                <h2>{views.find((x) => x.id === view)?.label}</h2>
-                {!busy && !failed && <p className={s.context}>{rows.length === 1 ? "1 item na lista" : rows.length + " itens na lista"}</p>}
+              <div className={s.listHeading}>
+                <span className={s.listHeadingIcon}><ListChecks size={18} aria-hidden /></span>
+                <div>
+                  <h2>{views.find((x) => x.id === view)?.label}</h2>
+                  {!busy && !failed && <p className={s.context} aria-live="polite">{rows.length === 1 ? "1 item na lista" : rows.length + " itens na lista"}</p>}
+                </div>
               </div>
               {view === "next" && (
                 <select
@@ -380,13 +385,19 @@ export function TaskWorkspace({
             )}
             {[...groups].map(([day, items]) => (
               <div className={s.day} key={day}>
-                <h3>
-                  {day ? fullDay(day) : "Sem prazo definido"}
-                  <span>{items.length}</span>
-                </h3>
+                <header className={s.dayHeader}>
+                  <span className={s.dayMark}>
+                    {day ? <><small>{shortMonth.format(new Date(day + "T12:00:00Z")).replace(".", "")}</small><strong>{Number(day.slice(8))}</strong></> : <Inbox size={19} aria-hidden />}
+                  </span>
+                  <div>
+                    <h3>{day ? fullDay(day) : "Sem prazo definido"}</h3>
+                    <p>{items.length} {items.length === 1 ? "item" : "itens"}</p>
+                  </div>
+                </header>
                 <ul>
                   {items.map((e) => {
                     const Icon = e.done ? CircleCheck : entryIcons[e.kind];
+                    const overdue = late(e);
                     const inner = (
                       <>
                         <span className={s.rowIcon} data-kind={e.kind}>
@@ -397,27 +408,25 @@ export function TaskWorkspace({
                           <small className={s.rowMeta}><span className={s.origin}>{e.kind === "task" ? (e.task?.parentId ? "Subtarefa" : "Tarefa") : commitmentNames[e.kind]}</span>
                             {e.task?.listName && <span className={s.listTag}><Folder size={12}/>{e.task.listName}</span>}
                             {e.detail && <span>{e.detail}</span>}
-                            {view === "all" && e.done && <span>Concluída</span>}
                           </small>
                         </span>
-                        <span className={s.due} data-late={late(e)}>
-                          {e.iso && !e.done && (
+                        <span className={s.due} data-late={overdue} data-done={e.done}>
+                          {e.done ? <><CircleCheck size={13} aria-hidden /> Concluída</> : e.iso ? (
                             <>
                               <Clock3 size={13} aria-hidden />
-                              {late(e) && <span>Atrasada · </span>}
-                              {e.allDay ? "Dia todo" : time(e.iso, timezone)}
+                              <span>{overdue ? "Atrasada · " : ""}{e.allDay ? "Dia todo" : time(e.iso, timezone)}</span>
                             </>
-                          )}
+                          ) : null}
                         </span>
                         {e.kind === "task" ? (
-                          <ChevronRight size={16} />
+                          <ChevronRight className={s.rowArrow} size={16} aria-hidden />
                         ) : (
-                          <ArrowUpRight size={16} />
+                          <ArrowUpRight className={s.rowArrow} size={16} aria-hidden />
                         )}
                       </>
                     );
                     return (
-                      <li key={e.key}>
+                      <li key={e.key} data-kind={e.kind} data-late={overdue} data-done={e.done}>
                         {e.task ? (
                           <button
                             className={s.item}

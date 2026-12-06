@@ -12,6 +12,7 @@ import {
   Check,
   Copy,
   Download,
+  Folder,
   ExternalLink,
   FileText,
   Link2,
@@ -188,7 +189,6 @@ export function TaskDialog({
   const panel = (
     <>
       <header className={`${s.dialogHead} crm-panel-heading`}>
-
         <div>
           <span className={s.dialogIcon}>
             <ListTodo size={20} />
@@ -251,11 +251,14 @@ export function TaskDialog({
       {!editing && detail && task && path && (
         <div className={s.panelBody}>
           <section className={s.taskTitle}>
-            <span className={s.state} data-done={task.status === "done"}>
-              {task.status === "done" ? "Concluída" : "Em aberto"}
-            </span>
-            <h3>{task.title}</h3>
-            {task.description && <p>{task.description}</p>}
+            <div className={s.taskHeading}>
+              <span className={s.state} data-done={task.status === "done"}>
+                {task.status === "done" ? "Concluída" : "Em aberto"}
+              </span>
+              <h3>{task.title}</h3>
+              {task.description && <p>{task.description}</p>}
+              {detail.parent && <Link className={s.parentTask} href={"/tarefas/" + detail.parent.id}>Tarefa principal · {detail.parent.title}</Link>}
+            </div>
             {canEdit && (
               <div className={s.actions}>
                 <Button
@@ -295,8 +298,6 @@ export function TaskDialog({
               </div>
             )}
           </section>
-          {detail.parent && <Link className="text-brand-text" href={"/tarefas/"+detail.parent.id}>Tarefa principal · {detail.parent.title}</Link>}
-          <TaskListAssignment task={task} onUpdated={refresh} />
           <dl className={s.facts}>
             <div>
               <dt>
@@ -370,241 +371,246 @@ export function TaskDialog({
               {notice}
             </p>
           )}
-          {!task.parentId && <Subtasks task={task} team={team} timezone={timezone} onUpdated={refresh} />}
           <div className={s.detailGrid}>
-          <section className={s.section} aria-label="Comentários da tarefa">
-            <h3>
-              <MessageSquare size={16} />
-              Comentários
-
-            </h3>
-            {!detail.comments.length && <p className={s.muted}>Nenhum comentário nesta tarefa.</p>}
-            {detail.comments.length > 0 && (
-              <div className={s.commentHistory} aria-label="Histórico de comentários" role="region">
-                {Array.from(commentsByDay, ([day, entries]) => (
-                  <div key={day}>
-                    <h4 className={s.commentDay}>{day}</h4>
-                    <ol className={s.comments}>
-                      {entries.map((entry) => (
-                        <li key={entry.id}>
-                          <span className={s.avatar} aria-hidden>{initials(name(entry.authorId))}</span>
-                          <div className={s.commentBubble}>
-                            <header>
-                              <strong>{name(entry.authorId)}</strong>
-                              <time dateTime={entry.createdAt} title={dateTime(entry.createdAt, timezone)}>
-                                {clockFormat.format(new Date(entry.createdAt))}
-                              </time>
-                            </header>
-                            <p>{entry.body}</p>
-                            {entry.mentionedIds?.length > 0 && <small>{entry.mentionedIds.map(id=>"@"+name(id)).join(" · ")}</small>}
-                          </div>
-                        </li>
-                      ))}
-                    </ol>
+            <div className={s.work}>
+              {!task.parentId && <Subtasks task={task} team={team} timezone={timezone} onUpdated={refresh} />}
+              <section className={s.section} aria-label="Comentários da tarefa">
+                <h3>
+                  <MessageSquare size={16} />
+                  Comentários
+                </h3>
+                {!detail.comments.length && <p className={s.muted}>Nenhum comentário nesta tarefa.</p>}
+                {detail.comments.length > 0 && (
+                  <div className={s.commentHistory} aria-label="Histórico de comentários" role="region">
+                    {Array.from(commentsByDay, ([day, entries]) => (
+                      <div key={day}>
+                        <h4 className={s.commentDay}>{day}</h4>
+                        <ol className={s.comments}>
+                          {entries.map((entry) => (
+                            <li key={entry.id}>
+                              <span className={s.avatar} aria-hidden>{initials(name(entry.authorId))}</span>
+                              <div className={s.commentBubble}>
+                                <header>
+                                  <strong>{name(entry.authorId)}</strong>
+                                  <time dateTime={entry.createdAt} title={dateTime(entry.createdAt, timezone)}>
+                                    {clockFormat.format(new Date(entry.createdAt))}
+                                  </time>
+                                </header>
+                                <p>{entry.body}</p>
+                                {entry.mentionedIds?.length > 0 && <small>{entry.mentionedIds.map(id=>"@"+name(id)).join(" · ")}</small>}
+                              </div>
+                            </li>
+                          ))}
+                        </ol>
+                      </div>
+                    ))}
                   </div>
-                ))}
-              </div>
-            )}
-            {(hasMore ?? detail.hasOlderComments) && <Button size="sm" variant="ghost" disabled={loadingOlder} onClick={()=>void loadOlder()}>{loadingOlder ? "Carregando…" : "Ver comentários anteriores"}</Button>}
-            <form
-              className={s.commentForm}
-              onSubmit={(e) => {
-                e.preventDefault();
-                if (comment.trim())
-                  void mutate(
-                    () =>
-                      request(path + "/comments", "POST", {
-                        body: comment.trim(), mentions,
-                      }),
-                    () => {setComment("");setMentions([]);setChoosing(false);setOlder([]);setHasMore(null);},
-                  );
-              }}
-            >
-              <textarea
-                aria-label="Comentário da tarefa"
-                rows={2}
-                placeholder="Registrar um comentário para a equipe…"
-                maxLength={4000}
-                value={comment}
-                onChange={(e) => {setComment(e.target.value);setChoosing(/(?:^|\s)@[^@\n]*$/u.test(e.target.value));}}
-              />
-              {mentions.length > 0 && <div className="flex flex-wrap gap-2">{mentions.map(id=><button type="button" key={id} aria-label={"Remover menção a "+name(id)} className={s.mentionChip} onClick={()=>setMentions(ids=>ids.filter(x=>x!==id))}>@{name(id)} ×</button>)}</div>}
-              <button type="button" className={s.mentionLink} aria-expanded={choosing} onClick={()=>setChoosing(v=>!v)}>@ Mencionar pessoa</button>
-              {choosing && <div className={s.peopleMenu} aria-label="Pessoas nesta tarefa">
-                {candidates.filter(m=>!mentions.includes(m.id) && (!fragment || m.name.toLocaleLowerCase().includes(fragment[1]!.trim().toLocaleLowerCase()))).map(m=><button key={m.id} type="button" onClick={()=>choosePerson(m.id,m.name)}>{m.name}</button>)}
-                <small>Para mencionar outra pessoa da equipe, inclua-a em Editar tarefa → Compartilhar.</small>
-              </div>}
-              <div className={s.commentFooter}>
-                <span><LockKeyhole size={13} aria-hidden /> Interno da tarefa</span>
-              <Button
-                size="sm"
-                variant="outline"
-                disabled={busy || !comment.trim()}
-              >
-                Adicionar comentário
-              </Button>
-              </div>
-            </form>
-          </section>
-            <div className={s.resources}>
-          <section className={s.section}>
-            <div className={s.subhead}>
-              <h3>
-                <Link2 size={16} />
-                Vínculos com o CRM
-              </h3>
-              {canEdit && (
-                <button
-                  type="button"
-                  disabled={busy}
-                  onClick={() => setEditing(true)}
-                >
-                  Gerenciar vínculos
-                </button>
-              )}
-            </div>
-            {!task.links.length && (
-              <p className={s.muted}>
-                Vincule uma conversa, negociação ou outro registro à tarefa.
-              </p>
-            )}
-            <ul className={s.linkList}>
-              {task.links.map((link) => {
-                const l = detail.resolvedLinks.find((r) => sameLink(r, link));
-                return (
-                  <li key={link.kind + link.id}>
-                    <div className={s.linkInfo}>
-                      <small>{linkKinds[link.kind]}</small>
-                      {l?.href ? (
-                        <Link href={l.href}>
-                          {l.label}
-                          <ArrowUpRight size={14} />
-                        </Link>
-                      ) : (
-                        <span>Registro indisponível</span>
-                      )}
-                      {l?.externalUrl && (
-                        <div className={s.linkActions}>
-                          <a
-                            href={l.externalUrl}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                          >
-                            <ExternalLink size={13} />
-                            {l.kind === "charge"
-                              ? "Abrir pagamento"
-                              : "Abrir reunião"}
-                          </a>
-                          <button
-                            type="button"
-                            onClick={() => void copy(l.externalUrl!)}
-                          >
-                            <Copy size={13} />
-                            Copiar link
-                          </button>
-                        </div>
-                      )}
-                      {l &&
-                        canEdit &&
-                        task.status === "open" &&
-                        link.kind === "conversation" &&
-                        canBook && (
-                          <ChatAgenda
-                            meetingOnly
-                            target={{ conversationId: link.id }}
-                            name={l.label}
-                            onSent={() => {}}
-                            onBooked={(b) =>
-                              void attach({ kind: "booking", id: b.id })
-                            }
-                          />
-                        )}
-                      {l &&
-                        canEdit &&
-                        task.status === "open" &&
-                        link.kind === "lead" &&
-                        canCharge && (
-                          <TaskCharge
-                            leadId={link.id}
-                            onCreated={(id) =>
-                              void attach({ kind: "charge", id })
-                            }
-                          />
-                        )}
-                    </div>
-                  </li>
-                );
-              })}
-            </ul>
-            {pendingLinks.map((l) => (
-              <Button
-                key={l.id}
-                size="sm"
-                variant="outline"
-                disabled={busy}
-                onClick={() => void attach(l)}
-              >
-                Vincular{" "}
-                {l.kind === "charge" ? "cobrança criada" : "reunião criada"}
-              </Button>
-            ))}
-          </section>
-          <section className={s.section}>
-            <div className={s.subhead}>
-              <h3>
-                <Paperclip size={16} />
-                Anexos
-                {detail.attachments.length > 0 && (
-                  <small>{detail.attachments.length}</small>
                 )}
-              </h3>
-              <button
-                type="button"
-                disabled={busy}
-                onClick={() => file.current?.click()}
-              >
-                Anexar arquivo
-              </button>
-              <input
-                type="file"
-                hidden
-                ref={file}
-                aria-label="Arquivo da tarefa"
-                accept=".pdf,.jpg,.jpeg,.png,.webp,.txt"
-                onChange={(e) => {
-                  const f = e.target.files?.[0];
-                  e.target.value = "";
-                  if (!f) return;
-                  if (f.size > 5 * 1024 * 1024) {
-                    setError("O anexo pode ter até 5 MB.");
-                    return;
-                  }
-                  const data = new FormData();
-                  data.append("file", f);
-                  void mutate(
-                    () => request(path + "/attachments", "POST", data),
-                    () => setNotice("Arquivo anexado."),
-                  );
-                }}
-              />
+                {(hasMore ?? detail.hasOlderComments) && <Button size="sm" variant="ghost" disabled={loadingOlder} onClick={()=>void loadOlder()}>{loadingOlder ? "Carregando…" : "Ver comentários anteriores"}</Button>}
+                <form
+                  className={s.commentForm}
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    if (comment.trim())
+                      void mutate(
+                        () =>
+                          request(path + "/comments", "POST", {
+                            body: comment.trim(), mentions,
+                          }),
+                        () => {setComment("");setMentions([]);setChoosing(false);setOlder([]);setHasMore(null);},
+                      );
+                  }}
+                >
+                  <textarea
+                    aria-label="Comentário da tarefa"
+                    rows={2}
+                    placeholder="Registrar um comentário para a equipe…"
+                    maxLength={4000}
+                    value={comment}
+                    onChange={(e) => {setComment(e.target.value);setChoosing(/(?:^|\s)@[^@\n]*$/u.test(e.target.value));}}
+                  />
+                  {mentions.length > 0 && <div className="flex flex-wrap gap-2">{mentions.map(id=><button type="button" key={id} aria-label={"Remover menção a "+name(id)} className={s.mentionChip} onClick={()=>setMentions(ids=>ids.filter(x=>x!==id))}>@{name(id)} ×</button>)}</div>}
+                  <button type="button" className={s.mentionLink} aria-expanded={choosing} onClick={()=>setChoosing(v=>!v)}>@ Mencionar pessoa</button>
+                  {choosing && <div className={s.peopleMenu} aria-label="Pessoas nesta tarefa">
+                    {candidates.filter(m=>!mentions.includes(m.id) && (!fragment || m.name.toLocaleLowerCase().includes(fragment[1]!.trim().toLocaleLowerCase()))).map(m=><button key={m.id} type="button" onClick={()=>choosePerson(m.id,m.name)}>{m.name}</button>)}
+                    <small>Para mencionar outra pessoa da equipe, inclua-a em Editar tarefa → Compartilhar.</small>
+                  </div>}
+                  <div className={s.commentFooter}>
+                    <span><LockKeyhole size={13} aria-hidden /> Interno da tarefa</span>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    disabled={busy || !comment.trim()}
+                  >
+                    Adicionar comentário
+                  </Button>
+                  </div>
+                </form>
+              </section>
             </div>
-            <p className={s.muted}>
-              PDF, JPG, PNG, WebP ou TXT · até 5 MB por arquivo.
-            </p>
-            <ul className={s.attachments}>
-              {detail.attachments.map((f) => (
-                <li key={f.id}>
-                  <FileText size={16} />
-                  <a href={f.url} download={f.name}>
-                    {f.name}
-                  </a>
-                  <small>{Math.max(1, Math.ceil(f.size / 1024))} KB</small>
-                  <Download size={15} aria-hidden />
-                </li>
-              ))}
-            </ul>
-          </section>
-            </div>
+            <aside className={s.resources}>
+              <section className={s.section} aria-label="Organização da tarefa">
+                <h3><Folder size={16} aria-hidden /> Organização</h3>
+                <TaskListAssignment task={task} onUpdated={refresh} />
+              </section>
+              <section className={s.section}>
+                <div className={s.subhead}>
+                  <h3>
+                    <Link2 size={16} />
+                    Vínculos com o CRM
+                  </h3>
+                  {canEdit && (
+                    <button
+                      type="button"
+                      disabled={busy}
+                      onClick={() => setEditing(true)}
+                    >
+                      Gerenciar vínculos
+                    </button>
+                  )}
+                </div>
+                {!task.links.length && (
+                  <p className={s.muted}>
+                    Vincule uma conversa, negociação ou outro registro à tarefa.
+                  </p>
+                )}
+                <ul className={s.linkList}>
+                  {task.links.map((link) => {
+                    const l = detail.resolvedLinks.find((r) => sameLink(r, link));
+                    return (
+                      <li key={link.kind + link.id}>
+                        <div className={s.linkInfo}>
+                          <small>{linkKinds[link.kind]}</small>
+                          {l?.href ? (
+                            <Link href={l.href}>
+                              {l.label}
+                              <ArrowUpRight size={14} />
+                            </Link>
+                          ) : (
+                            <span>Registro indisponível</span>
+                          )}
+                          {l?.externalUrl && (
+                            <div className={s.linkActions}>
+                              <a
+                                href={l.externalUrl}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                              >
+                                <ExternalLink size={13} />
+                                {l.kind === "charge"
+                                  ? "Abrir pagamento"
+                                  : "Abrir reunião"}
+                              </a>
+                              <button
+                                type="button"
+                                onClick={() => void copy(l.externalUrl!)}
+                              >
+                                <Copy size={13} />
+                                Copiar link
+                              </button>
+                            </div>
+                          )}
+                          {l &&
+                            canEdit &&
+                            task.status === "open" &&
+                            link.kind === "conversation" &&
+                            canBook && (
+                              <ChatAgenda
+                                meetingOnly
+                                target={{ conversationId: link.id }}
+                                name={l.label}
+                                onSent={() => {}}
+                                onBooked={(b) =>
+                                  void attach({ kind: "booking", id: b.id })
+                                }
+                              />
+                            )}
+                          {l &&
+                            canEdit &&
+                            task.status === "open" &&
+                            link.kind === "lead" &&
+                            canCharge && (
+                              <TaskCharge
+                                leadId={link.id}
+                                onCreated={(id) =>
+                                  void attach({ kind: "charge", id })
+                                }
+                              />
+                            )}
+                        </div>
+                      </li>
+                    );
+                  })}
+                </ul>
+                {pendingLinks.map((l) => (
+                  <Button
+                    key={l.id}
+                    size="sm"
+                    variant="outline"
+                    disabled={busy}
+                    onClick={() => void attach(l)}
+                  >
+                    Vincular{" "}
+                    {l.kind === "charge" ? "cobrança criada" : "reunião criada"}
+                  </Button>
+                ))}
+              </section>
+              <section className={s.section}>
+                <div className={s.subhead}>
+                  <h3>
+                    <Paperclip size={16} />
+                    Anexos
+                    {detail.attachments.length > 0 && (
+                      <small>{detail.attachments.length}</small>
+                    )}
+                  </h3>
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() => file.current?.click()}
+                  >
+                    Anexar arquivo
+                  </button>
+                  <input
+                    type="file"
+                    hidden
+                    ref={file}
+                    aria-label="Arquivo da tarefa"
+                    accept=".pdf,.jpg,.jpeg,.png,.webp,.txt"
+                    onChange={(e) => {
+                      const f = e.target.files?.[0];
+                      e.target.value = "";
+                      if (!f) return;
+                      if (f.size > 5 * 1024 * 1024) {
+                        setError("O anexo pode ter até 5 MB.");
+                        return;
+                      }
+                      const data = new FormData();
+                      data.append("file", f);
+                      void mutate(
+                        () => request(path + "/attachments", "POST", data),
+                        () => setNotice("Arquivo anexado."),
+                      );
+                    }}
+                  />
+                </div>
+                <p className={s.muted}>
+                  PDF, JPG, PNG, WebP ou TXT · até 5 MB por arquivo.
+                </p>
+                <ul className={s.attachments}>
+                  {detail.attachments.map((f) => (
+                    <li key={f.id}>
+                      <FileText size={16} />
+                      <a href={f.url} download={f.name}>
+                        {f.name}
+                      </a>
+                      <small>{Math.max(1, Math.ceil(f.size / 1024))} KB</small>
+                      <Download size={15} aria-hidden />
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            </aside>
           </div>
         </div>
       )}
