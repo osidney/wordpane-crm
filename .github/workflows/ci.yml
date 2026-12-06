@@ -64,5 +64,5 @@ jobs:
           export ENCRYPTION_KEY="$(openssl rand -base64 32)"
           export META_WEBHOOK_VERIFY_TOKEN="$(openssl rand -hex 32)"
           MIGRATIONS_DIR="$PWD/drizzle" node scripts/migrate.mjs
-          pnpm exec vitest run --maxWorkers=1 --minWorkers=1 --testTimeout=30000 tests/unit/asaas-postgres.test.ts tests/unit/uazapi-integration.test.ts
+          pnpm exec vitest run --maxWorkers=1 --testTimeout=30000 tests/unit/asaas-postgres.test.ts tests/unit/uazapi-integration.test.ts
       - run: pnpm build
