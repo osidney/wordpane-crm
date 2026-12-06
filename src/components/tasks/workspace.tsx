@@ -204,7 +204,7 @@ export function TaskWorkspace({
     view === "done"
       ? Date.parse(b.task!.completedAt || b.task!.updatedAt) -
         Date.parse(a.task!.completedAt || a.task!.updatedAt)
-      : (a.iso || "").localeCompare(b.iso || "") ||
+      : (a.iso ? Date.parse(a.iso) : 0) - (b.iso ? Date.parse(b.iso) : 0) ||
         a.title.localeCompare(b.title, "pt-BR"),
   );
   const groups = new Map<string, Entry[]>();
