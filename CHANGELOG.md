@@ -1,5 +1,10 @@
 # Histórico do WordPane CRM
 
+## 2.12.1-br.75
+
+- Reabre a conversa após um envio da equipe e atualiza a Caixa de entrada, mantendo o atendimento com o responsável atual.
+- Exibe o link de recuperação de senha no login e orienta o usuário quando o envio de e-mail ainda não está configurado.
+
 ## 2.12.1-br.74
 
 - Redesenha o login em tela cheia no desktop, com apresentação do CRM à esquerda e formulário de acesso à direita. No celular, prioriza o formulário e usa a marca configurada.

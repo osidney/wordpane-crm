@@ -9,7 +9,12 @@ import { PageHeader } from "@/components/ui/page-header";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 
-export function AccountPasswordForm({ token, reset, invitation }: { token?: string; reset?: boolean; invitation?: boolean }) {
+export function AccountPasswordForm({ token, reset, invitation, recoveryUnavailable }: {
+  token?: string;
+  reset?: boolean;
+  invitation?: boolean;
+  recoveryUnavailable?: boolean;
+}) {
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState(false);
   const [error, setError] = useState("");
@@ -51,6 +56,10 @@ export function AccountPasswordForm({ token, reset, invitation }: { token?: stri
     {done ? (
       <p role="status" className="rounded-xl border border-success-soft bg-success-tint p-3 text-sm text-success-text">
         {reset ? "Senha salva. Você já pode entrar com a nova senha." : "Se houver uma conta com esse endereço, você receberá um e-mail com o link de redefinição."}
+      </p>
+    ) : recoveryUnavailable ? (
+      <p className="rounded-xl border bg-subtle p-3 text-sm text-text-2">
+        A recuperação por e-mail ainda não está configurada. Peça ajuda ao administrador do CRM para recuperar seu acesso.
       </p>
     ) : unavailable ? (
       <p role="alert" className="rounded-xl border border-danger-soft bg-danger-tint p-3 text-sm text-danger-text">Este link já foi usado ou expirou. Solicite um novo.</p>

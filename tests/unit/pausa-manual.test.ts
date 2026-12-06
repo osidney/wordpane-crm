@@ -154,6 +154,7 @@ describe("068 · pausarIaTrasEnvioDeLaBandeja", () => {
               m.update(v);
               return c;
             },
+            from: () => c,
             where: () => c,
             returning: () =>
               filas instanceof Error ? Promise.reject(filas) : Promise.resolve(filas),
@@ -171,9 +172,21 @@ describe("068 · pausarIaTrasEnvioDeLaBandeja", () => {
     expect(m.update).toHaveBeenCalledWith(
       expect.objectContaining({ aiEnabled: false, handoffReason: "manual_reply" })
     );
+    expect(m.update).not.toHaveBeenCalledWith(expect.objectContaining({ archived: false }));
     expect(m.publish).toHaveBeenCalledWith("org_a", {
       type: "conversation.updated",
       data: { conversation: { id: "cv_1" } },
+    });
+  });
+
+  it("reabre após o envio da equipe e atualiza a lista de conversas", async () => {
+    mockDb([{ id: "cv_1" }]);
+    const { pausarIaTrasEnvioDeLaBandeja } = await import("@/server/inbox/pausa-manual");
+    await pausarIaTrasEnvioDeLaBandeja("org_a", "cv_1", "user_a");
+    expect(m.update).toHaveBeenCalledWith(expect.objectContaining({ archived: false }));
+    expect(m.publish).toHaveBeenCalledWith("org_a", {
+      type: "assignment.changed",
+      data: { email: false },
     });
   });
 

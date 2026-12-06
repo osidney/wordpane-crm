@@ -52,31 +52,34 @@ export async function pausarIaPorRespuestaManual(
   return true;
 }
 
-export async function assignUnownedConversation(
+export async function resumeConversationAfterManualSend(
   organizationId: string,
   conversationId: string,
   userId: string,
 ) {
   const { conversation, member } = schema;
   try {
-    const [assigned] = await getDb()
+    const [updated] = await getDb()
       .update(conversation)
-      .set({ assigneeId: sql`${member.id}`, updatedAt: new Date() })
+      .set({
+        archived: false,
+        assigneeId: sql`coalesce(${conversation.assigneeId}, ${member.id})`,
+        updatedAt: new Date(),
+      })
       .from(member)
       .where(and(
         eq(conversation.organizationId, organizationId),
         eq(conversation.id, conversationId),
         eq(conversation.isTest, false),
-        eq(conversation.archived, false),
-        isNull(conversation.assigneeId),
+        or(eq(conversation.archived, true), isNull(conversation.assigneeId)),
         eq(member.organizationId, organizationId),
         eq(member.userId, userId),
       ))
       .returning({ id: conversation.id });
-    if (assigned) publish(organizationId, { type: "assignment.changed", data: { email: false } });
+    if (updated) publish(organizationId, { type: "assignment.changed", data: { email: false } });
   } catch (error) {
     console.error(
-      `[caixa de entrada] não foi possível atribuir ${conversationId} após o envio`,
+      `[caixa de entrada] não foi possível retomar ${conversationId} após o envio`,
       error instanceof Error ? error.message : error,
     );
   }
@@ -94,7 +97,8 @@ export async function pausarIaTrasEnvioDeLaBandeja(
   conversationId: string,
   userId?: string,
 ): Promise<void> {
-  if (userId) await assignUnownedConversation(organizationId, conversationId, userId);
+  // O responsável identifica um envio feito diretamente por alguém da equipe.
+  if (userId) await resumeConversationAfterManualSend(organizationId, conversationId, userId);
 
   try {
     if (await pausarIaPorRespuestaManual(organizationId, conversationId)) {

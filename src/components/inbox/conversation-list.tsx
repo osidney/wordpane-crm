@@ -135,6 +135,15 @@ export function ConversationList({
   // 052 (enmienda) — Dos pestañas y un botón «Filtrar» con lo demás.
   // 077 — Y «Esperando»: los clientes que esperan a una persona.
   const [filter, setFilter] = useState<"all" | "unread" | "esperando" | "postponed" | "archived">("all");
+  const selectedArchived = conversationsProp?.find(conversation => conversation.id === selectedId)?.archived;
+  const previousSelection = useRef<{ id: string | null; archived?: boolean }>({ id: null });
+  useEffect(() => {
+    const previous = previousSelection.current;
+    previousSelection.current = { id: selectedId, archived: selectedArchived };
+    if (selectedId && previous.id === selectedId && previous.archived && selectedArchived === false) {
+      setFilter(current => current === "archived" ? "all" : current);
+    }
+  }, [selectedId, selectedArchived]);
   // Los minutos de espera avanzan solos; no se pide nada al servidor.
   const ahora = useReloj();
   const tabsId = useId();

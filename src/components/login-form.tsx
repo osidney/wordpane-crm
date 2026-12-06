@@ -11,7 +11,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import styles from "@/app/login/login.module.css";
 
-export default function LoginForm({ allowRegistration, canRecover = false }: { allowRegistration: boolean; canRecover?: boolean }) {
+export default function LoginForm({ allowRegistration }: { allowRegistration: boolean }) {
   const router = useRouter();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -64,7 +64,7 @@ export default function LoginForm({ allowRegistration, canRecover = false }: { a
         <div className={styles.field}>
           <div className={styles.labelRow}>
             <Label htmlFor="password">Senha</Label>
-            {canRecover && <Link href="/recuperar-senha">Esqueci minha senha</Link>}
+            <Link href="/recuperar-senha">Esqueci minha senha</Link>
           </div>
           <div className={styles.fieldControl}>
             <LockKeyhole size={18} aria-hidden />

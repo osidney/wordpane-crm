@@ -6,7 +6,7 @@ import { getDb, schema } from "@/lib/db";
 import { scoped } from "@/lib/db/tenant";
 import { getContactById } from "@/server/contacts";
 import { getOrCreateConversation } from "@/server/inbox/ingest";
-import { assignUnownedConversation } from "@/server/inbox/pausa-manual";
+import { resumeConversationAfterManualSend } from "@/server/inbox/pausa-manual";
 import { anotarSalidaDelEquipo } from "@/server/inbox/reactivacion";
 import { uazCredentials } from "@/server/uazapi/settings";
 import { SendError, sendText } from "@/server/inbox/send";
@@ -89,7 +89,7 @@ export const POST = withAuth(async (session, req: Request, ctx: Params) => {
     });
     // 076: la escribió una persona del equipo, aunque sea plantilla.
     await anotarSalidaDelEquipo(session.organizationId, conversation.id);
-    await assignUnownedConversation(session.organizationId, conversation.id, session.userId);
+    await resumeConversationAfterManualSend(session.organizationId, conversation.id, session.userId);
     return Response.json({
       messageId: result.messageId,
       conversationId: conversation.id,
