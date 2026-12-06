@@ -2,7 +2,7 @@
 
 import { useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
-import { ChartNoAxesCombined, Kanban, Plus, Target, Workflow } from "lucide-react";
+import { ChartNoAxesCombined, Kanban, Plus, Star, Target, Workflow } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { PageHeader } from "@/components/ui/page-header";
 import type { FunnelView } from "@/server/funnels/settings";
@@ -14,7 +14,7 @@ type Stage = { id: string; name: string; funnel_id: string };
 export function FunnelSettings({ funnels, stages }: { funnels: FunnelView[]; stages: Stage[] }) {
   const router = useRouter();
   const [selected, select] = useState("principal");
-  const [feedback, setFeedback] = useState<{ text: string; error?: boolean; creating: boolean }>();
+  const [feedback, setFeedback] = useState<{ text: string; error?: boolean; section: "new" | "rules" | "default" }>();
   const [busy, setBusy] = useState(false);
   const funnel = funnels.find(item => item.id === selected) ?? funnels[0];
 
@@ -47,10 +47,31 @@ export function FunnelSettings({ funnels, stages }: { funnels: FunnelView[]; sta
           if (input instanceof HTMLInputElement) input.value = "";
         }
       }
-      setFeedback({ text: creating ? "Funil criado." : "Configuração salva.", creating });
+      setFeedback({ text: creating ? "Funil criado." : "Configuração salva.", section: creating ? "new" : "rules" });
       router.refresh();
     } catch (error) {
-      setFeedback({ text: error instanceof Error ? error.message : "Não foi possível salvar.", error: true, creating });
+      setFeedback({ text: error instanceof Error ? error.message : "Não foi possível salvar.", error: true, section: creating ? "new" : "rules" });
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function makeDefault() {
+    if (!funnel) return;
+    setBusy(true);
+    setFeedback(undefined);
+    try {
+      const response = await fetch("/api/settings/funnels", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id: funnel.id }),
+      });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error?.message || "Não foi possível definir o funil principal.");
+      setFeedback({ text: "Funil principal atualizado.", section: "default" });
+      router.refresh();
+    } catch (error) {
+      setFeedback({ text: error instanceof Error ? error.message : "Não foi possível definir o funil principal.", error: true, section: "default" });
     } finally {
       setBusy(false);
     }
@@ -69,9 +90,22 @@ export function FunnelSettings({ funnels, stages }: { funnels: FunnelView[]; sta
               <select value={funnel?.id ?? ""} disabled={busy || !funnel}
                 onChange={event => { select(event.target.value); setFeedback(undefined); }}>
                 {!funnel && <option value="">Nenhum funil cadastrado</option>}
-                {funnels.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
+                {funnels.map(item => <option key={item.id} value={item.id}>{item.name}{item.is_default ? " · Padrão" : ""}</option>)}
               </select>
             </label>
+            {funnel && <div className="flex flex-wrap items-center gap-2">
+              {funnel.is_default ? (
+                <span className="inline-flex items-center gap-1.5 rounded-md bg-brand-tint px-2 py-1 text-sm font-medium text-brand-text">
+                  <Star size={15} aria-hidden /> Funil padrão para novos contatos
+                </span>
+              ) : (
+                <Button type="button" variant="outline" size="sm" disabled={busy} onClick={()=>void makeDefault()}>
+                  <Star size={15} aria-hidden /> Definir como funil principal
+                </Button>
+              )}
+            </div>}
+            <p className={styles.hint}>Novos contatos sem etapa indicada entram na primeira etapa aberta do funil principal.</p>
+            {feedback?.section === "default" && <Feedback text={feedback.text} error={feedback.error} />}
           </div>
         </section>
         <section className={styles.panel}>
@@ -81,7 +115,7 @@ export function FunnelSettings({ funnels, stages }: { funnels: FunnelView[]; sta
               <label className={styles.field}>Nome do novo funil<input name="name" required maxLength={60} /></label>
               <Button type="submit" disabled={busy}><Plus size={16} aria-hidden /> Criar funil</Button>
             </form>
-            {feedback?.creating && <Feedback text={feedback.text} error={feedback.error} />}
+            {feedback?.section === "new" && <Feedback text={feedback.text} error={feedback.error} />}
           </div>
         </section>
       </div>
@@ -144,7 +178,7 @@ export function FunnelSettings({ funnels, stages }: { funnels: FunnelView[]; sta
             </section>
           </div>
           <footer className={styles.footer}>
-            {feedback && !feedback.creating && <Feedback text={feedback.text} error={feedback.error} />}
+            {feedback?.section === "rules" && <Feedback text={feedback.text} error={feedback.error} />}
             <Button type="submit" disabled={busy}>{busy ? "Salvando…" : "Salvar regras de conversão"}</Button>
           </footer>
         </form>

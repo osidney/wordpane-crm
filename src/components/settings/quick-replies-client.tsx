@@ -1,9 +1,11 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { Pencil, Plus, Trash2 } from "lucide-react";
+import { MessageSquareText, Pencil, Plus, Trash2, Zap } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { PageHeader } from "@/components/ui/page-header";
+import { CustomizationHeading } from "./customization-heading";
+import styles from "./customization.module.css";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
@@ -74,28 +76,29 @@ export function QuickRepliesClient() {
   const atajoFinal = normalizarAtajo(atajo);
 
   return (
-    <div className="max-w-3xl space-y-6">
-      <Card>
-        <CardHeader>
-          <CardTitle>Respostas rápidas</CardTitle>
-          <CardDescription>
-            Cadastre mensagens que sua equipe envia com frequência. Na caixa de entrada, digite{" "}
-            <span className="font-mono">/</span> e o atalho (por exemplo,{" "}
-            <span className="font-mono">/horario</span>) e selecione a resposta. Você poderá revisá-la antes de enviar.{" "}
-            <span className="font-mono">{"{nome}"}</span> é substituído pelo primeiro nome do cliente. Para retomar uma conversa após a janela de 24 horas, envie um modelo aprovado.
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="space-y-3">
+    <div className={styles.page}>
+      <PageHeader variant="featured" icon={Zap} title="Respostas rápidas"
+        description="Cadastre mensagens reutilizáveis para a equipe usar na Caixa de entrada." />
+      <section className={styles.panel}>
+        <CustomizationHeading icon={MessageSquareText} title="Biblioteca de respostas" actions={puedeEditar && editando === null ? (
+          <Button size="sm" onClick={() => abrir(null)}><Plus size={16} aria-hidden /> Nova resposta</Button>
+        ) : undefined} />
+        <div className={styles.body}>
+          <p className={styles.hint}>
+            Na conversa, digite <code>/</code> e o atalho para inserir a resposta e revisá-la antes de enviar.
+            Use <code>{"{nome}"}</code> para inserir o primeiro nome do cliente.
+            Fora da janela de 24 horas do WhatsApp oficial, use um modelo aprovado.
+          </p>
           {lista === null ? (
             <p className="text-sm text-muted-foreground">Carregando…</p>
           ) : lista.length === 0 && editando === null ? (
             <p className="text-sm text-text-2">Nenhuma resposta rápida cadastrada.</p>
           ) : (
-            <ul className="divide-y rounded-md border">
+            <ul className={styles.records}>
               {lista.map((r) => (
-                <li key={r.id} className="flex items-start gap-3 px-3 py-2.5">
+                <li key={r.id} className="flex items-start gap-3">
                   <div className="min-w-0 flex-1">
-                    <p className="font-mono text-[13px] font-semibold">/{r.atajo}</p>
+                    <p className="mb-1 w-fit rounded-md bg-brand-tint px-2 py-0.5 font-mono text-[13px] font-semibold text-brand-text">/{r.atajo}</p>
                     <p className="whitespace-pre-wrap break-words text-sm text-text-2">{r.texto}</p>
                   </div>
                   {puedeEditar && (
@@ -113,14 +116,12 @@ export function QuickRepliesClient() {
             </ul>
           )}
 
-          {puedeEditar && editando === null && (
-            <Button variant="outline" size="sm" onClick={() => abrir(null)}>
-              <Plus className="h-4 w-4" /> Nova resposta
-            </Button>
-          )}
-
-          {editando !== null && (
-            <div className="space-y-3 rounded-md border bg-subtle p-3" data-testid="form-respuesta">
+        </div>
+      </section>
+      {editando !== null && (
+        <section className={styles.panel} data-testid="form-respuesta">
+          <CustomizationHeading icon={Pencil} title={editando ? "Editar resposta" : "Nova resposta"} />
+          <div className={styles.body}>
               <div className="space-y-1.5">
                 <Label htmlFor="qr-atajo">Atalho</Label>
                 <Input
@@ -159,10 +160,9 @@ export function QuickRepliesClient() {
                   Cancelar
                 </Button>
               </div>
-            </div>
-          )}
-        </CardContent>
-      </Card>
+          </div>
+        </section>
+      )}
     </div>
   );
 }

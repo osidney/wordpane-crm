@@ -130,7 +130,7 @@ export function PipelineClient({initialLead=null}:{initialLead?:string|null}) {
       saved = localStorage.getItem("pipeline:last-funnel:" + data.team.current);
     } catch { /* O navegador pode bloquear o armazenamento local. */ }
     setSelection(previous => previous?.member === data.team.current
-      ? previous : { member: data.team.current, id: saved ?? "principal" });
+      ? previous : { member: data.team.current, id: saved ?? data.funnels[0]?.id ?? "principal" });
     setFunnels(data.funnels);
     setTeam(data.team);
     if (data.currency) setCurrency(data.currency);

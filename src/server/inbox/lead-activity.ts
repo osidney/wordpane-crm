@@ -1,4 +1,4 @@
-import { and, asc, eq, sql } from "drizzle-orm";
+import { and, asc, desc, eq, sql } from "drizzle-orm";
 import { getDb, schema } from "@/lib/db";
 import { newId } from "@/lib/db/ids";
 import { recordLeadCreated } from "@/server/leads/stage-history";
@@ -64,10 +64,16 @@ export async function createLeadForContact(input: {
       .where(
         and(
           eq(schema.pipelineStage.organizationId, input.organizationId),
-          eq(schema.pipelineStage.kind, "open"),eq(schema.pipelineStage.funnelId,"principal")
+          eq(schema.pipelineStage.kind, "open")
         )
       )
-      .orderBy(asc(schema.pipelineStage.position))
+      .orderBy(
+        desc(sql`exists(select 1 from sales_funnel f where f.organization_id=${input.organizationId}
+          and f.id=${schema.pipelineStage.funnelId} and f.is_default)`),
+        desc(sql`${schema.pipelineStage.funnelId}='principal'`),
+        asc(schema.pipelineStage.position),
+        asc(schema.pipelineStage.id),
+      )
       .limit(1);
     if (!firstStage[0]) return null;
     stageId = firstStage[0].id;

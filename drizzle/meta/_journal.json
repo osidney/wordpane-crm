@@ -708,6 +708,13 @@
       "when": 1796608502535,
       "tag": "0100_mailbox_reader",
       "breakpoints": true
+    },
+    {
+      "idx": 101,
+      "version": "7",
+      "when": 1796608502536,
+      "tag": "0101_default_funnel",
+      "breakpoints": true
     }
   ]
 }

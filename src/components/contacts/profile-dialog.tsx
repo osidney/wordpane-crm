@@ -117,6 +117,7 @@ export function ProfileDialog({
   const [source, setSource] = useState<SourceValue>("referido");
   const [account, setAccount] = useState("");
   const [stage, setStage] = useState("");
+  const [funnels, setFunnels] = useState<{ id: string; name: string }[]>([]);
   const [stages, setStages] = useState<StageDto[]>([]);
   const [accounts, setAccounts] = useState<{ key: string; name: string }[]>([]);
   const [error, setError] = useState("");
@@ -159,15 +160,14 @@ export function ProfileDialog({
           setPaused(data.contact.aiPaused);
         } else {
           const [stageRes, accountRes] = await Promise.all([
-            fetch("/api/pipeline/stages", { signal: abort.signal }),
+            fetch("/api/pipeline/stages?include=funnels", { signal: abort.signal }),
             fetch("/api/settings/uazapi", { signal: abort.signal }),
           ]);
           if (!stageRes.ok) throw Error("Não foi possível carregar as etapas.");
-          const available: StageDto[] = (await stageRes.json()).stages.filter(
-            (v: StageDto) => v.kind === "open",
-          );
-          setStages(available);
-          setStage(available[0]?.id ?? "");
+          const pipeline: { stages: StageDto[]; funnels: { id: string; name: string }[] } = await stageRes.json();
+          setStages(pipeline.stages.filter(stage => stage.kind === "open"));
+          setFunnels(pipeline.funnels);
+          setStage("");
           if (accountRes.ok) {
             const rows: { key: string; name: string }[] =
               (await accountRes.json()).accounts ?? [];
@@ -470,11 +470,15 @@ export function ProfileDialog({
                         value={stage}
                         onChange={(e) => setStage(e.target.value)}
                       >
-                        {stages.map((v) => (
-                          <option key={v.id} value={v.id}>
-                            {v.name}
-                          </option>
-                        ))}
+                        <option value="">{funnels[0] ? "Padrão · " + funnels[0].name : "Funil padrão"}</option>
+                        {funnels.map(funnel => {
+                          const options = stages.filter(option => (option.funnelId ?? "principal") === funnel.id);
+                          return options.length > 0 && (
+                            <optgroup key={funnel.id} label={funnel.name}>
+                              {options.map(option => <option key={option.id} value={option.id}>{option.name}</option>)}
+                            </optgroup>
+                          );
+                        })}
                       </select>
                     </FieldLabel>
                     {accounts.length > 0 && (

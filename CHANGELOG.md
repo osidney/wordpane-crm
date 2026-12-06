@@ -1,5 +1,10 @@
 # Histórico do WordPane CRM
 
+## 2.12.1-br.52
+
+- Permite definir um funil principal por organização. Novos contatos que entram no pipeline sem etapa indicada começam na primeira etapa aberta desse funil.
+- Atualiza o visual das configurações de Aparência, Modelos, Respostas rápidas e Equipe.
+
 ## 2.12.1-br.51
 
 - Alinha a lista de compromissos da Agenda ao período selecionado, organiza o ano por mês e corrige o contorno de seleção do domingo na semana.

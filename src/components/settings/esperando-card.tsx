@@ -1,7 +1,9 @@
 "use client";
 
 import { useState } from "react";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Bell } from "lucide-react";
+import { CustomizationHeading } from "./customization-heading";
+import styles from "./customization.module.css";
 import { Switch } from "@/components/ui/switch";
 import { cn } from "@/lib/utils";
 import {
@@ -30,14 +32,10 @@ export function EsperandoCard({ inicial }: { inicial: AvisoEsperandoDto }) {
   }
 
   return (
-    <Card id="esperando" data-ajuste-esperando className="scroll-mt-20">
-      <CardHeader>
-        <CardTitle>Clientes aguardando</CardTitle>
-        <CardDescription>
-          Personalize como você recebe avisos de clientes que aguardam atendimento.
-        </CardDescription>
-      </CardHeader>
-      <CardContent className="space-y-4">
+    <section id="esperando" data-ajuste-esperando className={styles.panel + " scroll-mt-20"}>
+      <CustomizationHeading icon={Bell} title="Clientes aguardando"
+        description="Escolha como receber o aviso quando uma conversa estiver esperando pela equipe." />
+      <div className={styles.body}>
         <div role="radiogroup" aria-label="Exibição do aviso de espera" className="space-y-2">
           {MODOS_ESPERANDO.map((modo) => {
             const elegido = datos.modo === modo;
@@ -84,7 +82,7 @@ export function EsperandoCard({ inicial }: { inicial: AvisoEsperandoDto }) {
             />
           </div>
         )}
-      </CardContent>
-    </Card>
+      </div>
+    </section>
   );
 }

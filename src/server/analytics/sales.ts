@@ -1,5 +1,6 @@
+import { funnelDirectory } from "@/server/funnels/settings";
 import { asc, desc, eq, gte, inArray, isNull, lt, sql } from "drizzle-orm";
-import { getDb, getSql, schema } from "@/lib/db";
+import { getDb, schema } from "@/lib/db";
 import { scoped } from "@/lib/db/tenant";
 import { sumable } from "@/lib/money";
 import {
@@ -28,7 +29,7 @@ import { localDateExpr, notLabContact } from "@/server/analytics/shared";
  * de cierre del lead, una columna que el raíz no tiene (spec 019, D5).
  */
 export async function resultFunnels(org:string){
- return getSql()<{id:string;name:string}[]>`select id,name from sales_funnel where organization_id=${org} order by (id='principal') desc,name,id`;
+ return funnelDirectory(org);
 }
 function stageScope(org:string,ids:string[]){
  return ids.length?inArray(schema.lead.stageId,getDb().select({id:schema.pipelineStage.id}).from(schema.pipelineStage).where(scoped(schema.pipelineStage.organizationId,org,inArray(schema.pipelineStage.funnelId,ids)))):undefined;

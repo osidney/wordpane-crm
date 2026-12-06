@@ -1,10 +1,11 @@
+import { funnelDirectory } from "@/server/funnels/settings";
 import { contactScope } from "@/server/access/scope";
 import { teamDirectory } from "@/server/team/directory";
 import { uazKey } from "@/lib/uaz-account";
 import { uazDirectory } from "@/server/uazapi/settings";
 import { and, asc, eq, isNull } from "drizzle-orm";
 import { withAuth } from "@/lib/api";
-import { getDb, getSql, schema } from "@/lib/db";
+import { getDb, schema } from "@/lib/db";
 import { scoped } from "@/lib/db/tenant";
 import { getBranding } from "@/server/branding";
 
@@ -48,7 +49,7 @@ export const GET = withAuth(async (session) => {
   const team=await teamDirectory(session.organizationId,session.userId);
   const names=new Map(team.members.map(m=>[m.id,m.name]));
   return Response.json({
-    funnels:await getSql()`SELECT id,name FROM sales_funnel WHERE organization_id=${session.organizationId} ORDER BY (id='principal') DESC,name`,
+    funnels:await funnelDirectory(session.organizationId),
     team,
     currency,
     stages: stages.map((s) => ({

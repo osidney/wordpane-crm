@@ -2,11 +2,12 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
-import { KeyRound, MailPlus, Send, UserPlus } from "lucide-react";
+import { KeyRound, MailPlus, Send, UserPlus, Users } from "lucide-react";
 import { ContactAvatar } from "@/components/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { CustomizationHeading } from "./customization-heading";
+import styles from "./customization.module.css";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 
@@ -105,15 +106,12 @@ export function TeamClient() {
   }
 
   return (
-    <div className="max-w-2xl space-y-5">
-      {directory?.canManage && <Card>
-        <CardHeader>
-          <CardTitle>Adicionar à equipe</CardTitle>
-          <CardDescription>{invitation
-            ? "A pessoa recebe um convite para definir a senha e entrar no CRM."
-            : "Compartilhe a senha temporária diretamente com a pessoa da equipe."}</CardDescription>
-        </CardHeader>
-        <CardContent>
+    <div className={directory?.canManage ? styles.controls : styles.stack}>
+      {directory?.canManage && <section className={styles.panel}>
+        <CustomizationHeading icon={UserPlus} title="Adicionar à equipe" description={invitation
+          ? "Convide a pessoa por e-mail para que ela defina a senha."
+          : "Crie a conta e compartilhe a senha temporária diretamente com a pessoa."} />
+        <div className={styles.body}>
           <form className="space-y-4" onSubmit={create}>
             {directory.smtpEnabled ? <div className="flex flex-wrap gap-2" aria-label="Forma de criar a conta">
               <Button type="button" variant={invitation ? "default" : "outline"} aria-pressed={invitation} disabled={saving} onClick={() => setMode("invite")}><MailPlus size={16} aria-hidden />Convite por e-mail</Button>
@@ -143,13 +141,17 @@ export function TeamClient() {
               <UserPlus size={16} aria-hidden />{saving ? "Aguarde…" : invitation ? "Enviar convite" : "Criar conta"}
             </Button>
           </form>
-        </CardContent>
-      </Card>}
-      {notice && <p role="status" className="text-sm text-brand-text">{notice}</p>}
-      {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
-      <div className="space-y-2">
-        <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Membros</p>
-        {directory?.members.map(member => <div key={member.id} className="flex flex-wrap items-center gap-3 rounded-lg border bg-card px-4 py-3">
+          {notice && <p role="status" className="text-sm text-brand-text">{notice}</p>}
+        </div>
+      </section>}
+      <section className={styles.panel}>
+        <CustomizationHeading icon={Users} title="Membros"
+          description={directory ? directory.members.length + (directory.members.length === 1 ? " pessoa na equipe" : " pessoas na equipe") : undefined} />
+        <div className={styles.body}>
+          {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
+          {!directory && !error && <p role="status" className={styles.hint}>Carregando equipe…</p>}
+          {directory && <ul className={styles.records}>
+          {directory.members.map(member => <li key={member.id} className="flex flex-wrap items-center gap-3">
           <ContactAvatar src={member.photo} name={member.name} seed={member.id} size="sm" />
           <div className="min-w-32 flex-1">
             <p className="truncate text-sm font-medium">{member.name}</p>
@@ -162,8 +164,10 @@ export function TeamClient() {
             <Button size="sm" variant="outline" disabled={!!resending} onClick={() => void resend(member)}>
               <Send size={14} aria-hidden />{resending === member.id ? "Reenviando…" : "Reenviar convite"}
             </Button>}
-        </div>)}
-      </div>
+          </li>)}
+          </ul>}
+        </div>
+      </section>
     </div>
   );
 }

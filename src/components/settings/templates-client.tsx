@@ -2,6 +2,9 @@
 
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
+import { PageHeader } from "@/components/ui/page-header";
+import { CustomizationHeading } from "./customization-heading";
+import styles from "./customization.module.css";
 import {
   AlertTriangle,
   CheckCircle2,
@@ -160,15 +163,12 @@ export function TemplatesClient() {
   const empty = templates !== null && templates.length === 0;
 
   return (
-    <div className="max-w-3xl space-y-6">
+    <div className={styles.page}>
+      <PageHeader variant="featured" icon={FileText} title="Modelos"
+        description="Gerencie mensagens submetidas à aprovação da Meta no WhatsApp oficial." />
       <HowItWorks defaultOpen={empty} />
-
-      <section className="space-y-3" aria-labelledby="tpl-list-title">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <h3 id="tpl-list-title" className="text-base font-semibold">
-            Seus modelos
-          </h3>
-          <div className="flex items-center gap-2">
+      <section className={styles.panel} aria-labelledby="tpl-list-title">
+        <CustomizationHeading id="tpl-list-title" icon={FileText} title="Seus modelos" actions={<>
             <Button
               variant="outline"
               size="sm"
@@ -185,8 +185,8 @@ export function TemplatesClient() {
                 Novo modelo
               </Button>
             )}
-          </div>
-        </div>
+        </>} />
+        <div className={styles.body}>
         {syncMsg && <p className="text-xs text-muted-foreground">{syncMsg}</p>}
 
         {creating && (
@@ -217,9 +217,9 @@ export function TemplatesClient() {
             />
           )
         ) : (
-          <ul className="space-y-2">
+          <ul className={styles.records}>
             {templates.map((t) => (
-              <li key={t.id} className="rounded-lg border bg-card p-4">
+              <li key={t.id}>
                 <div className="flex flex-wrap items-start justify-between gap-2">
                   <div className="min-w-0">
                     <p className="break-all font-mono text-sm font-medium">{t.name}</p>
@@ -247,6 +247,7 @@ export function TemplatesClient() {
             ))}
           </ul>
         )}
+        </div>
       </section>
     </div>
   );
@@ -279,14 +280,14 @@ function HowItWorks({ defaultOpen }: { defaultOpen: boolean }) {
   ];
 
   return (
-    <section className="rounded-lg border bg-card">
+    <section className={styles.panel}>
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}
         aria-expanded={open}
         className="flex w-full items-center gap-3 p-4 text-left"
       >
-        <Sparkles className="h-5 w-5 shrink-0 text-primary" />
+        <span className={styles.icon}><Sparkles size={18} aria-hidden /></span>
         <span className="flex-1">
           <span className="block text-sm font-semibold">Para que servem os modelos?</span>
           <span className="block text-xs text-muted-foreground">
@@ -301,12 +302,10 @@ function HowItWorks({ defaultOpen }: { defaultOpen: boolean }) {
             Na API oficial do WhatsApp, a janela de mensagens livres dura 24 horas após a última mensagem do cliente. Fora dela, use um modelo aprovado pela Meta.
           </p>
           <ol className="grid gap-3 sm:grid-cols-3">
-            {steps.map((s, i) => (
+            {steps.map((s) => (
               <li key={s.title} className="rounded-md border bg-background p-3">
                 <p className="flex items-center gap-2 font-medium">
-                  <span className="flex h-5 w-5 items-center justify-center rounded-full bg-primary text-[11px] font-semibold text-primary-foreground">
-                    {i + 1}
-                  </span>
+                  <s.icon size={16} className="text-brand-text" aria-hidden />
                   {s.title}
                 </p>
                 <p className="mt-1.5 text-xs text-muted-foreground">{s.text}</p>

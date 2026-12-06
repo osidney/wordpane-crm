@@ -2,6 +2,8 @@ import { z } from "zod";
 import { createPrivateKey,randomUUID } from "node:crypto";
 import { getSql } from "@/lib/db";
 import { encryptSecret } from "@/lib/crypto";
+import { setDefaultFunnel } from "@/server/funnels/settings";
+import { mismoOrigen } from "@/server/oauth/puerta";
 import { canConfigure } from "@/lib/auth/roles";
 import { apiError,parseBody,withAuth } from "@/lib/api";
 const denied=()=>apiError(403,"forbidden","Apenas administradores podem configurar os funis.");
@@ -46,5 +48,15 @@ export const PUT=withAuth(async(s,req:Request)=>{
     dataset_id=${d.dataset},waba_id=${d.waba},google_secret=coalesce(${googleKey}::text::jsonb,google_secret),
     meta_secret=coalesce(${d.metaToken?JSON.stringify(encryptSecret(d.metaToken)):null}::text::jsonb,meta_secret)
     WHERE organization_id=${org} AND id=${d.id}`;
+  return Response.json({ok:true});
+});
+
+export const PATCH = withAuth(async (session, request: Request) => {
+  if (!canConfigure(session.role)) return denied();
+  if (!mismoOrigen(request)) return apiError(403,"origin","Origem não autorizada.");
+  const form = await parseBody(request,z.object({id:z.string().min(1).max(100)}));
+  if (!form.ok) return form.response;
+  const selected = await setDefaultFunnel(session.organizationId,form.data.id);
+  if (!selected) return apiError(422,"default_funnel","Escolha um funil com uma etapa aberta.");
   return Response.json({ok:true});
 });

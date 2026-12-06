@@ -2,8 +2,9 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Check } from "lucide-react";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Check, Palette, Type } from "lucide-react";
+import { CustomizationHeading } from "./customization-heading";
+import styles from "./customization.module.css";
 import { Button } from "@/components/ui/button";
 import { guardarAparienciaPropia, pintarApariencia } from "@/components/theme-toggle";
 import {
@@ -102,16 +103,11 @@ export function AparienciaClient({
   }
 
   return (
-    <div className="max-w-3xl space-y-6">
-      <Card>
-        <CardHeader>
-          <CardTitle>Tema</CardTitle>
-          <CardDescription>
-            Ajuste as cores, o fundo e o estilo do aplicativo. A cor de destaque da marca se aplica a todos os temas.
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          <div role="radiogroup" aria-label="Tema" className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+    <div className={styles.stack}>
+      <section className={styles.panel}>
+        <CustomizationHeading icon={Palette} title="Tema" description="Escolha as cores e o fundo da interface." />
+        <div className={styles.body}>
+          <div role="radiogroup" aria-label="Tema" className={styles.settingsGrid}>
             {[...TEMA_IDS, "propio" as const].map((id) => {
               const activo = a.tema === id;
               const nombre = id === "propio" ? "Personalizado" : TEMAS[id].nombre;
@@ -180,18 +176,15 @@ export function AparienciaClient({
               )}
             </div>
           )}
-        </CardContent>
-      </Card>
+        </div>
+      </section>
 
-      <Card>
-        <CardHeader>
-          <CardTitle>Fonte, tamanho e densidade</CardTitle>
-          <CardDescription>Ajuste a leitura e a quantidade de informações na tela.</CardDescription>
-        </CardHeader>
-        <CardContent className="space-y-5">
+      <section className={styles.panel}>
+        <CustomizationHeading icon={Type} title="Fonte, tamanho e densidade" />
+        <div className={styles.body}>
           <fieldset>
             <legend className="mb-2 text-[13px] font-semibold">Fonte</legend>
-            <div role="radiogroup" aria-label="Fonte" className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+            <div role="radiogroup" aria-label="Fonte" className={styles.settingsGrid}>
               {(Object.keys(LETRAS) as LetraId[]).map((id) => (
                 <button
                   key={id}
@@ -219,15 +212,15 @@ export function AparienciaClient({
             onCambio={(v) => cambiar((x) => ({ ...x, tamano: v as TamanoId }))}
           />
           <Segmentos
-            titulo="Densidad"
+            titulo="Densidade"
             opciones={(Object.keys(DENSIDADES) as DensidadId[]).map((id) => [id, DENSIDADES[id].nombre])}
             valor={a.densidad}
             onCambio={(v) => cambiar((x) => ({ ...x, densidad: v as DensidadId }))}
           />
-        </CardContent>
-      </Card>
+        </div>
+      </section>
 
-      <div className="space-y-3">
+      <div className={styles.footer}>
         <p className="text-[13px] text-text-3">
           {propia
             ? "Suas preferências são salvas automaticamente neste dispositivo."

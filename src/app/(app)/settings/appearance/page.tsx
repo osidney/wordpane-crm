@@ -1,3 +1,6 @@
+import { MonitorCog } from "lucide-react";
+import { PageHeader } from "@/components/ui/page-header";
+import styles from "@/components/settings/customization.module.css";
 import { cookies } from "next/headers";
 import { AparienciaClient } from "@/components/settings/apariencia-client";
 import { EsperandoCard } from "@/components/settings/esperando-card";
@@ -17,16 +20,16 @@ export default async function AparienciaPage() {
   const { apariencia, propia, delNegocio } = await aparienciaActual(session?.organizationId);
   const esperando = avisoEsperandoDeCookie((await cookies()).get(ESPERANDO_COOKIE)?.value);
   return (
-    <div className="space-y-6">
+    <div className={styles.page}>
+      <PageHeader variant="featured" icon={MonitorCog} title="Aparência"
+        description="Ajuste o tema, a leitura e os avisos do seu CRM." />
       <AparienciaClient
         inicial={apariencia}
         propia={propia}
         delNegocio={delNegocio}
         puedeConfigurar={canConfigure(session?.role)}
       />
-      <div className="max-w-3xl">
-        <EsperandoCard inicial={esperando} />
-      </div>
+      <EsperandoCard inicial={esperando} />
     </div>
   );
 }
