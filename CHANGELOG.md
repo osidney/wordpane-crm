@@ -1,5 +1,9 @@
 # Histórico do WordPane CRM
 
+## 2.12.1-br.74
+
+- Redesenha o login em tela cheia no desktop, com apresentação do CRM à esquerda e formulário de acesso à direita. No celular, prioriza o formulário e usa a marca configurada.
+
 ## 2.12.1-br.73
 
 - Adiciona regras de cotação da NEA por funil, com registro da mensagem do cliente, identificação de produto, tarefa comercial e rascunho de proposta para revisão.

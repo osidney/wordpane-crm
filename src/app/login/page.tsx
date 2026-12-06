@@ -31,25 +31,25 @@ export default async function LoginPage() {
 
   return (
     <main className={styles.page}>
-      <div aria-hidden className="brand-grid pointer-events-none absolute inset-0" />
-      <div aria-hidden className="brand-glow brand-glow-a" />
-      <div aria-hidden className="brand-glow brand-glow-b" />
-      <div className={styles.layout}>
-        <header className={styles.brand}><BrandLogo branding={branding} size="lg" /></header>
+      <div aria-hidden className={styles.brandSurface} />
+      <header className={styles.brand}><BrandLogo branding={branding} size="lg" /></header>
+      <div className={styles.access}>
         <LoginForm canRecover={canRecover} allowRegistration={process.env.ALLOW_SIGNUP === "true"} />
-        <section className={`${styles.intro} crm-brand-band`} aria-labelledby="crm-overview">
+      </div>
+      <section className={styles.intro} aria-labelledby="crm-overview">
+        <div className={styles.content}>
           <h2 id="crm-overview">Do primeiro contato ao fechamento da venda.</h2>
-          <p className={`${styles.overview} crm-band-muted`}>Atenda clientes, organize a rotina da equipe e acompanhe cada negociação no mesmo CRM.</p>
+          <p className={styles.overview}>Atenda clientes, organize a rotina da equipe e acompanhe cada negociação no mesmo CRM.</p>
           <ul className={styles.features}>
             {features.map(({ icon: Icon, title, description }) => (
               <li key={title}>
-                <span className={`${styles.icon} crm-band-icon`}><Icon size={19} strokeWidth={1.75} aria-hidden /></span>
-                <div><h3>{title}</h3><p className="crm-band-muted">{description}</p></div>
+                <span className={styles.icon}><Icon size={19} strokeWidth={1.75} aria-hidden /></span>
+                <div><h3>{title}</h3><p>{description}</p></div>
               </li>
             ))}
           </ul>
-        </section>
-      </div>
+        </div>
+      </section>
     </main>
   );
 }
