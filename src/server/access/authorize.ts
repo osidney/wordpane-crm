@@ -6,6 +6,7 @@ import { canReadBooking, canReadContact, canReadConversation } from "./scope";
 const denied = () => Response.json({ error: { code: "permission", message: "Seu perfil não permite este acesso." } }, { status: 403 });
 const missing = () => Response.json({ error: { code: "not_found", message: "Registro não encontrado." } }, { status: 404 });
 const apiModules: Record<string, CrmModule> = {
+  mailbox: "mailbox",
   conversations: "inbox", inbox: "inbox", zernio: "inbox", templates: "inbox", "quick-replies": "inbox", uazapi: "inbox", media: "inbox",
   contacts: "contacts", "contact-lookup": "contacts", "contact-registration": "contacts", pipeline: "pipeline", "sales-tools": "pipeline",
   tasks: "tasks", bookings: "calendar", agenda: "calendar", calendar: "calendar",

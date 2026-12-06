@@ -62,7 +62,7 @@ export function nativeVisibility(pg: ISql, session: SessionContext, alias: strin
 const linksByModule = {
   contact: "contacts", conversation: "inbox", message: "inbox", lead: "pipeline",
   booking: "calendar", charge: "finance", campaign: "campaigns", prospect: "prospecting",
-  emailThread: "inbox", emailMessage: "inbox",
+  nativeMail: "mailbox", emailThread: "inbox", emailMessage: "inbox",
 } as const;
 
 type LinkViewer = Pick<SessionContext, "role" | "access">;

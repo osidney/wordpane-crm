@@ -86,6 +86,7 @@ export function AppNav({
   proposals=false,
   tasks=false,
   prospecting=false,
+  mailbox=false,
   campaigns=false,
   recurring = false,
   agenda = false,
@@ -116,6 +117,7 @@ export function AppNav({
   proposals?:boolean;
   tasks?:boolean;
   prospecting?:boolean;
+  mailbox?:boolean;
   campaigns?:boolean;
   recurring?: boolean;
   agenda?: boolean;
@@ -234,7 +236,7 @@ export function AppNav({
   // solo se pinta.
   const [editingMenu,setEditingMenu] = useState(false);
   const user = { role, access };
-  const defaults = appNavGroups({ agenda, role, recurring, campaigns, prospecting, tasks, proposals, delegated: !!access?.policy })
+  const defaults = appNavGroups({ mailbox, agenda, role, recurring, campaigns, prospecting, tasks, proposals, delegated: !!access?.policy })
     .map(group => ({ ...group, items: group.items.filter(item => {
       const section = pageModule(item.href);
       return !section || !access?.policy && !access?.confidential || canUseModule(user, section);

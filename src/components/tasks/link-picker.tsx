@@ -100,7 +100,7 @@ export function LinkPicker({
                 }}
               >
                 {Object.entries(linkKinds)
-                  .filter(([k]) => k !== "emailMessage" && k !== "emailThread")
+                  .filter(([k]) => k !== "emailMessage" && k !== "emailThread" && k !== "nativeMail")
                   .map(([k, v]) => (
                     <option key={k} value={k}>
                       {v}

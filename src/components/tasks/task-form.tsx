@@ -91,7 +91,7 @@ export function TaskForm({
         if (hit) {
           setLinks((v) => v.map((l) => (sameLink(l, hit) ? hit : l)));
           setTitle((v) => v || hit.label.slice(0, 250));
-          if (hit.kind === "message" || hit.kind === "emailMessage") {
+          if (hit.kind === "message" || hit.kind === "emailMessage" || hit.kind === "nativeMail") {
             try {
               const draftKey = "crm:task-message-draft";
               const draft = JSON.parse(

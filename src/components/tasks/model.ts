@@ -4,6 +4,7 @@ export const linkKinds = {
   conversation: "Conversa",
   message: "Mensagem",
   emailThread: "Conversa de e-mail",
+  nativeMail: "E-mail da caixa",
   emailMessage: "Mensagem de e-mail",
   contact: "Contato",
   lead: "Negociação",

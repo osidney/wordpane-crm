@@ -12,6 +12,7 @@ import {
   text,
   timestamp,
   uniqueIndex,
+  uuid,
 } from "drizzle-orm/pg-core";
 import { sql } from "drizzle-orm";
 
@@ -1924,3 +1925,58 @@ export const audioNote = pgTable("audio_note", {
   attempts:integer("attempts").notNull().default(0),retryAt:timestamp("retry_at",{withTimezone:true}).notNull().defaultNow(),
   lease:text("lease"),error:text("error"),
 },table=>[index("audio_note_due").on(table.retryAt).where(sql`${table.state}='pending'`),index("audio_note_thread").on(table.organizationId,table.conversationId)]);
+
+export const crmMailbox = pgTable("crm_mailbox", {
+  id: text("id").primaryKey(),
+  organizationId: text("organization_id").notNull().references(() => organization.id, { onDelete: "cascade" }),
+  email: text("email").notNull(), name: text("name").notNull(),
+  credentials: jsonb("credentials").notNull().$type<AsaasEncryptedValue>(),
+  signature: text("signature").notNull().default(""), historyDays: integer("history_days").notNull(),
+  active: boolean("active").notNull().default(true), nextSync: timestamp("next_sync",{withTimezone:true}).notNull().defaultNow(),
+  syncLease: text("sync_lease"), syncedAt: timestamp("synced_at",{withTimezone:true}), syncError: text("sync_error"),
+  cursors: jsonb("cursors").notNull().default({}),
+}, t => [uniqueIndex("crm_mailbox_organization_id_email_key").on(t.organizationId,t.email)]);
+
+export const crmMailboxMember = pgTable("crm_mailbox_member", {
+  mailboxId: text("mailbox_id").notNull().references(() => crmMailbox.id,{onDelete:"cascade"}),
+  memberId: text("member_id").notNull().references(() => member.id,{onDelete:"cascade"}),
+  canSend: boolean("can_send").notNull().default(false),
+}, t => [primaryKey({columns:[t.mailboxId,t.memberId]})]);
+
+export const crmMailThread = pgTable("crm_mail_thread", {
+  id: text("id").primaryKey(), mailboxId: text("mailbox_id").notNull().references(() => crmMailbox.id,{onDelete:"cascade"}),
+  subject: text("subject").notNull(), updatedAt: timestamp("updated_at",{withTimezone:true}).notNull().defaultNow(),
+  unread: boolean("unread").notNull().default(true), archived: boolean("archived").notNull().default(false),
+  assigneeId: text("assignee_id").references(() => member.id,{onDelete:"set null"}),
+  contactId: text("contact_id").references(() => contact.id,{onDelete:"set null"}),
+  leadId: text("lead_id").references(() => lead.id,{onDelete:"set null"}),
+  prospectId: uuid("prospect_id"),
+}, t => [index("crm_mail_thread_queue").on(t.mailboxId,t.archived,t.updatedAt.desc(),t.id)]);
+
+export const crmMailMessage = pgTable("crm_mail_message", {
+  id: text("id").primaryKey(), threadId: text("thread_id").notNull().references(() => crmMailThread.id,{onDelete:"cascade"}),
+  mailboxId: text("mailbox_id").notNull().references(() => crmMailbox.id,{onDelete:"cascade"}),
+  internetId: text("internet_id"), sender: text("sender").notNull(), subject: text("subject").notNull(), body: text("body").notNull(),
+  recipients: jsonb("recipients").notNull(), attachments: jsonb("attachments").notNull().default([]),
+  refs: text("refs").array().notNull().default([]),
+  createdAt: timestamp("created_at",{withTimezone:true}).notNull().defaultNow(), outgoing: boolean("outgoing").notNull().default(false),
+  state: text("state").notNull().default("received"), dueAt: timestamp("due_at",{withTimezone:true}),
+  claimedAt: timestamp("claimed_at",{withTimezone:true}), creatorId: text("creator_id").references(() => user.id,{onDelete:"set null"}),
+  error: text("error"),
+}, t => [
+  uniqueIndex("crm_mail_message_mailbox_id_internet_id_key").on(t.mailboxId,t.internetId),
+  index("crm_mail_message_thread").on(t.threadId,t.createdAt),
+  index("crm_mail_message_due").on(t.dueAt).where(sql`${t.state} in ('queued','sending')`),
+  check("crm_mail_message_state_check",sql`${t.state} in ('received','draft','queued','sending','sent','failed','uncertain','cancelled')`),
+]);
+
+export const crmMailNote = pgTable("crm_mail_note", {
+  id:text("id").primaryKey(), threadId:text("thread_id").notNull().references(()=>crmMailThread.id,{onDelete:"cascade"}),
+  authorId:text("author_id").references(()=>user.id,{onDelete:"set null"}),body:text("body").notNull(),
+  createdAt:timestamp("created_at",{withTimezone:true}).notNull().defaultNow(),
+});
+
+export const crmMailBooking = pgTable("crm_mail_booking", {
+  threadId:text("thread_id").notNull().references(()=>crmMailThread.id,{onDelete:"cascade"}),
+  bookingId:text("booking_id").notNull().references(()=>booking.id,{onDelete:"cascade"}),
+},t=>[primaryKey({columns:[t.threadId,t.bookingId]})]);

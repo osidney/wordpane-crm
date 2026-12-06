@@ -44,6 +44,7 @@ export function AppShell({
   proposals=false,
   tasks=false,
   prospecting=false,
+  mailbox=false,
   campaigns=false,
   recurring = false,
   agenda = false,
@@ -65,6 +66,7 @@ export function AppShell({
   proposals?:boolean;
   tasks?:boolean;
   prospecting?:boolean;
+  mailbox?:boolean;
   campaigns?:boolean;
   recurring?: boolean;
   agenda?: boolean;
@@ -131,6 +133,7 @@ export function AppShell({
         proposals={proposals}
         tasks={tasks}
         prospecting={prospecting}
+        mailbox={mailbox}
         campaigns={campaigns}
         recurring={recurring}
         agenda={agenda}

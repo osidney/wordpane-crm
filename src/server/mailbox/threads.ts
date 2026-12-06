@@ -1,0 +1,153 @@
+import { newId } from "@/lib/db/ids";
+import { emptyContactProfile } from "@/lib/contact-profile";
+import { encryptSecret } from "@/lib/crypto";
+import { emailAddress } from "@/lib/mailbox";
+import { and, eq } from "drizzle-orm";
+import { getSql, getDb, schema } from "@/lib/db";
+import { canUseModule } from "@/lib/auth/crm-access";
+import type { SessionContext } from "@/lib/auth/session";
+import { canReadContact, canReadConversation, nativeVisibility } from "@/server/access/scope";
+import { createLeadForContact } from "@/server/inbox/lead-activity";
+import { mailboxScope, mailboxThread } from "./access";
+import { MailboxError } from "./transport";
+
+export async function threadList(session: SessionContext, options: { box: string; q: string; view: string; page: number; prospect: string }) {
+  const pg = getSql();
+  const { box,q,view,page,prospect } = options;
+  return pg`select t.id,t.subject,t.unread,t.archived,t.updated_at as "updatedAt",b.name as account,
+      head.sender,head.preview,head.state
+    from crm_mail_thread t join crm_mailbox b on b.id=t.mailbox_id and b.active
+    join lateral (select m.sender,left(m.body,180) preview,m.state from crm_mail_message m
+      where m.thread_id=t.id and (m.state not in ('draft','queued','cancelled') or m.creator_id=${session.userId})
+        and case ${view} when 'draft' then m.state='draft' when 'scheduled' then m.state='queued'
+          when 'sent' then m.state='sent' else m.state not in ('draft','queued','cancelled') end
+      order by m.created_at desc,m.id limit 1) head on true
+    where b.organization_id=${session.organizationId} ${mailboxScope(session)} and (${!box} or b.id=${box})
+      and (${!prospect} or t.prospect_id::text=${prospect})
+      and case ${view} when 'archived' then t.archived when 'unread' then t.unread and not t.archived
+        when 'inbox' then not t.archived else true end
+      and (${!q} or exists(select 1 from crm_mail_message m where m.thread_id=t.id
+        and (m.state not in ('draft','queued','cancelled') or m.creator_id=${session.userId})
+        and strpos(lower(concat_ws(' ',m.subject,m.sender,m.body)),lower(${q}))>0))
+    order by t.updated_at desc,t.id limit 31 offset ${(page-1)*30}`;
+}
+
+export async function readThread(session: SessionContext, id: string) {
+  const row = await mailboxThread(session,id);
+  if (!row) throw new MailboxError("Conversa de e-mail indisponível.",404);
+  const pg = getSql();
+  const messages = await pg`select m.id,m.subject,m.sender,m.body,m.recipients - case when m.creator_id=${session.userId} then '' else 'bcc' end as recipients,
+      m.outgoing,m.state,m.created_at as "createdAt",m.due_at as due,m.error,
+      coalesce((select jsonb_agg(jsonb_build_object('name',file->>'name','index',ord-1))
+          from jsonb_array_elements(m.attachments) with ordinality f(file,ord)),'[]') as attachments
+    from crm_mail_message m join crm_mailbox b on b.id=m.mailbox_id and b.active
+    where m.thread_id=${id} and b.organization_id=${session.organizationId} ${mailboxScope(session)}
+      and (m.state not in ('draft','queued','cancelled') or m.creator_id=${session.userId}) order by m.created_at desc,m.id limit 100`;
+  const contactAllowed = row.contactId && canUseModule(session,"contacts") && await canReadContact(session,row.contactId);
+  const [contact] = contactAllowed ? await pg`select id,name,phone from contact
+    where organization_id=${session.organizationId} and id=${row.contactId} and archived_at is null` : [];
+  const [chat] = contact && canUseModule(session,"inbox") ? await pg`select c.id from conversation c
+    join contact on contact.id=c.contact_id and contact.channel='whatsapp' and contact.phone is not null
+    where c.contact_id=${contact.id} and c.organization_id=${session.organizationId} and not c.is_test ${nativeVisibility(pg,session,"c")}
+    order by c.last_message_at desc nulls last limit 1` : [];
+  const assignees = await pg`select m.id,u.name from crm_mailbox_member g join member m on m.id=g.member_id
+    join "user" u on u.id=m.user_id where g.mailbox_id=${row.mailbox} and m.organization_id=${session.organizationId} order by u.name`;
+  const notes = await pg`select n.id,u.name,n.body,n.created_at as "createdAt" from crm_mail_note n
+    left join "user" u on u.id=n.author_id
+    join crm_mail_thread t on t.id=n.thread_id join crm_mailbox b on b.id=t.mailbox_id and b.active
+    where t.id=${id} and b.organization_id=${session.organizationId} ${mailboxScope(session)}
+    order by n.created_at desc limit 50`;
+  const bookings = canUseModule(session,"calendar") ? await pg`select bk.id,bk.title,bk.scheduled_at as date
+    from crm_mail_booking link join booking bk on bk.id=link.booking_id and bk.organization_id=${session.organizationId}
+    where link.thread_id=${id} and bk.status <> 'cancelada' order by bk.scheduled_at limit 10` : [];
+  return { notes:notes.reverse(),bookings,thread: { ...row, contactId: contact?.id ?? null, leadId: contact && canUseModule(session,"pipeline") ? row.leadId : null },
+    messages: messages.reverse(), contact: contact ?? null,
+    conversationId: chat && await canReadConversation(session,chat.id) ? chat.id : null, assignees };
+}
+
+export async function updateThread(session: SessionContext,id: string, values: { archived?: boolean; unread?: boolean; assignee?: string | null }) {
+  if (!await mailboxThread(session,id)) throw new MailboxError("Conversa indisponível.",404);
+  const pg = getSql();
+  const assignee = values.assignee;
+  const [row] = await pg`update crm_mail_thread t set
+      archived=coalesce(${values.archived ?? null},t.archived),unread=coalesce(${values.unread ?? null},t.unread),
+      assignee_id=case when ${assignee !== undefined} then ${assignee ?? null} else t.assignee_id end
+    from crm_mailbox b where b.id=t.mailbox_id and b.active and b.organization_id=${session.organizationId}
+      and t.id=${id} ${mailboxScope(session)}
+      and (${assignee ?? null}::text is null or exists(select 1 from crm_mailbox_member where mailbox_id=b.id and member_id=${assignee ?? null}))
+    returning t.id`;
+  if (!row) throw new MailboxError("Escolha um responsável com acesso à caixa.");
+}
+
+export async function linkContact(session: SessionContext,thread: string,contact: string,stage?: string) {
+  const row = await mailboxThread(session,thread);
+  if (!row || !canUseModule(session,"contacts",true) || !await canReadContact(session,contact))
+    throw new MailboxError("A conversa ou o contato está indisponível.",404);
+  if (stage && !canUseModule(session,"pipeline",true)) throw new MailboxError("Você não pode criar negociações.",403);
+  const db = getDb(), org = session.organizationId;
+  return db.transaction(async tx => {
+    const [person] = await tx.select({id:schema.contact.id,archived:schema.contact.archivedAt}).from(schema.contact)
+      .where(and(eq(schema.contact.organizationId,org),eq(schema.contact.id,contact))).for("share");
+    if (!person || person.archived) throw new MailboxError("Selecione um contato ativo.");
+    let lead: string | null = null;
+    if (stage) {
+      const [allowedStage] = await tx.select({id:schema.pipelineStage.id}).from(schema.pipelineStage)
+        .where(and(eq(schema.pipelineStage.organizationId,org),eq(schema.pipelineStage.id,stage),eq(schema.pipelineStage.kind,"open"))).for("share");
+      if (!allowedStage) throw new MailboxError("Escolha uma etapa aberta do funil.");
+      const [existing] = await tx.select({id:schema.lead.id,removed:schema.lead.removedFromFunnelAt}).from(schema.lead)
+        .where(and(eq(schema.lead.organizationId,org),eq(schema.lead.contactId,contact)));
+      if (existing?.removed) throw new MailboxError("Este contato tem uma negociação removida. Restaure pelo contato antes de vincular.",409);
+      const created = existing ?? await createLeadForContact({ organizationId:org,contactId:contact,stageId:stage,
+        source:"dueno",actorUserId:session.userId,at:new Date() },tx);
+      if (!created) throw new MailboxError("Uma negociação já existe. Tente vincular novamente.",409);
+      lead = created.id;
+    }
+    const linked = await tx.update(schema.crmMailThread).set({contactId:contact,leadId:lead ?? (row.contactId === contact ? row.leadId : null)})
+      .where(and(eq(schema.crmMailThread.mailboxId,row.mailbox),eq(schema.crmMailThread.id,thread))).returning({id:schema.crmMailThread.id});
+    if (!linked.length) throw new MailboxError("A conversa está indisponível.",404);
+    return { lead };
+  });
+}
+
+export async function downloadAttachment(session: SessionContext, id: string,index: number) {
+  const pg = getSql();
+  const [row] = await pg`select m.attachments->${index}::int as file from crm_mail_message m
+    join crm_mailbox b on b.id=m.mailbox_id and b.active
+    where b.organization_id=${session.organizationId} and m.id=${id} ${mailboxScope(session)}
+      and (m.state not in ('draft','queued','cancelled') or m.creator_id=${session.userId})`;
+  if (!row?.file) throw new MailboxError("Anexo indisponível.",404);
+  const name = encodeURIComponent(String(row.file.name).replace(/[!'()*]/g,"_"));
+  return new Response(new Uint8Array(Buffer.from(row.file.data,"base64")),{
+    headers: { "Content-Type":"application/octet-stream","Content-Disposition":"attachment; filename*=UTF-8''"+name,
+      "X-Content-Type-Options":"nosniff","Cache-Control":"private, no-store" },
+  });
+}
+
+export async function createContactFromEmail(session: SessionContext, thread: string, name: string) {
+  if (!canUseModule(session,"contacts",true) || !await mailboxThread(session,thread))
+    throw new MailboxError("Conversa indisponível.",404);
+  const pg=getSql(),org=session.organizationId;
+  const [mail]=await pg<{sender:string}[]>`select m.sender from crm_mail_message m join crm_mailbox b on b.id=m.mailbox_id and b.active
+    where m.thread_id=${thread} and m.state='received' and b.organization_id=${org} ${mailboxScope(session)}
+    order by m.created_at desc limit 1`;
+  const address=emailAddress.safeParse(mail?.sender.toLowerCase());
+  if (!address.success) throw new MailboxError("A conversa não tem um remetente válido.");
+  const email=address.data, identity="prospect-email:"+email;
+  const id=await pg.begin(async tx=>{
+    await tx`select pg_advisory_xact_lock(hashtextextended(${org+":prospect-contact:"+identity},0))`;
+    const matches=await tx`select id,archived_at from contact where organization_id=${org}
+      and (wa_identity=${identity} or (archived_at is null and lower(coalesce(ficha->>'E-mail',ficha->>'email',ficha->>'Email'))=${email}))
+      order by id limit 2`;
+    if(matches.length>1) throw new MailboxError("Há mais de um cadastro para este e-mail. Selecione o contato manualmente.",409);
+    if(matches[0]?.archived_at) throw new MailboxError("Restaure o contato arquivado antes de vinculá-lo.",409);
+    if(matches[0]) return String(matches[0].id);
+    const [contact]=await tx`insert into contact(id,organization_id,name,name_source,wa_identity,source,ficha,directory_profile)
+      values(${newId("contact")},${org},${name},'manual',${identity},'otro',
+        ${JSON.stringify({Origem:"Caixa de e-mail","E-mail":email})}::text::jsonb,
+        ${JSON.stringify(encryptSecret(JSON.stringify({...emptyContactProfile(),email})))}::text::jsonb)
+      returning id`;
+    return String(contact?.id);
+  });
+  await linkContact(session,thread,id);
+  return { id };
+}

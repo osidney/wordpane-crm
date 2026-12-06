@@ -1,5 +1,11 @@
 # Histórico do WordPane CRM
 
+## 2.12.1-br.38
+
+- Caixa de e-mail opcional com contas IMAP/SMTP, permissões por conta, caixa de entrada, busca, respostas, anexos, rascunhos, agendamento e notas internas.
+- Vínculos de e-mails com Contatos, Pipeline, Tarefas, Agenda, WhatsApp e Prospecção.
+- Ative o módulo em Configurações → Módulos e conecte as contas de atendimento e comercial.
+
 ## 2.12.1-br.37
 
 - Completa dados cadastrais por CNPJ e endereço por CEP na ficha de Contatos e no link público de cadastro.

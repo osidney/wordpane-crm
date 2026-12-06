@@ -16,8 +16,8 @@ export async function activateModule(id: ModuleId) {
   redirect("/settings/modules/" + id);
 }
 
-export async function deactivateModule(id: "tasks" | "proposals") {
-  if (id !== "tasks" && id !== "proposals") notFound();
+export async function deactivateModule(id: "tasks" | "proposals" | "mailbox") {
+  if (id !== "tasks" && id !== "proposals" && id !== "mailbox") notFound();
   const session = await getSessionOrNull();
   if (!session || !canConfigure(session.role) || !canUseModule(session, "settings", true) || needsConversationFilter(session)) notFound();
   await getSql()`delete from settings_module where organization_id=${session.organizationId} and module=${id}`;

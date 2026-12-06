@@ -1,6 +1,8 @@
 import { needsConversationFilter } from "@/lib/auth/crm-access";
 import type { SessionContext } from "@/lib/auth/session";
 import { linkModuleVisible, nativeLinkFilter } from "@/server/access/scope";
+import { mailboxScope, mailboxEnabled } from "@/server/mailbox/access";
+import { canUseModule } from "@/lib/auth/crm-access";
 import { getSql } from "@/lib/db";
 import { canConfigure } from "@/lib/auth/roles";
 import { dayIsoInTz } from "@/lib/time/slots";
@@ -34,6 +36,7 @@ export const linkKinds = [
   "prospect",
   "emailThread",
   "emailMessage",
+  "nativeMail",
 ] as const;
 export function pathWith(path: string, values: Record<string, string>) {
   return path + "?" + new URLSearchParams(values);
@@ -166,6 +169,15 @@ async function queryLinks(
   viewer?: SessionContext,
 ): Promise<SourceLink[]> {
   if (viewer?.access?.policy && !linkModuleVisible(viewer, kind)) return [];
+  if (kind === "nativeMail") {
+    if (!viewer || !query.ids?.length || !canUseModule(viewer,"mailbox") || !await mailboxEnabled(org)) return [];
+    const pg=getSql();
+    const rows=await pg<{id:string; thread:string}[]>`select m.id,m.thread_id as thread from crm_mail_message m
+      join crm_mailbox b on b.id=m.mailbox_id and b.active
+      where b.organization_id=${org} and m.id=any(${pg.array(query.ids)}::text[])
+        and m.state in ('received','sent') ${mailboxScope(viewer)}`;
+    return rows.map(row=>({kind,id:row.id,label:"Mensagem de e-mail",href:pathWith("/emails",{thread:row.thread,message:row.id})}));
+  }
   if (kind === "emailThread" || kind === "emailMessage") {
     if (viewer && needsConversationFilter(viewer)) return [];
     const rows = await Promise.all(

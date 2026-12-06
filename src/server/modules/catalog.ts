@@ -4,6 +4,7 @@ import { asaasEnabled } from "@/server/asaas/access";
 import { uazEnabled } from "@/server/uazapi/settings";
 
 export const catalog = {
+  mailbox: { name: "Caixa de e-mail", description: "Receba, responda e acompanhe e-mails do atendimento e comercial." },
   proposals: { name: "Propostas", description: "Monte propostas comerciais, compartilhe pelo WhatsApp e acompanhe o aceite e a cobrança." },
   tasks: {name:"Tarefas",description:"Organize compromissos, delegue tarefas e acompanhe o trabalho da equipe."},
   prospecting: {name:"Prospecção",description:"Encontre empresas, qualifique oportunidades e organize a abordagem comercial."},
@@ -34,6 +35,7 @@ export const catalog = {
 export type ModuleId = keyof typeof catalog;
 export function availableModules() {
   const flags: Record<ModuleId, boolean> = {
+    mailbox:true,
     proposals:true,
     tasks:true,
     prospecting:true,
@@ -63,6 +65,7 @@ export async function modulesFor(org: string) {
  (select count(*)::int from uazapi_credentials where organization_id=${org} and active and connected) connected`;
   if(!row) throw new Error("Não foi possível consultar os módulos.");
   const used: Record<ModuleId, boolean> = {
+    mailbox:false,
     proposals:false,
     tasks:false,
     prospecting:false,
@@ -74,6 +77,7 @@ export async function modulesFor(org: string) {
     uazapi: row.accounts > 0,
   };
   const detail: Record<ModuleId, string> = {
+    mailbox:"Contas individuais e compartilhadas",
     proposals:"Catálogo, propostas e cobranças por aceite",
     tasks:"Planejamento e colaboração da equipe",
     prospecting:"Apify e abordagem comercial",

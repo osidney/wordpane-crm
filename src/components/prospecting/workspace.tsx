@@ -51,6 +51,7 @@ type Tab = (typeof tabs)[number]["key"];
 type Page = { items: Company[]; total: number; page: number; pageSize: number };
 export function ProspectingWorkspace({
   manage,
+  mailbox = false,
   campaigns,
   billing,
   agenda,
@@ -60,6 +61,7 @@ export function ProspectingWorkspace({
   hasCompanies,
 }: {
   manage: boolean;
+  mailbox?: boolean;
   campaigns: boolean;
   billing: boolean;
   agenda: boolean;
@@ -735,6 +737,7 @@ export function ProspectingWorkspace({
               setEnrich([{ id, name: company.data!.company.name }])
             }
             campaigns={campaigns}
+            mailbox={mailbox}
             billing={billing}
             agenda={agenda}
             version={version}

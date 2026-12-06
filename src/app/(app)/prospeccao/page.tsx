@@ -1,3 +1,5 @@
+import { canUseModule } from "@/lib/auth/crm-access";
+import { mailboxEnabled } from "@/server/mailbox/access";
 import { notFound, redirect } from "next/navigation";
 import { getSessionOrNull } from "@/lib/auth/session";
 import { getSql } from "@/lib/db";
@@ -36,6 +38,7 @@ export default async function Page({
       hasCompanies={inventory?.populated && aba !== "buscar"}
       initialReports={aba === "resultados"}
       manage={manage}
+      mailbox={canUseModule(session,"mailbox",true) && await mailboxEnabled(session.organizationId)}
       campaigns={manage && (await campaignsEnabled(session.organizationId))}
       billing={manage && asaasEnabled()}
       agenda={agendaEnabled()}

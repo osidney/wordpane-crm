@@ -58,6 +58,7 @@ export function CompanyDetail({
   onRefresh,
   onQueue,
   campaigns,
+  mailbox = false,
   onEnrich,
   billing,
   agenda,
@@ -71,6 +72,7 @@ export function CompanyDetail({
   onRefresh: () => void;
   onQueue: () => void;
   campaigns: boolean;
+  mailbox?: boolean;
   onEnrich?: () => void;
   billing: boolean;
   agenda: boolean;
@@ -263,7 +265,7 @@ export function CompanyDetail({
               </a>
             )}
             {emailLink && (
-              <a href={emailLink} className={s.companyContactCard}>
+              <a href={mailbox ? "/emails?" + new URLSearchParams({to:email,prospect:company.id}) : emailLink} className={s.companyContactCard}>
                 <Mail aria-hidden size={16} />
                 <span><small>E-mail</small><strong>{email}</strong></span>
               </a>
@@ -377,10 +379,15 @@ export function CompanyDetail({
                 </a>
               )}
               {emailLink && (
-                <a className={s.link} href={emailLink}>
+                <a className={s.link} href={mailbox ? "/emails?" + new URLSearchParams({to:email,prospect:company.id}) : emailLink}>
                   <Mail size={15} aria-hidden />
                   Enviar e-mail para {email}
                 </a>
+              )}
+              {mailbox && email && (
+                <Link className={s.link} href={"/emails?" + new URLSearchParams({prospect:company.id})}>
+                  <Mail size={15} aria-hidden /> Histórico de e-mails
+                </Link>
               )}
             </div>
             {!whatsapp &&

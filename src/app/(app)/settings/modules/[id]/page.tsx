@@ -1,3 +1,5 @@
+import { MailboxSettings } from "@/components/mailbox/settings";
+import { mailboxSettingsView } from "@/server/mailbox/accounts";
 import { IssuerSettings } from "@/components/proposals/issuer-settings";
 import { readIssuer } from "@/server/proposals/issuer";
 import { getBranding } from "@/server/branding";
@@ -78,6 +80,11 @@ export default async function ModulePage({
               <p className="text-sm text-text-2">{selected.id === "tasks" ? "Ao desativar, as tarefas ficam guardadas para a próxima ativação." : "Ao desativar, as propostas ficam guardadas e os links públicos ficam indisponíveis até a reativação."}</p>
               <form action={deactivateModule.bind(null, selected.id)}><Button variant="outline">Desativar módulo</Button></form>
             </section>
+          ) : selected.id === "mailbox" ? (
+            <>
+              <MailboxSettings initial={await mailboxSettingsView(s.organizationId) as unknown as Parameters<typeof MailboxSettings>[0]["initial"]} />
+              <form action={deactivateModule.bind(null, "mailbox")}><Button variant="outline" type="submit">Desativar módulo</Button></form>
+            </>
           ) : selected.id === "prospecting" ? <ProspectingSettings /> : selected.id === "campaigns" ? (
             <Link href="/campanhas" className={buttonVariants()}>
               Abrir campanhas <ArrowRight size={16} aria-hidden />

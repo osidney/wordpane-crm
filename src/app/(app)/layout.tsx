@@ -1,4 +1,5 @@
 import { canUseModule, hasPermission, needsConversationFilter, pageModule } from "@/lib/auth/crm-access";
+import { mailboxEnabled } from "@/server/mailbox/access";
 import { readMenuOrder } from "@/server/menu-order";
 import { proposalsEnabled } from "@/server/proposals/access";
 import { tasksEnabled } from "@/server/tasks/access";
@@ -64,6 +65,7 @@ export default async function AppLayout({
       // Qué módulos opcionales existen se decide en el servidor y baja por
       // prop, igual que los canales de la Bandeja. El nav es un componente de
       // cliente: no puede —ni debe— leer variables de entorno.
+      mailbox={canUseModule(session, "mailbox") && await mailboxEnabled(session.organizationId)}
       proposals={await proposalsEnabled(session.organizationId)}
       tasks={await tasksEnabled(session.organizationId)}
       prospecting={await prospectingEnabled(session.organizationId)}

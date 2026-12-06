@@ -5,7 +5,7 @@ import {
   ChartColumn,
   CalendarCheck,
   FlaskConical,
-  Inbox,
+  Inbox, Mail,
   Kanban,
   ListChecks,
   Settings,
@@ -51,6 +51,7 @@ export const SETTINGS_ITEM: NavItem = {
  * cada día, lo que configura al agente y, al final, cómo va el negocio.
  */
 export function appNavGroups({
+  mailbox=false,
   proposals=false,
   tasks=false,
   prospecting=false,
@@ -61,6 +62,7 @@ export function appNavGroups({
   delegated = false,
 }: {
   /** 015 — "Agendamentos" solo existe si esta instancia encendió la agenda. */
+  mailbox?:boolean;
   proposals?:boolean;
   tasks?:boolean;
   prospecting?:boolean;
@@ -85,6 +87,7 @@ export function appNavGroups({
 
 
   if (tasks) trabajo.splice(2, 0, { href: "/tarefas", label: "Tarefas", icon: ListTodo });
+  if (mailbox) trabajo.splice(2, 0, { href: "/emails", label: "Caixa de e-mail", icon: Mail });
   const agente: NavItem[] = [];
   // Un miembro del equipo no puede hacer ninguno de los pasos de la guía.
   if (canConfigure(role)) {

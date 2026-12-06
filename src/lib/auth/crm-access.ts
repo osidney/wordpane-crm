@@ -1,7 +1,7 @@
 import { z } from "zod";
 
 export const modules = {
-  inbox: "Caixa de entrada", contacts: "Contatos", pipeline: "Pipeline", tasks: "Tarefas",
+  mailbox: "Caixa de e-mail", inbox: "Caixa de entrada", contacts: "Contatos", pipeline: "Pipeline", tasks: "Tarefas",
   calendar: "Agenda", proposals: "Propostas", prospecting: "Prospecção", campaigns: "Campanhas",
   finance: "Financeiro", results: "Resultados", agent: "Agente de IA", lab: "Laboratório", settings: "Configurações",
 } as const;
@@ -26,11 +26,11 @@ export type AccessLevel = "none" | "read" | "operate";
 
 export const presets: Record<string, CrmPolicy> = {
   Atendimento: {
-    scope: "mine", triage: true, modules: { inbox: "operate", contacts: "operate", tasks: "operate", calendar: "read" }, actions: [],
+    scope: "mine", triage: true, modules: { inbox: "operate", mailbox: "operate", contacts: "operate", tasks: "operate", calendar: "read" }, actions: [],
   },
   Comercial: {
     scope: "team", triage: true,
-    modules: { inbox: "operate", contacts: "operate", pipeline: "operate", tasks: "operate", calendar: "operate" }, actions: [],
+    modules: { inbox: "operate", mailbox: "operate", contacts: "operate", pipeline: "operate", tasks: "operate", calendar: "operate" }, actions: [],
   },
   Financeiro: {
     scope: "all", triage: true, modules: { finance: "operate" }, actions: [],
@@ -68,7 +68,7 @@ export function hasPermission(user: User, permission: SensitivePermission) {
 export function pageModule(path: string): CrmModule | undefined {
   if (path.endsWith("/cobrancas") || path.endsWith("/faturamento")) return "finance";
   return ({
-    inbox: "inbox", contacts: "contacts", pipeline: "pipeline", tarefas: "tasks", agenda: "calendar", bookings: "calendar",
+    emails: "mailbox", inbox: "inbox", contacts: "contacts", pipeline: "pipeline", tarefas: "tasks", agenda: "calendar", bookings: "calendar",
     propostas: "proposals", prospeccao: "prospecting", campanhas: "campaigns", recorrencias: "finance",
     results: "results", agent: "agent", lab: "lab", settings: "settings", onboarding: "settings",
   } as Record<string, CrmModule>)[path.split("/")[1] ?? ""];
