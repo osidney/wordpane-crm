@@ -272,13 +272,6 @@ export function TaskWorkspace({
             ))}
           </nav>
           <section className={s.list} aria-label="Lista de tarefas">
-            <nav aria-label="Responsabilidade" className={s.scopes}>
-              {scopes.map(({ id, label, icon: Icon }) => (
-                <button key={id} aria-pressed={scope === id} onClick={() => previousScope(id)}>
-                  <Icon size={15} aria-hidden />{label}
-                </button>
-              ))}
-            </nav>
             <div className={s.listHead}>
               <div className={s.listHeading}>
                 <span className={s.listHeadingIcon}><ListChecks size={18} aria-hidden /></span>
@@ -299,6 +292,13 @@ export function TaskWorkspace({
                 </select>
               )}
             </div>
+            <nav aria-label="Responsabilidade" className={s.scopes}>
+              {scopes.map(({ id, label, icon: Icon }) => (
+                <button key={id} aria-pressed={scope === id} onClick={() => previousScope(id)}>
+                  <Icon size={15} aria-hidden />{label}
+                </button>
+              ))}
+            </nav>
             <div className={s.tools}>
               <label className={s.toolField}>
                 Buscar tarefa
@@ -388,13 +388,13 @@ export function TaskWorkspace({
             {[...groups].map(([day, items]) => (
               <div className={s.day} key={day}>
                 <header className={s.dayHeader}>
-                  <span className={s.dayMark}>
+                  <span className={s.dayMark} data-today={day === today} aria-hidden>
                     {day ? <><small>{shortMonth.format(new Date(day + "T12:00:00Z")).replace(".", "")}</small><strong>{Number(day.slice(8))}</strong></> : <Inbox size={19} aria-hidden />}
                   </span>
                   <div>
                     <h3>{day ? fullDay(day) : "Sem prazo definido"}</h3>
-                    <p>{items.length} {items.length === 1 ? "item" : "itens"}</p>
                   </div>
+                  <span className={s.dayCount}>{items.length} {items.length === 1 ? "item" : "itens"}</span>
                 </header>
                 <ul>
                   {items.map((e) => {
@@ -402,6 +402,9 @@ export function TaskWorkspace({
                     const overdue = late(e);
                     const inner = (
                       <>
+                        <span className={s.rowTime}>
+                          {e.iso && (e.allDay ? "Dia todo" : <time dateTime={e.iso}>{time(e.iso, timezone)}</time>)}
+                        </span>
                         <span className={s.rowIcon} data-kind={e.kind}>
                           <Icon size={18} aria-hidden />
                         </span>
@@ -413,12 +416,8 @@ export function TaskWorkspace({
                           </small>
                         </span>
                         <span className={s.due} data-late={overdue} data-done={e.done}>
-                          {e.done ? <><CircleCheck size={13} aria-hidden /> Concluída</> : e.iso ? (
-                            <>
-                              <Clock3 size={13} aria-hidden />
-                              <span>{overdue ? "Atrasada · " : ""}{e.allDay ? "Dia todo" : time(e.iso, timezone)}</span>
-                            </>
-                          ) : null}
+                          {e.done ? <><CircleCheck size={13} aria-hidden /> Concluída</>
+                            : overdue && <><Clock3 size={13} aria-hidden /> Atrasada</>}
                         </span>
                         {e.kind === "task" ? (
                           <ChevronRight className={s.rowArrow} size={16} aria-hidden />

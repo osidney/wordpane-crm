@@ -310,7 +310,7 @@ export function TaskDialog({
           <dl className={s.facts}>
             <div>
               <dt>
-                <UserRound size={14} />
+                <UserRound size={14} aria-hidden />
                 Responsável
               </dt>
               <dd>
@@ -319,7 +319,7 @@ export function TaskDialog({
             </div>
             <div>
               <dt>
-                <Calendar size={14} />
+                <Calendar size={14} aria-hidden />
                 Prazo
               </dt>
               <dd>
@@ -328,7 +328,7 @@ export function TaskDialog({
             </div>
             <div>
               <dt>
-                <Bell size={14} />
+                <Bell size={14} aria-hidden />
                 Lembrete
               </dt>
               <dd>
@@ -348,14 +348,14 @@ export function TaskDialog({
             </div>
             <div>
               <dt>
-                <UsersRound size={14} />
+                <UsersRound size={14} aria-hidden />
                 Criada por
               </dt>
               <dd>{name(task.creatorId)}</dd>
             </div>
             {task.participantIds.length > 0 && (
               <div className={s.wide}>
-                <dt>Compartilhada com</dt>
+                <dt><UsersRound size={14} aria-hidden /> Compartilhada com</dt>
                 <dd>{task.participantIds.map(name).join(", ")}</dd>
               </div>
             )}
@@ -385,10 +385,10 @@ export function TaskDialog({
               {!task.parentId && <Subtasks task={task} team={team} timezone={timezone} onUpdated={refresh} />}
               <section className={s.section} aria-label="Comentários da tarefa">
                 <h3>
-                  <MessageSquare size={16} />
+                  <MessageSquare size={16} aria-hidden />
                   Comentários
                 </h3>
-                {!detail.comments.length && <p className={s.muted}>Nenhum comentário nesta tarefa.</p>}
+                {!detail.comments.length && <p className={s.sectionEmpty}>Nenhum comentário nesta tarefa.</p>}
                 {detail.comments.length > 0 && (
                   <div className={s.commentHistory} aria-label="Histórico de comentários" role="region">
                     {Array.from(commentsByDay, ([day, entries]) => (
@@ -446,13 +446,9 @@ export function TaskDialog({
                   </div>}
                   <div className={s.commentFooter}>
                     <span><LockKeyhole size={13} aria-hidden /> Interno da tarefa</span>
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    disabled={busy || !comment.trim()}
-                  >
-                    Adicionar comentário
-                  </Button>
+                    <Button type="submit" size="sm" disabled={busy || !comment.trim()}>
+                      Adicionar comentário
+                    </Button>
                   </div>
                 </form>
               </section>

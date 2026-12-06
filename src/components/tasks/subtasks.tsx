@@ -56,7 +56,7 @@ export function Subtasks({ task, team, timezone, onUpdated }: Props) {
   return (
     <section className={s.section} aria-label="Subtarefas">
       <div className={s.subhead}>
-        <h3><ListTree size={17} /> Subtarefas {rows.length > 0 && <small>{completed}/{rows.length}</small>}</h3>
+        <h3><ListTree size={17} aria-hidden /> Subtarefas {rows.length > 0 && <small>{completed}/{rows.length}</small>}</h3>
         {manage && !adding && task.status === "open" &&
           <Button variant="outline" size="sm" onClick={() => {requestId.current = crypto.randomUUID(); setDue(""); setAdding(true); setError("");}}>
             <Plus size={14}/> Adicionar subtarefa
@@ -83,7 +83,7 @@ export function Subtasks({ task, team, timezone, onUpdated }: Props) {
           </Link>
         </div>;
       })}
-      {data && !rows.length && !adding && <p className={styles.empty}>Esta tarefa ainda não tem subtarefas.</p>}
+      {data && !rows.length && !adding && <p className={s.sectionEmpty}>Esta tarefa ainda não tem subtarefas.</p>}
       {adding && <form className={s.form+" "+styles.form} onSubmit={create}>
         <label>Título da subtarefa<input name="title" maxLength={250} required autoFocus /></label>
         <div className={s.formGrid}>
