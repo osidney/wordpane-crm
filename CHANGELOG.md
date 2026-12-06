@@ -1,5 +1,10 @@
 # Histórico do WordPane CRM
 
+## 2.12.1-br.56
+
+- Adiciona modos Manual, Sugestões e Automático por funil, com critérios de qualificação por etapa.
+- Exibe sugestões da IA nas negociações para aplicar ou dispensar e permite avançar após o aceite de uma proposta.
+
 ## 2.12.1-br.55
 
 - Centraliza API, MCP, webhooks e atividade em Integrações, com permissões por módulo e validade das chaves.

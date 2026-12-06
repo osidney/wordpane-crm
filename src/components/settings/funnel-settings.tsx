@@ -6,6 +6,7 @@ import { ChartNoAxesCombined, Kanban, Plus, Star, Target, Workflow } from "lucid
 import { Button } from "@/components/ui/button";
 import { PageHeader } from "@/components/ui/page-header";
 import type { FunnelView } from "@/server/funnels/settings";
+import { FunnelAiSettings } from "./funnel-ai-settings";
 import { CustomizationHeading } from "./customization-heading";
 import styles from "./customization.module.css";
 
@@ -119,6 +120,8 @@ export function FunnelSettings({ funnels, stages }: { funnels: FunnelView[]; sta
           </div>
         </section>
       </div>
+      {funnel && <FunnelAiSettings key={funnel.id} id={funnel.id} name={funnel.name}
+        initial={{ mode:funnel.ai_mode,rules:funnel.ai_rules,acceptedStage:funnel.ai_accepted_stage }} stages={stages.filter(stage=>stage.funnel_id===funnel.id)}/>}
       {funnel && (
         <form key={funnel.id} className={styles.stack} onSubmit={event => void submit(event,false)}>
           <section className={styles.panel}>

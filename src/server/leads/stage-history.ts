@@ -1,4 +1,4 @@
-﻿import { and, asc, eq, isNull, ne, isNotNull } from "drizzle-orm";
+import { and, asc, eq, isNull, ne, isNotNull } from "drizzle-orm";
 import { getDb, schema } from "@/lib/db";
 import { newId } from "@/lib/db/ids";
 import { scoped } from "@/lib/db/tenant";
@@ -20,16 +20,21 @@ import { reportStageChange } from "@/server/attribution/conversions";
  * No lo "arregles" moviendo el UPDATE a otro lado: es un guardarraíl.
  */
 
+export type StageTransaction = Parameters<Parameters<ReturnType<typeof getDb>["transaction"]>[0]>[0];
+
 type LeadRow = typeof schema.lead.$inferSelect;
 
 export type MoveResult =
   | { ok: true; lead: LeadRow; changed: boolean }
   | {
       ok: false;
-      reason: "lead_not_found" | "stage_not_found" | "loss_reason_required";
+      reason: "lead_not_found" | "stage_not_found" | "loss_reason_required" | "conflict";
     };
 
 export type MoveInput = {
+  expectedStageId?: string;
+  guard?: (tx: StageTransaction) => Promise<boolean>;
+  afterMove?: (tx: StageTransaction) => Promise<void>;
   transfer?:boolean;
   organizationId: string;
   leadId: string;
@@ -77,7 +82,8 @@ export async function moveLeadToStage(input: MoveInput): Promise<MoveResult> {
           eq(schema.lead.id, input.leadId)
         )
       )
-      .limit(1);
+      .limit(1)
+      .for("update", {of:schema.lead});
 
     const current = leadRows[0];
     if (!current) return { ok: false as const, reason: "lead_not_found" as const };
@@ -97,6 +103,8 @@ export async function moveLeadToStage(input: MoveInput): Promise<MoveResult> {
     const target = targetRows[0];
     if (!target || (current.stage?.funnelId !== target.funnelId && !(input.transfer && target.kind==="open"))) return { ok: false as const, reason: "stage_not_found" as const };
 
+    if ((input.expectedStageId && current.lead.stageId !== input.expectedStageId) ||
+        (input.guard && !await input.guard(tx))) return {ok:false as const,reason:"conflict" as const};
     const changed = current.lead.stageId !== target.id;
     toStageKind = target.kind;
 
@@ -147,6 +155,7 @@ export async function moveLeadToStage(input: MoveInput): Promise<MoveResult> {
       });
     }
 
+    if (changed && input.afterMove) await input.afterMove(tx);
     return { ok: true as const, lead: leadRow, changed };
   });
 

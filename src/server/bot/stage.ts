@@ -1,4 +1,6 @@
-import { asc, eq, isNull } from "drizzle-orm";
+import { missingFunnelFields } from "@/lib/funnel-ai";
+import { checkStageAutomation, funnelAiPolicy, guideFunnelAi, recordAutomationReason, recordFunnelSuggestion } from "@/server/funnels/ai";
+import { and, asc, eq, isNull } from "drizzle-orm";
 import { getDb, schema } from "@/lib/db";
 import { scoped } from "@/lib/db/tenant";
 import { herramientasEfectivas } from "@/lib/agent-roles";
@@ -35,7 +37,7 @@ export function etapasSiguientes(
 ): EtapaDelPipeline[] {
   const ordenadas = [...stages].sort((a, b) => a.position - b.position);
   const actual = ordenadas.findIndex((s) => s.id === currentStageId);
-  if (actual < 0) return [];
+  if (actual < 0 || ordenadas[actual]?.kind !== "open") return [];
   return ordenadas.filter((s, i) => i > actual && s.kind === "open");
 }
 
@@ -59,12 +61,12 @@ export function resolverEtapa<T extends { id: string; name: string }>(
 }
 
 export type ResultadoEtapa =
-  | { ok: true; changed: boolean; lead: { id: string; stageName: string }; conversationId: string }
+  | { ok: true; changed: boolean; suggested?: boolean; lead: { id: string; stageName: string }; conversationId: string }
   | { ok: false; status: 404; code: "not_found" | "sin_lead"; message: string }
   | {
       ok: false;
       status: 409;
-      code: "ai_paused" | "herramienta_apagada" | "etapa_no_permitida";
+      code: "ai_paused" | "herramienta_apagada" | "etapa_no_permitida" | "funnel_manual" | "funnel_criteria" | "funnel_conflict";
       message: string;
     }
   | { ok: false; status: 422; code: "etapa_desconocida"; message: string };
@@ -87,10 +89,12 @@ export async function moverEtapaPorElCerebro(input: {
     .select({
       id: schema.conversation.id,
       contactId: schema.conversation.contactId,
+      ficha: schema.contact.ficha,
       aiEnabled: schema.conversation.aiEnabled,
       handoffAt: schema.conversation.handoffAt,
     })
     .from(schema.conversation)
+    .innerJoin(schema.contact,and(eq(schema.contact.id,schema.conversation.contactId),eq(schema.contact.organizationId,schema.conversation.organizationId)))
     .where(
       scoped(
         schema.conversation.organizationId,
@@ -178,14 +182,34 @@ export async function moverEtapaPorElCerebro(input: {
     };
   }
 
+  if (destino.id === lead.stageId) {
+    return {ok:true,changed:false,lead:{id:lead.id,stageName:destino.name},conversationId:conv.id};
+  }
+  const policy = await funnelAiPolicy(organizationId,lead.stageId);
+  if (policy.mode === "manual") return {ok:false,status:409,code:"funnel_manual",message:"A equipe movimenta as negociações deste funil."};
+  const rule = policy.rules.find(item=>item.stageId===destino.id);
+  if (!rule) return {ok:false,status:409,code:"etapa_no_permitida",message:"A etapa não está liberada para a IA neste funil."};
+  const missing = missingFunnelFields(rule,conv.ficha ?? {});
+  if (missing.length) return {ok:false,status:409,code:"funnel_criteria",
+    message:"Confirme e registre na ficha antes de avançar: "+missing.join(", ")+ "."};
+  const checks = {org:organizationId,conversation:conv.id,from:lead.stageId,to:destino.id,rule};
+  if (policy.mode === "suggest") {
+    const suggested = await recordFunnelSuggestion({...checks,lead:lead.id});
+    return {ok:true,changed:false,suggested,lead:{id:lead.id,stageName:scopedStages.find(stage=>stage.id===lead.stageId)?.name ?? ""},conversationId:conv.id};
+  }
+
   const res = await moveLeadToStage({
     organizationId,
     leadId: lead.id,
     toStageId: destino.id,
     source: "bot",
+    expectedStageId: lead.stageId,
+    guard: tx=>checkStageAutomation(tx,checks),
+    afterMove: tx=>recordAutomationReason(tx,lead.id,rule),
     extra: { lastActivityAt: new Date() },
   });
   if (!res.ok) {
+    if (res.reason === "conflict") return {ok:false,status:409,code:"funnel_conflict",message:"A negociação ou as regras mudaram. Consulte o contexto novamente."};
     // Solo si el lead o la etapa desaparecieron entre la lectura y el
     // movimiento (el dueño borró algo en ese instante).
     return { ok: false, status: 404, code: "sin_lead", message: "A oferta ou a etapa foi excluída" };
@@ -201,17 +225,21 @@ export async function moverEtapaPorElCerebro(input: {
 
 /** Lo que el contexto le enseña al cerebro: a dónde puede mover al lead. */
 export async function siguientesDelLead(
-  organizationId: string,
-  currentStageId: string
-): Promise<{ id: string; name: string }[]> {
-  const stages = await getDb()
-    .select({
-      id: schema.pipelineStage.id,
-      name: schema.pipelineStage.name,
-      position: schema.pipelineStage.position,
-      kind: schema.pipelineStage.kind,
-    })
-    .from(schema.pipelineStage)
-    .where(scoped(schema.pipelineStage.organizationId, organizationId));
-  return etapasSiguientes(stages, currentStageId).map(({ id, name }) => ({ id, name }));
+  organizationId: string, currentStageId: string, ficha: Record<string,unknown> = {},
+) {
+  const [stages,policy] = await Promise.all([
+    getDb().select({
+      id: schema.pipelineStage.id, name: schema.pipelineStage.name, position: schema.pipelineStage.position,
+      kind: schema.pipelineStage.kind, funnelId: schema.pipelineStage.funnelId,
+    }).from(schema.pipelineStage).where(scoped(schema.pipelineStage.organizationId,organizationId)),
+    funnelAiPolicy(organizationId,currentStageId),
+  ]);
+  const funnel = stages.find(stage=>stage.id===currentStageId)?.funnelId;
+  const following = etapasSiguientes(stages.filter(stage=>stage.funnelId===funnel), currentStageId);
+  const rules = guideFunnelAi(policy,ficha,following.map(stage=>stage.id));
+  const available = new Set(rules.map(rule=>rule.stageId));
+  return {
+    nextStages: policy.mode === "manual" ? [] : following.filter(stage=>available.has(stage.id)).map(({id,name})=>({id,name})),
+    automation: {mode:policy.mode,rules},
+  };
 }

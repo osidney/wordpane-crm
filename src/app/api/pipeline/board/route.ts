@@ -1,9 +1,9 @@
 import { funnelDirectory } from "@/server/funnels/settings";
-import { contactScope } from "@/server/access/scope";
+import { contactScope, conversationScope } from "@/server/access/scope";
 import { teamDirectory } from "@/server/team/directory";
 import { uazKey } from "@/lib/uaz-account";
 import { uazDirectory } from "@/server/uazapi/settings";
-import { and, asc, eq, isNull } from "drizzle-orm";
+import { and, asc, eq, isNull, sql } from "drizzle-orm";
 import { withAuth } from "@/lib/api";
 import { getDb, schema } from "@/lib/db";
 import { scoped } from "@/lib/db/tenant";
@@ -21,12 +21,23 @@ export const GET = withAuth(async (session) => {
     .where(scoped(schema.pipelineStage.organizationId, session.organizationId))
     .orderBy(asc(schema.pipelineStage.position));
 
+  const scope = conversationScope(session,"suggestion_chat");
   const leads = await db
     .select({
       lead: schema.lead,
       contact: schema.contact,
       conversationOwner:schema.conversation.assigneeId,
       conversationId: schema.conversation.id,
+      aiSuggestion: sql<boolean>`exists (
+        select 1 from funnel_ai_suggestion a
+        join conversation suggestion_chat on suggestion_chat.id=a.conversation_id and suggestion_chat.organization_id=a.organization_id
+        join pipeline_stage s on s.id=a.from_stage and s.organization_id=a.organization_id
+        join pipeline_stage t on t.id=a.to_stage and t.organization_id=s.organization_id and t.funnel_id=s.funnel_id
+        join sales_funnel f on f.id=s.funnel_id and f.organization_id=s.organization_id
+        where a.organization_id=${schema.lead.organizationId} and a.lead_id=${schema.lead.id} and a.from_stage=${schema.lead.stageId}
+          and a.state='pending' and f.ai_mode='suggest' and s.kind='open' and t.kind='open' and t.position>s.position
+          and f.ai_rules @> jsonb_build_array(jsonb_build_object('stageId',t.id)) ${scope ? sql`and ${scope}` : sql``}
+      )`,
     })
     .from(schema.lead)
     .innerJoin(schema.contact, eq(schema.lead.contactId, schema.contact.id))
@@ -77,6 +88,7 @@ export const GET = withAuth(async (session) => {
         accountName: r.contact.channel === "whatsapp" ? accounts.get(uazKey(r.contact.waIdentity))?.name : undefined,
       },
       conversationId: r.conversationId,
+      aiSuggestion: r.aiSuggestion,
     })),
   });
 });

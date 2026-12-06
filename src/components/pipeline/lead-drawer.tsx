@@ -48,6 +48,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { useMentionNote } from "@/components/mentions/use-note-focus";
+import { LeadAiSuggestion } from "./lead-ai-suggestion";
 import { LeadActivity } from "./lead-activity";
 import { NextAction } from "./next-action";
 import type { TeamDirectory } from "@/lib/work-queue";
@@ -391,6 +392,7 @@ export function LeadDrawer({
             {/* Aba Atendimento */}
             {activeTab === "atendimento" && (
               <>
+                <LeadAiSuggestion key={lead.id+":"+lead.stageId} id={lead.id} onChanged={onChanged} />
                 <section>
                   <div className={styles.cardHeading}>
                     <span className={styles.icon}><Layers3 size={17} aria-hidden /></span>

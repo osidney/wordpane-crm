@@ -36,6 +36,7 @@ export async function POST(req: Request) {
   const res = await moverEtapaPorElCerebro({ organizationId, ...body.data });
   if (!res.ok) return apiError(res.status, res.code, res.message);
 
+  if (res.changed || res.suggested) publish(organizationId,{type:"pipeline.updated",data:{}});
   if (res.changed) {
     // Como cuando el dueño arrastra la tarjeta: la bandeja y el Pipeline lo
     // ven en vivo.
@@ -44,5 +45,7 @@ export async function POST(req: Request) {
       data: { conversation: { id: res.conversationId } },
     });
   }
+  if (res.suggested !== undefined) return apiError(409,"funnel_suggestion",
+    "O funil está em modo Sugestões. A etapa segue igual até a equipe revisar a recomendação. Não anuncie uma mudança ao cliente.");
   return Response.json({ ok: true, changed: res.changed, lead: res.lead });
 }

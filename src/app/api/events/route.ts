@@ -46,7 +46,9 @@ export async function GET(req: Request) {
           const limited = access?.policy || access?.confidential || access?.connectionLimited;
           const viewer = { ...session, ...(access ? { access } : {}) };
           let visible = !limited;
-          if (limited && event.type === "booking.updated") {
+          if (limited && event.type === "pipeline.updated") {
+            visible = canUseModule(viewer,"pipeline");
+          } else if (limited && event.type === "booking.updated") {
             visible = canUseModule(viewer, "calendar") && await canReadBooking(viewer, event.data.bookingId);
           } else if (limited && event.type === "lab.run") {
             visible = canUseModule(viewer, "lab");

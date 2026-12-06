@@ -32,6 +32,7 @@ export type EventHandlers = {
     editedAt: string;
     originalText: string | null;
   }) => void;
+  onPipelineUpdated?: () => void;
   onConversationUpdated?: (data: { conversation: unknown }) => void;
   /** 026 */
   onConversationDeleted?: (data: {
@@ -114,6 +115,7 @@ export function useEvents(handlers: EventHandlers): void {
       listen(es, "reaction.updated", (d) =>
         handlersRef.current.onReactionUpdated?.(d as never)
       );
+      listen(es, "pipeline.updated", () => handlersRef.current.onPipelineUpdated?.());
       listen(es, "conversation.updated", (d) =>
         handlersRef.current.onConversationUpdated?.(d as never)
       );

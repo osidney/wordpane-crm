@@ -48,6 +48,7 @@ import { PriorityBadge } from "./priority-picker";
 import { LeadDrawer } from "./lead-drawer";
 
 export type BoardLead = {
+  aiSuggestion?: boolean;
   reminderMinutes:number|null; nextAction:string|null; nextDue:string|null; nextOwner:string|null; nextOwnerName:string|null; nextVersion:number; conversationOwner:string|null;
   id: string;
   stageId: string;
@@ -142,7 +143,7 @@ export function PipelineClient({initialLead=null}:{initialLead?:string|null}) {
     void refetch();
   }, [refetch]);
 
-  useEvents({onLeadCreated: refetch, onReconnect: refetch});
+  useEvents({onLeadCreated: refetch, onPipelineUpdated:refetch, onReconnect: refetch});
 
   function onDragStart(event: DragStartEvent) {
     const lead = leads.find((l) => l.id === event.active.id);
@@ -831,6 +832,7 @@ function LeadCard({
         </div>
       )}
 
+      {lead.aiSuggestion && <span className="mt-2 inline-flex rounded-full bg-brand-tint px-2 py-0.5 text-xs font-medium text-brand-text">Sugestão da IA</span>}
       {lead.nextAction && lead.nextDue && (
         <div
           className={cn(

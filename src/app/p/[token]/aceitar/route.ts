@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { apiError, parseBody } from "@/lib/api";
 import { mismoOrigen } from "@/server/oauth/puerta";
+import { advanceAcceptedProposal } from "@/server/funnels/accepted-proposal";
 import { acceptProposal, ProposalError } from "@/server/proposals/service";
 import { fulfillAcceptedProposal } from "@/server/proposals/fulfillment";
 export async function POST(
@@ -14,7 +15,10 @@ export async function POST(
   try {
     const { org, id } = await acceptProposal((await params).token);
     // A aceitação já está persistida. A fila retoma a emissão ou o envio se o provedor cair.
-    await fulfillAcceptedProposal(org, id).catch(() => undefined);
+    await Promise.all([
+      fulfillAcceptedProposal(org,id).catch(()=>undefined),
+      advanceAcceptedProposal(org,id).catch(()=>console.error("[pipeline] Não foi possível avançar após o aceite da proposta.")),
+    ]);
     return Response.json(
       { accepted: true },
       { headers: { "Cache-Control": "no-store" } },

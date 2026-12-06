@@ -127,9 +127,12 @@ export async function GET(req: Request) {
     citasParaContexto(organizationId, contact.id),
     anuncioDelContacto(organizationId, contact.id),
   ]);
-  const nextStages = leadRows[0]
-    ? await siguientesDelLead(organizationId, leadRows[0].lead.stageId)
-    : [];
+  const pipeline = leadRows[0]
+    ? await siguientesDelLead(organizationId, leadRows[0].lead.stageId, serializeFicha(contact))
+    : null;
+  const funnelFields = pipeline?.automation.mode !== "manual" ? [...new Set(
+    pipeline?.automation.rules.flatMap(rule=>rule.missing) ?? []
+  )] : [];
 
   const uaz = conversation.channel === "whatsapp" && !conversation.isTest && Boolean(await uazCredentials(organizationId, uazKey(contact.waIdentity)));
   const completedAt = await registrationCompletedAt(organizationId, contact.id);
@@ -154,7 +157,8 @@ export async function GET(req: Request) {
       channel: contact.channel,
       phone: contact.phone,
       registration,
-      ficha: {...serializeFicha(contact), ...(registration ? {"Cadastro do cliente": registration.guidance + " Campos preenchidos: " + availableFields.join(", ")} : {})},
+      ficha: {...serializeFicha(contact), ...(funnelFields.length ? {"Critérios do funil": "Confirme na conversa e registre cada informação na ficha: " + funnelFields.join(", ")} : {}),
+        ...(pipeline?.automation.mode === "suggest" ? {"Modo do funil":"A movimentação sugerida depende da aprovação da equipe."} : {}), ...(registration ? {"Cadastro do cliente": registration.guidance + " Campos preenchidos: " + availableFields.join(", ")} : {})},
     },
     conversation: {
       id: conversation.id,
@@ -175,7 +179,7 @@ export async function GET(req: Request) {
       ),
     },
     lead: leadRows[0]
-      ? { id: leadRows[0].lead.id, stageName: leadRows[0].stage.name, nextStages }
+      ? { id: leadRows[0].lead.id, stageName: leadRows[0].stage.name, ...pipeline }
       : null,
     adOrigen: anuncio
       ? {

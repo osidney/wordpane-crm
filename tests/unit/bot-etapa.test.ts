@@ -1,3 +1,4 @@
+import type { FunnelAiConfig } from "@/lib/funnel-ai";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   etapasSiguientes,
@@ -9,12 +10,22 @@ import {
 /** 038 — El cerebro mueve la etapa: reglas puras y decisión contra la BD. */
 
 const dbState = vi.hoisted(() => ({ queue: [] as unknown[][] }));
+const ai = vi.hoisted(()=>({
+  mode:"automatic" as FunnelAiConfig["mode"],
+  record:vi.fn(async()=>true),
+}));
+vi.mock("@/server/funnels/ai",()=>({
+  funnelAiPolicy:async()=>({mode:ai.mode,rules:[{stageId:"st_calif",fields:["Prazo"]}]}),
+  recordFunnelSuggestion:ai.record,
+  checkStageAutomation:async()=>true,
+}));
+
 const movimientos = vi.hoisted(() => ({ llamadas: [] as unknown[], changed: true }));
 
 vi.mock("@/lib/db", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/lib/db")>();
   const builder: Record<string, unknown> = {};
-  for (const m of ["select", "from", "where", "limit", "orderBy"]) {
+  for (const m of ["select", "from", "where", "limit", "orderBy", "innerJoin"]) {
     builder[m] = () => builder;
   }
   (builder as { then: unknown }).then = (resolve: (v: unknown) => void) =>
@@ -68,7 +79,7 @@ describe("resolverEtapa", () => {
 });
 
 describe("moverEtapaPorElCerebro", () => {
-  const conv = { id: "cv_1", contactId: "ct_1", aiEnabled: true, handoffAt: null };
+  const conv = { id: "cv_1", contactId: "ct_1", aiEnabled: true, handoffAt: null, ficha:{Prazo:"janeiro"} };
   const mover = (stage: string) =>
     moverEtapaPorElCerebro({ organizationId: "org_1", conversationId: "cv_1", stage });
 
@@ -76,6 +87,8 @@ describe("moverEtapaPorElCerebro", () => {
     dbState.queue = [];
     movimientos.llamadas = [];
     movimientos.changed = true;
+    ai.mode="automatic";
+    ai.record.mockClear();
   });
 
   /** conversación, perfil, lead, etapas — el orden en que se consultan. */
@@ -100,6 +113,27 @@ describe("moverEtapaPorElCerebro", () => {
     expect(movimientos.llamadas).toEqual([
       expect.objectContaining({ leadId: "ld_1", toStageId: "st_calif", source: "bot" }),
     ]);
+  });
+
+  it("bloqueia movimentação no modo manual", async () => {
+    ai.mode="manual";
+    base();
+    expect(await mover("Calificado")).toMatchObject({status:409,code:"funnel_manual"});
+    expect(movimientos.llamadas).toEqual([]);
+  });
+
+  it("cria sugestão sem mover a negociação", async () => {
+    ai.mode="suggest";
+    base();
+    expect(await mover("Calificado")).toMatchObject({ok:true,changed:false,suggested:true});
+    expect(ai.record).toHaveBeenCalledOnce();
+    expect(movimientos.llamadas).toEqual([]);
+  });
+
+  it("bloqueia avanço enquanto a ficha estiver incompleta", async () => {
+    base({conversacion:{ficha:{Prazo:"Não informado"}}});
+    expect(await mover("Calificado")).toMatchObject({status:409,code:"funnel_criteria"});
+    expect(movimientos.llamadas).toEqual([]);
   });
 
   it("la etapa actual es un reintento: pasa a la puerta, que contesta changed false", async () => {
