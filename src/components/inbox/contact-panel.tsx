@@ -19,17 +19,21 @@ import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import {
   Cable,
+  CalendarClock,
   ChevronDown,
   ChevronRight,
+  Clock,
   Inbox,
   Info,
   NotebookPen,
+  Pause,
   StickyNote,
   Workflow,
   Pencil,
   Power,
   Trash2,
   UserRound,
+  X,
 } from "lucide-react";
 import {
   externalAnswerLabel,
@@ -60,15 +64,15 @@ import { DeleteConversationDialog } from "./delete-conversation-dialog";
 
 type DuracionPausa = "1h" | "manana" | "indefinida";
 /** 076 — Las tres duraciones de la pausa manual. */
-const OPCIONES_PAUSA: { valor: DuracionPausa; etiqueta: string }[] = [
-  { valor: "1h", etiqueta: "1 hora" },
-  { valor: "manana", etiqueta: "Até amanhã" },
-  { valor: "indefinida", etiqueta: "Indefinida" },
-];
+const OPCIONES_PAUSA = [
+  { valor: "1h", etiqueta: "1 hora", Icon: Clock },
+  { valor: "manana", etiqueta: "Até amanhã", Icon: CalendarClock },
+  { valor: "indefinida", etiqueta: "Até reativar manualmente", Icon: Pause },
+] as const satisfies ReadonlyArray<{ valor: DuracionPausa; etiqueta: string; Icon: typeof Clock }>;
 
 /** «En pausa hasta las 15:30», «… hasta mañana, 09:00» o «En pausa». */
 function textoPausaHasta(iso: string | null): string {
-  if (!iso) return "Pausada";
+  if (!iso) return "Pausada até reativar";
   const fin = new Date(iso);
   if (fin.getTime() <= Date.now()) return "Pausada · volta quando o cliente escrever";
   const hora = fin.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit", hour12: false });
@@ -419,34 +423,38 @@ export function ContactPanel({
               <div
                 role="group"
                 aria-label="Pausar a IA"
-                className="mt-2.5 rounded-md border bg-background p-2.5"
+                className="mt-3 space-y-3 rounded-xl border border-border bg-background p-3"
               >
-                <p className="text-[12px] font-medium">Por quanto tempo deseja pausar a IA?</p>
-                <p className="mt-0.5 text-[11px] text-text-3">
-                  Quando a pausa terminar, a IA voltará a responder assim que o cliente enviar uma mensagem.
+                <div className="flex items-center justify-between gap-2">
+                  <p className="text-sm font-semibold">Pausar a IA</p>
+                  <button
+                    type="button"
+                    aria-label="Cancelar pausa"
+                    className={panel.close}
+                    onClick={() => setEligiendoPausa(false)}
+                  >
+                    <X size={14} aria-hidden />
+                  </button>
+                </div>
+                <p className="text-xs leading-relaxed text-text-2">
+                  Com prazo, a IA volta a responder quando o cliente escrever depois da pausa.
                 </p>
-                <div className="mt-2 grid grid-cols-3 gap-1.5">
-                  {OPCIONES_PAUSA.map((o) => (
-                    <Button
-                      key={o.valor}
-                      size="sm"
-                      variant="outline"
+                <div className="grid grid-cols-2 gap-1.5">
+                  {OPCIONES_PAUSA.map(({ valor, etiqueta, Icon }) => (
+                    <button
+                      key={valor}
+                      type="button"
+                      className={`${panel.offerAction} ${panel.pauseChoice} ${valor === "indefinida" ? "col-span-2" : ""}`}
                       onClick={() => {
                         setEligiendoPausa(false);
-                        void onPatchConversation({ aiEnabled: false, pauseFor: o.valor });
+                        void onPatchConversation({ aiEnabled: false, pauseFor: valor });
                       }}
                     >
-                      {o.etiqueta}
-                    </Button>
+                      <Icon aria-hidden />
+                      {etiqueta}
+                    </button>
                   ))}
                 </div>
-                <button
-                  type="button"
-                  className="mt-2 text-[11px] text-text-3 underline underline-offset-2 hover:text-foreground"
-                  onClick={() => setEligiendoPausa(false)}
-                >
-                  Cancelar
-                </button>
               </div>
             )}
 
@@ -597,7 +605,7 @@ export function ContactPanel({
                   <details>
                     <summary className={`${panel.offerAction} ${panel.disclosure} cursor-pointer`}>
                       <NotebookPen aria-hidden />
-                      Dados da negociação
+                      Valor da negociação
                       <ChevronDown aria-hidden />
                     </summary>
                     <div className="mt-3 space-y-3">

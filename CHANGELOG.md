@@ -1,5 +1,9 @@
 # Histórico do WordPane CRM
 
+## 2.12.1-br.17
+
+- Reorganiza o seletor de pausa da IA nos detalhes da conversa e renomeia o atalho para Valor da negociação.
+
 ## 2.12.1-br.16
 
 - Deixa Editar contato visível junto à ação de cadastro em Acompanhamento do cliente.
