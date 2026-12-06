@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { CalendarCheck, CheckSquare2, CalendarDays, ListChecks, MessageSquare, Receipt, Video } from "lucide-react";
+import { CalendarCheck, CheckSquare2, CalendarDays, ChevronRight, ListChecks, MessageSquare, Receipt, Video } from "lucide-react";
 import type { AgendaEntry } from "@/server/agenda/events";
 import { longDayLabel } from "@/lib/time/calendar";
 import styles from "./agenda.module.css";
@@ -23,15 +23,16 @@ function period(entry: AgendaEntry) {
 function Row({ entry: e }: { entry: AgendaEntry }) {
   const { label, icon: Icon, style } = kinds[e.kind];
   const late = ["Atrasada", "Vencida", "Falha no envio"].includes(e.status);
-  return <li id={e.kind+"-"+e.id} className="grid grid-cols-[3.3rem_minmax(0,1fr)] gap-x-3 px-3 py-4 sm:grid-cols-[4.5rem_minmax(0,1fr)_auto] sm:gap-x-5 sm:px-5">
-    <span className="self-start rounded-lg bg-subtle px-1 py-1 text-center text-xs font-semibold tabular-nums text-text-2 sm:text-sm">{e.time || "No dia"}</span>
-    <div className="min-w-0">
-      <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-        <span className={`inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-xs font-medium ${style}`}><Icon size={13} aria-hidden />{label}</span>
-        {e.listName && <span className="rounded-md bg-brand-tint px-1.5 py-0.5 text-xs text-brand-text">{e.listName}</span>}
-        <strong className="break-words text-base tracking-tight">{e.name}</strong>
-      </div>
-      <p className="mt-1 whitespace-pre-wrap break-words text-sm text-text-2">{e.description}</p>
+  return <li id={e.kind + "-" + e.id} className={styles.timelineRow} data-kind={e.kind}>
+    <div className="flex flex-wrap items-center gap-2">
+      <span className="rounded-md bg-subtle px-1.5 py-0.5 text-xs font-semibold tabular-nums text-text-2">{e.time || "No dia"}</span>
+      <span className={`inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-xs font-medium ${style}`}><Icon size={13} aria-hidden />{label}</span>
+    </div>
+    <span className={`w-fit self-start rounded-md px-2 py-0.5 text-xs ${late ? "bg-danger-tint text-danger-text" : "bg-subtle text-text-2"}`}>{e.status}</span>
+    <div className="col-span-full min-w-0">
+      <strong className="block break-words text-base tracking-tight">{e.name}</strong>
+      {e.listName && <span className="mt-1 inline-block rounded-md bg-brand-tint px-1.5 py-0.5 text-xs text-brand-text">{e.listName}</span>}
+      {e.description && <p className="mt-1 whitespace-pre-wrap break-words text-sm text-text-2">{e.description}</p>}
       <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs font-semibold text-brand-text [&_a:hover]:underline">
         {e.kind==="task" && <Link href={"/tarefas?tarefa="+encodeURIComponent(e.id)}>Abrir tarefa</Link>}
         {e.leadId && <Link href={"/pipeline?oferta="+encodeURIComponent(e.leadId)}>Abrir oferta</Link>}
@@ -41,7 +42,6 @@ function Row({ entry: e }: { entry: AgendaEntry }) {
         {e.kind==="message" && e.canCancel && <CancelSend id={e.id}/>}
       </div>
     </div>
-    <span className={`col-start-2 mt-1 self-start justify-self-start rounded-md px-2 py-0.5 text-xs sm:col-start-3 sm:row-start-1 sm:mt-0 ${late?"bg-danger-tint text-danger-text":"bg-subtle text-text-2"}`}>{e.status}</span>
   </li>;
 }
 export function AgendaTimeline({ entries, day, weekly, dayHref }: {
@@ -54,18 +54,18 @@ export function AgendaTimeline({ entries, day, weekly, dayHref }: {
     if (group) group.push(entry); else groups.set(key, [entry]);
   }
   return <section aria-label="Detalhes da agenda" className={styles.timeline}>
-    <header className="flex flex-wrap items-center justify-between gap-2 px-4 py-4 sm:px-5">
+    <header className={styles.timelineHeader}>
       <div className="flex items-center gap-3">
         <span className={styles.emblem}><CalendarDays size={20} aria-hidden /></span>
         <div><h2 className="text-lg font-semibold tracking-tight first-letter:uppercase">{weekly?"Compromissos da semana":longDayLabel(day)}</h2>
           <p className="text-xs text-text-2">{entries.length} {entries.length===1?"compromisso":"compromissos"}</p></div>
       </div>
-      {dayHref && <Link className="rounded-lg border px-3 py-1.5 text-xs font-medium hover:bg-accent" href={dayHref}>Abrir dia completo</Link>}
+      {dayHref && <Link className={styles.openDay} href={dayHref}>Abrir dia completo<ChevronRight size={15} aria-hidden /></Link>}
     </header>
-    {!entries.length && <p className="mx-4 mb-4 flex items-center gap-3 rounded-xl border border-dashed bg-subtle px-4 py-5 text-sm text-text-2"><CalendarCheck size={19} className="shrink-0 text-brand-text" aria-hidden />Nenhum compromisso neste período com os filtros selecionados.</p>}
-    {Array.from(groups, ([key, items]) => <div key={key}>
-      <h3 className="border-y bg-subtle px-4 py-1.5 text-xs font-semibold text-text-2 first-letter:uppercase sm:px-5">{weekly?longDayLabel(key):key}</h3>
-      <ol className="divide-y">{items.map(e=><Row key={e.kind+e.id} entry={e} />)}</ol>
+    {!entries.length && <p className={styles.timelineEmpty}><CalendarCheck size={19} className="shrink-0 text-brand-text" aria-hidden />Nenhum compromisso neste período com os filtros selecionados.</p>}
+    {Array.from(groups, ([key, items]) => <div key={key} className={styles.timelineGroup}>
+      <h3 className={styles.groupTitle + " first-letter:uppercase"}>{weekly?longDayLabel(key):key}</h3>
+      <ol className={styles.timelineRows}>{items.map(e=><Row key={e.kind+e.id} entry={e} />)}</ol>
     </div>)}
   </section>;
 }

@@ -47,7 +47,7 @@ export function AgendaList({
     return (
       <EmptyState
         icon={CalendarDays}
-        className="min-h-0 flex-1 rounded-lg border bg-card p-8"
+        className="min-h-0 flex-1 rounded-xl border bg-card p-8"
         title={`Nenhum agendamento de ${spanLabel(range)}`}
         description="Os agendamentos feitos pela IA ou pela equipe aparecerão aqui. Configure os horários disponíveis em Configurações → Agenda."
       />
@@ -55,7 +55,7 @@ export function AgendaList({
   }
 
   return (
-    <div className="min-h-0 flex-1 overflow-auto rounded-lg border bg-card">
+    <div className="min-h-0 flex-1 overflow-auto rounded-xl border bg-card">
       {groups.map(({ day, items }) => (
         <section key={day}>
           <h3 className="sticky top-0 z-10 flex items-center gap-2 border-b bg-subtle px-4 py-2 text-[13px] font-semibold first-letter:uppercase">
@@ -73,7 +73,7 @@ export function AgendaList({
                   type="button"
                   onClick={() => onSelect(b)}
                   className={cn(
-                    "flex w-full items-center gap-3 px-4 py-2.5 text-left transition-colors hover:bg-row-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand-soft",
+                    "flex w-full items-center gap-3 px-4 py-3.5 text-left transition-colors hover:bg-row-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand-soft",
                     b.id === selectedId && "bg-row-hover"
                   )}
                 >

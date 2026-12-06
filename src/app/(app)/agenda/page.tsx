@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
-import { CalendarDays, CalendarX, CheckSquare2, ChevronLeft, ChevronRight, Clock, Layers, ListChecks, MessageSquare, Receipt, Video } from "lucide-react";
+import { CalendarDays, CalendarX, CalendarRange, CheckSquare2, ChevronLeft, ChevronRight, Clock, LayoutGrid, Layers, ListChecks, MessageSquare, Receipt, Video } from "lucide-react";
 import { PageHeader } from "@/components/ui/page-header";
 import { getSessionOrNull } from "@/lib/auth/session";
 import { addMonths, datesOf, isIsoDate, longDayLabel, monthWeeks, rangeLabel, shiftRange, visibleRange, weekdayShortNames } from "@/lib/time/calendar";
@@ -25,7 +25,12 @@ const types = {
   task: { label: "Tarefas", icon: CheckSquare2 },
   action: { label: "Próximas ações", icon: ListChecks },
 };
-const views = { dia: "Dia", semana: "Semana", mes: "Mês", ano: "Ano" };
+const views = {
+  dia: { label: "Dia", icon: CalendarDays },
+  semana: { label: "Semana", icon: CalendarRange },
+  mes: { label: "Mês", icon: LayoutGrid },
+  ano: { label: "Ano", icon: Layers },
+};
 const dots = {
   message: styles.dotMessage,
   meet: styles.dotMeet,
@@ -71,26 +76,37 @@ export default async function Agenda({ searchParams }: { searchParams: Promise<P
 
   function cell(date: string, mini: boolean, activeMonth: string) {
     const items = byDay.get(date) ?? [];
-    return <Link key={date} aria-label={longDayLabel(date) + " · " + items.length + " compromissos"}
+    const kinds = [...new Set(items.map(event => event.kind))];
+    const limit = view === "semana" ? 5 : 3;
+    const extra = items.length - limit;
+
+    return <Link key={date} aria-label={longDayLabel(date) + " · " + items.length + (items.length === 1 ? " compromisso" : " compromissos")}
       href={href("dia", date)} aria-current={date === day ? "date" : undefined}
-      className={mini ? styles.mini : styles.cell} data-outside={date.slice(0, 7) !== activeMonth || undefined}>
-      <span className={"inline-flex h-6 min-w-6 items-center justify-center rounded-full font-medium " + (date === today ? "bg-primary text-primary-foreground" : "")}>{Number(date.slice(8))}</span>
-      {mini ? <span className="flex h-2 justify-center gap-0.5">{[...new Set(items.map(e => e.kind))].map(kind =>
-        <i key={kind} className={"size-1.5 rounded-full " + (dots[kind] ?? "")} />)}</span> : <>
-        {items.slice(0, 3).map(e => <span key={e.kind + e.id} className={styles.event} data-kind={e.kind} title={[e.time, e.name,e.listName].filter(Boolean).join(" · ")}>
-          {e.time && <b className="hidden font-semibold sm:inline">{e.time} </b>}{e.name}
+      className={mini ? styles.mini : styles.cell}
+      data-outside={date.slice(0, 7) !== activeMonth || undefined}>
+      <span className={styles.cellDate}>
+        <span className={styles.dateNumber} data-today={date === today || undefined}>{Number(date.slice(8))}</span>
+        {!mini && items.length > 0 && <span className={styles.cellCount} aria-hidden>{items.length}</span>}
+      </span>
+      {items.length > 0 && <span className={styles.cellDots} aria-hidden>{kinds.map(kind =>
+        <i key={kind} className={dots[kind]} />)}</span>}
+      {!mini && <span className={styles.cellEvents}>
+        {items.slice(0, limit).map(event => <span key={event.kind + event.id} className={styles.event} data-kind={event.kind}
+          title={[event.time, event.name, event.listName].filter(Boolean).join(" · ")}>
+          {event.time && <time>{event.time}</time>}<span>{event.name}</span>
         </span>)}
-        {items.length > 3 && <span className="mt-1 block text-xs font-semibold text-brand-text">+{items.length - 3} mais</span>}
-      </>}
+        {extra > 0 && <span className={styles.more}>+{extra} {extra === 1 ? "compromisso" : "compromissos"}</span>}
+      </span>}
     </Link>;
   }
 
   const weekdays = weekdayShortNames().map(d => <span key={d} className={styles.weekday}>{d}</span>);
   return <main className={styles.page}>
-    <div className={styles.content}>
+    <div className={styles.content} data-view={view}>
       <RefreshAgenda />
       <PageHeader
         icon={CalendarDays}
+        className={styles.hero}
         title="Agenda"
         description={"Fuso horário · " + timezone.replaceAll("_", " ")}
         actions={
@@ -103,59 +119,66 @@ export default async function Agenda({ searchParams }: { searchParams: Promise<P
               <CalendarX size={16} aria-hidden />
               Bloquear horário
             </Link>
-            <Link className={styles.manage} href={`/bookings?fecha=${day}`}>
+            <Link className={styles.primaryManage} href={`/bookings?fecha=${day}`}>
               <Video size={16} aria-hidden />
               Gerenciar reuniões
             </Link>
           </>
         }
       />
-      <nav aria-label="Filtrar agenda" className={styles.metrics} data-tasks={showTasks || undefined}>
-        {Object.entries(types).filter(([key]) => key !== "task" || showTasks).map(([key, { label, icon: Icon }]) => <Link key={key} aria-label={label} aria-description={counts[key as keyof typeof types] + " compromissos no período"} href={href(view, day, key)}
-          aria-current={key === filter ? "true" : undefined} className={styles.metric}>
-          <span><Icon size={16} aria-hidden />{label}</span><strong>{counts[key as keyof typeof types]}</strong>
-        </Link>)}
-      </nav>
-      <section className={styles.calendar} aria-label="Calendário">
-        <header className={styles.toolbar}>
-          <div className={styles.period}>
-            <Link className={styles.step} aria-label="Período anterior" href={href(view, shift(-1))}><ChevronLeft size={16} /></Link>
-            <strong>{title}</strong>
-            <Link className={styles.step} aria-label="Próximo período" href={href(view, shift(1))}><ChevronRight size={16} /></Link>
-            <Link className={styles.today} href={href(view, today)}>Hoje</Link>
-          </div>
-          <nav aria-label="Visualização da agenda" className={styles.mode}>{Object.entries(views).map(([key, label]) =>
-            <Link key={key} aria-current={key === view ? "page" : undefined} href={href(key)}>{label}</Link>)}</nav>
-        </header>
-        {showTasks && (filter === "all" || filter === "task") &&
-          <ListFilter lists={lists} value={listFilter || ""} view={view} day={day}/>}
-        {view === "dia" ? <nav aria-label="Dias da semana" className={styles.dayStrip}>
-          {datesOf(range).map((date, i) => {
-            const items = byDay.get(date) ?? [];
-            const kinds = [...new Set(items.map(item => item.kind))].sort();
-            const count = items.length === 1 ? "1 compromisso" : items.length + " compromissos";
-            const label = [longDayLabel(date), date === today && "hoje", count, ...kinds.map(kind => types[kind].label)].filter(Boolean).join(" · ");
-            return <Link key={date} href={href("dia", date)} scroll={false}
-              aria-current={date === day ? "date" : undefined} aria-label={label} title={label}
-              className={styles.stripDay}>
-              <span className={styles.stripWeekday}>{weekdayShortNames()[i]}</span>
-              <strong className={styles.stripNumber}>{Number(date.slice(8))}</strong>
-              <span className={styles.stripDots} aria-hidden="true">{kinds.map(kind =>
-                <i key={kind} className={dots[kind]} />)}
-              </span>
-            </Link>;
-          })}
-        </nav> : view === "ano" ? <div className="grid gap-3 p-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-          {Array.from({ length: 12 }, (_, i) => {
-            const activeMonth = year + "-" + String(i + 1).padStart(2, "0"), first = activeMonth + "-01";
-            return <section key={activeMonth} className="rounded-xl border p-3">
-              <Link href={href("mes", first)} className="mb-2 block font-semibold capitalize text-brand-text">{new Intl.DateTimeFormat("pt-BR", { month: "long", timeZone: "UTC" }).format(new Date(first + "T12:00Z"))}</Link>
-              <div className="grid grid-cols-7">{weekdays}{monthWeeks(first).flat().map(d => cell(d, true, activeMonth))}</div>
-            </section>;
-          })}
-        </div> : <div className="grid grid-cols-7">{weekdays}{datesOf(range).map(d => cell(d, false, month))}</div>}
-      </section>
-      <AgendaTimeline entries={details} day={day} weekly={view === "semana"} dayHref={view === "mes" || view === "ano" ? href("dia") : undefined} />
+      <div className={styles.workspace}>
+        <section className={styles.calendar} aria-label="Calendário">
+          <header className={styles.toolbar}>
+            <div className={styles.period}>
+              <Link className={styles.step} aria-label="Período anterior" href={href(view, shift(-1))}><ChevronLeft size={16} /></Link>
+              <strong>{title}</strong>
+              <Link className={styles.step} aria-label="Próximo período" href={href(view, shift(1))}><ChevronRight size={16} /></Link>
+              <Link className={styles.today} href={href(view, today)}>Hoje</Link>
+            </div>
+            <nav aria-label="Visualização da agenda" className={styles.mode}>{Object.entries(views).map(([key, { label, icon: Icon }]) =>
+              <Link key={key} aria-current={key === view ? "page" : undefined} href={href(key)}><Icon size={15} aria-hidden />{label}</Link>)}</nav>
+          </header>
+          <nav aria-label="Filtrar agenda" className={styles.metrics}>
+            {Object.entries(types).filter(([key]) => key !== "task" || showTasks).map(([key, { label, icon: Icon }]) => <Link key={key} aria-label={label} aria-description={counts[key as keyof typeof types] + " compromissos no período"} href={href(view, day, key)}
+              aria-current={key === filter ? "true" : undefined} className={styles.metric} data-kind={key}>
+              <span><Icon size={16} aria-hidden />{label}</span><strong>{counts[key as keyof typeof types]}</strong>
+            </Link>)}
+          </nav>
+          {showTasks && (filter === "all" || filter === "task") &&
+            <ListFilter lists={lists} value={listFilter || ""} view={view} day={day}/>}
+          {view === "dia" ? <nav aria-label="Dias da semana" className={styles.dayStrip}>
+            {datesOf(range).map((date, i) => {
+              const items = byDay.get(date) ?? [];
+              const kinds = [...new Set(items.map(item => item.kind))].sort();
+              const count = items.length === 1 ? "1 compromisso" : items.length + " compromissos";
+              const label = [longDayLabel(date), date === today && "hoje", count, ...kinds.map(kind => types[kind].label)].filter(Boolean).join(" · ");
+              return <Link key={date} href={href("dia", date)} scroll={false}
+                aria-current={date === day ? "date" : undefined} aria-label={label} title={label}
+                className={styles.stripDay}>
+                <span className={styles.stripWeekday}>{weekdayShortNames()[i]}</span>
+                <strong className={styles.stripNumber}>{Number(date.slice(8))}</strong>
+                <span className={styles.stripDots} aria-hidden="true">{kinds.map(kind =>
+                  <i key={kind} className={dots[kind]} />)}
+                </span>
+              </Link>;
+            })}
+          </nav> : view === "ano" ? <div className={styles.year}>
+            {Array.from({ length: 12 }, (_, i) => {
+              const activeMonth = year + "-" + String(i + 1).padStart(2, "0"), first = activeMonth + "-01";
+              const days = monthWeeks(first).flat();
+              const total = days.reduce((count, date) => date.startsWith(activeMonth) ? count + (byDay.get(date)?.length ?? 0) : count, 0);
+              return <section key={activeMonth} className={styles.monthCard} data-selected={activeMonth === month || undefined}>
+                <Link href={href("mes", first)} className={styles.monthTitle}>
+                  <strong>{new Intl.DateTimeFormat("pt-BR", { month: "long", timeZone: "UTC" }).format(new Date(first + "T12:00Z"))}</strong>
+                  <span>{total} {total === 1 ? "compromisso" : "compromissos"}<ChevronRight size={14} aria-hidden /></span>
+                </Link>
+                <div className={styles.miniGrid}>{weekdays}{days.map(d => cell(d, true, activeMonth))}</div>
+              </section>;
+            })}
+          </div> : <div className={styles.grid} data-week={view === "semana" || undefined}>{weekdays}{datesOf(range).map(d => cell(d, false, view === "semana" ? d.slice(0, 7) : month))}</div>}
+        </section>
+        <AgendaTimeline entries={details} day={day} weekly={view === "semana"} dayHref={view === "mes" || view === "ano" ? href("dia") : undefined} />
+      </div>
     </div>
   </main>;
 }

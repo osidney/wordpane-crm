@@ -56,14 +56,14 @@ export function CalendarToolbar({
   const picker = useRef<HTMLInputElement>(null);
 
   return (
-    <header className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b px-4 py-3 sm:px-6">
+    <header className="flex flex-wrap items-center gap-x-3 gap-y-3 rounded-2xl border bg-gradient-to-br from-background to-brand-tint px-4 py-4 shadow-sm sm:px-6">
       <Link
         href="/agenda"
         className="inline-flex h-8 items-center rounded-md border border-border px-2.5 text-xs font-semibold text-text-2 transition-colors hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-soft"
       >
         ← Agenda geral
       </Link>
-      <h2 className="mr-1 text-[17px] font-bold tracking-tight">Agendamentos</h2>
+      <h2 className="mr-1 text-xl font-semibold tracking-tight">Agendamentos</h2>
 
       <div className="flex items-center gap-1">
         <Button variant="outline" size="sm" onClick={onToday}>
@@ -140,8 +140,8 @@ export function CalendarToolbar({
         <span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-border-strong border-t-brand" aria-label="Carregando" />
       )}
 
-      <div className="ml-auto flex items-center gap-2">
-        <div role="group" aria-label="Visualização" className="inline-flex rounded-full border bg-secondary p-0.5">
+      <div className="ml-auto flex flex-wrap items-center gap-2">
+        <div role="group" aria-label="Visualização" className="inline-flex rounded-xl border bg-secondary p-1">
           {(Object.keys(VIEW_LABEL) as CalendarView[]).map((v) => (
             <button
               key={v}
@@ -149,8 +149,8 @@ export function CalendarToolbar({
               aria-pressed={view === v}
               onClick={() => onView(v)}
               className={cn(
-                "h-7 rounded-full px-3 text-[13px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-soft",
-                view === v ? "bg-background text-foreground shadow-sm" : "text-text-3 hover:text-foreground"
+                "h-8 rounded-lg px-2 sm:px-3 text-[13px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-soft",
+                view === v ? "bg-background text-brand-text shadow-sm" : "text-text-3 hover:text-foreground"
               )}
             >
               {VIEW_LABEL[v]}

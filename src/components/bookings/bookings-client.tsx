@@ -332,7 +332,7 @@ export function BookingsClient({
   const ready = loaded?.key === rangeKey;
 
   return (
-    <div className="flex h-full min-h-0 flex-col">
+    <div className="flex h-full min-h-0 flex-col gap-3 bg-subtle p-2 sm:p-4">
       <CalendarToolbar
         view={view}
         anchor={anchor}
@@ -349,8 +349,8 @@ export function BookingsClient({
 
       {/* En escritorio ancho el panel de la cita EMPUJA el calendario en vez
           de taparlo: la semana entera sigue a la vista con la cita marcada. */}
-      <div className="flex min-h-0 flex-1">
-        <div className="flex min-w-0 flex-1 flex-col">
+      <div className="flex min-h-0 flex-1 gap-3">
+        <div className="flex min-w-0 flex-1 flex-col rounded-2xl border bg-background shadow-sm">
           <StatusBar
             counts={counts}
             timezone={timezone}
@@ -480,7 +480,7 @@ function StatusBar({
   onShowTests: (next: boolean) => void;
 }) {
   return (
-    <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 px-4 py-2 text-xs text-text-3 sm:px-6">
+    <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 px-4 py-3 text-xs text-text-3 sm:px-6">
       <span>
         <strong className="font-semibold text-text-2">{counts.sessions}</strong>{" "}
         {counts.sessions === 1 ? "agendamento" : "agendamentos"}

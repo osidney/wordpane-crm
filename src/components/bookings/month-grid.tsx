@@ -48,8 +48,8 @@ export function MonthGrid({
   }, [bookings, timezone]);
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col overflow-auto rounded-lg border bg-card">
-      <div className="grid min-w-[36rem] grid-cols-7 border-b">
+    <div className="flex min-h-0 flex-1 flex-col overflow-auto rounded-xl border bg-card">
+      <div className="grid min-w-[36rem] grid-cols-7 border-b bg-subtle">
         {weekdayShortNames().map((w) => (
           <div key={w} className="kicker border-l px-2 py-2 text-center first:border-l-0">
             {w}
@@ -70,7 +70,7 @@ export function MonthGrid({
               key={day}
               onClick={() => onOpenDay(day)}
               className={cn(
-                "flex min-w-0 cursor-pointer flex-col gap-0.5 border-l border-t p-1 transition-colors hover:bg-row-hover",
+                "flex min-w-0 cursor-pointer flex-col gap-1 border-l border-t p-2 transition-colors hover:bg-row-hover",
                 i % 7 === 0 && "border-l-0",
                 i < 7 && "border-t-0",
                 outside && "bg-subtle"
@@ -101,7 +101,7 @@ export function MonthGrid({
                     onSelect(b);
                   }}
                   className={cn(
-                    "flex w-full min-w-0 items-center gap-1.5 rounded-[5px] px-1 py-px text-left text-[11.5px] hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-soft",
+                    "flex w-full min-w-0 items-center gap-1.5 rounded-md bg-subtle px-1.5 py-1 text-left text-[11.5px] hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-soft",
                     b.id === selectedId && "bg-accent",
                     b.status === "cancelada" && "text-text-3 line-through"
                   )}

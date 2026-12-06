@@ -1,5 +1,11 @@
 # Histórico do WordPane CRM
 
+## 2.12.1-br.21
+
+- Atualiza a Agenda nas visões Dia, Semana, Mês e Ano, com filtros por tipo, contagem por data e detalhes dos compromissos.
+- Padroniza o calendário de reuniões, a lista de agendamentos e a janela de bloqueio de horários.
+- Remove a legenda WhatsApp · Uazapi abaixo do campo de resposta.
+
 ## 2.12.1-br.20
 
 - Exibe telefones brasileiros com DDD entre parênteses e mantém o nome da conexão no cabeçalho da conversa.

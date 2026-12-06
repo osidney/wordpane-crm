@@ -990,20 +990,18 @@ export function Composer({
         )}
       </div>
       )}
-      <div className="mt-1.5 flex items-center justify-between">
-        {error ? (
-          <p role="alert" className="text-xs text-destructive">
-            {error}
-          </p>
-        ) : (
-          <span />
-        )}
-        <p className="font-mono text-[10.5px] tracking-[0.04em] text-text-3">
-          {conversation.composer.uazapi ? "WhatsApp · Uazapi" : soloPersona
-            ? `Atendimento humano · restam ${formatRemainingLong(human!.remainingMs)}`
-            : `Janela aberta · restam ${formatRemaining(conversation.windowRemainingMs)}`}
-        </p>
-      </div>
+      {(error || !conversation.composer.uazapi) && (
+        <div className="mt-1.5 flex items-center justify-between">
+          {error && <p role="alert" className="text-xs text-destructive">{error}</p>}
+          {!conversation.composer.uazapi && (
+            <p className="ml-auto font-mono text-[10.5px] tracking-[0.04em] text-text-3">
+              {soloPersona
+                ? `Atendimento humano · restam ${formatRemainingLong(human!.remainingMs)}`
+                : `Janela aberta · restam ${formatRemaining(conversation.windowRemainingMs)}`}
+            </p>
+          )}
+        </div>
+      )}
     </div>
   );
 }
