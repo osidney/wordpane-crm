@@ -27,7 +27,7 @@ export default async function InboxPage() {
   const session = await getSessionOrNull();
 
   const otherAccounts = session && extraInboxEnabled() ? await listedAccounts(session.organizationId) : [];
-  const inbox = <InboxClient team={session ? await teamDirectory(session.organizationId,session.userId) : {members:[],current:""}} agenda={agendaEnabled()} emailAccounts={otherAccounts.filter(a=>isEmailPlatform(a.platform))} channels={channels} canDelete={canConfigure(session?.role)} />;
+  const inbox = <InboxClient team={session ? await teamDirectory(session.organizationId,session.userId) : {members:[],current:""}} agenda={agendaEnabled()} showConversationTools={process.env.WORDPANE_LOCAL_SIMULATOR === "1"} emailAccounts={otherAccounts.filter(a=>isEmailPlatform(a.platform))} channels={channels} canDelete={canConfigure(session?.role)} />;
   if (!otherAccounts.some(a=>!isEmailPlatform(a.platform))) return inbox;
   return <div className="flex h-full min-h-0 flex-col">
     <div className="border-b px-4 py-2 text-sm"><Link className="text-primary" href="/inbox/zernio">Conversas de outras redes · Zernio</Link></div>

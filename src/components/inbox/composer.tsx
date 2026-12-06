@@ -51,7 +51,7 @@ import {
 } from "@/lib/respuestas-rapidas";
 
 export function Composer({
-  conversation, agenda=false,
+  conversation, agenda=false, showConversationTools = false,
   onSend,
   onSent,
   replyTo = null,
@@ -67,6 +67,7 @@ export function Composer({
   draft?: { text: string; nonce: number; append?:boolean } | null;
   conversation: ConversationDto;
   agenda?:boolean;
+  showConversationTools?: boolean;
   onSend: (text: string, replyTo: MessageDto | null) => Promise<string | null>;
   onSent: () => void;
   /** 039: el mensaje al que se está respondiendo citando, si hay. */
@@ -797,7 +798,7 @@ export function Composer({
       /* 061 · D5 — La caja en cápsula y, aparte, el botón redondo de enviar
          (o grabar), como en la referencia del diseño de tarjetas. */
       <div className="flex items-end gap-2.5">
-      <div className={chatInput}>
+      <div className={cn(chatInput, showConversationTools && "items-center max-sm:flex-wrap max-sm:gap-y-0")}>
         <input
           ref={fileRef}
           type="file"
@@ -846,32 +847,35 @@ export function Composer({
           )}
           {temMaisFerramentas && (
             <div ref={maisRootRef} className="relative flex items-center">
-              <button
-                ref={maisTriggerRef}
-                type="button"
-                disabled={sending}
-                aria-label="Mais ferramentas de atendimento"
-                title="Mais ações (agendar, cobrança, interativo)"
-                aria-expanded={maisVisivel}
-                aria-haspopup="dialog"
-                onClick={() => setMaisAberto((v) => !v)}
-                className={cn(chatTool, maisVisivel && "bg-brand-tint text-brand-ink")}
-              >
-                <Plus
-                  className={cn(
-                    "h-[18px] w-[18px] transition-transform duration-150",
-                    maisVisivel && "rotate-45"
-                  )}
-                  strokeWidth={1.7}
-                />
-              </button>
+              {!showConversationTools && (
+                <button
+                  ref={maisTriggerRef}
+                  type="button"
+                  disabled={sending}
+                  aria-label="Mais ferramentas de atendimento"
+                  title="Mais ações (agendar, cobrança, interativo)"
+                  aria-expanded={maisVisivel}
+                  aria-haspopup="dialog"
+                  onClick={() => setMaisAberto((v) => !v)}
+                  className={cn(chatTool, maisVisivel && "bg-brand-tint text-brand-ink")}
+                >
+                  <Plus
+                    className={cn(
+                      "h-[18px] w-[18px] transition-transform duration-150",
+                      maisVisivel && "rotate-45"
+                    )}
+                    strokeWidth={1.7}
+                  />
+                </button>
+              )}
               <div
                 role={maisVisivel ? "dialog" : undefined}
                 aria-label={maisVisivel ? "Mais ferramentas de atendimento" : undefined}
-                aria-hidden={!maisVisivel || undefined}
+                aria-hidden={(!showConversationTools && !maisVisivel) || undefined}
                 className={cn(
-                  "absolute bottom-full left-0 z-30 mb-2 flex items-center gap-1 rounded-xl border border-border-strong bg-popover p-1.5 text-popover-foreground shadow-xl transition-opacity [&_dialog]:visible [&_dialog]:pointer-events-auto [&_dialog]:opacity-100",
-                  !maisVisivel && "pointer-events-none invisible opacity-0"
+                  "flex items-center gap-0.5 sm:gap-1",
+                  !showConversationTools && "absolute bottom-full left-0 z-30 mb-2 rounded-xl border border-border-strong bg-popover p-1.5 text-popover-foreground shadow-xl transition-opacity [&_dialog]:visible [&_dialog]:pointer-events-auto [&_dialog]:opacity-100",
+                  !showConversationTools && !maisVisivel && "pointer-events-none invisible opacity-0"
                 )}
               >
                 {conversation.composer.uazapi && (
@@ -956,7 +960,10 @@ export function Composer({
               onReplyChange?.(null);
             }
           }}
-          className="max-h-[120px] w-full resize-none self-center bg-transparent py-1 text-sm leading-relaxed outline-none placeholder:text-text-3"
+          className={cn(
+            "max-h-[120px] w-full min-w-0 resize-none self-center bg-transparent py-1 text-sm leading-relaxed outline-none placeholder:text-text-3",
+            showConversationTools && "max-sm:flex-[1_0_7rem]"
+          )}
         />
       </div>
         {puedeGrabar ? (

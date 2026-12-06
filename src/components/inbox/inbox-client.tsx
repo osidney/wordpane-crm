@@ -61,11 +61,11 @@ const isWideEnoughForPanel = () =>
 export function InboxClient({
   channels,
   canDelete = false,
-  team, emailAccounts, agenda = false,
+  team, emailAccounts, agenda = false, showConversationTools = false,
 }: {
   team: TeamDirectory;
   channels: readonly Channel[];
-  emailAccounts: InboxAccount[]; agenda?: boolean;
+  emailAccounts: InboxAccount[]; agenda?: boolean; showConversationTools?: boolean;
   /** 026 — Eliminar es irreversible: solo quien administra ve la opción. */
   canDelete?: boolean;
 }) {
@@ -614,6 +614,7 @@ export function InboxClient({
               key={selected.id}
               conversation={selected}
               agenda={agenda}
+              showConversationTools={showConversationTools}
               onSend={sendText}
               replyTo={replyTo?.conversationId === selected.id ? replyTo : null}
               onReplyChange={setReplyTo}

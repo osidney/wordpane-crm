@@ -1,5 +1,9 @@
 # Histórico do WordPane CRM
 
+## 2.12.1-br.28
+
+- Exibe os atalhos de mensagem interativa, agenda e cobrança diretamente na barra de resposta do simulador local.
+
 ## 2.12.1-br.27
 
 - Permite adicionar, mover e remover separadores em Organizar meu menu, mantendo as preferências já salvas e a opção de restaurar o padrão.
