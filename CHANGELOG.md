@@ -1,5 +1,10 @@
 # Histórico do WordPane CRM
 
+## 2.12.1-br.9
+
+- Restaura o painel contínuo de Detalhes da conversa e reúne propostas, próxima ação e cobranças no mesmo cartão. Atendimento, Pipeline, agenda e ficha voltam a aparecer na ordem usada em produção.
+- Preserva o popup da Área de clientes, a edição do cadastro e o feedback ao salvar observações.
+
 ## 2.12.1-br.8
 
 - O GitHub Actions implanta a imagem de cada release no Dokploy depois que as verificações do mesmo commit passam na `main`. O workflow confirma a versão em produção pelo endpoint de saúde do CRM.

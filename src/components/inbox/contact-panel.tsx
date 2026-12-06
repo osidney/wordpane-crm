@@ -19,7 +19,6 @@ import Link from "next/link";
 import {
   Cable,
   ChevronRight,
-  ContactRound,
   Inbox,
   Pencil,
   Power,
@@ -54,19 +53,11 @@ import { FichaPanel } from "@/components/ficha-panel";
 import { DeleteConversationDialog } from "./delete-conversation-dialog";
 
 type DuracionPausa = "1h" | "manana" | "indefinida";
-type PanelTab = "atendimento" | "comercial" | "ficha";
-
 /** 076 — Las tres duraciones de la pausa manual. */
 const OPCIONES_PAUSA: { valor: DuracionPausa; etiqueta: string }[] = [
   { valor: "1h", etiqueta: "1 hora" },
   { valor: "manana", etiqueta: "Até amanhã" },
   { valor: "indefinida", etiqueta: "Indefinida" },
-];
-
-const PANEL_TABS: { id: PanelTab; label: string }[] = [
-  { id: "atendimento", label: "Atendimento" },
-  { id: "comercial", label: "Comercial" },
-  { id: "ficha", label: "Ficha e Notas" },
 ];
 
 /** «En pausa hasta las 15:30», «… hasta mañana, 09:00» o «En pausa». */
@@ -105,7 +96,6 @@ export function ContactPanel({
   onDeleteConversation?: (alsoContact: boolean) => Promise<string | null>;
   onClose: () => void;
 }) {
-  const [activeTab, setActiveTab] = useState<PanelTab>("atendimento");
   const [openingProfile, setOpeningProfile] = useState(false);
   const [confirmingDelete, setConfirmingDelete] = useState(false);
   // 076 — Al apagar la IA se pregunta por cuánto tiempo.
@@ -322,37 +312,34 @@ export function ContactPanel({
       </header>
 
       <div className={panel.body}>
-        {/* Topo sempre visível: identidade + controle compacto de IA */}
         <section className={panel.identity}>
-          <div className="flex items-start gap-3">
+          <div className="flex items-center gap-3">
             <CustomerAvatar
               name={conversation.contact.name}
               channel={conversation.channel}
               seed={conversation.contact.id}
               size="lg"
             />
-            <div className="min-w-0 flex-1">
-              <p className={panel.name}>{conversation.contact.name}</p>
-              <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5">
-                <span className={panel.channel}>
-                  <ChannelBadge channel={conversation.channel} />
-                  {CHANNEL_LABEL[conversation.channel]}
-                </span>
-                <span className="text-xs text-text-3">
-                  {formatPhone(conversation.contact.phone)}
-                </span>
-              </div>
+            <div className="min-w-0">
               <button
                 type="button"
+                className={`${panel.name} rounded text-left hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring`}
+                aria-label="Abrir cadastro completo"
                 onClick={() => setOpeningProfile(true)}
-                className="mt-2 inline-flex items-center gap-1.5 rounded-lg border border-border bg-background/85 px-2.5 py-1 text-xs font-medium text-text-2 transition-colors hover:bg-background hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
-                <ContactRound size={13} aria-hidden />
-                Cadastro completo
+                {conversation.contact.name}
               </button>
+              <span className={panel.channel}>
+                <ChannelBadge channel={conversation.channel} />
+                {CHANNEL_LABEL[conversation.channel]}
+              </span>
+              <p className="mt-0.5 text-xs text-text-3">
+                {formatPhone(conversation.contact.phone)}
+              </p>
             </div>
           </div>
 
+          <ProspectContactLinks contactId={contactId} />
           <div className={panel.offerActions}>
             <FencePanel
               inConversation
@@ -370,30 +357,31 @@ export function ContactPanel({
               )}
             />
           </div>
+        </section>
+
+        <section aria-label="Atendimento">
+          <p className="kicker">Atendimento</p>
           {conversation.handoffAt && (
-            <div className="mt-2.5 rounded-lg border border-warning-soft bg-warning-tint p-2.5">
-              <div className="flex items-center justify-between gap-2">
-                <p className="flex items-center gap-1.5 text-xs font-semibold text-warning-text">
-                  <UserRound className="h-3.5 w-3.5 shrink-0" strokeWidth={1.7} />
-                  Atendimento humano
-                </p>
-                <Button
-                  size="sm"
-                  variant="outline"
-                  className="h-7 px-2.5 text-xs"
-                  onClick={() => void onPatchConversation({ reactivate: true })}
-                >
-                  Reativar IA
-                </Button>
-              </div>
-              <p className="mt-1 text-[11px] text-warning-text opacity-85">
+            <div className="mt-3 rounded-md border border-warning-soft bg-warning-tint p-3">
+              <p className="flex items-center gap-1.5 text-[13px] font-medium text-warning-text">
+                <UserRound className="h-4 w-4" strokeWidth={1.7} /> Atendimento humano
+              </p>
+              <p className="mt-1 text-xs text-warning-text opacity-80">
                 {HANDOFF_LABELS[conversation.handoffReason ?? ""] ??
                   "A IA está pausada nesta conversa."}
               </p>
+              <Button
+                size="sm"
+                variant="outline"
+                className="mt-2 w-full"
+                onClick={() => void onPatchConversation({ reactivate: true })}
+              >
+                Reativar IA
+              </Button>
             </div>
           )}
 
-          <div className="mt-2.5 rounded-xl border border-border bg-background/85 px-3 py-2">
+          <div className="mt-3 rounded-md border bg-subtle px-3 py-2.5">
             <div className="flex items-center justify-between gap-3">
               <div className="min-w-0">
                 <p className="text-[13px] font-medium">IA nesta conversa</p>
@@ -430,7 +418,7 @@ export function ContactPanel({
               <div
                 role="group"
                 aria-label="Pausar a IA"
-                className="mt-2 rounded-md border bg-background p-2.5"
+                className="mt-2.5 rounded-md border bg-background p-2.5"
               >
                 <p className="text-[12px] font-medium">Por quanto tempo deseja pausar a IA?</p>
                 <p className="mt-0.5 text-[11px] text-text-3">
@@ -462,12 +450,12 @@ export function ContactPanel({
             )}
 
             {brain && externalActive ? (
-              <p className="mt-1.5 flex items-center gap-1.5 text-[11px] text-text-3">
+              <p className="mt-2 flex items-center gap-1.5 text-[11px] text-text-3">
                 <Cable className="h-3.5 w-3.5 shrink-0" strokeWidth={1.7} />
                 {externalAnswerLabel(brain)}
               </p>
             ) : brain && brain.dispatch.active && externalDown(brain) ? (
-              <div className="mt-2 flex items-start gap-2 rounded-md border border-warning-soft bg-warning-tint p-2">
+              <div className="mt-2.5 flex items-start gap-2 rounded-md border border-warning-soft bg-warning-tint p-2.5">
                 <Cable
                   className="mt-0.5 h-3.5 w-3.5 shrink-0 text-warning-text"
                   strokeWidth={1.7}
@@ -483,7 +471,7 @@ export function ContactPanel({
                 </p>
               </div>
             ) : brain && brain.dispatch.active ? (
-              <div className="mt-2 flex items-start gap-2 rounded-md border border-warning-soft bg-warning-tint p-2">
+              <div className="mt-2.5 flex items-start gap-2 rounded-md border border-warning-soft bg-warning-tint p-2.5">
                 <Power
                   className="mt-0.5 h-3.5 w-3.5 shrink-0 text-warning-text"
                   strokeWidth={1.7}
@@ -499,7 +487,7 @@ export function ContactPanel({
                 </p>
               </div>
             ) : brain ? (
-              <p className="mt-1.5 flex items-start gap-1.5 text-[11px] leading-relaxed text-text-3">
+              <p className="mt-2 flex items-start gap-1.5 text-[11px] leading-relaxed text-text-3">
                 <Inbox className="mt-px h-3.5 w-3.5 shrink-0" strokeWidth={1.7} />
                 <span>
                   O atendimento é manual enquanto nenhum agente estiver conectado.{" "}
@@ -513,190 +501,54 @@ export function ContactPanel({
               </p>
             ) : null}
           </div>
+
+          {anuncio && (
+            <div className="mt-3">
+              <AnuncioOrigen anuncio={anuncio} />
+            </div>
+          )}
         </section>
 
-        {/* Barra de 3 abas */}
-        <div role="tablist" aria-label="Seções dos detalhes" className={panel.tabs}>
-          {PANEL_TABS.map((tab) => (
-            <button
-              key={tab.id}
-              type="button"
-              role="tab"
-              aria-selected={activeTab === tab.id}
-              onClick={() => setActiveTab(tab.id)}
-              className={panel.tab}
-            >
-              {tab.label}
-            </button>
-          ))}
-        </div>
-
-        {/* Aba Atendimento */}
-        {activeTab === "atendimento" && (
-          <>
-            {currentStage && leadId && (
-              <>
-                <ConversationPipeline
-                  key={leadId + ":" + currentStage.id}
-                  leadId={leadId}
-                  current={currentStage}
-                  stages={stages}
-                  funnels={funnels}
-                  onSaved={(stageId) => {
-                    setCurrentStageId(stageId);
-                    void refreshLive();
-                  }}
-                />
-                <div className={panel.offerActions}>
-                  <ConversationNextAction key={leadId} leadId={leadId} />
-                  <CreateLinkedTask
-                    className={panel.offerAction}
-                    kind="lead"
-                    id={leadId}
-                    title={"Acompanhar " + conversation.contact.name}
-                  />
-                </div>
-              </>
-            )}
-
-            <Snooze key={conversation.id} id={conversation.id} onSaved={onArchiveChange} />
-
-            {anuncio && (
-              <div className={panel.block}>
-                <AnuncioOrigen anuncio={anuncio} />
-              </div>
-            )}
-
-            <div className={panel.offerActions}>
-              <ProspectContactLinks className={panel.offerAction} contactId={contactId} />
-            </div>
-          </>
+        <Snooze key={conversation.id} id={conversation.id} onSaved={onArchiveChange} />
+        {currentStage && leadId && (
+          <ConversationPipeline
+            key={leadId + ":" + currentStage.id}
+            leadId={leadId}
+            current={currentStage}
+            stages={stages}
+            funnels={funnels}
+            onSaved={(stageId) => {
+              setCurrentStageId(stageId);
+              void refreshLive();
+            }}
+          />
         )}
 
-        {/* Aba Comercial */}
-        {activeTab === "comercial" && (
-          <>
-            {leadId ? (
-              <>
-                <section>
-                  <p className="kicker mb-2">Valor ({moneda})</p>
-                  {editandoMonto ? (
-                    <>
-                      <Input
-                        autoFocus
-                        value={monto}
-                        onChange={(e) => setMonto(e.target.value)}
-                        onKeyDown={(e) => {
-                          if (e.key === "Enter" && !montoInvalido) {
-                            void saveAmount(montoParseado);
-                          }
-                          if (e.key === "Escape") {
-                            setEditandoMonto(false);
-                            setMonto(
-                              leadAmountCents === null
-                                ? ""
-                                : (leadAmountCents / 100).toFixed(2).replace(".", ",")
-                            );
-                          }
-                        }}
-                        placeholder="12.500,00"
-                        aria-label="Valor da negociação"
-                        className="h-8 text-sm"
-                      />
-                      <p className="mt-1 text-xs text-text-3">
-                        {montoInvalido
-                          ? "Valor inválido."
-                          : montoParseado === null
-                            ? "Deixe em branco para remover o valor."
-                            : `Valor a salvar: ${formatMoneyCents(montoParseado, moneda)}`}
-                      </p>
-                      <div className="mt-2 flex gap-1.5">
-                        <Button
-                          size="sm"
-                          disabled={montoInvalido}
-                          onClick={() => void saveAmount(montoParseado)}
-                        >
-                          Salvar
-                        </Button>
-                        <Button
-                          size="sm"
-                          variant="ghost"
-                          onClick={() => {
-                            setEditandoMonto(false);
-                            setMonto(
-                              leadAmountCents === null
-                                ? ""
-                                : (leadAmountCents / 100).toFixed(2).replace(".", ",")
-                            );
-                          }}
-                        >
-                          Cancelar
-                        </Button>
-                      </div>
-                    </>
-                  ) : (
-                    <button
-                      type="button"
-                      onClick={() => setEditandoMonto(true)}
-                      aria-label="Editar valor"
-                      className={panel.amount}
-                    >
-                      <span
-                        className={
-                          leadAmountCents === null
-                            ? "text-sm"
-                            : "text-xl font-semibold tabular-nums text-foreground"
-                        }
-                      >
-                        {leadAmountCents === null
-                          ? "Sem valor · adicionar"
-                          : formatMoneyCents(leadAmountCents, moneda)}
-                      </span>
-                      <Pencil size={14} aria-hidden />
-                    </button>
-                  )}
-                </section>
-
-                <section>
-                  <p className="kicker mb-2">Prioridade</p>
-                  <PriorityPicker
-                    value={leadPriority}
-                    onChange={(value) => void savePriority(value)}
-                  />
-                </section>
-              </>
-            ) : (
-              <section>
-                <p className="text-xs leading-relaxed text-text-3">
-                  Este contato não possui negociação ativa no funil.
-                </p>
-              </section>
-            )}
-
-            {leadId && currentStage && (
-              <SalesTools
-                fixed="booking"
-                key={leadId}
-                lead={leadId}
-                conversation={conversation.id}
-                stage={currentStage.id}
-              />
-            )}
-
+        {leadId && currentStage && (
+          <section aria-label="Agendamento">
+            <SalesTools
+              fixed="booking"
+              key={leadId}
+              lead={leadId}
+              conversation={conversation.id}
+              stage={currentStage.id}
+            />
+          </section>
+        )}
+        {leadId ? (
+          <section aria-label="Ações da oferta">
+            <p className="kicker">Ações da oferta</p>
             <div className={panel.offerActions}>
               <ConversationProposals
                 contactId={contactId}
-                context={
-                  currentStage && leadId
-                    ? {
-                        lead: leadId,
-                        stage: currentStage.id,
-                        conversation: conversation.id,
-                      }
-                    : undefined
-                }
+                context={currentStage ? {
+                  lead: leadId,
+                  stage: currentStage.id,
+                  conversation: conversation.id,
+                } : undefined}
               />
-              {leadId && conversation.channel === "whatsapp" && (
+              <ConversationNextAction key={leadId} leadId={leadId} />
+              {conversation.channel === "whatsapp" && (
                 <ConversationBilling
                   key={conversation.id}
                   detailsLead={leadId}
@@ -705,80 +557,177 @@ export function ContactPanel({
                 />
               )}
             </div>
-          </>
+          </section>
+        ) : (
+          <ConversationProposals contactId={contactId} />
         )}
 
-        {/* Aba Ficha e Notas */}
-        {activeTab === "ficha" && (
-          <>
-            <FichaPanel ficha={ficha} onSave={saveFicha} />
+        <FichaPanel ficha={ficha} onSave={saveFicha} />
 
-            <section>
-              <div className="mb-2 flex items-center justify-between gap-2">
-                <p className="kicker">Observações do contato</p>
-                {savingNotes ? (
-                  <span className="text-[11px] text-text-3" role="status">
-                    Salvando…
-                  </span>
-                ) : notesStatus === "saved" && !notesDirty ? (
-                  <span className="text-[11px] text-text-3" role="status">
-                    Salvo automaticamente
-                  </span>
-                ) : null}
-              </div>
-              <Textarea
-                rows={4}
-                placeholder="Dados do cliente, como endereço e forma de pagamento preferida. Use a nota interna para observações sobre esta conversa."
-                value={notes}
-                disabled={!notesLoaded}
-                onChange={(e) => {
-                  setNotes(e.target.value);
-                  if (notesStatus !== "idle") setNotesStatus("idle");
-                }}
-                onBlur={() => {
-                  if (notesDirty) void saveNotes(notes);
-                }}
-              />
-              {notesStatus === "error" && (
-                <p role="alert" className="mt-2 text-xs text-danger-text">
-                  Não foi possível salvar as observações. Tente salvar novamente.
-                </p>
-              )}
-              {notesDirty && (
-                <div className="mt-2 flex justify-end">
-                  <Button
-                    size="sm"
-                    variant="secondary"
-                    disabled={savingNotes || !notesLoaded}
-                    onMouseDown={(e) => e.preventDefault()}
-                    onClick={() => void saveNotes(notes)}
+        <section>
+          <div className="mb-2 flex items-center justify-between gap-2">
+            <p className="kicker">Observações do contato</p>
+            {savingNotes ? (
+              <span className="text-[11px] text-text-3" role="status">
+                Salvando…
+              </span>
+            ) : notesStatus === "saved" && !notesDirty ? (
+              <span className="text-[11px] text-text-3" role="status">
+                Salvo automaticamente
+              </span>
+            ) : null}
+          </div>
+          <Textarea
+            rows={4}
+            placeholder="Dados do cliente, como endereço e forma de pagamento preferida. Use a nota interna para observações sobre esta conversa."
+            value={notes}
+            disabled={!notesLoaded}
+            onChange={(e) => {
+              setNotes(e.target.value);
+              if (notesStatus !== "idle") setNotesStatus("idle");
+            }}
+            onBlur={() => {
+              if (notesDirty) void saveNotes(notes);
+            }}
+          />
+          {notesStatus === "error" && (
+            <p role="alert" className="mt-2 text-xs text-danger-text">
+              Não foi possível salvar as observações. Tente salvar novamente.
+            </p>
+          )}
+          {notesDirty && (
+            <div className="mt-2 flex justify-end">
+              <Button
+                size="sm"
+                variant="secondary"
+                disabled={savingNotes || !notesLoaded}
+                onMouseDown={(e) => e.preventDefault()}
+                onClick={() => void saveNotes(notes)}
+              >
+                {savingNotes ? "Salvando…" : "Salvar"}
+              </Button>
+            </div>
+          )}
+        </section>
+
+        {leadId && (
+          <details>
+            <summary className="cursor-pointer text-sm font-medium">Dados da negociação</summary>
+            <div className="mt-3 space-y-3">
+              <div>
+                <p className="kicker mb-2">Valor ({moneda})</p>
+                {editandoMonto ? (
+                  <>
+                    <Input
+                      autoFocus
+                      value={monto}
+                      onChange={(e) => setMonto(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter" && !montoInvalido) {
+                          void saveAmount(montoParseado);
+                        }
+                        if (e.key === "Escape") {
+                          setEditandoMonto(false);
+                          setMonto(
+                            leadAmountCents === null
+                              ? ""
+                              : (leadAmountCents / 100).toFixed(2).replace(".", ",")
+                          );
+                        }
+                      }}
+                      placeholder="12.500,00"
+                      aria-label="Valor da negociação"
+                      className="h-8 text-sm"
+                    />
+                    <p className="mt-1 text-xs text-text-3">
+                      {montoInvalido
+                        ? "Valor inválido."
+                        : montoParseado === null
+                          ? "Deixe em branco para remover o valor."
+                          : `Valor a salvar: ${formatMoneyCents(montoParseado, moneda)}`}
+                    </p>
+                    <div className="mt-2 flex gap-1.5">
+                      <Button
+                        size="sm"
+                        disabled={montoInvalido}
+                        onClick={() => void saveAmount(montoParseado)}
+                      >
+                        Salvar
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        onClick={() => {
+                          setEditandoMonto(false);
+                          setMonto(
+                            leadAmountCents === null
+                              ? ""
+                              : (leadAmountCents / 100).toFixed(2).replace(".", ",")
+                          );
+                        }}
+                      >
+                        Cancelar
+                      </Button>
+                    </div>
+                  </>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => setEditandoMonto(true)}
+                    aria-label="Editar valor"
+                    className={panel.amount}
                   >
-                    {savingNotes ? "Salvando…" : "Salvar"}
-                  </Button>
-                </div>
-              )}
-            </section>
+                    <span
+                      className={
+                        leadAmountCents === null
+                          ? "text-sm"
+                          : "text-xl font-semibold tabular-nums text-foreground"
+                      }
+                    >
+                      {leadAmountCents === null
+                        ? "Sem valor · adicionar"
+                        : formatMoneyCents(leadAmountCents, moneda)}
+                    </span>
+                    <Pencil size={14} aria-hidden />
+                  </button>
+                )}
+              </div>
 
-            <section className="space-y-3">
-              <ArchiveAction
-                withText
-                target={{ conversationId: conversation.id }}
-                archived={conversation.archived}
-                onDone={onArchiveChange}
+              <div>
+                <p className="kicker mb-2">Prioridade</p>
+                <PriorityPicker
+                  value={leadPriority}
+                  onChange={(value) => void savePriority(value)}
+                />
+              </div>
+              <CreateLinkedTask
+                className={panel.offerAction}
+                kind="lead"
+                id={leadId}
+                title={"Acompanhar " + conversation.contact.name}
               />
-              {onDeleteConversation && (
-                <button
-                  type="button"
-                  onClick={() => setConfirmingDelete(true)}
-                  className="flex items-center gap-1.5 rounded text-[13px] text-text-3 transition-colors hover:text-danger-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                >
-                  <Trash2 className="h-3.5 w-3.5" strokeWidth={1.7} />
-                  Excluir conversa…
-                </button>
-              )}
-            </section>
-          </>
+            </div>
+          </details>
         )}
+
+        <section className="space-y-3">
+          <ArchiveAction
+            withText
+            target={{ conversationId: conversation.id }}
+            archived={conversation.archived}
+            onDone={onArchiveChange}
+          />
+          {onDeleteConversation && (
+            <button
+              type="button"
+              onClick={() => setConfirmingDelete(true)}
+              className="flex items-center gap-1.5 rounded text-[13px] text-text-3 transition-colors hover:text-danger-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              <Trash2 className="h-3.5 w-3.5" strokeWidth={1.7} />
+              Excluir conversa…
+            </button>
+          )}
+        </section>
       </div>
 
       {openingProfile && (
