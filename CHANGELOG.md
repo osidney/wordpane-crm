@@ -1,5 +1,10 @@
 # Histórico do WordPane CRM
 
+## 2.12.1-br.71
+
+- Reúne pendências urgentes, propostas e cobranças no Meu dia com atalhos aos registros e ao Financeiro filtrado.
+- Acrescenta propostas, campanhas e e-mails previstos ao Planejamento e permite alternar entre pendências pessoais e da equipe conforme as permissões.
+
 ## 2.12.1-br.70
 
 - Redesenha os cards das conversas da Caixa de entrada com prévia em destaque, etapa e conexão na mesma linha e indicador de conversa fixada no avatar.

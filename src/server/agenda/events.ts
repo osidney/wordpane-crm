@@ -14,7 +14,7 @@ export type AgendaEntry = {id:string;kind:"meet"|"message"|"charge"|"action"|"ta
 const sentStatus:Record<string,string>={pending:"Agendada",sending:"Enviando",sent:"Enviada",failed:"Falha no envio",uncertain:"Verificar envio",cancelled:"Cancelada"};
 const paidStatus:Record<string,string>={PENDING:"Pendente",RECEIVED:"Recebida",CONFIRMED:"Confirmada",OVERDUE:"Vencida",REFUNDED:"Estornada",RECEIVED_IN_CASH:"Recebida em dinheiro",DELETED:"Excluída"};
 const bookingStatus={agendada:"Agendada",realizada:"Realizada",no_show:"Ausência",cancelada:"Cancelada"};
-export async function agendaEntries(org:string,from:string,to:string,tz:string,filter:string,userId?:string,viewer?:SessionContext, kinds?: Awaited<ReturnType<typeof agendaModuleKinds>>):Promise<AgendaEntry[]> {
+export async function agendaEntries(org:string,from:string,to:string,tz:string,filter:string,userId?:string,viewer?:SessionContext, kinds?: Awaited<ReturnType<typeof agendaModuleKinds>>, meetingCreator?: string):Promise<AgendaEntry[]> {
   const allows = (module: CrmModule) => !viewer || canUseModule(viewer, module);
   const pg=getSql();
   const db=getDb(), {scheduledChat:j,booking:b,asaasCharge:c,contact,conversation}=schema;
@@ -22,7 +22,7 @@ export async function agendaEntries(org:string,from:string,to:string,tz:string,f
   const [messages,meetings,charges,actions,tasks,extras]=await Promise.all([
     (filter==="all" || filter==="message") && allows("inbox") ? db.select().from(j).where(scoped(j.organizationId,org,gte(j.due,start),lt(j.due,end),scheduledChatScope(viewer))) : [],
     (filter==="all" || filter==="meet") && allows("calendar") ? db.select({booking:b,name:contact.name}).from(b).leftJoin(contact,and(eq(contact.id,b.contactId),eq(contact.organizationId,b.organizationId)))
-      .where(scoped(b.organizationId,org,eq(b.kind,"session"),sql`${b.status} <> 'cancelada'`,gte(b.scheduledAt,start),lt(b.scheduledAt,end),bookingScope(viewer))) : [],
+      .where(scoped(b.organizationId,org,eq(b.kind,"session"),sql`${b.status} <> 'cancelada'`,gte(b.scheduledAt,start),lt(b.scheduledAt,end),meetingCreator === undefined ? undefined : eq(b.creatorUserId,meetingCreator),bookingScope(viewer))) : [],
     (filter==="all" || filter==="charge") && allows("finance") && process.env.ASAAS==="on" ? db.select({id:c.id,due:c.dueDate,amount:c.amountCents,description:c.description,status:c.paymentStatus,delivery:c.delivery,link:c.invoiceUrl,conversation:c.conversationId,name:contact.name})
       .from(c).leftJoin(conversation,and(eq(conversation.id,c.conversationId),eq(conversation.organizationId,c.organizationId)))
       .leftJoin(contact,and(eq(contact.id,conversation.contactId),eq(contact.organizationId,c.organizationId)))

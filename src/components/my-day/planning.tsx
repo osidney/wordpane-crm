@@ -1,6 +1,7 @@
 import styles from "./day.module.css";
 import Link from "next/link";
-import { ArrowUpRight, CalendarDays, ChevronRight, CircleDollarSign, ClipboardList, ListChecks, Phone, Video } from "lucide-react";
+import { dayHref } from "@/lib/my-day";
+import { ArrowUpRight, CalendarDays, ChevronRight, CircleDollarSign, ClipboardList, FileText, ListChecks, Mail, Megaphone, Phone, ScanSearch, Video } from "lucide-react";
 
 export type PlannedItem = {
   id: string;
@@ -12,13 +13,13 @@ export type PlannedItem = {
   time: string;
   href: string;
 };
-export function PeriodNav({ horizon }: { horizon: number }) {
+export function PeriodNav({ horizon, team = false }: { horizon: number; team?: boolean }) {
   return (
     <nav aria-label="Período do Meu dia" className={styles.periods}>
       {[0, 7, 30].map((days) => (
         <Link
           key={days}
-          href={days ? "/meu-dia?dias=" + days : "/meu-dia"}
+          href={dayHref(days, team)}
           aria-current={days === horizon ? "page" : undefined}
         >
           {days ? "Próximos " + days + " dias" : "Hoje"}
@@ -38,8 +39,15 @@ export function dayLabel(day: string, full = false) {
 const activityTypes = {
   "Minha ação": { icon: ListChecks, tone: "action" },
   "Minha tarefa": { icon: ClipboardList, tone: "task" },
+  "Ação da equipe": { icon: ListChecks, tone: "action" },
+  "Tarefa da equipe": { icon: ClipboardList, tone: "task" },
+  "Minha reunião": { icon: Video, tone: "meeting" },
   "Reunião da equipe": { icon: Video, tone: "meeting" },
-  "Cobrança da equipe": { icon: CircleDollarSign, tone: "billing" },
+  "Cobrança": { icon: CircleDollarSign, tone: "billing" },
+  "Proposta": { icon: FileText, tone: "action" },
+  "Campanha": { icon: Megaphone, tone: "other" },
+  "E-mail agendado": { icon: Mail, tone: "meeting" },
+  "Prospecção": { icon: ScanSearch, tone: "other" },
 };
 
 export function sortPlannedItems(items: PlannedItem[]) {
@@ -114,7 +122,7 @@ export function Planning({
                   </div>
                   {r.overdue && (
                     <span className={styles.late}>
-                      {r.kind === "Cobrança da equipe" ? "Vencida" : "Atrasada"}
+                      {r.kind === "Cobrança" ? "Vencida" : "Atrasada"}
                     </span>
                   )}
                   <ChevronRight

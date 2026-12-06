@@ -1,16 +1,18 @@
-import { canUseModule } from "@/lib/auth/crm-access";
-import { contactScope, nativeVisibility, taskVisibility } from "@/server/access/scope";
+import { canUseModule, needsConversationFilter } from "@/lib/auth/crm-access";
+import { contactScope, conversationScope, nativeVisibility, taskVisibility } from "@/server/access/scope";
 import { tasksEnabled } from "@/server/tasks/access";
 import styles from "@/components/my-day/day.module.css";
 import Link from "next/link";
 import { PageHeader } from "@/components/ui/page-header";
 import {
+  AlarmClock,
   ArrowLeft,
   ArrowDownRight,
   ArrowRight,
   CalendarClock,
   ChevronRight,
   CircleDollarSign,
+  FileText,
   ListChecks,
   MessagesSquare,
   Target,
@@ -27,11 +29,11 @@ import {
 import { Section } from "@/components/my-day/section";
 import { DayNotifications } from "@/components/my-day/notifications";
 import { redirect } from "next/navigation";
-import { asc, eq, gte, inArray, lt } from "drizzle-orm";
+import { and, asc, eq, inArray, lt } from "drizzle-orm";
 import { getSessionOrNull } from "@/lib/auth/session";
 import { getDb, schema } from "@/lib/db";
 import { scoped } from "@/lib/db/tenant";
-import { estaEsperando } from "@/lib/esperando";
+import { estaEsperando, esperasDe, nuevasParaAvisar, textoMinutos } from "@/lib/esperando";
 import { listConversations } from "@/server/inbox/queries";
 import { teamDirectory } from "@/server/team/directory";
 import { agendaEnabled } from "@/server/agenda/flag";
@@ -39,29 +41,39 @@ import { agendaEntries } from "@/server/agenda/events";
 import { getSettings } from "@/server/agenda/settings";
 import { addDaysISO, dayIsoInTz, zonedWallClockToUtc } from "@/lib/time/slots";
 import { asaasEnabled } from "@/server/asaas/access";
+import { canConfigure } from "@/lib/auth/roles";
+import { commercialDay } from "@/server/my-day/attention";
+import { formatMoneyCents } from "@/lib/money";
+import { financeState } from "@/lib/finance-ledger";
+import { dayHref } from "@/lib/my-day";
 export const dynamic = "force-dynamic";
 export default async function MyDay({
   searchParams,
 }: {
-  searchParams: Promise<{ dias?: string; aba?: string }>;
+  searchParams: Promise<{ dias?: string; aba?: string; escopo?: string }>;
 }) {
-  const { dias, aba } = await searchParams;
+  const { dias, aba, escopo } = await searchParams;
   const horizon = dias === "7" ? 7 : dias === "30" ? 30 : 0;
   const s = await getSessionOrNull();
   if (!s) redirect("/login");
   const { organizationId: org, userId } = s;
+  const canSeeTeam = !needsConversationFilter(s) &&
+    (canConfigure(s.role) || s.access?.policy?.scope === "all");
+  const teamView = canSeeTeam && escopo === "equipe";
+  const billing = asaasEnabled() && canUseModule(s, "finance");
+  const agenda = agendaEnabled() && canUseModule(s, "calendar");
   const now = new Date();
   const { timezone } = await getSettings(org);
   const sql = getSql();
-  function loadReturns(from?: Date, until?: Date) {
+  function loadReturns(until?: Date) {
     if (!canUseModule(s!, "inbox")) return [];
     return sql<{ id: string; name: string; due: string }[]>`
       select c.id, p.name, extract(epoch from r.due) * 1000 as due
       from conversation_return r
       join conversation c on c.id = r.conversation_id and c.organization_id = r.organization_id
       join contact p on p.id = c.contact_id and p.organization_id = r.organization_id
-      where r.organization_id = ${org} and r.user_id = ${userId}
-        ${from ? sql`and r.due >= ${from.toISOString()}` : sql``}
+      where r.organization_id = ${org}
+        ${teamView && aba !== "adiadas" ? sql`` : sql`and r.user_id = ${userId}`}
         ${until ? sql`and r.due < ${until.toISOString()}` : sql``}
         ${nativeVisibility(sql, s!, "c")}
       order by r.due, c.id`;
@@ -90,7 +102,7 @@ export default async function MyDay({
     );
   }
   const db = getDb();
-  const { lead, contact, asaasCharge: c } = schema;
+  const { lead, contact, conversation, asaasCharge: c } = schema;
   const [team, chats] = await Promise.all([
     teamDirectory(org, s.userId),
     canUseModule(s, "inbox") ? listConversations(org, undefined, now, undefined, s) : [],
@@ -102,7 +114,10 @@ export default async function MyDay({
   const cutoff = horizon
     ? zonedWallClockToUtc(addDaysISO(lastDay, 1), "00:00", timezone)!
     : end;
-  const [actions, meetings, bills] = await Promise.all([
+  const firstDay = horizon ? tomorrow : today;
+  const start = zonedWallClockToUtc(firstDay, "00:00", timezone)!;
+  const historyStart = zonedWallClockToUtc(addDaysISO(today, -29), "00:00", timezone)!;
+  const [actions, meetings, bills, commercial, returns] = await Promise.all([
     canUseModule(s, "pipeline") ? db
       .select({
         id: lead.id,
@@ -111,19 +126,18 @@ export default async function MyDay({
         name: contact.name,
       })
       .from(lead)
-      .innerJoin(contact, eq(contact.id, lead.contactId))
+      .innerJoin(contact, and(eq(contact.id, lead.contactId), eq(contact.organizationId, lead.organizationId)))
       .where(
         scoped(
           lead.organizationId,
           org,
-          eq(lead.nextOwner, team.current),
-          horizon ? gte(lead.nextDue, end) : undefined,
+          teamView ? undefined : eq(lead.nextOwner, team.current),
           lt(lead.nextDue, cutoff),
           contactScope(s),
         ),
       )
       .orderBy(asc(lead.nextDue)) : [],
-    agendaEnabled()
+    agenda
       ? agendaEntries(
           org,
           horizon ? tomorrow : today,
@@ -132,38 +146,48 @@ export default async function MyDay({
           "meet",
           undefined,
           s,
+          undefined,
+          teamView ? undefined : userId,
         )
       : [],
-    asaasEnabled() && canUseModule(s, "finance")
+    billing
       ? db
           .select({
             id: c.id,
             title: c.description,
             due: c.dueDate,
-            lead: c.leadId,
+            cents: c.amountCents,
+            paymentStatus: c.paymentStatus,
+            reference: c.providerId,
           })
           .from(c)
+          .innerJoin(conversation, and(eq(conversation.organizationId, c.organizationId), eq(conversation.id, c.conversationId)))
           .where(
             scoped(
               c.organizationId,
               org,
               eq(c.environment, "production"),
-              eq(c.delivery, "sent"),
-              inArray(c.paymentStatus, ["OVERDUE", "PENDING"]),
-              horizon ? gte(c.dueDate, tomorrow) : undefined,
+              eq(c.createState, "ready"),
+              eq(conversation.isTest, false),
+              inArray(c.paymentStatus, ["OVERDUE", "PENDING", "DUNNING_REQUESTED"]),
+              teamView ? undefined : eq(c.creatorUserId, userId),
+              conversationScope(s),
               lt(c.dueDate, addDaysISO(lastDay, 1)),
             ),
           )
           .orderBy(asc(c.dueDate))
       : [],
+    commercialDay({ viewer: s, memberId: team.current, team: teamView, from: firstDay, to: lastDay,
+      proposalsThrough: horizon ? lastDay : addDaysISO(today, 7),
+      start, end: cutoff, historyStart, now, timezone, billing }),
+    loadReturns(cutoff),
   ]);
   const prospectTasks =
     canUseModule(s, "prospecting") ? await sql`select o.id,p.id company,p.name,o.service,o.due,o.state from prospect_outreach o
     join prospect_company p on p.id=o.company_id and p.organization_id=o.organization_id
     join settings_module sm on sm.organization_id=o.organization_id and sm.module='prospecting'
-    where o.organization_id=${org} and o.owner_id=${team.current} and o.state in ('task','deferred','replied')
-      ${horizon ? sql`and o.due >= ${end.toISOString()}` : sql``} and o.due<${cutoff.toISOString()} and p.status<>'discarded' order by o.due` : [];
-  const returns = await loadReturns(horizon ? end : undefined, cutoff);
+    where o.organization_id=${org} ${teamView ? sql`` : sql`and o.owner_id=${team.current}`} and o.state in ('task','deferred','replied')
+      and o.due<${cutoff.toISOString()} and p.status<>'discarded' order by o.due` : [];
   const time = new Intl.DateTimeFormat("pt-BR", {
     timeStyle: "short",
     timeZone: timezone,
@@ -172,11 +196,18 @@ export default async function MyDay({
   const waiting = chats.filter(
     (x) =>
       !x.archived &&
-      (!x.assigneeId || x.assigneeId === team.current) &&
-      estaEsperando(x),
+      !x.postponedUntil &&
+      (teamView || !x.assigneeId || x.assigneeId === team.current) &&
+      estaEsperando(x, now.getTime()),
   );
   const upcoming = meetings.filter((m) => m.canCancel && !m.isTest);
   const planning: PlannedItem[] = [];
+  const attention = [...commercial.alerts];
+  const plannedProspects = new Set<string>();
+  const actionKind = teamView ? "Ação da equipe" : "Minha ação";
+  const taskKind = teamView ? "Tarefa da equipe" : "Minha tarefa";
+  const meetingKind = teamView ? "Reunião da equipe" : "Minha reunião";
+  const membership = new Map(team.members.map(member => [member.id, member.name]));
   const addTimed = (
     id: string,
     kind: string,
@@ -185,7 +216,11 @@ export default async function MyDay({
     due: Date,
     href: string,
   ) => {
-    if (due < cutoff)
+    if (due >= cutoff) return;
+    const overdue = due < now;
+    if (overdue) attention.push({ id: kind + id, priority: 2, title, detail: kind + " em atraso",
+      href, at: due.getTime() });
+    if (!horizon || due >= start)
       planning.push({
         id,
         kind,
@@ -193,115 +228,154 @@ export default async function MyDay({
         detail,
         day: dayIsoInTz(due, timezone),
         time: time.format(due),
-        overdue: (kind === "Minha ação" || kind === "Minha tarefa") && due < now,
+        overdue,
         href,
       });
   };
   const showTasks = canUseModule(s, "tasks") && await tasksEnabled(org);
   if (showTasks) {
     const tasks = await sql`select id,title,due_at from crm_task t where organization_id=${org}
-      and assignee_id=${team.current} and status='open' and due_at<${cutoff.toISOString()}
-      ${horizon ? sql`and due_at>=${end.toISOString()}` : sql``} ${taskVisibility(sql, s)} order by due_at`;
-    for (const task of tasks) addTimed(task.id,"Minha tarefa",task.title,"Tarefas",new Date(task.due_at),"/tarefas?tarefa="+task.id);
+      ${teamView ? sql`` : sql`and assignee_id=${team.current}`} and status='open' and due_at<${cutoff.toISOString()}
+      ${taskVisibility(sql, s)} order by due_at`;
+    for (const task of tasks) addTimed(task.id,taskKind,task.title,"Tarefas",new Date(task.due_at),"/tarefas?tarefa="+task.id);
   }
   for (const a of actions)
     if (a.due)
       addTimed(
         a.id,
-        "Minha ação",
+        actionKind,
         a.title || "Próxima ação",
         a.name,
         a.due,
         "/pipeline?oferta=" + encodeURIComponent(a.id),
       );
-  for (const t of prospectTasks)
-    addTimed(
-      t.id,
-      "Prospecção",
-      t.name,
-      t.service,
-      new Date(t.due),
-      "/prospeccao?empresa=" + encodeURIComponent(t.company),
-    );
-  for (const r of returns)
-    addTimed(
-      r.id,
-      "Retorno de conversa",
-      r.name,
-      "Retomar atendimento",
-      new Date(Number(r.due)),
-      Number(r.due) > now.getTime()
+  for (const t of prospectTasks) {
+    const href = "/prospeccao?empresa=" + encodeURIComponent(t.company);
+    const due = new Date(t.due);
+    plannedProspects.add(href + "|" + dayIsoInTz(due, timezone) + "|" + time.format(due));
+    addTimed(t.id, "Prospecção", t.name, t.service, due, href);
+  }
+  const seenReturns = new Set<string>();
+  const plannedReturns = returns.filter(row => {
+    if (seenReturns.has(row.id)) return false;
+    seenReturns.add(row.id);
+    return true;
+  });
+  for (const r of plannedReturns)
+    addTimed(r.id, "Retorno de conversa", r.name, "Retomar atendimento", new Date(Number(r.due)),
+      Number(r.due) > now.getTime() && !teamView
         ? "/meu-dia?aba=adiadas"
-        : "/inbox?conversation=" + encodeURIComponent(r.id),
-    );
+        : "/inbox?conversation=" + encodeURIComponent(r.id));
+  for (const wait of nuevasParaAvisar(esperasDe(waiting, now.getTime()), new Set())) {
+    attention.push({ id: "espera:" + wait.id, priority: 0, title: wait.nombre,
+      detail: "Aguardando atendimento há " + textoMinutos(wait.minutos),
+      href: "/inbox?conversation=" + encodeURIComponent(wait.id), at: Date.parse(wait.desde) });
+  }
+  const commercialKinds = {
+    proposal: "Proposta",
+    campaign: "Campanha",
+    email: "E-mail agendado",
+    prospect: "Prospecção",
+  } as const;
+  const proposalRows = commercial.accepted.map(row => ({
+    id: row.id, title: row.title, detail: row.name + " · Aceita, cobrança pendente",
+    href: "/propostas?id=" + encodeURIComponent(row.id),
+  }));
+  const commercialEvents = [...commercial.events].sort((a, b) => a.day.localeCompare(b.day));
+  for (const { id, kind, name, description, recordHref, day, time, status } of commercialEvents) {
+    if (!(kind in commercialKinds) || !recordHref) continue;
+    if (kind === "campaign" && status !== "Programada") continue;
+    if (kind === "proposal") {
+      proposalRows.push({ id, title: name, detail: "Aguardando aceite · Vence em " + dayLabel(day), href: recordHref });
+    }
+    const overdue = kind === "prospect" && status === "Atrasada";
+    if (kind === "prospect" && plannedProspects.has(recordHref + "|" + day + "|" + time)) continue;
+    if (overdue) attention.push({
+      id: "prospeccao:" + id, priority: 2, title: name, detail: "Retorno de prospecção em atraso",
+      href: recordHref, at: zonedWallClockToUtc(day, time, timezone)?.getTime() ?? now.getTime(),
+    });
+    if (day > lastDay || (horizon && day < firstDay)) continue;
+    planning.push({ id, kind: commercialKinds[kind as keyof typeof commercialKinds], title: name,
+      detail: description, href: recordHref, day, time, overdue });
+  }
+  attention.sort((a, b) => a.priority - b.priority ||
+    (a.priority === 1 ? b.at - a.at : a.at - b.at) || a.title.localeCompare(b.title, "pt-BR"));
   for (const m of upcoming)
     planning.push({
       id: m.id,
-      kind: "Reunião da equipe",
+      kind: meetingKind,
       title: m.name,
       detail: m.description,
       day: m.day,
       time: m.time,
-      href: m.conversation
+      href: m.conversation && canUseModule(s, "inbox")
         ? "/inbox?conversation=" + encodeURIComponent(m.conversation)
         : "/agenda?vista=dia&data=" + m.day,
     });
-  for (const b of bills)
+  const billRows = bills.map(row => ({
+    ...row,
+    overdue: financeState(row.paymentStatus, row.due, today) === "overdue",
+    href: "/recorrencias?busca=" + encodeURIComponent(row.reference ?? row.id),
+  }));
+  const billsToday = billRows.filter(b => !b.overdue && b.due === today);
+  const billsOverdue = billRows.filter(b => b.overdue);
+  const billTotal = billRows.reduce((total, b) => total + b.cents, 0);
+  const periodBills = billRows.filter(b => !horizon || b.due >= firstDay);
+  for (const b of periodBills)
     planning.push({
       id: b.id,
-      kind: "Cobrança da equipe",
+      kind: "Cobrança",
       title: b.title,
-      detail: "Vencimento da fatura",
-      overdue: b.due < today,
+      detail: formatMoneyCents(b.cents, "BRL") ?? "",
+      overdue: b.overdue,
       day: b.due,
       time: "",
-      href: "/pipeline?oferta=" + encodeURIComponent(b.lead),
+      href: b.href,
     });
   const firstName = team.members.find(member => member.id === team.current)?.name.trim().split(/\s+/)[0];
   const hour = Number(new Intl.DateTimeFormat("pt-BR",{timeZone:timezone,hour:"2-digit",hourCycle:"h23"}).format(now));
   const greeting = hour < 5 || hour >= 18 ? "Boa noite" : hour < 12 ? "Bom dia" : "Boa tarde";
-  const taskRows = planning.filter(item => item.kind === "Minha tarefa" && (horizon || item.day === today));
+  const taskRows = planning.filter(item => item.kind === taskKind && (horizon || item.day === today));
   const taskIds = new Set(taskRows.map(t=>t.id));
   const indicators = [
     ...(showTasks ? [{id:"tarefas",label:horizon ? "Tarefas do período" : "Tarefas de hoje",value:taskRows.length,icon:ListChecks}] : []),
     {
       id: "acoes",
-      label: "Minhas ações",
-      value: actions.length,
+      label: teamView ? "Ações da equipe" : "Minhas ações",
+      value: planning.filter(item => item.kind === actionKind).length,
       icon: ListChecks,
     },
-    {
+    ...(canUseModule(s, "inbox") ? [{
       id: "conversas",
       label: "Aguardando agora",
       value: waiting.length,
       icon: MessagesSquare,
-    },
-    ...(agendaEnabled()
+    }] : []),
+    ...(agenda
       ? [
           {
             id: "reunioes",
-            label: "Reuniões da equipe",
+            label: teamView ? "Reuniões da equipe" : "Minhas reuniões",
             value: upcoming.length,
             icon: CalendarClock,
           },
         ]
       : []),
-    ...(asaasEnabled() && canUseModule(s, "finance")
+    ...(billing
       ? [
           {
             id: "cobrancas",
-            label: "Cobranças da equipe",
-            value: bills.length,
+            label: teamView ? "Cobranças da equipe" : "Minhas cobranças",
+            value: periodBills.length,
             icon: CircleDollarSign,
           },
         ]
       : []),
   ];
-  const anchors: Record<string, string> = { conversas: "conversas", tarefas: "tarefas" };
+  const anchors: Record<string, string> = { conversas: "conversas", tarefas: "tarefas", cobrancas: "cobrancas" };
   for (const [key, kind] of Object.entries({
-    acoes: "Minha ação",
-    reunioes: "Reunião da equipe",
-    cobrancas: "Cobrança da equipe",
+    acoes: actionKind,
+    reunioes: meetingKind,
   })) {
     const first = planning.find((item) => item.kind === kind);
     anchors[key] = first ? "item-" + first.id : "planejamento";
@@ -313,15 +387,16 @@ export default async function MyDay({
       item.day === today && (!item.time || item.time >= currentTime)
     ));
   const waitingContact = waiting[0];
-  const focusHref = priority?.href ?? (waitingContact
+  const focusAlert = attention[0];
+  const focusHref = focusAlert?.href ?? priority?.href ?? (waitingContact
     ? "/inbox?conversation=" + encodeURIComponent(waitingContact.id)
     : null);
-  const focusTitle = priority?.title ?? waitingContact?.contact.name ?? "Nenhuma pendência em destaque";
-  const focusDetail = priority
+  const focusTitle = focusAlert?.title ?? priority?.title ?? waitingContact?.contact.name ?? "Nenhuma pendência em destaque";
+  const focusDetail = focusAlert?.detail ?? (priority
     ? [priority.kind, priority.day === today ? "Hoje" : dayLabel(priority.day), priority.time].filter(Boolean).join(" · ")
     : waitingContact
       ? "Conversa aguardando atendimento"
-      : null;
+      : null);
 
   return (
     <main className={styles.page}>
@@ -338,7 +413,7 @@ export default async function MyDay({
                     timeZone: timezone,
                   }).format(now)}
             </p>
-            {agendaEnabled() && (
+            {agenda && (
               <Link
                 className={styles.agendaLink}
                 href={"/agenda?vista=dia&data=" + (horizon ? tomorrow : today)}
@@ -351,9 +426,9 @@ export default async function MyDay({
             <div className={styles.focusHeader}>
               <span className={styles.focusIcon}><Target size={20} aria-hidden /></span>
               <h2 id="day-focus">Em foco</h2>
-              {priority?.overdue && (
+              {!focusAlert && priority?.overdue && (
                 <span className={styles.focusLate}>
-                  {priority.kind === "Cobrança da equipe" ? "Vencida" : "Em atraso"}
+                  {priority.kind === "Cobrança" ? "Vencida" : "Em atraso"}
                 </span>
               )}
             </div>
@@ -377,7 +452,13 @@ export default async function MyDay({
         </header>
         <section className={styles.overview} aria-label="Período e resumo">
           <div className={styles.overviewHeader}>
-            <PeriodNav horizon={horizon} />
+            <PeriodNav horizon={horizon} team={teamView} />
+            {canSeeTeam && (
+              <nav aria-label="Escopo do Meu dia" className={`${styles.periods} ${styles.scope}`}>
+                <Link href={dayHref(horizon, false)} aria-current={!teamView ? "page" : undefined}>Minhas pendências</Link>
+                <Link href={dayHref(horizon, true)} aria-current={teamView ? "page" : undefined}>Da equipe</Link>
+              </nav>
+            )}
           </div>
           <nav aria-label="Resumo do período" className={styles.metrics}>
             {indicators.map(({ id, label, value, icon: Icon }) => (
@@ -398,12 +479,37 @@ export default async function MyDay({
           </nav>
         </section>
         <div className={styles.dashboard}>
-          <Planning items={planning.filter(item=>item.kind!=="Minha tarefa" || !taskIds.has(item.id))} today={today} agenda={agendaEnabled()} />
+          <Section id="atencao" title="Requer sua atenção" icon={AlarmClock}
+            empty="Nenhuma pendência urgente no momento." rows={attention} limit={3} />
+          <Planning items={planning.filter(item=>item.kind!==taskKind || !taskIds.has(item.id))} today={today} agenda={agenda} />
           <aside className={styles.sidebar} aria-label="Acompanhamento">
-            {showTasks && <Section id="tarefas" title={horizon ? "Minhas tarefas do período" : "Minhas tarefas de hoje"} icon={ListChecks}
+            {proposalRows.length > 0 && (
+              <Section id="propostas" title="Propostas para acompanhar" icon={FileText}
+                rows={proposalRows} limit={3} />
+            )}
+            {billing && (
+              <section id="cobrancas" className={styles.sidePanel} aria-label="Cobranças a acompanhar">
+                <h2 className={styles.sideHeading}>
+                  <span className={styles.sideIcon}><CircleDollarSign size={17} aria-hidden /></span>
+                  Cobranças a acompanhar
+                </h2>
+                <div className={styles.billingSummary}>
+                  <Link href="/recorrencias?vencimento=hoje&situacao=open">
+                    <span>Vencem hoje</span><strong>{billsToday.length}</strong>
+                  </Link>
+                  <Link href="/recorrencias?situacao=overdue">
+                    <span>Em atraso</span><strong>{billsOverdue.length}</strong>
+                  </Link>
+                  <Link href={"/recorrencias?situacao=pendentes&ate=" + lastDay}>
+                    <span>Total pendente no CRM até {dayLabel(lastDay)}</span><strong>{formatMoneyCents(billTotal, "BRL")}</strong>
+                  </Link>
+                </div>
+              </section>
+            )}
+            {showTasks && <Section id="tarefas" title={teamView ? "Tarefas da equipe" : horizon ? "Minhas tarefas do período" : "Minhas tarefas de hoje"} icon={ListChecks}
               empty={horizon ? "Nenhuma tarefa pendente neste período." : "Nenhuma tarefa pendente para hoje."}
               rows={taskRows.map(t=>({id:t.id,title:t.title,detail:horizon ? dayLabel(t.day) : "Hoje",time:t.time,href:t.href,overdue:t.overdue?"Atrasada":undefined}))}/>}
-            <Section
+            {canUseModule(s, "inbox") && <Section
               id="conversas"
               empty="Nenhuma conversa aguardando atendimento."
               title="Conversas aguardando atendimento"
@@ -411,19 +517,24 @@ export default async function MyDay({
               rows={waiting.map((x) => ({
                 id: x.id,
                 title: x.contact.name,
-                detail: x.assigneeId ? "Seu atendimento" : "Sem responsável",
+                detail: x.assigneeId ? (x.assigneeId === team.current ? "Seu atendimento" : membership.get(x.assigneeId) ?? "Atendimento da equipe") : "Sem responsável",
                 href: "/inbox?conversation=" + encodeURIComponent(x.id),
               }))}
-            />
+            />}
             <DayNotifications timezone={timezone} />
-            <ConversationReturns
-              timezone={timezone}
-              rows={returns.map((r) => ({
-                id: r.id,
-                name: r.name,
-                due: Number(r.due),
-              }))}
-            />
+            {canUseModule(s, "inbox") && (teamView ? (
+              <Section title="Conversas para retomar" icon={MessagesSquare} empty="Nenhum retorno neste período."
+                rows={plannedReturns.filter(row => !horizon || Number(row.due) >= start.getTime()).map(row => ({
+                  id: row.id, title: row.name, detail: dayLabel(dayIsoInTz(new Date(Number(row.due)), timezone)),
+                  time: time.format(new Date(Number(row.due))),
+                  href: "/inbox?conversation=" + encodeURIComponent(row.id),
+                }))} />
+            ) : (
+              <ConversationReturns timezone={timezone}
+                rows={plannedReturns.filter(row => !horizon || Number(row.due) >= start.getTime()).map(row => ({
+                  ...row, due: Number(row.due),
+                }))} />
+            ))}
           </aside>
         </div>
       </div>

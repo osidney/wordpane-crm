@@ -16,7 +16,7 @@ import {
   UsersRound,
   CircleOff,
 } from "lucide-react";
-import { FinanceLedger } from "./finance-ledger";
+import { FinanceLedger, type LedgerFilters } from "./finance-ledger";
 import styles from "./recurring-dashboard.module.css";
 import Link from "next/link";
 import { useEffect, useState } from "react";
@@ -474,8 +474,10 @@ function InvoiceList({
 }
 export function RecurringDashboard({
   initialSubscriptions = false,
+  ledgerFilters,
 }: {
   initialSubscriptions?: boolean;
+  ledgerFilters?: LedgerFilters;
 }) {
   const [tab, setTab] = useState(
     initialSubscriptions ? "Assinaturas" : "Cobranças",
@@ -598,6 +600,8 @@ export function RecurringDashboard({
         </div>
         {tab === "Cobranças" && (
           <FinanceLedger
+            key={JSON.stringify(ledgerFilters)}
+            initialFilters={ledgerFilters}
             version={version}
             openSubscription={(id) => {
               setExpanded(id);

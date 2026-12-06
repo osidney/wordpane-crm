@@ -33,8 +33,9 @@ export async function moduleEntries(input: {
   filter: string;
   viewer?: SessionContext;
   kinds?: Set<Kind>;
+  myDay?: { team: boolean; memberId: string; proposalsThrough: string };
 }): Promise<AgendaEntry[]> {
-  const { org, from, to, start, end, timezone, filter, viewer } = input;
+  const { org, from, to, start, end, timezone, filter, viewer, myDay } = input;
   if (filter !== "all" && !Object.hasOwn(modules, filter)) return [];
   const pg = getSql();
   const kinds = input.kinds ?? await agendaModuleKinds(org, viewer);
@@ -47,7 +48,8 @@ export async function moduleEntries(input: {
       join crm_proposal_fulfillment f on f.proposal_id=p.id and f.organization_id=p.organization_id
       join contact c on c.id=p.contact_id and c.organization_id=p.organization_id
       where p.organization_id=${org} and p.status='published' and f.proposal_sent_at is not null
-        and p.valid_until between ${from}::date and ${to}::date` : [],
+        and p.valid_until between ${from}::date and ${myDay?.proposalsThrough ?? to}::date
+        ${myDay && !myDay.team ? pg`and p.created_by=${viewer?.userId ?? ""}` : pg``}` : [],
     wants("campaign") ? pg<{ id: string; name: string; state: string; eventAt: Date | string; started: boolean; hasWindow: boolean }[]>`
       select c.id,c.name,c.state,e.at as "eventAt",delivery.first_sent is not null as started,
         c.spec->'deliveryRules'->'window' is not null as "hasWindow"
@@ -68,7 +70,8 @@ export async function moduleEntries(input: {
     viewer && wants("email") ? pg<{ id: string; thread: string; subject: string; account: string; at: Date | string; state: string }[]>`
       select m.id,m.thread_id as thread,m.subject,b.name as account,m.due_at as at,m.state
       from crm_mail_message m join crm_mailbox b on b.id=m.mailbox_id and b.active
-      where b.organization_id=${org} ${mailboxScope(viewer)} and m.creator_id=${viewer.userId}
+      where b.organization_id=${org} ${mailboxScope(viewer)}
+        ${myDay?.team ? pg`` : pg`and m.creator_id=${viewer.userId}`}
         and m.outgoing and m.trashed_at is null and m.state in ('queued','sending') and m.due_at > m.created_at
         and m.due_at >= ${startIso}::timestamptz and m.due_at < ${endIso}::timestamptz` : [],
     wants("prospect") ? pg<{ id: string; name: string; action: string; owner: string | null; at: Date | string }[]>`
@@ -78,7 +81,9 @@ export async function moduleEntries(input: {
       left join "user" u on u.id=m.user_id
       where p.organization_id=${org} and p.status<>'discarded' and p.lead_id is null
         and nullif(btrim(p.next_action),'') is not null
-        and p.next_due >= ${startIso}::timestamptz and p.next_due < ${endIso}::timestamptz` : [],
+        and p.next_due < ${endIso}::timestamptz
+        ${myDay ? pg`` : pg`and p.next_due >= ${startIso}::timestamptz`}
+        ${myDay && !myDay.team ? pg`and p.owner_id=${myDay.memberId}` : pg``}` : [],
   ]);
   const when = (value: Date | string) => {
     const at = new Date(value);

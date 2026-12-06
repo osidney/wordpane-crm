@@ -157,7 +157,12 @@ a.focusLink:hover { background: var(--bg-hover); }
   gap: .8rem;
   min-width: 0;
 }
-.overviewHeader { display: flex; }
+.overviewHeader {
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: .65rem;
+}
 .periods {
   display: inline-flex;
   gap: .22rem;
@@ -419,7 +424,14 @@ a.focusLink:hover { background: var(--bg-hover); }
   .hero { grid-template-columns: minmax(0, 1fr) minmax(15rem, 34%); }
 }
 @container (min-width: 61rem) {
-  .dashboard { grid-template-columns: minmax(0, 1fr) minmax(18rem, 31%); }
+  .dashboard {
+    grid-template-columns: minmax(0, 1fr) minmax(18rem, 31%);
+    grid-template-areas: "planning attention" "planning sidebar";
+    grid-template-rows: auto 1fr;
+  }
+  .dashboard > .plan { grid-area: planning; }
+  .dashboard > .sidePanel[id="atencao"] { grid-area: attention; }
+  .dashboard > .sidebar { grid-area: sidebar; }
 }
 @container (max-width: 34rem) {
   .content { padding: .85rem; }
@@ -428,6 +440,7 @@ a.focusLink:hover { background: var(--bg-hover); }
     grid-template-columns: auto 1fr 1fr;
     width: 100%;
   }
+  .scope { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .periods a { padding-inline: .2rem; font-size: .76rem; }
   .metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .metric { gap: .45rem; padding: .6rem; }
@@ -526,3 +539,49 @@ a.focusLink:hover { background: var(--bg-hover); }
 
 .returnRow a, .returnRow strong { color: var(--text); overflow-wrap: anywhere; }
 .returnRow a:hover { color: var(--accent-text); }
+
+
+.sidePanel[id="atencao"] .sideIcon {
+  background: var(--warning-tint);
+  color: var(--warning-text);
+}
+
+.moreRows > summary {
+  cursor: pointer;
+  padding: .65rem .9rem;
+  border-top: 1px solid var(--border);
+  color: var(--accent-text);
+  font-size: .78rem;
+  font-weight: 650;
+}
+
+.billingSummary {
+  display: grid;
+  padding: .25rem .8rem .5rem;
+}
+
+.billingSummary > a {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: .75rem;
+  padding: .55rem .2rem;
+  color: var(--text-2);
+  font-size: .8rem;
+}
+
+.billingSummary > a + a {
+  border-top: 1px solid var(--border);
+}
+
+.billingSummary strong {
+  flex: none;
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+
+.billingSummary > a:hover,
+.billingSummary > a:focus-visible {
+  color: var(--accent-text);
+  text-decoration: underline;
+}

@@ -20,11 +20,14 @@ import styles from "./recurring-dashboard.module.css";
 type Ledger = Awaited<ReturnType<typeof financeLedger>>;
 const api = "/api/asaas/financeiro";
 const date = (s: string) => s.split("-").reverse().join("/");
+export type LedgerFilters = { status: string; period: string; query: string; through?: string };
 export function FinanceLedger({
   version,
+  initialFilters,
   openSubscription,
 }: {
   version: number;
+  initialFilters?: LedgerFilters;
   openSubscription: (id: string) => void;
 }) {
   const [data, setData] = useState<Ledger | null>(null),
@@ -33,10 +36,11 @@ export function FinanceLedger({
   const [id, setId] = useState(""),
     [busy, setBusy] = useState(false),
     [selectionError, setSelectionError] = useState("");
-  const [query, setQuery] = useState(""),
+  const [query, setQuery] = useState(initialFilters?.query ?? ""),
     [kind, setKind] = useState("all"),
-    [status, setStatus] = useState("all"),
-    [period, setPeriod] = useState("all"),
+    [status, setStatus] = useState(initialFilters?.status ?? "all"),
+    [period, setPeriod] = useState(initialFilters?.period ?? "all"),
+    [through, setThrough] = useState(initialFilters?.through),
     [page, setPage] = useState(0);
   useEffect(() => {
     const controller = new AbortController();
@@ -92,12 +96,15 @@ export function FinanceLedger({
     (r) =>
       (kind === "all" || kind === r.kind) &&
       withinDuePeriod(r.due, data.today, period) &&
+      (!through || r.due <= through) &&
       [r.title, r.name, r.id, r.origin]
         .join(" ")
         .toLocaleLowerCase("pt-BR")
         .includes(term),
   );
-  const rows = scope.filter((r) => status === "all" || r.state === status);
+  const rows = scope.filter((r) =>
+    status === "all" || r.state === status || (status === "pendentes" && (r.state === "open" || r.state === "overdue")),
+  );
   const total = (...states: string[]) =>
     formatBRL(
       scope.reduce(
@@ -176,6 +183,7 @@ export function FinanceLedger({
             }}
           >
             <option value="all">Todas as situações</option>
+            <option value="pendentes">Em aberto ou em atraso</option>
             {Object.entries(financeStates).map(([v, t]) => (
               <option key={v} value={v}>
                 {t}
@@ -199,6 +207,14 @@ export function FinanceLedger({
             ))}
           </select>
         </div>
+        {through && (
+          <div className="mb-3 flex items-center gap-2 text-sm text-text-2">
+            Vencimentos até {date(through)}
+            <Button variant="outline" size="sm" onClick={() => { setThrough(undefined); setPage(0); }}>
+              Limpar data limite
+            </Button>
+          </div>
+        )}
         <div className={styles.chargeGrid}>
           {rows.slice(current * 25, current * 25 + 25).map((r) => (
             <article key={r.id} className={styles.chargeCard} data-state={r.state}>
