@@ -615,7 +615,6 @@
   font: inherit;
 }
 .financeSelection p { display: block; color: var(--text-2); margin: .25rem 0; }
-.financeLinks,
 .financeSelection button {
   color: var(--accent);
   font-weight: 600;
@@ -670,8 +669,7 @@
 .chargeFacts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .55rem; padding: .65rem; border-radius: .65rem; background: var(--bg-subtle); }
 .chargeFacts dt { color: var(--text-2); font-size: .74rem; }
 .chargeFacts dd { font-size: .84rem; font-weight: 650; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
-.financeLinks :is(a, button) { display: inline-flex; align-items: center; gap: .35rem; padding: .32rem .55rem; border: 1px solid var(--border); border-radius: .52rem; color: var(--accent-text); font-size: .8rem; font-weight: 650; }
-.financeLinks :is(a, button):hover { background: var(--accent-tint); }
+.financeLinks :is(a, button) { min-height: 2.25rem; border-radius: .62rem; }
 .ledgerPagination { border-top: 1px solid var(--border); background: var(--bg-subtle); padding-block: .6rem; }
 .ledgerPagination .filters { padding: 0; }
 .financeSelection { background: var(--crm-heading-bg); }

@@ -101,12 +101,38 @@ export function appNavGroups({
   ];
 }
 
-/**
- * Aplica el orden personalizado conservando los encabezados de sección y los
- * separadores visuales en cada cambio de categoría.
- */
+export const CUSTOM_MENU = "@menu-personalizado";
+export const MENU_SEPARATOR = "@separador";
+export const MAX_MENU_SEPARATORS = 24;
+
+export function menuOrderEntries(groups: NavGroup[]): string[] {
+  return groups.flatMap(({ items }, index) => [
+    ...(index > 0 ? [MENU_SEPARATOR] : []),
+    ...items.map((item) => item.href),
+  ]);
+}
+
 export function orderNavGroups(defaults: NavGroup[], menuOrder: string[]): NavGroup[] {
   if (menuOrder.length === 0) return defaults;
+  if (menuOrder[0] === CUSTOM_MENU) {
+    const remaining = new Map(defaults.flatMap(({ items }) => items.map((item) => [item.href, item])));
+    const groups: NavGroup[] = [{ items: [] }];
+    let current = groups[0]!;
+    for (const entry of menuOrder.slice(1)) {
+      if (entry === MENU_SEPARATOR) {
+        current = { items: [] };
+        groups.push(current);
+      } else {
+        const item = remaining.get(entry);
+        if (item) {
+          current.items.push(item);
+          remaining.delete(entry);
+        }
+      }
+    }
+    current.items.push(...remaining.values());
+    return groups;
+  }
   const rank = new Map(menuOrder.map((href, i) => [href, i]));
   const metaByHref = new Map<string, { idx: number; title?: string }>();
   for (const [idx, group] of defaults.entries()) {

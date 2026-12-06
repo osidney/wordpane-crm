@@ -6,6 +6,7 @@ import {
   CalendarDays,
   ChevronDown,
   Link2,
+  BriefcaseBusiness,
   CircleDollarSign,
   Clock3,
   ReceiptText,
@@ -14,6 +15,7 @@ import {
 import { financeStates, withinDuePeriod } from "@/lib/finance-ledger";
 import type { financeLedger } from "@/server/asaas/finance";
 import { formatBRL } from "@/server/asaas/types";
+import { Button, buttonVariants } from "@/components/ui/button";
 import styles from "./recurring-dashboard.module.css";
 type Ledger = Awaited<ReturnType<typeof financeLedger>>;
 const api = "/api/asaas/financeiro";
@@ -212,10 +214,10 @@ export function FinanceLedger({
               </dl>
               {(r.invoice || r.subscription || r.lead) && (
                 <footer className={styles.financeLinks}>
-                  {r.invoice && <a href={r.invoice} target="_blank" rel="noreferrer">Abrir fatura <ArrowUpRight size={14} aria-hidden /></a>}
+                  {r.invoice && <a className={buttonVariants({ size: "sm" })} href={r.invoice} target="_blank" rel="noreferrer"><ReceiptText size={15} aria-hidden /> Abrir fatura <ArrowUpRight size={14} aria-hidden /></a>}
                   {r.subscription ? (
-                    <button type="button" onClick={() => openSubscription(r.subscription!)}>Ver assinatura</button>
-                  ) : r.lead && <Link href={"/pipeline/" + encodeURIComponent(r.lead) + "/cobrancas"}>Ver oferta</Link>}
+                    <Button type="button" variant="outline" size="sm" onClick={() => openSubscription(r.subscription!)}>Ver assinatura</Button>
+                  ) : r.lead && <Link className={buttonVariants({ variant: "outline", size: "sm" })} href={"/pipeline/" + encodeURIComponent(r.lead) + "/cobrancas"}><BriefcaseBusiness size={15} aria-hidden /> Ver oferta</Link>}
                 </footer>
               )}
             </article>

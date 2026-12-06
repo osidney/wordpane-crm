@@ -1,5 +1,10 @@
 # Histórico do WordPane CRM
 
+## 2.12.1-br.27
+
+- Permite adicionar, mover e remover separadores em Organizar meu menu, mantendo as preferências já salvas e a opção de restaurar o padrão.
+- Destaca Abrir fatura e Ver oferta como botões de ação no Financeiro.
+
 ## 2.12.1-br.26
 
 - Reorganiza o Financeiro com cartões de cobranças, indicadores por situação e navegação visual entre cobranças e assinaturas.

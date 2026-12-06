@@ -2,6 +2,9 @@ import { describe, expect, it } from "vitest";
 import {
   activeSettingsLink,
   appNavGroups,
+  CUSTOM_MENU,
+  MENU_SEPARATOR,
+  menuOrderEntries,
   isNavActive,
   orderNavGroups,
   SETTINGS_ITEM,
@@ -96,6 +99,25 @@ describe("barra lateral agrupada", () => {
       ["Resultados"],
       ["Caixa de entrada", "Meu dia", "Pipeline", "Contatos"],
       ["Agente", "Laboratório"],
+    ]);
+  });
+
+  it("expõe os separadores existentes e respeita as novas posições", () => {
+    const defaults = appNavGroups({ role: "member" });
+    expect(menuOrderEntries(defaults).filter((entry) => entry === MENU_SEPARATOR)).toHaveLength(2);
+    const custom = ["/meu-dia", "/contacts", MENU_SEPARATOR, "/pipeline", MENU_SEPARATOR, "/results"];
+    const groups = orderNavGroups(defaults, [CUSTOM_MENU, ...custom]);
+    expect(menuOrderEntries(groups)).toEqual([
+      ...custom, "/inbox", "/agent", "/lab",
+    ]);
+  });
+
+  it("mantém a ordem personalizada quando todos os separadores são removidos", () => {
+    const defaults = appNavGroups({ role: "member" });
+    const groups = orderNavGroups(defaults, [CUSTOM_MENU, "/inbox", "/propostas", "/meu-dia"]);
+    expect(groups).toHaveLength(1);
+    expect(menuOrderEntries(groups)).toEqual([
+      "/inbox", "/meu-dia", "/pipeline", "/contacts", "/agent", "/lab", "/results",
     ]);
   });
 });

@@ -232,7 +232,6 @@ export function AppNav({
 
   const items = defaults.flatMap(group => group.items);
   const groups = orderNavGroups(defaults, menuOrder);
-  const sorted = groups.flatMap(group => group.items);
   function renderItem(item: NavItem) {
     const active = isNavActive(pathname, item.href);
     return (
@@ -299,7 +298,7 @@ export function AppNav({
 
   return (
     <>
-    {editingMenu && <MenuOrganizer items={sorted} defaults={items} onClose={()=>setEditingMenu(false)} />}
+    {editingMenu && <MenuOrganizer items={items} defaults={defaults} groups={groups} onClose={()=>setEditingMenu(false)} />}
     <Riel
       organize={()=>setEditingMenu(true)}
       branding={branding}
@@ -359,7 +358,7 @@ export function AppNav({
                 {group.title}
               </span>
             ) : (
-              i > 0 && <span className="mx-2.5 mb-1 h-px bg-border" aria-hidden />
+              i > 0 && <span role="separator" className="mx-2.5 mb-1 h-px bg-border" />
             )}
             {group.items.map(renderItem)}
           </div>
@@ -517,7 +516,7 @@ function Riel({
       <div className="mt-5 flex min-h-0 w-full flex-1 flex-col items-center gap-2.5 overflow-y-auto py-2">
         {groups.map((g, i) => (
           <div key={`${g.title ?? "sec"}-${i}`} className="flex flex-col items-center gap-2.5">
-            {i > 0 && <span className="my-0.5 h-px w-6 bg-border" aria-hidden />}
+            {i > 0 && <span role="separator" className="my-0.5 h-px w-6 bg-border" />}
             {g.items.map(boton)}
           </div>
         ))}
