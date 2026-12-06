@@ -12,7 +12,7 @@ import {
   useData,
   when,
 } from "./common";
-import type { SelectedCompany } from "./campaign-dialog";
+import type { SelectedCompany } from "./campaign-assignment";
 import s from "./enrichment.module.css";
 
 const endpoint = "/api/prospecting/enrichment";

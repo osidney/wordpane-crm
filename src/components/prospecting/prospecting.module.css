@@ -323,7 +323,9 @@
 }
 .companyProfileHeader {
   overflow:hidden; border:1px solid var(--border); border-radius:1.2rem;
-  background:linear-gradient(110deg,var(--accent-tint),var(--bg) 70%);
+  background:
+    radial-gradient(ellipse at 90% 8%, var(--accent-tint), transparent 65%),
+    var(--bg);
 }
 .companyProfileTop {
   display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between;
@@ -358,9 +360,6 @@
 .companyProfile .companyAction[aria-expanded="true"] > svg {background:var(--accent);color:var(--accent-fg);}
 .companyProfile .actionPanel {background:var(--bg-subtle);border-inline-start:3px solid var(--ring);padding:clamp(1rem,1.8vw,1.4rem);}
 .companyProfile .actionPanel > h3 {font-size:1.06rem;font-weight:650;letter-spacing:-.02em;}
-.companyProfileFields {min-width:0;border:0;padding:0;}
-.companyProfileFields > legend {margin-bottom:.6rem;font-size:.84rem;font-weight:700;color:var(--accent-ink);}
-.companyProfileFields + .companyProfileFields {border-top:1px solid var(--border);padding-top:.55rem;}
 .companyProfileSummary {display:flex;align-items:center;justify-content:space-between;list-style:none;}
 .companyProfileSummary::-webkit-details-marker {display:none;}
 .companyProfileSummary > span svg {color:var(--accent-ink);}
@@ -372,4 +371,113 @@
   .companyProfileMonogram {width:3rem;font-size:1.2rem;}
   .companyProfile .companyAction {padding:.6rem;gap:.4rem;}
   .companyProfile .companyAction > svg {padding:.3rem;width:1rem;height:1rem;}
+}
+
+.companyContactCards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(13rem, 100%), 1fr));
+  gap: .65rem;
+  border-top: 1px solid var(--border);
+  padding: .85rem clamp(1rem, 2vw, 1.6rem);
+}
+.companyContactCard {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: .65rem;
+  padding: .65rem .8rem;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: .75rem;
+}
+.companyContactCard > svg, .companyFollowUp header svg {
+  flex-shrink: 0;
+  color: var(--accent-ink);
+}
+.companyContactCard > span {
+  min-width: 0;
+  display: grid;
+  gap: .1rem;
+  overflow-wrap: anywhere;
+}
+.companyContactCard small,
+.companyFollowUp dt {
+  font-size: .75rem;
+  color: var(--text-2);
+}
+.companyContactCard strong, .companyFollowUp dd {
+  font-size: .875rem;
+  font-weight: 650;
+}
+.companyContactCard:hover {
+  background: var(--accent-tint);
+  border-color: var(--ring);
+}
+.companyLayout, .companyContext {
+  display: grid;
+  align-items: start;
+  align-content: start;
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
+  gap: .85rem;
+}
+@media (min-width: 1120px) {
+  .companyLayout {
+    grid-template-columns: minmax(0, 2fr) minmax(18rem, 1fr);
+  }
+}
+.companyFollowUp {
+  padding: 1rem;
+  border: 1px solid var(--border);
+  border-radius: 1rem;
+  background: var(--bg);
+}
+.companyFollowUp header {
+  display: flex;
+  align-items: center;
+  gap: .65rem;
+  font-weight: 650;
+}
+.companyFollowUp dl {
+  display: grid;
+  gap: .75rem;
+  margin: .85rem 0;
+  padding: .85rem;
+  border-radius: .75rem;
+  background: var(--bg-subtle);
+  overflow-wrap: anywhere;
+}
+.companyFollowUp dt {
+  margin-bottom: .15rem;
+}
+.companyProfileFields {
+  min-width: 0;
+  padding: .8rem;
+  border: 1px solid var(--border);
+  border-radius: .8rem;
+  background: var(--bg-subtle);
+}
+.companyProfileFields > legend {
+  padding: 0 .35rem;
+  font-size: .84rem;
+  font-weight: 700;
+  color: var(--accent-ink);
+}
+.companyProfileFields :is(input, textarea, select) {
+  background: var(--bg);
+}
+.companySave {
+  display: flex;
+  justify-content: flex-end;
+  border-top: 1px solid var(--border);
+  padding-top: .8rem;
+}
+.companyContext {
+  overflow-wrap: anywhere;
+}
+.companyContext .companyProfileSummary {
+  gap: .65rem;
+}
+.companyContext .companyProfileSummary svg {
+  flex-shrink: 0;
 }

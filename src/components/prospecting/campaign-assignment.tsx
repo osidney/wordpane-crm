@@ -20,14 +20,14 @@ type Result = {
   skipped: Skipped[];
 };
 
-export function CampaignDialog({
+export function CampaignAssignment({
   companies,
   onSaved,
   onClose,
 }: {
   companies: SelectedCompany[];
   onSaved: () => void;
-  onClose: () => void;
+  onClose?: () => void;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const request = useRef<{ signature: string; id: string } | null>(null);
@@ -93,84 +93,71 @@ export function CampaignDialog({
       setBusy(false);
     }
   }
-  return (
-    <dialog
-      ref={dialog}
-      aria-labelledby="campaign-dialog-title"
-      onCancel={(e) => {
-        e.preventDefault();
-        if (!busy) onClose();
-      }}
-      className="fixed inset-0 m-auto max-h-[90dvh] w-[calc(100%_-_2rem)] max-w-lg overflow-y-auto rounded-2xl border bg-popover p-5 text-foreground shadow-xl backdrop:bg-overlay"
-    >
-      <div className={s.stack}>
-        <header className={s.toolbar}>
-          <h2 id="campaign-dialog-title" className="text-xl font-semibold">
-            Adicionar à campanha
-          </h2>
+  const content = (
+    <>
+      {companies.length > 1 && (
+        <details>
+          <summary className="cursor-pointer text-sm text-brand-ink">
+            Ver empresas selecionadas
+          </summary>
+          <ul className="mt-2 max-h-32 list-inside list-disc overflow-auto text-sm">
+            {companies.map((c) => (
+              <li key={c.id}>{c.name}</li>
+            ))}
+          </ul>
+        </details>
+      )}
+      <Notice message={error || loadError} error />
+      {loadError && (
+        <div>
           <Button
-            type="button"
-            size="icon"
-            variant="ghost"
-            onClick={onClose}
-            disabled={busy}
-            aria-label="Fechar"
+            size="sm"
+            variant="outline"
+            onClick={() => setVersion((n) => n + 1)}
           >
-            <X size={17} />
+            Tentar novamente
           </Button>
-        </header>
-        <p className={s.meta}>
-          {companies.length === 1
-            ? companies[0]?.name
-            : companies.length + " empresas selecionadas"}
-        </p>
-        {companies.length > 1 && (
-          <details>
-            <summary className="cursor-pointer text-sm text-brand-ink">
-              Ver empresas selecionadas
-            </summary>
-            <ul className="mt-2 max-h-32 list-inside list-disc overflow-auto text-sm">
-              {companies.map((c) => (
-                <li key={c.id}>{c.name}</li>
-              ))}
-            </ul>
-          </details>
-        )}
-        <Notice message={error || loadError} error />
-        {loadError && (
-          <div>
-            <Button
-              size="sm"
-              variant="outline"
-              onClick={() => setVersion((n) => n + 1)}
+        </div>
+      )}
+      {result ? (
+        <>
+          <Notice
+            message={
+              result.name +
+              " · " +
+              result.added +
+              " adicionadas · " +
+              result.total +
+              " no público"
+            }
+          />
+          <div className={s.actions}>
+            <Link
+              className={buttonVariants()}
+              href={"/campanhas?rascunho=" + encodeURIComponent(result.id)}
             >
-              Tentar novamente
-            </Button>
-          </div>
-        )}
-        {result ? (
-          <>
-            <Notice
-              message={
-                result.name +
-                " · " +
-                result.added +
-                " adicionadas · " +
-                result.total +
-                " no público"
-              }
-            />
-            <div>
-              <Link
-                className={buttonVariants()}
-                href={"/campanhas?rascunho=" + encodeURIComponent(result.id)}
+              Abrir rascunho
+            </Link>
+            {!onClose && (
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => {
+                  request.current = null;
+                  setResult(null);
+                  setSkipped([]);
+                  setTarget("new");
+                  setVersion(value => value + 1);
+                }}
               >
-                Abrir rascunho
-              </Link>
-            </div>
-          </>
-        ) : data ? (
-          <form onSubmit={save} className={s.stack}>
+                Adicionar a outra campanha
+              </Button>
+            )}
+          </div>
+        </>
+      ) : data ? (
+        <form onSubmit={save} className={s.stack}>
+          <div className={onClose ? s.stack : s.grid}>
             <Field label="Destino">
               <select
                 value={target}
@@ -202,11 +189,6 @@ export function CampaignDialog({
                     ))}
                   </select>
                 </Field>
-                {!data.senders.length && (
-                  <p className={s.meta}>
-                    Conecte um número de WhatsApp para preparar a campanha.
-                  </p>
-                )}
               </>
             ) : (
               <Field label="Escolher rascunho">
@@ -220,37 +202,85 @@ export function CampaignDialog({
                 </select>
               </Field>
             )}
+          </div>
+          {target === "new" && !data.senders.length && (
             <p className={s.meta}>
-              Você pode revisar o público e a mensagem antes de iniciar a
-              campanha.
+              Conecte um número de WhatsApp para preparar a campanha.
             </p>
-            <div>
-              <Button
-                disabled={busy || (target === "new" && !data.senders.length)}
-              >
-                {busy ? "Salvando…" : "Salvar no rascunho"}
-              </Button>
-            </div>
-          </form>
-        ) : (
-          !loadError && <p className={s.meta}>Carregando rascunhos…</p>
-        )}
-        {skipped.length > 0 && (
-          <section>
-            <h3 className="font-semibold">Empresas não adicionadas</h3>
-            <ul className="mt-2 space-y-1 text-sm">
-              {skipped.map((x) => (
-                <li key={x.companyId}>
-                  <strong>
-                    {companies.find((c) => c.id === x.companyId)?.name ||
-                      "Empresa"}
-                  </strong>{" "}
-                  · {x.reason}
-                </li>
-              ))}
-            </ul>
-          </section>
-        )}
+          )}
+          <p className={s.meta}>
+            Você pode revisar o público e a mensagem antes de iniciar a
+            campanha.
+          </p>
+          <div>
+            <Button
+              disabled={busy || (target === "new" && !data.senders.length)}
+            >
+              {busy ? "Salvando…" : "Salvar no rascunho"}
+            </Button>
+          </div>
+        </form>
+      ) : (
+        !loadError && <p className={s.meta}>Carregando rascunhos…</p>
+      )}
+      {skipped.length > 0 && (
+        <section>
+          <h3 className="font-semibold">Empresas não adicionadas</h3>
+          <ul className="mt-2 space-y-1 text-sm">
+            {skipped.map((x) => (
+              <li key={x.companyId}>
+                <strong>
+                  {companies.find((c) => c.id === x.companyId)?.name ||
+                    "Empresa"}
+                </strong>{" "}
+                · {x.reason}
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+    </>
+  );
+  if (!onClose) {
+    return (
+      <section className={s.actionPanel} aria-label="Adicionar à campanha">
+        <h3>Adicionar à campanha</h3>
+        {content}
+      </section>
+    );
+  }
+  return (
+    <dialog
+      ref={dialog}
+      aria-labelledby="campaign-dialog-title"
+      onCancel={(e) => {
+        e.preventDefault();
+        if (!busy) onClose();
+      }}
+      className="fixed inset-0 m-auto max-h-[90dvh] w-[calc(100%_-_2rem)] max-w-lg overflow-y-auto rounded-2xl border bg-popover p-5 text-foreground shadow-xl backdrop:bg-overlay"
+    >
+      <div className={s.stack}>
+        <header className={s.toolbar}>
+          <h2 id="campaign-dialog-title" className="text-xl font-semibold">
+            Adicionar à campanha
+          </h2>
+          <Button
+            type="button"
+            size="icon"
+            variant="ghost"
+            onClick={onClose}
+            disabled={busy}
+            aria-label="Fechar"
+          >
+            <X size={17} />
+          </Button>
+        </header>
+        <p className={s.meta}>
+          {companies.length === 1
+            ? companies[0]?.name
+            : companies.length + " empresas selecionadas"}
+        </p>
+        {content}
       </div>
     </dialog>
   );

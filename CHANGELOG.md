@@ -1,5 +1,10 @@
 # Histórico do WordPane CRM
 
+## 2.12.1-br.32
+
+- Abre a ação Adicionar à campanha no painel da ficha da empresa, seguindo o padrão das demais ações de Prospecção.
+- Reorganiza a ficha da empresa com canais de contato em destaque, cadastro agrupado e acompanhamento comercial ao lado.
+
 ## 2.12.1-br.31
 
 - Sugere o mapeamento do cadastro e dos campos extras a partir de um exemplo do formulário. Permite editar integrações ativas e preenche a ficha do contato a cada envio.

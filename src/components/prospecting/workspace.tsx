@@ -31,7 +31,7 @@ import {
   type Company,
   type Outreach,
 } from "./common";
-import { CampaignDialog, type SelectedCompany } from "./campaign-dialog";
+import { CampaignAssignment, type SelectedCompany } from "./campaign-assignment";
 import { EnrichmentDialog } from "./enrichment-dialog";
 import { ProspectReport, type ReportData } from "./report";
 import { SearchPanel } from "./search";
@@ -734,11 +734,7 @@ export function ProspectingWorkspace({
             onEnrich={() =>
               setEnrich([{ id, name: company.data!.company.name }])
             }
-            onCampaign={
-              campaigns
-                ? () => setBatch([{ id, name: company.data!.company.name }])
-                : undefined
-            }
+            campaigns={campaigns}
             billing={billing}
             agenda={agenda}
             version={version}
@@ -774,7 +770,7 @@ export function ProspectingWorkspace({
           />
         )}
         {batch && (
-          <CampaignDialog
+          <CampaignAssignment
             companies={batch}
             onSaved={refresh}
             onClose={() => setBatch(null)}
