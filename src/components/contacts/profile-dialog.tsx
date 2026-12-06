@@ -3,6 +3,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
 import {
   Building2,
+  ClipboardList,
   ContactRound,
   ExternalLink,
   Globe,
@@ -24,13 +25,14 @@ import {
   webLink,
   type ContactProfile,
 } from "@/lib/contact-profile";
-import type { ContactDto, SourceValue, StageDto } from "@/lib/types";
+import type { ContactDto, FichaDto, SourceValue, StageDto } from "@/lib/types";
 import { CreateLinkedTask } from "@/components/tasks/create-linked-task";
 import { ProspectContactLinks } from "@/components/prospecting/contact-links";
 import { FencePanel } from "@/components/clientfence/panel";
 import { useProposalsEnabled } from "@/components/proposals/module-context";
 import {fillPortalProfile} from "@/lib/fence-profile";
 import {RegistrationLink} from "./registration-link";
+import { CONTACT_ATTENDANCE_TITLE, ContactAttendanceFields } from "@/components/ficha-panel";
 import s from "./profile-dialog.module.css";
 
 type Props = {
@@ -39,8 +41,9 @@ type Props = {
   onClose: () => void;
   onSaved: (id: string) => void;
   onExisting?: (id: string) => void;
+  onAttendanceChanged?: (ficha: FichaDto) => void;
 };
-type Page = "identity" | "address" | "networks" | "people" | "crm";
+type Page = "identity" | "address" | "networks" | "people" | "attendance" | "crm";
 type Field =
   | "postalCode"
   | "address"
@@ -99,8 +102,10 @@ export function ProfileDialog({
   onClose,
   onSaved,
   onExisting,
+  onAttendanceChanged,
 }: Props) {
   const dialog = useRef<HTMLDialogElement>(null);
+  const contactId = contact?.id;
   const [page, setPage] = useState<Page>("identity");
   const [profile, setProfile] = useState(emptyContactProfile);
   const [name, setName] = useState(contact?.name ?? "");
@@ -128,9 +133,9 @@ export function ProfileDialog({
     async function load() {
       setLoading(true);
       try {
-        if (contact) {
+        if (contactId) {
           const res = await fetch(
-            "/api/contacts/" + encodeURIComponent(contact.id) + "/profile",
+            "/api/contacts/" + encodeURIComponent(contactId) + "/profile",
             { signal: abort.signal, cache: "no-store" },
           );
           if (!res.ok)
@@ -174,7 +179,7 @@ export function ProfileDialog({
     }
     void load();
     return () => abort.abort();
-  }, [contact]);
+  }, [contactId]);
   function field<K extends keyof ContactProfile>(
     key: K,
     value: ContactProfile[K],
@@ -252,7 +257,10 @@ export function ProfileDialog({
     ...(profile.kind === "company"
       ? [{ key: "people", label: "Pessoas", Icon: Users }]
       : []),
-    ...(contact ? [{ key: "crm", label: "CRM", Icon: Workflow }] : []),
+    ...(contact ? [
+      { key: "attendance", label: CONTACT_ATTENDANCE_TITLE, Icon: ClipboardList },
+      { key: "crm", label: "CRM", Icon: Workflow },
+    ] : []),
   ];
   const updatePerson = (
     index: number,
@@ -596,6 +604,11 @@ export function ProfileDialog({
                 <Plus size={15} />
                 Adicionar pessoa
               </Button>
+            </div>
+          ) : page === "attendance" && contact ? (
+            <div className={s.section}>
+              <p className="text-xs text-text-2">As alterações nesta aba são salvas ao adicionar, editar ou remover um dado.</p>
+              <ContactAttendanceFields key={contact.id} contactId={contact.id} onUpdated={onAttendanceChanged} />
             </div>
           ) : (
             contact && (

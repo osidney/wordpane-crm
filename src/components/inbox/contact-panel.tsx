@@ -24,7 +24,7 @@ import {
   ChevronRight,
   Clock,
   Inbox,
-  Info,
+  ClipboardList,
   NotebookPen,
   Pause,
   StickyNote,
@@ -59,7 +59,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
-import { FichaPanel } from "@/components/ficha-panel";
+import { CONTACT_ATTENDANCE_TITLE, FichaPanel, updateContactFicha } from "@/components/ficha-panel";
 import { DeleteConversationDialog } from "./delete-conversation-dialog";
 
 type DuracionPausa = "1h" | "manana" | "indefinida";
@@ -229,22 +229,8 @@ export function ContactPanel({
     void refreshLive();
   }, [refreshKey, notesLoaded, refreshLive]);
 
-  /** Manda SOLO lo que cambió: el servidor hace merge (ver `server/bot/ficha`). */
   async function saveFicha(patch: Record<string, FichaValue | null>) {
-    setFicha((prev) => {
-      const next = { ...prev };
-      for (const [k, v] of Object.entries(patch)) {
-        if (v === null) delete next[k];
-        else next[k] = v;
-      }
-      return next; // optimista: el refetch de abajo confirma
-    });
-    await fetch(`/api/contacts/${contactId}`, {
-      method: "PATCH",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ ficha: patch }),
-    }).catch(() => null);
-    void refreshLive();
+    setFicha(await updateContactFicha(contactId, patch));
   }
 
   const notesDirty = notesLoaded && notes !== savedNotes;
@@ -348,12 +334,6 @@ export function ContactPanel({
 
           <ProspectContactLinks contactId={contactId} />
           <div className={`${panel.offerActions} ${panel.alignedActions}`}>
-            <details>
-              <summary className={`${panel.offerAction} ${panel.disclosure} cursor-pointer`}>
-                <Info aria-hidden /> Informações do contato <ChevronDown aria-hidden />
-              </summary>
-              <FichaPanel title="Ficha do contato" ficha={ficha} onSave={saveFicha} className="pt-3" />
-            </details>
             <FencePanel
               inConversation
               key={contactId}
@@ -707,6 +687,14 @@ export function ContactPanel({
               </div>
             </div>
           )}
+          <div className={`mt-4 border-t pt-3 ${panel.alignedActions}`}>
+            <details>
+              <summary className={`${panel.offerAction} ${panel.disclosure} cursor-pointer`}>
+                <ClipboardList aria-hidden /> {CONTACT_ATTENDANCE_TITLE} <ChevronDown aria-hidden />
+              </summary>
+              <FichaPanel title={CONTACT_ATTENDANCE_TITLE} ficha={ficha} onSave={saveFicha} className="pt-3" />
+            </details>
+          </div>
         </section>
 
         <details aria-label="Observações do contato">
@@ -786,6 +774,7 @@ export function ContactPanel({
             aiPaused: !conversation.aiEnabled,
           }}
           onClose={() => setOpeningProfile(false)}
+          onAttendanceChanged={setFicha}
           onSaved={() => {
             setOpeningProfile(false);
             void refetch();

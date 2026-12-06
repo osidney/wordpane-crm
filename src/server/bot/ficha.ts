@@ -89,7 +89,6 @@ export async function upsertFicha(input: {
   contactId: string;
   ficha: FichaInput;
 }): Promise<{ ficha: Ficha } | null> {
-  const db = getDb();
   const patch = normalizeFicha(input.ficha);
 
   // El acotamiento va aquí y no en cada llamador: una ficha es información de
@@ -102,21 +101,23 @@ export async function upsertFicha(input: {
     eq(schema.contact.id, input.contactId)
   );
 
-  const rows = await db
-    .select({ ficha: schema.contact.ficha })
-    .from(schema.contact)
-    .where(alcance)
-    .limit(1);
-  if (!rows[0]) return null;
+  return getDb().transaction(async (tx) => {
+    const [row] = await tx
+      .select({ ficha: schema.contact.ficha })
+      .from(schema.contact)
+      .where(alcance)
+      .limit(1)
+      .for("update");
+    if (!row) return null;
 
-  const merged = mergeFicha(rows[0].ficha as Ficha | null, patch);
+    const merged = mergeFicha(row.ficha as Ficha | null, patch);
+    await tx
+      .update(schema.contact)
+      .set({ ficha: merged, updatedAt: new Date() })
+      .where(alcance);
 
-  await db
-    .update(schema.contact)
-    .set({ ficha: merged, updatedAt: new Date() })
-    .where(alcance);
-
-  return { ficha: merged };
+    return { ficha: merged };
+  });
 }
 
 /**

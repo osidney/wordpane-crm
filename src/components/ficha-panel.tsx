@@ -1,11 +1,94 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Check, Pencil, Plus, Trash2, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { fichaEntries, fichaLabel, fichaValueText, parseFichaValue } from "@/lib/ficha";
 import type { FichaDto, FichaValue } from "@/lib/types";
+
+export const CONTACT_ATTENDANCE_TITLE = "Informações do atendimento";
+
+export async function updateContactFicha(
+  contactId: string,
+  patch: Record<string, FichaValue | null>,
+): Promise<FichaDto> {
+  const response = await fetch("/api/contacts/" + encodeURIComponent(contactId), {
+    method: "PATCH",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ ficha: patch }),
+  });
+  if (!response.ok) throw new Error("Não foi possível salvar os dados do atendimento.");
+  const data = await response.json();
+  return data.contact.ficha ?? {};
+}
+
+export function ContactAttendanceFields({
+  contactId,
+  onUpdated,
+}: {
+  contactId: string;
+  onUpdated?: (ficha: FichaDto) => void;
+}) {
+  const [ficha, setFicha] = useState<FichaDto | null>(null);
+  const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    async function load() {
+      try {
+        const response = await fetch("/api/contacts/" + encodeURIComponent(contactId), {
+          signal: controller.signal,
+          cache: "no-store",
+        });
+        if (!response.ok) throw new Error();
+        const data = await response.json();
+        if (!controller.signal.aborted) {
+          setFicha(data.contact.ficha ?? {});
+          setFailed(false);
+        }
+      } catch {
+        if (!controller.signal.aborted) setFailed(true);
+      }
+    }
+    void load();
+    return () => controller.abort();
+  }, [contactId, attempt]);
+
+  if (failed) {
+    return (
+      <div className="space-y-2 text-sm">
+        <p role="alert">Não foi possível carregar os dados do atendimento.</p>
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          onClick={() => {
+            setFailed(false);
+            setAttempt((value) => value + 1);
+          }}
+        >
+          Tentar novamente
+        </Button>
+      </div>
+    );
+  }
+  if (!ficha) return <p role="status" className="text-sm text-text-3">Carregando informações do atendimento…</p>;
+
+  return (
+    <FichaPanel
+      title={CONTACT_ATTENDANCE_TITLE}
+      ficha={ficha}
+      onSave={async (patch) => {
+        const updated = await updateContactFicha(contactId, patch);
+        setFicha(updated);
+        onUpdated?.(updated);
+      }}
+    />
+  );
+}
+
 
 /**
  * Lo que se sabe del lead, donde se trabaja la conversación.
@@ -34,13 +117,20 @@ export function FichaPanel({
   const [claveNueva, setClaveNueva] = useState("");
   const [valorNuevo, setValorNuevo] = useState("");
   const [guardando, setGuardando] = useState(false);
+  const [error, setError] = useState(false);
 
   const entradas = fichaEntries(ficha);
 
   async function guardar(patch: Record<string, FichaValue | null>) {
+    if (guardando) return false;
     setGuardando(true);
+    setError(false);
     try {
       await onSave(patch);
+      return true;
+    } catch {
+      setError(true);
+      return false;
     } finally {
       setGuardando(false);
     }
@@ -48,22 +138,19 @@ export function FichaPanel({
 
   async function confirmarEdicion(clave: string) {
     const valor = parseFichaValue(borrador, ficha[clave]);
-    setEditando(null);
-    // Vacío no borra: para eso está el bote de basura. Un campo que se vacía
-    // solo, porque alguien seleccionó y salió, se lleva un dato que costó una
-    // conversación.
-    if (valor === "" || valor === ficha[clave]) return;
-    await guardar({ [clave]: valor });
+    // Um campo vazio não remove o dado. A remoção tem uma ação própria.
+    if (valor === "" || valor === ficha[clave] || (await guardar({ [clave]: valor }))) {
+      setEditando(null);
+    }
   }
 
   async function agregar() {
     const clave = claveNueva.trim();
     const valor = valorNuevo.trim();
-    if (!clave || !valor) return;
+    if (!clave || !valor || !(await guardar({ [clave]: valor }))) return;
     setAgregando(false);
     setClaveNueva("");
     setValorNuevo("");
-    await guardar({ [clave]: valor });
   }
 
   return (
@@ -80,6 +167,8 @@ export function FichaPanel({
           </button>
         )}
       </div>
+
+      {error && <p role="alert" className="mb-2 text-xs text-danger-text">Não foi possível salvar. Tente novamente.</p>}
 
       {entradas.length === 0 && !agregando && (
         <p className="text-xs leading-relaxed text-text-3">

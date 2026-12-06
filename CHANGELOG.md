@@ -1,5 +1,9 @@
 # Histórico do WordPane CRM
 
+## 2.12.1-br.18
+
+- A antiga ficha passa a se chamar Informações do atendimento e pode ser consultada e editada em Acompanhamento do cliente e na aba dedicada de Editar contato.
+
 ## 2.12.1-br.17
 
 - Reorganiza o seletor de pausa da IA nos detalhes da conversa e renomeia o atalho para Valor da negociação.
