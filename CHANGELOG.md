@@ -1,5 +1,9 @@
 # Histórico do WordPane CRM
 
+## 2.12.1-br.33
+
+- Permite escolher o lembrete no formulário de nova tarefa e informa quando é necessário definir um prazo.
+
 ## 2.12.1-br.32
 
 - Abre a ação Adicionar à campanha no painel da ficha da empresa, seguindo o padrão das demais ações de Prospecção.

@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import type { TeamDirectory } from "@/lib/work-queue";
 import { zonedWallClockToUtc } from "@/lib/time/slots";
 import { Button } from "@/components/ui/button";
@@ -73,6 +73,8 @@ export function TaskForm({
   const [stale, setStale] = useState(false);
   const choices = ["", "0", "5", "15", "30", "60", "1440"];
   const [custom, setCustom] = useState(!choices.includes(reminder));
+  const needsDue = custom || reminder !== "";
+  const dueHint = useId();
   useEffect(() => {
     if (!origin) return;
     const c = new AbortController();
@@ -120,6 +122,10 @@ export function TaskForm({
     const stamp = due
       ? zonedWallClockToUtc(due.slice(0, 10), due.slice(11, 16), timezone)
       : null;
+    if (needsDue && !due) {
+      setError("Defina a data e a hora do prazo para usar o lembrete.");
+      return;
+    }
     if (due && !stamp) {
       setError("Confira o prazo informado.");
       return;
@@ -177,32 +183,45 @@ export function TaskForm({
           placeholder="O que precisa ser feito?"
         />
       </label>
-      <div className={s.formGrid}>
+      <label>
+        Responsável
+        <select
+          aria-label="Responsável"
+          value={assignee}
+          onChange={(e) => setAssignee(e.target.value)}
+          required
+        >
+          {team.members.map((m) => (
+            <option key={m.id} value={m.id}>
+              {m.name}
+            </option>
+          ))}
+        </select>
+      </label>
+      <div className={`${s.formGrid} items-start`}>
         <label>
-          Responsável
-          <select
-            aria-label="Responsável"
-            value={assignee}
-            onChange={(e) => setAssignee(e.target.value)}
-            required
-          >
-            {team.members.map((m) => (
-              <option key={m.id} value={m.id}>
-                {m.name}
-              </option>
-            ))}
-          </select>
+          Prazo
+          <input
+            aria-label="Prazo"
+            aria-describedby={dueHint}
+            type="datetime-local"
+            required={needsDue}
+            value={due}
+            onChange={(e) => setDue(e.target.value)}
+          />
+          <small id={dueHint}>
+            {needsDue && !due ? "Informe a data e a hora para programar o lembrete." : "Fuso horário · " + timezone}
+          </small>
         </label>
         <label>
           Lembrete
           <select
             aria-label="Lembrete"
-            value={due ? (custom ? "custom" : reminder) : ""}
+            value={custom ? "custom" : reminder}
             onChange={(e) => {
               setCustom(e.target.value === "custom");
               setReminder(e.target.value === "custom" ? "" : e.target.value);
             }}
-            disabled={!due}
           >
             <option value="">Sem lembrete</option>
             {[
@@ -221,7 +240,7 @@ export function TaskForm({
           </select>
         </label>
       </div>
-      {due && custom && (
+      {custom && (
         <label>
           Minutos de antecedência
           <input
@@ -234,18 +253,6 @@ export function TaskForm({
           />
         </label>
       )}
-      <label>
-        Prazo
-        <input
-          type="datetime-local"
-          value={due}
-          onChange={(e) => {
-            setDue(e.target.value);
-            if (!e.target.value) setReminder("");
-          }}
-        />
-        <small>Fuso horário · {timezone}</small>
-      </label>
       <details className={s.participants}>
         <summary>
           Compartilhar com a equipe
