@@ -1,5 +1,9 @@
 # Histórico do WordPane CRM
 
+## 2.12.1-br.39
+
+- Corrige a altura do cabeçalho da Caixa de e-mail em telas altas.
+
 ## 2.12.1-br.38
 
 - Caixa de e-mail opcional com contas IMAP/SMTP, permissões por conta, caixa de entrada, busca, respostas, anexos, rascunhos, agendamento e notas internas.
