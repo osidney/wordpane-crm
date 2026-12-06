@@ -1,5 +1,9 @@
 # Histórico do WordPane CRM
 
+## 2.12.1-br.42
+
+- Corrige o salvamento do menu personalizado com a Caixa de e-mail e padroniza os controles do organizador.
+
 ## 2.12.1-br.41
 
 - Corrige a rolagem vertical da lista e da leitura de e-mails em conversas longas.
