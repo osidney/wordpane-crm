@@ -142,14 +142,16 @@ export function BillingPanel({
       <main className="mx-auto max-w-2xl space-y-4 p-4 sm:p-6">
         <div>
           {!inConversation && (
-            <Link
-              className="text-sm text-brand-text hover:underline"
-              href="/pipeline"
-            >
-              Voltar ao pipeline
-            </Link>
+            <>
+              <Link className="text-sm text-brand-text hover:underline" href="/pipeline">
+                Voltar ao pipeline
+              </Link>
+              <h1 className="mt-2 flex items-center gap-2 text-xl font-bold tracking-tight">
+                <ReceiptText aria-hidden className="size-5 text-brand-text" />
+                Cobranças da oferta
+              </h1>
+            </>
           )}
-          <h1 className="mt-2 flex items-center gap-2 text-xl font-bold tracking-tight"><ReceiptText aria-hidden className="size-5 text-brand-text" />Cobranças da oferta</h1>
           {data.localSimulator && (
             <p className="text-sm font-medium text-brand-text">
               Simulador local · faturas e mensagens de WhatsApp fictícias

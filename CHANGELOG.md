@@ -1,5 +1,9 @@
 # Histórico do WordPane CRM
 
+## 2.12.1-br.13
+
+- Padroniza o botão de fechar o pop-up de cobranças na conversa com o ícone de Próxima ação.
+
 ## 2.12.1-br.12
 
 - Reúne as ações nos Detalhes da conversa em Acompanhamento do cliente, com os grupos Retornos e agenda e Negociação.
