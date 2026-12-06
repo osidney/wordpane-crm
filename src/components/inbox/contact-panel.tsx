@@ -321,26 +321,30 @@ export function ContactPanel({
               size="lg"
             />
             <div className="min-w-0">
-              <button
-                type="button"
-                className={`${panel.name} rounded text-left hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring`}
-                aria-label="Abrir cadastro completo"
-                onClick={() => setOpeningProfile(true)}
-              >
-                {conversation.contact.name}
-              </button>
+              <p className={panel.name}>{conversation.contact.name}</p>
               <span className={panel.channel}>
                 <ChannelBadge channel={conversation.channel} />
                 {CHANNEL_LABEL[conversation.channel]}
               </span>
-              <p className="mt-0.5 text-xs text-text-3">
-                {formatPhone(conversation.contact.phone)}
-              </p>
+              {conversation.contact.phone && (
+                <p className="mt-0.5 text-xs text-text-3">
+                  {formatPhone(conversation.contact.phone)}
+                </p>
+              )}
             </div>
           </div>
 
           <ProspectContactLinks contactId={contactId} />
-          <div className={panel.offerActions}>
+          <div className={`${panel.offerActions} ${panel.alignedActions}`}>
+            <button
+              type="button"
+              className={panel.offerAction}
+              aria-haspopup="dialog"
+              onClick={() => setOpeningProfile(true)}
+            >
+              <Pencil aria-hidden />
+              Editar contato
+            </button>
             <FencePanel
               inConversation
               key={contactId}
@@ -360,7 +364,7 @@ export function ContactPanel({
         </section>
 
         <section aria-label="Atendimento">
-          <p className="kicker">Atendimento</p>
+          <h4 className="kicker">Atendimento</h4>
           {conversation.handoffAt && (
             <div className="mt-3 rounded-md border border-warning-soft bg-warning-tint p-3">
               <p className="flex items-center gap-1.5 text-[13px] font-medium text-warning-text">
@@ -387,12 +391,12 @@ export function ContactPanel({
                 <p className="text-[13px] font-medium">IA nesta conversa</p>
                 <p className="text-[11px] text-text-3">
                   {conversation.handoffAt
-                    ? "Pausada · atendimento humano"
-                    : !conversation.aiEnabled
+                    ? "Pausada para atendimento da equipe"
+                    : !aiActive
                       ? textoPausaHasta(conversation.aiPausedUntil)
                       : externalActive
-                        ? "Respondendo"
-                        : "Ativada"}
+                        ? "Pode responder automaticamente"
+                        : "Resposta automática permitida"}
                 </p>
               </div>
               <Switch
@@ -461,7 +465,7 @@ export function ContactPanel({
                   strokeWidth={1.7}
                 />
                 <p className="text-[11px] leading-relaxed text-warning-text">
-                  O agente está offline. Quando a conexão voltar, ele poderá responder novamente.
+                  O agente está fora do ar. A equipe pode responder enquanto isso.
                   <Link
                     href="/agent"
                     className="ml-1 whitespace-nowrap font-medium text-brand-text underline underline-offset-2 hover:text-brand"
@@ -477,12 +481,12 @@ export function ContactPanel({
                   strokeWidth={1.7}
                 />
                 <p className="text-[11px] leading-relaxed text-warning-text">
-                  O agente está conectado e desativado. O atendimento é manual.
+                  O agente está desativado nas configurações.
                   <Link
                     href="/agent"
                     className="ml-1 whitespace-nowrap font-medium text-brand-text underline underline-offset-2 hover:text-brand"
                   >
-                    Ativar →
+                    Ver configurações →
                   </Link>
                 </p>
               </div>
@@ -490,7 +494,7 @@ export function ContactPanel({
               <p className="mt-2 flex items-start gap-1.5 text-[11px] leading-relaxed text-text-3">
                 <Inbox className="mt-px h-3.5 w-3.5 shrink-0" strokeWidth={1.7} />
                 <span>
-                  O atendimento é manual enquanto nenhum agente estiver conectado.{" "}
+                  Sem agente conectado. Atendimento manual.{" "}
                   <Link
                     href="/agent"
                     className="whitespace-nowrap font-medium text-brand-text underline underline-offset-2 hover:text-brand"
@@ -537,8 +541,8 @@ export function ContactPanel({
         )}
         {leadId ? (
           <section aria-label="Ações da oferta">
-            <p className="kicker">Ações da oferta</p>
-            <div className={panel.offerActions}>
+            <h4 className="kicker">Ações da oferta</h4>
+            <div className={`${panel.offerActions} ${panel.alignedActions}`}>
               <ConversationProposals
                 contactId={contactId}
                 context={currentStage ? {
@@ -562,24 +566,25 @@ export function ContactPanel({
           <ConversationProposals contactId={contactId} />
         )}
 
-        <FichaPanel ficha={ficha} onSave={saveFicha} />
+        <FichaPanel title="Ficha do contato" ficha={ficha} onSave={saveFicha} />
 
         <section>
           <div className="mb-2 flex items-center justify-between gap-2">
-            <p className="kicker">Observações do contato</p>
+            <h4 className="kicker">Observações do contato</h4>
             {savingNotes ? (
               <span className="text-[11px] text-text-3" role="status">
                 Salvando…
               </span>
             ) : notesStatus === "saved" && !notesDirty ? (
               <span className="text-[11px] text-text-3" role="status">
-                Salvo automaticamente
+                Observações salvas
               </span>
             ) : null}
           </div>
           <Textarea
             rows={4}
-            placeholder="Dados do cliente, como endereço e forma de pagamento preferida. Use a nota interna para observações sobre esta conversa."
+            aria-label="Observações do contato"
+            placeholder="Ex.: prefere receber propostas por e-mail."
             value={notes}
             disabled={!notesLoaded}
             onChange={(e) => {
@@ -710,7 +715,8 @@ export function ContactPanel({
           </details>
         )}
 
-        <section className="space-y-3">
+        <section className="space-y-3" aria-label="Gerenciar conversa">
+          <h4 className="kicker">Gerenciar conversa</h4>
           <ArchiveAction
             withText
             target={{ conversationId: conversation.id }}

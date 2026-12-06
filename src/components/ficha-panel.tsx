@@ -20,11 +20,13 @@ export function FichaPanel({
   ficha,
   onSave,
   className,
+  title,
 }: {
   ficha: FichaDto;
   /** Parche: solo lo que cambia. `null` borra la clave. */
   onSave: (patch: Record<string, FichaValue | null>) => Promise<void>;
   className?: string;
+  title?: string;
 }) {
   const [editando, setEditando] = useState<string | null>(null);
   const [borrador, setBorrador] = useState("");
@@ -67,23 +69,21 @@ export function FichaPanel({
   return (
     <section className={className}>
       <div className="mb-2 flex items-center justify-between">
-        <p className="kicker">
-          Ficha
-        </p>
+        <h4 className="kicker">{title ?? "Ficha"}</h4>
         {!agregando && (
           <button
             onClick={() => setAgregando(true)}
             className="flex items-center gap-1 rounded px-1.5 py-0.5 text-[11px] text-text-3 hover:bg-accent hover:text-foreground"
           >
             <Plus className="h-3 w-3" />
-            Adicionar
+            {title ? "Adicionar dado" : "Adicionar"}
           </button>
         )}
       </div>
 
       {entradas.length === 0 && !agregando && (
         <p className="text-xs leading-relaxed text-text-3">
-          Os dados que o agente descobrir ao conversar com o lead aparecerão aqui. Você também pode adicionar informações.
+          Adicione informações do contato, como o serviço de interesse. Os dados registrados pelo agente também aparecem aqui.
         </p>
       )}
 

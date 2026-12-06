@@ -27,11 +27,11 @@ export function ConversationPipeline({leadId,current,stages,funnels,onSaved}:Pro
         headers:{"Content-Type":"application/json"},body:JSON.stringify({stageId:stage,position:0,transfer:funnel!==currentFunnel})});
       if(!res.ok)throw Error((await res.json()).error?.message);
       onSaved(stage);
-    }catch(e){setError(e instanceof Error && e.message ? e.message : "Não foi possível atualizar a oferta.");}
+    }catch(e){setError(e instanceof Error && e.message ? e.message : "Não foi possível atualizar o funil ou a etapa.");}
     finally{setBusy(false);}
   }
-  return <section aria-label="Etapa do pipeline" className="space-y-3 border-b p-4">
-    <p className="kicker">Etapa do pipeline</p>
+  return <section aria-label="Funil de vendas" className="space-y-3 border-b p-4">
+    <h4 className="kicker">Funil de vendas</h4>
     <label className="block text-xs">Funil<select className={field} value={funnel} disabled={busy} onChange={e=>{
       const id=e.target.value;setFunnel(id);setStage(id===currentFunnel?current.id:"");setError("");
     }}>{funnels.map(f=><option key={f.id} value={f.id}>{f.name}</option>)}</select></label>
@@ -39,7 +39,7 @@ export function ConversationPipeline({leadId,current,stages,funnels,onSaved}:Pro
       {!stage && <option value="">{options.length?"Selecione a etapa":"Nenhuma etapa cadastrada"}</option>}
       {options.map(s=><option key={s.id} value={s.id}>{s.name}</option>)}
     </select></label>
-    {changed && <div className="flex flex-wrap gap-2"><Button size="sm" disabled={busy||!stage} onClick={()=>void save()}>{funnel===currentFunnel?"Salvar etapa":"Transferir oferta"}</Button>
+    {changed && <div className="flex flex-wrap gap-2"><Button size="sm" disabled={busy||!stage} onClick={()=>void save()}>{funnel===currentFunnel?"Salvar etapa":"Mudar de funil"}</Button>
       <Button size="sm" variant="ghost" disabled={busy} onClick={()=>{setFunnel(currentFunnel);setStage(current.id);setError("");}}>Cancelar</Button></div>}
     {error && <p role="alert" className="text-xs text-danger-text">{error}</p>}
   </section>;

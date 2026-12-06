@@ -1,5 +1,9 @@
 # Histórico do WordPane CRM
 
+## 2.12.1-br.10
+
+- Padroniza os botões dos detalhes da conversa e explicita a edição do contato, o estado do atendimento, o funcionamento do adiamento e o link de agendamento.
+
 ## 2.12.1-br.9
 
 - Restaura o painel contínuo de Detalhes da conversa e reúne propostas, próxima ação e cobranças no mesmo cartão. Atendimento, Pipeline, agenda e ficha voltam a aparecer na ordem usada em produção.

@@ -4,6 +4,8 @@ import { BillingLink } from "@/components/asaas/billing-link";
 import { useProposalsEnabled } from "@/components/proposals/module-context";
 import { Button } from "@/components/ui/button";
 import { parseMoneyToCents } from "@/lib/money";
+import { CalendarDays, ChevronDown, Clock } from "lucide-react";
+import panel from "@/components/customer-panel.module.css";
 type Share = {
   id: string;
   title: string;
@@ -95,9 +97,9 @@ export function SalesTools({
         if (e.currentTarget.open && fixed !== "follow") void refresh();
       }}
     >
-      <summary className="cursor-pointer font-medium">
+      <summary className={`cursor-pointer font-medium ${fixed === "booking" ? panel.disclosure : ""}`}>
         {fixed === "booking"
-          ? "Cliente escolhe o horário"
+          ? <><CalendarDays size={16} aria-hidden /> Link de agendamento <ChevronDown size={15} aria-hidden /></>
           : fixed === "follow"
             ? "Agendar retorno da proposta"
             : proposalsEnabled
@@ -105,6 +107,11 @@ export function SalesTools({
               : "Propostas, retornos e agendamento"}
       </summary>
       <div className="mt-3 space-y-3">
+        {fixed === "booking" && (
+          <p className="text-xs leading-relaxed text-text-3">
+            Envie um link para o cliente escolher um horário disponível na agenda.
+          </p>
+        )}
         {!fixed && (
           <label className="block">
             Ação
@@ -297,12 +304,17 @@ export function Snooze({ id, onSaved }: { id: string; onSaved: () => void }) {
     [busy, setBusy] = useState(false);
   return (
     <details className="text-sm">
-      <summary className="cursor-pointer font-medium">Adiar conversa</summary>
+      <summary className={`cursor-pointer font-medium ${panel.disclosure}`}>
+        <Clock size={16} aria-hidden /> Adiar conversa <ChevronDown size={15} aria-hidden />
+      </summary>
+      <p className="mt-2 text-xs leading-relaxed text-text-3">
+        A conversa fica na lista Adiadas até o horário escolhido.
+      </p>
       <label className="mt-2 block">
-        Retomar em (horário local)
+        Quando retomar
         <input
           type="datetime-local"
-          className="my-2 block rounded border bg-background p-2"
+          className="my-2 block w-full rounded-md border bg-background p-2"
           value={date}
           onChange={(e) => setDate(e.target.value)}
         />
@@ -326,7 +338,7 @@ export function Snooze({ id, onSaved }: { id: string; onSaved: () => void }) {
           }
         }}
       >
-        Adiar até esse horário
+        Confirmar adiamento
       </Button>
       {error && <p role="alert">{error}</p>}
     </details>

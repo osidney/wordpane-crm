@@ -152,6 +152,30 @@
   gap: .45rem;
   margin-top: .7rem;
 }
+.alignedActions .offerAction {
+  justify-content: flex-start;
+  text-align: start;
+}
+.alignedActions .offerAction > svg { margin: 0; }
+.disclosure {
+  display: flex;
+  align-items: center;
+  gap: .6rem;
+  min-height: 1.5rem;
+  list-style: none;
+}
+.disclosure::-webkit-details-marker { display: none; }
+.disclosure > svg {
+  flex: none;
+  color: var(--text-2);
+}
+.disclosure > svg:last-child { margin-inline-start: auto; }
+details[open] > .disclosure > svg:last-child { transform: rotate(180deg); }
+.disclosure:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 3px;
+  border-radius: .25rem;
+}
 .offerActions:empty { display: none; }
 .body > .offerActions {
   margin: 0 0 .6rem;
