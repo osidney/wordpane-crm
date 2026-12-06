@@ -606,78 +606,66 @@ export function ConversationList({
                     onClick={() => onSelect(c.id)}
                     // 055 — Cuál está abierta, para Alt+J/K y los lectores de pantalla.
                     aria-current={active ? "true" : undefined}
-                    className={styles.row}
+                    className={`${styles.row} ${styles.chatRow}`}
+                    data-unread={unread || undefined}
                   >
-                    <AvatarChannel channel={c.channel} windowOpen={c.windowOpen}>
-                      <CustomerAvatar name={c.contact.name} channel={c.channel} seed={c.contact.id} size="lg" />
-                    </AvatarChannel>
-                    <span className="min-w-0 flex-1">
-                      <span className="flex items-center justify-between gap-2">
-                        <span className="flex min-w-0 items-center gap-1.5">
-                          <span
-                            className={cn(
-                              "truncate text-sm",
-                              unread ? "font-semibold" : "font-medium"
-                            )}
-                          >
-                            {c.contact.name}
-                          </span>
-                        </span>
-                        <span
-                          className={cn(
-                            "flex shrink-0 items-center gap-1 font-mono text-[10.5px] tracking-[0.02em]",
-                            unread ? "font-semibold text-brand-ink" : "text-text-3"
-                          )}
-                        >
-                          <PinMark pinned={Boolean(c.pinnedAt)} />
-                          {formatTime(c.lastMessageAt)}
-                        </span>
+                    <span className={styles.chatAvatar}>
+                      <AvatarChannel channel={c.channel} windowOpen={c.windowOpen}>
+                        <CustomerAvatar name={c.contact.name} channel={c.channel} seed={c.contact.id} size="lg" />
+                      </AvatarChannel>
+                      {c.pinnedAt && <span className={styles.pinMark}><PinMark pinned /></span>}
+                    </span>
+                    <span className={styles.chatContent}>
+                      <span className={styles.chatTitle}>
+                        <span className={styles.chatName} title={c.contact.name}>{c.contact.name}</span>
+                        {c.lastMessageAt && <time dateTime={c.lastMessageAt}>{formatTime(c.lastMessageAt)}</time>}
                       </span>
-                      {c.accountName && <span className="block truncate text-xs text-text-3">{c.accountName}</span>}
-                      {c.postponedUntil && (
-                        <span className="flex items-center gap-1 text-xs text-text-3">
-                          <Clock3 size={12} aria-hidden />
-                          Retomar em {new Date(c.postponedUntil).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" })}
-                        </span>
-                      )}
-                      <span className="mt-0.5 flex items-center justify-between gap-2">
-                        <span
-                          className={cn(
-                            "truncate text-[13px]",
-                            unread ? "font-medium text-text-2" : "text-text-3"
-                          )}
-                        >
+                      <span className={styles.previewLine}>
+                        <span className={styles.chatPreview}>
                           {(() => {
-                            // 051 — Como WhatsApp: lo que quedó a medias se ve.
-                            const borrador = leerBorrador("responder", c.id);
-                            return borrador ? (
+                            const draft = leerBorrador("responder", c.id);
+                            return draft ? (
                               <>
                                 <span className="font-semibold text-brand-ink">Rascunho:</span>{" "}
-                                {borrador.replace(/\s+/g, " ")}
+                                {draft.replace(/\s+/g, " ")}
                               </>
-                            ) : (
-                              previewText(c.preview)
-                            );
+                            ) : previewText(c.preview);
                           })()}
                         </span>
                         {unread && (
-                          <span className="flex h-[18px] min-w-[18px] shrink-0 items-center justify-center rounded-full bg-brand px-1.5 text-[10.5px] font-semibold text-brand-fg">
+                          <span
+                            className={styles.unreadCount}
+                            title={c.unreadCount === 1 ? "1 mensagem não lida" : `${c.unreadCount} mensagens não lidas`}
+                          >
+                            <span className="sr-only">Mensagens não lidas: </span>
                             {c.unreadCount}
                           </span>
                         )}
                       </span>
-                      <span className="mt-1 flex flex-wrap items-center gap-1">
-                        {c.stageName && (
-                          <span title={c.stageName} className="inline-flex max-w-[55%] items-center gap-1 rounded-full border border-border-strong bg-chip px-1.5 py-px text-[10.5px] font-medium leading-4 text-text-2">
-                            <span
-                              className="h-1.5 w-1.5 shrink-0 rounded-full"
-                              style={{
-                                background: STAGE_DOT[c.stageName] ?? STAGE_DOT_FALLBACK,
-                              }}
-                            />
-                            <span className="truncate">{c.stageName}</span>
-                          </span>
-                        )}
+                      {(c.stageName || c.accountName) && (
+                        <span className={styles.chatMetadata}>
+                          {c.stageName && (
+                            <span className={styles.stage} title={c.stageName}>
+                              <span
+                                className={styles.stageDot}
+                                style={{ background: STAGE_DOT[c.stageName] ?? STAGE_DOT_FALLBACK }}
+                                aria-hidden
+                              />
+                              <span className="truncate">{c.stageName}</span>
+                            </span>
+                          )}
+                          {c.accountName && (
+                            <span className={styles.account} title={c.accountName}>{c.accountName}</span>
+                          )}
+                        </span>
+                      )}
+                      {c.postponedUntil && (
+                        <span className={styles.postponed}>
+                          <Clock3 size={12} className="shrink-0" aria-hidden />
+                          Retomar em {new Date(c.postponedUntil).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" })}
+                        </span>
+                      )}
+                      <span className={styles.chatAlerts}>
                         {!c.composer.uazapi && porVencer(c) && (
                           // 052 — Pasada la ventana, solo con plantilla: se avisa antes.
                           <span

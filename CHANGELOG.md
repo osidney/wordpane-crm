@@ -1,5 +1,9 @@
 # Histórico do WordPane CRM
 
+## 2.12.1-br.70
+
+- Redesenha os cards das conversas da Caixa de entrada com prévia em destaque, etapa e conexão na mesma linha e indicador de conversa fixada no avatar.
+
 ## 2.12.1-br.69
 
 - Redesenha os Detalhes das conversas no padrão visual do Meu dia, com atalhos de cadastro e estado do atendimento em destaque.

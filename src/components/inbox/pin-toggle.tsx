@@ -8,7 +8,7 @@ export function etiquetaFijar(pinned: boolean) {
   return pinned ? "Desafixar conversa" : "Fixar conversa";
 }
 
-/** Chincheta junto a la hora de un chat fijado. */
+/** Indicador exibido no avatar de uma conversa fixada. */
 export function PinMark({ pinned }: { pinned: boolean }) {
   if (!pinned) return null;
   return (
@@ -45,7 +45,7 @@ export function PinRowButton({
       aria-label={label}
       title={label}
       className={cn(
-        "absolute bottom-2 right-3 hidden rounded-full border border-border-strong bg-background p-1 text-text-3 shadow-sm transition-opacity hover:text-foreground md:flex",
+        "absolute start-1 top-[calc(var(--row-py)_-_4px)] z-10 hidden rounded-full border border-border-strong bg-background p-1 text-text-3 shadow-sm transition-opacity hover:text-foreground md:flex",
         "opacity-0 focus-visible:opacity-100 group-hover:opacity-100"
       )}
     >
