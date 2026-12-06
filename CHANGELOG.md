@@ -1,5 +1,9 @@
 # Histórico do WordPane CRM
 
+## 2.12.1-br.11
+
+- Atualiza o pop-up de Próxima ação com o nome do contato, formulário responsivo e lembrete destacado.
+
 ## 2.12.1-br.10
 
 - Padroniza os botões dos detalhes da conversa e explicita a edição do contato, o estado do atendimento, o funcionamento do adiamento e o link de agendamento.

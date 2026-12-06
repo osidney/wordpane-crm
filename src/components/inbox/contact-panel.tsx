@@ -551,7 +551,7 @@ export function ContactPanel({
                   conversation: conversation.id,
                 } : undefined}
               />
-              <ConversationNextAction key={leadId} leadId={leadId} />
+              <ConversationNextAction key={leadId} leadId={leadId} contactName={conversation.contact.name} />
               {conversation.channel === "whatsapp" && (
                 <ConversationBilling
                   key={conversation.id}
