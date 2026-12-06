@@ -70,8 +70,8 @@ export function AppShell({
   campaigns?:boolean;
   recurring?: boolean;
   agenda?: boolean;
-  /** 028 — La etiqueta bajo el logo (`navKicker`). */
   kicker?: string;
+  /** 028 — La etiqueta bajo el logo (`navKicker`). */
   /**
    * Franja de aviso por encima de TODA la aplicación (#85).
    *
@@ -102,7 +102,7 @@ export function AppShell({
   useEffect(() => {
     if (!navOpen) return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setNavOpen(false);
+      if (e.key === "Escape" && !document.querySelector("dialog[open]")) setNavOpen(false);
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
@@ -143,12 +143,12 @@ export function AppShell({
       />
 
       <div className="flex min-w-0 flex-1 flex-col bg-background lg:gap-[var(--hueco)] lg:bg-transparent">
-        <header className="flex h-12 shrink-0 items-center gap-1.5 border-b bg-background px-2 text-foreground lg:hidden">
+        <header className="flex h-12 shrink-0 items-center gap-2 border-b bg-background px-2.5 text-foreground lg:hidden">
           <button
             onClick={() => setNavOpen(true)}
             aria-label="Abrir menu"
             aria-expanded={navOpen}
-            className="rounded-md p-2 text-text-2 hover:bg-accent hover:text-foreground"
+            className="grid size-9 place-items-center rounded-xl border bg-subtle text-text-2 hover:bg-accent hover:text-foreground"
           >
             <Menu className="h-5 w-5" strokeWidth={1.8} />
           </button>
@@ -171,7 +171,7 @@ export function AppShell({
         {/* 056 — El tiempo real caído se ve desde cualquier pantalla. */}
         <BandaSinConexion />
         {/* 055 — Ctrl+K y «?» desde cualquier pantalla. */}
-        <AtajosGlobales access={access} agenda={agenda} role={role} />
+        <AtajosGlobales access={access} role={role} modules={{ agenda, campaigns, mailbox, proposals, prospecting, recurring, tasks }} />
 
         {/* La Bandeja trae sus propias tarjetas (lista, hilo, panel); el resto
             de las pantallas vive en una sola. */}

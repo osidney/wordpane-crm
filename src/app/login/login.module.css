@@ -79,17 +79,17 @@
 }
 .cardHeader, .form { padding-inline: clamp(1.2rem, 3vw, 2rem); }
 .cardHeader {
-  padding-block: clamp(1.2rem, 3vw, 2rem);
+  padding-block: clamp(1rem, 2vw, 1.5rem);
   border-bottom: 1px solid var(--border);
   background: var(--crm-heading-bg);
 }
 .cardIcon {
-  width: 2.85rem;
-  height: 2.85rem;
-  margin-bottom: .8rem;
-  border-radius: .85rem;
-  background: var(--accent);
-  color: var(--accent-fg);
+  width: 2.4rem;
+  height: 2.4rem;
+  margin-bottom: .65rem;
+  border-radius: .7rem;
+  background: var(--accent-tint);
+  color: var(--accent-text);
 }
 .cardHeader h1 { font-size: clamp(1.65rem, 3vw, 2.2rem); line-height: 1.12; font-weight: 700; letter-spacing: -.045em; }
 .cardHeader p { margin-top: .4rem; color: var(--text-2); font-size: .9rem; line-height: 1.45; }

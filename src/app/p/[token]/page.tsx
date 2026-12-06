@@ -25,10 +25,10 @@ export default async function PublicProposal({
   const expired = doc.validUntil < todayInBrazil();
   return (
     <main className={s.publicShell}>
-      <article className={s.sheet}>
-        <header className={`${s.documentHead} crm-panel-heading`}>
-          <div className={s.docBrand}>
-            <FileText size={20} />
+      <article className={`${s.sheet} ${layout.document}`}>
+        <header className={`${s.documentHead} ${layout.head}`}>
+          <div className={`${s.docBrand} ${layout.brand}`}>
+            <FileText size={19} aria-hidden />
             {doc.issuer}
           </div>
           <span>Proposta comercial · {doc.id.slice(0, 8).toUpperCase()}</span>
@@ -38,7 +38,7 @@ export default async function PublicProposal({
           </p>
         </header>
         <div className={s.documentBody}>
-          <div className={s.documentMeta}>
+          <div className={`${s.documentMeta} ${layout.meta}`}>
             <div>
               <small>Validade da proposta</small>
               <strong>{localDate(doc.validUntil)}</strong>

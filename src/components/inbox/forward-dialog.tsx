@@ -1,11 +1,12 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
-import { Paperclip } from "lucide-react";
+import { useRef, useState } from "react";
+import { Forward, Paperclip } from "lucide-react";
 import type { ConversationDto, MessageDto } from "@/lib/types";
 import { CHANNEL_LABEL } from "@/lib/channels";
 import { claseReenvio, llevaPie, nombreReenvio } from "@/lib/reenvio";
 import { cn } from "@/lib/utils";
+import { CrmDialog } from "@/components/ui/crm-dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { mediaLabel } from "./helpers";
@@ -49,14 +50,6 @@ export function ForwardDialog({
   const selected = candidates.find((c) => c.id === targetId);
   const canSend = Boolean(selected?.windowOpen);
 
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape" && !busy.current) onClose();
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [onClose]);
-
   async function send() {
     if (!canSend || !selected || busy.current) return;
     busy.current = true;
@@ -91,20 +84,30 @@ export function ForwardDialog({
   }
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-overlay p-4"
-      onClick={() => {
-        if (!busy.current) onClose();
-      }}
+    <CrmDialog
+      title={titulo}
+      icon={Forward}
+      onClose={onClose}
+      busy={sending}
+      footer={
+        <>
+          <Button variant="outline" disabled={sending} onClick={onClose}>
+            Cancelar
+          </Button>
+          <Button
+            className="h-auto min-h-9 max-w-full whitespace-normal break-words"
+            disabled={!canSend || sending}
+            onClick={() => void send()}
+          >
+            {sending
+              ? "Encaminhando…"
+              : selected
+                ? `Encaminhar para ${selected.contact.name}`
+                : "Selecione o destinatário"}
+          </Button>
+        </>
+      }
     >
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-label={titulo}
-        className="flex max-h-[90dvh] w-full max-w-md flex-col overflow-y-auto rounded-lg border bg-card p-5 shadow-xl"
-        onClick={(e) => e.stopPropagation()}
-      >
-        <h3 className="mb-1 font-semibold">{titulo}</h3>
         {/* D4 — La Cloud API no deja marcarlo como reenviado. */}
         <p className="mb-3 text-xs text-text-3">O destinatário receberá uma nova mensagem sem a indicação de encaminhamento.</p>
         {message.media?.kind === "image" || message.media?.kind === "sticker" ? (
@@ -194,23 +197,6 @@ export function ForwardDialog({
             {error}
           </p>
         )}
-        <div className="flex flex-wrap justify-end gap-2">
-          <Button variant="ghost" disabled={sending} onClick={onClose}>
-            Cancelar
-          </Button>
-          <Button
-            className="h-auto min-h-9 max-w-full whitespace-normal break-words"
-            disabled={!canSend || sending}
-            onClick={() => void send()}
-          >
-            {sending
-              ? "Encaminhando…"
-              : selected
-                ? `Encaminhar para ${selected.contact.name}`
-                : "Selecione o destinatário"}
-          </Button>
-        </div>
-      </div>
-    </div>
+    </CrmDialog>
   );
 }

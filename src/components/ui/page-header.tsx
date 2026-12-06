@@ -31,7 +31,7 @@ export function PageHeader({
             aria-hidden
             className={cn(
               "inline-grid size-10 shrink-0 place-items-center rounded-xl border border-brand-soft bg-brand-tint text-brand-text",
-              variant === "featured" && "crm-heading-icon size-12"
+              variant === "featured" && "crm-heading-icon"
             )}
           >
             <Icon className="h-5 w-5" strokeWidth={1.8} />

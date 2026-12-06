@@ -3,10 +3,10 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowRight } from "lucide-react";
+import { ArrowRight, UserPlus } from "lucide-react";
 import { signUp } from "@/lib/auth/client";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { PageHeader } from "@/components/ui/page-header";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 
@@ -112,12 +112,9 @@ export default function RegisterForm({ installing = false, requiresCode = false 
   }
 
   return (
-    <Card className="shadow-md">
-      <CardHeader>
-        <CardTitle>Criar conta</CardTitle>
-        <CardDescription>Informe seus dados de acesso.</CardDescription>
-      </CardHeader>
-      <CardContent>{form}</CardContent>
-    </Card>
+    <section className="crm-card overflow-hidden rounded-2xl border bg-card">
+      <PageHeader icon={UserPlus} title="Criar conta" className="border-b bg-subtle px-4 py-3.5 sm:px-5" />
+      <div className="p-4 sm:p-5">{form}</div>
+    </section>
   );
 }

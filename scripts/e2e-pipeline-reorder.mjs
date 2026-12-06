@@ -14,6 +14,7 @@ const browser = await chromium.launch({
   executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE,
 });
 const page = await browser.newPage({ viewport: { width: 1600, height: 1050 } });
+page.setDefaultTimeout(15000);
 const origin = { origin: base };
 const errors = [];
 page.on("pageerror", (error) => errors.push(error.message));
@@ -21,7 +22,7 @@ page.on("pageerror", (error) => errors.push(error.message));
 const url = (path) => new URL(path, base).href;
 
 async function get(path) {
-  const response = await page.request.get(url(path));
+  const response = await page.request.get(url(path), { maxRetries: 2 });
   assert.ok(response.ok(), `GET ${path} → ${response.status()}`);
   return response.json();
 }
@@ -61,14 +62,18 @@ async function drag(from, target, fraction) {
 }
 
 async function reloadPipeline(funnelId) {
-  await page.goto(url("/pipeline"));
+  await page.goto(url("/pipeline"), { waitUntil: "commit" });
   const funnel = page.getByRole("combobox", { name: "Funil de vendas" });
   await funnel.selectOption(funnelId);
 }
 
 async function verifyCardOrder(column, leads) {
   const buttons = column.getByRole("button", { name: /^Abrir negociação de / });
-  await buttons.first().waitFor();
+  const first = column.getByRole("button", {
+    name: `Abrir negociação de ${leads[0].contact.name}`,
+    exact: true,
+  });
+  await buttons.first().and(first).waitFor({ timeout: 5000 });
   assert.deepEqual(
     await buttons.allTextContents(),
     leads.map((lead) => lead.contact.name)
@@ -115,6 +120,7 @@ try {
     if (index !== -1 && order[index + 1]?.id === neighbor.id) return;
     const response = await page.request.post(url(endpoint), {
       headers: origin,
+      maxRetries: 2,
       data: { leadId: item.id, targetId: neighbor.id, placement: "before" },
     });
     assert.ok(response.ok(), `restauração da ordem → ${response.status()}`);
@@ -146,12 +152,14 @@ try {
   await reloadPipeline(stage.funnelId);
   await verifyCardOrder(column, original);
 
-  const keyboardMove = observeWrite();
   await (await start()).focus();
   await page.keyboard.press("Space");
   await page.locator('[data-overlay="true"]').waitFor({ timeout: 5000 });
+  // O sensor de teclado do dnd-kit registra as próximas teclas após iniciar o arraste.
+  await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
   await page.keyboard.press("ArrowDown");
   await page.locator(`[data-lead-id="${next.id}"][data-drop-side="after"]`).waitFor({ timeout: 5000 });
+  const keyboardMove = observeWrite();
   await page.keyboard.press("Space");
   const keyboardSaved = await keyboardMove;
   assert.ok(keyboardSaved.ok(), "reordenação por teclado");
@@ -169,7 +177,7 @@ try {
   const failing = observeWrite();
   await drag(await start(), card(target), 0.8);
   assert.equal((await failing).status(), 503);
-  await page.getByRole("alert").waitFor({ timeout: 5000 });
+  await page.getByRole("alert").filter({ hasText: "Não foi possível salvar a ordem." }).waitFor({ timeout: 5000 });
   await verifyCardOrder(column, original);
   await page.unroute(url(endpoint), reject);
 
@@ -204,18 +212,22 @@ try {
     assert.equal(rejected.status(), 404, "destino de outra etapa não pode reordenar esta coluna");
     const stillOriginal = stageLeads(await get("/api/pipeline/board"), stage.id);
     assert.deepEqual(stillOriginal.map((item) => item.id), original.map((item) => item.id));
+    console.log("API validada: um destino de outra etapa foi rejeitado.");
   }
 
   if (empty) {
-    const accept = (route) => route.fulfill({ json: { ok: true } });
+    const accept = (route) => route.fulfill({ json: { simulated: true } });
     await page.route(url(updateLead), accept);
-    const movingStage = page.waitForRequest((request) => request.url() === url(updateLead) &&
-      request.method() === "PATCH", { timeout: 5000 });
+    const movingStage = page.waitForResponse((response) => response.url() === url(updateLead) &&
+      response.request().method() === "PATCH", { timeout: 5000 });
     await drag(await start(), page.getByRole("region", { name: empty.name, exact: true }), 0.19);
-    assert.equal((await movingStage).postDataJSON().stageId, empty.id);
+    const simulated = await movingStage;
+    assert.equal((await simulated.json()).simulated, true, "movimento entre etapas interceptado pela simulação");
+    assert.equal(simulated.request().postDataJSON().stageId, empty.id);
     await page.unroute(url(updateLead), accept);
     await reloadPipeline(stage.funnelId);
     await verifyCardOrder(column, original);
+    console.log("Arraste entre etapas validado com uma gravação simulada.");
   }
 
   await drag(await start(), page.getByRole("region", { name: lost.name, exact: true }), 0.19);

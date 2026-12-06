@@ -13,6 +13,8 @@
   box-shadow: var(--crm-surface-shadow);
 }
 
+.compact { width: min(29rem, calc(100% - 1.5rem)); }
+
 .dialog::backdrop { background: var(--overlay); }
 .shell {
   display: flex;

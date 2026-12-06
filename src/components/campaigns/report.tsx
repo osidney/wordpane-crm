@@ -76,8 +76,11 @@ export function Report({ row, back }: { row: CampaignRow; back: () => void }) {
   const groups = result?.variants || [];
   return (
     <div className="campaign-report-view">
-      <header className="campaign-heading crm-page-heading">
-        <div><small>Relatório da campanha · {labels[row.state]}</small><h2>{row.name}</h2></div>
+      <header className="campaign-heading campaign-masthead campaign-bar">
+        <div className="campaign-heading-identity">
+          <span className="campaign-editor-mark" aria-hidden><Send /></span>
+          <div><small>Relatório da campanha · {labels[row.state]}</small><h2>{row.name}</h2></div>
+        </div>
         <div className="flex flex-wrap gap-2">
           <CreateLinkedTask kind="campaign" id={row.id} title={"Acompanhar campanha " + row.name} />
           <Button variant="outline" onClick={() => setRefresh(r => r + 1)} disabled={loading}><RefreshCw size={14} />Atualizar</Button>
@@ -87,7 +90,7 @@ export function Report({ row, back }: { row: CampaignRow; back: () => void }) {
       {error && <p role="alert" className="campaign-review">{error}</p>}
       {result && <>
         <div className="campaign-metrics campaign-delivery-metrics">
-          {metrics.map(({ key, title, icon: Icon }) => <section key={key}><span><Icon size={16}/>{title}</span><strong>{groups.reduce((n, g) => n + g[key], 0)}</strong></section>)}
+          {metrics.map(({ key, title, icon: Icon }) => <section key={key}><span><span className="campaign-metric-icon" aria-hidden><Icon size={15} /></span>{title}</span><strong>{groups.reduce((n, g) => n + g[key], 0)}</strong></section>)}
         </div>
         {groups.length > 1 && <VariantComparison groups={groups} spec={row.spec} />}
       </>}

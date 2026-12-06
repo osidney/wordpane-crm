@@ -1,7 +1,8 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
-import { ArrowUpRight, Database, History, Search, X } from "lucide-react";
+import { ArrowUpRight, Database, History, Search } from "lucide-react";
 import Link from "next/link";
+import { CrmDialog } from "@/components/ui/crm-dialog";
 import { Button } from "@/components/ui/button";
 import {
   api,
@@ -139,7 +140,6 @@ export function EnrichmentDialog({
   onClose: () => void;
   onUpdated: () => void;
 }) {
-  const dialog = useRef<HTMLDialogElement>(null);
   const [view, setView] = useState<"start" | "history">(
     companies.length && manage ? "start" : "history",
   );
@@ -164,11 +164,6 @@ export function EnrichmentDialog({
   const activeJobs = data?.jobs.some(
     (j) => j.status === "queued" || j.status === "running",
   );
-  useEffect(() => {
-    const d = dialog.current;
-    d?.showModal();
-    return () => d?.close();
-  }, []);
   useEffect(() => {
     if (!activeJobs) return;
     const t = setInterval(() => setVersion((v) => v + 1), 5000);
@@ -255,39 +250,18 @@ export function EnrichmentDialog({
     (j) => !companies.length || companies.some((c) => c.id === j.companyId),
   );
   return (
-    <dialog
-      className={s.dialog}
-      ref={dialog}
-      aria-labelledby="enrich-title"
-      onCancel={(e) => {
-        e.preventDefault();
-        if (!busy) onClose();
-      }}
+    <CrmDialog
+      title="Enriquecimento de empresas"
+      description={companies.length === 1
+        ? companies[0]?.name
+        : companies.length
+          ? companies.length + " empresas selecionadas"
+          : "Histórico da equipe"}
+      icon={Database}
+      closeLabel="Fechar enriquecimento"
+      busy={busy}
+      onClose={onClose}
     >
-      <header className={s.header}>
-        <div className={s.icon}>
-          <Database size={22} aria-hidden />
-        </div>
-        <div>
-          <h2 id="enrich-title">Enriquecimento de empresas</h2>
-          <p>
-            {companies.length === 1
-              ? companies[0]?.name
-              : companies.length
-                ? companies.length + " empresas selecionadas"
-                : "Histórico da equipe"}
-          </p>
-        </div>
-        <Button
-          variant="ghost"
-          size="icon"
-          aria-label="Fechar enriquecimento"
-          disabled={busy}
-          onClick={onClose}
-        >
-          <X size={18} />
-        </Button>
-      </header>
       <div className={s.body}>
         <nav aria-label="Enriquecimento">
           {manage && companies.length > 0 && (
@@ -532,6 +506,6 @@ export function EnrichmentDialog({
           </section>
         )}
       </div>
-    </dialog>
+    </CrmDialog>
   );
 }

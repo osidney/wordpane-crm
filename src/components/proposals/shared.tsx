@@ -31,17 +31,17 @@ export function PageHead({
   children?: ReactNode;
 }) {
   return (
-    <header className={`${s.hero} crm-page-heading`}>
+    <header className={s.hero}>
       <div className={s.headTitle}>
-        <span className={`${s.icon} crm-heading-icon`}>
-          <FileText size={23} />
+        <span className={s.icon} aria-hidden>
+          <FileText size={20} />
         </span>
         <div>
           <h1>{title}</h1>
           {subtitle && <p>{subtitle}</p>}
         </div>
       </div>
-      <div className={s.actions}>{children}</div>
+      {children && <div className={s.actions}>{children}</div>}
     </header>
   );
 }

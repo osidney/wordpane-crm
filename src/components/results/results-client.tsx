@@ -94,16 +94,26 @@ export function ResultsClient({access,funnels,currency,agenda,today,timezone}:{
   return <main className={styles.page}>
     <div className={styles.content}>
       <PageHeader variant="featured" icon={ChartNoAxesCombined} title="Resultados"
-        description="Acompanhe o desempenho do CRM e explore os registros de cada indicador."
-        actions={tab&&tab!=="hygiene"?<RangePicker value={range} onChange={setRange} today={today} timezone={timezone}/>:undefined}/>
-      {tab?<nav aria-label="Áreas de resultados" className={styles.tabs}>
-        {available.map(({id,label,icon:Icon})=><button key={id} type="button" aria-pressed={tab===id} onClick={()=>setTab(id)}>
-          <Icon size={16} aria-hidden/>{label}
-        </button>)}
-      </nav>:<p className="rounded-2xl border bg-card p-5 text-sm text-text-2">Nenhum relatório disponível com as permissões atuais.</p>}
+        description="Acompanhe o desempenho do CRM e explore os registros de cada indicador." />
+      {tab ? (
+        <section className={styles.controls} aria-label="Controles dos resultados">
+          {tab !== "hygiene" && (
+            <div className={styles.range}>
+              <RangePicker value={range} onChange={setRange} today={today} timezone={timezone}/>
+            </div>
+          )}
+          <nav aria-label="Áreas de resultados" className={styles.tabs}>
+            {available.map(({id,label,icon:Icon})=>(
+              <button key={id} type="button" aria-pressed={tab===id} onClick={()=>setTab(id)}>
+                <Icon size={16} aria-hidden />{label}
+              </button>
+            ))}
+          </nav>
+        </section>
+      ) : <p className="rounded-2xl border bg-card p-5 text-sm text-text-2">Nenhum relatório disponível com as permissões atuais.</p>}
       {tab==="sales"&&<>
-        <section aria-label="Funis de vendas" className="space-y-3 rounded-2xl border bg-card p-4">
-          <h2 className="flex items-center gap-2 font-semibold"><Filter size={16} aria-hidden/> Funis de vendas</h2>
+        <section aria-label="Funis de vendas" className="space-y-2.5 rounded-2xl border bg-card p-3 sm:p-4">
+          <h2 className="flex items-center gap-2 font-semibold"><span className="grid size-8 shrink-0 place-items-center rounded-lg bg-brand-tint text-brand-text"><Filter size={16} aria-hidden /></span> Funis de vendas</h2>
           <div className={styles.filters}>
             <button type="button" aria-pressed={!selected.length} onClick={()=>setSelected([])}>Todos os funis</button>
             {funnels.map(f=><button type="button" key={f.id} aria-pressed={selected.includes(f.id)}

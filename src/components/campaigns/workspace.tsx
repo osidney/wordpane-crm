@@ -88,32 +88,52 @@ export function CampaignWorkspace({ initialId }: { initialId?: string }) {
   return (
     <main className="campaign-page">
       <div className="campaign-wrap">
-        <header className="campaign-heading crm-page-heading">
-          <div>
-            <h1>Campanhas</h1>
-            <p>Mensagens de WhatsApp da equipe</p>
-          </div>
-          <div className="flex items-center gap-2">
-            <Button
-              aria-label="Atualizar campanhas"
-              variant="outline"
-              onClick={refresh}
-            >
-              <RefreshCw size={15} />
-            </Button>
-            <Button
-              onClick={() => {
-                T("Campanhas");
-                E(null);
-                R(null);
-                N("");
-              }}
-            >
-              <Plus size={16} />
-              Nova campanha
-            </Button>
-          </div>
-        </header>
+        <div className="campaign-bar">
+          <header className="campaign-heading campaign-masthead">
+            <div className="campaign-heading-identity">
+              <span className="campaign-editor-mark" aria-hidden><Megaphone /></span>
+              <div><h1>Campanhas</h1><p>Mensagens de WhatsApp da equipe</p></div>
+            </div>
+            <div className="flex items-center gap-2">
+              <Button
+                aria-label="Atualizar campanhas"
+                variant="outline"
+                onClick={refresh}
+              >
+                <RefreshCw size={15} />
+              </Button>
+              <Button
+                onClick={() => {
+                  T("Campanhas");
+                  E(null);
+                  R(null);
+                  N("");
+                }}
+              >
+                <Plus size={16} />
+                Nova campanha
+              </Button>
+            </div>
+          </header>
+          {data && (
+            <nav className="campaign-tabs" aria-label="Áreas de campanhas">
+              {["Campanhas", "Públicos", "Modelos", "Resultados"].map((t) => (
+                <button
+                  key={t}
+                  aria-pressed={t === tab}
+                  onClick={() => {
+                    T(t);
+                    E(undefined);
+                    R(null);
+                    N("");
+                  }}
+                >
+                  {t}
+                </button>
+              ))}
+            </nav>
+          )}
+        </div>
         {err && (
           <p role="status" className="campaign-review">
             {err}
@@ -148,29 +168,13 @@ export function CampaignWorkspace({ initialId }: { initialId?: string }) {
               ].map(({ label, n, icon: Icon }) => (
                 <section key={label}>
                   <span>
-                    <Icon size={17} />
+                    <span className="campaign-metric-icon" aria-hidden><Icon size={15} /></span>
                     {label}
                   </span>
                   <strong>{n}</strong>
                 </section>
               ))}
             </div>
-            <nav className="campaign-tabs" aria-label="Áreas de campanhas">
-              {["Campanhas", "Públicos", "Modelos", "Resultados"].map((t) => (
-                <button
-                  key={t}
-                  aria-pressed={t === tab}
-                  onClick={() => {
-                    T(t);
-                    E(undefined);
-                    R(null);
-                    N("");
-                  }}
-                >
-                  {t}
-                </button>
-              ))}
-            </nav>
             {tab === "Campanhas" &&
               (report ? (
                 <Report row={report} back={() => R(null)} />

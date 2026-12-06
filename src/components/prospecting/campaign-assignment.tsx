@@ -1,7 +1,8 @@
 "use client";
 import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
-import { X } from "lucide-react";
+import { useRef, useState } from "react";
+import { Megaphone } from "lucide-react";
+import { CrmDialog } from "@/components/ui/crm-dialog";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Field, Notice, useData } from "./common";
 import s from "./prospecting.module.css";
@@ -29,7 +30,6 @@ export function CampaignAssignment({
   onSaved: () => void;
   onClose?: () => void;
 }) {
-  const dialog = useRef<HTMLDialogElement>(null);
   const request = useRef<{ signature: string; id: string } | null>(null);
   const [version, setVersion] = useState(0);
   const { data, error: loadError } = useData<Options>(
@@ -41,11 +41,6 @@ export function CampaignAssignment({
     [error, setError] = useState(""),
     [skipped, setSkipped] = useState<Skipped[]>([]);
   const [result, setResult] = useState<Result | null>(null);
-  useEffect(() => {
-    const d = dialog.current;
-    d?.showModal();
-    return () => d?.close();
-  }, []);
   async function save(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     if (busy || !data || result) return;
@@ -250,38 +245,14 @@ export function CampaignAssignment({
     );
   }
   return (
-    <dialog
-      ref={dialog}
-      aria-labelledby="campaign-dialog-title"
-      onCancel={(e) => {
-        e.preventDefault();
-        if (!busy) onClose();
-      }}
-      className="fixed inset-0 m-auto max-h-[90dvh] w-[calc(100%_-_2rem)] max-w-lg overflow-y-auto rounded-2xl border bg-popover p-5 text-foreground shadow-xl backdrop:bg-overlay"
+    <CrmDialog
+      title="Adicionar à campanha"
+      description={companies.length === 1 ? companies[0]?.name : companies.length + " empresas selecionadas"}
+      icon={Megaphone}
+      busy={busy}
+      onClose={onClose}
     >
-      <div className={s.stack}>
-        <header className={s.toolbar}>
-          <h2 id="campaign-dialog-title" className="text-xl font-semibold">
-            Adicionar à campanha
-          </h2>
-          <Button
-            type="button"
-            size="icon"
-            variant="ghost"
-            onClick={onClose}
-            disabled={busy}
-            aria-label="Fechar"
-          >
-            <X size={17} />
-          </Button>
-        </header>
-        <p className={s.meta}>
-          {companies.length === 1
-            ? companies[0]?.name
-            : companies.length + " empresas selecionadas"}
-        </p>
-        {content}
-      </div>
-    </dialog>
+      <div className={s.stack}>{content}</div>
+    </CrmDialog>
   );
 }

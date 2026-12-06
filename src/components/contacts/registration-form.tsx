@@ -166,7 +166,7 @@ function RegistrationFields({ token }: { token: string }) {
 
   return <>
     <header className={s.hero}>
-      <span className={s.heroIcon}><ContactRound size={26} aria-hidden /></span>
+      <span className={s.heroIcon}><ContactRound size={20} aria-hidden /></span>
       <div>
         <h1>{done ? "Cadastro atualizado" : "Complete seu cadastro"}</h1>
         <p>{done ? "Obrigado por completar seu cadastro." : "Confira as informações para a equipe continuar seu atendimento."}</p>

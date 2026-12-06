@@ -80,7 +80,7 @@ export default async function AutorizarPage({ searchParams }: Props) {
   return (
     <Card className="shadow-md" data-testid="consentimiento-oauth">
       <CardHeader>
-        <CardTitle>Conectar “{peticion.client.name}»</CardTitle>
+        <CardTitle>Conectar “{peticion.client.name}”</CardTitle>
         <CardDescription>
           Este aplicativo solicita acesso a <span className="font-semibold text-foreground">{negocio.name}</span> em seu nome{usuario ? ` (${usuario.email})` : ""}. Ao autorizar, você voltará para{" "}
           <span className="break-all font-mono text-foreground">{vuelveA}</span>.
@@ -125,7 +125,7 @@ export default async function AutorizarPage({ searchParams }: Props) {
           <fieldset className="grid gap-2">
             <legend className="mb-2 text-sm font-semibold">Módulos disponíveis para o aplicativo</legend>
             <input type="hidden" name="moduleSelection" value="1" />
-            {integrationModules.map(module => <label key={module} className="flex justify-between gap-2 rounded-lg border p-2 text-sm">
+            {integrationModules.map(module => <label key={module} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border bg-subtle px-3 py-2 text-sm">
               {integrationLabels[module]}
               <select name={"module_" + module} className="rounded border bg-background px-2 py-1">
                 <option value="">Sem acesso</option>

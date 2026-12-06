@@ -5,6 +5,7 @@ import { useState } from "react";
 import { KeyRound, Mail } from "lucide-react";
 import { authClient } from "@/lib/auth/client";
 import { Button, buttonVariants } from "@/components/ui/button";
+import { PageHeader } from "@/components/ui/page-header";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 
@@ -42,17 +43,15 @@ export function AccountPasswordForm({ token, reset, invitation }: { token?: stri
     }
   }
 
-  return <section className="crm-card space-y-5 rounded-2xl border bg-card p-6 shadow-sm">
-    <div className="space-y-2">
-      <span className="inline-grid size-10 place-items-center rounded-xl bg-brand-tint text-brand-text"><Icon size={20} aria-hidden /></span>
-      <h2 className="text-xl font-semibold tracking-tight">{title}</h2>
-    </div>
+  return <section className="crm-card overflow-hidden rounded-2xl border bg-card">
+    <PageHeader icon={Icon} title={title} className="border-b bg-subtle px-4 py-3.5 sm:px-5" />
+    <div className="space-y-4 p-4 sm:p-5">
     {done ? (
-      <p role="status" className="text-sm text-muted-foreground">
+      <p role="status" className="rounded-xl border border-success-soft bg-success-tint p-3 text-sm text-success-text">
         {reset ? "Senha salva. Você já pode entrar com a nova senha." : "Se houver uma conta com esse endereço, você receberá um e-mail com o link de redefinição."}
       </p>
     ) : unavailable ? (
-      <p role="alert" className="text-sm text-destructive">Este link já foi usado ou expirou. Solicite um novo.</p>
+      <p role="alert" className="rounded-xl border border-danger-soft bg-danger-tint p-3 text-sm text-danger-text">Este link já foi usado ou expirou. Solicite um novo.</p>
     ) : (
       <form className="space-y-4" onSubmit={submit}>
         {reset ? <>
@@ -79,5 +78,6 @@ export function AccountPasswordForm({ token, reset, invitation }: { token?: stri
     <Link href="/login" className={done && reset ? buttonVariants({ className: "w-full" }) : "block text-sm font-medium text-brand-text hover:underline"}>
       {done && reset ? "Entrar no CRM" : "Voltar para o login"}
     </Link>
+    </div>
   </section>;
 }

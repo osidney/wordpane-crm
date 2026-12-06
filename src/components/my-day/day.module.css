@@ -8,7 +8,7 @@
   margin: 0 auto;
   padding: clamp(1rem, 2.3vw, 2.5rem);
   display: grid;
-  gap: 1.35rem;
+  gap: .85rem;
 }
 .plan {
   min-width: 0;
@@ -28,6 +28,15 @@
 .planHeader {
   justify-content: space-between;
 }
+.planHeaderIcon {
+  display: grid;
+  place-items: center;
+  width: 2rem;
+  height: 2rem;
+  flex: none;
+  border-radius: .6rem;
+  background: var(--accent-tint);
+}
 .planHeader h2 {
   display: flex;
   gap: 0.6rem;
@@ -35,7 +44,7 @@
   font-size: 1.08rem;
   font-weight: 650;
 }
-.planHeader svg,
+.planHeaderIcon,
 .kind {
   color: var(--accent-ink);
 }
@@ -135,7 +144,7 @@
 .metric {
   position: relative;
   min-width: 0;
-  padding: clamp(0.85rem, 1.5vw, 1.45rem);
+  padding: clamp(.7rem, 1.2vw, 1rem);
   border: 1px solid var(--border);
   border-radius: 1rem;
   background: var(--bg);
@@ -144,7 +153,7 @@
   display: block;
   line-height: 1.15;
   margin-top: 0.55rem;
-  font-size: clamp(1.5rem, 2.2vw, 2.3rem);
+  font-size: clamp(1.35rem, 2vw, 2rem);
   letter-spacing: -0.035em;
   font-variant-numeric: tabular-nums;
 }
@@ -187,11 +196,10 @@
 .metricLabel { grid-column: 1 / -1; color: var(--text-2); font-size: .8rem; font-weight: 600; }
 .metricIcon { display: inline-grid; place-items: center; width: 2rem; height: 2rem; border-radius: .65rem; color: var(--accent-text); background: var(--accent-tint); }
 .metricArrow { color: var(--text-3); }
-.metric[data-kind="tarefas"] .metricIcon { background: var(--accent); color: var(--accent-fg); }
 .metric[data-kind="conversas"] .metricIcon { background: var(--info-tint); color: var(--info-text); }
 .metric[data-kind="cobrancas"] .metricIcon { background: var(--warning-tint); color: var(--warning-text); }
 .dashboard { display: grid; align-items: start; gap: 1rem; min-width: 0; }
-.planHeader { background: var(--crm-heading-bg); padding: 1.1rem; }
+.planHeader { background: var(--bg); padding: .8rem 1rem; }
 .dayGroup { padding: .75rem 1rem; border-top: 1px solid var(--border); }
 .dayGroup .date { padding: .2rem 0 .6rem; border: 0; background: none; }
 .dayGroup .date a { display: inline-flex; align-items: center; border: 1px solid var(--border); border-radius: .55rem; padding: .3rem .5rem; white-space: nowrap; }

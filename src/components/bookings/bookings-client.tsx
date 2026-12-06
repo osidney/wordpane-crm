@@ -2,6 +2,9 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
+import { ArrowLeft, CalendarDays } from "lucide-react";
+import { PageHeader } from "@/components/ui/page-header";
+import { buttonVariants } from "@/components/ui/button";
 import { useEvents } from "@/components/use-events";
 import { Switch } from "@/components/ui/switch";
 import {
@@ -312,19 +315,24 @@ export function BookingsClient({
     return { ok: true };
   }
 
+  const heading = (
+    <PageHeader
+      icon={CalendarDays}
+      title="Agendamentos"
+      className="rounded-2xl border bg-background px-3 py-2.5 sm:px-4"
+      actions={
+        <Link href="/agenda" className={buttonVariants({ variant: "outline", size: "sm" })}>
+          <ArrowLeft size={15} aria-hidden /> Agenda geral
+        </Link>
+      }
+    />
+  );
+
   if (!view || !range || !today) {
     return (
-      <div className="flex h-full flex-col">
-        <header className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b px-4 py-3 sm:px-6 sm:py-4">
-          <Link
-            href="/agenda"
-            className="inline-flex h-8 items-center rounded-md border border-border px-2.5 text-xs font-semibold text-text-2 transition-colors hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-soft"
-          >
-            ← Agenda geral
-          </Link>
-          <h2 className="text-[17px] font-bold tracking-tight">Agendamentos</h2>
-        </header>
-        <p className="p-6 text-sm text-text-3">Carregando…</p>
+      <div className="flex h-full flex-col gap-3 bg-subtle p-2 sm:p-4">
+        {heading}
+        <p role="status" className="px-3 text-sm text-text-3">Carregando…</p>
       </div>
     );
   }
@@ -333,6 +341,7 @@ export function BookingsClient({
 
   return (
     <div className="flex h-full min-h-0 flex-col gap-3 bg-subtle p-2 sm:p-4">
+      {heading}
       <CalendarToolbar
         view={view}
         anchor={anchor}

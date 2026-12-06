@@ -1,16 +1,16 @@
 "use client";
 
 import { canUseModule, pageModule, type CrmAccess } from "@/lib/auth/crm-access";
-import { useProposalsEnabled } from "@/components/proposals/module-context";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { MessageCircle, Search } from "lucide-react";
+import { Keyboard, MessageCircle, Search } from "lucide-react";
 import { ATAJOS, esAyuda, esBarraDeComandos, esCampoDeTexto } from "@/lib/atajos";
 import { urlDeConversacion } from "@/lib/avisos-sistema";
 import { appNavGroups, SETTINGS_ITEM, type NavItem } from "@/lib/nav";
 import { matchesQuery } from "@/lib/search";
 import { listaVigente } from "@/lib/lista-compartida";
 import { cn } from "@/lib/utils";
+import { CrmDialog } from "@/components/ui/crm-dialog";
 import { abrirConversacionDeAviso } from "./avisos-de-mensajes";
 
 /**
@@ -20,8 +20,10 @@ import { abrirConversacionDeAviso } from "./avisos-de-mensajes";
 
 /** Algún diálogo o menú abierto: los atajos de una tecla no actúan (D4). */
 export function hayDialogoAbierto(): boolean {
-  return document.querySelector('[role="dialog"], [role="menu"]') !== null;
+  return document.querySelector('dialog[open], [role="dialog"], [role="menu"]') !== null;
 }
+
+type NavigationModules = Omit<Parameters<typeof appNavGroups>[0], "role" | "delegated">;
 
 type Conversacion = { id: string; contact: { name: string; phone: string | null } };
 type Resultado =
@@ -30,7 +32,7 @@ type Resultado =
 
 const MAX_CONVERSACIONES = 8;
 
-export function AtajosGlobales({ access, agenda, role }: { access?: CrmAccess; agenda: boolean; role: string }) {
+export function AtajosGlobales({ access, modules, role }: { access?: CrmAccess; modules: NavigationModules; role: string }) {
   const [abierto, setAbierto] = useState<"barra" | "ayuda" | null>(null);
 
   useEffect(() => {
@@ -50,37 +52,23 @@ export function AtajosGlobales({ access, agenda, role }: { access?: CrmAccess; a
   }, []);
 
   if (abierto === "barra") {
-    return <BarraDeComandos access={access} agenda={agenda} role={role} onClose={() => setAbierto(null)} />;
+    return <BarraDeComandos access={access} modules={modules} role={role} onClose={() => setAbierto(null)} />;
   }
   if (abierto === "ayuda") return <AyudaAtajos onClose={() => setAbierto(null)} />;
   return null;
 }
 
-function Velo({ onClose, children }: { onClose: () => void; children: React.ReactNode }) {
-  return (
-    <div
-      className="fixed inset-0 z-[60] flex items-start justify-center bg-overlay px-4 pt-[12vh]"
-      onMouseDown={(e) => {
-        if (e.target === e.currentTarget) onClose();
-      }}
-    >
-      {children}
-    </div>
-  );
-}
-
 function BarraDeComandos({
   access,
-  agenda,
+  modules,
   role,
   onClose,
 }: {
   access?: CrmAccess;
-  agenda: boolean;
+  modules: NavigationModules;
   role: string;
   onClose: () => void;
 }) {
-  const proposals = useProposalsEnabled();
   const router = useRouter();
   const [q, setQ] = useState("");
   const [activo, setActivo] = useState(0);
@@ -108,7 +96,7 @@ function BarraDeComandos({
   }, [access, role]);
 
   const resultados = useMemo<Resultado[]>(() => {
-    const pantallas = [...appNavGroups({ agenda, role, proposals }).flatMap((g) => g.items), SETTINGS_ITEM]
+    const pantallas = [...appNavGroups({ ...modules, role, delegated: !!access?.policy }).flatMap((g) => g.items), SETTINGS_ITEM]
       .filter(item => {
         const section = pageModule(item.href);
         return (!section || (!access?.policy && !access?.confidential && !access?.connectionLimited) || canUseModule({ access, role }, section)) &&
@@ -120,7 +108,7 @@ function BarraDeComandos({
       .slice(0, MAX_CONVERSACIONES)
       .map((conv) => ({ clase: "conversacion" as const, conv }));
     return [...pantallas, ...convs];
-  }, [q, conversaciones, agenda, role, proposals, access]);
+  }, [q, conversaciones, modules, role, access]);
 
   useEffect(() => setActivo(0), [q]);
   useEffect(() => {
@@ -139,17 +127,21 @@ function BarraDeComandos({
   const primeraConversacion = resultados.findIndex((r) => r.clase === "conversacion");
 
   return (
-    <Velo onClose={onClose}>
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-label="Barra de comandos"
-        className="flex max-h-[70dvh] w-full max-w-lg flex-col overflow-hidden rounded-xl border border-border-strong bg-popover text-popover-foreground shadow-2xl"
-      >
-        <div className="flex items-center gap-2 border-b px-3">
+    <CrmDialog
+      title="Barra de comandos"
+      icon={Search}
+      onClose={onClose}
+      compact
+      footer={
+        <p className="w-full text-xs text-text-2">
+          <kbd>↑</kbd> <kbd>↓</kbd> para navegar · <kbd>Enter</kbd> para abrir
+        </p>
+      }
+    >
+        <div className="mb-2 flex items-center gap-2 rounded-xl border bg-subtle px-3 focus-within:ring-2 focus-within:ring-ring">
           <Search className="h-4 w-4 shrink-0 text-text-3" strokeWidth={1.8} aria-hidden />
           <input
-            autoFocus
+            data-dialog-autofocus
             value={q}
             onChange={(e) => setQ(e.target.value)}
             role="combobox"
@@ -173,10 +165,10 @@ function BarraDeComandos({
                 onClose();
               }
             }}
-            className="h-12 w-full bg-transparent text-[15px] outline-none placeholder:text-text-3"
+            className="h-10 min-w-0 flex-1 bg-transparent text-base outline-none placeholder:text-text-3"
           />
         </div>
-        <ul id="barra-resultados" ref={listaRef} role="listbox" className="min-h-0 flex-1 overflow-y-auto p-1.5">
+        <ul id="barra-resultados" ref={listaRef} role="listbox" className="max-h-[46dvh] overflow-y-auto overscroll-contain rounded-xl border p-1.5">
           {resultados.length === 0 && (
             <li className="px-3 py-6 text-center text-sm text-text-3">Nenhum resultado para “{q}”.</li>
           )}
@@ -214,40 +206,26 @@ function BarraDeComandos({
             </li>
           ))}
         </ul>
-        <p className="border-t px-3 py-2 text-[11.5px] text-text-3">
-          ↑ ↓ para navegar · Enter para abrir · <kbd className="font-mono">?</kbd> para ver os atalhos
-        </p>
-      </div>
-    </Velo>
+    </CrmDialog>
   );
 }
 
 function AyudaAtajos({ onClose }: { onClose: () => void }) {
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [onClose]);
-
   const grupos = ["Qualquer página", "Caixa de entrada"] as const;
   return (
-    <Velo onClose={onClose}>
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-label="Atalhos de teclado"
-        className="max-h-[80dvh] w-full max-w-md overflow-y-auto rounded-xl border border-border-strong bg-popover p-5 text-popover-foreground shadow-2xl"
-      >
-        <h2 className="mb-1 font-semibold">Atalhos de teclado</h2>
-        <p className="mb-4 text-xs text-text-3">No Mac, use ⌘ no lugar de Ctrl e Option no lugar de Alt.</p>
+    <CrmDialog
+      title="Atalhos de teclado"
+      description="No Mac, use ⌘ no lugar de Ctrl e Option no lugar de Alt."
+      icon={Keyboard}
+      onClose={onClose}
+      compact
+    >
         {grupos.map((g) => (
-          <section key={g} className="mb-4 last:mb-0">
-            <h3 className="kicker mb-2 text-text-3">{g}</h3>
-            <dl className="space-y-1.5">
+          <section key={g} className="mb-3 overflow-hidden rounded-xl border last:mb-0">
+            <h3 className="border-b bg-subtle px-3 py-2 text-sm font-semibold">{g}</h3>
+            <dl className="divide-y">
               {ATAJOS.filter((a) => a.donde === g).map((a) => (
-                <div key={a.que} className="flex items-center justify-between gap-4 text-sm">
+                <div key={a.que} className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 text-sm">
                   <dt>{a.que}</dt>
                   <dd className="flex shrink-0 gap-1">
                     {a.teclas.map((t) => (
@@ -264,8 +242,6 @@ function AyudaAtajos({ onClose }: { onClose: () => void }) {
             </dl>
           </section>
         ))}
-        <p className="mt-4 text-xs text-text-3">Pressione Esc para fechar.</p>
-      </div>
-    </Velo>
+    </CrmDialog>
   );
 }

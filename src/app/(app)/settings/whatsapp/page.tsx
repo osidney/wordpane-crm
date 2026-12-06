@@ -1,3 +1,6 @@
+import { Phone } from "lucide-react";
+import { buttonVariants } from "@/components/ui/button";
+import { PageHeader } from "@/components/ui/page-header";
 import Link from "next/link";
 import { getSessionOrNull } from "@/lib/auth/session";
 import { canConfigure } from "@/lib/auth/roles";
@@ -7,17 +10,20 @@ import { WhatsappWizard } from "@/components/settings/whatsapp-wizard";
 export const dynamic = "force-dynamic";
 
 export default async function WhatsappSettingsPage() {
+  const canManage = uazEnabled() && canConfigure((await getSessionOrNull())?.role);
   return (
-    <>
-      {uazEnabled() && canConfigure((await getSessionOrNull())?.role) && (
-        <Link
-          href="/settings/modules/uazapi"
-          className="mb-4 inline-block text-sm text-brand-text underline"
-        >
-          Gerenciar conexões Uazapi em Módulos
-        </Link>
-      )}
+    <div className="max-w-3xl space-y-4">
+      <PageHeader
+        variant="featured"
+        icon={Phone}
+        title="WhatsApp"
+        actions={canManage && (
+          <Link href="/settings/modules/uazapi" className={buttonVariants({ variant: "outline", size: "sm" })}>
+            Gerenciar conexões Uazapi
+          </Link>
+        )}
+      />
       <WhatsappWizard />
-    </>
+    </div>
   );
 }

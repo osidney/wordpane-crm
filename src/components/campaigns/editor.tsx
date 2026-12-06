@@ -6,6 +6,7 @@ import { ArrowLeft, ArrowUpRight, CalendarClock, CheckCheck, ListChecks, Megapho
 import { CampaignMediaField } from "./media-field";
 import { ContactPicker } from "./contact-picker";
 import { Button } from "@/components/ui/button";
+import { CrmDialog } from "@/components/ui/crm-dialog";
 import {
   emptySegment,
   personalize,
@@ -388,7 +389,9 @@ export function Editor({
     [test, setTest] = useState(""),
     [testVariant, setTestVariant] = useState(1),
     [busy, B] = useState(false),
-    [notice, N] = useState("");
+    [notice, N] = useState(""),
+    [confirmTest, setConfirmTest] = useState(false),
+    [testError, setTestError] = useState("");
   const update = (v: Partial<Spec>) => {
     set({ ...s, ...v });
     setP(null);
@@ -423,6 +426,25 @@ export function Editor({
   function changeAlternative(index: number, values: Partial<(typeof alternatives)[number]>) {
     update({ alternatives: alternatives.map((group, i) => i === index ? { ...group, ...values } : group) });
   }
+  async function sendTest() {
+    if (busy) return;
+    B(true);
+    setTestError("");
+    try {
+      await request("", {
+        op: "test",
+        variant: selectedTestVariant,
+        spec: s,
+        phone: test.replace(/\D/g, ""),
+      });
+      setConfirmTest(false);
+      N("Teste enviado.");
+    } catch (error) {
+      setTestError(error instanceof Error ? error.message : "Falha ao enviar o teste.");
+    } finally {
+      B(false);
+    }
+  }
   const reviewRef = useRef<HTMLDivElement>(null);
   const audience = s.contactIds === undefined ? "Filtros de público" : s.contactIds.length + (s.contactIds.length === 1 ? " contato selecionado" : " contatos selecionados");
   const summary = [
@@ -433,7 +455,7 @@ export function Editor({
   ];
   return (
     <section className="campaign-editor">
-      <header className="campaign-editor-hero crm-page-heading">
+      <header className="campaign-editor-hero">
         <span className="campaign-editor-mark"><Megaphone aria-hidden /></span>
         <div><h1>{row ? "Editar campanha" : "Nova campanha"}</h1><p>{row ? row.name : "Campanha de WhatsApp"}</p></div>
         <Button variant="outline" onClick={close}><ArrowLeft size={16}/> Voltar</Button>
@@ -640,27 +662,8 @@ export function Editor({
               onChange={(e) => setTest(e.target.value)}
             />
           </label>
-          <Button
-            variant="outline"
-            onClick={() =>
-              void run(async () => {
-                if (
-                  !window.confirm(
-                    "Enviar a mensagem de teste para " + test + "?",
-                  )
-                )
-                  return;
-                await request("", {
-                  op: "test",
-                  variant: selectedTestVariant,
-                  spec: s,
-                  phone: test.replace(/\D/g, ""),
-                });
-                N("Teste enviado.");
-              })
-            }
-          >
-            Enviar teste
+          <Button variant="outline" disabled={!test.trim()} onClick={() => { setTestError(""); setConfirmTest(true); }}>
+            <Send size={15} aria-hidden /> Enviar teste
           </Button>
         </details>
         </EditorSection>
@@ -804,6 +807,18 @@ export function Editor({
         )}
       </aside>
       </fieldset>
+      {confirmTest && (
+        <CrmDialog title="Enviar mensagem de teste?" description={test} icon={Send} busy={busy}
+          onClose={() => setConfirmTest(false)}
+          footer={<>
+            <Button variant="outline" disabled={busy} onClick={() => setConfirmTest(false)}>Cancelar</Button>
+            <Button disabled={busy} onClick={() => void sendTest()}>{busy ? "Enviando…" : "Enviar teste"}</Button>
+          </>}
+        >
+          <p className="text-sm text-text-2">A mensagem será enviada ao telefone de teste informado.</p>
+          {testError && <p className="mt-3 text-sm text-danger-text" role="alert">{testError}</p>}
+        </CrmDialog>
+      )}
     </section>
   );
 }

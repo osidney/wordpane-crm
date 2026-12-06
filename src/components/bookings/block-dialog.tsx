@@ -1,6 +1,8 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useId, useState } from "react";
+import { CalendarX } from "lucide-react";
+import { CrmDialog } from "@/components/ui/crm-dialog";
 import { blockStartUtc } from "@/lib/time/calendar";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -34,20 +36,13 @@ export function BlockDialog({
   onCancel: () => void;
   onCreated: (day: string) => void;
 }) {
+  const formId = useId();
   const [day, setDay] = useState(initialDay);
   const [time, setTime] = useState(initialTime);
   const [minutes, setMinutes] = useState(60);
   const [notes, setNotes] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onCancel();
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [onCancel]);
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
@@ -80,27 +75,22 @@ export function BlockDialog({
   }
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-overlay p-4"
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="bloquear-titulo"
-      onClick={onCancel}
+    <CrmDialog
+      title="Bloquear horário"
+      description="O bloqueio retira o período dos horários disponíveis para agendamento."
+      icon={CalendarX}
+      onClose={onCancel}
+      busy={busy}
+      footer={
+        <>
+          <Button type="button" variant="outline" disabled={busy} onClick={onCancel}>Cancelar</Button>
+          <Button type="submit" form={formId} disabled={busy || !day || !time}>
+            {busy ? "Bloqueando…" : "Bloquear"}
+          </Button>
+        </>
+      }
     >
-      <form
-        onSubmit={submit}
-        onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-sm max-h-[calc(100dvh-2rem)] space-y-4 overflow-y-auto rounded-2xl border bg-popover p-5 shadow-pop"
-      >
-        <div>
-          <h3 id="bloquear-titulo" className="text-[16px] font-bold">
-            Bloquear horário
-          </h3>
-          <p className="mt-1 text-sm text-text-3">
-            Reserve este horário para compromissos externos ao CRM. Ele deixará de aparecer entre os horários disponíveis.
-          </p>
-        </div>
-
+      <form id={formId} onSubmit={submit} className="space-y-4">
         <div className="grid grid-cols-2 gap-3">
           <div className="space-y-1.5">
             <Label htmlFor="bloqueo-dia">Dia</Label>
@@ -153,16 +143,7 @@ export function BlockDialog({
             {error}
           </p>
         )}
-
-        <div className="flex justify-end gap-2">
-          <Button type="button" variant="ghost" onClick={onCancel}>
-            Cancelar
-          </Button>
-          <Button type="submit" disabled={busy || !day || !time}>
-            {busy ? "Bloqueando…" : "Bloquear"}
-          </Button>
-        </div>
       </form>
-    </div>
+    </CrmDialog>
   );
 }

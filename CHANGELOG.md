@@ -1,5 +1,10 @@
 # Histórico do WordPane CRM
 
+## 2.12.1-br.63
+
+- Unifica cabeçalhos, navegação, listas, formulários e diálogos dos módulos no padrão visual do Pipeline e de Contatos.
+- Aplica a mesma identidade aos fluxos de acesso, instalação, cadastro e faturamento.
+
 ## 2.12.1-br.62
 
 - Corrige o arraste dos cartões do Pipeline dentro da mesma etapa e mantém a ordem ao recarregar o quadro.

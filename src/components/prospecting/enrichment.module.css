@@ -1,61 +1,16 @@
-.dialog {
-  position: fixed;
-  inset: 0;
-  margin: auto;
-  padding: 0;
-  width: min(44rem, calc(100% - 2rem));
-  max-height: 90dvh;
-  overflow: auto;
-  background: var(--bg);
-  color: var(--text);
-  border: 1px solid var(--border);
-  border-radius: 1.2rem;
-  box-shadow: 0 20px 70px rgb(0 0 0 / 0.16);
-}
-.dialog::backdrop {
-  background: rgb(10 25 20 / 0.46);
-}
-.header,
 .historyHead,
 .body nav,
 .finding a,
 .consent {
   display: flex;
   align-items: center;
-  gap: 0.6rem;
+  gap: .6rem;
 }
-.header {
-  padding: 1.1rem 1.3rem;
-  background: linear-gradient(120deg, var(--accent-tint), var(--bg));
-  border-bottom: 1px solid var(--border);
-}
-.header h2 {
-  font-weight: 700;
-  font-size: 1.18rem;
-  letter-spacing: -0.03em;
-}
-.header p,
-.dialog small,
+.body small,
 .cost span,
 .history > p {
-  font-size: 0.81rem;
+  font-size: .81rem;
   color: var(--text-2);
-}
-.header button {
-  margin-left: auto;
-  flex: none;
-}
-.icon {
-  display: grid;
-  place-items: center;
-  width: 2.6rem;
-  height: 2.6rem;
-  border-radius: 0.8rem;
-  background: var(--bg);
-  color: var(--accent-text);
-}
-.body {
-  padding: 1.1rem 1.3rem;
 }
 .body nav {
   padding-bottom: 0.85rem;
@@ -116,7 +71,7 @@
   flex-wrap: wrap;
   gap: 0.35rem;
 }
-.dialog input {
+.body input {
   accent-color: var(--accent);
 }
 .cost {
@@ -206,13 +161,6 @@
   font-size: 0.8rem;
 }
 @media (max-width: 520px) {
-  .dialog {
-    width: calc(100% - 1rem);
-  }
-  .header,
-  .body {
-    padding: 0.85rem;
-  }
   .cost {
     grid-template-columns: 1fr;
   }

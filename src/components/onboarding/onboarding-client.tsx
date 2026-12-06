@@ -8,6 +8,7 @@ import type { Guide, GuideStep } from "@/server/onboarding/guide";
 import { cn } from "@/lib/utils";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
+import { PageHeader } from "@/components/ui/page-header";
 
 const stepIcons = {
   agent: Bot,
@@ -73,23 +74,23 @@ export function OnboardingClient({
   }
 
   return (
-    <div className="h-full overflow-y-auto">
-      <div className="mx-auto max-w-[100rem] space-y-6 p-4 sm:p-6 xl:p-9">
-        <header className="crm-page-heading">
-          <h1 className="text-2xl font-semibold tracking-tight">Guia de início</h1>
-          <p className="mt-1 text-sm text-muted-foreground">
-            Configure seu CRM em {total} etapas.
-          </p>
-        </header>
+    <div className="h-full overflow-y-auto bg-subtle">
+      <div className="mx-auto max-w-[100rem] space-y-4 p-3 sm:p-5 xl:p-7">
+        <PageHeader
+          variant="featured"
+          title="Guia de início"
+          icon={ListChecks}
+          description={`Configure seu CRM em ${total} etapas.`}
+        />
 
         <div className="flex flex-col gap-4 lg:flex-row lg:items-start">
           <div className="contents lg:flex lg:w-[clamp(17rem,27%,23rem)] lg:shrink-0 lg:flex-col lg:gap-4">
-            <section aria-label="Progresso da configuração" className="order-1 rounded-2xl bg-primary p-5 text-primary-foreground sm:p-6">
+            <section aria-label="Progresso da configuração" className="order-1 rounded-2xl border bg-card p-4 sm:p-5">
               <div className="flex items-center gap-2 text-sm font-semibold">
-                <ListChecks aria-hidden className="h-5 w-5" /> Progresso da configuração
+                <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-brand-tint text-brand-text"><ListChecks aria-hidden className="size-4" /></span> Progresso da configuração
               </div>
-              <p className="my-4 flex items-baseline gap-2">
-                <strong className="text-4xl font-semibold leading-none tracking-tight">{done}</strong>
+              <p className="mb-2 mt-3 flex items-baseline gap-2">
+                <strong className="text-2xl font-semibold leading-none tracking-tight tabular-nums">{done}</strong>
                 <span className="text-sm">de {total} concluídas</span>
               </p>
               <div
@@ -98,10 +99,9 @@ export function OnboardingClient({
                 aria-valuemin={0}
                 aria-valuemax={total}
                 aria-valuenow={done}
-                className="h-2 overflow-hidden rounded-full"
-                style={{ background: "color-mix(in srgb, var(--accent-fg) 25%, transparent)" }}
+                className="h-2 overflow-hidden rounded-full bg-subtle"
               >
-                <div className="h-full rounded-full bg-primary-foreground" style={{ width: `${done / total * 100}%` }} />
+                <div className="h-full rounded-full bg-primary" style={{ width: `${done / total * 100}%` }} />
               </div>
               {guide.complete && (
                 <p className="mt-3 flex items-center gap-2 text-xs font-medium">
@@ -111,7 +111,7 @@ export function OnboardingClient({
               )}
             </section>
 
-            <section className="order-3 rounded-2xl border bg-brand-tint p-5 sm:p-6">
+            <section className="order-3 rounded-2xl border bg-card p-4 sm:p-5">
               {guide.enabled && guide.brainConnected ? (
                 <>
                   <h2 className="font-semibold">
@@ -182,7 +182,7 @@ export function OnboardingClient({
           </div>
 
           <section className="order-2 min-w-0 flex-1 rounded-2xl border bg-card" aria-labelledby="guide-steps">
-            <h2 id="guide-steps" className="border-b px-4 py-4 text-lg font-semibold tracking-tight sm:px-6">
+            <h2 id="guide-steps" className="border-b px-4 py-3 text-base font-semibold tracking-tight sm:px-5">
               Etapas de configuração
             </h2>
             <ol className="divide-y">
@@ -194,13 +194,13 @@ export function OnboardingClient({
                     key={step.key}
                     aria-current={isCurrent ? "step" : undefined}
                     className={cn(
-                      "flex gap-3 p-4 last:rounded-b-2xl sm:gap-4 sm:px-6 sm:py-5",
+                      "flex gap-3 p-3.5 last:rounded-b-2xl sm:px-5 sm:py-4",
                       isCurrent && "bg-brand-tint"
                     )}
                   >
                     <span aria-hidden className={cn(
-                      "grid h-10 w-10 shrink-0 place-items-center rounded-xl",
-                      isCurrent ? "bg-primary text-primary-foreground" : "bg-muted text-text-2"
+                      "grid size-9 shrink-0 place-items-center rounded-lg",
+                      isCurrent ? "border border-brand-soft bg-background text-brand-text" : "bg-subtle text-text-2"
                     )}>
                       <Icon className="h-5 w-5" strokeWidth={1.7} />
                     </span>

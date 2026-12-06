@@ -5,6 +5,7 @@ import { ApiKeysClient } from "@/components/settings/llaves-api-client";
 import { OAuthApps } from "@/components/settings/oauth-apps";
 import { IntegrationWebhooks } from "@/components/settings/integration-webhooks";
 import { IntegrationActivity } from "@/components/settings/integration-activity";
+import { PageHeader } from "@/components/ui/page-header";
 import { buttonVariants } from "@/components/ui/button";
 import { canConfigure } from "@/lib/auth/roles";
 import { getSessionOrNull } from "@/lib/auth/session";
@@ -30,15 +31,7 @@ export default async function ApiSettingsPage({ searchParams }: { searchParams: 
   const origin = origenPublico();
 
   return <div className="mx-auto max-w-5xl space-y-5">
-    <header className="flex items-center gap-4 rounded-2xl border bg-gradient-to-br from-brand-tint to-card p-5 sm:p-7">
-      <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-brand text-brand-fg">
-        <Plug size={22} aria-hidden />
-      </span>
-      <div>
-        <h1 className="text-2xl font-semibold tracking-tight">Integrações</h1>
-        <p className="mt-1 text-sm text-text-2">Conecte sistemas e assistentes de IA ao WordPane CRM.</p>
-      </div>
-    </header>
+    <PageHeader variant="featured" icon={Plug} title="Integrações" description="Conecte sistemas e assistentes de IA ao WordPane CRM." />
     <nav aria-label="Integrações" className="flex flex-wrap gap-1 rounded-xl border bg-subtle p-1.5">
       {sections.map(({id,label,icon:Icon}) => <Link key={id} href={"/settings/api?aba="+id} aria-current={id===selected ? "page" : undefined}
         className={buttonVariants({ size: "sm", variant: id===selected ? "outline" : "ghost" })}>

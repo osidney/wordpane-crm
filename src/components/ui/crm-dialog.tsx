@@ -2,6 +2,7 @@
 
 import { useEffect, useId, useRef, type ReactNode } from "react";
 import { X, type LucideIcon } from "lucide-react";
+import { cn } from "@/lib/utils";
 import { Button } from "./button";
 import styles from "./crm-dialog.module.css";
 
@@ -12,6 +13,7 @@ export function useModalDialog() {
     if (!element) return;
     const opener = document.activeElement;
     element.showModal();
+    element.querySelector<HTMLElement>("[data-dialog-autofocus]")?.focus({ preventScroll: true });
     return () => {
       element.close();
       if (opener instanceof HTMLElement && opener.isConnected) opener.focus({ preventScroll: true });
@@ -26,6 +28,8 @@ export function CrmDialog({
   icon: Icon,
   onClose,
   busy = false,
+  compact = false,
+  closeLabel = "Fechar janela",
   children,
   footer,
 }: {
@@ -34,6 +38,8 @@ export function CrmDialog({
   icon: LucideIcon;
   onClose: () => void;
   busy?: boolean;
+  compact?: boolean;
+  closeLabel?: string;
   children: ReactNode;
   footer?: ReactNode;
 }) {
@@ -44,11 +50,12 @@ export function CrmDialog({
   return (
     <dialog
       ref={dialog}
-      className={styles.dialog}
+      className={cn(styles.dialog, compact && styles.compact)}
       aria-labelledby={titleId}
       aria-describedby={description ? descriptionId : undefined}
       onCancel={(event) => {
         event.preventDefault();
+        event.stopPropagation();
         if (!busy) onClose();
       }}
       onClick={(event) => {
@@ -62,7 +69,7 @@ export function CrmDialog({
             <h2 id={titleId} className="text-base font-semibold tracking-tight">{title}</h2>
             {description && <p id={descriptionId} className="break-words text-xs text-text-2">{description}</p>}
           </div>
-          <Button variant="outline" size="icon" className="size-8 shrink-0 rounded-full" aria-label="Fechar janela" disabled={busy} onClick={onClose}>
+          <Button type="button" variant="outline" size="icon" className="size-8 shrink-0 rounded-full" aria-label={closeLabel} disabled={busy} onClick={onClose}>
             <X size={16} />
           </Button>
         </header>

@@ -21,7 +21,7 @@ export function PeriodNav({ horizon }: { horizon: number }) {
           href={days ? "/meu-dia?dias=" + days : "/meu-dia"}
           aria-current={days === horizon ? "page" : undefined}
           className={
-            "rounded-lg px-3 py-2 text-sm font-medium " +
+            "rounded-lg px-3 py-1.5 text-sm font-medium " +
             (days === horizon
               ? "bg-brand-tint text-brand-ink"
               : "text-text-2 hover:bg-accent")
@@ -72,7 +72,7 @@ export function Planning({
     <section className={styles.plan} id="planejamento">
       <header className={styles.planHeader}>
         <h2>
-          <CalendarDays size={19} aria-hidden />
+          <span className={styles.planHeaderIcon}><CalendarDays size={17} aria-hidden /></span>
           Planejamento
         </h2>
         <span className={styles.count}>

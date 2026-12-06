@@ -6,9 +6,9 @@
 .content {
   max-width: 100rem;
   margin: 0 auto;
-  padding: clamp(1rem, 2.3vw, 2.5rem);
+  padding: clamp(.75rem, 2vw, 1.75rem);
   display: grid;
-  gap: 1.35rem;
+  gap: .85rem;
 }
 .metrics {
   display: grid;
@@ -295,29 +295,31 @@
     padding: 0.35rem 0.4rem;
   }
 }
+.workspaceBar {
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: 1.15rem;
+  background: var(--bg);
+  box-shadow: var(--crm-surface-shadow);
+}
 .hero {
   display: flex;
   align-items: center;
-  gap: 1rem;
+  gap: .75rem;
   flex-wrap: wrap;
-  padding: clamp(1.1rem, 2vw, 2rem);
-  border: 1px solid var(--border);
-  border-radius: 1.25rem;
-  background: var(--crm-heading-bg);
+  padding: .95rem 1.15rem;
 }
+.heroIdentity { flex: 1; min-width: min(12rem, 100%); }
 .hero h1 {
-  font-size: clamp(1.5rem, 2.3vw, 2.3rem);
-  letter-spacing: -0.045em;
+  font-size: clamp(1.3rem, 2.2vw, 1.65rem);
+  letter-spacing: -.035em;
   line-height: 1.15;
-  font-weight: 700;
+  font-weight: 680;
 }
 .hero p {
   color: var(--text-2);
-  font-size: 0.87rem;
-  margin-top: 0.3rem;
-}
-.hero > button {
-  margin-left: auto;
+  font-size: .82rem;
+  margin-top: .2rem;
 }
 .heroIcon,
 .directoryHeading > svg {
@@ -327,11 +329,10 @@
 .heroIcon {
   display: grid;
   place-items: center;
-  width: 3rem;
-  height: 3rem;
-  border-radius: 0.9rem;
-  background: var(--bg);
-  box-shadow: 0 0 0 1px var(--border);
+  width: 2.5rem;
+  height: 2.5rem;
+  border-radius: .75rem;
+  background: var(--accent-tint);
 }
 .directoryHeading,
 .invoiceHeading,
@@ -639,21 +640,21 @@
 .page { background: color-mix(in srgb, var(--bg) 75%, var(--bg-subtle)); }
 .financeTabs {
   justify-self: start;
-  padding: .27rem;
-  border: 1px solid var(--border);
-  border-radius: .8rem;
+  padding: .45rem .85rem;
+  border-top: 1px solid var(--border);
   background: var(--bg-subtle);
 }
-.financeTabs button { min-height: 2.3rem; padding-inline: .85rem; }
+.financeTabs button { min-height: 2.15rem; padding-inline: .7rem; }
 .financeTabs button[aria-pressed="true"] { background: var(--bg); box-shadow: var(--crm-surface-shadow); }
 .financeOverview { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-.financeOverview .metric { min-width: 0; box-shadow: var(--crm-surface-shadow); }
+.financeOverview .metric { min-width: 0; padding: .8rem .95rem; border-color: var(--border); background: var(--bg); color: var(--text); }
+.financeOverview .metric strong { margin-top: .4rem; font-size: clamp(1.15rem, 2.3cqw, 1.7rem); }
 .metricIcon { display: grid; flex: none; place-items: center; width: 2.1rem; height: 2.1rem; border-radius: .65rem; background: var(--accent-tint); color: var(--accent-text); }
-.metric:first-child .metricIcon { background: color-mix(in srgb, var(--accent-fg) 18%, transparent); color: var(--accent-fg); }
+
 .metric[data-tone="received"] .metricIcon { background: var(--success-tint); color: var(--success-text); }
 .metric[data-tone="open"] .metricIcon { background: var(--info-tint); color: var(--info-text); }
 .metric[data-tone="overdue"] .metricIcon { background: var(--danger-tint); color: var(--danger-text); }
-.ledgerHeading, .subscriptions > .toolbar { padding-block: 1rem; background: var(--crm-heading-bg); }
+.ledgerHeading, .subscriptions > .toolbar { padding-block: .8rem; background: var(--bg-subtle); }
 .ledgerMeta { display: flex; align-items: center; flex-wrap: wrap; gap: .45rem .85rem; color: var(--text-2); font-size: .77rem; }
 .ledgerMeta > span { background: var(--bg-subtle); border: 1px solid var(--border); border-radius: 1rem; padding: .23rem .55rem; }
 .ledgerMeta strong { color: var(--text); }
@@ -672,7 +673,7 @@
 .financeLinks :is(a, button) { min-height: 2.25rem; border-radius: .62rem; }
 .ledgerPagination { border-top: 1px solid var(--border); background: var(--bg-subtle); padding-block: .6rem; }
 .ledgerPagination .filters { padding: 0; }
-.financeSelection { background: var(--crm-heading-bg); }
+.financeSelection { background: var(--bg); }
 .financeSelection summary { display: flex; align-items: center; gap: .45rem; list-style: none; }
 .financeSelection summary::-webkit-details-marker { display: none; }
 .financeSelection summary > svg { color: var(--accent-text); flex: none; }

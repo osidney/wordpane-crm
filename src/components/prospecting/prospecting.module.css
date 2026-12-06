@@ -1,14 +1,14 @@
 .page {
   height: 100%;
   overflow: auto;
-  background: var(--bg);
+  background: color-mix(in srgb, var(--bg) 75%, var(--bg-subtle));
 }
 .wrap {
   max-width: 100rem;
   margin: auto;
-  padding: clamp(1rem, 2.3vw, 2.5rem);
+  padding: clamp(.75rem, 2vw, 1.75rem);
   display: grid;
-  gap: 1.1rem;
+  gap: .85rem;
 }
 .hero,
 .toolbar,
@@ -323,26 +323,25 @@
 }
 .companyProfileHeader {
   overflow:hidden; border:1px solid var(--border); border-radius:1.2rem;
-  background:
-    radial-gradient(ellipse at 90% 8%, var(--accent-tint), transparent 65%),
-    var(--bg);
+  background: var(--bg);
+  box-shadow: var(--crm-surface-shadow);
 }
 .companyProfileTop {
   display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between;
-  gap:.65rem; padding:.75rem clamp(1rem,2vw,1.6rem); border-bottom:1px solid var(--border);
+  gap:.65rem; padding:.65rem .95rem; border-bottom:1px solid var(--border); background:var(--bg-subtle);
 }
 .companyProfileTop > span, .companyProfileMeta > span, .companyProfileSummary > span {
   display:inline-flex; align-items:center; gap:.45rem;
 }
 .companyProfileTop > span {font-size:.83rem;font-weight:650;color:var(--text-2);}
-.companyProfileIdentity {display:flex; flex-wrap:wrap; align-items:center;gap:1rem; padding:clamp(1rem,2.2vw,1.9rem);}
+.companyProfileIdentity {display:flex; flex-wrap:wrap; align-items:center;gap:.8rem; padding:.95rem;}
 .companyProfileMonogram {
-  display:grid;flex-shrink:0;place-items:center;width:3.7rem;aspect-ratio:1;
-  color:var(--accent-fg);background:var(--accent);border-radius:1rem;
-  font-size:1.4rem;font-weight:700;letter-spacing:-.05em;
+  display:grid;flex-shrink:0;place-items:center;width:2.8rem;aspect-ratio:1;
+  color:var(--accent-text);background:var(--accent-tint);border-radius:.75rem;
+  font-size:1.05rem;font-weight:700;letter-spacing:-.05em;
 }
 .companyProfileName {flex:1;min-width:min(14rem,100%);}
-.companyProfileName h2 {font-size:clamp(1.55rem,2.4vw,2.25rem);letter-spacing:-.045em;line-height:1.13;font-weight:650;overflow-wrap:anywhere;}
+.companyProfileName h2 {font-size:clamp(1.3rem,2.2vw,1.7rem);letter-spacing:-.033em;line-height:1.13;font-weight:650;overflow-wrap:anywhere;}
 .companyProfileMeta {display:flex;flex-wrap:wrap;gap:.4rem 1rem;line-height:1.4;font-size:.83rem;color:var(--text-2);}
 .companyProfileMeta:not(:empty) {margin-top:.45rem;}
 .companyProfileMeta svg {color:var(--text-3); flex-shrink:0;}
@@ -378,7 +377,7 @@
   grid-template-columns: repeat(auto-fit, minmax(min(13rem, 100%), 1fr));
   gap: .65rem;
   border-top: 1px solid var(--border);
-  padding: .85rem clamp(1rem, 2vw, 1.6rem);
+  padding: .75rem .95rem;
 }
 .companyContactCard {
   display: flex;

@@ -1,5 +1,7 @@
 "use client";
 
+import { UserRound } from "lucide-react";
+import { PageHeader } from "@/components/ui/page-header";
 import { ProfilePhoto } from "./profile-photo";
 import { useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
@@ -66,9 +68,21 @@ function ProfileSection({ section, initial }: { section: Section; initial?: stri
 }
 
 export function ProfileForm({ name, email, photo, custom }: { name: string; email: string; photo: string; custom: boolean }) {
-  return <div className="mx-auto w-full max-w-2xl space-y-5 p-4 md:p-6">
-    <header className="crm-page-heading"><h1 className="font-semibold">Meu perfil</h1></header>
-    <ProfilePhoto name={name} src={photo} custom={custom} />
-    <ProfileSection section="name" initial={name} /><ProfileSection section="email" initial={email} /><ProfileSection section="password" />
-  </div>;
+  return (
+    <div className="h-full overflow-auto p-4 md:p-6">
+      <div className="mx-auto w-full max-w-4xl space-y-4">
+        <PageHeader variant="featured" icon={UserRound} title="Meu perfil" />
+        <div className="grid items-start gap-4 md:grid-cols-2">
+          <div className="space-y-4">
+            <ProfilePhoto name={name} src={photo} custom={custom} />
+            <ProfileSection section="name" initial={name} />
+          </div>
+          <div className="space-y-4">
+            <ProfileSection section="email" initial={email} />
+            <ProfileSection section="password" />
+          </div>
+        </div>
+      </div>
+    </div>
+  );
 }

@@ -64,7 +64,7 @@ import { publicarParaEsperando } from "@/components/esperando/estado";
  */
 export function navItemClass(active: boolean) {
   return cn(
-    "flex items-center gap-[10px] rounded-sm px-2.5 py-2.5 text-[13.5px] font-semibold transition-colors lg:py-2",
+    "flex items-center gap-[10px] rounded-lg px-2.5 py-2.5 text-[13.5px] font-semibold transition-colors lg:py-2",
     // Acento sólido: dentro de `.nav-dark` es el calculado para fondo oscuro,
     // así que contrasta con la barra (≥ 3.5:1) sea cual sea el white-label.
     "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
@@ -106,8 +106,6 @@ export function AppNav({
    * caso llega con `verified: false`, y la insignia lo dice.
    */
   commit?: ResolvedCommit;
-  /** 028 — La etiqueta bajo el logo; la decide el servidor por los canales. */
-  kicker?: string;
   /**
    * 015 — ¿hay agenda en esta instancia? Viene del servidor por prop y no se
    * deduce de los datos: una instancia con la agenda encendida pero sin citas
@@ -121,6 +119,7 @@ export function AppNav({
   campaigns?:boolean;
   recurring?: boolean;
   agenda?: boolean;
+  kicker?: string;
   /** Solo aplica por debajo de `lg`: en escritorio el lateral es fijo. */
   open?: boolean;
   onClose?: () => void;
@@ -344,35 +343,34 @@ export function AppNav({
         // `.nav-dark` — y un texto oscuro sobre este fondo oscuro se pierde.
         // 061 — Solo el teléfono: en escritorio el menú es el riel de iconos
         // (abajo). Ya no lleva la barra azul marino: los neutros del tema.
-        "fixed inset-y-0 left-0 z-50 flex w-[17rem] shrink-0 flex-col overflow-y-auto rounded-r-[var(--radio-tarjeta)] bg-background px-3 pb-3.5 pt-4 text-foreground transition-[transform,visibility] duration-200 lg:hidden",
+        "fixed inset-y-0 left-0 z-50 flex w-[min(18rem,calc(100vw-1.5rem))] shrink-0 flex-col overflow-y-auto rounded-r-[var(--radio-tarjeta)] border-r bg-background p-3 text-foreground transition-[transform,visibility] duration-200 lg:hidden",
         open ? "visible translate-x-0 shadow-pop" : "invisible -translate-x-full"
       )}
     >
       {/* Marca: el logo de Vocero o, white-label, la inicial y el nombre */}
-      <div className="mb-5 flex items-start gap-1.5 px-2 pt-0.5">
-        {/* En móvil el cajón necesita su propio cierre: el velo no siempre es
-            alcanzable con el pulgar. */}
-        <button
-          onClick={onClose}
-          aria-label="Fechar menu"
-          className="-ml-1 mt-0.5 rounded-md p-1.5 text-text-3 hover:bg-accent hover:text-foreground lg:hidden"
-        >
-          <X className="h-[18px] w-[18px]" strokeWidth={1.8} />
-        </button>
+      <div className="mb-4 flex items-center justify-between gap-3 rounded-xl border bg-subtle p-2.5">
         <div className="min-w-0">
           <Link href="/meu-dia" aria-label={`${branding.name} · Meu dia`} onClick={onClose} className="inline-flex rounded-md"><BrandLogo branding={branding} /></Link>
-          <span className="kicker mt-2 block">{kicker}</span>
+          <p className="mt-1 text-xs text-text-3">{kicker}</p>
         </div>
+        <button
+          type="button"
+          onClick={onClose}
+          aria-label="Fechar menu"
+          className="grid size-9 shrink-0 place-items-center rounded-full border bg-card text-text-2 hover:bg-accent hover:text-foreground"
+        >
+          <X size={17} strokeWidth={1.8} aria-hidden />
+        </button>
       </div>
 
       {/* Grupos con encabezado pequeño, sin letras ni colapsables: se leen
           de arriba abajo como una lista de lo que hay. Un grupo sin título
           (Resultados) es una entrada suelta separada por el espacio. */}
-      <nav className="flex flex-col gap-4" aria-label="Seções">
+      <nav className="flex flex-col gap-3" aria-label="Seções">
         {groups.map((group, i) => (
           <div key={`${group.title ?? "sec"}-${i}`} className="flex flex-col gap-0.5">
             {group.title ? (
-              <span className="kicker mb-1 block px-2.5" aria-hidden>
+              <span className="mb-1 block px-2.5 text-xs font-semibold text-text-3" aria-hidden>
                 {group.title}
               </span>
             ) : (
@@ -481,13 +479,17 @@ function Riel({
 }) {
   const [cuenta, setCuenta] = useState(false);
   const cuentaRef = useRef<HTMLDivElement>(null);
+  const accountButton = useRef<HTMLButtonElement>(null);
   useEffect(() => {
     if (!cuenta) return;
     const fuera = (e: MouseEvent) => {
       if (!cuentaRef.current?.contains(e.target as Node)) setCuenta(false);
     };
     const escape = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setCuenta(false);
+      if (e.key === "Escape") {
+        setCuenta(false);
+        accountButton.current?.focus();
+      }
     };
     document.addEventListener("mousedown", fuera);
     document.addEventListener("keydown", escape);
@@ -528,7 +530,7 @@ function Riel({
   return (
     <nav
       aria-label="Seções"
-      className="tarjeta hidden w-[76px] shrink-0 flex-col items-center py-4 lg:flex"
+      className="tarjeta hidden w-[76px] shrink-0 flex-col items-center border py-4 lg:flex"
     >
       <Link href="/meu-dia" aria-label={`${branding.name} · Meu dia`} title="Meu dia" className="rounded-[14px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
         <BrandTile branding={branding} className="h-11 w-11 rounded-[14px] text-[18px]" />
@@ -547,6 +549,7 @@ function Riel({
         <div ref={cuentaRef} className="relative">
           <button
             type="button"
+            ref={accountButton}
             onClick={() => setCuenta((v) => !v)}
             aria-label="Sua conta"
             aria-expanded={cuenta}
@@ -560,19 +563,21 @@ function Riel({
             <div
               role="dialog"
               aria-label="Sua conta"
-              className="absolute bottom-0 left-full z-50 ml-3 w-64 space-y-1 rounded-2xl border bg-popover p-2 text-popover-foreground shadow-pop"
+              className="absolute bottom-0 left-full z-50 ml-3 w-64 overflow-hidden rounded-2xl border bg-card text-foreground shadow-pop"
             >
-              <div className="px-2.5 pb-1.5 pt-1">
-                <p className="truncate text-[14px] font-semibold">{userName}</p>
-                <p className="text-[12px] text-text-3">
-                  {role === "owner" ? "Proprietário" : "Equipe"} · Online
-                </p>
+              <div className="flex items-center gap-2.5 border-b bg-subtle p-3">
+                <UserRound size={18} className="shrink-0 text-brand-text" aria-hidden />
+                <div className="min-w-0">
+                  <p className="truncate text-sm font-semibold">{userName}</p>
+                  <p className="text-xs text-text-3">{role === "owner" ? "Proprietário" : "Equipe"}</p>
+                </div>
               </div>
-              <div className="flex items-center justify-between rounded-lg px-2.5 py-1.5 text-[13.5px] text-text-2">
+              <div className="p-2">
+              <div className="flex items-center justify-between rounded-lg px-2.5 py-1.5 text-sm text-text-2">
                 Tema
                 <ThemeToggle initial={apariencia} />
               </div>
-              <button onClick={()=>{setCuenta(false);organize();}} className={navItemClass(false)}><ListOrdered size={19}/>Organizar menu</button>
+              <button onClick={() => { accountButton.current?.focus(); setCuenta(false); organize(); }} className={navItemClass(false)}><ListOrdered size={19}/>Organizar menu</button>
               <Link href="/perfil" className={navItemClass(pathname === "/perfil")} onClick={() => setCuenta(false)}>
                 <UserRound className="h-5 w-5" strokeWidth={1.8} /> Meu perfil
               </Link>
@@ -586,7 +591,8 @@ function Riel({
                 <LogOut className="h-5 w-5 shrink-0 text-text-3" strokeWidth={1.8} aria-hidden />
                 Sair
               </button>
-              <p className="px-2.5 pb-1 pt-1.5 font-mono text-[10.5px] tracking-[0.06em] text-text-2" title={versionTitulo}>
+              </div>
+              <p className="border-t bg-subtle px-3 py-2 font-mono text-[10.5px] tracking-[0.06em] text-text-2" title={versionTitulo}>
                 {version}
               </p>
             </div>

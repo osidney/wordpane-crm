@@ -21,7 +21,7 @@ export default async function SettingsLayout({
   return (
     <div className={styles.shell}>
       <header className={`${styles.header} crm-panel-heading`}>
-        <span className={styles.headingIcon}><Settings2 size={21} aria-hidden /></span>
+        <span className={styles.headingIcon}><Settings2 size={19} aria-hidden /></span>
         <h2>Configurações</h2>
       </header>
       <div className={styles.layout}>

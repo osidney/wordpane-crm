@@ -1,10 +1,12 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
-import { Archive, ArrowLeft, CalendarPlus, Check, Inbox, Kanban, ListTodo, Mail, MailOpen, MessageCircle, Paperclip, Pencil, Plus, RefreshCw, Reply, Search, Send, Trash2, Undo2, X } from "lucide-react";
+import { useCallback, useEffect, useId, useRef, useState, type FormEvent } from "react";
+import { Archive, ArrowLeft, CalendarPlus, Check, Inbox, Kanban, ListTodo, Mail, MailOpen, MessageCircle, Paperclip, Pencil, Plus, RefreshCw, Reply, Search, Send, Trash2, Undo2 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Button, buttonVariants } from "@/components/ui/button";
+import { CrmDialog } from "@/components/ui/crm-dialog";
+import { PageHeader } from "@/components/ui/page-header";
 import { guardarBorrador, leerBorrador } from "@/lib/borradores";
 import { MailComposer, type MailComposerForm } from "./composer";
 import { mentionElementId } from "@/lib/mentions";
@@ -58,7 +60,7 @@ export function MailboxWorkspace({ features, initialThread, initialRecipient, in
   const [reload,setReload] = useState(0);
   const [selected,setSelected] = useState<string[]>([]);
   const [listKey,setListKey] = useState("");
-  const bulkDialog = useRef<HTMLDialogElement>(null);
+  const [showBulkDialog,setShowBulkDialog] = useState(false);
   const pageCheckbox = useRef<HTMLInputElement>(null);
   const listParams = new URLSearchParams({box,view,q,page:String(page),...(prospect?{prospect}:{})}).toString();
   const selectionEnabled = features.write && view === "inbox" && listKey === listParams;
@@ -145,7 +147,7 @@ export function MailboxWorkspace({ features, initialThread, initialRecipient, in
       const {moved} = await mailboxFetch<{moved:number}>("/api/mailbox",{
         action:"trash_inbox",box,q,...(prospect?{prospect}:{}),selection,
       });
-      bulkDialog.current?.close();
+      setShowBulkDialog(false);
       setSelected([]);
       setPage(1);
       if (selection === "all" || selection.includes(thread)) select("");
@@ -154,7 +156,7 @@ export function MailboxWorkspace({ features, initialThread, initialRecipient, in
         ? moved + (moved === 1 ? " conversa movida para a lixeira." : " conversas movidas para a lixeira.")
         : "Nenhuma conversa disponível para mover.");
     } catch (error) {
-      bulkDialog.current?.close();
+      setShowBulkDialog(false);
       setError((error as Error).message);
     } finally {
       setBusy(false);
@@ -190,14 +192,19 @@ export function MailboxWorkspace({ features, initialThread, initialRecipient, in
   }
   const activeBox = data.boxes.find(b=>b.id===detail?.thread.mailbox);
   return <section className={styles.workspace}>
-    <header className={styles.hero}>
-      <div className={styles.heroTitle}><span className={styles.heroIcon}><Mail size={24}/></span><div><h1>Caixa de e-mail</h1><p className={styles.muted}>{data.boxes.length} {data.boxes.length===1 ? "conta conectada" : "contas conectadas"}</p></div></div>
-      <div className={styles.actions}>
-        {features.settings && <Link className={buttonVariants({variant:"outline",size:"sm"})} href="/settings/modules/mailbox">Gerenciar contas</Link>}
-        {features.write && <Button size="sm" variant="outline" disabled={busy||!data.boxes.length} onClick={()=>void action({action:"sync"},"Sincronização solicitada.")}><RefreshCw size={15}/> Sincronizar</Button>}
-        {canSend && <Button size="sm" onClick={()=>compose("new")}><Plus size={16}/> Novo e-mail</Button>}
-      </div>
-    </header>
+    <PageHeader
+      className={styles.hero}
+      title="Caixa de e-mail"
+      icon={Mail}
+      description={`${data.boxes.length} ${data.boxes.length === 1 ? "conta conectada" : "contas conectadas"}`}
+      actions={
+        <>
+          {features.settings && <Link className={buttonVariants({variant:"outline",size:"sm"})} href="/settings/modules/mailbox">Gerenciar contas</Link>}
+          {features.write && <Button size="sm" variant="outline" disabled={busy||!data.boxes.length} onClick={()=>void action({action:"sync"},"Sincronização solicitada.")}><RefreshCw size={15} aria-hidden /> Sincronizar</Button>}
+          {canSend && <Button size="sm" onClick={()=>compose("new")}><Plus size={16} aria-hidden /> Novo e-mail</Button>}
+        </>
+      }
+    />
     {error && <div className="rounded-xl border p-3" role="alert">{error}</div>}
     {notice && <div className="rounded-xl border p-3" role="status">{notice}</div>}
     <div className={styles.layout} data-open={!!thread}>
@@ -228,7 +235,7 @@ export function MailboxWorkspace({ features, initialThread, initialRecipient, in
               </Button>
             </>}
             {allChecked && (page>1 || data.threads.length>30) &&
-              <Button size="sm" variant="ghost" disabled={busy} onClick={()=>bulkDialog.current?.showModal()}>Mover todos os resultados</Button>}
+              <Button size="sm" variant="ghost" disabled={busy} onClick={()=>setShowBulkDialog(true)}>Mover todos os resultados</Button>}
           </div>
         )}
         {data.threads.slice(0,30).map(row=>(
@@ -309,17 +316,24 @@ export function MailboxWorkspace({ features, initialThread, initialRecipient, in
         </>}
       </div>
     </div>
-    <dialog ref={bulkDialog} className={styles.compose} aria-labelledby="mailbox-bulk-trash-title"
-      onCancel={event=>{if(busy) event.preventDefault();}}>
-        <h2 id="mailbox-bulk-trash-title" className="text-lg font-semibold">Mover todos os resultados para a lixeira?</h2>
-        <p className="my-3 text-sm text-text-2">
+    {showBulkDialog && (
+      <CrmDialog
+        title="Mover todos os resultados para a lixeira?"
+        icon={Trash2}
+        onClose={() => setShowBulkDialog(false)}
+        busy={busy}
+        footer={
+          <>
+            <Button variant="outline" disabled={busy} onClick={() => setShowBulkDialog(false)}>Cancelar</Button>
+            <Button disabled={busy} onClick={() => void moveInboxSelection("all")}><Trash2 size={15} aria-hidden /> Mover todos</Button>
+          </>
+        }
+      >
+        <p className="text-sm text-text-2">
           Serão movidas as mensagens de todas as conversas da Entrada que correspondem à conta e à busca atuais, incluindo as outras páginas. Você pode restaurá-las na Lixeira.
         </p>
-        <div className="flex flex-wrap justify-end gap-2">
-          <Button variant="outline" disabled={busy} onClick={()=>bulkDialog.current?.close()}>Cancelar</Button>
-          <Button disabled={busy} onClick={()=>void moveInboxSelection("all")}><Trash2 size={15} aria-hidden /> Mover todos</Button>
-        </div>
-    </dialog>
+      </CrmDialog>
+    )}
     {meeting&&activeBox&&<MeetingDraft id={meeting.id} message={meeting.message} close={()=>setMeeting(null)} saved={text=>{
       setForm({kind:"reply",id:crypto.randomUUID(),mailbox:activeBox.id,reply:meeting.message.id,subject:"Convite · "+meeting.message.subject,
         body:text,to:meeting.message.sender,cc:"",bcc:"",due:""});
@@ -366,9 +380,9 @@ function ContactLink({features,thread,onSave}:{features:MailboxFeatures;thread:s
 }
 
 function MeetingDraft({id,message,close,saved}:{id:string;message:Message;close:()=>void;saved:(text:string)=>void}) {
-  const dialog=useRef<HTMLDialogElement>(null);
+  const formId = useId();
   const [busy,setBusy]=useState(false),[error,setError]=useState("");
-  useEffect(()=>{dialog.current?.showModal();},[]);
+
   async function submit(event:FormEvent<HTMLFormElement>) {
     event.preventDefault();setBusy(true);setError("");
     const data=new FormData(event.currentTarget);
@@ -379,16 +393,28 @@ function MeetingDraft({id,message,close,saved}:{id:string;message:Message;close:
     } catch(error) {setError((error as Error).message);}
     finally {setBusy(false);}
   }
-  return <dialog ref={dialog} className={styles.compose} onCancel={close} aria-labelledby="email-meeting-title">
-    <header className={styles.identity}><h2 className="text-lg font-semibold" id="email-meeting-title">Agendar reunião</h2>
-      <Button variant="ghost" aria-label="Fechar" onClick={close}><X size={18}/></Button></header>
-    <form className="mt-3 grid gap-3" onSubmit={submit}>
-      <label className={styles.field}>Título<input name="title" required defaultValue={message.subject.slice(0,150)} maxLength={150}/></label>
-      <p className={styles.muted}>A data e o horário seguem o fuso da agenda do CRM.</p>
-      <div className="grid gap-3 sm:grid-cols-2"><label className={styles.field}>Data<input type="date" name="day" required/></label>
-      <label className={styles.field}>Horário<input type="time" name="time" required/></label></div>
-      {error&&<p role="alert">{error}</p>}
-      <Button disabled={busy} type="submit" className="justify-self-start"><CalendarPlus size={16}/> Reservar e revisar convite</Button>
-    </form>
-  </dialog>;
+  return (
+    <CrmDialog
+      title="Agendar reunião"
+      description="A data e o horário seguem o fuso da agenda do CRM."
+      icon={CalendarPlus}
+      onClose={close}
+      busy={busy}
+      footer={
+        <>
+          <Button variant="outline" disabled={busy} onClick={close}>Cancelar</Button>
+          <Button disabled={busy} type="submit" form={formId}><CalendarPlus size={16} aria-hidden /> Reservar e revisar convite</Button>
+        </>
+      }
+    >
+      <form id={formId} className={styles.meetingForm} onSubmit={submit}>
+        <label className={styles.field}>Título<input name="title" required defaultValue={message.subject.slice(0,150)} maxLength={150}/></label>
+        <div className="grid gap-3 sm:grid-cols-2">
+          <label className={styles.field}>Data<input type="date" name="day" required/></label>
+          <label className={styles.field}>Horário<input type="time" name="time" required/></label>
+        </div>
+        {error && <p role="alert" className="text-sm text-danger-text">{error}</p>}
+      </form>
+    </CrmDialog>
+  );
 }

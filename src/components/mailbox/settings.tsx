@@ -12,7 +12,7 @@ type Member = {id:string;name:string;email:string};
 type Account = {id:string;name:string;email:string;active:boolean;syncedAt:string|null;error:string|null;grants:Grant[]};
 type View = { accounts:Account[]; team:Member[] };
 
-export function MailboxSettings({ initial }: {initial:View}) {
+export function MailboxSettings({ initial, timezone }: {initial:View; timezone:string}) {
   const [view,setView] = useState(initial);
   const [open,setOpen] = useState(!initial.accounts.length);
   const [busy,setBusy] = useState(false);
@@ -67,7 +67,7 @@ export function MailboxSettings({ initial }: {initial:View}) {
       <Grants team={view.team} grants={grants} onChange={setGrants}/>
       <Button disabled={busy} className="justify-self-start" type="submit">{busy ? "Verificando conexão…" : "Testar e conectar"}</Button>
     </form>}
-    {view.accounts.map(account=><AccountSettings key={account.id} account={account} team={view.team} busy={busy} save={request}/>)}
+    {view.accounts.map(account=><AccountSettings key={account.id} account={account} team={view.team} timezone={timezone} busy={busy} save={request}/>)}
   </div>;
 }
 
@@ -86,12 +86,15 @@ function Grants({team,grants,onChange}:{team:Member[];grants:Grant[];onChange:(g
   </details>;
 }
 
-function AccountSettings({account,team,busy,save}:{account:Account;team:Member[];busy:boolean;save:(input:unknown)=>Promise<boolean>}) {
+function AccountSettings({account,team,timezone,busy,save}:{account:Account;team:Member[];timezone:string;busy:boolean;save:(input:unknown)=>Promise<boolean>}) {
   const [grants,setGrants] = useState(account.grants);
   const [active,setActive] = useState(account.active);
   return <article className="grid gap-3 rounded-2xl border bg-bg-raised p-5">
-    <header className="flex items-center gap-3"><Mail size={20}/><div><h2 className="font-semibold">{account.name}</h2><p className="text-sm text-text-2">{account.email}</p></div></header>
-    <p className="text-sm text-text-2">{account.error || (!account.active ? "Conta pausada" : account.syncedAt ? "Sincronizada em " + new Date(account.syncedAt).toLocaleString("pt-BR") : "Aguardando primeira sincronização")}</p>
+    <header className="flex min-w-0 items-center gap-3">
+      <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-brand-tint text-brand-text"><Mail size={18} aria-hidden /></span>
+      <div className="min-w-0 break-words"><h2 className="font-semibold">{account.name}</h2><p className="text-sm text-text-2">{account.email}</p></div>
+    </header>
+    <p className="text-sm text-text-2">{account.error || (!account.active ? "Conta pausada" : account.syncedAt ? "Sincronizada em " + new Date(account.syncedAt).toLocaleString("pt-BR",{timeZone:timezone}) : "Aguardando primeira sincronização")}</p>
     <Grants team={team} grants={grants} onChange={setGrants}/>
     <label className="flex items-center gap-2"><input type="checkbox" className="!w-auto" checked={active} onChange={e=>setActive(e.target.checked)}/> Conta ativa</label>
     <Button variant="outline" className="justify-self-start" disabled={busy} onClick={()=>void save({action:"grants",id:account.id,grants,active})}>Salvar acesso</Button>

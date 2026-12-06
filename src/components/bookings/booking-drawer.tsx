@@ -98,19 +98,24 @@ export function BookingDrawer({
         aria-label={`${isSession ? "Agendamento" : "Bloqueio"}: ${bookingTitle(b)}`}
         className="fixed inset-y-0 right-0 z-50 flex w-[min(400px,94vw)] flex-col border-l bg-popover shadow-pop lg:static lg:z-auto lg:w-[360px] lg:shrink-0 lg:overflow-hidden lg:rounded-2xl lg:border lg:shadow-sm"
       >
-        <header className="flex items-center justify-between border-b bg-brand-tint px-4 py-3">
-          <h3 className="kicker text-text-2">{isSession ? "Agendamento" : "Bloqueio de horário"}</h3>
+        <header className="flex shrink-0 items-center justify-between gap-3 border-b bg-background px-4 py-2.5">
+          <div className="flex items-center gap-2.5">
+            <span className="grid size-8 shrink-0 place-items-center rounded-lg border border-brand-soft bg-brand-tint text-brand-text">
+              <CalendarClock size={17} aria-hidden />
+            </span>
+            <h3 className="text-base font-semibold tracking-tight">{isSession ? "Agendamento" : "Bloqueio de horário"}</h3>
+          </div>
           <button
             autoFocus
             onClick={onClose}
             aria-label="Fechar painel do agendamento"
-            className="rounded p-1 text-text-3 hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-soft"
+            className="grid size-8 shrink-0 place-items-center rounded-full border text-text-2 hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-soft"
           >
             <X className="h-4 w-4" strokeWidth={1.7} />
           </button>
         </header>
 
-        <div className="flex-1 overflow-y-auto">
+        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
           {/* Qué y cuándo */}
           <section className="space-y-3 border-b p-4">
             <div className="flex items-start gap-3">

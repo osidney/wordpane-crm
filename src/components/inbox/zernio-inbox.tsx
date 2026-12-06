@@ -10,7 +10,9 @@ import { ContactAvatar } from "@/components/avatar";
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { Button } from "@/components/ui/button";
+import { ArrowLeft, MessagesSquare, Settings2 } from "lucide-react";
+import { Button, buttonVariants } from "@/components/ui/button";
+import { PageHeader } from "@/components/ui/page-header";
 import { Textarea } from "@/components/ui/textarea";
 import {
   isEmailPlatform,
@@ -274,10 +276,10 @@ function AccountsInbox({ account, canDelete }: { account: InboxAccount; canDelet
   if (history.length) query.set("cursor", history[history.length - 1]!);
   const data = usePage<ZernioThread>(query.toString(), revision);
   return (
-    <div className="grid min-h-72 divide-y rounded-lg border bg-card sm:grid-cols-[minmax(12rem,1fr)_2fr] sm:divide-x sm:divide-y-0">
+    <div className="grid min-h-72 divide-y overflow-hidden rounded-2xl border bg-card sm:grid-cols-[minmax(14rem,1fr)_2fr] sm:divide-x sm:divide-y-0">
       <section className="space-y-2 p-4">
-        <div className="flex items-center justify-between">
-          <h2 className="font-bold">{archived?"Fechado":"Conversas"}</h2>
+        <div className="flex flex-wrap items-center gap-2 rounded-xl border bg-subtle p-2.5">
+          <h2 className="mr-auto text-sm font-semibold">{archived?"Fechado":"Conversas"}</h2>
           {isEmailPlatform(account.platform) && <Button size="sm" variant="ghost" onClick={()=>{setArchived(!archived);setSelected(undefined);setHistory([]);}}>{archived?"Voltar":"Fechado"}</Button>}
           <Button
             variant="ghost"
@@ -351,16 +353,22 @@ export function ZernioInbox({
   const [accountId, setAccountId] = useState(accounts[0]?.accountId);
   const selected = accounts.find((a) => a.accountId === accountId);
   return (
-    <div className="space-y-4 overflow-y-auto p-4 sm:p-6">
-      <Link className="text-sm text-primary" href="/inbox">
-        Voltar à caixa de entrada
-      </Link>
-      <h1 className="text-lg font-bold">Conversas do Zernio</h1>
+    <div className="h-full min-w-0 space-y-3 overflow-y-auto bg-subtle p-3 sm:p-5">
+      <PageHeader
+        title="Conversas do Zernio"
+        icon={MessagesSquare}
+        className="rounded-2xl border bg-background px-3 py-2.5 sm:px-4"
+        actions={
+          <Link className={buttonVariants({ variant: "outline", size: "sm" })} href="/inbox" aria-label="Voltar à caixa de entrada">
+            <ArrowLeft size={15} aria-hidden /> Caixa de entrada
+          </Link>
+        }
+      />
       {accounts.length ? (
-        <label className="block text-sm">
-          Conta
+        <label className="flex flex-wrap items-center gap-2 rounded-xl border bg-card px-3 py-2 text-sm">
+          <span className="font-medium">Conta</span>
           <select
-            className="ml-2 rounded-md border bg-background px-3 py-2"
+            className="max-w-full rounded-lg border border-input bg-background px-3 py-1.5"
             value={accountId}
             onChange={(e) => setAccountId(e.target.value)}
           >
@@ -372,14 +380,14 @@ export function ZernioInbox({
           </select>
         </label>
       ) : (
-        <p>
-          Nenhuma conta adicional conectada.{" "}
+        <div className="flex flex-wrap items-center gap-3 rounded-2xl border bg-card p-4">
+          <p className="text-sm text-text-2">Nenhuma conta adicional conectada.</p>
           {canConfigure && (
-            <Link className="text-primary" href="/settings/zernio">
-              Configurar Zernio
+            <Link className={buttonVariants({ variant: "outline", size: "sm" })} href="/settings/zernio">
+              <Settings2 size={15} aria-hidden /> Configurar Zernio
             </Link>
           )}
-        </p>
+        </div>
       )}
       {selected && (
         <AccountsInbox key={selected.accountId} account={selected} canDelete={canConfigure} />

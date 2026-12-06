@@ -3,7 +3,7 @@ import {RecurringForm} from "./recurring-form";
 import {ProfileForm} from "./profile-form";
 import type {BillingDetails} from "@/lib/billing-profile";
 import Link from "next/link";
-import { CheckCircle2, ExternalLink, ReceiptText, Repeat2 } from "lucide-react";
+import { ArrowLeft, CheckCircle2, ExternalLink, ReceiptText, Repeat2, ContactRound } from "lucide-react";
 import { useState } from "react";
 import type { BillingView } from "@/server/asaas/charges";
 import {
@@ -17,7 +17,8 @@ import {
   type ChargeInput,
   type OfferTerms,
 } from "@/server/asaas/types";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
+import { PageHeader } from "@/components/ui/page-header";
 import { Input } from "@/components/ui/input";
 
 const statuses: Record<string, string> = {
@@ -138,33 +139,30 @@ export function BillingPanel({
     }
   }
   return (
-    <div className={inConversation ? undefined : "h-full overflow-auto"}>
-      <main className={`mx-auto max-w-2xl space-y-4 p-4 ${inConversation ? "sm:p-5" : "sm:p-6"}`}>
-        {(!inConversation || data.localSimulator) && <div>
-          {!inConversation && (
-            <>
-              <Link className="text-sm text-brand-text hover:underline" href="/pipeline">
-                Voltar ao pipeline
+    <div className={inConversation ? undefined : "h-full overflow-auto bg-subtle"}>
+      <main className={`mx-auto max-w-3xl space-y-3 p-3 ${inConversation ? "sm:p-5" : "sm:p-6"}`}>
+        {!inConversation && (
+          <PageHeader className="rounded-2xl border bg-card p-4" icon={ReceiptText} title="Cobranças da oferta"
+            description={[data.lead.name, data.lead.phone].filter(Boolean).join(" · ")}
+            actions={
+              <Link className={buttonVariants({ variant: "outline", size: "sm" })} href="/pipeline">
+                <ArrowLeft size={15} aria-hidden /> Voltar ao pipeline
               </Link>
-              <h1 className="mt-2 flex items-center gap-2 text-xl font-bold tracking-tight">
-                <ReceiptText aria-hidden className="size-5 text-brand-text" />
-                Cobranças da oferta
-              </h1>
-            </>
-          )}
-          {data.localSimulator && (
-            <p className="text-sm font-medium text-brand-text">
-              Simulador local · faturas e mensagens de WhatsApp fictícias
-            </p>
-          )}
-          {!inConversation && (
-            <p className="text-sm text-text-2">
-              {data.lead.name} {data.lead.phone && "· " + data.lead.phone}
-            </p>
-          )}
-        </div>}
-        <section className="space-y-1 rounded-xl border bg-subtle p-4 text-sm">
-          <h2 className="font-semibold">Dados de faturamento</h2>
+            }
+          />
+        )}
+        {data.localSimulator && (
+          <p className="rounded-lg border border-brand-soft bg-brand-tint px-3 py-2 text-xs font-medium text-brand-text">
+            Simulador local · faturas e mensagens de WhatsApp fictícias
+          </p>
+        )}
+        <section className="space-y-2 rounded-xl border bg-card p-4 text-sm">
+          <h2 className="flex items-center gap-2 font-semibold">
+            <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-brand-tint text-brand-text">
+              <ContactRound size={16} aria-hidden />
+            </span>
+            Dados de faturamento
+          </h2>
           <p>
             {data.profile
               ? data.profile.name +
@@ -181,8 +179,8 @@ export function BillingPanel({
                 setData(await r.json());setProfileEditor(null);
               } catch {setNotice("Cadastro salvo. Reabra as cobranças para atualizar os dados.");}
             }}/>
-          </div> : <button type="button" className="text-brand-text underline" onClick={()=>void openProfile()}>Abrir cadastro de faturamento</button> : <Link
-            className="text-brand-text underline"
+          </div> : <Button type="button" variant="outline" size="sm" onClick={()=>void openProfile()}>Abrir cadastro de faturamento</Button> : <Link
+            className={buttonVariants({ variant: "outline", size: "sm" })}
             href={`/contacts/${data.lead.contactId}/faturamento`}
           >
             Abrir cadastro de faturamento
@@ -241,7 +239,7 @@ export function BillingPanel({
           </p>
         ) : (data.environment === "production" || !data.lead.conversationId) &&
           !["uazapi", "meta"].includes(data.lead.channelState) ? (
-          <div className="space-y-2 rounded-md border p-3 text-sm">
+          <div className="space-y-2 rounded-lg border bg-subtle p-3 text-sm">
             {data.lead.channelState === "needs_template" ? (
               <>
                 <p>
@@ -274,7 +272,7 @@ export function BillingPanel({
             )}
           </div>
         ) : review ? (
-          <section className="space-y-3 rounded-lg border p-4">
+          <section className="space-y-3 rounded-xl border bg-card p-4">
             <h2 className="font-semibold">
               Confirmar{" "}
               {data.localSimulator
@@ -346,7 +344,7 @@ export function BillingPanel({
           </section>
         ) : (
           <form
-            className="space-y-3 rounded-lg border p-4"
+            className="space-y-3 rounded-xl border bg-card p-4"
             onSubmit={(e) => {
               e.preventDefault();
               setNotice("");
@@ -415,7 +413,7 @@ export function BillingPanel({
                 onChange={(e) => setDescription(e.target.value)}
               />
             </label>
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 gap-3 min-[420px]:grid-cols-2">
               <label className="text-sm">
                 Valor da oferta (R$)
                 <Input
@@ -489,8 +487,10 @@ export function BillingPanel({
             {notice}
           </p>
         )}
-        <section className="space-y-2">
-          <h2 className="font-semibold">Histórico da oferta</h2>
+        <section className="space-y-2 rounded-xl border bg-card p-4">
+          <h2 className="flex items-center gap-2 font-semibold">
+            <ReceiptText size={17} aria-hidden className="text-brand-text" /> Histórico da oferta
+          </h2>
           {!data.charges.length && (
             <p className="text-sm text-text-2">Nenhuma cobrança emitida.</p>
           )}
@@ -504,10 +504,10 @@ export function BillingPanel({
               <article
                 key={c.id}
                 id={"charge-"+c.id}
-                className="space-y-2 rounded-md border p-3 text-sm"
+                className="space-y-2 rounded-lg border bg-subtle p-3 text-sm"
               >
                 <div className="flex flex-wrap justify-between gap-2">
-                  <strong>{c.description}</strong>
+                  <strong className="min-w-0 break-words">{c.description}</strong>
                   {c.agentIssued && <span>Emitida pelo agente</span>}
                   <span>{formatBRL(c.amountCents)}</span>
                 </div>
@@ -532,7 +532,7 @@ export function BillingPanel({
                 <div className="flex flex-wrap items-center gap-3">
                   {href && (
                     <a
-                      className="text-brand-text underline"
+                      className={buttonVariants({ variant: "outline", size: "sm" })}
                       href={href}
                       target="_blank"
                       rel="noopener noreferrer"

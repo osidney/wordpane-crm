@@ -1,7 +1,8 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
-import { ChevronLeft, ChevronRight, ContactRound, Search, UserPlus, X } from "lucide-react";
+import { useState } from "react";
+import { ChevronLeft, ChevronRight, ContactRound, Search, UserPlus } from "lucide-react";
+import { CrmDialog } from "@/components/ui/crm-dialog";
 import { useData } from "@/components/prospecting/common";
 import { formatPhone } from "@/lib/utils";
 import shared from "./proposals.module.css";
@@ -46,15 +47,6 @@ export function ContactPicker({ onSelect, onCreate }: { onSelect: (id: string) =
   const [query, setQuery] = useState("");
   const [browse, setBrowse] = useState(false);
   const [directoryQuery, setDirectoryQuery] = useState("");
-  const searchInput = useRef<HTMLInputElement>(null);
-  const dialog = useRef<HTMLDialogElement>(null);
-  useEffect(() => {
-    const element = dialog.current;
-    if (!element || !browse) return;
-    element.showModal();
-    searchInput.current?.focus();
-    return () => { if (element.open) element.close(); };
-  }, [browse]);
   const term = query.trim();
   const directoryTerm = directoryQuery.trim();
   return <div className={styles.picker}>
@@ -68,19 +60,13 @@ export function ContactPicker({ onSelect, onCreate }: { onSelect: (id: string) =
       <button type="button" className={shared.secondary} onClick={onCreate}><UserPlus size={15}/> Cadastrar contato</button>
     </div>
     {!browse && term && <ContactResults key={term} query={term} onSelect={onSelect} />}
-    {browse && <dialog ref={dialog} aria-labelledby="proposal-directory-title" className={styles.dialog}
-      onKeyDown={e => { if (e.key === "Escape") { e.preventDefault(); setBrowse(false); } }}
-      onCancel={() => setBrowse(false)} onClick={e => { if (e.target === e.currentTarget) setBrowse(false); }}>
+    {browse && <CrmDialog title="Localizar contato" icon={ContactRound} closeLabel="Fechar diretório de contatos" onClose={() => setBrowse(false)}>
       <div className={styles.dialogBody}>
-        <header className={styles.dialogHeader}>
-          <h3 id="proposal-directory-title">Localizar contato</h3>
-          <button type="button" aria-label="Fechar diretório de contatos" className={shared.iconBtn} onClick={() => setBrowse(false)}><X size={17}/></button>
-        </header>
-        <input ref={searchInput} type="search" aria-label="Buscar no diretório" placeholder="Buscar por nome ou telefone" value={directoryQuery}
+        <input type="search" data-dialog-autofocus aria-label="Buscar no diretório" placeholder="Buscar por nome ou telefone" value={directoryQuery}
           onKeyDown={e => { if (e.key === "Enter") e.preventDefault(); }}
           onChange={e => setDirectoryQuery(e.target.value)} />
-        <ContactResults key={directoryTerm} query={directoryTerm} onSelect={onSelect}/>
+        <ContactResults key={directoryTerm} query={directoryTerm} onSelect={(id) => { setBrowse(false); onSelect(id); }}/>
       </div>
-    </dialog>}
+    </CrmDialog>}
   </div>;
 }

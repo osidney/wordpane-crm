@@ -24,6 +24,7 @@ import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { PageHeader } from "@/components/ui/page-header";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { GUIA_DEL_PAR_URL } from "@/lib/guia-del-par";
@@ -142,7 +143,7 @@ export function LabClient() {
   // el aviso va arriba y solo se apaga el botón de correr.
   if (!aiConfigured && brainConnected) {
     return (
-      <div className="mx-auto flex h-full max-w-[100rem] flex-col gap-5 overflow-y-auto p-4 sm:p-6 xl:p-9">
+      <div className="mx-auto flex h-full max-w-[100rem] flex-col gap-3 overflow-y-auto p-3 sm:p-5 xl:p-7">
         <Header running={false} launching={false} onLaunch={() => {}} disabled />
         <div className="rounded-2xl border border-brand-soft bg-brand-tint p-6 text-center sm:p-8">
           <Sparkles className="mx-auto mb-2 h-8 w-8 text-primary" />
@@ -167,7 +168,7 @@ export function LabClient() {
   const running = runs.some((r) => r.status === "running");
 
   return (
-    <div className="mx-auto flex h-full max-w-[100rem] flex-col gap-5 overflow-y-auto p-4 sm:p-6 xl:p-9">
+    <div className="mx-auto flex h-full max-w-[100rem] flex-col gap-3 overflow-y-auto p-3 sm:p-5 xl:p-7">
       <Header
         running={running}
         launching={launching}
@@ -257,20 +258,18 @@ function Header({
   disabled: boolean;
 }) {
   return (
-    <header className="crm-page-heading flex flex-wrap items-center justify-between gap-3">
-      <div>
-        <h1 className="flex items-center gap-2 text-2xl font-semibold tracking-tight">
-          <FlaskConical className="h-6 w-6 text-brand-text" aria-hidden /> Laboratório
-        </h1>
-        <p className="mt-1 text-sm text-text-2">
-          Ambiente de testes · sem envio de mensagens reais
-        </p>
-      </div>
-      <Button onClick={onLaunch} disabled={disabled || running || launching}>
-        <Play className="h-4 w-4" />
-        {running ? "Avaliação em andamento…" : "Executar avaliação"}
-      </Button>
-    </header>
+    <PageHeader
+      title="Laboratório"
+      description="Ambiente de testes"
+      icon={FlaskConical}
+      variant="featured"
+      actions={
+        <Button size="sm" onClick={onLaunch} disabled={disabled || running || launching}>
+          <Play className="size-4" aria-hidden />
+          {running ? "Avaliação em andamento…" : "Executar avaliação"}
+        </Button>
+      }
+    />
   );
 }
 
@@ -295,8 +294,8 @@ function HistoryList({
           key={run.id}
           aria-pressed={selectedRunId===run.id}
           onClick={() => onSelect(run.id)}
-          className={`min-w-36 shrink-0 rounded-xl border p-3 text-left lg:w-full transition-colors hover:bg-accent ${
-            selectedRunId === run.id ? "border-brand bg-brand-tint" : "border-border-strong bg-card"
+          className={`min-w-36 shrink-0 rounded-xl border p-2.5 text-left lg:w-full transition-colors hover:bg-subtle ${
+            selectedRunId === run.id ? "border-brand-soft bg-brand-tint" : "border-border bg-card"
           }`}
         >
           <div className="flex items-center justify-between">
@@ -369,11 +368,11 @@ function Report({
         {run.status === "done" && (
           <CardContent>
             <div className="grid grid-cols-2 gap-2 sm:gap-3 xl:grid-cols-4">
-              <div className="rounded-2xl bg-primary p-4 text-primary-foreground"><span className="flex items-center gap-2 text-xs font-semibold"><Gauge size={16} aria-hidden/>Pontuação</span><p className="mt-3 text-3xl font-semibold tabular-nums">{run.score??"—"}<span className="ml-1 text-sm">/ 100</span></p></div>
+              <div className="rounded-xl border border-brand-soft bg-brand-tint p-3 text-brand-text"><span className="flex items-center gap-2 text-xs font-semibold"><Gauge size={16} aria-hidden/>Pontuação</span><p className="mt-2 text-2xl font-semibold tracking-tight tabular-nums">{run.score??"—"}<span className="ml-1 text-sm">/ 100</span></p></div>
               {(["verde", "amarillo", "rojo"] as const).map((v) => (
-                <div key={v} className={"rounded-2xl border p-4 "+(v==="verde"?"bg-brand-tint":"bg-card")}>
+                <div key={v} className="rounded-xl border bg-card p-3">
                   <span className="flex items-center gap-2 text-xs font-semibold"><span aria-hidden className={"size-2 rounded-full "+(v==="verde"?"bg-success":v==="amarillo"?"bg-warning":"bg-destructive")}/>{VEREDICTO_LABELS[v]}</span>
-                  <p className="mt-3 text-3xl font-semibold tabular-nums">
+                  <p className="mt-2 text-2xl font-semibold tracking-tight tabular-nums">
                     {cases.filter((c) => c.veredicto === v).length}
                   </p>
 
@@ -421,7 +420,7 @@ function CaseCard({ testCase, onApplied }: { testCase: Case; onApplied: () => vo
       <div className="px-4 py-3">
         <button
           aria-expanded={open}
-          className="flex w-full flex-wrap items-center justify-between gap-2 text-left"
+          className="flex w-full flex-wrap items-center justify-between gap-2 rounded-lg text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
           onClick={() => setOpen(!open)}
         >
           <span className="flex items-center gap-2 text-sm font-semibold">

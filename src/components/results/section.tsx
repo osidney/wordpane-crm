@@ -41,18 +41,18 @@ export function Section({
     <section
       id={id}
       aria-busy={loading}
-      className="min-w-0 rounded-2xl border bg-card"
+      className="min-w-0 overflow-hidden rounded-2xl border bg-card"
     >
-      <header className="flex flex-wrap items-start justify-between gap-2 border-b px-4 py-3 sm:px-5">
+      <header className="flex flex-wrap items-start justify-between gap-2 border-b bg-background px-4 py-3 sm:px-5">
         <div className="min-w-0">
-          <h3 className="text-lg font-semibold tracking-tight">{title}</h3>
+          <h2 className="text-base font-semibold tracking-tight sm:text-lg">{title}</h2>
           {hint && <p className="mt-0.5 text-xs text-text-3">{hint}</p>}
         </div>
         {right}
       </header>
       <div
         className={cn(
-          "p-4 transition-opacity sm:p-5",
+          "p-3 transition-opacity sm:p-4",
           loading && hasData && "opacity-60"
         )}
       >
@@ -108,5 +108,5 @@ export function Subhead({ children }: { children: ReactNode }) {
 
 
 export function ReportPanel({title,icon:Icon,children}:{title:string;icon:import("lucide-react").LucideIcon;children:ReactNode}){
- return <section aria-label={title} className="min-w-0 overflow-hidden rounded-2xl border bg-card"><h4 className="flex items-center gap-2 border-b bg-subtle px-4 py-3 text-sm font-semibold"><Icon size={17} aria-hidden className="shrink-0 text-brand-text"/>{title}</h4><div className="p-4">{children}</div></section>;
+ return <section aria-label={title} className="min-w-0 overflow-hidden rounded-xl border bg-card"><h3 className="flex items-center gap-2 border-b px-3 py-2.5 text-sm font-semibold"><span className="grid size-7 shrink-0 place-items-center rounded-lg bg-brand-tint text-brand-text"><Icon size={15} aria-hidden /></span>{title}</h3><div className="p-3 sm:p-4">{children}</div></section>;
 }

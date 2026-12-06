@@ -31,7 +31,7 @@ export function Section({
       aria-label={title}
       className="min-w-0 scroll-mt-4 overflow-hidden rounded-2xl border bg-card crm-card"
     >
-      <h2 className="flex items-center gap-3 px-4 py-4 crm-panel-heading text-base font-semibold tracking-tight sm:px-5">
+      <h2 className="flex items-center gap-2.5 bg-background px-4 py-2.5 text-base font-semibold tracking-tight sm:px-5">
         <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-brand-tint text-brand-text">
           <Icon size={17} aria-hidden />
         </span>
@@ -43,7 +43,7 @@ export function Section({
         </span>
       </h2>
       {!active && (
-        <p className="border-t px-4 py-4 text-sm text-text-2 sm:px-5">
+        <p className="border-t px-4 py-3 text-sm text-text-2 sm:px-5">
           {empty}
         </p>
       )}
@@ -57,7 +57,7 @@ export function Section({
                 className="flex items-center gap-3 px-4 py-3 hover:bg-accent focus-visible:bg-accent"
               >
                 {row.time && (
-                  <span className="self-start rounded-md bg-brand-tint px-2 py-1 text-base font-semibold tabular-nums text-brand-text">
+                  <span className="self-start rounded-md border bg-subtle px-2 py-1 text-sm font-semibold tabular-nums text-text-2">
                     {row.time}
                   </span>
                 )}

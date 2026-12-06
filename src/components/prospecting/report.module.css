@@ -22,9 +22,15 @@
   justify-content: space-between;
   flex-wrap: wrap;
 }
+.heading {
+  padding: .8rem 1rem;
+  border: 1px solid var(--border);
+  border-radius: 1rem;
+  background: var(--bg);
+}
 .heading h2 {
   font-weight: 650;
-  font-size: 1.4rem;
+  font-size: 1.15rem;
   letter-spacing: -0.035em;
 }
 .heading p,
@@ -64,25 +70,25 @@
   background: var(--bg);
 }
 .metrics > div {
-  padding: 1rem;
+  min-width: 0;
+  padding: .8rem .95rem;
   display: grid;
   align-content: space-between;
   gap: 0.65rem;
-}
-.metrics > div:first-child {
-  background: var(--accent);
-  color: var(--accent-fg);
-}
-.metrics > div:nth-child(2) {
-  background: var(--accent-tint);
-  color: var(--accent-ink);
 }
 .metrics span {
   font-size: 0.8rem;
   font-weight: 550;
 }
-.metrics svg {
-  flex-shrink: 0;
+.metrics .metricIcon {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 1.85rem;
+  height: 1.85rem;
+  border-radius: .55rem;
+  color: var(--accent-text);
+  background: var(--accent-tint);
 }
 .metrics strong {
   font-size: clamp(1.15rem, 2vw, 1.7rem);

@@ -201,44 +201,46 @@ export function ProspectingWorkspace({
   return (
     <div className={s.page} ref={viewport}>
       <div className={s.wrap}>
-        <header className={`${v.masthead} crm-page-heading`}>
-          <span className={`${v.brandIcon} crm-heading-icon`}>
-            <Radar size={29} />
-          </span>
-          <div>
-            <h1>Prospecção</h1>
-            <p>
-              Encontre empresas, qualifique oportunidades e acompanhe as
-              abordagens da equipe.
-            </p>
-          </div>
-          {manage && (
-            <Link
-              href="/settings/modules/prospecting"
-              className={buttonVariants({ size: "sm", variant: "secondary" })}
-            >
-              <Settings2 size={15} />
-              Configurar módulo
-            </Link>
-          )}
-        </header>
-        <nav className={v.navigation} aria-label="Áreas de prospecção">
-          {tabs.map((x) => (
-            <button
-              type="button"
-              key={x.key}
-              aria-pressed={tab === x.key}
-              onClick={() => {
-                setTab(x.key);
-                setQueueCompany(null);
-                setId("");
-              }}
-            >
-              <x.icon size={16} />
-              {x.label}
-            </button>
-          ))}
-        </nav>
+        <div className={v.workspaceBar}>
+          <header className={v.masthead}>
+            <span className={v.brandIcon} aria-hidden>
+              <Radar size={20} />
+            </span>
+            <div>
+              <h1>Prospecção</h1>
+              <p>
+                Encontre empresas, qualifique oportunidades e acompanhe as
+                abordagens da equipe.
+              </p>
+            </div>
+            {manage && (
+              <Link
+                href="/settings/modules/prospecting"
+                className={buttonVariants({ size: "sm", variant: "secondary" })}
+              >
+                <Settings2 size={15} />
+                Configurar módulo
+              </Link>
+            )}
+          </header>
+          <nav className={v.navigation} aria-label="Áreas de prospecção">
+            {tabs.map((x) => (
+              <button
+                type="button"
+                key={x.key}
+                aria-pressed={tab === x.key}
+                onClick={() => {
+                  setTab(x.key);
+                  setQueueCompany(null);
+                  setId("");
+                }}
+              >
+                <x.icon size={16} />
+                {x.label}
+              </button>
+            ))}
+          </nav>
+        </div>
         {current.error && (
           <div className={s.actions}>
             <Notice message={current.error} error />

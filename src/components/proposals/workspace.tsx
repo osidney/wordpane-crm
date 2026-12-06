@@ -1,5 +1,7 @@
 "use client";
 import Link from "next/link";
+import { Button } from "@/components/ui/button";
+import { CrmDialog } from "@/components/ui/crm-dialog";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import {
@@ -35,7 +37,8 @@ function Catalog({ products }: { products: Product[] }) {
   const router = useRouter();
   const [editing, setEditing] = useState<Product | null>(null),
     [error, setError] = useState(""),
-    [busy, setBusy] = useState(false);
+    [busy, setBusy] = useState(false),
+    [removing, setRemoving] = useState<Product | null>(null);
   const empty: Product = { id: "", name: "", description: "", unitCents: 0 };
   async function save(form: HTMLFormElement) {
     if (!editing || busy) return;
@@ -62,16 +65,12 @@ function Catalog({ products }: { products: Product[] }) {
     }
   }
   async function archive(id: string) {
-    if (
-      !window.confirm(
-        "Remover este produto do catálogo? As propostas já criadas preservam o item.",
-      )
-    )
-      return;
+    if (busy) return;
     setBusy(true);
     setError("");
     try {
       await write("/api/proposals/catalog/" + id, "DELETE");
+      setRemoving(null);
       router.refresh();
     } catch (e) {
       setError((e as Error).message);
@@ -143,7 +142,7 @@ function Catalog({ products }: { products: Product[] }) {
           </div>
         </form>
       )}
-      {error && <p role="alert">{error}</p>}
+      {error && !removing && <p role="alert">{error}</p>}
       {products.map((p) => (
         <div className={s.entry} key={p.id}>
           <div>
@@ -162,7 +161,7 @@ function Catalog({ products }: { products: Product[] }) {
             <button
               className={s.iconBtn}
               disabled={busy}
-              onClick={() => archive(p.id)}
+              onClick={() => { setError(""); setRemoving(p); }}
               aria-label={"Remover " + p.name}
             >
               <Trash2 size={16} />
@@ -174,6 +173,18 @@ function Catalog({ products }: { products: Product[] }) {
         <p className={s.empty}>
           Cadastre os produtos e serviços que sua equipe inclui nas propostas.
         </p>
+      )}
+      {removing && (
+        <CrmDialog title="Remover item do catálogo?" description={removing.name} icon={Trash2} busy={busy}
+          onClose={() => setRemoving(null)}
+          footer={<>
+            <Button variant="outline" disabled={busy} onClick={() => setRemoving(null)}>Cancelar</Button>
+            <Button variant="destructive" disabled={busy} onClick={() => void archive(removing.id)}>{busy ? "Removendo…" : "Remover item"}</Button>
+          </>}
+        >
+          <p className="text-sm text-text-2">As propostas já criadas preservam o item.</p>
+          {error && <p className="mt-3 text-sm text-danger-text" role="alert">{error}</p>}
+        </CrmDialog>
       )}
     </section>
   );
@@ -205,32 +216,34 @@ export function ProposalWorkspace({
     : "";
   return (
     <main className={s.workspace}>
-      <PageHead
-        title="Propostas"
-        subtitle="Orçamentos, serviços e aceites dos clientes"
-      >
-        <Link className={s.primary} href={"/propostas?nova=1" + contactQuery}>
-          <Plus size={17} /> Nova proposta
-        </Link>
-      </PageHead>
-      <nav className={s.tabs} aria-label="Seções de propostas">
-        <Link
-          aria-current={!catalog ? "page" : undefined}
-          href={
-            contactId
-              ? "/propostas?contactId=" + encodeURIComponent(contactId)
-              : "/propostas"
-          }
+      <div className={s.workspaceBar}>
+        <PageHead
+          title="Propostas"
+          subtitle="Orçamentos, serviços e aceites dos clientes"
         >
-          <FileText size={16} /> Propostas
-        </Link>
-        <Link
-          aria-current={catalog ? "page" : undefined}
-          href={"/propostas?catalogo=1" + contactQuery}
-        >
-          <Package size={16} /> Catálogo
-        </Link>
-      </nav>
+          <Link className={s.primary} href={"/propostas?nova=1" + contactQuery}>
+            <Plus size={17} /> Nova proposta
+          </Link>
+        </PageHead>
+        <nav className={s.tabs} aria-label="Seções de propostas">
+          <Link
+            aria-current={!catalog ? "page" : undefined}
+            href={
+              contactId
+                ? "/propostas?contactId=" + encodeURIComponent(contactId)
+                : "/propostas"
+            }
+          >
+            <FileText size={16} /> Propostas
+          </Link>
+          <Link
+            aria-current={catalog ? "page" : undefined}
+            href={"/propostas?catalogo=1" + contactQuery}
+          >
+            <Package size={16} /> Catálogo
+          </Link>
+        </nav>
+      </div>
       {catalog ? (
         <Catalog products={products} />
       ) : (

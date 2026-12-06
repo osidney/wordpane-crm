@@ -7,7 +7,7 @@ import { cn } from "@/lib/utils";
 /** El marco común de las tarjetas de indicador. */
 function Tile({ label, children }: { label: string; children: React.ReactNode }) {
   return (
-    <div className="min-w-0 rounded-md border bg-subtle px-3 py-2.5">
+    <div className="min-w-0 rounded-xl border bg-subtle px-3 py-2.5">
       <p className="text-xs font-medium text-text-2">{label}</p>
       {children}
     </div>
@@ -42,7 +42,7 @@ export function StatCard({
 
   return (
     <Tile label={label}>
-      <p className="mt-0.5 truncate text-xl font-semibold">{value}</p>
+      <p className="mt-0.5 break-words text-lg font-semibold tracking-tight tabular-nums [overflow-wrap:anywhere] sm:text-xl">{value}</p>
       {compare && (
         <p
           className={cn(
@@ -78,7 +78,7 @@ export function RateCard({
 }) {
   return (
     <Tile label={label}>
-      <p className="mt-0.5 text-xl font-semibold">
+      <p className="mt-0.5 text-lg font-semibold tracking-tight tabular-nums sm:text-xl">
         {rate.value === null ? "—" : `${rate.value}%`}
       </p>
       <p className="mt-1 text-xs">

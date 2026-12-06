@@ -1,4 +1,5 @@
 import { MailboxSettings } from "@/components/mailbox/settings";
+import { businessTimezone } from "@/server/analytics/period";
 import { mailboxSettingsView } from "@/server/mailbox/accounts";
 import { IssuerSettings } from "@/components/proposals/issuer-settings";
 import { readIssuer } from "@/server/proposals/issuer";
@@ -82,7 +83,10 @@ export default async function ModulePage({
             </section>
           ) : selected.id === "mailbox" ? (
             <>
-              <MailboxSettings initial={await mailboxSettingsView(s.organizationId) as unknown as Parameters<typeof MailboxSettings>[0]["initial"]} />
+              <MailboxSettings
+                initial={await mailboxSettingsView(s.organizationId) as unknown as Parameters<typeof MailboxSettings>[0]["initial"]}
+                timezone={await businessTimezone(s.organizationId)}
+              />
               <form action={deactivateModule.bind(null, "mailbox")}><Button variant="outline" type="submit">Desativar módulo</Button></form>
             </>
           ) : selected.id === "prospecting" ? <ProspectingSettings /> : selected.id === "campaigns" ? (

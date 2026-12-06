@@ -1,3 +1,6 @@
+import { ArrowLeft, ReceiptText } from "lucide-react";
+import { PageHeader } from "@/components/ui/page-header";
+import { buttonVariants } from "@/components/ui/button";
 import { canReadContact } from "@/server/access/scope";
 import { config, binding } from "@/server/clientfence/service";
 import Link from "next/link";
@@ -29,14 +32,22 @@ export default async function Page({
       (await binding(session.organizationId, id, portal.baseUrl))
   );
   return (
-    <main className="mx-auto max-w-xl space-y-4 overflow-auto p-6">
-      <Link href="/contacts">Voltar aos contatos</Link>
-      <h1 className="text-xl font-bold">Dados de faturamento</h1>
-      <ProfileForm
-        linkedPortal={linkedPortal}
-        contactId={id}
-        initial={await readProfile(session.organizationId, id)}
-      />
-    </main>
+    <div className="h-full overflow-auto p-4 sm:p-6">
+      <div className="mx-auto max-w-2xl space-y-4">
+        <PageHeader
+          variant="featured"
+          icon={ReceiptText}
+          title="Dados de faturamento"
+          actions={<Link href="/contacts" className={buttonVariants({ variant: "outline", size: "sm" })}>
+            <ArrowLeft size={15} aria-hidden /> Voltar aos contatos
+          </Link>}
+        />
+        <ProfileForm
+          linkedPortal={linkedPortal}
+          contactId={id}
+          initial={await readProfile(session.organizationId, id)}
+        />
+      </div>
+    </div>
   );
 }

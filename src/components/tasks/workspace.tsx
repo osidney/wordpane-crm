@@ -31,6 +31,7 @@ import {
   UsersRound,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { PageHeader } from "@/components/ui/page-header";
 import type { TeamDirectory } from "@/lib/work-queue";
 import { addDaysISO, dayIsoInTz } from "@/lib/time/slots";
 import { useData } from "@/components/prospecting/common";
@@ -245,24 +246,20 @@ export function TaskWorkspace({
   return (
     <main className={s.page}>
       <div className={s.content}>
-        <header className={`${s.hero} crm-page-heading`}>
-          <div className={`${s.heroIcon} crm-heading-icon`}>
-            <ListChecks size={29} />
-          </div>
-          <div className={s.heroTitle}>
-            <h1>Tarefas</h1>
-            <p>{fullDay(today)}</p>
-          </div>
-          <Button
-            onClick={() => {
+        <PageHeader
+          className={s.hero}
+          icon={ListChecks}
+          title="Tarefas"
+          description={fullDay(today)}
+          actions={
+            <Button size="sm" onClick={() => {
               setCreating(true);
               setInitialOrigin(null);
-            }}
-          >
-            <Plus size={16} />
-            Nova tarefa
-          </Button>
-        </header>
+            }}>
+              <Plus size={16} aria-hidden /> Nova tarefa
+            </Button>
+          }
+        />
         <div className={s.layout}>
           <nav className={s.views} aria-label="Planejamento de tarefas">
             {views.map(({ id, label, icon: Icon }) => (

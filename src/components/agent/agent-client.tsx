@@ -12,6 +12,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { PageHeader } from "@/components/ui/page-header";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
@@ -161,52 +162,52 @@ export function AgentClient() {
   const role = ROLES[profile.role as keyof typeof ROLES] ?? ROLES.calificador;
   const tools = HERRAMIENTAS.filter(h => !h.agenda || agendaEnabled);
   return (
-    <main className="h-full overflow-y-auto"><div className="mx-auto grid max-w-[100rem] gap-5 p-4 sm:p-6 xl:p-9">
-      <header className="crm-page-heading flex flex-wrap items-center justify-between gap-3">
-        <div><h1 className="text-2xl font-semibold tracking-tight">Agente de IA</h1>
-          <p className="mt-1 text-sm text-text-2">{profile.name || role.etiqueta}</p></div>
-        <div className="flex flex-wrap items-center gap-3 rounded-full border bg-card px-4 py-2">
-          {presetError && <span role="alert" className="text-xs text-danger-text">Não foi possível carregar a função. Tente novamente.</span>}
-          {saved && <span className="text-xs text-primary">Salvo ✓</span>}
-          <span className="text-sm text-muted-foreground">
-            {profile.enabled ? "Ativado" : "Desativado"}
-          </span>
-          {/* El interruptor compartido (#53): el pomo propio de aquí era
-              `absolute` sin `left`, arrancaba del centro de la pista y
-              encendido quedaba afuera. */}
-          {/* Encender exige IA; APAGAR se puede siempre. Con la llave pausada
-              (#85) el agente sigue «encendido» sin poder pensar, y un
-              interruptor bloqueado dejaría al dueño sin forma de callarlo. */}
-          <Switch
-            checked={profile.enabled}
-            disabled={switchDisabled}
-            label="Agente ativado"
-            onCheckedChange={(enabled) => void saveProfile({ enabled })}
-          />
+    <main className="h-full overflow-y-auto bg-subtle">
+    <div className="mx-auto grid max-w-[100rem] gap-3 p-3 sm:p-5 xl:p-7">
+      <PageHeader
+        title="Agente de IA"
+        description={profile.name || role.etiqueta}
+        icon={Bot}
+        variant="featured"
+        actions={
+          <div className="flex flex-wrap items-center gap-2.5 rounded-full border bg-subtle px-3 py-1.5">
+            {saved && <span role="status" className="text-xs text-success-text">Salvo</span>}
+            <span className="text-sm text-text-2">{profile.enabled ? "Ativado" : "Desativado"}</span>
+            <Switch
+              checked={profile.enabled}
+              disabled={switchDisabled}
+              label="Agente ativado"
+              onCheckedChange={(enabled) => void saveProfile({ enabled })}
+            />
+          </div>
+        }
+      />
+      {(presetError || switchError || switchDisabled) && (
+        <div className="space-y-1.5 rounded-xl border bg-card px-3 py-2.5 text-sm">
+          {presetError && <p role="alert" className="text-danger-text">Não foi possível carregar a função. Tente novamente.</p>}
+          {(switchError || switchDisabled) && (
+            <p role={switchError ? "alert" : undefined} className={switchError ? "text-danger-text" : "text-text-2"}>
+              {switchError ?? "Conecte o agente para ativá-lo."}
+            </p>
+          )}
         </div>
-        {(switchError || switchDisabled) && (
-          <p
-            role={switchError ? "alert" : undefined}
-            className={
-              switchError
-                ? "w-full text-right text-xs text-danger-text"
-                : "w-full text-right text-xs text-muted-foreground"
-            }
-          >
-            {switchError ?? "Conecte o agente para ativá-lo."}
-          </p>
-        )}
-      </header>
+      )}
 
-      <nav aria-label="Configurações do agente" className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+      <nav aria-label="Configurações do agente" className="grid grid-cols-2 gap-2.5 lg:grid-cols-4">
         {[
           {href:"#ferramentas",label:"Função do agente",value:role.etiqueta,icon:Bot},
           {href:"#ferramentas",label:"Ferramentas ativas",value:tools.filter(h=>profile.tools.includes(h.clave)).length+" de "+tools.length,icon:ListChecks},
           {href:"#comportamento",label:"Comportamento",value:profile.tone || "Configurar tom de voz",icon:SlidersHorizontal},
           {href:"#conhecimento",label:"Base de conhecimento",value:entries.length+" "+(entries.length===1?"registro":"registros"),icon:BookOpen}
-        ].map(({href,label,value,icon:Icon},index)=><a key={label} href={href} className={"min-w-0 rounded-2xl border p-4 transition-shadow hover:shadow-sm sm:p-5 "+(index===0?"border-transparent bg-primary text-primary-foreground":index===1?"bg-brand-tint":"bg-card")}>
-          <span className="flex items-center gap-2 text-xs font-semibold sm:text-sm"><Icon size={16} className="shrink-0" aria-hidden/>{label}</span>
-          <strong className="mt-3 block truncate text-lg font-semibold tracking-tight sm:text-xl" title={String(value)}>{value}</strong></a>)}
+        ].map(({href,label,value,icon:Icon})=>(
+          <a key={label} href={href} className="min-w-0 rounded-xl border bg-card p-3 transition-colors hover:border-brand-soft hover:bg-background">
+            <span className="flex items-center gap-2 text-xs font-semibold sm:text-sm">
+              <span className="grid size-7 shrink-0 place-items-center rounded-lg bg-brand-tint text-brand-text"><Icon size={15} aria-hidden /></span>
+              {label}
+            </span>
+            <strong className="mt-2 block break-words text-sm font-semibold tracking-tight sm:text-base" title={String(value)}>{value}</strong>
+          </a>
+        ))}
       </nav>
       {brain && (
         <div>
@@ -215,22 +216,19 @@ export function AgentClient() {
       )}
 
       {aiCallout && (
-        <div className="rounded-2xl border border-brand-soft bg-brand-tint p-5 text-center sm:p-6">
-          <Sparkles className="mx-auto mb-2 h-8 w-8 text-primary" />
-          <p className="font-medium">
-            {aiMensaje ? "O agente não consegue consultar o modelo de IA" : "Configure o provedor de IA do agente"}
-          </p>
-          <p className="mx-auto mt-1 max-w-md text-sm text-muted-foreground">
-            {aiMensaje ??
-              "Em Configurações → IA, escolha o provedor e o modelo e informe a chave de API. O CRM aplica as alterações sem reiniciar."}{" "}
-            Se o agente usa uma chave própria, este aviso não se aplica.
-          </p>
-          <Link
-            href="/settings/ai"
-            className="mt-3 inline-block text-sm font-medium text-brand-text underline underline-offset-2"
-          >
-            Abrir Configurações → IA →
-          </Link>
+        <div className="flex items-start gap-3 rounded-xl border border-warning-soft bg-warning-tint p-3.5">
+          <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-card text-warning-text"><Sparkles size={17} aria-hidden /></span>
+          <div className="min-w-0">
+            <p className="font-semibold">
+              {aiMensaje ? "O agente não consegue consultar o modelo de IA" : "Configure o provedor de IA do agente"}
+            </p>
+            <p className="mt-0.5 text-sm text-text-2">
+              {aiMensaje ?? "Escolha o provedor e o modelo e informe a chave de API. O CRM aplica as alterações sem reiniciar."}
+            </p>
+            <Link href="/settings/ai" className="mt-2 inline-block text-sm font-medium text-brand-text underline underline-offset-2">
+              Abrir configurações de IA
+            </Link>
+          </div>
         </div>
       )}
 

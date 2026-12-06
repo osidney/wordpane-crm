@@ -12,11 +12,8 @@
 .identity small:empty { display:none; }
 .pages,.dialogHeader { display:flex; align-items:center; justify-content:space-between; gap:.75rem; }
 .pages { justify-content:flex-end; }
-.dialog { position:fixed; inset:0; margin:auto; padding:0; color:var(--text); width:min(32rem,calc(100% - 1.5rem)); max-height:90dvh; overflow:auto; border:1px solid var(--border); border-radius:1rem; background:var(--bg); box-shadow:0 18px 75px #0003; }
-.dialog::backdrop { background:#10231e72; }
-.dialogBody { display:grid; gap:.8rem; padding:1rem; min-width:0; }
-.dialogHeader h3 { font-size:1.1rem; font-weight:650; }
-.dialog .results { max-height:min(51dvh,28rem); }
+.dialogBody { display:grid; gap:.8rem; min-width:0; }
+.dialogBody .results { max-height:min(51dvh,28rem); }
 @media(max-width:42rem) {
   .controls input { flex-basis:100%; }
   .controls button { flex:1 1 auto; }

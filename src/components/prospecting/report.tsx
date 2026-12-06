@@ -250,7 +250,7 @@ export function ProspectReport({
         ].map(({ Icon, label, value }) => (
           <div key={label}>
             <span>
-              <Icon size={16} aria-hidden />
+              <span className={s.metricIcon} aria-hidden><Icon size={15} /></span>
               {label}
             </span>
             <strong>{value}</strong>

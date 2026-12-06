@@ -358,9 +358,10 @@ export function ConversationList({
 
   return (
     <section aria-labelledby="inbox-list-title" className="flex h-full min-h-0 flex-col bg-background lg:tarjeta lg:overflow-hidden">
-      <header className="crm-panel-heading px-3.5 pb-2 pt-3 sm:px-4">
+      <header className={styles.header}>
         <div className="flex items-center gap-2">
-          <h2 id="inbox-list-title" className="whitespace-nowrap text-xl font-semibold tracking-tight">Caixa de entrada</h2>
+          <span aria-hidden className={styles.headingIcon}><Inbox size={18} strokeWidth={1.8} /></span>
+          <h2 id="inbox-list-title" className="min-w-0 text-base font-semibold leading-tight tracking-tight sm:text-lg">Caixa de entrada</h2>
           <span className={styles.total}>{conversations.length+scopedEmails.length}</span>
           <div ref={menuRef} className="relative ml-auto shrink-0">
             <button
@@ -383,8 +384,17 @@ export function ConversationList({
               <div
                 role="dialog"
                 aria-label="Filtros da caixa de entrada"
-                className="absolute right-0 top-full z-30 mt-1 w-[min(280px,calc(100vw-2rem))] space-y-3 rounded-xl border border-border-strong bg-popover p-3 text-popover-foreground shadow-xl"
+                className="absolute right-0 top-full z-30 mt-1 max-h-[calc(100dvh-7rem)] w-[min(280px,calc(100vw-2rem))] space-y-3 overflow-auto overscroll-contain rounded-xl border border-border-strong bg-popover p-3 text-popover-foreground shadow-xl"
               >
+                <div className="flex items-center justify-between gap-2 border-b border-border pb-2">
+                  <span className="text-sm font-semibold">Filtros</span>
+                  <Button variant="outline" size="icon" className="size-7" aria-label="Fechar filtros" onClick={() => {
+                    setMenuFiltros(false);
+                    menuRef.current?.querySelector<HTMLButtonElement>("button")?.focus();
+                  }}>
+                    <X size={14} aria-hidden />
+                  </Button>
+                </div>
                 <label className="block text-xs">Responsável
                   <select value={ownership} onChange={e=>setOwnership(e.target.value)} className="mt-1 w-full rounded-md border bg-background p-2">
                     <option value="all">Toda a equipe</option><option value="mine">Minhas</option><option value="none">Sem responsável</option>

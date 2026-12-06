@@ -14,6 +14,7 @@ import {
   RefreshCw,
   Search,
   UsersRound,
+  CircleOff,
 } from "lucide-react";
 import { FinanceLedger } from "./finance-ledger";
 import styles from "./recurring-dashboard.module.css";
@@ -23,6 +24,7 @@ import { cycles } from "@/lib/recurring-billing";
 import { formatBRL, invoiceHref } from "@/server/asaas/types";
 import type { dashboard, invoices } from "@/server/asaas/subscriptions";
 import { Button } from "@/components/ui/button";
+import { CrmDialog } from "@/components/ui/crm-dialog";
 type Overview = Awaited<ReturnType<typeof dashboard>>;
 type Payments = Awaited<ReturnType<typeof invoices>>;
 const api = "/api/asaas/recorrencias";
@@ -485,7 +487,28 @@ export function RecurringDashboard({
     [query, setQuery] = useState(""),
     [page, setPage] = useState(0),
     [expanded, setExpanded] = useState(""),
-    [status, setStatus] = useState("all");
+    [status, setStatus] = useState("all"),
+    [ending, setEnding] = useState<Overview["rows"][number] | null>(null),
+    [endingBusy, setEndingBusy] = useState(false),
+    [endingError, setEndingError] = useState("");
+  async function endSubscription() {
+    if (!ending || !data || endingBusy) return;
+    setEndingBusy(true);
+    setEndingError("");
+    try {
+      await load(api, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ action: "encerrar", id: ending.id, environment: data.environment }),
+      });
+      setEnding(null);
+      setVersion((v) => v + 1);
+    } catch (err) {
+      setEndingError(err instanceof Error ? err.message : "Falha ao encerrar.");
+    } finally {
+      setEndingBusy(false);
+    }
+  }
   useEffect(() => {
     if (tab !== "Assinaturas") return;
     const a = new AbortController();
@@ -532,45 +555,47 @@ export function RecurringDashboard({
   return (
     <main className={styles.page}>
       <div className={styles.content}>
-        <header className={`${styles.hero} crm-page-heading`}>
-          <span className={`${styles.heroIcon} crm-heading-icon`}>
-            <Repeat2 aria-hidden size={27} />
-          </span>
-          <div>
-            <h1>Financeiro</h1>
-            <p>
-              Cobranças e assinaturas acompanhadas pelo CRM{" "}
-              {tab === "Assinaturas" &&
-                data &&
-                (data.simulated
-                  ? "· Simulador local"
-                  : data.environment === "sandbox"
-                    ? "· Ambiente de teste"
-                    : "· Produção")}
-            </p>
-          </div>
-          <div className={styles.heroActions}>
-            <Link href="/settings/modules/asaas#lembretes">
-              <Bell size={15} aria-hidden />
-              Configurar lembretes
-            </Link>
-            <Button
-              variant="outline"
-              disabled={tab === "Assinaturas" && loading}
-              onClick={() => setVersion((v) => v + 1)}
-            >
-              <RefreshCw size={15} className={loading ? "animate-spin" : ""} />{" "}
-              Atualizar
-            </Button>
-          </div>
-        </header>
-        <nav className={styles.filters + " " + styles.financeTabs} aria-label="Visões do financeiro">
-          {[{ label: "Cobranças", icon: ReceiptText }, { label: "Assinaturas", icon: Repeat2 }].map(({ label, icon: Icon }) => (
-            <button key={label} aria-pressed={tab === label} onClick={() => setTab(label)}>
-              <Icon size={16} aria-hidden /> {label}
-            </button>
-          ))}
-        </nav>
+        <div className={styles.workspaceBar}>
+          <header className={styles.hero}>
+            <span className={styles.heroIcon} aria-hidden>
+              <Repeat2 size={20} />
+            </span>
+            <div className={styles.heroIdentity}>
+              <h1>Financeiro</h1>
+              <p>
+                Cobranças e assinaturas acompanhadas pelo CRM{" "}
+                {tab === "Assinaturas" &&
+                  data &&
+                  (data.simulated
+                    ? "· Simulador local"
+                    : data.environment === "sandbox"
+                      ? "· Ambiente de teste"
+                      : "· Produção")}
+              </p>
+            </div>
+            <div className={styles.heroActions}>
+              <Link href="/settings/modules/asaas#lembretes">
+                <Bell size={15} aria-hidden />
+                Configurar lembretes
+              </Link>
+              <Button
+                variant="outline"
+                disabled={tab === "Assinaturas" && loading}
+                onClick={() => setVersion((v) => v + 1)}
+              >
+                <RefreshCw size={15} className={loading ? "animate-spin" : ""} />{" "}
+                Atualizar
+              </Button>
+            </div>
+          </header>
+          <nav className={styles.filters + " " + styles.financeTabs} aria-label="Visões do financeiro">
+            {[{ label: "Cobranças", icon: ReceiptText }, { label: "Assinaturas", icon: Repeat2 }].map(({ label, icon: Icon }) => (
+              <button key={label} aria-pressed={tab === label} onClick={() => setTab(label)}>
+                <Icon size={16} aria-hidden /> {label}
+              </button>
+            ))}
+          </nav>
+        </div>
         {tab === "Cobranças" && (
           <FinanceLedger
             version={version}
@@ -798,40 +823,10 @@ export function RecurringDashboard({
                           assinatura
                         </strong>
                         {r.lead && !r.deleted && (
-                          <button
-                            onClick={async () => {
-                              if (
-                                !window.confirm(
-                                  "Encerrar " +
-                                    (r.description || "assinatura") +
-                                    "? O Asaas também excluirá as faturas pendentes e vencidas desta assinatura.",
-                                )
-                              )
-                                return;
-                              try {
-                                await load(api, {
-                                  method: "POST",
-                                  headers: {
-                                    "content-type": "application/json",
-                                  },
-                                  body: JSON.stringify({
-                                    action: "encerrar",
-                                    id: r.id,
-                                    environment: data.environment,
-                                  }),
-                                });
-                                setVersion((v) => v + 1);
-                              } catch (e) {
-                                setError(
-                                  e instanceof Error
-                                    ? e.message
-                                    : "Falha ao encerrar.",
-                                );
-                              }
-                            }}
-                          >
-                            Encerrar assinatura
-                          </button>
+                          <Button type="button" size="sm" variant="outline"
+                            onClick={() => { setEndingError(""); setEnding(r); }}>
+                            <CircleOff size={14} aria-hidden /> Encerrar assinatura
+                          </Button>
                         )}
                         {r.lead && (
                           <Link
@@ -874,6 +869,18 @@ export function RecurringDashboard({
               )}
             </section>
           </>
+        )}
+        {ending && (
+          <CrmDialog title="Encerrar assinatura?" description={ending.description || ending.name} icon={CircleOff}
+            busy={endingBusy} onClose={() => setEnding(null)}
+            footer={<>
+              <Button variant="outline" disabled={endingBusy} onClick={() => setEnding(null)}>Voltar</Button>
+              <Button variant="destructive" disabled={endingBusy} onClick={() => void endSubscription()}>{endingBusy ? "Encerrando…" : "Confirmar encerramento"}</Button>
+            </>}
+          >
+            <p className="text-sm text-text-2">O Asaas também excluirá as faturas pendentes e vencidas desta assinatura.</p>
+            {endingError && <p className="mt-3 text-sm text-danger-text" role="alert">{endingError}</p>}
+          </CrmDialog>
         )}
       </div>
     </main>

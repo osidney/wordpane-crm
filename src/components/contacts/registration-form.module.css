@@ -32,18 +32,18 @@
 .hero {
   display: flex;
   align-items: center;
-  gap: clamp(.8rem, 3vw, 1.4rem);
-  border-radius: 1.35rem;
-  padding: clamp(1.15rem, 4vw, 2.1rem);
+  gap: .85rem;
+  border-radius: 1rem;
+  padding: clamp(.95rem, 2vw, 1.45rem);
   margin-bottom: 1.15rem;
   border: 1px solid var(--border);
-  background: linear-gradient(115deg, var(--accent-tint), var(--bg-raised) 80%);
+  background: var(--bg);
 }
 
 .hero h1 {
   margin: 0;
-  font-size: clamp(1.65rem, 4vw, 2.7rem);
-  font-weight: 730;
+  font-size: clamp(1.25rem, 2.7vw, 1.75rem);
+  font-weight: 680;
   letter-spacing: -.04em;
   line-height: 1.12;
 }
@@ -61,11 +61,11 @@
 }
 
 .heroIcon {
-  width: 3.2rem;
-  height: 3.2rem;
-  border-radius: 1rem;
-  background: var(--accent);
-  color: var(--accent-fg);
+  width: 2.5rem;
+  height: 2.5rem;
+  border-radius: .75rem;
+  background: var(--accent-tint);
+  color: var(--accent-text);
 }
 
 .icon {

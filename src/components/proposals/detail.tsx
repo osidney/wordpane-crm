@@ -3,6 +3,8 @@
 import { InternalComments } from "@/components/mentions/comments";
 import {RegistrationLink} from "@/components/contacts/registration-link";
 import Link from "next/link";
+import { Button } from "@/components/ui/button";
+import { CrmDialog } from "@/components/ui/crm-dialog";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import {
@@ -55,7 +57,8 @@ export function ProposalDetail({
     [revision, setRevision] = useState(0),
     [busy, setBusy] = useState(false),
     [message, setMessage] = useState(""),
-    [error, setError] = useState("");
+    [error, setError] = useState(""),
+    [confirmRemoval, setConfirmRemoval] = useState(false);
   const delivery = useData<Delivery>(
     "/api/proposals/" + p.id + "/delivery",
     revision,
@@ -84,7 +87,7 @@ export function ProposalDetail({
     }
   }
   async function remove() {
-    if (busy || !window.confirm(`Excluir “${p.title}”? Os links da proposta e do PDF deixarão de funcionar e os retornos vinculados serão removidos.`)) return;
+    if (busy) return;
     setBusy(true);
     setError("");
     try {
@@ -126,7 +129,7 @@ export function ProposalDetail({
             <Pencil size={15} /> Editar
           </Link>
         )}
-        {canManage && p.status !== "accepted" && <button type="button" className={s.secondary} disabled={busy} onClick={() => void remove()}><Trash2 size={15} /> Excluir proposta</button>}
+        {canManage && p.status !== "accepted" && <button type="button" className={s.secondary} disabled={busy} onClick={() => { setError(""); setConfirmRemoval(true); }}><Trash2 size={15} /> Excluir proposta</button>}
       </PageHead>
       <div className={s.editor}>
         <div className={s.stack}>
@@ -303,7 +306,7 @@ export function ProposalDetail({
               )}
             </section>
           )}
-          {error && (
+          {error && !confirmRemoval && (
             <p className={s.panel} role="alert">
               {error}
             </p>
@@ -318,6 +321,18 @@ export function ProposalDetail({
           <InternalComments key={p.id} kind="proposal" record={p.id} />
         </aside>
       </div>
+      {confirmRemoval && (
+        <CrmDialog title="Excluir proposta?" description={p.title} icon={Trash2} busy={busy}
+          onClose={() => setConfirmRemoval(false)}
+          footer={<>
+            <Button variant="outline" disabled={busy} onClick={() => setConfirmRemoval(false)}>Cancelar</Button>
+            <Button variant="destructive" disabled={busy} onClick={() => void remove()}>{busy ? "Excluindo…" : "Excluir proposta"}</Button>
+          </>}
+        >
+          <p className="text-sm text-text-2">Os links da proposta e do PDF deixarão de funcionar. Os retornos vinculados serão removidos.</p>
+          {error && <p className="mt-3 text-sm text-danger-text" role="alert">{error}</p>}
+        </CrmDialog>
+      )}
     </main>
   );
 }

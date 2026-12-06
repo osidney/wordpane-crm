@@ -1,6 +1,8 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
+import { Trash2 } from "lucide-react";
+import { CrmDialog } from "@/components/ui/crm-dialog";
 import { Button } from "@/components/ui/button";
 
 /**
@@ -25,16 +27,6 @@ export function DeleteConversationDialog({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  // Escape cancela, como en cualquier diálogo. Enter NO confirma: borrar para
-  // siempre no puede salir de una tecla suelta.
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape" && !busy) onCancel();
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [busy, onCancel]);
-
   async function confirm() {
     setBusy(true);
     setError(null);
@@ -47,18 +39,26 @@ export function DeleteConversationDialog({
   }
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-overlay p-4"
-      onClick={busy ? undefined : onCancel}
+    <CrmDialog
+      title="Excluir conversa"
+      icon={Trash2}
+      onClose={onCancel}
+      busy={busy}
+      footer={
+        <>
+          <Button variant="outline" disabled={busy} onClick={onCancel}>
+            Cancelar
+          </Button>
+          <Button variant="destructive" disabled={busy} onClick={() => void confirm()}>
+            {busy
+              ? "Excluindo…"
+              : alsoContact
+                ? "Excluir conversa e contato"
+                : "Excluir conversa"}
+          </Button>
+        </>
+      }
     >
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-label="Excluir conversa"
-        className="w-full max-w-md rounded-lg border bg-card p-5 shadow-xl"
-        onClick={(e) => e.stopPropagation()}
-      >
-        <h3 className="mb-1 font-semibold">Excluir esta conversa?</h3>
         <p className="mb-3 text-[13px] leading-relaxed text-text-2">
           {email ? `A conversa com ${contactName} será removida da lista de toda a equipe. As mensagens ficam na caixa de e-mail. Se chegar uma nova mensagem neste assunto, a conversa volta à lista.` : `Serão excluídas as mensagens com ${contactName}, os anexos, a ficha e a memória do agente para esta conversa. Se o contato voltar, o agente começará uma nova conversa.`}
         </p>
@@ -91,20 +91,6 @@ export function DeleteConversationDialog({
             {error}
           </p>
         )}
-
-        <div className="mt-4 flex justify-end gap-2">
-          <Button variant="ghost" disabled={busy} onClick={onCancel}>
-            Cancelar
-          </Button>
-          <Button variant="destructive" disabled={busy} onClick={() => void confirm()}>
-            {busy
-              ? "Excluindo…"
-              : alsoContact
-                ? "Excluir conversa e contato"
-                : "Excluir conversa"}
-          </Button>
-        </div>
-      </div>
-    </div>
+    </CrmDialog>
   );
 }

@@ -1,3 +1,15 @@
+.document { border-radius: 1.1rem; }
+.document .head {
+  border-top: 3px solid var(--accent);
+  background: var(--bg);
+  padding: clamp(1rem, 3vw, 1.85rem);
+}
+.document .head h1 { font-size: clamp(1.65rem, 4.5vw, 2.65rem); }
+.document .brand { margin-bottom: 1rem; }
+.document .brand svg { background: var(--accent-tint); color: var(--accent-text); }
+.document .meta { gap: .45rem; background: var(--bg-subtle); }
+.document .meta small { color: var(--text-2); }
+
 .parties {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(15rem, 100%), 1fr));
@@ -24,9 +36,9 @@
 .items td { font-size: .88rem; border-bottom: 1px solid var(--border); }
 .items td p, .mobilePrice { margin-top: .25rem; color: var(--text-2); }
 .items + div { margin-top: .9rem; }
-.mobilePrice { display: none; }
+.items .mobilePrice { display: none; }
 @media(max-width: 36rem) {
   .items :is(th,td):is(:nth-child(2),:nth-child(3)) { display: none; }
-  .mobilePrice { display: block; }
+  .items .mobilePrice { display: block; }
   .items :is(th,td) { padding-inline: .25rem; }
 }
