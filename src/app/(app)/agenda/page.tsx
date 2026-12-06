@@ -53,7 +53,7 @@ export default async function Agenda({ searchParams }: { searchParams: Promise<P
   const year = day.slice(0, 4);
   const month = day.slice(0, 7);
   const range = view === "ano" ? { from: year + "-01-01", to: year + "-12-31" } : visibleRange(view === "dia" ? "semana" : view, day);
-  const [events, lists] = await Promise.all([agendaEntries(session.organizationId, range.from, range.to, timezone, "all", showTasks ? session.userId : undefined), showTasks ? myTaskLists(session) : []]);
+  const [events, lists] = await Promise.all([agendaEntries(session.organizationId, range.from, range.to, timezone, "all", showTasks ? session.userId : undefined, session), showTasks ? myTaskLists(session) : []]);
   const listFilter = filter === "task" && (params.lista === "none" || lists.some(l => l.id === params.lista)) ? params.lista : "";
   const counts = { all: 0, message: 0, meet: 0, charge: 0, action: 0, task: 0 };
   const byDay = new Map<string, AgendaEntry[]>();

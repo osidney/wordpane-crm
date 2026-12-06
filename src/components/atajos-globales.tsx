@@ -1,5 +1,6 @@
 "use client";
 
+import { canUseModule, pageModule, type CrmAccess } from "@/lib/auth/crm-access";
 import { useProposalsEnabled } from "@/components/proposals/module-context";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -29,7 +30,7 @@ type Resultado =
 
 const MAX_CONVERSACIONES = 8;
 
-export function AtajosGlobales({ agenda, role }: { agenda: boolean; role: string }) {
+export function AtajosGlobales({ access, agenda, role }: { access?: CrmAccess; agenda: boolean; role: string }) {
   const [abierto, setAbierto] = useState<"barra" | "ayuda" | null>(null);
 
   useEffect(() => {
@@ -49,7 +50,7 @@ export function AtajosGlobales({ agenda, role }: { agenda: boolean; role: string
   }, []);
 
   if (abierto === "barra") {
-    return <BarraDeComandos agenda={agenda} role={role} onClose={() => setAbierto(null)} />;
+    return <BarraDeComandos access={access} agenda={agenda} role={role} onClose={() => setAbierto(null)} />;
   }
   if (abierto === "ayuda") return <AyudaAtajos onClose={() => setAbierto(null)} />;
   return null;
@@ -69,10 +70,12 @@ function Velo({ onClose, children }: { onClose: () => void; children: React.Reac
 }
 
 function BarraDeComandos({
+  access,
   agenda,
   role,
   onClose,
 }: {
+  access?: CrmAccess;
   agenda: boolean;
   role: string;
   onClose: () => void;
@@ -85,6 +88,7 @@ function BarraDeComandos({
   const listaRef = useRef<HTMLUListElement>(null);
 
   useEffect(() => {
+    if (access?.policy && !canUseModule({ access, role }, "inbox")) return;
     // 064 — Con la Bandeja abierta, su lista ya está al día: no se pide otra.
     const vigente = listaVigente();
     if (vigente) {
@@ -101,18 +105,22 @@ function BarraDeComandos({
     return () => {
       vivo = false;
     };
-  }, []);
+  }, [access, role]);
 
   const resultados = useMemo<Resultado[]>(() => {
     const pantallas = [...appNavGroups({ agenda, role, proposals }).flatMap((g) => g.items), SETTINGS_ITEM]
-      .filter((item) => matchesQuery(q, { text: [item.label] }))
+      .filter(item => {
+        const section = pageModule(item.href);
+        return (!section || (!access?.policy && !access?.confidential) || canUseModule({ access, role }, section)) &&
+          matchesQuery(q, { text: [item.label] });
+      })
       .map((item) => ({ clase: "pantalla" as const, item }));
     const convs = conversaciones
       .filter((c) => matchesQuery(q, { text: [c.contact.name], phone: c.contact.phone }))
       .slice(0, MAX_CONVERSACIONES)
       .map((conv) => ({ clase: "conversacion" as const, conv }));
     return [...pantallas, ...convs];
-  }, [q, conversaciones, agenda, role, proposals]);
+  }, [q, conversaciones, agenda, role, proposals, access]);
 
   useEffect(() => setActivo(0), [q]);
   useEffect(() => {

@@ -1,3 +1,5 @@
+import { canUseModule } from "@/lib/auth/crm-access";
+import { contactScope, nativeVisibility, taskVisibility } from "@/server/access/scope";
 import { tasksEnabled } from "@/server/tasks/access";
 import styles from "@/components/my-day/day.module.css";
 import Link from "next/link";
@@ -48,6 +50,7 @@ export default async function MyDay({
   const { timezone } = await getSettings(org);
   const sql = getSql();
   function loadReturns(from?: Date, until?: Date) {
+    if (!canUseModule(s!, "inbox")) return [];
     return sql<{ id: string; name: string; due: string }[]>`
       select c.id, p.name, extract(epoch from r.due) * 1000 as due
       from conversation_return r
@@ -56,6 +59,7 @@ export default async function MyDay({
       where r.organization_id = ${org} and r.user_id = ${userId}
         ${from ? sql`and r.due >= ${from.toISOString()}` : sql``}
         ${until ? sql`and r.due < ${until.toISOString()}` : sql``}
+        ${nativeVisibility(sql, s!, "c")}
       order by r.due, c.id`;
   }
   if (aba === "adiadas") {
@@ -85,7 +89,7 @@ export default async function MyDay({
   const { lead, contact, asaasCharge: c } = schema;
   const [team, chats] = await Promise.all([
     teamDirectory(org, s.userId),
-    listConversations(org),
+    canUseModule(s, "inbox") ? listConversations(org, undefined, now, undefined, s) : [],
   ]);
   const today = dayIsoInTz(now, timezone),
     tomorrow = addDaysISO(today, 1),
@@ -95,7 +99,7 @@ export default async function MyDay({
     ? zonedWallClockToUtc(addDaysISO(lastDay, 1), "00:00", timezone)!
     : end;
   const [actions, meetings, bills] = await Promise.all([
-    db
+    canUseModule(s, "pipeline") ? db
       .select({
         id: lead.id,
         title: lead.nextAction,
@@ -111,9 +115,10 @@ export default async function MyDay({
           eq(lead.nextOwner, team.current),
           horizon ? gte(lead.nextDue, end) : undefined,
           lt(lead.nextDue, cutoff),
+          contactScope(s),
         ),
       )
-      .orderBy(asc(lead.nextDue)),
+      .orderBy(asc(lead.nextDue)) : [],
     agendaEnabled()
       ? agendaEntries(
           org,
@@ -121,9 +126,11 @@ export default async function MyDay({
           lastDay,
           timezone,
           "meet",
+          undefined,
+          s,
         )
       : [],
-    asaasEnabled()
+    asaasEnabled() && canUseModule(s, "finance")
       ? db
           .select({
             id: c.id,
@@ -147,11 +154,11 @@ export default async function MyDay({
       : [],
   ]);
   const prospectTasks =
-    await sql`select o.id,p.id company,p.name,o.service,o.due,o.state from prospect_outreach o
+    canUseModule(s, "prospecting") ? await sql`select o.id,p.id company,p.name,o.service,o.due,o.state from prospect_outreach o
     join prospect_company p on p.id=o.company_id and p.organization_id=o.organization_id
     join settings_module sm on sm.organization_id=o.organization_id and sm.module='prospecting'
     where o.organization_id=${org} and o.owner_id=${team.current} and o.state in ('task','deferred','replied')
-      ${horizon ? sql`and o.due >= ${end.toISOString()}` : sql``} and o.due<${cutoff.toISOString()} and p.status<>'discarded' order by o.due`;
+      ${horizon ? sql`and o.due >= ${end.toISOString()}` : sql``} and o.due<${cutoff.toISOString()} and p.status<>'discarded' order by o.due` : [];
   const returns = await loadReturns(horizon ? end : undefined, cutoff);
   const time = new Intl.DateTimeFormat("pt-BR", {
     timeStyle: "short",
@@ -186,11 +193,11 @@ export default async function MyDay({
         href,
       });
   };
-  const showTasks = await tasksEnabled(org);
+  const showTasks = canUseModule(s, "tasks") && await tasksEnabled(org);
   if (showTasks) {
-    const tasks = await sql`select id,title,due_at from crm_task where organization_id=${org}
+    const tasks = await sql`select id,title,due_at from crm_task t where organization_id=${org}
       and assignee_id=${team.current} and status='open' and due_at<${cutoff.toISOString()}
-      ${horizon ? sql`and due_at>=${end.toISOString()}` : sql``} order by due_at`;
+      ${horizon ? sql`and due_at>=${end.toISOString()}` : sql``} ${taskVisibility(sql, s)} order by due_at`;
     for (const task of tasks) addTimed(task.id,"Minha tarefa",task.title,"Tarefas",new Date(task.due_at),"/tarefas?tarefa="+task.id);
   }
   for (const a of actions)
@@ -275,7 +282,7 @@ export default async function MyDay({
           },
         ]
       : []),
-    ...(asaasEnabled()
+    ...(asaasEnabled() && canUseModule(s, "finance")
       ? [
           {
             id: "cobrancas",

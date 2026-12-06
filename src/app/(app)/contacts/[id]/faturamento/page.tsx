@@ -1,7 +1,8 @@
+import { canReadContact } from "@/server/access/scope";
 import { config, binding } from "@/server/clientfence/service";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { canConfigure } from "@/lib/auth/roles";
+import { canUseModule } from "@/lib/auth/crm-access";
 import { getSessionOrNull } from "@/lib/auth/session";
 import { checkContact, readProfile } from "@/server/asaas/profile";
 import { asaasEnabled } from "@/server/asaas/access";
@@ -13,8 +14,9 @@ export default async function Page({
   params: Promise<{ id: string }>;
 }) {
   const session = await getSessionOrNull();
-  if (!asaasEnabled() || !session || !canConfigure(session.role)) notFound();
+  if (!asaasEnabled() || !session || !canUseModule(session, "finance")) notFound();
   const { id } = await params;
+  if (!await canReadContact(session, id)) notFound();
   try {
     await checkContact(session.organizationId, id);
   } catch (err) {

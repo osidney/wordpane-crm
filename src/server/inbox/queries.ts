@@ -1,3 +1,5 @@
+import { conversationScope } from "@/server/access/scope";
+import type { SessionContext } from "@/lib/auth/session";
 import { uazKey } from "@/lib/uaz-account";
 import { uazDirectory } from "@/server/uazapi/settings";
 import { and, desc, eq, gt, sql } from "drizzle-orm";
@@ -51,6 +53,7 @@ export async function listConversations(
   /** 077 — La hora con la que se decide quién espera a una persona. */
   ahora: Date = new Date(),
   includePostponedFor?: string,
+  viewer?: SessionContext,
 ): Promise<ConversationDto[]> {
   const db = getDb();
   // 064 — `organization_id` primero: es la primera columna de
@@ -108,7 +111,8 @@ export async function listConversations(
         organizationId,
         eq(schema.conversation.isTest, false),
         sql`(not exists(select 1 from conversation_return r where ${activeReturn}) or ${postponedUntil} is not null)`,
-        since ? gt(schema.conversation.updatedAt, since) : undefined
+        since ? gt(schema.conversation.updatedAt, since) : undefined,
+        conversationScope(viewer)
       )
     )
     .orderBy(desc(sql`coalesce(${schema.conversation.lastMessageAt}, ${schema.conversation.createdAt})`));

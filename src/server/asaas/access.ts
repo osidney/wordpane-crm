@@ -2,6 +2,7 @@ import { eq, isNotNull, sql } from "drizzle-orm";
 import { z } from "zod";
 import { withAuth, apiError } from "@/lib/api";
 import type { SessionContext } from "@/lib/auth/session";
+import { canUseModule } from "@/lib/auth/crm-access";
 import { canConfigure } from "@/lib/auth/roles";
 import { getDb } from "@/lib/db";
 import { scoped } from "@/lib/db/tenant";
@@ -20,9 +21,10 @@ export function billingRoute<Args extends [Request, ...unknown[]]>(
 ) {
   return withAuth(async (session, ...args: Args) => {
     if (!asaasEnabled()) return new Response(null, { status: 404 });
-    if (!canConfigure(session.role))
-      return apiError(403, "forbidden", "Acesso restrito à administração.");
     const req = args[0];
+    const settings = new URL(req.url).pathname.startsWith("/api/settings/");
+    if (settings ? !canConfigure(session.role) : !canUseModule(session, "finance", !["GET", "HEAD"].includes(req.method)))
+      return apiError(403, "forbidden", "Seu perfil não permite este acesso ao Financeiro.");
     const origin = req.headers.get("origin");
     if (
       req.method !== "GET" &&

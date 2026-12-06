@@ -18,6 +18,7 @@ import { canalReacciona, MOTIVO_VENTANA_CERRADA, type ReaccionDto } from "@/lib/
 import { useEvents } from "@/components/use-events";
 
 import type { TeamDirectory } from "@/lib/work-queue";
+import { ConversationAccess } from "@/components/team/conversation-access";
 import { Assignment } from "@/components/team/assignment";
 import { Thread } from "./zernio-inbox";
 import { useEmailInbox } from "./use-email-inbox";
@@ -61,6 +62,7 @@ const isWideEnoughForPanel = () =>
 export function InboxClient({
   channels,
   canDelete = false,
+  canManageAccess = false,
   team, emailAccounts, agenda = false, showConversationTools = false,
 }: {
   team: TeamDirectory;
@@ -68,6 +70,7 @@ export function InboxClient({
   emailAccounts: InboxAccount[]; agenda?: boolean; showConversationTools?: boolean;
   /** 026 — Eliminar es irreversible: solo quien administra ve la opción. */
   canDelete?: boolean;
+  canManageAccess?: boolean;
 }) {
   const mail = useEmailInbox(emailAccounts);
   const [email,setEmail] = useState<InboxEmail | null>(null);
@@ -270,7 +273,17 @@ export function InboxClient({
       }
       void refetchJunta();
     },
-    onAssignmentChanged: ({email}) => { if(email) mail.refresh(); else void refetchJunta(); },
+    onAssignmentChanged: ({email}) => {
+      if (email) { mail.refresh(); return; }
+      void refetchJunta();
+      const active = selectedIdRef.current;
+      if (active) {
+        void refetchMessages(active);
+        void refetchNotas(active);
+        void refetchEventos(active);
+        setDetailRev(value => value + 1);
+      }
+    },
     onMessageChanged: refreshChangedMessage,
     // 050 — Se relee la lista: `puedeBorrar` depende de quién mira.
     onNoteNew: ({ conversationId }) => {
@@ -728,7 +741,10 @@ export function InboxClient({
             <ContactPanel
               key={selected.id}
               conversation={selected}
-              assignment={<Assignment id={selected.id} owner={selected.assigneeId} team={team} fullWidth refresh={() => void refetchJunta()} />}
+              assignment={<div className="space-y-2">
+                <Assignment id={selected.id} owner={selected.assigneeId} team={team} fullWidth refresh={() => void refetchJunta()} />
+                {canManageAccess && <ConversationAccess id={selected.id} team={team} />}
+              </div>}
               onInvoiceDraft={selected.channel==="whatsapp" && selected.windowOpen ? text=>{setDraft({conversationId:selected.id,text,nonce:Date.now(),append:true});togglePanel(false)}:undefined}
               registrationRev={registrationRev}
               refreshKey={detailRev}

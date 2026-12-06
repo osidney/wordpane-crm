@@ -1,5 +1,11 @@
 # Histórico do WordPane CRM
 
+## 2.12.1-br.34
+
+- Adiciona Configurações → Equipe → Permissões, com perfis por pessoa, grupos, triagem e níveis de acesso por módulo.
+- Permite marcar conversas como confidenciais e compartilhar o acesso com pessoas específicas. Caixa de entrada, busca, vínculos de tarefas, Agenda e Meu dia consultam as regras de visibilidade no servidor.
+- A migração preserva os acessos atuais até a aplicação de um perfil ou a criação de uma conversa confidencial. Superfícies que ainda consultam registros agregados ficam indisponíveis para usuários sujeitos ao escopo por conversa.
+
 ## 2.12.1-br.33
 
 - Permite escolher o lembrete no formulário de nova tarefa e informa quando é necessário definir um prazo.

@@ -2,8 +2,9 @@ import { ContactsClient } from "@/components/contacts/contacts-client";
 
 export const dynamic = "force-dynamic";
 
-import { getSessionOrNull } from "@/lib/auth/session";
-import { canConfigure } from "@/lib/auth/roles";
+import { canUseModule, hasPermission } from "@/lib/auth/crm-access";
+import { canReadContact } from "@/server/access/scope";
+import { requireCrmPage } from "@/server/access/page";
 import { asaasEnabled } from "@/server/asaas/access";
 import { getContactById, serializeContact } from "@/server/contacts";
 export default async function ContactsPage({
@@ -11,17 +12,18 @@ export default async function ContactsPage({
 }: {
   searchParams: Promise<{ contato?: string }>;
 }) {
-  const session = await getSessionOrNull();
+  const session = await requireCrmPage("contacts");
   const id = (await searchParams).contato;
   const selected =
-    session && typeof id === "string"
+    typeof id === "string" && await canReadContact(session, id)
       ? await getContactById(session.organizationId, id)
       : null;
   return (
     <ContactsClient
       key={selected?.id ?? "list"}
       initialContact={selected ? serializeContact(selected, null, null) : null}
-      billing={asaasEnabled() && canConfigure(session?.role)}
+      billing={asaasEnabled() && canUseModule(session, "finance")}
+      canExport={hasPermission(session, "exportContacts")}
     />
   );
 }

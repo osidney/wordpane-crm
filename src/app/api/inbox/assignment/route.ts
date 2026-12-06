@@ -1,3 +1,4 @@
+import { conversationScope } from "@/server/access/scope";
 import {randomUUID} from "node:crypto";
 import { eq, isNull, sql } from "drizzle-orm";
 import { z } from "zod";
@@ -47,7 +48,7 @@ export const PUT = withAuth(async (session, request: Request) => {
       }
     } else {
       const rows = await tx.update(conversation).set({assigneeId:assignee, updatedAt:new Date()})
-        .where(scoped(conversation.organizationId,org,eq(conversation.id,id),eq(conversation.isTest,false),
+        .where(scoped(conversation.organizationId,org,eq(conversation.id,id),eq(conversation.isTest,false), conversationScope(session),
           previous ? eq(conversation.assigneeId,previous) : isNull(conversation.assigneeId))).returning({id:conversation.id});
       if (!rows.length) return conflict();
     }

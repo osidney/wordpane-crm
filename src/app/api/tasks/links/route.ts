@@ -13,6 +13,7 @@ export const GET = taskRoute(async (s, req) => {
       p.get("kind") ?? "contact",
       q,
       id,
+      s,
     ),
   });
 });

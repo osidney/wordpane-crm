@@ -1,0 +1,75 @@
+import { z } from "zod";
+
+export const modules = {
+  inbox: "Caixa de entrada", contacts: "Contatos", pipeline: "Pipeline", tasks: "Tarefas",
+  calendar: "Agenda", proposals: "Propostas", prospecting: "Prospecção", campaigns: "Campanhas",
+  finance: "Financeiro", results: "Resultados", agent: "Agente de IA", lab: "Laboratório", settings: "Configurações",
+} as const;
+export const moduleKeys = Object.keys(modules) as (keyof typeof modules)[];
+export const permissions = {
+  exportContacts: "Exportar contatos", launchCampaigns: "Disparar ou retomar campanhas",
+  cancelBilling: "Cancelar cobranças e assinaturas", managePermissions: "Alterar permissões da equipe",
+} as const;
+export const permissionKeys = Object.keys(permissions) as (keyof typeof permissions)[];
+export type CrmModule = keyof typeof modules;
+export type SensitivePermission = keyof typeof permissions;
+export const accessSchema = z.object({
+  scope: z.enum(["mine", "team", "all"]),
+  triage: z.boolean(),
+  modules: z.partialRecord(z.enum(moduleKeys), z.enum(["none", "read", "operate"])),
+  actions: z.array(z.enum(permissionKeys)).max(permissionKeys.length),
+});
+export type CrmPolicy = z.infer<typeof accessSchema>;
+export type CrmAccess = { memberId: string; policy: CrmPolicy | null; confidential: boolean };
+type User = { role: string; access?: CrmAccess };
+export type AccessLevel = "none" | "read" | "operate";
+
+export const presets: Record<string, CrmPolicy> = {
+  Atendimento: {
+    scope: "mine", triage: true, modules: { inbox: "operate", contacts: "operate", tasks: "operate", calendar: "read" }, actions: [],
+  },
+  Comercial: {
+    scope: "team", triage: true,
+    modules: { inbox: "operate", contacts: "operate", pipeline: "operate", tasks: "operate", calendar: "operate" }, actions: [],
+  },
+  Financeiro: {
+    scope: "all", triage: true, modules: { finance: "operate" }, actions: [],
+  },
+  Gestor: {
+    scope: "all", triage: true,
+    modules: Object.fromEntries(moduleKeys.map(key => [key, key === "settings" ? "none" : "operate"])),
+    actions: ["exportContacts", "launchCampaigns", "cancelBilling"],
+  },
+};
+
+export function needsConversationFilter(user: User) {
+  return user.role !== "owner" && !!(user.access && (user.access.confidential || (user.access.policy && (user.access.policy.scope !== "all" || !user.access.policy.triage))));
+}
+
+export function moduleLevel(user: User, module: CrmModule): AccessLevel {
+  if (user.role === "owner") return "operate";
+  if (needsConversationFilter(user) && ["prospecting", "proposals", "campaigns", "results", "agent", "lab"].includes(module)) return "none";
+  if (user.access?.policy) return user.access.policy.modules[module] ?? "none";
+  if (["settings", "finance", "campaigns"].includes(module) && user.role !== "admin") return "none";
+  return "operate";
+}
+
+export function canUseModule(user: User, module: CrmModule, write = false) {
+  const level = moduleLevel(user, module);
+  return write ? level === "operate" : level !== "none";
+}
+
+export function hasPermission(user: User, permission: SensitivePermission) {
+  if (user.role === "owner") return true;
+  if (user.access?.policy) return user.access.policy.actions.includes(permission);
+  return permission !== "managePermissions" && user.role === "admin";
+}
+
+export function pageModule(path: string): CrmModule | undefined {
+  if (path.endsWith("/cobrancas") || path.endsWith("/faturamento")) return "finance";
+  return ({
+    inbox: "inbox", contacts: "contacts", pipeline: "pipeline", tarefas: "tasks", agenda: "calendar", bookings: "calendar",
+    propostas: "proposals", prospeccao: "prospecting", campanhas: "campaigns", recorrencias: "finance",
+    results: "results", agent: "agent", lab: "lab", settings: "settings", onboarding: "settings",
+  } as Record<string, CrmModule>)[path.split("/")[1] ?? ""];
+}

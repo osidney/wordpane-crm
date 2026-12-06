@@ -1,5 +1,7 @@
 "use client";
 
+import { canUseModule, hasPermission, pageModule, type CrmAccess } from "@/lib/auth/crm-access";
+
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
@@ -77,6 +79,7 @@ export function AppNav({
   userName,
   userPhoto,
   role,
+  access,
   apariencia,
   commit,
   menuOrder = [],
@@ -94,6 +97,7 @@ export function AppNav({
   userName: string;
   userPhoto?: string;
   role: string;
+  access?: CrmAccess;
   apariencia: Apariencia;
   /**
    * Commit resuelto en el servidor. Gana al de build porque puede venir de la
@@ -219,6 +223,7 @@ export function AppNav({
       }
     },
     onConversationUpdated: () => void refetchUnread(),
+    onAssignmentChanged: () => void refetchUnread(),
     // 077: tras un corte, lo que pasó mientras tanto (alguien contestó, otro
     // cliente escribió) cambia quién espera.
     onReconnect: () => void refetchUnread(),
@@ -228,7 +233,17 @@ export function AppNav({
   // #87 — Qué hay en el menú y en qué grupo lo decide `appNavGroups`; aquí
   // solo se pinta.
   const [editingMenu,setEditingMenu] = useState(false);
-  const defaults = appNavGroups({ agenda, role, recurring,campaigns,prospecting,tasks,proposals });
+  const user = { role, access };
+  const defaults = appNavGroups({ agenda, role, recurring, campaigns, prospecting, tasks, proposals, delegated: !!access?.policy })
+    .map(group => ({ ...group, items: group.items.filter(item => {
+      const section = pageModule(item.href);
+      return !section || !access?.policy && !access?.confidential || canUseModule(user, section);
+    }) })).filter(group => group.items.length > 0);
+  const settingsItem = !access?.policy || canUseModule(user, "settings")
+    ? SETTINGS_ITEM
+    : hasPermission(user, "managePermissions")
+      ? { ...SETTINGS_ITEM, href: "/settings/team/permissions", label: "Permissões da equipe" }
+      : undefined;
 
   const items = defaults.flatMap(group => group.items);
   const groups = orderNavGroups(defaults, menuOrder);
@@ -307,6 +322,7 @@ export function AppNav({
       unread={unread}
       userName={userName} userPhoto={userPhoto}
       role={role}
+      settingsItem={settingsItem}
       apariencia={apariencia}
       campana={campana}
       version={versionTexto}
@@ -374,7 +390,7 @@ export function AppNav({
 
       {/* Ajustes va abajo, solo: no es trabajo del día. */}
       <button className={navItemClass(false)} onClick={()=>setEditingMenu(true)}><ListOrdered size={19}/>Organizar menu</button>
-      {renderItem(SETTINGS_ITEM)}
+      {settingsItem && renderItem(settingsItem)}
       {renderItem({ label: "Meu perfil", icon: UserRound, href: "/perfil" })}
 
       <div className="mt-1 flex items-center gap-2.5 rounded-sm px-2.5 py-2 hover:bg-accent">
@@ -439,6 +455,7 @@ function Riel({
   userName,
   userPhoto,
   role,
+  settingsItem,
   apariencia,
   campana,
   version,
@@ -452,6 +469,7 @@ function Riel({
   userName: string;
   userPhoto?: string;
   role: string;
+  settingsItem?: NavItem;
   apariencia: Apariencia;
   campana: React.ReactNode;
   version: React.ReactNode;
@@ -523,7 +541,7 @@ function Riel({
       </div>
       <div className="mt-3 flex flex-col items-center gap-2.5">
         <span className="flex h-11 w-11 items-center justify-center">{campana}</span>
-        {boton(SETTINGS_ITEM)}
+        {settingsItem && boton(settingsItem)}
         <div ref={cuentaRef} className="relative">
           <button
             type="button"

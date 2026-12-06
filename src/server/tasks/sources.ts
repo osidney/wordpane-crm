@@ -1,3 +1,6 @@
+import { needsConversationFilter } from "@/lib/auth/crm-access";
+import type { SessionContext } from "@/lib/auth/session";
+import { linkModuleVisible, nativeLinkFilter } from "@/server/access/scope";
 import { getSql } from "@/lib/db";
 import { canConfigure } from "@/lib/auth/roles";
 import { dayIsoInTz } from "@/lib/time/slots";
@@ -160,8 +163,11 @@ async function queryLinks(
   m: Member,
   kind: string,
   query: { ids?: string[]; q?: string },
+  viewer?: SessionContext,
 ): Promise<SourceLink[]> {
+  if (viewer?.access?.policy && !linkModuleVisible(viewer, kind)) return [];
   if (kind === "emailThread" || kind === "emailMessage") {
+    if (viewer && needsConversationFilter(viewer)) return [];
     const rows = await Promise.all(
       (query.ids ?? []).map((id) => emailRef(org, { kind, id })),
     );
@@ -174,7 +180,7 @@ async function queryLinks(
     ? sql`id=any(${sql.array(query.ids)}::text[])`
     : sql`strpos(lower(concat_ws(' ',label,to_jsonb(item)->>'hint')),lower(${query.q ?? ""}))>0`;
   const rows =
-    await sql`select * from (${base}) item where ${predicate} order by to_jsonb(item)->>'recent' desc,label,id limit ${query.ids?.length ?? 25}`;
+    await sql`select * from (${base}) item where ${predicate} ${nativeLinkFilter(sql, viewer, kind)} order by to_jsonb(item)->>'recent' desc,label,id limit ${query.ids?.length ?? 25}`;
   const timezone =
     kind === "booking" && rows.length
       ? (await getSettings(org)).timezone
@@ -212,16 +218,18 @@ export async function searchTaskLinks(
   kind: string,
   q: string,
   id?: string,
+  viewer?: SessionContext,
 ) {
   if (!linkKinds.some((k) => k === kind))
     throw new TaskLinkError("Selecione um tipo de vínculo válido.");
   const m = await taskSourceMember(org, userId);
-  return m ? queryLinks(org, m, kind, id ? { ids: [id] } : { q }) : [];
+  return m ? queryLinks(org, m, kind, id ? { ids: [id] } : { q }, viewer) : [];
 }
 export async function resolveTaskLinks(
   org: string,
   links: readonly TaskRef[],
   userId: string,
+  viewer?: SessionContext,
 ): Promise<SourceLink[]> {
   if (!links.length) return [];
   const m = await taskSourceMember(org, userId);
@@ -232,7 +240,7 @@ export async function resolveTaskLinks(
       kinds.map((k) =>
         queryLinks(org, m, k, {
           ids: links.filter((l) => l.kind === k).map((l) => l.id),
-        }),
+        }, viewer),
       ),
     )
   ).flat();
@@ -244,8 +252,9 @@ export async function validateTaskLinks(
   org: string,
   links: readonly TaskRef[],
   userId: string,
+  viewer?: SessionContext,
 ) {
-  if ((await resolveTaskLinks(org, links, userId)).length !== links.length) {
+  if ((await resolveTaskLinks(org, links, userId, viewer)).length !== links.length) {
     throw new TaskLinkError(
       "Um dos registros selecionados está indisponível para esta conta.",
     );

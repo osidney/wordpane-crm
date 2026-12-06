@@ -1,12 +1,12 @@
+import { canUseModule, hasPermission, needsConversationFilter, pageModule } from "@/lib/auth/crm-access";
 import { readMenuOrder } from "@/server/menu-order";
 import { proposalsEnabled } from "@/server/proposals/access";
 import { tasksEnabled } from "@/server/tasks/access";
 import { prospectingEnabled } from "@/server/prospecting/access";
 import {enabled as campaignsEnabled} from "@/server/campaigns/service";
-import {canConfigure} from "@/lib/auth/roles";
 import {asaasEnabled} from "@/server/asaas/access";
 import { profilePhoto } from "@/server/profile-photo";
-import { redirect } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { cookies, headers } from "next/headers";
 import { getSessionOrNull } from "@/lib/auth/session";
 import { leerSesion } from "@/lib/auth/leer-sesion";
@@ -27,8 +27,16 @@ export default async function AppLayout({
 }: Readonly<{ children: React.ReactNode }>) {
   const session = await getSessionOrNull();
   if (!session) redirect("/login");
+  const requestHeaders = await headers();
+  const path = requestHeaders.get("x-crm-page") ?? "";
+  const section = pageModule(path);
+  const managesPermissions = hasPermission(session, "managePermissions");
+  const permissionPage = path === "/settings/team" || path === "/settings/team/permissions";
+  if (section && (session.access?.policy || needsConversationFilter(session)) &&
+      (!canUseModule(session, section) || (section === "settings" && needsConversationFilter(session))) &&
+      !(permissionPage && managesPermissions)) notFound();
   const branding = await getBranding(session.organizationId);
-  const authSession = await leerSesion(await headers());
+  const authSession = await leerSesion(requestHeaders);
   // 062 — Para el botón de sol y luna: salta a la pareja del tema actual.
   const { apariencia } = await aparienciaActual(session.organizationId);
   // El agente encendido y sin con qué pensar se ve desde fuera igual que un
@@ -47,6 +55,7 @@ export default async function AppLayout({
       userPhoto={authSession ? profilePhoto(authSession.user.email, authSession.user.image) : undefined}
       userName={authSession?.user.name ?? "Usuário"}
       role={session.role}
+      access={session.access}
       apariencia={apariencia}
       // Se resuelve aquí, en el servidor: el cliente no ve `SOURCE_COMMIT`.
       // Baja con su procedencia, para que la insignia no presente como
@@ -58,7 +67,7 @@ export default async function AppLayout({
       proposals={await proposalsEnabled(session.organizationId)}
       tasks={await tasksEnabled(session.organizationId)}
       prospecting={await prospectingEnabled(session.organizationId)}
-      campaigns={canConfigure(session.role)&&await campaignsEnabled(session.organizationId)}
+      campaigns={canUseModule(session, "campaigns") && await campaignsEnabled(session.organizationId)}
       recurring={asaasEnabled()}
       agenda={agendaEnabled()}
       kicker={navKicker([...enabledChannels()])}

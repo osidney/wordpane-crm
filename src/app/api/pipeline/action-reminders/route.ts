@@ -1,3 +1,6 @@
+import { canUseModule } from "@/lib/auth/crm-access";
+import { contactScope, taskVisibility } from "@/server/access/scope";
+import { readableLead } from "@/server/access/authorize";
 import { and, asc, eq, sql } from "drizzle-orm";
 import { z } from "zod";
 import { parseBody, withAuth } from "@/lib/api";
@@ -12,23 +15,25 @@ function assignedMember(org: string, user: string) {
 }
 
 export const GET = withAuth(async session => {
-  const reminders = await getDb()
+  const pg = getSql();
+  const reminders = canUseModule(session, "pipeline") ? await getDb()
     .select({ id: lead.id, version: lead.nextVersion, action: lead.nextAction, due: lead.nextDue, contact: contact.name })
     .from(lead).innerJoin(contact, and(eq(contact.id, lead.contactId), eq(contact.organizationId, lead.organizationId)))
     .where(scoped(lead.organizationId, session.organizationId,
+      contactScope(session),
       eq(lead.nextOwner, assignedMember(session.organizationId, session.userId)),
       sql`${lead.reminderSeenVersion} is distinct from ${lead.nextVersion}`,
       sql`${lead.nextDue} > (now() at time zone 'UTC')`,
       sql`${lead.nextDue} <= (now() at time zone 'UTC') + ${lead.reminderMinutes} * interval '1 minute'`
-    )).orderBy(asc(lead.nextDue)).limit(10);
-  const enabled = await tasksEnabled(session.organizationId);
-  const tasks = enabled ? await getSql()
+    )).orderBy(asc(lead.nextDue)).limit(10) : [];
+  const enabled = canUseModule(session, "tasks") && await tasksEnabled(session.organizationId);
+  const tasks = enabled ? await pg
     `select t.id, t.revision version, t.title action, t.due_at due, case when t.parent_id is null then 'Tarefa' else 'Subtarefa' end contact, 'task' kind
      from crm_task t join member m on m.id=t.assignee_id and m.organization_id=t.organization_id
-     where t.organization_id=${session.organizationId} and m.user_id=${session.userId} and t.status='open'
+     where t.organization_id=${session.organizationId} and m.user_id=${session.userId} and t.status='open' ${taskVisibility(pg, session)}
        and t.reminder_seen_at is null and t.due_at - t.reminder_minutes * interval '1 minute' <= now()
      order by t.due_at limit 10` : [];
-  const mentions = enabled ? await getSql()`select c.id, t.id as "taskId",1 as version,
+  const mentions = enabled ? await pg`select c.id, t.id as "taskId",1 as version,
     t.title as contact, coalesce(u.name,'Uma pessoa da equipe') || ' mencionou você' as action,
     c.created_at as due, 'mention' as kind from crm_task_mention n
     join member m on m.id=n.member_id join crm_task_comment c on c.id=n.comment_id
@@ -37,7 +42,7 @@ export const GET = withAuth(async session => {
     left join "user" u on u.id=author.user_id
     where m.organization_id=${session.organizationId} and m.user_id=${session.userId}
     and (m.id=t.creator_id or m.id=t.assignee_id or m.id=any(t.participant_ids))
-    and n.seen_at is null order by c.created_at limit 30` : [];
+    and n.seen_at is null ${taskVisibility(pg, session)} order by c.created_at limit 30` : [];
   const items = [...reminders,...tasks,...mentions].sort((a,b)=>new Date(a.due ?? 0).getTime()-new Date(b.due ?? 0).getTime());
   return Response.json(items, { headers: { "Cache-Control": "private, no-store" } });
 });
@@ -46,6 +51,7 @@ export const PATCH = withAuth(async (session, request: Request) => {
   const parsed = await parseBody(request, z.object({ kind:z.enum(["task","mention"]).optional(), id: z.string(), version: z.number().int().nonnegative() }));
   if (!parsed.ok) return parsed.response;
   const { id, version } = parsed.data;
+  if (parsed.data.kind && !canUseModule(session, "tasks")) return new Response(null, { status: 404 });
   if (parsed.data.kind === "mention") {
     if (!z.uuid().safeParse(id).success || !await tasksEnabled(session.organizationId)) return new Response(null,{status:404});
     await getSql()`update crm_task_mention n set seen_at=now() from member m where m.id=n.member_id
@@ -60,6 +66,7 @@ export const PATCH = withAuth(async (session, request: Request) => {
       and t.status='open' and t.reminder_seen_at is null and t.due_at - t.reminder_minutes * interval '1 minute' <= now()`;
     return new Response(null,{status:204});
   }
+  if (!canUseModule(session, "pipeline") || !await readableLead(session, id)) return new Response(null, { status: 404 });
   await getDb().update(lead).set({ reminderSeenVersion: version })
     .where(scoped(lead.organizationId, session.organizationId, eq(lead.id, id), eq(lead.nextVersion, version),
       eq(lead.nextOwner, assignedMember(session.organizationId, session.userId))));

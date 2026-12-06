@@ -1,3 +1,6 @@
+import type { SessionContext } from "@/lib/auth/session";
+import { canUseModule, type CrmModule } from "@/lib/auth/crm-access";
+import { bookingScope, contactScope, scheduledChatScope, taskVisibility } from "@/server/access/scope";
 import { and, eq, gte, lt, lte, sql } from "drizzle-orm";
 import { CHANNEL_LABEL, isChannel } from "@/lib/channels";
 import { getDb, getSql, schema } from "@/lib/db";
@@ -9,30 +12,31 @@ export type AgendaEntry = {id:string;kind:"meet"|"message"|"charge"|"action"|"ta
 const sentStatus:Record<string,string>={pending:"Agendada",sending:"Enviando",sent:"Enviada",failed:"Falha no envio",uncertain:"Verificar envio",cancelled:"Cancelada"};
 const paidStatus:Record<string,string>={PENDING:"Pendente",RECEIVED:"Recebida",CONFIRMED:"Confirmada",OVERDUE:"Vencida",REFUNDED:"Estornada",RECEIVED_IN_CASH:"Recebida em dinheiro",DELETED:"Excluída"};
 const bookingStatus={agendada:"Agendada",realizada:"Realizada",no_show:"Ausência",cancelada:"Cancelada"};
-export async function agendaEntries(org:string,from:string,to:string,tz:string,filter:string,userId?:string):Promise<AgendaEntry[]> {
+export async function agendaEntries(org:string,from:string,to:string,tz:string,filter:string,userId?:string,viewer?:SessionContext):Promise<AgendaEntry[]> {
+  const allows = (module: CrmModule) => !viewer || canUseModule(viewer, module);
   const pg=getSql();
   const db=getDb(), {scheduledChat:j,booking:b,asaasCharge:c,contact,conversation}=schema;
   const start=zonedWallClockToUtc(from,"00:00",tz)!, end=zonedWallClockToUtc(addDaysISO(to,1),"00:00",tz)!;
   const [messages,meetings,charges,actions,tasks]=await Promise.all([
-    filter==="all" || filter==="message" ? db.select().from(j).where(scoped(j.organizationId,org,gte(j.due,start),lt(j.due,end))) : [],
-    filter==="all" || filter==="meet" ? db.select({booking:b,name:contact.name}).from(b).leftJoin(contact,and(eq(contact.id,b.contactId),eq(contact.organizationId,b.organizationId)))
-      .where(scoped(b.organizationId,org,eq(b.kind,"session"),sql`${b.status} <> 'cancelada'`,gte(b.scheduledAt,start),lt(b.scheduledAt,end))) : [],
-    (filter==="all" || filter==="charge") && process.env.ASAAS==="on" ? db.select({id:c.id,due:c.dueDate,amount:c.amountCents,description:c.description,status:c.paymentStatus,delivery:c.delivery,link:c.invoiceUrl,conversation:c.conversationId,name:contact.name})
+    (filter==="all" || filter==="message") && allows("inbox") ? db.select().from(j).where(scoped(j.organizationId,org,gte(j.due,start),lt(j.due,end),scheduledChatScope(viewer))) : [],
+    (filter==="all" || filter==="meet") && allows("calendar") ? db.select({booking:b,name:contact.name}).from(b).leftJoin(contact,and(eq(contact.id,b.contactId),eq(contact.organizationId,b.organizationId)))
+      .where(scoped(b.organizationId,org,eq(b.kind,"session"),sql`${b.status} <> 'cancelada'`,gte(b.scheduledAt,start),lt(b.scheduledAt,end),bookingScope(viewer))) : [],
+    (filter==="all" || filter==="charge") && allows("finance") && process.env.ASAAS==="on" ? db.select({id:c.id,due:c.dueDate,amount:c.amountCents,description:c.description,status:c.paymentStatus,delivery:c.delivery,link:c.invoiceUrl,conversation:c.conversationId,name:contact.name})
       .from(c).leftJoin(conversation,and(eq(conversation.id,c.conversationId),eq(conversation.organizationId,c.organizationId)))
       .leftJoin(contact,and(eq(contact.id,conversation.contactId),eq(contact.organizationId,c.organizationId)))
       .where(scoped(c.organizationId,org,eq(c.createState,"ready"),sql`${c.paymentStatus} is distinct from 'DELETED'`,gte(c.dueDate,from),lte(c.dueDate,to))) : [],
-    filter==="all" || filter==="action" ? db.select({id:schema.lead.id,title:schema.lead.nextAction,due:schema.lead.nextDue,name:contact.name,owner:schema.user.name})
+    (filter==="all" || filter==="action") && allows("pipeline") ? db.select({id:schema.lead.id,title:schema.lead.nextAction,due:schema.lead.nextDue,name:contact.name,owner:schema.user.name})
       .from(schema.lead).innerJoin(contact,eq(contact.id,schema.lead.contactId))
       .leftJoin(schema.member,eq(schema.member.id,schema.lead.nextOwner)).leftJoin(schema.user,eq(schema.user.id,schema.member.userId))
-      .where(scoped(schema.lead.organizationId,org,gte(schema.lead.nextDue,start),lt(schema.lead.nextDue,end))) : [],
-    userId && (filter==="all" || filter==="task") ? pg<{
+      .where(scoped(schema.lead.organizationId,org,gte(schema.lead.nextDue,start),lt(schema.lead.nextDue,end),contactScope(viewer))) : [],
+    userId && allows("tasks") && (filter==="all" || filter==="task") ? pg<{
       id:string;title:string;description:string;due:Date|string;status:string;listId:string|null;listName:string|null
     }[]>`select t.id,t.title,left(t.description,500) description,t.due_at due,t.status,personal_list.id as "listId",personal_list.name as "listName"
       from crm_task t join member m on m.id=t.assignee_id and m.organization_id=t.organization_id
       ${personalListJoin(pg)}
       join settings_module s on s.organization_id=t.organization_id and s.module='tasks'
       where t.organization_id=${org} and m.user_id=${userId}
-      and t.due_at>=${start.toISOString()} and t.due_at<${end.toISOString()}` : [],
+      and t.due_at>=${start.toISOString()} and t.due_at<${end.toISOString()} ${taskVisibility(pg, viewer)}` : [],
   ]);
   const when=(d:Date)=>({day:dayIsoInTz(d,tz),time:timeInTz(d.toISOString(),tz)});
   const result:AgendaEntry[]=[

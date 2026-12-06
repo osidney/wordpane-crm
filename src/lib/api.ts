@@ -1,3 +1,4 @@
+import { authorizeCrmRequest } from "@/server/access/authorize";
 import { z } from "zod";
 import { requireSession, UnauthorizedError, type SessionContext } from "@/lib/auth/session";
 
@@ -30,6 +31,11 @@ export function withAuth<Args extends unknown[]>(
       throw err;
     }
     try {
+      const request = args[0];
+      if (request instanceof Request) {
+        const denied = await authorizeCrmRequest(session, request);
+        if (denied) return denied;
+      }
       return await handler(session, ...args);
     } catch (err) {
       console.error("[api] error no controlado:", err);

@@ -36,7 +36,7 @@ import { ImportContactsDialog } from "./import-contacts-dialog";
 import { NewContactDialog } from "./new-contact-dialog";
 import { StartConversation } from "./start-conversation";
 
-export function ContactsClient({billing=false,initialContact=null}:{billing?:boolean;initialContact?:ContactDto|null}) {
+export function ContactsClient({billing=false,initialContact=null,canExport=false}:{billing?:boolean;initialContact?:ContactDto|null;canExport?:boolean}) {
   const router = useRouter();
   const [contacts, setContacts] = useState<ContactDto[]>([]);
   const [query, setQuery] = useState("");
@@ -125,6 +125,7 @@ export function ContactsClient({billing=false,initialContact=null}:{billing?:boo
               <Upload className="h-4 w-4" strokeWidth={1.8} />
               Importar
             </Button>
+            {canExport && <Link href="/api/contacts/export" prefetch={false} download className="inline-flex items-center rounded-full border border-border px-3 py-1.5 text-xs font-medium hover:bg-accent">Exportar CSV</Link>}
           </>
         }
       />

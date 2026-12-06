@@ -1,3 +1,4 @@
+import { taskVisibility } from "@/server/access/scope";
 import { createHash, randomUUID } from "node:crypto";
 import type { ISql, TransactionSql } from "postgres";
 import { getSql } from "@/lib/db";
@@ -13,7 +14,8 @@ import {
   type TaskLink,
 } from "./model";
 import type { SessionContext } from "@/lib/auth/session";
-type Context = Pick<SessionContext, "organizationId" | "userId">;
+type Context = Pick<SessionContext, "organizationId" | "userId"> & Partial<SessionContext>;
+const viewerOf = (ctx: Context) => ctx.role ? { ...ctx, role: ctx.role } : undefined;
 const fields = (
   sql: ISql,
 ) => sql`t.id,t.parent_id as "parentId",t.title,t.description,t.creator_id as "creatorId",t.assignee_id as "assigneeId",
@@ -50,7 +52,7 @@ async function accessible(
 ) {
   const [task] = await sql<
     TaskRow[]
-  >`select ${fields(sql)},personal_list.id as "listId",personal_list.name as "listName" from crm_task t ${personalListJoin(sql, member)} where t.organization_id=${ctx.organizationId} and t.id=${id} and ${visible(sql, member)}
+  >`select ${fields(sql)},personal_list.id as "listId",personal_list.name as "listName" from crm_task t ${personalListJoin(sql, member)} where t.organization_id=${ctx.organizationId} and t.id=${id} and ${visible(sql, member)} ${taskVisibility(sql, viewerOf(ctx))}
  ${lock === "update" ? sql`for update of t` : lock === "share" ? sql`for share of t` : sql``}`;
   if (!task) throw new TaskError(404, "Tarefa não encontrada.");
   return task;
@@ -86,14 +88,14 @@ export async function listTasks(ctx: Context, scope: Scope = "mine") {
         : visible(sql, member);
   const items = await sql<
     TaskRow[]
-  >`select ${fields(sql)},personal_list.id as "listId",personal_list.name as "listName" from crm_task t ${personalListJoin(sql, member)} where t.organization_id=${ctx.organizationId} and ${filter}
+  >`select ${fields(sql)},personal_list.id as "listId",personal_list.name as "listName" from crm_task t ${personalListJoin(sql, member)} where t.organization_id=${ctx.organizationId} and ${filter} ${taskVisibility(sql, viewerOf(ctx))}
  order by t.status='done',t.due_at asc nulls last,t.updated_at desc,t.id`;
   return { items, team };
 }
 export async function createTask(ctx: Context, input: CreateInput) {
   const links = uniqueLinks(input.links ?? []);
   if (links.length)
-    await validateTaskLinks(ctx.organizationId, links, ctx.userId);
+    await validateTaskLinks(ctx.organizationId, links, ctx.userId, viewerOf(ctx));
   return getSql().begin(async (tx) => {
     const me = await memberId(tx, ctx);
     const assignee = input.assigneeId ?? me,
@@ -159,7 +161,7 @@ export async function patchTask(ctx: Context, id: string, input: PatchInput) {
       (v) => !saved.links.some((p) => p.kind === v.kind && p.id === v.id),
     );
     if (added.length)
-      await validateTaskLinks(ctx.organizationId, added, ctx.userId);
+      await validateTaskLinks(ctx.organizationId, added, ctx.userId, viewerOf(ctx));
   }
   return getSql().begin(async (tx) => {
     const me = await memberId(tx, ctx),
@@ -239,7 +241,7 @@ export async function taskDetails(ctx: Context, id: string) {
     return { task, comments, hasOlderComments, attachments, parent: await parentForMember(tx, ctx.organizationId, task.parentId, me) };
   });
   const resolvedLinks = detail.task.links.length
-    ? await resolveTaskLinks(ctx.organizationId, detail.task.links, ctx.userId)
+    ? await resolveTaskLinks(ctx.organizationId, detail.task.links, ctx.userId, viewerOf(ctx))
     : [];
   return { ...detail, resolvedLinks };
 }
@@ -313,7 +315,7 @@ export async function listSubtasks(ctx: Context, id: string) {
     const me = await memberId(tx, ctx);
     await accessible(tx, ctx, me, id, "share");
     return tx<TaskRow[]>`select ${fields(tx)} from crm_task t
-      where t.organization_id=${ctx.organizationId} and t.parent_id=${id}
+      where t.organization_id=${ctx.organizationId} and t.parent_id=${id} ${taskVisibility(tx, viewerOf(ctx))}
       order by t.status='done', t.due_at nulls last,t.created_at,t.id`;
   });
 }

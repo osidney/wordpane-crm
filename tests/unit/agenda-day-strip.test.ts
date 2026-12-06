@@ -25,7 +25,7 @@ describe("Agenda diária", () => {
   it("carrega a semana que atravessa o mês e exibe apenas o dia selecionado nos totais e na linha do tempo", async () => {
     vi.mocked(agendaEntries).mockResolvedValue(events);
     const html = renderToStaticMarkup(await Agenda({ searchParams: Promise.resolve({ vista: "dia", data: "2026-12-01" }) }));
-    expect(agendaEntries).toHaveBeenCalledWith("org", "2026-11-30", "2026-12-06", "America/Sao_Paulo", "all", "user");
+    expect(agendaEntries).toHaveBeenCalledWith("org", "2026-11-30", "2026-12-06", "America/Sao_Paulo", "all", "user", { organizationId: "org", userId: "user" });
     expect(html).toMatch(/aria-label="segunda-feira, 30 de novembro[^"]*1 compromisso · Tarefas"/);
     expect(html).toMatch(/aria-label="quarta-feira, 2 de dezembro[^"]*1 compromisso · Reuniões"/);
     expect(html).toContain('aria-label="Tudo" aria-description="2 compromissos no período"');

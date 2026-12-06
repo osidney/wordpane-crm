@@ -1,5 +1,7 @@
 "use client";
 
+import type { CrmAccess } from "@/lib/auth/crm-access";
+
 import { useEffect, useState } from "react";
 import { usePathname } from "next/navigation";
 import Link from "next/link";
@@ -35,6 +37,7 @@ export function AppShell({
   userName,
   userPhoto,
   role,
+  access,
   apariencia,
   commit,
   menuOrder = [],
@@ -53,6 +56,7 @@ export function AppShell({
   userName: string;
   userPhoto?: string;
   role: string;
+  access?: CrmAccess;
   apariencia: Apariencia;
   /** Commit resuelto en el servidor, con su procedencia (ver `resolveCommit`). */
   commit?: ResolvedCommit;
@@ -121,6 +125,7 @@ export function AppShell({
         commit={commit}
         userName={userName} userPhoto={userPhoto}
         role={role}
+        access={access}
         apariencia={apariencia}
         menuOrder={menuOrder}
         proposals={proposals}
@@ -163,7 +168,7 @@ export function AppShell({
         {/* 056 — El tiempo real caído se ve desde cualquier pantalla. */}
         <BandaSinConexion />
         {/* 055 — Ctrl+K y «?» desde cualquier pantalla. */}
-        <AtajosGlobales agenda={agenda} role={role} />
+        <AtajosGlobales access={access} agenda={agenda} role={role} />
 
         {/* La Bandeja trae sus propias tarjetas (lista, hilo, panel); el resto
             de las pantallas vive en una sola. */}

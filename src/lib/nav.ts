@@ -58,6 +58,7 @@ export function appNavGroups({
   recurring = false,
   agenda = false,
   role,
+  delegated = false,
 }: {
   /** 015 — "Agendamentos" solo existe si esta instancia encendió la agenda. */
   proposals?:boolean;
@@ -68,6 +69,7 @@ export function appNavGroups({
   agenda?: boolean;
   /** #86 — La guía de inicio solo para quien puede configurar. */
   role?: string | null;
+  delegated?: boolean;
 }): NavGroup[] {
   const trabajo: NavItem[] = [
     { href: "/meu-dia", label: "Meu dia", icon: CalendarCheck },
@@ -79,7 +81,7 @@ export function appNavGroups({
 
   if (proposals) trabajo.push({ href: "/propostas", label: "Propostas", icon: FileSignature });
   if (prospecting) trabajo.splice(2, 0, { href: "/prospeccao", label: "Prospecção", icon: Radar });
-  if(campaigns && canConfigure(role))trabajo.push({href:"/campanhas",label:"Campanhas",icon:Megaphone});
+  if(campaigns && (delegated || canConfigure(role)))trabajo.push({href:"/campanhas",label:"Campanhas",icon:Megaphone});
 
 
   if (tasks) trabajo.splice(2, 0, { href: "/tarefas", label: "Tarefas", icon: ListTodo });
@@ -97,7 +99,7 @@ export function appNavGroups({
     { title: "Trabalho", items: trabajo },
     { title: "Agente", items: agente },
     // 019 — Se mide al final: primero se atiende y se organiza.
-    { items: [...(recurring && canConfigure(role) ? [{href:"/recorrencias",label:"Financeiro",icon:ReceiptText}] : []), { href: "/results", label: "Resultados", icon: ChartColumn }] },
+    { items: [...(recurring && (delegated || canConfigure(role)) ? [{href:"/recorrencias",label:"Financeiro",icon:ReceiptText}] : []), { href: "/results", label: "Resultados", icon: ChartColumn }] },
   ];
 }
 

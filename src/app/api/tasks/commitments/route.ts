@@ -9,6 +9,7 @@ export const GET = taskRoute(async (s, req) => {
       p.get("from"),
       p.get("to"),
       p.get("upcoming") === "all",
+      s,
     ),
   );
 });

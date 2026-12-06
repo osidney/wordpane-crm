@@ -1,3 +1,4 @@
+import { canReadContact, contactScope } from "@/server/access/scope";
 import { lockMatchingNumber } from "@/server/contact-profile";
 import { contactProfileSchema, contactPhone } from "@/lib/contact-profile";
 import { encryptSecret } from "@/lib/crypto";
@@ -60,7 +61,7 @@ export const GET = conSesion(async (session, req: Request) => {
   const stageJoin = and(eq(st.id, l.stageId), isNull(l.removedFromFunnelAt));
   const priority = sql<typeof l.$inferSelect.priority>`case when ${l.removedFromFunnelAt} is null then ${l.priority} end`;
   const hasConversation = sql<boolean>`exists(select 1 from ${schema.conversation} cv where cv.organization_id = ${c.organizationId} and cv.contact_id = ${c.id} and cv.is_test = false)`;
-  const filter = scoped(c.organizationId, session.organizationId, search,
+  const filter = scoped(c.organizationId, session.organizationId, search, contactScope(session),
     includeArchived ? undefined : isNull(c.archivedAt), stage ? eq(st.name, stage) : undefined);
   const result = await db.transaction(async tx => {
     const total = paginated ? (await tx.select({n:count()}).from(c)
@@ -133,14 +134,14 @@ export const POST = conSesion(async (session, req: Request) => {
             "Selecione uma etapa aberta da equipe.",
           );
       }
-      const duplicateResult = (duplicate?: { id: string; name: string }) =>
+      const duplicateResult = async (duplicate?: { id: string; name: string }) =>
         Response.json(
           {
             error: {
               code: "duplicate",
               message: "Já existe um contato com esse telefone nesta conta.",
             },
-            contact: duplicate,
+            contact: duplicate && await canReadContact(session, duplicate.id) ? duplicate : undefined,
           },
           { status: 409 },
         );

@@ -26,6 +26,7 @@ export const GET = conSesion(async (session, req: Request) => {
     since && !Number.isNaN(since.getTime()) ? since : undefined,
     ahora,
     postponedFor,
+    session,
   );
   const conversations =
     filter !== "esperando"

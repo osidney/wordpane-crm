@@ -16,5 +16,5 @@ export const GET = withAuth(async (session, req: Request) => {
   if (q.length > BUSQUEDA_MAX_CARACTERES) {
     return apiError(400, "consulta_larga", "O texto da busca é muito longo.");
   }
-  return Response.json({ resultados: await buscarMensajes(session.organizationId, q) });
+  return Response.json({ resultados: await buscarMensajes(session.organizationId, q, undefined, session) });
 });

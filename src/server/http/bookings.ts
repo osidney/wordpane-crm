@@ -26,7 +26,7 @@ export const GET = conSesion(async (session, req: Request) => {
   const query = parseRangeQuery(url.searchParams.get("from"), url.searchParams.get("to"));
   if (!query.ok) return apiError(422, "invalid_range", query.message);
   if (!query.range) {
-    const bookings = await listBookings(session.organizationId);
+    const bookings = await listBookings(session.organizationId, undefined, session);
     return Response.json({ bookings });
   }
 
@@ -34,7 +34,8 @@ export const GET = conSesion(async (session, req: Request) => {
   const { bookings, truncated } = await listBookingsInRange(
     session.organizationId,
     query.range,
-    settings
+    settings,
+    session,
   );
   return Response.json({
     bookings,

@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { apiError, withAuth } from "@/lib/api";
-import { canConfigure } from "@/lib/auth/roles";
+import { canUseModule } from "@/lib/auth/crm-access";
 import { getDb, schema } from "@/lib/db";
 import { sniffFaviconMime } from "@/lib/favicon";
 import { mismoOrigen } from "@/server/oauth/puerta";
@@ -11,7 +11,7 @@ const maxSize = 16 * 1024 * 1024;
 
 export const POST = withAuth(async (session, req: Request) => {
   const org = session.organizationId;
-  if (!mismoOrigen(req) || !canConfigure(session.role) || !(await enabled(org)))
+  if (!mismoOrigen(req) || !canUseModule(session, "campaigns", true) || !(await enabled(org)))
     return apiError(403, "forbidden", "Sem acesso às campanhas.");
   const fileName = new URL(req.url).searchParams.get("name")?.split(/[\\/]/).pop()?.trim().slice(0, 160);
   if (!fileName || !req.body) return apiError(422, "invalid", "Selecione um arquivo.");

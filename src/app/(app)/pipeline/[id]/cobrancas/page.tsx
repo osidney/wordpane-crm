@@ -1,6 +1,7 @@
+import { readableLead } from "@/server/access/authorize";
 import {getSql} from "@/lib/db";
 import { notFound, redirect } from "next/navigation";
-import { canConfigure } from "@/lib/auth/roles";
+import { canUseModule } from "@/lib/auth/crm-access";
 import { getSessionOrNull } from "@/lib/auth/session";
 import { asaasEnabled } from "@/server/asaas/access";
 import { view } from "@/server/asaas/charges";
@@ -16,8 +17,9 @@ export default async function Page({
   if (!asaasEnabled()) notFound();
   const session = await getSessionOrNull();
   if (!session) redirect("/login");
-  if (!canConfigure(session.role)) notFound();
+  if (!canUseModule(session, "finance")) notFound();
   const { id } = await params;
+  if (!await readableLead(session, id)) notFound();
   try {
     const proposal=(await searchParams).proposta;
     const [accepted]=proposal && /^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(proposal)?await getSql()`select title,cents from sales_share where id=${proposal} and organization_id=${session.organizationId} and lead_id=${id} and kind='proposal' and accepted_at is not null`:[];

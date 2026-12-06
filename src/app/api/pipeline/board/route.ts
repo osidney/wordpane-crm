@@ -1,3 +1,4 @@
+import { contactScope } from "@/server/access/scope";
 import { teamDirectory } from "@/server/team/directory";
 import { uazKey } from "@/lib/uaz-account";
 import { uazDirectory } from "@/server/uazapi/settings";
@@ -36,7 +37,7 @@ export const GET = withAuth(async (session) => {
         eq(schema.conversation.isTest, false)
       )
     )
-    .where(scoped(schema.lead.organizationId, session.organizationId, isNull(schema.lead.removedFromFunnelAt)))
+    .where(scoped(schema.lead.organizationId, session.organizationId, isNull(schema.lead.removedFromFunnelAt), contactScope(session)))
     .orderBy(asc(schema.lead.position));
 
   // La moneda del negocio viaja con el tablero: el cliente suma sus columnas y

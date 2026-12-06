@@ -1,3 +1,5 @@
+import { readCrmAccess } from "@/server/access/scope";
+import type { CrmAccess } from "./crm-access";
 import { headers } from "next/headers";
 import { leerSesion } from "@/lib/auth/leer-sesion";
 import { resolveMembership } from "@/server/auth/on-signup";
@@ -6,6 +8,7 @@ export type SessionContext = {
   userId: string;
   organizationId: string;
   role: string;
+  access?: CrmAccess;
 };
 
 export class UnauthorizedError extends Error {
@@ -32,6 +35,7 @@ export async function requireSession(): Promise<SessionContext> {
     userId: session.user.id,
     organizationId: membership.organizationId,
     role: membership.role,
+    ...(membership.role !== "owner" ? { access: await readCrmAccess(membership.organizationId, session.user.id) } : {}),
   };
 }
 

@@ -17,8 +17,12 @@ const st = vi.hoisted(() => ({
   role: "owner" as string | null,
   limite: true,
   usos: 0,
+  confidential: false,
 }));
 
+vi.mock("@/server/access/scope", () => ({
+  readCrmAccess: async () => ({ memberId: "member_1", policy: null, confidential: st.confidential }),
+}));
 vi.mock("@/server/bot/auth", () => ({ resolveInstanceOrg: async () => st.instancia }));
 vi.mock("@/server/api-v1/acceso", async (orig) => {
   const real = await orig<typeof import("@/server/api-v1/acceso")>();
@@ -100,6 +104,7 @@ describe("withApiKey", () => {
     st.llave = llave(["read"]);
     st.limite = true;
     st.usos = 0;
+    st.confidential = false;
     handler.mockClear();
   });
 
@@ -196,6 +201,13 @@ describe("withApiKey", () => {
     const res = await withApiKey("operate", handler)(pedir());
     expect(res.status).toBe(200);
     expect((await res.json()).role).toBe("member");
+  });
+
+  it("protege conversas confidenciais de chaves de administradores", async () => {
+    st.role = "admin";
+    st.confidential = true;
+    expect((await withApiKey("read", handler)(pedir())).status).toBe(403);
+    expect(handler).not.toHaveBeenCalled();
   });
 
   it("pasado el límite: 429 con Retry-After", async () => {

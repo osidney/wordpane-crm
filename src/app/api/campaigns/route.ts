@@ -4,7 +4,7 @@ import { syncTemplates } from "@/server/whatsapp/templates";
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import { withAuth, apiError, parseBody } from "@/lib/api";
-import { canConfigure } from "@/lib/auth/roles";
+import { canUseModule } from "@/lib/auth/crm-access";
 import { mismoOrigen } from "@/server/oauth/puerta";
 import { getSql } from "@/lib/db";
 import {
@@ -64,7 +64,7 @@ const actions = z.discriminatedUnion("op", [
 export const dynamic = "force-dynamic";
 export const GET = withAuth(async (s, req: Request) => {
   const org = s.organizationId;
-  if (!canConfigure(s.role) || !(await enabled(org)))
+  if (!canUseModule(s, "campaigns") || !(await enabled(org)))
     return apiError(
       403,
       "forbidden",
@@ -85,7 +85,7 @@ export const GET = withAuth(async (s, req: Request) => {
 });
 export const POST = withAuth(async (s, req: Request) => {
   const org = s.organizationId;
-  if (!mismoOrigen(req) || !canConfigure(s.role) || !(await enabled(org)))
+  if (!mismoOrigen(req) || !canUseModule(s, "campaigns", true) || !(await enabled(org)))
     return apiError(403, "forbidden", "Ação indisponível.");
   const parsed = await parseBody(req, actions);
   if (!parsed.ok) return parsed.response;

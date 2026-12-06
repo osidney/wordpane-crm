@@ -1,3 +1,4 @@
+import { readCrmAccess } from "@/server/access/scope";
 import { eq, sql } from "drizzle-orm";
 import { apiError } from "@/lib/api";
 import type { SessionContext } from "@/lib/auth/session";
@@ -130,6 +131,11 @@ export async function autenticarLlave(
   const role = await rolVigente(llave.createdByUserId, llave.organizationId);
   if (!role) {
     return apiError(401, "key_owner_without_access", "Quem criou esta chave perdeu o acesso à empresa");
+  }
+  if (role !== "owner") {
+    const access = await readCrmAccess(llave.organizationId, llave.createdByUserId);
+    if (access.policy || access.confidential)
+      return apiError(403, "insufficient_scope", "Esta conta exige permissões individuais no CRM.");
   }
   const permitidas = capacidadesDe(llave.scopes).filter((c) => rolPuede(role, c));
   const ctx: ApiSession = {

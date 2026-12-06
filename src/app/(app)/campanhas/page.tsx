@@ -1,6 +1,6 @@
 import { notFound, redirect } from "next/navigation";
 import { getSessionOrNull } from "@/lib/auth/session";
-import { canConfigure } from "@/lib/auth/roles";
+import { canUseModule } from "@/lib/auth/crm-access";
 import { enabled } from "@/server/campaigns/service";
 import { CampaignWorkspace } from "@/components/campaigns/workspace";
 export default async function Page({
@@ -9,7 +9,7 @@ export default async function Page({
   searchParams: Promise<{ rascunho?: string; campanha?: string }>;
 }) {
   const s = await getSessionOrNull();
-  if (!s || !canConfigure(s.role)) notFound();
+  if (!s || !canUseModule(s, "campaigns")) notFound();
   if (!(await enabled(s.organizationId)))
     redirect("/settings/modules/campaigns");
   const params = await searchParams;
