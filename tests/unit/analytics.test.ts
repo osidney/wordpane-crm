@@ -232,8 +232,8 @@ describe("escala y etiquetas de la serie", () => {
     expect(escalaLimpia(120)).toBe(200);
   });
 
-  it("fechas cortas en español", () => {
+  it("formata datas abreviadas em português", () => {
     expect(etiqueta("2026-08-13")).toBe("13 ago");
-    expect(etiqueta("2026-01")).toBe("ene 26");
+    expect(etiqueta("2026-01")).toBe("jan 26");
   });
 });
