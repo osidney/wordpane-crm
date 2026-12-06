@@ -6,7 +6,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { guardarBorrador, leerBorrador } from "@/lib/borradores";
-import { attachmentLimit, type MailAttachment } from "@/lib/mailbox";
+import { MailComposer, type MailComposerForm } from "./composer";
 import { mailboxFetch } from "./api";
 import styles from "./mailbox.module.css";
 
@@ -16,7 +16,6 @@ type Message = {id:string;subject:string;sender:string;createdAt:string;body:str
   recipients:{to:string[];cc:string[];bcc?:string[]}; attachments:{name:string;index:number}[];due:string|null};
 type Viewer = {notes:{id:string;name:string|null;body:string;createdAt:string}[];bookings:{id:string;title:string;date:string}[];thread:{id:string;mailbox:string;unread:boolean;archived:boolean;subject:string;leadId:string|null;assigneeId:string|null}; messages:Message[];
   contact:{id:string;name:string;phone:string|null}|null;conversationId:string|null;assignees:{id:string;name:string}[]};
-type Form = {id:string;mailbox:string;reply?:string;prospect?:string;subject:string;body:string;to:string;cc:string;bcc:string;due:string;attachments:MailAttachment[]};
 type Stages = {stages:{id:string;name:string;kind:string;funnelId:string}[];funnels:{id:string;name:string}[]};
 export type MailboxFeatures = { write:boolean; task:boolean; contacts:boolean; pipeline:boolean; agenda:boolean; settings:boolean };
 const folders = [
@@ -41,7 +40,7 @@ export function MailboxWorkspace({ features, initialThread, initialRecipient, in
   const [notice,setNotice] = useState("");
   const [loading,setLoading] = useState(true);
   const [busy,setBusy] = useState(false);
-  const [form,setForm] = useState<Form|null>(null);
+  const [form,setForm] = useState<MailComposerForm|null>(null);
   const [note,setNote] = useState("");
   const [meeting,setMeeting] = useState<{message:Message;id:string}|null>(null);
   const [relating,setRelating] = useState(false);
@@ -87,7 +86,7 @@ export function MailboxWorkspace({ features, initialThread, initialRecipient, in
   useEffect(()=>{
     if (!initialRecipient || !canSend || openedRecipient.current) return;
     openedRecipient.current = true;
-    setForm({id:crypto.randomUUID(),mailbox:data.boxes.find(b=>b.canSend)!.id,prospect,subject:"",body:"",to:initialRecipient,cc:"",bcc:"",due:"",attachments:[]});
+    setForm({kind:"new",id:crypto.randomUUID(),mailbox:data.boxes.find(b=>b.canSend)!.id,prospect,subject:"",body:"",to:initialRecipient,cc:"",bcc:"",due:""});
   },[initialRecipient,canSend,data.boxes,prospect]);
 
   function select(id:string) {
@@ -106,7 +105,7 @@ export function MailboxWorkspace({ features, initialThread, initialRecipient, in
     } catch(error) {setError((error as Error).message);return false;}
     finally {setBusy(false);}
   }
-  function compose(mode:"new"|"reply"|"all"|"forward"|"draft",message?:Message) {
+  function compose(mode:MailComposerForm["kind"],message?:Message) {
     const reply = mode==="reply" || mode==="all";
     const mailbox = message ? detail?.thread.mailbox : data.boxes.find(b=>b.id===box&&b.canSend)?.id || data.boxes.find(b=>b.canSend)?.id;
     if (!mailbox || !data.boxes.some(b=>b.id===mailbox&&b.canSend)) return;
@@ -115,11 +114,11 @@ export function MailboxWorkspace({ features, initialThread, initialRecipient, in
     const subject = message ? (reply ? (/^re:/i.test(message.subject) ? message.subject : "Re: "+message.subject) : mode==="forward" ? "Enc: "+message.subject : message.subject) : "";
     const others = mode==="all" ? [...new Set([...(message?.recipients.to ?? []),...(message?.recipients.cc ?? [])])]
       .filter(email=>email.toLowerCase()!==own && email!==target).join(", ") : "";
-    setForm({id:mode==="draft" && message ? message.id : crypto.randomUUID(),mailbox,reply:reply ? message?.id : undefined,subject,
+    setForm({kind:mode,id:mode==="draft" && message ? message.id : crypto.randomUUID(),mailbox,reply:reply ? message?.id : undefined,subject,
       body:mode==="forward" && message ? "\n\n--- Mensagem encaminhada ---\nDe: "+message.sender+"\n"+message.body : mode==="draft" ? message?.body || "" : "",
       to:mode==="draft" ? message?.recipients.to.join(", ") || "" : reply ? target || "" : "",
       cc:mode==="draft" ? message?.recipients.cc.join(", ") || "" : others,bcc:mode==="draft" ? message?.recipients.bcc?.join(", ") || "" : "",
-      due:"",attachments:[]});
+      due:""});
   }
   function task(message:Message) {
     const query=new URLSearchParams({nova:"1",tipo:"nativeMail",origem:message.id,titulo:message.subject});
@@ -217,11 +216,11 @@ export function MailboxWorkspace({ features, initialThread, initialRecipient, in
       </div>
     </div>
     {meeting&&activeBox&&<MeetingDraft id={meeting.id} message={meeting.message} close={()=>setMeeting(null)} saved={text=>{
-      setForm({id:crypto.randomUUID(),mailbox:activeBox.id,reply:meeting.message.id,subject:"Convite · "+meeting.message.subject,
-        body:text,to:meeting.message.sender,cc:"",bcc:"",due:"",attachments:[]});
+      setForm({kind:"reply",id:crypto.randomUUID(),mailbox:activeBox.id,reply:meeting.message.id,subject:"Convite · "+meeting.message.subject,
+        body:text,to:meeting.message.sender,cc:"",bcc:"",due:""});
       setMeeting(null);setReload(n=>n+1);
     }}/>}
-    {form&&<Composer initial={form} boxes={data.boxes.filter(b=>b.canSend)} close={()=>setForm(null)} saved={message=>{setForm(null);setNotice(message);setReload(n=>n+1);}}/>}
+    {form&&<MailComposer initial={form} boxes={data.boxes.filter(b=>b.canSend)} close={()=>setForm(null)} saved={message=>{setForm(null);setNotice(message);setReload(n=>n+1);}}/>}
   </section>;
 }
 
@@ -259,49 +258,6 @@ function ContactLink({features,thread,onSave}:{features:MailboxFeatures;thread:s
       </form>
     </details>
   </section>;
-}
-
-function Composer({initial,boxes,close,saved}:{initial:Form;boxes:Box[];close:()=>void;saved:(text:string)=>void}) {
-  const dialog=useRef<HTMLDialogElement>(null);
-  const [form,setForm]=useState(initial);
-  const [busy,setBusy]=useState(false);
-  const [error,setError]=useState("");
-  const [files,setFiles]=useState<File[]>([]);
-  useEffect(()=>{dialog.current?.showModal();},[]);
-  const field=(key:keyof Form,value:string)=>setForm(current=>({...current,[key]:value}));
-  async function submit(event:FormEvent<HTMLFormElement>) {
-    event.preventDefault();setBusy(true);setError("");
-    const submitter=(event.nativeEvent as SubmitEvent).submitter as HTMLButtonElement|null;
-    const mode=submitter?.value==="draft" ? "draft" : "send";
-    try {
-      if(files.length>10||files.reduce((sum,f)=>sum+f.size,0)>attachmentLimit) throw new Error("Os anexos somados podem ter até 4 MB.");
-      const attachments=await Promise.all(files.map(file=>new Promise<MailAttachment>((resolve,reject)=>{
-        const reader=new FileReader();reader.onerror=()=>reject(new Error("Não foi possível ler o anexo."));
-        reader.onload=()=>resolve({name:file.name,data:String(reader.result).split(",")[1]||""});reader.readAsDataURL(file);
-      })));
-      const split=(value:string)=>value.split(/[,;\n]+/).map(value=>value.trim()).filter(Boolean);
-      await mailboxFetch("/api/mailbox",{action:"compose",message:{...form,to:split(form.to),cc:split(form.cc),bcc:split(form.bcc),mode,
-        due:form.due?new Date(form.due).toISOString():undefined,attachments:files.length ? attachments : undefined}});
-      saved(mode==="draft"?"Rascunho salvo.":form.due?"Envio agendado.":"Mensagem na fila de envio.");
-    } catch(error) {setError((error as Error).message);}
-    finally {setBusy(false);}
-  }
-  return <dialog ref={dialog} className={styles.compose} aria-labelledby="compose-title" onCancel={close}>
-    <header className={styles.identity}><h2 id="compose-title" className="text-lg font-semibold">Escrever e-mail</h2><Button variant="ghost" size="sm" aria-label="Fechar" onClick={close}><X size={19}/></Button></header>
-    <form className="mt-3 grid gap-3" onSubmit={submit}>
-      <label className={styles.field}>Enviar de<select value={form.mailbox} onChange={e=>field("mailbox",e.target.value)} disabled={!!form.reply||busy}>{boxes.map(b=><option key={b.id} value={b.id}>{b.name} · {b.email}</option>)}</select></label>
-      <label className={styles.field}>Para<input value={form.to} onChange={e=>field("to",e.target.value)} placeholder="Separe os endereços por vírgula"/></label>
-      <div className="grid gap-3 sm:grid-cols-2">{(["cc","bcc"] as const).map(key=><label key={key} className={styles.field}>{key==="cc"?"Cc":"Cco"}<input value={form[key]} onChange={e=>field(key,e.target.value)}/></label>)}</div>
-      <label className={styles.field}>Assunto<input value={form.subject} onChange={e=>field("subject",e.target.value)} maxLength={250}/></label>
-      <label className={styles.field}>Mensagem<textarea value={form.body} onChange={e=>field("body",e.target.value)} rows={8} maxLength={50000}/></label>
-      <div className="grid gap-3 sm:grid-cols-2">
-        <label className={styles.field}>Anexos · até 4 MB<input type="file" multiple onChange={e=>setFiles(Array.from(e.target.files ?? []))}/></label>
-        <label className={styles.field}>Agendar envio<input type="datetime-local" value={form.due} onChange={e=>field("due",e.target.value)}/></label>
-      </div>
-      {error&&<p role="alert">{error}</p>}
-      <div className={styles.actions}><Button type="submit" value="send" disabled={busy}><Send size={15}/>{form.due?"Agendar envio":"Enviar e-mail"}</Button><Button type="submit" variant="outline" value="draft" disabled={busy}>Salvar rascunho</Button></div>
-    </form>
-  </dialog>;
 }
 
 function MeetingDraft({id,message,close,saved}:{id:string;message:Message;close:()=>void;saved:(text:string)=>void}) {

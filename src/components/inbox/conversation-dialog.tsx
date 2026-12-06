@@ -1,7 +1,7 @@
 "use client";
 
 import { X, type LucideIcon } from "lucide-react";
-import { useId, type ComponentPropsWithRef } from "react";
+import { useId, type ComponentPropsWithRef, type ReactNode } from "react";
 import panel from "@/components/customer-panel.module.css";
 
 type Props = Pick<ComponentPropsWithRef<"dialog">, "ref" | "children" | "onClose" | "onCancel"> & {
@@ -10,6 +10,7 @@ type Props = Pick<ComponentPropsWithRef<"dialog">, "ref" | "children" | "onClose
   icon: LucideIcon;
   size?: "wide" | "agenda";
   closeDisabled?: boolean;
+  footer?: ReactNode;
 };
 
 export function ConversationDialog({
@@ -19,6 +20,7 @@ export function ConversationDialog({
   icon: Icon,
   size,
   closeDisabled,
+  footer,
   children,
   onClose,
   onCancel,
@@ -56,6 +58,7 @@ export function ConversationDialog({
       <div className="mb-1 mr-1 min-h-0 overflow-x-hidden overflow-y-auto overscroll-contain [scrollbar-gutter:stable]">
         {children}
       </div>
+      {footer}
     </dialog>
   );
 }

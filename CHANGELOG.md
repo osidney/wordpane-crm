@@ -1,5 +1,9 @@
 # Histórico do WordPane CRM
 
+## 2.12.1-br.43
+
+- Atualiza os pop-ups de escrita e resposta de e-mail com cabeçalho padrão, campos opcionais recolhíveis e ações fixas no rodapé.
+
 ## 2.12.1-br.42
 
 - Corrige o salvamento do menu personalizado com a Caixa de e-mail e padroniza os controles do organizador.
