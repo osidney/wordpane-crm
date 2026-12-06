@@ -48,6 +48,7 @@ export function MailboxWorkspace({ features, initialThread, initialRecipient, in
   const [selectedText,setSelectedText] = useState("");
   const [reload,setReload] = useState(0);
   const openedRecipient = useRef(false);
+  const openedMessage = useRef<string | undefined>(undefined);
   const canSend = data.boxes.some(b=>b.canSend);
   const loadList = useCallback(async () => mailboxFetch<{boxes:Box[];threads:Row[]}>("/api/mailbox?" + new URLSearchParams({box,view,q,page:String(page),...(prospect?{prospect}:{})})),[box,view,q,page,prospect]);
 
@@ -76,8 +77,11 @@ export function MailboxWorkspace({ features, initialThread, initialRecipient, in
   },[thread,reload]);
 
   useEffect(()=>{
-    if (!initialMessage || !detail?.messages.some(m=>m.id===initialMessage)) return;
-    document.getElementById("mail-"+initialMessage)?.scrollIntoView({block:"nearest"});
+    if (!initialMessage || openedMessage.current === initialMessage || !detail?.messages.some(m=>m.id===initialMessage)) return;
+    const message = document.getElementById("mail-"+initialMessage);
+    if (!message) return;
+    openedMessage.current = initialMessage;
+    message.scrollIntoView({block:"nearest"});
   },[detail,initialMessage]);
 
   useEffect(()=>{
@@ -149,7 +153,7 @@ export function MailboxWorkspace({ features, initialThread, initialRecipient, in
         {folders.map(([id,label,Icon])=><button key={id} aria-current={view===id} onClick={()=>{setView(id);setPage(1);select("");}}><Icon size={17}/>{label}</button>)}
         {data.boxes.filter(b=>b.error&&(!box||b.id===box)).map(b=><p className="mt-3 text-xs" key={b.id}>{b.name} · {b.error}</p>)}
       </nav>
-      <div className={styles.listing}>
+      <div className={styles.listing} role="region" aria-label="Lista de e-mails" tabIndex={0}>
         <div className={styles.listHeader}><label className={styles.field}><span className={styles.identity}><span>Buscar e-mails</span><Search size={15}/></span>
           <input value={q} onChange={e=>{setQ(e.target.value);setPage(1);}} placeholder="Assunto, remetente ou mensagem" maxLength={160}/></label></div>
         {!data.threads.length && <div className={styles.empty}><Inbox size={24}/><p>{loading ? "Carregando e-mails…" : data.boxes.length ? "Nenhum e-mail nesta lista." : "Nenhuma conta disponível."}</p></div>}
@@ -159,7 +163,7 @@ export function MailboxWorkspace({ features, initialThread, initialRecipient, in
         </button>)}
         {(page>1||data.threads.length>30) && <div className="flex justify-between gap-2 p-3"><Button variant="outline" size="sm" disabled={page===1} onClick={()=>setPage(n=>n-1)}>Anterior</Button><Button variant="outline" size="sm" disabled={data.threads.length<=30} onClick={()=>setPage(n=>n+1)}>Próxima</Button></div>}
       </div>
-      <div className={styles.reading}>
+      <div className={styles.reading} role="region" aria-label="Leitura da conversa" tabIndex={0}>
         {thread && <Button className="mb-3 md:hidden" variant="outline" size="sm" onClick={()=>select("")}><ArrowLeft size={15}/> Voltar à lista</Button>}
         {!detail && <div className={styles.empty}><MailOpen size={30}/><p>{thread ? "Abrindo conversa…" : "Selecione um e-mail para ler a conversa."}</p></div>}
         {detail && <>

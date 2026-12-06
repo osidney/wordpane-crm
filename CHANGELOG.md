@@ -1,5 +1,9 @@
 # Histórico do WordPane CRM
 
+## 2.12.1-br.41
+
+- Corrige a rolagem vertical da lista e da leitura de e-mails em conversas longas.
+
 ## 2.12.1-br.40
 
 - Permite definir acesso individual ou compartilhado às conexões de WhatsApp, Instagram, Messenger, TikTok e Zernio em Configurações → Equipe → Acesso às conexões.
