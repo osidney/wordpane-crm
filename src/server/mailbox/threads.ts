@@ -11,6 +11,7 @@ import { createLeadForContact } from "@/server/inbox/lead-activity";
 import { mailboxScope, mailboxThread } from "./access";
 import { renderMailHtml } from "./html";
 import { MailboxError } from "./transport";
+import { linkThreadReplies } from "./thread-timeline";
 
 type MailboxFilter = { box: string; q: string; prospect: string };
 
@@ -47,13 +48,13 @@ export async function readThread(session: SessionContext, id: string, trash = fa
   const row = await mailboxThread(session,id);
   if (!row) throw new MailboxError("Conversa de e-mail indisponível.",404);
   const pg = getSql();
-  const messages = await pg`select m.id,m.subject,m.sender,m.body,m.recipients - case when m.creator_id=${session.userId} then '' else 'bcc' end as recipients,
+  const messages = await pg<(Record<string, unknown> & { id: string; internetId: string | null; refs: string[] })[]>`select m.id,m.internet_id as "internetId",m.refs,m.subject,m.sender,m.body,m.recipients - case when m.creator_id=${session.userId} then '' else 'bcc' end as recipients,
       m.outgoing,m.state,(m.html_body is not null) as "hasHtml",m.created_at as "createdAt",m.due_at as due,m.error,
       coalesce((select jsonb_agg(jsonb_build_object('name',file->>'name','index',ord-1))
           from jsonb_array_elements(m.attachments) with ordinality f(file,ord)),'[]') as attachments
     from crm_mail_message m join crm_mailbox b on b.id=m.mailbox_id and b.active
     where m.thread_id=${id} and (m.trashed_at is not null)=${trash} and b.organization_id=${session.organizationId} ${mailboxScope(session)}
-      and (m.state not in ('draft','queued','cancelled') or m.creator_id=${session.userId}) order by m.created_at desc,m.id limit 100`;
+      and (m.state not in ('draft','queued','cancelled') or m.creator_id=${session.userId}) order by m.created_at desc,m.id desc limit 100`;
   const contactAllowed = row.contactId && canUseModule(session,"contacts") && await canReadContact(session,row.contactId);
   const [contact] = contactAllowed ? await pg`select id,name,phone from contact
     where organization_id=${session.organizationId} and id=${row.contactId} and archived_at is null` : [];
@@ -72,7 +73,7 @@ export async function readThread(session: SessionContext, id: string, trash = fa
     from crm_mail_booking link join booking bk on bk.id=link.booking_id and bk.organization_id=${session.organizationId}
     where link.thread_id=${id} and bk.status <> 'cancelada' order by bk.scheduled_at limit 10` : [];
   return { notes:notes.reverse(),bookings,thread: { ...row, contactId: contact?.id ?? null, leadId: contact && canUseModule(session,"pipeline") ? row.leadId : null },
-    messages, contact: contact ?? null,
+    messages: linkThreadReplies(messages.reverse()), contact: contact ?? null,
     conversationId: chat && await canReadConversation(session,chat.id) ? chat.id : null, assignees };
 }
 

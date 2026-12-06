@@ -19,7 +19,8 @@ async function importMessage(box: string, lease: string, key: string, raw: Buffe
 }) {
   const msg = raw ? await PostalMime.parse(raw, { attachmentEncoding: "base64", maxNestingDepth: 25 }).catch(() => null) : null;
   const internetId = messageIds(msg?.messageId ?? fallback.id)[0] ?? "<crm-" + createHash("sha256").update(raw ?? key).digest("hex") + "@import>";
-  const refs = [...new Set([...messageIds(msg?.references), ...messageIds(msg?.inReplyTo)])].slice(-40);
+  const direct = messageIds(msg?.inReplyTo);
+  const refs = [...new Set([...messageIds(msg?.references).filter(ref => !direct.includes(ref)), ...direct])].slice(-40);
   const subject = (msg?.subject || fallback.subject || "(Sem assunto)").slice(0,250);
   const sender = (msg?.from?.address || fallback.sender || "").slice(0,254);
   const recipients = { to: (msg?.to ?? []).flatMap(item => item.address ? [item.address] : []).slice(0,60), cc: [], bcc: [] };

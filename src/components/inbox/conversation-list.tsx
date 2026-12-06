@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import styles from "./conversation-list.module.css";
 import { useSearchParams } from "next/navigation";
 import { Clock3, Hourglass, Inbox, Megaphone, SlidersHorizontal, Search, Sparkles, UserRound, X } from "lucide-react";
@@ -137,21 +137,7 @@ export function ConversationList({
   const [filter, setFilter] = useState<"all" | "unread" | "esperando" | "postponed" | "archived">("all");
   // Los minutos de espera avanzan solos; no se pide nada al servidor.
   const ahora = useReloj();
-  const tabsRef = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    const tabs = tabsRef.current;
-    if (!tabs) return;
-    function scrollTabs(event: WheelEvent) {
-      if (!tabs || event.ctrlKey || event.deltaX || !event.deltaY) return;
-      const end = tabs.scrollWidth - tabs.clientWidth;
-      if (end <= 0 || (event.deltaY > 0 ? tabs.scrollLeft >= end - 1 : tabs.scrollLeft <= 0)) return;
-      const scroll = event.deltaY * (event.deltaMode === 1 ? 16 : 1);
-      event.preventDefault();
-      tabs.scrollLeft += scroll;
-    }
-    tabs.addEventListener("wheel", scrollTabs, { passive: false });
-    return () => tabs.removeEventListener("wheel", scrollTabs);
-  }, []);
+  const tabsId = useId();
   const [soloPorVencer, setSoloPorVencer] = useState(false);
   const [soloAnuncios, setSoloAnuncios] = useState(false);
   const [menuFiltros, setMenuFiltros] = useState(false);
@@ -333,6 +319,23 @@ export function ConversationList({
     { id: "postponed", label: "Adiadas", count: postponed.length },
     { id: "archived", label: "Fechado", count: archived.length + archivedMail.length },
   ];
+  function navigateTabs(event: ReactKeyboardEvent<HTMLButtonElement>, index: number) {
+    if (event.altKey || event.ctrlKey || event.metaKey) return;
+    let next: number;
+    switch (event.key) {
+      case "ArrowLeft": next = (index - 1 + pestanas.length) % pestanas.length; break;
+      case "ArrowRight": next = (index + 1) % pestanas.length; break;
+      case "Home": next = 0; break;
+      case "End": next = pestanas.length - 1; break;
+      default: return;
+    }
+    const tab = pestanas[next];
+    if (!tab) return;
+    event.preventDefault();
+    setFilter(tab.id);
+    document.getElementById(tabsId + "-" + tab.id)?.focus();
+  }
+
   const nFiltros = Number(ownership!=="all") + (stage !== "all" ? 1 : 0) + (soloPorVencer ? 1 : 0) + (soloAnuncios ? 1 : 0);
   function limpiarFiltros() {
     setOwnership("all");
@@ -508,37 +511,31 @@ export function ConversationList({
         </div>
       </header>
 
-      {/* 052 (enmienda) — «Todas | No leídas» y un solo botón «Filtrar»: la
-          etapa, «Por vencer» y «De anuncios» viven en su menú, y lo elegido
-          se ve abajo como etiquetas que se quitan con ✕. */}
-      <div className="border-b px-2 pb-2 sm:px-3">
-        {/* 077 — Con «Esperando» son tres pestañas: más juntas, y «Filtrar»
-            queda en su icono para que quepa en el celular. */}
-        <div className="flex items-center gap-2">
-          <div ref={tabsRef} role="tablist" aria-label="Conversas exibidas" className={styles.tabs}>
-            {pestanas.map((f) => (
-              <button
-                key={f.id}
-                role="tab"
-                aria-selected={filter === f.id}
-                onClick={() => setFilter(f.id)}
-                className={styles.tab}
+      <div className={styles.filterBar}>
+        <div role="tablist" aria-label="Conversas exibidas" className={styles.tabs}>
+          {pestanas.map((tab, index) => (
+            <button
+              key={tab.id}
+              id={tabsId + "-" + tab.id}
+              type="button"
+              role="tab"
+              aria-selected={filter === tab.id}
+              aria-controls={tabsId + "-panel"}
+              tabIndex={filter === tab.id ? 0 : -1}
+              onClick={() => setFilter(tab.id)}
+              onKeyDown={(event) => navigateTabs(event, index)}
+              className={styles.tab}
+            >
+              <span className={styles.tabLabel}>{tab.label}</span>
+              <span
+                className={styles.tabCount}
+                data-pestana-count={tab.id}
+                data-urgent={tab.id === "esperando" && tab.count > 0}
               >
-                {f.label}
-                <span
-                  data-pestana-count={f.id}
-                  className={cn(
-                    "font-mono text-[11px] font-medium",
-                    f.id === "esperando" && f.count > 0 ? "font-bold text-danger-text" : "text-text-3"
-                  )}
-                >
-                  {f.count}
-                </span>
-              </button>
-            ))}
-          </div>
-
-
+                {tab.count}
+              </span>
+            </button>
+          ))}
         </div>
 
         {nFiltros > 0 && (
@@ -557,7 +554,13 @@ export function ConversationList({
         )}
       </div>
 
-      <div className="flex-1 overflow-y-auto">
+      <div
+        id={tabsId + "-panel"}
+        role="tabpanel"
+        aria-labelledby={tabsId + "-" + filter}
+        tabIndex={0}
+        className={styles.tabPanel}
+      >
         {/* 079 — Desde 3 letras, los mensajes van en su propia sección, debajo:
             nunca filtran la lista de chats. */}
         {enMensajes && <TituloSeccion>Conversas</TituloSeccion>}

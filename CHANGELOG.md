@@ -2,7 +2,9 @@
 
 ## 2.12.1-br.67
 
-- Afasta o indicador de conversa aberta da caixa de seleção na Caixa de e-mail.
+- Atualiza a navegação e a lista da Caixa de e-mail, com o indicador da conversa separado da caixa de seleção.
+- Organiza as mensagens em uma linha do tempo recolhível e identifica as respostas pela referência registrada.
+- Exibe todos os filtros de situação da Caixa de entrada sem rolagem horizontal e com navegação pelo teclado.
 
 ## 2.12.1-br.66
 

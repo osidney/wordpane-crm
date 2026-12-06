@@ -13,14 +13,13 @@ import { mentionElementId } from "@/lib/mentions";
 import { mentionBody, MentionPicker, type MentionPerson } from "@/components/mentions/picker";
 import { useMentionFocus, useMentionNote } from "@/components/mentions/use-note-focus";
 import { MailMessageBody } from "./message-body";
+import { MessageTimeline, type MailMessage } from "./message-timeline";
 import { mailboxFetch } from "./api";
 import styles from "./mailbox.module.css";
 
 type Box = { id:string; name:string; email:string; canSend:boolean; syncedAt:string|null; error:string|null };
 type Row = {id:string;subject:string;unread:boolean;updatedAt:string;account:string;preview:string;sender:string;canTrash:boolean};
-type Message = {id:string;subject:string;sender:string;createdAt:string;body:string;hasHtml:boolean;outgoing:boolean;state:string;error:string|null;
-  recipients:{to:string[];cc:string[];bcc?:string[]}; attachments:{name:string;index:number}[];due:string|null};
-type Viewer = {notes:{id:string;name:string|null;body:string;createdAt:string}[];bookings:{id:string;title:string;date:string}[];thread:{id:string;mailbox:string;unread:boolean;archived:boolean;subject:string;leadId:string|null;assigneeId:string|null}; messages:Message[];
+type Viewer = {notes:{id:string;name:string|null;body:string;createdAt:string}[];bookings:{id:string;title:string;date:string}[];thread:{id:string;mailbox:string;unread:boolean;archived:boolean;subject:string;leadId:string|null;assigneeId:string|null}; messages:MailMessage[];
   contact:{id:string;name:string;phone:string|null}|null;conversationId:string|null;assignees:{id:string;name:string}[]};
 type Stages = {stages:{id:string;name:string;kind:string;funnelId:string}[];funnels:{id:string;name:string}[]};
 export type MailboxFeatures = { write:boolean; task:boolean; contacts:boolean; pipeline:boolean; agenda:boolean; settings:boolean };
@@ -28,7 +27,6 @@ const folders = [
   ["inbox","Entrada",Inbox],["unread","Não lidos",Mail],["sent","Enviados",Send],
   ["draft","Rascunhos",Pencil],["scheduled","Agendados",CalendarPlus],["archived","Arquivados",Archive],["trash","Lixeira",Trash2],
 ] as const;
-const states:Record<string,string> = {received:"Recebido",draft:"Rascunho",queued:"Na fila",sending:"Enviando",sent:"Aceito pelo SMTP",failed:"Falhou",uncertain:"Envio a confirmar",cancelled:"Cancelado"};
 const date = (when:string) => new Date(when).toLocaleString("pt-BR",{dateStyle:"short",timeStyle:"short"});
 
 export function MailboxWorkspace({ features, initialThread, initialRecipient, initialMessage, prospect }:{
@@ -54,9 +52,9 @@ export function MailboxWorkspace({ features, initialThread, initialRecipient, in
   const targetNote=useMentionNote();
   useMentionFocus(targetNote,Boolean(detail?.notes.some(note=>note.id===targetNote)));
   const noteBody=mentionBody(note,notePeople);
-  const [meeting,setMeeting] = useState<{message:Message;id:string}|null>(null);
+  const [meeting,setMeeting] = useState<{message:MailMessage;id:string}|null>(null);
   const [relating,setRelating] = useState(false);
-  const [selectedText,setSelectedText] = useState("");
+  const [selectedText,setSelectedText] = useState<{id:string;text:string}|null>(null);
   const [reload,setReload] = useState(0);
   const [selected,setSelected] = useState<string[]>([]);
   const [listKey,setListKey] = useState("");
@@ -72,7 +70,6 @@ export function MailboxWorkspace({ features, initialThread, initialRecipient, in
     if (pageCheckbox.current) pageCheckbox.current.indeterminate = checkedIds.length > 0 && !allChecked;
   },[checkedIds.length,allChecked]);
   const openedRecipient = useRef(false);
-  const openedMessage = useRef<string | undefined>(undefined);
   const canSend = data.boxes.some(b=>b.canSend);
   const loadList = useCallback(async () => mailboxFetch<{boxes:Box[];threads:Row[]}>("/api/mailbox?" + listParams),[listParams]);
 
@@ -101,14 +98,6 @@ export function MailboxWorkspace({ features, initialThread, initialRecipient, in
   },[thread,reload,trash,targetNote]);
 
   useEffect(()=>{
-    if (!initialMessage || openedMessage.current === initialMessage || !detail?.messages.some(m=>m.id===initialMessage)) return;
-    const message = document.getElementById("mail-"+initialMessage);
-    if (!message) return;
-    openedMessage.current = initialMessage;
-    message.scrollIntoView({block:"nearest"});
-  },[detail,initialMessage]);
-
-  useEffect(()=>{
     if (!initialRecipient || !canSend || openedRecipient.current) return;
     openedRecipient.current = true;
     setForm({kind:"new",id:crypto.randomUUID(),mailbox:data.boxes.find(b=>b.canSend)!.id,prospect,subject:"",body:"",to:initialRecipient,cc:"",bcc:"",due:""});
@@ -116,7 +105,7 @@ export function MailboxWorkspace({ features, initialThread, initialRecipient, in
 
   function select(id:string) {
     if (reader.current) reader.current.scrollTop = 0;
-    setDetail(null);setThread(id);setSelectedText("");setNote("");setNotePeople([]);setRelating(false);setError("");
+    setDetail(null);setThread(id);setSelectedText(null);setNote("");setNotePeople([]);setRelating(false);setError("");
     const url = id ? "/emails?thread="+encodeURIComponent(id) : "/emails";
     window.history.replaceState(null,"",url);
     if (id && features.write && !trash) void mailboxFetch("/api/mailbox",{action:"thread",thread:id,unread:false}).then(()=>setReload(n=>n+1)).catch(()=>{});
@@ -163,7 +152,7 @@ export function MailboxWorkspace({ features, initialThread, initialRecipient, in
     }
   }
 
-  function compose(mode:MailComposerForm["kind"],message?:Message) {
+  function compose(mode:MailComposerForm["kind"],message?:MailMessage) {
     const reply = mode==="reply" || mode==="all";
     const mailbox = message ? detail?.thread.mailbox : data.boxes.find(b=>b.id===box&&b.canSend)?.id || data.boxes.find(b=>b.canSend)?.id;
     if (!mailbox || !data.boxes.some(b=>b.id===mailbox&&b.canSend)) return;
@@ -178,14 +167,17 @@ export function MailboxWorkspace({ features, initialThread, initialRecipient, in
       cc:mode==="draft" ? message?.recipients.cc.join(", ") || "" : others,bcc:mode==="draft" ? message?.recipients.bcc?.join(", ") || "" : "",
       due:""});
   }
-  function task(message:Message) {
+  function task(message:MailMessage) {
     const query=new URLSearchParams({nova:"1",tipo:"nativeMail",origem:message.id,titulo:message.subject});
-    if (selectedText) try {sessionStorage.setItem("crm:task-message-draft",JSON.stringify({id:message.id,text:selectedText.slice(0,16000)}));} catch {}
+    if (selectedText?.id === message.id && selectedText.text) {
+      try {sessionStorage.setItem("crm:task-message-draft",JSON.stringify({id:message.id,text:selectedText.text.slice(0,16000)}));} catch {}
+    }
     router.push("/tarefas?"+query);
   }
-  function whatsapp(message:Message) {
+  function whatsapp(message:MailMessage) {
     if(!detail?.conversationId) return;
-    const text = (selectedText || message.body).slice(0,3900);
+    const selection = selectedText?.id === message.id ? selectedText.text : "";
+    const text = (selection || message.body).slice(0,3900);
     const previous = leerBorrador("responder",detail.conversationId);
     guardarBorrador("responder",detail.conversationId,[previous,"Sobre seu e-mail «"+message.subject+"»:\n"+text].filter(Boolean).join("\n\n").slice(0,4096));
     router.push("/inbox?conversation="+encodeURIComponent(detail.conversationId));
@@ -209,15 +201,17 @@ export function MailboxWorkspace({ features, initialThread, initialRecipient, in
     {notice && <div className="rounded-xl border p-3" role="status">{notice}</div>}
     <div className={styles.layout} data-open={!!thread}>
       <nav className={styles.nav} aria-label="Pastas e contas">
-        <label className={styles.field}>Conta<select value={box} onChange={e=>{setBox(e.target.value);setSelected([]);setPage(1);select("");}}>
+        <label className={styles.field}>Conta de e-mail<select value={box} onChange={e=>{setBox(e.target.value);setSelected([]);setPage(1);select("");}}>
           <option value="">Todas as contas</option>{data.boxes.map(b=><option key={b.id} value={b.id}>{b.name}</option>)}</select>
         </label>
+        <div className={styles.folders}>
         {folders.map(([id,label,Icon])=><button key={id} aria-current={view===id} onClick={()=>{setView(id);setSelected([]);setPage(1);select("");}}><Icon size={17}/>{label}</button>)}
+        </div>
         {data.boxes.filter(b=>b.error&&(!box||b.id===box)).map(b=><p className="mt-3 text-xs" key={b.id}>{b.name} · {b.error}</p>)}
       </nav>
       <div className={styles.listing} role="region" aria-label="Lista de e-mails" tabIndex={0}>
-        <div className={styles.listHeader}><label className={styles.field}><span className={styles.identity}><span>Buscar e-mails</span><Search size={15}/></span>
-          <input value={q} onChange={e=>{setQ(e.target.value);setSelected([]);setPage(1);}} placeholder="Assunto, remetente ou mensagem" maxLength={160}/></label></div>
+        <div className={styles.listHeader}><label className={styles.field}><span>Buscar e-mails</span>
+          <span className={styles.searchBox}><Search size={16} aria-hidden /><input type="search" value={q} onChange={e=>{setQ(e.target.value);setSelected([]);setPage(1);}} placeholder="Assunto, remetente ou mensagem" maxLength={160}/></span></label></div>
         {!data.threads.length && <div className={styles.empty}><Inbox size={24}/><p>{loading ? "Carregando e-mails…" : data.boxes.length ? "Nenhum e-mail nesta lista." : "Nenhuma conta disponível."}</p></div>}
         {selectionEnabled && pageIds.length > 0 && (
           <div className={styles.selectionBar}>
@@ -244,9 +238,9 @@ export function MailboxWorkspace({ features, initialThread, initialRecipient, in
               <input type="checkbox" aria-label={"Selecionar " + row.subject} disabled={busy}
                 checked={checkedIds.includes(row.id)} onChange={()=>toggleRow(row.id)} />
             )}
-            <button type="button" className={styles.row} onClick={()=>select(row.id)} aria-current={thread===row.id}>
-              <span className={styles.identity}><span className={styles.muted}>{row.sender || row.account}</span><time className={styles.muted}>{date(row.updatedAt)}</time></span>
-              <strong>{row.unread ? "● " : ""}{row.subject}</strong><p className={styles.muted}>{row.preview}</p>
+            <button type="button" className={styles.row} onClick={()=>select(row.id)} aria-current={thread===row.id} data-unread={row.unread}>
+              <span className={styles.rowMeta}><span>{row.sender || row.account}</span><time dateTime={row.updatedAt}>{date(row.updatedAt)}</time></span>
+              <strong>{row.unread && <><span className={styles.unreadDot} aria-hidden /><span className="sr-only">Não lido. </span></>}{row.subject}</strong><p className={styles.muted}>{row.preview}</p>
             </button>
           </div>
         ))}
@@ -276,11 +270,12 @@ export function MailboxWorkspace({ features, initialThread, initialRecipient, in
               href={"/bookings?fecha="+encodeURIComponent(String(item.date).slice(0,10))}><CalendarPlus size={15}/>{item.title} · {date(item.date)}</Link>)}</div>}
             </header>
           {relating && <ContactLink features={features} thread={thread} onSave={async input=>{if(await action(input,"Vínculo salvo.")) setRelating(false);}}/>}
-          {detail.messages.map(message=><article id={"mail-"+message.id} className={styles.card} key={message.id}>
-            <header className={styles.identity}><strong className="break-all">{message.sender || "Remetente indisponível"}</strong><span className={styles.status}>{states[message.state]}</span></header>
-            <p className={styles.muted}>{date(message.createdAt)}{message.recipients.to.length ? " · Para "+message.recipients.to.join(", ") : ""}</p>
+          <MessageTimeline key={detail.thread.id + ":" + trash} messages={detail.messages}
+            initialMessage={initialThread === detail.thread.id ? initialMessage : undefined}>
+            {message => <>
+            {message.recipients.to.length > 0 && <p className={styles.muted}>Para {message.recipients.to.join(", ")}</p>}
             {message.state==="queued"&&message.due&&<p className={styles.muted}>Agendado para {date(message.due)}</p>}
-            <MailMessageBody id={message.id} text={message.body} hasHtml={message.hasHtml} onSelect={setSelectedText} />
+            <MailMessageBody id={message.id} text={message.body} hasHtml={message.hasHtml} onSelect={text=>setSelectedText({id:message.id,text})} />
             {message.error&&<p role="alert" className="mb-3 text-sm">{message.error}</p>}
             {message.attachments.length>0&&<div className={styles.actions}>{message.attachments.map(file=><a key={file.index} className={buttonVariants({size:"sm",variant:"outline"})} href={"/api/mailbox?file="+message.id+"&index="+file.index}><Paperclip size={15}/>{file.name}</a>)}</div>}
             <footer className={styles.actions+" mt-3"}>
@@ -299,7 +294,8 @@ export function MailboxWorkspace({ features, initialThread, initialRecipient, in
               {!trash&&features.task&&["received","sent"].includes(message.state)&&<Button size="sm" variant="outline" onClick={()=>task(message)}><ListTodo size={15}/> Criar tarefa</Button>}
               {!trash&&detail.conversationId&&["received","sent"].includes(message.state)&&<Button size="sm" variant="outline" onClick={()=>whatsapp(message)}><MessageCircle size={15}/> Preparar WhatsApp</Button>}
             </footer>
-          </article>)}
+            </>}
+          </MessageTimeline>
           {(detail.notes.length>0||activeBox?.canSend)&&<section className={styles.card}>
             <h3 className="mb-2 font-semibold">Notas internas</h3>
             {detail.notes.map(item=><div className="mb-3 rounded-xl border p-3" key={item.id} id={mentionElementId(item.id)} tabIndex={-1}>
@@ -379,7 +375,7 @@ function ContactLink({features,thread,onSave}:{features:MailboxFeatures;thread:s
   </section>;
 }
 
-function MeetingDraft({id,message,close,saved}:{id:string;message:Message;close:()=>void;saved:(text:string)=>void}) {
+function MeetingDraft({id,message,close,saved}:{id:string;message:MailMessage;close:()=>void;saved:(text:string)=>void}) {
   const formId = useId();
   const [busy,setBusy]=useState(false),[error,setError]=useState("");
 
