@@ -2,7 +2,7 @@
 import { useEffect, useId, useRef, useState } from "react";
 import type { TeamDirectory } from "@/lib/work-queue";
 import { zonedWallClockToUtc } from "@/lib/time/slots";
-import { Trash2 } from "lucide-react";
+import { CalendarClock, ListTodo, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { TaskListPicker } from "./task-list-picker";
 import { LinkPicker } from "./link-picker";
@@ -163,140 +163,156 @@ export function TaskForm({
     }
   }
   return (
-    <form className={s.form} onSubmit={save}>
-      <label>
-        Título da tarefa
-        <input
-          autoFocus
-          maxLength={250}
-          required
-          value={title}
-          onChange={(e) => setTitle(e.target.value)}
-          placeholder="Ex.: Revisar a proposta com o cliente"
-        />
-      </label>
-      <TaskListPicker label="Minha lista" value={listId} onChange={setListId} inherited={!!task?.parentId}/>
-      <label>
-        Descrição
-        <textarea
-          rows={4}
-          maxLength={16000}
-          value={description}
-          onChange={(e) => setDescription(e.target.value)}
-          placeholder="O que precisa ser feito?"
-        />
-      </label>
-      <label>
-        Responsável
-        <select
-          aria-label="Responsável"
-          value={assignee}
-          onChange={(e) => setAssignee(e.target.value)}
-          required
-        >
-          {team.members.map((m) => (
-            <option key={m.id} value={m.id}>
-              {m.name}
-            </option>
-          ))}
-        </select>
-      </label>
-      <div className={`${s.formGrid} items-start`}>
+    <form className={s.form} data-editor={task ? "" : undefined} onSubmit={save}>
+      <div className={s.editorFields}>
+        {task && (
+          <h3 className={s.editorSectionTitle}>
+            <span><ListTodo size={16} aria-hidden /></span> Dados da tarefa
+          </h3>
+        )}
         <label>
-          Prazo
+          Título da tarefa
           <input
-            aria-label="Prazo"
-            aria-describedby={dueHint}
-            type="datetime-local"
-            required={needsDue}
-            value={due}
-            onChange={(e) => setDue(e.target.value)}
+            autoFocus
+            maxLength={250}
+            required
+            value={title}
+            onChange={(e) => setTitle(e.target.value)}
+            placeholder="Ex.: Revisar a proposta com o cliente"
           />
-          <small id={dueHint}>
-            {needsDue && !due ? "Informe a data e a hora para programar o lembrete." : "Fuso horário · " + timezone}
-          </small>
         </label>
+        <TaskListPicker label="Minha lista" value={listId} onChange={setListId} inherited={!!task?.parentId}/>
         <label>
-          Lembrete
-          <select
-            aria-label="Lembrete"
-            value={custom ? "custom" : reminder}
-            onChange={(e) => {
-              setCustom(e.target.value === "custom");
-              setReminder(e.target.value === "custom" ? "" : e.target.value);
-            }}
-          >
-            <option value="">Sem lembrete</option>
-            {[
-              [0, "No horário"],
-              [5, "5 minutos antes"],
-              [15, "15 minutos antes"],
-              [30, "30 minutos antes"],
-              [60, "1 hora antes"],
-              [1440, "1 dia antes"],
-            ].map(([v, l]) => (
-              <option key={v} value={v}>
-                {l}
-              </option>
-            ))}
-            <option value="custom">Personalizado…</option>
-          </select>
+          Descrição
+          <textarea
+            rows={4}
+            maxLength={16000}
+            value={description}
+            onChange={(e) => setDescription(e.target.value)}
+            placeholder="O que precisa ser feito?"
+          />
         </label>
       </div>
-      {custom && (
-        <label>
-          Minutos de antecedência
-          <input
-            required
-            type="number"
-            min={0}
-            max={525600}
-            value={reminder}
-            onChange={(e) => setReminder(e.target.value)}
-          />
-        </label>
-      )}
-      <details className={s.participants}>
-        <summary>
-          Compartilhar com a equipe
-          {people.filter((p) => p !== assignee).length > 0 &&
-            " (" + people.filter((p) => p !== assignee).length + ")"}
-        </summary>
-        <div>
-          {team.members
-            .filter(
-              (m) =>
-                m.id !== assignee && m.id !== (task?.creatorId || team.current),
-            )
-            .map((m) => (
-              <label key={m.id}>
-                <input
-                  type="checkbox"
-                  checked={people.includes(m.id)}
-                  onChange={(e) =>
-                    setPeople((v) =>
-                      e.target.checked
-                        ? [...v, m.id]
-                        : v.filter((id) => id !== m.id),
-                    )
-                  }
-                />
-                {m.name}
-              </label>
-            ))}
-          {!team.members.some(
-            (m) =>
-              m.id !== assignee && m.id !== (task?.creatorId || team.current),
-          ) && <small>O responsável e o criador já têm acesso.</small>}
+      <div className={s.editorSide}>
+        <div className={s.editorPlanning}>
+          {task && (
+            <h3 className={s.editorSectionTitle}>
+              <span><CalendarClock size={16} aria-hidden /></span> Planejamento
+            </h3>
+          )}
+          <label>
+            Responsável
+            <select
+              aria-label="Responsável"
+              value={assignee}
+              onChange={(e) => setAssignee(e.target.value)}
+              required
+            >
+              {team.members.map((m) => (
+                <option key={m.id} value={m.id}>
+                  {m.name}
+                </option>
+              ))}
+            </select>
+          </label>
+          <div className={`${s.formGrid} items-start`}>
+            <label>
+              Prazo
+              <input
+                aria-label="Prazo"
+                aria-describedby={dueHint}
+                type="datetime-local"
+                required={needsDue}
+                value={due}
+                onChange={(e) => setDue(e.target.value)}
+              />
+              <small id={dueHint}>
+                {needsDue && !due ? "Informe a data e a hora para programar o lembrete." : "Fuso horário · " + timezone}
+              </small>
+            </label>
+            <label>
+              Lembrete
+              <select
+                aria-label="Lembrete"
+                value={custom ? "custom" : reminder}
+                onChange={(e) => {
+                  setCustom(e.target.value === "custom");
+                  setReminder(e.target.value === "custom" ? "" : e.target.value);
+                }}
+              >
+                <option value="">Sem lembrete</option>
+                {[
+                  [0, "No horário"],
+                  [5, "5 minutos antes"],
+                  [15, "15 minutos antes"],
+                  [30, "30 minutos antes"],
+                  [60, "1 hora antes"],
+                  [1440, "1 dia antes"],
+                ].map(([v, l]) => (
+                  <option key={v} value={v}>
+                    {l}
+                  </option>
+                ))}
+                <option value="custom">Personalizado…</option>
+              </select>
+            </label>
+          </div>
+          {custom && (
+            <label>
+              Minutos de antecedência
+              <input
+                required
+                type="number"
+                min={0}
+                max={525600}
+                value={reminder}
+                onChange={(e) => setReminder(e.target.value)}
+              />
+            </label>
+          )}
+          <details className={s.participants}>
+            <summary>
+              Compartilhar com a equipe
+              {people.filter((p) => p !== assignee).length > 0 &&
+                " (" + people.filter((p) => p !== assignee).length + ")"}
+            </summary>
+            <div>
+              {team.members
+                .filter(
+                  (m) =>
+                    m.id !== assignee && m.id !== (task?.creatorId || team.current),
+                )
+                .map((m) => (
+                  <label key={m.id}>
+                    <input
+                      type="checkbox"
+                      checked={people.includes(m.id)}
+                      onChange={(e) =>
+                        setPeople((v) =>
+                          e.target.checked
+                            ? [...v, m.id]
+                            : v.filter((id) => id !== m.id),
+                        )
+                      }
+                    />
+                    {m.name}
+                  </label>
+                ))}
+              {!team.members.some(
+                (m) =>
+                  m.id !== assignee && m.id !== (task?.creatorId || team.current),
+              ) && <small>O responsável e o criador já têm acesso.</small>}
+            </div>
+          </details>
         </div>
-      </details>
-      <LinkPicker
-        links={links}
-        add={(l) =>
-          setLinks((v) => (v.some((x) => sameLink(x, l)) ? v : [...v, l]))
-        }
-        remove={(l) => setLinks((v) => v.filter((x) => !sameLink(x, l)))}
-      />
+        <LinkPicker
+          links={links}
+          add={(l) =>
+            setLinks((v) => (v.some((x) => sameLink(x, l)) ? v : [...v, l]))
+          }
+          remove={(l) => setLinks((v) => v.filter((x) => !sameLink(x, l)))}
+        />
+      </div>
       {error && (
         <p className={s.alert} role="alert">
           {error}{" "}

@@ -1,5 +1,9 @@
 # Histórico do WordPane CRM
 
+## 2.12.1-br.66
+
+- Corrige o contraste do cabeçalho da edição de tarefas e organiza dados, planejamento, vínculos e ações em cartões responsivos no padrão do Meu dia.
+
 ## 2.12.1-br.65
 
 - Leva a identidade visual do Meu dia à Caixa de entrada, à Caixa de e-mail e aos módulos do CRM, com cabeçalhos, ações e diálogos adaptados ao contexto de cada tela.

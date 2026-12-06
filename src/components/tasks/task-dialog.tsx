@@ -199,13 +199,12 @@ export function TaskDialog({
           <span className={`${s.dialogIcon} crm-band-icon`}>
             <ListTodo size={20} />
           </span>
-          <h2 id="task-panel-title">
-            {!id
-              ? "Nova tarefa"
-              : editing
-                ? "Editar tarefa"
-                : "Detalhes da tarefa"}
-          </h2>
+          <div className={s.dialogTitle}>
+            <h2 id="task-panel-title">
+              {!id ? "Nova tarefa" : editing ? "Editar tarefa" : "Detalhes da tarefa"}
+            </h2>
+            {editing && task && <p className="crm-band-muted">{task.title}</p>}
+          </div>
         </div>
         <button
           type="button"
@@ -628,7 +627,7 @@ export function TaskDialog({
   );
   if (id) return (
     <main className={s.page}>
-      <div className={s.detailContent}>{panel}</div>
+      <div className={editing ? s.editorPage : s.detailContent}>{panel}</div>
       {deleting && task && (
         <DeleteTaskDialog
           task={task}
