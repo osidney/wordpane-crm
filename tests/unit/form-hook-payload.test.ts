@@ -15,3 +15,41 @@ describe("webhook de oportunidades",()=>{
     await expect(readSubmission(post({nome:"Ana"}),{})).rejects.toMatchObject({status:422});
   });
 });
+
+describe("mapeamento da ficha de contatos", () => {
+  it("sugere os campos do cadastro e cria os extras a partir do exemplo", async () => {
+    const { suggestFormMapping, formMappingSchema } = await import("@/lib/form-mapping");
+    const payload = {
+      cliente: { nome: "Ana", email: "ANA@example.com", site: "example.com" },
+      fields: { field_123: { title: "Prazo desejado", value: "30 dias" } },
+      servicos_extras: ["Hospedagem", "Suporte"],
+      empresa_ativa: false,
+      meta: { ip: "198.51.100.1" },
+      api_token: "não importar",
+    };
+    const mapping = formMappingSchema.parse(suggestFormMapping(payload, {}));
+    const submission = await readSubmission(post(payload), mapping);
+    expect(submission.profile).toMatchObject({ email: "ana@example.com", website: "https://example.com/" });
+    expect(submission.extras).toEqual({
+      "Prazo desejado": "30 dias",
+      "Servicos extras": "Hospedagem, Suporte",
+      "Empresa ativa": "Não",
+    });
+  });
+
+  it("preserva campos escolhidos e recusa nomes reservados ou repetidos", async () => {
+    const { suggestFormMapping, formMappingSchema } = await import("@/lib/form-mapping");
+    expect(suggestFormMapping({ email: "novo@example.com" }, { email: "anterior" }).email).toBe("anterior");
+    expect(formMappingSchema.safeParse({ custom: [{ label: "E-mail", path: "abc" }] }).success).toBe(false);
+    expect(formMappingSchema.safeParse({ custom: [{ label: "Prazo", path: "a" }, { label: "Prazó", path: "b" }] }).success).toBe(false);
+  });
+
+  it("importa múltiplas opções de um formulário comum e ignora campos vazios", async () => {
+    const body = new URLSearchParams([["nome", "Ana"], ["email", "ana@example.com"], ["servicos", "Site"], ["servicos", "CRM"]]);
+    const req = new Request("https://crm.example.com", { method: "POST", body });
+    const output = await readSubmission(req, { custom: [
+      { label: "Opções escolhidas", path: "servicos" }, { label: "Prazo", path: "prazo" },
+    ] });
+    expect(output.extras).toEqual({ "Opções escolhidas": "Site, CRM" });
+  });
+});

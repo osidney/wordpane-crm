@@ -1,5 +1,11 @@
 # Histórico do WordPane CRM
 
+## 2.12.1-br.31
+
+- Sugere o mapeamento do cadastro e dos campos extras a partir de um exemplo do formulário. Permite editar integrações ativas e preenche a ficha do contato a cada envio.
+- Vincula envios aos contatos existentes quando telefone ou e-mail permitem identificar o cadastro. Registra envios ambíguos para revisão.
+- Aumenta a largura da Agenda da conversa em telas com espaço para manter os nomes das opções em uma linha.
+
 ## 2.12.1-br.30
 
 - Mantém a rolagem dentro dos pop-ups da conversa e estabiliza o tamanho dos cards ao alternar as opções de agendamento.

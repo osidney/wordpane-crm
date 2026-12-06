@@ -8,7 +8,7 @@ type Props = Pick<ComponentPropsWithRef<"dialog">, "ref" | "children" | "onClose
   title: string;
   subtitle?: string;
   icon: LucideIcon;
-  wide?: boolean;
+  size?: "wide" | "agenda";
   closeDisabled?: boolean;
 };
 
@@ -17,14 +17,15 @@ export function ConversationDialog({
   title,
   subtitle,
   icon: Icon,
-  wide,
+  size,
   closeDisabled,
   children,
   onClose,
   onCancel,
 }: Props) {
   const heading = useId();
-  const width = wide ? "w-[min(94vw,40rem)]" : "w-[min(94vw,33rem)]";
+  const width = size === "agenda" ? "w-[min(94vw,42rem)]"
+    : size === "wide" ? "w-[min(94vw,40rem)]" : "w-[min(94vw,33rem)]";
 
   return (
     <dialog

@@ -1,12 +1,22 @@
 import { z } from "zod";
+import { contactProfileSchema } from "@/lib/contact-profile";
+import { fieldText, formKey as keyOf, profileFormFields, type FormMapping } from "@/lib/form-mapping";
 
 export class FormError extends Error {
   constructor(readonly status:number, message:string) { super(message); }
 }
 
 const record = (v:unknown): Record<string,unknown> => v && typeof v === "object" && !Array.isArray(v) ? v as Record<string,unknown> : {};
-const keyOf = (k:string) => k.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[^a-z0-9]/g,"");
-export async function readSubmission(req:Request, mapping:Record<string,string>) {
+function collectFormEntries(entries: Iterable<[string, unknown]>) {
+  const data: Record<string, unknown> = Object.create(null);
+  for (const [key, value] of entries) {
+    if (typeof value !== "string") continue;
+    const previous = data[key];
+    data[key] = previous === undefined ? value : Array.isArray(previous) ? [...previous, value] : [previous, value];
+  }
+  return data;
+}
+export async function readSubmission(req:Request, mapping: FormMapping) {
   const type=req.headers.get("content-type")?.toLowerCase() ?? "";
   const reader=req.body?.getReader();
   if (!reader) throw new FormError(422,"Envie os dados do formulário.");
@@ -22,12 +32,13 @@ export async function readSubmission(req:Request, mapping:Record<string,string>)
   const buffer=Buffer.concat(chunks);
   let data:Record<string,unknown>;
   if(type.includes("application/json")) data=record(JSON.parse(buffer.toString("utf8")));
-  else if(type.includes("application/x-www-form-urlencoded")) data=Object.fromEntries(new URLSearchParams(buffer.toString("utf8")));
-  else if(type.includes("multipart/form-data")) data=Object.fromEntries(await new Response(buffer,{headers:{"Content-Type":req.headers.get("content-type")!}}).formData());
+  else if(type.includes("application/x-www-form-urlencoded")) data=collectFormEntries(new URLSearchParams(buffer.toString("utf8")));
+  else if(type.includes("multipart/form-data")) data=collectFormEntries(await new Response(buffer,{headers:{"Content-Type":req.headers.get("content-type")!}}).formData());
   else throw new FormError(415,"Envie JSON ou dados de formulário.");
   const fields=new Map<string,string>();
   function add(key:string,value:unknown) {
-    if(typeof value==="string" || typeof value==="number") fields.set(keyOf(key),String(value).trim());
+    const scalar = Array.isArray(value) ? value.at(-1) : value;
+    if (typeof scalar === "string" || typeof scalar === "number") fields.set(keyOf(key), String(scalar).trim());
   }
   // Elementor can serialize its detailed fields and metadata as objects or PHP-style keys.
   for(const [key,value] of Object.entries(data)) {
@@ -45,13 +56,15 @@ export async function readSubmission(req:Request, mapping:Record<string,string>)
     const match=/^fields\[([^\]]+)\]\[title\]$/.exec(key);
     if(match && typeof title==="string") add(title,data["fields["+match[1]+"][value]"]);
   }
-  for (const [field,path] of Object.entries(mapping)) {
+  const mappedValue = (path: string) => {
     const value = Object.hasOwn(data,path) ? data[path] : path.split(".").reduce<unknown>((obj,key) => {
       const part=record(obj);
       return Object.hasOwn(part,key) ? part[key] : undefined;
     },data);
-    const mapped = record(value).value ?? value ?? fields.get(keyOf(path));
-    if (mapped !== undefined) add("mapped"+field,mapped);
+    return record(value).value ?? value ?? fields.get(keyOf(path));
+  };
+  for (const [field, path] of Object.entries(mapping)) {
+    if (typeof path === "string") add("mapped" + field, mappedValue(path));
   }
   const get=(...keys:string[])=>keys.map(k=>fields.get(keyOf(k))).find(Boolean) ?? "";
   const parsed=z.object({
@@ -73,5 +86,20 @@ export async function readSubmission(req:Request, mapping:Record<string,string>)
   }
   if(parsed.data.page)origin.page=parsed.data.page.split(/[?#]/)[0]!;
   if(origin.fbclid && !origin.fbc)origin.fbc="fb.1."+Date.now()+"."+origin.fbclid;
-  return {...parsed.data,origin};
+  const profileInput = Object.fromEntries(profileFormFields.map(key => [key, get("mapped" + key)]));
+  const document = profileInput.cpfCnpj?.replace(/\D/g, "") ?? "";
+  const profile = contactProfileSchema.safeParse({
+    ...profileInput,
+    email: parsed.data.email,
+    kind: document.length === 14 ? "company" : "person",
+  });
+  if (!profile.success)
+    throw new FormError(422, "Confira os dados do cadastro, como CPF, CNPJ, site e endereço.");
+  const extras = Object.fromEntries((mapping.custom ?? []).flatMap(field => {
+    const value = fieldText(mappedValue(field.path));
+    if (value && value.length > 3000)
+      throw new FormError(422, "O campo “" + field.label + "” excedeu 3.000 caracteres.");
+    return value ? [[field.label, value]] : [];
+  }));
+  return { ...parsed.data, origin, profile: profile.data, extras };
 }

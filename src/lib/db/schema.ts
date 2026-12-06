@@ -1,3 +1,4 @@
+import type { FormMapping } from "@/lib/form-mapping";
 import type { EncryptedValue as AsaasEncryptedValue } from "@/lib/crypto";
 import type { BillingMethod as AsaasBillingMethod, Environment as AsaasEnvironment } from "@/server/asaas/types";
 import {
@@ -283,7 +284,7 @@ export const formHook = pgTable("form_hook", {
   name: text("name").notNull(),
   tokenHash: text("token_hash").notNull().unique(),
   entryStage: text("entry_stage").references(()=>pipelineStage.id),
-  mapping: jsonb("mapping").$type<Record<string,string>>().notNull().default({}),
+  mapping: jsonb("mapping").$type<FormMapping>().notNull().default({}),
   ownerId: text("owner_id").references(() => member.id, {onDelete:"set null"}),
   minutes: integer("minutes").notNull(),
   createdAt: timestamp("created_at").notNull().defaultNow(),
@@ -292,6 +293,7 @@ export const formReceipt = pgTable("form_receipt", {
   organizationId: text("organization_id").notNull().references(() => organization.id, {onDelete:"cascade"}),
   hookId: text("hook_id").notNull().references(() => formHook.id, {onDelete:"cascade"}),
   fingerprint: text("fingerprint").notNull(),
+  review: jsonb("review").$type<AsaasEncryptedValue>(),
   createdAt: timestamp("created_at").notNull().defaultNow(),
 }, t => [primaryKey({columns:[t.hookId,t.fingerprint]})]);
 

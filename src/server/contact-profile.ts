@@ -58,7 +58,7 @@ export function isContactPayer(
   );
 }
 export function contactProfileDetail(
-  row: typeof c.$inferSelect,
+  row: Pick<typeof c.$inferSelect, "id" | "name" | "phone" | "notes" | "aiPaused" | "directoryProfile" | "ficha">,
   encryptedPayer?: EncryptedValue | null,
 ) {
   const profile = row.directoryProfile

@@ -138,7 +138,7 @@ export function ChatAgenda({target,contactId,name,onSent,uazapi=false,meetingOnl
       title="Agenda da conversa"
       subtitle={name}
       icon={CalendarClock}
-      wide
+      size="agenda"
       closeDisabled={busy}
       onCancel={e => { if (busy) e.preventDefault(); }}
     >

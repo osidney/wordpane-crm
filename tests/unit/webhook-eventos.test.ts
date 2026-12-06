@@ -199,7 +199,10 @@ describe("guardarraíl: ninguna ruta de webhook procesa por su cuenta", () => {
       } else if (f.includes("/webhooks/forms/")) {
         expect(src, f).toContain("await db.transaction(");
         expect(src, f).toContain("await tx.insert(formReceipt)");
-        expect(src, f).toContain("await createLeadForContact(");
+        expect(src, f).toContain("await saveFormSubmission(tx");
+        const intake = readFileSync(join(process.cwd(), "src", "server", "forms", "intake.ts"), "utf8");
+        expect(intake).toContain("await createLeadForContact(");
+        expect(intake).not.toMatch(/\bafter\(/);
       } else if (f.includes("/webhooks/uazapi/")) {
         expect(src, f).toMatch(/await ingestInboundMessage\(/);
         expect(src, f).toMatch(/await applyUazReceipt\(/);

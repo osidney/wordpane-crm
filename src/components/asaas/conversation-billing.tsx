@@ -64,7 +64,7 @@ export function ConversationBilling({contactId, conversationId, onSent, detailsL
         title="Cobranças da oferta"
         subtitle={data ? [data.lead.name, data.lead.phone].filter(Boolean).join(" · ") : undefined}
         icon={ReceiptText}
-        wide
+        size="wide"
         onClose={() => {
           request.current?.abort();
           setData(null);

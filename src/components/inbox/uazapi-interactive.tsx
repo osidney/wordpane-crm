@@ -233,7 +233,7 @@ export function UazapiInteractive({
       >
         {libraryOnly && <span className="mr-2">Gerenciar modelos interativos</span>}<GalleryHorizontalEnd className="block" size={18} strokeWidth={1.7} aria-hidden="true" />
       </button>
-      <ConversationDialog ref={dialog} title="Mensagem interativa" icon={GalleryHorizontalEnd} wide closeDisabled={busy}>
+      <ConversationDialog ref={dialog} title="Mensagem interativa" icon={GalleryHorizontalEnd} size="wide" closeDisabled={busy}>
         <form
           onSubmit={(e) => {
             e.preventDefault();
