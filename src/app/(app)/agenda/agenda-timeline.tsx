@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { CalendarCheck, CheckSquare2, CalendarDays, ChevronDown, ChevronRight, ListChecks, MessageSquare, Receipt, Video } from "lucide-react";
+import { CalendarCheck, CheckSquare2, CalendarDays, ChevronDown, ChevronRight, FileText, ListChecks, Mail, Megaphone, Radar, MessageSquare, Receipt, Video } from "lucide-react";
 import type { AgendaEntry } from "@/server/agenda/events";
 import { longDayLabel, rangeLabel } from "@/lib/time/calendar";
 import styles from "./agenda.module.css";
@@ -11,6 +11,10 @@ const kinds = {
   meet: { label: "Reunião", icon: Video, style: "bg-teal-500/10 text-teal-700 dark:text-teal-300" },
   charge: { label: "Cobrança", icon: Receipt, style: "bg-amber-500/10 text-amber-700 dark:text-amber-300" },
   action: { label: "Próxima ação", icon: ListChecks, style: "bg-violet-500/10 text-violet-700 dark:text-violet-300" },
+  proposal: { label: "Validade da proposta", icon: FileText, style: "bg-indigo-500/10 text-indigo-700 dark:text-indigo-300" },
+  campaign: { label: "Campanha", icon: Megaphone, style: "bg-orange-500/10 text-orange-700 dark:text-orange-300" },
+  email: { label: "E-mail agendado", icon: Mail, style: "bg-cyan-500/10 text-cyan-700 dark:text-cyan-300" },
+  prospect: { label: "Retorno de prospecção", icon: Radar, style: "bg-lime-500/10 text-lime-700 dark:text-lime-300" },
 };
 function period(entry: AgendaEntry) {
   if (!entry.time) return "Sem horário";
@@ -34,6 +38,7 @@ function Row({ entry: e }: { entry: AgendaEntry }) {
       {e.listName && <span className="mt-1 inline-block rounded-md bg-brand-tint px-1.5 py-0.5 text-xs text-brand-text">{e.listName}</span>}
       {e.description && <p className="mt-1 whitespace-pre-wrap break-words text-sm text-text-2">{e.description}</p>}
       <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs font-semibold text-brand-text [&_a:hover]:underline">
+        {e.recordHref && <Link href={e.recordHref}>{e.recordLabel}</Link>}
         {e.kind==="task" && <Link href={"/tarefas?tarefa="+encodeURIComponent(e.id)}>Abrir tarefa</Link>}
         {e.leadId && <Link href={"/pipeline?oferta="+encodeURIComponent(e.leadId)}>Abrir oferta</Link>}
         {e.conversation && <Link href={"/inbox?conversation="+encodeURIComponent(e.conversation)}>Abrir conversa</Link>}

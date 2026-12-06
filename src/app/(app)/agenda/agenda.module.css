@@ -117,11 +117,19 @@
 .dotCharge { background: var(--warning); }
 .dotAction { background: #8b68d5; }
 .dotTask { background: #d85591; }
+.dotProposal { background: #6574d8; }
+.dotCampaign { background: #e97824; }
+.dotEmail { background: #1599a8; }
+.dotProspect { background: #75a42d; }
 .content [data-kind="message"] { --kind: var(--info); }
 .content [data-kind="meet"] { --kind: var(--accent); }
 .content [data-kind="charge"] { --kind: var(--warning); }
 .content [data-kind="action"] { --kind: #8b68d5; }
 .content [data-kind="task"] { --kind: #d85591; }
+.content [data-kind="proposal"] { --kind: #6574d8; }
+.content [data-kind="campaign"] { --kind: #e97824; }
+.content [data-kind="email"] { --kind: #1599a8; }
+.content [data-kind="prospect"] { --kind: #75a42d; }
 
 .weekday { padding-block: .6rem; text-align: center; color: var(--text-2); background: var(--bg-subtle); }
 .cell {

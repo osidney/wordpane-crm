@@ -8,16 +8,18 @@ import { personalListJoin } from "@/server/tasks/lists";
 import { scoped } from "@/lib/db/tenant";
 import { addDaysISO, dayIsoInTz, timeInTz, zonedWallClockToUtc } from "@/lib/time/slots";
 
-export type AgendaEntry = {id:string;kind:"meet"|"message"|"charge"|"action"|"task";listId?:string|null;listName?:string|null;leadId?:string;isTest?:boolean;day:string;time:string;name:string;description:string;status:string;link?:string|null;conversation?:string|null;canCancel?:boolean};
+import { moduleEntries, type agendaModuleKinds } from "./module-events";
+
+export type AgendaEntry = {id:string;kind:"meet"|"message"|"charge"|"action"|"task"|"proposal"|"campaign"|"email"|"prospect";recordHref?:string;recordLabel?:string;listId?:string|null;listName?:string|null;leadId?:string;isTest?:boolean;day:string;time:string;name:string;description:string;status:string;link?:string|null;conversation?:string|null;canCancel?:boolean};
 const sentStatus:Record<string,string>={pending:"Agendada",sending:"Enviando",sent:"Enviada",failed:"Falha no envio",uncertain:"Verificar envio",cancelled:"Cancelada"};
 const paidStatus:Record<string,string>={PENDING:"Pendente",RECEIVED:"Recebida",CONFIRMED:"Confirmada",OVERDUE:"Vencida",REFUNDED:"Estornada",RECEIVED_IN_CASH:"Recebida em dinheiro",DELETED:"Excluída"};
 const bookingStatus={agendada:"Agendada",realizada:"Realizada",no_show:"Ausência",cancelada:"Cancelada"};
-export async function agendaEntries(org:string,from:string,to:string,tz:string,filter:string,userId?:string,viewer?:SessionContext):Promise<AgendaEntry[]> {
+export async function agendaEntries(org:string,from:string,to:string,tz:string,filter:string,userId?:string,viewer?:SessionContext, kinds?: Awaited<ReturnType<typeof agendaModuleKinds>>):Promise<AgendaEntry[]> {
   const allows = (module: CrmModule) => !viewer || canUseModule(viewer, module);
   const pg=getSql();
   const db=getDb(), {scheduledChat:j,booking:b,asaasCharge:c,contact,conversation}=schema;
   const start=zonedWallClockToUtc(from,"00:00",tz)!, end=zonedWallClockToUtc(addDaysISO(to,1),"00:00",tz)!;
-  const [messages,meetings,charges,actions,tasks]=await Promise.all([
+  const [messages,meetings,charges,actions,tasks,extras]=await Promise.all([
     (filter==="all" || filter==="message") && allows("inbox") ? db.select().from(j).where(scoped(j.organizationId,org,gte(j.due,start),lt(j.due,end),scheduledChatScope(viewer))) : [],
     (filter==="all" || filter==="meet") && allows("calendar") ? db.select({booking:b,name:contact.name}).from(b).leftJoin(contact,and(eq(contact.id,b.contactId),eq(contact.organizationId,b.organizationId)))
       .where(scoped(b.organizationId,org,eq(b.kind,"session"),sql`${b.status} <> 'cancelada'`,gte(b.scheduledAt,start),lt(b.scheduledAt,end),bookingScope(viewer))) : [],
@@ -37,9 +39,11 @@ export async function agendaEntries(org:string,from:string,to:string,tz:string,f
       join settings_module s on s.organization_id=t.organization_id and s.module='tasks'
       where t.organization_id=${org} and m.user_id=${userId}
       and t.due_at>=${start.toISOString()} and t.due_at<${end.toISOString()} ${taskVisibility(pg, viewer)}` : [],
+    moduleEntries({org,from,to,start,end,timezone:tz,filter,viewer,kinds}),
   ]);
   const when=(d:Date)=>({day:dayIsoInTz(d,tz),time:timeInTz(d.toISOString(),tz)});
   const result:AgendaEntry[]=[
+    ...extras,
     ...tasks.map(t=>{
       const due = new Date(t.due);
       return {id:t.id,kind:"task" as const,...when(due),name:t.title,description:t.description,listId:t.listId,listName:t.listName,

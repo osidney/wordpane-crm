@@ -1,5 +1,10 @@
 # Histórico do WordPane CRM
 
+## 2.12.1-br.68
+
+- Exibe na Agenda a validade de propostas enviadas, o início programado ou o primeiro disparo de campanhas, e-mails agendados e retornos de prospecção antes da conversão em negociação.
+- Inclui filtros e atalhos para os registros de origem, conforme o acesso aos módulos.
+
 ## 2.12.1-br.67
 
 - Atualiza a navegação e a lista da Caixa de e-mail, com o indicador da conversa separado da caixa de seleção.

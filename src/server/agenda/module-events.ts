@@ -1,0 +1,111 @@
+import type { SessionContext } from "@/lib/auth/session";
+import { canUseModule } from "@/lib/auth/crm-access";
+import { getSql } from "@/lib/db";
+import { dayIsoInTz, timeInTz } from "@/lib/time/slots";
+import { todayInBrazil } from "@/server/asaas/types";
+import { mailboxScope } from "@/server/mailbox/access";
+import type { AgendaEntry } from "./events";
+
+const modules = {
+  proposal: "proposals",
+  campaign: "campaigns",
+  email: "mailbox",
+  prospect: "prospecting",
+} as const;
+type Kind = keyof typeof modules;
+
+export async function agendaModuleKinds(org: string, viewer?: SessionContext) {
+  const rows = await getSql()<{ module: string }[]>`select module from settings_module
+    where organization_id=${org} and module in ('proposals','campaigns','mailbox','prospecting')`;
+  const active = new Set(rows.map(row => row.module));
+  return new Set((Object.keys(modules) as Kind[]).filter(kind =>
+    active.has(modules[kind]) && (!viewer || canUseModule(viewer, modules[kind])),
+  ));
+}
+
+export async function moduleEntries(input: {
+  org: string;
+  from: string;
+  to: string;
+  start: Date;
+  end: Date;
+  timezone: string;
+  filter: string;
+  viewer?: SessionContext;
+  kinds?: Set<Kind>;
+}): Promise<AgendaEntry[]> {
+  const { org, from, to, start, end, timezone, filter, viewer } = input;
+  if (filter !== "all" && !Object.hasOwn(modules, filter)) return [];
+  const pg = getSql();
+  const kinds = input.kinds ?? await agendaModuleKinds(org, viewer);
+  const wants = (kind: Kind) => kinds.has(kind) && (filter === "all" || filter === kind);
+  const startIso = start.toISOString(), endIso = end.toISOString();
+  const [proposals, campaigns, emails, prospects] = await Promise.all([
+    wants("proposal") ? pg<{ id: string; title: string; name: string; day: string }[]>`
+      select p.id,p.title,c.name,p.valid_until::text as day
+      from crm_proposal p
+      join crm_proposal_fulfillment f on f.proposal_id=p.id and f.organization_id=p.organization_id
+      join contact c on c.id=p.contact_id and c.organization_id=p.organization_id
+      where p.organization_id=${org} and p.status='published' and f.proposal_sent_at is not null
+        and p.valid_until between ${from}::date and ${to}::date` : [],
+    wants("campaign") ? pg<{ id: string; name: string; state: string; eventAt: Date; started: boolean; hasWindow: boolean }[]>`
+      select c.id,c.name,c.state,e.at as "eventAt",delivery.first_sent is not null as started,
+        c.spec->'deliveryRules'->'window' is not null as "hasWindow"
+      from wa_campaign c
+      left join lateral (
+        select min(j.sent) as first_sent
+        from wa_campaign_job j
+        where j.campaign_id=c.id and j.organization_id=c.organization_id and j.sent is not null
+      ) delivery on true
+      cross join lateral (
+        select coalesce(delivery.first_sent, greatest(c.due,c.cadence_resume_at)) as at
+      ) e
+      where c.organization_id=${org} and c.state in ('scheduled','paused','completed','cancelled')
+        and (delivery.first_sent is not null or (c.state='scheduled' and c.due is not null))
+        and e.at >= ${startIso}::timestamptz and e.at < ${endIso}::timestamptz
+        and not exists (select 1 from prospect_outreach o
+          where o.organization_id=c.organization_id and o.campaign_id=c.id)` : [],
+    viewer && wants("email") ? pg<{ id: string; thread: string; subject: string; account: string; at: Date; state: string }[]>`
+      select m.id,m.thread_id as thread,m.subject,b.name as account,m.due_at as at,m.state
+      from crm_mail_message m join crm_mailbox b on b.id=m.mailbox_id and b.active
+      where b.organization_id=${org} ${mailboxScope(viewer)} and m.creator_id=${viewer.userId}
+        and m.outgoing and m.trashed_at is null and m.state in ('queued','sending') and m.due_at > m.created_at
+        and m.due_at >= ${startIso}::timestamptz and m.due_at < ${endIso}::timestamptz` : [],
+    wants("prospect") ? pg<{ id: string; name: string; action: string; owner: string | null; at: Date }[]>`
+      select p.id,p.name,p.next_action as action,u.name as owner,p.next_due as at
+      from prospect_company p
+      left join member m on m.id=p.owner_id and m.organization_id=p.organization_id
+      left join "user" u on u.id=m.user_id
+      where p.organization_id=${org} and p.status<>'discarded' and p.lead_id is null
+        and nullif(btrim(p.next_action),'') is not null
+        and p.next_due >= ${startIso}::timestamptz and p.next_due < ${endIso}::timestamptz` : [],
+  ]);
+  const when = (at: Date) => ({ day: dayIsoInTz(at, timezone), time: timeInTz(at.toISOString(), timezone) });
+  const today = todayInBrazil();
+  return [
+    ...proposals.map(p => ({
+      id: p.id, kind: "proposal" as const, day: p.day, time: "", name: p.title,
+      description: "Validade da proposta enviada · " + p.name,
+      status: p.day < today ? "Vencida" : "Aguardando aceite",
+      recordHref: "/propostas?id=" + encodeURIComponent(p.id), recordLabel: "Abrir proposta",
+    })),
+    ...campaigns.map(c => ({
+      id: c.id, kind: "campaign" as const, ...when(c.eventAt), name: c.name,
+      description: c.started ? "Primeiro disparo registrado" : c.hasWindow ? "Início programado · sujeito à janela de envio" : "Início programado",
+      status: c.state === "completed" ? "Concluída" : c.state === "paused" ? "Pausada" :
+        c.state === "cancelled" ? "Cancelada" : c.started ? "Em envio" : "Programada",
+      recordHref: "/campanhas?campanha=" + encodeURIComponent(c.id), recordLabel: "Abrir campanha",
+    })),
+    ...emails.map(m => ({
+      id: m.id, kind: "email" as const, ...when(m.at), name: m.subject,
+      description: m.account, status: m.state === "sending" ? "Enviando" : "Agendado",
+      recordHref: "/emails?" + new URLSearchParams({ thread: m.thread, message: m.id }), recordLabel: "Abrir e-mail",
+    })),
+    ...prospects.map(p => ({
+      id: p.id, kind: "prospect" as const, ...when(p.at), name: p.name,
+      description: p.action + (p.owner ? " · " + p.owner : ""),
+      status: p.at.getTime() < Date.now() ? "Atrasada" : "Pendente",
+      recordHref: "/prospeccao?empresa=" + encodeURIComponent(p.id), recordLabel: "Abrir empresa",
+    })),
+  ];
+}
