@@ -46,3 +46,47 @@
   .table td:last-child { display: flex; align-items: center; justify-content: space-between; border-top: 1px solid var(--border); padding-top: .45rem; }
   .mobileLabel { display: block; margin-bottom: .15rem; font-size: .72rem; font-weight: 600; color: var(--text-3); }
 }
+
+.page {
+  display: grid;
+  align-content: start;
+  gap: 1rem;
+  height: 100%;
+  overflow: auto;
+  padding: clamp(.8rem, 2.2vw, 2rem);
+  background: color-mix(in srgb, var(--bg) 75%, var(--bg-subtle));
+}
+.directory {
+  min-width: 0;
+  border: 1px solid var(--border);
+  border-radius: 1.2rem;
+  overflow: hidden;
+  background: var(--bg);
+  box-shadow: var(--crm-surface-shadow);
+}
+.directoryHead { display: flex; align-items: center; gap: .7rem; padding: 1rem 1.15rem; background: var(--crm-heading-bg); }
+.directoryIcon { display: grid; place-items: center; width: 2.45rem; height: 2.45rem; border-radius: .75rem; color: var(--accent-text); background: var(--accent-tint); flex: none; }
+.directoryHead h2 { font-size: 1.1rem; font-weight: 680; }
+.directoryHead p { color: var(--text-2); font-size: .8rem; }
+.toolbar { display: flex; align-items: center; flex-wrap: wrap; gap: .55rem; padding: .7rem 1.15rem; border-block: 1px solid var(--border); }
+.search { position: relative; order: -1; flex: 1 1 13rem; max-width: 25rem; margin-inline-end: auto; }
+.archiveFilter, .stageFilter { min-height: 2.25rem; border: 1px solid var(--border); border-radius: .65rem; padding: .35rem .6rem; background: var(--bg-subtle); color: var(--text-2); font-size: .8rem; }
+.archiveFilter { display: inline-flex; gap: .45rem; align-items: center; cursor: pointer; }
+.stageFilter { max-width: 100%; }
+.results { min-height: 7rem; max-height: 62vh; overflow-y: auto; }
+.contactName { color: var(--text); text-align: start; font-weight: 680; overflow-wrap: anywhere; }
+.contactName:hover { color: var(--accent-text); text-decoration: underline; }
+.phone { font-size: .78rem; color: var(--text-2); font-variant-numeric: tabular-nums; }
+.notes { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; margin-top: .16rem; color: var(--text-3); font-size: .74rem; }
+.stageBadge { background: var(--accent-tint); color: var(--accent-text); }
+.actions { max-width: 100%; border: 1px solid var(--border); border-radius: .7rem; background: var(--bg-subtle); padding: .15rem; }
+.pagination { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: .55rem; border-top: 1px solid var(--border); padding: .62rem 1.15rem; font-size: .81rem; background: var(--bg-subtle); }
+.pagination button { background: var(--bg); }
+@container (max-width: 34rem) {
+  .directoryHead, .toolbar, .pagination { padding-inline: .75rem; }
+  .search { flex-basis: 100%; max-width: none; }
+  .results { max-height: none; }
+  .table td:last-child > .mobileLabel { display: none; }
+  .actions { width: 100%; }
+  .actions > :first-child { margin-inline-end: auto; }
+}

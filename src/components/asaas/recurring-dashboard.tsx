@@ -564,10 +564,10 @@ export function RecurringDashboard({
             </Button>
           </div>
         </header>
-        <nav className={styles.filters} aria-label="Visões do financeiro">
-          {["Cobranças", "Assinaturas"].map((t) => (
-            <button key={t} aria-pressed={tab === t} onClick={() => setTab(t)}>
-              {t}
+        <nav className={styles.filters + " " + styles.financeTabs} aria-label="Visões do financeiro">
+          {[{ label: "Cobranças", icon: ReceiptText }, { label: "Assinaturas", icon: Repeat2 }].map(({ label, icon: Icon }) => (
+            <button key={label} aria-pressed={tab === label} onClick={() => setTab(label)}>
+              <Icon size={16} aria-hidden /> {label}
             </button>
           ))}
         </nav>
@@ -596,7 +596,7 @@ export function RecurringDashboard({
         )}
         {tab === "Assinaturas" && data && (
           <>
-            <div className={styles.metrics}>
+            <div className={styles.metrics + " " + styles.financeOverview}>
               {[
                 {
                   label: "Receita mensal (MRR)",
@@ -621,7 +621,7 @@ export function RecurringDashboard({
               ].map(({ label, value, icon: Icon }) => (
                 <section key={label} className={styles.metric}>
                   <div>
-                    <Icon size={17} aria-hidden />
+                    <span className={styles.metricIcon}><Icon size={17} aria-hidden /></span>
                     <span>{label}</span>
                   </div>
                   <strong>{value}</strong>
@@ -656,7 +656,7 @@ export function RecurringDashboard({
                 </button>
               </div>
             ))}
-            <section className={styles.list} aria-label="Assinaturas">
+            <section className={styles.list + " " + styles.subscriptions} aria-label="Assinaturas">
               <div className={styles.toolbar}>
                 <div className={styles.directoryHeading}>
                   <Layers3 size={20} aria-hidden />

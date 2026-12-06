@@ -2,7 +2,10 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import {
+  ArrowUpRight,
   CalendarDays,
+  ChevronDown,
+  Link2,
   CircleDollarSign,
   Clock3,
   ReceiptText,
@@ -111,42 +114,32 @@ export function FinanceLedger({
           vínculo(s). Atualize para consultar novamente.
         </p>
       )}
-      <div className={styles.metrics}>
+      <div className={styles.metrics + " " + styles.financeOverview}>
         {[
-          [
-            ReceiptText,
-            "Total cobrado",
-            total("open", "overdue", "received", "confirmed"),
-          ],
-          [CircleDollarSign, "Recebido", total("received")],
-          [CalendarDays, "A receber", total("open", "overdue")],
-          [Clock3, "Em atraso", total("overdue")],
-        ].map(([IconValue, label, value]) => {
-          const Icon = IconValue as typeof ReceiptText;
-          return (
-            <article key={String(label)} className={styles.metric}>
-              <div>
-                <Icon size={17} />
-                {String(label)}
-              </div>
-              <strong>{String(value)}</strong>
-            </article>
-          );
-        })}
+          { icon: ReceiptText, label: "Total cobrado", value: total("open", "overdue", "received", "confirmed"), tone: "total" },
+          { icon: CircleDollarSign, label: "Recebido", value: total("received"), tone: "received" },
+          { icon: CalendarDays, label: "A receber", value: total("open", "overdue"), tone: "open" },
+          { icon: Clock3, label: "Em atraso", value: total("overdue"), tone: "overdue" },
+        ].map(({ icon: Icon, label, value, tone }) => (
+          <article key={tone} className={styles.metric} data-tone={tone}>
+            <div><span className={styles.metricIcon}><Icon size={17} aria-hidden /></span>{label}</div>
+            <strong>{value}</strong>
+          </article>
+        ))}
       </div>
-      <section className={styles.list}>
-        <div className={styles.toolbar}>
-          <div>
+      <section className={styles.list} aria-label="Cobranças por vencimento">
+        <header className={styles.toolbar + " " + styles.ledgerHeading}>
+          <div className={styles.directoryHeading}>
+            <ReceiptText size={20} aria-hidden />
             <h2>Cobranças por vencimento</h2>
-            <small>
-              {data.environment === "production"
-                ? "Produção"
-                : "Ambiente de teste"}{" "}
-              · A compensar {total("confirmed")}
-              {next && " · Próximo vencimento em " + date(next.due)}
-            </small>
+            <span aria-live="polite">{rows.length}</span>
           </div>
-        </div>
+          <div className={styles.ledgerMeta}>
+            <span>{data.simulated ? "Simulador local" : data.environment === "production" ? "Produção" : "Ambiente de teste"}</span>
+            <small>A compensar <strong>{total("confirmed")}</strong></small>
+            {next && <small>Próximo vencimento <strong>{date(next.due)}</strong></small>}
+          </div>
+        </header>
         <div className={styles.financeFilters}>
           <label className={styles.search}>
             <Search size={15} />
@@ -204,56 +197,38 @@ export function FinanceLedger({
             ))}
           </select>
         </div>
-        {rows.slice(current * 25, current * 25 + 25).map((r) => (
-          <article key={r.id} className={styles.financeRow}>
-            <div>
-              <strong>{r.title}</strong>
-              <small>
-                {r.name} · {r.kind} · {r.origin}
-              </small>
-            </div>
-            <div>
-              <strong>{formatBRL(r.cents)}</strong>
-              <small>Vencimento · {date(r.due)}</small>
-            </div>
-            <span
-              className={r.state === "received" ? styles.active : styles.status}
-              data-late={r.state === "overdue"}
-            >
-              {financeStates[r.state]}
-            </span>
-            <div className={styles.financeLinks}>
-              {r.invoice && (
-                <a href={r.invoice} target="_blank" rel="noreferrer">
-                  Abrir fatura
-                </a>
+        <div className={styles.chargeGrid}>
+          {rows.slice(current * 25, current * 25 + 25).map((r) => (
+            <article key={r.id} className={styles.chargeCard} data-state={r.state}>
+              <header>
+                <span className={styles.chargeIcon}><ReceiptText size={18} aria-hidden /></span>
+                <div><h3>{r.title}</h3><small>{r.name}</small></div>
+                <span className={r.state === "received" ? styles.active : styles.status}>{financeStates[r.state]}</span>
+              </header>
+              <dl className={styles.chargeFacts}>
+                <div><dt>Valor</dt><dd>{formatBRL(r.cents)}</dd></div>
+                <div><dt>Vencimento</dt><dd>{date(r.due)}</dd></div>
+                <div><dt>Origem</dt><dd>{r.kind} · {r.origin}</dd></div>
+              </dl>
+              {(r.invoice || r.subscription || r.lead) && (
+                <footer className={styles.financeLinks}>
+                  {r.invoice && <a href={r.invoice} target="_blank" rel="noreferrer">Abrir fatura <ArrowUpRight size={14} aria-hidden /></a>}
+                  {r.subscription ? (
+                    <button type="button" onClick={() => openSubscription(r.subscription!)}>Ver assinatura</button>
+                  ) : r.lead && <Link href={"/pipeline/" + encodeURIComponent(r.lead) + "/cobrancas"}>Ver oferta</Link>}
+                </footer>
               )}
-              {r.subscription ? (
-                <button onClick={() => openSubscription(r.subscription!)}>
-                  Ver assinatura
-                </button>
-              ) : (
-                r.lead && (
-                  <Link
-                    href={
-                      "/pipeline/" + encodeURIComponent(r.lead) + "/cobrancas"
-                    }
-                  >
-                    Ver oferta
-                  </Link>
-                )
-              )}
-            </div>
-          </article>
-        ))}
+            </article>
+          ))}
+        </div>
         {!rows.length && (
           <p className={styles.empty}>
             Nenhuma cobrança para os filtros selecionados.
           </p>
         )}
-        <div className={styles.toolbar}>
+        <div className={styles.toolbar + " " + styles.ledgerPagination}>
           <small>
-            {rows.length} cobrança(s) · Página {current + 1} de {pages}
+            {rows.length} {rows.length === 1 ? "cobrança" : "cobranças"} · Página {current + 1} de {pages}
           </small>
           <div className={styles.filters}>
             <button disabled={!current} onClick={() => setPage(current - 1)}>
@@ -269,7 +244,7 @@ export function FinanceLedger({
         </div>
       </section>
       <details className={styles.financeSelection}>
-        <summary>Vincular serviços ou cobranças do Asaas</summary>
+        <summary><Link2 size={17} aria-hidden /> Vincular serviços ou cobranças do Asaas <ChevronDown size={16} aria-hidden /></summary>
         <p>
           As cobranças do CRM entram automaticamente. Para acompanhar uma
           assinatura ou cobrança criada no Asaas, informe o identificador dela.

@@ -51,8 +51,8 @@ export async function financeLedger(org: string) {
   const sql = getSql(),
     env = access.environment,
     today = todayInBrazil();
-  const href = (url?: string | null) =>
-    invoiceHref(invoiceUrl(url), process.env.WORDPANE_LOCAL_SIMULATOR === "1");
+  const simulated = process.env.WORDPANE_LOCAL_SIMULATOR === "1";
+  const href = (url?: string | null) => invoiceHref(invoiceUrl(url), simulated);
   const [charges, subs, choices] = await Promise.all([
     sql`select c.*,coalesce(p.name,'Contato') as name, exists(select 1 from crm_proposal pr where pr.organization_id=c.organization_id and pr.id::text=c.id) as proposal
       from asaas_charge c left join conversation v on v.organization_id=c.organization_id and v.id=c.conversation_id left join contact p on p.organization_id=c.organization_id and p.id=v.contact_id
@@ -161,6 +161,7 @@ export async function financeLedger(org: string) {
   }
   return {
     environment: env,
+    simulated,
     today,
     choices,
     failures,

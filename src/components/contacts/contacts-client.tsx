@@ -8,6 +8,8 @@ import {
   Archive,
   ArchiveRestore,
   BotOff,
+  ContactRound,
+  Pencil,
   MessageSquareText,
   Mail,
   ClipboardList,
@@ -108,18 +110,11 @@ export function ContactsClient({billing=false,initialContact=null}:{billing?:boo
   }
 
   return (
-    <div className="flex h-full min-h-0 flex-col overflow-y-auto p-3 sm:p-6 lg:px-8">
+    <div className={styles.page}>
       <PageHeader variant="featured"
         icon={Users}
         title="Contatos"
-        className="mb-4"
-        description={
-          loading
-            ? "Carregando lista…"
-            : failed
-              ? "Lista indisponível"
-              : `${pagination.total} ${pagination.total === 1 ? "contato" : "contatos"}${query.trim() || stage !== "all" ? " nos filtros selecionados" : " na lista"}`
-        }
+        description="Cadastros, canais e negociações"
         actions={
           <>
             <Button size="sm" variant="default" onClick={() => setCreando(true)}>
@@ -133,9 +128,16 @@ export function ContactsClient({billing=false,initialContact=null}:{billing?:boo
           </>
         }
       />
-      <section aria-label="Diretório de contatos" className={styles.directory + " flex min-h-52 flex-1 flex-col overflow-hidden rounded-2xl border bg-card"}>
-        <div className="flex shrink-0 flex-wrap items-center gap-2 border-b p-3 sm:gap-3 sm:px-5">
-          <label className="flex items-center gap-2 text-xs text-muted-foreground">
+      <section aria-label="Diretório de contatos" className={styles.directory}>
+        <header className={styles.directoryHead}>
+          <span className={styles.directoryIcon}><ContactRound size={18} aria-hidden /></span>
+          <div>
+            <h2>Diretório de contatos</h2>
+            <p aria-live="polite">{loading ? "Carregando lista…" : failed ? "Lista indisponível" : `${pagination.total} ${pagination.total === 1 ? "contato encontrado" : "contatos encontrados"}`}</p>
+          </div>
+        </header>
+        <div className={styles.toolbar}>
+          <label className={styles.archiveFilter}>
             <input
               type="checkbox"
               checked={showArchived}
@@ -149,7 +151,7 @@ export function ContactsClient({billing=false,initialContact=null}:{billing?:boo
               value={stage}
               onChange={(e) => {setPage(1); setStage(e.target.value);}}
               aria-label="Filtrar por etapa do funil"
-              className="h-9 rounded-md border border-input bg-card px-2 text-sm"
+              className={styles.stageFilter}
             >
               <option value="all">Todas as etapas</option>
               {stages.map((s) => (
@@ -159,7 +161,7 @@ export function ContactsClient({billing=false,initialContact=null}:{billing?:boo
               ))}
             </select>
           )}
-          <div className="relative order-first w-full sm:mr-auto sm:w-auto">
+          <div className={styles.search}>
             <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
             <Input
               ref={inputRef}
@@ -167,11 +169,11 @@ export function ContactsClient({billing=false,initialContact=null}:{billing?:boo
               aria-label="Buscar contato"
               defaultValue=""
               onChange={(e) => {setPage(1); setQuery(e.target.value);}}
-              className="w-full pl-8 sm:w-72"
+              className="w-full pl-8"
             />
           </div>
         </div>
-      <div ref={listRef} aria-busy={loading} className="min-h-0 flex-1 overflow-y-auto">
+      <div ref={listRef} aria-busy={loading} className={styles.results}>
         {failed ? <p className="p-4 text-sm">Não foi possível carregar os contatos. <Button variant="ghost" onClick={refetch}>Tentar novamente</Button></p> : loading ? <p className="p-4 text-sm text-muted-foreground">Carregando contatos…</p> : contacts.length === 0 ? (
           query.trim() || stage !== "all" ? (
             <EmptyState
@@ -211,11 +213,11 @@ export function ContactsClient({billing=false,initialContact=null}:{billing?:boo
                     <div className="flex min-w-0 items-center gap-3">
                       <CustomerAvatar name={c.name} seed={c.id} channel={c.channel} />
                       <div className="min-w-0">
-                        <button type="button" className="text-left font-semibold hover:text-brand-ink hover:underline" onClick={() => setEditing(c)} aria-label={`Abrir ficha de ${c.name}`}>
+                        <button type="button" className={styles.contactName} onClick={() => setEditing(c)} aria-label={`Abrir ficha de ${c.name}`}>
                           {c.name}
                         </button>
-                        <p className="text-xs text-text-2">{formatPhone(c.phone)}</p>
-                        {c.notes && <p title={c.notes} className="truncate text-xs text-text-3">{c.notes}</p>}
+                        <p className={styles.phone}>{formatPhone(c.phone)}</p>
+                        {c.notes && <p title={c.notes} className={styles.notes}>{c.notes}</p>}
                         <div className="mt-1 flex flex-wrap gap-1 empty:hidden">
                           {c.archivedAt && <Badge variant="secondary">Arquivado</Badge>}
                           {c.aiPaused && (
@@ -237,7 +239,7 @@ export function ContactsClient({billing=false,initialContact=null}:{billing?:boo
                     {c.removedFromFunnel ? (
                       <RestoreDeal contactId={c.id} onRestored={refetch} />
                     ) : c.stageName ? (
-                      <Badge variant="outline">{c.stageName}</Badge>
+                      <Badge variant="secondary" className={styles.stageBadge}>{c.stageName}</Badge>
                     ) : (
                       <span className="text-xs text-text-3">Sem negociação</span>
                     )}
@@ -249,7 +251,7 @@ export function ContactsClient({billing=false,initialContact=null}:{billing?:boo
                   <td>
                     <span className={styles.mobileLabel}>Ações</span>
                     <div className={styles.actions} role="group" aria-label={`Ações para ${c.name}`}>
-                      <Button variant="ghost" size="sm" onClick={() => setEditing(c)}>Editar</Button>
+                      <Button variant="ghost" size="sm" onClick={() => setEditing(c)}><Pencil size={14} aria-hidden /> Editar</Button>
                       {c.hasConversation ? (
                         <Link
                           href={`/inbox?contact=${c.id}`}
@@ -301,7 +303,7 @@ export function ContactsClient({billing=false,initialContact=null}:{billing?:boo
       </div>
 
       {!failed && pagination.total > 0 && (
-        <nav aria-label="Paginação de contatos" className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-t px-4 py-2 text-sm sm:px-6">
+        <nav aria-label="Paginação de contatos" className={styles.pagination}>
           <span className="text-muted-foreground">{(pagination.page - 1) * pagination.pageSize + 1}–{Math.min(pagination.page * pagination.pageSize, pagination.total)} de {pagination.total} {pagination.total === 1 ? "contato" : "contatos"}</span>
           <div className="flex items-center gap-2">
             <Button variant="outline" size="sm" disabled={loading || pagination.page <= 1} onClick={() => setPage(pagination.page - 1)}>Anterior</Button>

@@ -1,5 +1,11 @@
 # Histórico do WordPane CRM
 
+## 2.12.1-br.26
+
+- Reorganiza o Financeiro com cartões de cobranças, indicadores por situação e navegação visual entre cobranças e assinaturas.
+- Atualiza o diretório de contatos com filtros agrupados, registro mais legível, ações alinhadas e paginação junto à lista.
+- Ajusta o espaço dos filtros de tarefas em telas pequenas.
+
 ## 2.12.1-br.25
 
 - Reorganiza a lista de tarefas com grupos por data, cartões de atividade e destaque para prazo e situação.
