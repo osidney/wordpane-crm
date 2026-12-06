@@ -1,5 +1,12 @@
 # Histórico do WordPane CRM
 
+## 2.12.1-br.47
+
+- Adiciona a lixeira recuperável da Caixa de e-mail no CRM.
+- Exibe os e-mails em HTML com imagens incorporadas, opção para carregar imagens externas e visualização em texto.
+- Ordena as conversas e suas mensagens da mais recente para a mais antiga.
+- A primeira sincronização após a atualização revisita o histórico configurado da conta para recuperar as versões HTML disponíveis no servidor IMAP.
+
 ## 2.12.1-br.46
 
 - Organiza a Área de clientes em guias individuais de Serviços, Faturas, Chamados e Cadastro com o layout do editor de contatos.

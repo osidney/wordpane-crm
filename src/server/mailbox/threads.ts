@@ -9,16 +9,17 @@ import type { SessionContext } from "@/lib/auth/session";
 import { canReadContact, canReadConversation, nativeVisibility } from "@/server/access/scope";
 import { createLeadForContact } from "@/server/inbox/lead-activity";
 import { mailboxScope, mailboxThread } from "./access";
+import { renderMailHtml } from "./html";
 import { MailboxError } from "./transport";
 
 export async function threadList(session: SessionContext, options: { box: string; q: string; view: string; page: number; prospect: string }) {
   const pg = getSql();
   const { box,q,view,page,prospect } = options;
-  return pg`select t.id,t.subject,t.unread,t.archived,t.updated_at as "updatedAt",b.name as account,
+  return pg`select t.id,t.subject,t.unread,t.archived,head.created_at as "updatedAt",b.name as account,
       head.sender,head.preview,head.state
     from crm_mail_thread t join crm_mailbox b on b.id=t.mailbox_id and b.active
-    join lateral (select m.sender,left(m.body,180) preview,m.state from crm_mail_message m
-      where m.thread_id=t.id and (m.state not in ('draft','queued','cancelled') or m.creator_id=${session.userId})
+    join lateral (select m.sender,left(m.body,180) preview,m.state,m.created_at from crm_mail_message m
+      where m.thread_id=t.id and (m.trashed_at is not null)=${view === 'trash'} and (m.state not in ('draft','queued','cancelled') or m.creator_id=${session.userId})
         and case ${view} when 'draft' then m.state='draft' when 'scheduled' then m.state='queued'
           when 'sent' then m.state='sent' else m.state not in ('draft','queued','cancelled') end
       order by m.created_at desc,m.id limit 1) head on true
@@ -27,21 +28,22 @@ export async function threadList(session: SessionContext, options: { box: string
       and case ${view} when 'archived' then t.archived when 'unread' then t.unread and not t.archived
         when 'inbox' then not t.archived else true end
       and (${!q} or exists(select 1 from crm_mail_message m where m.thread_id=t.id
+        and (m.trashed_at is not null)=${view === "trash"}
         and (m.state not in ('draft','queued','cancelled') or m.creator_id=${session.userId})
         and strpos(lower(concat_ws(' ',m.subject,m.sender,m.body)),lower(${q}))>0))
-    order by t.updated_at desc,t.id limit 31 offset ${(page-1)*30}`;
+    order by head.created_at desc,t.id limit 31 offset ${(page-1)*30}`;
 }
 
-export async function readThread(session: SessionContext, id: string) {
+export async function readThread(session: SessionContext, id: string, trash = false) {
   const row = await mailboxThread(session,id);
   if (!row) throw new MailboxError("Conversa de e-mail indisponível.",404);
   const pg = getSql();
   const messages = await pg`select m.id,m.subject,m.sender,m.body,m.recipients - case when m.creator_id=${session.userId} then '' else 'bcc' end as recipients,
-      m.outgoing,m.state,m.created_at as "createdAt",m.due_at as due,m.error,
+      m.outgoing,m.state,(m.html_body is not null) as "hasHtml",m.created_at as "createdAt",m.due_at as due,m.error,
       coalesce((select jsonb_agg(jsonb_build_object('name',file->>'name','index',ord-1))
           from jsonb_array_elements(m.attachments) with ordinality f(file,ord)),'[]') as attachments
     from crm_mail_message m join crm_mailbox b on b.id=m.mailbox_id and b.active
-    where m.thread_id=${id} and b.organization_id=${session.organizationId} ${mailboxScope(session)}
+    where m.thread_id=${id} and (m.trashed_at is not null)=${trash} and b.organization_id=${session.organizationId} ${mailboxScope(session)}
       and (m.state not in ('draft','queued','cancelled') or m.creator_id=${session.userId}) order by m.created_at desc,m.id limit 100`;
   const contactAllowed = row.contactId && canUseModule(session,"contacts") && await canReadContact(session,row.contactId);
   const [contact] = contactAllowed ? await pg`select id,name,phone from contact
@@ -61,8 +63,27 @@ export async function readThread(session: SessionContext, id: string) {
     from crm_mail_booking link join booking bk on bk.id=link.booking_id and bk.organization_id=${session.organizationId}
     where link.thread_id=${id} and bk.status <> 'cancelada' order by bk.scheduled_at limit 10` : [];
   return { notes:notes.reverse(),bookings,thread: { ...row, contactId: contact?.id ?? null, leadId: contact && canUseModule(session,"pipeline") ? row.leadId : null },
-    messages: messages.reverse(), contact: contact ?? null,
+    messages, contact: contact ?? null,
     conversationId: chat && await canReadConversation(session,chat.id) ? chat.id : null, assignees };
+}
+
+export async function moveToTrash(session: SessionContext, id: string, trash: boolean) {
+  const pg = getSql();
+  const [moved] = await pg`update crm_mail_message m set trashed_at=case when ${trash} then now() else null end
+    from crm_mailbox b where b.id=m.mailbox_id and b.active and b.organization_id=${session.organizationId}
+      and m.id=${id} and m.state in ('received','sent','failed') ${mailboxScope(session)}
+    returning m.id`;
+  if (!moved) throw new MailboxError("Mensagem indisponível.",404);
+}
+
+export async function readMessageHtml(session: SessionContext, id: string, remote: boolean) {
+  const pg = getSql();
+  const [row] = await pg`select m.html_body as html,m.attachments from crm_mail_message m
+    join crm_mailbox b on b.id=m.mailbox_id and b.active
+    where b.organization_id=${session.organizationId} and m.id=${id} ${mailboxScope(session)}
+      and (m.state not in ('draft','queued','cancelled') or m.creator_id=${session.userId})`;
+  if (!row?.html) throw new MailboxError("Versão HTML indisponível.",404);
+  return renderMailHtml(row.html,row.attachments,remote);
 }
 
 export async function updateThread(session: SessionContext,id: string, values: { archived?: boolean; unread?: boolean; assignee?: string | null }) {
@@ -128,7 +149,7 @@ export async function createContactFromEmail(session: SessionContext, thread: st
     throw new MailboxError("Conversa indisponível.",404);
   const pg=getSql(),org=session.organizationId;
   const [mail]=await pg<{sender:string}[]>`select m.sender from crm_mail_message m join crm_mailbox b on b.id=m.mailbox_id and b.active
-    where m.thread_id=${thread} and m.state='received' and b.organization_id=${org} ${mailboxScope(session)}
+    where m.thread_id=${thread} and m.state='received' and m.trashed_at is null and b.organization_id=${org} ${mailboxScope(session)}
     order by m.created_at desc limit 1`;
   const address=emailAddress.safeParse(mail?.sender.toLowerCase());
   if (!address.success) throw new MailboxError("A conversa não tem um remetente válido.");

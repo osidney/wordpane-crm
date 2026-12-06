@@ -1,5 +1,6 @@
 import { createHash, randomUUID } from "node:crypto";
 import PostalMime from "postal-mime";
+import { convert } from "html-to-text";
 import { decryptSecret, type EncryptedValue } from "@/lib/crypto";
 import { getSql } from "@/lib/db";
 import { attachmentLimit, emailAddress, type MailAttachment } from "@/lib/mailbox";
@@ -9,6 +10,7 @@ type Cursor = { validity: string; uid: number };
 type Account = {
   id: string; credentials: EncryptedValue; history_days: number; cursors: Record<string,Cursor>;
 };
+const unavailableBody = "Conteúdo indisponível no CRM. Consulte a mensagem no provedor de e-mail.";
 const maxSource = 8 * 1024 * 1024;
 export const messageIds = (value: string | undefined) => (value?.match(/<[^<>\s]{1,300}>/g) ?? []).slice(-40);
 
@@ -23,13 +25,16 @@ async function importMessage(box: string, lease: string, key: string, raw: Buffe
   const recipients = { to: (msg?.to ?? []).flatMap(item => item.address ? [item.address] : []).slice(0,60), cc: [], bcc: [] };
   const receivedAt = new Date(msg?.date || fallback.date || Date.now());
   const created = (isNaN(+receivedAt) ? new Date() : receivedAt).toISOString();
+  const html = msg?.html && msg.html.length <= 512 * 1024 ? msg.html : null;
+  const plain = msg?.text || (html ? convert(html,{wordwrap:false,selectors:[{selector:"img",format:"skip"}]}).trim() : "");
+  const body = (plain || unavailableBody).slice(0,50000);
   let bytes = 0;
-  const files: MailAttachment[] = [];
+  const files: (MailAttachment & { cid?: string; mime?: string })[] = [];
   for (const attachment of msg?.attachments ?? []) {
     const data = attachment.content;
     if (typeof data !== "string" || bytes + data.length > Math.ceil(attachmentLimit / 3) * 4 || files.length === 10) continue;
     bytes += data.length;
-    files.push({ name: (attachment.filename || "Anexo").replace(/[\0\r\n]/g,"").slice(0,240), data });
+    files.push({ cid: attachment.contentId?.slice(0,300), mime: attachment.mimeType, name: (attachment.filename || "Anexo").replace(/[\0\r\n]/g,"").slice(0,240), data });
   }
   const pg = getSql();
   await pg.begin(async tx => {
@@ -37,6 +42,9 @@ async function importMessage(box: string, lease: string, key: string, raw: Buffe
     if (!live) return;
     const [existing] = await tx`select id from crm_mail_message where mailbox_id=${box} and internet_id=${internetId}`;
     if (existing) {
+      if (html) await tx`update crm_mail_message set html_body=${html}, attachments=${JSON.stringify(files)}::text::jsonb,
+        body=case when body=${unavailableBody} then ${body} else body end
+        where id=${existing.id} and html_body is null and creator_id is null`;
       if (fallback.outgoing) await tx`update crm_mail_message set state='sent',error=null where id=${existing.id} and state in ('sending','uncertain')`;
       return;
     }
@@ -45,10 +53,10 @@ async function importMessage(box: string, lease: string, key: string, raw: Buffe
     const thread = parent?.thread_id ?? randomUUID();
     if (!parent) await tx`insert into crm_mail_thread(id,mailbox_id,subject,updated_at,unread)
       values(${thread},${box},${subject},${created}::timestamptz,${!fallback.outgoing})`;
-    const [stored] = await tx`insert into crm_mail_message(id,thread_id,mailbox_id,internet_id,sender,subject,body,recipients,attachments,refs,created_at,outgoing,state)
+    const [stored] = await tx`insert into crm_mail_message(id,thread_id,mailbox_id,internet_id,sender,subject,body,html_body,recipients,attachments,refs,created_at,outgoing,state)
       values(${randomUUID()},${thread},${box},${internetId},${emailAddress.safeParse(sender).success ? sender : ""},${subject},
-        ${(msg?.text || "Conteúdo indisponível no CRM. Consulte a mensagem no provedor de e-mail.").slice(0,50000)},
-        ${JSON.stringify(recipients)}::text::jsonb,${JSON.stringify(files)}::text::jsonb,${tx.array(refs)}::text[],
+        ${body},
+        ${html},${JSON.stringify(recipients)}::text::jsonb,${JSON.stringify(files)}::text::jsonb,${tx.array(refs)}::text[],
         ${created}::timestamptz,${fallback.outgoing},${fallback.outgoing ? 'sent' : 'received'})
       on conflict(mailbox_id,internet_id) do nothing returning id`;
     if (!stored && !parent) await tx`delete from crm_mail_thread where id=${thread}`;

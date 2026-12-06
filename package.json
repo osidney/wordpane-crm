@@ -1,6 +1,6 @@
 {
   "name": "wordpane-crm",
-  "version": "2.12.1-br.46",
+  "version": "2.12.1-br.47",
   "description": "CRM WordPane para atendimento, gestão de ofertas e cobranças pelo WhatsApp.",
   "license": "MIT",
   "type": "module",
@@ -48,6 +48,7 @@
     "clsx": "^2.1.1",
     "decode-ico": "0.4.1",
     "drizzle-orm": "^0.45.4",
+    "html-to-text": "10.0.1",
     "imapflow": "^2.12.2",
     "lucide-react": "^0.469.0",
     "nanoid": "^5.0.9",
@@ -58,6 +59,7 @@
     "postgres": "^3.4.5",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
+    "sanitize-html": "2.18.2",
     "sharp": "^0.35.5",
     "tailwind-merge": "^2.6.0",
     "zod": "^4.6.7"
@@ -65,10 +67,12 @@
   "devDependencies": {
     "@eslint/eslintrc": "^3.2.0",
     "@next/eslint-plugin-next": "^15.5.29",
+    "@types/html-to-text": "9.0.4",
     "@types/node": "^22.10.5",
     "@types/nodemailer": "^8.0.2",
     "@types/react": "^19.0.2",
     "@types/react-dom": "^19.0.2",
+    "@types/sanitize-html": "2.16.2",
     "autoprefixer": "^10.4.20",
     "drizzle-kit": "^0.31.11",
     "esbuild": "^0.28.2",

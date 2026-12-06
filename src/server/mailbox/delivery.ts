@@ -88,7 +88,8 @@ export async function deliverMailboxMessage() {
     }
   }
   await pg.begin(async tx => {
-    await tx`update crm_mail_message set state=${state},error=${error} where id=${mail.id} and state='sending'`;
+    await tx`update crm_mail_message set state=${state},error=${error},
+      created_at=case when ${state === 'sent'} then now() else created_at end where id=${mail.id} and state='sending'`;
     if (state === "sent") await tx`update crm_mail_thread set updated_at=now() where id=${mail.thread_id}`;
   });
 }

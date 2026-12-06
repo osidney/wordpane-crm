@@ -701,6 +701,13 @@
       "when": 1796608502534,
       "tag": "0099_auth_invitation_created_at",
       "breakpoints": true
+    },
+    {
+      "idx": 100,
+      "version": "7",
+      "when": 1796608502535,
+      "tag": "0100_mailbox_reader",
+      "breakpoints": true
     }
   ]
 }

@@ -1,18 +1,19 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
-import { Archive, ArrowLeft, CalendarPlus, Check, Inbox, Kanban, ListTodo, Mail, MailOpen, MessageCircle, Paperclip, Pencil, Plus, RefreshCw, Reply, Search, Send, X } from "lucide-react";
+import { Archive, ArrowLeft, CalendarPlus, Check, Inbox, Kanban, ListTodo, Mail, MailOpen, MessageCircle, Paperclip, Pencil, Plus, RefreshCw, Reply, Search, Send, Trash2, Undo2, X } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { guardarBorrador, leerBorrador } from "@/lib/borradores";
 import { MailComposer, type MailComposerForm } from "./composer";
+import { MailMessageBody } from "./message-body";
 import { mailboxFetch } from "./api";
 import styles from "./mailbox.module.css";
 
 type Box = { id:string; name:string; email:string; canSend:boolean; syncedAt:string|null; error:string|null };
 type Row = {id:string;subject:string;unread:boolean;updatedAt:string;account:string;preview:string;sender:string};
-type Message = {id:string;subject:string;sender:string;createdAt:string;body:string;outgoing:boolean;state:string;error:string|null;
+type Message = {id:string;subject:string;sender:string;createdAt:string;body:string;hasHtml:boolean;outgoing:boolean;state:string;error:string|null;
   recipients:{to:string[];cc:string[];bcc?:string[]}; attachments:{name:string;index:number}[];due:string|null};
 type Viewer = {notes:{id:string;name:string|null;body:string;createdAt:string}[];bookings:{id:string;title:string;date:string}[];thread:{id:string;mailbox:string;unread:boolean;archived:boolean;subject:string;leadId:string|null;assigneeId:string|null}; messages:Message[];
   contact:{id:string;name:string;phone:string|null}|null;conversationId:string|null;assignees:{id:string;name:string}[]};
@@ -20,7 +21,7 @@ type Stages = {stages:{id:string;name:string;kind:string;funnelId:string}[];funn
 export type MailboxFeatures = { write:boolean; task:boolean; contacts:boolean; pipeline:boolean; agenda:boolean; settings:boolean };
 const folders = [
   ["inbox","Entrada",Inbox],["unread","Não lidos",Mail],["sent","Enviados",Send],
-  ["draft","Rascunhos",Pencil],["scheduled","Agendados",CalendarPlus],["archived","Arquivados",Archive],
+  ["draft","Rascunhos",Pencil],["scheduled","Agendados",CalendarPlus],["archived","Arquivados",Archive],["trash","Lixeira",Trash2],
 ] as const;
 const states:Record<string,string> = {received:"Recebido",draft:"Rascunho",queued:"Na fila",sending:"Enviando",sent:"Aceito pelo SMTP",failed:"Falhou",uncertain:"Envio a confirmar",cancelled:"Cancelado"};
 const date = (when:string) => new Date(when).toLocaleString("pt-BR",{dateStyle:"short",timeStyle:"short"});
@@ -32,6 +33,8 @@ export function MailboxWorkspace({ features, initialThread, initialRecipient, in
   const [data,setData] = useState<{boxes:Box[];threads:Row[]}>({boxes:[],threads:[]});
   const [box,setBox] = useState("");
   const [view,setView] = useState("inbox");
+  const trash = view === "trash";
+  const reader = useRef<HTMLDivElement>(null);
   const [thread,setThread] = useState(initialThread || "");
   const [detail,setDetail] = useState<Viewer|null>(null);
   const [q,setQ] = useState("");
@@ -66,14 +69,14 @@ export function MailboxWorkspace({ features, initialThread, initialRecipient, in
     if (!thread) return;
     let current=true;
     async function update() {
-      try { const result = await mailboxFetch<Viewer>("/api/mailbox?thread="+encodeURIComponent(thread));
+      try { const result = await mailboxFetch<Viewer>("/api/mailbox?" + new URLSearchParams({thread,...(trash ? {view:"trash"} : {})}));
         if(current) setDetail(result);
       } catch(error) {if(current){setDetail(null);setError((error as Error).message);}}
     }
     void update();
     const refresh=setInterval(()=>void update(),12000);
     return ()=>{current=false;clearInterval(refresh);};
-  },[thread,reload]);
+  },[thread,reload,trash]);
 
   useEffect(()=>{
     if (!initialMessage || openedMessage.current === initialMessage || !detail?.messages.some(m=>m.id===initialMessage)) return;
@@ -90,10 +93,11 @@ export function MailboxWorkspace({ features, initialThread, initialRecipient, in
   },[initialRecipient,canSend,data.boxes,prospect]);
 
   function select(id:string) {
+    if (reader.current) reader.current.scrollTop = 0;
     setDetail(null);setThread(id);setSelectedText("");setNote("");setRelating(false);setError("");
     const url = id ? "/emails?thread="+encodeURIComponent(id) : "/emails";
     window.history.replaceState(null,"",url);
-    if (id && features.write) void mailboxFetch("/api/mailbox",{action:"thread",thread:id,unread:false}).then(()=>setReload(n=>n+1)).catch(()=>{});
+    if (id && features.write && !trash) void mailboxFetch("/api/mailbox",{action:"thread",thread:id,unread:false}).then(()=>setReload(n=>n+1)).catch(()=>{});
   }
   async function action(body:unknown, message?:string) {
     setBusy(true);setError("");setNotice("");
@@ -105,6 +109,12 @@ export function MailboxWorkspace({ features, initialThread, initialRecipient, in
     } catch(error) {setError((error as Error).message);return false;}
     finally {setBusy(false);}
   }
+  async function moveMessage(id:string) {
+    const moved = await action({action:"trash",id,trash:!trash},
+      trash ? "E-mail restaurado." : "E-mail movido para a lixeira do CRM.");
+    if (moved && detail?.messages.length === 1) select("");
+  }
+
   function compose(mode:MailComposerForm["kind"],message?:Message) {
     const reply = mode==="reply" || mode==="all";
     const mailbox = message ? detail?.thread.mailbox : data.boxes.find(b=>b.id===box&&b.canSend)?.id || data.boxes.find(b=>b.canSend)?.id;
@@ -162,15 +172,15 @@ export function MailboxWorkspace({ features, initialThread, initialRecipient, in
         </button>)}
         {(page>1||data.threads.length>30) && <div className="flex justify-between gap-2 p-3"><Button variant="outline" size="sm" disabled={page===1} onClick={()=>setPage(n=>n-1)}>Anterior</Button><Button variant="outline" size="sm" disabled={data.threads.length<=30} onClick={()=>setPage(n=>n+1)}>Próxima</Button></div>}
       </div>
-      <div className={styles.reading} role="region" aria-label="Leitura da conversa" tabIndex={0}>
+      <div ref={reader} className={styles.reading} role="region" aria-label="Leitura da conversa" tabIndex={0}>
         {thread && <Button className="mb-3 md:hidden" variant="outline" size="sm" onClick={()=>select("")}><ArrowLeft size={15}/> Voltar à lista</Button>}
         {!detail && <div className={styles.empty}><MailOpen size={30}/><p>{thread ? "Abrindo conversa…" : "Selecione um e-mail para ler a conversa."}</p></div>}
         {detail && <>
           <header className={styles.threadHeader}>
             <p className={styles.muted}>{activeBox?.name}</p><h2 className="my-2 text-xl font-semibold break-words">{detail.thread.subject}</h2>
             <div className={styles.actions}>
-              {features.write && <Button size="sm" variant="outline" disabled={busy} onClick={()=>void action({action:"thread",thread,archived:!detail.thread.archived})}><Archive size={15}/>{detail.thread.archived ? "Restaurar" : "Arquivar"}</Button>}
-              {features.write && !detail.thread.unread && <Button size="sm" variant="outline" disabled={busy} onClick={()=>void action({action:"thread",thread,unread:true})}><Mail size={15}/> Marcar como não lido</Button>}
+              {features.write && !trash && <Button size="sm" variant="outline" disabled={busy} onClick={()=>void action({action:"thread",thread,archived:!detail.thread.archived})}><Archive size={15}/>{detail.thread.archived ? "Restaurar" : "Arquivar"}</Button>}
+              {features.write && !trash && !detail.thread.unread && <Button size="sm" variant="outline" disabled={busy} onClick={()=>void action({action:"thread",thread,unread:true})}><Mail size={15}/> Marcar como não lido</Button>}
               {features.contacts && features.write && <Button size="sm" variant="outline" onClick={()=>setRelating(v=>!v)}><Kanban size={15}/> {detail.contact ? "Editar vínculo" : "Vincular contato"}</Button>}
               {detail.contact && <Link className={buttonVariants({size:"sm",variant:"outline"})} href={"/contacts?contato="+detail.contact.id}>{detail.contact.name}</Link>}
               {detail.thread.leadId && <Link className={buttonVariants({size:"sm",variant:"outline"})} href={"/pipeline?oferta="+detail.thread.leadId}>Ver negociação</Link>}
@@ -187,19 +197,24 @@ export function MailboxWorkspace({ features, initialThread, initialRecipient, in
             <header className={styles.identity}><strong className="break-all">{message.sender || "Remetente indisponível"}</strong><span className={styles.status}>{states[message.state]}</span></header>
             <p className={styles.muted}>{date(message.createdAt)}{message.recipients.to.length ? " · Para "+message.recipients.to.join(", ") : ""}</p>
             {message.state==="queued"&&message.due&&<p className={styles.muted}>Agendado para {date(message.due)}</p>}
-            <p className={styles.messageBody} onMouseUp={e=>{const selection=window.getSelection();setSelectedText(selection?.anchorNode && e.currentTarget.contains(selection.anchorNode) ? selection.toString() : "");}}>{message.body}</p>
+            <MailMessageBody id={message.id} text={message.body} hasHtml={message.hasHtml} onSelect={setSelectedText} />
             {message.error&&<p role="alert" className="mb-3 text-sm">{message.error}</p>}
             {message.attachments.length>0&&<div className={styles.actions}>{message.attachments.map(file=><a key={file.index} className={buttonVariants({size:"sm",variant:"outline"})} href={"/api/mailbox?file="+message.id+"&index="+file.index}><Paperclip size={15}/>{file.name}</a>)}</div>}
             <footer className={styles.actions+" mt-3"}>
-              {activeBox?.canSend && ["sent","received"].includes(message.state) && <>
+              {features.write && ["received","sent","failed"].includes(message.state) &&
+                <Button size="sm" variant="outline" disabled={busy} onClick={()=>void moveMessage(message.id)}>
+                  {trash ? <Undo2 size={15} aria-hidden /> : <Trash2 size={15} aria-hidden />}
+                  {trash ? "Restaurar e-mail" : "Mover para a lixeira"}
+                </Button>}
+              {activeBox?.canSend && !trash && ["sent","received"].includes(message.state) && <>
                 <Button size="sm" variant="outline" onClick={()=>compose("reply",message)}><Reply size={15}/> Responder</Button>
                 <Button size="sm" variant="ghost" onClick={()=>compose("all",message)}>Responder a todos</Button>
                 <Button size="sm" variant="ghost" onClick={()=>compose("forward",message)}>Encaminhar</Button></>}
               {activeBox?.canSend&&message.state==="draft"&&<Button size="sm" variant="outline" onClick={()=>compose("draft",message)}>Editar rascunho</Button>}
               {features.write&&["draft","queued"].includes(message.state)&&<Button size="sm" variant="ghost" onClick={()=>void action({action:"cancel",id:message.id},"Mensagem retirada da fila.")}>Descartar</Button>}
-              {features.agenda&&activeBox?.canSend&&message.state==="received"&&message.sender&&<Button size="sm" variant="outline" onClick={()=>setMeeting({message,id:crypto.randomUUID()})}><CalendarPlus size={15}/> Agendar reunião</Button>}
-              {features.task&&["received","sent"].includes(message.state)&&<Button size="sm" variant="outline" onClick={()=>task(message)}><ListTodo size={15}/> Criar tarefa</Button>}
-              {detail.conversationId&&["received","sent"].includes(message.state)&&<Button size="sm" variant="outline" onClick={()=>whatsapp(message)}><MessageCircle size={15}/> Preparar WhatsApp</Button>}
+              {!trash&&features.agenda&&activeBox?.canSend&&message.state==="received"&&message.sender&&<Button size="sm" variant="outline" onClick={()=>setMeeting({message,id:crypto.randomUUID()})}><CalendarPlus size={15}/> Agendar reunião</Button>}
+              {!trash&&features.task&&["received","sent"].includes(message.state)&&<Button size="sm" variant="outline" onClick={()=>task(message)}><ListTodo size={15}/> Criar tarefa</Button>}
+              {!trash&&detail.conversationId&&["received","sent"].includes(message.state)&&<Button size="sm" variant="outline" onClick={()=>whatsapp(message)}><MessageCircle size={15}/> Preparar WhatsApp</Button>}
             </footer>
           </article>)}
           {(detail.notes.length>0||activeBox?.canSend)&&<section className={styles.card}>

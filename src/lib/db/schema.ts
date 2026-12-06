@@ -1959,6 +1959,7 @@ export const crmMailMessage = pgTable("crm_mail_message", {
   id: text("id").primaryKey(), threadId: text("thread_id").notNull().references(() => crmMailThread.id,{onDelete:"cascade"}),
   mailboxId: text("mailbox_id").notNull().references(() => crmMailbox.id,{onDelete:"cascade"}),
   internetId: text("internet_id"), sender: text("sender").notNull(), subject: text("subject").notNull(), body: text("body").notNull(),
+  htmlBody: text("html_body"), trashedAt: timestamp("trashed_at",{withTimezone:true}),
   recipients: jsonb("recipients").notNull(), attachments: jsonb("attachments").notNull().default([]),
   refs: text("refs").array().notNull().default([]),
   createdAt: timestamp("created_at",{withTimezone:true}).notNull().defaultNow(), outgoing: boolean("outgoing").notNull().default(false),
