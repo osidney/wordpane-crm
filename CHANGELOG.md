@@ -1,5 +1,9 @@
 # Histórico do WordPane CRM
 
+## 2.12.1-br.59
+
+- Permite excluir tarefas pela lista ou pelo editor, com confirmação e acesso restrito ao criador ou responsável com permissão de operação.
+
 ## 2.12.1-br.58
 
 Atualização acumulada a partir da 2.12.1-br.47 em produção.

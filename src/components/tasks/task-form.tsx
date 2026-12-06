@@ -2,6 +2,7 @@
 import { useEffect, useId, useRef, useState } from "react";
 import type { TeamDirectory } from "@/lib/work-queue";
 import { zonedWallClockToUtc } from "@/lib/time/slots";
+import { Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { TaskListPicker } from "./task-list-picker";
 import { LinkPicker } from "./link-picker";
@@ -26,6 +27,7 @@ export function TaskForm({
   origin,
   onSave,
   onCancel,
+  onDelete,
   onReload,
   setWorking,
 }: {
@@ -36,6 +38,7 @@ export function TaskForm({
   origin: DraftOrigin | null;
   onSave: (t: Task) => void;
   onCancel: () => void;
+  onDelete?: () => void;
   onReload: () => void;
   setWorking: (b: boolean) => void;
 }) {
@@ -305,17 +308,24 @@ export function TaskForm({
         </p>
       )}
       <footer className={s.formFooter}>
-        <Button
-          type="button"
-          variant="outline"
-          onClick={onCancel}
-          disabled={busy}
-        >
-          Cancelar
-        </Button>
-        <Button type="submit" disabled={busy || !title.trim()}>
-          {busy ? "Salvando…" : task ? "Salvar alterações" : "Criar tarefa"}
-        </Button>
+        {onDelete && (
+          <Button type="button" variant="ghost" className={s.deleteForm} onClick={onDelete} disabled={busy}>
+            <Trash2 size={16} aria-hidden /> Excluir tarefa
+          </Button>
+        )}
+        <div className={s.formActions}>
+          <Button
+            type="button"
+            variant="outline"
+            onClick={onCancel}
+            disabled={busy}
+          >
+            Cancelar
+          </Button>
+          <Button type="submit" disabled={busy || !title.trim()}>
+            {busy ? "Salvando…" : task ? "Salvar alterações" : "Criar tarefa"}
+          </Button>
+        </div>
       </footer>
     </form>
   );

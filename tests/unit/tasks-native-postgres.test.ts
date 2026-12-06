@@ -3,6 +3,7 @@ import { beforeAll, afterAll, describe, it, expect, vi } from "vitest";
 import { getSql } from "@/lib/db";
 import {
   createTask,
+  deleteTask,
   setMyTaskList,
   patchTask,
   listTasks,
@@ -63,6 +64,39 @@ describe.runIf(enabled)(
       expect(older.hasOlderComments).toBe(false);
       await expect(olderTaskComments(ctx(4),task.id,comment.id)).rejects.toMatchObject({status:404});
     });
+    it("exclui apenas tarefas autorizadas e remove seus registros dependentes", async () => {
+      const task = await createTask(ctx(0), {
+        title: "Tarefa para excluir",
+        assigneeId: members[1]!,
+        participantIds: [members[2]!],
+      });
+      const child = await createTask(ctx(0), { parentId: task.id, title: "Subtarefa para excluir" });
+      const comment = await addTaskComment(ctx(0), task.id, "Comentário que será removido");
+      await attachTaskFile(ctx(0), child.id, parseAttachment("notas.txt", Buffer.from("Teste")));
+      const actor = (i: number) => ({ ...ctx(i), role: "member" });
+      await expect(deleteTask(actor(2), task.id, task.revision)).rejects.toMatchObject({ status: 403 });
+      await expect(deleteTask(actor(4), task.id, task.revision)).rejects.toMatchObject({ status: 404 });
+      const readOnly = {
+        ...actor(1),
+        access: {
+          memberId: members[1]!,
+          confidential: false,
+          policy: { scope: "all" as const, triage: true, modules: { tasks: "read" as const }, actions: [] },
+        },
+      };
+      await expect(deleteTask(readOnly, task.id, task.revision)).rejects.toMatchObject({ status: 403 });
+
+      const updated = await patchTask(ctx(0), task.id, { title: "Título atualizado", revision: task.revision });
+      await expect(deleteTask(actor(1), task.id, task.revision)).rejects.toMatchObject({ status: 409 });
+      await deleteTask(actor(1), task.id, updated.revision);
+
+      await expect(taskDetails(ctx(0), task.id)).rejects.toMatchObject({ status: 404 });
+      await expect(taskDetails(ctx(0), child.id)).rejects.toMatchObject({ status: 404 });
+      const sql = getSql();
+      expect(await sql`select id from crm_task_comment where id=${comment.id}`).toHaveLength(0);
+      expect(await sql`select id from crm_task_attachment where task_id=${child.id}`).toHaveLength(0);
+    });
+
     it("organiza uma tarefa compartilhada sem expor a lista de outra pessoa", async () => {
       const own = await createTaskList(ctx(0), "Trabalho"), personal = await createTaskList(ctx(1), "Pessoal");
       expect((await myTaskLists(ctx(1))).map(l => l.name)).toEqual(["Pessoal"]);

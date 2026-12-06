@@ -1,5 +1,6 @@
 import { notFound, redirect } from "next/navigation";
 import { getSessionOrNull } from "@/lib/auth/session";
+import { canUseModule } from "@/lib/auth/crm-access";
 import { canConfigure } from "@/lib/auth/roles";
 import { asaasEnabled } from "@/server/asaas/access";
 import { agendaEnabled } from "@/server/agenda/flag";
@@ -50,6 +51,7 @@ export default async function TasksPage({
     <TaskWorkspace
       key={JSON.stringify([tarefa, nova, origin])}
       team={team}
+      canDelete={canUseModule(session, "tasks", true)}
       canBook={agendaEnabled()}
       canCharge={asaasEnabled() && canConfigure(session.role)}
       timezone={settings.timezone}

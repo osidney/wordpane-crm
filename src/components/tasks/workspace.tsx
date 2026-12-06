@@ -26,6 +26,7 @@ import {
   Plus,
   Search,
   Share2,
+  Trash2,
   UserRound,
   UsersRound,
 } from "lucide-react";
@@ -34,6 +35,7 @@ import type { TeamDirectory } from "@/lib/work-queue";
 import { addDaysISO, dayIsoInTz } from "@/lib/time/slots";
 import { useData } from "@/components/prospecting/common";
 import { TaskListPicker } from "./task-list-picker";
+import { DeleteTaskDialog } from "./delete-task-dialog";
 import { TaskDialog } from "./task-dialog";
 import {
   commitmentNames,
@@ -94,6 +96,7 @@ export function TaskWorkspace({
   origin,
   canBook = true,
   canCharge = true,
+  canDelete,
 }: {
   team: TeamDirectory;
   timezone: string;
@@ -101,6 +104,7 @@ export function TaskWorkspace({
   origin: DraftOrigin | null;
   canBook?: boolean;
   canCharge?: boolean;
+  canDelete: boolean;
 }) {
   const router = useRouter();
   const [view, setView] = useState<View>("today"),
@@ -110,6 +114,7 @@ export function TaskWorkspace({
   const [filter, setFilter] = useState(""),
     [query, setQuery] = useState(""),
     [version, setVersion] = useState(0);
+  const [deleting, setDeleting] = useState<Task | null>(null);
   const [creating, setCreating] = useState(initialNew);
   const [initialOrigin, setInitialOrigin] = useState(origin);
   const [now, setNow] = useState(() => Date.now());
@@ -428,12 +433,24 @@ export function TaskWorkspace({
                     return (
                       <li key={e.key} data-kind={e.kind} data-late={overdue} data-done={e.done}>
                         {e.task ? (
-                          <button
-                            className={s.item}
-                            onClick={() => open(e.key)}
-                          >
-                            {inner}
-                          </button>
+                          <div className={s.taskRow}>
+                            <button className={s.item} onClick={() => open(e.key)}>
+                              {inner}
+                            </button>
+                            {canDelete && (e.task.creatorId === team.current || e.task.assigneeId === team.current) && (
+                              <Button
+                                type="button"
+                                variant="ghost"
+                                size="icon"
+                                className={s.deleteRow}
+                                aria-label={"Excluir tarefa: " + e.task.title}
+                                title="Excluir tarefa"
+                                onClick={() => setDeleting(e.task ?? null)}
+                              >
+                                <Trash2 size={16} aria-hidden />
+                              </Button>
+                            )}
+                          </div>
                         ) : (
                           <Link className={s.item} href={e.href!}>
                             {inner}
@@ -448,6 +465,16 @@ export function TaskWorkspace({
           </section>
         </div>
       </div>
+      {deleting && (
+        <DeleteTaskDialog
+          task={deleting}
+          onCancel={() => setDeleting(null)}
+          onDeleted={() => {
+            setDeleting(null);
+            update();
+          }}
+        />
+      )}
       {creating && (
         <TaskDialog
           id={null}

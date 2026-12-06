@@ -302,6 +302,19 @@
   background: var(--bg);
   border-radius: .65rem;
 }
+.taskRow {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+}
+.deleteRow {
+  color: var(--danger-text);
+  margin-inline-end: .45rem;
+}
+.deleteRow:hover, .deleteForm:hover {
+  color: var(--danger-text);
+  background: var(--danger-tint);
+}
 .rowArrow { color: var(--text-3); }
 .rowIcon {
   display: grid;
@@ -512,8 +525,18 @@
   justify-content: space-between;
 }
 .formFooter {
+  flex-wrap: wrap;
   border-top: 1px solid var(--border);
   padding-top: 1rem;
+}
+.deleteForm { color: var(--danger-text); }
+.formActions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  align-items: center;
+  gap: .5rem;
+  margin-inline-start: auto;
 }
 .participants,
 .picker {

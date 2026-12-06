@@ -13,6 +13,7 @@ import {
   type Scope,
   type TaskLink,
 } from "./model";
+import { canUseModule } from "@/lib/auth/crm-access";
 import type { SessionContext } from "@/lib/auth/session";
 type Context = Pick<SessionContext, "organizationId" | "userId"> & Partial<SessionContext>;
 const viewerOf = (ctx: Context) => ctx.role ? { ...ctx, role: ctx.role } : undefined;
@@ -227,6 +228,31 @@ export async function patchTask(ctx: Context, id: string, input: PatchInput) {
     return task!;
   });
 }
+export async function deleteTask(ctx: SessionContext, id: string, revision: number) {
+  if (!canUseModule(ctx, "tasks", true))
+    throw new TaskError(403, "Você não tem permissão para excluir tarefas.");
+
+  await getSql().begin(async tx => {
+    const me = await memberId(tx, ctx);
+    const task = await accessible(tx, ctx, me, id, "update");
+    if (task.creatorId !== me && task.assigneeId !== me)
+      throw new TaskError(403, "Somente o criador ou o responsável pode excluir esta tarefa.");
+    if (task.revision !== revision)
+      throw new TaskError(409, "A tarefa foi alterada. Atualize a lista ou a ficha antes de excluir.");
+
+    const [restricted] = await tx`select 1 from crm_task child where child.parent_id=${id}
+      and not exists (
+        select 1 from crm_task visible_child
+        where visible_child.id=child.id and visible_child.organization_id=${ctx.organizationId}
+        ${taskVisibility(tx, ctx, "visible_child")}
+      ) limit 1`;
+    if (restricted)
+      throw new TaskError(403, "Há subtarefas que você não tem permissão para excluir.");
+
+    await tx`delete from crm_task where id=${id} and organization_id=${ctx.organizationId}`;
+  });
+}
+
 export async function taskDetails(ctx: Context, id: string) {
   const detail = await getSql().begin(async (tx) => {
     const me = await memberId(tx, ctx),

@@ -31,6 +31,7 @@ import { ChatAgenda } from "@/components/inbox/chat-agenda";
 import type { TeamDirectory } from "@/lib/work-queue";
 import { useData } from "@/components/prospecting/common";
 import { TaskCharge } from "./task-charge";
+import { DeleteTaskDialog } from "./delete-task-dialog";
 import { TaskForm } from "./task-form";
 import {
   dateTime,
@@ -52,6 +53,8 @@ type Props = {
   origin: DraftOrigin | null;
   canBook: boolean;
   canCharge: boolean;
+  canDelete?: boolean;
+  onDeleted?: () => void;
   onClose: () => void;
   onCreated: (id: string) => void;
   onUpdated: () => void;
@@ -64,6 +67,8 @@ export function TaskDialog({
   origin,
   canBook,
   canCharge,
+  canDelete,
+  onDeleted,
   onClose,
   onCreated,
   onUpdated,
@@ -72,6 +77,7 @@ export function TaskDialog({
     file = useRef<HTMLInputElement>(null);
   const [version, setVersion] = useState(0),
     [editing, setEditing] = useState(false),
+    [deleting, setDeleting] = useState(false),
     [busy, setBusy] = useState(false),
     [error, setError] = useState(""),
     [notice, setNotice] = useState(""),
@@ -234,6 +240,9 @@ export function TaskDialog({
           team={team}
           setWorking={setBusy}
           onCancel={() => (id ? setEditing(false) : close())}
+          onDelete={canDelete && task && (task.creatorId === team.current || task.assigneeId === team.current)
+            ? () => setDeleting(true)
+            : undefined}
           onReload={() => {
             setEditing(false);
             refresh();
@@ -616,11 +625,27 @@ export function TaskDialog({
       )}
     </>
   );
-  if (id) return <main className={s.page}><div className={s.detailContent}>{panel}</div></main>;
+  if (id) return (
+    <main className={s.page}>
+      <div className={s.detailContent}>{panel}</div>
+      {deleting && task && (
+        <DeleteTaskDialog
+          task={task}
+          onCancel={() => setDeleting(false)}
+          onDeleted={() => {
+            setDeleting(false);
+            setEditing(false);
+            onUpdated();
+            (onDeleted ?? onClose)();
+          }}
+        />
+      )}
+    </main>
+  );
   return <dialog ref={ref} className={s.dialog} aria-labelledby="task-panel-title" onCancel={e=>{e.preventDefault();close();}}>{panel}</dialog>;
 }
 
-export function TaskPage(props: Pick<Props,"id"|"team"|"timezone"|"canBook"|"canCharge">) {
+export function TaskPage(props: Pick<Props,"id"|"team"|"timezone"|"canBook"|"canCharge"|"canDelete">) {
   const router = useRouter();
-  return <TaskDialog {...props} origin={null} onClose={()=>router.push("/tarefas")} onCreated={id=>router.push("/tarefas/"+id)} onUpdated={()=>window.dispatchEvent(new Event("action-reminders-changed"))}/>;
+  return <TaskDialog {...props} origin={null} onClose={()=>router.push("/tarefas")} onDeleted={()=>router.replace("/tarefas")} onCreated={id=>router.push("/tarefas/"+id)} onUpdated={()=>window.dispatchEvent(new Event("action-reminders-changed"))}/>;
 }

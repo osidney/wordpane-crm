@@ -34,6 +34,7 @@ export const patchInput = fields
     revision: z.number().int().positive(),
   })
   .strict();
+export const deleteInput = patchInput.pick({ revision: true });
 export type CreateInput = z.infer<typeof createInput>;
 export type PatchInput = z.infer<typeof patchInput>;
 export type TaskLink = z.infer<typeof link>;
