@@ -21,19 +21,30 @@ export function FunnelAiSettings({id,name,initial,stages}:{
   const [mode,setMode] = useState(initial.mode);
   const [acceptedStage,setAcceptedStage] = useState(initial.acceptedStage ?? "");
   const [rules,setRules] = useState(()=>Object.fromEntries(initial.rules.map(rule=>[rule.stageId,{
-    fields:rule.fields.join(", "),nextAction:rule.nextAction ?? "",
+    fields:rule.fields.join(", "),nextAction:rule.nextAction ?? "",quoteEnabled:!!rule.quote,dueHours:String(rule.quote?.dueHours ?? 24),
   }])));
   const [message,setMessage] = useState("");
   const [failed,setFailed] = useState(false);
   const [saving,setSaving] = useState(false);
+  function updateRule(stageId:string, value: Partial<(typeof rules)[string]>) {
+    setRules(old=>({...old,[stageId]:{fields:"",nextAction:"",quoteEnabled:false,dueHours:"24",...old[stageId],...value}}));
+  }
   async function save(event:FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setMessage("");
     setFailed(false);
+    if (mode !== "manual" && stages.some(stage=>rules[stage.id]?.quoteEnabled && !rules[stage.id]?.fields.trim())) {
+      setFailed(true);
+      setMessage("Informe os campos obrigatórios das etapas com fluxo de cotação.");
+      return;
+    }
     const parsed = funnelAiSchema.safeParse({mode,acceptedStage:mode==="automatic" && acceptedStage ? acceptedStage : null,rules:stages.flatMap(stage=>{
       const item = rules[stage.id];
       const fields = [...new Set(item?.fields.split(",").map(field=>field.trim()).filter(Boolean))];
-      return fields.length ? [{stageId:stage.id,fields,nextAction:item?.nextAction.trim()}] : [];
+      return fields.length ? [{
+        stageId:stage.id,fields,nextAction:item?.nextAction.trim(),
+        quote:item?.quoteEnabled && mode !== "manual" ? {dueHours:Number(item.dueHours)} : undefined,
+      }] : [];
     })});
     if (!parsed.success) {setFailed(true);setMessage(parsed.error.issues[0]?.message ?? "Revise os critérios.");return;}
     setSaving(true);
@@ -66,12 +77,26 @@ export function FunnelAiSettings({id,name,initial,stages}:{
           <legend className="px-1 text-sm font-semibold">{stage.name}</legend>
           <label className={styles.field}>Campos obrigatórios da ficha
             <input value={rules[stage.id]?.fields ?? ""} placeholder="Serviço, necessidade, prazo" maxLength={480}
-              onChange={event=>{const value=event.target.value;setRules(old=>({...old,[stage.id]:{...old[stage.id],fields:value,nextAction:old[stage.id]?.nextAction ?? ""}}));}}/>
+              onChange={event=>updateRule(stage.id,{fields:event.target.value})}/>
           </label>
           <label className={styles.field}>Próxima ação sugerida
             <input value={rules[stage.id]?.nextAction ?? ""} placeholder="Ex.: preparar uma proposta" maxLength={240}
-              onChange={event=>{const value=event.target.value;setRules(old=>({...old,[stage.id]:{...old[stage.id],fields:old[stage.id]?.fields ?? "",nextAction:value}}));}}/>
+              onChange={event=>updateRule(stage.id,{nextAction:event.target.value})}/>
           </label>
+          <div className="grid gap-2 border-t pt-3 md:col-span-2">
+            <label className="flex items-center gap-2 text-sm font-medium">
+              <input type="checkbox" checked={rules[stage.id]?.quoteEnabled ?? false}
+                onChange={event=>updateRule(stage.id,{quoteEnabled:event.target.checked})}/>
+              Preparar cotação ao avançar para esta etapa
+            </label>
+            {rules[stage.id]?.quoteEnabled && <>
+              <p className={styles.hint}>Em um pedido de cotação, cria uma tarefa para o responsável e prepara um rascunho quando há um produto identificado no catálogo. Cada ação depende do módulo ativo.</p>
+              <label className={styles.field}>Prazo da tarefa em horas
+                <input type="number" min={1} max={720} required value={rules[stage.id]?.dueHours ?? "24"}
+                  onChange={event=>updateRule(stage.id,{dueHours:event.target.value})}/>
+              </label>
+            </>}
+          </div>
         </fieldset>)}
       </div>}
       {mode==="automatic" && <label className={styles.field}>Ao aceitar uma proposta, avançar para

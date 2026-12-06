@@ -7,22 +7,13 @@ import {
   audioProviders,
   audioProviderLabels,
   audioSettingsPut,
-  defaultAudioSettings,
-  type AudioSettings,
 } from "@/lib/audio/notes";
-import { audioCredentialStatuses } from "@/server/ai/audio-credentials";
+import { audioCredentialStatuses, audioSettingsView } from "@/server/ai/audio-credentials";
 
 export const GET = withAuth(async (s) => {
   if (!canConfigure(s.role))
     return apiError(403, "forbidden", "Acesso restrito à administração.");
-  const [[settings], credentials] = await Promise.all([
-    getSql()<AudioSettings[]>`
-      select transcript, summary, speech_model as "speechModel", summary_model as "summaryModel",
-        speech_provider as "speechProvider", summary_provider as "summaryProvider"
-      from audio_note_settings where organization_id=${s.organizationId}`,
-    audioCredentialStatuses(s.organizationId),
-  ]);
-  return Response.json({ ...(settings || defaultAudioSettings), credentials }, {
+  return Response.json(await audioSettingsView(s.organizationId), {
     headers: { "Cache-Control": "no-store" },
   });
 });

@@ -1,3 +1,4 @@
+import { prepareQuote, readQuoteEvidence, recordQuoteExecution, usableQuoteEvidence } from "@/server/funnels/quote";
 import { missingFunnelFields } from "@/lib/funnel-ai";
 import { checkStageAutomation, funnelAiPolicy, guideFunnelAi, recordAutomationReason, recordFunnelSuggestion } from "@/server/funnels/ai";
 import { and, asc, eq, isNull } from "drizzle-orm";
@@ -91,6 +92,8 @@ export async function moverEtapaPorElCerebro(input: {
       contactId: schema.conversation.contactId,
       ficha: schema.contact.ficha,
       aiEnabled: schema.conversation.aiEnabled,
+      assignee: schema.conversation.assigneeId,
+      isTest: schema.conversation.isTest,
       handoffAt: schema.conversation.handoffAt,
     })
     .from(schema.conversation)
@@ -193,19 +196,30 @@ export async function moverEtapaPorElCerebro(input: {
   if (missing.length) return {ok:false,status:409,code:"funnel_criteria",
     message:"Confirme e registre na ficha antes de avançar: "+missing.join(", ")+ "."};
   const checks = {org:organizationId,conversation:conv.id,from:lead.stageId,to:destino.id,rule};
+  const needsQuoteEvidence = rule.quote && !conv.isTest;
+  const quote = needsQuoteEvidence ? await readQuoteEvidence(organizationId,conv.id) : null;
+  if (needsQuoteEvidence && !quote) return {ok:false,status:409,code:"funnel_criteria",
+    message:"A etapa exige um pedido de orçamento verificável na mensagem mais recente do cliente."};
   if (policy.mode === "suggest") {
-    const suggested = await recordFunnelSuggestion({...checks,lead:lead.id});
+    const suggested = await recordFunnelSuggestion({...checks,lead:lead.id,quote});
     return {ok:true,changed:false,suggested,lead:{id:lead.id,stageName:scopedStages.find(stage=>stage.id===lead.stageId)?.name ?? ""},conversationId:conv.id};
   }
 
+  const draft = await prepareQuote(organizationId,conv.contactId,quote);
   const res = await moveLeadToStage({
     organizationId,
     leadId: lead.id,
     toStageId: destino.id,
     source: "bot",
     expectedStageId: lead.stageId,
-    guard: tx=>checkStageAutomation(tx,checks),
-    afterMove: tx=>recordAutomationReason(tx,lead.id,rule),
+    guard: async tx=>await checkStageAutomation(tx,checks) &&
+      (!quote || await usableQuoteEvidence(tx,{...checks,evidenceId:quote.evidenceId,originalAssignee:conv.assignee ?? null})),
+    afterMove: async tx=>{
+      await recordAutomationReason(tx,lead.id,rule);
+      if (quote) await recordQuoteExecution(tx,{
+        ...checks,lead:lead.id,stage:destino.id,contact:conv.contactId,quote,draft,
+      });
+    },
     extra: { lastActivityAt: new Date() },
   });
   if (!res.ok) {

@@ -173,7 +173,7 @@ export function AudioNoteSettings() {
     }
   }
   return (
-    <Card>
+    <Card id="audios">
       <CardHeader>
         <CardTitle className="flex items-center gap-2">
           <AudioLines size={20} /> Áudios recebidos

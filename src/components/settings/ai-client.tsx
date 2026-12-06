@@ -250,7 +250,7 @@ export function AiClient() {
 
   return (
     <div className="max-w-2xl space-y-6">
-      <Card>
+      <Card id="provedor">
         <CardHeader>
           <CardTitle>Provedor de IA</CardTitle>
           <CardDescription>

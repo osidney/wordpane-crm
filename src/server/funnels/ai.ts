@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { sql } from "drizzle-orm";
+import type { QuoteEvidence } from "@/server/funnels/quote";
 import type { StageTransaction } from "@/server/leads/stage-history";
 import { getSql } from "@/lib/db";
 import { missingFunnelFields, type FunnelAiConfig, type FunnelAiRule } from "@/lib/funnel-ai";
@@ -23,7 +24,7 @@ export async function updateFunnelAi(org: string,id: string,config: FunnelAiConf
         and funnel_id=${id} and kind='open' and id=any(${tx.array(stages)}::text[])`;
       if (valid.length !== stages.length) return "stage";
     }
-    const [saved] = await tx`update sales_funnel set ai_mode=${config.mode},ai_rules=${JSON.stringify(config.rules)}::jsonb,ai_accepted_stage=${config.acceptedStage ?? null}
+    const [saved] = await tx`update sales_funnel set ai_mode=${config.mode},ai_rules=${JSON.stringify(config.rules)}::text::jsonb,ai_accepted_stage=${config.acceptedStage ?? null}
       where organization_id=${org} and id=${id} returning id`;
     return saved ? "ok" : "missing";
   });
@@ -34,13 +35,14 @@ export function funnelAiReason(rule: FunnelAiRule) {
 }
 
 export async function recordFunnelSuggestion(input: {
-  org: string; lead: string; conversation: string; from: string; to: string; rule: FunnelAiRule;
+  org: string; lead: string; conversation: string; from: string; to: string; rule: FunnelAiRule; quote?: QuoteEvidence | null;
 }) {
-  const {org,lead,conversation,from,to,rule} = input;
+  const {org,lead,conversation,from,to,rule,quote} = input;
   const pg = getSql();
   const [row] = await pg`
-    insert into funnel_ai_suggestion(organization_id,lead_id,conversation_id,from_stage,to_stage,evidence_id,reason,next_action)
-    select l.organization_id,l.id,c.id,${from},${to},e.id,${funnelAiReason(rule)},${rule.nextAction || null}
+    insert into funnel_ai_suggestion(organization_id,lead_id,conversation_id,from_stage,to_stage,evidence_id,reason,next_action,quote)
+    select l.organization_id,l.id,c.id,${from},${to},e.id,${funnelAiReason(rule)},${rule.nextAction || null},
+      ${quote ? JSON.stringify({productId:quote.productId,productName:quote.productName}) : null}::text::jsonb
     from lead l join conversation c on c.id=${conversation} and c.organization_id=l.organization_id and c.contact_id=l.contact_id
     join pipeline_stage s on s.id=l.stage_id and s.organization_id=l.organization_id
     join pipeline_stage t on t.id=${to} and t.organization_id=s.organization_id and t.funnel_id=s.funnel_id
@@ -49,7 +51,9 @@ export async function recordFunnelSuggestion(input: {
         order by created_at desc,id desc limit 1) e on true
     where l.id=${lead} and l.organization_id=${org} and l.stage_id=${from} and l.removed_from_funnel_at is null
       and c.ai_enabled and c.handoff_at is null and s.kind='open' and t.kind='open' and t.position>s.position
-      and f.ai_rules @> ${JSON.stringify([rule])}::jsonb
+      and f.ai_rules @> ${JSON.stringify([rule])}::text::jsonb
+      and (${quote?.evidenceId ?? null}::text is null or
+        (e.id=${quote?.evidenceId ?? null} and not c.is_test and not c.archived))
     on conflict do nothing returning id`;
   return Boolean(row);
 }
@@ -57,6 +61,7 @@ export async function recordFunnelSuggestion(input: {
 export function guideFunnelAi(policy: Policy, ficha: Record<string, unknown>, stageIds: string[]) {
   return policy.rules.filter(rule=>stageIds.includes(rule.stageId)).map(rule=>({
     stageId:rule.stageId, required:rule.fields, missing:missingFunnelFields(rule,ficha), nextAction:rule.nextAction ?? null,
+    ...(rule.quote ? {quote:{description:"Use esta etapa quando o cliente solicitar um orçamento. O CRM pode preparar a tarefa comercial e um rascunho para revisão."}} : {}),
   }));
 }
 
@@ -71,7 +76,7 @@ export async function checkStageAutomation(tx: StageTransaction, input: {
     join conversation c on c.id=${conversation} and c.organization_id=s.organization_id
     join contact on contact.id=c.contact_id and contact.organization_id=c.organization_id
     where s.id=${from} and s.organization_id=${org} and c.ai_enabled and c.handoff_at is null
-      and s.kind='open' and t.kind='open' and t.position>s.position and f.ai_rules @> ${JSON.stringify([rule])}::jsonb
+      and s.kind='open' and t.kind='open' and t.position>s.position and f.ai_rules @> ${JSON.stringify([rule])}::text::jsonb
     for share of f,c,contact,s,t
   `);
   return !!row && missingFunnelFields(rule,row.ficha ?? {}).length === 0;

@@ -134,6 +134,8 @@ export async function GET(req: Request) {
     pipeline?.automation.rules.flatMap(rule=>rule.missing) ?? []
   )] : [];
 
+  const quoteStages = (pipeline?.automation.rules ?? []).flatMap(rule=>rule.quote
+    ? pipeline?.nextStages.filter(stage=>stage.id===rule.stageId).map(stage=>stage.name) ?? [] : []);
   const uaz = conversation.channel === "whatsapp" && !conversation.isTest && Boolean(await uazCredentials(organizationId, uazKey(contact.waIdentity)));
   const completedAt = await registrationCompletedAt(organizationId, contact.id);
   const details = completedAt ? await readContactProfile(organizationId, contact.id) : null;
@@ -158,6 +160,7 @@ export async function GET(req: Request) {
       phone: contact.phone,
       registration,
       ficha: {...serializeFicha(contact), ...(funnelFields.length ? {"Critérios do funil": "Confirme na conversa e registre cada informação na ficha: " + funnelFields.join(", ")} : {}),
+        ...(quoteStages.length ? {"Fluxo de cotação": "Em um pedido de orçamento confirmado, use a etapa configurada " + quoteStages.join(", ") + " conforme o serviço e os critérios. O CRM prepara o trabalho interno. Evite prometer o envio de uma proposta ou cobrança."} : {}),
         ...(pipeline?.automation.mode === "suggest" ? {"Modo do funil":"A movimentação sugerida depende da aprovação da equipe."} : {}), ...(registration ? {"Cadastro do cliente": registration.guidance + " Campos preenchidos: " + availableFields.join(", ")} : {})},
     },
     conversation: {

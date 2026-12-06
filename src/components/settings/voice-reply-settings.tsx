@@ -83,7 +83,7 @@ export function VoiceReplySettings() {
 
   const hasKey = connected || !!apiKey.trim();
   const validSelection = !!settings.model.trim() && !!settings.voiceId.trim();
-  return <Card className="overflow-hidden">
+  return <Card id="voz" className="overflow-hidden">
     <CardHeader>
       <CardTitle className="flex items-center gap-2"><Volume2 size={19} className="text-brand-text" aria-hidden /> Voz da IA no WhatsApp</CardTitle>
       <CardDescription>Use a ElevenLabs para transformar as respostas da IA em mensagens de voz. Cada geração usa créditos do provedor.</CardDescription>

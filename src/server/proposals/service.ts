@@ -143,12 +143,7 @@ export async function listProposals(org: string, contactId: string | null, limit
     where p.organization_id=${org} ${contactId ? sql`and p.contact_id=${contactId}` : sql``}
     order by p.updated_at desc,p.id ${limit ? sql`limit ${limit}` : sql``}`;
 }
-export async function saveProposal(
-  org: string,
-  user: string,
-  input: ProposalInput,
-  id?: string,
-) {
+export async function prepareProposalWrite(org: string, input: ProposalInput) {
   const [record, branding, issuer] = await Promise.all([
     readContactProfile(org, input.contactId),
     getBranding(org),
@@ -181,8 +176,7 @@ export async function saveProposal(
     deliveryTerms: input.deliveryTerms,
   };
   const snapshot = encryptSecret(JSON.stringify(customer));
-  const sql = getSql();
-  const values = {
+  return {
     title: input.title,
     contact_id: input.contactId,
     content: JSON.stringify(content),
@@ -192,6 +186,16 @@ export async function saveProposal(
     valid_until: input.validUntil,
     total_cents: total(input.items),
   };
+}
+
+export async function saveProposal(
+  org: string,
+  user: string,
+  input: ProposalInput,
+  id?: string,
+) {
+  const values = await prepareProposalWrite(org, input);
+  const sql = getSql();
   const [saved] = id
     ? await sql`update crm_proposal set ${sql(values)},updated_at=now() where organization_id=${org} and id=${id} and status='draft' returning id`
     : await sql`insert into crm_proposal ${sql({ ...values, organization_id: org, created_by: user })} returning id`;

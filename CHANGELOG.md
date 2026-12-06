@@ -1,5 +1,13 @@
 # Histórico do WordPane CRM
 
+## 2.12.1-br.73
+
+- Adiciona regras de cotação da NEA por funil, com registro da mensagem do cliente, identificação de produto, tarefa comercial e rascunho de proposta para revisão.
+- Acrescenta o copiloto de atendimento à Caixa de entrada para preparar respostas e retomadas editáveis.
+- Reúne conexões, permissões e acesso externo em Configurações → Integrações e IA.
+- Mostra cotações para revisar, rascunhos da NEA e negociações sem próximo passo com prazo no Meu dia.
+- A atualização aplica automaticamente a migração que registra as execuções do fluxo de cotação e corrige o formato de regras já salvas.
+
 ## 2.12.1-br.72
 
 - Adiciona a pesquisa de empresas e o briefing comercial na Prospecção, com fatos referenciados, perguntas e hipóteses ligadas ao serviço da abordagem.

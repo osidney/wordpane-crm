@@ -1,6 +1,6 @@
 import { apiRoot, last4, OPENAI_BASE_URL, OPENROUTER_BASE_URL } from "@/lib/ai/presets";
 import { envAiProvider } from "@/lib/ai/provider";
-import type { AudioProvider, AudioSettingsView } from "@/lib/audio/notes";
+import { defaultAudioSettings, type AudioProvider, type AudioSettings, type AudioSettingsView } from "@/lib/audio/notes";
 import { decryptSecret } from "@/lib/crypto";
 import { getSql } from "@/lib/db";
 import { getAiCredentialSecret } from "./credentials";
@@ -37,4 +37,15 @@ export async function audioCredentialStatuses(org: string): Promise<AudioSetting
   }
   const [openai, openrouter] = await Promise.all([audioCredential(org, "openai"), audioCredential(org, "openrouter")]);
   return { openai: publicStatus(openai), openrouter: publicStatus(openrouter) };
+}
+
+export async function audioSettingsView(org: string): Promise<AudioSettingsView> {
+  const [[settings], credentials] = await Promise.all([
+    getSql()<AudioSettings[]>`
+      select transcript, summary, speech_model as "speechModel", summary_model as "summaryModel",
+        speech_provider as "speechProvider", summary_provider as "summaryProvider"
+      from audio_note_settings where organization_id=${org}`,
+    audioCredentialStatuses(org),
+  ]);
+  return { ...(settings ?? defaultAudioSettings), credentials };
 }

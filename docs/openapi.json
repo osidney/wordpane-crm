@@ -201,7 +201,7 @@
     "/api/bot/stage": {
       "post": {
         "summary": "Avançar a oferta no pipeline",
-        "description": "Selecione uma etapa aberta posterior à atual em `lead.nextStages`. A equipe controla o encerramento por ganho ou perda.",
+        "description": "Selecione uma etapa aberta posterior à atual em `lead.nextStages`. A equipe controla o encerramento por ganho ou perda. Quando o funil habilita a regra de cotação, o CRM pode criar uma tarefa comercial e um rascunho com base em uma mensagem do cliente. O rascunho passa pela revisão da equipe.",
         "requestBody": { "required": true, "content": { "application/json": { "schema": { "type": "object", "required": ["conversationId", "stage"], "properties": { "conversationId": { "type": "string" }, "stage": { "type": "string", "description": "Nome da etapa sem distinção de maiúsculas ou seu ID", "examples": ["Qualificado"] } } } } } },
         "responses": {
           "200": { "description": "Etapa atualizada ou já selecionada (`changed: false`)", "content": { "application/json": { "schema": { "type": "object", "required": ["ok", "changed", "lead"], "properties": { "ok": { "const": true }, "changed": { "type": "boolean" }, "lead": { "type": "object", "properties": { "id": { "type": "string" }, "stageName": { "type": "string" } } } } } } } },

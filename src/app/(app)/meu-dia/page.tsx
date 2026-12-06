@@ -9,6 +9,7 @@ import {
   ArrowLeft,
   ArrowDownRight,
   ArrowRight,
+  BriefcaseBusiness,
   CalendarClock,
   ChevronRight,
   CircleDollarSign,
@@ -43,6 +44,7 @@ import { addDaysISO, dayIsoInTz, zonedWallClockToUtc } from "@/lib/time/slots";
 import { asaasEnabled } from "@/server/asaas/access";
 import { canConfigure } from "@/lib/auth/roles";
 import { commercialDay } from "@/server/my-day/attention";
+import { commercialReview } from "@/server/my-day/commercial-review";
 import { formatMoneyCents } from "@/lib/money";
 import { financeState } from "@/lib/finance-ledger";
 import { dayHref } from "@/lib/my-day";
@@ -117,7 +119,7 @@ export default async function MyDay({
   const firstDay = horizon ? tomorrow : today;
   const start = zonedWallClockToUtc(firstDay, "00:00", timezone)!;
   const historyStart = zonedWallClockToUtc(addDaysISO(today, -29), "00:00", timezone)!;
-  const [actions, meetings, bills, commercial, returns] = await Promise.all([
+  const [actions, meetings, bills, commercial, returns, commercialReviewRows] = await Promise.all([
     canUseModule(s, "pipeline") ? db
       .select({
         id: lead.id,
@@ -181,6 +183,7 @@ export default async function MyDay({
       proposalsThrough: horizon ? lastDay : addDaysISO(today, 7),
       start, end: cutoff, historyStart, now, timezone, billing }),
     loadReturns(cutoff),
+    commercialReview(s, team.current, teamView),
   ]);
   const prospectTasks =
     canUseModule(s, "prospecting") ? await sql`select o.id,p.id company,p.name,o.service,o.due,o.state from prospect_outreach o
@@ -483,6 +486,10 @@ export default async function MyDay({
             empty="Nenhuma pendência urgente no momento." rows={attention} limit={3} />
           <Planning items={planning.filter(item=>item.kind!==taskKind || !taskIds.has(item.id))} today={today} agenda={agenda} />
           <aside className={styles.sidebar} aria-label="Acompanhamento">
+            {commercialReviewRows.length > 0 && (
+              <Section id="revisao-comercial" title="Revisão comercial" icon={BriefcaseBusiness}
+                rows={commercialReviewRows} limit={3} />
+            )}
             {proposalRows.length > 0 && (
               <Section id="propostas" title="Propostas para acompanhar" icon={FileText}
                 rows={proposalRows} limit={3} />

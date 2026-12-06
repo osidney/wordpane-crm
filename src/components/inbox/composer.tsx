@@ -34,6 +34,7 @@ import {
 } from "./helpers";
 import { QuoteBlock } from "./quote-block";
 import { ChatAgenda } from "./chat-agenda";
+import { ConversationCopilot } from "./conversation-copilot";
 import { ScheduledNotes } from "./scheduled-notes";
 import { ConversationBilling } from "@/components/asaas/conversation-billing";
 import { UazapiInteractive } from "./uazapi-interactive";
@@ -66,7 +67,7 @@ function growEditor(element?: HTMLTextAreaElement | null) {
 }
 
 export function Composer({
-  conversation, agenda=false, showConversationTools = false,
+  conversation, agenda=false, showConversationTools = false, copilotEnabled = false,
   onSend,
   onSent,
   replyTo = null,
@@ -83,6 +84,7 @@ export function Composer({
   conversation: ConversationDto;
   agenda?:boolean;
   showConversationTools?: boolean;
+  copilotEnabled?: boolean;
   onSend: (text: string, replyTo: MessageDto | null) => Promise<string | null>;
   onSent: () => void;
   /** 039: el mensaje al que se está respondiendo citando, si hay. */
@@ -982,6 +984,18 @@ export function Composer({
             >
               <Bookmark aria-hidden="true" size={17} strokeWidth={1.7} />
             </button>
+          )}
+          {copilotEnabled && !conversation.archived && (
+            <ConversationCopilot conversationId={conversation.id}
+              disabled={sending || Boolean(file) || Boolean(replyTo)}
+              hasDraft={Boolean(text.trim())}
+              onApply={suggestion => {
+                setText(previous => previous.trim() ? previous.trimEnd() + "\n\n" + suggestion : suggestion);
+                requestAnimationFrame(() => {
+                  taRef.current?.focus();
+                  autogrow();
+                });
+              }} />
           )}
           {temMaisFerramentas && (
             <div ref={maisRootRef} className="relative flex items-center">

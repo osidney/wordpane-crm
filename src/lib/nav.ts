@@ -181,10 +181,10 @@ export function settingsSections({
   messenger?: boolean;
   /** 022 — "TikTok", igual: solo con el canal en CHANNELS. */
   tiktok?: boolean;
-  /** 069 — "API" solo con `API_V1=on` y para quien configura. */
   zernio?: boolean;
   uazapi?: boolean;
   modules?: boolean;
+  /** A central de integrações está disponível para administradores sem a API v1. */
   api?: boolean;
   smtp?: boolean;
 }): SettingsSection[] {
@@ -224,8 +224,8 @@ export function settingsSections({
     negocio.push({href:"/settings/funnels",label:"Funis e conversões"});
   }
   if (atribucion) negocio.push({ href: "/settings/ads", label: "Anúncios" });
-  // 069 — llaves de la API, el MCP y las apps conectadas (claude.ai, ChatGPT…).
-  if (api) negocio.push({ href: "/settings/api", label: "Integrações" });
+  // La central reúne conexiones, IA y acceso de aplicaciones externas.
+  if (api) negocio.push({ href: "/settings/api", label: "Integrações e IA" });
 
   return [
     { title: "Canais", links: canales },

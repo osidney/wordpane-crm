@@ -193,13 +193,12 @@ export async function searchHistory(
   };
 }
 
-export async function apifyOverview(org: string) {
+export async function apifyUsage(org: string) {
   const sql = getSql();
-  const [[conf], rows, reservedUsd] = await Promise.all([
+  const [[conf], reservedUsd] = await Promise.all([
     sql<
       Config[]
     >`select max_results,max_charge_usd,monthly_budget_usd from prospect_apify_config where organization_id=${org}`,
-    searchHistory(org, "", 1, 80),
     monthSpend(sql, org),
   ]);
   return {
@@ -208,6 +207,10 @@ export async function apifyOverview(org: string) {
     maxChargeUsd: Number(conf?.max_charge_usd ?? 0.5),
     monthlyBudgetUsd: Number(conf?.monthly_budget_usd ?? 20),
     reservedUsd,
-    searches: rows.items,
   };
+}
+
+export async function apifyOverview(org: string) {
+  const [usage, rows] = await Promise.all([apifyUsage(org), searchHistory(org, "", 1, 80)]);
+  return { ...usage, searches: rows.items };
 }

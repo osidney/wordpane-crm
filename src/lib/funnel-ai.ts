@@ -6,6 +6,7 @@ export const funnelAiRuleSchema = z.object({
   stageId: z.string().trim().min(1).max(150),
   fields: z.array(z.string().trim().min(1).max(60)).min(1).max(8),
   nextAction: z.string().trim().max(240).optional(),
+  quote: z.object({ dueHours: z.number().int().min(1).max(720) }).optional(),
 });
 export const funnelAiSchema = z.object({
   mode: z.enum(funnelAiModes),
@@ -19,6 +20,9 @@ export const funnelAiSchema = z.object({
 });
 export type FunnelAiConfig = z.infer<typeof funnelAiSchema>;
 export type FunnelAiRule = z.infer<typeof funnelAiRuleSchema>;
+
+export const funnelQuoteSchema = z.object({ productId: z.uuid().nullable(), productName: z.string().nullable() });
+export type FunnelQuote = z.infer<typeof funnelQuoteSchema>;
 
 const comparable = (key: string) => key.normalize("NFD").replace(/\p{Diacritic}|[^\p{Letter}\p{Number}]/gu,"").toLowerCase();
 const unknown = new Set(["", "-", "—", "n/a", "na", "não informado", "desconhecido", "a definir", "pendente"]);

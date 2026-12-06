@@ -63,7 +63,7 @@ export function InboxClient({
   channels,
   canDelete = false,
   canManageAccess = false,
-  team, emailAccounts, agenda = false, showConversationTools = false,
+  team, emailAccounts, agenda = false, showConversationTools = false, copilotEnabled = false,
 }: {
   team: TeamDirectory;
   channels: readonly Channel[];
@@ -71,6 +71,7 @@ export function InboxClient({
   /** 026 — Eliminar es irreversible: solo quien administra ve la opción. */
   canDelete?: boolean;
   canManageAccess?: boolean;
+  copilotEnabled?: boolean;
 }) {
   const mail = useEmailInbox(emailAccounts);
   const [email,setEmail] = useState<InboxEmail | null>(null);
@@ -628,6 +629,7 @@ export function InboxClient({
               conversation={selected}
               agenda={agenda}
               showConversationTools={showConversationTools}
+              copilotEnabled={copilotEnabled}
               onSend={sendText}
               replyTo={replyTo?.conversationId === selected.id ? replyTo : null}
               onReplyChange={setReplyTo}

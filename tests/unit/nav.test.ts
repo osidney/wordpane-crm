@@ -241,4 +241,12 @@ describe("ajustes en tres secciones", () => {
     expect(hrefs).not.toContain("/lab");
     expect(appNavGroups({ role: "owner" }).flatMap((g) => g.items).map((i) => i.href)).toContain("/lab");
   });
+
+  it("mostra a central de integrações para quem configura", () => {
+    expect(activeSettingsLink(settingsSections({ api: true }), "/settings/api")).toEqual({
+      href: "/settings/api",
+      label: "Integrações e IA",
+    });
+    expect(activeSettingsLink(settingsSections({}), "/settings/api")).toBeUndefined();
+  });
 });
