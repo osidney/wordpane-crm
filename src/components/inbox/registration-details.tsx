@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
 import panel from "@/components/customer-panel.module.css";
-import { BadgeCheck, ChevronDown, RefreshCw } from "lucide-react";
+import { BadgeCheck, ChevronDown, Pencil, RefreshCw } from "lucide-react";
 import { RegistrationLink } from "@/components/contacts/registration-link";
 import { type ContactProfile, socialLabels } from "@/lib/contact-profile";
 import { registrationLabels, type RegistrationField } from "@/lib/contact-registration";
@@ -17,9 +17,10 @@ type Props = {
   phone?: string | null;
   onDraft?: (text: string) => void;
   refreshKey: number;
+  onEditContact: () => void;
 };
 
-export function RegistrationDetails({ id, phone, onDraft, refreshKey }: Props) {
+export function RegistrationDetails({ id, phone, onDraft, refreshKey, onEditContact }: Props) {
   const [data, setData] = useState<Detail | null>(null);
   const [failed, setFailed] = useState(false);
   const [retry, setRetry] = useState(0);
@@ -44,16 +45,37 @@ export function RegistrationDetails({ id, phone, onDraft, refreshKey }: Props) {
     return () => controller.abort();
   }, [id, refreshKey, retry]);
 
+  const editContact = (
+    <button type="button" className={panel.offerAction} aria-haspopup="dialog" onClick={onEditContact}>
+      <Pencil aria-hidden />
+      Editar contato
+    </button>
+  );
   if (failed) {
     return (
-      <button type="button" className={panel.offerAction} onClick={() => setRetry(v => v + 1)}>
-        <RefreshCw aria-hidden />
-        Tentar carregar cadastro
-      </button>
+      <div className="space-y-2">
+        <button type="button" className={panel.offerAction} onClick={() => setRetry(v => v + 1)}>
+          <RefreshCw aria-hidden />
+          Tentar carregar cadastro
+        </button>
+        {editContact}
+      </div>
     );
   }
   if (!data) return null;
-  if (!data.registrationCompletedAt) return <RegistrationLink actionClassName={panel.offerAction} id={id} phone={phone} onDraft={onDraft} />;
+  if (!data.registrationCompletedAt) {
+    return (
+      <RegistrationLink
+        actionClassName={`${panel.offerAction} ${panel.disclosure}`}
+        id={id}
+        phone={phone}
+        onDraft={onDraft}
+        expandable
+      >
+        {editContact}
+      </RegistrationLink>
+    );
+  }
 
   const values = { ...data.profile, ...data.contact };
   const fields = Object.entries(registrationLabels).map(([key, label]) => [label, values[key as RegistrationField]]);
@@ -83,6 +105,7 @@ export function RegistrationDetails({ id, phone, onDraft, refreshKey }: Props) {
           ))}</ul>
         </section>
       )}
+      <div className="mt-3">{editContact}</div>
     </details>
   );
 }

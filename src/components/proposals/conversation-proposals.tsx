@@ -93,7 +93,7 @@ function Panel({ contactId, context }: Props) {
         <FileText
           size={15}
           aria-hidden
-          className="mr-2 inline-block text-brand"
+          className="mr-2 inline-block"
         />
         Propostas
       </summary>

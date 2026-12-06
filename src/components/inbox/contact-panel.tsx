@@ -22,7 +22,10 @@ import {
   ChevronDown,
   ChevronRight,
   Inbox,
+  Info,
   NotebookPen,
+  StickyNote,
+  Workflow,
   Pencil,
   Power,
   Trash2,
@@ -293,12 +296,13 @@ export function ContactPanel({
   }
 
   const currentStage = stages.find((s) => s.id === currentStageId);
+  const currentFunnelName = funnels.find((funnel) => funnel.id === (currentStage?.funnelId ?? "principal"))?.name;
   const moneda = leadCurrency ?? "BRL";
   const montoParseado = monto.trim() ? parseMoneyToCents(monto) : null;
   const montoInvalido = monto.trim().length > 0 && montoParseado === null;
 
   return (
-    <div className="flex h-full flex-col">
+    <div className="flex h-full flex-col font-sans">
       <header className={panel.header}>
         <h3 className={panel.heading}>
           <span className={panel.headingIcon}>
@@ -340,15 +344,12 @@ export function ContactPanel({
 
           <ProspectContactLinks contactId={contactId} />
           <div className={`${panel.offerActions} ${panel.alignedActions}`}>
-            <button
-              type="button"
-              className={panel.offerAction}
-              aria-haspopup="dialog"
-              onClick={() => setOpeningProfile(true)}
-            >
-              <Pencil aria-hidden />
-              Editar contato
-            </button>
+            <details>
+              <summary className={`${panel.offerAction} ${panel.disclosure} cursor-pointer`}>
+                <Info aria-hidden /> Informações do contato <ChevronDown aria-hidden />
+              </summary>
+              <FichaPanel title="Ficha do contato" ficha={ficha} onSave={saveFicha} className="pt-3" />
+            </details>
             <FencePanel
               inConversation
               key={contactId}
@@ -510,17 +511,31 @@ export function ContactPanel({
         </section>
 
         {currentStage && leadId && (
-          <ConversationPipeline
-            key={leadId + ":" + currentStage.id}
-            leadId={leadId}
-            current={currentStage}
-            stages={stages}
-            funnels={funnels}
-            onSaved={(stageId) => {
-              setCurrentStageId(stageId);
-              void refreshLive();
-            }}
-          />
+          <details aria-label="Funil de vendas">
+            <summary className={`${panel.disclosure} cursor-pointer`}>
+              <Workflow size={16} aria-hidden />
+              <span className="grid min-w-0 gap-1">
+                <span className="kicker">Funil de vendas</span>
+                <span className="break-words text-xs text-text-2">
+                  {[currentFunnelName, currentStage.name].filter(Boolean).join(" · ")}
+                </span>
+              </span>
+              <ChevronDown size={15} aria-hidden />
+            </summary>
+            <div className="mt-3">
+              <ConversationPipeline
+                key={leadId + ":" + currentStage.id}
+                leadId={leadId}
+                current={currentStage}
+                stages={stages}
+                funnels={funnels}
+                onSaved={(stageId) => {
+                  setCurrentStageId(stageId);
+                  void refreshLive();
+                }}
+              />
+            </div>
+          </details>
         )}
 
         <section aria-label="Acompanhamento do cliente">
@@ -546,6 +561,7 @@ export function ContactPanel({
                 id={contactId}
                 phone={conversation.contact.phone}
                 onDraft={onInvoiceDraft}
+                onEditContact={() => setOpeningProfile(true)}
               />
             </div>
           </div>
@@ -677,54 +693,51 @@ export function ContactPanel({
           )}
         </section>
 
-        <FichaPanel title="Ficha do contato" ficha={ficha} onSave={saveFicha} />
-
-        <section>
-          <div className="mb-2 flex items-center justify-between gap-2">
-            <h4 className="kicker">Observações do contato</h4>
-            {savingNotes ? (
-              <span className="text-[11px] text-text-3" role="status">
-                Salvando…
-              </span>
-            ) : notesStatus === "saved" && !notesDirty ? (
-              <span className="text-[11px] text-text-3" role="status">
-                Observações salvas
-              </span>
-            ) : null}
+        <details aria-label="Observações do contato">
+          <summary className={`${panel.disclosure} cursor-pointer`}>
+            <StickyNote size={16} aria-hidden />
+            <span className="kicker">Observações do contato</span>
+            <ChevronDown size={15} aria-hidden />
+          </summary>
+          <div className="mt-3">
+            <Textarea
+              rows={4}
+              aria-label="Observações do contato"
+              placeholder="Ex.: prefere receber propostas por e-mail."
+              value={notes}
+              disabled={!notesLoaded}
+              onChange={(e) => {
+                setNotes(e.target.value);
+                if (notesStatus !== "idle") setNotesStatus("idle");
+              }}
+              onBlur={() => {
+                if (notesDirty) void saveNotes(notes);
+              }}
+            />
+            {notesStatus === "error" && (
+              <p role="alert" className="mt-2 text-xs text-danger-text">
+                Não foi possível salvar as observações. Tente salvar novamente.
+              </p>
+            )}
+            {notesDirty && (
+              <div className="mt-2 flex justify-end">
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  disabled={savingNotes || !notesLoaded}
+                  onMouseDown={(e) => e.preventDefault()}
+                  onClick={() => void saveNotes(notes)}
+                >
+                  {savingNotes ? "Salvando…" : "Salvar"}
+                </Button>
+              </div>
+            )}
+            {savingNotes && <p role="status" className="mt-2 text-xs text-text-3">Salvando…</p>}
+            {notesStatus === "saved" && !notesDirty && (
+              <p role="status" className="mt-2 text-xs text-text-3">Observações salvas</p>
+            )}
           </div>
-          <Textarea
-            rows={4}
-            aria-label="Observações do contato"
-            placeholder="Ex.: prefere receber propostas por e-mail."
-            value={notes}
-            disabled={!notesLoaded}
-            onChange={(e) => {
-              setNotes(e.target.value);
-              if (notesStatus !== "idle") setNotesStatus("idle");
-            }}
-            onBlur={() => {
-              if (notesDirty) void saveNotes(notes);
-            }}
-          />
-          {notesStatus === "error" && (
-            <p role="alert" className="mt-2 text-xs text-danger-text">
-              Não foi possível salvar as observações. Tente salvar novamente.
-            </p>
-          )}
-          {notesDirty && (
-            <div className="mt-2 flex justify-end">
-              <Button
-                size="sm"
-                variant="secondary"
-                disabled={savingNotes || !notesLoaded}
-                onMouseDown={(e) => e.preventDefault()}
-                onClick={() => void saveNotes(notes)}
-              >
-                {savingNotes ? "Salvando…" : "Salvar"}
-              </Button>
-            </div>
-          )}
-        </section>
+        </details>
 
         <section className="space-y-3" aria-label="Gerenciar conversa">
           <h4 className="kicker">Gerenciar conversa</h4>

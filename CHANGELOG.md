@@ -1,5 +1,10 @@
 # Histórico do WordPane CRM
 
+## 2.12.1-br.15
+
+- Compacta Detalhes da conversa. O cadastro se expande no próprio painel, a ficha fica em Informações do contato e o funil e as observações abrem sob demanda.
+- Padroniza o ícone de Propostas e a tipografia da solicitação de cadastro com o tema. Na troca de funil, o seletor lista as etapas abertas que podem receber a negociação.
+
 ## 2.12.1-br.14
 
 - Move a solicitação de cadastro para Ações da conversa, em Acompanhamento do cliente. Quando o cliente preenche o cadastro, a mesma ação dá acesso aos dados enviados.

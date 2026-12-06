@@ -1,18 +1,25 @@
 "use client";
-import { useState } from "react";
-import { Link2, Send, Copy } from "lucide-react";
+import { useId, useState, type ReactNode } from "react";
+import { ChevronDown, Link2, Send, Copy } from "lucide-react";
 import s from "@/components/proposals/proposals.module.css";
+import panel from "@/components/customer-panel.module.css";
 export function RegistrationLink({
   id,
   phone,
   actionClassName,
   onDraft,
+  expandable = false,
+  children,
 }: {
   id: string;
   actionClassName?: string;
   phone?: string | null;
   onDraft?: (text: string) => void;
+  expandable?: boolean;
+  children?: ReactNode;
 }) {
+  const contentId = useId();
+  const [expanded, setExpanded] = useState(false);
   const [link, setLink] = useState<{
       url: string;
       conversationId: string | null;
@@ -62,16 +69,17 @@ export function RegistrationLink({
       setBusy(false);
     }
   }
-  return (
+  const share = (
     <div className={s.share}>
       {!link ? (
         <button
           type="button"
           disabled={busy}
-          className={actionClassName ?? s.secondary}
+          className={expandable ? s.secondary : actionClassName ?? s.secondary}
           onClick={() => void action("generate")}
         >
-          <Link2 size={15} /> Solicitar dados ao cliente
+          {!expandable && <Link2 size={15} aria-hidden />}
+          {busy ? "Gerando link…" : expandable ? "Gerar link" : "Solicitar dados ao cliente"}
         </button>
       ) : (
         <>
@@ -129,6 +137,31 @@ export function RegistrationLink({
         </>
       )}
       {notice && <small role="status">{notice}</small>}
+    </div>
+  );
+
+  if (!expandable) return share;
+
+  return (
+    <div className="min-w-0">
+      <button
+        type="button"
+        className={actionClassName}
+        aria-expanded={expanded}
+        aria-controls={contentId}
+        onClick={() => {
+          setExpanded(!expanded);
+          if (!expanded && !link && !busy && !notice) void action("generate");
+        }}
+      >
+        <Link2 aria-hidden />
+        Solicitar dados ao cliente
+        <ChevronDown aria-hidden />
+      </button>
+      <div id={contentId} hidden={!expanded} className={`${panel.registrationContent} space-y-3 pt-3`}>
+        {share}
+        {children}
+      </div>
     </div>
   );
 }

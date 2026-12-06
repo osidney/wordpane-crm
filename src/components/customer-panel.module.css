@@ -184,11 +184,20 @@
   color: var(--text-2);
 }
 .disclosure > svg:last-child { margin-inline-start: auto; }
-details[open] > .disclosure > svg:last-child { transform: rotate(180deg); }
+details[open] > .disclosure > svg:last-child,
+.disclosure[aria-expanded="true"] > svg:last-child { transform: rotate(180deg); }
 .disclosure:focus-visible {
   outline: 2px solid var(--ring);
   outline-offset: 3px;
   border-radius: .25rem;
+}
+.registrationContent {
+  font-family: inherit;
+  font-size: .8125rem;
+}
+.registrationContent :is(button, input, a, small) {
+  font-family: inherit;
+  font-size: inherit;
 }
 .offerActions:empty { display: none; }
 .body > .offerActions {
