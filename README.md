@@ -25,7 +25,7 @@ Em um projeto com PostgreSQL e dados existentes, utilize o serviço de aplicaç�
 
 ### Docker Compose com domínio próprio
 
-Com Docker Compose, Node.js 22 e o pnpm indicado em `package.json`, execute os comandos na raiz do projeto. Troque o domínio do exemplo por um domínio apontado para o servidor. Neste modo, o Caddy precisa das portas 80 e 443.
+Com Docker Compose, Node.js 22.13 ou superior e o pnpm indicado em `package.json`, execute os comandos na raiz do projeto. Troque o domínio do exemplo por um domínio apontado para o servidor. Neste modo, o Caddy precisa das portas 80 e 443.
 
 ```sh
 pnpm install --frozen-lockfile

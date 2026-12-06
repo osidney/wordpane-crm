@@ -10,6 +10,8 @@ import sys
 import tempfile
 import time
 import urllib.request
+from pathlib import Path
+from urllib.parse import quote
 
 APP = "vocero-crm-vocero-rrb8op"
 CONTAINER = f"{APP}-app-1"
@@ -17,7 +19,9 @@ REGISTRY = "ghcr.io"
 PACKAGE = f"{REGISTRY}/osidney/wordpane-crm"
 HEALTH_URL = "https://crm.wordpane.com/api/health"
 VERSION = r"([0-9]+)\.([0-9]+)\.([0-9]+)-br\.([0-9]+)"
-APP_IMAGE = re.compile(r"(?m)^( +image: )wordpane-crm:[0-9a-f]{7}$")
+APP_IMAGE = re.compile(r"(?m)^( +image: )(wordpane-crm:[0-9a-f]{7})$")
+BACKUP_DIR = Path("/var/backups/wordpane-crm")
+COMPOSE_QUOTE = "$wordpane$"
 
 
 def command(*args, **kwargs):
@@ -52,6 +56,117 @@ def release_number(version):
     return tuple(map(int, matched.groups()))
 
 
+def current_image():
+    return command("docker", "inspect", "--format", "{{.Config.Image}}", CONTAINER)
+
+
+def backup_database(commit):
+    project = command("docker", "inspect", "--format",
+                      '{{index .Config.Labels "com.docker.compose.project"}}', CONTAINER)
+    if not project or project == "<no value>":
+        raise ValueError("O projeto Compose do CRM não pôde ser identificado.")
+    services = command("docker", "ps", "-q",
+                       "--filter", f"label=com.docker.compose.project={project}",
+                       "--filter", "label=com.docker.compose.service=postgres").splitlines()
+    if len(services) != 1:
+        raise ValueError("Não foi possível identificar o PostgreSQL do CRM para o backup.")
+    database = services[0]
+    host, name = json.loads(command(
+        "docker", "exec", CONTAINER, "node", "-e",
+        "const u = new URL(process.env.DATABASE_URL); "
+        "console.log(JSON.stringify([u.hostname, decodeURIComponent(u.pathname.slice(1))]));",
+    ))
+    networks = json.loads(command("docker", "inspect", "--format", "{{json .NetworkSettings.Networks}}", database))
+    addresses = {value for network in networks.values()
+                 for value in [*(network.get("Aliases") or []), network.get("IPAddress")]}
+    if not name or host not in addresses:
+        raise ValueError("O banco usado pelo CRM não corresponde ao PostgreSQL do projeto.")
+
+    BACKUP_DIR.mkdir(mode=0o700, parents=True, exist_ok=True)
+    with tempfile.NamedTemporaryFile(dir=BACKUP_DIR, prefix=f"{commit[:7]}-", suffix=".tmp") as output:
+        subprocess.run(
+            ["docker", "exec", database, "sh", "-ec",
+             'export PGPASSWORD="${POSTGRES_PASSWORD:-}"; '
+             'pg_dump --no-password --host=127.0.0.1 --username="${POSTGRES_USER:-postgres}" --format=custom --dbname="$1"',
+             "backup", name],
+            stdout=output, check=True, timeout=420,
+        )
+        output.flush()
+        os.fsync(output.fileno())
+        with open(output.name, "rb") as archive:
+            subprocess.run(
+                ["docker", "exec", "-i", database, "pg_restore", "--list"],
+                stdin=archive, stdout=subprocess.DEVNULL, check=True, timeout=30,
+            )
+        backup = Path(output.name).with_suffix(".dump")
+        os.link(output.name, backup)
+        print(f"Backup do banco verificado em {backup}.", flush=True)
+
+
+def replace_compose(database, where, expected, desired):
+    if COMPOSE_QUOTE in expected or COMPOSE_QUOTE in desired:
+        raise ValueError("A configuração atual não pode ser atualizada com segurança.")
+    updated = sql(database, f"""
+        UPDATE compose SET "composeFile"={COMPOSE_QUOTE}{desired}{COMPOSE_QUOTE}
+        WHERE {where} AND "composeFile"={COMPOSE_QUOTE}{expected}{COMPOSE_QUOTE} RETURNING 1;
+    """)
+    if updated != "1":
+        raise ValueError("A configuração do Dokploy mudou durante a publicação.")
+
+
+def request_deploy(webhook):
+    request = urllib.request.Request(
+        f"http://127.0.0.1:3000/api/deploy/compose/{quote(webhook, safe='')}",
+        data=b"{}", headers={"Content-Type": "application/json"},
+    )
+    with urllib.request.urlopen(request, timeout=20) as response:
+        result = json.load(response)
+    if result.get("success") is False or result.get("error"):
+        raise ValueError("O Dokploy rejeitou a solicitação de deploy.")
+
+
+def wait_for_release(version, commit, image, timeout=300):
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
+        try:
+            if verified(health(), version, commit) and current_image() == image:
+                return True
+        except (OSError, subprocess.SubprocessError, ValueError, KeyError):
+            pass
+        time.sleep(5)
+    return False
+
+
+def deploy_with_recovery(database, where, old, new, webhook, previous, version, commit):
+    matches = list(APP_IMAGE.finditer(old))
+    if len(matches) != 1 or matches[0][2] != current_image():
+        raise ValueError("A configuração e o contêiner em execução apontam para imagens diferentes.")
+    old_image = matches[0][2]
+    target = f"wordpane-crm:{commit[:7]}"
+    command("docker", "image", "inspect", old_image)
+    backup_database(commit)
+    replace_compose(database, where, old, new)
+
+    try:
+        request_deploy(webhook)
+        print(f"Deploy de {version} solicitado ao Dokploy.", flush=True)
+        if wait_for_release(version, commit, target):
+            print(f"WordPane CRM {version} ({commit[:7]}) em produção.")
+            return
+    except (OSError, subprocess.SubprocessError, ValueError, KeyError, TypeError) as error:
+        print(f"Falha ao implantar a nova imagem ({type(error).__name__}).", file=sys.stderr)
+    try:
+        replace_compose(database, where, new, old)
+        request_deploy(webhook)
+        restored = wait_for_release(previous["version"], previous["commit"], old_image, timeout=180)
+    except (OSError, subprocess.SubprocessError, ValueError, KeyError, TypeError):
+        raise ValueError("A recuperação automática falhou. Confira o Dokploy e o backup indicado no log.") from None
+    if restored:
+        raise ValueError("A nova versão falhou. A versão anterior voltou a responder.")
+    raise ValueError("A recuperação foi solicitada ao Dokploy, mas a versão anterior ainda não foi confirmada.")
+
+
+
 def deploy(version, commit, digest, token):
     current = health()
     if release_number(version) < release_number(current["version"]):
@@ -81,36 +196,11 @@ def deploy(version, commit, digest, token):
         raise ValueError("O serviço do Dokploy não está configurado para receber releases.")
     old, webhook = json.loads(row)
     new, replacements = APP_IMAGE.subn(lambda match: match[1] + target, old)
-    if replacements != 1 or "$wordpane$" in old:
+    if replacements != 1:
         raise ValueError("A imagem no Compose do Dokploy não pôde ser identificada.")
-    if old != new:
-        updated = sql(database, f'''UPDATE compose SET "composeFile"=$wordpane${new}$wordpane$
-            WHERE {where} AND "composeFile"=$wordpane${old}$wordpane$ RETURNING 1;''')
-        if updated != "1":
-            raise ValueError("A configuração do Dokploy mudou durante a publicação.")
-
-    request = urllib.request.Request(
-        f"http://127.0.0.1:3000/api/deploy/compose/{webhook}",
-        data=b"{}", headers={"Content-Type": "application/json"},
-    )
-    with urllib.request.urlopen(request, timeout=20) as response:
-        result = json.load(response)
-    if result.get("success") is False or result.get("error"):
-        raise ValueError("O Dokploy rejeitou a solicitação de deploy.")
-
-    print(f"Deploy de {version} solicitado ao Dokploy.", flush=True)
-    deadline = time.monotonic() + 300
-    while time.monotonic() < deadline:
-        try:
-            if verified(health(), version, commit):
-                running = command("docker", "inspect", "--format", "{{.Config.Image}}", CONTAINER)
-                if running == target:
-                    print(f"WordPane CRM {version} ({commit[:7]}) em produção.")
-                    return
-        except (OSError, subprocess.SubprocessError, ValueError, KeyError):
-            pass
-        time.sleep(5)
-    raise ValueError("O CRM não confirmou a nova versão no tempo de verificação.")
+    if not verified(current, current["version"], current["commit"]):
+        raise ValueError("A versão atual precisa estar saudável e identificada antes do deploy.")
+    deploy_with_recovery(database, where, old, new, webhook, current, version, commit)
 
 
 def main():

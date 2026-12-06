@@ -1,5 +1,11 @@
 # Histórico do WordPane CRM
 
+## 2.12.1-br.45
+
+- Atualiza componentes de autenticação, Next.js e a cadeia de testes com correções de segurança. O desenvolvimento local com pnpm requer Node.js 22.13 ou superior.
+- Protege o login contra incorporação em outros sites, ativa HSTS e usa o IP informado pelo proxy confiável no limite de requisições.
+- O receptor de releases do Dokploy verifica um backup antes de trocar a imagem e pode reinstalar a versão anterior se a implantação falhar. Atualize o receptor no servidor antes da publicação. O backup do banco fica disponível para restauração manual.
+
 ## 2.12.1-br.44
 
 - Adota a nova ordem padrão do menu, com separadores antes de Financeiro e Guia de início. A personalização de cada usuário é mantida.

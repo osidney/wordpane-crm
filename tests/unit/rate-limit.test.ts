@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   AUTH_RATE_LIMIT,
   checkRateLimit,
@@ -51,12 +51,23 @@ describe("rate limit por IP (FR-062: 10 / 10 min → 429)", () => {
 describe("clientIp: a quién frenar (jamás a quién autorizar)", () => {
   const h = (init: Record<string, string>) => new Headers(init);
 
-  it("el primer salto de x-forwarded-for es el cliente", () => {
-    expect(clientIp(h({ "x-forwarded-for": " 203.0.113.9 , 10.0.0.2" }))).toBe("203.0.113.9");
+  it("considera apenas o endereço acrescentado pelo proxy confiável", () => {
+    expect(clientIp(h({ "x-forwarded-for": " 203.0.113.9 , 198.51.100.7" }))).toBe("198.51.100.7");
   });
 
-  it("sin x-forwarded-for, x-real-ip; sin ninguno, 'local'", () => {
-    expect(clientIp(h({ "x-real-ip": "198.51.100.7" }))).toBe("198.51.100.7");
+  it("usa dois saltos apenas quando o ambiente declara dois proxies", () => {
+    vi.stubEnv("TRUST_PROXY_HOPS", "2");
+    try {
+      expect(clientIp(h({ "x-forwarded-for": "203.0.113.1, 198.51.100.7, 192.0.2.9" }))).toBe("198.51.100.7");
+      expect(clientIp(h({ "x-forwarded-for": "192.0.2.9" }))).toBe("local");
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
+  it("usa uma chave comum quando o proxy não entregou um IP válido", () => {
+    expect(clientIp(h({ "x-real-ip": "198.51.100.7" }))).toBe("local");
+    expect(clientIp(h({ "x-forwarded-for": " inválido " }))).toBe("local");
     expect(clientIp(h({}))).toBe("local");
     expect(clientIp(undefined)).toBe("local");
   });

@@ -1,3 +1,5 @@
+import { isIP } from "node:net";
+
 /**
  * Limitación de tasa in-process por clave (IP) con ventana deslizante
  * (FR-062). Suficiente para el monolito de una instancia; sin Redis
@@ -61,21 +63,15 @@ export function checkRateLimit(
   return { allowed: true, remaining: opts.max - hits.length };
 }
 
-/**
- * La IP del cliente para LIMITAR, jamás para autorizar: el primer salto de
- * `x-forwarded-for` (detrás de Traefik/Coolify o Caddy es el cliente real),
- * luego `x-real-ip`, y "local" sin proxy. Sin proxy delante, el cliente
- * puede falsearla: por eso solo decide a quién frenar.
- */
+/** Leia apenas a posição preenchida pelos proxies confiáveis. O CRM deve ficar atrás do proxy. */
 export function clientIp(headers: Headers | null | undefined): string {
-  return (
-    headers?.get("x-forwarded-for")?.split(",")[0]?.trim() ||
-    headers?.get("x-real-ip") ||
-    "local"
-  );
+  const configured = process.env.TRUST_PROXY_HOPS ?? "1";
+  const hops = /^[1-9][0-9]?$/.test(configured) ? Number(configured) : 1;
+  const ip = headers?.get("x-forwarded-for")?.split(",").at(-hops)?.trim();
+  return ip && isIP(ip) ? ip : "local";
 }
 
-/** Solo para tests. */
+/** Limpa os contadores entre testes. */
 export function resetRateLimit(): void {
   store().clear();
   lastSweep = 0;

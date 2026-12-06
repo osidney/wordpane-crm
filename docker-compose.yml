@@ -23,7 +23,7 @@
 # ============================================================
 services:
   app:
-    image: ghcr.io/osidney/wordpane-crm:${WORDPANE_CRM_VERSION:-${VOCERO_CRM_VERSION:-2.12.1-br.44}}
+    image: ghcr.io/osidney/wordpane-crm:${WORDPANE_CRM_VERSION:-${VOCERO_CRM_VERSION:-2.12.1-br.45}}
     pull_policy: ${WORDPANE_PULL_POLICY:-missing}
     build:
       context: .
@@ -32,6 +32,7 @@ services:
     restart: unless-stopped
     environment:
       APP_BASE_URL: ${APP_BASE_URL}
+      TRUST_PROXY_HOPS: ${TRUST_PROXY_HOPS:-1}
       WORDPANE_GOOGLE_CLIENT_ID: ${WORDPANE_GOOGLE_CLIENT_ID:-}
       WORDPANE_GOOGLE_CLIENT_SECRET: ${WORDPANE_GOOGLE_CLIENT_SECRET:-}
       WORDPANE_GOOGLE_INSTALLATIONS: ${WORDPANE_GOOGLE_INSTALLATIONS:-}

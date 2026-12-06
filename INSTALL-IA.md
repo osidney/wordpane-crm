@@ -4,7 +4,7 @@ Use o [guia de teste local](docs/teste-local.md) para experimentar a interface n
 
 ## Imagem versionada no Dokploy
 
-1. Escolha uma versão do WordPane CRM com publicação concluída no GitHub Actions. Uma tag Git como `v2.12.1-br.44` identifica a imagem `ghcr.io/osidney/wordpane-crm:2.12.1-br.44`.
+1. Escolha uma versão do WordPane CRM com publicação concluída no GitHub Actions. Uma tag Git como `v2.12.1-br.45` identifica a imagem `ghcr.io/osidney/wordpane-crm:2.12.1-br.45`.
 2. Para baixar o pacote privado, cadastre no registro do Dokploy o host `ghcr.io`, o usuário autorizado no GitHub e uma credencial com acesso de leitura ao pacote. [Autenticação no GHCR](https://docs.github.com/en/packages/working-with-a-github-packages-registry/working-with-the-container-registry)
 3. Em um projeto existente, use a imagem escolhida no serviço `app` do Compose, com acesso ao PostgreSQL e ao volume persistente de `/data`. Mantenha o roteamento do domínio para a porta interna 3000. Configure a política de download para permitir que o Docker obtenha a versão escolhida.
 4. Em uma instalação nova, crie também o PostgreSQL 16 com volume no diretório de dados. O agente opcional Nea usa o mesmo banco, no esquema `nea`. O [Compose do projeto](docker-compose.yml) mostra as referências entre os serviços. Quando o Dokploy cuidar do domínio, use seu proxy para o serviço `app`. O serviço Caddy do Compose se destina ao modo de hospedagem com domínio próprio fora do Dokploy.
@@ -62,3 +62,13 @@ Consulte `GET /api/health`. O campo `ok` indica disponibilidade do banco, `versi
 Para atualizar por imagem, fixe a nova tag no serviço de aplicação e aplique o deploy. Para atualizar pelo código, construa o novo commit pelo mesmo Dockerfile. Uma restauração integral após migrações usa a versão anterior da imagem com o backup correspondente do banco, mídia e configuração.
 
 Para Render, Fly.io e Railway, consulte **Outras plataformas** no [README](README.md#outras-plataformas).
+
+## Publicação e recuperação no Dokploy
+
+O receptor SSH usa `scripts/deploy-wordpane-dokploy.py`. Atualize a cópia já instalada no servidor antes de publicar uma release que dependa deste procedimento. A configuração existente do host determina o caminho do receptor e o mantém restrito à chave de implantação.
+
+O receptor confere se o PostgreSQL usado pela aplicação pertence ao mesmo projeto Compose. Antes de alterar a imagem, grava e valida um arquivo `.dump` em `/var/backups/wordpane-crm`. O backup é restrito ao host e fica preservado para recuperação. Defina a retenção de acordo com o espaço e a rotina de backup do servidor.
+
+Se a imagem nova falhar na verificação de saúde, o receptor reaplica o Compose anterior e verifica a versão que voltou a responder. Confirme o estado no painel do Dokploy antes de repetir um deploy que falhou. Se houve uma alteração de esquema incompatível, interrompa as escritas e teste o backup em um banco separado antes de decidir a restauração. Restaurar a cópia de antes do deploy pode perder alterações feitas depois do backup.
+
+Mantenha a porta da aplicação acessível somente ao proxy. O proxy que recebe a conexão externa deve sobrescrever ou normalizar os cabeçalhos de encaminhamento. Se houver uma cadeia fixa de proxies, configure `TRUST_PROXY_HOPS` com o número de endereços acrescentados por proxies confiáveis até o CRM. O padrão é um.

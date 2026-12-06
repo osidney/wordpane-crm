@@ -46,6 +46,9 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm typecheck
       - run: pnpm lint
+      - name: Testar a recuperação do Dokploy
+        if: matrix.config == 'padrão'
+        run: python3 -B -m unittest discover -s tests/deploy
       - run: pnpm exec vitest run --testTimeout=30000
       - name: Testar cobrança e transporte contra PostgreSQL
         if: matrix.config == 'canais'

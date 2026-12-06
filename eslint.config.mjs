@@ -7,6 +7,7 @@ const config = [
     ignores: [
       "node_modules/**",
       ".next/**",
+      ".local-test/**",
       "dist/**",
       "drizzle/**",
       "scripts/**",
