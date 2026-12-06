@@ -1,5 +1,11 @@
 # Histórico do WordPane CRM
 
+## 2.12.1-br.72
+
+- Adiciona a pesquisa de empresas e o briefing comercial na Prospecção, com fatos referenciados, perguntas e hipóteses ligadas ao serviço da abordagem.
+- Compartilha o histórico com a negociação vinculada no Pipeline e usa as credenciais e os limites de pesquisa do Apify já configurados no módulo.
+- A atualização aplica a migração do histórico de briefings no início do serviço.
+
 ## 2.12.1-br.71
 
 - Reúne pendências urgentes, propostas e cobranças no Meu dia com atalhos aos registros e ao Financeiro filtrado.

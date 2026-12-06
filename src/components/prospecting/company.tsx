@@ -42,6 +42,7 @@ import {
 import s from "./prospecting.module.css";
 import { CampaignAssignment } from "./campaign-assignment";
 import { CompanyCampaigns } from "./company-campaigns";
+import { ResearchButton } from "./research-dialog";
 
 function PublicLink({ url, label }: { url: string; label: string }) {
   const href = safeUrl(url);
@@ -222,6 +223,7 @@ export function CompanyDetail({
                 Enriquecer ficha
               </Button>
             )}
+            <ResearchButton companyId={company.id} name={company.name} initialService={company.services[0]} />
             <Button variant="outline" size="sm" onClick={onClose}>
               <ArrowLeft size={14} aria-hidden />
               Voltar à lista

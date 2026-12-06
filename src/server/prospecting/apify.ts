@@ -54,8 +54,11 @@ export async function monthSpend(
       union all
       select r.status,r.cost_usd,r.max_charge_usd,r.started_at,e.created_at
       from prospect_enrichment_source r join prospect_enrichment_job e on r.job_id=e.id where e.organization_id=${org}
+      union all
+      select status,cost_usd,max_charge_usd,started_at,created_at
+      from prospect_research_job where organization_id=${org}
     ) select coalesce(sum(case when status='failed' and started_at is null then 0 else coalesce(cost_usd,max_charge_usd) end),0) amount
-      from commitments where status in ('queued','starting','running') or coalesce(started_at,created_at)>=date_trunc('month',now() at time zone 'UTC') at time zone 'UTC'`;
+      from commitments where status in ('queued','starting','running','summarizing') or coalesce(started_at,created_at)>=date_trunc('month',now() at time zone 'UTC') at time zone 'UTC'`;
   return Number(r?.amount ?? 0);
 }
 

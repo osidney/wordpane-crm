@@ -10,6 +10,7 @@ import {
 import { scheduleDueSearch } from "./apify";
 import { ingestDiscovery } from "./companies";
 import { processEnrichmentJob } from "./enrichment-worker";
+import { processResearchJob } from "./research-worker";
 import { queueProspect } from "./outreach";
 
 import {
@@ -264,15 +265,16 @@ export function startProspectingApify() {
     try {
       await scheduleDueSearch();
       for (let i = 0; i < 5; i++) {
-        const [search, enrichment] = await Promise.allSettled([
+        const [search, enrichment, research] = await Promise.allSettled([
           processApifyJob(),
           processEnrichmentJob(),
+          processResearchJob(),
         ]);
-        if (search.status === "rejected" || enrichment.status === "rejected") {
+        if (search.status === "rejected" || enrichment.status === "rejected" || research.status === "rejected") {
           console.error("[prospecção] Falha ao processar uma fila Apify.");
           break;
         }
-        if (!search.value && !enrichment.value) break;
+        if (!search.value && !enrichment.value && !research.value) break;
       }
     } catch {
       console.error("[prospecção] Não foi possível consultar a fila Apify.");

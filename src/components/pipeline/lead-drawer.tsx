@@ -1,6 +1,7 @@
 "use client";
 import { CreateLinkedTask } from "@/components/tasks/create-linked-task";
 import { ProspectContactLinks } from "@/components/prospecting/contact-links";
+import { ResearchButton } from "@/components/prospecting/research-dialog";
 import { CrmDialog } from "@/components/ui/crm-dialog";
 import { ProfileDialog } from "@/components/contacts/profile-dialog";
 import { ConversationProposals } from "@/components/proposals/conversation-proposals";
@@ -510,6 +511,7 @@ export function LeadDrawer({
                   <div className={cn(panel.offerActions, panel.alignedActions)}>
                     <CreateLinkedTask className={panel.offerAction} kind="lead" id={lead.id} title={"Acompanhar negociação com " + lead.contact.name} />
                     <ProspectContactLinks className={panel.offerAction} contactId={contactId} />
+                    <ResearchButton className={panel.offerAction} leadId={lead.id} name={lead.contact.name} />
                     <button type="button" className={cn(panel.offerAction, styles.historyShortcut)} onClick={openHistory}>
                       <History aria-hidden /> Histórico da negociação <ChevronRight aria-hidden />
                     </button>
