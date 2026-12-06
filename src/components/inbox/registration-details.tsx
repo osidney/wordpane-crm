@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
 import panel from "@/components/customer-panel.module.css";
-import { BadgeCheck, ChevronDown, Pencil, RefreshCw } from "lucide-react";
+import { BadgeCheck, ChevronDown, RefreshCw } from "lucide-react";
 import { RegistrationLink } from "@/components/contacts/registration-link";
 import { type ContactProfile, socialLabels } from "@/lib/contact-profile";
 import { registrationLabels, type RegistrationField } from "@/lib/contact-registration";
@@ -17,10 +17,9 @@ type Props = {
   phone?: string | null;
   onDraft?: (text: string) => void;
   refreshKey: number;
-  onEditContact: () => void;
 };
 
-export function RegistrationDetails({ id, phone, onDraft, refreshKey, onEditContact }: Props) {
+export function RegistrationDetails({ id, phone, onDraft, refreshKey }: Props) {
   const [data, setData] = useState<Detail | null>(null);
   const [failed, setFailed] = useState(false);
   const [retry, setRetry] = useState(0);
@@ -45,21 +44,12 @@ export function RegistrationDetails({ id, phone, onDraft, refreshKey, onEditCont
     return () => controller.abort();
   }, [id, refreshKey, retry]);
 
-  const editContact = (
-    <button type="button" className={panel.offerAction} aria-haspopup="dialog" onClick={onEditContact}>
-      <Pencil aria-hidden />
-      Editar contato
-    </button>
-  );
   if (failed) {
     return (
-      <div className="space-y-2">
-        <button type="button" className={panel.offerAction} onClick={() => setRetry(v => v + 1)}>
-          <RefreshCw aria-hidden />
-          Tentar carregar cadastro
-        </button>
-        {editContact}
-      </div>
+      <button type="button" className={panel.offerAction} onClick={() => setRetry(v => v + 1)}>
+        <RefreshCw aria-hidden />
+        Tentar carregar cadastro
+      </button>
     );
   }
   if (!data) return null;
@@ -71,9 +61,7 @@ export function RegistrationDetails({ id, phone, onDraft, refreshKey, onEditCont
         phone={phone}
         onDraft={onDraft}
         expandable
-      >
-        {editContact}
-      </RegistrationLink>
+      />
     );
   }
 
@@ -105,7 +93,6 @@ export function RegistrationDetails({ id, phone, onDraft, refreshKey, onEditCont
           ))}</ul>
         </section>
       )}
-      <div className="mt-3">{editContact}</div>
     </details>
   );
 }

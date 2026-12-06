@@ -556,12 +556,20 @@ export function ContactPanel({
                 />
               )}
               <Snooze key={conversation.id} id={conversation.id} onSaved={onArchiveChange} />
+              <button
+                type="button"
+                className={panel.offerAction}
+                aria-haspopup="dialog"
+                onClick={() => setOpeningProfile(true)}
+              >
+                <Pencil aria-hidden />
+                Editar contato
+              </button>
               <RegistrationDetails
                 refreshKey={registrationRev}
                 id={contactId}
                 phone={conversation.contact.phone}
                 onDraft={onInvoiceDraft}
-                onEditContact={() => setOpeningProfile(true)}
               />
             </div>
           </div>

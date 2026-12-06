@@ -1,5 +1,5 @@
 "use client";
-import { useId, useState, type ReactNode } from "react";
+import { useId, useState } from "react";
 import { ChevronDown, Link2, Send, Copy } from "lucide-react";
 import s from "@/components/proposals/proposals.module.css";
 import panel from "@/components/customer-panel.module.css";
@@ -9,14 +9,12 @@ export function RegistrationLink({
   actionClassName,
   onDraft,
   expandable = false,
-  children,
 }: {
   id: string;
   actionClassName?: string;
   phone?: string | null;
   onDraft?: (text: string) => void;
   expandable?: boolean;
-  children?: ReactNode;
 }) {
   const contentId = useId();
   const [expanded, setExpanded] = useState(false);
@@ -158,9 +156,8 @@ export function RegistrationLink({
         Solicitar dados ao cliente
         <ChevronDown aria-hidden />
       </button>
-      <div id={contentId} hidden={!expanded} className={`${panel.registrationContent} space-y-3 pt-3`}>
+      <div id={contentId} hidden={!expanded} className={`${panel.registrationContent} pt-3`}>
         {share}
-        {children}
       </div>
     </div>
   );

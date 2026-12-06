@@ -1,5 +1,9 @@
 # Histórico do WordPane CRM
 
+## 2.12.1-br.16
+
+- Deixa Editar contato visível junto à ação de cadastro em Acompanhamento do cliente.
+
 ## 2.12.1-br.15
 
 - Compacta Detalhes da conversa. O cadastro se expande no próprio painel, a ficha fica em Informações do contato e o funil e as observações abrem sob demanda.
