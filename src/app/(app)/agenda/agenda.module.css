@@ -241,11 +241,6 @@
 .timelineMonth[open] > summary svg { transform: rotate(180deg); }
 .monthEntries { padding: .75rem; border-top: 1px solid var(--border); }
 
-@container (min-width: 72rem) {
-  .content[data-view="mes"] .workspace { grid-template-columns: minmax(0, 1fr) minmax(17rem, 23%); }
-  .content[data-view="mes"] .timeline { position: sticky; top: .85rem; max-height: calc(100dvh - 2.5rem); overflow: auto; }
-  .content[data-view="mes"] .timelineRow { grid-template-columns: minmax(0, 1fr); }
-}
 @container (max-width: 39rem) {
   .toolbar, .taskFilter { padding-inline: .65rem; }
   .metrics { padding-inline: .65rem; }

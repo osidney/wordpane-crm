@@ -1,4 +1,4 @@
-import { CalendarDays, Columns3, FileText, ListChecks, Megaphone, MessagesSquare, Radar, ReceiptText } from "lucide-react";
+import { CalendarDays, FileText, ListChecks, Mail, Megaphone, MessagesSquare, Radar, ReceiptText } from "lucide-react";
 import { redirect } from "next/navigation";
 import { BrandLogo } from "@/components/brand-mark";
 import LoginForm from "@/components/login-form";
@@ -16,15 +16,17 @@ export default async function LoginPage() {
   if (await needsInstallation()) redirect("/instalar");
   const { branding, organizationId } = await getBrandingContext().catch(() => ({ branding: DEFAULT_BRANDING, organizationId: null }));
   const canRecover = organizationId ? await smtpEnabled(organizationId) : false;
+  const finance = asaasEnabled();
+  const calendar = agendaEnabled();
   const features = [
-    { icon: MessagesSquare, title: "Caixa de entrada", description: "Converse com clientes, consulte o histórico e deixe notas para a equipe." },
-    { icon: Radar, title: "Prospecção", description: "Encontre empresas, enriqueça suas fichas e escolha quem abordar." },
-    { icon: Columns3, title: "Pipeline de vendas", description: "Acompanhe cada negociação e defina a próxima ação do responsável." },
-    { icon: Megaphone, title: "Campanhas de WhatsApp", description: "Selecione os contatos, programe os envios e compare variações de mensagem." },
-    { icon: FileText, title: "Propostas comerciais", description: "Envie o link e o PDF com sua marca e acompanhe o aceite do cliente." },
-    ...(asaasEnabled() ? [{ icon: ReceiptText, title: "Financeiro", description: "Acompanhe cobranças avulsas, assinaturas e próximos vencimentos." }] : []),
-    { icon: ListChecks, title: "Tarefas e Meu dia", description: "Delegue subtarefas e consulte suas ações de hoje e dos próximos dias." },
-    ...(agendaEnabled() ? [{ icon: CalendarDays, title: "Agenda da equipe", description: "Organize reuniões, mensagens agendadas e lembretes de atendimento." }] : []),
+    { icon: MessagesSquare, title: "Atendimento multicanal", description: "Reúna WhatsApp e redes sociais com notas internas e transcrição de áudio." },
+    { icon: Radar, title: "Prospecção e Pipeline", description: "Encontre empresas, complete fichas e acompanhe oportunidades por funil." },
+    { icon: Mail, title: "Caixa de e-mail", description: "Gerencie contas e transforme mensagens em tarefas ou negociações." },
+    { icon: Megaphone, title: "Campanhas de WhatsApp", description: "Programe envios por horário e compare variações de mensagem." },
+    { icon: finance ? ReceiptText : FileText, title: finance ? "Propostas e financeiro" : "Propostas comerciais",
+      description: finance ? "Envie propostas com link e PDF, acompanhe aceites, cobranças e assinaturas." : "Envie propostas com link e PDF e acompanhe o aceite do cliente." },
+    { icon: calendar ? CalendarDays : ListChecks, title: calendar ? "Agenda e tarefas" : "Tarefas e Meu dia",
+      description: calendar ? "Organize reuniões, lembretes, tarefas e próximas ações em Meu dia." : "Delegue tarefas e planeje as próximas ações da equipe." },
   ];
 
   return (
@@ -34,18 +36,19 @@ export default async function LoginPage() {
       <div aria-hidden className="brand-glow brand-glow-b" />
       <div className={styles.layout}>
         <header className={styles.brand}><BrandLogo branding={branding} size="lg" /></header>
+        <LoginForm canRecover={canRecover} allowRegistration={process.env.ALLOW_SIGNUP === "true"} />
         <section className={styles.intro} aria-labelledby="crm-overview">
-          <h2 id="crm-overview">Atendimento e vendas <span>em um só lugar.</span></h2>
+          <h2 id="crm-overview">Do primeiro contato<br className={styles.lineBreak} /> ao <span>fechamento da venda.</span></h2>
+          <p className={styles.overview}>Atenda clientes, organize a rotina da equipe e acompanhe cada negociação no mesmo CRM.</p>
           <ul className={styles.features}>
             {features.map(({ icon: Icon, title, description }) => (
               <li key={title}>
-                <span className={styles.icon}><Icon size={20} strokeWidth={1.7} aria-hidden /></span>
+                <span className={styles.icon}><Icon size={19} strokeWidth={1.75} aria-hidden /></span>
                 <div><h3>{title}</h3><p>{description}</p></div>
               </li>
             ))}
           </ul>
         </section>
-        <div className={`${styles.card} crm-panel-heading crm-card`}><LoginForm canRecover={canRecover} allowRegistration={process.env.ALLOW_SIGNUP === "true"} /></div>
       </div>
     </main>
   );

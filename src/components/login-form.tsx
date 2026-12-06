@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { ArrowRight } from "lucide-react";
+import { ArrowRight, Eye, EyeOff, KeyRound, LockKeyhole, Mail } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { signIn } from "@/lib/auth/client";
@@ -9,83 +9,81 @@ import { siguienteSeguro } from "@/lib/oauth-next";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import styles from "@/app/login/login.module.css";
 
 export default function LoginForm({ allowRegistration, canRecover = false }: { allowRegistration: boolean; canRecover?: boolean }) {
   const router = useRouter();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [visiblePassword, setVisiblePassword] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
 
-  async function onSubmit(e: React.FormEvent) {
-    e.preventDefault();
+  async function onSubmit(event: React.FormEvent) {
+    event.preventDefault();
     setError(null);
     setLoading(true);
-    const { error: err } = await signIn.email({ email, password });
-    setLoading(false);
-    if (err) {
-      setError(
-        err.status === 429
-          ? "Muitas tentativas. Aguarde alguns minutos."
-          : "E-mail ou senha incorretos."
-      );
-      return;
+    try {
+      const { error: failure } = await signIn.email({ email, password });
+      if (failure) {
+        setError(failure.status === 429 ? "Muitas tentativas. Aguarde alguns minutos." : "E-mail ou senha incorretos.");
+        return;
+      }
+      const next = siguienteSeguro(new URLSearchParams(window.location.search).get("next") ?? undefined);
+      if (next) {
+        window.location.assign(next);
+        return;
+      }
+      router.replace("/meu-dia");
+      router.refresh();
+    } catch {
+      setError("Não foi possível entrar agora. Tente novamente.");
+    } finally {
+      setLoading(false);
     }
-    // 069 — Si el login lo pidió el OAuth del MCP, se vuelve a su pantalla de
-    // consentimiento (solo rutas propias de `/oauth/`: no es un redireccionador).
-    const next = siguienteSeguro(new URLSearchParams(window.location.search).get("next") ?? undefined);
-    if (next) {
-      window.location.assign(next);
-      return;
-    }
-    router.replace("/meu-dia");
-    router.refresh();
   }
 
   return (
-    <section aria-labelledby="login-heading">
-      <h1 id="login-heading" className="mb-6 text-3xl font-semibold tracking-tight">Acesse sua conta</h1>
-      <form onSubmit={onSubmit} className="space-y-4">
-        <div className="space-y-1.5">
+    <section aria-labelledby="login-heading" className={styles.card}>
+      <header className={styles.cardHeader}>
+        <span className={styles.cardIcon}><KeyRound size={23} strokeWidth={1.8} aria-hidden /></span>
+        <h1 id="login-heading">Acesse sua conta</h1>
+        <p>Use seu e-mail e senha para entrar no CRM.</p>
+      </header>
+      <form onSubmit={onSubmit} aria-busy={loading} className={styles.form}>
+        <div className={styles.field}>
           <Label htmlFor="email">E-mail</Label>
-          <Input
-            className="h-12 rounded-xl"
-            placeholder="voce@empresa.com.br"
-            id="email"
-            type="email"
-            autoComplete="email"
-            required
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-          />
-        </div>
-        <div className="space-y-1.5">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <Label htmlFor="password">Senha</Label>
-            {canRecover && <Link href="/recuperar-senha" className="text-xs font-medium text-brand-text hover:underline">Esqueci minha senha</Link>}
+          <div className={styles.fieldControl}>
+            <Mail size={18} aria-hidden />
+            <Input placeholder="voce@empresa.com.br" id="email" type="email" autoComplete="username"
+              required value={email} onChange={event => setEmail(event.target.value)} />
           </div>
-          <Input
-            id="password"
-            type="password"
-            className="h-12 rounded-xl"
-            autoComplete="current-password"
-            required
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-          />
         </div>
-        {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
-        <Button type="submit" className="mt-2 h-12 w-full justify-between rounded-xl px-5" size="lg" disabled={loading}>
+        <div className={styles.field}>
+          <div className={styles.labelRow}>
+            <Label htmlFor="password">Senha</Label>
+            {canRecover && <Link href="/recuperar-senha">Esqueci minha senha</Link>}
+          </div>
+          <div className={styles.fieldControl}>
+            <LockKeyhole size={18} aria-hidden />
+            <Input id="password" type={visiblePassword ? "text" : "password"} autoComplete="current-password"
+              required value={password} onChange={event => setPassword(event.target.value)}
+              className={styles.passwordInput} />
+            <button type="button" className={styles.passwordToggle} aria-label={visiblePassword ? "Ocultar senha" : "Mostrar senha"}
+              aria-controls="password" onClick={() => setVisiblePassword(value => !value)}>
+              {visiblePassword ? <EyeOff size={18} aria-hidden /> : <Eye size={18} aria-hidden />}
+            </button>
+          </div>
+        </div>
+        {error && <p role="alert" className={styles.error}>{error}</p>}
+        <Button type="submit" className={styles.submit} size="lg" disabled={loading}>
           {loading ? "Entrando…" : "Entrar"}
-          {!loading && <ArrowRight aria-hidden size={16} />}
+          {!loading && <ArrowRight aria-hidden size={18} />}
         </Button>
-        {allowRegistration && <p className="text-center text-sm text-muted-foreground">
-          Precisa de uma conta?{" "}
-          <Link href="/register" className="font-semibold text-brand-ink hover:underline">
-            Criar conta
-          </Link>
-        </p>}
       </form>
+      {allowRegistration && <footer className={styles.cardFooter}>
+        Precisa de uma conta? <Link href="/register">Criar conta</Link>
+      </footer>}
     </section>
   );
 }

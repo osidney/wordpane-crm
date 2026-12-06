@@ -1,5 +1,10 @@
 # Histórico do WordPane CRM
 
+## 2.12.1-br.53
+
+- Redesenha o login com uma apresentação dos módulos, formulário em destaque e controle de visibilidade da senha.
+- Exibe os compromissos do mês abaixo do calendário, seguindo as visualizações de dia e semana.
+
 ## 2.12.1-br.52
 
 - Permite definir um funil principal por organização. Novos contatos que entram no pipeline sem etapa indicada começam na primeira etapa aberta desse funil.
