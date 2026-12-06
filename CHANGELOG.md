@@ -1,5 +1,9 @@
 # Histórico do WordPane CRM
 
+## 2.12.1-br.46
+
+- Organiza a Área de clientes em guias individuais de Serviços, Faturas, Chamados e Cadastro com o layout do editor de contatos.
+
 ## 2.12.1-br.45
 
 - Atualiza componentes de autenticação, Next.js e a cadeia de testes com correções de segurança. O desenvolvimento local com pnpm requer Node.js 22.13 ou superior.

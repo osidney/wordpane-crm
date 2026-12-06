@@ -1,10 +1,11 @@
 "use client";
 import { BriefcaseBusiness, ChevronLeft, ChevronRight, ContactRound, ExternalLink, ReceiptText, Ticket, X } from "lucide-react";
 import panel from "@/components/customer-panel.module.css";
-import { useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import type { ContactProfile } from "@/lib/contact-profile";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import profile from "@/components/contacts/profile-dialog.module.css";
 import styles from "./panel.module.css";
 type State = { enabled: boolean; canComplete?: boolean; revision: string; clientId: number | null };
 type Changes = {previousRevision:string;revision:string;patch:ContactProfile;phone:string};
@@ -24,6 +25,14 @@ const records = {
   tickets: { label: "Chamados", icon: Ticket, empty: "Nenhum chamado encontrado." },
 };
 type Kind = keyof typeof records;
+type Tab = Kind | "registration";
+const tabs = [
+  { id: "orders", label: records.orders.label, icon: records.orders.icon },
+  { id: "invoices", label: "Faturas", icon: records.invoices.icon },
+  { id: "tickets", label: records.tickets.label, icon: records.tickets.icon },
+  { id: "registration", label: "Cadastro", icon: ContactRound },
+] as const satisfies readonly { id: Tab; label: string; icon: typeof ContactRound }[];
+const initialSelection = { active: "orders" as Tab, visited: new Set<Tab>(["orders"]) };
 const statuses: Record<string, string> = {
   active: "Ativo",
   suspended: "Suspenso",
@@ -53,12 +62,12 @@ async function remote<T>(
   return d;
 }
 
-function RecordColumn({ url, kind, onDraft }: {
+function RecordList({ url, kind, onDraft }: {
   url: string;
   kind: Kind;
   onDraft?: (text: string) => void;
 }) {
-  const { label, icon: Icon, empty } = records[kind];
+  const { label, empty } = records[kind];
   const [page, setPage] = useState(1);
   const [result, setResult] = useState<{ pages: number; items: Item[] } | null>(null);
   const [error, setError] = useState("");
@@ -79,11 +88,8 @@ function RecordColumn({ url, kind, onDraft }: {
   }, [url, kind, page, retry]);
 
   return (
-    <section className={styles.column} aria-label={label}>
-      <h3 className="flex items-center gap-2 text-sm font-semibold">
-        <span className={styles.columnIcon}><Icon size={17} aria-hidden /></span>
-        {label}
-      </h3>
+    <section className={profile.section} aria-label={label}>
+      {kind === "invoices" && <h3 className="text-sm font-semibold">{label}</h3>}
       {error ? (
         <div className="space-y-2">
           <p className="text-xs text-danger-text" role="alert">{error}</p>
@@ -92,15 +98,15 @@ function RecordColumn({ url, kind, onDraft }: {
           </Button>
         </div>
       ) : !result ? (
-        <p className="text-xs text-text-2" role="status">Carregando…</p>
+        <p className="text-sm text-text-2" role="status">Carregando…</p>
       ) : result.items.length === 0 ? (
-        <p className="text-xs text-text-2">{empty}</p>
+        <p className="text-sm text-text-2">{empty}</p>
       ) : (
-        <ul className="divide-y rounded-lg border px-2.5">
+        <ul className={styles.records}>
           {result.items.map(item => (
-            <li key={item.id} className="grid gap-1.5 break-words py-2.5">
+            <li key={item.id}>
               <strong className="text-sm">{item.title}</strong>
-              <p className="text-xs text-text-2">
+              <p className="text-sm text-text-2">
                 {[
                   statuses[item.status] || item.status,
                   item.amount && item.currency + " " + item.amount,
@@ -155,7 +161,9 @@ export function FencePanel({
 }) {
   const url = "/api/contacts/" + encodeURIComponent(id) + "/clientfence";
   const dialog = useRef<HTMLDialogElement>(null);
+  const content = useRef<HTMLDivElement>(null);
   const heading = useId();
+  const [selection, setSelection] = useState(initialSelection);
   const [state, setState] = useState<State | null>(null);
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState(name);
@@ -207,6 +215,7 @@ export function FencePanel({
     void perform(async () => {
       await remote(url, { action: remove ? "unlink" : "link", clientId, revision: state.revision });
       setMatches(null);
+      setSelection(initialSelection);
       setState({ ...state, clientId: remove ? null : clientId });
     });
   }
@@ -228,6 +237,27 @@ export function FencePanel({
     });
   }
 
+  function selectTab(tab: Tab) {
+    setSelection(previous => ({ active: tab, visited: new Set([...previous.visited, tab]) }));
+    if (content.current) content.current.scrollTop = 0;
+  }
+
+  function moveTab(event: KeyboardEvent<HTMLButtonElement>, index: number) {
+    const positions: Record<string, number> = {
+      ArrowLeft: (index + tabs.length - 1) % tabs.length,
+      ArrowRight: (index + 1) % tabs.length,
+      Home: 0,
+      End: tabs.length - 1,
+    };
+    const position = positions[event.key];
+    if (position === undefined) return;
+    const next = tabs[position];
+    if (!next) return;
+    event.preventDefault();
+    selectTab(next.id);
+    dialog.current?.ownerDocument.getElementById(heading + "-" + next.id)?.focus();
+  }
+
   if (!state?.enabled && !renderRegistration) return null;
   const title = state?.enabled || state === null ? "Área de clientes" : "Cadastro do cliente";
   const linked = Boolean(state?.enabled && state.clientId);
@@ -243,6 +273,7 @@ export function FencePanel({
         className={inConversation ? panel.offerAction : "inline-flex items-center gap-2 rounded-full border px-3 py-2 text-sm font-medium hover:bg-subtle"}
         aria-haspopup="dialog"
         onClick={() => {
+          setSelection(initialSelection);
           dialog.current?.showModal();
           setOpen(true);
           if (state?.enabled && !state.clientId && !matches && !busy) search();
@@ -252,8 +283,7 @@ export function FencePanel({
       </button>
       <dialog
         ref={dialog}
-        className={styles.dialog}
-        data-compact={!linked || undefined}
+        className={profile.dialog + " " + styles.dialog}
         aria-labelledby={heading}
         onClose={() => setOpen(false)}
         onCancel={event => {
@@ -261,20 +291,34 @@ export function FencePanel({
           if (busy) event.preventDefault();
         }}
       >
-        <div className={styles.frame}>
-          <header className={panel.header}>
-            <div className="flex min-w-0 items-center gap-3">
-              <span className={panel.headingIcon}><ContactRound size={19} aria-hidden /></span>
-              <div className="min-w-0">
-                <h2 className={panel.heading} id={heading}>{title}</h2>
-                <p className="break-words text-sm text-text-2">{name}{linked ? ` · Cliente #${state?.clientId}` : ""}</p>
-              </div>
+        <div className={profile.frame}>
+          <header className={profile.hero}>
+            <span className={profile.avatar}><ContactRound size={22} aria-hidden /></span>
+            <div className="min-w-0 flex-1">
+              <small id={heading}>{title}</small>
+              <h2>{name}</h2>
+              {linked && <p className="text-sm text-text-2">Cliente #{state?.clientId}</p>}
             </div>
-            <button type="button" className={panel.close} aria-label="Fechar área de clientes" disabled={busy} onClick={() => dialog.current?.close()}>
-              <X size={17} aria-hidden />
-            </button>
+            <Button type="button" variant="ghost" size="icon" aria-label="Fechar área de clientes" disabled={busy}
+              onClick={() => dialog.current?.close()}>
+              <X size={18} aria-hidden />
+            </Button>
           </header>
-          {open && <div className={styles.body + " space-y-3 p-3 sm:p-4"}>
+          {open && linked && (
+            <nav className={profile.tabs} role="tablist" aria-label="Seções da área de clientes">
+              {tabs.map(({ id: tab, label, icon: Icon }, index) => (
+                <button type="button" key={tab} role="tab" id={heading + "-" + tab}
+                  aria-selected={selection.active === tab} aria-controls={heading + "-panel-" + tab}
+                  tabIndex={selection.active === tab ? 0 : -1}
+                  onClick={() => selectTab(tab)}
+                  onKeyDown={event => moveTab(event, index)}>
+                  <Icon size={15} aria-hidden />
+                  {label}
+                </button>
+              ))}
+            </nav>
+          )}
+          {open && <div ref={content} className={profile.content + " " + styles.content}>
             {connectionError && (
               <p className="rounded-lg border bg-card p-3 text-sm" role="alert">
                 Não foi possível consultar a área de clientes.{" "}
@@ -282,54 +326,62 @@ export function FencePanel({
               </p>
             )}
             {!state && !connectionError && <p className="text-sm text-text-2" role="status">Consultando a integração…</p>}
-            <div className={styles.grid} data-linked={linked || undefined}>
-              {linked ? (Object.keys(records) as Kind[]).map(kind => (
-                <RecordColumn key={state?.clientId + "-" + kind} url={url} kind={kind} onDraft={insert} />
-              )) : state?.enabled && (
-                <section className={styles.column} aria-label="Vincular cliente">
-                  <h3 className="text-sm font-semibold">Vincular cliente</h3>
-                  <p className="text-xs text-text-2">O vínculo libera serviços, faturas e chamados neste painel.</p>
-                  <label className="grid gap-1 text-sm">
-                    Nome ou e-mail
-                    <Input value={query} maxLength={120} onChange={event => setQuery(event.target.value)}
-                      onKeyDown={event => {
-                        if (event.key === "Enter") {
-                          event.preventDefault();
-                          if (!busy) search();
-                        }
-                      }} />
-                  </label>
-                  <Button type="button" size="sm" variant="outline" disabled={busy || query.trim().length < 2} onClick={search}>Buscar cliente</Button>
-                  {matches?.map(match => (
-                    <div key={match.id} className="grid gap-1 border-t py-2 text-sm">
-                      <strong className="break-words">{match.name} · #{match.id}</strong>
-                      <p className="break-words text-xs text-text-2">{match.email}</p>
-                      <button type="button" className="justify-self-start text-xs font-medium text-brand-text underline" disabled={busy} onClick={() => bind(match.id)}>Confirmar vínculo</button>
-                    </div>
-                  ))}
-                  {matches?.length === 0 && <p className="text-xs text-text-2">Nenhum cliente encontrado.</p>}
-                </section>
-              )}
-              {(renderRegistration || linked) && (
-                <section className={styles.column} aria-label="Cadastro">
-                  <h3 className="flex items-center gap-2 text-sm font-semibold">
-                    <span className={styles.columnIcon}><ContactRound size={17} aria-hidden /></span>
-                    Cadastro
-                  </h3>
-                  {linked && state?.canComplete && (
-                    <Button type="button" size="sm" variant="outline" className="h-auto whitespace-normal py-2" disabled={busy} onClick={completeProfile}>
-                      Completar pela área de clientes
-                    </Button>
-                  )}
-                  {renderRegistration?.(insert)}
-                  {linked && state?.clientId && (
-                    <button type="button" className="justify-self-start text-xs font-medium text-text-2 hover:underline" disabled={busy} onClick={() => bind(state.clientId!, true)}>
-                      Desvincular cliente
-                    </button>
-                  )}
-                </section>
-              )}
-            </div>
+            {linked ? tabs.map(({ id: tab }) => (
+              <div key={state?.clientId + "-" + tab} role="tabpanel" id={heading + "-panel-" + tab}
+                aria-labelledby={heading + "-" + tab} hidden={selection.active !== tab} tabIndex={0}>
+                {selection.visited.has(tab) && (tab === "registration" ? (
+                  <section className={profile.section} aria-label="Cadastro">
+                    {state?.canComplete && (
+                      <Button type="button" variant="outline" className="h-auto justify-self-start whitespace-normal py-2"
+                        disabled={busy} onClick={completeProfile}>
+                        Completar pela área de clientes
+                      </Button>
+                    )}
+                    {renderRegistration?.(insert)}
+                    {state?.clientId && (
+                      <Button type="button" size="sm" variant="ghost" className="justify-self-start text-text-2"
+                        disabled={busy} onClick={() => bind(state.clientId!, true)}>
+                        Desvincular cliente
+                      </Button>
+                    )}
+                  </section>
+                ) : <RecordList url={url} kind={tab} onDraft={insert} />)}
+              </div>
+            )) : (
+              <>
+                {state?.enabled && (
+                  <section className={profile.section} aria-label="Vincular cliente">
+                    <h3 className="text-sm font-semibold">Vincular cliente</h3>
+                    <p className="text-xs text-text-2">O vínculo libera serviços, faturas e chamados neste painel.</p>
+                    <label className="grid gap-1 text-sm">
+                      Nome ou e-mail
+                      <Input value={query} maxLength={120} onChange={event => setQuery(event.target.value)}
+                        onKeyDown={event => {
+                          if (event.key === "Enter") {
+                            event.preventDefault();
+                            if (!busy) search();
+                          }
+                        }} />
+                    </label>
+                    <Button type="button" size="sm" variant="outline" disabled={busy || query.trim().length < 2} onClick={search}>Buscar cliente</Button>
+                    {matches?.map(match => (
+                      <div key={match.id} className="grid gap-1 border-t py-2 text-sm">
+                        <strong className="break-words">{match.name} · #{match.id}</strong>
+                        <p className="break-words text-xs text-text-2">{match.email}</p>
+                        <button type="button" className="justify-self-start text-xs font-medium text-brand-text underline" disabled={busy} onClick={() => bind(match.id)}>Confirmar vínculo</button>
+                      </div>
+                    ))}
+                    {matches?.length === 0 && <p className="text-xs text-text-2">Nenhum cliente encontrado.</p>}
+                  </section>
+                )}
+                {renderRegistration && (
+                  <section className={profile.section} aria-label="Cadastro">
+                    {state?.enabled && <h3 className="text-sm font-semibold">Cadastro</h3>}
+                    {renderRegistration(insert)}
+                  </section>
+                )}
+              </>
+            )}
             {busy && <p role="status" className="text-sm text-text-2">Consultando…</p>}
             {notice && <p role="status" className="text-sm text-brand-text">{notice}</p>}
             {error && <p role="alert" className="text-sm text-danger-text">{error}</p>}

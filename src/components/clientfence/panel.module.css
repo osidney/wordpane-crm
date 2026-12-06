@@ -1,63 +1,26 @@
 .dialog {
-  width: min(76rem, calc(100% - 1.5rem));
-  max-height: calc(100dvh - 2rem);
-  margin: auto;
-  padding: 0;
-  border: 1px solid var(--border);
-  border-radius: 1.25rem;
-  color: var(--text);
-  background: var(--bg-raised);
-  box-shadow: var(--shadow-pop);
   overflow: hidden;
 }
 
-.dialog[data-compact] { width: min(46rem, calc(100% - 1.5rem)); }
-.dialog::backdrop { background: rgb(15 23 42 / .5); }
-
-.frame {
-  display: flex;
-  flex-direction: column;
-  max-height: calc(100dvh - 2rem);
-}
-
-.body {
-  overflow-y: auto;
+.content {
+  display: grid;
+  gap: 1rem;
   overscroll-behavior: contain;
-  background: var(--bg-subtle);
 }
 
-.grid {
-  display: grid;
-  align-items: start;
-  gap: .75rem;
-}
-
-@media (min-width: 42rem) {
-  .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-}
-
-@media (min-width: 70rem) {
-  .grid[data-linked] { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-}
-
-.column {
-  display: grid;
-  align-content: start;
-  min-width: 0;
-  gap: .75rem;
+.records {
   border: 1px solid var(--border);
-  border-radius: .9rem;
-  background: var(--bg-raised);
-  padding: .875rem;
+  border-radius: 0.9rem;
+  padding-inline: 0.9rem;
 }
 
-.columnIcon {
+.records li {
   display: grid;
-  flex: none;
-  place-items: center;
-  width: 2rem;
-  height: 2rem;
-  border-radius: .6rem;
-  color: var(--accent-text);
-  background: var(--accent-tint);
+  gap: 0.3rem;
+  padding-block: 0.75rem;
+  overflow-wrap: anywhere;
+}
+
+.records li + li {
+  border-top: 1px solid var(--border);
 }
