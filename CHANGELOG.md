@@ -2,6 +2,12 @@
 
 ## 2.12.1-br.58
 
+Atualização acumulada a partir da 2.12.1-br.47 em produção.
+
+- Amplia os relatórios de Resultados e adiciona automação por funil, permissões para API e MCP, e notificações de menções internas.
+- Reorganiza o compositor de conversas, a Agenda, a Área de clientes, o login e telas de Configurações.
+- Adiciona seleção em lote na Caixa de e-mail.
+
 - Mostra o indicador nativo de gravação enquanto a IA prepara uma nota de voz no WhatsApp conectado via Uazapi.
 - Ajusta a largura dos filtros de Resultados em telas pequenas.
 
