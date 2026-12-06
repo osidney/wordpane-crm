@@ -1,8 +1,9 @@
 "use client";
 import { chatTool } from "./chat-layout";
 import { useRef, useState } from "react";
+import { ConversationDialog } from "./conversation-dialog";
 import { PopupChoice } from "./popup-choice";
-import { MousePointerClick, GalleryHorizontalEnd, X } from "lucide-react";
+import { MousePointerClick, GalleryHorizontalEnd } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -232,29 +233,14 @@ export function UazapiInteractive({
       >
         {libraryOnly && <span className="mr-2">Gerenciar modelos interativos</span>}<GalleryHorizontalEnd className="block" size={18} strokeWidth={1.7} aria-hidden="true" />
       </button>
-      <dialog
-        ref={dialog}
-        aria-label="Mensagem interativa"
-        className="max-h-[85vh] w-[min(94vw,36rem)] overflow-y-auto rounded-2xl border border-border bg-background p-5 text-foreground backdrop:bg-black/40"
-      >
+      <ConversationDialog ref={dialog} title="Mensagem interativa" icon={GalleryHorizontalEnd} wide closeDisabled={busy}>
         <form
           onSubmit={(e) => {
             e.preventDefault();
             void send();
           }}
-          className="space-y-4"
+          className="space-y-4 p-4 sm:p-5"
         >
-          <div className="flex items-center justify-between">
-            <h2 className="flex items-center gap-2 text-lg font-semibold"><GalleryHorizontalEnd size={19} aria-hidden className="text-brand-text" />Mensagem interativa</h2>
-            <button
-              type="button"
-              aria-label="Fechar"
-              disabled={busy}
-              onClick={() => dialog.current?.close()}
-            >
-              <X size={18} />
-            </button>
-          </div>
           <label className="grid gap-1 text-sm">
             Modelos da equipe
             <select className={selectClass} disabled={loading || busy} value={selected} onChange={e => loadTemplate(e.target.value)}>
@@ -346,7 +332,7 @@ export function UazapiInteractive({
             </Button>}
           </div>
         </form>
-      </dialog>
+      </ConversationDialog>
     </>
   );
 }

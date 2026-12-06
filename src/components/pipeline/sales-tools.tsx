@@ -1,5 +1,5 @@
 "use client";
-import { useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { BillingLink } from "@/components/asaas/billing-link";
 import { useProposalsEnabled } from "@/components/proposals/module-context";
 import { Button } from "@/components/ui/button";
@@ -31,10 +31,16 @@ export function SalesTools({
   amount,
   fixed, proposal,
   suggestFollow = false,
+  embedded = false,
+  bookingAvailable = true,
+  onSent,
 }: {
   fixed?: "booking" | "follow";
   proposal?: {id:string;title:string};
   suggestFollow?: boolean;
+  embedded?: boolean;
+  bookingAvailable?: boolean;
+  onSent?: () => void;
   lead: string;
   conversation: string | null;
   stage: string;
@@ -63,12 +69,22 @@ export function SalesTools({
   const [rows, setRows] = useState<Share[]>([]),
     [busy, setBusy] = useState(false),
     [notice, setNotice] = useState("");
-  async function refresh() {
+  const refresh = useCallback(async (signal?: AbortSignal) => {
     const r = await fetch("/api/sales-tools?lead=" + encodeURIComponent(lead), {
-      cache: "no-store",
+      cache: "no-store", signal,
     });
-    if (r.ok) setRows((await r.json()).shares);
-  }
+    if (!r.ok) throw Error("Não foi possível carregar os links.");
+    const { shares } = await r.json();
+    if (!signal?.aborted) setRows(shares);
+  }, [lead]);
+  useEffect(() => {
+    if (!embedded) return;
+    const controller = new AbortController();
+    void refresh(controller.signal).catch(() => {
+      if (!controller.signal.aborted) setNotice("Não foi possível carregar os links.");
+    });
+    return () => controller.abort();
+  }, [embedded, refresh]);
   async function run(fn: () => Promise<void>) {
     setBusy(true);
     setNotice("");
@@ -89,12 +105,210 @@ export function SalesTools({
   if (!fixed && proposalsEnabled && !conversation) return null;
   const field =
     "block w-full rounded-md border bg-background px-2 py-1.5 text-sm";
+  const fields = (
+    <div className={embedded ? "space-y-3" : "mt-3 space-y-3"}>
+      {fixed === "booking" && (
+        <p className="text-xs leading-relaxed text-text-3">
+          Envie um link para o cliente escolher um horário disponível na agenda.
+        </p>
+      )}
+      {effectiveMode === "booking" && !bookingAvailable && (
+        <p className="text-xs text-text-2">Conecte o Google Agenda para gerar um link.</p>
+      )}
+      {!fixed && (
+        <label className="block">
+          Ação
+          <select
+            className={field}
+            value={effectiveMode}
+            onChange={(e) => {
+              setMode(e.target.value);
+              setTitle("");
+              setNotice("");
+            }}
+          >
+            {!proposalsEnabled && (
+              <option value="proposal">Criar proposta comercial</option>
+            )}
+            {conversation && (
+              <>
+                <option value="follow">Agendar retorno da proposta</option>
+                <option value="booking">Cliente escolhe o horário</option>
+              </>
+            )}
+          </select>
+        </label>
+      )}
+      {effectiveMode === "follow" ? (
+        <>
+          <label>
+            Retomar em dias úteis
+            <input
+              className={field}
+              type="number"
+              min={1}
+              max={30}
+              value={days}
+              onChange={(e) => setDays(Number(e.target.value))}
+            />
+          </label>
+          <label>
+            Mensagem de retorno
+            <textarea
+              className={field}
+              value={message}
+              maxLength={1000}
+              onChange={(e) => setMessage(e.target.value)}
+            />
+          </label>
+          <p className="text-xs text-text-3">
+            Uma resposta do cliente ou mudança de etapa cancela o envio
+            pendente.
+          </p>
+        </>
+      ) : (
+        <>
+          <label>
+            Título
+            <input
+              className={field}
+              value={title}
+              maxLength={150}
+              onChange={(e) => setTitle(e.target.value)}
+            />
+          </label>
+          {effectiveMode === "proposal" && (
+            <>
+              <label>
+                Descrição e condições
+                <textarea
+                  className={field}
+                  maxLength={4000}
+                  value={details}
+                  onChange={(e) => setDetails(e.target.value)}
+                />
+              </label>
+              <label>
+                Valor total (R$)
+                <input
+                  className={field}
+                  inputMode="decimal"
+                  value={price}
+                  onChange={(e) => setPrice(e.target.value)}
+                />
+              </label>
+            </>
+          )}
+        </>
+      )}
+      <Button
+        type="button"
+        size="sm"
+        disabled={busy || (effectiveMode === "booking" && (!bookingAvailable || (embedded && !title.trim())))}
+        onClick={() =>
+          void run(async () => {
+            const data = await salesAction({
+              action: effectiveMode,
+              proposalId: proposal?.id,
+              lead,
+              conversation,
+              stage,
+              title,
+              details,
+              cents: parseMoneyToCents(price),
+              days,
+              text: message,
+            });
+            setNotice(
+              effectiveMode === "follow"
+                ? "Retorno agendado para " +
+                    new Date(data.due).toLocaleString("pt-BR")
+                : "Link criado. Disponível por 30 dias.",
+            );
+            await refresh();
+          })
+        }
+      >
+        {effectiveMode === "follow" ? "Agendar retorno" : "Gerar link"}
+      </Button>
+      {rows.filter(r => !fixed || r.kind === fixed).map((r) => (
+        <div key={r.id} className="space-y-1 border-t pt-2">
+          <strong>{r.title}</strong>
+          <p className="text-xs text-text-3">
+            {r.kind === "booking"
+              ? "Escolha de horário"
+              : r.accepted_at
+                ? "Aceita por " + r.accepted_name
+                : "Aguardando aceite"}
+          </p>
+          <div className="flex flex-wrap gap-3 text-brand-text">
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() =>
+                void run(async () => {
+                  await navigator.clipboard.writeText(r.url);
+                  setNotice("Link copiado.");
+                })
+              }
+            >
+              Copiar link
+            </button>
+            {conversation && (
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() =>
+                  void run(async () => {
+                    const sent = await fetch(
+                      "/api/conversations/" +
+                        encodeURIComponent(conversation) +
+                        "/messages",
+                      {
+                        method: "POST",
+                        headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify({
+                          text:
+                            r.title +
+                            "\n" +
+                            (r.kind === "booking"
+                              ? "Escolher horário: "
+                              : "Ver proposta: ") +
+                            r.url,
+                        }),
+                      },
+                    );
+                    if (!sent.ok)
+                      throw Error(
+                        (await sent.json()).error?.message ||
+                          "Envio sem confirmação.",
+                      );
+                    onSent?.();
+                    setNotice("Link enviado na conversa.");
+                  })
+                }
+              >
+                Enviar na conversa
+              </button>
+            )}
+            {r.kind === "proposal" && r.accepted_at && (
+              <BillingLink leadId={lead} proposal={r.id} compact />
+            )}
+          </div>
+        </div>
+      ))}
+      {notice && <p role="status">{notice}</p>}
+    </div>
+  );
+  if (embedded) return fields;
   return (
     <details
       open={(suggestFollow && !!conversation) || undefined}
       className={fixed === "follow" ? "mt-2 border-t pt-2 text-sm" : "text-sm"}
       onToggle={(e) => {
-        if (e.currentTarget.open && fixed !== "follow") void refresh();
+        if (e.currentTarget.open && fixed !== "follow") {
+          void refresh().catch(() => setNotice("Não foi possível carregar os links."));
+        }
       }}
     >
       <summary className={`cursor-pointer font-medium ${fixed === "booking" ? panel.offerAction + " " + panel.disclosure : ""}`}>
@@ -106,195 +320,7 @@ export function SalesTools({
               ? "Retornos e agendamento"
               : "Propostas, retornos e agendamento"}
       </summary>
-      <div className="mt-3 space-y-3">
-        {fixed === "booking" && (
-          <p className="text-xs leading-relaxed text-text-3">
-            Envie um link para o cliente escolher um horário disponível na agenda.
-          </p>
-        )}
-        {!fixed && (
-          <label className="block">
-            Ação
-            <select
-              className={field}
-              value={effectiveMode}
-              onChange={(e) => {
-                setMode(e.target.value);
-                setTitle("");
-                setNotice("");
-              }}
-            >
-              {!proposalsEnabled && (
-                <option value="proposal">Criar proposta comercial</option>
-              )}
-              {conversation && (
-                <>
-                  <option value="follow">Agendar retorno da proposta</option>
-                  <option value="booking">Cliente escolhe o horário</option>
-                </>
-              )}
-            </select>
-          </label>
-        )}
-        {effectiveMode === "follow" ? (
-          <>
-            <label>
-              Retomar em dias úteis
-              <input
-                className={field}
-                type="number"
-                min={1}
-                max={30}
-                value={days}
-                onChange={(e) => setDays(Number(e.target.value))}
-              />
-            </label>
-            <label>
-              Mensagem de retorno
-              <textarea
-                className={field}
-                value={message}
-                maxLength={1000}
-                onChange={(e) => setMessage(e.target.value)}
-              />
-            </label>
-            <p className="text-xs text-text-3">
-              Uma resposta do cliente ou mudança de etapa cancela o envio
-              pendente.
-            </p>
-          </>
-        ) : (
-          <>
-            <label>
-              Título
-              <input
-                className={field}
-                value={title}
-                maxLength={150}
-                onChange={(e) => setTitle(e.target.value)}
-              />
-            </label>
-            {effectiveMode === "proposal" && (
-              <>
-                <label>
-                  Descrição e condições
-                  <textarea
-                    className={field}
-                    maxLength={4000}
-                    value={details}
-                    onChange={(e) => setDetails(e.target.value)}
-                  />
-                </label>
-                <label>
-                  Valor total (R$)
-                  <input
-                    className={field}
-                    inputMode="decimal"
-                    value={price}
-                    onChange={(e) => setPrice(e.target.value)}
-                  />
-                </label>
-              </>
-            )}
-          </>
-        )}
-        <Button
-          type="button"
-          size="sm"
-          disabled={busy}
-          onClick={() =>
-            void run(async () => {
-              const data = await salesAction({
-                action: effectiveMode,
-                proposalId: proposal?.id,
-                lead,
-                conversation,
-                stage,
-                title,
-                details,
-                cents: parseMoneyToCents(price),
-                days,
-                text: message,
-              });
-              setNotice(
-                effectiveMode === "follow"
-                  ? "Retorno agendado para " +
-                      new Date(data.due).toLocaleString("pt-BR")
-                  : "Link criado. Disponível por 30 dias.",
-              );
-              await refresh();
-            })
-          }
-        >
-          {effectiveMode === "follow" ? "Agendar retorno" : "Gerar link"}
-        </Button>
-        {rows.filter(r => !fixed || r.kind === fixed).map((r) => (
-          <div key={r.id} className="space-y-1 border-t pt-2">
-            <strong>{r.title}</strong>
-            <p className="text-xs text-text-3">
-              {r.kind === "booking"
-                ? "Escolha de horário"
-                : r.accepted_at
-                  ? "Aceita por " + r.accepted_name
-                  : "Aguardando aceite"}
-            </p>
-            <div className="flex flex-wrap gap-3 text-brand-text">
-              <button
-                type="button"
-                disabled={busy}
-                onClick={() =>
-                  void run(async () => {
-                    await navigator.clipboard.writeText(r.url);
-                    setNotice("Link copiado.");
-                  })
-                }
-              >
-                Copiar link
-              </button>
-              {conversation && (
-                <button
-                  type="button"
-                  disabled={busy}
-                  onClick={() =>
-                    void run(async () => {
-                      const sent = await fetch(
-                        "/api/conversations/" +
-                          encodeURIComponent(conversation) +
-                          "/messages",
-                        {
-                          method: "POST",
-                          headers: { "Content-Type": "application/json" },
-                          body: JSON.stringify({
-                            text:
-                              r.title +
-                              "\n" +
-                              (r.kind === "booking"
-                                ? "Escolher horário: "
-                                : "Ver proposta: ") +
-                              r.url,
-                          }),
-                        },
-                      );
-                      if (!sent.ok)
-                        throw Error(
-                          (await sent.json()).error?.message ||
-                            "Envio sem confirmação.",
-                        );
-                      setNotice("Link enviado na conversa.");
-                    })
-                  }
-                >
-                  Enviar na conversa
-                </button>
-              )}
-              {r.kind === "proposal" && r.accepted_at && (
-                <BillingLink leadId={lead} proposal={r.id} compact />
-              )}
-            </div>
-          </div>
-        ))}
-        {notice && <p role="status">{notice}</p>}
-      </div>
+      {fields}
     </details>
   );
 }

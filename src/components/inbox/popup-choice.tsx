@@ -8,7 +8,7 @@ export function PopupChoice({label, options, value, onChange, disabled}: {
   onChange: (label: string) => void;
   disabled?: boolean;
 }) {
-  return <fieldset disabled={disabled} className="mb-4 grid grid-cols-2 gap-2">
+  return <fieldset disabled={disabled} className={`mb-4 grid gap-2 ${options.length === 3 ? "grid-cols-1 min-[460px]:grid-cols-3" : "grid-cols-2"}`}>
     <legend className="mb-2 text-sm font-semibold">{label}</legend>
     {options.map(({label: title, icon: Icon}) => <label key={title}
       className={`flex cursor-pointer items-center gap-2 rounded-xl border p-3 text-sm font-medium focus-within:ring-2 focus-within:ring-brand-soft ${value === title ? "border-brand-text bg-brand-tint text-brand-text" : "bg-card hover:bg-subtle"}`}>

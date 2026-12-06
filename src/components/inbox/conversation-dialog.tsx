@@ -1,0 +1,58 @@
+"use client";
+
+import { X, type LucideIcon } from "lucide-react";
+import { useId, type ComponentPropsWithRef } from "react";
+import panel from "@/components/customer-panel.module.css";
+
+type Props = Pick<ComponentPropsWithRef<"dialog">, "ref" | "children" | "onClose" | "onCancel"> & {
+  title: string;
+  subtitle?: string;
+  icon: LucideIcon;
+  wide?: boolean;
+  closeDisabled?: boolean;
+};
+
+export function ConversationDialog({
+  ref,
+  title,
+  subtitle,
+  icon: Icon,
+  wide,
+  closeDisabled,
+  children,
+  onClose,
+  onCancel,
+}: Props) {
+  const heading = useId();
+  const width = wide ? "w-[min(94vw,40rem)]" : "w-[min(94vw,33rem)]";
+
+  return (
+    <dialog
+      ref={ref}
+      aria-labelledby={heading}
+      onClose={onClose}
+      onCancel={onCancel}
+      className={`m-auto max-h-[88dvh] ${width} overflow-y-auto overscroll-contain rounded-2xl border border-border bg-background p-0 text-foreground shadow-xl backdrop:bg-black/40`}
+    >
+      <header className={`${panel.header} crm-panel-heading sticky top-0 z-10`}>
+        <div className="flex min-w-0 items-center gap-3">
+          <span className={panel.headingIcon}><Icon size={18} aria-hidden /></span>
+          <div className="min-w-0">
+            <h2 id={heading} className={panel.heading}>{title}</h2>
+            {subtitle && <p className="break-words text-sm text-text-2">{subtitle}</p>}
+          </div>
+        </div>
+        <button
+          type="button"
+          aria-label="Fechar"
+          className={panel.close}
+          disabled={closeDisabled}
+          onClick={event => event.currentTarget.closest("dialog")?.close()}
+        >
+          <X size={17} aria-hidden />
+        </button>
+      </header>
+      {children}
+    </dialog>
+  );
+}

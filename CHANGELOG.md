@@ -1,5 +1,10 @@
 # Histórico do WordPane CRM
 
+## 2.12.1-br.29
+
+- Move o link para o cliente escolher o horário para a janela Agenda da conversa, junto do Google Meet.
+- Padroniza os pop-ups de Agenda, Mensagem interativa e Cobranças com o cabeçalho da Próxima ação.
+
 ## 2.12.1-br.28
 
 - Exibe os atalhos de mensagem interativa, agenda e cobrança diretamente na barra de resposta do simulador local.

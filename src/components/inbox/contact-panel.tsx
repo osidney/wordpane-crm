@@ -1,6 +1,6 @@
 "use client";
 import { ProspectContactLinks } from "@/components/prospecting/contact-links";
-import { salesAction, SalesTools, Snooze } from "@/components/pipeline/sales-tools";
+import { salesAction, Snooze } from "@/components/pipeline/sales-tools";
 import { ConversationPipeline } from "./conversation-pipeline";
 import { FencePanel } from "@/components/clientfence/panel";
 import { ArchiveAction } from "./archive-action";
@@ -518,15 +518,6 @@ export function ContactPanel({
             <div className={`${panel.offerActions} ${panel.alignedActions}`}>
               {leadId && (
                 <ConversationNextAction key={leadId} leadId={leadId} contactName={conversation.contact.name} />
-              )}
-              {leadId && currentStage && (
-                <SalesTools
-                  fixed="booking"
-                  key={leadId}
-                  lead={leadId}
-                  conversation={conversation.id}
-                  stage={currentStage.id}
-                />
               )}
               {conversation.postponedUntil ? (
                 <>

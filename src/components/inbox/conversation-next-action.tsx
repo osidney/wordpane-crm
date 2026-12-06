@@ -1,9 +1,10 @@
 "use client";
 
 import panel from "@/components/customer-panel.module.css";
-import { ListChecks, X } from "lucide-react";
-import { useCallback, useEffect, useId, useRef, useState } from "react";
+import { ListChecks } from "lucide-react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import { ConversationDialog } from "./conversation-dialog";
 import { Button } from "@/components/ui/button";
 import { NextAction, type ActionLead } from "@/components/pipeline/next-action";
 import type { TeamDirectory } from "@/lib/work-queue";
@@ -17,7 +18,6 @@ export function ConversationNextAction({
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const request = useRef<AbortController | null>(null);
-  const heading = useId();
   const [open, setOpen] = useState(false);
   const [data, setData] = useState<{ lead: ActionLead; team: TeamDirectory } | null>(null);
   const [notice, setNotice] = useState("");
@@ -64,24 +64,13 @@ export function ConversationNextAction({
         Próxima ação
       </button>
       {open && createPortal(
-        <dialog
+        <ConversationDialog
           ref={dialog}
-          aria-labelledby={heading}
+          title="Próxima ação"
+          subtitle={contactName}
+          icon={ListChecks}
           onClose={() => setOpen(false)}
-          className="m-auto max-h-[88dvh] w-[min(94vw,33rem)] overflow-y-auto rounded-2xl border border-border bg-background p-0 text-foreground shadow-xl backdrop:bg-black/40"
         >
-          <header className={`${panel.header} crm-panel-heading`}>
-            <div className="flex min-w-0 items-center gap-3">
-              <span className={panel.headingIcon}><ListChecks size={18} aria-hidden /></span>
-              <div className="min-w-0">
-                <h2 id={heading} className={panel.heading}>Próxima ação</h2>
-                <p className="break-words text-sm text-text-2">{contactName}</p>
-              </div>
-            </div>
-            <button type="button" aria-label="Fechar" className={panel.close} onClick={() => dialog.current?.close()}>
-              <X size={17} aria-hidden />
-            </button>
-          </header>
           {data && (
             <NextAction
               key={data.lead.nextVersion}
@@ -101,7 +90,7 @@ export function ConversationNextAction({
               <Button type="button" variant="outline" size="sm" onClick={() => void load()}>Tentar novamente</Button>
             </div>
           )}
-        </dialog>,
+        </ConversationDialog>,
         document.body,
       )}
     </>

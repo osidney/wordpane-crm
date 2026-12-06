@@ -2,10 +2,12 @@
 import { chatTool } from "./chat-layout";
 import { createPortal } from "react-dom";
 import { useEffect,useRef, useState } from "react";
+import { ConversationDialog } from "./conversation-dialog";
 import { PopupChoice } from "./popup-choice";
-import { MessageCircle, Video, CalendarClock, X } from "lucide-react";
+import { MessageCircle, Video, CalendarClock, Link2 } from "lucide-react";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
+import { SalesTools } from "@/components/pipeline/sales-tools";
 
 type Target = { conversationId:string } | { accountId:string; thread:string; proof:string; parent:string };
 type Config = { timezone:string; connector:string };
@@ -17,11 +19,54 @@ async function request(url:string, data?:unknown) {
   if (!response.ok) throw new RequestError(result.error?.message ?? "Não foi possível concluir.",result.error?.code);
   return result;
 }
-export function ChatAgenda({target,name,onSent,uazapi=false,meetingOnly=false,onBooked}:{meetingOnly?:boolean;onBooked?:(booking:{id:string;meetingLink?:string|null})=>void;target:Target;uazapi?:boolean;name:string;onSent:()=>void}) {
+type BookingContext = { lead?: { id: string } | null; stage?: { id: string } | null };
+
+function ConversationBookingLinks({ contactId, conversationId, googleReady, onSent }: {
+  contactId: string;
+  conversationId: string;
+  googleReady: boolean;
+  onSent: () => void;
+}) {
+  const [context, setContext] = useState<BookingContext>();
+  const [error, setError] = useState(false);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    const { signal } = controller;
+    void fetch("/api/contacts/" + encodeURIComponent(contactId), { signal, cache: "no-store" })
+      .then(async response => {
+        if (!response.ok) throw Error();
+        const data: BookingContext = await response.json();
+        if (!signal.aborted) setContext(data);
+      })
+      .catch(() => {
+        if (!signal.aborted) setError(true);
+      });
+    return () => controller.abort();
+  }, [contactId]);
+
+  return <section className="space-y-3 rounded-xl border bg-card p-4 text-sm" aria-label="Link de agendamento">
+    {error ? <p role="alert">Não foi possível carregar o negócio desta conversa.</p>
+      : !context ? <p role="status">Carregando…</p>
+      : context.lead && context.stage ? (
+        <SalesTools
+          lead={context.lead.id}
+          stage={context.stage.id}
+          conversation={conversationId}
+          fixed="booking"
+          embedded
+          bookingAvailable={googleReady}
+          onSent={onSent}
+        />
+      ) : <p>Adicione o contato a um funil para gerar links de agendamento.</p>}
+  </section>;
+}
+
+export function ChatAgenda({target,contactId,name,onSent,uazapi=false,meetingOnly=false,onBooked}:{contactId?: string; meetingOnly?:boolean;onBooked?:(booking:{id:string;meetingLink?:string|null})=>void;target:Target;uazapi?:boolean;name:string;onSent:()=>void}) {
   const [mounted,setMounted]=useState(false);
   useEffect(()=>setMounted(true),[]);
   const dialog = useRef<HTMLDialogElement>(null);
-  const [mode,setMode] = useState<"message"|"meet">(meetingOnly?"meet":"message");
+  const [mode,setMode] = useState<"message"|"meet"|"booking">(meetingOnly?"meet":"message");
   const [config,setConfig] = useState<Config>();
   const [slots,setSlots] = useState<Slot[]>([]);
   const [date,setDate] = useState(""), [time,setTime] = useState(""), [body,setBody] = useState("");
@@ -53,7 +98,7 @@ export function ChatAgenda({target,name,onSent,uazapi=false,meetingOnly=false,on
     void open();
   }, [mounted, conversationId]);
   async function submit() {
-    if (busy) return;
+    if (busy || mode === "booking") return;
     setBusy(true);setError("");setNotice("");
     try {
       if (!key.current) key.current=crypto.randomUUID();
@@ -88,25 +133,57 @@ export function ChatAgenda({target,name,onSent,uazapi=false,meetingOnly=false,on
   const inputClass="mt-1 w-full rounded-lg border bg-background p-2 text-sm";
   return <>
     <button type="button" title="Agenda da conversa" aria-label={meetingOnly?"Preparar reunião":"Agenda da conversa"} onClick={()=>void open()} className={meetingOnly ? "inline-flex items-center gap-1.5 rounded p-1.5 text-text-3 hover:bg-secondary hover:text-foreground" : chatTool}><CalendarClock size={18} strokeWidth={1.7}/>{meetingOnly && " Preparar reunião"}</button>
-    {mounted && createPortal(<dialog ref={dialog} aria-label="Agenda da conversa" onCancel={e=>{if(busy)e.preventDefault();}} className="m-auto max-h-[88dvh] overflow-y-auto w-[min(94vw,34rem)] rounded-2xl border bg-background p-5 text-foreground shadow-xl backdrop:bg-black/40">
-      <header className="crm-panel-heading mb-4 flex items-start justify-between rounded-xl border p-3"><div><h2 className="flex items-center gap-2 text-lg font-semibold"><CalendarClock size={19} className="text-brand-text" aria-hidden/>Agenda da conversa</h2><p className="text-sm text-text-2">{name}</p></div><button aria-label="Fechar" disabled={busy} onClick={()=>dialog.current?.close()}><X size={19}/></button></header>
-      {!meetingOnly && <PopupChoice label="Tipo de agendamento" disabled={busy} options={[{label:"Agendar mensagem",icon:MessageCircle},{label:"Google Meet",icon:Video}]} value={mode==="message"?"Agendar mensagem":"Google Meet"} onChange={label=>{setMode(label==="Google Meet"?"meet":"message");setError("");setNotice("");}}/>}
-      <form className="space-y-4 rounded-xl border bg-card p-4 text-sm" onSubmit={e=>{e.preventDefault();e.stopPropagation();void submit();}}>
-        {config && <p className="text-xs text-text-3">Fuso da agenda · {config.timezone}</p>}
-        {mode==="message" ? <>
-          <div className="grid grid-cols-2 gap-2"><label>Data<input required type="date" className={inputClass} value={date} onChange={e=>{setDate(e.target.value);key.current="";}}/></label><label>Horário<input required type="time" className={inputClass} value={time} onChange={e=>{setTime(e.target.value);key.current="";}}/></label></div>
-          <label className="block">Mensagem<textarea required rows={4} maxLength={10000} value={body} onChange={e=>{setBody(e.target.value);key.current="";}} className={inputClass}/></label>
-          <Button disabled={busy || !config || !body.trim()}>Agendar envio</Button>
-        </> : config?.connector !== "google" ? <Link className="text-brand-text underline" href="/settings/calendar">Configurar Google Calendar e Meet</Link> : booked ? <>
-          {invite && <><p className="whitespace-pre-line break-words rounded-lg bg-muted p-3 text-sm">{invite}{"\n"}{meetingLink}</p>{!meetingOnly && <Button disabled={busy}>Enviar link na conversa</Button>}</>}
-          <Button type="button" variant="ghost" disabled={busy} onClick={()=>{setBooked(false);setInvite("");setTitle("");setMeetingLink("");setSlot("");key.current="";setNotice("");void open();}}>Outra reunião</Button>
-        </> : <><label className="block">Título da reunião<input className={inputClass} required maxLength={150} value={title} placeholder="Ex.: Apresentação da proposta" onChange={e=>setTitle(e.target.value)}/></label>
-          <label className="block">Reunião com<input className={inputClass} maxLength={120} value={host} placeholder="Usar meu nome no CRM" onChange={e=>setHost(e.target.value)}/></label>
-          {meetingOnly && <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={customerReminders} onChange={e=>setCustomerReminders(e.target.checked)}/> Enviar ao cliente os lembretes configurados na agenda</label>}
-          <label className="block">Horário disponível<select required value={slot} onChange={e=>setSlot(e.target.value)} className={inputClass}><option value="">Selecione um horário</option>{slots.map(s=><option key={s.startUtc} value={s.startUtc}>{s.dayIso.split("-").reverse().join("/")} · {s.time}</option>)}</select></label><Button disabled={busy || !slot || !title.trim()}>Gerar reunião</Button></>}
-      </form>
-      {notice && <p role="status" className="mt-3 text-sm">{notice} <Link href="/agenda" className="underline">Ver agenda</Link></p>}
-      {error && <p role="alert" className="mt-3 text-sm text-danger-text">{error}</p>}
-    </dialog>,document.body)}
+    {mounted && createPortal(<ConversationDialog
+      ref={dialog}
+      title="Agenda da conversa"
+      subtitle={name}
+      icon={CalendarClock}
+      wide
+      closeDisabled={busy}
+      onCancel={e => { if (busy) e.preventDefault(); }}
+    >
+      <div className="space-y-4 p-4 sm:p-5">
+        {!meetingOnly && (
+          <PopupChoice
+            label="Tipo de agendamento"
+            disabled={busy}
+            options={[
+              { label: "Agendar mensagem", icon: MessageCircle },
+              { label: "Google Meet", icon: Video },
+              ...(contactId && conversationId ? [{ label: "Link de agendamento", icon: Link2 }] : []),
+            ]}
+            value={{ message: "Agendar mensagem", meet: "Google Meet", booking: "Link de agendamento" }[mode]}
+            onChange={label => {
+              setMode(label === "Link de agendamento" ? "booking" : label === "Google Meet" ? "meet" : "message");
+              setError("");
+              setNotice("");
+            }}
+          />
+        )}
+        {mode === "booking" && contactId && conversationId ? (
+          <ConversationBookingLinks
+            contactId={contactId}
+            conversationId={conversationId}
+            googleReady={config?.connector === "google"}
+            onSent={onSent}
+          />
+        ) : <form className="space-y-4 rounded-xl border bg-card p-4 text-sm" onSubmit={e=>{e.preventDefault();e.stopPropagation();void submit();}}>
+          {config && <p className="text-xs text-text-3">Fuso da agenda · {config.timezone}</p>}
+          {mode==="message" ? <>
+            <div className="grid grid-cols-2 gap-2"><label>Data<input required type="date" className={inputClass} value={date} onChange={e=>{setDate(e.target.value);key.current="";}}/></label><label>Horário<input required type="time" className={inputClass} value={time} onChange={e=>{setTime(e.target.value);key.current="";}}/></label></div>
+            <label className="block">Mensagem<textarea required rows={4} maxLength={10000} value={body} onChange={e=>{setBody(e.target.value);key.current="";}} className={inputClass}/></label>
+            <Button disabled={busy || !config || !body.trim()}>Agendar envio</Button>
+          </> : config?.connector !== "google" ? <Link className="text-brand-text underline" href="/settings/calendar">Configurar Google Calendar e Meet</Link> : booked ? <>
+            {invite && <><p className="whitespace-pre-line break-words rounded-lg bg-muted p-3 text-sm">{invite}{"\n"}{meetingLink}</p>{!meetingOnly && <Button disabled={busy}>Enviar link na conversa</Button>}</>}
+            <Button type="button" variant="ghost" disabled={busy} onClick={()=>{setBooked(false);setInvite("");setTitle("");setMeetingLink("");setSlot("");key.current="";setNotice("");void open();}}>Outra reunião</Button>
+          </> : <><label className="block">Título da reunião<input className={inputClass} required maxLength={150} value={title} placeholder="Ex.: Apresentação da proposta" onChange={e=>setTitle(e.target.value)}/></label>
+            <label className="block">Reunião com<input className={inputClass} maxLength={120} value={host} placeholder="Usar meu nome no CRM" onChange={e=>setHost(e.target.value)}/></label>
+            {meetingOnly && <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={customerReminders} onChange={e=>setCustomerReminders(e.target.checked)}/> Enviar ao cliente os lembretes configurados na agenda</label>}
+            <label className="block">Horário disponível<select required value={slot} onChange={e=>setSlot(e.target.value)} className={inputClass}><option value="">Selecione um horário</option>{slots.map(s=><option key={s.startUtc} value={s.startUtc}>{s.dayIso.split("-").reverse().join("/")} · {s.time}</option>)}</select></label><Button disabled={busy || !slot || !title.trim()}>Gerar reunião</Button></>}
+        </form>}
+        {notice && <p role="status" className="mt-3 text-sm">{notice} <Link href="/agenda" className="underline">Ver agenda</Link></p>}
+        {error && <p role="alert" className="mt-3 text-sm text-danger-text">{error}</p>}
+      </div>
+    </ConversationDialog>, document.body)}
   </>;
 }
