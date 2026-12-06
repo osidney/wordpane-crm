@@ -1,3 +1,4 @@
+import { integrationLevels, integrationModules } from "@/lib/integration-permissions";
 import { z } from "zod";
 import { apiError, parseBody } from "@/lib/api";
 import { withApiSettingsAuth } from "@/server/api-v1/ajustes";
@@ -22,6 +23,8 @@ export const GET = withApiSettingsAuth(async (session) => {
 
 const postSchema = z.object({
   name: z.string().trim().min(1).max(80),
+  permissions: z.partialRecord(z.enum(integrationModules), z.enum(integrationLevels)).optional(),
+  expiresInDays: z.number().int().min(1).max(365).optional(),
   scopes: z.array(z.enum(API_SCOPES)).max(API_SCOPES.length).default(["read"]),
 });
 
@@ -32,11 +35,16 @@ export const POST = withApiSettingsAuth(async (session, req: Request) => {
     organizationId: session.organizationId,
     userId: session.userId,
     name: body.data.name,
-    scopes: body.data.scopes,
+    scopes: body.data.permissions
+      ? ["read", ...(Object.values(body.data.permissions).includes("operate") ? ["operate" as const] : []),
+          ...(body.data.scopes.includes("send") && body.data.permissions.inbox === "operate" ? ["send" as const] : [])]
+      : body.data.scopes,
+    permissions: body.data.permissions,
+    expiresInDays: body.data.expiresInDays,
   });
   if ("error" in r) {
     return apiError(409, "limite", `A empresa já tem ${MAX_LLAVES} chaves. Revogue uma delas antes de criar outra.`);
   }
   // El valor completo sale UNA vez, aquí. Después solo quedan prefijo y últimos 4.
-  return Response.json({ key: r.llave, secret: r.valor }, { status: 201 });
+  return Response.json({ key: r.llave, secret: r.valor }, { status: 201, headers: { "Cache-Control": "no-store" } });
 });

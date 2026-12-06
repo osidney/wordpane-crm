@@ -3,7 +3,7 @@
   "info": {
     "title": "WordPane CRM · API pública v1",
     "version": "1.0.0",
-    "description": "Integre a empresa a ferramentas como n8n, scripts e agentes de IA. O MCP está disponível em `/mcp`.\n\n**Ativação.** Defina `API_V1=on` na implantação. Com a API desativada, as rotas retornam 404.\n\n**Autenticação.** Crie uma chave em Configurações → API e MCP. O valor completo aparece uma vez. Envie `Authorization: Bearer vk_…` em cada solicitação. Clientes MCP também podem usar OAuth com um token `vat_…`.\n\n**Permissões.** A chave identifica a empresa e respeita as permissões de quem a criou. Os escopos são `read` para leitura, `operate` para cadastros e alterações, `send` para enviar mensagens e `configure` para configurar o atendimento. Apenas proprietários e administradores podem usar `configure`. A chave perde o acesso se a pessoa deixar a equipe.\n\n**Configuração.** Consulte `GET /agent/readiness` para ver pendências e links. Leia a configuração antes de substituí-la. Configure o agente na implantação com `BRAIN_DISPATCH_URL` e `BOT_API_KEY` e consulte seu status em `GET /brain`.\n\n**Limites.** Cada chave permite 120 solicitações e 20 envios por minuto. Ao atingir o limite, a API retorna 429 com `Retry-After`.\n\n**Erros.** As respostas incluem `error.code` e `error.message`. Os erros de acesso incluem `missing_key`, `invalid_key`, `key_owner_without_access` (401), `insufficient_scope` (403) e `rate_limited` (429)."
+    "description": "Integre a empresa a ferramentas como n8n, scripts e agentes de IA. O MCP está disponível em `/mcp`.\n\n**Ativação.** Defina `API_V1=on` na implantação. Com a API desativada, as rotas retornam 404.\n\n**Autenticação.** Crie uma chave em Configurações → Integrações. O valor completo aparece uma vez. Envie `Authorization: Bearer vk_…` em cada solicitação. Clientes MCP também podem usar OAuth com um token `vat_…`.\n\n**Permissões.** A chave identifica a empresa e respeita as permissões de quem a criou. Os escopos são `read` para leitura, `operate` para cadastros e alterações, `send` para enviar mensagens e `configure` para configurar o atendimento. Apenas proprietários e administradores podem usar `configure`. As novas conexões também podem limitar o acesso por módulo. A chave perde o acesso na expiração, na revogação ou se a pessoa deixar a equipe.\n\n**Configuração.** Consulte `GET /agent/readiness` para ver pendências e links. Leia a configuração antes de substituí-la. Configure o agente na implantação com `BRAIN_DISPATCH_URL` e `BOT_API_KEY` e consulte seu status em `GET /brain`.\n\n**Limites.** Cada chave permite 120 solicitações e 20 envios por minuto. Ao atingir o limite, a API retorna 429 com `Retry-After`.\n\n**Erros.** As respostas incluem `error.code` e `error.message`. Os erros de acesso incluem `missing_key`, `invalid_key`, `key_owner_without_access` (401), `insufficient_scope` (403) e `rate_limited` (429)."
   },
   "servers": [
     {
@@ -271,7 +271,9 @@
             "description": "Use `esperando` para listar clientes que aguardam atendimento humano. Outros valores retornam 422.",
             "schema": {
               "type": "string",
-              "enum": ["esperando"]
+              "enum": [
+                "esperando"
+              ]
             }
           }
         ],
@@ -1520,6 +1522,293 @@
         "responses": {
           "200": {
             "description": "Configuração de IA após salvar."
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/tasks": {
+      "get": {
+        "summary": "Listar tarefas",
+        "description": "Tarefas acessíveis à pessoa que autorizou a integração.",
+        "parameters": [
+          {
+            "name": "scope",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "mine",
+                "shared",
+                "delegated"
+              ]
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Resultados do módulo"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      },
+      "post": {
+        "summary": "Criar tarefa",
+        "description": "A tarefa é atribuída à pessoa que autorizou a conexão. Use requestId para repetir a solicitação com segurança.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "title": {
+                    "type": "string"
+                  },
+                  "description": {
+                    "type": "string"
+                  },
+                  "contactId": {
+                    "type": "string"
+                  },
+                  "leadId": {
+                    "type": "string"
+                  },
+                  "dueAt": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "date-time"
+                  },
+                  "reminderMinutes": {
+                    "type": [
+                      "integer",
+                      "null"
+                    ]
+                  },
+                  "requestId": {
+                    "type": "string",
+                    "format": "uuid"
+                  }
+                },
+                "required": [
+                  "title"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Registro criado"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/prospecting": {
+      "get": {
+        "summary": "Listar empresas prospectadas",
+        "description": "Consulta os registros existentes. Requer acesso explícito ao módulo.",
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "new",
+                "qualified",
+                "discarded"
+              ]
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Resultados do módulo"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/proposals": {
+      "get": {
+        "summary": "Listar propostas",
+        "description": "Consulta o status das propostas. Requer acesso explícito ao módulo.",
+        "parameters": [
+          {
+            "name": "contactId",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Resultados do módulo"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      },
+      "post": {
+        "summary": "Criar rascunho de proposta",
+        "description": "Cria um rascunho para revisão. Exige acesso de leitura a Contatos.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "title": {
+                    "type": "string"
+                  },
+                  "contactId": {
+                    "type": "string"
+                  },
+                  "billingType": {
+                    "type": "string",
+                    "enum": [
+                      "PIX",
+                      "BOLETO",
+                      "CREDIT_CARD"
+                    ]
+                  },
+                  "validUntil": {
+                    "type": "string",
+                    "format": "date"
+                  },
+                  "dueDate": {
+                    "type": "string",
+                    "format": "date"
+                  },
+                  "description": {
+                    "type": "string"
+                  },
+                  "deliveryTerms": {
+                    "type": "string"
+                  },
+                  "terms": {
+                    "type": "string"
+                  },
+                  "visibleFields": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "enum": [
+                        "cpfCnpj",
+                        "phone",
+                        "email",
+                        "address",
+                        "website"
+                      ]
+                    }
+                  },
+                  "items": {
+                    "type": "array",
+                    "minItems": 1,
+                    "maxItems": 100,
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "name": {
+                          "type": "string"
+                        },
+                        "quantity": {
+                          "type": "integer"
+                        },
+                        "unitCents": {
+                          "type": "integer"
+                        },
+                        "description": {
+                          "type": "string"
+                        },
+                        "productId": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "format": "uuid"
+                        }
+                      },
+                      "required": [
+                        "name",
+                        "quantity",
+                        "unitCents"
+                      ]
+                    }
+                  }
+                },
+                "required": [
+                  "title",
+                  "contactId",
+                  "billingType",
+                  "validUntil",
+                  "dueDate",
+                  "visibleFields",
+                  "items"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Registro criado"
           },
           "422": {
             "$ref": "#/components/responses/Error"

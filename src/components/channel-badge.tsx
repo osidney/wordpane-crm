@@ -9,11 +9,6 @@ import { cn } from "@/lib/utils";
  * blanco) y no como un texto "WA"/"IG": el ícono se reconoce de un vistazo
  * mientras se recorre la lista, la sigla hay que leerla.
  *
- * Solo aparece cuando la instancia tiene más de un canal encendido. Con un
- * solo canal no hay nada que distinguir, y marcar cada renglón con el mismo
- * sello sería ruido — la misma razón por la que un canal apagado no tiene
- * pantalla ni webhook (ADR-001).
- *
  * Los trazos son las marcas oficiales de simple-icons (CC0).
  */
 
@@ -29,17 +24,32 @@ const MESSENGER_PATH =
 const TIKTOK_PATH =
   "M12.525.02c1.31-.02 2.61-.01 3.91-.02.08 1.53.63 3.09 1.75 4.17 1.12 1.11 2.7 1.62 4.24 1.79v4.03c-1.44-.05-2.89-.35-4.2-.97-.57-.26-1.1-.59-1.62-.93-.01 2.92.01 5.84-.02 8.75-.08 1.4-.54 2.79-1.35 3.94-1.31 1.92-3.58 3.17-5.91 3.21-1.43.08-2.86-.31-4.08-1.03-2.02-1.19-3.44-3.37-3.65-5.71-.02-.5-.03-1-.01-1.49.18-1.9 1.12-3.72 2.58-4.96 1.66-1.44 3.98-2.13 6.15-1.72.02 1.48-.04 2.96-.04 4.44-.99-.32-2.15-.23-3.02.37-.63.41-1.11 1.04-1.36 1.75-.21.51-.15 1.07-.14 1.61.24 1.64 1.82 3.02 3.5 2.87 1.12-.01 2.19-.66 2.77-1.61.19-.33.4-.67.41-1.06.1-1.79.06-3.57.07-5.36.01-4.03-.01-8.05.02-12.07z";
 
+// Marcas disponíveis para as contas adicionais sem ampliar os canais nativos.
+const EXTERNAL_MARK = {
+  bluesky: { label: "Bluesky", tile: "bg-[#006fe6]", path: "M5.202 2.857C7.954 4.922 10.913 9.11 12 11.358c1.087-2.247 4.046-6.436 6.798-8.501C20.783 1.366 24 .213 24 3.883c0 .732-.42 6.156-.667 7.037-.856 3.061-3.978 3.842-6.755 3.37 4.854.826 6.089 3.562 3.422 6.299-5.065 5.196-7.28-1.304-7.847-2.97-.104-.305-.152-.448-.153-.327 0-.121-.05.022-.153.327-.568 1.666-2.782 8.166-7.847 2.97-2.667-2.737-1.432-5.473 3.422-6.3-2.777.473-5.899-.308-6.755-3.369C.42 10.04 0 4.615 0 3.883c0-3.67 3.217-2.517 5.202-1.026" },
+  reddit: { label: "Reddit", tile: "bg-[#ff4500]", path: "M12 0C5.373 0 0 5.373 0 12c0 3.314 1.343 6.314 3.515 8.485l-2.286 2.286C.775 23.225 1.097 24 1.738 24H12c6.627 0 12-5.373 12-12S18.627 0 12 0Zm4.388 3.199c1.104 0 1.999.895 1.999 1.999 0 1.105-.895 2-1.999 2-.946 0-1.739-.657-1.947-1.539v.002c-1.147.162-2.032 1.15-2.032 2.341v.007c1.776.067 3.4.567 4.686 1.363.473-.363 1.064-.58 1.707-.58 1.547 0 2.802 1.254 2.802 2.802 0 1.117-.655 2.081-1.601 2.531-.088 3.256-3.637 5.876-7.997 5.876-4.361 0-7.905-2.617-7.998-5.87-.954-.447-1.614-1.415-1.614-2.538 0-1.548 1.255-2.802 2.803-2.802.645 0 1.239.218 1.712.585 1.275-.79 2.881-1.291 4.64-1.365v-.01c0-1.663 1.263-3.034 2.88-3.207.188-.911.993-1.595 1.959-1.595Zm-8.085 8.376c-.784 0-1.459.78-1.506 1.797-.047 1.016.64 1.429 1.426 1.429.786 0 1.371-.369 1.418-1.385.047-1.017-.553-1.841-1.338-1.841Zm7.406 0c-.786 0-1.385.824-1.338 1.841.047 1.017.634 1.385 1.418 1.385.785 0 1.473-.413 1.426-1.429-.046-1.017-.721-1.797-1.506-1.797Zm-3.703 4.013c-.974 0-1.907.048-2.77.135-.147.015-.241.168-.183.305.483 1.154 1.622 1.964 2.953 1.964 1.33 0 2.47-.81 2.953-1.964.057-.137-.037-.29-.184-.305-.863-.087-1.795-.135-2.769-.135Z" },
+  telegram: { label: "Telegram", tile: "bg-[#167cab]", path: "M11.944 0A12 12 0 0 0 0 12a12 12 0 0 0 12 12 12 12 0 0 0 12-12A12 12 0 0 0 12 0a12 12 0 0 0-.056 0zm4.962 7.224c.1-.002.321.023.465.14a.506.506 0 0 1 .171.325c.016.093.036.306.02.472-.18 1.898-.962 6.502-1.36 8.627-.168.9-.499 1.201-.82 1.23-.696.065-1.225-.46-1.9-.902-1.056-.693-1.653-1.124-2.678-1.8-1.185-.78-.417-1.21.258-1.91.177-.184 3.247-2.977 3.307-3.23.007-.032.014-.15-.056-.212s-.174-.041-.249-.024c-.106.024-1.793 1.14-5.061 3.345-.48.33-.913.49-1.302.48-.428-.008-1.252-.241-1.865-.44-.752-.245-1.349-.374-1.297-.789.027-.216.325-.437.893-.663 3.498-1.524 5.83-2.529 6.998-3.014 3.332-1.386 4.025-1.627 4.476-1.635z" },
+  slack: { label: "Slack", tile: "bg-[#4a154b]", path: "M5.042 15.165a2.528 2.528 0 0 1-2.52 2.523A2.528 2.528 0 0 1 0 15.165a2.527 2.527 0 0 1 2.522-2.52h2.52v2.52zM6.313 15.165a2.527 2.527 0 0 1 2.521-2.52 2.527 2.527 0 0 1 2.521 2.52v6.313A2.528 2.528 0 0 1 8.834 24a2.528 2.528 0 0 1-2.521-2.522v-6.313zM8.834 5.042a2.528 2.528 0 0 1-2.521-2.52A2.528 2.528 0 0 1 8.834 0a2.528 2.528 0 0 1 2.521 2.522v2.52H8.834zM8.834 6.313a2.528 2.528 0 0 1 2.521 2.521 2.528 2.528 0 0 1-2.521 2.521H2.522A2.528 2.528 0 0 1 0 8.834a2.528 2.528 0 0 1 2.522-2.521h6.312zM18.956 8.834a2.528 2.528 0 0 1 2.522-2.521A2.528 2.528 0 0 1 24 8.834a2.528 2.528 0 0 1-2.522 2.521h-2.522V8.834zM17.688 8.834a2.528 2.528 0 0 1-2.523 2.521 2.527 2.527 0 0 1-2.52-2.521V2.522A2.527 2.527 0 0 1 15.165 0a2.528 2.528 0 0 1 2.523 2.522v6.312zM15.165 18.956a2.528 2.528 0 0 1 2.523 2.522A2.528 2.528 0 0 1 15.165 24a2.527 2.527 0 0 1-2.52-2.522v-2.522h2.52zM15.165 17.688a2.527 2.527 0 0 1-2.52-2.523 2.526 2.526 0 0 1 2.52-2.52h6.313A2.527 2.527 0 0 1 24 15.165a2.528 2.528 0 0 1-2.522 2.523h-6.313z" },
+  x: { label: "X", tile: "bg-[#111]", path: "M14.234 10.162 22.977 0h-2.072l-7.591 8.824L7.251 0H.258l9.168 13.343L.258 24H2.33l8.016-9.318L16.749 24h6.993zm-2.837 3.299-.929-1.329L3.076 1.56h3.182l5.965 8.532.929 1.329 7.754 11.09h-3.182z" },
+} as const;
+
+export type BrandedChannel = Channel | keyof typeof EXTERNAL_MARK;
+
+export function brandForAccount(platform: string): BrandedChannel | undefined {
+  const name = platform.toLowerCase();
+  if (name === "facebook") return "messenger";
+  if (name === "twitter") return "x";
+  if (Object.hasOwn(MARK, name) || Object.hasOwn(EXTERNAL_MARK, name)) return name as BrandedChannel;
+  return undefined;
+}
+
 const MARK: Record<Channel, { path: string; tile: string }> = {
   whatsapp: { path: WHATSAPP_PATH, tile: "bg-[#25d366]" },
   instagram: {
     path: INSTAGRAM_PATH,
     tile: "bg-gradient-to-tr from-[#f9ce34] via-[#ee2a7b] to-[#6228d7]",
   },
-  // 017: el degradado azul-violeta-rosa del icono de Messenger.
-  messenger: {
-    path: MESSENGER_PATH,
-    tile: "bg-gradient-to-tr from-[#0099ff] via-[#a033ff] to-[#ff5280]",
-  },
+  messenger: { path: MESSENGER_PATH, tile: "bg-white" },
   // 022: el negro del icono de TikTok, con el glifo en blanco como los demás.
   tiktok: { path: TIKTOK_PATH, tile: "bg-[#010101]" },
 };
@@ -58,14 +68,15 @@ export function ChannelBadge({
   channel,
   className,
 }: {
-  channel: Channel;
+  channel: BrandedChannel;
   /** Para ajustar el tamaño del mosaico donde haga falta (encabezados). */
   className?: string;
 }) {
   // Un canal desconocido (fila vieja, dato ajeno) no debe tumbar la bandeja.
-  const mark = channelMark(channel);
+  const external = EXTERNAL_MARK[channel as keyof typeof EXTERNAL_MARK];
+  const mark = external ?? channelMark(channel as Channel);
   if (!mark) return null;
-  const label = CHANNEL_LABEL[channel] ?? channel;
+  const label = external?.label ?? CHANNEL_LABEL[channel as Channel] ?? channel;
 
   return (
     <span
@@ -81,9 +92,15 @@ export function ChannelBadge({
       <svg
         viewBox="0 0 24 24"
         aria-hidden="true"
-        className="h-[10px] w-[10px] fill-white"
+        className={channel === "messenger" ? "size-full fill-[#0866ff]" : "size-[72%] fill-white"}
       >
-        <path d={mark.path} />
+        {channel === "messenger" ? <path d={mark.path} fillRule="evenodd" /> : <>
+          {channel === "tiktok" && <>
+            <path d={mark.path} fill="#25f4ee" transform="translate(-1 .7)" />
+            <path d={mark.path} fill="#fe2c55" transform="translate(1 -.7)" />
+          </>}
+          <path d={mark.path} />
+        </>}
       </svg>
     </span>
   );

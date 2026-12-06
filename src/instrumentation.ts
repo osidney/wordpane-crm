@@ -17,6 +17,7 @@ export async function register(): Promise<void> {
     await encryptLegacySecrets();
     resumeDispatch();
     resumeWebhooks();
+    (await import("./server/api-v1/webhook-worker")).startIntegrationWebhooks();
     (await import("./server/mailbox/worker")).startMailboxWorker();
     (await import("./server/registration-worker")).startRegistrationConfirmations();
     (await import("./server/ai/audio-notes")).startAudioNotes();

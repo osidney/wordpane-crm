@@ -1,3 +1,4 @@
+import { agentInstructions } from "@/lib/agent-playbook";
 import type { schema } from "@/lib/db";
 import { renderKb } from "@/server/ai/prompts";
 import { herramientasEfectivas, rolDe } from "@/lib/agent-roles";
@@ -24,18 +25,18 @@ type KbEntry = typeof schema.kbEntry.$inferSelect;
  */
 export type BotLlm = { path: string; model: string } | null;
 
-export function serializeBotProfile(profile: AgentProfile, kb: KbEntry[], llm: BotLlm = null) {
+export function serializeBotProfile(profile: AgentProfile, kb: KbEntry[], llm: BotLlm = null, catalog = "") {
   return {
     profile: {
       name: profile.name,
       tone: profile.tone ?? null,
-      instructions: profile.instructions ?? null,
+      instructions: agentInstructions(profile.instructions, profile.playbook),
       escalationRules: profile.escalationRules ?? null,
       greeting: profile.greeting ?? null,
       role: rolDe(profile.role).clave,
       tools: herramientasEfectivas(profile.tools),
     },
-    kb: renderKb(kb),
+    kb: [renderKb(kb), catalog].filter(Boolean).join("\n\n"),
     resources: [] as { label: string; url: string }[],
     llm,
   };

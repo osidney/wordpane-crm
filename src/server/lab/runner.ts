@@ -1,3 +1,5 @@
+import { agentCatalog } from "@/server/bot/catalog";
+import { agentInstructions } from "@/lib/agent-playbook";
 import { and, asc, count, desc, eq, gt } from "drizzle-orm";
 import { getDb, schema } from "@/lib/db";
 import { newId } from "@/lib/db/ids";
@@ -125,7 +127,6 @@ async function runAllCases(
     .select()
     .from(schema.kbEntry)
     .where(eq(schema.kbEntry.organizationId, organizationId));
-  const kbText = renderKb(kbEntries);
 
   const profileRows = await db
     .select()
@@ -133,11 +134,14 @@ async function runAllCases(
     .where(eq(schema.agentProfile.organizationId, organizationId))
     .limit(1);
   const profile = profileRows[0];
+  const catalog = await agentCatalog(organizationId, profile?.playbook?.catalog);
+  const kbText = [renderKb(kbEntries), catalog].filter(Boolean).join("\n\n");
+  const instructions = profile ? agentInstructions(profile.instructions, profile.playbook) : null;
   const behaviorText = profile
     ? [
         `Nombre: ${profile.name}`,
         profile.tone ? `Tono: ${profile.tone}` : null,
-        profile.instructions ? `Instrucciones: ${profile.instructions}` : null,
+        instructions ? `Instruções: ${instructions}` : null,
         profile.escalationRules ? `Escalado: ${profile.escalationRules}` : null,
       ]
         .filter(Boolean)

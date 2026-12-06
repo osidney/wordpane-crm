@@ -1,3 +1,4 @@
+import { integrationModules, integrationLabels } from "@/lib/integration-permissions";
 import { headers } from "next/headers";
 import { notFound, redirect } from "next/navigation";
 import { getSessionOrNull } from "@/lib/auth/session";
@@ -102,7 +103,7 @@ export default async function AutorizarPage({ searchParams }: Props) {
                     name="permiso"
                     value={s}
                     className="mt-1"
-                    defaultChecked={puede}
+                    defaultChecked={puede && s === "read"}
                     disabled={!puede || s === "read"}
                   />
                   {/* Un checkbox deshabilitado no viaja: leer va siempre. */}
@@ -116,6 +117,23 @@ export default async function AutorizarPage({ searchParams }: Props) {
                 </label>
               );
             })}
+          </fieldset>
+          {permisos.includes("configure") && <label className="flex items-center gap-2 text-sm">
+            <input type="checkbox" name="legacyConfiguration" value="1" disabled={!rolPuede(session.role,"configure")} />
+            Usar acesso administrativo solicitado para configurar o agente e o CRM
+          </label>}
+          <fieldset className="grid gap-2">
+            <legend className="mb-2 text-sm font-semibold">Módulos disponíveis para o aplicativo</legend>
+            <input type="hidden" name="moduleSelection" value="1" />
+            {integrationModules.map(module => <label key={module} className="flex justify-between gap-2 rounded-lg border p-2 text-sm">
+              {integrationLabels[module]}
+              <select name={"module_" + module} className="rounded border bg-background px-2 py-1">
+                <option value="">Sem acesso</option>
+                <option value="read">Somente leitura</option>
+                {permisos.includes("operate") && <option value="operate">Ler e operar</option>}
+              </select>
+            </label>)}
+            <p className="text-xs text-text-2">O acesso administrativo substitui a seleção de módulos. Para operar, marque também a permissão de operação solicitada.</p>
           </fieldset>
           <p className="text-xs text-text-3">
             O aplicativo usará suas permissões nesta empresa. O envio de mensagens aos seus clientes fica bloqueado. Você pode revogar o acesso em Configurações → API.

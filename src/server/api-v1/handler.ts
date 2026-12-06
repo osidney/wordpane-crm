@@ -1,8 +1,9 @@
+import { integrationAllows, integrationScopes } from "@/lib/integration-permissions";
 import { readCrmAccess } from "@/server/access/scope";
 import { eq, sql } from "drizzle-orm";
 import { apiError } from "@/lib/api";
 import type { SessionContext } from "@/lib/auth/session";
-import { getDb, schema } from "@/lib/db";
+import { getDb, getSql, schema } from "@/lib/db";
 import { checkRateLimit, clientIp } from "@/lib/rate-limit";
 import { resolveInstanceOrg } from "@/server/bot/auth";
 import { accesoPorValor, registrarUsoGrant } from "@/server/oauth/servidor";
@@ -68,7 +69,8 @@ export async function credencialPorValor(valor: string): Promise<Credencial | nu
     organizationId: oauth.grant.organizationId,
     createdByUserId: oauth.grant.userId,
     // Lo que diga el token, sin pasar de lo que la app tiene concedido hoy.
-    scopes: oauth.token.scopes.filter((s) => oauth.grant.scopes.includes(s)),
+    scopes: [...oauth.token.scopes.filter((s) => oauth.grant.scopes.includes(s)),
+      ...integrationScopes(oauth.grant.integrationPermissions ?? undefined)],
     name: oauth.client.name,
     prefix: "oauth",
     last4: oauth.grant.id.slice(-4),
@@ -100,7 +102,7 @@ export const FALLOS_POR_MINUTO = 30;
  * llave no trae `configure`, el rol se baja a `member`, y así una llave de
  * n8n creada por el dueño no configura aunque el dueño sí pueda.
  */
-export type ApiSession = SessionContext & { capabilities: Capacidad[] };
+export type ApiSession = SessionContext & { capabilities: Capacidad[]; integrationScopes: string[] };
 
 export async function autenticarLlave(
   req: Request,
@@ -143,10 +145,14 @@ export async function autenticarLlave(
     organizationId: llave.organizationId,
     role: permitidas.includes("configure") ? role : "member",
     capabilities: permitidas,
+    integrationScopes: llave.scopes,
   };
 
   // `configure` solo pasa si quien creó la llave puede configurar HOY (dueño o
   // administrador): si lo bajan a miembro, su llave deja de configurar.
+  if (!integrationAllows(llave.scopes, new URL(req.url).pathname, req.method, requerido === "configure")) {
+    return apiError(403, "insufficient_scope", "Esta integração não tem acesso a esta operação.");
+  }
   const necesita = capacidadDe(requerido);
   if (!permitidas.includes(necesita) || (requerido === "send" && !llave.scopes.includes("send"))) {
     return apiError(403, "insufficient_scope", `Esta chave não tem a permissão «${requerido}»`);
@@ -206,6 +212,10 @@ export function withApiKey<Args extends unknown[]>(
       res = apiError(500, "internal", "Error interno");
     }
     await registrarUso(llave);
+    const endpoint = new URL(req.url).pathname.slice(0, 260);
+    await getSql()`insert into crm_integration_request(organization_id,credential_name,credential_type,actor_id,method,endpoint,status)
+      values(${llave.organizationId},${llave.name},${llave.tipo},${llave.createdByUserId},${req.method},${endpoint},${res.status})`
+      .catch(() => console.error("[api-v1] não foi possível registrar a solicitação"));
     console.info(`[api-v1] ${req.method} ${new URL(req.url).pathname} ${llave.prefix}… → ${res.status}`);
     return res;
   };

@@ -8,7 +8,11 @@
  * llave, el límite por minuto y la bitácora de uso; aquí solo se traduce
  * entre «argumentos de herramienta» y «petición HTTP».
  */
+import { integrationAllows } from "@/lib/integration-permissions";
 import type { ApiScope } from "@/server/api-v1/llaves";
+import * as proposals from "@/app/api/v1/proposals/route";
+import * as prospecting from "@/app/api/v1/prospecting/route";
+import * as tasks from "@/app/api/v1/tasks/route";
 import * as bookings from "@/app/api/v1/bookings/route";
 import * as contacts from "@/app/api/v1/contacts/route";
 import * as contact from "@/app/api/v1/contacts/[id]/route";
@@ -356,6 +360,80 @@ const OPERATIVAS: Herramienta[] = [
       body: { kind: "block", ...solo(a, ["startUtc", "durationMinutes", "notes"]) },
     }),
   },
+  {
+    name: "list_tasks",
+    title: "Consultar minhas tarefas",
+    description: "Consulte suas tarefas, prazos e status no CRM.",
+    scope: "read",
+    inputSchema: { type: "object", properties: {
+      scope: { type: "string", enum: ["mine", "shared", "delegated"] },
+      limit: { type: "integer", minimum: 1, maximum: 100 },
+    }, additionalProperties: false },
+    annotations: { readOnlyHint: true, openWorldHint: false },
+    armar: (a) => ({ handler: h(tasks.GET), method: "GET", path: "/api/v1/tasks",
+      query: { scope: str(a.scope), limit: a.limit === undefined ? undefined : String(a.limit) } }),
+  },
+  {
+    name: "create_task",
+    title: "Criar tarefa de acompanhamento",
+    description: "Crie uma tarefa para você e vincule um contato ou uma negociação. Use requestId ao repetir a mesma solicitação.",
+    scope: "operate",
+    inputSchema: { type: "object", properties: {
+      title: { type: "string", maxLength: 250 },
+      description: { type: "string", maxLength: 16000 },
+      dueAt: { type: "string", format: "date-time" },
+      reminderMinutes: { type: "integer", minimum: 0, maximum: 525600 },
+      contactId: id("ID do contato"), leadId: id("ID da negociação"),
+      requestId: { type: "string", format: "uuid" },
+    }, required: ["title"], additionalProperties: false },
+    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
+    armar: (a) => ({ handler: h(tasks.POST), method: "POST", path: "/api/v1/tasks",
+      body: solo(a, ["title", "description", "dueAt", "reminderMinutes", "contactId", "leadId", "requestId"]) }),
+  },
+  {
+    name: "list_prospect_companies",
+    title: "Consultar empresas prospectadas",
+    description: "Pesquise as empresas já registradas na Prospecção e filtre pela qualificação.",
+    scope: "read",
+    inputSchema: { type: "object", properties: {
+      query: { type: "string", maxLength: 180 },
+      status: { type: "string", enum: ["new","qualified","discarded"] },
+      page: { type: "integer", minimum: 1, maximum: 10000 },
+    }, additionalProperties: false },
+    annotations: { readOnlyHint: true, openWorldHint: false },
+    armar: (a) => ({ handler: h(prospecting.GET), method: "GET", path: "/api/v1/prospecting",
+      query: { q: str(a.query), status: str(a.status), page: a.page === undefined ? undefined : String(a.page) } }),
+  },
+  {
+    name: "list_proposals",
+    title: "Consultar propostas",
+    description: "Veja o status das propostas e filtre pelo ID do cliente.",
+    scope: "read",
+    inputSchema: { type: "object", properties: {
+      contactId: id("ID do contato"), limit: { type: "integer", minimum: 1, maximum: 100 },
+    }, additionalProperties: false },
+    annotations: { readOnlyHint: true, openWorldHint: false },
+    armar: (a) => ({ handler: h(proposals.GET), method: "GET", path: "/api/v1/proposals",
+      query: { contactId: str(a.contactId), limit: a.limit === undefined ? undefined : String(a.limit) } }),
+  },
+  {
+    name: "create_proposal_draft",
+    title: "Criar rascunho de proposta",
+    description: "Crie um rascunho para revisão da equipe. A ação não publica a proposta nem envia mensagens.",
+    scope: "operate",
+    inputSchema: { type: "object", properties: {
+      title: { type: "string", maxLength: 180 }, contactId: id("ID do contato"),
+      billingType: { type: "string", enum: ["PIX","BOLETO","CREDIT_CARD"] },
+      validUntil: { type: "string", format: "date" }, dueDate: { type: "string", format: "date" },
+      description: { type: "string", maxLength: 8000 },
+      items: { type: "array", minItems: 1, maxItems: 100, items: { type:"object",
+        properties: { name: {type:"string"}, unitCents: {type:"integer"}, quantity: {type:"integer"}, description: {type:"string"} },
+        required: ["name","unitCents","quantity"], additionalProperties:false } },
+    }, required: ["title","contactId","billingType","validUntil","dueDate","items"], additionalProperties: false },
+    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
+    armar: (a) => ({ handler: h(proposals.POST), method: "POST", path: "/api/v1/proposals",
+      body: { ...solo(a, ["title","contactId","billingType","validUntil","dueDate","description","items"]), visibleFields: [] } }),
+  },
 ];
 
 /**
@@ -395,6 +473,11 @@ export function herramientaPorNombre(nombre: string) {
  * mandar por máquina usa la API v1 con una llave que tenga `send`.
  */
 export function permitidaPara(t: Herramienta, scopes: readonly string[]) {
+  if (t.scope !== "configure") {
+    const call = t.armar({});
+    if (!integrationAllows(scopes, call.path, call.method)) return false;
+    if (t.name === "create_proposal_draft" && !integrationAllows(scopes, "/api/v1/contacts", "GET")) return false;
+  } else if (scopes.includes("modules")) return false;
   if (t.scope === "read") return true;
   if (t.scope === "configure") return scopes.includes("configure");
   return scopes.includes("operate");

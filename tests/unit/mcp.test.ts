@@ -42,6 +42,9 @@ function espia(ruta: string) {
   };
 }
 vi.mock("@/app/api/v1/me/route", () => ({ GET: espia("me") }));
+vi.mock("@/app/api/v1/tasks/route", () => ({ GET: espia("tasks"), POST: espia("tasks") }));
+vi.mock("@/app/api/v1/proposals/route", () => ({ GET: espia("proposals"), POST: espia("proposals") }));
+vi.mock("@/app/api/v1/prospecting/route", () => ({ GET: espia("prospecting") }));
 vi.mock("@/app/api/v1/contacts/route", () => ({ GET: espia("contacts"), POST: espia("contacts") }));
 vi.mock("@/app/api/v1/contacts/[id]/route", () => ({ GET: espia("contact"), PATCH: espia("contact") }));
 vi.mock("@/app/api/v1/conversations/route", () => ({ GET: espia("conversations") }));
@@ -149,13 +152,15 @@ describe("protocolo", () => {
 
 describe("tools/list según los permisos de la llave", () => {
   const nombres = async () => ((await (await rpc("tools/list")).json()).result.tools as { name: string }[]).map((t) => t.name);
+  const newTools = ["list_tasks", "create_task", "list_proposals", "create_proposal_draft", "list_prospect_companies"];
+  const legacyTools = HERRAMIENTAS.filter(t => !newTools.includes(t.name));
 
   it("una llave de lectura solo ve herramientas de lectura", async () => {
     const vistas = await nombres();
     expect(vistas).toContain("search_contacts");
     expect(vistas).not.toContain("move_lead");
     expect(vistas).not.toContain("send_message");
-    expect(vistas.length).toBe(HERRAMIENTAS.filter((t) => t.scope === "read").length);
+    expect(vistas.sort()).toEqual(legacyTools.filter(t => t.scope === "read").map(t => t.name).sort());
   });
 
   it("operate suma escribir; mandar al cliente no existe en el MCP ni con send", async () => {
@@ -163,9 +168,33 @@ describe("tools/list según los permisos de la llave", () => {
     expect(await nombres()).toEqual(expect.arrayContaining(["move_lead", "book_appointment", "add_note"]));
     st.auth.scopes = ["read", "operate", "send", "configure"];
     const todas = await nombres();
-    expect(todas).toHaveLength(HERRAMIENTAS.length);
+    expect(todas.sort()).toEqual(legacyTools.map(t => t.name).sort());
     expect(todas).not.toContain("send_message");
     expect(HERRAMIENTAS.some((t) => (t.scope as string) === "send")).toBe(false);
+  });
+
+  it("lista e executa somente operações dos módulos autorizados", async () => {
+    st.auth.scopes = ["read", "operate", "configure", "modules", "tasks:operate", "proposals:read"];
+    expect((await nombres()).sort()).toEqual(["whoami", "list_tasks", "create_task", "list_proposals"].sort());
+
+    const denied = await llamar("read_conversation", { conversationId: "cv_1" });
+    expect(denied.result?.isError).toBe(true);
+    expect(denied.result?.content[0]?.text).toContain("insufficient_scope");
+    expect(st.pedidas).toHaveLength(0);
+
+    const allowed = await llamar("create_task", { title: "Revisar contrato" });
+    expect(allowed.result?.isError).toBeUndefined();
+    expect(st.pedidas).toMatchObject([{ ruta: "tasks", method: "POST", auth: LLAVE, body: { title: "Revisar contrato" } }]);
+  });
+
+  it("só anuncia criação de proposta com permissão de leitura de contatos", async () => {
+    st.auth.scopes = ["read", "operate", "modules", "proposals:operate"];
+    expect(await nombres()).toContain("list_proposals");
+    expect(await nombres()).not.toContain("create_proposal_draft");
+
+    st.auth.scopes.push("contacts:read");
+    expect(await nombres()).toContain("create_proposal_draft");
+    expect(await nombres()).not.toContain("create_contact");
   });
 
   it("send_message no existe: error de herramienta desconocida, sin tocar la API", async () => {

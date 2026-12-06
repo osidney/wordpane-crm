@@ -23,7 +23,7 @@
 # ============================================================
 services:
   app:
-    image: ghcr.io/osidney/wordpane-crm:${WORDPANE_CRM_VERSION:-${VOCERO_CRM_VERSION:-2.12.1-br.54}}
+    image: ghcr.io/osidney/wordpane-crm:${WORDPANE_CRM_VERSION:-${VOCERO_CRM_VERSION:-2.12.1-br.55}}
     pull_policy: ${WORDPANE_PULL_POLICY:-missing}
     build:
       context: .
@@ -59,6 +59,7 @@ services:
       ZERNIO_INBOX: ${ZERNIO_INBOX:-}
       ASAAS: ${ASAAS:-}
       AGENDA: ${AGENDA:-}
+      API_V1: ${API_V1:-}
       ATRIBUCION: ${ATRIBUCION:-}
       BOT_API_KEY: ${BOT_API_KEY:-}
       # 2.0 — El cerebro: por defecto, el servicio `nea` de abajo. Con la

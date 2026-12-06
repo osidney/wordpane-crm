@@ -2,13 +2,14 @@
 
 import { useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ChevronLeft, Mail, RefreshCw, Send, Trash2 } from "lucide-react";
+import { ChevronLeft, RefreshCw, Send, Trash2 } from "lucide-react";
 import { ContactAvatar } from "@/components/avatar";
 import type { ZernioMessage, ZernioThread } from "@/lib/zernio-inbox";
 import type { MessageDto } from "@/lib/types";
 import { DeleteConversationDialog } from "./delete-conversation-dialog";
+import { AvatarChannel } from "./avatar-channel";
 import { MessageThread } from "./message-thread";
-import { chatHeader, chatInput, chatSend, chatSurface } from "./chat-layout";
+import { chatHeader, chatSurface } from "./chat-layout";
 
 // Só referências de caracteres são entregues ao decodificador. O corpo continua texto React.
 function emailText(value: string) {
@@ -58,9 +59,11 @@ export function EmailConversation({ accountId, thread, items, recipient, draft, 
       <header className={chatHeader}>
         {onBack && <button onClick={onBack} aria-label="Voltar para as conversas" className="rounded-md p-1.5 text-text-2 hover:bg-accent md:hidden"><ChevronLeft size={20}/></button>}
         <div className="flex min-w-0 flex-1 items-center gap-3 p-1">
-          <ContactAvatar name={thread.name} seed={thread.id} src={thread.picture}/>
+          <AvatarChannel channel="email">
+            <ContactAvatar name={thread.name} seed={thread.id} src={thread.picture} />
+          </AvatarChannel>
           <div className="min-w-0">
-            <h2 className="flex items-center gap-1.5 text-[15px] font-bold lg:text-[18px] lg:font-semibold"><Mail size={15} aria-label="E-mail"/><span className="truncate">{thread.name}</span></h2>
+            <h2 className="flex items-center gap-1.5 text-[15px] font-bold lg:text-[18px] lg:font-semibold"><span className="truncate">{thread.name}</span></h2>
             <p className="break-words text-xs text-text-2">{emailText(thread.subject ?? "")}</p>
           </div>
         </div>
@@ -76,15 +79,18 @@ export function EmailConversation({ accountId, thread, items, recipient, draft, 
         {notes}
         <form className="shrink-0 border-t bg-background px-3 py-2.5 md:px-[18px]" onSubmit={e=>{e.preventDefault(); if(sendable) onSend();}}>
           {recipient && <p className="mb-1.5 truncate text-xs text-text-3" title={recipient}>Responder para {recipient}</p>}
-          <div className="flex items-end gap-2.5">
-            <div className={chatInput}>
-              {agendaAction}
-              <textarea ref={input} rows={1} aria-label={`Resposta para ${thread.name}`} placeholder="Escreva uma mensagem…" maxLength={10000}
-                className="max-h-[120px] w-full resize-none self-center bg-transparent px-2 py-1 text-sm leading-relaxed outline-none placeholder:text-text-3"
+          <div className="rounded-xl border border-border bg-card p-2.5 shadow-sm focus-within:border-brand">
+            <textarea ref={input} rows={1} aria-label={`Resposta para ${thread.name}`} placeholder="Escreva uma mensagem…" maxLength={10000}
+                className="block min-h-11 max-h-[120px] w-full resize-none bg-transparent px-1 text-sm leading-relaxed outline-none placeholder:text-text-3"
                 disabled={sending} value={draft} onChange={e=>{onDraft(e.target.value); e.target.style.height="auto"; e.target.style.height=Math.min(e.target.scrollHeight,120)+"px";}}
                 onKeyDown={e=>{if(e.key==="Enter" && !e.shiftKey && !e.nativeEvent.isComposing){e.preventDefault(); e.currentTarget.form?.requestSubmit();}}}/>
+            <div className="mt-2 flex flex-wrap items-center gap-2 border-t border-border pt-1.5">
+              {agendaAction}
+              <button type="submit" disabled={!sendable} aria-label="Enviar resposta" className="ml-auto inline-flex h-9 items-center gap-2 rounded-lg bg-primary px-3 text-sm font-semibold text-primary-foreground disabled:opacity-40">
+                <Send aria-hidden="true" size={16} strokeWidth={1.8} />
+                {sending ? "Enviando…" : "Enviar resposta"}
+              </button>
             </div>
-            <button type="submit" disabled={!sendable} aria-label="Enviar resposta" title="Enviar resposta" className={chatSend+" disabled:opacity-40"}><Send size={18} strokeWidth={1.8}/></button>
           </div>
           {notice && <p role="status" className="mt-1 text-xs text-text-2">{notice}</p>}
           {items && !recipient && <p className="mt-1 text-xs text-text-2">Não há um destinatário individual identificado neste tópico.</p>}

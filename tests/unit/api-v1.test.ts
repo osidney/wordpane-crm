@@ -18,6 +18,11 @@ const st = vi.hoisted(() => ({
   limite: true,
   usos: 0,
   confidential: false,
+  oauth: null as null | {
+    token: { scopes: string[] };
+    grant: { id: string; organizationId: string; userId: string; scopes: string[]; integrationPermissions?: Record<string, string> };
+    client: { name: string };
+  },
 }));
 
 vi.mock("@/server/access/scope", () => ({
@@ -32,7 +37,7 @@ vi.mock("@/lib/rate-limit", () => ({
   checkRateLimit: () => ({ allowed: st.limite, remaining: 0 }),
   clientIp: () => "1.2.3.4",
 }));
-vi.mock("@/server/oauth/servidor", () => ({ accesoPorValor: async () => null, registrarUsoGrant: async () => {} }));
+vi.mock("@/server/oauth/servidor", () => ({ accesoPorValor: async () => st.oauth, registrarUsoGrant: async () => {} }));
 vi.mock("@/lib/db", () => {
   const update = () => ({
     set: () => ({
@@ -42,7 +47,7 @@ vi.mock("@/lib/db", () => {
       },
     }),
   });
-  return { getDb: () => ({ update }), schema: { organization: {}, apiKey: {} } };
+  return { getDb: () => ({ update }), getSql: () => async () => [], schema: { organization: {}, apiKey: {} } };
 });
 vi.mock("@/server/api-v1/llaves", async (orig) => {
   const real = await orig<typeof import("@/server/api-v1/llaves")>();
@@ -56,6 +61,9 @@ import { parseApiV1Flag } from "@/server/api-v1/flag";
 const LLAVE = "vk_" + "a".repeat(40);
 const pedir = (auth: string | null = `Bearer ${LLAVE}`) =>
   new Request("https://crm.negocio.test/api/v1/contacts", { headers: auth ? { authorization: auth } : {} });
+
+const pedirRuta = (path: string, method = "GET", secret = LLAVE) =>
+  new Request(`https://crm.negocio.test/api/v1${path}`, { method, headers: { authorization: `Bearer ${secret}` } });
 
 function llave(scopes: string[], organizationId = "org_a") {
   return { id: "ak_1", organizationId, prefix: "vk_aaaaaaa", last4: "aaaa", name: "n8n", scopes, createdByUserId: "usr_1" };
@@ -105,6 +113,7 @@ describe("withApiKey", () => {
     st.limite = true;
     st.usos = 0;
     st.confidential = false;
+    st.oauth = null;
     handler.mockClear();
   });
 
@@ -207,6 +216,69 @@ describe("withApiKey", () => {
     st.role = "admin";
     st.confidential = true;
     expect((await withApiKey("read", handler)(pedir())).status).toBe(403);
+    expect(handler).not.toHaveBeenCalled();
+  });
+
+  it("aplica escopos por módulo na leitura e na operação", async () => {
+    st.llave = llave(["read", "operate", "modules", "tasks:operate", "proposals:read"]);
+    const read = withApiKey("read", handler);
+    const write = withApiKey("operate", handler);
+
+    expect((await read(pedirRuta("/tasks"))).status).toBe(200);
+    expect((await write(pedirRuta("/tasks", "POST"))).status).toBe(200);
+    expect((await read(pedirRuta("/proposals"))).status).toBe(200);
+    handler.mockClear();
+
+    expect((await read(pedirRuta("/prospecting"))).status).toBe(403);
+    expect((await read(pedirRuta("/conversations/cv_1/messages"))).status).toBe(403);
+    expect((await write(pedirRuta("/proposals", "POST"))).status).toBe(403);
+    expect(handler).not.toHaveBeenCalled();
+  });
+
+  it("exige autorização explícita para os módulos adicionados à API", async () => {
+    st.llave = llave(["read", "operate", "configure"]);
+    const read = withApiKey("read", handler);
+
+    expect((await read(pedirRuta("/contacts"))).status).toBe(200);
+    handler.mockClear();
+
+    for (const route of ["/tasks", "/proposals", "/prospecting"]) {
+      expect((await read(pedirRuta(route))).status).toBe(403);
+    }
+    expect(handler).not.toHaveBeenCalled();
+  });
+
+  it("exige acesso a contatos e ao pipeline para criar um contato com negociação", async () => {
+    const write = withApiKey("operate", handler);
+    for (const scopes of [["contacts:operate"], ["pipeline:operate"], ["contacts:operate", "pipeline:read"]]) {
+      st.llave = llave(["read", "operate", "modules", ...scopes]);
+      expect((await write(pedirRuta("/contacts", "POST"))).status).toBe(403);
+    }
+    expect(handler).not.toHaveBeenCalled();
+
+    st.llave = llave(["read", "operate", "modules", "contacts:operate", "pipeline:operate"]);
+    expect((await write(pedirRuta("/contacts", "POST"))).status).toBe(200);
+  });
+
+  it("autorizações OAuth limitam o token aos módulos e às capacidades atuais", async () => {
+    st.llave = null;
+    st.oauth = {
+      token: { scopes: ["read", "operate", "configure"] },
+      grant: {
+        id: "grant_1", organizationId: "org_a", userId: "usr_1", scopes: ["read", "operate"],
+        integrationPermissions: { tasks: "operate" },
+      },
+      client: { name: "Aplicativo" },
+    };
+    const oauthToken = "vat_" + "a".repeat(40);
+
+    expect((await withApiKey("operate", handler)(pedirRuta("/tasks", "POST", oauthToken))).status).toBe(200);
+    handler.mockClear();
+
+    expect((await withApiKey("read", handler)(pedirRuta("/contacts", "GET", oauthToken))).status).toBe(403);
+    expect((await withApiKey("configure", handler)(pedirRuta("/agent/profile", "GET", oauthToken))).status).toBe(403);
+    st.oauth.grant.scopes = ["read"];
+    expect((await withApiKey("operate", handler)(pedirRuta("/tasks", "POST", oauthToken))).status).toBe(403);
     expect(handler).not.toHaveBeenCalled();
   });
 

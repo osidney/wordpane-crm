@@ -1,3 +1,4 @@
+import { agentPlaybookSchema } from "@/lib/agent-playbook";
 import { conSesion } from "@/server/http/compartido";
 import { z } from "zod";
 import { apiError, parseBody } from "@/lib/api";
@@ -32,6 +33,7 @@ export const GET = conSesion(async (session) => {
       name: p.name,
       tone: p.tone,
       instructions: p.instructions,
+      playbook: p.playbook,
       escalationRules: p.escalationRules,
       greeting: p.greeting,
       // 076 — Tras cuántas horas sin que el equipo escriba vuelve la IA sola.
@@ -54,6 +56,7 @@ const putSchema = z.object({
   name: z.string().trim().min(1).max(60).optional(),
   tone: z.string().max(500).nullable().optional(),
   instructions: z.string().max(8000).nullable().optional(),
+  playbook: agentPlaybookSchema.optional(),
   escalationRules: z.string().max(4000).nullable().optional(),
   greeting: z.string().max(1000).nullable().optional(),
   /**

@@ -1,7 +1,8 @@
 import { createHash, randomBytes } from "node:crypto";
-import { and, desc, eq, isNull } from "drizzle-orm";
+import { and, desc, eq, gt, isNull, or } from "drizzle-orm";
 import { getDb, schema } from "@/lib/db";
 import { newId } from "@/lib/db/ids";
+import { integrationModules, integrationScopes, type IntegrationLevel, type IntegrationModule, type IntegrationPermissions } from "@/lib/integration-permissions";
 import { scoped } from "@/lib/db/tenant";
 
 /**
@@ -46,6 +47,8 @@ export type LlaveVisible = {
   createdAt: string;
   lastUsedAt: string | null;
   requestCount: number;
+  expiresAt: string | null;
+  permissions?: IntegrationPermissions;
 };
 
 function visible(r: typeof schema.apiKey.$inferSelect): LlaveVisible {
@@ -58,6 +61,11 @@ function visible(r: typeof schema.apiKey.$inferSelect): LlaveVisible {
     createdAt: r.createdAt.toISOString(),
     lastUsedAt: r.lastUsedAt?.toISOString() ?? null,
     requestCount: r.requestCount,
+    expiresAt: r.expiresAt?.toISOString() ?? null,
+    permissions: r.scopes.includes("modules") ? Object.fromEntries(integrationModules.flatMap<[IntegrationModule, IntegrationLevel]>(module => {
+      if (r.scopes.includes(module + ":operate")) return [[module, "operate"]];
+      return r.scopes.includes(module + ":read") ? [[module, "read"]] : [];
+    })) : undefined,
   };
 }
 
@@ -78,9 +86,11 @@ export async function crearLlave(input: {
   userId: string;
   name: string;
   scopes: ApiScope[];
+  permissions?: IntegrationPermissions;
+  expiresInDays?: number;
 }): Promise<{ llave: LlaveVisible; valor: string } | { error: "limite" }> {
   const activas = await listarLlaves(input.organizationId);
-  if (activas.length >= MAX_LLAVES) return { error: "limite" };
+  if (activas.filter(key => !key.expiresAt || Date.parse(key.expiresAt) > Date.now()).length >= MAX_LLAVES) return { error: "limite" };
   const g = generarLlave();
   const [row] = await getDb()
     .insert(schema.apiKey)
@@ -91,7 +101,8 @@ export async function crearLlave(input: {
       prefix: g.prefix,
       last4: g.last4,
       hash: g.hash,
-      scopes: normalizarScopes(input.scopes),
+      scopes: [...normalizarScopes(input.scopes), ...integrationScopes(input.permissions)],
+      expiresAt: input.expiresInDays ? new Date(Date.now() + input.expiresInDays * 86_400_000) : null,
       createdByUserId: input.userId,
     })
     .returning();
@@ -115,7 +126,8 @@ export async function llavePorValor(valor: string) {
   const rows = await getDb()
     .select()
     .from(schema.apiKey)
-    .where(and(eq(schema.apiKey.hash, hashLlave(valor)), isNull(schema.apiKey.revokedAt)))
+    .where(and(eq(schema.apiKey.hash, hashLlave(valor)), isNull(schema.apiKey.revokedAt),
+      or(isNull(schema.apiKey.expiresAt), gt(schema.apiKey.expiresAt, new Date()))))
     .limit(1);
   return rows[0] ?? null;
 }

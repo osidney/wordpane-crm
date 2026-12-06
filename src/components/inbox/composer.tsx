@@ -1,10 +1,11 @@
-﻿"use client";
-import { chatSurface, chatInput, chatSend, chatTool } from "./chat-layout";
+"use client";
+import { chatSurface, chatTool } from "./chat-layout";
 
 import { atajoBandeja } from "@/lib/atajos";
 import { hayDialogoAbierto } from "@/components/atajos-globales";
 import {
   useEffect,
+  useId,
   useLayoutEffect,
   useRef,
   useState,
@@ -12,12 +13,13 @@ import {
   type ReactNode,
 } from "react";
 import {
+  Bookmark,
   Clock3,
+  Ellipsis,
   FileText,
   Lock,
   Mic,
   Paperclip,
-  Plus,
   Send,
   X,
 } from "lucide-react";
@@ -150,10 +152,13 @@ export function Composer({
   const [puedeEditarRespuestas, setPuedeEditarRespuestas] = useState(false);
   const [token, setToken] = useState<{ inicio: number; consulta: string } | null>(null);
   const [activa, setActiva] = useState(0);
+  const [atalhosAbertos, setAtalhosAbertos] = useState(false);
   const [cerradoEn, setCerradoEn] = useState<number | null>(null);
   // 050 — Responder al cliente o anotar para el equipo.
   const [modo, setModo] = useState<"responder" | "nota">("responder");
   const notaRef = useRef<HTMLTextAreaElement>(null);
+  const composerId = useId();
+  const tabsRef = useRef<HTMLDivElement>(null);
   // 055 · D3 — Alt+R escribe una respuesta y Alt+N una nota interna, también
   // con el foco en la caja. Con un diálogo abierto no actúan.
   const hayNotas = Boolean(onNota);
@@ -302,13 +307,18 @@ export function Composer({
   /** 049 — Cambia el `/atajo` por la respuesta (con `{nombre}` relleno); no envía. */
   function elegirRespuesta(r: RespuestaRapida) {
     const el = taRef.current;
-    if (!el || !token) return;
-    const insercion = rellenarVariables(r.texto, conversation.contact.name);
-    const next = aplicarRespuesta(text, token.inicio, el.selectionStart, insercion);
-    emojiCaret.current = next.cursor;
-    setText(next.texto);
+    if (!el) return;
+    const insercao = rellenarVariables(r.texto, conversation.contact.name);
+    if (token) {
+      const next = aplicarRespuesta(text, token.inicio, el.selectionStart, insercao);
+      emojiCaret.current = next.cursor;
+      setText(next.texto);
+    } else {
+      insertEmoji(insercao);
+    }
     setToken(null);
     setCerradoEn(null);
+    setAtalhosAbertos(false);
   }
 
   /** 041 — El emoji entra en el cursor (o en lugar de la selección); no envía. */
@@ -527,38 +537,63 @@ export function Composer({
   // cerrada no hay nada que ofrecer, solo decir qué pasa y qué lo arregla.
   // 050 — Las pestañas van arriba en TODAS las ramas: anotar no depende de
   // la ventana de Meta, y con la ventana cerrada es cuando más se necesita.
+  function mudarModo(valor: "responder" | "nota") {
+    setModo(valor);
+    setError(null);
+    setMaisAberto(false);
+    setAtalhosAbertos(false);
+  }
+
   const pestanas = onNota ? (
-    <div role="tablist" aria-label="Tipo de mensagem" className="mb-2 flex gap-1">
-      {(
-        [
-          ["responder", "Responder"],
-          ["nota", "Nota interna"],
-        ] as const
-      ).map(([valor, etiqueta]) => (
+    <div
+      ref={tabsRef}
+      role="tablist"
+      aria-label="Tipo de mensagem"
+      className="mb-2 flex gap-2 border-b border-border px-1"
+      onKeyDown={(event) => {
+        if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
+        event.preventDefault();
+        const next = event.key === "Home" ? "responder" : event.key === "End" ? "nota"
+          : modo === "nota" ? "responder" : "nota";
+        mudarModo(next);
+        tabsRef.current?.querySelector<HTMLButtonElement>(`[data-tab="${next}"]`)?.focus();
+      }}
+    >
+      {([
+        ["responder", "Responder"],
+        ["nota", "Nota interna"],
+      ] as const).map(([valor, etiqueta]) => (
         <button
           key={valor}
           type="button"
           role="tab"
+          data-tab={valor}
+          id={composerId + "-" + valor}
+          aria-controls={composerId + "-painel"}
           aria-selected={modo === valor}
-          onClick={() => {
-            setModo(valor);
-            setError(null);
-          }}
+          tabIndex={modo === valor ? 0 : -1}
+          onClick={() => mudarModo(valor)}
           className={cn(
-            "rounded-full px-3 py-1 text-xs font-semibold transition-colors",
+            "border-b-2 px-2.5 py-2 text-sm font-semibold transition-colors",
             modo === valor
               ? valor === "nota"
-                ? "bg-warning-tint text-warning-text ring-1 ring-warning-soft"
-                : "bg-brand-tint text-brand-text"
-              : "text-text-3 hover:bg-secondary hover:text-foreground"
+                ? "border-warning-text text-warning-text"
+                : "border-brand text-brand-text"
+              : "border-transparent text-text-3 hover:text-foreground"
           )}
         >
-          {valor === "nota" && <Lock className="mr-1 inline h-3 w-3 align-[-1px]" strokeWidth={2} />}
+          {valor === "nota" && <Lock aria-hidden="true" className="mr-1 inline size-3 align-[-1px]" />}
           {etiqueta}
         </button>
       ))}
     </div>
   ) : null;
+
+  const painel = onNota ? {
+    role: "tabpanel",
+    id: composerId + "-painel",
+    "aria-labelledby": composerId + "-" + modo,
+  } : {};
 
   async function guardarNota() {
     if (!onNota || !nota.trim() || noteBody.length > NOTA_MAX || guardandoNota) return;
@@ -574,31 +609,35 @@ export function Composer({
     return withDropZone(
       <div className="px-[18px] pb-3.5 pt-2">
         {pestanas}
+        <div {...painel}>
         {agendaAction}
         <div
           data-modo="nota"
-          className="flex items-end gap-2 rounded-[18px] border border-warning-soft bg-warning-tint py-1.5 pl-3 pr-1.5"
+          className="rounded-xl border border-warning-soft bg-warning-tint p-2.5"
         >
-          <Lock className="mb-2 h-4 w-4 shrink-0 text-warning-text" strokeWidth={1.8} aria-hidden />
           <textarea
             ref={notaRef}
             value={nota}
             maxLength={NOTA_MAX}
             rows={2}
-            autoFocus
             placeholder="Nota interna visível somente para sua equipe…"
             aria-label="Nota interna"
             onChange={(e) => setNota(e.target.value)}
             onKeyDown={(e) => {
+              if (e.nativeEvent.isComposing) return;
               if (e.key === "Enter" && !e.shiftKey) {
                 e.preventDefault();
                 void guardarNota();
               } else if (e.key === "Escape") {
-                setModo("responder");
+                mudarModo("responder");
+                requestAnimationFrame(() => tabsRef.current?.querySelector<HTMLButtonElement>('[data-tab="responder"]')?.focus());
               }
             }}
             className="max-h-[120px] w-full resize-none self-center bg-transparent py-1 text-sm leading-relaxed text-foreground outline-none placeholder:text-warning-text placeholder:opacity-70"
           />
+          <div className="flex flex-wrap items-start justify-between gap-2 border-t border-warning-soft pt-2">
+            <MentionPicker kind="conversation" record={conversation.id} text={nota} onText={setNota}
+              people={notePeople} onPeople={setNotePeople} disabled={guardandoNota} />
           <button
             onClick={() => void guardarNota()}
             disabled={guardandoNota || !nota.trim() || noteBody.length>NOTA_MAX}
@@ -609,9 +648,8 @@ export function Composer({
           >
             {guardandoNota ? "Salvando…" : "Salvar nota"}
           </button>
+          </div>
         </div>
-        <MentionPicker kind="conversation" record={conversation.id} text={nota} onText={setNota}
-          people={notePeople} onPeople={setNotePeople} disabled={guardandoNota} />
         {noteBody.length>NOTA_MAX && <p className="text-xs text-destructive">Reduza a nota para incluir as menções.</p>}
         <div className="mt-1.5 flex items-center justify-between">
           {error ? (
@@ -625,6 +663,7 @@ export function Composer({
             Visível somente para a equipe
           </p>
         </div>
+        </div>
       </div>
     );
   }
@@ -633,6 +672,7 @@ export function Composer({
     return withDropZone(
       <div className="px-[18px] py-3.5">
         {pestanas}
+        <div {...painel}>
         {agendaAction}
         <div className="flex items-start gap-2 rounded-md border border-warning-soft bg-warning-tint p-3 text-sm text-warning-text">
           <Clock3 className="mt-0.5 h-4 w-4 shrink-0" strokeWidth={1.7} />
@@ -642,6 +682,7 @@ export function Composer({
               O TikTok permite responder por até 48 horas após a última mensagem do cliente. Para continuar, aguarde uma nova mensagem dele.
             </p>
           </div>
+        </div>
         </div>
       </div>,
       true
@@ -657,6 +698,7 @@ export function Composer({
     return withDropZone(
       <div className="px-[18px] py-3.5">
         {pestanas}
+        <div {...painel}>
         {agendaAction}
         <div
           data-window="closed"
@@ -670,6 +712,7 @@ export function Composer({
             </p>
           </div>
         </div>
+        </div>
       </div>,
       true
     );
@@ -679,6 +722,7 @@ export function Composer({
     return withDropZone(
       <div className="px-[18px] py-3.5">
         {pestanas}
+        <div {...painel}>
         {agendaAction}
         <div className="mb-3 flex items-start gap-2 rounded-md border border-warning-soft bg-warning-tint p-3 text-sm text-warning-text">
           <Clock3 className="mt-0.5 h-4 w-4 shrink-0" strokeWidth={1.7} />
@@ -690,14 +734,15 @@ export function Composer({
           </div>
         </div>
         <TemplateSender conversationId={conversation.id} onSent={onSent} />
+        </div>
       </div>,
       true
     );
   }
 
   // 049 — El menú de respuestas rápidas, si hay una `/` escribiéndose.
-  const opcionesRapidas = token ? filtrarRespuestas(respuestas ?? [], token.consulta).slice(0, 50) : [];
-  const menuRapido = token !== null && respuestas !== null && cerradoEn !== token.inicio;
+  const menuRapido = respuestas !== null && (atalhosAbertos || (token !== null && cerradoEn !== token.inicio));
+  const opcionesRapidas = menuRapido ? filtrarRespuestas(respuestas ?? [], token?.consulta ?? "").slice(0, 50) : [];
 
   const canSubmit = file !== null || text.trim().length > 0;
   // 044 — Con la caja vacía el botón graba, como en WhatsApp.
@@ -708,7 +753,7 @@ export function Composer({
   return withDropZone(
     <div className="relative px-[18px] pb-3.5 pt-2">
       {pestanas}
-
+      <div {...painel}>
       {soloPersona && (
         <div
           data-window="human"
@@ -802,10 +847,7 @@ export function Composer({
           }}
         />
       ) : (
-      /* 061 · D5 — La caja en cápsula y, aparte, el botón redondo de enviar
-         (o grabar), como en la referencia del diseño de tarjetas. */
-      <div className="flex items-end gap-2.5">
-      <div className={cn(chatInput, showConversationTools && "items-center max-sm:flex-wrap max-sm:gap-y-0")}>
+      <div className="relative space-y-2 rounded-xl border border-border bg-card p-2.5 shadow-sm focus-within:border-brand/50">
         <input
           ref={fileRef}
           type="file"
@@ -827,12 +869,80 @@ export function Composer({
             onActiva={setActiva}
           />
         )}
-        <div role="group" aria-label="Ferramentas da resposta" className="flex shrink-0 items-center gap-0.5 sm:gap-1">
+        <textarea
+          ref={taRef}
+          placeholder={file ? "Legenda do anexo (opcional)…" : "Escreva uma resposta…"}
+          value={text}
+          rows={2}
+          onPaste={(e) => {
+            const images = Array.from(e.clipboardData.items).filter(
+              (item) => item.kind === "file" && item.type.startsWith("image/")
+            );
+            if (images.length === 0) return; // texto: el pegado de siempre
+            e.preventDefault();
+            const files = images.map((item) => item.getAsFile());
+            if (files.some((f) => !f)) {
+              setError("Não foi possível ler a imagem da área de transferência. Copie-a novamente.");
+              return;
+            }
+            attachImage(files as File[], "paste");
+          }}
+          onChange={(e) => {
+            setText(e.target.value);
+            autogrow();
+            releerToken();
+          }}
+          onSelect={releerToken}
+          onBlur={() => {
+            setToken(null);
+            setAtalhosAbertos(false);
+          }}
+          onKeyDown={(e) => {
+            if (e.nativeEvent.isComposing) return;
+            // 049 — Con el menú abierto, el teclado es suyo.
+            if (menuRapido) {
+              if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+                e.preventDefault();
+                const n = opcionesRapidas.length;
+                if (n) setActiva((i) => (i + (e.key === "ArrowDown" ? 1 : n - 1)) % n);
+                return;
+              }
+              if ((e.key === "Enter" && !e.shiftKey) || e.key === "Tab") {
+                e.preventDefault();
+                const elegida = opcionesRapidas[activa];
+                if (elegida) elegirRespuesta(elegida);
+                else {
+                  setAtalhosAbertos(false);
+                  if (token) setCerradoEn(token.inicio);
+                }
+                return;
+              }
+              if (e.key === "Escape") {
+                e.preventDefault();
+                setAtalhosAbertos(false);
+                if (token) setCerradoEn(token.inicio);
+                return;
+              }
+            }
+            if (e.key === "Enter" && !e.shiftKey) {
+              e.preventDefault();
+              void submit();
+            } else if (e.key === "Escape" && replyTo) {
+              onReplyChange?.(null);
+            }
+          }}
+          className="block min-h-11 max-h-[120px] w-full resize-none bg-transparent px-1 text-sm leading-relaxed outline-none placeholder:text-text-3"
+        />
+        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border pt-1.5">
+        <div role="group" aria-label="Ferramentas da resposta" className="flex min-w-0 flex-wrap items-center gap-0.5 sm:gap-1">
           <EmojiPicker
             triggerClassName={chatTool}
             disabled={sending}
             onSelect={insertEmoji}
-            onOpen={() => setMaisAberto(false)}
+            onOpen={() => {
+              setMaisAberto(false);
+              setAtalhosAbertos(false);
+            }}
           />
           {/* 028: solo lo que el canal puede mandar; en las redes, la caja sola.
               045: ubicación y contacto ya no se ofrecen (el servidor los sigue
@@ -852,6 +962,26 @@ export function Composer({
               <Paperclip className="h-[18px] w-[18px]" strokeWidth={1.7} />
             </button>
           )}
+          {respuestas !== null && (
+            <button
+              type="button"
+              title="Respostas rápidas"
+              aria-label="Respostas rápidas"
+              aria-expanded={menuRapido}
+              disabled={sending}
+              className={cn(chatTool, menuRapido && "bg-brand-tint text-brand-ink")}
+              onMouseDown={(event) => event.preventDefault()}
+              onClick={() => {
+                setMaisAberto(false);
+                setActiva(0);
+                if (menuRapido && token) setCerradoEn(token.inicio);
+                setAtalhosAbertos(!menuRapido);
+                taRef.current?.focus();
+              }}
+            >
+              <Bookmark aria-hidden="true" size={17} strokeWidth={1.7} />
+            </button>
+          )}
           {temMaisFerramentas && (
             <div ref={maisRootRef} className="relative flex items-center">
               {!showConversationTools && (
@@ -863,16 +993,13 @@ export function Composer({
                   title="Mais ações (agendar, cobrança, interativo)"
                   aria-expanded={maisVisivel}
                   aria-haspopup="dialog"
-                  onClick={() => setMaisAberto((v) => !v)}
+                  onClick={() => {
+                    setAtalhosAbertos(false);
+                    setMaisAberto((v) => !v);
+                  }}
                   className={cn(chatTool, maisVisivel && "bg-brand-tint text-brand-ink")}
                 >
-                  <Plus
-                    className={cn(
-                      "h-[18px] w-[18px] transition-transform duration-150",
-                      maisVisivel && "rotate-45"
-                    )}
-                    strokeWidth={1.7}
-                  />
+                  <Ellipsis aria-hidden="true" size={18} />
                 </button>
               )}
               <div
@@ -913,66 +1040,6 @@ export function Composer({
             </div>
           )}
         </div>
-        <textarea
-          ref={taRef}
-          placeholder={file ? "Legenda do anexo (opcional)…" : "Escreva uma resposta…"}
-          value={text}
-          rows={1}
-          onPaste={(e) => {
-            const images = Array.from(e.clipboardData.items).filter(
-              (item) => item.kind === "file" && item.type.startsWith("image/")
-            );
-            if (images.length === 0) return; // texto: el pegado de siempre
-            e.preventDefault();
-            const files = images.map((item) => item.getAsFile());
-            if (files.some((f) => !f)) {
-              setError("Não foi possível ler a imagem da área de transferência. Copie-a novamente.");
-              return;
-            }
-            attachImage(files as File[], "paste");
-          }}
-          onChange={(e) => {
-            setText(e.target.value);
-            autogrow();
-            releerToken();
-          }}
-          onSelect={releerToken}
-          onBlur={() => setToken(null)}
-          onKeyDown={(e) => {
-            // 049 — Con el menú abierto, el teclado es suyo.
-            if (menuRapido) {
-              if (e.key === "ArrowDown" || e.key === "ArrowUp") {
-                e.preventDefault();
-                const n = opcionesRapidas.length;
-                if (n) setActiva((i) => (i + (e.key === "ArrowDown" ? 1 : n - 1)) % n);
-                return;
-              }
-              if ((e.key === "Enter" && !e.shiftKey) || e.key === "Tab") {
-                e.preventDefault();
-                const elegida = opcionesRapidas[activa];
-                if (elegida) elegirRespuesta(elegida);
-                else setCerradoEn(token!.inicio);
-                return;
-              }
-              if (e.key === "Escape") {
-                e.preventDefault();
-                setCerradoEn(token!.inicio);
-                return;
-              }
-            }
-            if (e.key === "Enter" && !e.shiftKey) {
-              e.preventDefault();
-              void submit();
-            } else if (e.key === "Escape" && replyTo) {
-              onReplyChange?.(null);
-            }
-          }}
-          className={cn(
-            "max-h-[120px] w-full min-w-0 resize-none self-center bg-transparent py-1 text-sm leading-relaxed outline-none placeholder:text-text-3",
-            showConversationTools && "max-sm:flex-[1_0_7rem]"
-          )}
-        />
-      </div>
         {puedeGrabar ? (
           <button
             onClick={() => {
@@ -983,7 +1050,7 @@ export function Composer({
             aria-label="Gravar mensagem de voz"
             title="Gravar mensagem de voz"
             className={cn(
-              chatSend,
+              "inline-flex h-9 shrink-0 items-center gap-2 rounded-lg bg-primary px-3 text-sm font-semibold text-primary-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2",
               sending && "opacity-40"
             )}
           >
@@ -995,13 +1062,15 @@ export function Composer({
             disabled={sending || !canSubmit}
             aria-label="Enviar"
             className={cn(
-              chatSend,
+              "inline-flex h-9 shrink-0 items-center gap-2 rounded-lg bg-primary px-3 text-sm font-semibold text-primary-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2",
               (sending || !canSubmit) && "opacity-40"
             )}
           >
-            <Send className="h-[18px] w-[18px]" strokeWidth={1.8} />
+            <Send className="size-4" strokeWidth={1.8} />
+            <span>{sending ? "Enviando…" : "Enviar"}</span>
           </button>
         )}
+        </div>
       </div>
       )}
       {(error || !conversation.composer.uazapi) && (
@@ -1016,6 +1085,7 @@ export function Composer({
           )}
         </div>
       )}
+      </div>
     </div>
   );
 }

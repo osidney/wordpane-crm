@@ -1,5 +1,7 @@
 "use client";
 
+import { agentPlaybookSections, type AgentPlaybook } from "@/lib/agent-playbook";
+
 import { TestAsClient } from "./test-as-client";
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
@@ -24,6 +26,7 @@ type Profile = {
   name: string;
   tone: string | null;
   instructions: string | null;
+  playbook?: AgentPlaybook;
   escalationRules: string | null;
   greeting: string | null;
   /** 076 — Horas sin que el equipo escriba para que la IA vuelva sola; null = nunca. */
@@ -134,7 +137,6 @@ export function AgentClient() {
             (patch.enabled ? "Não foi possível ativar o agente." : "Não foi possível desativar o agente.")
         );
       }
-      void refetch();
       return false;
     }
     if (patch.enabled !== undefined) setSwitchError(null);
@@ -319,7 +321,20 @@ function ProfileSection({
   onSave: (patch: Partial<Profile>) => Promise<boolean>;
 }) {
   const [form, setForm] = useState(profile);
+  const [saving, setSaving] = useState(false);
+  const [saveFailed, setSaveFailed] = useState(false);
   useEffect(() => setForm(profile), [profile]);
+
+  async function saveBehavior() {
+    setSaving(true);
+    setSaveFailed(false);
+    try {
+      const { name, tone, instructions, playbook, escalationRules, greeting, reactivateAfterHours } = form;
+      setSaveFailed(!await onSave({ name, tone, instructions, playbook, escalationRules, greeting, reactivateAfterHours }));
+    } finally {
+      setSaving(false);
+    }
+  }
 
   return (
     <Card id="comportamento" className="min-w-0 scroll-mt-4 rounded-2xl border-border shadow-none">
@@ -407,24 +422,31 @@ function ProfileSection({
             Deixe em branco para manter a conversa com a equipe até que alguém reative a IA.
           </p>
         </div>
-        <Button
-          onClick={() => {
-            // 034 — Solo lo de esta tarjeta: el formulario guarda una copia
-            // del perfil de cuando se abrió, y mandarla entera pisaría las
-            // herramientas cambiadas después en la tarjeta del rol.
-            const { name, tone, instructions, escalationRules, greeting, reactivateAfterHours } =
-              form;
-            void onSave({
-              name,
-              tone,
-              instructions,
-              escalationRules,
-              greeting,
-              reactivateAfterHours,
-            });
-          }}
-        >
-          Salvar comportamento
+        <div className="space-y-3 rounded-2xl border bg-subtle p-4">
+          <h3 className="font-semibold">Orientações por tipo de atendimento</h3>
+          <p className="text-sm text-text-2">Personalize cada situação. Essas orientações complementam as instruções gerais do agente.</p>
+          {agentPlaybookSections.map(({key,title,description,example}) => <details key={key} className="rounded-xl border bg-card p-3">
+            <summary className="cursor-pointer text-sm font-medium">{title}{form.playbook?.[key]?.trim() && <span className="ml-2 text-xs text-text-2">· Configurado</span>}</summary>
+            <div className="mt-3 grid gap-2">
+              <Label htmlFor={"agent-playbook-"+key}>{description}</Label>
+              <Textarea id={"agent-playbook-"+key} rows={4} maxLength={2200} placeholder={example}
+                value={form.playbook?.[key] ?? ""} onChange={event=>setForm({...form,playbook:{...form.playbook,[key]:event.target.value}})} />
+              {!form.playbook?.[key]?.trim() && <Button variant="outline" size="sm" className="justify-self-start"
+                onClick={()=>setForm({...form,playbook:{...form.playbook,[key]:example}})}>Usar exemplo</Button>}
+            </div>
+          </details>)}
+          <label className="flex items-start gap-3 rounded-xl border bg-card p-3 text-sm">
+            <input type="checkbox" className="mt-1" checked={form.playbook?.catalog ?? false}
+              onChange={event=>setForm({...form,playbook:{...form.playbook,catalog:event.target.checked}})} />
+            <span><span className="block font-medium">Usar o catálogo de Propostas</span>
+              <span className="text-xs text-text-2">Permite à Nea consultar produtos e preços ativos quando o módulo de Propostas estiver habilitado.</span></span>
+          </label>
+        </div>
+        {saveFailed && (
+          <p role="alert" className="text-sm text-danger-text">Não foi possível salvar o comportamento. Revise os campos e tente novamente.</p>
+        )}
+        <Button disabled={saving} onClick={() => void saveBehavior()}>
+          {saving ? "Salvando…" : "Salvar comportamento"}
         </Button>
         <TestAsClient/>
       </CardContent>

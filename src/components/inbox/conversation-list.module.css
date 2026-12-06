@@ -101,13 +101,3 @@
   border-color: var(--accent-soft);
   box-shadow: inset 3px 0 0 var(--accent);
 }
-.mailAvatar {
-  display: grid;
-  place-items: center;
-  border-radius: 50%;
-  background: var(--bg-panel);
-  color: var(--text-2);
-  width: 3rem;
-  height: 3rem;
-  flex-shrink: 0;
-}

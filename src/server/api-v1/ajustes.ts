@@ -1,3 +1,4 @@
+import { mismoOrigen } from "@/server/oauth/puerta";
 import { apiError, withAuth } from "@/lib/api";
 import { canConfigure } from "@/lib/auth/roles";
 import type { SessionContext } from "@/lib/auth/session";
@@ -15,6 +16,10 @@ export function withApiSettingsAuth<Args extends unknown[]>(
     if (!apiV1Enabled()) return apiV1DisabledResponse();
     if (!canConfigure(session.role)) {
       return apiError(403, "forbidden", "Apenas quem administra a empresa pode gerenciar as chaves de API");
+    }
+    const request = args[0];
+    if (request instanceof Request && request.method !== "GET" && !mismoOrigen(request)) {
+      return apiError(403, "origin", "Origem não autorizada.");
     }
     return handler(session, ...args);
   });

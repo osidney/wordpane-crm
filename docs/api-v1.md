@@ -202,3 +202,32 @@ iniciar sesión si hace falta) y, al aceptar, se queda con un token. Las llaves
 - Pruebas: `tests/unit/api-v1.test.ts` (la puerta y que el OpenAPI no se
   desfase de las rutas), `tests/unit/mcp.test.ts`, `tests/unit/oauth.test.ts` y
   el arnés E2E `pnpm test:e2e:api-mcp` contra la app viva.
+
+## Integrações no painel
+
+Em **Configurações → Integrações**, crie uma chave com validade e selecione os módulos
+necessários. Para o MCP, copie o endereço em **MCP e IA** e selecione os módulos no
+consentimento OAuth. A opção administrativa é reservada à configuração do CRM e
+do agente. Uma autorização de módulo não ignora as restrições da conta.
+Integrações existentes podem ser reconectadas para escolher escopos por módulo. O histórico de uso e entregas fica disponível por 30 dias.
+
+- `GET /api/v1/tasks` consulta tarefas e `POST /api/v1/tasks` cria uma tarefa
+  atribuída à pessoa que autorizou a integração. Envie o mesmo `requestId` em
+  novas tentativas da mesma criação.
+- `GET /api/v1/prospecting` lista empresas já cadastradas.
+- `GET /api/v1/proposals` consulta propostas e `POST /api/v1/proposals` cria
+  um rascunho para revisão. A ação não publica a proposta nem emite cobrança.
+- Para dados de entrada de formulários, use **Webhooks → Configurar formulários e webhooks**.
+  Nessa tela, selecione o funil e mapeie os dados do formulário para o cadastro.
+
+### Webhooks de saída
+
+Selecione um destino HTTPS e os eventos desejados. O CRM envia `contact.created`,
+`lead.stage_changed` ou `proposal.accepted` com `id`, `event`, `recordId`,
+`occurredAt` e `data`. Receba o corpo como bytes, valide
+`X-WordPane-Signature` com HMAC-SHA256 sobre
+`X-WordPane-Timestamp + "." + corpo original` e compare a assinatura em tempo
+constante. O formato do cabeçalho é `sha256=<hex>`. Confira a idade do timestamp
+e use `X-WordPane-Delivery` para descartar duplicatas. Responda com HTTP 2xx
+depois de aceitar o evento. O CRM agenda novas tentativas em falhas e permite
+reenviar pela guia Webhooks depois de esgotar as tentativas automáticas.

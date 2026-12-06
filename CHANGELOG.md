@@ -1,5 +1,12 @@
 # Histórico do WordPane CRM
 
+## 2.12.1-br.55
+
+- Centraliza API, MCP, webhooks e atividade em Integrações, com permissões por módulo e validade das chaves.
+- Adiciona tarefas, prospecção e propostas às integrações, além de webhooks assinados de criação de contato, mudança de etapa e aceite de proposta.
+- Adiciona orientações de atendimento, prospecção, vendas e integrações ao perfil da Nea, com consulta opcional ao catálogo de Propostas.
+- Reorganiza o compositor com abas, campo de mensagem e barra de ações, e exibe as marcas dos canais nos avatares da Caixa de entrada.
+
 ## 2.12.1-br.54
 
 - Adiciona menções à equipe em notas internas da Caixa de entrada, Pipeline e Caixa de e-mail, e em comentários internos de Prospecção e Propostas.

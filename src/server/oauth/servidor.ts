@@ -1,3 +1,4 @@
+import type { IntegrationPermissions } from "@/lib/integration-permissions";
 import { and, desc, eq, gt, inArray, isNull, sql } from "drizzle-orm";
 import { getDb, schema } from "@/lib/db";
 import { newId } from "@/lib/db/ids";
@@ -52,45 +53,36 @@ export async function clienteDe(organizationId: string, clientId: string | null 
 
 /**
  * La persona aceptó: se crea (o se actualiza) su app conectada y se emite un
- * código de un solo uso. Volver a conectar el mismo cliente reusa la app y
- * deja los permisos de este último consentimiento.
+ * Código de uso único. Ao reconectar, a autorização anterior é revogada e
+ * a nova recebe um identificador próprio.
  */
 export async function emitirCodigo(input: {
   organizationId: string;
   clientId: string;
   userId: string;
   scopes: OAuthScope[];
+  permissions?: IntegrationPermissions;
   redirectUri: string;
   codeChallenge: string;
 }): Promise<string> {
   const scopes = normalizar(input.scopes);
   return db().transaction(async (tx) => {
-    const [existente] = await tx
-      .select({ id: schema.oauthGrant.id })
-      .from(schema.oauthGrant)
-      .where(
-        scoped(
-          schema.oauthGrant.organizationId,
-          input.organizationId,
-          eq(schema.oauthGrant.clientId, input.clientId),
-          eq(schema.oauthGrant.userId, input.userId),
-          isNull(schema.oauthGrant.revokedAt)
-        )
-      )
-      .limit(1);
-    let grantId = existente?.id;
-    if (grantId) {
-      await tx.update(schema.oauthGrant).set({ scopes }).where(eq(schema.oauthGrant.id, grantId));
-    } else {
-      grantId = newId("oauthGrant");
-      await tx.insert(schema.oauthGrant).values({
-        id: grantId,
-        organizationId: input.organizationId,
-        clientId: input.clientId,
-        userId: input.userId,
-        scopes,
-      });
-    }
+    await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(
+      ${JSON.stringify([input.organizationId,input.clientId,input.userId])}, 0))`);
+    await tx.update(schema.oauthGrant).set({ revokedAt: new Date() }).where(
+      scoped(schema.oauthGrant.organizationId, input.organizationId,
+        eq(schema.oauthGrant.clientId, input.clientId),
+        eq(schema.oauthGrant.userId, input.userId), isNull(schema.oauthGrant.revokedAt))
+    );
+    const grantId = newId("oauthGrant");
+    await tx.insert(schema.oauthGrant).values({
+      id: grantId,
+      organizationId: input.organizationId,
+      clientId: input.clientId,
+      userId: input.userId,
+      scopes,
+      integrationPermissions: input.permissions,
+    });
     const codigo = nuevoToken(PREFIJO_CODIGO);
     await tx.insert(schema.oauthToken).values({
       id: newId("oauthToken"),
@@ -332,6 +324,7 @@ export type AppConectada = {
   redirectHost: string;
   user: { name: string; email: string };
   scopes: OAuthScope[];
+  permissions: IntegrationPermissions | null;
   createdAt: string;
   lastUsedAt: string | null;
   requestCount: number;
@@ -380,6 +373,7 @@ export async function listarApps(organizationId: string): Promise<AppConectada[]
       clientName: r.client.name,
       redirectHost: hostDe(r.client.redirectUris[0]),
       user: r.user,
+      permissions: r.grant.integrationPermissions,
       scopes: r.grant.scopes.filter((s): s is OAuthScope => (OAUTH_SCOPES as readonly string[]).includes(s)),
       createdAt: r.grant.createdAt.toISOString(),
       lastUsedAt: r.grant.lastUsedAt?.toISOString() ?? null,

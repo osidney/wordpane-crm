@@ -1,3 +1,4 @@
+import { integrationModules, type IntegrationLevel, type IntegrationModule, type IntegrationPermissions } from "@/lib/integration-permissions";
 import { requireSession } from "@/lib/auth/session";
 import { rolPuede } from "@/server/api-v1/acceso";
 import { validarAutorizacion } from "@/server/oauth/autorizar";
@@ -62,11 +63,21 @@ export async function POST(req: Request) {
     }));
   }
 
+  const permissions: IntegrationPermissions | undefined = campo("moduleSelection") === "1"
+    && !(campo("legacyConfiguration") === "1" && elegidos.includes("configure"))
+    ? Object.fromEntries(integrationModules.flatMap<[IntegrationModule, IntegrationLevel]>(module => {
+        const choice = campo("module_" + module);
+        if (choice === "read") return [[module, "read"]];
+        if (choice === "operate" && elegidos.includes("operate")) return [[module, "operate"]];
+        return [];
+      }))
+    : undefined;
   const code = await emitirCodigo({
     organizationId: negocio.id,
     clientId: peticion.client.id,
     userId: session.userId,
     scopes: elegidos,
+    permissions,
     redirectUri: peticion.redirectUri,
     codeChallenge: peticion.codeChallenge,
   });

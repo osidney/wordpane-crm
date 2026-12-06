@@ -133,7 +133,7 @@ export async function proposalDetail(org: string, id: string) {
     links: row.status === "draft" ? null : links(org, id),
   };
 }
-export async function listProposals(org: string, contactId: string | null) {
+export async function listProposals(org: string, contactId: string | null, limit?: number) {
   const sql = getSql();
   return sql<
     Summary[]
@@ -141,7 +141,7 @@ export async function listProposals(org: string, contactId: string | null) {
     p.due_date::text as "dueDate",p.valid_until::text as "validUntil",p.updated_at as "updatedAt"
     from crm_proposal p join contact c on c.organization_id=p.organization_id and p.contact_id=c.id
     where p.organization_id=${org} ${contactId ? sql`and p.contact_id=${contactId}` : sql``}
-    order by p.updated_at desc,p.id`;
+    order by p.updated_at desc,p.id ${limit ? sql`limit ${limit}` : sql``}`;
 }
 export async function saveProposal(
   org: string,

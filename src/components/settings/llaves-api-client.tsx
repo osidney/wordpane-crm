@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { OAuthApps } from "./oauth-apps";
+import { integrationModules, integrationLabels, type IntegrationPermissions } from "@/lib/integration-permissions";
 
 type Scope = "read" | "operate" | "send" | "configure";
 type Llave = {
@@ -19,24 +19,11 @@ type Llave = {
   createdAt: string;
   lastUsedAt: string | null;
   requestCount: number;
+  expiresAt: string | null;
+  permissions?: IntegrationPermissions;
 };
 
-const PERMISOS: { scope: Scope; titulo: string; detalle: string }[] = [
-  { scope: "read", titulo: "Ler", detalle: "Contatos, conversas, funil e agendamentos." },
-  { scope: "operate", titulo: "Operar", detalle: "Criar e editar contatos, mover leads e gerenciar notas e agendamentos." },
-  {
-    scope: "send",
-    titulo: "Enviar mensagens",
-    detalle:
-      "Enviar mensagens aos clientes pelo WhatsApp. O envio pausa a IA nessa conversa, como ocorre no atendimento manual.",
-  },
-  {
-    scope: "configure",
-    titulo: "Configurar o agente",
-    detalle:
-      "Gerenciar instruções, conhecimento, agenda, etapas, respostas rápidas e chave de IA. Essa permissão altera o atendimento de todos os clientes. Conceda-a somente a quem administra o agente.",
-  },
-];
+const labels: Record<Scope, string> = { read: "Leitura", operate: "Operação", send: "Enviar mensagens", configure: "Configurar o agente" };
 
 function fecha(iso: string | null) {
   if (!iso) return "nunca";
@@ -52,7 +39,11 @@ export function ApiKeysClient({ origen }: { origen: string }) {
   const [max, setMax] = useState(10);
   const [creando, setCreando] = useState(false);
   const [nombre, setNombre] = useState("");
-  const [scopes, setScopes] = useState<Scope[]>(["read"]);
+  const [permissions, setPermissions] = useState<IntegrationPermissions>({});
+  const [expiresInDays, setExpiresInDays] = useState("90");
+  const [canSend, setCanSend] = useState(false);
+  const [testResult, setTestResult] = useState("");
+  const [testing, setTesting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [guardando, setGuardando] = useState(false);
   const [recien, setRecien] = useState<{ nombre: string; secreto: string } | null>(null);
@@ -71,15 +62,19 @@ export function ApiKeysClient({ origen }: { origen: string }) {
     void cargar();
   }, [cargar]);
 
-  function alternar(s: Scope) {
-    if (s === "read") return; // leer va siempre
-    setScopes((prev) => {
-      if (prev.includes(s)) {
-        // Quitar «operar» se lleva «mandar»: mandar un mensaje es operar.
-        return prev.filter((x) => x !== s && !(s === "operate" && x === "send"));
-      }
-      return s === "send" ? Array.from(new Set<Scope>([...prev, "operate", "send"])) : [...prev, s];
-    });
+  async function testConnection(secret: string) {
+    setTesting(true);
+    setTestResult("");
+    try {
+      const response = await fetch("/api/v1/me", {
+        headers: { Authorization: "Bearer " + secret }, credentials: "omit", cache: "no-store",
+      });
+      setTestResult(response.ok ? "Conexão confirmada." : "A API recusou a credencial.");
+    } catch {
+      setTestResult("Não foi possível testar a conexão.");
+    } finally {
+      setTesting(false);
+    }
   }
 
   async function crear() {
@@ -88,7 +83,7 @@ export function ApiKeysClient({ origen }: { origen: string }) {
     const res = await fetch("/api/settings/api-keys", {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ name: nombre, scopes }),
+      body: JSON.stringify({ name: nombre, permissions, expiresInDays: Number(expiresInDays), scopes: canSend ? ["send"] : ["read"] }),
     }).catch(() => null);
     setGuardando(false);
     const d = (await res?.json().catch(() => null)) as
@@ -102,7 +97,9 @@ export function ApiKeysClient({ origen }: { origen: string }) {
     setCopiado(false);
     setCreando(false);
     setNombre("");
-    setScopes(["read"]);
+    setPermissions({});
+    setCanSend(false);
+    setTestResult("");
     void cargar();
   }
 
@@ -113,15 +110,14 @@ export function ApiKeysClient({ origen }: { origen: string }) {
   }
 
   async function copiar(texto: string) {
-    await navigator.clipboard.writeText(texto).catch(() => null);
-    setCopiado(true);
+    try { await navigator.clipboard.writeText(texto); setCopiado(true); } catch { setCopiado(false); }
   }
 
   return (
-    <div className="max-w-3xl space-y-6">
+    <div className="space-y-5">
       <Card>
         <CardHeader>
-          <CardTitle>API</CardTitle>
+          <CardTitle>Chaves de API</CardTitle>
           <CardDescription>
             Crie chaves para conectar o CRM ao n8n, scripts ou agentes de IA. Cada chave acessa os dados desta empresa com as permissões selecionadas. Envie a chave no cabeçalho <span className="font-mono">Authorization: Bearer vk_…</span> a{" "}
             <span className="break-all font-mono">{base}</span>.
@@ -149,7 +145,11 @@ export function ApiKeysClient({ origen }: { origen: string }) {
                   <Copy className="h-4 w-4" /> {copiado ? "Copiada" : "Copiar"}
                 </Button>
               </div>
-              <Button size="sm" variant="ghost" onClick={() => setRecien(null)}>
+              <Button size="sm" variant="outline" disabled={testing} onClick={() => void testConnection(recien.secreto)}>
+                {testing ? "Testando…" : "Testar conexão"}
+              </Button>
+              {testResult && <p role="status" className="text-sm">{testResult}</p>}
+              <Button size="sm" variant="ghost" onClick={() => { setRecien(null); setTestResult(""); }}>
                 Já salvei
               </Button>
             </div>
@@ -170,8 +170,8 @@ export function ApiKeysClient({ origen }: { origen: string }) {
                       {l.prefix}…{l.last4}
                     </p>
                     <p className="text-xs text-text-3">
-                      {l.scopes.map((s) => PERMISOS.find((p) => p.scope === s)?.titulo ?? s).join(" · ")} —
-                      último uso: {fecha(l.lastUsedAt)} · {l.requestCount} requisições
+                      {l.permissions ? integrationModules.filter(module => l.permissions?.[module]).map(module => integrationLabels[module]).join(" · ") || "Identificação da conexão" : l.scopes.map(scope => labels[scope]).join(" · ")} —
+                      último uso: {fecha(l.lastUsedAt)} · {l.requestCount} requisições{l.expiresAt && " · Validade: " + fecha(l.expiresAt)}
                     </p>
                   </div>
                   <Button variant="ghost" size="icon" aria-label={`Revogar ${l.name}`} onClick={() => void revocar(l)}>
@@ -182,7 +182,7 @@ export function ApiKeysClient({ origen }: { origen: string }) {
             </ul>
           )}
 
-          {!creando && (lista?.length ?? 0) < max && (
+          {!creando && (lista?.filter(key => !key.expiresAt || Date.parse(key.expiresAt) > Date.now()).length ?? 0) < max && (
             <Button
               variant="outline"
               size="sm"
@@ -208,24 +208,38 @@ export function ApiKeysClient({ origen }: { origen: string }) {
                   autoFocus
                 />
               </div>
-              <fieldset className="space-y-2">
-                <legend className="text-sm font-medium">Permissões</legend>
-                {PERMISOS.map((p) => (
-                  <label key={p.scope} className="flex items-start gap-2 text-sm">
-                    <input
-                      type="checkbox"
-                      className="mt-1"
-                      checked={scopes.includes(p.scope)}
-                      disabled={p.scope === "read"}
-                      onChange={() => alternar(p.scope)}
-                    />
-                    <span>
-                      <span className="font-semibold">{p.titulo}</span>
-                      <span className="block text-xs text-text-3">{p.detalle}</span>
-                    </span>
-                  </label>
-                ))}
+              <fieldset className="grid gap-2">
+                <legend className="mb-2 text-sm font-semibold">Permissões da chave</legend>
+                {integrationModules.map(module => <label key={module} className="flex items-center justify-between gap-3 rounded-lg border bg-card px-3 py-2 text-sm">
+                  {integrationLabels[module]}
+                  <select className="rounded-md border bg-background px-2 py-1" value={permissions[module] ?? ""}
+                    onChange={event => {
+                      const value = event.target.value;
+                      setPermissions(previous => {
+                        const updated = {...previous};
+                        if (value === "read" || value === "operate") updated[module] = value;
+                        else delete updated[module];
+                        return updated;
+                      });
+                      if (module === "inbox" && value !== "operate") setCanSend(false);
+                    }}>
+                    <option value="">Sem acesso</option>
+                    <option value="read">Somente leitura</option>
+                    <option value="operate">Ler e operar</option>
+                  </select>
+                </label>)}
+                {permissions.inbox === "operate" && <label className="flex items-center gap-2 text-sm">
+                  <input type="checkbox" checked={canSend} onChange={event => setCanSend(event.target.checked)} />
+                  Permitir enviar mensagens pelo WhatsApp
+                </label>}
+                <p className="text-xs text-text-2">Criar um contato com oportunidade exige acesso de operação em Contatos e Pipeline.</p>
               </fieldset>
+              <label className="flex items-center gap-3 text-sm">
+                Validade
+                <select className="rounded-md border bg-background px-2 py-1" value={expiresInDays} onChange={event => setExpiresInDays(event.target.value)}>
+                  {[30, 90, 180, 365].map(days => <option value={days} key={days}>{days} dias</option>)}
+                </select>
+              </label>
               {error && (
                 <p role="alert" className="text-xs text-destructive">
                   {error}
@@ -243,7 +257,13 @@ export function ApiKeysClient({ origen }: { origen: string }) {
           )}
         </CardContent>
       </Card>
-      <OAuthApps origen={origen} />
+      <Card>
+        <CardHeader>
+          <CardTitle>Usar no n8n, Make ou em código</CardTitle>
+          <CardDescription>Em uma requisição HTTP, selecione GET, cole o endereço abaixo e configure o cabeçalho Authorization com a chave da integração.</CardDescription>
+        </CardHeader>
+        <CardContent><pre className="overflow-x-auto rounded-xl bg-subtle p-3 text-xs">{`curl '${base}/me' -H "Authorization: Bearer \$WORDPANE_API_KEY"`}</pre></CardContent>
+      </Card>
     </div>
   );
 }

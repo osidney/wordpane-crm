@@ -5,7 +5,6 @@ import styles from "@/components/settings/settings-shell.module.css";
 import { SettingsNav } from "@/components/settings/settings-nav";
 import { canConfigure } from "@/lib/auth/roles";
 import { getSessionOrNull } from "@/lib/auth/session";
-import { apiV1Enabled } from "@/server/api-v1/flag";
 import { atribucionEnabled } from "@/server/attribution/flag";
 import { isChannelEnabled } from "@/server/channels/enabled";
 
@@ -17,10 +16,8 @@ export const dynamic = "force-dynamic";
 export default async function SettingsLayout({
   children,
 }: Readonly<{ children: React.ReactNode }>) {
-  // 069 — Ajustes → API solo existe con la bandera y para quien configura.
   const session = await getSessionOrNull();
   const configurador = canConfigure(session?.role);
-  const api = apiV1Enabled() && configurador;
   return (
     <div className={styles.shell}>
       <header className={`${styles.header} crm-panel-heading`}>
@@ -36,7 +33,7 @@ export default async function SettingsLayout({
           zernio={extraInboxEnabled() && configurador}
           uazapi={uazEnabled() && configurador}
           modules={configurador}
-          api={api}
+          api={configurador}
           smtp={session?.role === "owner"}
         />
         <div className={styles.content}>{children}</div>

@@ -1,3 +1,5 @@
+import type { IntegrationPermissions } from "@/lib/integration-permissions";
+import type { AgentPlaybook } from "@/lib/agent-playbook";
 import type { FormMapping } from "@/lib/form-mapping";
 import type { EncryptedValue as AsaasEncryptedValue } from "@/lib/crypto";
 import type { BillingMethod as AsaasBillingMethod, Environment as AsaasEnvironment } from "@/server/asaas/types";
@@ -801,6 +803,7 @@ export const agentProfile = pgTable(
     name: text("name").notNull().default("Assistente"),
     tone: text("tone"),
     instructions: text("instructions"),
+    playbook: jsonb("playbook").$type<AgentPlaybook>().notNull().default({}),
     escalationRules: text("escalation_rules"),
     greeting: text("greeting"),
     /**
@@ -1579,6 +1582,7 @@ export const apiKey = pgTable(
     lastUsedAt: timestamp("last_used_at"),
     requestCount: integer("request_count").notNull().default(0),
     revokedAt: timestamp("revoked_at"),
+    expiresAt: timestamp("expires_at"),
   },
   (t) => [
     uniqueIndex("api_key_hash_uq").on(t.hash),
@@ -1632,6 +1636,7 @@ export const oauthGrant = pgTable(
       .references(() => user.id, { onDelete: "cascade" }),
     /** `read` · `operate` · `configure`. */
     scopes: text("scopes").array().notNull(),
+    integrationPermissions: jsonb("integration_permissions").$type<IntegrationPermissions>(),
     createdAt: timestamp("created_at").notNull().defaultNow(),
     lastUsedAt: timestamp("last_used_at"),
     requestCount: integer("request_count").notNull().default(0),

@@ -4,6 +4,8 @@ import { ArchiveAction } from "./archive-action";
 import { ScheduledNotes } from "./scheduled-notes";
 import { ChatAgenda } from "./chat-agenda";
 import { EmailConversation } from "./email-conversation";
+import { AvatarChannel } from "./avatar-channel";
+import { brandForAccount, type BrandedChannel } from "@/components/channel-badge";
 import { ContactAvatar } from "@/components/avatar";
 import { useEffect, useState } from "react";
 import Link from "next/link";
@@ -95,6 +97,7 @@ export function Thread({
   onBack,
   onDeleted, onArchived,
   accountId,
+  channel,
   thread,
   refreshList,
 }: {
@@ -104,6 +107,7 @@ export function Thread({
   onDeleted?: (dismissedAt: string) => void;
   onBack?: () => void;
   accountId: string;
+  channel?: BrandedChannel;
   thread: ZernioThread;
   refreshList: () => void;
 }) {
@@ -189,7 +193,12 @@ export function Thread({
   return (
     <section className="flex min-h-0 min-w-0 flex-1 flex-col gap-4 overflow-y-auto bg-background p-4" aria-label="Mensagens">
       <header className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="flex items-center gap-2 font-bold"><ContactAvatar name={thread.name} seed={thread.id} src={thread.picture} />{thread.name}</h2>
+        <h2 className="flex min-w-0 items-center gap-3 font-bold">
+          <AvatarChannel channel={channel}>
+            <ContactAvatar name={thread.name} seed={thread.id} src={thread.picture} />
+          </AvatarChannel>
+          <span className="truncate">{thread.name}</span>
+        </h2>
         <Button size="sm" variant="ghost" onClick={() => refresh((n) => n + 1)}>
           Atualizar
         </Button>
@@ -256,6 +265,7 @@ export function Thread({
 }
 
 function AccountsInbox({ account, canDelete }: { account: InboxAccount; canDelete: boolean }) {
+  const channel = brandForAccount(account.platform);
   const [history, setHistory] = useState<string[]>([]);
   const [selected, setSelected] = useState<ZernioThread>();
   const [archived,setArchived]=useState(false);
@@ -294,7 +304,12 @@ function AccountsInbox({ account, canDelete }: { account: InboxAccount; canDelet
             }
             onClick={() => setSelected(t)}
           >
-            <strong className="flex items-center gap-2 text-sm"><ContactAvatar name={t.name} seed={t.id} src={t.picture} size="sm" />{t.name}</strong>
+            <strong className="flex items-center gap-3 text-sm">
+              <AvatarChannel channel={isEmailPlatform(account.platform) ? "email" : channel}>
+                <ContactAvatar name={t.name} seed={t.id} src={t.picture} size="sm" />
+              </AvatarChannel>
+              <span className="truncate">{t.name}</span>
+            </strong>
             <span className="line-clamp-2 text-xs text-muted-foreground">
               {t.preview}
             </span>
@@ -311,6 +326,7 @@ function AccountsInbox({ account, canDelete }: { account: InboxAccount; canDelet
         <Thread
           key={selected.id}
           accountId={account.accountId}
+          channel={channel}
           thread={selected}
           onArchived={()=>{setSelected(undefined);refresh(n=>n+1);}}
           onDeleted={canDelete ? () => { setSelected(undefined); refresh(n => n + 1); } : undefined}

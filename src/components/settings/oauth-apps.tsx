@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { integrationLabels, integrationModules, type IntegrationPermissions } from "@/lib/integration-permissions";
 import { Copy, PlugZap, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -11,6 +12,7 @@ type App = {
   redirectHost: string;
   user: { name: string; email: string };
   scopes: ("read" | "operate" | "configure")[];
+  permissions: IntegrationPermissions | null;
   createdAt: string;
   lastUsedAt: string | null;
   requestCount: number;
@@ -67,8 +69,7 @@ export function OAuthApps({ origen }: { origen: string }) {
             size="sm"
             variant="outline"
             onClick={() => {
-              void navigator.clipboard.writeText(mcp).catch(() => null);
-              setCopiado(true);
+              void navigator.clipboard.writeText(mcp).then(() => setCopiado(true), () => setCopiado(false));
             }}
           >
             <Copy className="h-4 w-4" /> {copiado ? "Copiada" : "Copiar"}
@@ -92,8 +93,13 @@ export function OAuthApps({ origen }: { origen: string }) {
                   <p className="text-xs text-text-2">
                     Conectado por {a.user.name || a.user.email} ({a.user.email}) em {fecha(a.createdAt)}
                   </p>
+                  {a.permissions && <p className="mt-1 text-xs text-text-2">
+                    {integrationModules.filter(section => a.permissions?.[section]).map(section =>
+                      integrationLabels[section] + (a.permissions?.[section] === "operate" ? " (operar)" : " (leitura)")
+                    ).join(" · ") || "Acesso apenas à identificação da conexão"}
+                  </p>}
                   <p className="text-xs text-text-3">
-                    {a.scopes.map((s) => TITULOS[s]).join(" · ")} — último uso: {fecha(a.lastUsedAt)} · {a.requestCount}{" "}
+                    {!a.permissions && a.scopes.map((s) => TITULOS[s]).join(" · ")} — último uso: {fecha(a.lastUsedAt)} · {a.requestCount}{" "}
                     requisições
                   </p>
                 </div>

@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import type { Channel } from "@/lib/channels";
-import { ChannelBadge } from "@/components/channel-badge";
+import { AvatarChannel } from "./avatar-channel";
 import { CustomerAvatar } from "./customer-avatar";
 import {
   BUSQUEDA_MAX_RESULTADOS,
@@ -43,11 +43,9 @@ export function TituloSeccion({ children }: { children: React.ReactNode }) {
 
 export function ResultadosMensajes({
   query,
-  multiChannel,
   onOpen,
 }: {
   query: string;
-  multiChannel: boolean;
   onOpen: (r: { conversationId: string; messageId: string }) => void;
 }) {
   const q = query.trim();
@@ -97,11 +95,12 @@ export function ResultadosMensajes({
                 onClick={() => onOpen(r)}
                 className="flex w-full items-start gap-[11px] px-4 py-2.5 text-left transition-colors hover:bg-row-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
               >
-                <CustomerAvatar name={r.contactName} seed={r.contactId} size="md" />
+                <AvatarChannel channel={r.channel}>
+                  <CustomerAvatar name={r.contactName} seed={r.contactId} channel={r.channel} size="md" />
+                </AvatarChannel>
                 <span className="min-w-0 flex-1">
                   <span className="flex items-center justify-between gap-2">
                     <span className="flex min-w-0 items-center gap-1.5">
-                      {multiChannel && <ChannelBadge channel={r.channel} />}
                       <span className="truncate text-sm font-semibold">{r.contactName}</span>
                     </span>
                     <span className="shrink-0 font-mono text-[10.5px] tracking-[0.02em] text-text-3">

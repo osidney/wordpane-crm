@@ -7,9 +7,11 @@ import { Clock3, Hourglass, Inbox, Megaphone, SlidersHorizontal, Search, Sparkle
 import type { ConversationDto } from "@/lib/types";
 import { etiquetaDeOrigen, titularDeOrigen } from "@/lib/anuncios";
 import { CHANNEL_LABEL, type Channel } from "@/lib/channels";
+import { ContactAvatar } from "@/components/avatar";
 import { ChannelBadge } from "@/components/channel-badge";
 import { matchesQuery } from "@/lib/search";
 import { cn } from "@/lib/utils";
+import { AvatarChannel } from "./avatar-channel";
 import { CustomerAvatar } from "./customer-avatar";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -340,7 +342,6 @@ export function ConversationList({
   }
   // Con un solo canal encendido no hay bandejas que distinguir: ni marca en
   // los renglones ni filtro. La pantalla queda exactamente como antes de 014.
-  const multiChannel = channels.length > 1 || emailAccounts.length > 0;
   const enMensajes = onOpenMessage !== undefined && buscaEnMensajes(query);
 
   // Etapas presentes en la bandeja, en el orden en que llegan del pipeline.
@@ -575,7 +576,9 @@ export function ConversationList({
               if ("account" in c) return <li key={c.key}><button
                 aria-current={emailSelected===c.key || undefined} onClick={()=>onEmail(c)}
                 className={styles.row}>
-                <span className={styles.mailAvatar}><Mail size={20} aria-hidden/></span><span className="min-w-0 flex-1">
+                <AvatarChannel channel="email">
+                  <ContactAvatar name={c.name} seed={c.key} size="lg" src={c.picture} />
+                </AvatarChannel><span className="min-w-0 flex-1">
                 <span className="flex justify-between gap-2"><span className={cn("truncate text-sm",c.unread && "font-semibold")}>{c.name}</span>
                 {c.time && <time className="shrink-0 text-xs text-text-3">{formatTime(c.time)}</time>}</span>
                 <span className="block truncate text-xs text-text-3">E-mail · {c.account.name}</span>
@@ -593,16 +596,12 @@ export function ConversationList({
                     aria-current={active ? "true" : undefined}
                     className={styles.row}
                   >
-                    <span className="relative shrink-0">
+                    <AvatarChannel channel={c.channel} windowOpen={c.windowOpen}>
                       <CustomerAvatar name={c.contact.name} channel={c.channel} seed={c.contact.id} size="lg" />
-                      {c.windowOpen && (
-                        <span className="absolute bottom-0 right-0 h-[11px] w-[11px] rounded-full border-[2.5px] border-background bg-success" />
-                      )}
-                    </span>
+                    </AvatarChannel>
                     <span className="min-w-0 flex-1">
                       <span className="flex items-center justify-between gap-2">
                         <span className="flex min-w-0 items-center gap-1.5">
-                          {multiChannel && <ChannelBadge channel={c.channel} />}
                           <span
                             className={cn(
                               "truncate text-sm",
@@ -730,7 +729,7 @@ export function ConversationList({
             {box.error ? "Tentar novamente" : "Carregar e-mails anteriores"} · {a.name}</button></div>;
         })}
         {enMensajes && (
-          <ResultadosMensajes query={query} multiChannel={multiChannel} onOpen={onOpenMessage!} />
+          <ResultadosMensajes query={query} onOpen={onOpenMessage!} />
         )}
       </div>
     </section>

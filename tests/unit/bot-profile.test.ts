@@ -40,6 +40,7 @@ function profileRow(overrides: Partial<AgentProfile> = {}): AgentProfile {
     name: "Sofi",
     tone: "cálido y directo",
     instructions: "Vendemos limpiezas dentales.",
+    playbook: {},
     escalationRules: "Urgencias de dolor → humano.",
     greeting: "¡Hola! Soy Sofi 🦷",
     role: "calificador",
@@ -96,6 +97,24 @@ describe("serializeBotProfile", () => {
       resources: [],
       llm: null,
     });
+  });
+
+  it("entrega as orientações preenchidas no campo de instruções que a Nea já consome", () => {
+    const out = serializeBotProfile(profileRow({
+      instructions: "Mantenha uma comunicação clara.",
+      playbook: {
+        support: "  Confirme o incidente.  ",
+        prospecting: " ",
+        sales: "Consulte o catálogo.",
+        integrations: "Se a consulta falhar, avise a equipe.",
+      },
+    }), []);
+    expect(out.profile.instructions).toBe([
+      "Mantenha uma comunicação clara.",
+      "Orientações por tipo de atendimento\nAtendimento\nConfirme o incidente.",
+      "Vendas\nConsulte o catálogo.",
+      "Uso das integrações\nSe a consulta falhar, avise a equipe.",
+    ].join("\n\n"));
   });
 
   it("036 — llm: el proxy y el modelo del negocio cuando hay con qué pensar", () => {
