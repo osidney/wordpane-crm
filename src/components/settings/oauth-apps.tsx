@@ -3,8 +3,11 @@
 import { useCallback, useEffect, useState } from "react";
 import { integrationLabels, integrationModules, type IntegrationPermissions } from "@/lib/integration-permissions";
 import { Copy, PlugZap, Trash2 } from "lucide-react";
+import { ConfirmActionDialog } from "@/components/ui/confirm-action-dialog";
+import { TechnicalHeading } from "./technical-heading";
+import styles from "./technical-settings.module.css";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent } from "@/components/ui/card";
 
 type App = {
   id: string;
@@ -35,6 +38,9 @@ function fecha(iso: string | null) {
  */
 export function OAuthApps({ origen }: { origen: string }) {
   const [apps, setApps] = useState<App[] | null>(null);
+  const [disconnecting, setDisconnecting] = useState<App | null>(null);
+  const [disconnectBusy, setDisconnectBusy] = useState(false);
+  const [disconnectError, setDisconnectError] = useState("");
   const mcp = `${origen}/api/v1/mcp`;
   const [copiado, setCopiado] = useState(false);
 
@@ -49,22 +55,27 @@ export function OAuthApps({ origen }: { origen: string }) {
   }, [cargar]);
 
   async function desconectar(a: App) {
-    if (!window.confirm(`Desconectar “${a.clientName}”? O acesso será revogado imediatamente.`)) return;
-    const res = await fetch(`/api/settings/oauth-apps/${a.id}`, { method: "DELETE" }).catch(() => null);
-    if (res?.ok) void cargar();
+    setDisconnectBusy(true);
+    setDisconnectError("");
+    try {
+      const response = await fetch(`/api/settings/oauth-apps/${a.id}`, { method: "DELETE" });
+      if (!response.ok) throw new Error((await response.json().catch(() => null))?.error?.message || "Não foi possível desconectar o aplicativo.");
+      setDisconnecting(null);
+      await cargar();
+    } catch (err) {
+      setDisconnectError(err instanceof Error ? err.message : "Não foi possível desconectar o aplicativo.");
+    } finally {
+      setDisconnectBusy(false);
+    }
   }
 
   return (
-    <Card id="mcp" data-testid="apps-conectadas" className="scroll-mt-4">
-      <CardHeader>
-        <CardTitle>Aplicativos conectados</CardTitle>
-        <CardDescription>
-          Para conectar Claude, ChatGPT ou Claude Code, informe o endereço do servidor e autorize o acesso pela conta do CRM.
-        </CardDescription>
-        <div className="flex items-center gap-2 pt-1">
-          <code className="min-w-0 flex-1 break-all rounded bg-subtle px-2 py-1.5 font-mono text-[12.5px]">
-            {mcp || "/api/v1/mcp"}
-          </code>
+    <div className={styles.twoColumns}>
+      <Card id="mcp" data-testid="apps-conectadas" className={styles.panel}>
+        <TechnicalHeading icon={PlugZap} title="Servidor MCP" description="Informe o endereço do servidor no Claude, no ChatGPT ou no Claude Code e autorize pela sua conta do CRM." />
+        <CardContent className={styles.panelBody}>
+          <div className={styles.endpoint}>
+            <code>{mcp}</code>
           <Button
             size="sm"
             variant="outline"
@@ -74,13 +85,16 @@ export function OAuthApps({ origen }: { origen: string }) {
           >
             <Copy className="h-4 w-4" /> {copiado ? "Copiada" : "Copiar"}
           </Button>
-        </div>
-      </CardHeader>
-      <CardContent>
+          </div>
+        </CardContent>
+      </Card>
+      <Card className={styles.panel}>
+        <TechnicalHeading icon={PlugZap} title="Aplicativos conectados" description="Consulte as permissões e o uso de cada aplicativo autorizado." />
+        <CardContent className={styles.panelBody}>
         {apps === null ? (
           <p className="text-sm text-muted-foreground">Carregando…</p>
         ) : apps.length === 0 ? (
-          <p className="text-sm text-text-2">Nenhum aplicativo conectado.</p>
+          <p className={styles.empty}>Nenhum aplicativo conectado.</p>
         ) : (
           <ul className="divide-y rounded-md border">
             {apps.map((a) => (
@@ -103,7 +117,7 @@ export function OAuthApps({ origen }: { origen: string }) {
                     requisições
                   </p>
                 </div>
-                <Button variant="ghost" size="icon" aria-label={`Desligar ${a.clientName}`} onClick={() => void desconectar(a)}>
+                <Button variant="ghost" size="icon" aria-label={`Desligar ${a.clientName}`} onClick={() => { setDisconnectError(""); setDisconnecting(a); }}>
                   <Trash2 className="h-4 w-4" />
                 </Button>
               </li>
@@ -112,5 +126,11 @@ export function OAuthApps({ origen }: { origen: string }) {
         )}
       </CardContent>
     </Card>
+    {disconnecting && <ConfirmActionDialog title="Desconectar aplicativo?" icon={PlugZap}
+      confirmLabel="Desconectar" pendingLabel="Desconectando…" busy={disconnectBusy} error={disconnectError}
+      onClose={() => setDisconnecting(null)} onConfirm={() => void desconectar(disconnecting)}>
+      O acesso de <strong>{disconnecting.clientName}</strong> será revogado imediatamente.
+    </ConfirmActionDialog>}
+    </div>
   );
 }

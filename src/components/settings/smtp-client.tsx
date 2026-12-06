@@ -1,7 +1,9 @@
 "use client";
 
 import { useState } from "react";
-import { MailCheck, Send } from "lucide-react";
+import { MailCheck, Send, Server, MailOpen } from "lucide-react";
+import { TechnicalHeading } from "./technical-heading";
+import styles from "./technical-settings.module.css";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -57,12 +59,12 @@ export function SmtpClient({ initial, previews }: { initial: SmtpView | null; pr
     }
   }
 
-  return <div className="grid min-w-0 gap-4 xl:grid-cols-2">
-    <form onSubmit={event => { event.preventDefault(); void submit(true); }} className="crm-card min-w-0 space-y-5 rounded-2xl border bg-card p-5">
-      <div className="flex items-center justify-between gap-3">
-        <h2 className="text-base font-semibold">Servidor SMTP</h2>
-        <span className="rounded-full border px-2.5 py-1 text-xs text-muted-foreground">{saved ? "Ativado" : "Desativado"}</span>
-      </div>
+  return <div className={styles.twoColumns}>
+    <form onSubmit={event => { event.preventDefault(); void submit(true); }} className={styles.panel}>
+      <TechnicalHeading icon={Server} title="Servidor SMTP" description="Conexão e identidade do remetente." actions={
+        <span className={saved ? "rounded-full bg-brand-tint px-2.5 py-1 text-xs font-semibold text-brand-text" : "rounded-full border bg-card px-2.5 py-1 text-xs text-text-2"}>{saved ? "Ativado" : "Desativado"}</span>
+      } />
+      <div className={styles.panelBody + " space-y-5"}>
       <fieldset disabled={!!busy} className="space-y-4">
         <div className="grid grid-cols-[minmax(0,1fr)_6rem] gap-3">
           <div className="space-y-2"><Label htmlFor="smtp-host">Servidor</Label>
@@ -96,7 +98,7 @@ export function SmtpClient({ initial, previews }: { initial: SmtpView | null; pr
         <div className="space-y-2"><Label htmlFor="smtp-reply">E-mail para respostas <span className="text-muted-foreground">(opcional)</span></Label>
           <Input id="smtp-reply" type="email" value={form.replyTo} onChange={event => change({ replyTo: event.target.value })} />
         </div>
-        <label className="flex items-center gap-2 text-sm">
+        <label className="flex items-center gap-2 rounded-xl border bg-subtle p-3 text-sm font-medium">
           <input type="checkbox" checked={form.enabled} onChange={event => change({ enabled: event.target.checked })} />
           Ativar e-mails de conta
         </label>
@@ -109,17 +111,20 @@ export function SmtpClient({ initial, previews }: { initial: SmtpView | null; pr
       </div>
       {notice && <p role="status" className="text-sm text-brand-text">{notice}</p>}
       {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
+      </div>
     </form>
-    <section className="crm-card min-w-0 space-y-4 rounded-2xl border bg-card p-5">
-      <h2 className="text-base font-semibold">Modelos de e-mail</h2>
+    <section className={styles.panel}>
+      <TechnicalHeading icon={MailOpen} title="Modelos de e-mail" description="Confira como as mensagens de conta chegam aos destinatários." />
+      <div className={styles.panelBody + " space-y-4"}>
       <div className="flex flex-wrap gap-2" aria-label="Modelos">
         {previews.map(item => <Button key={item.id} type="button" size="sm" aria-pressed={selected === item.id}
           variant={selected === item.id ? "default" : "outline"} onClick={() => setSelected(item.id)}>{item.label}</Button>)}
       </div>
       {preview && <div className="overflow-hidden rounded-xl border">
-        <p className="border-b px-3 py-2.5 text-sm"><span className="text-muted-foreground">Assunto</span> · {preview.subject}</p>
+        <p className="border-b bg-subtle px-3 py-2.5 text-sm"><span className="text-muted-foreground">Assunto</span> · {preview.subject}</p>
         <iframe title={preview.label} srcDoc={preview.html} sandbox="" className="block h-[580px] w-full bg-white" />
       </div>}
+      </div>
     </section>
   </div>;
 }

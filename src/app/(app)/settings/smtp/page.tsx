@@ -2,7 +2,8 @@ import { Mail } from "lucide-react";
 import { notFound } from "next/navigation";
 import { getSessionOrNull } from "@/lib/auth/session";
 import { SmtpClient } from "@/components/settings/smtp-client";
-import { PageHeader } from "@/components/ui/page-header";
+import { TechnicalHero } from "@/components/settings/technical-heading";
+import styles from "@/components/settings/technical-settings.module.css";
 import { getBranding } from "@/server/branding";
 import { smtpSettings } from "@/server/mail/smtp";
 import { mailTemplates, renderAccountEmail, type MailKind } from "@/server/mail/templates";
@@ -23,8 +24,8 @@ export default async function SmtpPage() {
     username: settings.username, fromEmail: settings.fromEmail, replyTo: settings.replyTo, hasPassword: !!settings.password,
   } : null;
 
-  return <div className="max-w-6xl space-y-5">
-    <PageHeader title="E-mails do CRM" icon={Mail} variant="featured"
+  return <div className={styles.page}>
+    <TechnicalHero title="E-mails do CRM" icon={Mail}
       description="Configure os envios de boas-vindas, convites e redefinição de senha." />
     <SmtpClient initial={initial} previews={previews} />
   </div>;

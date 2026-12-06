@@ -1,4 +1,8 @@
 import Link from "next/link";
+import { ArrowLeft, BookOpen, Braces } from "lucide-react";
+import { TechnicalHeading, TechnicalHero } from "./technical-heading";
+import { buttonVariants } from "@/components/ui/button";
+import styles from "./technical-settings.module.css";
 import { Fragment, type ReactNode } from "react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 
@@ -156,40 +160,34 @@ export function ApiDocs({ spec: contrato, base }: { spec: unknown; base: string 
   const parrafos = spec.info.description.split(/\n\n+/);
 
   return (
-    <div className="max-w-4xl space-y-6">
-      <p className="text-sm">
-        <Link href="/settings/api" className="font-semibold text-brand-ink hover:underline">
-          ← Voltar para as chaves
+    <div className={styles.page}>
+      <TechnicalHero icon={BookOpen} title="Documentação da API" description="Consulte as rotas e os exemplos de requisição ou importe o contrato OpenAPI." actions={<>
+        <Link href="/settings/api" className={buttonVariants({variant:"outline", size:"sm"})}>
+          <ArrowLeft size={16} aria-hidden /> Integrações
         </Link>
-      </p>
-      <Card>
-        <CardHeader>
-          <CardTitle>Documentação da API</CardTitle>
-          <CardDescription>
-            URL base desta empresa: <span className="break-all font-mono">{base}</span> · versão{" "}
-            {spec.info.version} ·{" "}
-            <a href="/api/v1/openapi.json" className="font-semibold text-brand-ink hover:underline" target="_blank" rel="noreferrer">
-              OpenAPI (JSON)
-            </a>{" "}
-            para importar no Postman, no n8n ou em um agente.
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="space-y-3 text-sm leading-relaxed">
+        <a href="/api/v1/openapi.json" className={buttonVariants({size:"sm"})} target="_blank" rel="noreferrer">
+          <Braces size={16} aria-hidden /> OpenAPI (JSON)
+        </a>
+      </>} />
+      <Card className={styles.panel}>
+        <TechnicalHeading icon={Braces} title="Endereço e versão" />
+        <CardContent className={styles.panelBody + " space-y-3 text-sm leading-relaxed"}>
+          <div className={styles.endpoint}><code>{base}</code><span className="text-xs text-text-2">Versão {spec.info.version}</span></div>
           {parrafos.map((p, i) => (
             <p key={i}>{enLinea(p)}</p>
           ))}
         </CardContent>
       </Card>
 
-      <nav aria-label="Rotas" className="rounded-md border p-3 text-[13px]">
-        <p className="mb-2 font-semibold">Rotas</p>
-        <ul className="grid gap-1 sm:grid-cols-2">
+      <nav aria-label="Rotas" className={styles.panel}>
+        <TechnicalHeading icon={BookOpen} title="Rotas" />
+        <ul className={styles.panelBody + " grid gap-2 text-[13px] sm:grid-cols-2"}>
           {Object.entries(spec.paths).flatMap(([path, ops]) =>
             VERBOS.filter((v) => v in ops).map((v) => (
               <li key={`${v} ${path}`}>
-                <a href={`#${v}-${path}`} className="hover:underline">
-                  <span className="inline-block w-14 font-mono font-semibold uppercase">{v}</span>
-                  <span className="font-mono">{path}</span>
+                <a href={`#${v}-${path}`} className="flex items-baseline gap-2 rounded-lg border p-2.5 hover:bg-subtle">
+                  <span className="w-12 shrink-0 font-mono font-semibold uppercase text-brand-text">{v}</span>
+                  <span className="min-w-0 break-all font-mono">{path}</span>
                 </a>
               </li>
             ))

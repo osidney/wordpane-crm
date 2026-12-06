@@ -9,6 +9,7 @@ import {
   ShieldCheck,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
+import { ConfirmActionDialog } from "@/components/ui/confirm-action-dialog";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -546,16 +547,11 @@ function WebhookCard({
 }) {
   const [copied, setCopied] = useState<string | null>(null);
   const [registering, setRegistering] = useState(false);
+  const [recoveringHost, setRecoveringHost] = useState<string | null>(null);
   const canRegister = connection?.status === "connected";
 
   async function register(recuperar = false) {
-    if (recuperar) {
-      const host = registration?.ok && "skipped" in registration ? registration.host : "outro serviço";
-      const ok = window.confirm(
-        `Recuperar o webhook: as mensagens deste número deixarão de chegar a ${host} e passarão a chegar a este CRM. Continuar?`
-      );
-      if (!ok) return;
-    }
+    setRecoveringHost(null);
     setRegistering(true);
     onRegistration(null);
     const res = await fetch("/api/settings/webhook", {
@@ -612,7 +608,7 @@ function WebhookCard({
                 variant="outline"
                 size="sm"
                 disabled={registering}
-                onClick={() => void register(true)}
+                onClick={() => setRecoveringHost(registration.host)}
               >
                 Recuperar webhook
               </Button>
@@ -675,6 +671,11 @@ function WebhookCard({
             <Info className="mt-0.5 h-4 w-4 shrink-0" /> A URL secreta protege o webhook. Configure META_APP_SECRET para verificar também a assinatura dos eventos.
           </p>
         )}
+        {recoveringHost && <ConfirmActionDialog title="Recuperar o webhook do WhatsApp?" icon={AlertTriangle}
+          confirmLabel="Recuperar webhook" busy={registering} onClose={() => setRecoveringHost(null)}
+          onConfirm={() => void register(true)}>
+          As mensagens deste número deixarão de chegar a <strong>{recoveringHost}</strong> e passarão a chegar a este CRM.
+        </ConfirmActionDialog>}
       </CardContent>
     </Card>
   );

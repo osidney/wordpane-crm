@@ -1,5 +1,6 @@
 "use client";
 import { RotateCcw } from "lucide-react";
+import styles from "./day.module.css";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
@@ -18,17 +19,18 @@ export function ConversationReturns({
     return () => clearInterval(timer);
   }, [router]);
   return (
-    <section id="conversas-para-retomar" className="rounded-2xl border bg-card p-4 sm:p-5">
-      <h2 className="flex items-center gap-3 text-base font-semibold tracking-tight">
-        <span className="grid size-8 place-items-center rounded-lg bg-brand-tint text-brand-text">
+    <section id="conversas-para-retomar" className={styles.sidePanel}>
+      <h2 className={styles.sideHeading}>
+        <span className={styles.sideIcon}>
           <RotateCcw size={17} aria-hidden />
         </span>
         Conversas para retomar
+        <span className={styles.sideCount}>{rows.length}</span>
       </h2>
-      {rows.length === 0 && <p className="mt-3 text-sm text-muted-foreground">Você não tem conversas adiadas para retomar.</p>}
+      {rows.length === 0 && <p className={styles.sideEmpty}>Você não tem conversas adiadas para retomar.</p>}
       {rows.map((r) => (
         <div
-          className="mt-2 flex flex-wrap items-center justify-between gap-2 border-t pt-2 text-sm"
+          className={styles.returnRow}
           key={r.id}
         >
           {r.due > Date.now() ? (
@@ -56,7 +58,7 @@ export function ConversationReturns({
           </button>
         </div>
       ))}
-      {error && <p role="alert">{error}</p>}
+      {error && <p className={styles.sideEmpty} role="alert">{error}</p>}
     </section>
   );
 }

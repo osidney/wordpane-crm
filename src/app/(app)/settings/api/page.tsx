@@ -5,7 +5,8 @@ import { ApiKeysClient } from "@/components/settings/llaves-api-client";
 import { OAuthApps } from "@/components/settings/oauth-apps";
 import { IntegrationWebhooks } from "@/components/settings/integration-webhooks";
 import { IntegrationActivity } from "@/components/settings/integration-activity";
-import { PageHeader } from "@/components/ui/page-header";
+import { TechnicalHeading, TechnicalHero } from "@/components/settings/technical-heading";
+import styles from "@/components/settings/technical-settings.module.css";
 import { buttonVariants } from "@/components/ui/button";
 import { canConfigure } from "@/lib/auth/roles";
 import { getSessionOrNull } from "@/lib/auth/session";
@@ -30,20 +31,16 @@ export default async function ApiSettingsPage({ searchParams }: { searchParams: 
   const selected = sections.find(section => section.id === aba)?.id ?? "api";
   const origin = origenPublico();
 
-  return <div className="mx-auto max-w-5xl space-y-5">
-    <PageHeader variant="featured" icon={Plug} title="Integrações" description="Conecte sistemas e assistentes de IA ao WordPane CRM." />
-    <nav aria-label="Integrações" className="flex flex-wrap gap-1 rounded-xl border bg-subtle p-1.5">
-      {sections.map(({id,label,icon:Icon}) => <Link key={id} href={"/settings/api?aba="+id} aria-current={id===selected ? "page" : undefined}
-        className={buttonVariants({ size: "sm", variant: id===selected ? "outline" : "ghost" })}>
-          <Icon size={16} aria-hidden /> {label}
+  return <div className={styles.page}>
+    <TechnicalHero icon={Plug} title="Integrações" description="Gerencie o acesso de sistemas externos e acompanhe os eventos enviados pelo CRM." />
+    <nav aria-label="Integrações" className={styles.tabGrid}>
+      {sections.map(({id,label,icon:Icon}) => <Link key={id} href={"/settings/api?aba="+id} aria-current={id===selected ? "page" : undefined}>
+          <span><Icon size={16} aria-hidden /></span><span>{label}</span>
       </Link>)}
     </nav>
-    {selected === "webhooks" ? <><section className="rounded-2xl border bg-card p-5">
-      <h2 className="font-semibold">Receber leads de sites e formulários</h2>
-      <p className="my-3 max-w-prose text-sm text-text-2">
-        Configure o endereço de recebimento, escolha o funil e mapeie os campos do formulário para o cadastro do contato.
-      </p>
-      <Link className={buttonVariants({ variant: "outline" })} href="/settings/modules/forms">Configurar formulários e webhooks</Link>
+    {selected === "webhooks" ? <><section className={styles.panel}>
+      <TechnicalHeading icon={Workflow} title="Receber leads de sites e formulários" description="Configure o endereço de recebimento, a etapa do funil e os campos do contato." />
+      <div className={styles.panelBody}><Link className={buttonVariants({ variant: "outline" })} href="/settings/modules/forms">Configurar formulários e webhooks</Link></div>
     </section>{enabled && <IntegrationWebhooks />}</> : !enabled ? <section className="rounded-2xl border bg-card p-5">
       <h2 className="font-semibold">API e MCP desativados nesta instalação</h2>
       <p className="mt-2 text-sm text-text-2">

@@ -1,5 +1,9 @@
 "use client";
-import { useRef, useState } from "react";
+
+import { useState } from "react";
+import { ArrowRightLeft, ClipboardList, UserRound } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { CrmDialog } from "@/components/ui/crm-dialog";
 import type { TeamDirectory } from "@/lib/work-queue";
 
 export function Assignment({
@@ -19,22 +23,25 @@ export function Assignment({
 }) {
   const [busy, setBusy] = useState(false),
     [error, setError] = useState("");
-  const dialog = useRef<HTMLDialogElement>(null);
-  const [target, setTarget] = useState(""),
-    [summary, setSummary] = useState(""),
-    [readonly, setReadonly] = useState(false);
-  async function prepare(value: string, read = false) {
+  const [transfer, setTransfer] = useState<{ target: string; readOnly: boolean } | null>(null);
+  const [summary, setSummary] = useState("");
+  const recipient = team.members.find((member) => member.id === transfer?.target);
+
+  function closeTransfer() {
+    setTransfer(null);
     setError("");
-    setTarget(value);
-    setReadonly(read);
+  }
+
+  async function prepare(value: string, readOnly = false) {
+    setError("");
+    setTransfer({ target: value, readOnly });
     setSummary("");
     setBusy(true);
-    dialog.current?.showModal();
     try {
       const params = new URLSearchParams({
         summary: id,
         ...(email ? { account: email.accountId, proof: email.proof } : {}),
-        ...(read ? { saved: "1" } : {}),
+        ...(readOnly ? { saved: "1" } : {}),
       });
       const res = await fetch("/api/sales-tools?" + params, {
         cache: "no-store",
@@ -47,7 +54,9 @@ export function Assignment({
       setBusy(false);
     }
   }
+
   async function change(value: string, note?: string) {
+    if (busy) return;
     setBusy(true);
     setError("");
     try {
@@ -63,7 +72,7 @@ export function Assignment({
         }),
       });
       if (!res.ok) setError((await res.json()).error.message);
-      if (res.ok) dialog.current?.close();
+      if (res.ok) closeTransfer();
       refresh();
     } catch {
       setError("Falha ao salvar o responsável.");
@@ -71,76 +80,87 @@ export function Assignment({
       setBusy(false);
     }
   }
+
   return (
     <div className={fullWidth ? "w-full text-sm" : "max-w-[9rem] text-xs"}>
       <select
         className={fullWidth ? "w-full rounded-lg border bg-background px-3 py-2" : "w-full truncate rounded-lg border bg-background px-1 py-1.5"}
         aria-label="Responsável pelo atendimento"
-        disabled={busy}
+        disabled={busy && !transfer}
         value={owner ?? ""}
         onChange={(e) => {
-          const v = e.target.value;
-          if (v && (owner || v !== team.current)) void prepare(v);
-          else void change(v);
+          const value = e.target.value;
+          if (value && (owner || value !== team.current)) void prepare(value);
+          else void change(value);
         }}
       >
         <option value="">Sem responsável</option>
-        {team.members.map((m) => (
-          <option key={m.id} value={m.id}>
-            {m.id === team.current && !owner ? "Assumir atendimento" : m.name}
+        {team.members.map((member) => (
+          <option key={member.id} value={member.id}>
+            {member.id === team.current && !owner ? "Assumir atendimento" : member.name}
           </option>
         ))}
       </select>
       {email && owner && (
-        <button onClick={() => void prepare(owner, true)}>
+        <Button type="button" variant="ghost" size="sm" className="mt-1 h-auto whitespace-normal px-1 py-1 text-left text-brand-text" disabled={busy && !transfer} onClick={() => void prepare(owner, true)}>
           Resumo da transferência
-        </button>
+        </Button>
       )}
-      <dialog
-        ref={dialog}
-        className="m-auto w-[min(94vw,26rem)] rounded-xl border bg-background p-4 text-foreground backdrop:bg-black/40"
-      >
-        <h2 className="mb-2 text-base font-semibold">
-          Resumo da transferência
-        </h2>
-        {readonly ? (
-          <p className="whitespace-pre-line">
-            {summary || "Sem resumo registrado."}
-          </p>
-        ) : (
-          <label>
-            Para {team.members.find((m) => m.id === target)?.name}
-            <textarea
-              className="my-2 block w-full rounded border bg-background p-2 text-sm"
-              rows={7}
-              value={summary}
-              maxLength={2500}
-              disabled={busy}
-              onChange={(e) => setSummary(e.target.value)}
-            />
-          </label>
-        )}
-        {error && <p role="alert">{error}</p>}
-        <div className="flex gap-4">
-          <button
-            type="button"
-            disabled={busy}
-            onClick={() => dialog.current?.close()}
-          >
-            Fechar
-          </button>
-          {!readonly && (
-            <button
-              type="button"
-              disabled={busy || !summary.trim()}
-              onClick={() => void change(target, summary)}
-            >
-              Transferir com resumo
-            </button>
+      {transfer && (
+        <CrmDialog
+          title="Resumo da transferência"
+          icon={ArrowRightLeft}
+          onClose={closeTransfer}
+          busy={busy}
+          footer={
+            <>
+              <Button type="button" variant="outline" disabled={busy} onClick={closeTransfer}>
+                {transfer.readOnly ? "Fechar" : "Cancelar"}
+              </Button>
+              {!transfer.readOnly && (
+                <Button type="button" disabled={busy || !summary.trim()} onClick={() => void change(transfer.target, summary)}>
+                  Transferir com resumo
+                </Button>
+              )}
+            </>
+          }
+        >
+          <div className="flex items-center gap-3 rounded-xl border border-brand-soft bg-brand-tint p-3.5">
+            <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-card text-brand-text">
+              <UserRound size={18} aria-hidden />
+            </span>
+            <div className="min-w-0">
+              <p className="text-xs font-medium text-text-2">{transfer.readOnly ? "Responsável" : "Novo responsável"}</p>
+              <strong className="break-words text-sm">{recipient?.name ?? "Pessoa da equipe"}</strong>
+            </div>
+          </div>
+          {transfer.readOnly ? (
+            <div className="mt-4 rounded-xl border bg-subtle p-3.5 text-sm">
+              <p className="mb-2 flex items-center gap-2 font-semibold">
+                <ClipboardList size={16} aria-hidden /> Resumo registrado
+              </p>
+              <p className="whitespace-pre-line break-words text-text-2">
+                {summary || (busy ? "Carregando resumo…" : "Sem resumo registrado.")}
+              </p>
+            </div>
+          ) : (
+            <label className="mt-4 grid gap-2 text-sm font-semibold">
+              Resumo para a equipe
+              <textarea
+                className="min-h-36 w-full rounded-xl border bg-subtle p-3 text-sm font-normal leading-relaxed focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring"
+                rows={7}
+                value={summary}
+                placeholder={busy && !summary ? "Carregando resumo…" : "Anote o contexto e o próximo passo do atendimento."}
+                maxLength={2500}
+                disabled={busy}
+                onChange={(event) => setSummary(event.target.value)}
+              />
+            </label>
           )}
-        </div>
-      </dialog>
-      {error && (
+          {error && <p role="alert" className="mt-3 rounded-lg border border-danger-soft bg-danger-tint p-2.5 text-sm text-danger-text">{error}</p>}
+        </CrmDialog>
+      )}
+      {!transfer && error && (
         <span role="alert" className="text-danger-text">
           {error}
         </span>

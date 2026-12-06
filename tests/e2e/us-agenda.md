@@ -115,3 +115,9 @@ mismo evento: **nunca** crea uno duplicado en el calendario del dueño.
 2. Con un conector externo activo, el estado del mock queda **vacío**: el
    proveedor jamás se entera de una cita de prueba. Se verifica por ausencia, y
    vale igual para crear, reprogramar y cancelar.
+
+### Confirmações de cancelamento
+
+- Com uma reunião agendada e uma mensagem futura, abra seus detalhes na agenda.
+- Abra **Cancelar reunião**, confira o nome do compromisso e escolha **Manter reunião**. A agenda deve continuar com o mesmo compromisso.
+- Abra **Cancelar envio** e simule uma falha na gravação. A janela deve exibir o erro e continuar aberta para nova tentativa. Feche com Escape e confira se a mensagem permanece agendada.

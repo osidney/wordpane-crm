@@ -1,53 +1,94 @@
 "use client";
-import { useRouter } from "next/navigation";
-import { useEffect,useState } from "react";
-export function CancelSend({id}:{id:string}) {
-  const router=useRouter(), [busy,setBusy]=useState(false),[error,setError]=useState("");
-  async function cancel(){
-    if (!window.confirm("Cancelar o envio desta mensagem?")) return;
-    setBusy(true);
-    try {
-      const res=await fetch("/api/agenda/chat",{method:"DELETE",headers:{"content-type":"application/json"},body:JSON.stringify({id})});
-      if(!res.ok) throw new Error((await res.json()).error?.message);
-      router.refresh();
-    } catch(e){setError(e instanceof Error?e.message:"Falha ao cancelar.");}
-    finally {setBusy(false);}
-  }
-  return <><button className="text-xs text-danger-text underline" disabled={busy} onClick={()=>void cancel()}>Cancelar envio</button>{error && <span role="alert">{error}</span>}</>;
-}
 
-export function CancelMeeting({id,title}:{id:string;title:string}) {
+import { CalendarX2, MessageSquareX } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { useEffect, useState } from "react";
+import { Button } from "@/components/ui/button";
+import { ConfirmActionDialog } from "@/components/ui/confirm-action-dialog";
+
+const actions = {
+  meeting: { label: "Cancelar reunião", icon: CalendarX2, back: "Manter reunião" },
+  message: { label: "Cancelar envio", icon: MessageSquareX, back: "Manter envio" },
+};
+
+function AgendaCancellation({ id, title, kind }: { id: string; title?: string; kind: keyof typeof actions }) {
   const router = useRouter();
-  const [confirming,setConfirming]=useState(false), [busy,setBusy]=useState(false), [error,setError]=useState("");
+  const [open, setOpen] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const { label, icon: Icon, back } = actions[kind];
+
   async function confirm() {
+    if (busy) return;
     setBusy(true);
     setError("");
     try {
-      const res=await fetch("/api/bookings/"+encodeURIComponent(id),{method:"PATCH",headers:{"content-type":"application/json"},body:JSON.stringify({action:"cancel"})});
-      if (!res.ok) throw new Error((await res.json()).error?.message || "Falha ao cancelar a reunião.");
+      const meeting = kind === "meeting";
+      const response = await fetch(meeting ? "/api/bookings/" + encodeURIComponent(id) : "/api/agenda/chat", {
+        method: meeting ? "PATCH" : "DELETE",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify(meeting ? { action: "cancel" } : { id }),
+      });
+      if (!response.ok) {
+        const data = await response.json().catch(() => null);
+        throw new Error(data?.error?.message || "Não foi possível cancelar. Tente novamente.");
+      }
+      setOpen(false);
       router.refresh();
-    } catch (e) {
-      setError(e instanceof Error ? e.message : "Falha ao cancelar a reunião.");
+    } catch (failure) {
+      setError(failure instanceof Error ? failure.message : "Não foi possível cancelar. Tente novamente.");
+    } finally {
       setBusy(false);
     }
   }
-  return confirming ? <div className="basis-full rounded-lg border bg-subtle p-3 text-foreground">
-    <p>Cancelar a reunião “{title}”?</p>
-    <div className="mt-2 flex flex-wrap gap-4">
-      <button disabled={busy} onClick={()=>{setConfirming(false);setError("");}}>Manter reunião</button>
-      <button className="text-danger-text underline" disabled={busy} onClick={()=>void confirm()}>{busy?"Cancelando…":"Confirmar cancelamento"}</button>
-    </div>
-    {error && <p role="alert">{error}</p>}
-  </div> : <button className="text-xs text-danger-text underline" onClick={()=>setConfirming(true)}>Cancelar reunião</button>;
+
+  return (
+    <>
+      <Button
+        type="button"
+        size="sm"
+        variant="ghost"
+        className="h-7 gap-1.5 px-2 text-danger-text"
+        onClick={() => { setError(""); setOpen(true); }}
+      >
+        <Icon size={14} aria-hidden /> {label}
+      </Button>
+      {open && (
+        <ConfirmActionDialog
+          title={label + "?"}
+          icon={Icon}
+          confirmLabel={label}
+          pendingLabel="Cancelando…"
+          cancelLabel={back}
+          busy={busy}
+          error={error}
+          onClose={() => setOpen(false)}
+          onConfirm={confirm}
+        >
+          {kind === "meeting"
+            ? <>A reunião <strong className="text-foreground">“{title}”</strong> será cancelada e sairá da agenda de compromissos ativos.</>
+            : "A mensagem será cancelada e não será enviada no horário programado."}
+        </ConfirmActionDialog>
+      )}
+    </>
+  );
+}
+
+export function CancelSend({ id }: { id: string }) {
+  return <AgendaCancellation id={id} kind="message" />;
+}
+
+export function CancelMeeting({ id, title }: { id: string; title: string }) {
+  return <AgendaCancellation id={id} title={title} kind="meeting" />;
 }
 
 export function RefreshAgenda() {
   const router = useRouter();
   useEffect(() => {
-    const refresh = () => { if(document.visibilityState==="visible") router.refresh(); };
-    const timer=setInterval(refresh,30000);
-    window.addEventListener("focus",refresh);
-    return () => {clearInterval(timer);window.removeEventListener("focus",refresh);};
-  },[router]);
+    const refresh = () => { if (document.visibilityState === "visible") router.refresh(); };
+    const timer = setInterval(refresh, 30_000);
+    window.addEventListener("focus", refresh);
+    return () => { clearInterval(timer); window.removeEventListener("focus", refresh); };
+  }, [router]);
   return null;
 }

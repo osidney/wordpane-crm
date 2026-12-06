@@ -1,6 +1,8 @@
 "use client";
 import { useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
+import { Webhook } from "lucide-react";
+import { ConfirmActionDialog } from "@/components/ui/confirm-action-dialog";
 import { Button } from "@/components/ui/button";
 import { formMappingSchema, type FormMapping } from "@/lib/form-mapping";
 import { FormMappingEditor } from "./form-mapping-editor";
@@ -12,6 +14,8 @@ type Hook={entryStage:string|null;id:string;name:string;owner:string|null;minute
 export function FormsClient({team,hooks,stages}:{stages:{id:string;name:string;funnel:string}[];team:TeamDirectory;hooks:Hook[]}) {
   const router=useRouter();
   const [url,setUrl]=useState(""),[busy,setBusy]=useState(false),[status,setStatus]=useState("");
+  const [revoking, setRevoking] = useState<Hook | null>(null);
+  const [revokeError, setRevokeError] = useState("");
   const [mapping, setMapping] = useState<FormMapping>({});
   const [editing, setEditing] = useState<{ id: string; mapping: FormMapping } | null>(null);
   function validMapping(value: FormMapping) {
@@ -42,9 +46,18 @@ export function FormsClient({team,hooks,stages}:{stages:{id:string;name:string;f
     } catch(e){setStatus(e instanceof Error?e.message:"Falha ao criar webhook.");}finally{setBusy(false);}
   }
   async function revoke(h:Hook){
-    if(!window.confirm("Desativar o webhook "+h.name+"? Os novos envios para essa URL serão recusados."))return;
-    setBusy(true);setStatus("");
-    try{await request("DELETE",{id:h.id});setUrl("");router.refresh();}catch(error){setStatus(error instanceof Error ? error.message : "Falha ao desativar webhook.");}finally{setBusy(false);}
+    setBusy(true);
+    setRevokeError("");
+    try {
+      await request("DELETE", { id: h.id });
+      setRevoking(null);
+      setUrl("");
+      router.refresh();
+    } catch (error) {
+      setRevokeError(error instanceof Error ? error.message : "Falha ao desativar webhook.");
+    } finally {
+      setBusy(false);
+    }
   }
   return <div className="max-w-3xl space-y-5"><header><h1 className="text-xl font-semibold">Formulários e webhooks</h1>
     <p className="mt-1 text-sm text-text-2">Receba oportunidades de sites, formulários e outros sistemas no funil e na etapa de entrada escolhidos.</p></header>
@@ -69,7 +82,7 @@ export function FormsClient({team,hooks,stages}:{stages:{id:string;name:string;f
       setBusy(true);try{await request("PATCH",{id:h.id,entryStage:e.target.value||null});router.refresh();setStatus("Destino atualizado.");}catch{setStatus("Não foi possível atualizar o destino.");}finally{setBusy(false);}
     }}><option value="">Principal · primeira etapa aberta</option>{stages.map(s=><option key={s.id} value={s.id}>{s.funnel} · {s.name}</option>)}</select></label></div><div className="flex flex-wrap gap-2">
       <Button variant="outline" size="sm" disabled={busy} onClick={() => { setStatus(""); setEditing(editing?.id === h.id ? null : { id: h.id, mapping: h.mapping }); }}>Editar campos</Button>
-      <Button variant="outline" size="sm" disabled={busy} onClick={()=>void revoke(h)}>Desativar</Button>
+      <Button variant="outline" size="sm" disabled={busy} onClick={() => { setRevokeError(""); setRevoking(h); }}>Desativar</Button>
       </div></div>
       {editing?.id === h.id && <div className="space-y-3 rounded-xl border p-3">
         <FormMappingEditor key={h.id} value={editing.mapping} onChange={value => setEditing({ id: h.id, mapping: value })} />
@@ -87,5 +100,10 @@ export function FormsClient({team,hooks,stages}:{stages:{id:string;name:string;f
       </div>}
       </div>)}</section>
     <FormReviews />
+    {revoking && <ConfirmActionDialog title="Desativar webhook?" icon={Webhook}
+      confirmLabel="Desativar webhook" pendingLabel="Desativando…" busy={busy} error={revokeError}
+      onClose={() => setRevoking(null)} onConfirm={() => void revoke(revoking)}>
+      O endereço de <strong>{revoking.name}</strong> deixará de receber novos envios.
+    </ConfirmActionDialog>}
   </div>;
 }

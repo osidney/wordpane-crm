@@ -1,13 +1,13 @@
 "use client";
+import { ArrowUpRight, Inbox, Link2, Plug } from "lucide-react";
+import { TechnicalHeading, TechnicalHero } from "./technical-heading";
+import styles from "./technical-settings.module.css";
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   Card,
   CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
 } from "@/components/ui/card";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -69,39 +69,26 @@ export function ZernioSettings({
   }
 
   return (
-    <div className="max-w-2xl space-y-4">
-      {native.length > 0 && (
-        <Card>
-          <CardHeader>
-            <CardTitle>Zernio</CardTitle>
-            <CardDescription>
-              Conecte uma conta para receber e responder mensagens na caixa de
-              entrada do CRM.
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="flex flex-wrap gap-2">
-            {native.map((c) => (
-              <Link
-                key={c}
-                className={buttonVariants({ variant: "outline" })}
-                href={"/settings/" + c}
-              >
-                {CHANNEL_LABEL[c]}
-              </Link>
-            ))}
-          </CardContent>
-        </Card>
-      )}
-      <Card>
-        <CardHeader>
-          <CardTitle>Outras contas do Zernio</CardTitle>
-          <CardDescription>
-            Vincule a rede no Zernio e selecione a conta que sua equipe poderá
-            atender. A plataforma precisa oferecer mensagens diretas pela API de
-            caixa de entrada.
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="space-y-3">
+    <div className={styles.page}>
+      <TechnicalHero icon={Plug} title="Zernio" description="Conecte contas e gerencie os canais atendidos pela caixa de entrada." actions={
+        <Link href="/inbox/zernio" className={buttonVariants({ variant: "outline" })}>
+          Abrir conversas <ArrowUpRight size={16} aria-hidden />
+        </Link>
+      } />
+      {native.length > 0 && <Card className={styles.panel}>
+        <TechnicalHeading icon={Link2} title="Canais integrados" description="Acesse as configurações da rede que você deseja conectar." />
+        <CardContent className={styles.panelBody + " flex flex-wrap gap-2"}>
+          {native.map(channel => (
+            <Link key={channel} href={"/settings/" + channel} className={buttonVariants({ variant: "outline" })}>
+              {CHANNEL_LABEL[channel]} <ArrowUpRight size={15} aria-hidden />
+            </Link>
+          ))}
+        </CardContent>
+      </Card>}
+      <div className={styles.twoColumns}>
+        <Card className={styles.panel}>
+          <TechnicalHeading icon={Plug} title="Outras contas do Zernio" description="Busque contas com mensagens diretas disponíveis pela API de caixa de entrada." />
+          <CardContent className={styles.panelBody + " space-y-3"}>
           <label className="block text-sm font-semibold" htmlFor="zernio-key">
             Chave da API Zernio
           </label>
@@ -164,15 +151,13 @@ export function ZernioSettings({
           )}
         </CardContent>
       </Card>
-      {accounts.length > 0 && (
-        <Card>
-          <CardHeader>
-            <CardTitle>Contas conectadas</CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-3">
+        <Card className={styles.panel}>
+          <TechnicalHeading icon={Inbox} title="Contas conectadas" description="Contas disponíveis para atendimento da equipe." />
+          <CardContent className={styles.panelBody + " space-y-3"}>
+            {!accounts.length && <p className={styles.empty}>Nenhuma conta adicional conectada.</p>}
             {accounts.map((a) => (
               <div
-                className="flex flex-wrap items-center justify-between gap-2 text-sm"
+                className="flex flex-wrap items-center justify-between gap-2 rounded-xl border p-3 text-sm"
                 key={a.accountId}
               >
                 <span>
@@ -188,12 +173,9 @@ export function ZernioSettings({
                 </Button>
               </div>
             ))}
-            <Link href="/inbox/zernio" className={buttonVariants()}>
-              Abrir conversas
-            </Link>
           </CardContent>
         </Card>
-      )}
+      </div>
     </div>
   );
 }

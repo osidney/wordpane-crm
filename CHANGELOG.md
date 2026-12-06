@@ -1,5 +1,10 @@
 # Histórico do WordPane CRM
 
+## 2.12.1-br.64
+
+- Redesenha o Meu dia para destacar prioridades, agenda e os próximos compromissos nos três períodos.
+- Atualiza o visual das integrações e padroniza diálogos e confirmações da Caixa de entrada, Agenda, Agente e Configurações.
+
 ## 2.12.1-br.63
 
 - Unifica cabeçalhos, navegação, listas, formulários e diálogos dos módulos no padrão visual do Pipeline e de Contatos.

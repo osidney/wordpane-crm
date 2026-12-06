@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { MessageSquareText, Pencil, Plus, Trash2, Zap } from "lucide-react";
+import { ConfirmActionDialog } from "@/components/ui/confirm-action-dialog";
 import { Button } from "@/components/ui/button";
 import { PageHeader } from "@/components/ui/page-header";
 import { CustomizationHeading } from "./customization-heading";
@@ -67,10 +68,23 @@ export function QuickRepliesClient() {
     void cargar();
   }
 
+  const [deleting, setDeleting] = useState<RespuestaRapida | null>(null);
+  const [deleteBusy, setDeleteBusy] = useState(false);
+  const [deleteError, setDeleteError] = useState("");
+
   async function borrar(r: RespuestaRapida) {
-    if (!window.confirm(`Excluir a resposta /${r.atajo}?`)) return;
-    const res = await fetch(`/api/quick-replies/${r.id}`, { method: "DELETE" }).catch(() => null);
-    if (res?.ok) void cargar();
+    setDeleteBusy(true);
+    setDeleteError("");
+    try {
+      const response = await fetch(`/api/quick-replies/${r.id}`, { method: "DELETE" });
+      if (!response.ok) throw new Error((await response.json().catch(() => null))?.error?.message || "Não foi possível excluir a resposta.");
+      setDeleting(null);
+      await cargar();
+    } catch (err) {
+      setDeleteError(err instanceof Error ? err.message : "Não foi possível excluir a resposta.");
+    } finally {
+      setDeleteBusy(false);
+    }
   }
 
   const atajoFinal = normalizarAtajo(atajo);
@@ -106,7 +120,7 @@ export function QuickRepliesClient() {
                       <Button variant="ghost" size="icon" aria-label={`Editar /${r.atajo}`} onClick={() => abrir(r)}>
                         <Pencil className="h-4 w-4" />
                       </Button>
-                      <Button variant="ghost" size="icon" aria-label={`Excluir /${r.atajo}`} onClick={() => void borrar(r)}>
+                      <Button variant="ghost" size="icon" aria-label={`Excluir /${r.atajo}`} onClick={() => { setDeleteError(""); setDeleting(r); }}>
                         <Trash2 className="h-4 w-4" />
                       </Button>
                     </span>
@@ -163,6 +177,11 @@ export function QuickRepliesClient() {
           </div>
         </section>
       )}
+      {deleting && <ConfirmActionDialog title="Excluir resposta rápida?" icon={Trash2}
+        confirmLabel="Excluir resposta" pendingLabel="Excluindo…" busy={deleteBusy} error={deleteError}
+        onClose={() => setDeleting(null)} onConfirm={() => void borrar(deleting)}>
+        O atalho <strong>/{deleting.atajo}</strong> deixará de aparecer na biblioteca da equipe.
+      </ConfirmActionDialog>}
     </div>
   );
 }

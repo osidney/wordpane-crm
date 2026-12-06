@@ -2,9 +2,12 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
-import { BookOpen, Copy, KeyRound, Plus, Trash2 } from "lucide-react";
+import { BookOpen, Copy, KeyRound, Plus, Terminal, Trash2 } from "lucide-react";
+import { ConfirmActionDialog } from "@/components/ui/confirm-action-dialog";
+import { TechnicalHeading } from "./technical-heading";
+import styles from "./technical-settings.module.css";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { integrationModules, integrationLabels, type IntegrationPermissions } from "@/lib/integration-permissions";
@@ -36,6 +39,9 @@ function fecha(iso: string | null) {
  */
 export function ApiKeysClient({ origen }: { origen: string }) {
   const [lista, setLista] = useState<Llave[] | null>(null);
+  const [revoking, setRevoking] = useState<Llave | null>(null);
+  const [revokeBusy, setRevokeBusy] = useState(false);
+  const [revokeError, setRevokeError] = useState("");
   const [max, setMax] = useState(10);
   const [creando, setCreando] = useState(false);
   const [nombre, setNombre] = useState("");
@@ -104,9 +110,18 @@ export function ApiKeysClient({ origen }: { origen: string }) {
   }
 
   async function revocar(l: Llave) {
-    if (!window.confirm(`Revogar a chave “${l.name}”? As integrações que a utilizam perderão o acesso imediatamente.`)) return;
-    const res = await fetch(`/api/settings/api-keys/${l.id}`, { method: "DELETE" }).catch(() => null);
-    if (res?.ok) void cargar();
+    setRevokeBusy(true);
+    setRevokeError("");
+    try {
+      const response = await fetch(`/api/settings/api-keys/${l.id}`, { method: "DELETE" });
+      if (!response.ok) throw new Error((await response.json().catch(() => null))?.error?.message || "Não foi possível revogar a chave.");
+      setRevoking(null);
+      await cargar();
+    } catch (err) {
+      setRevokeError(err instanceof Error ? err.message : "Não foi possível revogar a chave.");
+    } finally {
+      setRevokeBusy(false);
+    }
   }
 
   async function copiar(texto: string) {
@@ -114,15 +129,12 @@ export function ApiKeysClient({ origen }: { origen: string }) {
   }
 
   return (
-    <div className="space-y-5">
-      <Card>
-        <CardHeader>
-          <CardTitle>Chaves de API</CardTitle>
-          <CardDescription>
-            Crie chaves para conectar o CRM ao n8n, scripts ou agentes de IA. Cada chave acessa os dados desta empresa com as permissões selecionadas. Envie a chave no cabeçalho <span className="font-mono">Authorization: Bearer vk_…</span> a{" "}
-            <span className="break-all font-mono">{base}</span>.
-          </CardDescription>
-          <p className="flex flex-wrap gap-x-4 gap-y-1 pt-1 text-sm">
+    <div className={styles.twoColumns}>
+      <Card className={styles.panel}>
+        <TechnicalHeading icon={KeyRound} title="Chaves de API" description="Crie credenciais com permissões específicas para cada integração." />
+        <CardContent className={styles.panelBody}>
+          <div className={styles.endpoint}><code>{base}</code></div>
+          <p className="flex flex-wrap gap-x-4 gap-y-1 py-3 text-sm">
             <Link href="/settings/api/docs" className="inline-flex items-center gap-1 font-semibold text-brand-ink hover:underline">
               <BookOpen className="h-4 w-4" /> Ver documentação
             </Link>
@@ -130,8 +142,7 @@ export function ApiKeysClient({ origen }: { origen: string }) {
               OpenAPI (JSON)
             </a>
           </p>
-        </CardHeader>
-        <CardContent className="space-y-3">
+          <div className="space-y-3">
           {recien && (
             <div className="space-y-2 rounded-md border bg-brand-tint p-3" data-testid="llave-nueva">
               <p className="text-sm font-semibold">
@@ -158,9 +169,9 @@ export function ApiKeysClient({ origen }: { origen: string }) {
           {lista === null ? (
             <p className="text-sm text-muted-foreground">Carregando…</p>
           ) : lista.length === 0 && !creando ? (
-            <p className="text-sm text-text-2">Nenhuma chave criada.</p>
+            <p className={styles.empty}>Nenhuma chave criada.</p>
           ) : (
-            <ul className="divide-y rounded-md border">
+            <ul className="divide-y rounded-xl border">
               {lista.map((l) => (
                 <li key={l.id} className="flex items-start gap-3 px-3 py-2.5">
                   <KeyRound className="mt-0.5 h-4 w-4 shrink-0 text-text-3" />
@@ -174,7 +185,7 @@ export function ApiKeysClient({ origen }: { origen: string }) {
                       último uso: {fecha(l.lastUsedAt)} · {l.requestCount} requisições{l.expiresAt && " · Validade: " + fecha(l.expiresAt)}
                     </p>
                   </div>
-                  <Button variant="ghost" size="icon" aria-label={`Revogar ${l.name}`} onClick={() => void revocar(l)}>
+                  <Button variant="ghost" size="icon" aria-label={`Revogar ${l.name}`} onClick={() => { setRevokeError(""); setRevoking(l); }}>
                     <Trash2 className="h-4 w-4" />
                   </Button>
                 </li>
@@ -184,7 +195,6 @@ export function ApiKeysClient({ origen }: { origen: string }) {
 
           {!creando && (lista?.filter(key => !key.expiresAt || Date.parse(key.expiresAt) > Date.now()).length ?? 0) < max && (
             <Button
-              variant="outline"
               size="sm"
               onClick={() => {
                 setCreando(true);
@@ -255,15 +265,18 @@ export function ApiKeysClient({ origen }: { origen: string }) {
               </div>
             </div>
           )}
+          </div>
         </CardContent>
       </Card>
-      <Card>
-        <CardHeader>
-          <CardTitle>Usar no n8n, Make ou em código</CardTitle>
-          <CardDescription>Em uma requisição HTTP, selecione GET, cole o endereço abaixo e configure o cabeçalho Authorization com a chave da integração.</CardDescription>
-        </CardHeader>
-        <CardContent><pre className="overflow-x-auto rounded-xl bg-subtle p-3 text-xs">{`curl '${base}/me' -H "Authorization: Bearer \$WORDPANE_API_KEY"`}</pre></CardContent>
+      <Card className={styles.panel}>
+        <TechnicalHeading icon={Terminal} title="Usar no n8n, Make ou em código" description="Use o cabeçalho Authorization para enviar a chave e testar a conexão." />
+        <CardContent className={styles.panelBody}><pre className="overflow-x-auto rounded-xl bg-subtle p-3 text-xs">{`curl '${base}/me' -H "Authorization: Bearer $WORDPANE_API_KEY"`}</pre></CardContent>
       </Card>
+      {revoking && <ConfirmActionDialog title="Revogar chave de API?" icon={KeyRound}
+        confirmLabel="Revogar chave" pendingLabel="Revogando…" busy={revokeBusy} error={revokeError}
+        onClose={() => setRevoking(null)} onConfirm={() => void revocar(revoking)}>
+        As integrações que usam a chave <strong>{revoking.name}</strong> perderão o acesso imediatamente.
+      </ConfirmActionDialog>}
     </div>
   );
 }

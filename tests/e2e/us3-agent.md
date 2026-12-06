@@ -77,3 +77,8 @@
     entorno, la pantalla dice que hoy responde con las variables del entorno
     (••••last4) y `/api/bot/llm` sigue funcionando; sin él, vuelve el estado
     vacío y `llm: null`.
+
+### Confirmação de função
+
+- Abra **Carregar função** e confira o resumo das configurações que serão substituídas.
+- **Manter configuração** e Escape fecham a janela. Ao simular uma falha no carregamento, confira o aviso dentro do diálogo e a possibilidade de tentar novamente.

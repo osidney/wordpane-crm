@@ -6,11 +6,14 @@ import Link from "next/link";
 import { PageHeader } from "@/components/ui/page-header";
 import {
   ArrowLeft,
-  ChevronRight,
+  ArrowDownRight,
+  ArrowRight,
   CalendarClock,
+  ChevronRight,
   CircleDollarSign,
   ListChecks,
   MessagesSquare,
+  Target,
 } from "lucide-react";
 import { ConversationReturns } from "@/components/my-day/conversation-returns";
 import { getSql } from "@/lib/db";
@@ -18,6 +21,7 @@ import {
   Planning,
   dayLabel,
   PeriodNav,
+  sortPlannedItems,
   type PlannedItem,
 } from "@/components/my-day/planning";
 import { Section } from "@/components/my-day/section";
@@ -302,39 +306,79 @@ export default async function MyDay({
     const first = planning.find((item) => item.kind === kind);
     anchors[key] = first ? "item-" + first.id : "planejamento";
   }
+  const sortedPlanning = sortPlannedItems(planning);
+  const currentTime = time.format(now);
+  const priority = sortedPlanning.find(item => item.overdue)
+    ?? sortedPlanning.find(item => item.day > today || (
+      item.day === today && (!item.time || item.time >= currentTime)
+    ));
+  const waitingContact = waiting[0];
+  const focusHref = priority?.href ?? (waitingContact
+    ? "/inbox?conversation=" + encodeURIComponent(waitingContact.id)
+    : null);
+  const focusTitle = priority?.title ?? waitingContact?.contact.name ?? "Nenhuma pendência em destaque";
+  const focusDetail = priority
+    ? [priority.kind, priority.day === today ? "Hoje" : dayLabel(priority.day), priority.time].filter(Boolean).join(" · ")
+    : waitingContact
+      ? "Conversa aguardando atendimento"
+      : null;
+
   return (
     <main className={styles.page}>
       <div className={styles.content}>
-        <PageHeader variant="featured"
-          icon={CalendarClock}
-          title={greeting + (firstName ? ", " + firstName : "") + "!"}
-          description={
-            <span className="inline-block first-letter:uppercase">
+        <header className={styles.hero}>
+          <div className={styles.heroContent}>
+            <p className={styles.eyebrow}><CalendarClock size={16} aria-hidden /> Meu dia</p>
+            <h1>{greeting + (firstName ? ", " + firstName : "") + "!"}</h1>
+            <p className={styles.periodDate}>
               {horizon
                 ? dayLabel(tomorrow) + " a " + dayLabel(lastDay)
                 : new Intl.DateTimeFormat("pt-BR", {
                     dateStyle: "full",
                     timeZone: timezone,
                   }).format(now)}
-            </span>
-          }
-          actions={
-            agendaEnabled() ? (
+            </p>
+            {agendaEnabled() && (
               <Link
-                className="inline-flex items-center gap-2 rounded-full border bg-background px-4 py-2 text-sm font-medium transition-colors hover:bg-accent"
+                className={styles.agendaLink}
                 href={"/agenda?vista=dia&data=" + (horizon ? tomorrow : today)}
               >
-                <CalendarClock size={16} aria-hidden />
-                Abrir agenda
+                Abrir agenda <ArrowRight size={16} aria-hidden />
               </Link>
-            ) : undefined
-          }
-        />
-        <section className={styles.overview} aria-labelledby="day-overview">
-          <header className={styles.overviewHeader}>
-            <h2 id="day-overview">Meu dia</h2>
+            )}
+          </div>
+          <section className={styles.focus} aria-labelledby="day-focus">
+            <div className={styles.focusHeader}>
+              <span className={styles.focusIcon}><Target size={20} aria-hidden /></span>
+              <h2 id="day-focus">Em foco</h2>
+              {priority?.overdue && (
+                <span className={styles.focusLate}>
+                  {priority.kind === "Cobrança da equipe" ? "Vencida" : "Em atraso"}
+                </span>
+              )}
+            </div>
+            {focusHref ? (
+              <Link href={focusHref} className={styles.focusLink}>
+                <span>
+                  <strong>{focusTitle}</strong>
+                  {focusDetail && <small>{focusDetail}</small>}
+                </span>
+                <ChevronRight size={20} aria-hidden />
+              </Link>
+            ) : (
+              <div className={styles.focusLink}>
+                <span>
+                  <strong>{focusTitle}</strong>
+                  {focusDetail && <small>{focusDetail}</small>}
+                </span>
+              </div>
+            )}
+          </section>
+        </header>
+        <section className={styles.overview} aria-label="Período e resumo">
+          <div className={styles.overviewHeader}>
             <PeriodNav horizon={horizon} />
-          </header>
+          </div>
           <nav aria-label="Resumo do período" className={styles.metrics}>
             {indicators.map(({ id, label, value, icon: Icon }) => (
               <a
@@ -343,17 +387,19 @@ export default async function MyDay({
                 className={styles.metric}
                 data-kind={id}
               >
-                <span className={styles.metricIcon}><Icon size={17} aria-hidden /></span>
-                <ChevronRight size={15} className={styles.metricArrow} aria-hidden />
-                <strong>{value}</strong>
-                <span className={styles.metricLabel}>{label}</span>
+                <span className={styles.metricIcon}><Icon size={19} aria-hidden /></span>
+                <span className={styles.metricText}>
+                  <strong>{value}</strong>
+                  <span className={styles.metricLabel}>{label}</span>
+                </span>
+                <ArrowDownRight size={15} className={styles.metricArrow} aria-hidden />
               </a>
             ))}
           </nav>
         </section>
         <div className={styles.dashboard}>
           <Planning items={planning.filter(item=>item.kind!=="Minha tarefa" || !taskIds.has(item.id))} today={today} agenda={agendaEnabled()} />
-          <aside className="grid min-w-0 gap-3">
+          <aside className={styles.sidebar} aria-label="Acompanhamento">
             {showTasks && <Section id="tarefas" title={horizon ? "Minhas tarefas do período" : "Minhas tarefas de hoje"} icon={ListChecks}
               empty={horizon ? "Nenhuma tarefa pendente neste período." : "Nenhuma tarefa pendente para hoje."}
               rows={taskRows.map(t=>({id:t.id,title:t.title,detail:horizon ? dayLabel(t.day) : "Hoje",time:t.time,href:t.href,overdue:t.overdue?"Atrasada":undefined}))}/>}

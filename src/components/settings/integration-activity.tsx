@@ -1,6 +1,10 @@
 "use client";
 
+import { Activity, History } from "lucide-react";
 import { useEffect, useState } from "react";
+import { Badge } from "@/components/ui/badge";
+import { TechnicalHeading } from "./technical-heading";
+import styles from "./technical-settings.module.css";
 
 type Usage = { id: string; name: string; type: string; lastUsedAt: string | null; requestCount: number };
 
@@ -35,29 +39,53 @@ export function IntegrationActivity() {
     });
     return () => controller.abort();
   }, []);
-  return <div className="space-y-5"><section className="rounded-2xl border bg-card">
-    <header className="border-b p-5">
-      <h2 className="font-semibold">Uso das integrações</h2>
-      <p className="mt-1 text-sm text-text-2">Último uso e total de requisições por credencial ativa.</p>
-    </header>
-    {error ? <p role="alert" className="p-5 text-sm text-destructive">Não foi possível carregar a atividade.</p>
-      : !activity ? <p role="status" className="p-5 text-sm text-text-2">Carregando atividade…</p>
-      : !activity.length ? <p className="p-5 text-sm text-text-2">Nenhuma integração conectada.</p>
-      : <ul className="divide-y">{activity.map(row => <li key={row.type+row.id} className="flex flex-wrap items-center justify-between gap-2 p-5 text-sm">
-        <div className="min-w-0 break-words"><span className="font-medium">{row.name}</span> <span className="text-text-2">· {row.type}</span></div>
-        <span className="text-text-2">{row.requestCount} requisições · {row.lastUsedAt
-          ? new Date(row.lastUsedAt).toLocaleString("pt-BR") : "Ainda sem uso"}</span>
-      </li>)}</ul>}
-  </section>
-  {requests.length > 0 && <section className="rounded-2xl border bg-card">
-    <h2 className="border-b p-5 font-semibold">Últimas solicitações</h2>
-    <ul className="divide-y">{requests.map(row => <li key={row.id} className="flex flex-wrap items-center justify-between gap-3 p-5 text-sm">
-      <div className="min-w-0">
-        <p className="break-all font-mono">{row.method} {row.endpoint}</p>
-        <p className="mt-1 text-text-2">{row.name}{row.actor ? " · " + row.actor : ""}</p>
-      </div>
-      <span className={row.status >= 400 ? "text-destructive" : "text-text-2"}>{row.status} · {new Date(row.createdAt).toLocaleString("pt-BR")}</span>
-    </li>)}</ul>
-  </section>}
-  </div>;
+  return (
+    <div className={styles.twoColumns}>
+      <section className={styles.panel}>
+        <TechnicalHeading icon={Activity} title="Uso das integrações" description="Último uso e total de requisições por credencial ativa." />
+        <div className={styles.panelBody}>
+          {error ? <p role="alert" className="text-sm text-destructive">Não foi possível carregar a atividade.</p>
+            : !activity ? <p role="status" className={styles.empty}>Carregando atividade…</p>
+            : !activity.length ? <p className={styles.empty}>Nenhuma integração conectada.</p>
+            : <ul className="divide-y overflow-hidden rounded-xl border">
+              {activity.map(row => (
+                <li key={row.type + row.id} className="flex flex-wrap items-start justify-between gap-2 p-3.5 text-sm">
+                  <div className="min-w-0 break-words">
+                    <p className="font-medium">{row.name}</p>
+                    <p className="mt-0.5 text-xs text-text-2">{row.lastUsedAt
+                      ? "Último uso em " + new Date(row.lastUsedAt).toLocaleString("pt-BR") : "Ainda sem uso"}</p>
+                  </div>
+                  <div className="flex items-center gap-2.5">
+                    <Badge variant="outline">{row.type}</Badge>
+                    <span className="text-xs tabular-nums text-text-2">{row.requestCount} requisições</span>
+                  </div>
+                </li>
+              ))}
+            </ul>}
+        </div>
+      </section>
+      <section className={styles.panel}>
+        <TechnicalHeading icon={History} title="Últimas solicitações" description="Método, rota e resposta de cada chamada recente." />
+        <div className={styles.panelBody}>
+          {!error && !activity ? <p role="status" className={styles.empty}>Carregando solicitações…</p>
+            : error ? <p className={styles.empty}>Dados de solicitações indisponíveis.</p>
+            : requests.length === 0 ? <p className={styles.empty}>Nenhuma solicitação registrada.</p>
+            : <ul className="divide-y overflow-hidden rounded-xl border">
+              {requests.map(row => (
+                <li key={row.id} className="flex flex-wrap items-start justify-between gap-2 p-3.5 text-sm">
+                  <div className="min-w-0">
+                    <p className="break-all font-mono text-xs"><strong>{row.method}</strong> {row.endpoint}</p>
+                    <p className="mt-1 text-xs text-text-2">{row.name}{row.actor ? " · " + row.actor : ""}</p>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <Badge variant={row.status >= 400 ? "destructive" : "success"}>{row.status}</Badge>
+                    <time dateTime={row.createdAt} className="text-xs text-text-2">{new Date(row.createdAt).toLocaleString("pt-BR")}</time>
+                  </div>
+                </li>
+              ))}
+            </ul>}
+        </div>
+      </section>
+    </div>
+  );
 }

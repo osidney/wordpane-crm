@@ -49,7 +49,7 @@ export function EmojiPicker({
 
   useEffect(() => {
     if (!visible) return;
-    searchBox.current?.focus();
+    searchBox.current?.focus({ preventScroll: true });
     function outside(event: PointerEvent) {
       if (event.target instanceof Node && !root.current?.contains(event.target)) setOpen(false);
     }
@@ -101,18 +101,24 @@ export function EmojiPicker({
         <div
           id={id}
           role="dialog"
+          data-emoji-picker-panel
           aria-label="Seletor de emojis"
           className={cn(
-            panelClassName ?? "absolute bottom-full left-2 right-2 z-30 mb-2 max-w-[360px]",
-            "flex h-[min(360px,55dvh)] flex-col rounded-xl border border-border-strong bg-popover p-3 text-popover-foreground shadow-xl"
+            panelClassName ?? "absolute bottom-full left-2 right-2 z-30 mb-2 max-w-[365px]",
+            "flex h-[min(385px,60dvh)] flex-col overflow-hidden rounded-2xl border border-border-strong bg-popover text-popover-foreground shadow-pop"
           )}
         >
-          <div className="mb-2 flex items-center justify-between">
-            <p className="text-sm font-semibold">Emojis</p>
+          <div className="flex shrink-0 items-center justify-between gap-2 border-b bg-subtle px-3 py-2">
+            <div className="flex items-center gap-2.5">
+              <span className="grid size-8 place-items-center rounded-lg bg-brand-tint text-brand-text">
+                <Smile size={17} strokeWidth={1.8} aria-hidden />
+              </span>
+              <p className="text-sm font-semibold tracking-tight">{optionLabel === "Reagir com" ? "Escolher reação" : "Emojis"}</p>
+            </div>
             <button
               type="button"
               aria-label="Fechar emojis"
-              className="rounded p-1 text-text-3 hover:bg-secondary hover:text-foreground"
+              className="grid size-8 shrink-0 place-items-center rounded-full border bg-card text-text-2 hover:bg-secondary focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring"
               onClick={() => {
                 setOpen(false);
                 trigger.current?.focus();
@@ -121,7 +127,7 @@ export function EmojiPicker({
               <X className="h-4 w-4" strokeWidth={1.7} />
             </button>
           </div>
-          <div className="relative mb-2">
+          <div className="relative mx-3 my-2.5 shrink-0">
             <Search className="pointer-events-none absolute left-2.5 top-2.5 h-4 w-4 text-text-3" strokeWidth={1.7} />
             <input
               ref={searchBox}
@@ -133,13 +139,13 @@ export function EmojiPicker({
                 setSearch(e.target.value);
                 setCategory("all");
               }}
-              className="w-full rounded-md border border-border-strong bg-subtle py-2 pl-8 pr-2 text-sm outline-none transition-[border-color,box-shadow] focus:border-brand focus:ring-[3px] focus:ring-brand-soft"
+              className="w-full rounded-xl border border-border-strong bg-background py-2 pl-8 pr-2 text-sm outline-none focus:border-brand focus:ring-2 focus:ring-brand-soft"
             />
           </div>
           <div
             role="group"
             aria-label="Categorias de emojis"
-            className="mb-2 flex shrink-0 gap-0.5 overflow-x-auto border-b pb-2"
+            className="flex shrink-0 gap-1 overflow-x-auto border-b px-3 pb-2.5"
           >
             {[{ id: "all" as const, label: "Todos", icon: "🔎" }, ...EMOJI_CATEGORIES].map((item) => (
               <button
@@ -153,16 +159,16 @@ export function EmojiPicker({
                   setSearch("");
                 }}
                 className={cn(
-                  "flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-lg hover:bg-secondary",
-                  !searching && category === item.id && "bg-brand-tint ring-1 ring-brand-soft"
+                  "grid size-8 shrink-0 place-items-center rounded-lg border border-transparent text-lg hover:bg-secondary focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring",
+                  !searching && category === item.id && "border-brand-soft bg-brand-tint"
                 )}
               >
                 <span aria-hidden="true">{item.icon}</span>
               </button>
             ))}
           </div>
-          <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
-            <p className="mb-1 text-xs font-medium text-text-3">
+          <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 pb-3 pt-2">
+            <p className="mb-1.5 text-xs font-semibold text-text-2">
               {searching
                 ? "Resultados"
                 : category === "all"
@@ -170,7 +176,7 @@ export function EmojiPicker({
                   : EMOJI_CATEGORIES.find((item) => item.id === category)?.label}
             </p>
             {matches.length > 0 ? (
-              <div className="grid grid-cols-8 gap-0.5">
+              <div className="grid grid-cols-[repeat(auto-fill,minmax(2.25rem,1fr))] gap-1">
                 {matches.map((emoji) => (
                   <button
                     key={emoji.value}
@@ -178,7 +184,7 @@ export function EmojiPicker({
                     title={emoji.label}
                     aria-label={`${optionLabel}: ${emoji.label}`}
                     onClick={() => onSelect(emoji.value)}
-                    className="flex h-9 min-w-0 items-center justify-center rounded-md text-2xl hover:bg-brand-tint focus-visible:bg-brand-tint focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand"
+                    className="grid h-9 min-w-0 place-items-center rounded-lg text-2xl hover:bg-brand-tint focus-visible:bg-brand-tint focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring"
                   >
                     <span aria-hidden="true">{emoji.value}</span>
                   </button>

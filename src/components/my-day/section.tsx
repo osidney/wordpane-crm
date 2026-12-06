@@ -1,4 +1,5 @@
 import Link from "next/link";
+import styles from "./day.module.css";
 import { ChevronRight, type LucideIcon } from "lucide-react";
 
 type Item = {
@@ -29,21 +30,21 @@ export function Section({
     <section
       id={id}
       aria-label={title}
-      className="min-w-0 scroll-mt-4 overflow-hidden rounded-2xl border bg-card crm-card"
+      className={styles.sidePanel}
     >
-      <h2 className="flex items-center gap-2.5 bg-background px-4 py-2.5 text-base font-semibold tracking-tight sm:px-5">
-        <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-brand-tint text-brand-text">
+      <h2 className={styles.sideHeading}>
+        <span className={styles.sideIcon}>
           <Icon size={17} aria-hidden />
         </span>
         {title}
         <span
-          className={`ml-auto rounded-full px-2 py-0.5 text-xs tabular-nums ${active ? "bg-brand-tint text-brand-text" : "text-text-3"}`}
+          className={styles.sideCount}
         >
           {rows.length}
         </span>
       </h2>
       {!active && (
-        <p className="border-t px-4 py-3 text-sm text-text-2 sm:px-5">
+        <p className={styles.sideEmpty}>
           {empty}
         </p>
       )}
@@ -54,16 +55,16 @@ export function Section({
               <Link
                 href={row.href}
                 onClick={row.onOpen}
-                className="flex items-center gap-3 px-4 py-3 hover:bg-accent focus-visible:bg-accent"
+                className={styles.sideEntry}
               >
                 {row.time && (
-                  <span className="self-start rounded-md border bg-subtle px-2 py-1 text-sm font-semibold tabular-nums text-text-2">
+                  <span className={styles.sideTime}>
                     {row.time}
                   </span>
                 )}
                 <div className="min-w-0 flex-1 break-words">
-                  <p className="font-semibold leading-snug">{row.title}</p>
-                  <p className="mt-1 text-sm text-text-2">{row.detail}</p>
+                  <p className={styles.sideTitle}>{row.title}</p>
+                  <p className={styles.sideDetail}>{row.detail}</p>
                   {row.overdue && (
                     <p className="mt-1 text-xs font-semibold text-danger-text">
                       {row.overdue}

@@ -3,8 +3,9 @@ import { chatTool } from "./chat-layout";
 import { useRef, useState } from "react";
 import { ConversationDialog } from "./conversation-dialog";
 import { PopupChoice } from "./popup-choice";
-import { MousePointerClick, GalleryHorizontalEnd } from "lucide-react";
+import { MousePointerClick, GalleryHorizontalEnd, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { ConfirmActionDialog } from "@/components/ui/confirm-action-dialog";
 import { Input } from "@/components/ui/input";
 import {
   interactiveSchema,
@@ -126,6 +127,8 @@ export function UazapiInteractive({
     setCards(cards.map((c, k) => (i === k ? { ...c, ...patch } : c)));
   const [templates, setTemplates] = useState<Template[]>([]);
   const [selected, select] = useState("");
+  const [templateToDelete, setTemplateToDelete] = useState<Template | null>(null);
+  const selectedTemplate = templates.find((template) => template.id === selected);
   const [name, setName] = useState("");
   const [notice, setNotice] = useState("");
   const [loading, setLoading] = useState(false);
@@ -157,23 +160,24 @@ export function UazapiInteractive({
     if (content.type === "buttons") setButtons(content.buttons);
     else setCards(content.cards);
   }
-  async function storeTemplate(remove = false) {
+  async function storeTemplate(remove?: Template) {
     if (lock.current) return;
     const content = interactiveSchema.safeParse(draft);
     if (!remove && (!name.trim() || !content.success)) {
       setError("Informe um nome e complete a mensagem, os botões e os cartões do modelo.");
       return;
     }
-    if (remove && !window.confirm("Excluir este modelo da biblioteca da equipe?")) return;
     lock.current = true; setBusy(true); setError(""); setNotice("");
     try {
       const res = await fetch(templatesUrl, {
         method: remove ? "DELETE" : "POST", headers: {"Content-Type":"application/json"},
-        body: JSON.stringify(remove ? {id: selected} : {name: name.trim(), content: content.data}),
+        body: JSON.stringify(remove ? {id: remove.id} : {name: name.trim(), content: content.data}),
       });
       if (!res.ok) throw Error((await res.json()).error?.message || "Falha ao atualizar a biblioteca.");
       if (remove) {
-        setTemplates(prev => prev.filter(t => t.id !== selected)); select("");
+        setTemplates((previous) => previous.filter((template) => template.id !== remove.id));
+        select("");
+        setTemplateToDelete(null);
       } else {
         const saved: Template = (await res.json()).template;
         setTemplates(prev => [...prev, saved].sort((a,b) => a.name.localeCompare(b.name, "pt-BR")));
@@ -233,7 +237,9 @@ export function UazapiInteractive({
       >
         {libraryOnly && <span className="mr-2">Gerenciar modelos interativos</span>}<GalleryHorizontalEnd className="block" size={18} strokeWidth={1.7} aria-hidden="true" />
       </button>
-      <ConversationDialog ref={dialog} title="Mensagem interativa" icon={GalleryHorizontalEnd} size="wide" closeDisabled={busy}>
+      <ConversationDialog ref={dialog} title="Mensagem interativa" icon={GalleryHorizontalEnd} size="wide" closeDisabled={busy}
+        onCancel={(event) => { if (busy && event.target === event.currentTarget) event.preventDefault(); }}
+      >
         <form
           onSubmit={(e) => {
             e.preventDefault();
@@ -248,7 +254,16 @@ export function UazapiInteractive({
               {templates.map(t => <option key={t.id} value={t.id}>{t.name} · {t.content.type === "buttons" ? "Botões" : "Carrossel"}</option>)}
             </select>
           </label>
-          {selected && <Button type="button" variant="ghost" disabled={busy || loading} onClick={() => void storeTemplate(true)}>Excluir modelo selecionado</Button>}
+          {selectedTemplate && (
+            <Button type="button" variant="outline" size="sm" className="text-danger-text" disabled={busy || loading}
+              onClick={() => {
+                setError("");
+                setTemplateToDelete(selectedTemplate);
+              }}
+            >
+              <Trash2 size={15} aria-hidden /> Excluir modelo selecionado
+            </Button>
+          )}
           <PopupChoice label="Formato" disabled={busy} options={[{label:"Botões",icon:MousePointerClick},{label:"Carrossel",icon:GalleryHorizontalEnd}]} value={type==="buttons"?"Botões":"Carrossel"} onChange={label=>setType(label==="Botões"?"buttons":"carousel")} />
           <label className="grid gap-1 text-sm">
             Mensagem
@@ -321,7 +336,7 @@ export function UazapiInteractive({
             <Button type="button" variant="outline" disabled={busy || loading || !name.trim()} onClick={() => void storeTemplate()}>Salvar como modelo</Button>
           </div>
           {notice && <p role="status" className="text-sm">{notice}</p>}
-          {error && (
+          {error && !templateToDelete && (
             <p role="alert" className="text-sm text-destructive">
               {error}
             </p>
@@ -332,6 +347,23 @@ export function UazapiInteractive({
             </Button>}
           </div>
         </form>
+        {templateToDelete && (
+          <ConfirmActionDialog
+            title="Excluir modelo interativo?"
+            icon={Trash2}
+            confirmLabel="Excluir modelo"
+            pendingLabel="Excluindo…"
+            busy={busy}
+            error={error}
+            onClose={() => {
+              setTemplateToDelete(null);
+              setError("");
+            }}
+            onConfirm={() => void storeTemplate(templateToDelete)}
+          >
+            <p>O modelo <strong className="break-words text-foreground">{templateToDelete.name}</strong> será removido da biblioteca da equipe.</p>
+          </ConfirmActionDialog>
+        )}
       </ConversationDialog>
     </>
   );

@@ -144,7 +144,7 @@ export function Composer({
       maisTriggerRef.current?.focus();
     }
     function onDialogClose() {
-      setMaisAberto(false);
+      if (!document.querySelector("dialog[open]")) setMaisAberto(false);
     }
     document.addEventListener("pointerdown", outside);
     document.addEventListener("keydown", escape);

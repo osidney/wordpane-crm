@@ -662,12 +662,18 @@ export function InboxClient({
                 messages={thread}
                 notas={notas}
                 eventos={eventos}
-                onBorrarNota={async (n) => {
-                  if (!window.confirm("Excluir esta nota interna?")) return;
-                  const res = await fetch(`/api/conversations/${n.conversationId}/notes/${n.id}`, {
+                onBorrarNota={async (note) => {
+                  const res = await fetch(`/api/conversations/${note.conversationId}/notes/${note.id}`, {
                     method: "DELETE",
                   }).catch(() => null);
-                  if (res?.ok) setNotas((prev) => prev.filter((x) => x.id !== n.id));
+                  if (!res?.ok) {
+                    const data = (await res?.json().catch(() => null)) as { error?: { message?: string } } | null;
+                    return data?.error?.message ?? "Não foi possível excluir a nota.";
+                  }
+                  if (selectedIdRef.current === note.conversationId) {
+                    setNotas((previous) => previous.filter((item) => item.id !== note.id));
+                  }
+                  return null;
                 }}
                 contactName={selected.contact.name}
                 // 072: reaccionar donde el canal lo permite, con la ventana

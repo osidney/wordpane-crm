@@ -36,7 +36,7 @@ export function FilaReacciones({
   const bloqueada = !!reaccion.bloqueo;
   return (
     <div>
-      <div role="group" aria-label="Reagir" className="flex items-center justify-between gap-0.5">
+      <div role="group" aria-label="Reagir" className="flex flex-wrap items-center justify-between gap-1 rounded-xl border bg-subtle p-1">
         {REACCIONES_RAPIDAS.map((emoji) => {
           const puesta = reaccion.actual === emoji;
           return (
@@ -50,8 +50,8 @@ export function FilaReacciones({
               data-reaccionar={emoji}
               onClick={() => elegir(emoji)}
               className={cn(
-                "flex h-10 w-10 items-center justify-center rounded-full text-[22px] transition-transform hover:scale-110 hover:bg-secondary disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:scale-100",
-                puesta && "bg-brand-tint ring-1 ring-brand-soft"
+                "grid size-8 shrink-0 place-items-center rounded-lg border border-transparent text-[20px] hover:bg-card focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring disabled:cursor-not-allowed disabled:opacity-40",
+                puesta && "border-brand-soft bg-brand-tint"
               )}
             >
               <span aria-hidden>{emoji}</span>
@@ -67,7 +67,7 @@ export function FilaReacciones({
             disabled={bloqueada}
             data-reaccionar={reaccion.actual}
             onClick={() => elegir(reaccion.actual!)}
-            className="flex h-10 w-10 items-center justify-center rounded-full bg-brand-tint text-[22px] ring-1 ring-brand-soft disabled:opacity-40"
+            className="grid size-8 shrink-0 place-items-center rounded-lg border border-brand-soft bg-brand-tint text-[20px] focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring disabled:opacity-40"
           >
             <span aria-hidden>{reaccion.actual}</span>
           </button>
@@ -78,13 +78,13 @@ export function FilaReacciones({
           triggerContent={<Plus className="h-4 w-4" strokeWidth={2} />}
           triggerLabel="Mais reações"
           triggerTitle={reaccion.bloqueo ?? "Mais reações"}
-          triggerClassName="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-secondary text-text-2 hover:text-foreground disabled:opacity-40"
+          triggerClassName="grid size-8 shrink-0 place-items-center rounded-lg border bg-card text-brand-text hover:bg-brand-tint focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring disabled:opacity-40"
           panelClassName="fixed inset-x-3 top-1/2 z-[60] mx-auto w-auto max-w-[360px] -translate-y-1/2"
           optionLabel="Reagir com"
         />
       </div>
       {reaccion.bloqueo && (
-        <p data-reaccion-bloqueo className="px-1 pt-1 text-[11.5px] leading-snug text-text-3">
+        <p data-reaccion-bloqueo className="px-1 pt-2 text-xs leading-snug text-text-2">
           {reaccion.bloqueo}
         </p>
       )}
@@ -92,7 +92,7 @@ export function FilaReacciones({
   );
 }
 
-const ANCHO = 280;
+const ANCHO = 274;
 
 /**
  * 072 — Con ratón (059 · D5): la carita junto a ↩ y ↪. Abre la fila en un
@@ -113,7 +113,7 @@ export function BotonReaccionar({
   const [abierto, setAbierto] = useState(false);
   const boton = useRef<HTMLButtonElement>(null);
   const panel = useRef<HTMLDivElement>(null);
-  const [pos, setPos] = useState<{ top: number; left: number } | null>(null);
+  const [pos, setPos] = useState<{ top: number; left: number; width: number } | null>(null);
 
   useLayoutEffect(() => {
     if (!abierto) {
@@ -125,12 +125,14 @@ export function BotonReaccionar({
       if (!r) return;
       const alto = panel.current?.offsetHeight ?? 64;
       const vw = window.innerWidth;
-      let left = out ? r.right - ANCHO : r.left;
-      left = Math.max(8, Math.min(left, vw - ANCHO - 8));
+      const width = Math.min(ANCHO, vw - 16);
+      let left = out ? r.right - width : r.left;
+      left = Math.max(8, Math.min(left, vw - width - 8));
       // Arriba de la carita, como en WhatsApp Web; abajo si no cabe.
       let top = r.top - alto - 6;
       if (top < 8) top = r.bottom + 6;
-      setPos({ top, left });
+      top = Math.max(8, Math.min(top, window.innerHeight - alto - 8));
+      setPos({ top, left, width });
     };
     colocar();
     const id = requestAnimationFrame(colocar);
@@ -150,7 +152,7 @@ export function BotonReaccionar({
       cerrar();
     };
     const escape = (e: KeyboardEvent) => {
-      if (e.key !== "Escape" || e.defaultPrevented) return;
+      if (e.key !== "Escape" || e.defaultPrevented || panel.current?.querySelector("[data-emoji-picker-panel]")) return;
       cerrar();
       boton.current?.focus();
     };
@@ -191,10 +193,19 @@ export function BotonReaccionar({
             role="dialog"
             aria-label="Reagir à mensagem"
             data-panel-reaccionar={messageId}
-            style={{ top: pos?.top ?? -9999, left: pos?.left ?? -9999, width: ANCHO }}
-            className="fixed z-50 rounded-full border border-border-strong bg-popover px-1.5 py-1 text-popover-foreground shadow-pop"
+            style={{ top: pos?.top ?? -9999, left: pos?.left ?? -9999, width: pos?.width ?? ANCHO }}
+            className="fixed z-50 rounded-2xl border border-border-strong bg-popover p-2 text-popover-foreground shadow-pop"
           >
-            <FilaReacciones reaccion={reaccion} onElegido={() => setAbierto(false)} />
+            <div className="mb-2 flex items-center gap-2 px-1">
+              <span className="grid size-7 place-items-center rounded-lg bg-brand-tint text-brand-text">
+                <SmilePlus size={16} aria-hidden />
+              </span>
+              <p className="text-sm font-semibold">Reagir à mensagem</p>
+            </div>
+            <FilaReacciones reaccion={reaccion} onElegido={() => {
+              setAbierto(false);
+              boton.current?.focus({ preventScroll: true });
+            }} />
           </div>,
           document.body
         )}

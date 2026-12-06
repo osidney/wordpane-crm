@@ -1,14 +1,14 @@
 "use client";
 
+import { Activity, ChartNoAxesCombined, Target } from "lucide-react";
+import { TechnicalHeading, TechnicalHero } from "./technical-heading";
+import styles from "./technical-settings.module.css";
 import { useCallback, useEffect, useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
   Card,
   CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
 } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -142,15 +142,14 @@ export function AdsClient() {
   }
 
   return (
-    <div className="max-w-3xl space-y-6">
-      <Card>
-        <CardHeader>
-          <CardTitle>Conversões de anúncios</CardTitle>
-          <CardDescription>
-            Envie à API de Conversões da Meta os eventos de qualificação e venda de clientes que chegaram por anúncios.
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="space-y-4">
+    <div className={styles.page}>
+      <TechnicalHero icon={ChartNoAxesCombined} title="Conversões de anúncios" description="Configure quais etapas do funil serão enviadas à API de Conversões da Meta e acompanhe o resultado dos envios." actions={
+        <Badge variant={capi ? "success" : "outline"}>{capi ? "Conectado à Meta" : "Sem conjunto de dados"}</Badge>
+      } />
+      <div className={styles.twoColumns}>
+      <Card className={styles.panel}>
+        <TechnicalHeading icon={Target} title="Conjunto de dados e funil" description="Selecione o conjunto de dados e a etapa que representa uma oportunidade qualificada." />
+        <CardContent className={styles.panelBody + " space-y-4"}>
           {capi ? (
             <p className="text-sm text-muted-foreground">
               Conectado ao conjunto de dados{" "}
@@ -232,21 +231,15 @@ export function AdsClient() {
         </CardContent>
       </Card>
 
-      <Card>
-        <CardHeader>
-          <CardTitle>Atividade recente</CardTitle>
-          <CardDescription>
-            Acompanhe os últimos envios à Meta e consulte os motivos das falhas.
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="space-y-3">
-          <Button variant="outline" onClick={() => void loadActivity()}>
-            Atualizar
-          </Button>
+      <Card className={styles.panel}>
+        <TechnicalHeading icon={Activity} title="Atividade recente" description="Consulte os últimos eventos enviados à Meta." actions={
+          <Button variant="outline" size="sm" onClick={() => void loadActivity()}>Atualizar</Button>
+        } />
+        <CardContent className={styles.panelBody + " space-y-3"}>
           {activity === null ? (
             <p className="text-sm text-muted-foreground">Carregando…</p>
           ) : activity.length === 0 ? (
-            <p className="text-sm text-muted-foreground">
+            <p className={styles.empty}>
               As conversões aparecerão quando um lead que veio de um anúncio avançar de etapa.
             </p>
           ) : (
@@ -292,6 +285,7 @@ export function AdsClient() {
           )}
         </CardContent>
       </Card>
+      </div>
     </div>
   );
 }

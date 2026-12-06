@@ -11,6 +11,7 @@ import { externalDown, type BrainStatusDto } from "@/lib/brain-status";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { ConfirmActionDialog } from "@/components/ui/confirm-action-dialog";
 import { Input } from "@/components/ui/input";
 import { PageHeader } from "@/components/ui/page-header";
 import { Label } from "@/components/ui/label";
@@ -51,6 +52,8 @@ export function AgentClient() {
   const [aiMensaje, setAiMensaje] = useState<string | null>(null);
   const [entries, setEntries] = useState<KbEntry[]>([]);
   const [kbSize, setKbSize] = useState<{ chars: number; warnAt: number; warning: boolean } | null>(null);
+  const [presetOpen, setPresetOpen] = useState(false);
+  const [presetBusy, setPresetBusy] = useState(false);
   const [presetError, setPresetError] = useState(false);
   const [saved, setSaved] = useState(false);
   // 036 — Por qué no se pudo encender (409 `sin_cerebro`): el mensaje del
@@ -103,20 +106,20 @@ export function AgentClient() {
   }
 
   async function cargarPreset() {
-    const ok = window.confirm(
-      `Carregar a função “${ROLES.calificador.etiqueta}” substitui o tom de voz, a saudação, as instruções e as regras de encaminhamento e ativa todas as ferramentas dessa função. Continuar?`
-    );
-    if (!ok) return;
+    if (presetBusy) return;
+    setPresetBusy(true);
     setPresetError(false);
     const response = await fetch("/api/agent/profile/preset", {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({ role: "calificador" }),
     }).catch(() => null);
+    setPresetBusy(false);
     if (!response?.ok) {
       setPresetError(true);
       return;
     }
+    setPresetOpen(false);
     setSaved(true);
     setTimeout(() => setSaved(false), 2000);
     void refetch();
@@ -182,9 +185,8 @@ export function AgentClient() {
           </div>
         }
       />
-      {(presetError || switchError || switchDisabled) && (
+      {(switchError || switchDisabled) && (
         <div className="space-y-1.5 rounded-xl border bg-card px-3 py-2.5 text-sm">
-          {presetError && <p role="alert" className="text-danger-text">Não foi possível carregar a função. Tente novamente.</p>}
           {(switchError || switchDisabled) && (
             <p role={switchError ? "alert" : undefined} className={switchError ? "text-danger-text" : "text-text-2"}>
               {switchError ?? "Conecte o agente para ativá-lo."}
@@ -237,11 +239,31 @@ export function AgentClient() {
           profile={profile}
           agendaEnabled={agendaEnabled}
           onTools={(tools) => void saveProfile({ tools })}
-          onPreset={() => void cargarPreset()}
+          onPreset={() => { setPresetError(false); setPresetOpen(true); }}
         />
         <ProfileSection profile={profile} onSave={saveProfile} />
         <KbSection entries={entries} kbSize={kbSize} onChanged={() => void refetch()} />
       </div>
+      {presetOpen && (
+        <ConfirmActionDialog
+          title={`Carregar a função “${ROLES.calificador.etiqueta}”?`}
+          icon={Sparkles}
+          confirmLabel="Carregar função"
+          pendingLabel="Carregando…"
+          cancelLabel="Manter configuração"
+          busy={presetBusy}
+          error={presetError ? "Não foi possível carregar a função. Tente novamente." : null}
+          onClose={() => setPresetOpen(false)}
+          onConfirm={cargarPreset}
+        >
+          <p>A função substitui estas configurações atuais do agente:</p>
+          <ul className="mt-2 list-disc space-y-1 pl-5">
+            <li>Tom de voz e mensagem de saudação</li>
+            <li>Instruções e regras de encaminhamento</li>
+          </ul>
+          <p className="mt-2">As ferramentas incluídas nessa função serão ativadas.</p>
+        </ConfirmActionDialog>
+      )}
     </div></main>
   );
 }

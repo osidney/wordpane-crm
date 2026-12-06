@@ -42,6 +42,7 @@ import {
 } from "@/lib/reenvio";
 import type { ConversationDto, MessageDto, MessageMediaDto } from "@/lib/types";
 import { cn } from "@/lib/utils";
+import { ConfirmActionDialog } from "@/components/ui/confirm-action-dialog";
 import { SentMessageDialog } from "./sent-message-dialog";
 import {useAudioNotes,AudioNoteCard} from "./audio-note";
 import { AudioPlayer } from "./audio-player";
@@ -220,7 +221,32 @@ function dayLabel(iso: string): string {
  * que nadie la confunda con un mensaje que vio el cliente. Sin responder ni
  * reenviar.
  */
-function NotaInterna({ nota, onBorrar }: { nota: NotaDto; onBorrar?: (n: NotaDto) => void }) {
+function NotaInterna({
+  nota,
+  onBorrar,
+}: {
+  nota: NotaDto;
+  onBorrar?: (n: NotaDto) => Promise<string | null>;
+}) {
+  const [confirming, setConfirming] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState("");
+
+  async function confirmDelete() {
+    if (!onBorrar || deleting) return;
+    setDeleting(true);
+    setDeleteError("");
+    try {
+      const error = await onBorrar(nota);
+      if (error) setDeleteError(error);
+      else setConfirming(false);
+    } catch {
+      setDeleteError("Não foi possível excluir a nota.");
+    } finally {
+      setDeleting(false);
+    }
+  }
+
   return (
     <div
       id={mentionElementId(nota.id)}
@@ -237,7 +263,10 @@ function NotaInterna({ nota, onBorrar }: { nota: NotaDto; onBorrar?: (n: NotaDto
         {nota.puedeBorrar && onBorrar && (
           <button
             type="button"
-            onClick={() => onBorrar(nota)}
+            onClick={() => {
+              setDeleteError("");
+              setConfirming(true);
+            }}
             aria-label="Excluir nota interna"
             title="Excluir nota"
             className="ml-auto rounded p-0.5 opacity-70 hover:bg-warning-soft hover:opacity-100"
@@ -247,6 +276,23 @@ function NotaInterna({ nota, onBorrar }: { nota: NotaDto; onBorrar?: (n: NotaDto
         )}
       </div>
       <p className="whitespace-pre-wrap break-words">{nota.texto}</p>
+      {confirming && (
+        <ConfirmActionDialog
+          title="Excluir nota interna?"
+          icon={Trash2}
+          confirmLabel="Excluir nota"
+          pendingLabel="Excluindo…"
+          busy={deleting}
+          error={deleteError}
+          onClose={() => setConfirming(false)}
+          onConfirm={() => void confirmDelete()}
+        >
+          <p>A nota será removida da conversa para toda a equipe.</p>
+          <blockquote className="mt-3 line-clamp-3 rounded-lg border border-warning-soft bg-warning-tint p-3 text-sm text-warning-text whitespace-pre-wrap break-words">
+            {nota.texto}
+          </blockquote>
+        </ConfirmActionDialog>
+      )}
     </div>
   );
 }
@@ -427,7 +473,7 @@ export function MessageThread({
   onForwarded?: () => void;
   /** 050 — Notas internas de la conversación, intercaladas por hora. */
   notas?: NotaDto[];
-  onBorrarNota?: (n: NotaDto) => void;
+  onBorrarNota?: (n: NotaDto) => Promise<string | null>;
   /** 054 — Cambios de etapa y traspaso, intercalados por hora. */
   eventos?: EventoHiloDto[];
   /**
@@ -919,7 +965,7 @@ function MenuMensaje({
   const texto = message.media ? message.media.caption : message.text;
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
+      if (e.key === "Escape" && !e.defaultPrevented) onClose();
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);

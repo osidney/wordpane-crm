@@ -1,6 +1,6 @@
 import styles from "./day.module.css";
 import Link from "next/link";
-import { CalendarDays, ChevronRight, CircleDollarSign, ClipboardList, ListChecks, Phone, Video } from "lucide-react";
+import { ArrowUpRight, CalendarDays, ChevronRight, CircleDollarSign, ClipboardList, ListChecks, Phone, Video } from "lucide-react";
 
 export type PlannedItem = {
   id: string;
@@ -20,12 +20,6 @@ export function PeriodNav({ horizon }: { horizon: number }) {
           key={days}
           href={days ? "/meu-dia?dias=" + days : "/meu-dia"}
           aria-current={days === horizon ? "page" : undefined}
-          className={
-            "rounded-lg px-3 py-1.5 text-sm font-medium " +
-            (days === horizon
-              ? "bg-brand-tint text-brand-ink"
-              : "text-text-2 hover:bg-accent")
-          }
         >
           {days ? "Próximos " + days + " dias" : "Hoje"}
         </Link>
@@ -48,6 +42,15 @@ const activityTypes = {
   "Cobrança da equipe": { icon: CircleDollarSign, tone: "billing" },
 };
 
+export function sortPlannedItems(items: PlannedItem[]) {
+  return [...items].sort(
+    (a, b) =>
+      a.day.localeCompare(b.day) ||
+      a.time.localeCompare(b.time) ||
+      a.title.localeCompare(b.title, "pt-BR"),
+  );
+}
+
 export function Planning({
   items,
   today,
@@ -58,12 +61,7 @@ export function Planning({
   agenda: boolean;
 }) {
   const days = new Map<string, PlannedItem[]>();
-  for (const item of [...items].sort(
-    (a, b) =>
-      a.day.localeCompare(b.day) ||
-      a.time.localeCompare(b.time) ||
-      a.title.localeCompare(b.title, "pt-BR"),
-  )) {
+  for (const item of sortPlannedItems(items)) {
     const group = days.get(item.day);
     if (group) group.push(item);
     else days.set(item.day, [item]);
@@ -89,13 +87,14 @@ export function Planning({
       {[...days].map(([day, rows]) => (
         <section key={day} className={styles.dayGroup}>
           <header className={styles.date}>
+            <span className={styles.dateNumber} data-today={day === today} aria-hidden>{day.slice(-2)}</span>
             <h3>
               {day === today ? "Hoje · " : ""}
               {dayLabel(day, true)}
             </h3>
             {agenda && (
               <Link href={"/agenda?vista=dia&data=" + day}>
-                Abrir na agenda
+                Agenda <ArrowUpRight size={13} aria-hidden />
               </Link>
             )}
           </header>
@@ -105,18 +104,19 @@ export function Planning({
               return <li key={r.kind + r.id} id={"item-" + r.id}>
                 <Link className={styles.entry} href={r.href} data-tone={tone}>
                   <span className={styles.time}>{r.time || "Dia todo"}</span>
+                  <span className={styles.entryIcon}><Icon size={17} aria-hidden /></span>
                   <div className={styles.details}>
-                    <span className={styles.kind}><Icon size={13} aria-hidden />{r.kind}</span>
-                    {r.overdue && (
-                      <span className={styles.late}>
-                        {r.kind === "Cobrança da equipe"
-                          ? "Vencida"
-                          : "Atrasada"}
-                      </span>
-                    )}
                     <strong>{r.title}</strong>
-                    <p>{r.detail}</p>
+                    <p>
+                      <span className={styles.kind}>{r.kind}</span>
+                      {r.detail && <span className={styles.entryDetail}>{r.detail}</span>}
+                    </p>
                   </div>
+                  {r.overdue && (
+                    <span className={styles.late}>
+                      {r.kind === "Cobrança da equipe" ? "Vencida" : "Atrasada"}
+                    </span>
+                  )}
                   <ChevronRight
                     size={15}
                     aria-hidden
