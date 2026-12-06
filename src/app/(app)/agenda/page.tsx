@@ -52,14 +52,19 @@ export default async function Agenda({ searchParams }: { searchParams: Promise<P
   const filter = params.tipo && (showTasks || params.tipo!=="task") && Object.hasOwn(types, params.tipo) ? params.tipo : "all";
   const year = day.slice(0, 4);
   const month = day.slice(0, 7);
-  const range = view === "ano" ? { from: year + "-01-01", to: year + "-12-31" } : visibleRange(view === "dia" ? "semana" : view, day);
-  const [events, lists] = await Promise.all([agendaEntries(session.organizationId, range.from, range.to, timezone, "all", showTasks ? session.userId : undefined, session), showTasks ? myTaskLists(session) : []]);
+  const calendarRange = view === "ano" ? { from: year + "-01-01", to: year + "-12-31" } : visibleRange(view === "dia" ? "semana" : view, day);
+  const [events, lists] = await Promise.all([agendaEntries(session.organizationId, calendarRange.from, calendarRange.to, timezone, "all", showTasks ? session.userId : undefined, session), showTasks ? myTaskLists(session) : []]);
   const listFilter = filter === "task" && (params.lista === "none" || lists.some(l => l.id === params.lista)) ? params.lista : "";
+  const isInPeriod = (date: string) => {
+    if (view === "dia") return date === day;
+    if (view === "mes") return date.startsWith(month);
+    return true;
+  };
   const counts = { all: 0, message: 0, meet: 0, charge: 0, action: 0, task: 0 };
   const byDay = new Map<string, AgendaEntry[]>();
   for (const event of events) {
     const matchesList = !listFilter || (event.listId || "none") === listFilter;
-    if ((view !== "dia" || event.day === day) && (view !== "mes" || event.day.startsWith(month))) {
+    if (isInPeriod(event.day)) {
       if (event.kind !== "task" || matchesList) counts[event.kind]++;
       counts.all++;
     }
@@ -72,7 +77,7 @@ export default async function Agenda({ searchParams }: { searchParams: Promise<P
   const href = (v: string = view, d: string = day, t: string = filter) => "/agenda?" + new URLSearchParams({ vista: v, data: d, tipo: t, ...(listFilter && t === "task" ? {lista:listFilter} : {}) });
   const shift = (n: 1 | -1) => view === "ano" ? addMonths(day, 12 * n) : shiftRange(view, day, n).anchor;
   const title = view === "ano" ? year : rangeLabel(view, day);
-  const details = view === "semana" ? Array.from(byDay.values()).flat() : byDay.get(day) ?? [];
+  const details = Array.from(byDay).filter(([date]) => isInPeriod(date)).flatMap(([, items]) => items);
 
   function cell(date: string, mini: boolean, activeMonth: string) {
     const items = byDay.get(date) ?? [];
@@ -80,8 +85,10 @@ export default async function Agenda({ searchParams }: { searchParams: Promise<P
     const limit = view === "semana" ? 5 : 3;
     const extra = items.length - limit;
 
+    const stayInView = view === "semana";
+
     return <Link key={date} aria-label={longDayLabel(date) + " · " + items.length + (items.length === 1 ? " compromisso" : " compromissos")}
-      href={href("dia", date)} aria-current={date === day ? "date" : undefined}
+      href={href(stayInView ? view : "dia", date)} scroll={stayInView ? false : undefined} aria-current={date === day ? "date" : undefined}
       className={mini ? styles.mini : styles.cell}
       data-outside={date.slice(0, 7) !== activeMonth || undefined}>
       <span className={styles.cellDate}>
@@ -147,7 +154,7 @@ export default async function Agenda({ searchParams }: { searchParams: Promise<P
           {showTasks && (filter === "all" || filter === "task") &&
             <ListFilter lists={lists} value={listFilter || ""} view={view} day={day}/>}
           {view === "dia" ? <nav aria-label="Dias da semana" className={styles.dayStrip}>
-            {datesOf(range).map((date, i) => {
+            {datesOf(calendarRange).map((date, i) => {
               const items = byDay.get(date) ?? [];
               const kinds = [...new Set(items.map(item => item.kind))].sort();
               const count = items.length === 1 ? "1 compromisso" : items.length + " compromissos";
@@ -175,9 +182,9 @@ export default async function Agenda({ searchParams }: { searchParams: Promise<P
                 <div className={styles.miniGrid}>{weekdays}{days.map(d => cell(d, true, activeMonth))}</div>
               </section>;
             })}
-          </div> : <div className={styles.grid} data-week={view === "semana" || undefined}>{weekdays}{datesOf(range).map(d => cell(d, false, view === "semana" ? d.slice(0, 7) : month))}</div>}
+          </div> : <div className={styles.grid} data-week={view === "semana" || undefined}>{weekdays}{datesOf(calendarRange).map(d => cell(d, false, view === "semana" ? d.slice(0, 7) : month))}</div>}
         </section>
-        <AgendaTimeline entries={details} day={day} weekly={view === "semana"} dayHref={view === "mes" || view === "ano" ? href("dia") : undefined} />
+        <AgendaTimeline entries={details} day={day} view={view} dayHref={view !== "dia" ? href("dia") : undefined} />
       </div>
     </div>
   </main>;

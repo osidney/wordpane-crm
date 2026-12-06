@@ -1,5 +1,9 @@
 # Histórico do WordPane CRM
 
+## 2.12.1-br.51
+
+- Alinha a lista de compromissos da Agenda ao período selecionado, organiza o ano por mês e corrige o contorno de seleção do domingo na semana.
+
 ## 2.12.1-br.50
 
 - Redesenha as configurações de Marca do CRM e Funis e conversões com seções responsivas, prévia da identidade e painéis por plataforma de anúncios.

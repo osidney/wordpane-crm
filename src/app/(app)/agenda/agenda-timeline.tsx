@@ -1,7 +1,7 @@
 import Link from "next/link";
-import { CalendarCheck, CheckSquare2, CalendarDays, ChevronRight, ListChecks, MessageSquare, Receipt, Video } from "lucide-react";
+import { CalendarCheck, CheckSquare2, CalendarDays, ChevronDown, ChevronRight, ListChecks, MessageSquare, Receipt, Video } from "lucide-react";
 import type { AgendaEntry } from "@/server/agenda/events";
-import { longDayLabel } from "@/lib/time/calendar";
+import { longDayLabel, rangeLabel } from "@/lib/time/calendar";
 import styles from "./agenda.module.css";
 import { CancelMeeting, CancelSend } from "./cancel";
 
@@ -44,28 +44,67 @@ function Row({ entry: e }: { entry: AgendaEntry }) {
     </div>
   </li>;
 }
-export function AgendaTimeline({ entries, day, weekly, dayHref }: {
-  entries: AgendaEntry[]; day: string; weekly: boolean; dayHref?: string;
-}) {
+const titles = {
+  semana: "Compromissos da semana",
+  mes: "Compromissos do mês",
+  ano: "Compromissos do ano",
+};
+
+function groupEntries(entries: AgendaEntry[], keyFor: (entry: AgendaEntry) => string) {
   const groups = new Map<string, AgendaEntry[]>();
   for (const entry of entries) {
-    const key = weekly ? entry.day : period(entry);
+    const key = keyFor(entry);
     const group = groups.get(key);
-    if (group) group.push(entry); else groups.set(key, [entry]);
+    if (group) group.push(entry);
+    else groups.set(key, [entry]);
   }
+  return groups;
+}
+
+function countLabel(count: number) {
+  return count + (count === 1 ? " compromisso" : " compromissos");
+}
+
+function TimelineGroups({ entries, day, byDate }: { entries: AgendaEntry[]; day: string; byDate: boolean }) {
+  return Array.from(groupEntries(entries, byDate ? entry => entry.day : period), ([key, items]) => (
+    <div key={key} className={styles.timelineGroup} data-selected={byDate && key === day || undefined}>
+      <h3 className={styles.groupTitle + " first-letter:uppercase"}>{byDate ? longDayLabel(key) : key}</h3>
+      <ol className={styles.timelineRows}>{items.map(entry => <Row key={entry.kind + entry.id} entry={entry} />)}</ol>
+    </div>
+  ));
+}
+
+export function AgendaTimeline({ entries, day, view, dayHref }: {
+  entries: AgendaEntry[]; day: string; view: "dia" | "semana" | "mes" | "ano"; dayHref?: string;
+}) {
+  const months = view === "ano" ? groupEntries(entries, entry => entry.day.slice(0, 7)) : null;
+  const selectedMonth = day.slice(0, 7);
+  const openMonth = months?.has(selectedMonth) ? selectedMonth : months?.keys().next().value;
+
   return <section aria-label="Detalhes da agenda" className={styles.timeline}>
     <header className={styles.timelineHeader}>
-      <div className="flex items-center gap-3">
+      <div className="flex min-w-0 items-center gap-3">
         <span className={styles.emblem}><CalendarDays size={20} aria-hidden /></span>
-        <div><h2 className="text-lg font-semibold tracking-tight first-letter:uppercase">{weekly?"Compromissos da semana":longDayLabel(day)}</h2>
-          <p className="text-xs text-text-2">{entries.length} {entries.length===1?"compromisso":"compromissos"}</p></div>
+        <div>
+          <h2 className="text-lg font-semibold tracking-tight first-letter:uppercase">
+            {view === "dia" ? longDayLabel(day) : titles[view]}
+          </h2>
+          <p className="text-xs text-text-2">{countLabel(entries.length)}</p>
+        </div>
       </div>
-      {dayHref && <Link className={styles.openDay} href={dayHref}>Abrir dia completo<ChevronRight size={15} aria-hidden /></Link>}
+      {dayHref && <Link className={styles.openDay} href={dayHref} aria-label={"Abrir dia completo · " + longDayLabel(day)}>
+        Abrir dia completo<ChevronRight size={15} aria-hidden />
+      </Link>}
     </header>
     {!entries.length && <p className={styles.timelineEmpty}><CalendarCheck size={19} className="shrink-0 text-brand-text" aria-hidden />Nenhum compromisso neste período com os filtros selecionados.</p>}
-    {Array.from(groups, ([key, items]) => <div key={key} className={styles.timelineGroup}>
-      <h3 className={styles.groupTitle + " first-letter:uppercase"}>{weekly?longDayLabel(key):key}</h3>
-      <ol className={styles.timelineRows}>{items.map(e=><Row key={e.kind+e.id} entry={e} />)}</ol>
-    </div>)}
+    {months ? Array.from(months, ([month, items]) => (
+      <details key={month + ":" + openMonth} className={styles.timelineMonth} open={month === openMonth}>
+        <summary>
+          <strong>{rangeLabel("mes", month + "-01")}</strong>
+          <span>{countLabel(items.length)}<ChevronDown size={14} aria-hidden /></span>
+        </summary>
+        <div className={styles.monthEntries}><TimelineGroups entries={items} day={day} byDate /></div>
+      </details>
+    )) : <TimelineGroups entries={entries} day={day} byDate={view !== "dia"} />}
   </section>;
 }
