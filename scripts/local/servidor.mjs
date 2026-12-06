@@ -7,6 +7,7 @@ const file = "/data/simulacao.json";
 const state = existsSync(file) ? JSON.parse(readFileSync(file, "utf8")) :
   { customers: [], payments: [], messages: [], hooks: [] };
 state.subscriptions ??= [];
+state.calendarEvents ??= [];
 function save() {
   writeFileSync(file + ".tmp", JSON.stringify(state), { mode: 0o600 });
   renameSync(file + ".tmp", file);
@@ -15,14 +16,17 @@ function json(res, code, value) {
   res.writeHead(code, { "content-type": "application/json", "cache-control": "no-store" });
   res.end(JSON.stringify(value));
 }
-async function body(req) {
+async function rawBody(req) {
   let size = 0; const chunks = [];
   for await (const chunk of req) {
     size += chunk.length;
     if (size > 1048576) throw Error("Tamanho excedido");
     chunks.push(chunk);
   }
-  return JSON.parse(Buffer.concat(chunks).toString("utf8") || "{}");
+  return Buffer.concat(chunks).toString("utf8");
+}
+async function body(req) {
+  return JSON.parse(await rawBody(req) || "{}");
 }
 // Este processo só existe no Compose local. Os nomes DNS dos provedores apontam
 // para o contêiner nesta rede e o certificado é gerado para cada instalação.
@@ -169,8 +173,52 @@ async function viewer(req,res) {
   return page(res,"Fatura de demonstração","<article><h2>"+escape(value)+"</h2><p>"+escape(payment.description)+"</p><p>Vencimento "+escape(payment.dueDate.split("-").reverse().join("/"))+"</p>"+
     (payment.notified?"<p>Pagamento simulado e comunicado ao CRM.</p>":'<form method="post" action="/i/'+payment.id+'/receber"><button>Simular pagamento</button></form>')+"</article>");
 }
+async function googleCalendar(req, res) {
+  const { pathname } = new URL(req.url, "http://simulador");
+  const token = "google-token-local";
+  if (req.method === "POST" && pathname === "/token") {
+    const fields = new URLSearchParams(await rawBody(req));
+    if (fields.get("client_id") !== "wordpane-local.apps.googleusercontent.com" ||
+        fields.get("client_secret") !== "segredo-ficticio" ||
+        fields.get("refresh_token") !== "refresh-ficticio")
+      return json(res, 401, { error: "Credenciais de demonstração inválidas." });
+    return json(res, 200, { access_token: token, expires_in: 3600 });
+  }
+
+  if (req.headers.authorization !== "Bearer " + token) return json(res, 401, {});
+  const base = "/calendars/primary/events";
+  if (pathname === base && req.method === "GET")
+    return json(res, 200, { summary: "Google Agenda de demonstração", items: state.calendarEvents });
+  if (pathname === base && req.method === "POST") {
+    const { summary, start, end } = await body(req);
+    const id = "evt_local_" + randomUUID();
+    const event = { id, summary, start, end, hangoutLink: "https://meet.example.invalid/" + id };
+    state.calendarEvents.push(event);
+    save();
+    return json(res, 200, event);
+  }
+
+  const event = state.calendarEvents.find(item => pathname === base + "/" + item.id);
+  if (!event) return json(res, 404, {});
+  if (req.method === "GET") return json(res, 200, event);
+  if (req.method === "PATCH") {
+    const { start, end } = await body(req);
+    Object.assign(event, { start, end });
+    save();
+    return json(res, 200, event);
+  }
+  if (req.method === "DELETE") {
+    state.calendarEvents = state.calendarEvents.filter(item => item.id !== event.id);
+    save();
+    res.writeHead(204);
+    return res.end();
+  }
+  return json(res, 405, {});
+}
+
 function serve(handler) {
   return (req,res) => handler(req,res).catch(() => json(res,500,{error:"Falha no simulador local."}));
 }
 https.createServer({key:readFileSync("/demo/key.pem"),cert:readFileSync("/demo/cert.pem")},serve(provider)).listen(443);
 http.createServer(serve(viewer)).listen(8080);
+http.createServer(serve(googleCalendar)).listen(8082);

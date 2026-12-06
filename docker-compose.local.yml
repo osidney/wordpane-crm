@@ -16,6 +16,8 @@ services:
       META_WEBHOOK_VERIFY_TOKEN: ${META_WEBHOOK_VERIFY_TOKEN:?}
       CHANNELS: whatsapp,instagram,messenger,tiktok
       AGENDA: "on"
+      GOOGLE_CAL_BASE_URL: http://simulador:8082
+      GOOGLE_OAUTH_BASE_URL: http://simulador:8082
       ASAAS: "on"
       UAZAPI_ENABLED: "true"
       ZERNIO_INBOX: "on"

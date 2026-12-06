@@ -24,6 +24,17 @@ if (session.status===401 || session.status===403) {
   session = await call("/api/auth/sign-up/email","POST",{...credentials,name:"Administrador WordPane"});
 }
 await check(session,"Entrar no CRM local");
+if (process.argv.includes("--agenda")) {
+  const { connection } = await check(await call("/api/settings/google"), "Consultar o Google Agenda local");
+  const clientId = "wordpane-local.apps.googleusercontent.com";
+  if (connection && connection.fields.clientId !== clientId) throw Error("Já existe outra conexão com o Google Agenda.");
+  await check(await call("/api/settings/google", "PUT", {
+    clientId, clientSecret: "segredo-ficticio", refreshToken: "refresh-ficticio", calendarId: "primary",
+  }), "Conectar o Google Agenda simulado");
+  await check(await call("/api/calendar/settings", "PUT", { connector: "google" }), "Selecionar o Google Agenda simulado");
+  console.log("Google Agenda de demonstração pronta.");
+  process.exit(0);
+}
 await check(await call("/api/settings/uazapi","PUT",{baseUrl:"https://wordpane-demo.uazapi.com",token:process.env.UAZ_SIM_TOKEN}),"Conectar a Uazapi simulada");
 await check(await call("/api/settings/asaas","PUT",{environment:"production",apiKey:process.env.ASAAS_SIM_TOKEN,webhookToken:process.env.ASAAS_HOOK_TOKEN}),"Conectar o Asaas simulado");
 const name="Cliente de demonstração";
