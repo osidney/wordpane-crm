@@ -1,5 +1,9 @@
 # Histórico do WordPane CRM
 
+## 2.12.1-br.44
+
+- Adota a nova ordem padrão do menu, com separadores antes de Financeiro e Guia de início. A personalização de cada usuário é mantida.
+
 ## 2.12.1-br.43
 
 - Atualiza os pop-ups de escrita e resposta de e-mail com cabeçalho padrão, campos opcionais recolhíveis e ações fixas no rodapé.

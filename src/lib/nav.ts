@@ -46,64 +46,45 @@ export const SETTINGS_ITEM: NavItem = {
   icon: Settings,
 };
 
-/**
- * Grupos de la barra lateral, en el orden en que se leen: lo que se atiende
- * cada día, lo que configura al agente y, al final, cómo va el negocio.
- */
-export function appNavGroups({
-  mailbox=false,
-  proposals=false,
-  tasks=false,
-  prospecting=false,
-  campaigns=false,
-  recurring = false,
-  agenda = false,
-  role,
-  delegated = false,
-}: {
-  /** 015 — "Agendamentos" solo existe si esta instancia encendió la agenda. */
-  mailbox?:boolean;
-  proposals?:boolean;
-  tasks?:boolean;
-  prospecting?:boolean;
-  campaigns?:boolean;
-  recurring?: boolean;
-  agenda?: boolean;
-  /** #86 — La guía de inicio solo para quien puede configurar. */
-  role?: string | null;
-  delegated?: boolean;
-}): NavGroup[] {
-  const trabajo: NavItem[] = [
+type AppNavModule = "tasks" | "agenda" | "mailbox" | "prospecting" | "proposals" | "campaigns" | "recurring";
+type AppNavOptions = Partial<Record<AppNavModule, boolean>> & { role?: string | null; delegated?: boolean };
+type DefaultNavItem = NavItem & { module?: AppNavModule; configureOnly?: boolean; canDelegate?: boolean };
+
+const defaultNav: readonly (readonly DefaultNavItem[])[] = [
+  [
     { href: "/meu-dia", label: "Meu dia", icon: CalendarCheck },
     { href: "/inbox", label: "Caixa de entrada", icon: Inbox, badge: true },
+    { href: "/tarefas", label: "Tarefas", icon: ListTodo, module: "tasks" },
+    { href: "/agenda", label: "Agenda", icon: CalendarDays, module: "agenda" },
     { href: "/pipeline", label: "Pipeline", icon: Kanban },
     { href: "/contacts", label: "Contatos", icon: Users },
-  ];
-  if (agenda) trabajo.splice(3, 0, { href: "/agenda", label: "Agenda", icon: CalendarDays });
-
-  if (proposals) trabajo.push({ href: "/propostas", label: "Propostas", icon: FileSignature });
-  if (prospecting) trabajo.splice(2, 0, { href: "/prospeccao", label: "Prospecção", icon: Radar });
-  if(campaigns && (delegated || canConfigure(role)))trabajo.push({href:"/campanhas",label:"Campanhas",icon:Megaphone});
-
-
-  if (tasks) trabajo.splice(2, 0, { href: "/tarefas", label: "Tarefas", icon: ListTodo });
-  if (mailbox) trabajo.splice(2, 0, { href: "/emails", label: "Caixa de e-mail", icon: Mail });
-  const agente: NavItem[] = [];
-  // Un miembro del equipo no puede hacer ninguno de los pasos de la guía.
-  if (canConfigure(role)) {
-    agente.push({ href: "/onboarding", label: "Guia de início", icon: ListChecks });
-  }
-  agente.push(
+    { href: "/emails", label: "Caixa de e-mail", icon: Mail, module: "mailbox" },
+    { href: "/prospeccao", label: "Prospecção", icon: Radar, module: "prospecting" },
+    { href: "/propostas", label: "Propostas", icon: FileSignature, module: "proposals" },
+    { href: "/campanhas", label: "Campanhas", icon: Megaphone, module: "campaigns", configureOnly: true, canDelegate: true },
+  ],
+  [
+    { href: "/recorrencias", label: "Financeiro", icon: ReceiptText, module: "recurring", configureOnly: true, canDelegate: true },
+    { href: "/results", label: "Resultados", icon: ChartColumn },
+  ],
+  [
+    { href: "/onboarding", label: "Guia de início", icon: ListChecks, configureOnly: true },
     { href: "/agent", label: "Agente", icon: Sparkles },
-    { href: "/lab", label: "Laboratório", icon: FlaskConical }
-  );
+    { href: "/lab", label: "Laboratório", icon: FlaskConical },
+  ],
+];
 
-  return [
-    { title: "Trabalho", items: trabajo },
-    { title: "Agente", items: agente },
-    // 019 — Se mide al final: primero se atiende y se organiza.
-    { items: [...(recurring && (delegated || canConfigure(role)) ? [{href:"/recorrencias",label:"Financeiro",icon:ReceiptText}] : []), { href: "/results", label: "Resultados", icon: ChartColumn }] },
-  ];
+export const MENU_HREFS = defaultNav.flatMap(group => group.map(item => item.href));
+
+export function appNavGroups(options: AppNavOptions): NavGroup[] {
+  return defaultNav.map(group => ({
+    items: group
+      .filter(({ module, configureOnly, canDelegate }) =>
+        (!module || options[module]) &&
+        (!configureOnly || canConfigure(options.role) || (canDelegate && options.delegated)),
+      )
+      .map(({ href, label, icon, badge }) => ({ href, label, icon, ...(badge ? { badge } : {}) })),
+  })).filter(group => group.items.length > 0);
 }
 
 export const CUSTOM_MENU = "@menu-personalizado";

@@ -21,35 +21,45 @@ const labels = (groups: { items: { label: string }[] }[]) =>
   groups.map((g) => g.items.map((i) => i.label));
 
 describe("barra lateral agrupada", () => {
-  it("con todo apagado y como miembro: Trabajo, Agente y Resultados", () => {
-    const groups = appNavGroups({ role: "member" });
-    expect(groups.map((g) => g.title)).toEqual(["Trabalho", "Agente", undefined]);
-    expect(labels(groups)).toEqual([
+  it("mostra o menu padrão com os módulos opcionais desativados", () => {
+    expect(labels(appNavGroups({ role: "member" }))).toEqual([
       ["Meu dia", "Caixa de entrada", "Pipeline", "Contatos"],
-      ["Agente", "Laboratório"],
       ["Resultados"],
+      ["Agente", "Laboratório"],
     ]);
   });
 
-  it("AGENDA añade Citas al final de Trabajo", () => {
+  it("segue a sequência e os dois separadores do padrão com todos os módulos ativos", () => {
+    const groups = appNavGroups({
+      role: "owner", tasks: true, agenda: true, mailbox: true, prospecting: true,
+      proposals: true, campaigns: true, recurring: true,
+    });
+    expect(menuOrderEntries(groups)).toEqual([
+      "/meu-dia", "/inbox", "/tarefas", "/agenda", "/pipeline", "/contacts", "/emails",
+      "/prospeccao", "/propostas", "/campanhas", MENU_SEPARATOR, "/recorrencias", "/results",
+      MENU_SEPARATOR, "/onboarding", "/agent", "/lab",
+    ]);
+  });
+
+  it("insere a Agenda antes do Pipeline ao ativar o módulo", () => {
     const [trabajo] = appNavGroups({ agenda: true, role: "member" });
     expect(trabajo!.items.map((i) => i.label)).toEqual([
       "Meu dia",
       "Caixa de entrada",
-      "Pipeline",
       "Agenda",
+      "Pipeline",
       "Contatos",
     ]);
-    expect(trabajo!.items[3]!.href).toBe("/agenda");
+    expect(trabajo!.items[2]!.href).toBe("/agenda");
   });
 
   it("la guía de inicio abre el grupo Agente solo para quien configura", () => {
     for (const role of ["owner", "admin"]) {
-      const agente = appNavGroups({ role })[1]!;
+      const agente = appNavGroups({ role })[2]!;
       expect(agente.items[0]).toMatchObject({ href: "/onboarding", label: "Guia de início" });
     }
     for (const role of ["member", null, undefined]) {
-      const agente = appNavGroups({ role })[1]!;
+      const agente = appNavGroups({ role })[2]!;
       expect(agente.items.map((i) => i.href)).not.toContain("/onboarding");
     }
   });
@@ -82,7 +92,6 @@ describe("barra lateral agrupada", () => {
       "/agent",
       "/results",
     ]);
-    expect(reorderedWithin.map((g) => g.title)).toEqual(["Trabalho", "Agente", undefined]);
     expect(labels(reorderedWithin)).toEqual([
       ["Caixa de entrada", "Meu dia", "Pipeline", "Contatos"],
       ["Laboratório", "Agente"],
@@ -94,7 +103,6 @@ describe("barra lateral agrupada", () => {
       "/inbox",
       "/meu-dia",
     ]);
-    expect(crossed.map((g) => g.title)).toEqual([undefined, "Trabalho", "Agente"]);
     expect(labels(crossed)).toEqual([
       ["Resultados"],
       ["Caixa de entrada", "Meu dia", "Pipeline", "Contatos"],
@@ -112,12 +120,21 @@ describe("barra lateral agrupada", () => {
     ]);
   });
 
+  it("oferece um módulo recém-ativado sem alterar a ordem personalizada", () => {
+    const saved = [CUSTOM_MENU, "/contacts", "/inbox", MENU_SEPARATOR, "/meu-dia"];
+    const inactive = menuOrderEntries(orderNavGroups(appNavGroups({ role: "member" }), saved));
+    expect(inactive).not.toContain("/emails");
+    const active = menuOrderEntries(orderNavGroups(appNavGroups({ role: "member", mailbox: true }), saved));
+    expect(active.filter(entry => entry !== "/emails")).toEqual(inactive);
+    expect(active.filter(entry => entry === "/emails")).toHaveLength(1);
+  });
+
   it("mantém a ordem personalizada quando todos os separadores são removidos", () => {
     const defaults = appNavGroups({ role: "member" });
     const groups = orderNavGroups(defaults, [CUSTOM_MENU, "/inbox", "/propostas", "/meu-dia"]);
     expect(groups).toHaveLength(1);
     expect(menuOrderEntries(groups)).toEqual([
-      "/inbox", "/meu-dia", "/pipeline", "/contacts", "/agent", "/lab", "/results",
+      "/inbox", "/meu-dia", "/pipeline", "/contacts", "/results", "/agent", "/lab",
     ]);
   });
 });

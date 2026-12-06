@@ -3,11 +3,11 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { requireSession } from "@/lib/auth/session";
 import { getSql } from "@/lib/db";
-import { appNavGroups, CUSTOM_MENU, MAX_MENU_SEPARATORS, MENU_SEPARATOR } from "@/lib/nav";
+import { CUSTOM_MENU, MAX_MENU_SEPARATORS, MENU_HREFS, MENU_SEPARATOR } from "@/lib/nav";
 
 export async function saveMenuOrder(value: string[]) {
   const session = await requireSession();
-  const allowed = new Set(appNavGroups({role:"owner",proposals:true,tasks:true,prospecting:true,campaigns:true,mailbox:true,agenda:true,recurring:true}).flatMap(group=>group.items.map(item=>item.href)));
+  const allowed = new Set(MENU_HREFS);
   const order = z.array(z.string()).max(allowed.size + MAX_MENU_SEPARATORS + 1).parse(value);
   const custom = order[0] === CUSTOM_MENU;
   const entries = custom ? order.slice(1) : order;
