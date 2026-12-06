@@ -1,5 +1,9 @@
 # Histórico do WordPane CRM
 
+## 2.12.1-br.12
+
+- Reúne as ações nos Detalhes da conversa em Acompanhamento do cliente, com os grupos Retornos e agenda e Negociação.
+
 ## 2.12.1-br.11
 
 - Atualiza o pop-up de Próxima ação com o nome do contato, formulário responsivo e lembrete destacado.

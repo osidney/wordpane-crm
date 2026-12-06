@@ -97,7 +97,7 @@ export function SalesTools({
         if (e.currentTarget.open && fixed !== "follow") void refresh();
       }}
     >
-      <summary className={`cursor-pointer font-medium ${fixed === "booking" ? panel.disclosure : ""}`}>
+      <summary className={`cursor-pointer font-medium ${fixed === "booking" ? panel.offerAction + " " + panel.disclosure : ""}`}>
         {fixed === "booking"
           ? <><CalendarDays size={16} aria-hidden /> Link de agendamento <ChevronDown size={15} aria-hidden /></>
           : fixed === "follow"
@@ -304,7 +304,7 @@ export function Snooze({ id, onSaved }: { id: string; onSaved: () => void }) {
     [busy, setBusy] = useState(false);
   return (
     <details className="text-sm">
-      <summary className={`cursor-pointer font-medium ${panel.disclosure}`}>
+      <summary className={`${panel.offerAction} ${panel.disclosure} cursor-pointer`}>
         <Clock size={16} aria-hidden /> Adiar conversa <ChevronDown size={15} aria-hidden />
       </summary>
       <p className="mt-2 text-xs leading-relaxed text-text-3">

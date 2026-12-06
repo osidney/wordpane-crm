@@ -157,6 +157,20 @@
   text-align: start;
 }
 .alignedActions .offerAction > svg { margin: 0; }
+.alignedActions .offerAction.disclosure > svg:last-child { margin-inline-start: auto; }
+.alignedActions details > summary.offerAction:not(.disclosure)::after {
+  content: "";
+  width: .45rem;
+  height: .45rem;
+  flex: none;
+  margin-inline-start: auto;
+  border: solid var(--text-2);
+  border-width: 0 1.5px 1.5px 0;
+  transform: translateY(-.1rem) rotate(45deg);
+}
+.alignedActions details[open] > summary.offerAction:not(.disclosure)::after {
+  transform: translateY(.1rem) rotate(225deg);
+}
 .disclosure {
   display: flex;
   align-items: center;

@@ -6,6 +6,7 @@ import { FencePanel } from "@/components/clientfence/panel";
 import { ArchiveAction } from "./archive-action";
 import { RegistrationDetails } from "./registration-details";
 import { ConversationProposals } from "@/components/proposals/conversation-proposals";
+import { useProposalsEnabled } from "@/components/proposals/module-context";
 import { ConversationBilling } from "@/components/asaas/conversation-billing";
 import { ConversationNextAction } from "./conversation-next-action";
 import { ProfileDialog } from "@/components/contacts/profile-dialog";
@@ -18,8 +19,10 @@ import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import {
   Cable,
+  ChevronDown,
   ChevronRight,
   Inbox,
+  NotebookPen,
   Pencil,
   Power,
   Trash2,
@@ -126,6 +129,7 @@ export function ContactPanel({
   const [brain, setBrain] = useState<BrainStatusDto | null>(null);
 
   const contactId = conversation.contact.id;
+  const proposalsEnabled = useProposalsEnabled();
 
   // Hasta donde se sabe, contesta: el CRM le despacha (agente conectado e
   // interruptor encendido) y, si hay /health, está en línea.
@@ -513,7 +517,6 @@ export function ContactPanel({
           )}
         </section>
 
-        <Snooze key={conversation.id} id={conversation.id} onSaved={onArchiveChange} />
         {currentStage && leadId && (
           <ConversationPipeline
             key={leadId + ":" + currentStage.id}
@@ -528,43 +531,153 @@ export function ContactPanel({
           />
         )}
 
-        {leadId && currentStage && (
-          <section aria-label="Agendamento">
-            <SalesTools
-              fixed="booking"
-              key={leadId}
-              lead={leadId}
-              conversation={conversation.id}
-              stage={currentStage.id}
-            />
-          </section>
-        )}
-        {leadId ? (
-          <section aria-label="Ações da oferta">
-            <h4 className="kicker">Ações da oferta</h4>
+        <section aria-label="Acompanhamento do cliente">
+          <h4 className="kicker">Acompanhamento do cliente</h4>
+          <div className="mt-3" role="group" aria-label="Retornos e agenda">
+            <h5 className="text-xs font-semibold text-text-2">Retornos e agenda</h5>
             <div className={`${panel.offerActions} ${panel.alignedActions}`}>
-              <ConversationProposals
-                contactId={contactId}
-                context={currentStage ? {
-                  lead: leadId,
-                  stage: currentStage.id,
-                  conversation: conversation.id,
-                } : undefined}
-              />
-              <ConversationNextAction key={leadId} leadId={leadId} contactName={conversation.contact.name} />
-              {conversation.channel === "whatsapp" && (
-                <ConversationBilling
-                  key={conversation.id}
-                  detailsLead={leadId}
-                  contactId={contactId}
-                  conversationId={conversation.id}
+              {leadId && (
+                <ConversationNextAction key={leadId} leadId={leadId} contactName={conversation.contact.name} />
+              )}
+              {leadId && currentStage && (
+                <SalesTools
+                  fixed="booking"
+                  key={leadId}
+                  lead={leadId}
+                  conversation={conversation.id}
+                  stage={currentStage.id}
                 />
               )}
+              <Snooze key={conversation.id} id={conversation.id} onSaved={onArchiveChange} />
             </div>
-          </section>
-        ) : (
-          <ConversationProposals contactId={contactId} />
-        )}
+          </div>
+          {(leadId || proposalsEnabled) && (
+            <div className="mt-4 border-t pt-3" role="group" aria-label="Negociação">
+              <h5 className="text-xs font-semibold text-text-2">Negociação</h5>
+              <div className={`${panel.offerActions} ${panel.alignedActions}`}>
+                <ConversationProposals
+                  contactId={contactId}
+                  context={leadId && currentStage ? {
+                    lead: leadId,
+                    stage: currentStage.id,
+                    conversation: conversation.id,
+                  } : undefined}
+                />
+                {leadId && conversation.channel === "whatsapp" && (
+                  <ConversationBilling
+                    key={conversation.id}
+                    detailsLead={leadId}
+                    contactId={contactId}
+                    conversationId={conversation.id}
+                  />
+                )}
+                {leadId && (
+                  <details>
+                    <summary className={`${panel.offerAction} ${panel.disclosure} cursor-pointer`}>
+                      <NotebookPen aria-hidden />
+                      Dados da negociação
+                      <ChevronDown aria-hidden />
+                    </summary>
+                    <div className="mt-3 space-y-3">
+                      <div>
+                        <p className="kicker mb-2">Valor ({moneda})</p>
+                        {editandoMonto ? (
+                          <>
+                            <Input
+                              autoFocus
+                              value={monto}
+                              onChange={(e) => setMonto(e.target.value)}
+                              onKeyDown={(e) => {
+                                if (e.key === "Enter" && !montoInvalido) {
+                                  void saveAmount(montoParseado);
+                                }
+                                if (e.key === "Escape") {
+                                  setEditandoMonto(false);
+                                  setMonto(
+                                    leadAmountCents === null
+                                      ? ""
+                                      : (leadAmountCents / 100).toFixed(2).replace(".", ",")
+                                  );
+                                }
+                              }}
+                              placeholder="12.500,00"
+                              aria-label="Valor da negociação"
+                              className="h-8 text-sm"
+                            />
+                            <p className="mt-1 text-xs text-text-3">
+                              {montoInvalido
+                                ? "Valor inválido."
+                                : montoParseado === null
+                                  ? "Deixe em branco para remover o valor."
+                                  : `Valor a salvar: ${formatMoneyCents(montoParseado, moneda)}`}
+                            </p>
+                            <div className="mt-2 flex gap-1.5">
+                              <Button
+                                size="sm"
+                                disabled={montoInvalido}
+                                onClick={() => void saveAmount(montoParseado)}
+                              >
+                                Salvar
+                              </Button>
+                              <Button
+                                size="sm"
+                                variant="ghost"
+                                onClick={() => {
+                                  setEditandoMonto(false);
+                                  setMonto(
+                                    leadAmountCents === null
+                                      ? ""
+                                      : (leadAmountCents / 100).toFixed(2).replace(".", ",")
+                                  );
+                                }}
+                              >
+                                Cancelar
+                              </Button>
+                            </div>
+                          </>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => setEditandoMonto(true)}
+                            aria-label="Editar valor"
+                            className={panel.amount}
+                          >
+                            <span
+                              className={
+                                leadAmountCents === null
+                                  ? "text-sm"
+                                  : "text-xl font-semibold tabular-nums text-foreground"
+                              }
+                            >
+                              {leadAmountCents === null
+                                ? "Sem valor · adicionar"
+                                : formatMoneyCents(leadAmountCents, moneda)}
+                            </span>
+                            <Pencil size={14} aria-hidden />
+                          </button>
+                        )}
+                      </div>
+
+                      <div>
+                        <p className="kicker mb-2">Prioridade</p>
+                        <PriorityPicker
+                          value={leadPriority}
+                          onChange={(value) => void savePriority(value)}
+                        />
+                      </div>
+                      <CreateLinkedTask
+                        className={panel.offerAction}
+                        kind="lead"
+                        id={leadId}
+                        title={"Acompanhar " + conversation.contact.name}
+                      />
+                    </div>
+                  </details>
+                )}
+              </div>
+            </div>
+          )}
+        </section>
 
         <FichaPanel title="Ficha do contato" ficha={ficha} onSave={saveFicha} />
 
@@ -614,106 +727,6 @@ export function ContactPanel({
             </div>
           )}
         </section>
-
-        {leadId && (
-          <details>
-            <summary className="cursor-pointer text-sm font-medium">Dados da negociação</summary>
-            <div className="mt-3 space-y-3">
-              <div>
-                <p className="kicker mb-2">Valor ({moneda})</p>
-                {editandoMonto ? (
-                  <>
-                    <Input
-                      autoFocus
-                      value={monto}
-                      onChange={(e) => setMonto(e.target.value)}
-                      onKeyDown={(e) => {
-                        if (e.key === "Enter" && !montoInvalido) {
-                          void saveAmount(montoParseado);
-                        }
-                        if (e.key === "Escape") {
-                          setEditandoMonto(false);
-                          setMonto(
-                            leadAmountCents === null
-                              ? ""
-                              : (leadAmountCents / 100).toFixed(2).replace(".", ",")
-                          );
-                        }
-                      }}
-                      placeholder="12.500,00"
-                      aria-label="Valor da negociação"
-                      className="h-8 text-sm"
-                    />
-                    <p className="mt-1 text-xs text-text-3">
-                      {montoInvalido
-                        ? "Valor inválido."
-                        : montoParseado === null
-                          ? "Deixe em branco para remover o valor."
-                          : `Valor a salvar: ${formatMoneyCents(montoParseado, moneda)}`}
-                    </p>
-                    <div className="mt-2 flex gap-1.5">
-                      <Button
-                        size="sm"
-                        disabled={montoInvalido}
-                        onClick={() => void saveAmount(montoParseado)}
-                      >
-                        Salvar
-                      </Button>
-                      <Button
-                        size="sm"
-                        variant="ghost"
-                        onClick={() => {
-                          setEditandoMonto(false);
-                          setMonto(
-                            leadAmountCents === null
-                              ? ""
-                              : (leadAmountCents / 100).toFixed(2).replace(".", ",")
-                          );
-                        }}
-                      >
-                        Cancelar
-                      </Button>
-                    </div>
-                  </>
-                ) : (
-                  <button
-                    type="button"
-                    onClick={() => setEditandoMonto(true)}
-                    aria-label="Editar valor"
-                    className={panel.amount}
-                  >
-                    <span
-                      className={
-                        leadAmountCents === null
-                          ? "text-sm"
-                          : "text-xl font-semibold tabular-nums text-foreground"
-                      }
-                    >
-                      {leadAmountCents === null
-                        ? "Sem valor · adicionar"
-                        : formatMoneyCents(leadAmountCents, moneda)}
-                    </span>
-                    <Pencil size={14} aria-hidden />
-                  </button>
-                )}
-              </div>
-
-              <div>
-                <p className="kicker mb-2">Prioridade</p>
-                <PriorityPicker
-                  value={leadPriority}
-                  onChange={(value) => void savePriority(value)}
-                />
-              </div>
-              <CreateLinkedTask
-                className={panel.offerAction}
-                kind="lead"
-                id={leadId}
-                title={"Acompanhar " + conversation.contact.name}
-              />
-            </div>
-          </details>
-        )}
 
         <section className="space-y-3" aria-label="Gerenciar conversa">
           <h4 className="kicker">Gerenciar conversa</h4>
