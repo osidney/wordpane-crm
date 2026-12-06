@@ -1,5 +1,11 @@
 # Histórico do WordPane CRM
 
+## 2.12.1-br.65
+
+- Leva a identidade visual do Meu dia à Caixa de entrada, à Caixa de e-mail e aos módulos do CRM, com cabeçalhos, ações e diálogos adaptados ao contexto de cada tela.
+- Atualiza a tela de login, os fluxos de acesso e instalação e os modelos de e-mail de conta e de teste SMTP.
+- Atualização compatível com a instalação e as configurações existentes, sem migração de banco de dados nesta versão.
+
 ## 2.12.1-br.64
 
 - Redesenha o Meu dia para destacar prioridades, agenda e os próximos compromissos nos três períodos.

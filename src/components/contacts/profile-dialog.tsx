@@ -289,12 +289,12 @@ export function ProfileDialog({
       }}
     >
       <div className={s.frame}>
-        <header className={s.hero}>
-          <span className={s.avatar} aria-hidden>
+        <header className={`${s.hero} crm-brand-band`}>
+          <span className={`${s.avatar} crm-band-icon`} aria-hidden>
             {profile.kind === "company" ? <Building2 /> : <ContactRound />}
           </span>
           <div className="min-w-0 flex-1">
-            <small>{contact ? "Ficha do contato" : "Contatos"}</small>
+            <small className="crm-band-muted">{contact ? "Ficha do contato" : "Contatos"}</small>
             <h2 id="contact-profile-title">
               {contact ? contact.name : "Novo contato"}
             </h2>
@@ -302,7 +302,7 @@ export function ProfileDialog({
           <Button
             variant="outline"
             size="icon"
-            className="size-8 shrink-0 rounded-full"
+            className="crm-band-button size-8 shrink-0 rounded-full"
             type="button"
             onClick={onClose}
             disabled={saving}

@@ -37,18 +37,18 @@ export function ConversationDialog({
       onCancel={onCancel}
       className={`m-auto max-h-[88dvh] ${width} overflow-hidden rounded-2xl border border-border bg-background p-0 text-foreground shadow-xl open:flex open:flex-col backdrop:bg-black/40`}
     >
-      <header className={`${panel.header} crm-panel-heading`}>
+      <header className={`${panel.header} crm-brand-band`}>
         <div className="flex min-w-0 items-center gap-3">
-          <span className={panel.headingIcon}><Icon size={18} aria-hidden /></span>
+          <span className={`${panel.headingIcon} crm-band-icon`}><Icon size={18} aria-hidden /></span>
           <div className="min-w-0">
             <h2 id={heading} className={panel.heading}>{title}</h2>
-            {subtitle && <p className="break-words text-sm text-text-2">{subtitle}</p>}
+            {subtitle && <p className="break-words text-sm crm-band-muted">{subtitle}</p>}
           </div>
         </div>
         <button
           type="button"
           aria-label="Fechar"
-          className={panel.close}
+          className={`${panel.close} crm-band-button`}
           disabled={closeDisabled}
           onClick={event => event.currentTarget.closest("dialog")?.close()}
         >

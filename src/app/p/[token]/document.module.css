@@ -1,13 +1,8 @@
 .document { border-radius: 1.1rem; }
-.document .head {
-  border-top: 3px solid var(--accent);
-  background: var(--bg);
-  padding: clamp(1rem, 3vw, 1.85rem);
-}
 .document .head h1 { font-size: clamp(1.65rem, 4.5vw, 2.65rem); }
 .document .brand { margin-bottom: 1rem; }
-.document .brand svg { background: var(--accent-tint); color: var(--accent-text); }
-.document .meta { gap: .45rem; background: var(--bg-subtle); }
+.document .brand svg { box-sizing: content-box; border: 1px solid var(--crm-band-line); border-radius: .75rem; padding: .6rem; flex: none; }
+.document .meta { gap: .45rem; background: var(--bg-subtle); border-block-end: 2px solid var(--accent-soft); }
 .document .meta small { color: var(--text-2); }
 
 .parties {

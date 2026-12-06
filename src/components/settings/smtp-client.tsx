@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { MailCheck, Send, Server, MailOpen } from "lucide-react";
+import { MailCheck, Send, Server, MailOpen, Mail, KeyRound, UserRoundPlus } from "lucide-react";
 import { TechnicalHeading } from "./technical-heading";
 import styles from "./technical-settings.module.css";
 import { Button } from "@/components/ui/button";
@@ -9,7 +9,9 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import type { SmtpInput, SmtpView } from "@/lib/smtp";
 
-type Preview = { id: string; label: string; subject: string; html: string };
+type Preview = { id: "welcome" | "invitation" | "reset"; label: string; subject: string; html: string };
+
+const previewIcons = { welcome: Mail, invitation: UserRoundPlus, reset: KeyRound };
 
 const defaults: SmtpView = {
   enabled: false, host: "", port: 587, security: "starttls", username: "",
@@ -116,13 +118,25 @@ export function SmtpClient({ initial, previews }: { initial: SmtpView | null; pr
     <section className={styles.panel}>
       <TechnicalHeading icon={MailOpen} title="Modelos de e-mail" description="Confira como as mensagens de conta chegam aos destinatários." />
       <div className={styles.panelBody + " space-y-4"}>
-      <div className="flex flex-wrap gap-2" aria-label="Modelos">
-        {previews.map(item => <Button key={item.id} type="button" size="sm" aria-pressed={selected === item.id}
-          variant={selected === item.id ? "default" : "outline"} onClick={() => setSelected(item.id)}>{item.label}</Button>)}
+      <div className="grid gap-2 rounded-xl border bg-subtle p-2 min-[400px]:grid-cols-2 xl:grid-cols-3" role="group" aria-label="Modelos de e-mail">
+        {previews.map(item => {
+          const Icon = previewIcons[item.id];
+          return (
+            <Button key={item.id} type="button" aria-pressed={selected === item.id}
+              className="h-auto min-h-11 justify-start whitespace-normal rounded-lg px-2.5 text-left text-xs leading-tight"
+              variant={selected === item.id ? "default" : "outline"} onClick={() => setSelected(item.id)}>
+              <Icon className="size-4 shrink-0" aria-hidden />
+              {item.label}
+            </Button>
+          );
+        })}
       </div>
-      {preview && <div className="overflow-hidden rounded-xl border">
-        <p className="border-b bg-subtle px-3 py-2.5 text-sm"><span className="text-muted-foreground">Assunto</span> · {preview.subject}</p>
-        <iframe title={preview.label} srcDoc={preview.html} sandbox="" className="block h-[580px] w-full bg-white" />
+      {preview && <div className="overflow-hidden rounded-xl border crm-card">
+        <dl className="grid gap-1 border-b bg-background px-4 py-3">
+          <dt className="text-xs text-text-3">Assunto</dt>
+          <dd className="break-words text-sm font-semibold">{preview.subject}</dd>
+        </dl>
+        <iframe title={preview.label} srcDoc={preview.html} sandbox="" className="block h-[36rem] w-full bg-white" />
       </div>}
       </div>
     </section>

@@ -15,11 +15,11 @@ const formatDate = new Intl.DateTimeFormat("pt-BR", {
 const percent = new Intl.NumberFormat("pt-BR", { style: "percent", maximumFractionDigits: 1 });
 const mediaLabels: Record<string, string> = { image: "Imagem", document: "Documento", video: "Vídeo", audio: "Áudio", interactive: "Mensagem interativa", template: "Modelo de mensagem", poll: "Enquete" };
 const metrics = [
-  { key: "sent", title: "Envios aceitos", icon: Send },
-  { key: "delivered", title: "Entregas confirmadas", icon: CheckCheck },
-  { key: "seen", title: "Leituras confirmadas", icon: Eye },
-  { key: "replies", title: "Pessoas que responderam", icon: MessageCircleReply },
-  { key: "failed", title: "Falhas confirmadas", icon: TriangleAlert },
+  { key: "sent", title: "Envios aceitos", icon: Send, tone: undefined },
+  { key: "delivered", title: "Entregas confirmadas", icon: CheckCheck, tone: "delivered" },
+  { key: "seen", title: "Leituras confirmadas", icon: Eye, tone: "seen" },
+  { key: "replies", title: "Pessoas que responderam", icon: MessageCircleReply, tone: "replies" },
+  { key: "failed", title: "Falhas confirmadas", icon: TriangleAlert, tone: "failed" },
 ] as const;
 
 function previewText(message: Content | undefined) {
@@ -76,7 +76,7 @@ export function Report({ row, back }: { row: CampaignRow; back: () => void }) {
   const groups = result?.variants || [];
   return (
     <div className="campaign-report-view">
-      <header className="campaign-heading campaign-masthead campaign-bar">
+      <header className="campaign-heading campaign-report-title campaign-bar">
         <div className="campaign-heading-identity">
           <span className="campaign-editor-mark" aria-hidden><Send /></span>
           <div><small>Relatório da campanha · {labels[row.state]}</small><h2>{row.name}</h2></div>
@@ -90,7 +90,7 @@ export function Report({ row, back }: { row: CampaignRow; back: () => void }) {
       {error && <p role="alert" className="campaign-review">{error}</p>}
       {result && <>
         <div className="campaign-metrics campaign-delivery-metrics">
-          {metrics.map(({ key, title, icon: Icon }) => <section key={key}><span><span className="campaign-metric-icon" aria-hidden><Icon size={15} /></span>{title}</span><strong>{groups.reduce((n, g) => n + g[key], 0)}</strong></section>)}
+          {metrics.map(({ key, title, icon: Icon, tone }) => <section key={key} data-tone={tone}><span><span className="campaign-metric-icon" aria-hidden><Icon size={15} /></span>{title}</span><strong>{groups.reduce((n, g) => n + g[key], 0)}</strong></section>)}
         </div>
         {groups.length > 1 && <VariantComparison groups={groups} spec={row.spec} />}
       </>}

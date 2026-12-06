@@ -56,7 +56,7 @@ const searches = (n: number) => (n === 1 ? "1 busca" : n + " buscas");
 function ResultCard({ row, onOpen }: { row: ReportRow; onOpen: Open }) {
   const states = [
     { label: "Novas", value: row.fresh, status: "new" },
-    { label: "Qualificadas", value: row.qualified, status: "qualified" },
+    { label: "Qualificadas", tone: "qualified", value: row.qualified, status: "qualified" },
     { label: "Descartadas", value: row.discarded, status: "discarded" },
   ] as const;
   return (
@@ -236,19 +236,21 @@ export function ProspectReport({
       <div className={s.metrics}>
         {[
           { label: "Empresas na lista", value: total.listed, Icon: Building2 },
-          { label: "Qualificadas", value: total.qualified, Icon: Target },
+          { label: "Qualificadas", tone: "qualified", value: total.qualified, Icon: Target },
           {
             label: "Negociações geradas",
+            tone: "converted",
             value: total.converted,
             Icon: BriefcaseBusiness,
           },
           {
             label: "Receita recebida",
+            tone: "revenue",
             value: money.format(total.revenueCents / 100),
             Icon: Banknote,
           },
-        ].map(({ Icon, label, value }) => (
-          <div key={label}>
+        ].map(({ Icon, label, tone, value }) => (
+          <div key={label} data-tone={tone}>
             <span>
               <span className={s.metricIcon} aria-hidden><Icon size={15} /></span>
               {label}

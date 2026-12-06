@@ -328,16 +328,16 @@
 }
 .companyProfileTop {
   display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between;
-  gap:.65rem; padding:.65rem .95rem; border-bottom:1px solid var(--border); background:var(--bg-subtle);
+  gap:.65rem; padding:.75rem .95rem;
 }
 .companyProfileTop > span, .companyProfileMeta > span, .companyProfileSummary > span {
   display:inline-flex; align-items:center; gap:.45rem;
 }
-.companyProfileTop > span {font-size:.83rem;font-weight:650;color:var(--text-2);}
-.companyProfileIdentity {display:flex; flex-wrap:wrap; align-items:center;gap:.8rem; padding:.95rem;}
+.companyProfileTop > span {font-size:.85rem;font-weight:650;}
+.companyProfileIdentity {display:flex; flex-wrap:wrap; align-items:center;gap:.8rem; padding:clamp(.95rem, 1.8vw, 1.35rem);}
 .companyProfileMonogram {
   display:grid;flex-shrink:0;place-items:center;width:2.8rem;aspect-ratio:1;
-  color:var(--accent-text);background:var(--accent-tint);border-radius:.75rem;
+  color:var(--accent-text);background:var(--accent-tint);border:1px solid var(--accent-soft);border-radius:.75rem;
   font-size:1.05rem;font-weight:700;letter-spacing:-.05em;
 }
 .companyProfileName {flex:1;min-width:min(14rem,100%);}
@@ -351,11 +351,12 @@
 }
 .companyProfileStatus > span {width:.45rem;height:.45rem;background:currentColor;border-radius:100%;}
 .companyProfileStatus[data-status="qualified"] {background:var(--success-tint);color:var(--success-text);border-color:var(--success-soft);}
-.companyProfile .companyAction {background:var(--bg);font-weight:650;padding:.8rem;gap:.65rem;}
+.companyProfile .companyAction {background:var(--bg-raised);font-weight:650;padding:.8rem;gap:.65rem;border-bottom:2px solid var(--accent-soft);}
 .companyProfile .companyAction > svg {
   box-sizing:content-box;padding:.45rem;background:var(--accent-tint);border-radius:.65rem;
 }
 .companyProfile .companyAction:hover,.companyProfile .companyAction[aria-expanded="true"]{background:var(--accent-tint);}
+.companyProfile .companyAction[aria-expanded="true"] {border-color:var(--accent);}
 .companyProfile .companyAction[aria-expanded="true"] > svg {background:var(--accent);color:var(--accent-fg);}
 .companyProfile .actionPanel {background:var(--bg-subtle);border-inline-start:3px solid var(--ring);padding:clamp(1rem,1.8vw,1.4rem);}
 .companyProfile .actionPanel > h3 {font-size:1.06rem;font-weight:650;letter-spacing:-.02em;}

@@ -113,7 +113,9 @@ export default function RegisterForm({ installing = false, requiresCode = false 
 
   return (
     <section className="crm-card overflow-hidden rounded-2xl border bg-card">
-      <PageHeader icon={UserPlus} title="Criar conta" className="border-b bg-subtle px-4 py-3.5 sm:px-5" />
+      <div className="p-2 pb-0 sm:p-2.5 sm:pb-0">
+        <PageHeader icon={UserPlus} title="Criar conta" />
+      </div>
       <div className="p-4 sm:p-5">{form}</div>
     </section>
   );

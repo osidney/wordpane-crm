@@ -286,9 +286,9 @@ export function LeadDrawer({
         aria-label={`Negociação de ${lead.contact.name}`}
         className={styles.drawer}
       >
-        <header className={cn(panel.header, styles.header)}>
+        <header className={cn(panel.header, "crm-brand-band")}>
           <h3 className={panel.heading}>
-            <span className={cn(panel.headingIcon, "crm-heading-icon")}>
+            <span className={cn(panel.headingIcon, "crm-band-icon")}>
               <BriefcaseBusiness size={17} aria-hidden />
             </span>
             Negociação
@@ -297,7 +297,7 @@ export function LeadDrawer({
             ref={closeRef}
             onClick={onClose}
             aria-label="Fechar painel da negociação"
-            className={panel.close}
+            className={cn(panel.close, "crm-band-button")}
           >
             <X className="h-4 w-4" strokeWidth={1.7} />
           </button>

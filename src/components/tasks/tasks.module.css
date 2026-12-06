@@ -40,11 +40,7 @@
   display: grid;
   grid-template-columns: repeat(6, minmax(0, 1fr));
   gap: .65rem;
-  padding: .65rem;
-  border: 1px solid var(--border);
-  border-radius: 1.15rem;
-  background: var(--bg);
-  box-shadow: var(--crm-surface-shadow);
+  padding: 0;
 }
 .viewCard {
   display: grid;
@@ -55,7 +51,8 @@
   padding: .75rem .85rem;
   border: 1px solid var(--border);
   border-radius: 1rem;
-  background: var(--bg-subtle);
+  background: var(--bg);
+  box-shadow: var(--crm-surface-shadow);
 }
 .viewCard:hover { border-color: var(--accent-soft); }
 .scopes button:hover, .item:hover {
@@ -88,7 +85,8 @@
 .viewCard[aria-pressed="true"] {
   background: var(--accent-tint);
   color: var(--accent-text);
-  border-color: var(--accent);
+  border-color: var(--accent-soft);
+  box-shadow: inset 0 -3px 0 var(--accent), var(--crm-surface-shadow);
 }
 .viewCard[aria-pressed="true"] .viewIcon {
   color: var(--accent-fg);
@@ -596,8 +594,8 @@
   color: var(--accent-ink);
 }
 .taskTitle h3 {
-  font-size: 1.45rem;
-  letter-spacing: -0.035em;
+  font-size: clamp(1.45rem, 2.5vw, 2.1rem);
+  letter-spacing: -0.04em;
   font-weight: 650;
   line-height: 1.2;
   overflow-wrap: anywhere;

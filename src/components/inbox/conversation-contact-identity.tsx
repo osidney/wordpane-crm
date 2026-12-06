@@ -26,11 +26,11 @@ export function ConversationContactIdentity({
         {inDetails ? (
           contact.phone && <p className="mt-1 text-xs tabular-nums text-text-2">{formatPhone(contact.phone)}</p>
         ) : (
-          <p className="mt-1 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-xs text-text-2">
+          <p className="mt-1 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-xs crm-band-muted">
             {!contact.phone && !accountName && <span>{CHANNEL_LABEL[channel]}</span>}
             {contact.phone && <span className="whitespace-nowrap tabular-nums">{formatPhone(contact.phone)}</span>}
-            {contact.phone && accountName && <span aria-hidden className="text-text-3">·</span>}
-            {accountName && <span className="min-w-0 break-words text-text-3">{accountName}</span>}
+            {contact.phone && accountName && <span aria-hidden className="opacity-70">·</span>}
+            {accountName && <span className="min-w-0 break-words">{accountName}</span>}
           </p>
         )}
       </div>

@@ -202,13 +202,13 @@ export function ProspectingWorkspace({
     <div className={s.page} ref={viewport}>
       <div className={s.wrap}>
         <div className={v.workspaceBar}>
-          <header className={v.masthead}>
-            <span className={v.brandIcon} aria-hidden>
+          <header className={`${v.masthead} crm-brand-band`}>
+            <span className={`${v.brandIcon} crm-band-icon`} aria-hidden>
               <Radar size={20} />
             </span>
             <div>
               <h1>Prospecção</h1>
-              <p>
+              <p className="crm-band-muted">
                 Encontre empresas, qualifique oportunidades e acompanhe as
                 abordagens da equipe.
               </p>
@@ -216,7 +216,7 @@ export function ProspectingWorkspace({
             {manage && (
               <Link
                 href="/settings/modules/prospecting"
-                className={buttonVariants({ size: "sm", variant: "secondary" })}
+                className={buttonVariants({ size: "sm", variant: "outline", className: "crm-band-button" })}
               >
                 <Settings2 size={15} />
                 Configurar módulo

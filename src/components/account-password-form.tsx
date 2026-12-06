@@ -44,7 +44,9 @@ export function AccountPasswordForm({ token, reset, invitation }: { token?: stri
   }
 
   return <section className="crm-card overflow-hidden rounded-2xl border bg-card">
-    <PageHeader icon={Icon} title={title} className="border-b bg-subtle px-4 py-3.5 sm:px-5" />
+    <div className="p-2 pb-0 sm:p-2.5 sm:pb-0">
+      <PageHeader icon={Icon} title={title} />
+    </div>
     <div className="space-y-4 p-4 sm:p-5">
     {done ? (
       <p role="status" className="rounded-xl border border-success-soft bg-success-tint p-3 text-sm text-success-text">

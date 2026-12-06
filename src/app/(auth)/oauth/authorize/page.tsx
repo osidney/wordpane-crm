@@ -19,10 +19,10 @@ const CAMPOS = ["response_type", "client_id", "redirect_uri", "state", "code_cha
 
 function Aviso({ titulo, texto }: { titulo: string; texto: string }) {
   return (
-    <Card className="shadow-md">
-      <CardHeader>
+    <Card className="crm-card overflow-hidden rounded-2xl">
+      <CardHeader className="crm-brand-band">
         <CardTitle>{titulo}</CardTitle>
-        <CardDescription>{texto}</CardDescription>
+        <CardDescription className="crm-band-muted">{texto}</CardDescription>
       </CardHeader>
     </Card>
   );
@@ -78,15 +78,15 @@ export default async function AutorizarPage({ searchParams }: Props) {
   const vuelveA = destinoVisible(peticion.redirectUri);
 
   return (
-    <Card className="shadow-md" data-testid="consentimiento-oauth">
-      <CardHeader>
+    <Card className="crm-card overflow-hidden rounded-2xl" data-testid="consentimiento-oauth">
+      <CardHeader className="crm-brand-band">
         <CardTitle>Conectar “{peticion.client.name}”</CardTitle>
-        <CardDescription>
-          Este aplicativo solicita acesso a <span className="font-semibold text-foreground">{negocio.name}</span> em seu nome{usuario ? ` (${usuario.email})` : ""}. Ao autorizar, você voltará para{" "}
-          <span className="break-all font-mono text-foreground">{vuelveA}</span>.
+        <CardDescription className="crm-band-muted">
+          Este aplicativo solicita acesso a <span className="font-semibold text-white">{negocio.name}</span> em seu nome{usuario ? ` (${usuario.email})` : ""}. Ao autorizar, você voltará para{" "}
+          <span className="break-all font-mono text-white">{vuelveA}</span>.
         </CardDescription>
       </CardHeader>
-      <CardContent>
+      <CardContent className="pt-4 sm:pt-5">
         <form method="post" action="/api/oauth/authorize" className="space-y-4">
           {CAMPOS.map((c) => {
             const x = valor(c);

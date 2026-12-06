@@ -47,8 +47,10 @@ export default function LoginForm({ allowRegistration, canRecover = false }: { a
     <section aria-labelledby="login-heading" className={styles.card}>
       <header className={styles.cardHeader}>
         <span className={styles.cardIcon}><KeyRound size={23} strokeWidth={1.8} aria-hidden /></span>
-        <h1 id="login-heading">Acesse sua conta</h1>
-        <p>Use seu e-mail e senha para entrar no CRM.</p>
+        <div>
+          <h1 id="login-heading">Acesse sua conta</h1>
+          <p>Use seu e-mail e senha para entrar no CRM.</p>
+        </div>
       </header>
       <form onSubmit={onSubmit} aria-busy={loading} className={styles.form}>
         <div className={styles.field}>

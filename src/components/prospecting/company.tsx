@@ -210,12 +210,12 @@ export function CompanyDetail({
   return (
     <section className={s.companyProfile} aria-label="Ficha da empresa">
       <header className={s.companyProfileHeader}>
-        <div className={s.companyProfileTop}>
-          <span>
+        <div className={`${s.companyProfileTop} crm-brand-band`}>
+          <span className="crm-band-muted">
             <Building2 size={15} aria-hidden />
             Ficha da empresa
           </span>
-          <div className={s.actions}>
+          <div className={`${s.actions} crm-band-actions`}>
             <CreateLinkedTask kind="prospect" id={company.id} title={"Acompanhar " + company.name} />
             {onEnrich && (
               <Button variant="outline" size="sm" onClick={onEnrich}>

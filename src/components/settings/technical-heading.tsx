@@ -9,15 +9,15 @@ export function TechnicalHero({ icon: Icon, title, description, actions }: {
   actions?: ReactNode;
 }) {
   return (
-    <header className={styles.hero}>
+    <header className={`${styles.hero} crm-brand-band`}>
       <div className={styles.heroContent}>
-        <span className={styles.heroIcon}><Icon size={22} aria-hidden /></span>
+        <span className={`${styles.heroIcon} crm-band-icon`}><Icon size={22} aria-hidden /></span>
         <div className="min-w-0">
           <h1 className={styles.heroTitle}>{title}</h1>
-          <p className={styles.heroDescription}>{description}</p>
+          <p className={`${styles.heroDescription} crm-band-muted`}>{description}</p>
         </div>
       </div>
-      {actions && <div className="flex min-w-0 flex-wrap gap-2">{actions}</div>}
+      {actions && <div className="crm-band-actions flex min-w-0 flex-wrap gap-2">{actions}</div>}
     </header>
   );
 }

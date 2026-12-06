@@ -9,24 +9,22 @@
   display: flex;
   align-items: center;
   gap: .75rem;
-  padding: .95rem 1.15rem;
+  padding: clamp(1rem, 2.1vw, 1.8rem);
 }
 .masthead h1 {
   font-weight: 680;
-  letter-spacing: -.035em;
-  line-height: 1.15;
-  font-size: clamp(1.3rem, 2.2vw, 1.65rem);
+  letter-spacing: -.042em;
+  line-height: 1.1;
+  font-size: clamp(1.55rem, 2.5vw, 2.3rem);
 }
 .masthead p {
-  font-size: .82rem;
-  color: var(--text-2);
-  margin-top: .2rem;
+  font-size: .85rem;
+  margin-top: .28rem;
 }
 .masthead > a {
   margin-inline-start: auto;
   flex-shrink: 0;
 }
-.brandIcon,
 .avatar {
   display: grid;
   place-items: center;
@@ -35,8 +33,12 @@
   color: var(--accent-text);
 }
 .brandIcon {
-  width: 2.5rem;
-  height: 2.5rem;
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: clamp(2.5rem, 4vw, 3rem);
+  height: clamp(2.5rem, 4vw, 3rem);
+  border: 1px solid var(--crm-band-line);
   border-radius: .75rem;
 }
 .navigation,

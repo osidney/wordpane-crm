@@ -31,17 +31,17 @@ export function PageHead({
   children?: ReactNode;
 }) {
   return (
-    <header className={s.hero}>
+    <header className={`${s.hero} crm-brand-band`}>
       <div className={s.headTitle}>
-        <span className={s.icon} aria-hidden>
+        <span className={`${s.icon} crm-band-icon`} aria-hidden>
           <FileText size={20} />
         </span>
         <div>
           <h1>{title}</h1>
-          {subtitle && <p>{subtitle}</p>}
+          {subtitle && <p className="crm-band-muted">{subtitle}</p>}
         </div>
       </div>
-      {children && <div className={s.actions}>{children}</div>}
+      {children && <div className={`${s.actions} crm-band-actions`}>{children}</div>}
     </header>
   );
 }

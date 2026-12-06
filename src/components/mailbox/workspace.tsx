@@ -259,9 +259,9 @@ export function MailboxWorkspace({ features, initialThread, initialRecipient, in
         {thread && <Button className="mb-3 md:hidden" variant="outline" size="sm" onClick={()=>select("")}><ArrowLeft size={15}/> Voltar à lista</Button>}
         {!detail && <div className={styles.empty}><MailOpen size={30}/><p>{thread ? "Abrindo conversa…" : "Selecione um e-mail para ler a conversa."}</p></div>}
         {detail && <>
-          <header className={styles.threadHeader}>
-            <p className={styles.muted}>{activeBox?.name}</p><h2 className="my-2 text-xl font-semibold break-words">{detail.thread.subject}</h2>
-            <div className={styles.actions}>
+          <header className={`${styles.threadHeader} crm-brand-band`}>
+            <p className="crm-band-muted text-xs">{activeBox?.name}</p><h2 className="my-2 text-xl font-semibold break-words">{detail.thread.subject}</h2>
+            <div className={`${styles.actions} crm-band-actions`}>
               {features.write && !trash && <Button size="sm" variant="outline" disabled={busy} onClick={()=>void action({action:"thread",thread,archived:!detail.thread.archived})}><Archive size={15}/>{detail.thread.archived ? "Restaurar" : "Arquivar"}</Button>}
               {features.write && !trash && !detail.thread.unread && <Button size="sm" variant="outline" disabled={busy} onClick={()=>void action({action:"thread",thread,unread:true})}><Mail size={15}/> Marcar como não lido</Button>}
               {features.contacts && features.write && <Button size="sm" variant="outline" onClick={()=>setRelating(v=>!v)}><Kanban size={15}/> {detail.contact ? "Editar vínculo" : "Vincular contato"}</Button>}
@@ -272,10 +272,10 @@ export function MailboxWorkspace({ features, initialThread, initialRecipient, in
             {features.write && detail.assignees.length>0 && <label className="mt-3 flex flex-wrap items-center gap-2 text-sm">Responsável<select className="!w-auto" value={detail.thread.assigneeId||""} disabled={busy}
               onChange={e=>void action({action:"thread",thread,assignee:e.target.value||null})}>
               <option value="">Sem responsável</option>{detail.assignees.map(m=><option key={m.id} value={m.id}>{m.name}</option>)}</select></label>}
-            {detail.bookings.length>0 && <div className="mt-3 flex flex-wrap gap-2">{detail.bookings.map(item=><Link className={buttonVariants({size:"sm",variant:"outline"})} key={item.id}
+            {detail.bookings.length>0 && <div className="crm-band-actions mt-3 flex flex-wrap gap-2">{detail.bookings.map(item=><Link className={buttonVariants({size:"sm",variant:"outline"})} key={item.id}
               href={"/bookings?fecha="+encodeURIComponent(String(item.date).slice(0,10))}><CalendarPlus size={15}/>{item.title} · {date(item.date)}</Link>)}</div>}
-            {relating && <ContactLink features={features} thread={thread} onSave={async input=>{if(await action(input,"Vínculo salvo.")) setRelating(false);}}/>}
-          </header>
+            </header>
+          {relating && <ContactLink features={features} thread={thread} onSave={async input=>{if(await action(input,"Vínculo salvo.")) setRelating(false);}}/>}
           {detail.messages.map(message=><article id={"mail-"+message.id} className={styles.card} key={message.id}>
             <header className={styles.identity}><strong className="break-all">{message.sender || "Remetente indisponível"}</strong><span className={styles.status}>{states[message.state]}</span></header>
             <p className={styles.muted}>{date(message.createdAt)}{message.recipients.to.length ? " · Para "+message.recipients.to.join(", ") : ""}</p>

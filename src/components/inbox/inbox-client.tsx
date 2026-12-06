@@ -599,7 +599,7 @@ export function InboxClient({
               <button
                 onClick={() => setSelectedId(null)}
                 aria-label="Voltar para as conversas"
-                className="shrink-0 rounded-md p-1.5 text-text-2 hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:hidden"
+                className="crm-band-button shrink-0 rounded-md p-1.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:hidden"
               >
                 <ChevronLeft className="h-5 w-5" strokeWidth={1.8} />
               </button>
@@ -612,7 +612,7 @@ export function InboxClient({
                 <button
                   onClick={() => togglePanel(true)}
                   aria-label="Mostrar detalhes"
-                  className="shrink-0 rounded-full border border-border-strong p-1.5 text-text-3 transition-colors hover:border-text-3 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  className="crm-band-button shrink-0 rounded-full border p-1.5 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 >
                   <PanelRight className="h-4 w-4" strokeWidth={1.7} />
                 </button>
@@ -709,7 +709,7 @@ export function InboxClient({
           </>
         ) : (
           <div className="thread-bg grid flex-1 place-items-center bg-chat p-6 lg:tarjeta">
-            <div className="flex max-w-xs flex-col items-center gap-3 rounded-2xl border bg-background p-6 text-center">
+            <div className="crm-card flex max-w-xs flex-col items-center gap-3 rounded-2xl border bg-card p-6 text-center">
               <span className="grid size-11 place-items-center rounded-xl bg-brand-tint text-brand-text"><MessageSquareText size={22} aria-hidden /></span>
               <p className="text-base font-semibold tracking-tight">Selecione uma conversa para ver as mensagens</p>
             </div>

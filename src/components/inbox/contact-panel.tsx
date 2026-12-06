@@ -297,9 +297,9 @@ export function ContactPanel({
 
   return (
     <div className="flex h-full flex-col font-sans">
-      <header className={`${panel.header} crm-panel-heading`}>
+      <header className={`${panel.header} crm-brand-band`}>
         <h3 className={panel.heading}>
-          <span className={panel.headingIcon}>
+          <span className={`${panel.headingIcon} crm-band-icon`}>
             <UserRound size={17} aria-hidden />
           </span>
           Detalhes
@@ -307,7 +307,7 @@ export function ContactPanel({
         <button
           onClick={onClose}
           aria-label="Ocultar painel"
-          className={panel.close}
+          className={`${panel.close} crm-band-button`}
         >
           <ChevronRight className="h-4 w-4" strokeWidth={1.7} />
         </button>

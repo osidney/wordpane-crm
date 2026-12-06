@@ -75,7 +75,7 @@ export function PinHeaderButton({
       aria-label={label}
       title={label}
       aria-pressed={pinned}
-      className="flex shrink-0 items-center gap-1 rounded-full px-2 py-1.5 text-xs font-medium text-text-2 transition-colors hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      className="crm-band-button flex shrink-0 items-center gap-1 rounded-full px-2 py-1.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
     >
       {pinned ? (
         <PinOff className="h-3.5 w-3.5" strokeWidth={1.8} />

@@ -53,11 +53,13 @@
   font-size: .82rem;
   font-weight: 600;
 }
-.manage, .today, .step, .openDay { border: 1px solid var(--border); background: var(--bg); }
+.today, .step, .openDay { border: 1px solid var(--border); background: var(--bg); }
+.manage { border: 1px solid var(--crm-band-line); background: #ffffff09; color: var(--crm-band-fg); }
 .manage, .primaryManage, .today, .openDay { padding-inline: .78rem; }
 .primaryManage { background: var(--accent); color: var(--accent-fg); }
 .primaryManage:hover { background: var(--accent-hover); }
-.manage:hover, .today:hover, .step:hover, .openDay:hover { background: var(--bg-hover); }
+.manage:hover { background: #ffffff1c; border-color: var(--crm-band-muted); }
+.today:hover, .step:hover, .openDay:hover { background: var(--bg-hover); }
 .step { width: 2.25rem; }
 .mode { gap: .2rem; padding: .22rem; border-radius: .85rem; background: var(--bg-subtle); }
 .mode a { padding-inline: .66rem; color: var(--text-2); }

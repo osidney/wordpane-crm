@@ -22,6 +22,7 @@
   border-radius: 1.15rem;
   overflow: hidden;
   background: var(--bg);
+  box-shadow: var(--crm-surface-shadow);
 }
 .range { min-width: 0; padding: .75rem .9rem; border-bottom: 1px solid var(--border); }
 .tabs,

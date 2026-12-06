@@ -85,7 +85,7 @@ export function OnboardingClient({
 
         <div className="flex flex-col gap-4 lg:flex-row lg:items-start">
           <div className="contents lg:flex lg:w-[clamp(17rem,27%,23rem)] lg:shrink-0 lg:flex-col lg:gap-4">
-            <section aria-label="Progresso da configuração" className="order-1 rounded-2xl border bg-card p-4 sm:p-5">
+            <section aria-label="Progresso da configuração" className="crm-card order-1 rounded-2xl border border-brand-soft bg-card p-4 sm:p-5">
               <div className="flex items-center gap-2 text-sm font-semibold">
                 <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-brand-tint text-brand-text"><ListChecks aria-hidden className="size-4" /></span> Progresso da configuração
               </div>

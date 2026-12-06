@@ -194,9 +194,9 @@ export function TaskDialog({
   };
   const panel = (
     <>
-      <header className={`${s.dialogHead} crm-panel-heading`}>
+      <header className={`${s.dialogHead} ${id && !editing ? "crm-panel-heading" : "crm-brand-band crm-band-actions"}`}>
         <div>
-          <span className={s.dialogIcon}>
+          <span className={`${s.dialogIcon} crm-band-icon`}>
             <ListTodo size={20} />
           </span>
           <h2 id="task-panel-title">
@@ -211,6 +211,7 @@ export function TaskDialog({
           type="button"
           aria-label={id ? "Voltar às tarefas" : "Fechar tarefa"}
           onClick={close}
+          className={id && !editing ? undefined : "crm-band-button"}
           disabled={busy}
         >
           {id ? "Voltar às tarefas" : <X size={19} />}
@@ -259,17 +260,17 @@ export function TaskDialog({
       )}
       {!editing && detail && task && path && (
         <div className={s.panelBody}>
-          <section className={s.taskTitle}>
+          <section className={`${s.taskTitle} crm-brand-band`}>
             <div className={s.taskHeading}>
               <span className={s.state} data-done={task.status === "done"}>
                 {task.status === "done" ? "Concluída" : "Em aberto"}
               </span>
               <h3>{task.title}</h3>
-              {task.description && <p>{task.description}</p>}
-              {detail.parent && <Link className={s.parentTask} href={"/tarefas/" + detail.parent.id}>Tarefa principal · {detail.parent.title}</Link>}
+              {task.description && <p className="crm-band-muted">{task.description}</p>}
+              {detail.parent && <Link className={`${s.parentTask} crm-band-muted`} href={"/tarefas/" + detail.parent.id}>Tarefa principal · {detail.parent.title}</Link>}
             </div>
             {canEdit && (
-              <div className={s.actions}>
+              <div className={`${s.actions} crm-band-actions`}>
                 <Button
                   size="sm"
                   disabled={busy}

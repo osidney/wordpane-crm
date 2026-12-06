@@ -51,13 +51,13 @@ export default async function ModulePage({
           </span>
           <div className="min-w-0">
             <h1>{selected.name}</h1>
-            <p className="max-w-prose">{selected.description}</p>
+            <p className="crm-band-muted max-w-prose">{selected.description}</p>
           </div>
         </div>
         {selected.active ? (
           <div>
             <span className="inline-flex items-center gap-1.5 text-sm font-semibold"><CircleCheck size={15} aria-hidden /> Módulo ativo</span>
-            <p>{selected.detail}</p>
+            <p className="crm-band-muted">{selected.detail}</p>
           </div>
         ) : (
           <form action={activateModule.bind(null, selected.id)}>

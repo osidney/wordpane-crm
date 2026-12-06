@@ -359,9 +359,9 @@ export function ConversationList({
   return (
     <section aria-labelledby="inbox-list-title" className="flex h-full min-h-0 flex-col bg-background lg:tarjeta lg:overflow-hidden">
       <header className={styles.header}>
-        <div className="flex items-center gap-2">
-          <span aria-hidden className={styles.headingIcon}><Inbox size={18} strokeWidth={1.8} /></span>
-          <h2 id="inbox-list-title" className="min-w-0 text-base font-semibold leading-tight tracking-tight sm:text-lg">Caixa de entrada</h2>
+        <div className={cn(styles.masthead, "crm-brand-band")}>
+          <span aria-hidden className={cn(styles.headingIcon, "crm-band-icon")}><Inbox size={18} strokeWidth={1.8} /></span>
+          <h2 id="inbox-list-title" className="min-w-0 text-lg font-bold leading-tight tracking-tight sm:text-xl">Caixa de entrada</h2>
           <span className={styles.total}>{conversations.length+scopedEmails.length}</span>
           <div ref={menuRef} className="relative ml-auto shrink-0">
             <button
@@ -372,9 +372,8 @@ export function ConversationList({
               aria-label={nFiltros > 0 ? `Filtrar · ${nFiltros}` : "Filtrar"}
               title="Filtrar"
               className={cn(
-                "flex items-center gap-1.5 whitespace-nowrap rounded-md px-2 py-1.5 text-[12.5px] font-semibold transition-colors",
-                FOCO_SEPARADO,
-                nFiltros > 0 ? "text-brand-ink" : "text-text-2 hover:bg-subtle hover:text-foreground"
+                "crm-band-button flex items-center gap-1.5 whitespace-nowrap rounded-lg border px-2 py-1.5 text-[12.5px] font-semibold transition-colors aria-expanded:bg-white/15",
+                FOCO_SEPARADO
               )}
             >
               <SlidersHorizontal className="h-3.5 w-3.5" strokeWidth={1.9} />

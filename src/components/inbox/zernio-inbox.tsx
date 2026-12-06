@@ -194,7 +194,7 @@ export function Thread({
     onDraft={v=>{setDraft(v);setKey("");}} onSend={()=>void send()} onBack={onBack} onRefresh={()=>refresh(n=>n+1)}/>;
   return (
     <section className="flex min-h-0 min-w-0 flex-1 flex-col gap-4 overflow-y-auto bg-background p-4" aria-label="Mensagens">
-      <header className="flex flex-wrap items-center justify-between gap-2">
+      <header className="crm-brand-band crm-band-actions flex flex-wrap items-center justify-between gap-2 rounded-xl px-3 py-2">
         <h2 className="flex min-w-0 items-center gap-3 font-bold">
           <AvatarChannel channel={channel}>
             <ContactAvatar name={thread.name} seed={thread.id} src={thread.picture} />

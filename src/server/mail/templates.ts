@@ -44,40 +44,64 @@ export function renderAccountEmail({
   }[kind];
   const subject = `${content.title} · ${brand}`;
   const greeting = name.trim() ? `Olá, ${name.trim()}!` : "Olá!";
-  const { accent, fg, tint, text: ink } = resolveAccentSet(branding.accent);
+  const { accent, fg, soft, tint, text: ink } = resolveAccentSet(branding.accent);
   const brandLabel = escapeHtml(brand);
   const actionUrl = escapeHtml(url);
   const text = [
     brand, content.title, greeting, content.body, `${content.action} – ${url}`, content.note,
   ].join("\n\n");
-  const html = `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1"><title>${escapeHtml(subject)}</title></head>
-    <body style="margin:0;background:#f2f5f4;color:#192622;font-family:Arial,sans-serif">
-    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background:#f2f5f4"><tr>
-    <td align="center" style="padding:24px 12px">
-      <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:560px;background:#fff;border:1px solid #dce7e2;border-radius:18px">
-        <tr><td style="background:${tint};padding:22px 28px;border-radius:18px 18px 0 0;border-bottom:3px solid ${accent}">
-          <table role="presentation" cellspacing="0" cellpadding="0"><tr>
-            <td style="padding-right:14px"><img src="${escapeHtml(logoUrl)}" alt="" width="44" height="44" style="display:block;border-radius:10px"></td>
-            <td style="font-size:18px;font-weight:bold;color:${ink}">${brandLabel}</td>
-          </tr></table>
+  // Outlook e leitores sem gradiente ainda recebem a cor sólida da faixa.
+  const band = "#102722";
+  const pattern = [
+    "repeating-radial-gradient(circle at 90% 32%, transparent 0 23px, rgba(255,255,255,.12) 24px 25px, transparent 26px 49px)",
+    `linear-gradient(120deg, ${band} 24%, ${accent}50 100%)`,
+  ].join(",");
+  const html = `<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>${escapeHtml(subject)}</title>
+</head>
+<body style="margin:0;background:#f2f5f4;color:#192622;font-family:Arial,sans-serif">
+  <table role="presentation" width="100%" cellspacing="0" cellpadding="0" bgcolor="#f2f5f4">
+    <tr><td align="center" style="padding:20px 12px">
+      <!--[if mso]><table role="presentation" width="560" cellspacing="0" cellpadding="0"><tr><td><![endif]-->
+      <table role="presentation" width="100%" cellspacing="0" cellpadding="0" bgcolor="#ffffff" style="max-width:560px;border:1px solid #dce7e2;border-radius:18px">
+        <tr><td bgcolor="${band}" style="padding:26px 24px;background-color:${band};background-image:${pattern};border-radius:17px 17px 0 0">
+          <table role="presentation" cellspacing="0" cellpadding="0">
+            <tr>
+              <td width="36" height="36" bgcolor="${tint}" style="border-radius:10px">
+                <img src="${escapeHtml(logoUrl)}" alt="" width="36" height="36" style="display:block;border-radius:10px">
+              </td>
+              <td style="padding-left:12px;color:#e1f3ea;font-size:14px;line-height:1.35;font-weight:bold">${brandLabel}</td>
+            </tr>
+          </table>
+          <h1 style="margin:16px 0 0;color:#ffffff;font-size:30px;font-weight:bold;letter-spacing:-.6px;line-height:1.15">${content.title}</h1>
         </td></tr>
-        <tr><td style="padding:30px 28px;line-height:1.55">
-          <h1 style="margin:0 0 20px;font-size:26px;line-height:1.2">${content.title}</h1>
-          <p style="margin:0 0 8px">${escapeHtml(greeting)}</p>
-          <p style="margin:0 0 24px">${escapeHtml(content.body)}</p>
-          <table role="presentation" cellspacing="0" cellpadding="0"><tr>
-            <td bgcolor="${accent}" style="border-radius:8px">
-              <a href="${actionUrl}" style="display:inline-block;padding:12px 18px;font-weight:bold;color:${fg};text-decoration:none">${content.action}</a>
-            </td>
-          </tr></table>
-          <p style="margin:22px 0 0;font-size:13px;color:#475751">${escapeHtml(content.note)}</p>
-          <p style="margin:14px 0 0;font-size:12px;color:#475751;word-break:break-all">Se o botão não abrir, copie este endereço<br>
-            <a href="${actionUrl}" style="color:${ink}">${actionUrl}</a>
-          </p>
+        <tr><td style="padding:24px;font-size:15px;line-height:1.55">
+          <p style="margin:0 0 8px;font-weight:bold">${escapeHtml(greeting)}</p>
+          <p style="margin:0 0 20px">${escapeHtml(content.body)}</p>
+          <table role="presentation" cellspacing="0" cellpadding="0">
+            <tr><td bgcolor="${accent}" style="border-radius:10px;mso-padding-alt:12px 18px">
+              <a href="${actionUrl}" style="display:inline-block;padding:12px 18px;mso-padding-alt:0;font-size:14px;font-weight:bold;color:${fg};text-decoration:none">${content.action}</a>
+            </td></tr>
+          </table>
+          <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin-top:22px">
+            <tr><td bgcolor="${tint}" style="padding:12px 14px;border:1px solid ${soft};border-left:3px solid ${accent};border-radius:9px;color:#233a30;font-size:13px;line-height:1.5">
+              ${escapeHtml(content.note)}
+            </td></tr>
+          </table>
         </td></tr>
-        <tr><td style="padding:15px 28px;border-top:1px solid #dce7e2;color:#475751;font-size:12px">${brandLabel}</td></tr>
+        <tr><td bgcolor="#f8faf9" style="padding:15px 24px;border-top:1px solid #dce7e2;border-radius:0 0 17px 17px;color:#475751;font-size:12px;line-height:1.55;word-break:break-word;overflow-wrap:anywhere">
+          Se o botão não abrir, copie este endereço<br>
+          <a href="${actionUrl}" style="color:${ink};text-decoration:underline;word-break:break-all">${actionUrl}</a>
+        </td></tr>
       </table>
-    </td></tr></table></body></html>`;
+      <!--[if mso]></td></tr></table><![endif]-->
+    </td></tr>
+  </table>
+</body>
+</html>`;
   return { subject, text, html };
 }

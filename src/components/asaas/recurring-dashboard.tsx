@@ -556,13 +556,13 @@ export function RecurringDashboard({
     <main className={styles.page}>
       <div className={styles.content}>
         <div className={styles.workspaceBar}>
-          <header className={styles.hero}>
-            <span className={styles.heroIcon} aria-hidden>
+          <header className={`${styles.hero} crm-brand-band`}>
+            <span className={`${styles.heroIcon} crm-band-icon`} aria-hidden>
               <Repeat2 size={20} />
             </span>
             <div className={styles.heroIdentity}>
               <h1>Financeiro</h1>
-              <p>
+              <p className="crm-band-muted">
                 Cobranças e assinaturas acompanhadas pelo CRM{" "}
                 {tab === "Assinaturas" &&
                   data &&
@@ -573,8 +573,8 @@ export function RecurringDashboard({
                       : "· Produção")}
               </p>
             </div>
-            <div className={styles.heroActions}>
-              <Link href="/settings/modules/asaas#lembretes">
+            <div className={`${styles.heroActions} crm-band-actions`}>
+              <Link className="crm-band-button" href="/settings/modules/asaas#lembretes">
                 <Bell size={15} aria-hidden />
                 Configurar lembretes
               </Link>
@@ -630,21 +630,24 @@ export function RecurringDashboard({
                 },
                 {
                   label: "Receita anualizada (ARR)",
+                  tone: "forecast",
                   value: formatBRL(data.metrics.arr),
                   icon: CalendarDays,
                 },
                 {
                   label: "Assinaturas ativas",
+                  tone: "received",
                   value: data.metrics.active,
                   icon: Layers3,
                 },
                 {
                   label: "Clientes ativos",
+                  tone: "open",
                   value: data.metrics.customers,
                   icon: UsersRound,
                 },
-              ].map(({ label, value, icon: Icon }) => (
-                <section key={label} className={styles.metric}>
+              ].map(({ label, value, tone, icon: Icon }) => (
+                <section key={label} className={styles.metric} data-tone={tone}>
                   <div>
                     <span className={styles.metricIcon}><Icon size={17} aria-hidden /></span>
                     <span>{label}</span>

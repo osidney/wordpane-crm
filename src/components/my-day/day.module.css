@@ -24,10 +24,8 @@
   min-width: 0;
   padding: clamp(1.15rem, 3.2vw, 2.65rem);
   border-radius: 1.35rem;
-  background:
-    radial-gradient(ellipse at 74% 16%, color-mix(in srgb, var(--accent) 31%, #122b27), transparent 70%),
-    linear-gradient(120deg, #102722, color-mix(in srgb, var(--accent) 31%, #15262e));
-  color: #fff;
+  background: var(--crm-band-bg);
+  color: var(--crm-band-fg);
 }
 
 .hero::before {

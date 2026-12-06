@@ -26,12 +26,12 @@ export default async function PublicProposal({
   return (
     <main className={s.publicShell}>
       <article className={`${s.sheet} ${layout.document}`}>
-        <header className={`${s.documentHead} ${layout.head}`}>
+        <header className={`${s.documentHead} crm-brand-band`}>
           <div className={`${s.docBrand} ${layout.brand}`}>
-            <FileText size={19} aria-hidden />
+            <FileText className="crm-band-icon" size={19} aria-hidden />
             {doc.issuer}
           </div>
-          <span>Proposta comercial · {doc.id.slice(0, 8).toUpperCase()}</span>
+          <span className="crm-band-muted">Proposta comercial · {doc.id.slice(0, 8).toUpperCase()}</span>
           <h1>{doc.title}</h1>
           <p>
             Preparada para <strong>{doc.customer.name}</strong>

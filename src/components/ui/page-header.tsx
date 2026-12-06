@@ -8,7 +8,7 @@ export function PageHeader({
   description,
   actions,
   className,
-  variant = "standard",
+  variant = "featured",
 }: {
   icon?: LucideIcon;
   title: ReactNode;
@@ -42,12 +42,12 @@ export function PageHeader({
             {title}
           </h1>
           {description && (
-            <p className="mt-0.5 text-sm text-text-2">{description}</p>
+            <p className={cn("mt-1 text-sm", variant === "featured" ? "crm-band-muted" : "text-text-2")}>{description}</p>
           )}
         </div>
       </div>
       {actions && (
-        <div className="flex flex-wrap items-center gap-2">{actions}</div>
+        <div className={cn("flex flex-wrap items-center gap-2", variant === "featured" && "crm-band-actions")}>{actions}</div>
       )}
     </header>
   );

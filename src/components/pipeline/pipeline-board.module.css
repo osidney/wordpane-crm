@@ -18,6 +18,8 @@
 .heading {
   padding: .85rem 1rem;
   border-bottom: 1px solid var(--border);
+  border-end-start-radius: 0;
+  border-end-end-radius: 0;
 }
 .heading > div:last-child { gap: .85rem; }
 .indicators {
@@ -30,14 +32,14 @@
   display: grid;
   gap: .2rem;
   padding-inline: .85rem;
-  border-inline-start: 1px solid var(--border);
+  border-inline-start: 1px solid var(--crm-band-line);
   min-width: 0;
 }
 .indicators dt {
   display: flex;
   align-items: center;
   gap: .32rem;
-  color: var(--text-2);
+  color: var(--crm-band-muted);
   font-size: .72rem;
   line-height: 1.25;
 }
@@ -50,7 +52,7 @@
   overflow-wrap: anywhere;
 }
 .indicators [data-late="true"] dd,
-.indicators [data-late="true"] dt svg { color: var(--danger-text); }
+.indicators [data-late="true"] dt svg { color: #ffc1c0; }
 .filters {
   display: flex;
   flex-wrap: wrap;

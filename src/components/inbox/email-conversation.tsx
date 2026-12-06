@@ -57,20 +57,20 @@ export function EmailConversation({ accountId, thread, items, recipient, draft, 
   return (
     <section aria-label="Conversa de e-mail" className="flex min-h-0 min-w-0 flex-1 flex-col lg:gap-[var(--hueco)]">
       <header className={chatHeader}>
-        {onBack && <button onClick={onBack} aria-label="Voltar para as conversas" className="rounded-md p-1.5 text-text-2 hover:bg-accent md:hidden"><ChevronLeft size={20}/></button>}
+        {onBack && <button onClick={onBack} aria-label="Voltar para as conversas" className="crm-band-button rounded-md p-1.5 md:hidden"><ChevronLeft size={20}/></button>}
         <div className="flex min-w-0 flex-1 items-center gap-3 p-1">
           <AvatarChannel channel="email">
             <ContactAvatar name={thread.name} seed={thread.id} src={thread.picture} />
           </AvatarChannel>
           <div className="min-w-0">
             <h2 className="flex items-center gap-1.5 text-[15px] font-bold lg:text-[18px] lg:font-semibold"><span className="truncate">{thread.name}</span></h2>
-            <p className="break-words text-xs text-text-2">{emailText(thread.subject ?? "")}</p>
+            <p className="break-words text-xs crm-band-muted">{emailText(thread.subject ?? "")}</p>
           </div>
         </div>
         {actions}
-        <button onClick={onRefresh} aria-label="Atualizar conversa" title="Atualizar conversa" className="shrink-0 rounded-full border border-border-strong p-1.5 text-text-3 hover:text-foreground"><RefreshCw size={16}/></button>
+        <button onClick={onRefresh} aria-label="Atualizar conversa" title="Atualizar conversa" className="crm-band-button shrink-0 rounded-full border p-1.5"><RefreshCw size={16}/></button>
         {onDelete && <button type="button" onClick={() => setConfirming(true)} disabled={sending}
-          aria-label="Excluir conversa" title="Excluir conversa" className="shrink-0 rounded-full border border-border-strong p-1.5 text-text-3 hover:text-danger-text"><Trash2 size={16}/></button>}
+          aria-label="Excluir conversa" title="Excluir conversa" className="crm-band-button shrink-0 rounded-full border p-1.5"><Trash2 size={16}/></button>}
       </header>
       {confirming && onDelete && <DeleteConversationDialog email contactName={thread.name} onCancel={() => setConfirming(false)} onConfirm={onDelete}/>}
       <div className={chatSurface}>

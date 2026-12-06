@@ -455,10 +455,10 @@ export function Editor({
   ];
   return (
     <section className="campaign-editor">
-      <header className="campaign-editor-hero">
-        <span className="campaign-editor-mark"><Megaphone aria-hidden /></span>
-        <div><h1>{row ? "Editar campanha" : "Nova campanha"}</h1><p>{row ? row.name : "Campanha de WhatsApp"}</p></div>
-        <Button variant="outline" onClick={close}><ArrowLeft size={16}/> Voltar</Button>
+      <header className="campaign-editor-hero crm-brand-band">
+        <span className="campaign-editor-mark crm-band-icon"><Megaphone aria-hidden /></span>
+        <div><h1>{row ? "Editar campanha" : "Nova campanha"}</h1><p className="crm-band-muted">{row ? row.name : "Campanha de WhatsApp"}</p></div>
+        <Button variant="outline" className="crm-band-button" onClick={close}><ArrowLeft size={16}/> Voltar</Button>
       </header>
       <fieldset disabled={busy} className="campaign-editor-layout">
         <div className="campaign-editor-fields campaign-panel">

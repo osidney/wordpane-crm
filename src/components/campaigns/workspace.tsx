@@ -89,12 +89,12 @@ export function CampaignWorkspace({ initialId }: { initialId?: string }) {
     <main className="campaign-page">
       <div className="campaign-wrap">
         <div className="campaign-bar">
-          <header className="campaign-heading campaign-masthead">
+          <header className="campaign-heading campaign-masthead crm-brand-band">
             <div className="campaign-heading-identity">
-              <span className="campaign-editor-mark" aria-hidden><Megaphone /></span>
-              <div><h1>Campanhas</h1><p>Mensagens de WhatsApp da equipe</p></div>
+              <span className="campaign-editor-mark crm-band-icon" aria-hidden><Megaphone /></span>
+              <div><h1>Campanhas</h1><p className="crm-band-muted">Mensagens de WhatsApp da equipe</p></div>
             </div>
-            <div className="flex items-center gap-2">
+            <div className="crm-band-actions flex flex-wrap items-center gap-2">
               <Button
                 aria-label="Atualizar campanhas"
                 variant="outline"
@@ -152,11 +152,13 @@ export function CampaignWorkspace({ initialId }: { initialId?: string }) {
                 },
                 {
                   label: "Campanhas programadas",
+                  tone: "scheduled",
                   n: cs.filter((c) => c.state === "scheduled").length,
                   icon: CalendarClock,
                 },
                 {
                   label: "Respostas por campanha",
+                  tone: "replies",
                   n: cs.reduce((a, c) => a + c.replies, 0),
                   icon: MessageCircle,
                 },
@@ -165,8 +167,8 @@ export function CampaignWorkspace({ initialId }: { initialId?: string }) {
                   n: cs.filter((c) => c.state === "draft").length,
                   icon: FileText,
                 },
-              ].map(({ label, n, icon: Icon }) => (
-                <section key={label}>
+              ].map(({ label, n, tone, icon: Icon }) => (
+                <section key={label} data-tone={tone}>
                   <span>
                     <span className="campaign-metric-icon" aria-hidden><Icon size={15} /></span>
                     {label}

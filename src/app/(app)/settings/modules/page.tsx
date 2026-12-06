@@ -25,7 +25,7 @@ export default async function Modules() {
         <span className={`${styles.heroIcon} crm-heading-icon`}><LayoutGrid size={24} aria-hidden /></span>
         <div>
           <h1>Módulos</h1>
-          <p>Ative e gerencie as integrações da equipe.</p>
+          <p className="crm-band-muted">Ative e gerencie as integrações da equipe.</p>
         </div>
       </div>
       <dl className={styles.totals}>
