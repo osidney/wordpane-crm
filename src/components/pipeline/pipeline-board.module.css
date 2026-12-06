@@ -320,3 +320,41 @@
   .leadValue button { min-height: 2rem; }
 }
 @media (prefers-reduced-motion: reduce) { .lead { transition: none; } }
+
+.reorderError {
+  border: 1px solid var(--danger-soft);
+  border-radius: var(--radius-sm);
+  padding: .5rem .75rem;
+  color: var(--danger-text);
+  background: var(--danger-tint);
+  font-size: .82rem;
+}
+.draggableLead { position: relative; }
+.draggableLead[data-drop-side]::after {
+  position: absolute;
+  inset-inline: .15rem;
+  height: 2px;
+  border-radius: 2px;
+  background: var(--accent);
+  content: "";
+  pointer-events: none;
+}
+.draggableLead[data-drop-side="before"]::after { top: -.3rem; }
+.draggableLead[data-drop-side="after"]::after { bottom: -.3rem; }
+.leadTools { display: flex; align-items: center; gap: .15rem; }
+.dragHandle {
+  display: grid;
+  width: 1.35rem;
+  height: 1.85rem;
+  place-items: center;
+  border-radius: .4rem;
+  color: var(--text-2);
+  cursor: grab;
+  touch-action: none;
+}
+.dragHandle:hover { background: var(--bg-subtle); color: var(--text); }
+.dragHandle:active { cursor: grabbing; }
+.dragHandle[aria-disabled="true"] { cursor: default; opacity: .45; }
+@media (pointer: coarse) {
+  .dragHandle { width: 2.1rem; height: 2.25rem; }
+}

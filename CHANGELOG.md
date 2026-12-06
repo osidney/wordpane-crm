@@ -1,5 +1,9 @@
 # Histórico do WordPane CRM
 
+## 2.12.1-br.62
+
+- Corrige o arraste dos cartões do Pipeline dentro da mesma etapa e mantém a ordem ao recarregar o quadro.
+
 ## 2.12.1-br.61
 
 - Reorganiza a listagem de Contatos, seus filtros, ações e ficha de cadastro.

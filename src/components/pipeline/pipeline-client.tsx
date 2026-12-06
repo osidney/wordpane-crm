@@ -1,26 +1,37 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import type { TeamDirectory } from "@/lib/work-queue";
 import { useEvents } from "@/components/use-events";
 import Link from "next/link";
 import {
   DndContext,
   DragOverlay,
+  KeyboardSensor,
   PointerSensor,
-  useDraggable,
+  closestCenter,
+  pointerWithin,
+  useDndContext,
   useDroppable,
   useSensor,
   useSensors,
+  type CollisionDetection,
   type DragEndEvent,
   type DragStartEvent,
 } from "@dnd-kit/core";
+import {
+  SortableContext,
+  sortableKeyboardCoordinates,
+  useSortable,
+  verticalListSortingStrategy,
+} from "@dnd-kit/sortable";
 import {
   ArrowUpRight,
   CalendarClock,
   ChevronDown,
   Clock3,
   Flame,
+  GripVertical,
   Kanban,
   Layers3,
   MessageSquareText,
@@ -64,6 +75,63 @@ export type BoardLead = {
   priority: PriorityValue | null;
 };
 
+type Placement = "before" | "after";
+
+type ColumnOrder = {
+  stageId: string;
+  leadId: string;
+  targetId: string;
+  placement: Placement;
+};
+
+const detectBoardCollision: CollisionDetection = (args) => {
+  const pointer = args.pointerCoordinates;
+  if (!pointer) return closestCenter(args);
+
+  const stageHit = pointerWithin({
+    ...args,
+    droppableContainers: args.droppableContainers.filter((item) => item.data.current?.type === "stage"),
+  })[0];
+
+  if (!stageHit) return [];
+  if (stageHit.id !== args.active.data.current?.stageId) return [stageHit];
+
+  // Take the closest card vertically so the gap between cards is also a drop target.
+  let closest: ReturnType<CollisionDetection>[number] | undefined;
+  let closestDistance = Infinity;
+  for (const card of args.droppableContainers) {
+    if (card.data.current?.type !== "lead" || card.data.current.stageId !== stageHit.id) continue;
+    const rect = args.droppableRects.get(card.id);
+    if (!rect) continue;
+
+    const distance = Math.max(rect.top - pointer.y, pointer.y - rect.bottom, 0);
+    if (distance < closestDistance) {
+      const placement: Placement = pointer.y < rect.top + rect.height / 2 ? "before" : "after";
+      closestDistance = distance;
+      closest = { id: card.id, data: { droppableContainer: card, value: distance, placement } };
+    }
+  }
+
+  return closest ? [closest] : [stageHit];
+};
+
+function orderColumn(leads: BoardLead[], { stageId, leadId, targetId, placement }: ColumnOrder) {
+  const column = leads.filter((lead) => lead.stageId === stageId).sort((a, b) => a.position - b.position);
+  const lead = column.find((item) => item.id === leadId);
+  const otherCards = column.filter((item) => item.id !== leadId);
+  const anchorIndex = otherCards.findIndex((item) => item.id === targetId);
+  if (!lead || anchorIndex < 0) return leads;
+
+  otherCards.splice(anchorIndex + (placement === "after" ? 1 : 0), 0, lead);
+  if (otherCards.every((item, index) => item.id === column[index]?.id)) return leads;
+
+  const positions = new Map(otherCards.map(({ id }, index) => [id, index]));
+  return leads.map((item) => {
+    const position = positions.get(item.id);
+    return position === undefined ? item : { ...item, position };
+  });
+}
+
 export function PipelineClient({initialLead=null}:{initialLead?:string|null}) {
   const [team,setTeam]=useState<TeamDirectory>({members:[],current:""});
   const [query, setQuery] = useState("");
@@ -92,6 +160,9 @@ export function PipelineClient({initialLead=null}:{initialLead?:string|null}) {
   const [currency, setCurrency] = useState("BRL");
   const [leads, setLeads] = useState<BoardLead[]>([]);
   const [activeLead, setActiveLead] = useState<BoardLead | null>(null);
+  const [pendingOrder, setPendingOrder] = useState<ColumnOrder | null>(null);
+  const savingOrder = useRef(false);
+  const [reorderError, setReorderError] = useState(false);
   const [managing, setManaging] = useState(false);
   /** Arrastre hacia una etapa perdida, esperando el motivo. */
   const [pendingLoss, setPendingLoss] = useState<{
@@ -113,7 +184,8 @@ export function PipelineClient({initialLead=null}:{initialLead?:string|null}) {
   const stages=allStages.filter(s=>(s.funnelId??"principal")===activeFunnel);
 
   const sensors = useSensors(
-    useSensor(PointerSensor, { activationConstraint: { distance: 6 } })
+    useSensor(PointerSensor, { activationConstraint: { distance: 6 } }),
+    useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates })
   );
 
   const boardRequest = useRef(0);
@@ -158,7 +230,9 @@ export function PipelineClient({initialLead=null}:{initialLead?:string|null}) {
     overStage: string,
     loss?: { reason: LossReason; note: string }
   ) {
-    const position = leads.filter((l) => l.stageId === overStage).length;
+    const position = 1 + leads.reduce((lastPosition, lead) => (
+      lead.stageId === overStage ? Math.max(lastPosition, lead.position) : lastPosition
+    ), -1);
     // Optimista + persistencia
     setLeads((prev) =>
       prev.map((l) => (l.id === leadId ? { ...l, stageId: overStage, position } : l))
@@ -203,13 +277,51 @@ export function PipelineClient({initialLead=null}:{initialLead?:string|null}) {
     void refetch();
   }
 
+  async function reorderLead(order: ColumnOrder) {
+    if (savingOrder.current || orderColumn(filteredCurrent, order) === filteredCurrent) return;
+
+    savingOrder.current = true;
+    setPendingOrder(order);
+    setReorderError(false);
+    const { stageId, ...body } = order;
+    const response = await fetch(`/api/pipeline/stages/${encodeURIComponent(stageId)}/reorder`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify(body),
+    }).catch(() => null);
+
+    if (response?.ok) {
+      setLeads((current) => orderColumn(current, order));
+    } else {
+      setReorderError(true);
+    }
+    try {
+      await refetch();
+    } finally {
+      savingOrder.current = false;
+      setPendingOrder(null);
+    }
+  }
+
   async function onDragEnd(event: DragEndEvent) {
     setActiveLead(null);
     const leadId = String(event.active.id);
-    const overStage = event.over ? String(event.over.id) : null;
-    if (!overStage) return;
-    const lead = leads.find((l) => l.id === leadId);
-    if (!lead || lead.stageId === overStage) return;
+    const lead = leads.find((item) => item.id === leadId);
+    const over = event.over;
+    const overStage: unknown = over?.data.current?.stageId;
+    if (!lead || !over || typeof overStage !== "string") return;
+
+    if (lead.stageId === overStage) {
+      const target = leads.find((item) => item.id === over.id);
+      if (!target || target.id === leadId) return;
+      const pointerPlacement: unknown = event.collisions?.find(({ id }) => id === over.id)?.data?.placement;
+      const column = filteredCurrent.filter((item) => item.stageId === overStage).sort((a, b) => a.position - b.position);
+      const placement = pointerPlacement === "before" || pointerPlacement === "after"
+        ? pointerPlacement
+        : column.indexOf(lead) < column.indexOf(target) ? "after" : "before";
+      await reorderLead({ stageId: overStage, leadId, targetId: target.id, placement });
+      return;
+    }
 
     // Perder un trato exige motivo. Se pregunta ANTES de mover: si el dueño
     // cancela, la tarjeta ni siquiera parpadea fuera de su columna.
@@ -239,7 +351,7 @@ export function PipelineClient({initialLead=null}:{initialLead?:string|null}) {
   }
 
   const kinds = new Map(stages.map(stage => [stage.id, stage.kind]));
-  const current = leads.filter(lead => kinds.has(lead.stageId));
+  const current = (pendingOrder ? orderColumn(leads, pendingOrder) : leads).filter(lead => kinds.has(lead.stageId));
   const open = current.filter(lead => kinds.get(lead.stageId) === "open");
   const late = current.filter(lead => lead.nextDue && Date.parse(lead.nextDue) < now);
   const value = totalesDeEtapa(open, currency);
@@ -463,10 +575,30 @@ export function PipelineClient({initialLead=null}:{initialLead?:string|null}) {
         </div>
       </section>
 
+      {reorderError && (
+        <p role="alert" className={styles.reorderError}>Não foi possível salvar a ordem. Arraste o cartão novamente para tentar de novo.</p>
+      )}
       <div className={styles.boardScroll} aria-label="Quadro de negociações">
         <DndContext
           sensors={sensors}
+          collisionDetection={detectBoardCollision}
+          accessibility={{
+            screenReaderInstructions: {
+              draggable: "Pressione Espaço para pegar a negociação, use as setas para mover e pressione Espaço de novo para soltar. Pressione Escape para cancelar.",
+            },
+            announcements: {
+              onDragStart: () => "Negociação selecionada para mover.",
+              onDragOver: ({ active, over }) => {
+                if (!over || over.id === active.id) return;
+                const target = over.data.current;
+                return target?.type === "lead" ? `Perto de ${target.label}.` : `Etapa ${target?.label}.`;
+              },
+              onDragEnd: () => "Negociação solta.",
+              onDragCancel: () => "Movimentação cancelada.",
+            },
+          }}
           onDragStart={onDragStart}
+          onDragCancel={() => setActiveLead(null)}
           onDragEnd={(e) => void onDragEnd(e)}
         >
           <div className={styles.board}>
@@ -478,6 +610,7 @@ export function PipelineClient({initialLead=null}:{initialLead?:string|null}) {
                 now={now}
                 onEditAmount={setEditandoMonto}
                 onOpen={(l) => setAbiertoId(l.id)}
+                ordering={pendingOrder !== null}
                 leads={filteredCurrent
                   .filter((l) => l.stageId === stage.id)
                   .sort((a, b) => a.position - b.position)}
@@ -587,6 +720,7 @@ function StageColumn({
   now,
   onEditAmount,
   onOpen,
+  ordering,
 }: {
   stage: StageDto;
   leads: BoardLead[];
@@ -594,8 +728,12 @@ function StageColumn({
   now: number;
   onEditAmount: (lead: BoardLead) => void;
   onOpen: (lead: BoardLead) => void;
+  ordering: boolean;
 }) {
-  const { setNodeRef, isOver } = useDroppable({ id: stage.id });
+  const { setNodeRef, isOver } = useDroppable({
+    id: stage.id,
+    data: { type: "stage", stageId: stage.id, label: stage.name },
+  });
   const { totalCents, sinMonto, otraMoneda } = totalesDeEtapa(leads, currency);
   const hasTotal = leads.length > sinMonto + otraMoneda;
 
@@ -624,16 +762,20 @@ function StageColumn({
         )}
       </header>
       <div className={styles.stageLeads}>
-        {leads.map((lead) => (
-          <DraggableLead
-            key={lead.id}
-            lead={lead}
-            currency={currency}
-            now={now}
-            onEditAmount={onEditAmount}
-            onOpen={onOpen}
-          />
-        ))}
+        <SortableContext items={leads.map(({ id }) => id)} strategy={verticalListSortingStrategy}>
+          {leads.map((lead, index) => (
+            <DraggableLead
+              key={lead.id}
+              lead={lead}
+              currency={currency}
+              now={now}
+              onEditAmount={onEditAmount}
+              onOpen={onOpen}
+              ordering={ordering}
+              index={index}
+            />
+          ))}
+        </SortableContext>
         {leads.length === 0 && <p className={styles.empty}>Nenhuma negociação</p>}
       </div>
     </section>
@@ -646,24 +788,61 @@ function DraggableLead({
   now,
   onEditAmount,
   onOpen,
+  ordering,
+  index,
 }: {
   lead: BoardLead;
   currency: string;
   now: number;
   onEditAmount: (lead: BoardLead) => void;
   onOpen: (lead: BoardLead) => void;
+  ordering: boolean;
+  index: number;
 }) {
-  const { listeners, setNodeRef, isDragging } = useDraggable({
+  const { attributes, listeners, setActivatorNodeRef, setNodeRef, isDragging } = useSortable({
     id: lead.id,
+    data: { type: "lead", stageId: lead.stageId, label: lead.contact.name },
+    disabled: ordering,
   });
+  const { active, over, collisions } = useDndContext();
+  const dropSide = over?.id === lead.id && active?.id !== lead.id && active?.data.current?.stageId === lead.stageId
+    ? collisions?.[0]?.data?.placement ?? (active.data.current?.sortable?.index < index ? "after" : "before")
+    : undefined;
+
   return (
     <div
       ref={setNodeRef}
-      {...listeners}
+      onPointerDown={(event) => {
+        if (!(event.target instanceof Element && event.target.closest("[data-drag-handle]"))) {
+          listeners?.onPointerDown?.(event);
+        }
+      }}
       onClick={() => onOpen(lead)}
-      className={cn(isDragging && "opacity-40")}
+      data-lead-id={lead.id}
+      data-drop-side={dropSide}
+      className={cn(styles.draggableLead, isDragging && "opacity-40")}
     >
-      <LeadCard lead={lead} currency={currency} now={now} onEditAmount={onEditAmount} />
+      <LeadCard
+        lead={lead}
+        currency={currency}
+        now={now}
+        onEditAmount={onEditAmount}
+        handle={
+          <button
+            type="button"
+            ref={setActivatorNodeRef}
+            {...attributes}
+            {...listeners}
+            aria-label={`Mover negociação de ${lead.contact.name}`}
+            title="Mover negociação"
+            data-drag-handle
+            className={styles.dragHandle}
+            onClick={(event) => event.stopPropagation()}
+          >
+            <GripVertical size={16} aria-hidden />
+          </button>
+        }
+      />
     </div>
   );
 }
@@ -674,12 +853,14 @@ function LeadCard({
   now,
   overlay = false,
   onEditAmount,
+  handle,
 }: {
   lead: BoardLead;
   currency: string;
   now?: number;
   overlay?: boolean;
   onEditAmount?: (lead: BoardLead) => void;
+  handle?: ReactNode;
 }) {
   const isLate = Boolean(
     lead.nextDue && Date.parse(lead.nextDue) < (now ?? Date.now())
@@ -703,16 +884,19 @@ function LeadCard({
           )}
           {origin && <span title={origin}>{origin}</span>}
         </div>
-        {lead.conversationId && !overlay && (
-          <Link
-            href={`/inbox?contact=${lead.contact.id}`}
-            onPointerDown={(event) => event.stopPropagation()}
-            onClick={(event) => event.stopPropagation()}
-            title="Abrir conversa"
-            aria-label="Abrir conversa"
-            className={styles.chatLink}
-          ><MessageSquareText size={16} aria-hidden /></Link>
-        )}
+        <div className={styles.leadTools}>
+          {lead.conversationId && !overlay && (
+            <Link
+              href={`/inbox?contact=${lead.contact.id}`}
+              onPointerDown={(event) => event.stopPropagation()}
+              onClick={(event) => event.stopPropagation()}
+              title="Abrir conversa"
+              aria-label="Abrir conversa"
+              className={styles.chatLink}
+            ><MessageSquareText size={16} aria-hidden /></Link>
+          )}
+          {handle}
+        </div>
       </div>
 
       <div className={styles.leadValue}>

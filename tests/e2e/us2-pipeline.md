@@ -132,3 +132,29 @@ cubren `e2e-monto-pipeline`, `e2e-prioridad`, `e2e-bitacora-etapas` y
 
 22. Buscar por "Frio" → filtra; editar notas → persiste; archivar → desaparece
     de la lista (visible con "Ver archivados"); desarchivar → vuelve.
+
+## Reordenação dentro da mesma etapa
+
+Automatizada em `scripts/e2e-pipeline-reorder.mjs` com Playwright. Use uma base
+de testes com pelo menos três negociações na mesma etapa aberta e uma etapa
+perdida no funil. O teste restaura a ordem original após a execução.
+
+```sh
+node --env-file=.env scripts/e2e-pipeline-reorder.mjs
+```
+
+Defina `APP_BASE_URL`, `E2E_EMAIL` e `E2E_PASSWORD` para entrar na base de
+testes. O Chromium do Playwright pode ser instalado com
+`pnpm exec playwright install chromium` ou indicado por
+`PLAYWRIGHT_CHROMIUM_EXECUTABLE`.
+
+1. Arraste a primeira negociação para baixo de outra na mesma coluna.
+   A ordem permanece ao recarregar e o histórico de mudança de etapa fica igual.
+2. Arraste a negociação para cima e solte antes da segunda para restaurar a ordem.
+3. Foque a alça, comece com Espaço, desça com a seta e solte com Espaço.
+   A ordem pelo teclado também permanece após recarregar.
+4. Simule uma falha na gravação e confirme que a ordem anterior volta ao quadro.
+5. Havendo cards com um termo em comum e cards intercalados, reordene com a
+   busca ativa e confira a lista completa. O destino de outra etapa retorna 404.
+6. Arraste para outra etapa e verifique o destino. Na etapa perdida, cancele o
+   diálogo de motivo e confirme que a negociação continua na etapa original.

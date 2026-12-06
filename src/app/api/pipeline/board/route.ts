@@ -8,6 +8,7 @@ import { withAuth } from "@/lib/api";
 import { getDb, schema } from "@/lib/db";
 import { scoped } from "@/lib/db/tenant";
 import { getBranding } from "@/server/branding";
+import { boardLeadOrder } from "@/server/leads/board-order";
 
 export const dynamic = "force-dynamic";
 
@@ -50,7 +51,7 @@ export const GET = withAuth(async (session) => {
       )
     )
     .where(scoped(schema.lead.organizationId, session.organizationId, isNull(schema.lead.removedFromFunnelAt), contactScope(session)))
-    .orderBy(asc(schema.lead.position));
+    .orderBy(...boardLeadOrder);
 
   // La moneda del negocio viaja con el tablero: el cliente suma sus columnas y
   // necesita saber cuál es la única sumable, sin adivinarla ni pedirla aparte.
