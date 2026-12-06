@@ -30,7 +30,9 @@ export async function readProfile(org: string, id: string) {
   const directory = await readContactProfile(org, id);
   if (!directory) return null;
   const result = billingDetails.safeParse({
-    ...directory.profile, name: directory.contact.name, phone: directory.contact.phone,
+    ...directory.profile,
+    name: (directory.profile.kind === "company" && directory.profile.companyName) || directory.contact.name,
+    phone: directory.contact.phone,
   });
   return result.success ? result.data : null;
 }

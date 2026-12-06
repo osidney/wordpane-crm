@@ -12,6 +12,7 @@ import {
   webLink,
   type ProfileInput,
 } from "@/lib/contact-profile";
+import { normalizeLookupCode } from "@/lib/contact-lookup";
 import { billingDetails, type BillingDetails } from "@/lib/billing-profile";
 import type { EncryptedValue } from "@/lib/crypto";
 import type { ContactProfile } from "@/lib/contact-profile";
@@ -95,10 +96,10 @@ function legacyProfile(ficha: Record<string, unknown>) {
       .find((x): x is string => typeof x === "string")
       ?.trim() ?? "";
   const email = value("E-mail", "Email", "email");
-  const document = value("CNPJ", "CPF", "cpfCnpj").replace(/\D/g, "");
+  const document = normalizeLookupCode("cnpj", value("CNPJ", "CPF", "cpfCnpj"));
   if (/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email) && email.length <= 254)
     profile.email = email;
-  if (/^(\d{11}|\d{14})$/.test(document)) {
+  if (/^(\d{11}|[A-Z0-9]{12}\d{2})$/.test(document)) {
     profile.cpfCnpj = document;
     profile.kind = document.length === 14 ? "company" : "person";
   }

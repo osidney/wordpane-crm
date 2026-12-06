@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { normalizeLookupCode } from "./contact-lookup";
 
 export const socialLabels = {
   instagram: "Instagram",
@@ -32,14 +33,14 @@ export const contactPhone = z
 const document = z
   .string()
   .trim()
-  .regex(/^[\d./ -]*$/, "Informe um CPF ou CNPJ válido.")
-  .transform(formatDigits)
+  .regex(/^[A-Za-z\d./ -]*$/, "Informe um CPF ou CNPJ válido.")
+  .transform(value => normalizeLookupCode("cnpj", value))
   .pipe(
     z
       .string()
       .regex(
-        /^(?:\d{11}|\d{14})?$/,
-        "Informe os 11 dígitos do CPF ou os 14 do CNPJ.",
+        /^(?:\d{11}|[A-Z0-9]{12}\d{2})?$/,
+        "Informe os 11 dígitos do CPF ou os 14 caracteres do CNPJ.",
       ),
   )
   .default("");
@@ -75,6 +76,7 @@ export const contactProfileSchema = z
   .object({
     kind: z.enum(["person", "company"]).default("person"),
     email,
+    companyName: line(120),
     cpfCnpj: document,
     website: webLink.default(""),
     postalCode: line(16),
@@ -125,7 +127,7 @@ export const contactProfileSchema = z
         path: ["cpfCnpj"],
         message:
           v.kind === "company"
-            ? "Empresas usam CNPJ com 14 dígitos."
+            ? "Empresas usam CNPJ com 14 caracteres."
             : "Pessoas físicas usam CPF com 11 dígitos.",
       });
   });

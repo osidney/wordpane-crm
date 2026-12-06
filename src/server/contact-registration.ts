@@ -53,8 +53,7 @@ export const registrationBody = z
       .optional(),
   })
   .strict();
-export async function processRegistration(input: z.infer<typeof registrationBody>) {
-  const hash = digest(input.token);
+async function registrationContact(hash: string) {
   const [link] =
     await getSql()`select l.organization_id,l.contact_id from contact_registration_link l join contact c on c.organization_id=l.organization_id and c.id=l.contact_id and c.archived_at is null where l.token_hash=${hash} and l.expires_at>now()`;
   if (!link) throw invalid();
@@ -64,6 +63,16 @@ export async function processRegistration(input: z.infer<typeof registrationBody
   );
   if (!current) throw invalid();
   const { contact, profile } = current;
+  return { link, current, contact, profile };
+}
+export async function registrationLookupAccess(token: string) {
+  const key = digest(token);
+  const { profile } = await registrationContact(key);
+  return { key, cnpj: !profile.cpfCnpj, cep: !profile.postalCode, existingPostalCode: profile.postalCode };
+}
+export async function processRegistration(input: z.infer<typeof registrationBody>) {
+  const hash = digest(input.token);
+  const { link, current, contact, profile } = await registrationContact(hash);
   const missing = (
     Object.keys(registrationLabels) as RegistrationField[]
   ).filter((k) => !(k === "name" || k === "phone" ? contact[k] : profile[k]));
@@ -81,7 +90,7 @@ export async function processRegistration(input: z.infer<typeof registrationBody
   const submitted = input.submission,
     next = { ...profile, socials: { ...profile.socials } };
   for (const k of missing)
-    if (k !== "name" && k !== "phone" && submitted.profile[k])
+    if (k !== "name" && k !== "phone" && (k !== "companyName" || submitted.profile.kind === "company") && submitted.profile[k])
       next[k] = submitted.profile[k];
   for (const k of socials)
     if (submitted.profile.socials[k])

@@ -1,5 +1,11 @@
 # Histórico do WordPane CRM
 
+## 2.12.1-br.37
+
+- Completa dados cadastrais por CNPJ e endereço por CEP na ficha de Contatos e no link público de cadastro.
+- Preserva dados preenchidos manualmente e usa a razão social registrada em novas propostas e novas fichas de faturamento.
+- Redesenha o formulário público com a marca da empresa, layout responsivo e opções adicionais recolhidas.
+
 ## 2.12.1-br.36
 
 - Adiciona voz da IA no WhatsApp, com ElevenLabs, seleção de modelo e voz e prévia em Configurações → IA.

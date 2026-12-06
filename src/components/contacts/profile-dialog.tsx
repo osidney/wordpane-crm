@@ -33,6 +33,8 @@ import { useProposalsEnabled } from "@/components/proposals/module-context";
 import {fillPortalProfile} from "@/lib/fence-profile";
 import {RegistrationLink} from "./registration-link";
 import { CONTACT_ATTENDANCE_TITLE, ContactAttendanceFields } from "@/components/ficha-panel";
+import { normalizeLookupCode } from "@/lib/contact-lookup";
+import { LookupFeedback, useContactLookup } from "./contact-lookup";
 import s from "./profile-dialog.module.css";
 
 type Props = {
@@ -72,18 +74,19 @@ const sources = {
 function FieldLabel({
   label,
   children,
+  feedback,
   full = false,
 }: {
   label: string;
   children: ReactNode;
+  feedback?: ReactNode;
   full?: boolean;
 }) {
-  return (
-    <label className={s.field + " " + (full ? s.full : "")}>
-      <span>{label}</span>
-      {children}
-    </label>
-  );
+  const field = <label className={s.field + (full && !feedback ? " " + s.full : "")}>
+    <span>{label}</span>
+    {children}
+  </label>;
+  return feedback ? <div className={full ? s.full : undefined}>{field}{feedback}</div> : field;
 }
 function Shortcut({ value, label }: { value: string; label: string }) {
   const url = webLink.safeParse(value);
@@ -121,6 +124,13 @@ export function ProfileDialog({
   const [loading, setLoading] = useState(true);
   const [existing, setExisting] = useState("");
   const proposalsEnabled = useProposalsEnabled();
+  const lookup = useContactLookup({
+    values: { ...profile, name },
+    apply: ({ name: suggestedName, ...patch }) => {
+      if (suggestedName) setName(suggestedName);
+      setProfile(current => ({ ...current, ...patch }));
+    },
+  });
   useEffect(() => {
     const d = dialog.current;
     d?.showModal();
@@ -182,10 +192,11 @@ export function ProfileDialog({
     key: K,
     value: ContactProfile[K],
   ) {
+    lookup.manual(key);
     setProfile((prev) => ({ ...prev, [key]: value }));
   }
   async function save() {
-    if (saving || loading) return;
+    if (saving || loading || lookup.loading) return;
     setExisting("");
     setError("");
     const parsed = contactProfileSchema.safeParse(profile);
@@ -375,6 +386,7 @@ export function ProfileDialog({
                         );
                         return;
                       }
+                      lookup.cancel("cnpj");
                       field("kind", e.target.value as ContactProfile["kind"]);
                       setError("");
                     }}
@@ -386,7 +398,7 @@ export function ProfileDialog({
                 <FieldLabel
                   label={
                     profile.kind === "company"
-                      ? "Razão social ou nome da empresa"
+                      ? "Nome do contato ou nome fantasia"
                       : "Nome completo"
                   }
                 >
@@ -394,7 +406,7 @@ export function ProfileDialog({
                     required
                     maxLength={120}
                     value={name}
-                    onChange={(e) => setName(e.target.value)}
+                    onChange={(e) => { lookup.manual("name"); setName(e.target.value); }}
                     autoComplete="off"
                   />
                 </FieldLabel>
@@ -414,14 +426,29 @@ export function ProfileDialog({
                     onChange={(e) => field("email", e.target.value)}
                   />
                 </FieldLabel>
-                <FieldLabel label={profile.kind === "company" ? "CNPJ" : "CPF"}>
+                <FieldLabel label={profile.kind === "company" ? "CNPJ" : "CPF"} feedback={profile.kind === "company" &&
+                  <LookupFeedback kind="cnpj" value={profile.cpfCnpj} status={lookup.status.cnpj}
+                    onRetry={() => lookup.run("cnpj", profile.cpfCnpj, true)} />}>
                   <input
-                    inputMode="numeric"
+                    inputMode={profile.kind === "company" ? "text" : "numeric"}
+                    spellCheck={false}
+                    autoCapitalize="characters"
                     maxLength={20}
                     value={profile.cpfCnpj}
-                    onChange={(e) => field("cpfCnpj", e.target.value)}
+                    onChange={(event) => {
+                      const value = event.target.value;
+                      field("cpfCnpj", value);
+                      if (profile.kind === "company" || normalizeLookupCode("cnpj", value).length === 14) {
+                        if (profile.kind !== "company") field("kind", "company");
+                        lookup.run("cnpj", value);
+                      }
+                    }}
                   />
                 </FieldLabel>
+                {profile.kind === "company" && <FieldLabel label="Razão social cadastrada" full>
+                  <input value={profile.companyName} maxLength={120}
+                    onChange={event => field("companyName", event.target.value)} />
+                </FieldLabel>}
                 {!contact && (
                   <>
                     <FieldLabel label="Origem">
@@ -484,10 +511,18 @@ export function ProfileDialog({
           ) : page === "address" ? (
             <div className={s.grid}>
               {addressFields.map(([key, label]) => (
-                <FieldLabel key={key} label={label} full={key === "address"}>
+                <FieldLabel key={key} label={label} full={key === "address"} feedback={key === "postalCode" &&
+                  <LookupFeedback kind="cep" value={profile.postalCode} status={lookup.status.cep}
+                    onRetry={() => lookup.run("cep", profile.postalCode, true)} />}>
                   <input
                     value={profile[key]}
-                    onChange={(e) => field(key, e.target.value)}
+                    inputMode={key === "postalCode" ? "numeric" : undefined}
+                    autoComplete={key === "postalCode" ? "postal-code" : undefined}
+                    onChange={(event) => {
+                      const value = event.target.value;
+                      field(key, value);
+                      if (key === "postalCode") lookup.run("cep", value);
+                    }}
                   />
                 </FieldLabel>
               ))}
@@ -675,15 +710,16 @@ export function ProfileDialog({
             disabled={
               saving ||
               loading ||
+              lookup.loading ||
               !name.trim() ||
               (contact ? !revision : !stage)
             }
           >
             {saving
               ? "Salvando…"
-              : contact
-                ? "Salvar alterações"
-                : "Criar contato"}
+              : lookup.loading
+                ? "Consultando dados…"
+                : contact ? "Salvar alterações" : "Criar contato"}
           </Button>
         </footer>
       </div>

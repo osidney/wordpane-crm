@@ -2,6 +2,7 @@ export const registrationLabels = {
   name: "Nome ou razão social",
   phone: "WhatsApp com DDI e DDD",
   email: "E-mail",
+  companyName: "Razão social",
   cpfCnpj: "CPF ou CNPJ",
   postalCode: "CEP",
   address: "Logradouro",

@@ -7,7 +7,7 @@ const denied = () => Response.json({ error: { code: "permission", message: "Seu 
 const missing = () => Response.json({ error: { code: "not_found", message: "Registro não encontrado." } }, { status: 404 });
 const apiModules: Record<string, CrmModule> = {
   conversations: "inbox", inbox: "inbox", zernio: "inbox", templates: "inbox", "quick-replies": "inbox", uazapi: "inbox", media: "inbox",
-  contacts: "contacts", "contact-registration": "contacts", pipeline: "pipeline", "sales-tools": "pipeline",
+  contacts: "contacts", "contact-lookup": "contacts", "contact-registration": "contacts", pipeline: "pipeline", "sales-tools": "pipeline",
   tasks: "tasks", bookings: "calendar", agenda: "calendar", calendar: "calendar",
   proposals: "proposals", prospecting: "prospecting", campaigns: "campaigns", asaas: "finance", "billing-registration": "finance",
   analytics: "results", agent: "agent", kb: "agent", lab: "lab", settings: "settings", onboarding: "settings", seed: "settings",

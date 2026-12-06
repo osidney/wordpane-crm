@@ -157,7 +157,7 @@ export async function saveProposal(
   if (!record) throw new ProposalError("Contato não encontrado.", 404);
   const { profile, contact } = record;
   const customer: Customer = {
-    name: contact.name || profile.email || contact.phone || "",
+    name: (profile.kind === "company" && profile.companyName) || contact.name || profile.email || contact.phone || "",
     phone: contact.phone || "",
     cpfCnpj: profile.cpfCnpj,
     email: profile.email,
