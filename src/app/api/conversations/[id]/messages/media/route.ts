@@ -72,7 +72,7 @@ export const POST = withAuth(async (session, req: Request, ctx: Params) => {
       voz,
     });
     // 068: un adjunto mandado por una persona también pausa la IA.
-    await pausarIaTrasEnvioDeLaBandeja(session.organizationId, id);
+    await pausarIaTrasEnvioDeLaBandeja(session.organizationId, id, session.userId);
     return Response.json({ messageId: result.messageId }, { status: 201 });
   } catch (err) {
     if (err instanceof MediaValidationError) {

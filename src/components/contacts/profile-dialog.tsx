@@ -25,7 +25,7 @@ import {
   webLink,
   type ContactProfile,
 } from "@/lib/contact-profile";
-import type { ContactDto, FichaDto, SourceValue, StageDto } from "@/lib/types";
+import type { ContactDto, SourceValue, StageDto } from "@/lib/types";
 import { CreateLinkedTask } from "@/components/tasks/create-linked-task";
 import { ProspectContactLinks } from "@/components/prospecting/contact-links";
 import { FencePanel } from "@/components/clientfence/panel";
@@ -41,7 +41,6 @@ type Props = {
   onClose: () => void;
   onSaved: (id: string) => void;
   onExisting?: (id: string) => void;
-  onAttendanceChanged?: (ficha: FichaDto) => void;
 };
 type Page = "identity" | "address" | "networks" | "people" | "attendance" | "crm";
 type Field =
@@ -102,7 +101,6 @@ export function ProfileDialog({
   onClose,
   onSaved,
   onExisting,
-  onAttendanceChanged,
 }: Props) {
   const dialog = useRef<HTMLDialogElement>(null);
   const contactId = contact?.id;
@@ -608,7 +606,7 @@ export function ProfileDialog({
           ) : page === "attendance" && contact ? (
             <div className={s.section}>
               <p className="text-xs text-text-2">As alterações nesta aba são salvas ao adicionar, editar ou remover um dado.</p>
-              <ContactAttendanceFields key={contact.id} contactId={contact.id} onUpdated={onAttendanceChanged} />
+              <ContactAttendanceFields key={contact.id} contactId={contact.id} />
             </div>
           ) : (
             contact && (

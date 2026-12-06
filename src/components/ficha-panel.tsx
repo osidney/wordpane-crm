@@ -9,7 +9,7 @@ import type { FichaDto, FichaValue } from "@/lib/types";
 
 export const CONTACT_ATTENDANCE_TITLE = "Informações do atendimento";
 
-export async function updateContactFicha(
+async function updateContactFicha(
   contactId: string,
   patch: Record<string, FichaValue | null>,
 ): Promise<FichaDto> {
@@ -23,13 +23,7 @@ export async function updateContactFicha(
   return data.contact.ficha ?? {};
 }
 
-export function ContactAttendanceFields({
-  contactId,
-  onUpdated,
-}: {
-  contactId: string;
-  onUpdated?: (ficha: FichaDto) => void;
-}) {
+export function ContactAttendanceFields({ contactId }: { contactId: string }) {
   const [ficha, setFicha] = useState<FichaDto | null>(null);
   const [failed, setFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
@@ -81,9 +75,7 @@ export function ContactAttendanceFields({
       title={CONTACT_ATTENDANCE_TITLE}
       ficha={ficha}
       onSave={async (patch) => {
-        const updated = await updateContactFicha(contactId, patch);
-        setFicha(updated);
-        onUpdated?.(updated);
+        setFicha(await updateContactFicha(contactId, patch));
       }}
     />
   );

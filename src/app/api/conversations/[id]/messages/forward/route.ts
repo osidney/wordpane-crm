@@ -55,7 +55,7 @@ export const POST = withAuth(async (session, req: Request, ctx: Params) => {
       ...body.data,
     });
     // 068: reenviar lo hace una persona: la IA se hace a un lado.
-    await pausarIaTrasEnvioDeLaBandeja(session.organizationId, id);
+    await pausarIaTrasEnvioDeLaBandeja(session.organizationId, id, session.userId);
     return Response.json({ messageId: result.messageId }, { status: 201 });
   } catch (err) {
     if (err instanceof ForwardImageError) return apiError(err.status, err.code, err.message);

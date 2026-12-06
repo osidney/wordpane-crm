@@ -1,4 +1,4 @@
-import { and, eq, isNotNull, isNull, or } from "drizzle-orm";
+import { and, eq, isNotNull, isNull, or, sql } from "drizzle-orm";
 import { getDb, schema } from "@/lib/db";
 import { publish } from "@/server/events/bus";
 import { anotarSalidaDelEquipo } from "@/server/inbox/reactivacion";
@@ -52,6 +52,36 @@ export async function pausarIaPorRespuestaManual(
   return true;
 }
 
+export async function assignUnownedConversation(
+  organizationId: string,
+  conversationId: string,
+  userId: string,
+) {
+  const { conversation, member } = schema;
+  try {
+    const [assigned] = await getDb()
+      .update(conversation)
+      .set({ assigneeId: sql`${member.id}`, updatedAt: new Date() })
+      .from(member)
+      .where(and(
+        eq(conversation.organizationId, organizationId),
+        eq(conversation.id, conversationId),
+        eq(conversation.isTest, false),
+        eq(conversation.archived, false),
+        isNull(conversation.assigneeId),
+        eq(member.organizationId, organizationId),
+        eq(member.userId, userId),
+      ))
+      .returning({ id: conversation.id });
+    if (assigned) publish(organizationId, { type: "assignment.changed", data: { email: false } });
+  } catch (error) {
+    console.error(
+      `[caixa de entrada] não foi possível atribuir ${conversationId} após o envio`,
+      error instanceof Error ? error.message : error,
+    );
+  }
+}
+
 /**
  * Lo mismo, tras un envío desde la Bandeja que sí salió. Además avisa a las
  * pantallas abiertas para que el panel muestre la pausa sin recargar.
@@ -61,8 +91,11 @@ export async function pausarIaPorRespuestaManual(
  */
 export async function pausarIaTrasEnvioDeLaBandeja(
   organizationId: string,
-  conversationId: string
+  conversationId: string,
+  userId?: string,
 ): Promise<void> {
+  if (userId) await assignUnownedConversation(organizationId, conversationId, userId);
+
   try {
     if (await pausarIaPorRespuestaManual(organizationId, conversationId)) {
       publish(organizationId, {

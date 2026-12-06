@@ -19,7 +19,7 @@ export const POST = withAuth(
         id,
         body.data,
       );
-      await pausarIaTrasEnvioDeLaBandeja(session.organizationId, id);
+      await pausarIaTrasEnvioDeLaBandeja(session.organizationId, id, session.userId);
       return Response.json(result, { status: 201 });
     } catch (e) {
       if (e instanceof SendError && e.buttonRejected) return apiError(422,"button_rejected",e.message);

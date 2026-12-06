@@ -54,7 +54,7 @@ const json = (body: unknown) =>
 beforeEach(() => {
   vi.resetModules();
   for (const f of Object.values(m)) f.mockReset();
-  m.session.mockResolvedValue({ organizationId: "org_a" });
+  m.session.mockResolvedValue({ organizationId: "org_a", userId: "user_a" });
   m.conversation.mockResolvedValue({
     conversation: { id: "cv_1", isTest: false, channel: "whatsapp" },
     contact: { id: "ct_1" },
@@ -70,7 +70,16 @@ describe("068 · las rutas de la Bandeja pausan la IA tras enviar", () => {
     const { POST } = await import("@/app/api/conversations/[id]/messages/route");
     const res = await POST(json({ text: "hola" }), ctx);
     expect(res.status).toBe(200);
-    expect(m.pausar).toHaveBeenCalledWith("org_a", "cv_1");
+    expect(m.pausar).toHaveBeenCalledWith("org_a", "cv_1", "user_a");
+  });
+
+  it("um envio pela API mantém a pausa sem assumir o atendimento", async () => {
+    m.sendText.mockResolvedValue({ messageId: "msg_1" });
+    const { POST } = await import("@/server/http/conversation-messages");
+    const apiSession = { organizationId: "org_a", userId: "user_a", role: "admin", capabilities: ["messages:write"] };
+    const response = await POST(apiSession, json({ text: "Olá" }), ctx);
+    expect(response.status).toBe(200);
+    expect(m.pausar).toHaveBeenCalledWith("org_a", "cv_1", undefined);
   });
 
   it("texto que Meta rechaza → no pausa", async () => {
@@ -85,7 +94,7 @@ describe("068 · las rutas de la Bandeja pausan la IA tras enviar", () => {
     m.sendStructured.mockResolvedValue({ messageId: "msg_1" });
     const { POST } = await import("@/app/api/conversations/[id]/messages/route");
     await POST(json({ type: "location", location: { latitude: 19.4, longitude: -99.1 } }), ctx);
-    expect(m.pausar).toHaveBeenCalledWith("org_a", "cv_1");
+    expect(m.pausar).toHaveBeenCalledWith("org_a", "cv_1", "user_a");
   });
 
   it("adjunto", async () => {
@@ -95,7 +104,7 @@ describe("068 · las rutas de la Bandeja pausan la IA tras enviar", () => {
     form.set("file", new File([Buffer.from("x")], "a.jpg", { type: "image/jpeg" }));
     const res = await POST(new Request("http://x/api", { method: "POST", body: form }), ctx);
     expect(res.status).toBe(201);
-    expect(m.pausar).toHaveBeenCalledWith("org_a", "cv_1");
+    expect(m.pausar).toHaveBeenCalledWith("org_a", "cv_1", "user_a");
   });
 
   it("reenvío", async () => {
@@ -103,7 +112,7 @@ describe("068 · las rutas de la Bandeja pausan la IA tras enviar", () => {
     const { POST } = await import("@/app/api/conversations/[id]/messages/forward/route");
     const res = await POST(json({ sourceMessageId: "msg_src" }), ctx);
     expect(res.status).toBe(201);
-    expect(m.pausar).toHaveBeenCalledWith("org_a", "cv_1");
+    expect(m.pausar).toHaveBeenCalledWith("org_a", "cv_1", "user_a");
   });
 
   it("reenvío de imagen", async () => {
@@ -113,7 +122,7 @@ describe("068 · las rutas de la Bandeja pausan la IA tras enviar", () => {
     );
     const res = await POST(json({ sourceMessageId: "msg_src" }), ctx);
     expect(res.status).toBe(201);
-    expect(m.pausar).toHaveBeenCalledWith("org_a", "cv_1");
+    expect(m.pausar).toHaveBeenCalledWith("org_a", "cv_1", "user_a");
   });
 
   it("plantilla", async () => {
@@ -121,7 +130,7 @@ describe("068 · las rutas de la Bandeja pausan la IA tras enviar", () => {
     const { POST } = await import("@/app/api/conversations/[id]/messages/template/route");
     const res = await POST(json({ templateId: "tpl_1" }), ctx);
     expect(res.status).toBe(200);
-    expect(m.pausar).toHaveBeenCalledWith("org_a", "cv_1");
+    expect(m.pausar).toHaveBeenCalledWith("org_a", "cv_1", "user_a");
   });
 
   it("plantilla rechazada → no pausa", async () => {

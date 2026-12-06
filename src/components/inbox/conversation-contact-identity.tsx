@@ -20,12 +20,16 @@ export function ConversationContactIdentity({
         <p className={nameClassName ?? "truncate text-[15px] font-bold leading-tight tracking-tight lg:text-lg lg:font-semibold"} title={contact.name}>
           {contact.name}
         </p>
-        <p className="mt-1 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-xs text-text-2">
-          <ChannelBadge channel={channel} />
-          {contact.phone && <span className="whitespace-nowrap tabular-nums">{formatPhone(contact.phone)}</span>}
-          {contact.phone && accountName && <span aria-hidden className="text-text-3">·</span>}
-          {accountName && <span className="min-w-0 break-words text-text-3">{accountName}</span>}
-        </p>
+        {inDetails ? (
+          contact.phone && <p className="mt-1 text-xs tabular-nums text-text-2">{formatPhone(contact.phone)}</p>
+        ) : (
+          <p className="mt-1 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-xs text-text-2">
+            <ChannelBadge channel={channel} />
+            {contact.phone && <span className="whitespace-nowrap tabular-nums">{formatPhone(contact.phone)}</span>}
+            {contact.phone && accountName && <span aria-hidden className="text-text-3">·</span>}
+            {accountName && <span className="min-w-0 break-words text-text-3">{accountName}</span>}
+          </p>
+        )}
       </div>
     </div>
   );

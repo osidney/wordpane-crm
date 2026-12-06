@@ -24,7 +24,6 @@ import {
   ChevronRight,
   Clock,
   Inbox,
-  ClipboardList,
   NotebookPen,
   Pause,
   StickyNote,
@@ -45,8 +44,6 @@ import {
 import type {
   AnuncioDto,
   ConversationDto,
-  FichaDto,
-  FichaValue,
   PriorityValue,
   StageDto,
 } from "@/lib/types";
@@ -57,7 +54,6 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
-import { CONTACT_ATTENDANCE_TITLE, FichaPanel, updateContactFicha } from "@/components/ficha-panel";
 import { DeleteConversationDialog } from "./delete-conversation-dialog";
 
 type DuracionPausa = "1h" | "manana" | "indefinida";
@@ -118,7 +114,6 @@ export function ContactPanel({
   const [notes, setNotes] = useState("");
   const [savedNotes, setSavedNotes] = useState("");
   const [notesStatus, setNotesStatus] = useState<"idle" | "saved" | "error">("idle");
-  const [ficha, setFicha] = useState<FichaDto>({});
   const [notesLoaded, setNotesLoaded] = useState(false);
   const [savingNotes, setSavingNotes] = useState(false);
 
@@ -171,7 +166,6 @@ export function ContactPanel({
       setNotes(loadedNotes);
       setSavedNotes(loadedNotes);
       setNotesStatus("idle");
-      setFicha(detail.contact?.ficha ?? {});
       setCurrentStageId(detail.stage?.id ?? null);
       setLeadId(detail.lead?.id ?? null);
       const cents: number | null = detail.lead?.amountCents ?? null;
@@ -197,10 +191,6 @@ export function ContactPanel({
       .then((r) => (r.ok ? r.json() : null))
       .catch(() => null);
     if (detail) {
-      // La ficha SÍ se refresca en vivo: el agente la va llenando mientras la
-      // conversación ocurre, y verla aparecer sola es justo para lo que sirve.
-      // No pisa una edición a medias — el borrador vive dentro del panel.
-      setFicha(detail.contact?.ficha ?? {});
       setCurrentStageId(detail.stage?.id ?? null);
       setLeadId(detail.lead?.id ?? null);
       const cents: number | null = detail.lead?.amountCents ?? null;
@@ -232,10 +222,6 @@ export function ContactPanel({
     if (!notesLoaded) return; // la carga inicial ya trae el estado fresco
     void refreshLive();
   }, [refreshKey, notesLoaded, refreshLive]);
-
-  async function saveFicha(patch: Record<string, FichaValue | null>) {
-    setFicha(await updateContactFicha(contactId, patch));
-  }
 
   async function resumeConversation() {
     if (resuming) return;
@@ -530,12 +516,6 @@ export function ContactPanel({
           <div className="mt-3" role="group" aria-label="Ações da conversa">
             <h5 className="text-xs font-semibold text-text-2">Ações da conversa</h5>
             <div className={`${panel.offerActions} ${panel.alignedActions}`}>
-              <details>
-                <summary className={`${panel.offerAction} ${panel.disclosure} cursor-pointer`}>
-                  <ClipboardList aria-hidden /> {CONTACT_ATTENDANCE_TITLE} <ChevronDown aria-hidden />
-                </summary>
-                <FichaPanel title={CONTACT_ATTENDANCE_TITLE} ficha={ficha} onSave={saveFicha} className="pt-3" />
-              </details>
               {leadId && (
                 <ConversationNextAction key={leadId} leadId={leadId} contactName={conversation.contact.name} />
               )}
@@ -787,7 +767,6 @@ export function ContactPanel({
             aiPaused: !conversation.aiEnabled,
           }}
           onClose={() => setOpeningProfile(false)}
-          onAttendanceChanged={setFicha}
           onSaved={() => {
             setOpeningProfile(false);
             void refetch();

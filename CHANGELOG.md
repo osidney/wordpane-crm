@@ -1,5 +1,11 @@
 # Histórico do WordPane CRM
 
+## 2.12.1-br.20
+
+- Exibe telefones brasileiros com DDD entre parênteses e mantém o nome da conexão no cabeçalho da conversa.
+- Atribui uma conversa sem responsável à pessoa que enviar uma resposta pela caixa de entrada.
+- Mantém Informações do atendimento na aba da ficha em Editar contato.
+
 ## 2.12.1-br.19
 
 - Melhora a leitura dos campos do contato e coloca Informações do atendimento como primeira opção de Ações da conversa.

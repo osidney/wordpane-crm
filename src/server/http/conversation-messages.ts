@@ -136,7 +136,8 @@ export const POST = conSesion(async (session, req: Request, ctx: Params) => {
     // 068: contestó una persona (desde la Bandeja o, por la API v1, con una
     // llave suya); la IA se hace a un lado, igual que si lo hubiera hecho
     // desde el teléfono. Solo tras un envío que salió.
-    await pausarIaTrasEnvioDeLaBandeja(session.organizationId, id);
+    const responderId = "capabilities" in session ? undefined : session.userId;
+    await pausarIaTrasEnvioDeLaBandeja(session.organizationId, id, responderId);
     return Response.json({ messageId: result.messageId });
   } catch (err) {
     if (err instanceof SendError) {
