@@ -5,6 +5,7 @@ import type { Channel } from "@/lib/channels";
 import type { EsperaDto } from "@/lib/esperando";
 
 export type ConversationDto = {
+  postponedUntil?: string;
   assigneeId?: string | null;
   archived?: boolean;
   accountName?: string;

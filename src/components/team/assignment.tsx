@@ -8,12 +8,14 @@ export function Assignment({
   team,
   email,
   refresh,
+  fullWidth = false,
 }: {
   id: string;
   owner?: string | null;
   team: TeamDirectory;
   email?: { accountId: string; proof: string };
   refresh: () => void;
+  fullWidth?: boolean;
 }) {
   const [busy, setBusy] = useState(false),
     [error, setError] = useState("");
@@ -70,9 +72,9 @@ export function Assignment({
     }
   }
   return (
-    <div className="max-w-[9rem] text-xs">
+    <div className={fullWidth ? "w-full text-sm" : "max-w-[9rem] text-xs"}>
       <select
-        className="w-full truncate rounded-lg border bg-background px-1 py-1.5"
+        className={fullWidth ? "w-full rounded-lg border bg-background px-3 py-2" : "w-full truncate rounded-lg border bg-background px-1 py-1.5"}
         aria-label="Responsável pelo atendimento"
         disabled={busy}
         value={owner ?? ""}

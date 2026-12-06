@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import Link from "next/link";
 import styles from "./conversation-list.module.css";
 import { useSearchParams } from "next/navigation";
 import { Clock3, Hourglass, Inbox, Megaphone, SlidersHorizontal, Search, Sparkles, UserRound, X } from "lucide-react";
@@ -133,9 +132,24 @@ export function ConversationList({
   const [query, setQuery] = useState("");
   // 052 (enmienda) — Dos pestañas y un botón «Filtrar» con lo demás.
   // 077 — Y «Esperando»: los clientes que esperan a una persona.
-  const [filter, setFilter] = useState<"all" | "unread" | "esperando" | "archived">("all");
+  const [filter, setFilter] = useState<"all" | "unread" | "esperando" | "postponed" | "archived">("all");
   // Los minutos de espera avanzan solos; no se pide nada al servidor.
   const ahora = useReloj();
+  const tabsRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const tabs = tabsRef.current;
+    if (!tabs) return;
+    function scrollTabs(event: WheelEvent) {
+      if (!tabs || event.ctrlKey || event.deltaX || !event.deltaY) return;
+      const end = tabs.scrollWidth - tabs.clientWidth;
+      if (end <= 0 || (event.deltaY > 0 ? tabs.scrollLeft >= end - 1 : tabs.scrollLeft <= 0)) return;
+      const scroll = event.deltaY * (event.deltaMode === 1 ? 16 : 1);
+      event.preventDefault();
+      tabs.scrollLeft += scroll;
+    }
+    tabs.addEventListener("wheel", scrollTabs, { passive: false });
+    return () => tabs.removeEventListener("wheel", scrollTabs);
+  }, []);
   const [soloPorVencer, setSoloPorVencer] = useState(false);
   const [soloAnuncios, setSoloAnuncios] = useState(false);
   const [menuFiltros, setMenuFiltros] = useState(false);
@@ -249,8 +263,11 @@ export function ConversationList({
   const archivedOnly = filter === "archived";
   const loading = conversationsProp === null;
   const allConversations = conversationsProp ?? [];
-  const conversations = allConversations.filter(c=>Boolean(c.archived)===archivedOnly);
-  const scopedEmails=emails.filter(t=>Boolean(t.archived)===archivedOnly);
+  const inCurrentTab = (conversation: ConversationDto) => filter === "postponed"
+    ? Boolean(conversation.postponedUntil)
+    : !conversation.postponedUntil && Boolean(conversation.archived) === archivedOnly;
+  const conversations = allConversations.filter(inCurrentTab);
+  const scopedEmails = filter === "postponed" ? [] : emails.filter((email) => Boolean(email.archived) === archivedOnly);
 
   // Solo NOMBRE y TELÉFONO, como cualquier filtro de contactos. Antes también
   // miraba el preview, y como el agente nombra al dueño en sus propios
@@ -268,7 +285,7 @@ export function ConversationList({
   const inInbox =
     inbox === "all" ? searched : searched.filter((c) => c.channel === inbox);
   const inboxCount = (ch: Channel) =>
-    searched.filter((c) => c.channel === ch && Boolean(c.archived) === archivedOnly).length;
+    searched.filter((c) => c.channel === ch && inCurrentTab(c)).length;
   // 018: las que abrió un anuncio (o una publicación con botón de WhatsApp).
   const deAnuncios = inInbox.filter((c) => c.anuncio !== null);
   // 052 — A la ventana le quedan 2 h o menos.
@@ -278,8 +295,11 @@ export function ConversationList({
   const filtrado = inInbox.filter(
     (c) => matchesOwner(c.assigneeId) && (!soloPorVencer || porVencer(c)) && (!soloAnuncios || c.anuncio !== null)
   );
-  const active = filtrado.filter(c=>!c.archived);
-  const archived = filtrado.filter(c=>c.archived);
+  const active = filtrado.filter((conversation) => !conversation.archived && !conversation.postponedUntil);
+  const archived = filtrado.filter((conversation) => conversation.archived && !conversation.postponedUntil);
+  const postponed = filtrado
+    .filter((conversation) => Boolean(conversation.postponedUntil))
+    .sort((a, b) => Date.parse(a.postponedUntil!) - Date.parse(b.postponedUntil!));
   const unreadCount = active.filter((c) => c.unreadCount > 0).length;
   // 070 — Los fijados del usuario arriba, en cualquier pestaña y filtro.
   // 077 — La misma regla que el cintillo, de la que más lleva a la que menos
@@ -288,6 +308,7 @@ export function ConversationList({
     .filter((c) => estaEsperando(c, ahora))
     .sort((a, b) => Date.parse(a.espera!.desde) - Date.parse(b.espera!.desde));
   const visible = archivedOnly ? fijadosPrimero(archived) :
+    filter === "postponed" ? postponed :
     filter === "esperando"
       ? esperando
       : fijadosPrimero(filter === "unread" ? active.filter((c) => c.unreadCount > 0) : active);
@@ -307,6 +328,7 @@ export function ConversationList({
     { id: "all", label: "Todas", count: active.length + activeMail.length },
     { id: "unread", label: "Não lidas", count: unreadCount + activeMail.filter(t=>t.unread).length },
     { id: "esperando", label: "Aguardando", count: esperando.length },
+    { id: "postponed", label: "Adiadas", count: postponed.length },
     { id: "archived", label: "Fechado", count: archived.length + archivedMail.length },
   ];
   const nFiltros = Number(ownership!=="all") + (stage !== "all" ? 1 : 0) + (soloPorVencer ? 1 : 0) + (soloAnuncios ? 1 : 0);
@@ -339,10 +361,7 @@ export function ConversationList({
         <div className="flex items-center gap-2">
           <h2 id="inbox-list-title" className="whitespace-nowrap text-xl font-semibold tracking-tight">Caixa de entrada</h2>
           <span className={styles.total}>{conversations.length+scopedEmails.length}</span>
-          <Link href="/meu-dia?aba=adiadas" className="ml-auto inline-flex items-center gap-1 rounded-md px-1 py-1.5 text-xs font-medium text-brand-text hover:bg-accent">
-            <Clock3 size={14} aria-hidden /> Adiadas
-          </Link>
-          <div ref={menuRef} className="relative shrink-0">
+          <div ref={menuRef} className="relative ml-auto shrink-0">
             <button
               type="button"
               onClick={() => setMenuFiltros((v) => !v)}
@@ -486,7 +505,7 @@ export function ConversationList({
         {/* 077 — Con «Esperando» son tres pestañas: más juntas, y «Filtrar»
             queda en su icono para que quepa en el celular. */}
         <div className="flex items-center gap-2">
-          <div role="tablist" aria-label="Conversas exibidas" className={styles.tabs}>
+          <div ref={tabsRef} role="tablist" aria-label="Conversas exibidas" className={styles.tabs}>
             {pestanas.map((f) => (
               <button
                 key={f.id}
@@ -547,6 +566,7 @@ export function ConversationList({
               ? `Ninguém enviou mensagens por ${inbox==="email"?"e-mail":CHANNEL_LABEL[inbox]} ainda.`
               : filter === "esperando"
                 ? "Ninguém está aguardando atendimento humano."
+                : filter === "postponed" ? "Nenhuma conversa adiada para este filtro."
                 : archivedOnly ? "Nenhuma conversa fechada para este filtro." : "Nenhum resultado para este filtro."}
           </p>
         ) : (
@@ -603,6 +623,12 @@ export function ConversationList({
                         </span>
                       </span>
                       {c.accountName && <span className="block truncate text-xs text-text-3">{c.accountName}</span>}
+                      {c.postponedUntil && (
+                        <span className="flex items-center gap-1 text-xs text-text-3">
+                          <Clock3 size={12} aria-hidden />
+                          Retomar em {new Date(c.postponedUntil).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" })}
+                        </span>
+                      )}
                       <span className="mt-0.5 flex items-center justify-between gap-2">
                         <span
                           className={cn(

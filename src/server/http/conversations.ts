@@ -18,10 +18,14 @@ export const GET = conSesion(async (session, req: Request) => {
     return apiError(422, "filtro_desconocido", "O único filtro disponível é «esperando».");
   }
   const ahora = new Date();
+  const postponedFor = !("capabilities" in session) && !filter && url.searchParams.get("include") === "adiadas"
+    ? session.userId
+    : undefined;
   const todas = await listConversations(
     session.organizationId,
     since && !Number.isNaN(since.getTime()) ? since : undefined,
-    ahora
+    ahora,
+    postponedFor,
   );
   const conversations =
     filter !== "esperando"

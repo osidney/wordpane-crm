@@ -4,8 +4,8 @@ import { chatHeader } from "./chat-layout";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { ChevronLeft, MessageSquareText, PanelRight } from "lucide-react";
-import { cn, formatPhone } from "@/lib/utils";
-import { CustomerAvatar } from "./customer-avatar";
+import { cn } from "@/lib/utils";
+import { ConversationContactIdentity } from "./conversation-contact-identity";
 import type { NotaDto } from "@/lib/notas";
 import type { EventoHiloDto } from "@/lib/eventos-hilo";
 import type {
@@ -13,9 +13,8 @@ import type {
   MessageDto,
   QuotedMessageDto,
 } from "@/lib/types";
-import { CHANNEL_LABEL, type Channel } from "@/lib/channels";
+import type { Channel } from "@/lib/channels";
 import { canalReacciona, MOTIVO_VENTANA_CERRADA, type ReaccionDto } from "@/lib/reacciones";
-import { ChannelBadge } from "@/components/channel-badge";
 import { useEvents } from "@/components/use-events";
 
 import type { TeamDirectory } from "@/lib/work-queue";
@@ -72,7 +71,6 @@ export function InboxClient({
 }) {
   const mail = useEmailInbox(emailAccounts);
   const [email,setEmail] = useState<InboxEmail | null>(null);
-  const multiChannel = channels.length > 1;
   const [conversations, setConversations] = useState<ConversationDto[] | null>(
     null
   );
@@ -128,13 +126,13 @@ export function InboxClient({
   const sendQueue = useRef<Promise<unknown>>(Promise.resolve());
 
   const refetchConversations = useCallback(async () => {
-    const res = await fetch("/api/conversations").catch(() => null);
+    const res = await fetch("/api/conversations?include=adiadas").catch(() => null);
     if (!res?.ok) return;
     const data = (await res.json()) as { conversations: ConversationDto[] };
     setConversations(data.conversations);
     lastFetchRef.current = new Date().toISOString();
     // 064 — El menú y Ctrl+K toman la lista de aquí en vez de pedir otra.
-    publicarLista(data.conversations);
+    publicarLista(data.conversations.filter((conversation) => !conversation.postponedUntil));
   }, []);
   // 070 — Chats fijados (de cada usuario).
   const fijar = useFijar(conversations, setConversations, refetchConversations);
@@ -592,44 +590,7 @@ export function InboxClient({
               >
                 <ChevronLeft className="h-5 w-5" strokeWidth={1.8} />
               </button>
-              <div className="flex min-w-0 flex-1 items-center gap-3 p-1">
-                <CustomerAvatar
-                  name={selected.contact.name}
-                  channel={selected.channel} seed={selected.contact.id}
-                  size="md"
-                />
-                <div className="min-w-0">
-                  <p className="flex min-w-0 items-center gap-1.5 text-[15px] font-bold leading-tight tracking-tight lg:text-[18px] lg:font-semibold">
-                    {multiChannel && <ChannelBadge channel={selected.channel} />}
-                    <span className="truncate">{selected.contact.name}</span>
-                    {selected.accountName && <span className="truncate text-xs font-normal text-text-3">{selected.accountName}</span>}
-                  </p>
-                  <p
-                    className={cn(
-                      "mt-0.5 font-mono text-[10.5px] tracking-[0.04em]",
-                      selected.windowOpen
-                        ? "font-medium text-success-text"
-                        : selected.humanWindow?.open
-                          ? "font-medium text-info-text"
-                          : "text-text-3"
-                    )}
-                  >
-                    {selected.composer.uazapi ? "WhatsApp · Uazapi" : selected.windowOpen
-                      ? "janela aberta"
-                      : selected.humanWindow?.open
-                        ? // 024: pasadas 24 h en Instagram o Messenger solo
-                          // contesta una persona. No se llama «atención
-                          // humana»: eso ya es el traspaso, con la IA en pausa.
-                          "atendimento humano"
-                        : selected.contact.phone
-                        ? formatPhone(selected.contact.phone)
-                        : // Instagram no tiene teléfono: decir "Sin teléfono"
-                          // sería contestar una pregunta que nadie hizo.
-                          CHANNEL_LABEL[selected.channel]}
-                  </p>
-                </div>
-              </div>
-              <Assignment key={selected.id} id={selected.id} owner={selected.assigneeId} team={team} refresh={()=>void refetchJunta()}/>
+              <ConversationContactIdentity conversation={selected} />
               <PinHeaderButton
                 pinned={Boolean(selected.pinnedAt)}
                 onToggle={() => void fijar.toggle(selected)}
@@ -766,11 +727,13 @@ export function InboxClient({
             <ContactPanel
               key={selected.id}
               conversation={selected}
+              assignment={<Assignment id={selected.id} owner={selected.assigneeId} team={team} fullWidth refresh={() => void refetchJunta()} />}
               onInvoiceDraft={selected.channel==="whatsapp" && selected.windowOpen ? text=>{setDraft({conversationId:selected.id,text,nonce:Date.now(),append:true});togglePanel(false)}:undefined}
               registrationRev={registrationRev}
               refreshKey={detailRev}
               onPatchConversation={patchConversation}
               onArchiveChange={()=>{setSelectedId(null);void refetchConversations();}}
+              onResumed={() => void refetchJunta()}
               onDeleteConversation={canDelete ? deleteConversation : undefined}
               onClose={() => togglePanel(false)}
             />

@@ -45,5 +45,6 @@ export function avatarColor(seed: string): string {
 
 export function formatPhone(phone: string | null | undefined): string {
   // 003: contactos BSUID pueden no tener teléfono.
-  return phone ? `+${phone}` : "Sem telefone";
+  const digits = phone?.replace(/\D/g, "");
+  return digits ? `+${digits}` : "Sem telefone";
 }

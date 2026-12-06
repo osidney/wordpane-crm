@@ -87,7 +87,7 @@
   align-content: start;
   min-width: 0;
   gap: 0.3rem;
-  font-size: 0.79rem;
+  font-size: 0.875rem;
   color: var(--text-2);
 }
 .field input,
@@ -96,7 +96,7 @@
   width: 100%;
   min-width: 0;
   font: inherit;
-  font-size: 0.875rem;
+  font-size: 0.9375rem;
   color: var(--text);
   background: var(--bg-raised);
   border: 1px solid var(--border);

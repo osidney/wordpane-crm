@@ -49,7 +49,8 @@ export async function listConversations(
   organizationId: string,
   since?: Date,
   /** 077 — La hora con la que se decide quién espera a una persona. */
-  ahora: Date = new Date()
+  ahora: Date = new Date(),
+  includePostponedFor?: string,
 ): Promise<ConversationDto[]> {
   const db = getDb();
   // 064 — `organization_id` primero: es la primera columna de
@@ -70,12 +71,26 @@ export async function listConversations(
     limit 1
   )`;
 
+  const activeReturn = sql`
+    r.conversation_id = ${schema.conversation.id}
+      and r.organization_id = ${schema.conversation.organizationId}
+      and r.due > ${ahora.toISOString()}::timestamptz
+  `;
+  const postponedUntil = includePostponedFor
+    ? sql<string | null>`(
+        select (extract(epoch from r.due) * 1000)::text
+        from conversation_return r
+        where ${activeReturn} and r.user_id = ${includePostponedFor} and not ${schema.conversation.archived}
+      )`
+    : sql<null>`null`;
+
   const rows = await db
     .select({
       conversation: schema.conversation,
       contact: schema.contact,
       preview: previewSql,
       stageName: stageSql,
+      postponedUntil,
       anuncio: anuncioDeLista,
       // 077: desde cuándo espera a una persona. Las subconsultas solo corren
       // para las que pueden estar esperando: las demás cortan en el `case`.
@@ -92,15 +107,15 @@ export async function listConversations(
         schema.conversation.organizationId,
         organizationId,
         eq(schema.conversation.isTest, false),
-        sql`not exists(select 1 from conversation_return r where r.conversation_id=${schema.conversation.id} and r.organization_id=${schema.conversation.organizationId} and r.due>now())`,
+        sql`(not exists(select 1 from conversation_return r where ${activeReturn}) or ${postponedUntil} is not null)`,
         since ? gt(schema.conversation.updatedAt, since) : undefined
       )
     )
     .orderBy(desc(sql`coalesce(${schema.conversation.lastMessageAt}, ${schema.conversation.createdAt})`));
 
   const accounts = await uazDirectory(organizationId);
-  return rows.map((r) =>
-    serializeConversation(
+  return rows.map((r) => ({
+    ...serializeConversation(
       r.conversation,
       r.contact,
       r.preview,
@@ -109,8 +124,9 @@ export async function listConversations(
       esperaConVentana(r.conversation, aFecha(r.esperaDesde), { ahora }),
       Boolean(accounts.get(uazKey(r.contact.waIdentity))?.active),
       accounts.get(uazKey(r.contact.waIdentity))?.name
-    )
-  );
+    ),
+    ...(r.postponedUntil ? { postponedUntil: new Date(Number(r.postponedUntil)).toISOString() } : {}),
+  }));
 }
 
 export async function getConversation(

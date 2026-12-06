@@ -121,6 +121,7 @@ export const POST = withAuth(async (s, req: Request) => {
     org = s.organizationId;
   if (input.action === "dismiss") {
     await sql`delete from conversation_return where organization_id=${org} and user_id=${s.userId} and conversation_id=${input.conversation}`;
+    publish(org, { type: "assignment.changed", data: { email: false } });
     return Response.json({ ok: true });
   }
   if (input.action === "snooze") {

@@ -160,7 +160,7 @@ export function FichaPanel({
         {!agregando && (
           <button
             onClick={() => setAgregando(true)}
-            className="flex items-center gap-1 rounded px-1.5 py-0.5 text-[11px] text-text-3 hover:bg-accent hover:text-foreground"
+            className="flex items-center gap-1 rounded px-1.5 py-0.5 text-sm text-text-3 hover:bg-accent hover:text-foreground"
           >
             <Plus className="h-3 w-3" />
             {title ? "Adicionar dado" : "Adicionar"}
@@ -171,7 +171,7 @@ export function FichaPanel({
       {error && <p role="alert" className="mb-2 text-xs text-danger-text">Não foi possível salvar. Tente novamente.</p>}
 
       {entradas.length === 0 && !agregando && (
-        <p className="text-xs leading-relaxed text-text-3">
+        <p className="text-sm leading-relaxed text-text-3">
           Adicione informações do contato, como o serviço de interesse. Os dados registrados pelo agente também aparecem aqui.
         </p>
       )}
@@ -179,7 +179,7 @@ export function FichaPanel({
       {entradas.length > 0 && (
         <dl className="space-y-1.5">
           {entradas.map(([clave, valor]) => (
-            <div key={clave} className="group flex items-start gap-2 text-xs">
+            <div key={clave} className="group flex items-start gap-2 text-sm">
               <dt className="w-[38%] shrink-0 pt-1 text-text-3">
                 {fichaLabel(clave)}
               </dt>
@@ -194,7 +194,7 @@ export function FichaPanel({
                         if (e.key === "Enter") void confirmarEdicion(clave);
                         if (e.key === "Escape") setEditando(null);
                       }}
-                      className="h-7 py-0 text-xs"
+                      className="h-9 text-[0.9375rem]"
                       aria-label={`Valor de ${fichaLabel(clave)}`}
                     />
                     <button
@@ -256,7 +256,7 @@ export function FichaPanel({
             value={claveNueva}
             onChange={(e) => setClaveNueva(e.target.value)}
             placeholder="Qual informação? Ex.: orçamento"
-            className="h-7 py-0 text-xs"
+            className="h-9 text-[0.9375rem]"
             aria-label="Nome do campo"
           />
           <Input
@@ -267,7 +267,7 @@ export function FichaPanel({
               if (e.key === "Escape") setAgregando(false);
             }}
             placeholder="Valor"
-            className="h-7 py-0 text-xs"
+            className="h-9 text-[0.9375rem]"
             aria-label="Valor do campo"
           />
           <div className="flex gap-1.5">

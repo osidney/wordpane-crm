@@ -1,5 +1,11 @@
 # Histórico do WordPane CRM
 
+## 2.12.1-br.19
+
+- Melhora a leitura dos campos do contato e coloca Informações do atendimento como primeira opção de Ações da conversa.
+- Alinha foto, nome e identificação do canal na conversa. O responsável passa a ser gerenciado em Acompanhamento do cliente.
+- Adiadas entra na faixa de filtros da Caixa de entrada, com rolagem lateral e acesso direto às conversas adiadas.
+
 ## 2.12.1-br.18
 
 - A antiga ficha passa a se chamar Informações do atendimento e pode ser consultada e editada em Acompanhamento do cliente e na aba dedicada de Editar contato.

@@ -1,6 +1,6 @@
 "use client";
 import { ProspectContactLinks } from "@/components/prospecting/contact-links";
-import { SalesTools, Snooze } from "@/components/pipeline/sales-tools";
+import { salesAction, SalesTools, Snooze } from "@/components/pipeline/sales-tools";
 import { ConversationPipeline } from "./conversation-pipeline";
 import { FencePanel } from "@/components/clientfence/panel";
 import { ArchiveAction } from "./archive-action";
@@ -15,7 +15,7 @@ import { CreateLinkedTask } from "@/components/tasks/create-linked-task";
 
 import { HANDOFF_LABELS } from "@/lib/eventos-hilo";
 import { formatMoneyCents, parseMoneyToCents } from "@/lib/money";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState, type ReactNode } from "react";
 import Link from "next/link";
 import {
   Cable,
@@ -31,6 +31,7 @@ import {
   Workflow,
   Pencil,
   Power,
+  RotateCcw,
   Trash2,
   UserRound,
   X,
@@ -49,12 +50,9 @@ import type {
   PriorityValue,
   StageDto,
 } from "@/lib/types";
-import { formatPhone } from "@/lib/utils";
 import { AnuncioOrigen } from "@/components/anuncio-origen";
 import panel from "@/components/customer-panel.module.css";
-import { ChannelBadge } from "@/components/channel-badge";
-import { CHANNEL_LABEL } from "@/lib/channels";
-import { CustomerAvatar } from "./customer-avatar";
+import { ConversationContactIdentity } from "./conversation-contact-identity";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
@@ -82,15 +80,18 @@ function textoPausaHasta(iso: string | null): string {
 
 export function ContactPanel({
   conversation,
+  assignment,
   onInvoiceDraft,
   refreshKey = 0,
   registrationRev = 0,
   onPatchConversation,
   onDeleteConversation,
   onArchiveChange,
+  onResumed,
   onClose,
 }: {
   conversation: ConversationDto;
+  assignment?: ReactNode;
   /** Aumenta con cada evento SSE relevante: dispara un refetch en vivo. */
   onInvoiceDraft?: (text: string) => void;
   refreshKey?: number;
@@ -103,11 +104,14 @@ export function ContactPanel({
   }) => Promise<void>;
   /** 026 — Ausente = quien mira no puede eliminar: no se le ofrece. */
   onArchiveChange: () => void;
+  onResumed: () => void;
   onDeleteConversation?: (alsoContact: boolean) => Promise<string | null>;
   onClose: () => void;
 }) {
   const [openingProfile, setOpeningProfile] = useState(false);
   const [confirmingDelete, setConfirmingDelete] = useState(false);
+  const [resuming, setResuming] = useState(false);
+  const [resumeError, setResumeError] = useState("");
   // 076 — Al apagar la IA se pregunta por cuánto tiempo.
   const [eligiendoPausa, setEligiendoPausa] = useState(false);
 
@@ -233,6 +237,20 @@ export function ContactPanel({
     setFicha(await updateContactFicha(contactId, patch));
   }
 
+  async function resumeConversation() {
+    if (resuming) return;
+    setResuming(true);
+    setResumeError("");
+    try {
+      await salesAction({ action: "dismiss", conversation: conversation.id });
+      onResumed();
+    } catch {
+      setResumeError("Não foi possível retomar a conversa. Tente novamente.");
+    } finally {
+      setResuming(false);
+    }
+  }
+
   const notesDirty = notesLoaded && notes !== savedNotes;
 
   async function saveNotes(valueToSave = notes) {
@@ -311,26 +329,7 @@ export function ContactPanel({
 
       <div className={panel.body}>
         <section className={panel.identity}>
-          <div className="flex items-center gap-3">
-            <CustomerAvatar
-              name={conversation.contact.name}
-              channel={conversation.channel}
-              seed={conversation.contact.id}
-              size="lg"
-            />
-            <div className="min-w-0">
-              <p className={panel.name}>{conversation.contact.name}</p>
-              <span className={panel.channel}>
-                <ChannelBadge channel={conversation.channel} />
-                {CHANNEL_LABEL[conversation.channel]}
-              </span>
-              {conversation.contact.phone && (
-                <p className="mt-0.5 text-xs text-text-3">
-                  {formatPhone(conversation.contact.phone)}
-                </p>
-              )}
-            </div>
-          </div>
+          <ConversationContactIdentity conversation={conversation} inDetails nameClassName={panel.name} />
 
           <ProspectContactLinks contactId={contactId} />
           <div className={`${panel.offerActions} ${panel.alignedActions}`}>
@@ -531,6 +530,12 @@ export function ContactPanel({
           <div className="mt-3" role="group" aria-label="Ações da conversa">
             <h5 className="text-xs font-semibold text-text-2">Ações da conversa</h5>
             <div className={`${panel.offerActions} ${panel.alignedActions}`}>
+              <details>
+                <summary className={`${panel.offerAction} ${panel.disclosure} cursor-pointer`}>
+                  <ClipboardList aria-hidden /> {CONTACT_ATTENDANCE_TITLE} <ChevronDown aria-hidden />
+                </summary>
+                <FichaPanel title={CONTACT_ATTENDANCE_TITLE} ficha={ficha} onSave={saveFicha} className="pt-3" />
+              </details>
               {leadId && (
                 <ConversationNextAction key={leadId} leadId={leadId} contactName={conversation.contact.name} />
               )}
@@ -543,7 +548,17 @@ export function ContactPanel({
                   stage={currentStage.id}
                 />
               )}
-              <Snooze key={conversation.id} id={conversation.id} onSaved={onArchiveChange} />
+              {conversation.postponedUntil ? (
+                <>
+                  <button type="button" className={panel.offerAction} disabled={resuming} onClick={() => void resumeConversation()}>
+                    <RotateCcw aria-hidden />
+                    {resuming ? "Retomando…" : "Retomar agora"}
+                  </button>
+                  {resumeError && <p role="alert" className="text-xs text-danger-text">{resumeError}</p>}
+                </>
+              ) : (
+                <Snooze key={conversation.id} id={conversation.id} onSaved={onArchiveChange} />
+              )}
               <button
                 type="button"
                 className={panel.offerAction}
@@ -561,6 +576,12 @@ export function ContactPanel({
               />
             </div>
           </div>
+          {assignment && (
+            <div className="mt-4 space-y-2 border-t pt-3">
+              <h5 className="text-xs font-semibold text-text-2">Responsável pelo atendimento</h5>
+              {assignment}
+            </div>
+          )}
           {(leadId || proposalsEnabled) && (
             <div className="mt-4 border-t pt-3" role="group" aria-label="Negociação">
               <h5 className="text-xs font-semibold text-text-2">Negociação</h5>
@@ -687,14 +708,6 @@ export function ContactPanel({
               </div>
             </div>
           )}
-          <div className={`mt-4 border-t pt-3 ${panel.alignedActions}`}>
-            <details>
-              <summary className={`${panel.offerAction} ${panel.disclosure} cursor-pointer`}>
-                <ClipboardList aria-hidden /> {CONTACT_ATTENDANCE_TITLE} <ChevronDown aria-hidden />
-              </summary>
-              <FichaPanel title={CONTACT_ATTENDANCE_TITLE} ficha={ficha} onSave={saveFicha} className="pt-3" />
-            </details>
-          </div>
         </section>
 
         <details aria-label="Observações do contato">
