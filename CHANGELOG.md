@@ -1,5 +1,11 @@
 # Histórico do WordPane CRM
 
+## 2.12.1-br.69
+
+- Redesenha os Detalhes das conversas no padrão visual do Meu dia, com atalhos de cadastro e estado do atendimento em destaque.
+- Mostra o prazo e o responsável pela próxima ação e reúne as ações comerciais em uma seção de negociação recolhível.
+- Adiciona um atalho para a Agenda da conversa no painel de Detalhes.
+
 ## 2.12.1-br.68
 
 - Exibe na Agenda a validade de propostas enviadas, o início programado ou o primeiro disparo de campanhas, e-mails agendados e retornos de prospecção antes da conversão em negociação.

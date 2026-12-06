@@ -1,7 +1,7 @@
 "use client";
 
-import panel from "@/components/customer-panel.module.css";
-import { ListChecks } from "lucide-react";
+import styles from "./contact-panel.module.css";
+import { ArrowRight, CalendarClock, ListChecks, UserRound } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { ConversationDialog } from "./conversation-dialog";
@@ -12,9 +12,11 @@ import type { TeamDirectory } from "@/lib/work-queue";
 export function ConversationNextAction({
   leadId,
   contactName,
+  refreshKey,
 }: {
   leadId: string;
   contactName: string;
+  refreshKey: number;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const request = useRef<AbortController | null>(null);
@@ -42,26 +44,49 @@ export function ConversationNextAction({
   }, [leadId]);
 
   useEffect(() => {
-    if (!open) return;
-    dialog.current?.showModal();
     void load();
     return () => request.current?.abort();
-  }, [open, load]);
+  }, [load, refreshKey]);
+
+  useEffect(() => {
+    if (open) dialog.current?.showModal();
+  }, [open]);
+
+  const action = data?.lead.nextAction;
+  const due = data?.lead.nextDue;
+  const owner = data?.team.members.find((member) => member.id === data.lead.nextOwner)?.name;
 
   return (
-    <>
+    <section className={styles.nextCard} aria-label="Próxima ação">
+      <h4 className={styles.sectionTitle}>
+        <span className={styles.sectionIcon}><ListChecks size={16} aria-hidden /></span>
+        Próxima ação
+      </h4>
+      {action && (
+        <div className={styles.nextSummary}>
+          <p>{action}</p>
+          {due && (
+            <span>
+              <CalendarClock size={14} aria-hidden />
+              <time dateTime={due}>
+                {new Intl.DateTimeFormat("pt-BR", { dateStyle: "short", timeStyle: "short" }).format(new Date(due))}
+              </time>
+            </span>
+          )}
+          {owner && <span><UserRound size={14} aria-hidden />{owner}</span>}
+        </div>
+      )}
       <button
         type="button"
-        className={panel.offerAction}
+        className={styles.nextButton}
         aria-haspopup="dialog"
         onClick={() => {
-          setData(null);
-          setNotice("");
           setOpen(true);
+          void load();
         }}
       >
-        <ListChecks aria-hidden />
-        Próxima ação
+        {action ? "Gerenciar próxima ação" : data && !notice ? "Definir próxima ação" : "Abrir próxima ação"}
+        <ArrowRight size={15} aria-hidden />
       </button>
       {open && createPortal(
         <ConversationDialog
@@ -79,7 +104,7 @@ export function ConversationNextAction({
               onCancel={() => dialog.current?.close()}
               onChanged={async (saved) => {
                 if (saved) dialog.current?.close();
-                else await load();
+                await load();
               }}
             />
           )}
@@ -93,6 +118,6 @@ export function ConversationNextAction({
         </ConversationDialog>,
         document.body,
       )}
-    </>
+    </section>
   );
 }

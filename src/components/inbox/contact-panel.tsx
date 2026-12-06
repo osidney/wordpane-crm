@@ -18,6 +18,7 @@ import { formatMoneyCents, parseMoneyToCents } from "@/lib/money";
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import Link from "next/link";
 import {
+  Archive,
   Cable,
   CalendarClock,
   ChevronDown,
@@ -33,6 +34,7 @@ import {
   RotateCcw,
   Trash2,
   UserRound,
+  UsersRound,
   X,
 } from "lucide-react";
 import {
@@ -54,6 +56,8 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
+import { ChatAgenda } from "./chat-agenda";
+import styles from "./contact-panel.module.css";
 import { DeleteConversationDialog } from "./delete-conversation-dialog";
 
 type DuracionPausa = "1h" | "manana" | "indefinida";
@@ -77,6 +81,9 @@ function textoPausaHasta(iso: string | null): string {
 export function ContactPanel({
   conversation,
   assignment,
+  visibility,
+  agenda,
+  onAgendaSent,
   onInvoiceDraft,
   refreshKey = 0,
   registrationRev = 0,
@@ -88,6 +95,9 @@ export function ContactPanel({
 }: {
   conversation: ConversationDto;
   assignment?: ReactNode;
+  visibility?: ReactNode;
+  agenda?: boolean;
+  onAgendaSent: () => void;
   /** Aumenta con cada evento SSE relevante: dispara un refetch en vivo. */
   onInvoiceDraft?: (text: string) => void;
   refreshKey?: number;
@@ -297,9 +307,9 @@ export function ContactPanel({
 
   return (
     <div className="flex h-full flex-col font-sans">
-      <header className={`${panel.header} crm-brand-band`}>
+      <header className={panel.header}>
         <h3 className={panel.heading}>
-          <span className={`${panel.headingIcon} crm-band-icon`}>
+          <span className={panel.headingIcon}>
             <UserRound size={17} aria-hidden />
           </span>
           Detalhes
@@ -307,21 +317,48 @@ export function ContactPanel({
         <button
           onClick={onClose}
           aria-label="Ocultar painel"
-          className={`${panel.close} crm-band-button`}
+          className={panel.close}
         >
           <ChevronRight className="h-4 w-4" strokeWidth={1.7} />
         </button>
       </header>
 
-      <div className={panel.body}>
-        <section className={panel.identity}>
-          <ConversationContactIdentity conversation={conversation} inDetails nameClassName={panel.name} />
-
-          <ProspectContactLinks contactId={contactId} />
+      <div className={`${panel.body} ${styles.body}`}>
+        <section className={styles.contactCard} aria-label="Contato">
+          <div className={`crm-brand-band ${styles.identityHeader}`}>
+            <ConversationContactIdentity
+              conversation={conversation}
+              inDetails
+              nameClassName={panel.name}
+              phoneClassName="crm-band-muted"
+            />
+          </div>
+          <div className={`${panel.offerActions} ${panel.alignedActions} ${styles.contactActions}`}>
+            <button
+              type="button"
+              className={panel.offerAction}
+              aria-haspopup="dialog"
+              onClick={() => setOpeningProfile(true)}
+            >
+              <Pencil aria-hidden />
+              Editar contato
+            </button>
+            <RegistrationDetails
+              key={contactId}
+              refreshKey={registrationRev}
+              id={contactId}
+              phone={conversation.contact.phone}
+              onDraft={onInvoiceDraft}
+            />
+            <ProspectContactLinks contactId={contactId} />
+          </div>
         </section>
 
         <section aria-label="Atendimento">
-          <h4 className="kicker">Atendimento</h4>
+          <h4 className={styles.sectionTitle}>
+            <span className={styles.sectionIcon}><UsersRound size={16} aria-hidden /></span>
+            Atendimento
+          </h4>
           {conversation.handoffAt && (
             <div className="mt-3 rounded-md border border-warning-soft bg-warning-tint p-3">
               <p className="flex items-center gap-1.5 text-[13px] font-medium text-warning-text">
@@ -342,18 +379,23 @@ export function ContactPanel({
             </div>
           )}
 
-          <div className="mt-3 rounded-md border bg-subtle px-3 py-2.5">
+          <div className={styles.aiStatus}>
             <div className="flex items-center justify-between gap-3">
               <div className="min-w-0">
-                <p className="text-[13px] font-medium">IA nesta conversa</p>
+                <p className={styles.state}>
+                  <span className={aiActive && externalActive ? styles.onlineDot : styles.statusDot} aria-hidden />
+                  {conversation.handoffAt || !aiActive
+                    ? "IA pausada"
+                    : externalActive ? "IA ativa" : "Atendimento manual"}
+                </p>
                 <p className="text-[11px] text-text-3">
                   {conversation.handoffAt
                     ? "Pausada para atendimento da equipe"
                     : !aiActive
                       ? textoPausaHasta(conversation.aiPausedUntil)
                       : externalActive
-                        ? "Pode responder automaticamente"
-                        : "Resposta automática permitida"}
+                        ? "Respostas automáticas nesta conversa"
+                        : "A equipe pode responder por aqui"}
                 </p>
               </div>
               <Switch
@@ -455,7 +497,7 @@ export function ContactPanel({
               <p className="mt-2 flex items-start gap-1.5 text-[11px] leading-relaxed text-text-3">
                 <Inbox className="mt-px h-3.5 w-3.5 shrink-0" strokeWidth={1.7} />
                 <span>
-                  Sem agente conectado. Atendimento manual.{" "}
+                  Sem agente conectado.{" "}
                   <Link
                     href="/agent"
                     className="whitespace-nowrap font-medium text-brand-text underline underline-offset-2 hover:text-brand"
@@ -467,6 +509,21 @@ export function ContactPanel({
             ) : null}
           </div>
 
+          {assignment && (
+            <div className={styles.expanded}>
+              <h5 className={styles.fieldLabel}>Responsável pelo atendimento</h5>
+              {assignment}
+            </div>
+          )}
+          {visibility && (
+            <details className={styles.access}>
+              <summary className={`${panel.disclosure} ${styles.accessSummary}`}>
+                Permissões de visualização
+                <ChevronDown size={14} aria-hidden />
+              </summary>
+              <div className="mt-2">{visibility}</div>
+            </details>
+          )}
           {anuncio && (
             <div className="mt-3">
               <AnuncioOrigen anuncio={anuncio} />
@@ -474,86 +531,51 @@ export function ContactPanel({
           )}
         </section>
 
-        {currentStage && leadId && (
-          <details aria-label="Funil de vendas">
-            <summary className={`${panel.disclosure} cursor-pointer`}>
-              <Workflow size={16} aria-hidden />
-              <span className="grid min-w-0 gap-1">
-                <span className="kicker">Funil de vendas</span>
-                <span className="break-words text-xs text-text-2">
-                  {[currentFunnelName, currentStage.name].filter(Boolean).join(" · ")}
-                </span>
+        {leadId && (
+          <ConversationNextAction
+            key={leadId}
+            leadId={leadId}
+            contactName={conversation.contact.name}
+            refreshKey={refreshKey}
+          />
+        )}
+
+        {(leadId || proposalsEnabled) && (
+          <details aria-label="Negociação">
+            <summary className={`${panel.disclosure} ${styles.summary}`}>
+              <span className={styles.sectionIcon}><Workflow size={16} aria-hidden /></span>
+              <span className={styles.summaryText}>
+                <span className="kicker">Negociação</span>
+                {currentStage && (
+                  <span className={styles.summaryMeta}>
+                    {[currentFunnelName, currentStage.name].filter(Boolean).join(" · ")}
+                  </span>
+                )}
+                {leadId && (
+                  <span className={styles.dealValue}>
+                    {leadAmountCents === null ? "Sem valor" : formatMoneyCents(leadAmountCents, moneda)}
+                  </span>
+                )}
               </span>
               <ChevronDown size={15} aria-hidden />
             </summary>
-            <div className="mt-3">
-              <ConversationPipeline
-                key={leadId + ":" + currentStage.id}
-                leadId={leadId}
-                current={currentStage}
-                stages={stages}
-                funnels={funnels}
-                onSaved={(stageId) => {
-                  setCurrentStageId(stageId);
-                  void refreshLive();
-                }}
-              />
-            </div>
-          </details>
-        )}
-
-        <section aria-label="Acompanhamento do cliente">
-          <h4 className="kicker">Acompanhamento do cliente</h4>
-          <div className="mt-3" role="group" aria-label="Ações da conversa">
-            <h5 className="text-xs font-semibold text-text-2">Ações da conversa</h5>
-            <div className={`${panel.offerActions} ${panel.alignedActions}`}>
-              {leadId && (
-                <ConversationNextAction key={leadId} leadId={leadId} contactName={conversation.contact.name} />
+            <div className={styles.expanded}>
+              {currentStage && leadId && (
+                <div className={styles.pipeline}>
+                  <h5 className={styles.fieldLabel}>Funil de vendas</h5>
+                  <ConversationPipeline
+                    key={leadId + ":" + currentStage.id}
+                    leadId={leadId}
+                    current={currentStage}
+                    stages={stages}
+                    funnels={funnels}
+                    onSaved={(stageId) => {
+                      setCurrentStageId(stageId);
+                      void refreshLive();
+                    }}
+                  />
+                </div>
               )}
-              {conversation.postponedUntil ? (
-                <>
-                  <button type="button" className={panel.offerAction} disabled={resuming} onClick={() => void resumeConversation()}>
-                    <RotateCcw aria-hidden />
-                    {resuming ? "Retomando…" : "Retomar agora"}
-                  </button>
-                  {resumeError && <p role="alert" className="text-xs text-danger-text">{resumeError}</p>}
-                </>
-              ) : (
-                <Snooze key={conversation.id} id={conversation.id} onSaved={onArchiveChange} />
-              )}
-              <button
-                type="button"
-                className={panel.offerAction}
-                aria-haspopup="dialog"
-                onClick={() => setOpeningProfile(true)}
-              >
-                <Pencil aria-hidden />
-                Editar contato
-              </button>
-              <FencePanel
-                inConversation
-                key={contactId}
-                id={contactId}
-                name={conversation.contact.name}
-                onDraft={onInvoiceDraft}
-              />
-              <RegistrationDetails
-                refreshKey={registrationRev}
-                id={contactId}
-                phone={conversation.contact.phone}
-                onDraft={onInvoiceDraft}
-              />
-            </div>
-          </div>
-          {assignment && (
-            <div className="mt-4 space-y-2 border-t pt-3">
-              <h5 className="text-xs font-semibold text-text-2">Responsável pelo atendimento</h5>
-              {assignment}
-            </div>
-          )}
-          {(leadId || proposalsEnabled) && (
-            <div className="mt-4 border-t pt-3" role="group" aria-label="Negociação">
-              <h5 className="text-xs font-semibold text-text-2">Negociação</h5>
               <div className={`${panel.offerActions} ${panel.alignedActions}`}>
                 <ConversationProposals
                   contactId={contactId}
@@ -658,30 +680,71 @@ export function ContactPanel({
                         )}
                       </div>
 
-                      <div>
-                        <p className="kicker mb-2">Prioridade</p>
-                        <PriorityPicker
-                          value={leadPriority}
-                          onChange={(value) => void savePriority(value)}
-                        />
-                      </div>
-                      <CreateLinkedTask
-                        className={panel.offerAction}
-                        kind="lead"
-                        id={leadId}
-                        title={"Acompanhar " + conversation.contact.name}
-                      />
                     </div>
                   </details>
                 )}
+                {leadId && (
+                  <>
+                    <div>
+                      <p className="kicker mb-2">Prioridade</p>
+                      <PriorityPicker
+                        value={leadPriority}
+                        onChange={(value) => void savePriority(value)}
+                      />
+                    </div>
+                    <CreateLinkedTask
+                      className={panel.offerAction}
+                      kind="lead"
+                      id={leadId}
+                      title={"Acompanhar " + conversation.contact.name}
+                    />
+                  </>
+                )}
               </div>
             </div>
-          )}
+          </details>
+        )}
+
+        <section aria-label="Ações da conversa">
+          <h4 className={styles.sectionTitle}>
+            <span className={styles.sectionIcon}><Clock size={16} aria-hidden /></span>
+            Ações da conversa
+          </h4>
+          <div className={`${panel.offerActions} ${panel.alignedActions}`}>
+            {conversation.postponedUntil ? (
+              <>
+                <button type="button" className={panel.offerAction} disabled={resuming} onClick={() => void resumeConversation()}>
+                  <RotateCcw aria-hidden />
+                  {resuming ? "Retomando…" : "Retomar agora"}
+                </button>
+                {resumeError && <p role="alert" className="text-xs text-danger-text">{resumeError}</p>}
+              </>
+            ) : (
+              <Snooze key={conversation.id} id={conversation.id} onSaved={onArchiveChange} />
+            )}
+            {agenda && (
+              <ChatAgenda
+                target={{ conversationId: conversation.id }}
+                contactId={contactId}
+                name={conversation.contact.name}
+                onSent={onAgendaSent}
+                uazapi={conversation.composer.uazapi}
+                sidebar
+              />
+            )}
+            <FencePanel
+              inConversation
+              key={contactId}
+              id={contactId}
+              name={conversation.contact.name}
+              onDraft={onInvoiceDraft}
+            />
+          </div>
         </section>
 
         <details aria-label="Observações do contato">
-          <summary className={`${panel.disclosure} cursor-pointer`}>
-            <StickyNote size={16} aria-hidden />
+          <summary className={`${panel.disclosure} ${styles.summary}`}>
+            <span className={styles.sectionIcon}><StickyNote size={16} aria-hidden /></span>
             <span className="kicker">Observações do contato</span>
             <ChevronDown size={15} aria-hidden />
           </summary>
@@ -725,25 +788,31 @@ export function ContactPanel({
           </div>
         </details>
 
-        <section className="space-y-3" aria-label="Gerenciar conversa">
-          <h4 className="kicker">Gerenciar conversa</h4>
-          <ArchiveAction
-            withText
-            target={{ conversationId: conversation.id }}
-            archived={conversation.archived}
-            onDone={onArchiveChange}
-          />
-          {onDeleteConversation && (
-            <button
-              type="button"
-              onClick={() => setConfirmingDelete(true)}
-              className="flex items-center gap-1.5 rounded text-[13px] text-text-3 transition-colors hover:text-danger-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-            >
-              <Trash2 className="h-3.5 w-3.5" strokeWidth={1.7} />
-              Excluir conversa…
-            </button>
-          )}
-        </section>
+        <details aria-label="Gerenciar conversa">
+          <summary className={`${panel.disclosure} ${styles.summary}`}>
+            <span className={styles.sectionIcon}><Archive size={16} aria-hidden /></span>
+            <span className="kicker">Gerenciar conversa</span>
+            <ChevronDown size={15} aria-hidden />
+          </summary>
+          <div className={`${styles.expanded} space-y-3`}>
+            <ArchiveAction
+              withText
+              target={{ conversationId: conversation.id }}
+              archived={conversation.archived}
+              onDone={onArchiveChange}
+            />
+            {onDeleteConversation && (
+              <button
+                type="button"
+                onClick={() => setConfirmingDelete(true)}
+                className="flex items-center gap-1.5 rounded text-[13px] text-text-3 transition-colors hover:text-danger-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              >
+                <Trash2 className="h-3.5 w-3.5" strokeWidth={1.7} />
+                Excluir conversa…
+              </button>
+            )}
+          </div>
+        </details>
       </div>
 
       {openingProfile && (

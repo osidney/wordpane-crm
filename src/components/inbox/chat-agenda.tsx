@@ -1,4 +1,5 @@
 "use client";
+import panel from "@/components/customer-panel.module.css";
 import { chatTool } from "./chat-layout";
 import { createPortal } from "react-dom";
 import { useEffect,useRef, useState } from "react";
@@ -62,7 +63,7 @@ function ConversationBookingLinks({ contactId, conversationId, googleReady, onSe
   </section>;
 }
 
-export function ChatAgenda({target,contactId,name,onSent,uazapi=false,meetingOnly=false,onBooked}:{contactId?: string; meetingOnly?:boolean;onBooked?:(booking:{id:string;meetingLink?:string|null})=>void;target:Target;uazapi?:boolean;name:string;onSent:()=>void}) {
+export function ChatAgenda({target,contactId,name,onSent,uazapi=false,meetingOnly=false,onBooked,sidebar=false}:{contactId?: string; meetingOnly?:boolean;sidebar?:boolean;onBooked?:(booking:{id:string;meetingLink?:string|null})=>void;target:Target;uazapi?:boolean;name:string;onSent:()=>void}) {
   const [mounted,setMounted]=useState(false);
   useEffect(()=>setMounted(true),[]);
   const dialog = useRef<HTMLDialogElement>(null);
@@ -90,13 +91,13 @@ export function ChatAgenda({target,contactId,name,onSent,uazapi=false,meetingOnl
   }
   const conversationId = "conversationId" in target ? target.conversationId : null;
   useEffect(() => {
-    if (!mounted || !conversationId) return;
+    if (!mounted || !conversationId || sidebar) return;
     const location = new URL(window.location.href);
     if (location.searchParams.get("acao") !== "agendar" || location.searchParams.get("conversation") !== conversationId) return;
     location.searchParams.delete("acao");
     window.history.replaceState(window.history.state, "", location);
     void open();
-  }, [mounted, conversationId]);
+  }, [mounted, conversationId, sidebar]);
   async function submit() {
     if (busy || mode === "booking") return;
     setBusy(true);setError("");setNotice("");
@@ -132,7 +133,12 @@ export function ChatAgenda({target,contactId,name,onSent,uazapi=false,meetingOnl
   }
   const inputClass="mt-1 w-full rounded-lg border bg-background p-2 text-sm";
   return <>
-    <button type="button" title="Agenda da conversa" aria-label={meetingOnly?"Preparar reunião":"Agenda da conversa"} onClick={()=>void open()} className={meetingOnly ? "inline-flex items-center gap-1.5 rounded p-1.5 text-text-3 hover:bg-secondary hover:text-foreground" : chatTool}><CalendarClock size={18} strokeWidth={1.7}/>{meetingOnly && " Preparar reunião"}</button>
+    {sidebar ? (
+      <button type="button" className={panel.offerAction} aria-haspopup="dialog" onClick={() => void open()}>
+        <CalendarClock aria-hidden />
+        Agenda da conversa
+      </button>
+    ) : <button type="button" title="Agenda da conversa" aria-label={meetingOnly?"Preparar reunião":"Agenda da conversa"} onClick={()=>void open()} className={meetingOnly ? "inline-flex items-center gap-1.5 rounded p-1.5 text-text-3 hover:bg-secondary hover:text-foreground" : chatTool}><CalendarClock size={18} strokeWidth={1.7}/>{meetingOnly && " Preparar reunião"}</button>}
     {mounted && createPortal(<ConversationDialog
       ref={dialog}
       title="Agenda da conversa"

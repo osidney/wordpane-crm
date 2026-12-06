@@ -8,10 +8,12 @@ export function ConversationContactIdentity({
   conversation,
   inDetails = false,
   nameClassName,
+  phoneClassName = "text-text-2",
 }: {
   conversation: ConversationDto;
   inDetails?: boolean;
   nameClassName?: string;
+  phoneClassName?: string;
 }) {
   const { contact, channel, accountName } = conversation;
   return (
@@ -24,7 +26,7 @@ export function ConversationContactIdentity({
           {contact.name}
         </p>
         {inDetails ? (
-          contact.phone && <p className="mt-1 text-xs tabular-nums text-text-2">{formatPhone(contact.phone)}</p>
+          contact.phone && <p className={cn("mt-1 text-xs tabular-nums", phoneClassName)}>{formatPhone(contact.phone)}</p>
         ) : (
           <p className="mt-1 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-xs crm-band-muted">
             {!contact.phone && !accountName && <span>{CHANNEL_LABEL[channel]}</span>}

@@ -728,6 +728,7 @@ export function InboxClient({
       )}
 
       <section
+        inert={!panelOpen || !selected}
         className={cn(
           "shrink-0 overflow-hidden border-l transition-[width] duration-200 xl:tarjeta xl:border-l-0",
           // Debajo de xl no hay ancho para una tercera columna: el panel se
@@ -747,10 +748,13 @@ export function InboxClient({
             <ContactPanel
               key={selected.id}
               conversation={selected}
-              assignment={<div className="space-y-2">
-                <Assignment id={selected.id} owner={selected.assigneeId} team={team} fullWidth refresh={() => void refetchJunta()} />
-                {canManageAccess && <ConversationAccess id={selected.id} team={team} />}
-              </div>}
+              assignment={<Assignment id={selected.id} owner={selected.assigneeId} team={team} fullWidth refresh={() => void refetchJunta()} />}
+              visibility={canManageAccess && <ConversationAccess id={selected.id} team={team} />}
+              agenda={agenda}
+              onAgendaSent={() => {
+                void refetchMessages(selected.id);
+                void refetchConversations();
+              }}
               onInvoiceDraft={selected.channel==="whatsapp" && selected.windowOpen ? text=>{setDraft({conversationId:selected.id,text,nonce:Date.now(),append:true});togglePanel(false)}:undefined}
               registrationRev={registrationRev}
               refreshKey={detailRev}
