@@ -26,7 +26,7 @@ export default async function PublicProposal({
   return (
     <main className={s.publicShell}>
       <article className={s.sheet}>
-        <header className={s.documentHead}>
+        <header className={`${s.documentHead} crm-panel-heading`}>
           <div className={s.docBrand}>
             <FileText size={20} />
             {doc.issuer}

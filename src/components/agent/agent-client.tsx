@@ -160,7 +160,7 @@ export function AgentClient() {
   const tools = HERRAMIENTAS.filter(h => !h.agenda || agendaEnabled);
   return (
     <main className="h-full overflow-y-auto"><div className="mx-auto grid max-w-[100rem] gap-5 p-4 sm:p-6 xl:p-9">
-      <header className="flex flex-wrap items-center justify-between gap-3">
+      <header className="crm-page-heading flex flex-wrap items-center justify-between gap-3">
         <div><h1 className="text-2xl font-semibold tracking-tight">Agente de IA</h1>
           <p className="mt-1 text-sm text-text-2">{profile.name || role.etiqueta}</p></div>
         <div className="flex flex-wrap items-center gap-3 rounded-full border bg-card px-4 py-2">

@@ -68,7 +68,7 @@ export function ConversationBilling({contactId, conversationId, onSent, detailsL
         }}
         className="m-auto max-h-[88dvh] w-[min(96vw,40rem)] overflow-y-auto rounded-2xl border border-border bg-background p-0 text-foreground shadow-xl backdrop:bg-black/40"
       >
-        <header className={`${panel.header} sticky top-0 z-10`}>
+        <header className={`${panel.header} crm-panel-heading sticky top-0 z-10`}>
           <h2 id={heading} className={panel.heading}>
             <span className={panel.headingIcon}><ReceiptText size={18} aria-hidden /></span>
             Cobranças da oferta

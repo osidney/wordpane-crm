@@ -238,8 +238,8 @@ export function TaskWorkspace({
   return (
     <main className={s.page}>
       <div className={s.content}>
-        <header className={s.hero}>
-          <div className={s.heroIcon}>
+        <header className={`${s.hero} crm-page-heading`}>
+          <div className={`${s.heroIcon} crm-heading-icon`}>
             <ListChecks size={29} />
           </div>
           <div className={s.heroTitle}>

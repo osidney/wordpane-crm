@@ -170,7 +170,7 @@ export function AppShell({
         <main
           className={cn(
             "min-h-0 min-w-0 flex-1 overflow-hidden bg-background",
-            esBandeja ? "lg:bg-transparent" : "lg:tarjeta"
+            esBandeja ? "lg:bg-transparent" : "lg:tarjeta crm-card"
           )}
         >
           {children}

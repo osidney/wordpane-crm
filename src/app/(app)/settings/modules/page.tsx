@@ -20,9 +20,9 @@ export default async function Modules() {
   ] as const;
 
   return <main className={styles.catalog}>
-    <header className={styles.hero}>
+    <header className={`${styles.hero} crm-page-heading`}>
       <div className={styles.intro}>
-        <span className={styles.heroIcon}><LayoutGrid size={24} aria-hidden /></span>
+        <span className={`${styles.heroIcon} crm-heading-icon`}><LayoutGrid size={24} aria-hidden /></span>
         <div>
           <h1>Módulos</h1>
           <p>Ative e gerencie as integrações da equipe.</p>

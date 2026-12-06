@@ -76,7 +76,7 @@ export function Report({ row, back }: { row: CampaignRow; back: () => void }) {
   const groups = result?.variants || [];
   return (
     <div className="campaign-report-view">
-      <header className="campaign-heading">
+      <header className="campaign-heading crm-page-heading">
         <div><small>Relatório da campanha · {labels[row.state]}</small><h2>{row.name}</h2></div>
         <div className="flex flex-wrap gap-2">
           <CreateLinkedTask kind="campaign" id={row.id} title={"Acompanhar campanha " + row.name} />

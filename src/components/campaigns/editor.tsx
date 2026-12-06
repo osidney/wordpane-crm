@@ -425,7 +425,7 @@ export function Editor({
   ];
   return (
     <section className="campaign-editor">
-      <header className="campaign-editor-hero">
+      <header className="campaign-editor-hero crm-page-heading">
         <span className="campaign-editor-mark"><Megaphone aria-hidden /></span>
         <div><h1>{row ? "Editar campanha" : "Nova campanha"}</h1><p>{row ? row.name : "Campanha de WhatsApp"}</p></div>
         <Button variant="outline" onClick={close}><ArrowLeft size={16}/> Voltar</Button>

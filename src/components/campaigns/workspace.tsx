@@ -81,7 +81,7 @@ export function CampaignWorkspace({ initialId }: { initialId?: string }) {
   return (
     <main className="campaign-page">
       <div className="campaign-wrap">
-        <header className="campaign-heading">
+        <header className="campaign-heading crm-page-heading">
           <div>
             <h1>Campanhas</h1>
             <p>Mensagens de WhatsApp da equipe</p>

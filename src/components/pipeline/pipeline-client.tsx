@@ -299,7 +299,7 @@ export function PipelineClient({initialLead=null}:{initialLead?:string|null}) {
 
   return (
     <div className="flex h-full min-h-0 flex-col gap-3 overflow-auto p-3 sm:p-6 lg:px-8">
-      <PageHeader
+      <PageHeader variant="featured"
         icon={Kanban}
         title="Pipeline"
         description="Acompanhe negociações, valores e próximas ações por etapa."

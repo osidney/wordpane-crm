@@ -132,7 +132,7 @@ export function ResultsClient({
   return (
     <main className={styles.page}>
       <div className={styles.content}>
-        <PageHeader
+        <PageHeader variant="featured"
           icon={ChartNoAxesCombined}
           title="Resultados"
           description={

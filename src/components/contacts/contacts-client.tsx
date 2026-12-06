@@ -109,7 +109,7 @@ export function ContactsClient({billing=false,initialContact=null}:{billing?:boo
 
   return (
     <div className="flex h-full min-h-0 flex-col overflow-y-auto p-3 sm:p-6 lg:px-8">
-      <PageHeader
+      <PageHeader variant="featured"
         icon={Users}
         title="Contatos"
         className="mb-4"

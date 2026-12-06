@@ -70,7 +70,7 @@ export function ConversationNextAction({
           onClose={() => setOpen(false)}
           className="m-auto max-h-[88dvh] w-[min(94vw,33rem)] overflow-y-auto rounded-2xl border border-border bg-background p-0 text-foreground shadow-xl backdrop:bg-black/40"
         >
-          <header className={panel.header}>
+          <header className={`${panel.header} crm-panel-heading`}>
             <div className="flex min-w-0 items-center gap-3">
               <span className={panel.headingIcon}><ListChecks size={18} aria-hidden /></span>
               <div className="min-w-0">

@@ -199,8 +199,8 @@ export function ProspectingWorkspace({
   return (
     <div className={s.page} ref={viewport}>
       <div className={s.wrap}>
-        <header className={v.masthead}>
-          <span className={v.brandIcon}>
+        <header className={`${v.masthead} crm-page-heading`}>
+          <span className={`${v.brandIcon} crm-heading-icon`}>
             <Radar size={29} />
           </span>
           <div>

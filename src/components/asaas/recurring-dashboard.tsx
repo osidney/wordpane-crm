@@ -532,8 +532,8 @@ export function RecurringDashboard({
   return (
     <main className={styles.page}>
       <div className={styles.content}>
-        <header className={styles.hero}>
-          <span className={styles.heroIcon}>
+        <header className={`${styles.hero} crm-page-heading`}>
+          <span className={`${styles.heroIcon} crm-heading-icon`}>
             <Repeat2 aria-hidden size={27} />
           </span>
           <div>

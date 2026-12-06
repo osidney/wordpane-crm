@@ -187,7 +187,7 @@ export function TaskDialog({
   };
   const panel = (
     <>
-      <header className={s.dialogHead}>
+      <header className={`${s.dialogHead} crm-panel-heading`}>
 
         <div>
           <span className={s.dialogIcon}>

@@ -297,7 +297,7 @@ export function ContactPanel({
 
   return (
     <div className="flex h-full flex-col font-sans">
-      <header className={panel.header}>
+      <header className={`${panel.header} crm-panel-heading`}>
         <h3 className={panel.heading}>
           <span className={panel.headingIcon}>
             <UserRound size={17} aria-hidden />

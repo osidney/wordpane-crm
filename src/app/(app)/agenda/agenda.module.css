@@ -6,7 +6,7 @@
 }
 
 .content {
-  --agenda-shadow: 0 10px 28px color-mix(in srgb, var(--text) 5%, transparent);
+  --agenda-shadow: var(--crm-surface-shadow);
   max-width: 106rem;
   margin-inline: auto;
   padding: clamp(.85rem, 2.4cqw, 2.4rem);
@@ -18,7 +18,7 @@
   padding: clamp(1rem, 2.5cqw, 2rem);
   border-radius: 1.25rem;
   border: 1px solid var(--border);
-  background: radial-gradient(ellipse at top right, var(--accent-tint), transparent 73%), var(--bg);
+  background: var(--crm-heading-bg);
   box-shadow: var(--agenda-shadow);
 }
 

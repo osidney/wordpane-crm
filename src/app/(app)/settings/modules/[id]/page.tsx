@@ -41,9 +41,9 @@ export default async function ModulePage({
         </Link>
       </nav>
 
-      <header className={styles.hero}>
+      <header className={`${styles.hero} crm-page-heading`}>
         <div className="flex min-w-0 items-start gap-3">
-          <span className={styles.heroIcon}>
+          <span className={`${styles.heroIcon} crm-heading-icon`}>
             <Icon size={22} aria-hidden />
           </span>
           <div className="min-w-0">

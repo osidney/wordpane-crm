@@ -1,5 +1,9 @@
 # Histórico do WordPane CRM
 
+## 2.12.1-br.22
+
+- Aplica o acabamento visual da Agenda aos cabeçalhos e painéis das principais áreas do CRM, incluindo atendimento, vendas, tarefas, financeiro, configurações e páginas de entrada.
+
 ## 2.12.1-br.21
 
 - Atualiza a Agenda nas visões Dia, Semana, Mês e Ano, com filtros por tipo, contagem por data e detalhes dos compromissos.

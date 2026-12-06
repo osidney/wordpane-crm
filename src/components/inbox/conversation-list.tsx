@@ -357,7 +357,7 @@ export function ConversationList({
 
   return (
     <section aria-labelledby="inbox-list-title" className="flex h-full min-h-0 flex-col bg-background lg:tarjeta lg:overflow-hidden">
-      <header className="px-3.5 pb-2 pt-3 sm:px-4">
+      <header className="crm-panel-heading px-3.5 pb-2 pt-3 sm:px-4">
         <div className="flex items-center gap-2">
           <h2 id="inbox-list-title" className="whitespace-nowrap text-xl font-semibold tracking-tight">Caixa de entrada</h2>
           <span className={styles.total}>{conversations.length+scopedEmails.length}</span>

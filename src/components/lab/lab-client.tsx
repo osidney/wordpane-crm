@@ -257,7 +257,7 @@ function Header({
   disabled: boolean;
 }) {
   return (
-    <header className="flex flex-wrap items-center justify-between gap-3">
+    <header className="crm-page-heading flex flex-wrap items-center justify-between gap-3">
       <div>
         <h1 className="flex items-center gap-2 text-2xl font-semibold tracking-tight">
           <FlaskConical className="h-6 w-6 text-brand-text" aria-hidden /> Laboratório

@@ -67,7 +67,7 @@ function ProfileSection({ section, initial }: { section: Section; initial?: stri
 
 export function ProfileForm({ name, email, photo, custom }: { name: string; email: string; photo: string; custom: boolean }) {
   return <div className="mx-auto w-full max-w-2xl space-y-5 p-4 md:p-6">
-    <h1 className="text-2xl font-semibold">Meu perfil</h1>
+    <header className="crm-page-heading"><h1 className="font-semibold">Meu perfil</h1></header>
     <ProfilePhoto name={name} src={photo} custom={custom} />
     <ProfileSection section="name" initial={name} /><ProfileSection section="email" initial={email} /><ProfileSection section="password" />
   </div>;

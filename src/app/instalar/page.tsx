@@ -15,7 +15,7 @@ export default async function InstallPage() {
   return (
     <main className="grid min-h-svh place-items-center bg-subtle px-4 py-6 sm:p-8">
       <div className="w-full max-w-5xl overflow-hidden rounded-3xl border bg-card shadow-sm">
-        <header className="border-b px-5 py-5 sm:px-8">
+        <header className="crm-panel-heading border-b px-5 py-5 sm:px-8">
           <BrandLogo branding={branding} />
         </header>
 

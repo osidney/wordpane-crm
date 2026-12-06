@@ -18,7 +18,7 @@
   flex-wrap: wrap;
   gap: 0.9rem;
   padding: clamp(1.2rem, 2.6vw, 2.15rem);
-  background: radial-gradient(ellipse at top left, var(--accent-tint), transparent 72%), var(--bg);
+  background: var(--crm-heading-bg);
   border: 1px solid var(--border);
   border-radius: 1.3rem;
 }

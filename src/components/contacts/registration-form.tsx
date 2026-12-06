@@ -129,7 +129,7 @@ function RegistrationFields({token}:{token:string}) {
     ]);
   return (
     <main className={s.registration}>
-      <header className={s.hero}>
+      <header className={`${s.hero} crm-page-heading`}>
         <div>
           <ContactRound />
           <h1>{done ? "Cadastro atualizado" : "Complete seu cadastro"}</h1>

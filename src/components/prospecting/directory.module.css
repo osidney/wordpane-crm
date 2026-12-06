@@ -8,7 +8,7 @@
   padding: clamp(1.15rem, 2.8vw, 2.6rem);
   border: 1px solid var(--border);
   border-radius: 1.4rem;
-  background: linear-gradient(110deg, var(--accent-tint), var(--bg) 80%);
+  background: var(--crm-heading-bg);
   color: var(--text);
 }
 .masthead::after {

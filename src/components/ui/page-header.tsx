@@ -8,17 +8,20 @@ export function PageHeader({
   description,
   actions,
   className,
+  variant = "standard",
 }: {
   icon?: LucideIcon;
   title: ReactNode;
   description?: ReactNode;
   actions?: ReactNode;
   className?: string;
+  variant?: "standard" | "featured";
 }) {
   return (
     <header
       className={cn(
         "flex shrink-0 flex-wrap items-center justify-between gap-3",
+        variant === "featured" && "crm-page-heading",
         className
       )}
     >
@@ -26,7 +29,10 @@ export function PageHeader({
         {Icon && (
           <span
             aria-hidden
-            className="inline-grid size-10 shrink-0 place-items-center rounded-xl border border-brand-soft bg-brand-tint text-brand-text"
+            className={cn(
+              "inline-grid size-10 shrink-0 place-items-center rounded-xl border border-brand-soft bg-brand-tint text-brand-text",
+              variant === "featured" && "crm-heading-icon size-12"
+            )}
           >
             <Icon className="h-5 w-5" strokeWidth={1.8} />
           </span>

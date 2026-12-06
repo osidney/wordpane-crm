@@ -501,7 +501,7 @@
   padding: clamp(1rem, 2vw, 1.8rem);
   border: 1px solid var(--border);
   border-radius: 1.25rem;
-  background: linear-gradient(110deg, var(--accent-tint), var(--bg) 74%);
+  background: var(--crm-heading-bg);
 }
 .workspace .toolbar {
   padding: 0.7rem;

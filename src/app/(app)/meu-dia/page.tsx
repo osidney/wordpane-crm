@@ -62,7 +62,7 @@ export default async function MyDay({
     return (
       <main className={styles.page}>
         <div className={styles.content}>
-          <PageHeader
+          <PageHeader variant="featured"
             icon={CalendarClock}
             title="Conversas adiadas"
             actions={
@@ -297,7 +297,7 @@ export default async function MyDay({
   return (
     <main className={styles.page}>
       <div className={styles.content}>
-        <PageHeader
+        <PageHeader variant="featured"
           icon={CalendarClock}
           title={greeting + (firstName ? ", " + firstName : "") + "!"}
           description={

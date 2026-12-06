@@ -75,7 +75,7 @@ export function OnboardingClient({
   return (
     <div className="h-full overflow-y-auto">
       <div className="mx-auto max-w-[100rem] space-y-6 p-4 sm:p-6 xl:p-9">
-        <header>
+        <header className="crm-page-heading">
           <h1 className="text-2xl font-semibold tracking-tight">Guia de início</h1>
           <p className="mt-1 text-sm text-muted-foreground">
             Configure seu CRM em {total} etapas.

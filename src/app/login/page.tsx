@@ -43,7 +43,7 @@ export default async function LoginPage() {
             ))}
           </ul>
         </section>
-        <div className={styles.card}><LoginForm allowRegistration={process.env.ALLOW_SIGNUP === "true"} /></div>
+        <div className={`${styles.card} crm-panel-heading crm-card`}><LoginForm allowRegistration={process.env.ALLOW_SIGNUP === "true"} /></div>
       </div>
     </main>
   );
