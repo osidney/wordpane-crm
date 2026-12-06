@@ -2,7 +2,7 @@
 
 import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { ImageUp, Trash2 } from "lucide-react";
+import { Image, ImageUp, Trash2 } from "lucide-react";
 import { isWordPaneName } from "@/lib/brand";
 import type { Branding } from "@/lib/branding";
 import {
@@ -11,7 +11,8 @@ import {
   MAX_FAVICON_BYTES,
 } from "@/lib/favicon";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { CustomizationHeading } from "./customization-heading";
+import styles from "./customization.module.css";
 
 /**
  * El icono de la pestaña.
@@ -77,15 +78,11 @@ export function FaviconCard({ branding }: { branding: Branding }) {
   }
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>Logo da empresa</CardTitle>
-        <p className="text-sm text-text-3">
-          Aparece na aba do navegador e na barra lateral do CRM.
-        </p>
-      </CardHeader>
-      <CardContent className="space-y-4">
-        <div className="flex items-center gap-4">
+    <section className={styles.panel}>
+      <CustomizationHeading icon={Image} title="Logo da empresa"
+        description="Usado na barra lateral e na aba do navegador." />
+      <div className={styles.body}>
+        <div className={styles.logoSample}>
           {/* Sin next/image a propósito: es un archivo servido por una ruta
               propia, de 64 px y ya optimizado. Pasarlo por el optimizador
               sería trabajo de servidor para no ahorrar nada. */}
@@ -125,7 +122,7 @@ export function FaviconCard({ branding }: { branding: Branding }) {
 
         <div className="flex flex-wrap gap-2">
           <Button
-            variant="secondary"
+            variant="outline"
             disabled={subiendo}
             onClick={() => input.current?.click()}
           >
@@ -139,13 +136,13 @@ export function FaviconCard({ branding }: { branding: Branding }) {
           )}
         </div>
 
-        <p className="text-xs text-text-3">
+        <p className={styles.hint}>
           PNG, SVG, ICO, JPEG ou WebP, até{" "}
           {Math.round(MAX_FAVICON_BYTES / 1024)} KB. Prefira uma imagem quadrada com fundo transparente.
         </p>
 
-        {error && <p className="text-sm text-destructive">{error}</p>}
-      </CardContent>
-    </Card>
+        {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
+      </div>
+    </section>
   );
 }

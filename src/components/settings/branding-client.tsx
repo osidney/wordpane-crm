@@ -1,8 +1,8 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
-import { Inbox } from "lucide-react";
+import { Check, Eye, Inbox, Palette, Store } from "lucide-react";
 import {
   ACCENT_PRESETS,
   DEFAULT_BRANDING,
@@ -23,9 +23,10 @@ import { useResolvedTheme } from "@/components/use-theme";
 import { BrandLogo } from "@/components/brand-mark";
 import { navItemClass } from "@/components/app-nav";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
+import { PageHeader } from "@/components/ui/page-header";
+import { CustomizationHeading } from "./customization-heading";
+import styles from "./customization.module.css";
 
 /** Los tokens del acento, para sobreescribirlos SOLO dentro de una caja. */
 function accentVars(s: AccentSet): React.CSSProperties {
@@ -41,10 +42,12 @@ function accentVars(s: AccentSet): React.CSSProperties {
 
 export function BrandingClient({
   favicon = null,
+  logo,
   kicker = "CRM · WhatsApp",
 }: {
   /** 028 — La etiqueta bajo el logo, la misma que enseña el menú. */
   kicker?: string;
+  logo: ReactNode;
   /**
    * Logo subido, solo para la vista previa: se sube y se quita en su propia
    * tarjeta. Llega del servidor y no del fetch de abajo a propósito: esa
@@ -107,136 +110,95 @@ export function BrandingClient({
     router.refresh();
   }
 
-  if (!loaded) return <p className="text-sm text-text-3">Carregando…</p>;
-
   return (
-    <div className="max-w-2xl space-y-6">
-      <Card>
-        <CardHeader>
-          <CardTitle>Marca do CRM</CardTitle>
-          <CardDescription>
-            Personalize o CRM com o nome e a cor da sua empresa. Eles aparecem na interface e na tela de login.
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="space-y-5">
-          <div className="space-y-1.5">
-            <Label htmlFor="brand-name">Nome</Label>
-            <Input
-              id="brand-name"
-              maxLength={30}
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              placeholder="WordPane CRM"
-              className="max-w-xs"
-            />
-          </div>
-
-          <div className="space-y-1.5">
-            <Label htmlFor="brand-currency">Moeda da empresa</Label>
-            <select
-              id="brand-currency"
-              value={currency}
-              onChange={(e) => setCurrency(e.target.value as Currency)}
-              className="h-9 max-w-xs rounded-md border border-input bg-card px-2 text-sm"
-            >
-              {CURRENCY_GROUPS.map((g) => (
-                <optgroup key={g.id} label={g.label}>
-                  {CURRENCY_OPTIONS.filter((c) => c.group === g.id).map((c) => (
-                    <option key={c.code} value={c.code}>
-                      {c.code} · {c.name} ({c.where})
-                    </option>
-                  ))}
-                </optgroup>
-              ))}
-            </select>
-            <p className="text-xs text-text-3">
-              O pipeline soma as negociações nesta moeda. Valores em outras moedas aparecem nos cartões e ficam fora do total da coluna.
-            </p>
-          </div>
-
-          <div className="space-y-2">
-            <Label>Cor de destaque</Label>
-            <div className="flex flex-wrap items-center gap-2">
-              {Object.entries(ACCENT_PRESETS).map(([hex, preset]) => (
-                <button
-                  key={hex}
-                  onClick={() => setAccent(hex)}
-                  title={preset.label}
-                  aria-label={preset.label}
-                  className={cn(
-                    "flex items-center gap-2 rounded-full border px-3 py-1.5 text-[12.5px] font-medium transition-colors",
-                    accent.toLowerCase() === hex
-                      ? "border-text-2 bg-secondary"
-                      : "border-border-strong hover:bg-accent"
-                  )}
-                >
-                  <span
-                    className="h-4 w-4 rounded-full"
-                    style={{ background: resolveAccentSet(hex, mode).accent }}
-                  />
-                  {preset.label}
-                </button>
-              ))}
-              <label
-                className={cn(
-                  "flex cursor-pointer items-center gap-2 rounded-full border px-3 py-1.5 text-[12.5px] font-medium transition-colors",
-                  !isPreset ? "border-text-2 bg-secondary" : "border-border-strong hover:bg-accent"
-                )}
-              >
-                <input
-                  type="color"
-                  value={isValidHex(accent) ? accent : DEFAULT_BRANDING.accent}
-                  onChange={(e) => setAccent(e.target.value)}
-                  className="h-4 w-4 cursor-pointer appearance-none border-0 bg-transparent p-0"
-                />
-                Personalizado
-              </label>
-            </div>
-            <p className="text-xs text-text-3">
-              Os tons e o contraste são ajustados automaticamente a partir da cor escolhida.
-            </p>
-          </div>
-
-          {/* Vista previa: el bicolor real en miniatura, con el color que se
-              está eligiendo (aún sin guardar). A la izquierda la barra, con la
-              misma clase (`nav-dark`) y el mismo renglón activo que la de
-              verdad; a la derecha la página en el tema activo, con su botón. */}
-          <div
-            aria-label="Prévia da marca"
-            className="flex flex-col overflow-hidden rounded-md border border-border-strong sm:flex-row"
-          >
-            <div
-              className="nav-dark shrink-0 bg-subtle p-3 text-foreground sm:w-60"
-              style={accentVars(navSet)}
-            >
-              <div className="px-2 pt-0.5">
-                <BrandLogo
-                  branding={{ name: name.trim() || DEFAULT_BRANDING.name, accent, favicon }}
-                />
-                <span className="kicker mt-2 block">{kicker}</span>
+    <div className={styles.page}>
+      <PageHeader variant="featured" icon={Palette} title="Marca do CRM"
+        description="Personalize a identificação da empresa, a cor da interface e a moeda do pipeline." />
+      <div className={styles.columns}>
+        {!loaded ? <p role="status" className={styles.hint}>Carregando marca…</p> : (
+          <form className={styles.stack} onSubmit={event => { event.preventDefault(); void save(); }}>
+            <section className={styles.panel}>
+              <CustomizationHeading icon={Store} title="Identidade da empresa" />
+              <div className={styles.body}>
+                <div className={styles.fields}>
+                  <label className={styles.field}>
+                    Nome da empresa
+                    <Input id="brand-name" maxLength={30} value={name} onChange={e => setName(e.target.value)} placeholder="WordPane CRM" required />
+                  </label>
+                  <label className={styles.field}>
+                    Moeda da empresa
+                    <select id="brand-currency" value={currency} onChange={e => setCurrency(e.target.value as Currency)} aria-describedby="brand-currency-info">
+                      {CURRENCY_GROUPS.map(group => (
+                        <optgroup key={group.id} label={group.label}>
+                          {CURRENCY_OPTIONS.filter(option => option.group === group.id).map(option => (
+                            <option key={option.code} value={option.code}>{option.code} · {option.name} ({option.where})</option>
+                          ))}
+                        </optgroup>
+                      ))}
+                    </select>
+                  </label>
+                </div>
+                <p className={styles.hint} id="brand-currency-info">O pipeline soma as negociações na moeda da empresa. Valores em outras moedas aparecem nos cartões.</p>
               </div>
-              <span className={cn(navItemClass(true), "mt-3")}>
-                <Inbox className="h-[17px] w-[17px] text-brand" strokeWidth={1.8} />
-                <span className="flex-1">Caixa de entrada</span>
-              </span>
-            </div>
-            <div
-              className="flex flex-1 items-center justify-center border-t border-border-strong bg-background p-4 sm:border-l sm:border-t-0"
-              style={accentVars(previewSet)}
-            >
-              <span className="rounded-full bg-brand px-3.5 py-1.5 text-xs font-semibold text-brand-fg shadow-sm">
-                Botão de exemplo
-              </span>
-            </div>
-          </div>
-
-          {error && <p className="text-sm text-destructive">{error}</p>}
-          {saved && <p className="text-sm" style={{ color: previewSet.text }}>Marca salva ✓</p>}
-          <Button disabled={saving || !name.trim()} onClick={() => void save()}>
-            {saving ? "Salvando…" : "Salvar marca"}
-          </Button>
-        </CardContent>
-      </Card>
+            </section>
+            <section className={styles.panel}>
+              <CustomizationHeading icon={Palette} title="Cor de destaque" />
+              <div className={styles.body}>
+                <div className={styles.palette} role="group" aria-label="Cores de destaque">
+                  {Object.entries(ACCENT_PRESETS).map(([hex, preset]) => {
+                    const active = accent.toLowerCase() === hex;
+                    return (
+                      <button key={hex} type="button" aria-pressed={active} onClick={() => setAccent(hex)} className={styles.swatch}>
+                        <span className={styles.dot} style={{ background: resolveAccentSet(hex, mode).accent }} />
+                        <span className="flex-1">{preset.label}</span>
+                        {active && <Check size={14} aria-hidden />}
+                      </button>
+                    );
+                  })}
+                  <label className={styles.swatch} data-custom={!isPreset}>
+                    <input type="color" aria-label="Cor personalizada"
+                      value={isValidHex(accent) ? accent : DEFAULT_BRANDING.accent}
+                      onChange={e => setAccent(e.target.value)}
+                      className="size-[1.15rem] shrink-0 cursor-pointer border-0 bg-transparent p-0" />
+                    Personalizada
+                  </label>
+                </div>
+                <p className={styles.hint}>O contraste se ajusta à cor escolhida e ao tema em uso.</p>
+              </div>
+            </section>
+            <footer className={styles.footer}>
+              {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
+              {saved && <p role="status" className="text-sm text-brand-text">Marca salva.</p>}
+              <Button type="submit" disabled={saving || !name.trim()}>{saving ? "Salvando…" : "Salvar marca"}</Button>
+            </footer>
+          </form>
+        )}
+        <div className={styles.stack}>
+          {loaded && (
+            <section className={styles.panel}>
+              <CustomizationHeading icon={Eye} title="Prévia da marca" description="Confira o nome, a cor e o logo na interface." />
+              <div className={styles.body}>
+                <div className={styles.preview}>
+                  <div className="nav-dark bg-subtle p-3 text-foreground" style={accentVars(navSet)}>
+                    <div className="px-2 pt-0.5">
+                      <BrandLogo branding={{ name: name.trim() || DEFAULT_BRANDING.name, accent, favicon }} />
+                      <span className="kicker mt-2 block">{kicker}</span>
+                    </div>
+                    <span className={cn(navItemClass(true), "mt-3")}>
+                      <Inbox size={17} strokeWidth={1.8} aria-hidden />
+                      <span>Caixa de entrada</span>
+                    </span>
+                  </div>
+                  <div className={styles.previewApp} style={accentVars(previewSet)}>
+                    <span className="rounded-full bg-brand px-3.5 py-1.5 text-xs font-semibold text-brand-fg">Botão de exemplo</span>
+                  </div>
+                </div>
+              </div>
+            </section>
+          )}
+          {logo}
+        </div>
+      </div>
     </div>
   );
 }

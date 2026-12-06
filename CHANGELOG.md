@@ -1,5 +1,9 @@
 # Histórico do WordPane CRM
 
+## 2.12.1-br.50
+
+- Redesenha as configurações de Marca do CRM e Funis e conversões com seções responsivas, prévia da identidade e painéis por plataforma de anúncios.
+
 ## 2.12.1-br.49
 
 - Move o botão Área de clientes para Ações da conversa no painel de detalhes, quando a integração está ativa.

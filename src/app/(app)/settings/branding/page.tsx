@@ -15,14 +15,10 @@ export default async function BrandingSettingsPage() {
   const branding = await getBranding(session?.organizationId);
 
   return (
-    <div className="max-w-2xl space-y-6">
-      {/* El logo viaja como prop: al subirlo o quitarlo, FaviconCard refresca
-          la página y la vista previa de la marca lo sigue sin recargar. */}
-      <BrandingClient
-        favicon={branding.favicon}
-        kicker={navKicker([...enabledChannels()])}
-      />
-      <FaviconCard branding={branding} />
-    </div>
+    <BrandingClient
+      favicon={branding.favicon}
+      kicker={navKicker([...enabledChannels()])}
+      logo={<FaviconCard branding={branding} />}
+    />
   );
 }
