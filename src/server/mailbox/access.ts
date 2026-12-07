@@ -29,9 +29,15 @@ export async function mailboxes(session: SessionContext) {
     where b.organization_id=${session.organizationId} and b.active ${mailboxScope(session)} order by b.name,b.id`;
 }
 
+export function threadUnread() {
+  return getSql()`exists(select 1 from crm_mail_message unread_message
+    where unread_message.thread_id=t.id and unread_message.mailbox_id=t.mailbox_id
+      and unread_message.unread and unread_message.trashed_at is null)`;
+}
+
 export async function mailboxThread(session: SessionContext, threadId: string) {
   if (!canUseModule(session, "mailbox") || !await mailboxEnabled(session.organizationId)) return null;
-  const [row] = await getSql()`select t.id,t.mailbox_id as mailbox,t.subject,t.unread,t.archived,
+  const [row] = await getSql()`select t.id,t.mailbox_id as mailbox,t.subject,${threadUnread()} as unread,t.archived,
       t.contact_id as "contactId",t.lead_id as "leadId",t.assignee_id as "assigneeId"
     from crm_mail_thread t join crm_mailbox b on b.id=t.mailbox_id and b.active
     where t.id=${threadId} and b.organization_id=${session.organizationId} ${mailboxScope(session)}

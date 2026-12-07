@@ -8,7 +8,7 @@ import { canUseModule } from "@/lib/auth/crm-access";
 import type { SessionContext } from "@/lib/auth/session";
 import { canReadContact, canReadConversation, nativeVisibility } from "@/server/access/scope";
 import { createLeadForContact } from "@/server/inbox/lead-activity";
-import { mailboxScope, mailboxThread } from "./access";
+import { mailboxScope, mailboxThread, threadUnread } from "./access";
 import { renderMailHtml } from "./html";
 import { MailboxError } from "./transport";
 import { linkThreadReplies } from "./thread-timeline";
@@ -19,7 +19,7 @@ function threadFilters(session: SessionContext, {box,q,prospect}: MailboxFilter,
   const pg = getSql();
   return pg`b.organization_id=${session.organizationId} ${mailboxScope(session)} and (${!box} or b.id=${box})
     and (${!prospect} or t.prospect_id::text=${prospect})
-    and case ${view} when 'archived' then t.archived when 'unread' then t.unread and not t.archived
+    and case ${view} when 'archived' then t.archived when 'unread' then ${threadUnread()} and not t.archived
       when 'inbox' then not t.archived else true end
     and (${!q} or exists(select 1 from crm_mail_message m where m.thread_id=t.id
       and (m.trashed_at is not null)=${view === "trash"}
@@ -30,7 +30,7 @@ function threadFilters(session: SessionContext, {box,q,prospect}: MailboxFilter,
 export async function threadList(session: SessionContext, options: MailboxFilter & { view: string; page: number }) {
   const pg = getSql();
   const {view,page} = options;
-  return pg`select t.id,t.subject,t.unread,t.archived,head.created_at as "updatedAt",b.name as account,
+  return pg`select t.id,t.subject,${threadUnread()} as unread,t.archived,head.created_at as "updatedAt",b.name as account,
       head.sender,head.preview,head.state,
       exists(select 1 from crm_mail_message m where m.thread_id=t.id and m.trashed_at is null
         and m.state in ('received','sent','failed')) as "canTrash"
@@ -49,7 +49,7 @@ export async function readThread(session: SessionContext, id: string, trash = fa
   if (!row) throw new MailboxError("Conversa de e-mail indisponível.",404);
   const pg = getSql();
   const messages = await pg<(Record<string, unknown> & { id: string; internetId: string | null; refs: string[] })[]>`select m.id,m.internet_id as "internetId",m.refs,m.subject,m.sender,m.body,m.recipients - case when m.creator_id=${session.userId} then '' else 'bcc' end as recipients,
-      m.outgoing,m.state,(m.html_body is not null) as "hasHtml",m.created_at as "createdAt",m.due_at as due,m.error,
+      m.outgoing,m.state,m.unread,(m.html_body is not null) as "hasHtml",m.created_at as "createdAt",m.due_at as due,m.error,
       coalesce((select jsonb_agg(jsonb_build_object('name',file->>'name','index',ord-1))
           from jsonb_array_elements(m.attachments) with ordinality f(file,ord)),'[]') as attachments
     from crm_mail_message m join crm_mailbox b on b.id=m.mailbox_id and b.active
@@ -109,18 +109,38 @@ export async function readMessageHtml(session: SessionContext, id: string, remot
   return renderMailHtml(row.html,row.attachments,remote);
 }
 
+export async function markMessagesRead(session: SessionContext, thread: string, ids: string[]) {
+  const pg = getSql();
+  await pg`update crm_mail_message m set unread=false
+    from crm_mailbox b where b.id=m.mailbox_id and b.active and b.organization_id=${session.organizationId}
+      and m.thread_id=${thread} and m.id=any(${pg.array(ids)}::text[])
+      and m.unread and m.trashed_at is null ${mailboxScope(session)}`;
+}
+
 export async function updateThread(session: SessionContext,id: string, values: { archived?: boolean; unread?: boolean; assignee?: string | null }) {
   if (!await mailboxThread(session,id)) throw new MailboxError("Conversa indisponível.",404);
   const pg = getSql();
   const assignee = values.assignee;
-  const [row] = await pg`update crm_mail_thread t set
-      archived=coalesce(${values.archived ?? null},t.archived),unread=coalesce(${values.unread ?? null},t.unread),
-      assignee_id=case when ${assignee !== undefined} then ${assignee ?? null} else t.assignee_id end
-    from crm_mailbox b where b.id=t.mailbox_id and b.active and b.organization_id=${session.organizationId}
-      and t.id=${id} ${mailboxScope(session)}
-      and (${assignee ?? null}::text is null or exists(select 1 from crm_mailbox_member where mailbox_id=b.id and member_id=${assignee ?? null}))
-    returning t.id`;
-  if (!row) throw new MailboxError("Escolha um responsável com acesso à caixa.");
+  await pg.begin(async tx => {
+    const [row] = await tx`update crm_mail_thread t set
+        archived=coalesce(${values.archived ?? null},t.archived),unread=coalesce(${values.unread ?? null},t.unread),
+        assignee_id=case when ${assignee !== undefined} then ${assignee ?? null} else t.assignee_id end
+      from crm_mailbox b where b.id=t.mailbox_id and b.active and b.organization_id=${session.organizationId}
+        and t.id=${id} ${mailboxScope(session)}
+        and (${assignee ?? null}::text is null or exists(select 1 from crm_mailbox_member where mailbox_id=b.id and member_id=${assignee ?? null}))
+      returning t.mailbox_id`;
+    if (!row) throw new MailboxError("Escolha um responsável com acesso à caixa.");
+    if (values.unread === undefined) return;
+    if (values.unread) {
+      await tx`update crm_mail_message set unread=true where id=(
+        select id from crm_mail_message where thread_id=${id} and mailbox_id=${row.mailbox_id}
+          and state not in ('draft','queued','cancelled') and trashed_at is null
+        order by created_at desc,id desc limit 1)`;
+    } else {
+      await tx`update crm_mail_message set unread=false
+        where thread_id=${id} and mailbox_id=${row.mailbox_id} and unread and trashed_at is null`;
+    }
+  });
 }
 
 export async function linkContact(session: SessionContext,thread: string,contact: string,stage?: string) {

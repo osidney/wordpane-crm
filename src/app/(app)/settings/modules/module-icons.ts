@@ -1,6 +1,7 @@
-import { Utensils, Scale, BriefcaseBusiness, Sparkles, Scissors, PawPrint, Stethoscope, Dumbbell, Building2, Mail, FileSignature, ListTodo, Radar, CalendarDays, ContactRound, Megaphone, MessagesSquare, ReceiptText, Webhook } from "lucide-react";
+import { Star, Utensils, Scale, BriefcaseBusiness, Sparkles, Scissors, PawPrint, Stethoscope, Dumbbell, Building2, Mail, FileSignature, ListTodo, Radar, CalendarDays, ContactRound, Megaphone, MessagesSquare, ReceiptText, Webhook } from "lucide-react";
 
 export const moduleIcons = {
+  feedback: Star,
   mailbox: Mail,
   proposals: FileSignature,
   tasks: ListTodo,

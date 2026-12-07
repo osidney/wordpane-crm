@@ -4,6 +4,8 @@ import { isChannel } from "@/lib/channels";
 import { PeriodError, periodFromRequest } from "@/server/analytics/period";
 import { pipelineInsights } from "@/server/analytics/pipeline-insights";
 import { prospectingResults, proposalResults } from "@/server/analytics/results-commercial";
+import { feedbackReport } from "@/server/feedback/report";
+import { feedbackTypes } from "@/lib/support-feedback";
 import { supportBlock, campaignsResultsBlock } from "@/server/analytics/results-support";
 import { resultsFinance, resultsAgenda, resultsTasks } from "@/server/analytics/results-operations";
 
@@ -15,6 +17,9 @@ export const GET=withAuth(async(session,request:Request,ctx:Params)=>{
   const url=new URL(request.url);
   const channel=url.searchParams.get("channel") ?? "";
   if (report==="support" && channel && !isChannel(channel)) return apiError(422,"channel","Selecione um canal válido.");
+  const feedbackFilters = {kind:url.searchParams.get("kind") ?? "",operator:url.searchParams.get("operator") ?? "",connection:url.searchParams.get("connection") ?? ""};
+  if (report==="feedback" && (feedbackFilters.operator.length>150 || feedbackFilters.connection.length>150 ||
+      (feedbackFilters.kind && !feedbackTypes.some(kind=>kind===feedbackFilters.kind)))) return apiError(422,"feedback","Confira os filtros de avaliação.");
   try {
     const period=await periodFromRequest(session.organizationId,url);
     const filters=[...new Set(url.searchParams.getAll("funil"))];
@@ -23,6 +28,7 @@ export const GET=withAuth(async(session,request:Request,ctx:Params)=>{
       "pipeline-insights":()=>pipelineInsights(session,period,filters),
       prospecting:()=>prospectingResults(session,period),
       proposals:()=>proposalResults(session,period),
+      feedback:()=>feedbackReport(session,period,feedbackFilters),
       support:()=>supportBlock(session,period,isChannel(channel)?channel:undefined),
       campaigns:()=>campaignsResultsBlock(session,period),
       finance:()=>resultsFinance(session,period),

@@ -96,7 +96,19 @@ export async function pausarIaTrasEnvioDeLaBandeja(
   organizationId: string,
   conversationId: string,
   userId?: string,
+  messageId?: string,
 ): Promise<void> {
+  if (userId && messageId) {
+    const { message, member } = schema;
+    try {
+      await getDb().update(message).set({ feedbackOperatorId: member.id }).from(member)
+        .where(and(eq(message.id, messageId), eq(message.organizationId, organizationId),
+          eq(message.conversationId, conversationId), eq(message.direction, "out"),
+          eq(member.organizationId, organizationId), eq(member.userId, userId)));
+    } catch {
+      console.warn("[avaliações] não foi possível registrar o atendente da mensagem");
+    }
+  }
   // O responsável identifica um envio feito diretamente por alguém da equipe.
   if (userId) await resumeConversationAfterManualSend(organizationId, conversationId, userId);
 

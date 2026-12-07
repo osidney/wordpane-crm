@@ -86,6 +86,7 @@ export function ContactPanel({
   visibility,
   agenda,
   customerPortal,
+  feedback,
   legal,
   onAgendaSent,
   onInvoiceDraft,
@@ -102,6 +103,7 @@ export function ContactPanel({
   visibility?: ReactNode;
   agenda?: boolean;
   customerPortal?: boolean;
+  feedback?: boolean;
   legal?: boolean;
   onAgendaSent: () => void;
   /** Aumenta con cada evento SSE relevante: dispara un refetch en vivo. */
@@ -365,6 +367,15 @@ export function ContactPanel({
             <span className={styles.sectionIcon}><UsersRound size={16} aria-hidden /></span>
             Atendimento
           </h4>
+          {assignment && (
+            <div className={styles.assignment}>
+              <div className={styles.assignmentLabel}>
+                <UserRound size={15} aria-hidden />
+                Responsável pelo atendimento
+              </div>
+              {assignment}
+            </div>
+          )}
           {conversation.handoffAt && (
             <div className="mt-3 rounded-md border border-warning-soft bg-warning-tint p-3">
               <p className="flex items-center gap-1.5 text-[13px] font-medium text-warning-text">
@@ -515,12 +526,6 @@ export function ContactPanel({
             ) : null}
           </div>
 
-          {assignment && (
-            <div className={styles.expanded}>
-              <h5 className={styles.fieldLabel}>Responsável pelo atendimento</h5>
-              {assignment}
-            </div>
-          )}
           {visibility && (
             <details className={styles.access}>
               <summary className={`${panel.disclosure} ${styles.accessSummary}`}>
@@ -810,6 +815,7 @@ export function ContactPanel({
           <div className={`${styles.expanded} space-y-3`}>
             <ArchiveAction
               withText
+              feedback={feedback && conversation.channel === "whatsapp"}
               target={{ conversationId: conversation.id }}
               archived={conversation.archived}
               onDone={onArchiveChange}

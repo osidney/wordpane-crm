@@ -1,3 +1,4 @@
+import { feedbackOptions } from "@/lib/support-feedback";
 import { uazKey, uazRecipient, messageScope, PRIMARY_UAZ } from "@/lib/uaz-account";
 import { applyUazReceipt } from "@/server/uazapi/receipts";
 import { uazCredentials } from "@/server/uazapi/settings";
@@ -1096,6 +1097,43 @@ export async function sendUazInteractive(organizationId:string, conversationId:s
   const messageId=await persistOutbound({organizationId,conversationId,waMessageId,type:"text",
     interactive:data,text:`${data.text}\n${summary}`,status:"sent",origin:"operator"});
   return {messageId};
+}
+
+export async function sendFeedbackList(organizationId: string, conversationId: string, id: string, text: string) {
+  const target = await prepareSend(conversationId, organizationId);
+  if (target.conversation.channel !== "whatsapp") throw new SendError("not_connected", "A lista está disponível no WhatsApp.");
+  if (!isWindowOpen(target.conversation.lastInboundAt))
+    throw new SendError("window_closed", "A janela de atendimento do WhatsApp expirou.");
+  const options = feedbackOptions(id);
+  const displayText = `${text}\n\n${options.map(option => option.title).join(" · ")}`;
+  let waMessageId: string;
+  let recordedText = displayText;
+  if (target.uazapi) {
+    try {
+      waMessageId = await callUaz(target, "/send/menu", {
+        text, type: "list", listButton: "Selecionar nota",
+        choices: ["[Avalie o atendimento]", ...options.map(option => `${option.title}|${option.id}`)],
+      });
+    } catch (error) {
+      if (!(error instanceof SendError) || !error.buttonRejected) throw error;
+      waMessageId = await callUaz(target, "/send/text", { text });
+      recordedText = text;
+    }
+  } else {
+    waMessageId = await callGraphSend(target.credentials!, {
+      messaging_product: "whatsapp",
+      recipient_type: "individual",
+      ...target.destinatario,
+      type: "interactive",
+      interactive: {
+        type: "list",
+        body: { text },
+        action: { button: "Selecionar nota", sections: [{ title: "Avalie o atendimento", rows: options }] },
+      },
+    });
+  }
+  await persistOutbound({ organizationId, conversationId, waMessageId, type: "feedback_invite",
+    text: recordedText, status: target.uazapi ? "sent" : "pending", origin: "operator" });
 }
 
 export async function sendUazPoll(organizationId: string, conversationId: string, expectedInstance: string,

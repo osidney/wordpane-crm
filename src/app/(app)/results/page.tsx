@@ -1,3 +1,4 @@
+import { feedbackSettings } from "@/server/feedback/service";
 import { FoodMetrics } from "../cardapios/metrics";
 import { foodMetrics } from "@/server/food/service";
 import { verticalActive } from "@/server/verticals/access";
@@ -20,7 +21,7 @@ import { ResultsClient } from "@/components/results/results-client";
 
 export const dynamic = "force-dynamic";
 
-export default async function ResultsPage() {
+export default async function ResultsPage({searchParams}:{searchParams:Promise<{tab?:string}>}) {
   const session = await getSessionOrNull();
   if (!session) redirect("/login");
   if (!canUseModule(session,"results")) notFound();
@@ -35,9 +36,11 @@ export default async function ResultsPage() {
     canUseModule(session,"tasks") && tasksEnabled(org),
     canUseModule(session,"mailbox") && mailboxEnabled(org),
   ]);
+  const {tab} = await searchParams;
+  const feedback=canUseModule(session,"inbox") && Boolean(await feedbackSettings(org));
   const food=canUseModule(session,"food") && await verticalActive(org,"food") ? await foodMetrics(org) : null;
-  return <ResultsClient food={food&&<section className="space-y-4 rounded-2xl border bg-card p-5"><h2 className="text-lg font-bold">Cardápio e Pedidos · últimos 30 dias</h2><FoodMetrics metrics={food}/></section>}
-    access={{pipeline, sales:legacyResultsAccess(session,"sales"),ads:legacyResultsAccess(session,"ads"),
+  return <ResultsClient initialTab={tab === "feedback" ? "feedback" : "sales"} food={food&&<section className="space-y-4 rounded-2xl border bg-card p-5"><h2 className="text-lg font-bold">Cardápio e Pedidos · últimos 30 dias</h2><FoodMetrics metrics={food}/></section>}
+    access={{feedback,pipeline, sales:legacyResultsAccess(session,"sales"),ads:legacyResultsAccess(session,"ads"),
       bot:legacyResultsAccess(session,"bot"),hygiene:legacyResultsAccess(session,"hygiene"),
       prospecting,proposals,campaigns,tasks,support:canUseModule(session,"inbox")||mailbox,
       finance:asaasEnabled()&&canUseModule(session,"finance"),calendar:agenda}}

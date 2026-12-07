@@ -862,6 +862,20 @@
       "when": 1796608502557,
       "tag": "0122_agent_response_cadence",
       "breakpoints": true
+    },
+    {
+      "idx": 123,
+      "version": "7",
+      "when": 1796613646578,
+      "tag": "0123_mail_message_read",
+      "breakpoints": true
+    },
+    {
+      "idx": 124,
+      "version": "7",
+      "when": 1796613646579,
+      "tag": "0124_support_feedback",
+      "breakpoints": true
     }
   ]
 }

@@ -1,9 +1,9 @@
 import { connectionAllowed } from "@/server/channels/connection-access";
-import { eq } from "drizzle-orm";
 import { z } from "zod";
 import { apiError, parseBody, withAuth } from "@/lib/api";
 import { getDb,schema } from "@/lib/db";
-import { scoped } from "@/lib/db/tenant";
+import { canUseModule } from "@/lib/auth/crm-access";
+import { closeForFeedback } from "@/server/feedback/service";
 import { isEmailPlatform } from "@/lib/zernio-inbox";
 import { publish } from "@/server/events/bus";
 import { accountAccess,extraInboxEnabled,sameOriginWrite,verifyThread } from "@/server/zernio/inbox-extra";
@@ -11,7 +11,7 @@ import { restoreEmail } from "@/server/zernio/archive";
 
 const ref=z.string().min(1).max(2048);
 const command=z.union([
-  z.object({archived:z.boolean(),conversationId:ref}),
+  z.object({archived:z.boolean(),conversationId:ref,requestFeedback:z.boolean().optional()}),
   z.object({archived:z.boolean(),accountId:ref,thread:z.object({id:ref,proof:z.string().length(64),name:z.string().max(2048),
     subject:z.string().max(4096).optional(),preview:z.string().max(10000),receivedAt:z.iso.datetime({offset:true}),time:z.iso.datetime({offset:true}).optional()})}),
 ]);
@@ -21,10 +21,11 @@ export const POST=withAuth(async(session,req:Request)=>{
   if(!body.ok)return body.response;
   const org=session.organizationId,input=body.data;
   if("conversationId" in input){
-    const table=schema.conversation;
-    const [row]=await getDb().update(table).set({archived:input.archived,updatedAt:new Date()}).where(scoped(table.organizationId,org,eq(table.id,input.conversationId))).returning({id:table.id});
-    if(!row)return apiError(404,"missing","Conversa não encontrada.");
-    publish(org,{type:"conversation.updated",data:{conversation:row}});
+    if (!canUseModule(session,"inbox",true)) return apiError(403,"scope","Sem permissão para encerrar o atendimento.");
+    const result=await closeForFeedback(session,input.conversationId,input.archived,input.requestFeedback === true);
+    if(!result)return apiError(404,"missing","Conversa não encontrada.");
+    publish(org,{type:"conversation.updated",data:{conversation:{id:result.id}}});
+    return Response.json({archived:input.archived,feedback:result.feedback});
   } else {
     const {proof,...snapshot}=input.thread;
     if(!extraInboxEnabled() || !verifyThread(org,input.accountId,snapshot.id,proof))return apiError(403,"scope","Conversa indisponível.");

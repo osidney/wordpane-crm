@@ -79,6 +79,7 @@ export function ConversationNextAction({
       <button
         type="button"
         className={styles.nextButton}
+        data-primary={!action && Boolean(data) && !notice}
         aria-haspopup="dialog"
         onClick={() => {
           setOpen(true);

@@ -1,3 +1,4 @@
+import { parseFeedbackOption } from "@/lib/support-feedback";
 import { messageScope, PRIMARY_UAZ, uazIdentity } from "@/lib/uaz-account";
 import { anuncioDeWhatsapp } from "@/server/attribution/referral";
 import { z } from "zod";
@@ -86,6 +87,11 @@ export function inboundUaz(org: string, raw: unknown, key = PRIMARY_UAZ) {
   // Uazapi may return the selected ID separately from the visible button title.
   const offerReply = [m.buttonOrListid, content.selectedButtonId, content.selectedId, m.text]
     .find((value): value is string => typeof value === "string" && /^wp-offer-[a-f0-9]{12}$/.test(value));
+  const singleSelect = z.object({ selectedRowID: text, selectedRowId: text }).safeParse(content.singleSelectReply);
+  const feedback = [m.buttonOrListid, content.selectedRowID, content.selectedRowId, content.selectedId,
+    singleSelect.data?.selectedRowID, singleSelect.data?.selectedRowId]
+    .find((value): value is string => typeof value === "string" && parseFeedbackOption(value) !== null);
+  const selected = offerReply ?? feedback;
   const normalized =
     m.messageType?.toLowerCase().replace(/message$/, "") ?? "text";
   if (
@@ -122,7 +128,7 @@ export function inboundUaz(org: string, raw: unknown, key = PRIMARY_UAZ) {
     waMessageId: scopedUazId(messageScope(org, key), m.messageid),
     type,
     text: offerReply ? "Confirmar" : label,
-    ...(offerReply ? { interactiveReplyId: offerReply } : {}),
+    ...(selected ? { interactiveReplyId: selected } : {}),
     timestamp: String(Math.floor(m.messageTimestamp / 1000)),
     replyToWaMessageId: m.quoted ? scopedUazId(messageScope(org, key), m.quoted) : null,
     media,

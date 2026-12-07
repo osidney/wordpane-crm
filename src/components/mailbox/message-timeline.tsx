@@ -14,6 +14,7 @@ export type MailMessage = {
   body: string;
   hasHtml: boolean;
   outgoing: boolean;
+  unread: boolean;
   state: string;
   error: string | null;
   recipients: { to: string[]; cc: string[]; bcc?: string[] };
@@ -33,13 +34,15 @@ const states: Record<string, string> = {
 };
 const formatter = new Intl.DateTimeFormat("pt-BR", { dateStyle: "short", timeStyle: "short" });
 
-export function MessageTimeline({ messages, initialMessage, children }: {
+export function MessageTimeline({ messages, initialMessage, onRead, children }: {
   messages: MailMessage[];
   initialMessage?: string;
+  onRead?: (ids: string[]) => void;
   children: (message: MailMessage) => ReactNode;
 }) {
   const [expanded, setExpanded] = useState<Record<string, boolean>>({});
   const lastOpenedLink = useRef<string | undefined>(undefined);
+  const autoOpened = useRef(new Set<string>());
   const target = initialMessage && messages.some(message => message.id === initialMessage) ? initialMessage : undefined;
   const defaultOpen = target ?? messages.at(-1)?.id;
   const isOpen = (id: string) => expanded[id] ?? id === defaultOpen;
@@ -52,7 +55,22 @@ export function MessageTimeline({ messages, initialMessage, children }: {
     document.getElementById("mail-" + target)?.scrollIntoView({ block: "nearest" });
   }, [target]);
 
+  const defaultMessageUnread = messages.some(message => message.id === defaultOpen && message.unread);
+  const defaultIsOpen = defaultOpen !== undefined && isOpen(defaultOpen);
+  useEffect(() => {
+    if (!onRead || !defaultOpen || !defaultIsOpen || autoOpened.current.has(defaultOpen)) return;
+    autoOpened.current.add(defaultOpen);
+    if (defaultMessageUnread) onRead([defaultOpen]);
+  }, [defaultOpen, defaultIsOpen, defaultMessageUnread, onRead]);
+
+  function markRead(visible: MailMessage[]) {
+    const unread = visible.filter(message => message.unread).map(message => message.id);
+    if (unread.length) onRead?.(unread);
+  }
+
   function openRelated(id: string) {
+    const related = byId.get(id);
+    if (related) markRead([related]);
     setExpanded(current => ({ ...current, [id]: true }));
     const trigger = document.getElementById("mail-toggle-" + id);
     trigger?.focus({ preventScroll: true });
@@ -72,7 +90,10 @@ export function MessageTimeline({ messages, initialMessage, children }: {
         </div>
         {messages.length > 1 && (
           <Button size="sm" variant="outline"
-            onClick={() => setExpanded(Object.fromEntries(messages.map(message => [message.id, !allOpen])))}>
+            onClick={() => {
+              setExpanded(Object.fromEntries(messages.map(message => [message.id, !allOpen])));
+              if (!allOpen) markRead(messages);
+            }}>
             {allOpen ? "Recolher todas" : "Expandir todas"}
           </Button>
         )}
@@ -95,11 +116,14 @@ export function MessageTimeline({ messages, initialMessage, children }: {
                   className={styles.messageToggle}
                   aria-expanded={open}
                   aria-controls={expandedId}
-                  onClick={() => setExpanded(current => ({ ...current, [message.id]: !open }))}
+                  onClick={() => {
+                    setExpanded(current => ({ ...current, [message.id]: !open }));
+                    if (!open) markRead([message]);
+                  }}
                 >
                   <span className={styles.direction}><Direction size={17} aria-hidden /></span>
                   <span className={styles.messageIdentity}>
-                    <strong>{sender}</strong>
+                    <strong>{message.unread && <><span className={styles.unreadDot} aria-hidden /><span className="sr-only">Não lida. </span></>}{sender}</strong>
                     {!open && preview && <span className={styles.messagePreview}>{preview}</span>}
                   </span>
                   <time className={styles.messageDate} dateTime={message.createdAt}>{stamp}</time>

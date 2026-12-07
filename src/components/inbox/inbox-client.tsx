@@ -64,6 +64,7 @@ export function InboxClient({
   canDelete = false,
   canManageAccess = false,
   customerPortal = false,
+  feedback = false,
   legal = false,
   team, emailAccounts, agenda = false, canOperateInbox = false,
 }: {
@@ -75,6 +76,7 @@ export function InboxClient({
   canManageAccess?: boolean;
   canOperateInbox?: boolean;
   customerPortal?: boolean;
+  feedback?: boolean;
   legal?: boolean;
 }) {
   const mail = useEmailInbox(emailAccounts);
@@ -786,6 +788,7 @@ export function InboxClient({
               visibility={canManageAccess && <ConversationAccess id={selected.id} team={team} />}
               agenda={agenda}
               customerPortal={customerPortal}
+              feedback={feedback}
               legal={legal}
               onAgendaSent={() => {
                 void refetchMessages(selected.id);

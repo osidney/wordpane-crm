@@ -55,6 +55,7 @@ export function MailboxWorkspace({ features, initialThread, initialRecipient, in
   const [meeting,setMeeting] = useState<{message:MailMessage;id:string}|null>(null);
   const [relating,setRelating] = useState(false);
   const [selectedText,setSelectedText] = useState<{id:string;text:string}|null>(null);
+  const [opening,setOpening] = useState(0);
   const [reload,setReload] = useState(0);
   const [selected,setSelected] = useState<string[]>([]);
   const [listKey,setListKey] = useState("");
@@ -103,12 +104,21 @@ export function MailboxWorkspace({ features, initialThread, initialRecipient, in
     setForm({kind:"new",id:crypto.randomUUID(),mailbox:data.boxes.find(b=>b.canSend)!.id,prospect,subject:"",body:"",to:initialRecipient,cc:"",bcc:"",due:""});
   },[initialRecipient,canSend,data.boxes,prospect]);
 
+  const markRead = useCallback(async (ids:string[]) => {
+    try {
+      await mailboxFetch("/api/mailbox",{action:"read_messages",thread,ids});
+      setReload(n=>n+1);
+    } catch(error) {
+      setError((error as Error).message);
+    }
+  },[thread]);
+
   function select(id:string) {
     if (reader.current) reader.current.scrollTop = 0;
+    if (id && id === thread) {setOpening(n=>n+1);return;}
     setDetail(null);setThread(id);setSelectedText(null);setNote("");setNotePeople([]);setRelating(false);setError("");
     const url = id ? "/emails?thread="+encodeURIComponent(id) : "/emails";
     window.history.replaceState(null,"",url);
-    if (id && features.write && !trash) void mailboxFetch("/api/mailbox",{action:"thread",thread:id,unread:false}).then(()=>setReload(n=>n+1)).catch(()=>{});
   }
   async function action(body:unknown, message?:string) {
     setBusy(true);setError("");setNotice("");
@@ -271,7 +281,8 @@ export function MailboxWorkspace({ features, initialThread, initialRecipient, in
               href={"/bookings?fecha="+encodeURIComponent(String(item.date).slice(0,10))}><CalendarPlus size={15}/>{item.title} · {date(item.date)}</Link>)}</div>}
             </header>
           {relating && <ContactLink features={features} thread={thread} onSave={async input=>{if(await action(input,"Vínculo salvo.")) setRelating(false);}}/>}
-          <MessageTimeline key={detail.thread.id + ":" + trash} messages={detail.messages}
+          <MessageTimeline key={detail.thread.id + ":" + trash + ":" + opening} messages={detail.messages}
+            onRead={features.write && !trash ? markRead : undefined}
             initialMessage={initialThread === detail.thread.id ? initialMessage : undefined}>
             {message => <>
             {message.recipients.to.length > 0 && <p className={styles.muted}>Para {message.recipients.to.join(", ")}</p>}

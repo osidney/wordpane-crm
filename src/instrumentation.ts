@@ -19,6 +19,7 @@ export async function register(): Promise<void> {
     resumeWebhooks();
     (await import("./server/api-v1/webhook-worker")).startIntegrationWebhooks();
     (await import("./server/mailbox/worker")).startMailboxWorker();
+    (await import("./server/feedback/worker")).startFeedbackWorker();
     (await import("./server/registration-worker")).startRegistrationConfirmations();
     (await import("./server/ai/audio-notes")).startAudioNotes();
     const { startScheduledChat } = await import("./server/agenda/scheduled-chat");

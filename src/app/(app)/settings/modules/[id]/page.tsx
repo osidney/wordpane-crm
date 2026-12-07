@@ -1,3 +1,7 @@
+import { FeedbackSettingsForm } from "@/components/feedback/settings";
+import { feedbackConnections, feedbackSettings } from "@/server/feedback/service";
+import { feedbackTemplates } from "@/server/feedback/worker";
+import { defaultFeedbackSettings } from "@/lib/support-feedback";
 import { BusinessModuleLabel } from "@/components/ui/business-module-label";
 import { isVerticalId, verticalCatalog } from "@/lib/verticals";
 import { MailboxSettings } from "@/components/mailbox/settings";
@@ -82,6 +86,12 @@ export default async function ModulePage({
               <Link href={selected.id === "tasks" ? "/tarefas" : "/propostas"} className={buttonVariants()}>Abrir {selected.id === "tasks" ? "tarefas" : "propostas"} <ArrowRight size={16} /></Link>
               <p className="text-sm text-text-2">{selected.id === "tasks" ? "Ao desativar, as tarefas ficam guardadas para a próxima ativação." : "Ao desativar, as propostas ficam guardadas e os links públicos ficam indisponíveis até a reativação."}</p>
               <form action={deactivateModule.bind(null, selected.id)}><Button variant="outline">Desativar módulo</Button></form>
+            </section>
+          ) : selected.id === "feedback" ? (
+            <section className="space-y-5 rounded-2xl border bg-card p-5">
+              <FeedbackSettingsForm config={await feedbackSettings(s.organizationId) ?? defaultFeedbackSettings}
+                templates={await feedbackTemplates(s.organizationId)} connections={await feedbackConnections(s.organizationId)} />
+              <form action={deactivateModule.bind(null,"feedback")}><Button variant="outline" type="submit">Desativar módulo</Button></form>
             </section>
           ) : selected.id === "mailbox" ? (
             <>

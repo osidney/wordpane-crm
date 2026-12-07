@@ -7,7 +7,7 @@ import { canUseModule } from "@/lib/auth/crm-access";
 import { getSql } from "@/lib/db";
 import { mailboxEnabled, mailboxScope, mailboxes } from "@/server/mailbox/access";
 import { saveMessage } from "@/server/mailbox/delivery";
-import { createContactFromEmail, downloadAttachment, linkContact, moveToTrash, readMessageHtml, readThread, threadList, trashInboxThreads, updateThread } from "@/server/mailbox/threads";
+import { createContactFromEmail, downloadAttachment, linkContact, markMessagesRead, moveToTrash, readMessageHtml, readThread, threadList, trashInboxThreads, updateThread } from "@/server/mailbox/threads";
 import { mismoOrigen } from "@/server/oauth/puerta";
 import { addInternalNote, meetingFromEmail } from "@/server/mailbox/meeting";
 import { MailboxError } from "@/server/mailbox/transport";
@@ -47,6 +47,7 @@ export const GET = withAuth(async (session,request:Request) => {
 const intent = z.discriminatedUnion("action",[
   z.object({ action:z.literal("compose"),message:composeMail }),
   z.object({ action:z.literal("thread"),thread:z.uuid(),archived:z.boolean().optional(),unread:z.boolean().optional(),assignee:z.string().max(100).nullable().optional() }),
+  z.object({ action:z.literal("read_messages"), thread:z.uuid(), ids:z.array(z.uuid()).min(1).max(100) }),
   z.object({ action:z.literal("new_contact"), thread:z.uuid(), name:z.string().trim().min(1).max(120) }),
   z.object({ action:z.literal("contact"),thread:z.uuid(),contact:z.string().min(1).max(100),stage:z.string().min(1).max(100).optional() }),
   z.object({ action:z.literal("trash_inbox"), box:z.uuid().or(z.literal("")), q:z.string().max(160),
@@ -72,6 +73,7 @@ export const POST = withAuth(async (session,request:Request) => {
       case "compose": return Response.json(await saveMessage(session,input.message));
       case "meeting": return Response.json(await meetingFromEmail(session,input));
       case "note": await addInternalNote(session,input.thread,input.body,input.mentions); break;
+      case "read_messages": await markMessagesRead(session,input.thread,input.ids); break;
       case "thread": await updateThread(session,input.thread,input); break;
       case "new_contact": return Response.json(await createContactFromEmail(session,input.thread,input.name));
       case "contact": return Response.json(await linkContact(session,input.thread,input.contact,input.stage));

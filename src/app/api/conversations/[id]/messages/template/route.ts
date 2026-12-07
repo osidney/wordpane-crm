@@ -34,7 +34,7 @@ export const POST = withAuth(async (session, req: Request, ctx: Params) => {
         (body.data.variable === undefined ? undefined : [body.data.variable]),
     });
     // 068: una plantilla mandada a mano desde la Bandeja también pausa la IA.
-    await pausarIaTrasEnvioDeLaBandeja(session.organizationId, id, session.userId);
+    await pausarIaTrasEnvioDeLaBandeja(session.organizationId, id, session.userId, result.messageId);
     return Response.json({ messageId: result.messageId });
   } catch (err) {
     if (err instanceof TemplateError) {

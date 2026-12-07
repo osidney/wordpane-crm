@@ -733,7 +733,7 @@ export function MessageThread({
                       </span>
                     )}
                   </span>
-                ) : m.type === "text" || m.type === "template" ? (
+                ) : m.type === "text" || m.type === "template" || m.type === "feedback_invite" ? (
                   <span className="whitespace-pre-wrap break-words">
                     <LinkedText text={m.text} whatsapp={whatsapp} />
                   </span>

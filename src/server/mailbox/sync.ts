@@ -54,11 +54,11 @@ async function importMessage(box: string, lease: string, key: string, raw: Buffe
     const thread = parent?.thread_id ?? randomUUID();
     if (!parent) await tx`insert into crm_mail_thread(id,mailbox_id,subject,updated_at,unread)
       values(${thread},${box},${subject},${created}::timestamptz,${!fallback.outgoing})`;
-    const [stored] = await tx`insert into crm_mail_message(id,thread_id,mailbox_id,internet_id,sender,subject,body,html_body,recipients,attachments,refs,created_at,outgoing,state)
+    const [stored] = await tx`insert into crm_mail_message(id,thread_id,mailbox_id,internet_id,sender,subject,body,html_body,recipients,attachments,refs,created_at,outgoing,state,unread)
       values(${randomUUID()},${thread},${box},${internetId},${emailAddress.safeParse(sender).success ? sender : ""},${subject},
         ${body},
         ${html},${JSON.stringify(recipients)}::text::jsonb,${JSON.stringify(files)}::text::jsonb,${tx.array(refs)}::text[],
-        ${created}::timestamptz,${fallback.outgoing},${fallback.outgoing ? 'sent' : 'received'})
+        ${created}::timestamptz,${fallback.outgoing},${fallback.outgoing ? 'sent' : 'received'},${!fallback.outgoing})
       on conflict(mailbox_id,internet_id) do nothing returning id`;
     if (!stored && !parent) await tx`delete from crm_mail_thread where id=${thread}`;
     if (stored && parent) await tx`update crm_mail_thread set

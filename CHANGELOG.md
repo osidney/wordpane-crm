@@ -1,5 +1,20 @@
 # Histórico do WordPane CRM
 
+## 2.12.1-br.92
+
+- Adiciona o módulo Avaliações de atendimento, com convite no fechamento de conversas de WhatsApp, lista de notas de 1 a 5 e comentário opcional por link.
+- Inclui indicadores por atendente e tipo de atendimento, filtros por conexão e acompanhamento de notas baixas em Resultados.
+- A migração aditiva é aplicada ao iniciar o CRM. O envio automático começa desativado e pode ser configurado em Configurações → Módulos.
+
+## 2.12.1-br.91
+
+- Destaca o responsável pelo atendimento e a próxima ação no painel Detalhes da Caixa de entrada.
+
+## 2.12.1-br.90
+
+- Marca cada mensagem recebida como lida ao abrir seu conteúdo na Caixa de e-mail. Mensagens recolhidas conservam seu estado e a pasta Não lidos é atualizada.
+- Ao reiniciar, uma migração guarda o estado de leitura por mensagem e preserva as conversas já marcadas como não lidas.
+
 ## 2.12.1-br.89
 
 - Permite ativar a assinatura do atendente nas respostas de texto de cada conversa.

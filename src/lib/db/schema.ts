@@ -16,6 +16,7 @@ import {
   primaryKey,
   text,
   timestamp,
+  unique,
   uniqueIndex,
   uuid,
 } from "drizzle-orm/pg-core";
@@ -465,6 +466,7 @@ export const conversation = pgTable(
      * origen del mensaje no basta, porque un recordatorio sale como operador.
      */
     lastTeamOutAt: timestamp("last_team_out_at"),
+    feedbackClosedAt: timestamp("feedback_closed_at", { withTimezone: true }),
     createdAt: timestamp("created_at").notNull().defaultNow(),
     updatedAt: timestamp("updated_at").notNull().defaultNow(),
   },
@@ -554,6 +556,7 @@ export const message = pgTable(
      * Hoy solo las manda WhatsApp en coexistencia (`type: "edit"`).
      */
     interactiveReplyId: text("interactive_reply_id"),
+    feedbackOperatorId: text("feedback_operator_id").references(() => member.id, { onDelete: "set null" }),
     editedAt: timestamp("edited_at"),
     /** 074 — El texto (o pie) con el que llegó, antes de la primera edición. */
     originalText: text("original_text"),
@@ -1985,6 +1988,7 @@ export const crmMailMessage = pgTable("crm_mail_message", {
   id: text("id").primaryKey(), threadId: text("thread_id").notNull().references(() => crmMailThread.id,{onDelete:"cascade"}),
   mailboxId: text("mailbox_id").notNull().references(() => crmMailbox.id,{onDelete:"cascade"}),
   internetId: text("internet_id"), sender: text("sender").notNull(), subject: text("subject").notNull(), body: text("body").notNull(),
+  unread: boolean("unread").notNull().default(false),
   htmlBody: text("html_body"), trashedAt: timestamp("trashed_at",{withTimezone:true}),
   recipients: jsonb("recipients").notNull(), attachments: jsonb("attachments").notNull().default([]),
   refs: text("refs").array().notNull().default([]),
@@ -1995,6 +1999,7 @@ export const crmMailMessage = pgTable("crm_mail_message", {
 }, t => [
   uniqueIndex("crm_mail_message_mailbox_id_internet_id_key").on(t.mailboxId,t.internetId),
   index("crm_mail_message_thread").on(t.threadId,t.createdAt),
+  index("crm_mail_message_unread").on(t.threadId).where(sql`${t.unread} and ${t.trashedAt} is null`),
   index("crm_mail_message_due").on(t.dueAt).where(sql`${t.state} in ('queued','sending')`),
   check("crm_mail_message_state_check",sql`${t.state} in ('received','draft','queued','sending','sent','failed','uncertain','cancelled')`),
 ]);
@@ -2022,4 +2027,43 @@ export const crmConnectionUser = pgTable("crm_connection_user", {
 },t=>[
   primaryKey({columns:[t.organizationId,t.connectionKey,t.memberId]}),
   foreignKey({columns:[t.organizationId,t.connectionKey],foreignColumns:[crmConnectionAccess.organizationId,crmConnectionAccess.connectionKey]}).onDelete("cascade"),
+]);
+
+export const supportFeedbackSettings = pgTable("support_feedback_settings", {
+  organizationId: text("organization_id").primaryKey().references(() => organization.id, { onDelete: "cascade" }),
+  config: jsonb("config").$type<import("@/lib/support-feedback").FeedbackSettings>().notNull(),
+});
+
+export const supportFeedback = pgTable("support_feedback", {
+  id: uuid("id").primaryKey(),
+  organizationId: text("organization_id").notNull().references(() => organization.id, { onDelete: "cascade" }),
+  conversationId: text("conversation_id").notNull().references(() => conversation.id, { onDelete: "cascade" }),
+  operatorId: text("operator_id").references(() => member.id, { onDelete: "set null" }),
+  operatorName: text("operator_name"),
+  requestedBy: text("requested_by").references(() => user.id, { onDelete: "set null" }),
+  connectionKey: text("connection_key").notNull(),
+  kind: text("kind", { enum: ["human","ai","mixed"] }).notNull(),
+  state: text("state", { enum: ["pending","sending","sent","failed","uncertain","cancelled"] }).notNull().default("pending"),
+  closedAt: timestamp("closed_at", { withTimezone: true }).notNull(),
+  sendAt: timestamp("send_at", { withTimezone: true }).notNull(),
+  expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+  claimedAt: timestamp("claimed_at", { withTimezone: true }),
+  sentAt: timestamp("sent_at", { withTimezone: true }),
+  score: integer("score"),
+  comment: text("comment"),
+  ratedAt: timestamp("rated_at", { withTimezone: true }),
+  reviewedAt: timestamp("reviewed_at", { withTimezone: true }),
+  reviewedBy: text("reviewed_by").references(() => user.id, { onDelete: "set null" }),
+  resolution: text("resolution"),
+  error: text("error"),
+}, t => [
+  unique("support_feedback_conversation_id_closed_at_key").on(t.conversationId,t.closedAt),
+  index("support_feedback_queue").on(t.sendAt).where(sql`${t.state} = 'pending'`),
+  index("support_feedback_org_period").on(t.organizationId,t.closedAt),
+  index("support_feedback_conversation").on(t.conversationId,t.closedAt.desc()),
+  check("support_feedback_kind_check",sql`${t.kind} in ('human','ai','mixed')`),
+  check("support_feedback_state_check",sql`${t.state} in ('pending','sending','sent','failed','uncertain','cancelled')`),
+  check("support_feedback_score_check",sql`${t.score} between 1 and 5`),
+  check("support_feedback_comment_check",sql`char_length(${t.comment}) <= 1000`),
+  check("support_feedback_resolution_check",sql`char_length(${t.resolution}) <= 1000`),
 ]);

@@ -4,8 +4,13 @@
 }
 
 .body > :is(section, details) {
+  margin-bottom: .7rem;
   padding: .8rem;
   box-shadow: var(--shadow-sm);
+}
+
+.body > :is(section, details):last-child {
+  margin-bottom: 0;
 }
 
 .body > section.contactCard {
@@ -84,11 +89,27 @@
   border-top: 1px solid var(--border);
 }
 
-.fieldLabel {
-  margin-bottom: .375rem;
-  font-size: .75rem;
-  font-weight: 600;
-  color: var(--text-2);
+.assignment {
+  display: grid;
+  gap: .45rem;
+  margin-top: .7rem;
+  padding: .65rem;
+  border: 1px solid var(--border);
+  border-radius: .75rem;
+  background: var(--bg-subtle);
+}
+
+.assignmentLabel {
+  display: flex;
+  align-items: center;
+  gap: .4rem;
+  font-size: .8125rem;
+  font-weight: 650;
+}
+
+.assignmentLabel svg {
+  flex: none;
+  color: var(--accent-text);
 }
 
 .access {
@@ -108,8 +129,12 @@
 
 .nextSummary {
   display: grid;
-  gap: .375rem;
+  gap: .45rem;
   margin-top: .65rem;
+  padding: .6rem .65rem;
+  border-inline-start: 2px solid var(--accent);
+  background: var(--bg-raised);
+  border-radius: .55rem;
   overflow-wrap: anywhere;
 }
 
@@ -136,7 +161,7 @@
   align-items: center;
   gap: .5rem;
   width: 100%;
-  min-height: 2.25rem;
+  min-height: 2.5rem;
   margin-top: .65rem;
   padding: .4rem .6rem;
   border: 1px solid var(--accent-soft);
@@ -154,6 +179,17 @@
 
 .nextButton:hover {
   background: var(--accent-tint);
+}
+
+.nextButton[data-primary="true"] {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--accent-fg);
+}
+
+.nextButton[data-primary="true"]:hover {
+  border-color: var(--accent-hover);
+  background: var(--accent-hover);
 }
 
 .nextButton:focus-visible {

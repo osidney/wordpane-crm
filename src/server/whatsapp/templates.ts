@@ -433,6 +433,7 @@ export async function sendTemplate(input: {
   campaignPhoneId?: string;
   cards?: CardValues[];
   variables?: string[];
+  feedbackInvite?: boolean;
 }): Promise<{ messageId: string }> {
   const db = getDb();
 
@@ -548,7 +549,7 @@ export async function sendTemplate(input: {
       conversationId: input.conversationId,
       waMessageId,
       direction: "out",
-      type: "template",
+      type: input.feedbackInvite ? "feedback_invite" : "template",
       text: renderBody(template.body, values),
       status: "pending",
       origin: "template",

@@ -138,7 +138,7 @@ export const POST = conSesion(async (session, req: Request, ctx: Params) => {
     // llave suya); la IA se hace a un lado, igual que si lo hubiera hecho
     // desde el teléfono. Solo tras un envío que salió.
     const responderId = "capabilities" in session ? undefined : session.userId;
-    await pausarIaTrasEnvioDeLaBandeja(session.organizationId, id, responderId);
+    await pausarIaTrasEnvioDeLaBandeja(session.organizationId, id, responderId, result.messageId);
     return Response.json({ messageId: result.messageId });
   } catch (err) {
     if (err instanceof SendError) {

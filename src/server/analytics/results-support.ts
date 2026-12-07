@@ -87,7 +87,7 @@ export async function supportBlock(
         select m.created_at, m.origin
         from message m
         where m.organization_id = ${org} and m.conversation_id = i.id
-          and m.direction = 'out' and m.origin in ('ai', 'operator', 'manual') and m.status in ('sent', 'delivered', 'read')
+          and m.direction = 'out' and m.type <> 'feedback_invite' and m.origin in ('ai', 'operator', 'manual') and m.status in ('sent', 'delivered', 'read')
           and m.created_at >= i.first_at and m.created_at < case
             when i.current_period then ${end}::timestamp else ${previousEnd}::timestamp end
           and not exists (

@@ -1,24 +1,45 @@
 "use client";
-import { Archive, ArchiveRestore } from "lucide-react";
+import { Archive, ArchiveRestore, Star } from "lucide-react";
 import { useState } from "react";
 import type { ZernioThread } from "@/lib/zernio-inbox";
 
-export function ArchiveAction({target,archived,onDone,withText=false}:{
+const notices: Record<string,string> = {
+  queued: "Avaliação solicitada. Acompanhe o envio em Resultados.",
+  cooldown: "Conversa fechada. O cliente já recebeu um convite recentemente.",
+  no_reply: "Conversa fechada. A avaliação exige uma resposta da equipe ou da IA durante o atendimento.",
+  disabled: "Conversa fechada. O módulo de avaliações está desativado.",
+  unsupported: "Conversa fechada. A avaliação está disponível em conversas reais de WhatsApp.",
+};
+
+export function ArchiveAction({target,archived,onDone,withText=false,feedback=false}:{
   target:{conversationId:string}|{accountId:string;thread:ZernioThread};
-  withText?:boolean;archived?:boolean;onDone:()=>void;
+  withText?:boolean;archived?:boolean;feedback?:boolean;onDone:()=>void;
 }) {
-  const [busy,setBusy]=useState(false),[error,setError]=useState("");
+  const [busy,setBusy]=useState(false),[error,setError]=useState(""),[notice,setNotice]=useState("");
   const label=archived?"Reabrir conversa":"Fechar conversa";
   const Icon=archived?ArchiveRestore:Archive;
-  async function change(){
-    setBusy(true);setError("");
+  async function change(requestFeedback=false){
+    setBusy(true);setError("");setNotice("");
     try {
-      const res=await fetch("/api/inbox/archive",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({...target,archived:!archived})});
-      if(!res.ok)throw Error((await res.json()).error?.message || "Falha ao atualizar a conversa.");
+      const res=await fetch("/api/inbox/archive",{method:"POST",headers:{"content-type":"application/json"},
+        body:JSON.stringify({...target,archived:!archived,requestFeedback})});
+      const result=await res.json();
+      if(!res.ok)throw Error(result.error?.message || "Falha ao atualizar a conversa.");
+      if (result.feedback) setNotice(notices[result.feedback] ?? "");
       onDone();
     } catch(e){setError(e instanceof Error?e.message:"Falha de conexão.");}
     finally{setBusy(false);}
   }
-  return <div className="relative shrink-0"><button type="button" title={label} aria-label={label} disabled={busy} onClick={()=>void change()} className={withText ? "flex items-center gap-1.5 rounded text-[13px] text-text-3 hover:text-foreground" : "rounded-full border border-border-strong p-1.5 text-text-3 hover:text-foreground"}><Icon size={withText?14:16}/>{withText && (archived ? "Reabrir conversa" : "Fechar conversa")}</button>
-    {error && <p role="alert" className="absolute right-0 top-full z-20 w-48 rounded-md border bg-background p-2 text-xs text-danger-text">{error}</p>}</div>;
+  const textClass = "flex items-center gap-1.5 rounded text-[13px] text-text-3 hover:text-foreground";
+  return <div className="relative shrink-0 space-y-2">
+    <button type="button" title={label} aria-label={label} disabled={busy} onClick={()=>void change()}
+      className={withText ? textClass : "rounded-full border border-border-strong p-1.5 hover:bg-subtle"}>
+      <Icon size={withText?14:16} aria-hidden />{withText && <span>{label}</span>}
+    </button>
+    {feedback && !archived && <button type="button" className={textClass} disabled={busy} onClick={()=>void change(true)}>
+      <Star size={14} aria-hidden /> Fechar e pedir avaliação
+    </button>}
+    {notice&&<p role="status" className="text-xs text-text-2">{notice}</p>}
+    {error&&<p role="alert" className="mt-2 text-xs text-danger-text">{error}</p>}
+  </div>;
 }

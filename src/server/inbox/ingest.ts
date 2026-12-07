@@ -1,3 +1,5 @@
+import { parseFeedbackOption } from "@/lib/support-feedback";
+import { recordFeedbackReply } from "@/server/feedback/service";
 import { mediaCaption } from "@/lib/media-caption";
 import { sentMessageActions } from "@/lib/sent-message-actions";
 import { and, eq, sql } from "drizzle-orm";
@@ -403,6 +405,7 @@ export async function processMessagesValue(value: WebhookValue): Promise<void> {
       text: contenido.text,
       timestamp: msg.timestamp,
       media: mediaInputFrom(msg),
+      interactiveReplyId: parseFeedbackOption(msg.interactive?.list_reply?.id) ? msg.interactive?.list_reply?.id : undefined,
       replyToWaMessageId: citaDelWebhook(msg),
       // 018: normalizado aquí, en el adaptador del canal; la ingesta no sabe
       // de qué forma lo mandó Meta.
@@ -565,6 +568,10 @@ export async function ingestInboundMessage(input: {
     contact.id,
     { channel: contact.channel, threadRef: input.threadRef ?? null }
   );
+
+  if (input.interactiveReplyId && await recordFeedbackReply(organizationId,conversation.id,input.interactiveReplyId)) {
+    return;
+  }
 
   // 016/018 — Si el mensaje viene de un anuncio, capturar su origen ANTES del
   // dedup de mensaje: es idempotente por sí mismo (el primer anuncio gana) y
