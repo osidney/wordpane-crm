@@ -1,5 +1,9 @@
 # Histórico do WordPane CRM
 
+## 2.12.1-br.88
+
+- Exibe mensagens interativas, agenda e cobrança na barra de resposta quando disponíveis, com o mesmo layout em produção e na demonstração.
+
 ## 2.12.1-br.87
 
 - Formatação nativa nas mensagens de WhatsApp nos compositores do CRM.

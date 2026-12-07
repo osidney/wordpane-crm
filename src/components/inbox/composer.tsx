@@ -16,7 +16,6 @@ import {
 import {
   Bookmark,
   Clock3,
-  Ellipsis,
   FileText,
   Lock,
   Mic,
@@ -69,7 +68,7 @@ function growEditor(element?: HTMLTextAreaElement | null) {
 }
 
 export function Composer({
-  conversation, agenda=false, showConversationTools = false, copilotEnabled = false,
+  conversation, agenda=false, copilotEnabled = false,
   onSend,
   onSent,
   replyTo = null,
@@ -85,7 +84,6 @@ export function Composer({
   draft?: { text: string; nonce: number; append?:boolean } | null;
   conversation: ConversationDto;
   agenda?:boolean;
-  showConversationTools?: boolean;
   copilotEnabled?: boolean;
   onSend: (text: string, replyTo: MessageDto | null) => Promise<string | null>;
   onSent: () => void;
@@ -122,45 +120,6 @@ export function Composer({
   const [dragging, setDragging] = useState(false);
   // 044 — La grabadora ocupa el lugar de la caja mientras está abierta.
   const [grabando, setGrabando] = useState(false);
-  const [maisAberto, setMaisAberto] = useState(false);
-  const maisRootRef = useRef<HTMLDivElement>(null);
-  const maisTriggerRef = useRef<HTMLButtonElement>(null);
-  const temMaisFerramentas = Boolean(
-    conversation.composer.uazapi || agenda || conversation.channel === "whatsapp"
-  );
-  const maisVisivel = maisAberto && !sending;
-
-  useEffect(() => {
-    if (sending) setMaisAberto(false);
-  }, [sending]);
-
-  useEffect(() => {
-    if (!maisVisivel) return;
-    function outside(event: PointerEvent) {
-      if (document.querySelector("dialog[open]")) return;
-      if (event.target instanceof Node && !maisRootRef.current?.contains(event.target)) {
-        setMaisAberto(false);
-      }
-    }
-    function escape(event: KeyboardEvent) {
-      if (event.key !== "Escape" || event.defaultPrevented) return;
-      if (document.querySelector("dialog[open]")) return;
-      event.preventDefault();
-      setMaisAberto(false);
-      maisTriggerRef.current?.focus();
-    }
-    function onDialogClose() {
-      if (!document.querySelector("dialog[open]")) setMaisAberto(false);
-    }
-    document.addEventListener("pointerdown", outside);
-    document.addEventListener("keydown", escape);
-    document.addEventListener("close", onDialogClose, true);
-    return () => {
-      document.removeEventListener("pointerdown", outside);
-      document.removeEventListener("keydown", escape);
-      document.removeEventListener("close", onDialogClose, true);
-    };
-  }, [maisVisivel]);
   // 049 — Respuestas rápidas: la lista de la organización (null = sin cargar),
   // el `/atajo` que se está escribiendo y la opción resaltada. `cerradoEn`
   // guarda dónde empezaba el token que se cerró con Escape: no vuelve a abrir
@@ -554,7 +513,6 @@ export function Composer({
   function mudarModo(valor: "responder" | "nota") {
     setModo(valor);
     setError(null);
-    setMaisAberto(false);
     setAtalhosAbertos(false);
   }
 
@@ -954,10 +912,7 @@ export function Composer({
             triggerClassName={chatTool}
             disabled={sending}
             onSelect={insertEmoji}
-            onOpen={() => {
-              setMaisAberto(false);
-              setAtalhosAbertos(false);
-            }}
+            onOpen={() => setAtalhosAbertos(false)}
           />
           {conversation.channel === "whatsapp" && (
             <button
@@ -979,10 +934,7 @@ export function Composer({
           {conversation.composer.media && (
             <button
               type="button"
-              onClick={() => {
-                setMaisAberto(false);
-                fileRef.current?.click();
-              }}
+              onClick={() => fileRef.current?.click()}
               disabled={sending}
               aria-label="Anexar arquivo"
               title="Anexar imagem, vídeo, áudio ou documento"
@@ -1001,7 +953,6 @@ export function Composer({
               className={cn(chatTool, menuRapido && "bg-brand-tint text-brand-ink")}
               onMouseDown={(event) => event.preventDefault()}
               onClick={() => {
-                setMaisAberto(false);
                 setActiva(0);
                 if (menuRapido && token) setCerradoEn(token.inicio);
                 setAtalhosAbertos(!menuRapido);
@@ -1023,62 +974,20 @@ export function Composer({
                 });
               }} />
           )}
-          {temMaisFerramentas && (
-            <div ref={maisRootRef} className="relative flex items-center">
-              {!showConversationTools && (
-                <button
-                  ref={maisTriggerRef}
-                  type="button"
-                  disabled={sending}
-                  aria-label="Mais ferramentas de atendimento"
-                  title="Mais ações (agendar, cobrança, interativo)"
-                  aria-expanded={maisVisivel}
-                  aria-haspopup="dialog"
-                  onClick={() => {
-                    setAtalhosAbertos(false);
-                    setMaisAberto((v) => !v);
-                  }}
-                  className={cn(chatTool, maisVisivel && "bg-brand-tint text-brand-ink")}
-                >
-                  <Ellipsis aria-hidden="true" size={18} />
-                </button>
-              )}
-              <div
-                role={maisVisivel ? "dialog" : undefined}
-                aria-label={maisVisivel ? "Mais ferramentas de atendimento" : undefined}
-                aria-hidden={(!showConversationTools && !maisVisivel) || undefined}
-                className={cn(
-                  "flex items-center gap-0.5 sm:gap-1",
-                  !showConversationTools && "absolute bottom-full left-0 z-30 mb-2 rounded-xl border border-border-strong bg-popover p-1.5 text-popover-foreground shadow-xl transition-opacity [&_dialog]:visible [&_dialog]:pointer-events-auto [&_dialog]:opacity-100",
-                  !showConversationTools && !maisVisivel && "pointer-events-none invisible opacity-0"
-                )}
-              >
-                {conversation.composer.uazapi && (
-                  <UazapiInteractive
-                    key={`interactive-${conversation.id}`}
-                    conversationId={conversation.id}
-                    onSent={() => {
-                      setMaisAberto(false);
-                      onSent();
-                    }}
-                  />
-                )}
-                {agendaAction}
-                {conversation.channel === "whatsapp" && (
-                  <ConversationBilling
-                    contactId={conversation.contact.id}
-                    conversationId={conversation.id}
-                    onSent={() => {
-                      setMaisAberto(false);
-                      onSent();
-                    }}
-                  />
-                )}
-                <span className="hidden whitespace-nowrap px-2 py-1 text-xs text-text-3 only:block">
-                  Nenhuma ação extra configurada
-                </span>
-              </div>
-            </div>
+          {conversation.composer.uazapi && (
+            <UazapiInteractive
+              key={`interactive-${conversation.id}`}
+              conversationId={conversation.id}
+              onSent={onSent}
+            />
+          )}
+          {agendaAction}
+          {conversation.channel === "whatsapp" && (
+            <ConversationBilling
+              contactId={conversation.contact.id}
+              conversationId={conversation.id}
+              onSent={onSent}
+            />
           )}
         </div>
         {puedeGrabar ? (

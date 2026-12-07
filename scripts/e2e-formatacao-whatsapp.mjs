@@ -12,8 +12,8 @@ try {
   });
   assert.equal(auth.status(), 200);
   const { conversations } = await (await context.request.get(base + "/api/conversations")).json();
-  const chat = conversations.find(item => item.channel === "whatsapp" && item.windowOpen && !item.archived);
-  assert.ok(chat, "A validação exige uma conversa local de WhatsApp com a janela aberta.");
+  const chat = conversations.find(item => item.channel === "whatsapp" && item.composer.uazapi && item.windowOpen && !item.archived);
+  assert.ok(chat, "A validação exige uma conversa local de WhatsApp com Uazapi e a janela aberta.");
 
   const page = await context.newPage();
   const endpoint = base + "/api/conversations/" + encodeURIComponent(chat.id) + "/messages";
@@ -24,6 +24,14 @@ try {
   });
 
   await page.goto(base + "/inbox?conversation=" + encodeURIComponent(chat.id));
+  const tools = page.getByRole("group", { name: "Ferramentas da resposta" });
+  await expect(tools.getByRole("button", { name: "Agenda da conversa" })).toBeVisible();
+  await expect(tools.getByRole("button", { name: "Enviar botões ou carrossel" })).toBeVisible();
+  await expect(tools.getByRole("button", { name: "Mais ferramentas de atendimento" })).toHaveCount(0);
+  await tools.getByRole("button", { name: "Enviar botões ou carrossel" }).click();
+  const interactive = page.getByRole("dialog", { name: "Mensagem interativa" });
+  await expect(interactive).toBeVisible();
+  await interactive.getByRole("button", { name: "Fechar", exact: true }).click();
   const composer = page.getByPlaceholder("Escreva uma resposta…");
   await composer.fill("Olá, plano demonstrativo!");
   await composer.evaluate(field => field.setSelectionRange(5, 24));
@@ -47,7 +55,7 @@ try {
   await expect(composer).toHaveValue(raw);
   await expect(page.getByText("Envio interceptado no teste local.")).toBeVisible();
 
-  await page.goto(base + "/inbox?conversation=" + encodeURIComponent(chat.id) + "&acao=agendar");
+  await tools.getByRole("button", { name: "Agenda da conversa" }).click();
   const dialog = page.getByRole("dialog", { name: "Agenda da conversa" });
   const message = dialog.getByLabel("Mensagem", { exact: true });
   await message.fill("a".repeat(4096));

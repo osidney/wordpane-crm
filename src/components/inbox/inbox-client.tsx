@@ -65,11 +65,11 @@ export function InboxClient({
   canManageAccess = false,
   customerPortal = false,
   legal = false,
-  team, emailAccounts, agenda = false, showConversationTools = false, copilotEnabled = false,
+  team, emailAccounts, agenda = false, copilotEnabled = false,
 }: {
   team: TeamDirectory;
   channels: readonly Channel[];
-  emailAccounts: InboxAccount[]; agenda?: boolean; showConversationTools?: boolean;
+  emailAccounts: InboxAccount[]; agenda?: boolean;
   /** 026 — Eliminar es irreversible: solo quien administra ve la opción. */
   canDelete?: boolean;
   canManageAccess?: boolean;
@@ -632,7 +632,6 @@ export function InboxClient({
               key={selected.id}
               conversation={selected}
               agenda={agenda}
-              showConversationTools={showConversationTools}
               copilotEnabled={copilotEnabled}
               onSend={sendText}
               replyTo={replyTo?.conversationId === selected.id ? replyTo : null}
