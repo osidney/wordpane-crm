@@ -1,3 +1,5 @@
+import { setTimeout as delay } from "node:timers/promises";
+import { responseCadenceDelay } from "@/lib/agent-response-cadence";
 import { and, eq } from "drizzle-orm";
 import { getDb, schema } from "@/lib/db";
 import { apiError, parseBody } from "@/lib/api";
@@ -52,6 +54,7 @@ export async function POST(req: Request) {
       aiEnabled: schema.conversation.aiEnabled,
       handoffAt: schema.conversation.handoffAt,
       isTest: schema.conversation.isTest,
+      lastInboundAt: schema.conversation.lastInboundAt,
     })
     .from(schema.conversation)
     .where(
@@ -113,14 +116,26 @@ export async function POST(req: Request) {
       ...body.data,
       organizationId,
       messageIds: currentDispatch?.messageIds ?? undefined,
+      waitBeforeText: async () => {
+        const [profile] = await db.select({ mode: schema.agentProfile.responseCadence })
+          .from(schema.agentProfile)
+          .where(eq(schema.agentProfile.organizationId, organizationId))
+          .limit(1);
+        const elapsed = conv.lastInboundAt ? Date.now() - conv.lastInboundAt.getTime() : 0;
+        const pause = responseCadenceDelay(profile?.mode ?? "natural", body.data.text, elapsed);
+        if (pause > 0) await delay(pause, undefined, { signal: req.signal });
+      },
       beforeSend: async () => {
+        req.signal.throwIfAborted();
         const [latest] = await readConversation();
         if (!latest?.aiEnabled || latest.handoffAt || latest.isTest) throw paused();
         if (currentDispatch && await despachoSuperado(currentDispatch)) throw superseded();
+        req.signal.throwIfAborted();
       },
     });
     return Response.json(result);
   } catch (err) {
+    if (req.signal.aborted) return apiError(408, "request_aborted", "O envio foi cancelado.");
     if (err instanceof Response) return err;
     if (err instanceof VoiceReplyPaused) return paused();
     if (err instanceof SendError) {

@@ -220,6 +220,7 @@ export function serializeConversation(
     aiPausedUntil: c.aiPausedUntil?.toISOString() ?? null,
     handoffReason: c.handoffReason,
     archived: Boolean(c.archived),
+    messageSignatureEnabled: c.messageSignatureEnabled,
     lastInboundAt: c.lastInboundAt?.toISOString() ?? null,
     lastMessageAt: c.lastMessageAt?.toISOString() ?? null,
     unreadCount: c.unreadCount,
@@ -253,6 +254,7 @@ export async function updateConversation(
     aiEnabled?: boolean;
     reactivate?: boolean;
     markRead?: boolean;
+    messageSignatureEnabled?: boolean;
     /** 076 — Cuánto dura la pausa al apagar la IA. Sin él, indefinida. */
     pauseFor?: DuracionPausa;
   }
@@ -275,6 +277,7 @@ export async function updateConversation(
     set.aiPausedUntil = null;
   }
   if (patch.markRead) set.unreadCount = 0;
+  if (patch.messageSignatureEnabled !== undefined) set.messageSignatureEnabled = patch.messageSignatureEnabled;
 
   const updated = await db
     .update(schema.conversation)

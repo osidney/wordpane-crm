@@ -9,6 +9,7 @@ export type ConversationDto = {
   assigneeId?: string | null;
   archived?: boolean;
   accountName?: string;
+  messageSignatureEnabled?: boolean;
   id: string;
   /** 014: canal de la conversacion, para el distintivo de la bandeja. */
   channel: Channel;

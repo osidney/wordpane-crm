@@ -65,7 +65,7 @@ export function InboxClient({
   canManageAccess = false,
   customerPortal = false,
   legal = false,
-  team, emailAccounts, agenda = false, copilotEnabled = false,
+  team, emailAccounts, agenda = false, canOperateInbox = false,
 }: {
   team: TeamDirectory;
   channels: readonly Channel[];
@@ -73,7 +73,7 @@ export function InboxClient({
   /** 026 — Eliminar es irreversible: solo quien administra ve la opción. */
   canDelete?: boolean;
   canManageAccess?: boolean;
-  copilotEnabled?: boolean;
+  canOperateInbox?: boolean;
   customerPortal?: boolean;
   legal?: boolean;
 }) {
@@ -518,6 +518,33 @@ export function InboxClient({
     [refetchMessages, refetchConversations]
   );
 
+  const changeSignature = useCallback(
+    (conversationId: string, enabled: boolean): Promise<string | null> => {
+      const run = async () => {
+        const res = await fetch(`/api/conversations/${encodeURIComponent(conversationId)}`, {
+          method: "PATCH",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ messageSignatureEnabled: enabled }),
+        }).catch(() => null);
+        if (!res?.ok) {
+          const data = await res?.json().catch(() => null);
+          return data?.error?.message ?? "Não foi possível alterar a assinatura desta conversa.";
+        }
+        const { conversation } = await res.json() as { conversation: ConversationDto | null };
+        if (!conversation) return "Conversa não encontrada.";
+        setConversations(current => current?.map(item => item.id === conversationId
+          ? { ...item, messageSignatureEnabled: conversation.messageSignatureEnabled }
+          : item) ?? null);
+        return null;
+      };
+
+      const queued = sendQueue.current.then(run, run);
+      sendQueue.current = queued.catch(() => null);
+      return queued;
+    },
+    [],
+  );
+
   const patchConversation = useCallback(
     async (patch: {
       aiEnabled?: boolean;
@@ -632,8 +659,9 @@ export function InboxClient({
               key={selected.id}
               conversation={selected}
               agenda={agenda}
-              copilotEnabled={copilotEnabled}
+              copilotEnabled={canOperateInbox}
               onSend={sendText}
+              onSignatureChange={canOperateInbox ? changeSignature : undefined}
               replyTo={replyTo?.conversationId === selected.id ? replyTo : null}
               onReplyChange={setReplyTo}
               draft={draft?.conversationId === selected.id ? draft : null}

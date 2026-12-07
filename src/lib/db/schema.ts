@@ -445,6 +445,7 @@ export const conversation = pgTable(
       ],
     }),
     archived: boolean("archived").notNull().default(false),
+    messageSignatureEnabled: boolean("message_signature_enabled").notNull().default(false),
     lastInboundAt: timestamp("last_inbound_at"),
     assigneeId: text("assignee_id").references(() => member.id, {onDelete:"set null"}),
     lastMessageAt: timestamp("last_message_at"),
@@ -816,6 +817,7 @@ export const agentProfile = pgTable(
      * en «nunca»; un perfil nuevo nace con 24 (`HORAS_REACTIVACION_NUEVAS`).
      */
     reactivateAfterHours: integer("reactivate_after_hours"),
+    responseCadence: text("response_cadence", { enum: ["natural", "immediate"] }).notNull().default("natural"),
     /** 034 — El rol del agente (`src/lib/agent-roles.ts`). */
     role: text("role").notNull().default("calificador"),
     /**

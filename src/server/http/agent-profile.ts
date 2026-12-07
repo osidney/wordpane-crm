@@ -1,3 +1,4 @@
+import { RESPONSE_CADENCES } from "@/lib/agent-response-cadence";
 import { agentPlaybookSchema } from "@/lib/agent-playbook";
 import { conSesion } from "@/server/http/compartido";
 import { z } from "zod";
@@ -36,6 +37,7 @@ export const GET = conSesion(async (session) => {
       playbook: p.playbook,
       escalationRules: p.escalationRules,
       greeting: p.greeting,
+      responseCadence: p.responseCadence,
       // 076 — Tras cuántas horas sin que el equipo escriba vuelve la IA sola.
       reactivateAfterHours: p.reactivateAfterHours,
       // 034
@@ -59,6 +61,7 @@ const putSchema = z.object({
   playbook: agentPlaybookSchema.optional(),
   escalationRules: z.string().max(4000).nullable().optional(),
   greeting: z.string().max(1000).nullable().optional(),
+  responseCadence: z.enum(RESPONSE_CADENCES).optional(),
   /**
    * 076 — La IA vuelve sola a una conversación en pausa cuando el cliente
    * escribe y el equipo lleva estas horas sin escribirle. null = nunca.

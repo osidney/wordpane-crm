@@ -518,6 +518,7 @@ export async function sendText(input: ExpectedRecipient & {
   uazapiHistoryText?: string;
   uazapiButtons?: Extract<UazInteractive, { type: "buttons" }>;
   aiGenerated?: boolean;
+  signatureUserId?: string;
   voiceReplyKey?: string;
   agentTrace?: import("@/lib/types").AgentTrace;
   /** 039: id local del mensaje al que se responde citando. */
@@ -533,6 +534,20 @@ export async function sendText(input: ExpectedRecipient & {
   assertExpectedRecipient(target, input);
   const { credentials } = target;
   const canal = target.conversation.channel;
+  let manualText = input.text;
+  if (input.signatureUserId && !input.aiGenerated && target.conversation.messageSignatureEnabled) {
+    const [operator] = await getDb().select({ name: schema.user.name })
+      .from(schema.user)
+      .innerJoin(schema.member, eq(schema.user.id, schema.member.userId))
+      .where(and(eq(schema.member.organizationId, input.organizationId), eq(schema.user.id, input.signatureUserId)))
+      .limit(1);
+    const name = operator?.name.replace(/\s+/gu, " ").trim();
+    if (!name) throw new SendError("meta_error", "Confira o nome do atendente no perfil antes de assinar a mensagem.");
+    manualText += "\n\n— " + name;
+    if (!textFits(canal, manualText)) {
+      throw new SendError("text_too_long", textLimitMessage(canal) + " O limite também conta a assinatura.");
+    }
+  }
 
   // 024: la IA escribe con formato de WhatsApp (y a veces Markdown). En un
   // canal que no lo dibuja se le quitan las marcas ANTES de medir, enviar y
@@ -541,7 +556,7 @@ export async function sendText(input: ExpectedRecipient & {
   const text =
     input.aiGenerated && capabilitiesFor(canal).textFormat === "plain"
       ? plainSocialText(input.text)
-      : input.text;
+      : manualText;
 
   // 022: el límite de longitud es del canal. WhatsApp y TikTok lo declaran en
   // caracteres y se comprueba aquí, antes de llamar a nadie; Instagram y

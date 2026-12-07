@@ -21,6 +21,7 @@ import {
   Mic,
   Paperclip,
   Send,
+  Signature,
   Type,
   X,
 } from "lucide-react";
@@ -70,6 +71,7 @@ function growEditor(element?: HTMLTextAreaElement | null) {
 export function Composer({
   conversation, agenda=false, copilotEnabled = false,
   onSend,
+  onSignatureChange,
   onSent,
   replyTo = null,
   onReplyChange,
@@ -87,6 +89,7 @@ export function Composer({
   copilotEnabled?: boolean;
   onSend: (text: string, replyTo: MessageDto | null) => Promise<string | null>;
   onSent: () => void;
+  onSignatureChange?: (conversationId: string, enabled: boolean) => Promise<string | null>;
   /** 039: el mensaje al que se está respondiendo citando, si hay. */
   replyTo?: MessageDto | null;
   onReplyChange?: (m: MessageDto | null) => void;
@@ -102,6 +105,8 @@ export function Composer({
   // 051 — Lo que quedó escrito en esta conversación vuelve al regresar a ella.
   const [text, setText] = useState(() => leerBorrador("responder", conversation.id));
   const [sending, setSending] = useState(false);
+  const [savingSignature, setSavingSignature] = useState(false);
+  const signatureEnabled = conversation.messageSignatureEnabled === true;
   const [error, setError] = useState<string | null>(null);
   const [templates, setTemplates] = useState<TemplateDto[]>([]);
   const [file, setFile] = useState<File | null>(null);
@@ -426,7 +431,22 @@ export function Composer({
     }
   }
 
+  async function toggleSignature() {
+    if (!onSignatureChange || savingSignature || sending) return;
+    setSavingSignature(true);
+    setError(null);
+    try {
+      const message = await onSignatureChange(conversation.id, !signatureEnabled);
+      if (message) setError(message);
+    } catch {
+      setError("Não foi possível alterar a assinatura desta conversa.");
+    } finally {
+      setSavingSignature(false);
+    }
+  }
+
   async function submit() {
+    if (savingSignature) return;
     setError(null);
 
     if (file) {
@@ -928,6 +948,19 @@ export function Composer({
               <Type aria-hidden="true" size={17} />
             </button>
           )}
+          {onSignatureChange && (
+            <button
+              type="button"
+              className={cn(chatTool, signatureEnabled && "bg-brand-tint text-brand-ink")}
+              aria-label="Assinatura das respostas"
+              aria-pressed={signatureEnabled}
+              title={signatureEnabled ? "Desativar assinatura das respostas" : "Assinar respostas com seu nome"}
+              disabled={savingSignature || sending}
+              onClick={() => void toggleSignature()}
+            >
+              <Signature aria-hidden="true" size={17} />
+            </button>
+          )}
           {/* 028: solo lo que el canal puede mandar; en las redes, la caja sola.
               045: ubicación y contacto ya no se ofrecen (el servidor los sigue
               sabiendo enviar, para un cerebro conectado). */}
@@ -1006,7 +1039,7 @@ export function Composer({
         ) : (
           <button
             onClick={() => void submit()}
-            disabled={sending || !canSubmit}
+            disabled={sending || savingSignature || !canSubmit}
             aria-label="Enviar"
             className={editorAction}
           >

@@ -848,6 +848,20 @@
       "when": 1796608502555,
       "tag": "0120_task_rich_text",
       "breakpoints": true
+    },
+    {
+      "idx": 121,
+      "version": "7",
+      "when": 1796608502556,
+      "tag": "0121_conversation_message_signature",
+      "breakpoints": true
+    },
+    {
+      "idx": 122,
+      "version": "7",
+      "when": 1796608502557,
+      "tag": "0122_agent_response_cadence",
+      "breakpoints": true
     }
   ]
 }

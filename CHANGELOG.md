@@ -1,5 +1,11 @@
 # Histórico do WordPane CRM
 
+## 2.12.1-br.89
+
+- Permite ativar a assinatura do atendente nas respostas de texto de cada conversa.
+- Adiciona ritmo natural configurável para as respostas de texto da IA, com pausa curta e revalidação do atendimento antes do envio.
+- Ao iniciar, aplica migrações aditivas à conversa e ao perfil do agente.
+
 ## 2.12.1-br.88
 
 - Exibe mensagens interativas, agenda e cobrança na barra de resposta quando disponíveis, com o mesmo layout em produção e na demonstração.

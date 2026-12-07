@@ -116,6 +116,7 @@ export const POST = conSesion(async (session, req: Request, ctx: Params) => {
             conversationId: id,
             organizationId: session.organizationId,
             text: data.text,
+            signatureUserId: "capabilities" in session ? undefined : session.userId,
             replyToMessageId: data.replyToMessageId,
           })
         : data.type === "location"

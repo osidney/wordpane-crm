@@ -23,6 +23,8 @@ import {
   type ClaveHerramienta,
 } from "@/lib/agent-roles";
 
+import type { ResponseCadence } from "@/lib/agent-response-cadence";
+
 type Profile = {
   enabled: boolean;
   name: string;
@@ -31,6 +33,7 @@ type Profile = {
   playbook?: AgentPlaybook;
   escalationRules: string | null;
   greeting: string | null;
+  responseCadence: ResponseCadence;
   /** 076 — Horas sin que el equipo escriba para que la IA vuelva sola; null = nunca. */
   reactivateAfterHours: number | null;
   /** 034 */
@@ -349,8 +352,8 @@ function ProfileSection({
     setSaving(true);
     setSaveFailed(false);
     try {
-      const { name, tone, instructions, playbook, escalationRules, greeting, reactivateAfterHours } = form;
-      setSaveFailed(!await onSave({ name, tone, instructions, playbook, escalationRules, greeting, reactivateAfterHours }));
+      const { name, tone, instructions, playbook, escalationRules, greeting, responseCadence, reactivateAfterHours } = form;
+      setSaveFailed(!await onSave({ name, tone, instructions, playbook, escalationRules, greeting, responseCadence, reactivateAfterHours }));
     } finally {
       setSaving(false);
     }
@@ -410,6 +413,24 @@ function ProfileSection({
             value={form.greeting ?? ""}
             onChange={(e) => setForm({ ...form, greeting: e.target.value })}
           />
+        </div>
+        <div className="space-y-1.5">
+          <Label htmlFor="agent-response-cadence">Ritmo das respostas automáticas</Label>
+          <select
+            id="agent-response-cadence"
+            className="w-full rounded-lg border border-border bg-background px-3 py-2 text-sm"
+            value={form.responseCadence}
+            onChange={(event) => setForm({
+              ...form,
+              responseCadence: event.target.value === "immediate" ? "immediate" : "natural",
+            })}
+          >
+            <option value="natural">Natural</option>
+            <option value="immediate">Sem pausa adicional</option>
+          </select>
+          <p className="text-[12px] text-text-3">
+            O modo natural ajusta uma pausa de até 2,5 segundos ao tamanho do texto e ao tempo que o cliente já esperou.
+          </p>
         </div>
         <div className="space-y-1.5">
           <Label htmlFor="agent-reactivate">Quando a IA volta a responder</Label>

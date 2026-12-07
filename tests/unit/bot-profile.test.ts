@@ -36,6 +36,7 @@ function profileRow(overrides: Partial<AgentProfile> = {}): AgentProfile {
     id: "ap_1",
     organizationId: "org_1",
     reactivateAfterHours: null,
+    responseCadence: "natural",
     enabled: false,
     name: "Sofi",
     tone: "cálido y directo",

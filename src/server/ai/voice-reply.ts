@@ -9,7 +9,7 @@ import { SendError, sendMediaMessage, sendText } from "@/server/inbox/send";
 import { storedVoice, synthesizeVoice } from "./voice-provider";
 import type { CuerpoRespuesta } from "@/server/bot/respuesta";
 
-type Reply = CuerpoRespuesta & { organizationId: string; messageIds?: string[]; beforeSend: () => Promise<void> };
+type Reply = CuerpoRespuesta & { organizationId: string; messageIds?: string[]; waitBeforeText?: () => Promise<void>; beforeSend: () => Promise<void> };
 type Sent = { messageId: string; voiceMessageId?: string };
 
 const globalForVoice = globalThis as typeof globalThis & { voiceRepliesInFlight?: Map<string, Promise<Sent>> };
@@ -17,9 +17,14 @@ const inFlight = globalForVoice.voiceRepliesInFlight ??= new Map<string, Promise
 
 export async function replyWithConfiguredVoice(input: Reply): Promise<Sent> {
   const { organizationId, conversationId, text } = input;
+  const sendWritten = async (voiceReplyKey?: string) => {
+    await input.waitBeforeText?.();
+    await input.beforeSend();
+    return sendText({ organizationId, conversationId, text, aiGenerated: true, agentTrace: input.trace, voiceReplyKey });
+  };
   const stored = await storedVoice(organizationId);
   if (!stored || stored.settings.mode === "off")
-    return sendText({ organizationId, conversationId, text, aiGenerated: true, agentTrace: input.trace });
+    return sendWritten();
 
   const pg = getSql();
   const [context] = await pg<{ name: string; incoming: string | null; spoke: boolean; agent: string | null }[]>`
@@ -33,7 +38,7 @@ export async function replyWithConfiguredVoice(input: Reply): Promise<Sent> {
     from conversation c join contact p on p.id=c.contact_id and p.organization_id=c.organization_id
     where c.organization_id=${organizationId} and c.id=${conversationId} and c.channel='whatsapp' and not c.is_test`;
   if (!context)
-    return sendText({ organizationId, conversationId, text, aiGenerated: true, agentTrace: input.trace });
+    return sendWritten();
 
   // Para cérebros antigos a última mensagem recebida identifica a rodada.
   const [last] = input.dispatchId ? [] : await pg<{id: string}[]>`select id from message
@@ -99,8 +104,7 @@ export async function replyWithConfiguredVoice(input: Reply): Promise<Sent> {
         }
       }
     }
-    await input.beforeSend();
-    const sent = await sendText({ organizationId, conversationId, text, aiGenerated: true, agentTrace: input.trace, voiceReplyKey: writtenKey });
+    const sent = await sendWritten(writtenKey);
     return audioId ? { ...sent, voiceMessageId: audioId } : sent;
   };
 
