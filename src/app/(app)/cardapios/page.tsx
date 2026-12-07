@@ -1,3 +1,4 @@
+import { BusinessWorkspace, BusinessNavigation, BusinessMetric } from "@/components/ui/business-workspace";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Clock3, ExternalLink, PackageCheck, Plus, ShoppingBag, Utensils } from "lucide-react";
@@ -83,31 +84,30 @@ export default async function FoodAdmin({searchParams}:{searchParams:Promise<Que
   const date=shop?new Intl.DateTimeFormat("pt-BR",{dateStyle:"short",timeStyle:"short",timeZone:shop.timezone}):initialDate;
   const action=(op:string)=>manageFood.bind(null,shop?.id??"",op);
   const shown=orders.filter(item=>!query.estado||item.state===query.estado);
-  return <main className="mx-auto max-w-7xl space-y-5 p-4 md:p-7">
+  return <BusinessWorkspace>
     <PageHeader businessModule icon={Utensils} title="Cardápio e Pedidos" description={shop?shop.name:"Configure seu canal próprio de pedidos."}
       actions={shop?<Link className={actionLink} href={"/cardapio/"+shop.slug} target="_blank" rel="noopener noreferrer">Ver cardápio <ExternalLink size={15}/></Link>:null}/>
-    {shops.length>0&&<div className="flex flex-wrap items-center gap-2">
-      {shops.map(item=><Link key={item.id} href={path+"?"+new URLSearchParams({loja:item.id,...(contact?{contato:contact}:{})})} className={buttonVariants({variant:item.id===shop?.id?"default":"outline",size:"sm"})}
+    {shops.length>0&&<div className="flex min-w-0 flex-wrap items-center gap-2 rounded-xl border bg-card p-3" aria-label="Lojas">
+      {shops.map(item=><Link key={item.id} href={path+"?"+new URLSearchParams({loja:item.id,...(contact?{contato:contact}:{})})} className={buttonVariants({variant:item.id===shop?.id?"default":"outline",size:"sm",className:"h-auto min-h-9 max-w-full whitespace-normal break-all text-left"})}
         aria-current={item.id===shop?.id?"page":undefined}>{item.name}</Link>)}
       {write&&<details className="rounded-xl border bg-card px-3 py-2"><summary className="cursor-pointer text-sm font-semibold">Adicionar loja</summary>
         <div className="mt-3"><NewShop/></div></details>}
     </div>}
     {!shop&&<ScheduleBlock title="Primeira loja">{write?<NewShop/>:<p className={muted}>Nenhuma loja cadastrada.</p>}</ScheduleBlock>}
     {shop&&<>
-      <nav className="flex flex-wrap gap-2 border-b pb-3" aria-label="Seções de Cardápio e Pedidos">
-        {Object.entries(tabs).map(([key,label])=><Link key={key} className={buttonVariants({variant:key===tab?"secondary":"outline",size:"sm"})}
+      <BusinessNavigation label="Seções de Cardápio e Pedidos">
+        {Object.entries(tabs).map(([key,label])=><Link key={key}
           href={href(key as keyof typeof tabs)} aria-current={key===tab?"page":undefined}>{label}</Link>)}
-      </nav>
+      </BusinessNavigation>
       {tab==="pedidos"&&<>
         <RefreshFoodOrder/>
         <div className="grid gap-3 sm:grid-cols-3">
           {[{label:"Novos",value:orders.filter(o=>o.state==="new").length,icon:ShoppingBag},
             {label:"Em preparo",value:orders.filter(o=>o.state==="preparing").length,icon:Clock3},
             {label:"Prontos",value:orders.filter(o=>o.state==="ready").length,icon:PackageCheck}].map(({label,value,icon:Icon})=>
-              <div className="flex items-center gap-3 rounded-2xl border bg-card p-4" key={label}>
-                <span className="rounded-xl bg-brand-tint p-2.5 text-brand-text"><Icon size={20} aria-hidden/></span><div><strong className="text-2xl">{value}</strong><p className={muted}>{label}</p></div></div>)}
+              <BusinessMetric key={label} label={label} value={value} icon={Icon} attention={label === "Novos" && value > 0}/>)}
         </div>
-        <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(330px,1fr)]">
+        <div className={"grid items-start gap-4 " + (selected ? "xl:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]" : "")}>
           <ScheduleBlock title={contact?"Pedidos do contato":"Fila da cozinha"}>
             <div className="flex flex-wrap items-center gap-2">
               <span className={badge}>{shop.paused?"Pedidos pausados":shop.published?"Cardápio publicado":"Cardápio em rascunho"}</span>
@@ -251,7 +251,7 @@ export default async function FoodAdmin({searchParams}:{searchParams:Promise<Que
         </ScheduleBlock>
       </div>}
     </>}
-  </main>;
+  </BusinessWorkspace>;
 }
 function NewShop(){
   return <ActionForm action={createFoodShop} label="Criar loja">

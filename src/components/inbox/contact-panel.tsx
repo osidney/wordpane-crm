@@ -589,6 +589,7 @@ export function ContactPanel({
                     lead: leadId,
                     stage: currentStage.id,
                     conversation: conversation.id,
+                    whatsapp: conversation.channel === "whatsapp",
                   } : undefined}
                 />
                 {leadId && conversation.channel === "whatsapp" && (
@@ -735,6 +736,8 @@ export function ContactPanel({
                 name={conversation.contact.name}
                 onSent={onAgendaSent}
                 uazapi={conversation.composer.uazapi}
+                whatsapp={conversation.channel === "whatsapp"}
+                allowAudio={conversation.channel === "whatsapp" && conversation.composer.media}
                 sidebar
               />
             )}

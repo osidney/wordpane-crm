@@ -126,7 +126,7 @@ export async function authorizeCrmRequest(session: SessionContext, req: Request)
   }
   if (resource === "agenda" && id === "chat") {
     let conversationId = url.searchParams.get("conversationId");
-    if (write) {
+    if (write && part !== "audio") {
       const body = await bodyOf(req);
       if (req.method === "DELETE") {
         const [job] = await getSql()`select conversation_id from scheduled_chat

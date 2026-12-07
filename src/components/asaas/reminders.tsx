@@ -1,4 +1,5 @@
 "use client";
+import { WhatsAppTextarea } from "@/components/ui/whatsapp-textarea";
 import { useEffect, useState } from "react";
 import { BellRing, Clock, MessageCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -181,18 +182,9 @@ export function BillingReminders() {
                       onChange={(e) => patch({ days: Number(e.target.value) })}
                     />
                   </label>
-                  <label className="grid gap-1 text-sm">
-                    Mensagem
-                    <textarea
-                      required
-                      disabled={!step.enabled}
-                      maxLength={1000}
-                      className={control}
-                      rows={3}
-                      value={step.text}
-                      onChange={(e) => patch({ text: e.target.value })}
-                    />
-                  </label>
+                  <WhatsAppTextarea label="Mensagem" required disabled={busy || !step.enabled}
+                    maxLength={1000} className={control} rows={3} value={step.text}
+                    onValueChange={text => patch({ text })} />
                 </fieldset>
               );
             })}

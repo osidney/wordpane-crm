@@ -621,6 +621,7 @@ export function LeadDrawer({
                   lead={lead.id}
                   stage={lead.stageId}
                   conversation={lead.conversationId}
+                  whatsapp={lead.contact.channel === "whatsapp"}
                   amount={lead.currency === "BRL" ? lead.amountCents : null}
                 />
 
@@ -638,6 +639,7 @@ export function LeadDrawer({
                               lead: lead.id,
                               stage: lead.stageId,
                               conversation: lead.conversationId,
+                              whatsapp: lead.contact.channel === "whatsapp",
                             }
                           : undefined
                       }

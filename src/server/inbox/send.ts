@@ -156,7 +156,8 @@ export async function prepareSend(
   conversationId: string,
   organizationId: string,
   /** 024: quién escribe decide si puede usar la extensión humana. */
-  aiGenerated: boolean = false
+  aiGenerated: boolean = false,
+  schedulingWhatsApp = false
 ): Promise<SendTarget> {
   const db = getDb();
   const rows = await db
@@ -327,7 +328,7 @@ export async function prepareSend(
   // ventana en absoluto.
   const caps = capabilitiesFor(row.conversation.channel);
   if (
-    caps.windowMs !== null &&
+    !schedulingWhatsApp && caps.windowMs !== null &&
     caps.outsideWindow === "template" &&
     !isWindowOpen(row.conversation.lastInboundAt)
   ) {
@@ -493,15 +494,27 @@ async function persistOutbound(input: {
   return message.id;
 }
 
+type ExpectedRecipient = {
+  expectedUazInstance?: string;
+  expectedMetaPhoneNumberId?: string;
+  expectedPhone?: string;
+};
+
+function assertExpectedRecipient(target: SendTarget, input: ExpectedRecipient) {
+  if (input.expectedMetaPhoneNumberId && target.credentials?.phoneNumberId !== input.expectedMetaPhoneNumberId)
+    throw new SendError("not_connected", "A conexão oficial selecionada mudou.");
+  if (input.expectedPhone && target.recipient !== input.expectedPhone)
+    throw new SendError("not_connected", "O telefone do destinatário mudou. Confira o contato.");
+  if (input.expectedUazInstance && target.uazapi?.instanceId !== input.expectedUazInstance)
+    throw new SendError("not_connected", "A conexão do WhatsApp mudou.");
+}
+
 /** Envía un mensaje de texto libre por WhatsApp. */
-export async function sendText(input: {
+export async function sendText(input: ExpectedRecipient & {
   conversationId: string;
   organizationId: string;
   text: string;
   /** Versão interativa enviada pela Uazapi. O texto completo permanece no histórico e nos demais canais. */
-  expectedUazInstance?: string;
-  expectedMetaPhoneNumberId?: string;
-  expectedPhone?: string;
   uazapiHistoryText?: string;
   uazapiButtons?: Extract<UazInteractive, { type: "buttons" }>;
   aiGenerated?: boolean;
@@ -517,11 +530,7 @@ export async function sendText(input: {
   );
   if (input.voiceReplyKey && input.aiGenerated && (!target.conversation.aiEnabled || target.conversation.handoffAt))
     throw new VoiceReplyPaused("A IA está pausada nesta conversa.");
-  if (input.expectedMetaPhoneNumberId && target.credentials?.phoneNumberId !== input.expectedMetaPhoneNumberId)
-    throw new SendError("not_connected", "A conexão oficial selecionada mudou.");
-  if (input.expectedPhone && target.recipient !== input.expectedPhone)
-    throw new SendError("not_connected", "O telefone do destinatário mudou. Confira o contato.");
-  if(input.expectedUazInstance && target.uazapi?.instanceId!==input.expectedUazInstance)throw new SendError("not_connected","A conexão da campanha mudou.");
+  assertExpectedRecipient(target, input);
   const { credentials } = target;
   const canal = target.conversation.channel;
 
@@ -626,7 +635,7 @@ export async function sendText(input: {
  * si Graph falla tras eso, el mensaje se persiste `failed` (visible en el
  * hilo, nunca se pierde en silencio) y el SendError lleva `messageId`.
  */
-export async function sendMediaMessage(input: {
+export async function sendMediaMessage(input: ExpectedRecipient & {
   conversationId: string;
   organizationId: string;
   file: { data: Buffer; mimeType: string; fileName?: string };
@@ -646,6 +655,7 @@ export async function sendMediaMessage(input: {
   const kind = validateOutgoing(file.mimeType, file.data.byteLength);
 
   const target = await prepareSend(input.conversationId, input.organizationId, !!input.ai);
+  assertExpectedRecipient(target, input);
   if (input.ai && (!target.conversation.aiEnabled || target.conversation.handoffAt))
     throw new VoiceReplyPaused("A IA está pausada nesta conversa.");
   const { credentials } = target;
@@ -1060,9 +1070,10 @@ async function callUaz(target:SendTarget,path:string,payload:object) {
     throw error;
   }
 }
-export async function sendUazInteractive(organizationId:string, conversationId:string, data:UazInteractive, expectedInstance?:string) {
+export async function sendUazInteractive(organizationId:string, conversationId:string, data:UazInteractive, expectedInstance?:string, expectedPhone?:string) {
   const target=await prepareSend(conversationId,organizationId);
   if (!target.uazapi || (expectedInstance && target.uazapi.instanceId!==expectedInstance)) throw new SendError("not_connected","Esta conversa não está conectada pela Uazapi.");
+  assertExpectedRecipient(target, { expectedPhone });
   const {path,body}=interactivePayload(target.recipient,data);
   const waMessageId=await callUaz(target,path,body);
   const summary = data.type==="buttons" ? data.buttons.map(b=>b.text).join(" · ")

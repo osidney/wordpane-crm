@@ -5,7 +5,7 @@ import { Pencil, Trash2 } from "lucide-react";
 import { CrmDialog } from "@/components/ui/crm-dialog";
 import type { MessageDto } from "@/lib/types";
 import { Button } from "@/components/ui/button";
-import { Textarea } from "@/components/ui/textarea";
+import { WhatsAppTextarea } from "@/components/ui/whatsapp-textarea";
 
 export function SentMessageDialog({ message, editing, onClose, onSaved }: {
   message: MessageDto;
@@ -51,7 +51,7 @@ export function SentMessageDialog({ message, editing, onClose, onSaved }: {
       </>
       }
     >
-      {editing ? <Textarea aria-label="Texto da mensagem" rows={4} maxLength={4096} value={text} onChange={e => setText(e.target.value)} /> :
+      {editing ? <WhatsAppTextarea label="Texto da mensagem" rows={4} maxLength={4096} value={text} onValueChange={setText} disabled={busy} /> :
         <p className="text-sm text-text-2">A mensagem será apagada da conversa no WhatsApp do cliente.</p>}
       {error && <p role="alert" className="mt-3 text-sm text-danger-text">{error}</p>}
     </CrmDialog>

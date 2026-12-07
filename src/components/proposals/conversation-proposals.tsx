@@ -6,6 +6,7 @@ import { useCallback, useEffect, useState } from "react";
 import { FileText, Plus } from "lucide-react";
 import { brl, statuses } from "@/lib/proposals";
 import { Button } from "@/components/ui/button";
+import { ProposalWhatsAppMessage } from "./whatsapp-message";
 import { useProposalsEnabled } from "./module-context";
 
 type Row = {
@@ -21,7 +22,7 @@ type Row = {
 };
 type Result = { proposals: Row[]; canManage: boolean };
 
-type Props = { contactId: string; context?: { lead:string; stage:string; conversation:string } };
+type Props = { contactId: string; context?: { lead:string; stage:string; conversation:string; whatsapp: boolean } };
 export function ConversationProposals({ contactId, context }: Props) {
   const enabled = useProposalsEnabled();
   return enabled ? <Panel key={contactId} contactId={contactId} context={context} /> : null;
@@ -31,6 +32,7 @@ function Panel({ contactId, context }: Props) {
   const [open, setOpen] = useState(false);
   const [result, setResult] = useState<Result | null>(null);
   const [busy, setBusy] = useState("");
+  const [confirmSend, setConfirmSend] = useState<Row | null>(null);
   const [feedback, setFeedback] = useState("");
   const load = useCallback(
     async (signal?: AbortSignal) => {
@@ -55,6 +57,7 @@ function Panel({ contactId, context }: Props) {
   async function send(
     id: string,
     action: "send" | "billing" | "resendPayment",
+    message?: string,
   ) {
     if (busy) return;
     setBusy(id);
@@ -63,7 +66,7 @@ function Panel({ contactId, context }: Props) {
       const response = await fetch("/api/proposals/" + id + "/delivery", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ action, requestId: crypto.randomUUID() }),
+        body: JSON.stringify({ action, requestId: crypto.randomUUID(), message: message || undefined }),
       });
       const data = await response.json();
       if (!response.ok)
@@ -78,6 +81,7 @@ function Panel({ contactId, context }: Props) {
             : "Situação da cobrança atualizada.",
       );
     } catch (e) {
+      if (action === "send") throw e;
       setFeedback(e instanceof Error ? e.message : "Falha ao enviar.");
     } finally {
       setBusy("");
@@ -129,7 +133,7 @@ function Panel({ contactId, context }: Props) {
                   size="sm"
                   variant="outline"
                   disabled={!!busy}
-                  onClick={() => void send(p.id, "send")}
+                  onClick={() => setConfirmSend(p)}
                 >
                   {p.sentAt ? "Reenviar proposta" : "Enviar proposta"}
                 </Button>
@@ -162,6 +166,10 @@ function Panel({ contactId, context }: Props) {
             )}
           </article>
         ))}
+        {confirmSend && (
+          <ProposalWhatsAppMessage title={confirmSend.title} busy={!!busy} onClose={() => setConfirmSend(null)}
+            onSend={message => send(confirmSend.id, "send", message)} />
+        )}
         {result?.proposals.length === 0 && (
           <p className="text-xs text-muted-foreground">
             Nenhuma proposta vinculada a este contato.

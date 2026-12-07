@@ -1,3 +1,4 @@
+import type { UazInteractive } from "@/lib/uazapi-interactive";
 import type { IntegrationPermissions } from "@/lib/integration-permissions";
 import type { AgentPlaybook } from "@/lib/agent-playbook";
 import type { FormMapping } from "@/lib/form-mapping";
@@ -7,6 +8,7 @@ import {
   boolean,
   foreignKey,
   check,
+  customType,
   index,
   integer,
   jsonb,
@@ -1836,8 +1838,24 @@ export const scheduledChat = pgTable("scheduled_chat", {
   mailbox: text("mailbox"), thread: text("thread"), parent: text("parent"),
   recipient: text("recipient").notNull(), channel: text("channel").notNull(),
   body: text("body").notNull(), due: timestamp("due").notNull(),
+  audioDigest: text("audio_digest"),
+  interactive: jsonb("interactive").$type<UazInteractive>(),
   status: text("status").notNull().default("pending"), claimed: timestamp("claimed"), detail: text("detail"),
-}, t => [index("scheduled_chat_due").on(t.status, t.due)]);
+}, t => [
+  index("scheduled_chat_due").on(t.status, t.due),
+  check("scheduled_chat_interactive_channel_check", sql`${t.interactive} is null or (
+    ${t.channel} = 'whatsapp' and ${t.conversationId} is not null and ${t.audioDigest} is null
+    and ${t.expectedUazInstance} is not null and ${t.expectedPhone} is not null
+  )`),
+]);
+
+export const scheduledChatAudio = pgTable("scheduled_chat_audio", {
+  jobId: text("job_id").primaryKey().references(() => scheduledChat.id, { onDelete: "cascade" }),
+  data: customType<{ data: Buffer }>({ dataType: () => "bytea" })("data").notNull(),
+  mimeType: text("mime_type").notNull(),
+  fileName: text("file_name").notNull(),
+  voice: boolean("voice").notNull(),
+}, t => [check("scheduled_chat_audio_data_check", sql`octet_length(${t.data}) between 1 and 16777216`)]);
 
 export const archivedEmail = pgTable("archived_email", {
   organizationId: text("organization_id").notNull().references(() => organization.id, {onDelete:"cascade"}),

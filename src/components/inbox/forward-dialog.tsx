@@ -1,5 +1,6 @@
 "use client";
 
+import { WhatsAppTextarea } from "@/components/ui/whatsapp-textarea";
 import { useRef, useState } from "react";
 import { Forward, Paperclip } from "lucide-react";
 import type { ConversationDto, MessageDto } from "@/lib/types";
@@ -131,17 +132,9 @@ export function ForwardDialog({
           </blockquote>
         )}
         {conPie && (
-          <label className="mb-3 block text-xs text-text-2">
-            Legenda (opcional)
-            <textarea
-              value={caption}
-              onChange={(e) => setCaption(e.target.value)}
-              maxLength={1024}
-              disabled={sending}
-              rows={2}
-              className="mt-1 w-full resize-none rounded-md border border-input bg-background p-2 text-sm text-foreground outline-none transition-[border-color,box-shadow] focus:border-brand focus:ring-[3px] focus:ring-brand-soft"
-            />
-          </label>
+          <WhatsAppTextarea label="Legenda (opcional)" fieldClassName="mb-3"
+            format={selected?.channel === "whatsapp"} value={caption} onValueChange={setCaption}
+            maxLength={1024} disabled={sending} rows={2} />
         )}
         <label className="mb-2 block text-xs text-text-2">
           Buscar destinatário

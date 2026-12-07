@@ -43,6 +43,7 @@ import {
   type TaskDetail,
   type TaskLink,
 } from "./model";
+import { TaskRichEditor, TaskRichText, type TaskEditorHandle, type TaskEditorValue } from "./task-rich-editor";
 import s from "./tasks.module.css";
 
 type Props = {
@@ -74,14 +75,17 @@ export function TaskDialog({
   onUpdated,
 }: Props) {
   const ref = useRef<HTMLDialogElement>(null),
-    file = useRef<HTMLInputElement>(null);
+    file = useRef<HTMLInputElement>(null),
+    commentEditor = useRef<TaskEditorHandle>(null);
   const [version, setVersion] = useState(0),
     [editing, setEditing] = useState(false),
     [deleting, setDeleting] = useState(false),
     [busy, setBusy] = useState(false),
     [error, setError] = useState(""),
     [notice, setNotice] = useState(""),
-    [comment, setComment] = useState("");
+    [comment, setComment] = useState<TaskEditorValue>({ text: "", html: null });
+  const [fragment, setFragment] = useState<string | null>(null);
+  const commentTooLong = comment.text.trim().length > 8000 || (comment.html?.length ?? 0) > 120000;
   const [mentions, setMentions] = useState<string[]>([]);
   const [choosing, setChoosing] = useState(false);
   const [older, setOlder] = useState<TaskDetail["comments"]>([]);
@@ -100,10 +104,10 @@ export function TaskDialog({
   const history = [...new Map([...(detail?.comments ?? []),...older].map(row=>[row.id,row])).values()];
   const candidates = team.members.filter(m => task && m.id !== team.current &&
     [task.creatorId,task.assigneeId,...task.participantIds].includes(m.id));
-  const fragment = comment.match(/(?:^|\s)@([^@\n]{0,45})$/u);
   const choosePerson = (id: string, label: string) => {
     setMentions(old => old.includes(id) ? old : [...old,id]);
-    if (fragment) setComment(current=>current.slice(0,current.lastIndexOf("@"))+"@"+label+" ");
+    commentEditor.current?.replaceMention(label);
+    setFragment(null);
     setChoosing(false);
   };
   async function loadOlder() {
@@ -265,7 +269,6 @@ export function TaskDialog({
                 {task.status === "done" ? "Concluída" : "Em aberto"}
               </span>
               <h3>{task.title}</h3>
-              {task.description && <p className="crm-band-muted">{task.description}</p>}
               {detail.parent && <Link className={`${s.parentTask} crm-band-muted`} href={"/tarefas/" + detail.parent.id}>Tarefa principal · {detail.parent.title}</Link>}
             </div>
             {canEdit && (
@@ -360,6 +363,12 @@ export function TaskDialog({
               </div>
             )}
           </dl>
+          {task.description && (
+            <section className={s.section}>
+              <h3><FileText size={16} aria-hidden /> Descrição</h3>
+              <TaskRichText text={task.description} html={task.descriptionHtml} />
+            </section>
+          )}
           {error && (
             <div role="alert" className={s.alert}>
               {error}{" "}
@@ -405,7 +414,7 @@ export function TaskDialog({
                                     {clockFormat.format(new Date(entry.createdAt))}
                                   </time>
                                 </header>
-                                <p>{entry.body}</p>
+                                <TaskRichText text={entry.body} html={entry.bodyHtml} />
                                 {entry.mentionedIds?.length > 0 && <small>{entry.mentionedIds.map(id=>"@"+name(id)).join(" · ")}</small>}
                               </div>
                             </li>
@@ -420,33 +429,34 @@ export function TaskDialog({
                   className={s.commentForm}
                   onSubmit={(e) => {
                     e.preventDefault();
-                    if (comment.trim())
+                    if (comment.text.trim() && !commentTooLong)
                       void mutate(
                         () =>
                           request(path + "/comments", "POST", {
-                            body: comment.trim(), mentions,
+                            body: comment.text.trim(), bodyHtml: comment.html, mentions,
                           }),
-                        () => {setComment("");setMentions([]);setChoosing(false);setOlder([]);setHasMore(null);},
+                        () => {commentEditor.current?.clear();setMentions([]);setChoosing(false);setOlder([]);setHasMore(null);},
                       );
                   }}
                 >
-                  <textarea
-                    aria-label="Comentário da tarefa"
-                    rows={2}
+                  <TaskRichEditor
+                    editorRef={commentEditor}
+                    label="Comentário da tarefa"
                     placeholder="Registrar um comentário para a equipe…"
-                    maxLength={4000}
-                    value={comment}
-                    onChange={(e) => {setComment(e.target.value);setChoosing(/(?:^|\s)@[^@\n]*$/u.test(e.target.value));}}
+                    compact
+                    onChange={setComment}
+                    onMentionInput={(value) => { setFragment(value); setChoosing(value !== null); }}
                   />
+                  {commentTooLong && <p role="status">Reduza o tamanho do comentário antes de adicionar.</p>}
                   {mentions.length > 0 && <div className="flex flex-wrap gap-2">{mentions.map(id=><button type="button" key={id} aria-label={"Remover menção a "+name(id)} className={s.mentionChip} onClick={()=>setMentions(ids=>ids.filter(x=>x!==id))}>@{name(id)} ×</button>)}</div>}
                   <button type="button" className={s.mentionLink} aria-expanded={choosing} onClick={()=>setChoosing(v=>!v)}>@ Mencionar pessoa</button>
                   {choosing && <div className={s.peopleMenu} aria-label="Pessoas nesta tarefa">
-                    {candidates.filter(m=>!mentions.includes(m.id) && (!fragment || m.name.toLocaleLowerCase().includes(fragment[1]!.trim().toLocaleLowerCase()))).map(m=><button key={m.id} type="button" onClick={()=>choosePerson(m.id,m.name)}>{m.name}</button>)}
+                    {candidates.filter(m=>!mentions.includes(m.id) && (!fragment || m.name.toLocaleLowerCase().includes(fragment.trim().toLocaleLowerCase()))).map(m=><button key={m.id} type="button" onClick={()=>choosePerson(m.id,m.name)}>{m.name}</button>)}
                     <small>Para mencionar outra pessoa da equipe, inclua-a em Editar tarefa → Compartilhar.</small>
                   </div>}
                   <div className={s.commentFooter}>
                     <span><LockKeyhole size={13} aria-hidden /> Interno da tarefa</span>
-                    <Button type="submit" size="sm" disabled={busy || !comment.trim()}>
+                    <Button type="submit" size="sm" disabled={busy || !comment.text.trim() || commentTooLong}>
                       Adicionar comentário
                     </Button>
                   </div>

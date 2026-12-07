@@ -5,6 +5,7 @@ import { zonedWallClockToUtc } from "@/lib/time/slots";
 import { CalendarClock, ListTodo, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { TaskListPicker } from "./task-list-picker";
+import { TaskRichEditor, type TaskEditorValue } from "./task-rich-editor";
 import { LinkPicker } from "./link-picker";
 import {
   linkKinds,
@@ -45,7 +46,7 @@ export function TaskForm({
   const task = detail?.task;
   const [listId, setListId] = useState(task?.listId || initialListId);
   const [title, setTitle] = useState(task?.title || origin?.title || ""),
-    [description, setDescription] = useState(task?.description || "");
+    [description, setDescription] = useState<TaskEditorValue | null>(null);
   const [assignee, setAssignee] = useState(task?.assigneeId || team.current),
     [people, setPeople] = useState(task?.participantIds || []);
   const [due, setDue] = useState(localInput(task?.dueAt || null, timezone)),
@@ -122,6 +123,11 @@ export function TaskForm({
   async function save(e: React.FormEvent) {
     e.preventDefault();
     if (busy || !title.trim()) return;
+    const descriptionText = (description?.text ?? task?.description ?? "").trim();
+    if (descriptionText.length > 16000 || (description?.html?.length ?? 0) > 120000) {
+      setError("Reduza o tamanho da descrição da tarefa antes de salvar.");
+      return;
+    }
     const stamp = due
       ? zonedWallClockToUtc(due.slice(0, 10), due.slice(11, 16), timezone)
       : null;
@@ -144,7 +150,8 @@ export function TaskForm({
         {
           title: title.trim(),
           ...(listId !== (task?.listId || "") ? { listId: listId || null } : {}),
-          description: description.trim(),
+          description: descriptionText,
+          ...(description ? { descriptionHtml: description.html } : {}),
           assigneeId: assignee,
           participantIds: people.filter((id) => id !== assignee),
           dueAt: stamp?.toISOString() || null,
@@ -182,16 +189,16 @@ export function TaskForm({
           />
         </label>
         <TaskListPicker label="Minha lista" value={listId} onChange={setListId} inherited={!!task?.parentId}/>
-        <label>
-          Descrição
-          <textarea
-            rows={4}
-            maxLength={16000}
-            value={description}
-            onChange={(e) => setDescription(e.target.value)}
+        <div className="grid gap-1.5">
+          <span className="text-sm font-medium">Descrição</span>
+          <TaskRichEditor
+            label="Descrição"
             placeholder="O que precisa ser feito?"
+            initialText={task?.description}
+            initialHtml={task?.descriptionHtml}
+            onChange={setDescription}
           />
-        </label>
+        </div>
       </div>
       <div className={s.editorSide}>
         <div className={s.editorPlanning}>

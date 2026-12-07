@@ -1,5 +1,6 @@
 "use client";
 
+import { WhatsAppTextarea } from "@/components/ui/whatsapp-textarea";
 import { ProspectingVoiceDraft } from "./voice-draft";
 import { useState } from "react";
 import Link from "next/link";
@@ -239,14 +240,14 @@ export function QueuePanel({
                 defaultValue={company.service}
               />
             </Field>
-            <Field label="Mensagem para o cliente">
-              <textarea
-                required
-                name="draft"
-                maxLength={950}
-                placeholder="Escreva sua mensagem…"
-              />
-            </Field>
+            <WhatsAppTextarea
+              label="Mensagem para o cliente"
+              required
+              name="draft"
+              maxLength={950}
+              placeholder="Escreva sua mensagem…"
+              fieldClassName={s.field}
+            />
             <Notice message={saveError} error />
             <div>
               <Button size="sm" disabled={saving}>
@@ -549,14 +550,8 @@ function QueueItem({
             </div>
           )}
           {(item.draft || !final) && (
-            <Field label="Mensagem para o cliente">
-              <textarea
-                maxLength={950}
-                value={text}
-                onChange={(e) => setDraft(e.target.value)}
-                readOnly={final}
-              />
-            </Field>
+            <WhatsAppTextarea label="Mensagem para o cliente" rows={3} maxLength={950}
+              value={text} onValueChange={setDraft} readOnly={final} fieldClassName={s.field} />
           )}
           {!final && (
             <>

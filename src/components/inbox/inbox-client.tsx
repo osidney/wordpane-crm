@@ -662,6 +662,7 @@ export function InboxClient({
               }}
             >
               <MessageThread
+                whatsapp={selected.channel === "whatsapp"}
                 key={selected.id}
                 onSentChanged={refreshChangedMessage}
                 irA={salto?.conversationId === selected.id ? salto : null}

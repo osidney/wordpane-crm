@@ -235,6 +235,7 @@ export async function sendProposedDocument(
   org: string,
   id: string,
   requestId = "initial",
+  message?: string,
 ) {
   await requireModule(org);
   return locked(org, id, async () => {
@@ -268,7 +269,8 @@ export async function sendProposedDocument(
       phone: preflight.phone,
     });
     record = await entry(org, id);
-    const text = `${record.title}\nValor da proposta: ${formatBRL(record.total_cents)}`;
+    const summary = `${record.title}\nValor da proposta: ${formatBRL(record.total_cents)}`;
+    const text = message ? message + "\n\n" + summary : summary;
     const fullText =
       text + "\nAbrir proposta: " + links.url + "\nAbrir PDF: " + links.pdfUrl;
     await dispatch(

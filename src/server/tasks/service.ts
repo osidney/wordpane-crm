@@ -2,6 +2,7 @@ import { taskVisibility } from "@/server/access/scope";
 import { createHash, randomUUID } from "node:crypto";
 import type { ISql, TransactionSql } from "postgres";
 import { getSql } from "@/lib/db";
+import { sanitizeTaskRichText } from "./rich-text";
 import { personalListJoin, writeTaskList } from "./lists";
 import { teamDirectory } from "@/server/team/directory";
 import { validateTaskLinks, resolveTaskLinks } from "./sources";
@@ -19,7 +20,7 @@ type Context = Pick<SessionContext, "organizationId" | "userId"> & Partial<Sessi
 const viewerOf = (ctx: Context) => ctx.role ? { ...ctx, role: ctx.role } : undefined;
 const fields = (
   sql: ISql,
-) => sql`t.id,t.parent_id as "parentId",t.title,t.description,t.creator_id as "creatorId",t.assignee_id as "assigneeId",
+) => sql`t.id,t.parent_id as "parentId",t.title,t.description,t.description_html as "descriptionHtml",t.creator_id as "creatorId",t.assignee_id as "assigneeId",
   t.participant_ids as "participantIds",t.due_at as "dueAt",t.reminder_minutes as "reminderMinutes",
   t.status,t.links,t.revision,t.created_at as "createdAt",t.updated_at as "updatedAt",t.completed_at as "completedAt"`;
 async function memberId(sql: ISql, ctx: Context) {
@@ -105,6 +106,7 @@ export async function createTask(ctx: Context, input: CreateInput) {
       minutes = input.reminderMinutes ?? null;
     checkReminder(due, minutes);
     const requestId = input.requestId ?? randomUUID();
+    const descriptionHtml = input.description ? sanitizeTaskRichText(input.descriptionHtml) : null;
     const hash = createHash("sha256")
       .update(
         JSON.stringify([
@@ -117,6 +119,7 @@ export async function createTask(ctx: Context, input: CreateInput) {
           minutes,
           ...(input.parentId ? [{parentId: input.parentId}] : []),
           ...(input.listId ? [input.listId] : []),
+          ...(descriptionHtml ? [{ descriptionHtml }] : []),
         ]),
       )
       .digest("hex");
@@ -141,8 +144,8 @@ export async function createTask(ctx: Context, input: CreateInput) {
     await validateMembers(tx, ctx.organizationId, [assignee, ...participants]);
     const [task] = await tx<
       TaskRow[]
-    >`insert into crm_task as t (organization_id,parent_id,creator_id,assignee_id,participant_ids,title,description,due_at,reminder_minutes,links,request_id,request_hash)
-    values(${ctx.organizationId},${input.parentId ?? null},${me},${assignee},${tx.array(participants)},${input.title},${input.description ?? ""},${due?.toISOString() ?? null},${minutes},${JSON.stringify(links)}::text::jsonb,${requestId},${hash})
+    >`insert into crm_task as t (organization_id,parent_id,creator_id,assignee_id,participant_ids,title,description,description_html,due_at,reminder_minutes,links,request_id,request_hash)
+    values(${ctx.organizationId},${input.parentId ?? null},${me},${assignee},${tx.array(participants)},${input.title},${input.description ?? ""},${descriptionHtml},${due?.toISOString() ?? null},${minutes},${JSON.stringify(links)}::text::jsonb,${requestId},${hash})
     returning ${fields(tx)}`;
     if (input.listId) await writeTaskList(tx, ctx.organizationId, me, task!.id, input.listId);
     return accessible(tx, ctx, me, task!.id);
@@ -211,6 +214,13 @@ export async function patchTask(ctx: Context, id: string, input: PatchInput) {
       const [parent] = await tx`select status from crm_task where organization_id=${ctx.organizationId} and id=${prior.parentId} for update`;
       if (parent?.status === "done") throw new TaskError(409, "Reabra a tarefa principal antes de reabrir esta subtarefa.");
     }
+    const description = input.description ?? prior.description;
+    let descriptionHtml = prior.descriptionHtml ?? null;
+    if (input.descriptionHtml !== undefined) {
+      descriptionHtml = description ? sanitizeTaskRichText(input.descriptionHtml) : null;
+    } else if (description !== prior.description) {
+      descriptionHtml = null;
+    }
     const reset =
       due !== priorDue ||
       minutes !== prior.reminderMinutes ||
@@ -218,7 +228,7 @@ export async function patchTask(ctx: Context, id: string, input: PatchInput) {
       status !== prior.status;
     const [task] = await tx<
       TaskRow[]
-    >`update crm_task t set title=${input.title ?? prior.title},description=${input.description ?? prior.description},
+    >`update crm_task t set title=${input.title ?? prior.title},description=${description},description_html=${descriptionHtml},
     assignee_id=${assignee},participant_ids=${tx.array(participants)},due_at=${due},reminder_minutes=${minutes},status=${status},
     completed_at=case when ${status}='done' then coalesce(completed_at,now()) end,
     reminder_seen_at=case when ${reset} then null else reminder_seen_at end,
@@ -272,7 +282,7 @@ export async function taskDetails(ctx: Context, id: string) {
   return { ...detail, resolvedLinks };
 }
 async function commentPage(tx: TransactionSql, id: string, before?: string) {
-  const rows = await tx`select c.id,c.author_id as "authorId",c.body,c.created_at as "createdAt",
+  const rows = await tx`select c.id,c.author_id as "authorId",c.body,c.body_html as "bodyHtml",c.created_at as "createdAt",
     array(select m.member_id from crm_task_mention m where m.comment_id=c.id order by m.member_id) as "mentionedIds"
     from crm_task_comment c where c.task_id=${id}
     ${before ? tx`and (c.created_at,c.id)<(select prev.created_at,prev.id from crm_task_comment prev where prev.id=${before} and prev.task_id=${id})` : tx``}
@@ -285,7 +295,9 @@ export async function olderTaskComments(ctx: Context,id:string,before:string) {
     return commentPage(tx,id,before);
   });
 }
-export async function addTaskComment(ctx: Context, id: string, body: string, mentions: string[] = []) {
+export async function addTaskComment(
+  ctx: Context, id: string, body: string, mentions: string[] = [], bodyHtml?: string | null,
+) {
   return getSql().begin(async (tx) => {
     const me = await memberId(tx, ctx);
     const task = await accessible(tx, ctx, me, id, "share");
@@ -293,7 +305,10 @@ export async function addTaskComment(ctx: Context, id: string, body: string, men
     const people = new Set([task.creatorId,task.assigneeId,...task.participantIds]);
     if (mentioned.some(id=>!people.has(id))) throw new TaskError(422,"Compartilhe a tarefa com a pessoa antes de mencioná-la.");
     if (mentioned.length) await validateMembers(tx,ctx.organizationId,mentioned);
-    const [row] = await tx<{id:string;authorId:string;body:string;createdAt:Date}[]>`insert into crm_task_comment(task_id,author_id,body) values(${id},${me},${body}) returning id,author_id as "authorId",body,created_at as "createdAt"`;
+    const [row] = await tx<{id:string;authorId:string;body:string;bodyHtml:string|null;createdAt:Date}[]>`
+      insert into crm_task_comment(task_id,author_id,body,body_html)
+      values(${id},${me},${body},${sanitizeTaskRichText(bodyHtml)})
+      returning id,author_id as "authorId",body,body_html as "bodyHtml",created_at as "createdAt"`;
     if (mentioned.length) await tx`insert into crm_task_mention(comment_id,member_id) select ${row!.id}::uuid,unnest(${tx.array(mentioned)}::text[])`;
     return {...row!,mentionedIds:mentioned};
   });

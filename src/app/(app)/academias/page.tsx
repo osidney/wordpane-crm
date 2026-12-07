@@ -1,3 +1,4 @@
+import { BusinessWorkspace, BusinessNavigation, BusinessMetric, BusinessSection as Block } from "@/components/ui/business-workspace";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { CalendarDays, ChevronRight, ClipboardCheck, Dumbbell, MapPin, Users } from "lucide-react";
@@ -22,16 +23,13 @@ const path="/academias";
 const pages={overview:"Visão geral",members:"Matrículas",classes:"Turmas e reservas",catalog:"Unidades e planos"} as const;
 const field="min-h-10 min-w-0 w-full rounded-xl border bg-background px-3 py-2 text-sm";
 const panel="min-w-0 space-y-4 rounded-2xl border bg-card p-4 sm:p-5";
-const grid="grid gap-4 lg:grid-cols-2";
+const grid="grid items-start gap-4 lg:grid-cols-2";
 const money=new Intl.NumberFormat("pt-BR",{style:"currency",currency:"BRL"});
 const calendarDate=(date:string)=>date.split("-").reverse().join("/");
 const view=(tab:keyof typeof pages)=>path+"?guia="+tab;
 
 function Label({children, name}:{children:ReactNode;name:string}) {
   return <label className="grid min-w-0 gap-1 text-sm font-medium">{name}{children}</label>;
-}
-function Block({title,children}:{title:string;children:ReactNode}) {
-  return <section className={panel}><h2 className="text-lg font-bold">{title}</h2>{children}</section>;
 }
 function Operation({op, id, label, children}:{op:string;id?:string;label:string;children?:ReactNode}) {
   return <ActionForm action={manageGym} label={label} secondary={!!id}>
@@ -74,13 +72,12 @@ export default async function Page({searchParams}:{searchParams:Promise<{guia?:s
   const contactOptions=<Label name="Contato"><select className={field} name="contact" required><option value="">Selecione</option>{contacts.map(c=><option key={c.id} value={c.id}>{c.name}</option>)}</select></Label>;
   const unitOptions=<Label name="Unidade"><select className={field} name="unit" required><option value="">Selecione</option>{units.filter(u=>u.active).map(u=><option key={u.id} value={u.id}>{u.name}</option>)}</select></Label>;
   const classLink=(id:string)=>view("classes")+"&turma="+id;
-  return <main className="mx-auto max-w-7xl space-y-5 p-4 md:p-7">
+  return <BusinessWorkspace>
     <PageHeader businessModule icon={Dumbbell} title="Academias" description="Acompanhe matrículas, turmas, frequência e renovações." />
-    <nav className="flex flex-wrap gap-2 border-b pb-3" aria-label="Seções de Academias">
-      {(Object.entries(pages) as [keyof typeof pages,string][]).map(([key,label])=><Link key={key} href={view(key)} aria-current={tab===key?"page":undefined}
-        className={`rounded-lg border px-3 py-2 text-sm font-semibold ${tab===key?"border-brand-soft bg-brand-tint text-brand-text":"border-transparent hover:border-border"}`}>{label}</Link>)}
-    </nav>
-    {(tab==="members" || tab==="classes") && <form action={path} className="flex max-w-lg items-end gap-2">
+    <BusinessNavigation label="Seções de Academias">
+      {(Object.entries(pages) as [keyof typeof pages,string][]).map(([key,label])=><Link key={key} href={view(key)} aria-current={tab===key?"page":undefined}>{label}</Link>)}
+    </BusinessNavigation>
+    {(tab==="members" || tab==="classes") && <form action={path} className="flex max-w-lg flex-wrap items-end gap-2 [&>label]:flex-[1_1_12rem]">
       <input type="hidden" name="guia" value={tab} />{selected && <input type="hidden" name="turma" value={selected.id} />}
       <Label name="Buscar contato"><input className={field} name="busca" defaultValue={search} placeholder="Nome do contato" /></Label><button className="min-h-10 rounded-xl border px-3 text-sm font-semibold">Buscar</button>
     </form>}
@@ -89,9 +86,7 @@ export default async function Page({searchParams}:{searchParams:Promise<{guia?:s
         {[{label:"Matrículas ativas",value:members.filter(m=>m.status==="active"&&m.from<=today&&(!m.until||m.until>=today)).length,icon:Users},
           {label:"Próximas turmas",value:classes.filter(c=>!c.cancelled&&new Date(c.starts)>new Date()).length,icon:CalendarDays},
           {label:"Unidades ativas",value:units.filter(u=>u.active).length,icon:MapPin}].map(({label,value,icon:Icon})=>
-          <div key={label} className="flex items-center gap-3 rounded-2xl border bg-card p-4">
-            <span className="rounded-xl bg-brand-tint p-3 text-brand-text"><Icon size={19} aria-hidden /></span><div><b className="text-2xl tabular-nums">{value}</b><p className="text-sm text-text-2">{label}</p></div>
-          </div>)}
+          <BusinessMetric key={label} label={label} value={value} icon={Icon}/>)}
       </div>
       <div className={grid}>
         <Block title="Alunos para acompanhar">{attention.length ? <ul className="divide-y">{attention.map(row=><li key={row.id}><Link className="flex justify-between gap-3 py-3" href={view("members")+"&matricula="+row.id}><span><strong>{row.name}</strong><span className="block text-sm text-text-2">{row.hint}</span></span><ChevronRight size={16} aria-hidden /></Link></li>)}</ul> : <p className="text-sm text-text-2">Nenhuma renovação ou pendência de frequência para acompanhar.</p>}</Block>
@@ -182,5 +177,5 @@ export default async function Page({searchParams}:{searchParams:Promise<{guia?:s
         </details>}
       </Block>}
     </>}
-  </main>;
+  </BusinessWorkspace>;
 }

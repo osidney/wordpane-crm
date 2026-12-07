@@ -1,3 +1,4 @@
+import { BusinessWorkspace, BusinessNavigation, BusinessMetric, BusinessSection as Panel } from "@/components/ui/business-workspace";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { CalendarDays, ChevronRight, Clock3, PackageCheck, PawPrint, Scissors } from "lucide-react";
@@ -19,7 +20,6 @@ const path = "/petshops";
 const tabs = { inicio: "Visão geral", reservas: "Reservas e atendimento", pets: "Pets e tutores", servicos: "Serviços", pacotes: "Pacotes" } as const;
 type Tab = keyof typeof tabs;
 const field = "min-h-10 w-full min-w-0 rounded-lg border bg-background px-3 py-2 text-sm";
-const panel = "min-w-0 space-y-4 rounded-2xl border bg-card p-4 sm:p-5";
 const formGrid = "grid gap-3 sm:grid-cols-2";
 const money = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
 const brDate = (iso: string | null) => iso?.split("-").reverse().join("/");
@@ -28,9 +28,6 @@ function section(tab: Tab, params: Record<string, string> = {}) {
 }
 function Label({ title, children }: { title: string; children: ReactNode }) {
   return <label className="grid min-w-0 gap-1 text-sm font-medium">{title}{children}</label>;
-}
-function Panel({ title, children }: { title: string; children: ReactNode }) {
-  return <section className={panel}><h2 className="text-lg font-bold">{title}</h2>{children}</section>;
 }
 function Operation({ op, id, label, children, secondary }: { op: string; id?: string; label: string; children?: ReactNode; secondary?: boolean }) {
   return <ActionForm action={savePetshop} label={label} secondary={secondary ?? !!id}>
@@ -131,12 +128,11 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ g
     </Link></li>)}
   </ul> : <p className="text-sm text-text-2">Nenhuma reserva para exibir.</p>;
 
-  return <main className="mx-auto max-w-7xl space-y-5 p-4 md:p-7">
+  return <BusinessWorkspace>
     <PageHeader businessModule icon={PawPrint} title="Pet shops" description="Gerencie pets, reservas, estadas e retornos no CRM." />
-    <nav className="flex flex-wrap gap-2 border-b pb-3" aria-label="Seções de Pet shops">
-      {(Object.entries(tabs) as [Tab, string][]).map(([key, label]) => <Link key={key} href={section(key, listParams)} aria-current={tab === key ? "page" : undefined}
-        className={`rounded-lg border px-3 py-2 text-sm font-semibold ${tab === key ? "border-brand-soft bg-brand-tint text-brand-text" : "border-transparent hover:border-border"}`}>{label}</Link>)}
-    </nav>
+    <BusinessNavigation label="Seções de Pet shops">
+      {(Object.entries(tabs) as [Tab, string][]).map(([key, label]) => <Link key={key} href={section(key, listParams)} aria-current={tab === key ? "page" : undefined}>{label}</Link>)}
+    </BusinessNavigation>
     {tab !== "inicio" && tab !== "servicos" && filter}
     {tab === "inicio" && <>
       <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
@@ -146,13 +142,10 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ g
           { title: "Prontos para retirada", value: ready.length, icon: PackageCheck, href: "reservas" },
           { title: "Retornos próximos", value: rows.renewals.length, icon: Clock3, href: "inicio" },
         ].map(({ title, value, icon: Icon, href }) => <li key={title}>
-          <Link href={section(href as Tab, listParams)} className="flex h-full items-center gap-3 rounded-2xl border bg-card p-4 hover:border-brand-soft">
-            <Icon className="size-9 shrink-0 rounded-xl bg-brand-tint p-2 text-brand-text" aria-hidden />
-            <span><strong className="block text-2xl tabular-nums">{value}</strong><span className="text-sm text-text-2">{title}</span></span>
-          </Link>
+          <Link href={section(href as Tab, listParams)} className="block h-full rounded-xl hover:ring-1 hover:ring-brand-soft"><BusinessMetric label={title} value={value} icon={Icon}/></Link>
         </li>)}
       </ul>
-      <div className="grid items-start gap-4 lg:grid-cols-2">
+      <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1.45fr)_minmax(0,1fr)]">
         <Panel title="Atendimentos de hoje">{bookingList(todayRows)}</Panel>
         <Panel title="Retornos próximos">
           {rows.renewals.length ? <ul className="divide-y">{rows.renewals.map(row => <li key={row.id}>
@@ -269,5 +262,5 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ g
         </Panel>}
       </div>
     </>}
-  </main>;
+  </BusinessWorkspace>;
 }

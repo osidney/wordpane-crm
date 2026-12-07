@@ -9,7 +9,7 @@ import { CustomizationHeading } from "./customization-heading";
 import styles from "./customization.module.css";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Textarea } from "@/components/ui/textarea";
+import { WhatsAppTextarea } from "@/components/ui/whatsapp-textarea";
 import {
   normalizarAtajo,
   TEXTO_MAX,
@@ -150,17 +150,9 @@ export function QuickRepliesClient() {
                   Formato do atalho <span className="font-mono">/{atajoFinal || "atajo"}</span>: letras, números, hífen ou sublinhado, sem espaços.
                 </p>
               </div>
-              <div className="space-y-1.5">
-                <Label htmlFor="qr-texto">Texto</Label>
-                <Textarea
-                  id="qr-texto"
-                  value={texto}
-                  onChange={(e) => setTexto(e.target.value)}
-                  rows={4}
-                  maxLength={TEXTO_MAX}
-                  placeholder="Atendemos de segunda a sábado, das 8h às 19h."
-                />
-              </div>
+              <WhatsAppTextarea label="Texto" id="qr-texto" value={texto} onValueChange={setTexto}
+                rows={4} maxLength={TEXTO_MAX} disabled={guardando}
+                placeholder="Atendemos de segunda a sábado, das 8h às 19h." />
               {error && (
                 <p role="alert" className="text-xs text-destructive">
                   {error}

@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useId, useState, type ReactNode } from "react";
 import Link from "next/link";
 import {
   Building2,
@@ -33,6 +33,7 @@ import { useProposalsEnabled } from "@/components/proposals/module-context";
 import {fillPortalProfile} from "@/lib/fence-profile";
 import {RegistrationLink} from "./registration-link";
 import { CONTACT_ATTENDANCE_TITLE, ContactAttendanceFields } from "@/components/ficha-panel";
+import { formatBirthDate, maskBirthDateInput, parseBirthDateInput } from "@/lib/birthday";
 import { normalizeLookupCode } from "@/lib/contact-lookup";
 import { LookupFeedback, useContactLookup } from "./contact-lookup";
 import { useModalDialog } from "@/components/ui/crm-dialog";
@@ -110,6 +111,10 @@ export function ProfileDialog({
   const contactId = contact?.id;
   const [page, setPage] = useState<Page>("identity");
   const [profile, setProfile] = useState(emptyContactProfile);
+  const [editedBirthday, setEditedBirthday] = useState<string | null>(null);
+  const [birthdayInvalid, setBirthdayInvalid] = useState(false);
+  const birthdayHint = useId();
+  const birthdayValue = editedBirthday ?? formatBirthDate(profile.birthDate);
   const [name, setName] = useState(contact?.name ?? "");
   const [phone, setPhone] = useState(contact?.phone ?? "");
   const [notes, setNotes] = useState(contact?.notes ?? "");
@@ -149,6 +154,8 @@ export function ProfileDialog({
             );
           const data = await res.json();
           setProfile(data.profile);
+          setEditedBirthday(null);
+          setBirthdayInvalid(false);
           setRevision(data.revision);
           setName(data.contact.name);
           setPhone(data.contact.phone ?? "");
@@ -195,7 +202,14 @@ export function ProfileDialog({
     if (saving || loading || lookup.loading) return;
     setExisting("");
     setError("");
-    const parsed = contactProfileSchema.safeParse(profile);
+    const birthday = parseBirthDateInput(profile.kind === "person" ? birthdayValue : "");
+    if (!birthday.success) {
+      setPage("identity");
+      setBirthdayInvalid(true);
+      setError("Informe uma data de nascimento válida no formato DD/MM ou DD/MM/AAAA.");
+      return;
+    }
+    const parsed = contactProfileSchema.safeParse({ ...profile, birthDate: birthday.data });
     if (!parsed.success) {
       const issue = parsed.error.issues[0]!;
       const key = String(issue.path[0]);
@@ -385,7 +399,11 @@ export function ProfileDialog({
                       }
                       lookup.cancel("cnpj");
                       field("kind", e.target.value as ContactProfile["kind"]);
-                      if (e.target.value === "company") field("birthDate", null);
+                      if (e.target.value === "company") {
+                        field("birthDate", null);
+                        setEditedBirthday("");
+                        setBirthdayInvalid(false);
+                      }
                       setError("");
                     }}
                   >
@@ -424,17 +442,29 @@ export function ProfileDialog({
                     onChange={(e) => field("email", e.target.value)}
                   />
                 </FieldLabel>
-                {profile.kind === "person" && <FieldLabel label="Data de nascimento" full>
-                  <span className="grid grid-cols-3 gap-2">
-                    <input type="number" min={1} max={31} aria-label="Dia de nascimento" placeholder="Dia" value={profile.birthDate?.day || ""}
-                      onChange={e => field("birthDate", { day: Number(e.target.value), month: profile.birthDate?.month ?? 0, year: profile.birthDate?.year ?? null })} />
-                    <input type="number" min={1} max={12} aria-label="Mês de nascimento" placeholder="Mês" value={profile.birthDate?.month || ""}
-                      onChange={e => field("birthDate", { day: profile.birthDate?.day ?? 0, month: Number(e.target.value), year: profile.birthDate?.year ?? null })} />
-                    <input type="number" min={1900} max={new Date().getFullYear()} aria-label="Ano de nascimento (opcional)" placeholder="Ano (opcional)" value={profile.birthDate?.year ?? ""}
-                      onChange={e => field("birthDate", { day: profile.birthDate?.day ?? 0, month: profile.birthDate?.month ?? 0, year: e.target.value ? Number(e.target.value) : null })} />
-                  </span>
-                  {profile.birthDate && <button type="button" className="w-fit text-sm underline" onClick={() => field("birthDate", null)}>Remover data</button>}
-                </FieldLabel>}
+                {profile.kind === "person" && (
+                  <FieldLabel
+                    label="Data de nascimento"
+                    feedback={<p id={birthdayHint} className="mt-1 text-xs text-text-2">O ano é opcional.</p>}
+                  >
+                    <input
+                      type="text"
+                      inputMode="numeric"
+                      autoComplete="bday"
+                      placeholder="DD/MM/AAAA"
+                      value={birthdayValue}
+                      aria-describedby={birthdayHint}
+                      aria-invalid={birthdayInvalid || undefined}
+                      onChange={(event) => {
+                        setEditedBirthday(maskBirthDateInput(event.target.value));
+                        if (birthdayInvalid) {
+                          setBirthdayInvalid(false);
+                          setError("");
+                        }
+                      }}
+                    />
+                  </FieldLabel>
+                )}
                 <FieldLabel label={profile.kind === "company" ? "CNPJ" : "CPF"} feedback={profile.kind === "company" &&
                   <LookupFeedback kind="cnpj" value={profile.cpfCnpj} status={lookup.status.cnpj}
                     onRetry={() => lookup.run("cnpj", profile.cpfCnpj, true)} />}>
@@ -448,7 +478,13 @@ export function ProfileDialog({
                       const value = event.target.value;
                       field("cpfCnpj", value);
                       if (profile.kind === "company" || normalizeLookupCode("cnpj", value).length === 14) {
-                        if (profile.kind !== "company") field("kind", "company");
+                        if (profile.kind !== "company") {
+                          field("kind", "company");
+                          field("birthDate", null);
+                          setEditedBirthday("");
+                          if (birthdayInvalid) setError("");
+                          setBirthdayInvalid(false);
+                        }
                         lookup.run("cnpj", value);
                       }
                     }}

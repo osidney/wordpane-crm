@@ -1,3 +1,4 @@
+import { BusinessSection } from "@/components/ui/business-workspace";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { ActionForm } from "@/components/automation/action-form";
@@ -5,7 +6,6 @@ import { formatMoneyCents } from "@/lib/money";
 import { agencyAccount, agencyContactRoles, agencyDeliveryStates, agencyProjectStates } from "@/server/agency/service";
 import { agencyAction } from "./actions";
 
-export const agencyPanel = "min-w-0 space-y-4 rounded-2xl border bg-card p-4 sm:p-5";
 export const fieldClass = "min-h-10 w-full min-w-0 rounded-xl border bg-background px-3 py-2 text-sm";
 const labelClass = "grid min-w-0 gap-1.5 text-sm";
 const states: Record<string,string> = { open:"Aberta", progress:"Em andamento", waiting:"Em espera", resolved:"Resolvida" };
@@ -47,8 +47,7 @@ export function AgencyWorkspace({ data, access, search }: { data: Detail; access
   const id = data.account.id;
   return <>
     <div className="grid items-start gap-4 xl:grid-cols-[2fr_1fr]">
-      <section className={agencyPanel}>
-        <h2 className="text-lg font-bold">Dados da conta</h2>
+      <BusinessSection title="Dados da conta">
         <dl className="grid gap-3 sm:grid-cols-2">
           <div className="rounded-xl bg-muted p-3"><dt className="text-sm text-text-2">Marca</dt><dd className="whitespace-pre-wrap break-words">{data.account.brand || "Pendente"}</dd></div>
           <div className="rounded-xl bg-muted p-3"><dt className="text-sm text-text-2">Canais atendidos</dt><dd className="whitespace-pre-wrap break-words">{data.account.channels || "Pendentes"}</dd></div>
@@ -60,9 +59,8 @@ export function AgencyWorkspace({ data, access, search }: { data: Detail; access
             <label className={labelClass}>Canais atendidos<input className={fieldClass} name="channels" maxLength={250} defaultValue={data.account.channels} /></label>
           </Operation>
         </Collapsible>}
-      </section>
-      <section className={agencyPanel}>
-        <h2 className="text-lg font-bold">Contatos da conta</h2>
+      </BusinessSection>
+      <BusinessSection title="Contatos da conta">
         {data.contacts.length ? <ul className="divide-y">{data.contacts.map(contact => <li className="flex flex-wrap items-center justify-between gap-2 py-3" key={contact.id}>
           <div className="min-w-0">{access.contacts ? <Link className="font-semibold hover:underline" href={"/contacts?contato="+encodeURIComponent(contact.id)}>{contact.name}</Link> : <strong>{contact.name}</strong>}
             <p className="text-sm text-text-2">{agencyContactRoles[contact.role]}</p></div>
@@ -82,11 +80,10 @@ export function AgencyWorkspace({ data, access, search }: { data: Detail; access
             </Operation>
           </div>
         </Collapsible>}
-      </section>
+      </BusinessSection>
     </div>
 
-    <section className={agencyPanel}>
-      <h2 className="text-lg font-bold">Projetos e entregas</h2>
+    <BusinessSection title="Projetos e entregas">
       {!data.projects.length && <p className="text-sm text-text-2">Nenhum projeto nesta conta.</p>}
       {data.projects.map(project => {
         const deliveries = data.deliveries.filter(item => item.projectId === project.id);
@@ -138,11 +135,10 @@ export function AgencyWorkspace({ data, access, search }: { data: Detail; access
         <label className={labelClass}>Resumo compartilhável<textarea className={fieldClass} rows={3} name="summary" maxLength={3000} /></label>
         <label className={labelClass}>Prazo do projeto<input className={fieldClass} name="due" type="date" /></label>
       </Operation></Collapsible>}
-    </section>
+    </BusinessSection>
 
     <div className="grid items-start gap-4 xl:grid-cols-2">
-      <section id="contratos" className={agencyPanel}>
-        <h2 className="text-lg font-bold">Contratos e renovações</h2>
+      <BusinessSection title="Contratos e renovações" id="contratos">
         {data.contracts.length ? <ul className="divide-y">{data.contracts.map(contract => <li className="space-y-2 py-3" key={contract.id}>
           <div className="flex flex-wrap items-start justify-between gap-2"><strong className="break-words">{contract.title}</strong>
             <Badge>{contract.state === "active" ? "Ativo" : "Encerrado"}</Badge></div>
@@ -179,9 +175,8 @@ export function AgencyWorkspace({ data, access, search }: { data: Detail; access
             <option value="">Sem vínculo</option>{data.recurring.map(option => <option key={option.id} value={option.id}>{option.title}{option.environment==="sandbox"?" (teste)":""}</option>)}
           </select></label>}
         </Operation></Collapsible>}
-      </section>
-      {access.requests && <section className={agencyPanel}>
-        <h2 className="text-lg font-bold">Solicitações do portal</h2>
+      </BusinessSection>
+      {access.requests && <BusinessSection title="Solicitações do portal">
         {data.requests.length ? <ul className="divide-y">{data.requests.map(request => <li className="flex flex-wrap justify-between gap-2 py-3" key={request.id}>
           <div className="min-w-0"><Link className="break-words font-semibold hover:underline" href={"/atendimento-portal?solicitacao="+request.id}>{request.title}</Link>
             <p className="text-sm text-text-2">{request.name} · {states[request.state] ?? request.state}</p>
@@ -191,7 +186,7 @@ export function AgencyWorkspace({ data, access, search }: { data: Detail; access
             <input type="hidden" name="request" value={request.id} />
           </Operation>}
         </li>)}</ul> : <p className="text-sm text-text-2">Nenhuma solicitação dos contatos desta conta.</p>}
-      </section>}
+      </BusinessSection>}
     </div>
   </>;
 }

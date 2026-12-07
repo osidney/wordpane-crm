@@ -1,8 +1,10 @@
+import { canUseModule } from "@/lib/auth/crm-access";
+import { canReadConversation, readCrmAccess } from "@/server/access/scope";
 import {dispatchMeetingReminders,syncCancelledMeetings} from "./meeting-reminders";
 import { and, asc, eq, lte, lt, like } from "drizzle-orm";
 import { getDb, getSql, schema } from "@/lib/db";
 import { scoped } from "@/lib/db/tenant";
-import { sendText, SendError } from "@/server/inbox/send";
+import { sendMediaMessage, sendText, sendUazInteractive, SendError } from "@/server/inbox/send";
 import { pausarIaTrasEnvioDeLaBandeja } from "@/server/inbox/pausa-manual";
 import { accountAccess, extraInboxEnabled } from "@/server/zernio/inbox-extra";
 import { replyToEmail } from "@/server/zernio/mail";
@@ -24,9 +26,38 @@ async function stillAuthorized(row: typeof jobs.$inferSelect) {
     from member m where m.organization_id=${row.organizationId} and m.user_id=${row.creatorUserId}`;
   return access?.allowed === true;
 }
+async function deliverScheduledContent(row: typeof jobs.$inferSelect) {
+  const { conversationId, organizationId, creatorUserId } = row;
+  if (!conversationId || !creatorUserId) throw new ScheduledConnectionError("O responsável pelo agendamento não está mais disponível.");
+  const [member] = await getSql()<{ role: string }[]>`
+    select role from member where organization_id=${organizationId} and user_id=${creatorUserId}`;
+  if (!member) throw new ScheduledConnectionError("O responsável pelo agendamento não faz mais parte da equipe.");
+  const access = member.role !== "owner" ? await readCrmAccess(organizationId, creatorUserId) : undefined;
+  const operator = { userId: creatorUserId, organizationId, role: member.role, access };
+  if (!canUseModule(operator, "inbox", true) || !canUseModule(operator, "calendar", true) ||
+      !await canReadConversation(operator, conversationId))
+    throw new ScheduledConnectionError("O responsável perdeu acesso à conversa ou à agenda.");
+
+  if (row.interactive) {
+    await sendUazInteractive(organizationId, conversationId, row.interactive, row.expectedUazInstance ?? undefined, row.expectedPhone ?? undefined);
+  } else {
+    const { scheduledChatAudio: audio } = schema;
+    const [file] = await getDb().select().from(audio).where(eq(audio.jobId, row.id));
+    if (!file) throw new ScheduledConnectionError("O arquivo do áudio agendado não está disponível.");
+    await sendMediaMessage({
+      organizationId, conversationId, file, voz: file.voice,
+      expectedPhone: row.expectedPhone ?? undefined,
+      expectedUazInstance: row.expectedUazInstance ?? undefined,
+      expectedMetaPhoneNumberId: row.expectedMetaPhoneNumberId ?? undefined,
+    });
+  }
+  await pausarIaTrasEnvioDeLaBandeja(organizationId, conversationId, creatorUserId).catch(() => {});
+}
+
 async function deliver(row: typeof jobs.$inferSelect) {
   const org = row.organizationId;
   if (!await stillAuthorized(row)) throw new ScheduledConnectionError("O responsável perdeu acesso a esta conexão.");
+  if (row.audioDigest || row.interactive) return deliverScheduledContent(row);
   if (row.conversationId) {
     const lastLine = row.body.lastIndexOf("\n");
     const link = row.id.startsWith("rec-") && lastLine > 0
@@ -67,7 +98,11 @@ export async function dispatchScheduledChat() {
     if (!row) continue;
     let status = "sent", detail: string | null = null;
     try { await deliver(row); } catch (error) {
-      const rejected = error instanceof ScheduledConnectionError || (error instanceof SendError && error.code !== "meta_unavailable");
+      const confirmationMissing = error instanceof SendError &&
+        (error.code === "meta_unavailable" ||
+          (row.audioDigest && error.code === "upload_failed") ||
+          (row.interactive && error.code === "meta_error" && !error.providerRejectionStatus));
+      const rejected = error instanceof ScheduledConnectionError || (error instanceof SendError && !confirmationMissing);
       status = rejected ? "failed" : "uncertain";
       detail = rejected ? error.message : "Envio sem confirmação. Confira a conversa.";
     }

@@ -1,11 +1,12 @@
 import assert from "node:assert/strict";
 import { createHash,randomBytes } from "node:crypto";
 import { execFileSync } from "node:child_process";
-import { mkdirSync } from "node:fs";
+import { mkdirSync,readFileSync } from "node:fs";
 import { chromium } from "playwright";
 
 const base="http://127.0.0.1:3220";
 const output=process.env.LOCAL_GYM_OUTPUT;
+const { version }=JSON.parse(readFileSync(new URL("../package.json",import.meta.url),"utf8"));
 const stamp=Date.now();
 const member="qa-gym-member-"+stamp, guest="qa-gym-guest-"+stamp;
 const name="Aluna demonstração "+stamp, guestName="Visitante demonstração "+stamp;
@@ -19,7 +20,7 @@ try {
   const login=await admin.request.post(base+"/api/auth/sign-in/email",{headers:{origin:base},
     data:{email:process.env.LOCAL_ADMIN_EMAIL,password:process.env.LOCAL_ADMIN_PASSWORD}});
   assert.equal(login.status(),200);
-  assert.equal((await (await admin.request.get(base+"/api/health")).json()).version,"2.12.1-br.80");
+  assert.equal((await (await admin.request.get(base+"/api/health")).json()).version,version);
   const org=sql("select id from organization limit 1");
   sql(`insert into contact (id,organization_id,wa_identity,name)
     values (${pipe(member)},${pipe(org)},${pipe(member)},${pipe(name)}),(${pipe(guest)},${pipe(org)},${pipe(guest)},${pipe(guestName)})`);
@@ -129,10 +130,19 @@ try {
   assert.equal(sql(`select count(*) from gym_visit where organization_id=${pipe(org)} and contact_id=${pipe(member)}`),"1");
 
   await page.goto(base+"/contacts?contato="+encodeURIComponent(member));
-  await page.getByLabel("Dia de nascimento",{exact:true}).fill(new Intl.DateTimeFormat("en",{day:"numeric",timeZone:"America/Sao_Paulo"}).format(now));
-  await page.getByLabel("Mês de nascimento",{exact:true}).fill(new Intl.DateTimeFormat("en",{month:"numeric",timeZone:"America/Sao_Paulo"}).format(now));
-  await page.getByRole("button",{name:/Salvar/}).last().click();
-  await page.getByLabel("Dia de nascimento",{exact:true}).waitFor({state:"hidden"});
+  const birthday = page.getByRole("textbox", { name: "Data de nascimento", exact: true });
+  const cpf = page.getByRole("textbox", { name: "CPF", exact: true });
+  const [birthdayBounds, cpfBounds] = await Promise.all([birthday.boundingBox(), cpf.boundingBox()]);
+  assert.ok(birthdayBounds && cpfBounds && Math.abs(birthdayBounds.y - cpfBounds.y) < 2 && cpfBounds.x > birthdayBounds.x);
+  const birthdayParts = new Intl.DateTimeFormat("pt-BR",{day:"2-digit",month:"2-digit",timeZone:"America/Sao_Paulo"}).formatToParts(now);
+  const birthdayText = birthdayParts.filter(({type}) => type !== "literal").map(({value}) => value).join("/");
+  await birthday.fill("31/02");
+  await page.getByRole("button",{name:"Salvar alterações"}).click();
+  assert.equal(await birthday.getAttribute("aria-invalid"), "true");
+  await birthday.fill(birthdayText.replace("/", ""));
+  assert.equal(await birthday.inputValue(), birthdayText);
+  await page.getByRole("button",{name:"Salvar alterações"}).click();
+  await birthday.waitFor({state:"hidden"});
   assert.ok(sql(`select birthday_key from contact where organization_id=${pipe(org)} and id=${pipe(member)}`));
   await page.goto(base+"/settings/birthdays");
   await page.getByRole("combobox",{name:"Como acompanhar"}).selectOption("dashboard");

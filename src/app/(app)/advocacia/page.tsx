@@ -1,3 +1,4 @@
+import { BusinessWorkspace, BusinessNavigation } from "@/components/ui/business-workspace";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { CalendarClock, FileLock2, ListChecks, Scale, ShieldCheck } from "lucide-react";
@@ -44,14 +45,14 @@ export default async function Advocacy({searchParams}:{searchParams:Promise<Quer
   ]);
   if (view==="case"&&!detail) notFound();
   const date=new Intl.DateTimeFormat("pt-BR",{dateStyle:"medium",timeStyle:"short",timeZone:timezone});
-  return <main className="mx-auto max-w-7xl space-y-5 p-4 md:p-7">
+  return <BusinessWorkspace>
     <PageHeader businessModule icon={Scale} title="Advocacia" description="Organize a triagem, as consultas e o acompanhamento dos casos."
       actions={write&&canContact&&<Link className={buttonVariants({variant:"outline"})} href={path+"?guia=triagem"}>Novo atendimento</Link>}/>
-    <nav aria-label="Seções de Advocacia" className="flex flex-wrap gap-2 border-b pb-3">
-      <Link className={button} href={path} aria-current={view==="inicio"?"page":undefined}>Atendimentos e casos</Link>
-      {write&&canContact&&<Link className={button} href={path+"?guia=triagem"} aria-current={view==="triagem"?"page":undefined}>Triagem</Link>}
-      {detail&&<Link className={button} href={legalHref(detail.row.id)} aria-current="page">Ficha do caso</Link>}
-    </nav>
+    <BusinessNavigation label="Seções de Advocacia">
+      <Link href={path} aria-current={view==="inicio"?"page":undefined}>Atendimentos e casos</Link>
+      {write&&canContact&&<Link href={path+"?guia=triagem"} aria-current={view==="triagem"?"page":undefined}>Triagem</Link>}
+      {detail&&<Link href={legalHref(detail.row.id)} aria-current="page">Ficha do caso</Link>}
+    </BusinessNavigation>
     {view==="inicio"&&<ScheduleBlock title="Atendimentos e casos">
       <form className="flex flex-wrap items-end gap-3" action={path}>
         <ScheduleLabel title="Buscar caso"><input className={field} name="busca" placeholder="Título, cliente ou número do processo" defaultValue={search}/></ScheduleLabel>
@@ -200,5 +201,5 @@ export default async function Advocacy({searchParams}:{searchParams:Promise<Quer
         </div>
       </div>;
     })()}
-  </main>;
+  </BusinessWorkspace>;
 }

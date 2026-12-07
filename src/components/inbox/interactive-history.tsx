@@ -43,7 +43,7 @@ export function InteractiveHistory({ preview }: { preview: InteractivePreview })
   const [position, setPosition] = useState(0);
   const card = preview.cards?.[position];
   return <section aria-label={preview.type === "buttons" ? "Mensagem com botões" : "Carrossel"} className={preview.type === "carousel" ? "w-64 max-w-full" : "max-w-full"}>
-    <p className="whitespace-pre-wrap break-words"><LinkedText text={preview.text} /></p>
+    <p className="whitespace-pre-wrap break-words"><LinkedText text={preview.text} whatsapp /></p>
     {preview.type === "buttons" ? <ButtonRows buttons={preview.buttons} /> : card && <div className="mt-2 overflow-hidden rounded-lg border">
       <div className="flex items-center justify-between bg-secondary px-2 py-1 text-xs">
         <span aria-live="polite">Carrossel · {position + 1} de {preview.cards.length}</span>
@@ -56,7 +56,7 @@ export function InteractiveHistory({ preview }: { preview: InteractivePreview })
       </div>
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img src={card.image} alt="" loading="lazy" referrerPolicy="no-referrer" className="aspect-video w-full bg-secondary object-contain" />
-      <p className="whitespace-pre-wrap break-words px-2 pt-2">{card.text}</p>
+      <p className="whitespace-pre-wrap break-words px-2 pt-2"><LinkedText text={card.text} whatsapp /></p>
       <ButtonRows buttons={card.buttons} />
     </div>}
   </section>;

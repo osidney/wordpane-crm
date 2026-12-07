@@ -1,5 +1,6 @@
 "use client";
 
+import { WhatsAppTextarea } from "@/components/ui/whatsapp-textarea";
 import { MessageCircle, RotateCcw, Sparkles } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
@@ -15,10 +16,11 @@ type Mode = "reply" | "follow-up";
 type Suggestion = { draft: string; revision: string };
 type CopilotResponse = Partial<Suggestion> & { error?: { message?: string } };
 
-export function ConversationCopilot({ conversationId, disabled, hasDraft, onApply }: {
+export function ConversationCopilot({ conversationId, disabled, hasDraft, onApply, whatsapp }: {
   conversationId: string;
   disabled?: boolean;
   hasDraft: boolean;
+  whatsapp: boolean;
   onApply: (draft: string) => void;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
@@ -113,17 +115,9 @@ export function ConversationCopilot({ conversationId, disabled, hasDraft, onAppl
           {mode === "reply" ? "Prepare uma resposta ao pedido mais recente do cliente."
             : "Prepare uma retomada quando a última mensagem tiver sido da equipe."}
         </p>
-        {suggestion && <label className="block space-y-1.5 text-sm font-medium">
-          Sugestão para revisar
-          <textarea
-            value={suggestion.draft}
-            onChange={event => setSuggestion({ ...suggestion, draft: event.target.value })}
-            disabled={Boolean(pending)}
-            rows={6}
-            maxLength={900}
-            className="w-full rounded-xl border bg-card p-3 text-sm font-normal focus-visible:outline focus-visible:outline-ring"
-          />
-        </label>}
+        {suggestion && <WhatsAppTextarea label="Sugestão para revisar" format={whatsapp}
+          value={suggestion.draft} onValueChange={draft => setSuggestion({ ...suggestion, draft })}
+          disabled={Boolean(pending)} rows={6} maxLength={900} />}
         {error && <p role="alert" className="text-sm text-danger-text">{error}</p>}
       </div>
     </ConversationDialog>

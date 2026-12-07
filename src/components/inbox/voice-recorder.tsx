@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Send, Square, Trash2 } from "lucide-react";
+import { Check, Send, Square, Trash2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { AudioPlayer, formatoTiempo } from "./audio-player";
 
@@ -49,9 +49,11 @@ export function VoiceRecorder({
   onSend,
   onCancel,
   onError,
+  sendLabel,
 }: {
   /** Devuelve el error a enseñar, o null si salió. */
   onSend: (nota: NotaGrabada) => Promise<string | null>;
+  sendLabel?: string;
   onCancel: () => void;
   /** No se pudo grabar: se cierra la grabadora y el compositor dice por qué. */
   onError: (mensaje: string) => void;
@@ -276,13 +278,14 @@ export function VoiceRecorder({
           type="button"
           onClick={() => void enviar()}
           disabled={fase === "pidiendo" || fase === "enviando"}
-          aria-label="Enviar mensagem de voz"
+          aria-label={sendLabel ?? "Enviar mensagem de voz"}
+          title={sendLabel}
           className={cn(
             "flex h-[32px] w-[32px] shrink-0 items-center justify-center rounded-full bg-brand text-brand-fg transition-[opacity,background-color] hover:bg-brand-hover",
             (fase === "pidiendo" || fase === "enviando") && "opacity-40"
           )}
         >
-          <Send className="h-4 w-4" strokeWidth={1.7} />
+          {sendLabel ? <Check size={16} aria-hidden /> : <Send className="h-4 w-4" strokeWidth={1.7} />}
         </button>
       </div>
       {error && (

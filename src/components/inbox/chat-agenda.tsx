@@ -1,23 +1,40 @@
 "use client";
+import { WhatsAppTextarea } from "@/components/ui/whatsapp-textarea";
 import panel from "@/components/customer-panel.module.css";
 import { chatTool } from "./chat-layout";
 import { createPortal } from "react-dom";
 import { useEffect,useRef, useState } from "react";
 import { ConversationDialog } from "./conversation-dialog";
 import { PopupChoice } from "./popup-choice";
-import { MessageCircle, Video, CalendarClock, Link2 } from "lucide-react";
+import { MessageCircle, Video, CalendarClock, Link2, Mic, MousePointerClick, GalleryHorizontalEnd } from "lucide-react";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { SalesTools } from "@/components/pipeline/sales-tools";
+import { ScheduledAudioInput, type AudioDraft } from "./scheduled-audio-input";
+import { interactiveSchema, type UazInteractive } from "@/lib/uazapi-interactive";
+import { blankButton, blankCard, InteractiveFields } from "./interactive-fields";
+
+const messageFormats = [
+  { key: "text", label: "Texto", icon: MessageCircle },
+  { key: "audio", label: "Áudio", icon: Mic },
+  { key: "buttons", label: "Botões", icon: MousePointerClick },
+  { key: "carousel", label: "Carrossel", icon: GalleryHorizontalEnd },
+] as const;
+type MessageFormat = (typeof messageFormats)[number]["key"];
+const newInteractive = {
+  buttons: (): UazInteractive => ({ type: "buttons", text: "", buttons: [blankButton()] }),
+  carousel: (): UazInteractive => ({ type: "carousel", text: "", cards: [blankCard(), blankCard()] }),
+};
 
 type Target = { conversationId:string } | { accountId:string; thread:string; proof:string; parent:string };
 type Config = { timezone:string; connector:string };
 type Slot = { startUtc:string; dayIso:string; time:string };
 class RequestError extends Error { constructor(message:string, readonly code?:string){ super(message); } }
 async function request(url:string, data?:unknown) {
-  const response = await fetch(url,data ? {method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify(data)} : {cache:"no-store"});
-  const result = await response.json();
-  if (!response.ok) throw new RequestError(result.error?.message ?? "Não foi possível concluir.",result.error?.code);
+  const response = await fetch(url, data instanceof FormData ? { method: "POST", body: data }
+    : data ? {method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify(data)} : {cache:"no-store"});
+  const result = await response.json().catch(() => null);
+  if (!response.ok || !result) throw new RequestError(result?.error?.message ?? "Não foi possível concluir.",result?.error?.code);
   return result;
 }
 type BookingContext = { lead?: { id: string } | null; stage?: { id: string } | null };
@@ -63,7 +80,7 @@ function ConversationBookingLinks({ contactId, conversationId, googleReady, onSe
   </section>;
 }
 
-export function ChatAgenda({target,contactId,name,onSent,uazapi=false,meetingOnly=false,onBooked,sidebar=false}:{contactId?: string; meetingOnly?:boolean;sidebar?:boolean;onBooked?:(booking:{id:string;meetingLink?:string|null})=>void;target:Target;uazapi?:boolean;name:string;onSent:()=>void}) {
+export function ChatAgenda({target,contactId,name,onSent,uazapi=false,whatsapp=false,allowAudio=false,meetingOnly=false,onBooked,sidebar=false}:{contactId?: string; meetingOnly?:boolean;sidebar?:boolean;onBooked?:(booking:{id:string;meetingLink?:string|null})=>void;target:Target;uazapi?:boolean;whatsapp?:boolean;allowAudio?:boolean;name:string;onSent:()=>void}) {
   const [mounted,setMounted]=useState(false);
   useEffect(()=>setMounted(true),[]);
   const dialog = useRef<HTMLDialogElement>(null);
@@ -71,6 +88,13 @@ export function ChatAgenda({target,contactId,name,onSent,uazapi=false,meetingOnl
   const [config,setConfig] = useState<Config>();
   const [slots,setSlots] = useState<Slot[]>([]);
   const [date,setDate] = useState(""), [time,setTime] = useState(""), [body,setBody] = useState("");
+  const [content,setContent]=useState<MessageFormat>("text");
+  const [interactiveDrafts,setInteractiveDrafts]=useState(() => ({
+    buttons: newInteractive.buttons(),
+    carousel: newInteractive.carousel(),
+  }));
+  const [audio,setAudio]=useState<AudioDraft|null>(null);
+  const [dialogOpen,setDialogOpen]=useState(false);
   const [title,setTitle]=useState(""), [host,setHost]=useState("");
   const [customerReminders,setCustomerReminders]=useState(!meetingOnly);
   const [meetingLink,setMeetingLink]=useState("");
@@ -80,7 +104,7 @@ export function ChatAgenda({target,contactId,name,onSent,uazapi=false,meetingOnl
   const key = useRef("");
   const inviteKey = useRef("");
   async function open() {
-    dialog.current?.showModal(); setError(""); setBusy(true);
+    dialog.current?.showModal(); setDialogOpen(true); setError(""); setBusy(true);
     try {
       const {settings} = await request("/api/calendar/settings"); setConfig(settings);
       const now = new Intl.DateTimeFormat("sv-SE",{timeZone:settings.timezone}).format(new Date());
@@ -90,6 +114,12 @@ export function ChatAgenda({target,contactId,name,onSent,uazapi=false,meetingOnl
     finally {setBusy(false);}
   }
   const conversationId = "conversationId" in target ? target.conversationId : null;
+  const audioAvailable = allowAudio && !!conversationId;
+  const interactiveAvailable = uazapi && !!conversationId;
+  const formats = messageFormats.filter(({ key }) => key === "text" || (key === "audio" ? audioAvailable : interactiveAvailable));
+  const selectedFormat = formats.find(({ key }) => key === content) ?? messageFormats[0];
+  const audioMode = selectedFormat.key === "audio";
+  const interactiveMode = selectedFormat.key === "buttons" || selectedFormat.key === "carousel" ? selectedFormat.key : null;
   useEffect(() => {
     if (!mounted || !conversationId || sidebar) return;
     const location = new URL(window.location.href);
@@ -99,14 +129,40 @@ export function ChatAgenda({target,contactId,name,onSent,uazapi=false,meetingOnl
     void open();
   }, [mounted, conversationId, sidebar]);
   async function submit() {
-    if (busy || mode === "booking") return;
+    if (busy || mode === "booking" || (mode === "message" && audioMode && !audio)) return;
     setBusy(true);setError("");setNotice("");
     try {
       if (!key.current) key.current=crypto.randomUUID();
       if (mode==="message") {
-        await request("/api/agenda/chat",{action:"message",target,id:key.current,date,time,body});
+        if (interactiveMode && conversationId) {
+          const parsed = interactiveSchema.safeParse(interactiveDrafts[interactiveMode]);
+          if (!parsed.success) {
+            setError("Revise a mensagem, os rótulos, valores e links dos botões e cartões.");
+            return;
+          }
+          await request("/api/agenda/chat", {
+            action: "interactive", target: { conversationId }, id: key.current, date, time, interactive: parsed.data,
+          });
+          setInteractiveDrafts(previous => ({ ...previous, [interactiveMode]: newInteractive[interactiveMode]() }));
+        } else if (audioMode && audio && conversationId) {
+          const form = new FormData();
+          form.set("id", key.current);
+          form.set("date", date);
+          form.set("time", time);
+          form.set("file", audio.file);
+          if (audio.voice) form.set("voice", "1");
+          await request("/api/agenda/chat/audio?conversationId=" + encodeURIComponent(conversationId), form);
+          setAudio(null);
+        } else {
+          await request("/api/agenda/chat",{action:"message",target,id:key.current,date,time,body});
+          setBody("");
+        }
         window.dispatchEvent(new Event("agenda:mensagens-atualizadas"));
-        setNotice("Mensagem agendada. Acompanhe o envio na Agenda.");setBody("");key.current="";
+        const confirmation = interactiveMode === "buttons" ? "Botões agendados."
+          : interactiveMode === "carousel" ? "Carrossel agendado."
+          : audioMode ? "Áudio agendado." : "Mensagem agendada.";
+        setNotice(confirmation + " Acompanhe o envio na Agenda.");
+        key.current="";
       } else if (!booked) {
         const booking=await request("/api/agenda/chat",{action:"meet",target,customerReminders,startUtc:slot,title:title.trim(),hostName:host.trim()});
         onBooked?.({id:booking.bookingId, meetingLink:booking.meetingLink});
@@ -147,6 +203,7 @@ export function ChatAgenda({target,contactId,name,onSent,uazapi=false,meetingOnl
       size="agenda"
       closeDisabled={busy}
       onCancel={e => { if (busy) e.preventDefault(); }}
+      onClose={() => setDialogOpen(false)}
     >
       <div className="space-y-4 p-4 sm:p-5">
         {!meetingOnly && (
@@ -177,8 +234,33 @@ export function ChatAgenda({target,contactId,name,onSent,uazapi=false,meetingOnl
           {config && <p className="text-xs text-text-3">Fuso da agenda · {config.timezone}</p>}
           {mode==="message" ? <>
             <div className="grid grid-cols-2 gap-2"><label>Data<input required type="date" className={inputClass} value={date} onChange={e=>{setDate(e.target.value);key.current="";}}/></label><label>Horário<input required type="time" className={inputClass} value={time} onChange={e=>{setTime(e.target.value);key.current="";}}/></label></div>
-            <label className="block">Mensagem<textarea required rows={4} maxLength={10000} value={body} onChange={e=>{setBody(e.target.value);key.current="";}} className={inputClass}/></label>
-            <Button disabled={busy || !config || !body.trim()}>Agendar envio</Button>
+            {formats.length > 1 && <PopupChoice
+              label="Conteúdo da mensagem"
+              options={formats}
+              value={selectedFormat.label}
+              disabled={busy}
+              onChange={label => {
+                const option = formats.find(format => format.label === label);
+                if (!option) return;
+                setContent(option.key);
+                setError("");
+                setNotice("");
+                key.current = "";
+              }}
+            />}
+            {audioMode ? dialogOpen && <ScheduledAudioInput audio={audio} disabled={busy} onError={setError}
+              onChange={draft => { setAudio(draft); setError(""); setNotice(""); key.current = ""; }} />
+              : interactiveMode ? <InteractiveFields draft={interactiveDrafts[interactiveMode]} disabled={busy}
+                onChange={draft => {
+                  setInteractiveDrafts(previous => ({ ...previous, [interactiveMode]: draft }));
+                  setError("");
+                  setNotice("");
+                  key.current = "";
+                }} />
+              : <WhatsAppTextarea label="Mensagem" format={whatsapp} formatLimit={4096} required rows={4} maxLength={10000} value={body} onValueChange={value => { setBody(value); key.current = ""; }} className={inputClass} />}
+            <Button disabled={busy || !config || (audioMode ? !audio : interactiveMode ? !interactiveDrafts[interactiveMode].text.trim() : !body.trim())}>
+              {busy ? "Agendando…" : interactiveMode === "buttons" ? "Agendar botões" : interactiveMode === "carousel" ? "Agendar carrossel" : audioMode ? "Agendar áudio" : "Agendar envio"}
+            </Button>
           </> : config?.connector !== "google" ? <Link className="text-brand-text underline" href="/settings/calendar">Configurar Google Calendar e Meet</Link> : booked ? <>
             {invite && <><p className="whitespace-pre-line break-words rounded-lg bg-muted p-3 text-sm">{invite}{"\n"}{meetingLink}</p>{!meetingOnly && <Button disabled={busy}>Enviar link na conversa</Button>}</>}
             <Button type="button" variant="ghost" disabled={busy} onClick={()=>{setBooked(false);setInvite("");setTitle("");setMeetingLink("");setSlot("");key.current="";setNotice("");void open();}}>Outra reunião</Button>

@@ -1,3 +1,4 @@
+import { BusinessWorkspace, BusinessMetric, BusinessSection } from "@/components/ui/business-workspace";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowRight, BriefcaseBusiness, CalendarClock, CircleDollarSign, Files } from "lucide-react";
@@ -12,7 +13,7 @@ import { portalEnabled } from "@/server/customer-portal/access";
 import { tasksEnabled } from "@/server/tasks/access";
 import { proposalsEnabled } from "@/server/proposals/access";
 import { agencyAction } from "./actions";
-import { AgencyWorkspace, agencyPanel, dateLabel, fieldClass, Search } from "./workspace";
+import { AgencyWorkspace, dateLabel, fieldClass, Search } from "./workspace";
 
 const buttonClass = "inline-flex min-h-9 shrink-0 items-center gap-2 rounded-xl border bg-card px-3 text-sm font-medium hover:bg-muted";
 type Params = { conta?: string; busca?: string };
@@ -35,16 +36,16 @@ export default async function Page({ searchParams }: { searchParams: Promise<Par
     const contacts = canUseModule(staff,"contacts");
     const data = await agencyAccount(org,conta,{ finance, proposals, requests, contacts },search);
     if (!data) notFound();
-    return <main className="mx-auto max-w-7xl space-y-5 p-4 md:p-7">
+    return <BusinessWorkspace>
       <PageHeader businessModule icon={BriefcaseBusiness} title={data.account.name}
         description="Projetos, entregas, solicitações e contratos da conta."
         actions={<Link className={buttonClass} href="/agencias">Todas as contas</Link>} />
       <AgencyWorkspace data={data} search={search} access={{ operate, finance, financeWrite:canUseModule(staff,"finance",true),
         proposals, contacts, requests, tasks, convert: requests && tasks && canUseModule(staff,"inbox",true) && canUseModule(staff,"tasks",true) }} />
-    </main>;
+    </BusinessWorkspace>;
   }
   const { accounts, metrics, approvals, renewals } = await agencyOverview(org,search,finance);
-  return <main className="mx-auto max-w-7xl space-y-5 p-4 md:p-7">
+  return <BusinessWorkspace>
     <PageHeader businessModule icon={BriefcaseBusiness} title="Agências" description="Acompanhe contas, entregas e renovações de contratos." />
     <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
       {[
@@ -52,15 +53,10 @@ export default async function Page({ searchParams }: { searchParams: Promise<Par
         { title:"Aguardando aprovação", value:metrics?.reviews ?? 0, Icon:BriefcaseBusiness },
         { title:"Renovações a acompanhar", value:renovalsLabel(renewals.length), Icon:CalendarClock },
         ...(finance ? [{ title:"Receita mensal contratada", value:formatMoneyCents(Number(metrics?.monthly ?? 0),"BRL"), Icon:CircleDollarSign }] : []),
-      ].map(({ title, value, Icon }) => <section className={agencyPanel} key={title}>
-        <div className="flex items-start gap-3"><span className="rounded-xl bg-brand-tint p-2.5 text-brand-text"><Icon size={18} aria-hidden /></span>
-          <div><p className="text-sm text-text-2">{title}</p><p className="mt-1 text-2xl font-bold tabular-nums">{value}</p></div>
-        </div>
-      </section>)}
+      ].map(({ title, value, Icon }) => <BusinessMetric key={title} label={title} value={value ?? "—"} icon={Icon} attention={title === "Entregas atrasadas" && Number(value) > 0}/>)}
     </div>
-    <div className="grid items-start gap-4 xl:grid-cols-[2fr_1fr]">
-      <section className={agencyPanel}>
-        <div className="flex flex-wrap items-end justify-between gap-3"><h2 className="text-lg font-bold">Contas de clientes</h2><Search search={search} label="Buscar conta" /></div>
+    <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)]">
+      <BusinessSection title="Contas de clientes" actions={<Search search={search} label="Buscar conta" />}>
         {!!accounts.length ? <ul className="divide-y">{accounts.map(account => <li key={account.id}>
           <Link href={"/agencias?conta="+account.id} className="flex min-h-12 flex-wrap items-center justify-between gap-2 rounded-lg py-3 hover:bg-muted">
             <div className="min-w-0"><strong className="break-words">{account.name}</strong>
@@ -78,23 +74,23 @@ export default async function Page({ searchParams }: { searchParams: Promise<Par
             <label className="grid gap-1.5 text-sm">Canais atendidos<input className={fieldClass} name="channels" maxLength={250} placeholder="Ex. Site e Instagram" /></label>
           </ActionForm></div>
         </details>}
-      </section>
+      </BusinessSection>
       <div className="grid gap-4">
-        <section className={agencyPanel}><h2 className="text-lg font-bold">Aprovações pendentes</h2>
+        <BusinessSection title="Aprovações pendentes">
           {approvals.length ? <ul className="divide-y">{approvals.map((item,index) => <li key={item.id+index} className="py-2">
             <Link className="font-semibold hover:underline" href={"/agencias?conta="+item.id}>{item.title}</Link>
             <p className="text-sm text-text-2">{item.name} · {item.project}{item.due && " · "+dateLabel(item.due)}</p>
           </li>)}</ul> : <p className="text-sm text-text-2">Nenhuma entrega aguardando aprovação.</p>}
-        </section>
-        <section className={agencyPanel}><h2 className="text-lg font-bold">Renovações</h2>
+        </BusinessSection>
+        <BusinessSection title="Renovações">
           {renewals.length ? <ul className="divide-y">{renewals.map((item,index) => <li key={item.id+index} className="py-2">
             <Link className="font-semibold hover:underline" href={"/agencias?conta="+item.id+"#contratos"}>{item.title}</Link>
             <p className="text-sm text-text-2">{item.name} · {dateLabel(item.day)}</p>
           </li>)}</ul> : <p className="text-sm text-text-2">Nenhuma renovação vencida ou prevista nos próximos 30 dias.</p>}
-        </section>
+        </BusinessSection>
       </div>
     </div>
-  </main>;
+  </BusinessWorkspace>;
 }
 function renovalsLabel(count: number) {
   return count >= 20 ? "20+" : count;

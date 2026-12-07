@@ -438,6 +438,7 @@ function bubbleTime(iso: string): string {
 
 export function MessageThread({
   emailSource,
+  whatsapp = false,
   onSentChanged,
   senderLabels,
   messages,
@@ -456,6 +457,7 @@ export function MessageThread({
   /** 079 — Mensaje al que saltar (buscador de la Bandeja). `nonce` distingue dos saltos al mismo. */
   irA?: { messageId: string; nonce: number } | null;
   emailSource?: {accountId:string;thread:string;proof:string};
+  whatsapp?: boolean;
   messages: MessageDto[];
   onSentChanged?: (m: MessageDto) => void;
   senderLabels?: Record<string, string | undefined>;
@@ -727,13 +729,13 @@ export function MessageThread({
                     <MediaBlock media={m.media} />
                     {m.media.caption && (
                       <span className="mt-1 block whitespace-pre-wrap break-words">
-                        <LinkedText text={m.media.caption} />
+                        <LinkedText text={m.media.caption} whatsapp={whatsapp} />
                       </span>
                     )}
                   </span>
                 ) : m.type === "text" || m.type === "template" ? (
                   <span className="whitespace-pre-wrap break-words">
-                    <LinkedText text={m.text} />
+                    <LinkedText text={m.text} whatsapp={whatsapp} />
                   </span>
                 ) : esNoSoportado(m) ? (
                   // 074 — Llegó, pero la plataforma no manda su contenido (o

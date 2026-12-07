@@ -12,10 +12,12 @@ const memberId = z.string().min(1).max(200);
 const link = z
   .object({ kind: z.string().min(1).max(30), id: z.string().min(1).max(6000) })
   .strict();
+export const richTextInput = z.string().max(120000).nullable().optional();
 const fields = z.object({
   listId: z.uuid().nullable(),
   title: z.string().trim().min(1).max(250),
   description: z.string().trim().max(16000),
+  descriptionHtml: richTextInput,
   assigneeId: memberId,
   participantIds: z.array(memberId).max(100),
   dueAt: z.iso.datetime({ offset: true }).nullable(),
@@ -45,6 +47,7 @@ export type TaskRow = {
   id: string;
   title: string;
   description: string;
+  descriptionHtml?: string | null;
   creatorId: string | null;
   assigneeId: string | null;
   participantIds: string[];

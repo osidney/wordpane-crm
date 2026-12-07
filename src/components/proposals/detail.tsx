@@ -28,6 +28,7 @@ import {
   type Document,
   type Field,
 } from "@/lib/proposals";
+import { ProposalWhatsAppMessage } from "./whatsapp-message";
 import { PageHead, Status, write } from "./shared";
 import s from "./proposals.module.css";
 type Delivery = {
@@ -58,12 +59,13 @@ export function ProposalDetail({
     [busy, setBusy] = useState(false),
     [message, setMessage] = useState(""),
     [error, setError] = useState(""),
-    [confirmRemoval, setConfirmRemoval] = useState(false);
+    [confirmRemoval, setConfirmRemoval] = useState(false),
+    [confirmSend, setConfirmSend] = useState(false);
   const delivery = useData<Delivery>(
     "/api/proposals/" + p.id + "/delivery",
     revision,
   );
-  async function action(kind: "send" | "billing" | "resendPayment") {
+  async function action(kind: "send" | "billing" | "resendPayment", outgoingMessage?: string) {
     if (busy) return;
     setBusy(true);
     setError("");
@@ -72,13 +74,14 @@ export function ProposalDetail({
       const result = await write<Delivery>(
         "/api/proposals/" + p.id + "/delivery",
         "POST",
-        { action: kind, requestId: crypto.randomUUID() },
+        { action: kind, requestId: crypto.randomUUID(), message: outgoingMessage || undefined },
       );
       if (kind === "send" && result.proposalSentAt)
         setMessage("Proposta enviada pelo WhatsApp.");
       if (kind !== "send")
         setMessage(result.billingError || "Situação da cobrança atualizada.");
     } catch (e) {
+      if (kind === "send") throw e;
       setError((e as Error).message);
     } finally {
       setRevision((n) => n + 1);
@@ -228,7 +231,7 @@ export function ProposalDetail({
                 disabled={
                   busy || (p.status !== "accepted" && p.validUntil < today)
                 }
-                onClick={() => action("send")}
+                onClick={() => setConfirmSend(true)}
               >
                 <Send size={15} />
                 {busy
@@ -241,6 +244,10 @@ export function ProposalDetail({
               <p className={s.muted}>
                 Um administrador pode publicar e enviar este documento.
               </p>
+            )}
+            {confirmSend && (
+              <ProposalWhatsAppMessage title={p.title} busy={busy} onClose={() => setConfirmSend(false)}
+                onSend={message => action("send", message)} />
             )}
             {links && (
               <div className={s.actions}>

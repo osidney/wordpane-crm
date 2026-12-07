@@ -1,3 +1,4 @@
+import { BusinessWorkspace, BusinessNavigation, BusinessMetric } from "@/components/ui/business-workspace";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowUpRight, CalendarDays, ChevronRight, ClipboardList, HeartHandshake, Sparkles, Wallet } from "lucide-react";
@@ -104,22 +105,18 @@ export default async function Esteticas({ searchParams }: {
     <option value="">Selecione um contato</option>{customerChoices.map(item=><option key={item.id} value={item.id}>{item.name}</option>)}
   </select></Field>;
 
-  return <main className="mx-auto max-w-7xl space-y-5 p-4 md:p-7">
+  return <BusinessWorkspace>
     <PageHeader businessModule icon={Sparkles} title="Estéticas" description="Acompanhe avaliações, procedimentos e sessões dos seus clientes." />
-    <nav aria-label="Seções de Estéticas" className="flex flex-wrap gap-2 border-b pb-3">
+    <BusinessNavigation label="Seções de Estéticas">
       {(Object.entries(pages) as [PageTab,string][]).map(([id,label])=><Link key={id} href={href(id)}
-        aria-current={id===tab?"page":undefined}
-        className={"rounded-lg border px-3 py-2 text-sm font-semibold "+(id===tab?"border-brand-soft bg-brand-tint text-brand-text":"border-transparent hover:border-border")}>{label}</Link>)}
-    </nav>
+        aria-current={id===tab?"page":undefined}>{label}</Link>)}
+    </BusinessNavigation>
 
     {tab==="overview" && summary && <>
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         {[{label:"Pacotes ativos",value:summary.active,icon:Wallet},{label:"Pacotes com 1 sessão restante",value:summary.low,icon:ClipboardList},
           {label:"Atendimentos futuros",value:summary.future,icon:CalendarDays},{label:"Avaliações sem pacote",value:summary.evaluation,icon:HeartHandshake}].map(({label,value,icon:Icon})=>
-          <div key={label} className="flex items-center gap-3 rounded-2xl border bg-card p-4">
-            <span className="rounded-xl bg-brand-tint p-3 text-brand-text"><Icon size={19} aria-hidden/></span>
-            <div><strong className="text-2xl tabular-nums">{value}</strong><p className={muted}>{label}</p></div>
-          </div>)}
+          <BusinessMetric key={label} label={label} value={value} icon={Icon} attention={label === "Pacotes com 1 sessão restante" && value > 0}/>)}
       </div>
       <div className={grid}>
         <Section title="Próximos atendimentos">
@@ -141,7 +138,7 @@ export default async function Esteticas({ searchParams }: {
 
     {tab==="catalog" && <AestheticsCatalog catalog={catalog} edit={canEdit}/>}
 
-    {(tab==="appointments"||tab==="packages") && <form action={path} className="flex max-w-lg items-end gap-2">
+    {(tab==="appointments"||tab==="packages") && <form action={path} className="flex max-w-lg flex-wrap items-end gap-2 [&>label]:flex-[1_1_12rem]">
       <input type="hidden" name="guia" value={tab}/>
       {packId && <input type="hidden" name="pacote" value={packId}/>}
       {chosenDay!==today && <input type="hidden" name="dia" value={chosenDay}/>}
@@ -227,7 +224,7 @@ export default async function Esteticas({ searchParams }: {
         {!activeProcedures.length || !activeProfessionals.length ? <p className={muted}>
           Cadastre profissionais e procedimentos ativos no <Link className={smallLink} href={href("catalog")}>Catálogo</Link>.
         </p> : <>
-          <form action={path} className="flex max-w-lg items-end gap-2">
+          <form action={path} className="flex max-w-lg flex-wrap items-end gap-2 [&>label]:flex-[1_1_12rem]">
             <input type="hidden" name="guia" value="appointments"/>
             {search && <input type="hidden" name="q" value={search}/>}
             {selected && <input type="hidden" name="pacote" value={selected.id}/>}
@@ -268,5 +265,5 @@ export default async function Esteticas({ searchParams }: {
           <p className={muted}>Nenhum atendimento encontrado.</p>}
       </Section>
     </>}
-  </main>;
+  </BusinessWorkspace>;
 }

@@ -1,5 +1,27 @@
 # Histórico do WordPane CRM
 
+## 2.12.1-br.87
+
+- Formatação nativa nas mensagens de WhatsApp nos compositores do CRM.
+- Editor visual de descrições e comentários de tarefas, com suporte a títulos, listas, citações, sublinhado e menções.
+- Data de nascimento em um campo ao lado do CPF, com ano opcional.
+- Ao iniciar o contêiner, a migração acrescenta campos opcionais para a formatação de tarefas. As descrições e os comentários em texto puro continuam disponíveis.
+
+## 2.12.1-br.86
+
+- Agenda botões e carrosséis nas conversas do WhatsApp conectadas pela Uazapi.
+- Mantém o tipo de conteúdo no histórico e mostra o status na Agenda.
+
+## 2.12.1-br.85
+
+- Permite gravar ou anexar um áudio para envio agendado por WhatsApp na Agenda da conversa.
+- Exibe o agendamento de áudio no histórico da conversa e acompanha o status na Agenda.
+
+## 2.12.1-br.84
+
+- Padroniza a navegação, os indicadores e as seções dos oito módulos de negócios.
+- Ajusta o layout de filtros, agendas e fila de pedidos para diferentes larguras.
+
 ## 2.12.1-br.83
 
 - Adiciona o módulo Cardápio e Pedidos com lojas públicas, tamanhos e adicionais, checkout, retirada, entrega e fila de cozinha.

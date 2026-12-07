@@ -1,4 +1,5 @@
 "use client";
+import { WhatsAppTextarea } from "@/components/ui/whatsapp-textarea";
 import { useState } from "react";
 import { ActionForm } from "@/components/automation/action-form";
 import { personalize } from "@/lib/wa-campaign";
@@ -47,7 +48,7 @@ export function BirthdayForm({ initial, company, members, units, senders, templa
     </> : <>
       <input type="hidden" name="template" value={model} />
       <input type="hidden" name="variables" value={variables} />
-      <label className="grid gap-1 text-sm">Mensagem de aniversário<textarea rows={4} className={input} name="body" value={body} maxLength={850} onChange={e=>setBody(e.target.value)} /></label>
+      <WhatsAppTextarea label="Mensagem de aniversário" rows={4} className={input} name="body" value={body} maxLength={850} onValueChange={setBody} />
     </>}
     <p className="text-sm text-text-2">Personalize com <code>{"{{primeiro_nome}}"}</code>, <code>{"{{nome}}"}</code> e <code>{"{{empresa}}"}</code>.</p>
     {!!preview && <div className="space-y-1 rounded-xl border bg-muted p-3 text-sm"><strong>Prévia da mensagem</strong><p className="whitespace-pre-wrap break-words">{preview}</p></div>}

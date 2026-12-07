@@ -1,6 +1,8 @@
 import type { ProposalIssuer } from "./proposal-issuer";
 import { z } from "zod";
 
+export const proposalWhatsAppMessageLimit = 750;
+
 const maxMoney = 2147483647;
 export const productInput = z.object({
   name: z.string().trim().min(1).max(180),

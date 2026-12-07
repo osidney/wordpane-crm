@@ -1,3 +1,4 @@
+import { BusinessWorkspace, BusinessNavigation, BusinessMetric, BusinessSection } from "@/components/ui/business-workspace";
 import type { ReactNode } from "react";
 import Link from "next/link";
 import { CalendarDays, ChevronRight, CircleDollarSign, Clock3, UsersRound } from "lucide-react";
@@ -20,9 +21,7 @@ const days=[["1","Seg"],["2","Ter"],["3","Qua"],["4","Qui"],["5","Sex"],["6","S�
 const money=new Intl.NumberFormat("pt-BR",{style:"currency",currency:"BRL"});
 const isoDate=(day:string)=>day.split("-").reverse().join("/");
 
-export function ScheduleBlock({title,children}:{title:string;children:ReactNode}){
-  return <section className="min-w-0 space-y-4 rounded-2xl border bg-card p-4 sm:p-5"><h2 className="text-lg font-bold">{title}</h2>{children}</section>;
-}
+export const ScheduleBlock = BusinessSection;
 export function ScheduleLabel({title,children}:{title:string;children:ReactNode}){
   return <label className="grid min-w-0 gap-1 text-sm font-medium">{title}{children}</label>;
 }
@@ -60,20 +59,19 @@ export async function ScheduleWorkspace({actor,module,query,header,extraTab,onAp
   const servicePicker=<ScheduleLabel title={serviceLabel}><select name="service" className={input} required>
     <option value="">Selecione</option>{services.filter(s=>s.active).map(s=><option key={s.id} value={s.id}>{s.name} · {s.duration} min</option>)}
   </select></ScheduleLabel>;
-  return <main className="mx-auto max-w-7xl space-y-5 p-4 md:p-7">
+  return <BusinessWorkspace>
     {header}
-    <nav aria-label="Seções" className="flex flex-wrap gap-2 border-b pb-3">
-      {nav.map(item=><Link key={item.id} href={path+"?guia="+item.id} aria-current={tab===item.id?"page":undefined}
-        className={`rounded-xl border px-3 py-2 text-sm font-semibold ${tab===item.id?"border-brand-soft bg-brand-tint text-brand-text":"border-transparent hover:border-border"}`}>{item.label}</Link>)}
-    </nav>
+    <BusinessNavigation label="Seções">
+      {nav.map(item=><Link key={item.id} href={path+"?guia="+item.id} aria-current={tab===item.id?"page":undefined}>{item.label}</Link>)}
+    </BusinessNavigation>
     {tab==="agenda"&&<>
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
         {[{title:"Atendimentos hoje",value:appointments.filter(a=>dayIsoInTz(new Date(a.starts),settings.timezone)===today&&a.status!=="cancelled").length,icon:CalendarDays},
           {title:"Aguardando atendimento",value:appointments.filter(a=>a.status==="arrived").length,icon:Clock3},
           {title:"Profissionais ativos",value:professionals.filter(p=>p.active).length,icon:UsersRound}].map(({title,value,icon:Icon})=>
-          <div className="flex items-center gap-3 rounded-2xl border bg-card p-4" key={title}><span className="rounded-xl bg-brand-tint p-3 text-brand-text"><Icon size={18} aria-hidden/></span><div><strong className="text-2xl">{value}</strong><p className="text-sm text-text-2">{title}</p></div></div>)}
+          <BusinessMetric key={title} label={title} value={value} icon={Icon} attention={title === "Aguardando atendimento" && value > 0}/>)}
       </div>
-      <form action={path} className="flex max-w-xl items-end gap-2">
+      <form action={path} className="flex max-w-xl flex-wrap items-end gap-2 [&>label]:flex-[1_1_12rem]">
         <ScheduleLabel title={"Buscar "+personLabel.toLowerCase()}><input className={input} name="busca" defaultValue={search} placeholder="Nome no CRM"/></ScheduleLabel>
         <button className="min-h-10 rounded-xl border px-3 text-sm font-semibold">Buscar</button>
       </form>
@@ -94,7 +92,7 @@ export async function ScheduleWorkspace({actor,module,query,header,extraTab,onAp
       </ScheduleBlock>}
       <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
         <ScheduleBlock title={module==="clinic"?"Consultas e retornos":"Agenda de atendimentos"}>
-          {appointments.length?<ul className="divide-y">{appointments.map(item=><li key={item.id}><Link href={appointmentLink(item.id)} className="flex items-center justify-between gap-3 py-3">
+          {appointments.length?<ul className="divide-y">{appointments.map(item=><li key={item.id}><Link href={appointmentLink(item.id)} className="flex flex-wrap items-center justify-between gap-2 py-3 sm:flex-nowrap">
             <span className="min-w-0"><strong className="break-words">{item.customer} · {item.service}</strong><small className="block text-text-2">{dateTime.format(new Date(item.starts))} · {item.professional}{item.location?" · "+item.location:""}</small></span>
             <span className="flex shrink-0 items-center gap-2"><span className={soft}>{appointmentLabels[item.status]}</span><ChevronRight size={15} aria-hidden/></span>
           </Link></li>)}</ul>:<p className="text-sm text-text-2">Nenhum atendimento para exibir.</p>}
@@ -162,5 +160,5 @@ export async function ScheduleWorkspace({actor,module,query,header,extraTab,onAp
       </Operation></ScheduleBlock>}
     </div>}
     {extraTab&&tab===extraTab.id&&extra}
-  </main>;
+  </BusinessWorkspace>;
 }

@@ -1,4 +1,6 @@
 "use client";
+import { LinkedText } from "@/components/inbox/linked-text";
+import { WhatsAppTextarea } from "@/components/ui/whatsapp-textarea";
 import { DeliveryControls } from "./delivery-controls";
 import { cadence, defaultCadence, deliveryRules } from "@/lib/wa-campaign";
 import { useRef, useState, type ReactNode } from "react";
@@ -207,16 +209,14 @@ function MessageFields({
       </>}
       {value.kind === "text" && (
         <>
-          <label>
-            Mensagem
-            <textarea
-              placeholder="Olá, {{primeiro_nome}}!"
-              rows={3}
-              maxLength={950}
-              value={value.body}
-              onChange={(e) => onChange({ ...value, body: e.target.value })}
-            />
-          </label>
+          <WhatsAppTextarea
+            label="Mensagem"
+            placeholder="Olá, {{primeiro_nome}}!"
+            rows={3}
+            maxLength={950}
+            value={value.body}
+            onValueChange={body => onChange({ ...value, body })}
+          />
           <label className="campaign-check">
             <input
               type="checkbox"
@@ -312,8 +312,8 @@ function MessagePreview({ data, value }: { data: Overview; value: Content }) {
   const model = value.kind === "meta" ? data.official.find((m) => m.id === value.model) : null;
   return (
       <div className="campaign-bubble campaign-editor-preview">
-        <p>
-          {value.kind === "text"
+        <p className="whitespace-pre-wrap break-words">
+          <LinkedText whatsapp text={value.kind === "text"
             ? personalize(value.body || "…", "Ana Silva")
             : value.kind === "meta"
               ? renderBody(
@@ -322,7 +322,7 @@ function MessagePreview({ data, value }: { data: Overview; value: Content }) {
                 )
               : value.kind === "interactive" ? personalize(value.data.text, "Ana Silva")
               : value.kind === "media" ? [value.fileName, personalize(value.caption, "Ana Silva")].filter(Boolean).join(" · ")
-              : personalize(value.question || "Enquete", "Ana Silva")}
+              : personalize(value.question || "Enquete", "Ana Silva")} />
         </p>
         {value.kind === "poll" && value.choices.filter(Boolean).map((choice, i) => <b key={i}>{choice}</b>)}
         {value.kind === "interactive" &&
@@ -330,7 +330,7 @@ function MessagePreview({ data, value }: { data: Overview; value: Content }) {
             ? value.data.buttons.map((b) => <b key={b.id}>{b.text}</b>)
             : value.data.cards.map((c, i) => (
                 <div className="rounded-lg border p-2" key={i}>
-                  <strong>{personalize(c.text, "Ana Silva")}</strong>
+                  <p className="whitespace-pre-wrap break-words"><LinkedText whatsapp text={personalize(c.text, "Ana Silva")} /></p>
                   {c.buttons.map((b) => (
                     <b key={b.id}>{b.text}</b>
                   ))}

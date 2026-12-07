@@ -1,10 +1,11 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { execFileSync } from "node:child_process";
-import { mkdirSync } from "node:fs";
+import { mkdirSync, readFileSync } from "node:fs";
 import { chromium } from "playwright";
 
 const base="http://127.0.0.1:3220";
+const { version } = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8"));
 const out=process.env.LOCAL_FOOD_OUTPUT;
 const slug="bistro-demonstracao";
 const stamp=Date.now();
@@ -16,7 +17,7 @@ const browser=await chromium.launch(process.env.LOCAL_TEST_CHROME?{executablePat
 try {
   if(out)mkdirSync(out,{recursive:true});
   const team=await browser.newContext({viewport:{width:1440,height:950}});
-  assert.equal((await team.request.get(base+"/api/health").then(r=>r.json())).version,"2.12.1-br.83");
+  assert.equal((await team.request.get(base+"/api/health").then(r=>r.json())).version,version);
   const signed=await team.request.post(base+"/api/auth/sign-in/email",{headers:{origin:base},
     data:{email:process.env.LOCAL_ADMIN_EMAIL,password:process.env.LOCAL_ADMIN_PASSWORD}});
   assert.equal(signed.status(),200);

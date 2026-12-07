@@ -1,5 +1,6 @@
 ﻿"use client";
 
+import { WhatsAppTextarea } from "@/components/ui/whatsapp-textarea";
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { Send } from "lucide-react";
@@ -78,10 +79,8 @@ export function StartConversation({
   }
 
   if(uaz) return <form className="grid gap-2" onSubmit={e=>{e.preventDefault();if(!enviando && firstText.trim())void enviar();}}>
-    <label className="grid gap-1 text-sm">Primeira mensagem pelo WhatsApp
-      <textarea required maxLength={4096} rows={3} value={firstText} onChange={e=>setFirstText(e.target.value)}
-        className="rounded-md border border-input bg-background p-2"/>
-    </label>
+    <WhatsAppTextarea label="Primeira mensagem pelo WhatsApp" required maxLength={4096} rows={3}
+      value={firstText} onValueChange={setFirstText} disabled={enviando} />
     <Button type="submit" size="sm" disabled={enviando||!firstText.trim()}>{enviando?"Enviando…":"Iniciar conversa"}</Button>
     {error&&<p role="alert" className="text-sm text-danger-text">{error}</p>}
   </form>;

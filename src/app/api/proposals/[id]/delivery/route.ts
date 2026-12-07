@@ -1,3 +1,4 @@
+import { proposalWhatsAppMessageLimit } from "@/lib/proposals";
 import { z } from "zod";
 import { apiError, parseBody } from "@/lib/api";
 import { canConfigure } from "@/lib/auth/roles";
@@ -16,6 +17,7 @@ const input = z
   .object({
     action: z.enum(["send", "billing", "resendPayment"]),
     requestId: z.uuid().optional(),
+    message: z.string().trim().max(proposalWhatsAppMessageLimit).optional(),
   })
   .strict();
 export const GET = documentRoute(async (s, _req, ctx: ProposalParams) =>
@@ -37,10 +39,10 @@ export const POST = documentRoute(async (s, req, ctx: ProposalParams) => {
   const id = requireId((await ctx.params).id),
     body = await parseBody(req, input);
   if (!body.ok) return body.response;
-  const { action, requestId } = body.data;
+  const { action, requestId, message } = body.data;
   const result =
     action === "send"
-      ? await sendProposedDocument(s.organizationId, id, requestId)
+      ? await sendProposedDocument(s.organizationId, id, requestId, message)
       : await fulfillAcceptedProposal(s.organizationId, id, {
           resendPayment: action === "resendPayment",
           requestId,

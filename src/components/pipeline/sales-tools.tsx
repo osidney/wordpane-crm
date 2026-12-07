@@ -1,4 +1,5 @@
 "use client";
+import { WhatsAppTextarea } from "@/components/ui/whatsapp-textarea";
 import { useCallback, useEffect, useState } from "react";
 import { BillingLink } from "@/components/asaas/billing-link";
 import { useProposalsEnabled } from "@/components/proposals/module-context";
@@ -33,6 +34,7 @@ export function SalesTools({
   suggestFollow = false,
   embedded = false,
   bookingAvailable = true,
+  whatsapp = false,
   onSent,
 }: {
   fixed?: "booking" | "follow";
@@ -40,6 +42,7 @@ export function SalesTools({
   suggestFollow?: boolean;
   embedded?: boolean;
   bookingAvailable?: boolean;
+  whatsapp?: boolean;
   onSent?: () => void;
   lead: string;
   conversation: string | null;
@@ -152,15 +155,8 @@ export function SalesTools({
               onChange={(e) => setDays(Number(e.target.value))}
             />
           </label>
-          <label>
-            Mensagem de retorno
-            <textarea
-              className={field}
-              value={message}
-              maxLength={1000}
-              onChange={(e) => setMessage(e.target.value)}
-            />
-          </label>
+          <WhatsAppTextarea label="Mensagem de retorno" format={whatsapp} className={field} rows={3}
+            value={message} maxLength={1000} onValueChange={setMessage} />
           <p className="text-xs text-text-3">
             Uma resposta do cliente ou mudança de etapa cancela o envio
             pendente.

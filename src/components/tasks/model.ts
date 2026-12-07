@@ -28,6 +28,7 @@ export type Task = {
   id: string;
   title: string;
   description: string;
+  descriptionHtml?: string | null;
   assigneeId: string | null;
   creatorId: string | null;
   participantIds: string[];
@@ -50,6 +51,7 @@ export type TaskDetail = {
     id: string;
     authorId: string | null;
     body: string;
+    bodyHtml?: string | null;
     createdAt: string;
   }[];
   attachments: {

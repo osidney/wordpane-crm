@@ -1,13 +1,16 @@
+import { isDeepStrictEqual } from "node:util";
+import { canUseModule } from "@/lib/auth/crm-access";
+import { interactiveSchema } from "@/lib/uazapi-interactive";
+import { prepareSend, SendError } from "@/server/inbox/send";
 import { connectionAllowed } from "@/server/channels/connection-access";
 import { canReadConversation } from "@/server/access/scope";
 import { meetingInvitation } from "@/lib/meeting-invite";
-import { and,asc,eq,inArray } from "drizzle-orm";
+import { and,asc,eq,inArray,sql } from "drizzle-orm";
 import { z } from "zod";
 import { apiError, parseBody, withAuth } from "@/lib/api";
 import { getDb, getSql, schema } from "@/lib/db";
 import { scoped } from "@/lib/db/tenant";
-import { isIsoDate } from "@/lib/time/calendar";
-import { partsInTz, zonedWallClockToUtc } from "@/lib/time/slots";
+import { scheduledChatDue } from "@/server/agenda/chat-time";
 import { isEmailPlatform } from "@/lib/zernio-inbox";
 import { getSettings } from "@/server/agenda/settings";
 import { agendaEnabled, agendaDisabledResponse } from "@/server/agenda/flag";
@@ -22,6 +25,8 @@ import { emailHistory } from "@/server/zernio/mail";
 const ref = z.string().min(1).max(2048);
 const target = z.union([z.object({conversationId:ref}), z.object({accountId:ref,thread:ref,parent:ref,proof:z.string().length(64)})]);
 const action = z.discriminatedUnion("action", [
+  z.object({action:z.literal("interactive"), target:z.object({conversationId:ref}), id:z.uuid(), date:z.iso.date(),
+    time:z.string().regex(/^\d{2}:\d{2}$/), interactive:interactiveSchema}),
   z.object({action:z.literal("message"), target, id:z.uuid(), date:z.string(), time:z.string(), body:z.string().trim().min(1).max(10000)}),
   z.object({action:z.literal("meet"),customerReminders:z.boolean().optional(), target, startUtc:z.iso.datetime(),title:z.string().trim().min(1).max(150).optional(),hostName:z.string().trim().max(120).optional()}),
 ]);
@@ -43,7 +48,7 @@ export const GET=withAuth(async(session,req:Request)=>{
     condition=and(eq(jobs.mailbox,dest.accountId),eq(jobs.thread,dest.thread));
   }
   const [items,settings]=await Promise.all([
-    getDb().select({id:jobs.id,body:jobs.body,due:jobs.due,status:jobs.status}).from(jobs)
+    getDb().select({id:jobs.id,body:jobs.body,due:jobs.due,status:jobs.status,audio:sql<boolean>`${jobs.audioDigest} is not null`,interactiveType:sql<string | null>`${jobs.interactive}->>'type'`}).from(jobs)
       .where(scoped(jobs.organizationId,org,condition,inArray(jobs.status,["pending","sending"]))).orderBy(asc(jobs.due)),
     getSettings(org),
   ]);
@@ -55,6 +60,12 @@ export const POST = withAuth(async (session, req:Request) => {
   const parsed = await parseBody(req,action);
   if (!parsed.ok) return parsed.response;
   const input = parsed.data, dest = input.target, org = session.organizationId;
+  if (input.action === "interactive") {
+    if (!canUseModule(session, "inbox", true) || !canUseModule(session, "calendar", true))
+      return apiError(403, "permission", "Seu perfil não permite agendar mensagens interativas.");
+    if (!await canReadConversation(session, input.target.conversationId))
+      return apiError(404, "missing", "Conversa indisponível.");
+  }
   let recipient: string, channel: string;
   if ("conversationId" in dest) {
     const row = await getConversation(org,dest.conversationId);
@@ -88,17 +99,40 @@ export const POST = withAuth(async (session, req:Request) => {
       return Response.json({...bookingPayload(booking),inviteText:meetingInvitation(title,hostName,booking.booking.scheduledAt,settings.timezone,booking.booking.durationMinutes)},{status:201});
     } catch (e) { return bookingErrorResponse(e); }
   }
-  const due = isIsoDate(input.date) && zonedWallClockToUtc(input.date,input.time,settings.timezone);
-  if (!due || due.getTime()<=Date.now() || partsInTz(due.toISOString(),settings.timezone).time!==input.time)
+  const due = scheduledChatDue(input.date,input.time,settings.timezone);
+  if (!due)
     return apiError(422,"time","Escolha uma data e um horário futuros válidos no fuso da agenda.");
-  const [created] = await getDb().insert(jobs).values({id:input.id,organizationId:org,creatorUserId:session.userId,recipient,channel,body:input.body,due,
+  const body = input.action === "interactive" ? input.interactive.text : input.body;
+  const interactive = input.action === "interactive" ? input.interactive : null;
+  const db = getDb();
+  const match = scoped(jobs.organizationId,org,eq(jobs.id,input.id));
+  const hasSameContent = (existing: typeof jobs.$inferSelect | undefined) =>
+    !!existing && !existing.audioDigest && existing.body === body && existing.due.getTime() === due.getTime() &&
+    isDeepStrictEqual(existing.interactive, interactive) &&
+    (input.action !== "interactive" || existing.creatorUserId === session.userId) &&
+    ("conversationId" in dest ? existing.conversationId === dest.conversationId
+      : existing.mailbox === dest.accountId && existing.thread === dest.thread && existing.parent === dest.parent);
+  const conflict = () => apiError(409,"conflict","O identificador já foi usado em outro agendamento.");
+  let delivery: { expectedUazInstance: string; expectedPhone: string } | undefined;
+  if (input.action === "interactive") {
+    const [existing] = await db.select().from(jobs).where(match);
+    if (existing) return hasSameContent(existing) ? Response.json({id:input.id},{status:201}) : conflict();
+    if (channel !== "whatsapp") return apiError(409,"channel","Botões e carrosséis exigem uma conexão Uazapi.");
+    try {
+      const sendTarget = await prepareSend(input.target.conversationId, org, false, true);
+      if (!sendTarget.uazapi?.instanceId) return apiError(409,"not_connected","Esta conversa não está conectada pela Uazapi.");
+      delivery = { expectedUazInstance: sendTarget.uazapi.instanceId, expectedPhone: sendTarget.recipient };
+    } catch (error) {
+      if (error instanceof SendError) return apiError(error.code === "sandbox_violation" ? 403 : 409,error.code,error.message);
+      throw error;
+    }
+  }
+  const [created] = await db.insert(jobs).values({id:input.id,organizationId:org,creatorUserId:session.userId,recipient,channel,body,due,interactive,...delivery,
     ...("conversationId" in dest ? {conversationId:dest.conversationId} : {mailbox:dest.accountId,thread:dest.thread,parent:dest.parent})})
     .onConflictDoNothing().returning({id:jobs.id});
   if (!created) {
-    const [existing] = await getDb().select().from(jobs).where(scoped(jobs.organizationId,org,eq(jobs.id,input.id)));
-    if (!existing || existing.body!==input.body || existing.due.getTime()!==due.getTime() ||
-       ("conversationId" in dest ? existing.conversationId!==dest.conversationId : existing.mailbox!==dest.accountId || existing.thread!==dest.thread || existing.parent!==dest.parent))
-      return apiError(409,"conflict","O identificador já foi usado em outro agendamento.");
+    const [existing] = await db.select().from(jobs).where(match);
+    if (!hasSameContent(existing)) return conflict();
   }
   return Response.json({id:input.id},{status:201});
 });

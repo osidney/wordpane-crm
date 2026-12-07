@@ -1,4 +1,5 @@
 "use client";
+import { WhatsAppFormatToolbar } from "@/components/ui/whatsapp-textarea";
 import { chatSurface, chatTool } from "./chat-layout";
 
 import { atajoBandeja } from "@/lib/atajos";
@@ -21,6 +22,7 @@ import {
   Mic,
   Paperclip,
   Send,
+  Type,
   X,
 } from "lucide-react";
 import type { ConversationDto, MessageDto, TemplateDto } from "@/lib/types";
@@ -107,6 +109,8 @@ export function Composer({
   const [file, setFile] = useState<File | null>(null);
   const [filePreview, setFilePreview] = useState<string | null>(null);
   const taRef = useRef<HTMLTextAreaElement>(null);
+  const formattingId = useId();
+  const [formattingOpen, setFormattingOpen] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
   // 042 — `sending` tarda un render en verse; esto corta el doble envío ya.
   const mediaSending = useRef(false);
@@ -391,7 +395,7 @@ export function Composer({
    * compositor) acepta una imagen soltada. Solo reacciona a arrastres de
    * archivos: arrastrar texto o un enlace sigue como siempre.
    */
-  const agendaAction=agenda && <ChatAgenda key={`agenda-${conversation.id}`} uazapi={conversation.composer.uazapi} target={{conversationId:conversation.id}} contactId={conversation.contact.id} name={conversation.contact.name} onSent={onSent}/>;
+  const agendaAction=agenda && <ChatAgenda key={`agenda-${conversation.id}`} whatsapp={conversation.channel === "whatsapp"} allowAudio={conversation.channel === "whatsapp" && conversation.composer.media} uazapi={conversation.composer.uazapi} target={{conversationId:conversation.id}} contactId={conversation.contact.id} name={conversation.contact.name} onSent={onSent}/>;
   function withDropZone(content: ReactNode, conError = false) {
     const acceptsDrop = conversation.composer.media && textoLibre && !sending;
     return (
@@ -872,6 +876,14 @@ export function Composer({
             onActiva={setActiva}
           />
         )}
+        {conversation.channel === "whatsapp" && formattingOpen && (
+          <div className="mb-1 border-b border-border pb-1">
+            <WhatsAppFormatToolbar id={formattingId} editor={taRef} disabled={sending} maxCharacters={file ? undefined : 4096} onChange={value => {
+              setText(value);
+              requestAnimationFrame(autogrow);
+            }} />
+          </div>
+        )}
         <textarea
           ref={taRef}
           placeholder={file ? "Legenda do anexo (opcional)…" : "Escreva uma resposta…"}
@@ -947,6 +959,20 @@ export function Composer({
               setAtalhosAbertos(false);
             }}
           />
+          {conversation.channel === "whatsapp" && (
+            <button
+              type="button"
+              className={cn(chatTool, formattingOpen && "bg-brand-tint text-brand-ink")}
+              aria-label="Formatar mensagem"
+              aria-expanded={formattingOpen}
+              aria-controls={formattingOpen ? formattingId : undefined}
+              title="Formatar mensagem"
+              disabled={sending}
+              onClick={() => setFormattingOpen(open => !open)}
+            >
+              <Type aria-hidden="true" size={17} />
+            </button>
+          )}
           {/* 028: solo lo que el canal puede mandar; en las redes, la caja sola.
               045: ubicación y contacto ya no se ofrecen (el servidor los sigue
               sabiendo enviar, para un cerebro conectado). */}
@@ -986,7 +1012,7 @@ export function Composer({
             </button>
           )}
           {copilotEnabled && !conversation.archived && (
-            <ConversationCopilot conversationId={conversation.id}
+            <ConversationCopilot conversationId={conversation.id} whatsapp={conversation.channel === "whatsapp"}
               disabled={sending || Boolean(file) || Boolean(replyTo)}
               hasDraft={Boolean(text.trim())}
               onApply={suggestion => {
