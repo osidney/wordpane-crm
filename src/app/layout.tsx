@@ -43,6 +43,27 @@ const plexSans = localFont({
   variable: "--font-plex-sans",
   display: "swap",
 });
+const atkinson = localFont({
+  src: "./fonts/atkinson-latin-variable.woff2",
+  weight: "200 800",
+  variable: "--font-atkinson",
+  display: "swap",
+  preload: false,
+});
+const dmSans = localFont({
+  src: "./fonts/dm-sans-latin-variable.woff2",
+  weight: "100 1000",
+  variable: "--font-dm-sans",
+  display: "swap",
+  preload: false,
+});
+const manrope = localFont({
+  src: "./fonts/manrope-latin-variable.woff2",
+  weight: "200 800",
+  variable: "--font-manrope",
+  display: "swap",
+  preload: false,
+});
 const instrumentSerif = localFont({
   src: [
     { path: "./fonts/instrument-serif-latin-400.woff2", weight: "400", style: "normal" },
@@ -99,7 +120,7 @@ export default async function RootLayout({
   return (
     <html
       lang="pt-BR"
-      className={`${urbanist.variable} ${archivo.variable} ${inter.variable} ${plexSans.variable} ${instrumentSerif.variable} ${plexMono.variable}`}
+      className={`${urbanist.variable} ${archivo.variable} ${inter.variable} ${plexSans.variable} ${atkinson.variable} ${dmSans.variable} ${manrope.variable} ${instrumentSerif.variable} ${plexMono.variable}`}
       // La preferencia siempre es explícita: viaja resuelta en el HTML del
       // servidor, así que no hay divergencia con el cliente ni parpadeo.
       {...atributosHtml(apariencia)}

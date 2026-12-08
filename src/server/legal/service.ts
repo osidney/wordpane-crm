@@ -30,7 +30,7 @@ const caseColumns = (sql: ISql) => sql`c.id,c.title,c.practice,c.source,c.stage,
   c.internal_summary as summary,c.process_number as "processNumber",c.portal_title as "portalTitle",
   c.portal_enabled as "portalEnabled",c.conversation_id as conversation,c.lead_id as lead,c.mail_thread_id as mail,c.proposal_id as proposal`;
 
-const staffScope = (sql: ISql, actor: Staff) => sql`legal_can_read(c,${actor.userId},${actor.role === "owner"})`;
+export const staffScope = (sql: ISql, actor: Staff) => sql`legal_can_read(c,${actor.userId},${actor.role === "owner"})`;
 
 export const legalNameKey = (name: string) => name.normalize("NFKD").replace(/\p{Diacritic}/gu,"").toLowerCase().replace(/[^\p{L}\p{N}]+/gu," ").trim();
 
@@ -50,11 +50,13 @@ export async function legalList(actor: Staff, search: string, stage?: keyof type
     from legal_case c join contact p on p.organization_id=c.organization_id and p.id=c.contact_id
     where c.organization_id=${actor.organizationId} and ${staffScope(pg,actor)}
       and (${!stage} or c.stage=${stage ?? ""})
-      and strpos(lower(c.title||' '||p.name||' '||c.practice||' '||c.process_number),lower(${search}))>0
+      and (strpos(lower(c.title||' '||p.name||' '||c.practice||' '||c.process_number),lower(${search}))>0 or exists(select 1 from legal_process j where j.organization_id=c.organization_id
+        and j.case_id=c.id and (strpos(lower(j.label),lower(${search}))>0 or strpos(j.number,${search.replace(/[^0-9]/g,"")})>0
+          and ${/\d/.test(search)})))
     order by c.updated_at desc limit 100`;
 }
 
-async function caseRow(sql: ISql, actor: Staff, id: string, lock = false) {
+export async function caseRow(sql: ISql, actor: Staff, id: string, lock = false) {
   if (!z.uuid().safeParse(id).success) return null;
   const [row] = await sql<Row[]>`select ${caseColumns(sql)} from legal_case c
     join contact p on p.organization_id=c.organization_id and p.id=c.contact_id
@@ -77,7 +79,7 @@ export async function legalContacts(actor: SessionContext, search: string, sourc
     and strpos(lower(name||' '||coalesce(phone,'')),lower(${search}))>0 order by name,id limit 60`;
 }
 
-async function audit(sql: ISql, org: string, id: string, actor: string, action: string, record: string | null = null) {
+export async function audit(sql: ISql, org: string, id: string, actor: string, action: string, record: string | null = null) {
   await sql`insert into legal_audit(organization_id,case_id,actor,action,record_id) values(${org},${id},${actor},${action},${record})`;
 }
 export async function createLegalCase(actor: SessionContext, input: { contact:string; title:string; practice:string; source:string; conversation:string; lead:string; mail:string; summary:string }) {
@@ -122,7 +124,7 @@ export async function legalDetails(actor: Staff, id:string, links: {proposals:bo
   if (!row) return null;
   const [parties,events,updates,documents,matches,proposals,members,access,history] = await Promise.all([
     sql<{id:string;name:string;role:keyof typeof import("@/lib/legal").legalRoles}[]>`select id,name,role from legal_party where organization_id=${org} and case_id=${id} order by role,name`,
-    sql<Event[]>`select id,title,kind,occurs_at as at,state,shared,task_id as "taskId" from legal_event where organization_id=${org} and case_id=${id} order by occurs_at desc limit 100`,
+    sql<Event[]>`select id,title,kind,occurs_at as at,state,shared,task_id as "taskId" from legal_event where organization_id=${org} and case_id=${id} and deadline_source is null order by occurs_at desc limit 100`,
     sql<{id:string;body:string;shared:boolean;at:Date|string}[]>`select id,body,shared,created_at as at from legal_update where organization_id=${org} and case_id=${id} order by created_at desc limit 100`,
     sql<{id:string;filename:string;shared:boolean;uploadedBy:string}[]>`select id,filename,shared,uploaded_by as "uploadedBy" from legal_document where organization_id=${org} and case_id=${id} order by created_at desc limit 100`,
     conflictCount(sql,org,id),
@@ -182,7 +184,7 @@ export async function changeLegalCase(actor: SessionContext, id:string, input:Le
         break;
       case "eventState": {
         const result=await tx`update legal_event set state=${input.state},shared=${input.shared} and ${input.state==="confirmed"}
-          where organization_id=${org} and case_id=${id} and id=${input.record} returning id`;
+          where organization_id=${org} and case_id=${id} and id=${input.record} and deadline_source is null returning id`;
         if (!result.length) throw new LegalError("Compromisso indisponível.");
         break;
       }
@@ -222,7 +224,7 @@ export async function changeLegalCase(actor: SessionContext, id:string, input:Le
   });
 }
 
-function portalScope(sql:ISql, member:PortalMember) {
+export function portalScope(sql:ISql, member:PortalMember) {
   return sql`c.organization_id=${member.org} and c.contact_id=${member.contactId} and c.portal_enabled
     and c.stage in ('active','closed')`;
 }
@@ -232,7 +234,7 @@ export async function legalPortal(member:PortalMember, id?:string) {
   const list=await sql<{id:string; title:string; stage:keyof typeof legalStages}[]>`
     select c.id,c.portal_title as title,c.stage from legal_case c where ${portalScope(sql,member)} order by c.updated_at desc limit 60`;
   if (!id || !list.some(item=>item.id===id)) return { list, current:null };
-  const [updates,events,documents]=await Promise.all([
+  const [updates,events,documents,requests]=await Promise.all([
     sql<{id:string;body:string;at:Date|string}[]>`select n.id,n.body,n.created_at as at from legal_update n
       join legal_case c on c.organization_id=n.organization_id and c.id=n.case_id where ${portalScope(sql,member)} and c.id=${id} and n.shared order by n.created_at desc limit 50`,
     sql<Event[]>`select e.id,e.title,e.kind,e.occurs_at as at from legal_event e
@@ -241,16 +243,25 @@ export async function legalPortal(member:PortalMember, id?:string) {
     sql<{id:string;filename:string}[]>`select d.id,d.filename from legal_document d
       join legal_case c on c.organization_id=d.organization_id and c.id=d.case_id where ${portalScope(sql,member)} and c.id=${id}
       and (d.shared or d.uploaded_by='client') order by d.created_at desc limit 50`,
+    sql<{id:string;title:string;instructions:string;state:keyof typeof import("@/lib/legal").legalDocumentStates;reviewNote:string}[]>`
+      select d.id,d.title,d.instructions,d.state,d.review_note as "reviewNote" from legal_document_request d
+      join legal_case c on c.organization_id=d.organization_id and c.id=d.case_id where ${portalScope(sql,member)} and c.id=${id}
+      order by d.created_at,d.id limit 100`,
   ]);
-  return {list,current:{id,updates,events,documents}};
+  return {list,current:{id,updates,events,documents,requests}};
 }
 
-export async function uploadLegalPortal(member:PortalMember, id:string, file:Attachment) {
+export async function uploadLegalPortal(member:PortalMember, id:string, file:Attachment, requestId?:string) {
   await getSql().begin(async tx=>{
     const [row]=await tx<{id:string}[]>`insert into legal_document(organization_id,case_id,filename,content,uploaded_by)
       select c.organization_id,c.id,${file.name},${JSON.stringify(encryptSecret(file.data.toString("base64")))}::text::jsonb,'client' from legal_case c
       where ${portalScope(tx,member)} and c.id=${id} and c.stage='active' for update of c returning id`;
     if (!row) throw new LegalError("O envio está indisponível para este caso.");
+    if (requestId) {
+      const [request]=await tx`update legal_document_request set state='received',document_id=${row.id},review_note='',updated_at=now()
+        where organization_id=${member.org} and case_id=${id} and id=${requestId} and state in ('pending','correction') returning id`;
+      if (!request) throw new LegalError("Este documento já foi enviado ou a solicitação está indisponível.");
+    }
     await audit(tx,member.org,id,"portal:"+member.id,"clientUpload",row.id);
   });
 }
@@ -272,25 +283,30 @@ export async function downloadLegal(actor: {staff:Staff}|{client:PortalMember}, 
 export async function legalAgendaRows(actor:SessionContext,start:Date,end:Date,timezone:string,personal:boolean):Promise<AgendaEntry[]> {
   if (!canUseModule(actor,"legal")) return [];
   const sql=getSql();
-  const rows=await sql<{ id:string;caseId:string;kind:keyof typeof legalEvents;at:Date }[]>`
-    select e.id,c.id as "caseId",e.kind,e.occurs_at as at from legal_event e
+  const rows=await sql<{ id:string;caseId:string;kind:keyof typeof legalEvents;at:Date;state:string;internal:boolean }[]>`
+    select e.id || case when dates.internal then '-internal' else '' end as id,c.id as "caseId",e.kind,dates.at,
+      e.state,dates.internal from legal_event e
     join legal_case c on c.organization_id=e.organization_id and c.id=e.case_id
-    where e.organization_id=${actor.organizationId} and e.state='confirmed' and ${staffScope(sql,actor)}
-      and e.occurs_at>=${start.toISOString()}::timestamptz and e.occurs_at<${end.toISOString()}::timestamptz
-      and (not ${personal} or exists(select 1 from member m where m.organization_id=c.organization_id and m.id=c.responsible_id and m.user_id=${actor.userId}))`;
+    cross join lateral (values(e.occurs_at,false),(e.internal_due_at,true)) dates(at,internal)
+    where e.organization_id=${actor.organizationId} and ${staffScope(sql,actor)}
+      and (e.state='confirmed' or (e.kind='deadline' and e.deadline_source is not null and e.state='pending'))
+      and dates.at>=${start.toISOString()}::timestamptz and dates.at<${end.toISOString()}::timestamptz
+      and (not ${personal} or exists(select 1 from member m where m.organization_id=c.organization_id and
+        m.id=coalesce(e.assigned_id,c.responsible_id) and m.user_id=${actor.userId}))`;
   return rows.map(row=>({id:row.id,kind:"legal",day:dayIsoInTz(new Date(row.at),timezone),time:timeInTz(new Date(row.at).toISOString(),timezone),
-    name:row.kind==="consultation"?"Consulta jurídica":row.kind==="hearing"?"Audiência":legalEvents[row.kind]+" jurídico",description:"Advocacia",status:"Confirmado",recordHref:legalHref(row.caseId),recordLabel:"Abrir caso"}));
+    name:row.internal?"Prazo interno":row.kind==="consultation"?"Consulta jurídica":row.kind==="hearing"?"Audiência":legalEvents[row.kind]+" jurídico",
+    description:"Advocacia",status:row.state==="pending"?"A confirmar":"Confirmado",recordHref:legalHref(row.caseId),recordLabel:"Abrir caso"}));
 }
 
 export async function legalReminder(actor:SessionContext,caseId:string,eventId:string,minutes:number) {
   const org=actor.organizationId;
   await getSql().begin(async tx=>{
     if (!await caseRow(tx,actor,caseId,true)) throw new LegalError("Atendimento indisponível.");
-    const [event]=await tx<{at:Date|string; taskId:string|null}[]>`select occurs_at as at,task_id as "taskId" from legal_event
+    const [event]=await tx<{at:Date|string; taskId:string|null;assignee:string|null}[]>`select coalesce(internal_due_at,occurs_at) as at,task_id as "taskId",assigned_id as assignee from legal_event
       where organization_id=${org} and case_id=${caseId} and id=${eventId} and state='confirmed' for update`;
     if (!event || new Date(event.at).getTime()-minutes*60000<=Date.now()) throw new LegalError("Confirme o compromisso e selecione uma antecedência com aviso futuro.");
     if (event.taskId) return;
-    const task=await createTask(actor,{title:"Revisar compromisso de Advocacia",dueAt:new Date(event.at).toISOString(),reminderMinutes:minutes,requestId:eventId});
+    const task=await createTask(actor,{title:"Revisar compromisso de Advocacia",dueAt:new Date(event.at).toISOString(),reminderMinutes:minutes,assigneeId:event.assignee ?? undefined,requestId:eventId});
     await tx`update legal_event set task_id=${task.id} where organization_id=${org} and case_id=${caseId} and id=${eventId}`;
     await audit(tx,org,caseId,actor.userId,"reminder",eventId);
   });

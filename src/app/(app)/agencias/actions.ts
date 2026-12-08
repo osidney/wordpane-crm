@@ -5,6 +5,7 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { getSessionOrNull } from "@/lib/auth/session";
 import { canUseModule, needsConversationFilter } from "@/lib/auth/crm-access";
+import { verticalActive } from "@/server/verticals/access";
 import { getSql } from "@/lib/db";
 import type { ActionFeedback } from "@/components/automation/action-form";
 import { agencyEnabled, reviewAgencyDelivery } from "@/server/agency/service";
@@ -160,7 +161,7 @@ export async function agencyAction(_: ActionFeedback, data: FormData): Promise<A
 export async function respondToAgencyDelivery(_: ActionFeedback, data: FormData): Promise<ActionFeedback> {
   const org = await portalOrganization();
   const member = org ? await portalSession(org) : null;
-  if (!org || !member || !portalPermissions(member.role).support || !await agencyEnabled(org)) notFound();
+  if (!org || !member || !portalPermissions(member.role).support || !(await agencyEnabled(org) || await verticalActive(org,"projects"))) notFound();
   const input = z.object({ delivery: id, decision: z.enum(["approved","changes"]), note: text }).safeParse(Object.fromEntries(data));
   if (!input.success) return { error: "Confira a decisão e a observação." };
   if (input.data.decision === "changes" && !input.data.note)

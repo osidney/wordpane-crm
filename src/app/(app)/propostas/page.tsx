@@ -1,3 +1,7 @@
+import { uazEnabled } from "@/server/uazapi/settings";
+import { agroProductUnit, quoteProperty } from "@/server/agro/service";
+import { canUseModule } from "@/lib/auth/crm-access";
+import { verticalActive } from "@/server/verticals/access";
 import { notFound, redirect } from "next/navigation";
 import { getSessionOrNull } from "@/lib/auth/session";
 import { canConfigure } from "@/lib/auth/roles";
@@ -21,6 +25,8 @@ type Query = {
   proposalId?: string;
   editar?: string;
   catalogo?: string;
+  agro?: string;
+  produto?: string;
 };
 export default async function Page({
   searchParams,
@@ -55,19 +61,27 @@ export default async function Page({
       <ProposalDetail
         {...result}
         canManage={canConfigure(session.role)}
+        canCreateProject={canUseModule(session,"projects",true) && await verticalActive(org,"projects")}
         today={todayInBrazil()}
       />
     );
   }
-  if (q.nova === "1")
-    return (
-      <ProposalEditor
-        key={q.contactId || "new"}
-        contactId={q.contactId}
-        products={await listProducts(org)}
-        today={todayInBrazil()}
-      />
-    );
+  if (q.nova === "1") {
+    const products = await listProducts(org);
+    const product = products.find(item => item.id === q.produto);
+    const agro = canUseModule(session,"agro") && canUseModule(session,"contacts") &&
+      (q.agro || q.produto) && await verticalActive(org,"agro");
+    const property = agro && q.contactId && z.uuid().safeParse(q.agro).success
+      ? await quoteProperty(org,q.agro!,q.contactId) : undefined;
+    const unit = agro && product ? await agroProductUnit(org,product.id) : "";
+    return <ProposalEditor key={JSON.stringify([q.contactId,q.produto,q.agro])} contactId={q.contactId}
+      products={products} today={todayInBrazil()}
+      starterItem={product ? { ...product, productId: product.id, quantity: 1,
+        description: (unit ? [product.description,"Unidade de venda: "+unit].filter(Boolean).join("\n") : product.description).slice(0,1200) } : undefined}
+      agroQuote={property ? { id:q.agro!, title:("Cotação · "+property.name).slice(0,180),
+        description:[property.name,property.municipality,property.season && "Safra "+property.season].filter(Boolean).join(" · ") } : undefined}
+    />;
+  }
   const [list, products] = await Promise.all([
     listProposals(org, q.contactId || null),
     listProducts(org),
@@ -78,6 +92,7 @@ export default async function Page({
       products={products}
       contactId={q.contactId}
       catalog={q.catalogo === "1"}
+      canPublishToWhatsApp={session.role === "owner" && uazEnabled()}
       today={todayInBrazil()}
     />
   );

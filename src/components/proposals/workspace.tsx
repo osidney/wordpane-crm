@@ -194,12 +194,14 @@ export function ProposalWorkspace({
   products,
   contactId,
   catalog,
+  canPublishToWhatsApp = false,
   today,
 }: {
   list: Summary[];
   products: Product[];
   contactId?: string;
   catalog: boolean;
+  canPublishToWhatsApp?: boolean;
   today: string;
 }) {
   const [search, setSearch] = useState(""),
@@ -245,7 +247,10 @@ export function ProposalWorkspace({
         </nav>
       </div>
       {catalog ? (
-        <Catalog products={products} />
+        <>
+          {canPublishToWhatsApp && <Link className={s.secondary} href="/settings/modules/uazapi/catalog">Catálogo do WhatsApp</Link>}
+          <Catalog products={products} />
+        </>
       ) : (
         <>
           <div className={s.metrics}>

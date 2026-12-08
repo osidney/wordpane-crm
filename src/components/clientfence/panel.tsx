@@ -5,6 +5,8 @@ import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode 
 import type { ContactProfile } from "@/lib/contact-profile";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { WORDPANE_CLIENT_AREA } from "@/lib/clientfence-label";
+import { formFieldClass } from "@/components/ui/form-field";
 import profile from "@/components/contacts/profile-dialog.module.css";
 import styles from "./panel.module.css";
 type State = { enabled: boolean; canComplete?: boolean; revision: string; clientId: number | null };
@@ -17,6 +19,7 @@ type Item = {
   date: string;
   amount: string;
   currency: string;
+  period?: string;
   url: string | null;
 };
 const records = {
@@ -69,6 +72,12 @@ function RecordList({ url, kind, onDraft }: {
 }) {
   const { label, empty } = records[kind];
   const [page, setPage] = useState(1);
+  const [query, setQuery] = useState("");
+  const [status, setStatus] = useState("");
+  const [selection, setRecordsSelection] = useState<Record<number, string[]>>({});
+  const statusOptions = kind === "orders" ? ["active","suspended","canceled","pending_setup","failed_setup","failed_renew"]
+    : kind === "tickets" ? ["open","on_hold","closed"] : [];
+  const filtered = Boolean(query || status);
   const [result, setResult] = useState<{ pages: number; items: Item[] } | null>(null);
   const [error, setError] = useState("");
   const [retry, setRetry] = useState(0);
@@ -77,18 +86,35 @@ function RecordList({ url, kind, onDraft }: {
     const controller = new AbortController();
     setResult(null);
     setError("");
-    void remote<{ pages: number; items: Item[] }>(
-      url, { action: "records", kind, page }, controller.signal,
-    ).then(data => {
-      if (!controller.signal.aborted) setResult(data);
-    }).catch((failure: Error) => {
-      if (!controller.signal.aborted) setError(failure.message);
-    });
-    return () => controller.abort();
-  }, [url, kind, page, retry]);
+    const timer = setTimeout(() => {
+      void remote<{ pages: number; items: Item[] }>(
+        url, { action: "records", kind, page, query, status: status || undefined }, controller.signal,
+      ).then(data => {
+        if (!controller.signal.aborted) setResult(data);
+      }).catch((failure: Error) => {
+        if (!controller.signal.aborted) setError(failure.message);
+      });
+    }, query ? 220 : 0);
+    return () => { clearTimeout(timer); controller.abort(); };
+  }, [url, kind, page, query, status, retry]);
 
   return (
     <section className={profile.section} aria-label={label}>
+      <div className="grid gap-2 rounded-xl border bg-subtle p-3 sm:grid-cols-2">
+        <label className="grid gap-1 text-sm font-medium">
+          Buscar {label.toLocaleLowerCase("pt-BR")}
+          <Input type="search" value={query} maxLength={120} placeholder="Nome ou número"
+            onChange={event => { setQuery(event.target.value); setPage(1); setRecordsSelection({}); }}/>
+        </label>
+        {statusOptions.length > 0 && <label className="grid gap-1 text-sm font-medium">
+          Situação
+          <select className={formFieldClass} value={status}
+            onChange={event => { setStatus(event.target.value); setPage(1); setRecordsSelection({}); }}>
+            <option value="">Todas as situações</option>
+            {statusOptions.map(key => <option key={key} value={key}>{statuses[key]}</option>)}
+          </select>
+        </label>}
+      </div>
       {kind === "invoices" && <h3 className="text-sm font-semibold">{label}</h3>}
       {error ? (
         <div className="space-y-2">
@@ -100,42 +126,54 @@ function RecordList({ url, kind, onDraft }: {
       ) : !result ? (
         <p className="text-sm text-text-2" role="status">Carregando…</p>
       ) : result.items.length === 0 ? (
-        <p className="text-sm text-text-2">{empty}</p>
+        <p className="text-sm text-text-2">{filtered ? "Nenhum registro corresponde aos filtros nesta página." : empty}</p>
       ) : (
         <ul className={styles.records}>
-          {result.items.map(item => (
-            <li key={item.id}>
-              <strong className="text-sm">{item.title}</strong>
-              <p className="text-sm text-text-2">
-                {[
-                  statuses[item.status] || item.status,
-                  item.amount && item.currency + " " + item.amount,
-                  item.date && item.date.split("-").reverse().join("/"),
-                ].filter(Boolean).join(" · ")}
-              </p>
-              {kind === "invoices" && item.url && (
-                <div className="flex flex-wrap gap-x-3 gap-y-1 text-xs font-medium text-brand-text">
-                  <a className="inline-flex items-center gap-1 hover:underline" href={item.url} rel="noreferrer" target="_blank">
-                    Abrir fatura <ExternalLink size={12} aria-hidden />
-                  </a>
-                  {onDraft && (
-                    <button type="button" className="hover:underline" onClick={() => {
-                      onDraft("Segue o link da sua fatura " + item.title + ": " + item.url);
-                    }}>Inserir na conversa</button>
-                  )}
-                </div>
-              )}
-            </li>
-          ))}
+          {result.items.map(item => {
+            const info = [
+              { key: "status", label: "Situação", value: statuses[item.status] || item.status },
+              { key: "date", label: kind === "tickets" ? "Atualizado em" : "Vencimento", value: item.date && item.date.split("-").reverse().join("/") },
+              { key: "amount", label: "Valor", value: item.amount && (item.currency + " " + item.amount).trim() },
+              { key: "period", label: "Período", value: item.period ?? "" },
+              { key: "url", label: kind === "tickets" ? "Link do ticket" : "Link da fatura", value: item.url ?? "" },
+            ].filter(field => field.value);
+            const marked = selection[item.id] ?? [];
+            return <li key={item.id} className="space-y-2">
+              <div className="flex flex-wrap items-start justify-between gap-2">
+                <strong className="min-w-0 break-words text-sm">{kind === "tickets" ? "#" + item.id + " · " : ""}{item.title}</strong>
+                {item.url && <a className="inline-flex items-center gap-1 text-xs font-medium text-brand-text hover:underline"
+                  href={item.url} rel="noreferrer" target="_blank">
+                  {kind === "tickets" ? "Abrir ticket" : "Abrir fatura"} <ExternalLink size={12} aria-hidden />
+                </a>}
+              </div>
+              <div className="grid gap-1.5 rounded-lg bg-subtle p-2.5">
+                {info.map(field => {
+                  const text = field.key === "url" ? field.label : field.label + " · " + field.value;
+                  return onDraft ? <label key={field.key} className="flex min-w-0 items-start gap-2 text-sm">
+                    <input type="checkbox" className="mt-1 shrink-0 accent-primary" checked={marked.includes(field.key)}
+                      onChange={event => setRecordsSelection(previous => ({
+                        ...previous, [item.id]: event.target.checked ? [...marked, field.key] : marked.filter(key => key !== field.key),
+                      }))}/>
+                    <span className="break-words">{text}</span>
+                  </label> : field.key !== "url" && <p key={field.key} className="break-words text-sm">{text}</p>;
+                })}
+              </div>
+              {onDraft && info.length > 0 && <Button type="button" size="sm" variant="outline" disabled={!marked.length}
+                onClick={() => onDraft([
+                  (kind === "tickets" ? "Ticket #" + item.id + " · " : kind === "invoices" ? "Fatura " : "Serviço · ") + item.title,
+                  ...info.filter(field => marked.includes(field.key)).map(field => field.label + ": " + field.value),
+                ].join("\n"))}>Adicionar à resposta</Button>}
+            </li>;
+          })}
         </ul>
       )}
       {result && result.pages > 1 && (
         <nav aria-label={"Páginas de " + label.toLowerCase()} className="flex items-center justify-between gap-1 text-xs">
-          <Button type="button" size="icon" variant="outline" aria-label="Página anterior" disabled={page <= 1} onClick={() => setPage(page - 1)}>
+          <Button type="button" size="icon" variant="outline" aria-label="Página anterior" disabled={page <= 1} onClick={() => { setPage(page - 1); setRecordsSelection({}); }}>
             <ChevronLeft size={16} />
           </Button>
           <span>{page} de {result.pages}</span>
-          <Button type="button" size="icon" variant="outline" aria-label="Próxima página" disabled={page >= result.pages} onClick={() => setPage(page + 1)}>
+          <Button type="button" size="icon" variant="outline" aria-label="Próxima página" disabled={page >= result.pages} onClick={() => { setPage(page + 1); setRecordsSelection({}); }}>
             <ChevronRight size={16} />
           </Button>
         </nav>
@@ -259,7 +297,7 @@ export function FencePanel({
   }
 
   if (!state?.enabled && !renderRegistration) return null;
-  const title = state?.enabled || state === null ? "Área de clientes" : "Cadastro do cliente";
+  const title = state?.enabled || state === null ? WORDPANE_CLIENT_AREA : "Cadastro do cliente";
   const linked = Boolean(state?.enabled && state.clientId);
   const insert = onDraft ? (text: string) => {
     dialog.current?.close();

@@ -220,7 +220,14 @@
   border-inline-start: 3px solid var(--kind);
   border-radius: .8rem;
   padding: .8rem;
-  background: var(--bg);
+  background-color: var(--bg);
+  background-image: linear-gradient(115deg,
+    color-mix(in srgb, var(--kind, var(--accent)) 7%, var(--bg)),
+    color-mix(in srgb, var(--kind, var(--accent)) 2%, var(--bg)));
+}
+:global([data-tema="alto-contraste"]) .timelineRow { background-image: none; }
+@media (forced-colors: active) {
+  .timelineRow { background-image: none; }
 }
 .timelineGroup[data-selected] > .groupTitle { color: var(--accent-text); }
 .timelineGroup[data-selected] > .groupTitle::after { background: var(--accent-soft); }

@@ -10,6 +10,7 @@ import { legalAgendaRows } from "@/server/legal/service";
 import type { AgendaEntry } from "./events";
 
 const modules = {
+  project: "projects",
   proposal: "proposals",
   campaign: "campaigns",
   email: "mailbox",
@@ -21,7 +22,7 @@ type Kind = keyof typeof modules;
 
 export async function agendaModuleKinds(org: string, viewer?: SessionContext) {
   const rows = await getSql()<{ module: string }[]>`select module from settings_module
-    where organization_id=${org} and module in ('proposals','campaigns','mailbox','prospecting','gym','barber','clinic','petshop','legal')`;
+    where organization_id=${org} and module in ('proposals','campaigns','mailbox','prospecting','gym','barber','clinic','petshop','legal','projects')`;
   const active = new Set(rows.map(row => row.module));
   return new Set((Object.keys(modules) as Kind[]).filter(kind =>
     active.has(modules[kind]) && (!viewer || canUseModule(viewer, modules[kind])),
@@ -46,7 +47,7 @@ export async function moduleEntries(input: {
   const kinds = input.kinds ?? await agendaModuleKinds(org, viewer);
   const wants = (kind: Kind) => kinds.has(kind) && (filter === "all" || filter === kind);
   const startIso = start.toISOString(), endIso = end.toISOString();
-  const [proposals, campaigns, emails, prospects, classes, barber, legal, clinic, pets] = await Promise.all([
+  const [proposals, campaigns, emails, prospects, classes, barber, legal, clinic, pets, projects] = await Promise.all([
     wants("proposal") ? pg<{ id: string; title: string; name: string; day: string }[]>`
       select p.id,p.title,c.name,p.valid_until::text as day
       from crm_proposal p
@@ -97,6 +98,16 @@ export async function moduleEntries(input: {
     viewer && wants("legal") ? legalAgendaRows(viewer,start,end,timezone,!!myDay&&!myDay.team) : [],
     wants("clinic") ? scheduleAgendaRows(org,"clinic",start,end,timezone,myDay&&!myDay.team?viewer?.userId??"":undefined) : [],
     wants("petshop") && (!myDay || myDay.team) ? petshopAgendaRows(org,start,end,timezone) : [],
+    viewer && wants("project") ? pg<{id:string;project:string;title:string;name:string;day:string;milestone:boolean}[]>`
+      select p.id,p.id project,p.title,a.name,p.due_date::text as "day",false milestone from agency_project p
+      join agency_account a on a.organization_id=p.organization_id and a.id=p.account_id
+      where p.organization_id=${org} and p.state<>'done' and p.due_date between ${from}::date and ${to}::date
+        ${myDay && !myDay.team ? pg`and p.owner_id=${myDay.memberId}` : pg``}
+      union all
+      select m.id,p.id,m.title,p.title,m.due_date::text,true from project_milestone m
+      join agency_project p on p.organization_id=m.organization_id and p.id=m.project_id
+      where p.organization_id=${org} and p.state<>'done' and not m.done and m.due_date between ${from}::date and ${to}::date
+        ${myDay && !myDay.team ? pg`and p.owner_id=${myDay.memberId}` : pg``}` : [],
   ]);
   const when = (value: Date | string) => {
     const at = new Date(value);
@@ -105,6 +116,11 @@ export async function moduleEntries(input: {
   const today = todayInBrazil();
   return [
     ...barber, ...clinic, ...pets, ...legal,
+    ...projects.map(p=>({id:p.id,kind:"project" as const,day:p.day,time:"",name:p.title,
+      description:(p.milestone?"Prazo da etapa · ":"Prazo do projeto · ")+p.name,
+      status:p.day<today?"Vencida":"Programada",
+      recordHref:"/projetos?"+new URLSearchParams({projeto:p.project,...(p.milestone?{guia:"etapas"}:{})})+(p.milestone?"#etapa-"+p.id:""),
+      recordLabel:"Abrir projeto"})),
     ...classes.map(c=>({id:c.id,kind:"gym" as const,...when(c.at),name:c.title,
       description:[c.unit,c.instructor,`${c.capacity} vagas`].filter(Boolean).join(" · "),
       status:new Date(c.at)>new Date()?"Programada":"Realizada",

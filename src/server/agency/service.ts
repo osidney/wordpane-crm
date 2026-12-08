@@ -98,14 +98,14 @@ export async function agencyAccount(org: string, id: string, permissions: { fina
 
 export async function agencyPortalView(org: string, contactId: string) {
   const db = getSql();
-  const [projects, deliveries] = await Promise.all([
+  const [projects, deliveries, milestones] = await Promise.all([
     db<(Project & { account: string; canApprove: boolean })[]>`
       select p.id,p.title,p.summary,p.due_date::text as due,p.state,p.published,a.name as account,
         ac.role in ('main','approval') as "canApprove"
       from agency_project p join agency_account a on a.organization_id=p.organization_id and a.id=p.account_id
       join agency_contact ac on ac.organization_id=p.organization_id and ac.account_id=p.account_id and ac.contact_id=${contactId}
       join contact c on c.organization_id=ac.organization_id and c.id=ac.contact_id and c.archived_at is null
-      join settings_module m on m.organization_id=p.organization_id and m.module='agency'
+      join lateral (select 1 from settings_module m where m.organization_id=p.organization_id and m.module in ('agency','projects') limit 1) m on true
       where p.organization_id=${org} and p.published order by p.state='done',p.due_date asc nulls last,p.created_at desc limit 100`,
     db<Omit<Delivery, "reviewer">[]>`
       select d.id,d.project_id as "projectId",d.title,d.description,d.artifact_url as "artifactUrl",d.due_date::text as due,
@@ -113,16 +113,22 @@ export async function agencyPortalView(org: string, contactId: string) {
       from agency_delivery d join agency_project p on p.organization_id=d.organization_id and p.id=d.project_id and p.published
       join agency_contact ac on ac.organization_id=p.organization_id and ac.account_id=p.account_id and ac.contact_id=${contactId}
       join contact c on c.organization_id=ac.organization_id and c.id=ac.contact_id and c.archived_at is null
-      join settings_module m on m.organization_id=p.organization_id and m.module='agency'
+      join lateral (select 1 from settings_module m where m.organization_id=p.organization_id and m.module in ('agency','projects') limit 1) m on true
       where p.organization_id=${org} and d.state<>'draft' order by d.created_at desc limit 200`,
+    db<{projectId:string;total:number;done:number}[]>`select p.id as "projectId",count(*)::int total,count(*) filter(where step.done)::int done
+      from project_milestone step join agency_project p on p.organization_id=step.organization_id and p.id=step.project_id and p.published
+      join agency_contact ac on ac.organization_id=p.organization_id and ac.account_id=p.account_id and ac.contact_id=${contactId}
+      join contact c on c.organization_id=ac.organization_id and c.id=ac.contact_id and c.archived_at is null
+      where p.organization_id=${org} and exists(select 1 from settings_module m where m.organization_id=p.organization_id and m.module='projects')
+      group by p.id`,
   ]);
-  return projects.map(project => ({ ...project, deliveries: deliveries.filter(item => item.projectId === project.id) }));
+  return projects.map(project => ({ ...project, progress:milestones.find(step=>step.projectId===project.id),deliveries: deliveries.filter(item => item.projectId === project.id) }));
 }
 
 export async function agencyPortalAccess(org: string, contactId: string) {
   const [row] = await getSql()`select 1 from agency_contact ac
     join contact c on c.organization_id=ac.organization_id and c.id=ac.contact_id and c.archived_at is null
-    join settings_module m on m.organization_id=ac.organization_id and m.module='agency'
+    join lateral (select 1 from settings_module m where m.organization_id=ac.organization_id and m.module in ('agency','projects') limit 1) m on true
     where ac.organization_id=${org} and ac.contact_id=${contactId}
       and exists(select 1 from agency_project p where p.organization_id=ac.organization_id and p.account_id=ac.account_id and p.published)
     limit 1`;
@@ -136,7 +142,7 @@ export async function reviewAgencyDelivery(org: string, contactId: string, deliv
       select 1 from agency_project p join agency_contact ac
         on ac.organization_id=p.organization_id and ac.account_id=p.account_id and ac.contact_id=${contactId}
       join contact c on c.organization_id=ac.organization_id and c.id=ac.contact_id and c.archived_at is null
-      join settings_module m on m.organization_id=p.organization_id and m.module='agency'
+      join lateral (select 1 from settings_module m where m.organization_id=p.organization_id and m.module in ('agency','projects') limit 1) m on true
       where p.organization_id=d.organization_id and p.id=d.project_id and p.published and ac.role in ('main','approval')
     ) returning d.id`;
   return !!row;

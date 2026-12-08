@@ -1,4 +1,4 @@
-import { BusinessWorkspace, BusinessMetric, BusinessSection } from "@/components/ui/business-workspace";
+import { BusinessWorkspace, BusinessMetric, BusinessSummary, BusinessSection } from "@/components/ui/business-workspace";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowRight, BriefcaseBusiness, CalendarClock, CircleDollarSign, Files } from "lucide-react";
@@ -47,14 +47,14 @@ export default async function Page({ searchParams }: { searchParams: Promise<Par
   const { accounts, metrics, approvals, renewals } = await agencyOverview(org,search,finance);
   return <BusinessWorkspace>
     <PageHeader businessModule icon={BriefcaseBusiness} title="Agências" description="Acompanhe contas, entregas e renovações de contratos." />
-    <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+    <BusinessSummary>
       {[
         { title:"Entregas atrasadas", value:metrics?.overdue ?? 0, Icon:Files },
         { title:"Aguardando aprovação", value:metrics?.reviews ?? 0, Icon:BriefcaseBusiness },
         { title:"Renovações a acompanhar", value:renovalsLabel(renewals.length), Icon:CalendarClock },
         ...(finance ? [{ title:"Receita mensal contratada", value:formatMoneyCents(Number(metrics?.monthly ?? 0),"BRL"), Icon:CircleDollarSign }] : []),
       ].map(({ title, value, Icon }) => <BusinessMetric key={title} label={title} value={value ?? "—"} icon={Icon} attention={title === "Entregas atrasadas" && Number(value) > 0}/>)}
-    </div>
+    </BusinessSummary>
     <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)]">
       <BusinessSection title="Contas de clientes" actions={<Search search={search} label="Buscar conta" />}>
         {!!accounts.length ? <ul className="divide-y">{accounts.map(account => <li key={account.id}>

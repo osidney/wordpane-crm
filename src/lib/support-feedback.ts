@@ -14,6 +14,9 @@ export type FeedbackSettings = z.infer<typeof feedbackSettingsSchema>;
 export const defaultFeedbackSettings: FeedbackSettings = {
   automatic: false, automaticConnections: [], delayMinutes: 0, cooldownHours: 24, question: feedbackQuestion, templateId: "",
 };
+export function automaticFeedback(config: Pick<FeedbackSettings, "automatic" | "automaticConnections">, connection: string) {
+  return config.automatic && (!config.automaticConnections.length || config.automaticConnections.includes(connection));
+}
 export const feedbackScore = z.coerce.number().int().min(1).max(5);
 export const feedbackTypes = ["human", "ai", "mixed"] as const;
 export const feedbackTypeLabels = {human:"Humano",ai:"IA",mixed:"Misto"} as const;

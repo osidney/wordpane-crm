@@ -2,12 +2,14 @@
 
 import { useEffect, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
-import { Check, Eye, Inbox, Palette, Store } from "lucide-react";
+import { Check, Eye, Inbox, PanelsTopLeft, Palette, Store } from "lucide-react";
 import {
   ACCENT_PRESETS,
   BRANDING_DESCRIPTION_MAX_LENGTH,
   DEFAULT_BRANDING,
   isValidHex,
+  PORTAL_WELCOME_MAX_LENGTH,
+  portalWelcomeText,
   resolveAccentSet,
   resolveNavAccentSet,
   type AccentSet,
@@ -21,10 +23,11 @@ import {
 } from "@/lib/money";
 import { cn } from "@/lib/utils";
 import { useResolvedTheme } from "@/components/use-theme";
-import { BrandLogo } from "@/components/brand-mark";
+import { BrandLogo, BrandTile } from "@/components/brand-mark";
 import { navItemClass } from "@/components/app-nav";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
 import { PageHeader } from "@/components/ui/page-header";
 import { CustomizationHeading } from "./customization-heading";
 import styles from "./customization.module.css";
@@ -45,10 +48,12 @@ export function BrandingClient({
   favicon = null,
   logo,
   kicker = "CRM · WhatsApp",
+  defaultTabDescription,
 }: {
   /** 028 — La etiqueta bajo el logo, la misma que enseña el menú. */
   kicker?: string;
   logo: ReactNode;
+  defaultTabDescription: string;
   /**
    * Logo subido, solo para la vista previa: se sube y se quita en su propia
    * tarjeta. Llega del servidor y no del fetch de abajo a propósito: esa
@@ -62,6 +67,7 @@ export function BrandingClient({
   const mode = useResolvedTheme();
   const [name, setName] = useState("");
   const [description, setDescription] = useState(DEFAULT_BRANDING.description);
+  const [portalWelcome, setPortalWelcome] = useState(DEFAULT_BRANDING.portalWelcome);
   const [accent, setAccent] = useState<string>(DEFAULT_BRANDING.accent);
   const [currency, setCurrency] = useState<Currency>(DEFAULT_CURRENCY);
   const [loaded, setLoaded] = useState(false);
@@ -76,6 +82,7 @@ export function BrandingClient({
         if (d) {
           setName(d.branding.name);
           setDescription(d.branding.description ?? "");
+          setPortalWelcome(d.branding.portalWelcome ?? "");
           setAccent(d.branding.accent);
           if (d.branding.currency) setCurrency(d.branding.currency);
         }
@@ -90,6 +97,8 @@ export function BrandingClient({
   // lateral es azul marino en los dos temas y lleva su propio cálculo.
   const previewSet = resolveAccentSet(accent, mode);
   const navSet = resolveNavAccentSet(accent);
+  const previewBrand = { name: name.trim() || DEFAULT_BRANDING.name, accent, favicon };
+  const tabTitle = `${previewBrand.name} — ${description.trim() || defaultTabDescription}`;
 
   async function save() {
     setSaving(true);
@@ -98,7 +107,7 @@ export function BrandingClient({
     const res = await fetch("/api/settings/branding", {
       method: "PUT",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ name: name.trim(), description: description.trim(), accent, currency }),
+      body: JSON.stringify({ name: name.trim(), description: description.trim(), portalWelcome: portalWelcome.trim(), accent, currency }),
     }).catch(() => null);
     setSaving(false);
     if (!res?.ok) {
@@ -116,7 +125,7 @@ export function BrandingClient({
   return (
     <div className={styles.page}>
       <PageHeader variant="featured" icon={Palette} title="Marca do CRM"
-        description="Personalize a identificação da empresa, a cor da interface e a moeda do pipeline." />
+        description="Personalize a identidade da empresa no CRM e no Portal do cliente." />
       <div className={styles.columns}>
         {!loaded ? <p role="status" className={styles.hint}>Carregando marca…</p> : (
           <form className={styles.stack} onSubmit={event => { event.preventDefault(); void save(); }}>
@@ -155,6 +164,21 @@ export function BrandingClient({
               </div>
             </section>
             <section className={styles.panel}>
+              <CustomizationHeading icon={PanelsTopLeft} title="Portal do cliente" />
+              <div className={styles.body}>
+                <label className={styles.field}>
+                  Mensagem de boas-vindas
+                  <Textarea id="brand-portal-welcome" rows={3} maxLength={PORTAL_WELCOME_MAX_LENGTH}
+                    value={portalWelcome} onChange={event => setPortalWelcome(event.target.value)}
+                    placeholder="Ex. Acompanhe suas solicitações e consulte suas faturas por aqui."
+                    aria-describedby="brand-portal-welcome-info" />
+                </label>
+                <p className={styles.hint} id="brand-portal-welcome-info">
+                  Aparece na tela de entrada do Portal do cliente. Deixe em branco para usar a mensagem padrão.
+                </p>
+              </div>
+            </section>
+            <section className={styles.panel}>
               <CustomizationHeading icon={Palette} title="Cor de destaque" />
               <div className={styles.body}>
                 <div className={styles.palette} role="group" aria-label="Cores de destaque">
@@ -189,12 +213,12 @@ export function BrandingClient({
         <div className={styles.stack}>
           {loaded && (
             <section className={styles.panel}>
-              <CustomizationHeading icon={Eye} title="Prévia da marca" description="Confira o nome, a cor e o logo na interface." />
+              <CustomizationHeading icon={Eye} title="Prévia da marca" description="Confira como a identidade aparece antes de salvar." />
               <div className={styles.body}>
                 <div className={styles.preview}>
                   <div className="nav-dark bg-subtle p-3 text-foreground" style={accentVars(navSet)}>
                     <div className="px-2 pt-0.5">
-                      <BrandLogo branding={{ name: name.trim() || DEFAULT_BRANDING.name, accent, favicon }} />
+                      <BrandLogo branding={previewBrand} />
                       <span className="kicker mt-2 block">{kicker}</span>
                     </div>
                     <span className={cn(navItemClass(true), "mt-3")}>
@@ -204,6 +228,22 @@ export function BrandingClient({
                   </div>
                   <div className={styles.previewApp} style={accentVars(previewSet)}>
                     <span className="rounded-full bg-brand px-3.5 py-1.5 text-xs font-semibold text-brand-fg">Botão de exemplo</span>
+                  </div>
+                </div>
+                <div className="grid min-w-0 gap-2">
+                  <h3 className="text-xs font-semibold text-text-2">Aba do navegador</h3>
+                  <div className="flex min-w-0 items-center gap-2 rounded-lg border bg-subtle px-3 py-2" style={accentVars(previewSet)}>
+                    <BrandTile branding={previewBrand} className="size-5 rounded-md text-xs" />
+                    <span className="min-w-0 truncate text-sm" title={tabTitle}>{tabTitle}</span>
+                  </div>
+                </div>
+                <div className="grid min-w-0 gap-2">
+                  <h3 className="text-xs font-semibold text-text-2">Entrada do portal</h3>
+                  <div className="crm-brand-band min-w-0 rounded-lg px-4 py-3 text-white">
+                    <p className="text-sm font-semibold">Portal do cliente</p>
+                    <p className="crm-band-muted mt-1 text-sm [overflow-wrap:anywhere]">
+                      {portalWelcomeText({ name: previewBrand.name, portalWelcome: portalWelcome.trim() })}
+                    </p>
                   </div>
                 </div>
               </div>

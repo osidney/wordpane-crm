@@ -1,4 +1,5 @@
-import { BusinessWorkspace, BusinessNavigation, BusinessMetric } from "@/components/ui/business-workspace";
+import { uazEnabled } from "@/server/uazapi/settings";
+import { BusinessWorkspace, BusinessNavigation, BusinessMetric, BusinessSummary } from "@/components/ui/business-workspace";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Clock3, ExternalLink, PackageCheck, Plus, ShoppingBag, Utensils } from "lucide-react";
@@ -101,12 +102,12 @@ export default async function FoodAdmin({searchParams}:{searchParams:Promise<Que
       </BusinessNavigation>
       {tab==="pedidos"&&<>
         <RefreshFoodOrder/>
-        <div className="grid gap-3 sm:grid-cols-3">
+        <BusinessSummary>
           {[{label:"Novos",value:orders.filter(o=>o.state==="new").length,icon:ShoppingBag},
             {label:"Em preparo",value:orders.filter(o=>o.state==="preparing").length,icon:Clock3},
             {label:"Prontos",value:orders.filter(o=>o.state==="ready").length,icon:PackageCheck}].map(({label,value,icon:Icon})=>
               <BusinessMetric key={label} label={label} value={value} icon={Icon} attention={label === "Novos" && value > 0}/>)}
-        </div>
+        </BusinessSummary>
         <div className={"grid items-start gap-4 " + (selected ? "xl:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]" : "")}>
           <ScheduleBlock title={contact?"Pedidos do contato":"Fila da cozinha"}>
             <div className="flex flex-wrap items-center gap-2">
@@ -174,6 +175,8 @@ export default async function FoodAdmin({searchParams}:{searchParams:Promise<Que
           <ul className="divide-y">{catalog.menu.map(item=><li key={item.id} className="flex flex-wrap items-center justify-between gap-2 py-3">
             <Link className="font-semibold text-brand-text hover:underline" href={href("cardapio",{produto:item.id})}>{item.name}</Link>
             <span className={muted}>{item.category} · {moneyFood(item.price)}</span>
+            {item.available && actor.role === "owner" && uazEnabled() && <Link className={actionLink}
+              href={"/settings/modules/uazapi/catalog?"+new URLSearchParams({produto:item.id})}>Publicar no WhatsApp</Link>}
             {write?<ActionForm action={action("availability")} label={item.available?"Marcar esgotado":"Repor item"} secondary>
               <input type="hidden" name="product" value={item.id}/><input type="hidden" name="available" value={item.available?"no":"yes"}/>
             </ActionForm>:<span className={badge}>{item.available?"Disponível":"Esgotado"}</span>}

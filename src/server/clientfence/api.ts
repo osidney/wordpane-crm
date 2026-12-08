@@ -31,7 +31,7 @@ export function portalUrl(value: string) {
     throw new FenceError("Use a URL HTTPS pública da área de clientes.");
   return u.href.replace(/\/+$/, "");
 }
-function publicAddress(ip: string) {
+export function publicAddress(ip: string) {
   const [a = 0, b = 0, c = 0] = ip.split(".").map(Number);
   return (
     isIP(ip) === 4 &&
@@ -200,4 +200,8 @@ export function invoiceLink(base: string, r: Row, now = Date.now()) {
     if (!Number.isFinite(end) || end <= now) return null;
   }
   return portalUrl(base) + "/invoice/" + r.hash;
+}
+
+export function ticketLink(base: string, id: number) {
+  return portalUrl(base) + "/support/ticket/" + id;
 }

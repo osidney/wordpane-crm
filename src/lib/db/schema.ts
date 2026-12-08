@@ -1902,6 +1902,9 @@ export const agentBillingOffer = pgTable("agent_billing_offer", {
 
 export const clientfenceConnection=pgTable("clientfence_connection",{
  helpdeskId:integer("helpdesk_id"),
+ resolutionDelayMinutes:integer("resolution_delay_minutes"),
+ autoTicketDelayMinutes:integer("auto_ticket_delay_minutes"),
+ autoTicketSince:timestamp("auto_ticket_since"),
  saleProducts:jsonb("sale_products").$type<number[]>().notNull().default([]),
  agentTools:jsonb("agent_tools").$type<string[]>().notNull().default([]),
  organizationId:text("organization_id").primaryKey().references(()=>organization.id,{onDelete:"cascade"}),

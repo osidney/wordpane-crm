@@ -8,6 +8,7 @@ import {
   atributosHtml,
   modoDe,
   parejaDe,
+  resolverApariencia,
   TEMAS,
   type Apariencia,
 } from "@/lib/temas";
@@ -38,7 +39,9 @@ export function ThemeToggle({ initial, className }: { initial: Apariencia; class
   const [a, setA] = useState<Apariencia>(initial);
 
   function cycle() {
-    const siguiente = parejaDe(a);
+    const prefix = APARIENCIA_COOKIE + "=";
+    const saved = document.cookie.split("; ").find(cookie => cookie.startsWith(prefix))?.slice(prefix.length);
+    const siguiente = parejaDe(resolverApariencia(saved, a).apariencia);
     setA(siguiente);
     pintarApariencia(siguiente);
     guardarAparienciaPropia(siguiente);

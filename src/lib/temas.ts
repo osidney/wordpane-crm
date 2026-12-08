@@ -21,6 +21,8 @@ export const TEMA_IDS = [
   "carbon",
   "medianoche",
   "alto-contraste",
+  "lavanda",
+  "crepusculo",
 ] as const;
 export type TemaId = (typeof TEMA_IDS)[number];
 
@@ -33,6 +35,17 @@ export type Tema = {
   /** Tokens que pisan a los de `globals.css` (vacío = la base de su modo). */
   tokens: Record<string, string>;
 };
+
+// ---------- color ----------
+
+type Rgb = [number, number, number];
+const aRgb = (h: string): Rgb => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16)) as Rgb;
+const aHex = (c: Rgb) => `#${c.map((v) => Math.round(Math.max(0, Math.min(255, v))).toString(16).padStart(2, "0")).join("")}`;
+function presetTokens(palette: NonNullable<Apariencia["propio"]>): Tema["tokens"] {
+  const theme = temaPropio(palette);
+  if (!theme.ok) throw new Error(theme.error);
+  return theme.tokens;
+}
 
 export const TEMAS: Record<TemaId, Tema> = {
   menta: {
@@ -259,6 +272,23 @@ export const TEMAS: Record<TemaId, Tema> = {
       "--radio-tarjeta": "14px",
     },
   },
+  lavanda: {
+    nombre: "Lavanda",
+    descripcion: "Superfícies claras com moldura lilás.",
+    modo: "light",
+    pareja: "crepusculo",
+    tokens: presetTokens({ fondo: "#ffffff", texto: "#231b35", marco: "#dfd8ef" }),
+  },
+  crepusculo: {
+    nombre: "Crepúsculo",
+    descripcion: "Roxo profundo com superfícies escuras.",
+    modo: "dark",
+    pareja: "lavanda",
+    tokens: {
+      ...presetTokens({ fondo: "#211a2d", texto: "#f3ecfa", marco: "#100b18" }),
+      "--bg-active": "#372943",
+    },
+  },
   "alto-contraste": {
     nombre: "Alto contraste",
     descripcion: "Preto e branco com contornos destacados para facilitar a leitura.",
@@ -314,6 +344,9 @@ export const LETRAS = {
   archivo: { nombre: "Archivo", variable: "--font-archivo" },
   inter: { nombre: "Inter", variable: "--font-inter" },
   plex: { nombre: "IBM Plex Sans", variable: "--font-plex-sans" },
+  atkinson: { nombre: "Atkinson Hyperlegible Next", variable: "--font-atkinson" },
+  "dm-sans": { nombre: "DM Sans", variable: "--font-dm-sans" },
+  manrope: { nombre: "Manrope", variable: "--font-manrope" },
 } as const;
 export type LetraId = keyof typeof LETRAS;
 
@@ -331,6 +364,15 @@ export const DENSIDADES = {
 } as const;
 export type DensidadId = keyof typeof DENSIDADES;
 
+export const FUNDOS_CONVERSA = {
+  tradicional: { nome: "Tradicional", descricao: "O fundo atual, com desenhos suaves." },
+  pontilhado: { nome: "Pontilhado", descricao: "Uma textura discreta de pontos." },
+  quadriculado: { nome: "Quadriculado", descricao: "Linhas finas em uma grade." },
+  ondas: { nome: "Ondas", descricao: "Curvas suaves sobre o fundo do tema." },
+  liso: { nome: "Liso", descricao: "Uma cor uniforme atrás das mensagens." },
+} as const;
+export type FundoConversa = keyof typeof FUNDOS_CONVERSA;
+
 const hex = z.string().regex(/^#[0-9a-f]{6}$/i);
 
 export const aparienciaSchema = z.object({
@@ -339,6 +381,7 @@ export const aparienciaSchema = z.object({
   letra: z.enum(Object.keys(LETRAS) as [LetraId, ...LetraId[]]),
   tamano: z.enum(Object.keys(TAMANOS) as [TamanoId, ...TamanoId[]]),
   densidad: z.enum(Object.keys(DENSIDADES) as [DensidadId, ...DensidadId[]]),
+  fundoConversa: z.enum(Object.keys(FUNDOS_CONVERSA) as [FundoConversa, ...FundoConversa[]]).optional(),
 });
 export type Apariencia = z.infer<typeof aparienciaSchema>;
 
@@ -390,11 +433,6 @@ export function parejaDe(a: Apariencia): Apariencia {
   return { ...a, tema: TEMAS[a.tema].pareja };
 }
 
-// ---------- color ----------
-
-type Rgb = [number, number, number];
-const aRgb = (h: string): Rgb => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16)) as Rgb;
-const aHex = (c: Rgb) => `#${c.map((v) => Math.round(Math.max(0, Math.min(255, v))).toString(16).padStart(2, "0")).join("")}`;
 /** Mezcla `a` hacia `b` en la proporción `t` (0 = a, 1 = b). */
 export function mezclar(a: string, b: string, t: number): string {
   const [x, y] = [aRgb(a), aRgb(b)];
@@ -517,6 +555,7 @@ export function atributosHtml(a: Apariencia): Record<string, string> {
     "data-letra": a.letra,
     "data-tamano": a.tamano,
     "data-densidad": a.densidad,
+    "data-fundo-conversa": a.fundoConversa ?? "tradicional",
   };
 }
 

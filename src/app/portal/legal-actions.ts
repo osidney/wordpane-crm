@@ -16,7 +16,9 @@ export async function attachLegalPortal(id:string,_:ActionFeedback,form:FormData
   }
   const file=await readAttachment(form).catch(()=>null);
   if (!file) return {error:"Selecione um PDF, PNG, JPG, WebP ou TXT de até 750 KB."};
-  try { await uploadLegalPortal(member,id,file); }
+  const request = form.get("requestId");
+  if (request !== null && !z.uuid().safeParse(request).success) return {error:"Solicitação indisponível."};
+  try { await uploadLegalPortal(member,id,file,typeof request==="string"?request:undefined); }
   catch(error) { return {error:error instanceof LegalError?error.message:"Não foi possível enviar o arquivo."}; }
   revalidatePath("/portal");
   revalidatePath("/advocacia");

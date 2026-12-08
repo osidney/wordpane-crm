@@ -1,4 +1,4 @@
-import { BusinessWorkspace, BusinessNavigation, BusinessMetric } from "@/components/ui/business-workspace";
+import { BusinessWorkspace, BusinessNavigation, BusinessMetric, BusinessSummary } from "@/components/ui/business-workspace";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowUpRight, CalendarDays, ChevronRight, ClipboardList, HeartHandshake, Sparkles, Wallet } from "lucide-react";
@@ -113,11 +113,11 @@ export default async function Esteticas({ searchParams }: {
     </BusinessNavigation>
 
     {tab==="overview" && summary && <>
-      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+      <BusinessSummary>
         {[{label:"Pacotes ativos",value:summary.active,icon:Wallet},{label:"Pacotes com 1 sessão restante",value:summary.low,icon:ClipboardList},
           {label:"Atendimentos futuros",value:summary.future,icon:CalendarDays},{label:"Avaliações sem pacote",value:summary.evaluation,icon:HeartHandshake}].map(({label,value,icon:Icon})=>
           <BusinessMetric key={label} label={label} value={value} icon={Icon} attention={label === "Pacotes com 1 sessão restante" && value > 0}/>)}
-      </div>
+      </BusinessSummary>
       <div className={grid}>
         <Section title="Próximos atendimentos">
           {appointments.some(item=>item.status==="agendada"&&new Date(item.startsAt)>=new Date()) ?

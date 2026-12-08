@@ -34,7 +34,7 @@ export function EsperandoCard({ inicial }: { inicial: AvisoEsperandoDto }) {
   return (
     <section id="esperando" data-ajuste-esperando className={styles.panel + " scroll-mt-20"}>
       <CustomizationHeading icon={Bell} title="Clientes aguardando"
-        description="Escolha como receber o aviso quando uma conversa estiver esperando pela equipe." />
+        description="Escolha como acompanhar conversas que aguardam atendimento da equipe." />
       <div className={styles.body}>
         <div role="radiogroup" aria-label="Exibição do aviso de espera" className="space-y-2">
           {MODOS_ESPERANDO.map((modo) => {
@@ -68,7 +68,7 @@ export function EsperandoCard({ inicial }: { inicial: AvisoEsperandoDto }) {
             );
           })}
         </div>
-        {datos.modo !== "nada" && (
+        {ETIQUETA_MODO_ESPERANDO[datos.modo].aviso && (
           <div className="flex items-start justify-between gap-4 border-t pt-3">
             <div className="min-w-0">
               <p className="text-sm font-semibold">Som do aviso</p>

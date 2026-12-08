@@ -48,6 +48,8 @@ import { canConfigure } from "@/lib/auth/roles";
 import { birthdaysToday } from "@/server/birthdays/service";
 import { gymAttention,gymEnabled } from "@/server/gym/service";
 import { commercialDay } from "@/server/my-day/attention";
+import { RecoveryPanel } from "@/components/my-day/recovery-panel";
+import { recoveryCandidates, recoveryPaymentNotices } from "@/server/my-day/recovery";
 import { commercialReview } from "@/server/my-day/commercial-review";
 import { formatMoneyCents } from "@/lib/money";
 import { financeState } from "@/lib/finance-ledger";
@@ -123,7 +125,7 @@ export default async function MyDay({
   const firstDay = horizon ? tomorrow : today;
   const start = zonedWallClockToUtc(firstDay, "00:00", timezone)!;
   const historyStart = zonedWallClockToUtc(addDaysISO(today, -29), "00:00", timezone)!;
-  const [actions, meetings, bills, commercial, returns, commercialReviewRows,birthdays,academy] = await Promise.all([
+  const [actions, meetings, bills, commercial, returns, commercialReviewRows,recoveryRows,recoveryPaid,birthdays,academy] = await Promise.all([
     canUseModule(s, "pipeline") ? db
       .select({
         id: lead.id,
@@ -188,6 +190,8 @@ export default async function MyDay({
       start, end: cutoff, historyStart, now, timezone, billing }),
     loadReturns(cutoff),
     commercialReview(s, team.current, teamView),
+    recoveryCandidates(s,today,team.current,teamView),
+    recoveryPaymentNotices(s,team.current,teamView),
     canUseModule(s,"contacts") ? birthdaysToday(s,timezone) : [],
     canUseModule(s,"gym") && await gymEnabled(org) ? gymAttention(org,timezone) : [],
   ]);
@@ -244,7 +248,7 @@ export default async function MyDay({
   const showTasks = canUseModule(s, "tasks") && await tasksEnabled(org);
   if (showTasks) {
     const tasks = await sql`select id,title,due_at from crm_task t where organization_id=${org}
-      ${teamView ? sql`` : sql`and assignee_id=${team.current}`} and status='open' and due_at<${cutoff.toISOString()}
+      ${teamView ? sql`` : sql`and (assignee_id=${team.current} or t.coassignee_ids @> array[${team.current}::text])`} and status='open' and due_at<${cutoff.toISOString()}
       ${taskVisibility(sql, s)} order by due_at`;
     for (const task of tasks) addTimed(task.id,taskKind,task.title,"Tarefas",new Date(task.due_at),"/tarefas?tarefa="+task.id);
   }
@@ -286,7 +290,7 @@ export default async function MyDay({
     email: "E-mail agendado",
     prospect: "Prospecção",
     gym: "Turma",
-    barber: "Barbearia", clinic: "Consulta", petshop: "Pet shop", legal: "Advocacia",
+    project: "Projeto", barber: "Barbearia", clinic: "Consulta", petshop: "Pet shop", legal: "Advocacia",
   } as const;
   const proposalRows = commercial.accepted.map(row => ({
     id: row.id, title: row.title, detail: row.name + " · Aceita, cobrança pendente",
@@ -299,10 +303,10 @@ export default async function MyDay({
     if (kind === "proposal") {
       proposalRows.push({ id, title: name, detail: "Aguardando aceite · Vence em " + dayLabel(day), href: recordHref });
     }
-    const overdue = kind === "prospect" && status === "Atrasada";
+    const overdue = (kind === "prospect" && status === "Atrasada") || (kind === "project" && status === "Vencida");
     if (kind === "prospect" && plannedProspects.has(recordHref + "|" + day + "|" + time)) continue;
     if (overdue) attention.push({
-      id: "prospeccao:" + id, priority: 2, title: name, detail: "Retorno de prospecção em atraso",
+      id: kind + ":" + id, priority: 2, title: name, detail: kind==="project"?"Prazo de projeto vencido":"Retorno de prospecção em atraso",
       href: recordHref, at: zonedWallClockToUtc(day, time, timezone)?.getTime() ?? now.getTime(),
     });
     if (day > lastDay || (horizon && day < firstDay)) continue;
@@ -498,6 +502,12 @@ export default async function MyDay({
               rows={birthdays.map(c=>({id:c.id,title:c.name,detail:c.state==="sent"?"Mensagem enviada":c.state==="task"?"Tarefa criada":"Aniversário hoje",href:"/contacts?contato="+encodeURIComponent(c.id)}))} />}
             {!!academy.length && <Section id="academia" title="Acompanhamento da academia" icon={Dumbbell} limit={5}
               rows={academy.map(a=>({id:a.id,title:a.name,detail:a.hint,href:"/academias?guia=members&matricula="+encodeURIComponent(a.id)}))} />}
+            {canUseModule(s,"pipeline") && canUseModule(s,"inbox") &&
+              <RecoveryPanel rows={recoveryRows} canTask={canUseModule(s,"tasks",true) && showTasks} />}
+            {recoveryPaid.length > 0 && (
+              <Section id="retomadas-pagas" title="Retomadas com pagamento" icon={CircleDollarSign}
+                rows={recoveryPaid} limit={3} />
+            )}
             {commercialReviewRows.length > 0 && (
               <Section id="revisao-comercial" title="Revisão comercial" icon={BriefcaseBusiness}
                 rows={commercialReviewRows} limit={3} />

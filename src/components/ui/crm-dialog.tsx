@@ -29,6 +29,7 @@ export function CrmDialog({
   onClose,
   busy = false,
   compact = false,
+  wide = false,
   closeLabel = "Fechar janela",
   children,
   footer,
@@ -39,6 +40,7 @@ export function CrmDialog({
   onClose: () => void;
   busy?: boolean;
   compact?: boolean;
+  wide?: boolean;
   closeLabel?: string;
   children: ReactNode;
   footer?: ReactNode;
@@ -50,7 +52,7 @@ export function CrmDialog({
   return (
     <dialog
       ref={dialog}
-      className={cn(styles.dialog, compact && styles.compact)}
+      className={cn(styles.dialog, compact && styles.compact, wide && styles.wide)}
       aria-labelledby={titleId}
       aria-describedby={description ? descriptionId : undefined}
       onCancel={(event) => {

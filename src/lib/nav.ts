@@ -1,4 +1,4 @@
-import { Utensils, Scale,
+import { Wheat, Utensils, Scale,
   BriefcaseBusiness, Scissors, PawPrint, Stethoscope, WandSparkles, ListTodo, Radar, Megaphone, CalendarDays, Dumbbell,
   FileSignature,
   ReceiptText,
@@ -51,7 +51,7 @@ type AppNavModule = VerticalId | "gym" | "tasks" | "agenda" | "mailbox" | "prosp
 type AppNavOptions = Partial<Record<AppNavModule, boolean>> & { role?: string | null; delegated?: boolean };
 type DefaultNavItem = NavItem & { module?: AppNavModule; configureOnly?: boolean; canDelegate?: boolean };
 
-const verticalIcons = { agency: BriefcaseBusiness, aesthetics: WandSparkles, barber: Scissors, petshop: PawPrint, clinic: Stethoscope, legal: Scale, food: Utensils };
+const verticalIcons = { agro: Wheat, projects: ListChecks, agency: BriefcaseBusiness, aesthetics: WandSparkles, barber: Scissors, petshop: PawPrint, clinic: Stethoscope, legal: Scale, food: Utensils };
 
 const defaultNav: readonly (readonly DefaultNavItem[])[] = [
   [

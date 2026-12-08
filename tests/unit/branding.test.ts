@@ -7,6 +7,8 @@ import {
   DEFAULT_BRANDING,
   isValidHex,
   normalizeBranding,
+  PORTAL_WELCOME_MAX_LENGTH,
+  portalWelcomeText,
   resolveAccentSet,
   resolveNavAccentSet,
 } from "@/lib/branding";
@@ -211,6 +213,15 @@ describe("tema oscuro: las superficies se distinguen", () => {
 });
 
 describe("white-label: normalización", () => {
+  it("mantém o texto padrão do portal em organizações antigas e aceita boas-vindas personalizadas", () => {
+    const legacy = normalizeBranding({ name: "Minha empresa" });
+    expect(portalWelcomeText(legacy)).toContain("com Minha empresa.");
+    const custom = normalizeBranding({ ...legacy, portalWelcome: "  Consulte suas solicitações.  " });
+    expect(portalWelcomeText(custom)).toBe("Consulte suas solicitações.");
+    expect(portalWelcomeText(normalizeBranding({ ...custom, portalWelcome: " " }))).toBe(portalWelcomeText(legacy));
+    expect(normalizeBranding({ portalWelcome: "x".repeat(300) }).portalWelcome).toHaveLength(PORTAL_WELCOME_MAX_LENGTH);
+  });
+
   it("conserva a descrição personalizada e aceita marcas sem descrição", () => {
     expect(normalizeBranding(null).description).toBe("");
     expect(normalizeBranding({ description: "   " }).description).toBe("");

@@ -10,6 +10,10 @@ export async function AgencyPortal({ org, contactId, canApprove = true }: { org:
       <h2>{project.title}</h2>
       <p className="portal-empty">{project.account} · {agencyProjectStates[project.state]}
         {project.due ? " · Prazo " + project.due.split("-").reverse().join("/") : ""}</p>
+      {project.progress && <div className="mt-2 space-y-1">
+        <p className="text-sm">Etapas concluídas · {project.progress.done} de {project.progress.total}</p>
+        <progress aria-label="Progresso do projeto" max={project.progress.total} value={project.progress.done}/>
+      </div>}
       {!!project.summary && <p className="whitespace-pre-wrap break-words">{project.summary}</p>}
       {project.deliveries.map(delivery => <div className="portal-data-row items-start" key={delivery.id}>
         <div>

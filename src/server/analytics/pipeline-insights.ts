@@ -3,6 +3,7 @@ import { getDb } from "@/lib/db";
 import { canUseModule } from "@/lib/auth/crm-access";
 import type { SessionContext } from "@/lib/auth/session";
 import { contactScope, conversationScope } from "@/server/access/scope";
+import { recoveryReport } from "@/server/my-day/recovery";
 import type { ResolvedPeriod } from "./period";
 
 type StageAge = {stageId:string;stage:string;funnel:string;total:number;medianDays:number;p90Days:number};
@@ -10,6 +11,7 @@ type PendingLead = {id:string;name:string;stage:string;kind:"overdue"|"unschedul
 type AiPeriod = {received:number;applied:number;dismissed:number};
 type SuggestionRow = { id:string;name:string;stage:string;state:"pending"|"applied"|"dismissed";date:string };
 export type PipelineInsightsDto = {
+  recovery?: Awaited<ReturnType<typeof recoveryReport>>;
   snapshot:{total:number;overdue:number;unscheduled:number;stages:StageAge[];records:PendingLead[]};
   ai:{current:AiPeriod;previous:AiPeriod;pending:number;series:{week:string;received:number;applied:number;dismissed:number}[];
     records:SuggestionRow[]};
@@ -89,5 +91,5 @@ export async function pipelineInsights(session:SessionContext,period:ResolvedPer
           order by a.outstanding desc,a.created_at desc,a.id limit 40) r),'[]'::jsonb))
     ) result
   `);
-  return row?.result ?? null;
+  return row ? {...row.result,recovery:await recoveryReport(session,period,selected)} : null;
 }

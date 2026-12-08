@@ -164,22 +164,39 @@ export function guardarAvisadas(userId: string, avisadas: Map<string, number>): 
   }
 }
 
-/* ---- Qué ve cada persona (D7): cintillo y aviso, solo el aviso, o nada ---- */
+/* ---- Qué ve cada persona (D7): cintillo y aviso, solo uno, o nada ---- */
 
-export const MODOS_ESPERANDO = ["todo", "solo_aviso", "nada"] as const;
+export const MODOS_ESPERANDO = ["todo", "solo_faixa", "solo_aviso", "nada"] as const;
 export type ModoEsperando = (typeof MODOS_ESPERANDO)[number];
 
-export const ETIQUETA_MODO_ESPERANDO: Record<ModoEsperando, { titulo: string; cuando: string }> = {
+export const ETIQUETA_MODO_ESPERANDO: Record<ModoEsperando, {
+  titulo: string;
+  cuando: string;
+  faixa: boolean;
+  aviso: boolean;
+}> = {
   todo: {
+    faixa: true,
+    aviso: true,
     titulo: "Faixa e aviso após 15 minutos",
     cuando:
       "A faixa no topo indica quantos clientes aguardam. Você recebe um aviso quando a espera passa de 15 minutos.",
   },
+  solo_faixa: {
+    faixa: true,
+    aviso: false,
+    titulo: "Somente faixa no topo",
+    cuando: "Veja quantos clientes aguardam e abra a fila pela faixa. A faixa é silenciosa.",
+  },
   solo_aviso: {
+    faixa: false,
+    aviso: true,
     titulo: "Aviso após 15 minutos",
     cuando: "Receba um aviso quando um cliente aguardar por mais de 15 minutos.",
   },
   nada: {
+    faixa: false,
+    aviso: false,
     titulo: "Nada",
     cuando: "Consulte os clientes em espera pelo filtro Aguardando da caixa de entrada.",
   },

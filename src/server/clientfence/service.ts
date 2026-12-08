@@ -8,6 +8,7 @@ import {
   row,
   customer,
   invoiceLink,
+  ticketLink,
   str,
   FenceError,
   type Row,
@@ -54,7 +55,8 @@ export async function service(org: string) {
     async records(
       id: number,
       kind: "orders" | "invoices" | "tickets",
-      page: number
+      page: number,
+      filters: { query?: string; status?: string } = {},
     ) {
       const method = (
         {
@@ -68,13 +70,18 @@ export async function service(org: string) {
           client_id: id,
           page,
           per_page: 10,
+          ...(filters.query ? { search: filters.query } : {}),
+          ...(kind !== "invoices" && filters.status ? { status: filters.status } : {}),
           ...(kind === "invoices" ? { approved: true, status: "unpaid" } : {}),
         })
       );
       return {
         pages: result.pages,
         items: result.list
-          .filter((r) => Number(r.client_id) === id)
+          .filter((r) => Number(r.client_id) === id && Number.isSafeInteger(Number(r.id)) && Number(r.id) > 0 &&
+            (kind === "invoices" || !filters.status || r.status === filters.status) &&
+            (!filters.query || [r.id, r.title, r.subject, r.nr, r.serie_nr].some(value =>
+              str(value).toLocaleLowerCase("pt-BR").includes(filters.query!.toLocaleLowerCase("pt-BR")))))
           .map((r) => ({
             id: Number(r.id),
             title: str(
@@ -100,7 +107,7 @@ export async function service(org: string) {
                   : "",
             period: kind === "orders" ? str(r.period) : "",
             currency: str(r.currency),
-            url: kind === "invoices" ? invoiceLink(conf.baseUrl, r) : null,
+            url: kind === "invoices" ? invoiceLink(conf.baseUrl, r) : kind === "tickets" ? ticketLink(conf.baseUrl, Number(r.id)) : null,
           })),
       };
     },

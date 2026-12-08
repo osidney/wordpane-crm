@@ -67,11 +67,15 @@ function futureDate(today: string, days: number) {
 export function ProposalEditor({
   contactId,
   initial,
+  starterItem,
+  agroQuote,
   products,
   today,
 }: {
   contactId?: string;
   initial?: Document & { contactId: string; visibleFields: Field[] };
+  starterItem?: Item;
+  agroQuote?: { id: string; title: string; description: string };
   products: Product[];
   today: string;
 }) {
@@ -80,7 +84,7 @@ export function ProposalEditor({
       initial?.contactId || contactId || "",
     ),
     [newContact, setNewContact] = useState(false);
-  const [items, setItems] = useState<Item[]>(initial?.items || [emptyItem()]),
+  const [items, setItems] = useState<Item[]>(initial?.items || [starterItem ?? emptyItem()]),
     [visible, setVisible] = useState<Field[]>(
       initial?.visibleFields || ["email", "phone"],
     );
@@ -119,6 +123,7 @@ export function ProposalEditor({
       string = (k: string) => String(data.get(k) || "");
     const value: ProposalInput = {
       contactId: customer,
+      agroPropertyId: agroQuote && customer === contactId ? agroQuote.id : undefined,
       title: string("title"),
       description: string("description"),
       deliveryTerms: string("deliveryTerms"),
@@ -270,7 +275,7 @@ export function ProposalEditor({
                 name="title"
                 required
                 maxLength={180}
-                defaultValue={initial?.title}
+                defaultValue={initial?.title ?? agroQuote?.title}
                 placeholder="Ex.: Implantação do CRM"
               />
             </label>
@@ -280,7 +285,7 @@ export function ProposalEditor({
                 name="description"
                 rows={3}
                 maxLength={8000}
-                defaultValue={initial?.description}
+                defaultValue={initial?.description ?? agroQuote?.description}
               />
             </label>
           </section>

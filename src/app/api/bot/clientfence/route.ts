@@ -72,7 +72,7 @@ export async function POST(req: Request) {
       sale
         ? !api.conf.saleProducts.length
         : survey
-          ? !api.conf.helpdeskId
+          ? !api.conf.helpdeskId || api.conf.resolutionDelayMinutes === null
           : !api.conf.agentTools.includes(tool)
     )
       throw new FenceError("Esta consulta está desativada para o agente.", 403);
@@ -112,7 +112,12 @@ export async function POST(req: Request) {
       if (contact.channel !== "whatsapp")
         throw new FenceError("Disponível apenas no WhatsApp.", 403);
       if (survey) {
-        await getSql()`update portal_case set state='ask' where conversation_id=${conversationId} and base_url=${api.conf.baseUrl} and state='waiting' and not asked and finished is null`;
+        await getSql()`update portal_case p set state='ask'
+          from conversation c where c.id=p.conversation_id and c.organization_id=${org}
+            and p.conversation_id=${conversationId} and p.base_url=${api.conf.baseUrl}
+            and p.state='waiting' and not p.asked and p.finished is null
+            and c.assignee_id is null and c.ai_enabled and c.handoff_at is null and not c.archived
+            and (c.last_team_out_at is null or c.last_team_out_at < p.started)`;
         return Response.json({ ok: true });
       }
       if (action === "products")

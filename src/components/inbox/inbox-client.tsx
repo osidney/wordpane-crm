@@ -66,6 +66,9 @@ export function InboxClient({
   customerPortal = false,
   feedback = false,
   legal = false,
+  shopOrders = false,
+  wordpaneTickets = false,
+  showBusinessRecords = false,
   team, emailAccounts, agenda = false, canOperateInbox = false,
 }: {
   team: TeamDirectory;
@@ -78,6 +81,9 @@ export function InboxClient({
   customerPortal?: boolean;
   feedback?: boolean;
   legal?: boolean;
+  shopOrders?: boolean;
+  wordpaneTickets?: boolean;
+  showBusinessRecords?: boolean;
 }) {
   const mail = useEmailInbox(emailAccounts);
   const [email,setEmail] = useState<InboxEmail | null>(null);
@@ -99,6 +105,7 @@ export function InboxClient({
     text: string;
     nonce: number;
     append?:boolean;
+    recovery?:string;
   } | null>(null);
   // Arranca cerrado: en pantallas angostas el panel de detalles es un cajón
   // ENCIMA del hilo, así que abrirlo por defecto taparía la conversación. El
@@ -237,6 +244,21 @@ export function InboxClient({
   // una vez por aviso; si no, cada refresco de la lista volvería a saltar ahí.
   const conversationParam = searchParams.get("conversation");
   const messageParam = searchParams.get("message");
+  const recoveryParam = searchParams.get("retomada");
+  useEffect(() => {
+    if (!canOperateInbox || !conversationParam || !recoveryParam) return;
+    const controller = new AbortController();
+    const query=new URLSearchParams({id:recoveryParam});
+    void fetch("/api/conversations/"+encodeURIComponent(conversationParam)+"/recovery?"+query,{
+      signal:controller.signal,cache:"no-store",
+    }).then(async(response)=>{
+      if (!response.ok || controller.signal.aborted) return;
+      const {draft: text}=await response.json();
+      if (!controller.signal.aborted && typeof text==="string")
+        setDraft({conversationId:conversationParam,text,nonce:Date.now(),append:true,recovery:recoveryParam});
+    }).catch(()=>{});
+    return ()=>controller.abort();
+  },[canOperateInbox,conversationParam,recoveryParam]);
   useEffect(() => {
     if (conversationParam && messageParam) abrirMensaje({conversationId:conversationParam,messageId:messageParam});
   }, [conversationParam,messageParam,abrirMensaje]);
@@ -473,6 +495,7 @@ export function InboxClient({
       const conversationId = selectedIdRef.current;
       if (!conversationId) return "Nenhuma conversa selecionada";
 
+      const recovery = draft?.conversationId===conversationId && draft.recovery===recoveryParam ? draft.recovery : undefined;
       const tmpId = `tmp_${++tmpSeq.current}`;
       setPending((prev) => [
         ...prev,
@@ -491,7 +514,7 @@ export function InboxClient({
           method: "POST",
           headers: { "content-type": "application/json" },
           body: JSON.stringify(
-            cita ? { text, replyToMessageId: cita.id } : { text }
+            { text, replyToMessageId: cita?.id, recoveryId:recovery }
           ),
         }).catch(() => null);
         if (!res) {
@@ -500,13 +523,16 @@ export function InboxClient({
         }
         if (!res.ok) {
           const data = (await res.json().catch(() => null)) as {
-            error?: { message?: string };
+            error?: { message?: string; code?: string };
           } | null;
+          if (recovery && data?.error?.code==="recovery_changed")
+            setDraft(current=>current?.recovery===recovery ? null : current);
           drop();
           return data?.error?.message ?? "Não foi possível enviar a mensagem";
         }
         // Primero traer el mensaje real, después quitar el provisional: al
         // revés, la burbuja parpadearía.
+        if (recovery) setDraft(current=>current?.recovery===recovery ? null : current);
         await refetchMessages(conversationId);
         drop();
         void refetchConversations();
@@ -517,7 +543,7 @@ export function InboxClient({
       sendQueue.current = queued.catch(() => null);
       return queued;
     },
-    [refetchMessages, refetchConversations]
+    [draft, recoveryParam, refetchMessages, refetchConversations]
   );
 
   const changeSignature = useCallback(
@@ -691,6 +717,8 @@ export function InboxClient({
               }}
             >
               <MessageThread
+                ticketConversation={wordpaneTickets ? selected.id : undefined}
+                onTicketDraft={canOperateInbox && selected.windowOpen ? text=>setDraft({conversationId:selected.id,text,nonce:Date.now(),append:true}):undefined}
                 whatsapp={selected.channel === "whatsapp"}
                 key={selected.id}
                 onSentChanged={refreshChangedMessage}
@@ -790,11 +818,14 @@ export function InboxClient({
               customerPortal={customerPortal}
               feedback={feedback}
               legal={legal}
+              shopOrders={shopOrders}
+              showBusinessRecords={showBusinessRecords}
+              onShopOrderDraft={canOperateInbox && selected.windowOpen ? text=>{setDraft({conversationId:selected.id,text,nonce:Date.now(),append:true});togglePanel(false)}:undefined}
               onAgendaSent={() => {
                 void refetchMessages(selected.id);
                 void refetchConversations();
               }}
-              onInvoiceDraft={selected.channel==="whatsapp" && selected.windowOpen ? text=>{setDraft({conversationId:selected.id,text,nonce:Date.now(),append:true});togglePanel(false)}:undefined}
+              onInvoiceDraft={canOperateInbox && selected.windowOpen ? text=>{setDraft({conversationId:selected.id,text,nonce:Date.now(),append:true});togglePanel(false)}:undefined}
               registrationRev={registrationRev}
               refreshKey={detailRev}
               onPatchConversation={patchConversation}

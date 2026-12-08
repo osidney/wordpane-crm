@@ -42,18 +42,19 @@ export async function aparienciaDelNegocio(organizationId?: string | null): Prom
 }
 
 export async function guardarAparienciaDelNegocio(organizationId: string, a: Apariencia): Promise<void> {
-  const db = getDb();
-  const rows = await db
-    .select({ metadata: schema.organization.metadata })
-    .from(schema.organization)
-    .where(eq(schema.organization.id, organizationId))
-    .limit(1);
-  const meta = leerMetadata(rows[0]?.metadata ?? null);
-  meta.apariencia = aparienciaSchema.parse(a);
-  await db
-    .update(schema.organization)
-    .set({ metadata: JSON.stringify(meta) })
-    .where(eq(schema.organization.id, organizationId));
+  await getDb().transaction(async tx => {
+    const [row] = await tx
+      .select({ metadata: schema.organization.metadata })
+      .from(schema.organization)
+      .where(eq(schema.organization.id, organizationId))
+      .for("update");
+    if (!row) return;
+    const meta = leerMetadata(row.metadata);
+    meta.apariencia = aparienciaSchema.parse(a);
+    await tx.update(schema.organization)
+      .set({ metadata: JSON.stringify(meta) })
+      .where(eq(schema.organization.id, organizationId));
+  });
 }
 
 /**

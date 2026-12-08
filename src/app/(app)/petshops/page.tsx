@@ -1,4 +1,4 @@
-import { BusinessWorkspace, BusinessNavigation, BusinessMetric, BusinessSection as Panel } from "@/components/ui/business-workspace";
+import { BusinessWorkspace, BusinessNavigation, BusinessMetric, BusinessSummary, BusinessSection as Panel } from "@/components/ui/business-workspace";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { CalendarDays, ChevronRight, Clock3, PackageCheck, PawPrint, Scissors } from "lucide-react";
@@ -135,16 +135,16 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ g
     </BusinessNavigation>
     {tab !== "inicio" && tab !== "servicos" && filter}
     {tab === "inicio" && <>
-      <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+      <BusinessSummary as="ul">
         {[
           { title: "Pets ativos", value: activePets.length, icon: PawPrint, href: "pets" },
           { title: "Reservas para hoje", value: todayRows.length, icon: CalendarDays, href: "reservas" },
           { title: "Prontos para retirada", value: ready.length, icon: PackageCheck, href: "reservas" },
           { title: "Retornos próximos", value: rows.renewals.length, icon: Clock3, href: "inicio" },
         ].map(({ title, value, icon: Icon, href }) => <li key={title}>
-          <Link href={section(href as Tab, listParams)} className="block h-full rounded-xl hover:ring-1 hover:ring-brand-soft"><BusinessMetric label={title} value={value} icon={Icon}/></Link>
+          <Link href={section(href as Tab, listParams)} className="block h-full"><BusinessMetric label={title} value={value} icon={Icon}/></Link>
         </li>)}
-      </ul>
+      </BusinessSummary>
       <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1.45fr)_minmax(0,1fr)]">
         <Panel title="Atendimentos de hoje">{bookingList(todayRows)}</Panel>
         <Panel title="Retornos próximos">

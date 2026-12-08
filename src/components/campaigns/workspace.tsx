@@ -444,7 +444,9 @@ export function CampaignWorkspace({ initialId }: { initialId?: string }) {
               <section className="campaign-panel">
                 <div className="campaign-heading">
                   <h2>Modelos Uazapi</h2>
-                  <UazapiInteractive libraryOnly onSent={refresh} />
+                  <UazapiInteractive libraryOnly onSent={refresh}
+                    catalogAccounts={data.connections.filter(connection=>connection.id.startsWith("uaz:"))
+                      .map(connection=>({id:connection.id.slice(4),name:connection.name}))}/>
                 </div>
                 {!data.models.length && (
                   <p>

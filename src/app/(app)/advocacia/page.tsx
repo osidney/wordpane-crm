@@ -1,13 +1,22 @@
-import { BusinessWorkspace, BusinessNavigation } from "@/components/ui/business-workspace";
+import { DjenPanel } from "./djen-panel";
+import { dayIsoInTz } from "@/lib/time/slots";
+import { RecordStatus } from "@/components/ui/record-status";
+import { LegalPortalNotice } from "./portal-notice";
+import { integrationStatus,legalMovements,legalSignatures } from "@/server/legal/integrations";
+import { canConfigure } from "@/lib/auth/roles";
+import { JudicialMovements,LegalIntegrationsForm,SignaturePanel } from "./integrations-panel";
+import { legalDeadlineQueue,legalWorkspace } from "@/server/legal/workspace";
+import { DeadlineCards,LegalCaseWorkspace } from "./case-workspace";
+import { BusinessWorkspace, BusinessNavigation, BusinessMetric, BusinessSummary } from "@/components/ui/business-workspace";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { CalendarClock, FileLock2, ListChecks, Scale, ShieldCheck } from "lucide-react";
+import { CalendarClock, ChevronRight, FileLock2, ListChecks, Scale, ShieldCheck, TriangleAlert, UsersRound } from "lucide-react";
 import { ActionForm } from "@/components/automation/action-form";
 import { buttonVariants } from "@/components/ui/button";
 import { PageHeader } from "@/components/ui/page-header";
 import { ScheduleBlock, ScheduleLabel, scheduleInputClass as field } from "@/components/vertical-scheduling/workspace";
 import { canUseModule } from "@/lib/auth/crm-access";
-import { legalEvents, legalEventStates, legalHref, legalRoles, legalSources, legalStages } from "@/lib/legal";
+import { legalEvents, legalEventStates, legalHref, legalRoles, legalSources, legalStages, legalStageTones } from "@/lib/legal";
 import { getSettings } from "@/server/agenda/settings";
 import { portalEnabled } from "@/server/customer-portal/access";
 import { legalContacts, legalDetails, legalList } from "@/server/legal/service";
@@ -21,7 +30,7 @@ import { editLegal, newLegalIntake } from "./actions";
 const path="/advocacia";
 const muted="text-sm text-text-2";
 const button="inline-flex min-h-9 w-fit items-center rounded-xl border bg-card px-3 py-2 text-sm font-semibold text-brand-text hover:bg-brand-tint";
-type Query={caso?:string;guia?:string;busca?:string;status?:string;conversa?:string;negociacao?:string;email?:string;contato?:string};
+type Query={caso?:string;secao?:string;guia?:string;busca?:string;status?:string;conversa?:string;negociacao?:string;email?:string;contato?:string};
 const options=(values:Record<string,string>)=>Object.entries(values).map(([value,label])=><option key={value} value={value}>{label}</option>);
 
 export default async function Advocacy({searchParams}:{searchParams:Promise<Query>}) {
@@ -31,19 +40,27 @@ export default async function Advocacy({searchParams}:{searchParams:Promise<Quer
   const canContact=canUseModule(actor,"contacts");
   const pipeline=canUseModule(actor,"pipeline"), proposalsAccess=canUseModule(actor,"proposals");
   const finance=canUseModule(actor,"finance"), inbox=canUseModule(actor,"inbox");
-  const view=query.caso?"case":query.guia==="triagem"?"triagem":"inicio";
+  const integrationsAccess=write&&canConfigure(actor.role)&&canUseModule(actor,"settings",true);
+  const view=query.caso?"case":query.guia==="triagem"?"triagem":query.guia==="prazos"?"prazos":query.guia==="djen"?"djen":query.guia==="integracoes"&&integrationsAccess?"integracoes":"inicio";
+  const section=["prazos","documentos","honorarios","historico","assinaturas"].includes(query.secao??"")?query.secao:"resumo";
   const search=query.busca?.trim().slice(0,100)??"";
   const stage=query.status && Object.hasOwn(legalStages,query.status) ? query.status as keyof typeof legalStages : undefined;
   const links={proposals:proposalsAccess,team:write};
   const mailbox=z.uuid().safeParse(query.email).success && query.email ? await mailboxThread(actor,query.email) : null;
   const context={conversation:inbox?query.conversa?.slice(0,200):undefined,lead:pipeline?query.negociacao?.slice(0,200):undefined,contact:mailbox?.contactId??query.contato?.slice(0,200)};
-  const [detail,list,contacts,{timezone},portal,tasks]=await Promise.all([
+  const [detail,list,contacts,{timezone},portal,tasks,workspace,queue,config,movements,signatures]=await Promise.all([
     query.caso?legalDetails(actor,query.caso,links):null,
     view==="inicio"?legalList(actor,search,stage):[],
     view==="triagem"&&canContact&&write?legalContacts(actor,search,context):[],
     getSettings(org),portalEnabled(org),write&&canUseModule(actor,"tasks",true)&&tasksEnabled(org),
+    query.caso&&section!=="resumo"?legalWorkspace(actor,query.caso):null,view==="prazos"?legalDeadlineQueue(actor):[],
+    view==="integracoes"||section==="prazos"||section==="assinaturas"?integrationStatus(org):null,
+    query.caso&&["prazos","historico"].includes(section??"")?legalMovements(actor,query.caso):[],
+    query.caso&&section==="assinaturas"?legalSignatures(actor,query.caso):[],
   ]);
   if (view==="case"&&!detail) notFound();
+  const today = dayIsoInTz(new Date(), timezone);
+  const judicial = workspace?.processes.filter(process => process.kind === "judicial") ?? [];
   const date=new Intl.DateTimeFormat("pt-BR",{dateStyle:"medium",timeStyle:"short",timeZone:timezone});
   return <BusinessWorkspace>
     <PageHeader businessModule icon={Scale} title="Advocacia" description="Organize a triagem, as consultas e o acompanhamento dos casos."
@@ -51,16 +68,77 @@ export default async function Advocacy({searchParams}:{searchParams:Promise<Quer
     <BusinessNavigation label="Seções de Advocacia">
       <Link href={path} aria-current={view==="inicio"?"page":undefined}>Atendimentos e casos</Link>
       {write&&canContact&&<Link href={path+"?guia=triagem"} aria-current={view==="triagem"?"page":undefined}>Triagem</Link>}
+      {canUseModule(actor,"results")&&<Link href="/results?tab=legal">Resultados</Link>}
+      <Link href={path+"?guia=prazos"} aria-current={view==="prazos"?"page":undefined}>Central de prazos</Link>
+      <Link href={path+"?guia=djen"} aria-current={view==="djen"?"page":undefined}>Publicações · DJEN</Link>
+      {integrationsAccess&&<Link href={path+"?guia=integracoes"} aria-current={view==="integracoes"?"page":undefined}>Integrações</Link>}
       {detail&&<Link href={legalHref(detail.row.id)} aria-current="page">Ficha do caso</Link>}
     </BusinessNavigation>
+    {view==="djen"&&<DjenPanel today={today} />}
+    {view==="integracoes"&&config&&<LegalIntegrationsForm status={config}/>}
+    {view==="prazos"&&<ScheduleBlock title="Prazos em acompanhamento">
+      <BusinessSummary>
+        <BusinessMetric label="A confirmar" value={queue.filter(item=>item.state==="pending").length} icon={CalendarClock} />
+        <BusinessMetric label="Sem responsável" value={queue.filter(item=>!item.assignee).length} icon={UsersRound} />
+        <BusinessMetric label="Vencidos" value={queue.filter(item=>new Date(item.internalAt??item.at).getTime()<Date.now()).length} icon={TriangleAlert} attention />
+      </BusinessSummary>
+      <DeadlineCards items={queue} date={date}/>
+    </ScheduleBlock>}
+    {detail&&<section aria-label="Navegação da ficha do caso" className="space-y-3 rounded-2xl border bg-card p-4">
+      <div><h2 className="text-lg font-semibold">{detail.row.title}</h2><p className={muted}>{detail.row.contact} · {detail.row.practice}</p></div>
+      {inbox&&write&&detail.row.portalEnabled&&detail.row.conversation&&detail.row.source==="whatsapp"&&
+        <LegalPortalNotice caseId={detail.row.id} conversationId={detail.row.conversation}/>}
+      <BusinessNavigation label="Seções da ficha">
+        {Object.entries({resumo:"Resumo",prazos:"Processos e prazos",documentos:"Documentos solicitados",assinaturas:"Minutas e assinaturas",honorarios:"Horas e honorários",historico:"Linha do tempo"}).map(([key,label])=>
+          <Link key={key} href={legalHref(detail.row.id)+(key==="resumo"?"":"&secao="+key)} aria-current={section===key?"page":undefined}>{label}</Link>)}
+      </BusinessNavigation>
+    </section>}
+    {detail&&workspace&&section!=="resumo"&&section!=="historico"&&section!=="assinaturas"&&<LegalCaseWorkspace id={detail.row.id} section={section??"resumo"}
+      data={workspace} date={date} write={write} finance={finance} tasks={tasks} members={detail.members} userId={actor.userId} />}
+    {detail&&workspace&&config&&section==="prazos"&&<JudicialMovements id={detail.row.id} processes={workspace.processes}
+      movements={movements} date={date} write={write} configured={config.datajud}/>}
+    {detail&&workspace&&section==="prazos"&&<DjenPanel key={detail.row.id} today={today} caseId={detail.row.id}
+      caseProcesses={judicial.map(process => ({ number: process.number, court: process.court }))}
+      initialProcess={judicial.length === 1 ? judicial[0]?.number : undefined} />}
+    {detail&&config&&section==="assinaturas"&&<SignaturePanel id={detail.row.id} documents={detail.documents}
+      signatures={signatures} write={write} config={config}/>}
+    {detail&&workspace&&section==="historico"&&<ScheduleBlock title="Linha do tempo do caso">
+      {write&&<LegalTriageAi mode="update" />}
+      <ol className="divide-y">
+        {[
+          ...movements.map(item=>({id:item.id,at:item.at,label:item.source+" · "+item.process,text:item.title,url:item.url,day:item.source==="DJEN"})),
+          ...detail.events.map(item=>({id:item.id,at:item.at,label:"Compromisso",text:item.title})),
+          ...detail.updates.map(item=>({id:item.id,at:item.at,label:item.shared?"Atualização publicada":"Atualização interna",text:item.body})),
+          ...workspace.deadlines.map(item=>({id:item.id,at:item.at,label:"Prazo",text:item.title})),
+          ...workspace.entries.map(item=>({id:item.id,at:item.at,label:item.kind==="time"?"Tempo registrado":"Despesa",text:item.description})),
+        ].sort((a,b)=>new Date(b.at).getTime()-new Date(a.at).getTime()).map(item=>
+          <li key={item.id} className="flex gap-3 py-3"><span className="mt-1 text-brand-text" aria-hidden>●</span><div className="min-w-0">
+            <p className={muted}>{item.label} · {"day" in item && item.day ? new Intl.DateTimeFormat("pt-BR", {timeZone:"UTC"}).format(new Date(item.at)) : date.format(new Date(item.at))}</p>
+            <p className="whitespace-pre-wrap break-words text-sm">{item.text}</p>
+            {"url" in item && typeof item.url==="string" && <a className="text-sm text-brand-text underline" href={item.url} target="_blank" rel="noreferrer">Certidão oficial</a>}
+          </div></li>)}
+      </ol>
+      {!movements.length&&!detail.events.length&&!detail.updates.length&&!workspace.deadlines.length&&!workspace.entries.length&&<p className={muted}>Nenhuma atividade registrada.</p>}
+    </ScheduleBlock>}
     {view==="inicio"&&<ScheduleBlock title="Atendimentos e casos">
       <form className="flex flex-wrap items-end gap-3" action={path}>
         <ScheduleLabel title="Buscar caso"><input className={field} name="busca" placeholder="Título, cliente ou número do processo" defaultValue={search}/></ScheduleLabel>
         <ScheduleLabel title="Etapa"><select className={field} name="status" defaultValue={stage??""}><option value="">Todas as etapas</option>{options(legalStages)}</select></ScheduleLabel><button className={button}>Buscar</button>
       </form>
-      {list.length?<ul className="divide-y">{list.map(c=><li key={c.id}><Link className="flex flex-wrap justify-between gap-2 py-3 hover:text-brand-text" href={legalHref(c.id)}>
-        <span><strong>{c.title}</strong><small className={"block "+muted}>{c.contact} · {c.practice}</small></span><span className="rounded-md bg-brand-tint px-2 py-1 text-sm text-brand-text">{legalStages[c.stage]}</span>
-      </Link></li>)}</ul>:<p className={muted}>Nenhum atendimento encontrado.</p>}
+      {list.length ? <ul className="grid gap-2">{list.map(item=><li key={item.id}>
+        <Link className="grid min-w-0 grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2 rounded-xl border bg-card p-3 transition-colors hover:border-brand-soft hover:bg-brand-tint focus-visible:outline-2 focus-visible:outline-brand sm:grid-cols-[auto_minmax(0,1fr)_auto_auto]"
+          href={legalHref(item.id)}>
+          <span className="row-start-1 grid size-9 place-items-center rounded-lg bg-subtle text-brand-text"><Scale size={17} aria-hidden/></span>
+          <span className="min-w-0">
+            <strong className="block break-words text-sm">{item.title}</strong>
+            <span className="mt-0.5 block break-words text-xs text-text-2">{item.contact} · {item.practice}</span>
+          </span>
+          <span className="col-start-2 row-start-2 flex sm:col-start-3 sm:row-start-1">
+            <RecordStatus tone={legalStageTones[item.stage]}>{legalStages[item.stage]}</RecordStatus>
+          </span>
+          <ChevronRight className="col-start-3 row-start-1 text-text-2 sm:col-start-4" size={16} aria-hidden/>
+        </Link>
+      </li>)}</ul> : <p className={muted}>Nenhum atendimento encontrado.</p>}
     </ScheduleBlock>}
     {view==="triagem"&&write&&canContact&&<ScheduleBlock title="Registrar atendimento">
       {query.email && !mailbox?.contactId ? <p className={muted}>Vincule um contato a este e-mail para iniciar a triagem.</p> : <>
@@ -85,7 +163,7 @@ export default async function Advocacy({searchParams}:{searchParams:Promise<Quer
         <LegalTriageAi />
       </>}
     </ScheduleBlock>}
-    {detail&&(()=>{
+    {detail&&section==="resumo"&&(()=>{
       const {row,parties,events,updates,documents,matches,proposals,members,access,history}=detail;
       const manages=write&&(actor.role==="owner"||actor.userId===row.creatorId||actor.access?.memberId===row.responsibleId);
       const action=(op:string)=>editLegal.bind(null,row.id,op);

@@ -6,6 +6,7 @@ import styles from "./agenda.module.css";
 import { CancelMeeting, CancelSend } from "./cancel";
 
 const kinds = {
+  project: { label: "Projetos", icon: ListChecks, style: "bg-brand-tint text-brand-text" },
   legal: { label: "Advocacia", icon: Scale, style: "bg-brand-tint text-brand-text" },
   barber: { label: "Barbearia", icon: Scissors, style: "bg-emerald-500/10 text-emerald-700 dark:text-emerald-300" },
   clinic: { label: "Consulta", icon: Stethoscope, style: "bg-cyan-500/10 text-cyan-700 dark:text-cyan-300" },

@@ -39,6 +39,7 @@ import {
   request,
   sameLink,
   type DraftOrigin,
+  taskAssignees,
   type Task,
   type TaskDetail,
   type TaskLink,
@@ -97,13 +98,13 @@ export function TaskDialog({
   const task = detail?.task,
     canEdit =
       !!task &&
-      (task.creatorId === team.current || task.assigneeId === team.current || !!detail?.parent?.canManage);
+      (task.creatorId === team.current || taskAssignees(task).includes(team.current) || !!detail?.parent?.canManage);
   const dayFormat = new Intl.DateTimeFormat("pt-BR", { dateStyle: "long", timeZone: timezone });
   const clockFormat = new Intl.DateTimeFormat("pt-BR", { timeStyle: "short", timeZone: timezone });
   const commentsByDay = new Map<string, TaskDetail["comments"]>();
   const history = [...new Map([...(detail?.comments ?? []),...older].map(row=>[row.id,row])).values()];
   const candidates = team.members.filter(m => task && m.id !== team.current &&
-    [task.creatorId,task.assigneeId,...task.participantIds].includes(m.id));
+    [task.creatorId,...taskAssignees(task),...task.participantIds].includes(m.id));
   const choosePerson = (id: string, label: string) => {
     setMentions(old => old.includes(id) ? old : [...old,id]);
     commentEditor.current?.replaceMention(label);
@@ -314,10 +315,10 @@ export function TaskDialog({
             <div>
               <dt>
                 <UserRound size={14} aria-hidden />
-                Responsável
+                {taskAssignees(task).length > 1 ? "Responsáveis" : "Responsável"}
               </dt>
               <dd>
-                {task.assigneeId ? name(task.assigneeId) : "Sem responsável"}
+                {taskAssignees(task).map(name).join(", ") || "Sem responsável"}
               </dd>
             </div>
             <div>

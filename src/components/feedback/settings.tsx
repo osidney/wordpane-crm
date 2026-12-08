@@ -28,11 +28,12 @@ export function FeedbackSettingsForm({config,templates,connections}:{config:Feed
   return <form className="space-y-4" onSubmit={save}>
     <h2 className="flex items-center gap-2 text-base font-semibold"><Star size={18} className="text-brand-text" aria-hidden /> Pesquisa no WhatsApp</h2>
     <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="automatic" defaultChecked={config.automatic}/>
-      Enviar avaliação automaticamente ao fechar a conversa
+      Aplicar o tempo de espera ao fechar com avaliação
     </label>
+    <p className="text-xs text-text-2">Na conversa, a equipe pode fechar com avaliação ou escolher fechar sem enviar. O fechamento precisa partir de um atendente.</p>
     <fieldset className="space-y-2 rounded-xl border p-3">
-      <legend className="px-1 text-sm font-medium">Conexões com envio automático</legend>
-      <p className="text-xs text-text-2">Sem seleção, o envio automático vale para todas as conexões de WhatsApp.</p>
+      <legend className="px-1 text-sm font-medium">Conexões que usam o tempo de espera</legend>
+      <p className="text-xs text-text-2">Sem seleção, o tempo de espera vale para todas as conexões de WhatsApp.</p>
       <div className="flex flex-wrap gap-x-4 gap-y-2">
         {connections.map(connection=><label key={connection.id} className="flex items-center gap-2 text-sm">
           <input type="checkbox" name="connection" value={connection.id} defaultChecked={config.automaticConnections.includes(connection.id)} />
@@ -44,7 +45,7 @@ export function FeedbackSettingsForm({config,templates,connections}:{config:Feed
       <Input name="question" defaultValue={config.question} minLength={5} maxLength={250} required />
     </label>
     <div className="grid gap-3 sm:grid-cols-2">
-      <label className="space-y-1 text-sm"><span>Espera para envio automático (minutos)</span>
+      <label className="space-y-1 text-sm"><span>Espera antes de enviar (minutos)</span>
         <Input type="number" name="delay" defaultValue={config.delayMinutes} min={0} max={120} required/>
       </label>
       <label className="space-y-1 text-sm"><span>Intervalo entre convites ao mesmo cliente (horas)</span>

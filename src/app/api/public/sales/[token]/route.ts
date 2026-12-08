@@ -1,13 +1,27 @@
 import { randomUUID } from "node:crypto";
+import { addDaysISO, dayIsoInTz, todayInTz } from "@/lib/time/slots";
 import { getSql } from "@/lib/db";
 import { shareId } from "@/server/sales/shares";
 import { mismoOrigen } from "@/server/oauth/puerta";
 import { computeAvailability } from "@/server/agenda/availability";
 import { agendaEnabled } from "@/server/agenda/flag";
-import { getSettings } from "@/server/agenda/settings";
+import { getSettings, type CalendarSettings } from "@/server/agenda/settings";
+import { renderBookingStatus, renderPublicBooking } from "@/server/agenda/public-booking";
 import { BookingError, createSessionBooking } from "@/server/agenda/service";
 export const dynamic = "force-dynamic";
 type Context = { params: Promise<{ token: string }> };
+type SalesShare = {
+  id: string;
+  organization_id: string;
+  conversation_id: string | null;
+  lead_id: string;
+  kind: "proposal" | "booking";
+  title: string;
+  company: string;
+  details: string;
+  cents: number | null;
+  accepted_at: Date | null;
+};
 const escape = (s: string) =>
   s.replace(
     /[&<>"']/g,
@@ -36,12 +50,28 @@ async function lookup(ctx: Context) {
   const id = shareId((await ctx.params).token);
   if (!id) return null;
   const [r] =
-    await getSql()`select s.*,o.name company from sales_share s join organization o on o.id=s.organization_id where s.id=${id} and s.expires_at>now()`;
+    await getSql()<SalesShare[]>`select s.*,o.name company from sales_share s join organization o on o.id=s.organization_id where s.id=${id} and s.expires_at>now()`;
   return r;
 }
-const missing = () =>
-  page("Link indisponível", "<p>Peça um novo link à equipe.</p>", 410);
-export async function GET(_req: Request, ctx: Context) {
+const missing = () => renderBookingStatus({ title: "Agendamento online" });
+
+async function bookingCalendar(
+  share: { title: string; company: string; organization_id: string },
+  settings: CalendarSettings,
+  query: URLSearchParams,
+  now: Date,
+  error?: { message: string; status: number },
+) {
+  const today = todayInTz(now, settings.timezone);
+  const slots = await computeAvailability(share.organization_id, { settings, now });
+  return renderPublicBooking({
+    title: share.title, company: share.company, timezone: settings.timezone,
+    duration: settings.slotMinutes, today, lastDay: addDaysISO(today, settings.maxDaysAhead),
+    slots, query, error,
+  });
+}
+
+export async function GET(req: Request, ctx: Context) {
   const r = await lookup(ctx);
   if (!r) return missing();
   const intro = "<p>" + escape(r.company) + "</p>";
@@ -52,7 +82,7 @@ export async function GET(_req: Request, ctx: Context) {
         "<p>" +
         escape(r.details) +
         "</p><strong>" +
-        (r.cents / 100).toLocaleString("pt-BR", {
+        ((r.cents ?? 0) / 100).toLocaleString("pt-BR", {
           style: "currency",
           currency: "BRL",
         }) +
@@ -66,47 +96,15 @@ export async function GET(_req: Request, ctx: Context) {
   const [b] =
     await sql`select meeting_link,status,extract(epoch from scheduled_at)*1000 as epoch from booking where organization_id=${r.organization_id} and id=${"shared-" + r.id}`;
   const settings = await getSettings(r.organization_id);
-  const format = (v: Date | string) =>
-    new Intl.DateTimeFormat("pt-BR", {
-      timeZone: settings.timezone,
-      dateStyle: "full",
-      timeStyle: "short",
-    }).format(new Date(v));
   if (b)
-    return page(
-      r.title,
-      b.status === "cancelada"
-        ? "<p>Reunião cancelada.</p>"
-        : "<p>Reunião confirmada · " +
-            escape(format(new Date(Number(b.epoch)))) +
-            "</p>" +
-            (b.meeting_link?.startsWith("https://")
-              ? '<a href="' + escape(b.meeting_link) + '">Entrar na reunião</a>'
-              : "<p>O link aparecerá aqui quando estiver disponível.</p>"),
-    );
+    return renderBookingStatus({ title: r.title, company: r.company }, {
+      status: b.status,
+      startsAt: new Date(Number(b.epoch)),
+      timezone: settings.timezone,
+      meetingLink: b.meeting_link,
+    });
   if (settings.connector !== "google") return missing();
-  const slots = await computeAvailability(r.organization_id, { settings });
-  return page(
-    r.title,
-    intro +
-      "<p>Fuso da agenda · " +
-      escape(settings.timezone) +
-      "</p>" +
-      (slots.length
-        ? '<form method="post"><label>Escolha seu horário<select name="slot" required><option value="">Selecione</option>' +
-          slots
-            .map(
-              (s) =>
-                '<option value="' +
-                escape(s.startUtc) +
-                '">' +
-                escape(format(s.startUtc)) +
-                "</option>",
-            )
-            .join("") +
-          "</select></label><button>Reservar horário</button></form>"
-        : "<p>Nenhum horário disponível. Fale com a equipe.</p>"),
-  );
+  return bookingCalendar(r, settings, new URL(req.url).searchParams, new Date());
 }
 export async function POST(req: Request, ctx: Context) {
   if (!mismoOrigen(req)) return missing();
@@ -125,19 +123,25 @@ export async function POST(req: Request, ctx: Context) {
         await tx`insert into lead_activity(id,lead_id,kind,body) values(${randomUUID()},${r.lead_id},'note',${"Proposta aceita por " + name + " · " + r.title})`;
     });
   } else {
-    if (
-      !agendaEnabled() ||
-      !r.conversation_id ||
-      (await getSettings(r.organization_id)).connector !== "google"
-    )
-      return missing();
+    if (!agendaEnabled() || !r.conversation_id) return missing();
+    const settings = await getSettings(r.organization_id);
+    if (settings.connector !== "google") return missing();
+
+    const query = new URL(req.url).searchParams;
+    const now = new Date();
     const slot = String(data.get("slot") || "");
-    if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/.test(slot))
-      return page(
-        "Horário inválido",
-        "<p>Volte e escolha outro horário.</p>",
-        422,
-      );
+    const time = new Date(slot);
+    if (Number.isNaN(time.getTime()) || time.toISOString() !== slot)
+      return bookingCalendar(r, settings, query, now, {
+        message: "Escolha um horário na agenda para continuar.", status: 422,
+      });
+
+    const day = dayIsoInTz(time, settings.timezone);
+    const today = todayInTz(now, settings.timezone);
+    if (day < today || day > addDaysISO(today, settings.maxDaysAhead))
+      return bookingCalendar(r, settings, query, now, {
+        message: "Esse horário está fora do período de agendamento. Escolha outro horário.", status: 409,
+      });
     try {
       await createSessionBooking({
         bookingId: "shared-" + r.id,
@@ -147,17 +151,16 @@ export async function POST(req: Request, ctx: Context) {
         title: r.title,
         startUtc: slot,
         requireOffer: false,
+        now,
       });
     } catch (e) {
       if (!(e instanceof BookingError)) throw e;
       const [existing] =
         await sql`select id from booking where id=${"shared-" + r.id} and organization_id=${r.organization_id}`;
       if (!existing)
-        return page(
-          "Horário indisponível",
-          '<a href="">Escolher outro horário</a>',
-          409,
-        );
+        return bookingCalendar(r, settings, query, now, {
+          message: "Não foi possível reservar esse horário. Escolha outro para continuar.", status: 409,
+        });
     }
   }
   return new Response(null, {

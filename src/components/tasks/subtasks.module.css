@@ -9,4 +9,6 @@
 .check[aria-checked=true] { background: var(--accent); border-color: var(--accent); color: var(--accent-fg); }
 .check:disabled { opacity: .6; }
 .form { padding: .85rem 0 0; }
+.fields { align-items: start; }
+.fields :is(select, input[type="datetime-local"]) { min-block-size: 2.875rem; }
 .actions { justify-content: flex-end; gap: .5rem; }

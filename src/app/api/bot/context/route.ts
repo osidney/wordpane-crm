@@ -159,7 +159,7 @@ export async function GET(req: Request) {
   return Response.json({
     ...(foodStores.length ? { food: { stores:foodStores, endpoint:"/api/bot/cardapio", flow:"Gere um carrinho revisável e ofereça o link para confirmação do cliente." } } : {}),
     ...(academy ? { academy } : {}),
-    portalTools:portal?.enabled && !conversation.isTest ? [...portal.agentTools,...(conversation.channel==="whatsapp" && portal.saleProducts.length ? ["portal_sales"]:[]),...(conversation.channel==="whatsapp" && portal.helpdeskId ? ["portal_resolution"]:[])] : [],
+    portalTools:portal?.enabled && !conversation.isTest ? [...portal.agentTools,...(conversation.channel==="whatsapp" && portal.saleProducts.length ? ["portal_sales"]:[]),...(conversation.channel==="whatsapp" && portal.helpdeskId && portal.resolutionDelayMinutes !== null ? ["portal_resolution"]:[])] : [],
     contact: {
       id: contact.id,
       name: contact.name,

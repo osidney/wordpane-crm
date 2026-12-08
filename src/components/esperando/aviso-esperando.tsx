@@ -8,6 +8,7 @@ import { useRouter } from "next/navigation";
 import { Bell, BellOff, Hourglass, X } from "lucide-react";
 import {
   claveDeEspera,
+  ETIQUETA_MODO_ESPERANDO,
   guardarAvisadas,
   leerAvisadas,
   nivelDeEspera,
@@ -54,7 +55,7 @@ function urlParaAtender(esperas: readonly Espera[]): string {
  *   (en este navegador). Varias a la vez salen en UN aviso con un solo
  *   sonido. El sonido es de cada persona y se apaga desde aquí.
  * - Cada persona elige en Ajustes → Apariencia si ve los dos (lo de siempre),
- *   solo el aviso o nada; «Ocultar» en el cintillo lleva a ese ajuste.
+ *   solo uno o nada; «Ocultar» en el cintillo lleva a ese ajuste.
  */
 export function AvisoEsperando({
   userId,
@@ -71,19 +72,18 @@ export function AvisoEsperando({
   const [ajuste, setAjuste] = useState<AvisoEsperandoDto>(inicial);
   const sonidoRef = useRef(inicial.sonido);
   sonidoRef.current = ajuste.sonido;
-  const modo = ajuste.modo;
+  const { faixa, aviso: notificar } = ETIQUETA_MODO_ESPERANDO[ajuste.modo];
   const [aviso, setAviso] = useState<Espera[] | null>(null);
   useCambiosDeAjuste((a) => {
     setAjuste(a);
-    if (a.modo === "nada") setAviso(null);
+    if (!ETIQUETA_MODO_ESPERANDO[a.modo].aviso) setAviso(null);
   });
   const avisadas = useRef<Map<string, number> | null>(null);
 
   // Las esperas nuevas que cruzan los 15 min: se anotan ANTES de avisar, así
   // un refresco de la lista a mitad no repite el aviso.
   useEffect(() => {
-    // Con «Nada» ni se anotan: si vuelve a encenderlo, avisa lo que pase de ahí.
-    if (!esperas || modo === "nada") return;
+    if (!esperas || !notificar) return;
     avisadas.current ??= leerAvisadas(userId);
     const nuevas = nuevasParaAvisar(esperas, avisadas.current);
     if (nuevas.length === 0) return;
@@ -102,7 +102,7 @@ export function AvisoEsperando({
         alAbrir: (url) => abrirConversacionDeAviso(url, (u) => router.push(u)),
       });
     }
-  }, [esperas, userId, router, modo]);
+  }, [esperas, userId, router, notificar]);
 
   // Si ya nadie de los del aviso espera (alguien contestó), se va solo.
   const vigentes = aviso && esperas ? aviso.filter((p) => esperas.some((e) => e.id === p.id)) : null;
@@ -125,14 +125,14 @@ export function AvisoEsperando({
     </button>
   );
 
-  if (!esperas || esperas.length === 0 || modo === "nada") return null;
+  if (!esperas?.length || (!faixa && !notificar)) return null;
   const masAntigua = esperas[0]!;
   const nivel = nivelDeEspera(masAntigua.minutos);
-  const mostrarAviso = vigentes && vigentes.length > 0 ? vigentes : null;
+  const mostrarAviso = notificar && vigentes?.length ? vigentes : null;
 
   return (
     <>
-      {modo === "todo" && (
+      {faixa && (
         <div
           role="status"
           data-esperando-cintillo
@@ -152,7 +152,7 @@ export function AvisoEsperando({
           >
             Ver quem está aguardando
           </Link>
-          {botonSonido}
+          {notificar && botonSonido}
           <button
             type="button"
             onClick={() => router.push(URL_AJUSTE_ESPERANDO)}

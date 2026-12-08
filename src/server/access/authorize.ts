@@ -10,7 +10,7 @@ const apiModules: Record<string, CrmModule> = {
   conversations: "inbox", inbox: "inbox", zernio: "inbox", templates: "inbox", "quick-replies": "inbox", uazapi: "inbox", media: "inbox",
   contacts: "contacts", "contact-lookup": "contacts", "contact-registration": "contacts", pipeline: "pipeline", "sales-tools": "pipeline",
   tasks: "tasks", bookings: "calendar", agenda: "calendar", calendar: "calendar",
-  proposals: "proposals", prospecting: "prospecting", campaigns: "campaigns", asaas: "finance", "billing-registration": "finance",
+  agro: "agro", proposals: "proposals", prospecting: "prospecting", campaigns: "campaigns", asaas: "finance", "billing-registration": "finance",
   analytics: "results", agent: "agent", kb: "agent", lab: "lab", settings: "settings", onboarding: "settings", seed: "settings",
 };
 
@@ -39,6 +39,7 @@ export async function authorizeCrmRequest(session: SessionContext, req: Request)
   const url = new URL(req.url);
 
   if (resource === "events" || resource === "profile" || resource === "mentions") return; // Menções validam módulo e registro no próprio serviço.
+  if (resource === "uazapi" && id === "catalog") return; // A rota verifica as permissões e a conexão.
   if (resource === "settings" && id === "uazapi" && !write && canUseModule(session,"inbox")) return;
   if (resource === "team-access" || (resource === "settings" && (id === "team-access" || id === "connection-access"))) {
     return hasPermission(session, "managePermissions") ? undefined : denied();

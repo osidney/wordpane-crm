@@ -5,6 +5,7 @@ import {
   cookieDeAvisoEsperando,
   esperasDe,
   estaEsperando,
+  ETIQUETA_MODO_ESPERANDO,
   minutosDeEspera,
   MODOS_ESPERANDO,
   nivelDeEspera,
@@ -172,6 +173,11 @@ describe("qué ve cada persona de «Esperando» (cookie)", () => {
     for (const v of [undefined, null, "", "basura", "a_veces.1", "%E0%A4%A"]) {
       expect(avisoEsperandoDeCookie(v)).toEqual({ modo: "todo", sonido: true });
     }
+  });
+
+  it("mantém a faixa sem disparar avisos no modo somente faixa", () => {
+    const { modo } = avisoEsperandoDeCookie("solo_faixa.1");
+    expect(ETIQUETA_MODO_ESPERANDO[modo]).toMatchObject({ faixa: true, aviso: false });
   });
 
   it("guardar y leer da lo mismo en todas las combinaciones", () => {

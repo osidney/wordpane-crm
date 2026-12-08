@@ -87,7 +87,7 @@ export function AgencyWorkspace({ data, access, search }: { data: Detail; access
       {!data.projects.length && <p className="text-sm text-text-2">Nenhum projeto nesta conta.</p>}
       {data.projects.map(project => {
         const deliveries = data.deliveries.filter(item => item.projectId === project.id);
-        return <article key={project.id} className="space-y-4 rounded-xl border p-4">
+        return <article key={project.id} id={"projeto-"+project.id} className="scroll-mt-4 space-y-4 rounded-xl border p-4 target:border-brand">
           <div className="flex flex-wrap justify-between gap-2">
             <div className="min-w-0"><h3 className="break-words font-bold">{project.title}</h3>
               <p className="text-sm text-text-2">{project.published ? "Compartilhado no portal" : "Visível à equipe"}

@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Check, Palette, Type } from "lucide-react";
+import { Check, Image as ImageIcon, Palette, Type } from "lucide-react";
 import { CustomizationHeading } from "./customization-heading";
 import styles from "./customization.module.css";
 import { Button } from "@/components/ui/button";
@@ -10,6 +10,7 @@ import { guardarAparienciaPropia, pintarApariencia } from "@/components/theme-to
 import {
   cssDePropio,
   DENSIDADES,
+  FUNDOS_CONVERSA,
   LETRAS,
   TAMANOS,
   TEMA_IDS,
@@ -18,6 +19,7 @@ import {
   tokensMiniatura,
   type Apariencia,
   type DensidadId,
+  type FundoConversa,
   type LetraId,
   type TamanoId,
 } from "@/lib/temas";
@@ -35,11 +37,13 @@ export function AparienciaClient({
   propia: propiaInicial,
   delNegocio,
   puedeConfigurar,
+  view,
 }: {
   inicial: Apariencia;
   propia: boolean;
   delNegocio: Apariencia | null;
   puedeConfigurar: boolean;
+  view: "geral" | "fundos";
 }) {
   const router = useRouter();
   const [a, setA] = useState<Apariencia>(inicial);
@@ -104,6 +108,7 @@ export function AparienciaClient({
 
   return (
     <div className={styles.stack}>
+      {view === "geral" ? <>
       <section className={styles.panel}>
         <CustomizationHeading icon={Palette} title="Tema" description="Escolha as cores e o fundo da interface." />
         <div className={styles.body}>
@@ -219,6 +224,33 @@ export function AparienciaClient({
           />
         </div>
       </section>
+
+      </> : <section className={styles.panel}>
+        <CustomizationHeading icon={ImageIcon} title="Fundo das conversas"
+          description="Escolha o que aparece atrás das mensagens na Caixa de entrada." />
+        <div className={styles.body}>
+          {a.tema === "alto-contraste" && <p role="status" className={styles.hint}>O tema Alto contraste exibe um fundo liso para facilitar a leitura.</p>}
+          <div role="radiogroup" aria-label="Modelos de fundo das conversas" className={styles.settingsGrid}>
+            {(Object.keys(FUNDOS_CONVERSA) as FundoConversa[]).map(id => {
+              const active = (a.fundoConversa ?? "tradicional") === id;
+              const fundo = FUNDOS_CONVERSA[id];
+              return <button key={id} type="button" role="radio" aria-checked={active} aria-label={fundo.nome}
+                onClick={() => cambiar(current => ({ ...current, fundoConversa: id }))}
+                className={cn("min-w-0 rounded-xl border bg-card p-2 text-left focus-visible:ring-2 focus-visible:ring-ring",
+                  active ? "border-brand ring-2 ring-brand-soft" : "hover:border-border-strong")}>
+                <span aria-hidden data-fundo-conversa={id} className={cn("thread-bg grid h-24 content-center gap-2 rounded-lg border p-2", styles.wallpaperSample)}>
+                  <span className={styles.sampleReceived} />
+                  <span className={styles.sampleSent} />
+                </span>
+                <span className="mt-2 flex items-center justify-between gap-2 px-1 text-sm font-semibold">
+                  {fundo.nome}{active && <Check size={16} className="shrink-0 text-brand-text" aria-hidden />}
+                </span>
+                <span className="block px-1 pb-1 pt-1 text-xs leading-snug text-text-2">{fundo.descricao}</span>
+              </button>;
+            })}
+          </div>
+        </div>
+      </section>}
 
       <div className={styles.footer}>
         <p className="text-[13px] text-text-3">

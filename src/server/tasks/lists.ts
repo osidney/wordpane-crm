@@ -23,7 +23,7 @@ export async function createTaskList(ctx: Context, name: string) {
 }
 
 // Each member organizes shared work independently. Subtasks follow the parent unless explicitly filed.
-export function personalListJoin(sql: ISql, member?: string) {
+export function personalListJoin(sql: ISql, member?: string | ReturnType<ISql>) {
   return sql`left join lateral (
     select l.id,l.name from crm_task_list_item i
     join crm_task_list l on l.id=i.list_id and l.organization_id=i.organization_id and l.member_id=i.member_id

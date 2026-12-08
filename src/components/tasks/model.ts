@@ -1,3 +1,4 @@
+import type { TaskRecurrence } from "@/lib/time/task-recurrence";
 import { dayIsoInTz } from "@/lib/time/slots";
 
 export const linkKinds = {
@@ -8,6 +9,8 @@ export const linkKinds = {
   emailMessage: "Mensagem de e-mail",
   contact: "Contato",
   lead: "Negociação",
+  project: "Projeto",
+  projectMilestone: "Etapa de projeto",
   booking: "Reunião",
   charge: "Cobrança",
   campaign: "Campanha",
@@ -32,6 +35,8 @@ export type Task = {
   assigneeId: string | null;
   creatorId: string | null;
   participantIds: string[];
+  coassigneeIds?: string[];
+  seriesId?: string | null;
   links: TaskLink[];
   dueAt: string | null;
   reminderMinutes: number | null;
@@ -44,6 +49,7 @@ export type Task = {
 export type TaskDetail = {
   parent?: {id: string; title: string; canManage: boolean} | null;
   task: Task;
+  recurrence?: TaskRecurrence & { nextCreate: string; active: boolean; revision: number; canManage: boolean } | null;
   resolvedLinks: ResolvedLink[];
   hasOlderComments: boolean;
   comments: {
@@ -63,6 +69,9 @@ export type TaskDetail = {
     url: string;
   }[];
 };
+export function taskAssignees(task: Task): string[] {
+  return [...(task.assigneeId ? [task.assigneeId] : []), ...(task.coassigneeIds ?? [])];
+}
 export const commitmentNames = {
   action: "Ação do funil",
   booking: "Reunião",

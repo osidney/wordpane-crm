@@ -1,4 +1,13 @@
+.scroll {
+  height: 100%;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+}
+
 .workspace {
+  --business-heading: color-mix(in srgb, var(--bg-subtle) 77%, var(--accent-tint) 23%);
+  --business-selected: color-mix(in srgb, var(--accent-tint) 84%, var(--bg) 16%);
   display: grid;
   align-content: start;
   gap: 1.25rem;
@@ -25,6 +34,7 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  gap: .5rem;
   min-height: 2.625rem;
   min-width: 0;
   padding: .45rem .85rem;
@@ -46,12 +56,10 @@
 .navigation > a[aria-current] {
   border-color: var(--accent-soft);
   color: var(--accent-text);
-  background: var(--bg);
-  box-shadow: 0 2px 4px color-mix(in srgb, var(--text) 7%, transparent);
+  background: var(--business-selected);
 }
 
-.navigation > a:focus-visible,
-.sectionContent :is(a, summary):focus-visible {
+.workspace :is(a, button, summary, input, select, textarea):focus-visible {
   outline: 2px solid var(--accent-text);
   outline-offset: 2px;
 }
@@ -61,7 +69,6 @@
   border: 1px solid var(--border);
   border-radius: 1rem;
   background: var(--bg);
-  box-shadow: var(--crm-surface-shadow);
   scroll-margin-top: 1rem;
 }
 
@@ -75,7 +82,7 @@
   padding: .75rem 1rem;
   border-bottom: 1px solid var(--border);
   border-radius: calc(1rem - 1px) calc(1rem - 1px) 0 0;
-  background: var(--crm-heading-bg);
+  background: var(--business-heading);
 }
 
 .sectionHeading h2 {
@@ -100,6 +107,25 @@
 .sectionContent > ul > li > a:hover {
   color: var(--accent-text);
 }
+
+.summary {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+  gap: 1px;
+  overflow: hidden;
+  background: var(--border);
+  border: 1px solid var(--border);
+  border-radius: .9rem;
+  list-style: none;
+}
+
+.summary .metric { border: 0; border-radius: 0; }
+.summary > .metric:first-child,
+.summary > :first-child .metric { background: var(--business-selected); }
+.summary > li { min-width: 0; }
+.summary > li a:hover .metric,
+.summary > li a:focus-visible .metric { background: var(--business-selected); }
+.summary > li a:focus-visible { outline-offset: -2px; }
 
 .metric {
   display: flex;

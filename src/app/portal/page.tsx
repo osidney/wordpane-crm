@@ -4,12 +4,12 @@ import { Scale } from "lucide-react";
 import { PortalLegal } from "./legal";
 import { legalPortal } from "@/server/legal/service";
 import { notFound } from "next/navigation";
-import { ArrowDownToLine, ArrowLeft, ArrowRight, ArrowUpRight, CalendarDays, CircleHelp, ClipboardList, ContactRound, FileText, Home, Dumbbell, BriefcaseBusiness, Sparkles, Scissors, PawPrint, Stethoscope, LogOut, MessageSquarePlus, Package, ReceiptText } from "lucide-react";
+import { ArrowDownToLine, ArrowLeft, ArrowRight, ArrowUpRight, CalendarDays, KeyRound, ShieldCheck, CircleHelp, ClipboardList, ContactRound, FileText, Home, Dumbbell, BriefcaseBusiness, Sparkles, Scissors, PawPrint, Stethoscope, LogOut, MessageSquarePlus, Package, ReceiptText } from "lucide-react";
 import { z } from "zod";
 import { PortalForm, PortalLogin } from "@/components/customer-portal/forms";
 import { getBranding } from "@/server/branding";
 import { todayInBrazil } from "@/server/asaas/types";
-import { resolveAccentSet } from "@/lib/branding";
+import { portalWelcomeText, resolveAccentSet } from "@/lib/branding";
 import { readContactProfile } from "@/server/contact-profile";
 import { portalOrganization, portalPermissions, portalSession } from "@/server/customer-portal/access";
 import { portalMembers } from "@/server/customer-portal/members";
@@ -93,19 +93,24 @@ export default async function Portal({ searchParams }: {
   } as CSSProperties;
 
   if (!member) return <main className="portal-shell portal-login" style={style}>
-    <div className="portal-login-intro">
-      <Brand name={brand.name} />
+    <header className="portal-login-brand"><Brand name={brand.name} /></header>
+    <section className="portal-login-form" aria-label="Acesso ao portal">
+      <div className="portal-login-card">
+        <span className="portal-login-key"><KeyRound size={23} aria-hidden /></span>
+        <PortalLogin requestId={query.solicitacao} checkin={query.checkin} />
+      </div>
+    </section>
+    <section className="portal-login-intro" aria-labelledby="portal-login-title">
       <div>
-        <h1>Portal do cliente</h1>
-        <p>Acompanhe suas solicitações, consulte suas faturas e veja suas propostas em um só lugar.</p>
+        <h1 id="portal-login-title">Portal do cliente</h1>
+        <p>{portalWelcomeText(brand)}</p>
+        <ul className="portal-login-features">
+          <li><ClipboardList aria-hidden /><div><strong>Solicitações</strong><span>Abra pedidos de suporte e acompanhe as respostas.</span></div></li>
+          <li><ReceiptText aria-hidden /><div><strong>Financeiro</strong><span>Consulte cobranças e histórico de pagamentos.</span></div></li>
+          <li><FileText aria-hidden /><div><strong>Propostas e serviços</strong><span>Veja as propostas recebidas e os serviços vinculados à sua conta.</span></div></li>
+        </ul>
       </div>
-      <div className="portal-login-features">
-        <span><ClipboardList aria-hidden /> Solicitações</span>
-        <span><ReceiptText aria-hidden /> Financeiro</span>
-        <span><FileText aria-hidden /> Propostas</span>
-      </div>
-    </div>
-    <section className="portal-login-form"><div><PortalLogin requestId={query.solicitacao} checkin={query.checkin} /></div></section>
+    </section>
   </main>;
 
   const access = portalPermissions(member.role);
@@ -113,7 +118,7 @@ export default async function Portal({ searchParams }: {
   const gym = access.support && await gymEnabled(org) && (Boolean(query.checkin) || await gymPortalAccess(org,member.contactId));
   const verticals = access.support ? await enabledVerticals(org) : [];
   const [agency, aesthetics, pets, clinic, legal] = await Promise.all([
-    verticals.includes("agency") ? agencyPortalAccess(org,member.contactId) : false,
+    (verticals.includes("agency") || verticals.includes("projects")) ? agencyPortalAccess(org,member.contactId) : false,
     verticals.includes("aesthetics") ? aestheticsPortalView(org,member.contactId) : null,
     verticals.includes("petshop") ? petshopPortalView(org,member.contactId) : null,
     verticals.includes("clinic") ? hasScheduleHistory(org,"clinic",member.contactId) : false,
@@ -150,19 +155,32 @@ export default async function Portal({ searchParams }: {
     const waiting = requests.filter(row => row.status === "waiting");
     const due = (finance?.entries ?? []).filter(row => payable.has(row.status));
     const pending = proposals.filter(row => row.status === "published" && row.validity >= todayInBrazil());
-    content = <div className="portal-overview">
-      <Section title="O que precisa da sua atenção">
-        {!waiting.length && !due.length && !pending.length && <Empty>Você está em dia. Novas pendências aparecem aqui.</Empty>}
-        {!!waiting.length && <Link className="portal-summary-row" href={tabUrl("solicitacoes")}><ClipboardList aria-hidden /><span>Solicitações aguardando sua resposta</span><strong>{waiting.length}</strong><ArrowRight aria-hidden /></Link>}
-        {!!due.length && <Link className="portal-summary-row" href={tabUrl("financeiro")}><ReceiptText aria-hidden /><span>Faturas em aberto</span><strong>{due.length}</strong><ArrowRight aria-hidden /></Link>}
-        {!!pending.length && <Link className="portal-summary-row" href={tabUrl("propostas")}><FileText aria-hidden /><span>Propostas aguardando aceite</span><strong>{pending.length}</strong><ArrowRight aria-hidden /></Link>}
-      </Section>
-      <Section title={access.support ? "Próxima reunião" : "Dados da conta"}>
-        {access.support ? meeting ? <p className="portal-meeting"><CalendarDays size={21} aria-hidden /> {dateTime.format(new Date(meeting.date))}</p> : <Empty>Nenhuma reunião agendada.</Empty> : <p>{member.email}</p>}
-      </Section>
-      {access.support && <Section title="Solicitações recentes">
-        {requests.length ? requests.slice(0, 4).map(row => <Link key={row.id} className="portal-summary-row" href={requestUrl(row.id)}><CircleHelp aria-hidden /><span>{row.title}</span><span className="portal-badge">{statusLabels[row.status]}</span><ArrowRight aria-hidden /></Link>) : <Empty>Você ainda não abriu nenhuma solicitação.</Empty>}
-      </Section>}
+    const highlights = [
+      ...(access.support ? [{ tab: "solicitacoes" as const, label: "Aguardam sua resposta", count: waiting.length, icon: ClipboardList }] : []),
+      ...(access.finance ? [
+        { tab: "financeiro" as const, label: "Faturas em aberto", count: due.length, icon: ReceiptText },
+        { tab: "propostas" as const, label: "Propostas para revisar", count: pending.length, icon: FileText },
+      ] : []),
+    ];
+    content = <div className="portal-stack">
+      <section className="portal-overview-highlights" aria-labelledby="portal-pendencias">
+        <h2 id="portal-pendencias">Pendências da conta</h2>
+        <div className="portal-highlights">
+          {highlights.map(({ tab, label, count, icon: Icon }) => <Link key={tab} href={tabUrl(tab)} className="portal-highlight" data-kind={tab}>
+            <span className="portal-highlight-icon"><Icon size={20} aria-hidden /></span>
+            <span><strong>{count}</strong><small>{label}</small></span>
+            <ArrowUpRight size={16} aria-hidden />
+          </Link>)}
+        </div>
+      </section>
+      <div className="portal-overview">
+        {access.support && <Section title="Solicitações recentes">
+          {requests.length ? requests.slice(0, 4).map(row => <Link key={row.id} className="portal-summary-row" href={requestUrl(row.id)}><CircleHelp aria-hidden /><span>{row.title}</span><span className="portal-badge">{statusLabels[row.status]}</span><ArrowRight aria-hidden /></Link>) : <Empty>Você ainda não abriu nenhuma solicitação.</Empty>}
+        </Section>}
+        <Section title={access.support ? "Próxima reunião" : "Dados da conta"}>
+          {access.support ? meeting ? <p className="portal-meeting"><CalendarDays size={21} aria-hidden /> {dateTime.format(new Date(meeting.date))}</p> : <Empty>Nenhuma reunião agendada.</Empty> : <p>{member.email}</p>}
+        </Section>
+      </div>
     </div>;
   } else if (current === "solicitacoes") {
     const id = query.solicitacao;
@@ -182,7 +200,7 @@ export default async function Portal({ searchParams }: {
         <Link href={tabUrl("solicitacoes")} className="portal-inline"><ArrowLeft size={16} aria-hidden /> Voltar às solicitações</Link>
         <Section title={thread.request.title}>
           <span className="portal-badge">{statusLabels[thread.request.status]}</span>
-          <ol className="portal-thread">{thread.messages.map(message => <li key={message.id}>
+          <ol className="portal-thread">{thread.messages.map(message => <li key={message.id} data-author={message.author}>
             <div><strong>{message.author === "team" ? "Equipe de atendimento" : member.name}</strong><time>{dateTime.format(new Date(message.date))}</time></div>
             <p>{message.body}</p>
             {message.attachmentName && <a className="portal-inline" href={`/portal/anexo/${id}/${message.id}`}><ArrowDownToLine size={16} aria-hidden />{message.attachmentName}</a>}
@@ -268,9 +286,9 @@ export default async function Portal({ searchParams }: {
     </div>;
   }
 
-  return <div className="portal-shell" style={style}>
+  return <div className="portal-shell portal-workspace" style={style}>
     <header className="portal-top"><div>
-      <Link href="/portal"><Brand name={brand.name} /></Link>
+      <Link href="/portal" className="portal-top-brand"><Brand name={brand.name} /><span>Portal do cliente</span></Link>
       <form action={leavePortal}><button className="portal-exit"><LogOut size={17} aria-hidden /> Sair</button></form>
     </div></header>
     <div className="portal-layout">
@@ -282,7 +300,7 @@ export default async function Portal({ searchParams }: {
       </nav>
       <main id="portal-content" className="portal-main">
         <header className="portal-banner">
-          <div><h1>{current === "inicio" ? `Olá, ${member.name}` : tabs[current].label}</h1>{current === "inicio" && <p>Acompanhe seu atendimento e os próximos passos com {brand.name}.</p>}</div>
+          <div className="portal-banner-copy"><span className="portal-banner-icon"><ShieldCheck size={23} aria-hidden /></span><div><h1>{current === "inicio" ? `Olá, ${member.name}` : tabs[current].label}</h1>{current === "inicio" && <p>Acompanhe seu atendimento e os próximos passos com {brand.name}.</p>}</div></div>
           {access.support && (current === "inicio" || (current === "solicitacoes" && query.solicitacao !== "nova")) &&
             <Link className="portal-button portal-banner-button" href={requestUrl("nova")}><MessageSquarePlus size={18} aria-hidden /> Nova solicitação</Link>}
         </header>

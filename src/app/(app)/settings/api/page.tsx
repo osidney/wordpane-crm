@@ -41,7 +41,10 @@ export default async function ApiSettingsPage({ searchParams }: { searchParams: 
           <span><Icon size={16} aria-hidden /></span><span>{label}</span>
       </Link>)}
     </nav>
-    {selected === "conexoes" ? <IntegrationOverview session={session} /> : selected === "webhooks" ? <><section className={styles.panel}>
+    {selected === "conexoes" ? <><IntegrationOverview session={session} /><section className={styles.panel}>
+      <TechnicalHeading icon={Plug} title="Lojas integradas" description="Consulte os pedidos da loja nos detalhes das conversas."/>
+      <div className={styles.panelBody}><Link className={buttonVariants({variant:"outline"})} href="/settings/modules/shop_orders">Gerenciar lojas</Link></div>
+    </section></> : selected === "webhooks" ? <><section className={styles.panel}>
       <TechnicalHeading icon={Workflow} title="Receber leads de sites e formulários" description="Configure o endereço de recebimento, a etapa do funil e os campos do contato." />
       <div className={styles.panelBody}><Link className={buttonVariants({ variant: "outline" })} href="/settings/modules/forms">Configurar formulários e webhooks</Link></div>
     </section>{enabled && <IntegrationWebhooks />}</> : !enabled ? <section className="rounded-2xl border bg-card p-5">

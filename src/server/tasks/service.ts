@@ -14,6 +14,8 @@ import {
   type Scope,
   type TaskLink,
 } from "./model";
+import { getSettings } from "@/server/agenda/settings";
+import { createSeries, updateSeries } from "./recurrence";
 import { canUseModule } from "@/lib/auth/crm-access";
 import type { SessionContext } from "@/lib/auth/session";
 type Context = Pick<SessionContext, "organizationId" | "userId"> & Partial<SessionContext>;
@@ -21,7 +23,7 @@ const viewerOf = (ctx: Context) => ctx.role ? { ...ctx, role: ctx.role } : undef
 const fields = (
   sql: ISql,
 ) => sql`t.id,t.parent_id as "parentId",t.title,t.description,t.description_html as "descriptionHtml",t.creator_id as "creatorId",t.assignee_id as "assigneeId",
-  t.participant_ids as "participantIds",t.due_at as "dueAt",t.reminder_minutes as "reminderMinutes",
+  t.participant_ids as "participantIds",t.coassignee_ids as "coassigneeIds",t.series_id as "seriesId",t.due_at as "dueAt",t.reminder_minutes as "reminderMinutes",
   t.status,t.links,t.revision,t.created_at as "createdAt",t.updated_at as "updatedAt",t.completed_at as "completedAt"`;
 async function memberId(sql: ISql, ctx: Context) {
   const [member] =
@@ -30,19 +32,19 @@ async function memberId(sql: ISql, ctx: Context) {
   return String(member.id);
 }
 const visible = (sql: ISql, member: string) =>
-  sql`(t.creator_id=${member} or t.assignee_id=${member} or t.participant_ids @> array[${member}::text]
+  sql`(t.creator_id=${member} or t.assignee_id=${member} or t.coassignee_ids @> array[${member}::text] or t.participant_ids @> array[${member}::text]
     or exists(select 1 from crm_task parent where parent.id=t.parent_id and parent.organization_id=t.organization_id
-      and (parent.creator_id=${member} or parent.assignee_id=${member} or parent.participant_ids @> array[${member}::text])))`;
+      and (parent.creator_id=${member} or parent.assignee_id=${member} or parent.coassignee_ids @> array[${member}::text] or parent.participant_ids @> array[${member}::text])))`;
 async function parentForMember(sql: ISql, org: string, id: string | null, member: string) {
   if (!id) return null;
   const [parent] = await sql<{id:string;title:string;canManage:boolean}[]>`
-    select id,title,coalesce(creator_id=${member} or assignee_id=${member},false) as "canManage"
+    select id,title,coalesce(creator_id=${member} or assignee_id=${member} or coassignee_ids @> array[${member}::text],false) as "canManage"
     from crm_task where id=${id} and organization_id=${org}
-      and (creator_id=${member} or assignee_id=${member} or participant_ids @> array[${member}::text])`;
+      and (creator_id=${member} or assignee_id=${member} or coassignee_ids @> array[${member}::text] or participant_ids @> array[${member}::text])`;
   return parent ?? null;
 }
 async function canManageTask(sql: ISql, org: string, member: string, task: TaskRow) {
-  return member === task.creatorId || member === task.assigneeId ||
+  return member === task.creatorId || member === task.assigneeId || task.coassigneeIds.includes(member) ||
     !!(await parentForMember(sql, org, task.parentId, member))?.canManage;
 }
 async function accessible(
@@ -86,7 +88,7 @@ export async function listTasks(ctx: Context, scope: Scope = "mine") {
     scope === "shared"
       ? sql`t.participant_ids @> array[${member}::text]`
       : scope === "delegated"
-        ? sql`t.creator_id=${member} and t.assignee_id is distinct from ${member}`
+        ? sql`t.creator_id=${member} and (t.assignee_id is distinct from ${member} or cardinality(t.coassignee_ids)>0)`
         : visible(sql, member);
   const items = await sql<
     TaskRow[]
@@ -98,9 +100,11 @@ export async function createTask(ctx: Context, input: CreateInput) {
   const links = uniqueLinks(input.links ?? []);
   if (links.length)
     await validateTaskLinks(ctx.organizationId, links, ctx.userId, viewerOf(ctx));
+  const timezone = input.recurrence ? (await getSettings(ctx.organizationId)).timezone : null;
   return getSql().begin(async (tx) => {
     const me = await memberId(tx, ctx);
     const assignee = input.assigneeId ?? me,
+      coassignees = [...new Set(input.coassigneeIds ?? [])].filter(id => id !== assignee).sort(),
       participants = [...new Set(input.participantIds ?? [])].sort();
     const due = input.dueAt ? new Date(input.dueAt) : null,
       minutes = input.reminderMinutes ?? null;
@@ -120,6 +124,8 @@ export async function createTask(ctx: Context, input: CreateInput) {
           ...(input.parentId ? [{parentId: input.parentId}] : []),
           ...(input.listId ? [input.listId] : []),
           ...(descriptionHtml ? [{ descriptionHtml }] : []),
+          ...(coassignees.length ? [{ coassignees }] : []),
+          ...(input.recurrence ? [input.recurrence] : []),
         ]),
       )
       .digest("hex");
@@ -136,22 +142,25 @@ export async function createTask(ctx: Context, input: CreateInput) {
     }
     if (input.parentId) {
       const parent = await accessible(tx, ctx, me, input.parentId, "update");
-      if (parent.creatorId !== me && parent.assigneeId !== me)
-        throw new TaskError(403, "Somente o criador ou o responsável pode adicionar subtarefas.");
+      if (parent.creatorId !== me && parent.assigneeId !== me && !parent.coassigneeIds.includes(me))
+        throw new TaskError(403, "Somente quem criou a tarefa ou é responsável pode adicionar subtarefas.");
       if (parent.parentId) throw new TaskError(422, "Escolha uma tarefa principal.");
       if (parent.status === "done") throw new TaskError(409, "Reabra a tarefa principal para adicionar subtarefas.");
     }
-    await validateMembers(tx, ctx.organizationId, [assignee, ...participants]);
+    await validateMembers(tx, ctx.organizationId, [assignee, ...coassignees, ...participants]);
     const [task] = await tx<
       TaskRow[]
-    >`insert into crm_task as t (organization_id,parent_id,creator_id,assignee_id,participant_ids,title,description,description_html,due_at,reminder_minutes,links,request_id,request_hash)
-    values(${ctx.organizationId},${input.parentId ?? null},${me},${assignee},${tx.array(participants)},${input.title},${input.description ?? ""},${descriptionHtml},${due?.toISOString() ?? null},${minutes},${JSON.stringify(links)}::text::jsonb,${requestId},${hash})
+    >`insert into crm_task as t (organization_id,parent_id,creator_id,assignee_id,coassignee_ids,participant_ids,title,description,description_html,due_at,reminder_minutes,links,request_id,request_hash)
+    values(${ctx.organizationId},${input.parentId ?? null},${me},${assignee},${tx.array(coassignees)},${tx.array(participants)},${input.title},${input.description ?? ""},${descriptionHtml},${due?.toISOString() ?? null},${minutes},${JSON.stringify(links)}::text::jsonb,${requestId},${hash})
     returning ${fields(tx)}`;
     if (input.listId) await writeTaskList(tx, ctx.organizationId, me, task!.id, input.listId);
+    if (input.recurrence && timezone)
+      await createSeries(tx, ctx.organizationId, me, { ...task!, listId: input.listId }, input.recurrence, timezone);
     return accessible(tx, ctx, me, task!.id);
   });
 }
 export async function patchTask(ctx: Context, id: string, input: PatchInput) {
+  const timezone = input.recurrence ? (await getSettings(ctx.organizationId)).timezone : null;
   if (input.links?.length) {
     const sql = getSql(),
       member = await memberId(sql, ctx);
@@ -159,7 +168,7 @@ export async function patchTask(ctx: Context, id: string, input: PatchInput) {
     if (!(await canManageTask(sql, ctx.organizationId, member, saved)))
       throw new TaskError(
         403,
-        "Somente o criador e o responsável podem editar esta tarefa.",
+        "Somente quem criou a tarefa ou é responsável pode editá-la.",
       );
     const added = input.links.filter(
       (v) => !saved.links.some((p) => p.kind === v.kind && p.id === v.id),
@@ -173,7 +182,7 @@ export async function patchTask(ctx: Context, id: string, input: PatchInput) {
     if (!(await canManageTask(tx, ctx.organizationId, me, prior)))
       throw new TaskError(
         403,
-        "Somente o criador e o responsável podem editar esta tarefa.",
+        "Somente quem criou a tarefa ou é responsável pode editá-la.",
       );
     if (prior.revision !== input.revision)
       throw new TaskError(
@@ -198,10 +207,12 @@ export async function patchTask(ctx: Context, id: string, input: PatchInput) {
       participants = input.participantIds
         ? [...new Set(input.participantIds)].sort()
         : prior.participantIds;
-    if (input.assigneeId || input.participantIds)
+    const coassignees = [...new Set(input.coassigneeIds ?? prior.coassigneeIds)].filter(id => id !== assignee).sort();
+    if (input.assigneeId || input.participantIds || input.coassigneeIds)
       await validateMembers(tx, ctx.organizationId, [
         ...(input.assigneeId ? [input.assigneeId] : []),
         ...(input.participantIds ?? []),
+        ...(input.coassigneeIds ?? []),
       ]);
     const links = input.links ? uniqueLinks(input.links) : prior.links;
     const status = input.status ?? prior.status;
@@ -229,15 +240,44 @@ export async function patchTask(ctx: Context, id: string, input: PatchInput) {
     const [task] = await tx<
       TaskRow[]
     >`update crm_task t set title=${input.title ?? prior.title},description=${description},description_html=${descriptionHtml},
-    assignee_id=${assignee},participant_ids=${tx.array(participants)},due_at=${due},reminder_minutes=${minutes},status=${status},
+    assignee_id=${assignee},coassignee_ids=${tx.array(coassignees)},participant_ids=${tx.array(participants)},due_at=${due},reminder_minutes=${minutes},status=${status},
     completed_at=case when ${status}='done' then coalesce(completed_at,now()) end,
     reminder_seen_at=case when ${reset} then null else reminder_seen_at end,
     links=${JSON.stringify(links)}::text::jsonb,revision=revision+1,updated_at=now()
     where id=${id} and organization_id=${ctx.organizationId} returning ${fields(tx)}`;
     if (input.listId !== undefined) await writeTaskList(tx, ctx.organizationId, me, id, input.listId);
+    if (reset) await tx`delete from crm_task_coassignee_reminder where task_id=${id}`;
+    else await tx`delete from crm_task_coassignee_reminder where task_id=${id} and not (member_id=any(${tx.array(coassignees)}::text[]))`;
+    if (input.recurrence && timezone) {
+      if (prior.seriesId || input.seriesUpdate) throw new TaskError(409, "Esta tarefa já faz parte de uma série.");
+      await createSeries(tx, ctx.organizationId, me, { ...task!, listId: input.listId === undefined ? prior.listId : input.listId }, input.recurrence, timezone);
+      return accessible(tx, ctx, me, id);
+    }
+    if (input.seriesUpdate)
+      await updateSeries(tx, ctx.organizationId, me, { ...task!, listId: input.listId === undefined ? prior.listId : input.listId }, input.seriesUpdate);
     return task!;
   });
 }
+export async function moveProjectTask(
+  ctx: SessionContext, taskId: string, projectId: string, milestoneId: string | null, revision: number,
+) {
+  if (!canUseModule(ctx, "tasks", true)) throw new TaskError(403, "Você não pode editar tarefas.");
+  const sql = getSql();
+  const me = await memberId(sql, ctx);
+  const task = await accessible(sql, ctx, me, taskId);
+  const milestones = await sql<{id:string}[]>`select m.id from project_milestone m
+    where m.organization_id=${ctx.organizationId} and m.project_id=${projectId}`;
+  const ids = new Set(milestones.map(milestone => milestone.id));
+  if (milestoneId && !ids.has(milestoneId)) throw new TaskError(422, "Escolha uma etapa deste projeto.");
+  const sameProject = (link: TaskLink) =>
+    (link.kind === "project" && link.id === projectId) ||
+    (link.kind === "projectMilestone" && ids.has(link.id));
+  if (!task.links.some(sameProject)) throw new TaskError(404, "Esta tarefa não está vinculada ao projeto.");
+  const links = task.links.filter(link => !sameProject(link));
+  links.push(milestoneId ? { kind: "projectMilestone", id: milestoneId } : { kind: "project", id: projectId });
+  return patchTask(ctx, taskId, { links, revision });
+}
+
 export async function deleteTask(ctx: SessionContext, id: string, revision: number) {
   if (!canUseModule(ctx, "tasks", true))
     throw new TaskError(403, "Você não tem permissão para excluir tarefas.");
@@ -259,6 +299,15 @@ export async function deleteTask(ctx: SessionContext, id: string, revision: numb
     if (restricted)
       throw new TaskError(403, "Há subtarefas que você não tem permissão para excluir.");
 
+    if (task.seriesId) {
+      const [series] = await tx`select active,creator_id from crm_task_series
+        where organization_id=${ctx.organizationId} and id=${task.seriesId} for update`;
+      if (series?.active && series.creator_id) {
+        const [remaining] = await tx`select 1 from crm_task
+          where organization_id=${ctx.organizationId} and series_id=${task.seriesId} and id<>${id} limit 1`;
+        if (!remaining) throw new TaskError(409, "Pause a recorrência antes de excluir a última tarefa da série.");
+      }
+    }
     await tx`delete from crm_task where id=${id} and organization_id=${ctx.organizationId}`;
   });
 }
@@ -274,7 +323,10 @@ export async function taskDetails(ctx: Context, id: string) {
       ...f,
       url: `/api/tasks/${id}/attachments/${f.id}`,
     }));
-    return { task, comments, hasOlderComments, attachments, parent: await parentForMember(tx, ctx.organizationId, task.parentId, me) };
+    const [recurrence] = task.seriesId ? await tx`select frequency,interval_count as interval,lead_days as "leadDays",
+      next_create as "nextCreate",(active and creator_id is not null) active,revision,creator_id=${me} as "canManage"
+      from crm_task_series where organization_id=${ctx.organizationId} and id=${task.seriesId}` : [];
+    return { task, comments, hasOlderComments, attachments, recurrence: recurrence ?? null, parent: await parentForMember(tx, ctx.organizationId, task.parentId, me) };
   });
   const resolvedLinks = detail.task.links.length
     ? await resolveTaskLinks(ctx.organizationId, detail.task.links, ctx.userId, viewerOf(ctx))
@@ -302,7 +354,7 @@ export async function addTaskComment(
     const me = await memberId(tx, ctx);
     const task = await accessible(tx, ctx, me, id, "share");
     const mentioned = [...new Set(mentions)].filter(id=>id!==me);
-    const people = new Set([task.creatorId,task.assigneeId,...task.participantIds]);
+    const people = new Set([task.creatorId,task.assigneeId,...task.coassigneeIds,...task.participantIds]);
     if (mentioned.some(id=>!people.has(id))) throw new TaskError(422,"Compartilhe a tarefa com a pessoa antes de mencioná-la.");
     if (mentioned.length) await validateMembers(tx,ctx.organizationId,mentioned);
     const [row] = await tx<{id:string;authorId:string;body:string;bodyHtml:string|null;createdAt:Date}[]>`

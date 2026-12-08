@@ -201,8 +201,8 @@ export async function saveProposal(
   const values = await prepareProposalWrite(org, input);
   const sql = getSql();
   const [saved] = id
-    ? await sql`update crm_proposal set ${sql(values)},updated_at=now() where organization_id=${org} and id=${id} and status='draft' returning id`
-    : await sql`insert into crm_proposal ${sql({ ...values, organization_id: org, created_by: user })} returning id`;
+    ? await sql`update crm_proposal set ${sql(values)},agro_property_id=case when contact_id=${input.contactId} then agro_property_id else null end,updated_at=now() where organization_id=${org} and id=${id} and status='draft' returning id`
+    : await sql`insert into crm_proposal ${sql({ ...values, organization_id: org, created_by: user, agro_property_id: input.agroPropertyId ?? null })} returning id`;
   if (!saved)
     throw new ProposalError(
       "Somente rascunhos podem ser editados. Atualize a proposta.",

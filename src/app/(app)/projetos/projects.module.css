@@ -1,0 +1,154 @@
+.portfolio {
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: .75rem;
+}
+
+.projectRow {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(9rem, 1fr) minmax(6rem, .7fr) auto;
+  align-items: center;
+  gap: .75rem 1.25rem;
+  padding: .95rem 1rem;
+}
+
+.projectRow + .projectRow {
+  border-top: 1px solid var(--border);
+}
+
+.projectRow:hover {
+  background: var(--business-selected);
+}
+
+.projectRow h3 {
+  overflow-wrap: anywhere;
+}
+
+.projectIdentity {
+  display: flex;
+  align-items: center;
+  gap: .7rem;
+  min-width: 0;
+}
+
+.leadingIcon {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 2rem;
+  height: 2rem;
+  border-radius: .6rem;
+  background: var(--accent-tint);
+  color: var(--accent-text);
+}
+
+.stage {
+  border-radius: .8rem;
+  background: var(--bg-subtle);
+}
+
+.stageHeader {
+  align-items: start;
+  background: var(--business-heading);
+}
+
+.stage[data-completed="true"] .stageHeader,
+.stage[data-drop="true"] {
+  background: var(--business-selected);
+}
+
+.stage[data-board="false"] .stageHeader {
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: .65rem 1rem;
+}
+
+.stage[data-board="false"] .stageFeedback {
+  grid-column: 1 / -1;
+}
+
+.stageTasks {
+  background: var(--bg);
+}
+
+.stageTask + .stageTask {
+  border-top: 1px solid var(--border);
+}
+
+.stageTask:hover {
+  background: var(--bg-subtle);
+}
+
+.taskRow {
+  align-items: flex-start;
+  border-radius: .6rem;
+}
+
+.taskRow:hover {
+  background: var(--bg-subtle);
+}
+
+.empty {
+  padding: .85rem 1rem;
+  border-radius: .65rem;
+  background: var(--bg-subtle);
+  color: var(--text-2);
+  font-size: .875rem;
+}
+
+@media (max-width: 650px) {
+  .projectRow {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: .65rem;
+  }
+  .projectIdentity { grid-column: 1 / -1; }
+  .projectRow > svg { display: none; }
+  .stage[data-board="false"] .stageHeader { grid-template-columns: minmax(0, 1fr); }
+}
+
+.dialogForm {
+  color: var(--text);
+}
+
+.dialogForm fieldset :is(input:not([type="hidden"]):not([type="checkbox"]), select, textarea) {
+  background: var(--bg-subtle);
+}
+
+.dialogForm fieldset :is(input, select, textarea):focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 1px;
+}
+
+.dialogError {
+  padding: .7rem .85rem;
+  border-radius: .6rem;
+  color: var(--danger-text);
+  background: var(--danger-tint);
+  font-size: .875rem;
+}
+
+.recordList > * + * {
+  border-top: 1px solid var(--border);
+}
+
+.record {
+  display: flex;
+  align-items: flex-start;
+  gap: .75rem;
+  padding: .85rem .5rem;
+  font-size: .875rem;
+}
+
+.record:first-child {
+  padding-top: .25rem;
+}
+
+.record:last-child {
+  padding-bottom: .25rem;
+}
+
+.reviewNote {
+  padding: .65rem .85rem;
+  border-radius: .6rem;
+  background: var(--bg-subtle);
+}

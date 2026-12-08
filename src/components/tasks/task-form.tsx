@@ -2,12 +2,14 @@
 import { useEffect, useId, useRef, useState } from "react";
 import type { TeamDirectory } from "@/lib/work-queue";
 import { zonedWallClockToUtc } from "@/lib/time/slots";
-import { CalendarClock, ListTodo, Trash2 } from "lucide-react";
+import { recurrenceOptions } from "@/lib/time/task-recurrence";
+import { CalendarClock, ListTodo, Repeat2, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { TaskListPicker } from "./task-list-picker";
 import { TaskRichEditor, type TaskEditorValue } from "./task-rich-editor";
 import { LinkPicker } from "./link-picker";
 import {
+  dateTime,
   linkKinds,
   localInput,
   RequestError,
@@ -43,12 +45,23 @@ export function TaskForm({
   onReload: () => void;
   setWorking: (b: boolean) => void;
 }) {
-  const task = detail?.task;
+  const task = detail?.task, series = detail?.recurrence;
+  const initialFrequency = series ? recurrenceOptions.find(option =>
+    option.frequency === series.frequency && option.interval === series.interval)?.value ?? "custom" : "";
+  const [frequency, setFrequency] = useState<string>(initialFrequency);
+  const [interval, setIntervalDays] = useState(series?.interval ?? 7);
+  const [leadDays, setLeadDays] = useState(series?.leadDays ?? 1);
+  const [changeSeries, setChangeSeries] = useState(false);
+  const [active, setActive] = useState(series?.active ?? true);
+  const [copySettings, setCopySettings] = useState(false);
   const [listId, setListId] = useState(task?.listId || initialListId);
   const [title, setTitle] = useState(task?.title || origin?.title || ""),
     [description, setDescription] = useState<TaskEditorValue | null>(null);
   const [assignee, setAssignee] = useState(task?.assigneeId || team.current),
-    [people, setPeople] = useState(task?.participantIds || []);
+    [people, setPeople] = useState(task?.participantIds || []),
+    [additional, setAdditional] = useState(task?.coassigneeIds || []);
+  const otherAssignees = additional.filter(id => id !== assignee);
+  const otherMembers = team.members.filter(member => member.id !== assignee);
   const [due, setDue] = useState(localInput(task?.dueAt || null, timezone)),
     [reminder, setReminder] = useState(task?.reminderMinutes?.toString() || "");
   const [links, setLinks] = useState<ResolvedLink[]>(() => {
@@ -77,7 +90,7 @@ export function TaskForm({
   const [stale, setStale] = useState(false);
   const choices = ["", "0", "5", "15", "30", "60", "1440"];
   const [custom, setCustom] = useState(!choices.includes(reminder));
-  const needsDue = custom || reminder !== "";
+  const needsDue = custom || reminder !== "" || (!series && !!frequency);
   const dueHint = useId();
   useEffect(() => {
     if (!origin) return;
@@ -132,13 +145,16 @@ export function TaskForm({
       ? zonedWallClockToUtc(due.slice(0, 10), due.slice(11, 16), timezone)
       : null;
     if (needsDue && !due) {
-      setError("Defina a data e a hora do prazo para usar o lembrete.");
+      setError("Defina a data e a hora do prazo para programar a tarefa.");
       return;
     }
     if (due && !stamp) {
       setError("Confira o prazo informado.");
       return;
     }
+    const option = recurrenceOptions.find(item => item.value === frequency);
+    const recurrence = option ? { frequency: option.frequency, interval: option.interval, leadDays } :
+      { frequency: "days" as const, interval, leadDays };
     setBusy(true);
     setWorking(true);
     setError("");
@@ -153,7 +169,10 @@ export function TaskForm({
           description: descriptionText,
           ...(description ? { descriptionHtml: description.html } : {}),
           assigneeId: assignee,
-          participantIds: people.filter((id) => id !== assignee),
+          coassigneeIds: otherAssignees,
+          participantIds: people.filter(id => id !== assignee && !otherAssignees.includes(id)),
+          ...(!series && frequency ? { recurrence } : {}),
+          ...(series && changeSeries ? { seriesUpdate: { ...recurrence, active, copySettings, revision: series.revision } } : {}),
           dueAt: stamp?.toISOString() || null,
           reminderMinutes: stamp && reminder !== "" ? Number(reminder) : null,
           links: links.map(({ kind, id }) => ({ kind, id })),
@@ -222,6 +241,17 @@ export function TaskForm({
               ))}
             </select>
           </label>
+          {otherMembers.length > 0 && <details className={s.participants} open={otherAssignees.length > 0 || undefined}>
+            <summary>Outros responsáveis{otherAssignees.length ? " (" + otherAssignees.length + ")" : ""}</summary>
+            <div>
+              {otherMembers.map(member => <label key={member.id}>
+                <input type="checkbox" checked={otherAssignees.includes(member.id)}
+                  onChange={event => setAdditional(ids => event.target.checked
+                    ? [...ids, member.id] : ids.filter(id => id !== member.id))}/>
+                {member.name}
+              </label>)}
+            </div>
+          </details>}
           <div className={`${s.formGrid} items-start`}>
             <label>
               Prazo
@@ -234,7 +264,7 @@ export function TaskForm({
                 onChange={(e) => setDue(e.target.value)}
               />
               <small id={dueHint}>
-                {needsDue && !due ? "Informe a data e a hora para programar o lembrete." : "Fuso horário · " + timezone}
+                {needsDue && !due ? "Informe a data e a hora para programar a tarefa." : "Fuso horário · " + timezone}
               </small>
             </label>
             <label>
@@ -277,6 +307,34 @@ export function TaskForm({
               />
             </label>
           )}
+          {!task?.parentId && (!series || series.canManage) && <details className={s.participants} open={series ? changeSeries || undefined : !!frequency || undefined}>
+            <summary><Repeat2 size={15} aria-hidden className="mr-1 inline"/> Recorrência{series ? (series.active ? " ativa" : " pausada") : ""}</summary>
+            {series && <div>
+              {series.active && <small>Próxima criação em {dateTime(series.nextCreate, timezone)}.</small>}
+              <label><input type="checkbox" checked={changeSeries} onChange={e => setChangeSeries(e.target.checked)}/> Editar série</label>
+            </div>}
+            {(!series || changeSeries) && <div><section className="grid gap-3">
+              <div className={s.formGrid}>
+                <label>Frequência
+                  <select value={frequency} onChange={e => setFrequency(e.target.value)} required={!!series}>
+                    {!series && <option value="">Não repetir</option>}
+                    {recurrenceOptions.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}
+                    <option value="custom">A cada quantos dias</option>
+                  </select>
+                </label>
+                {frequency && <label>Dias antes do prazo para criar
+                  <input type="number" required min={0} max={365} value={leadDays} onChange={e => setLeadDays(e.target.valueAsNumber)}/>
+                </label>}
+              </div>
+              {frequency === "custom" && <label>Intervalo em dias
+                <input type="number" required min={1} max={365} value={interval} onChange={e => setIntervalDays(e.target.valueAsNumber)}/>
+              </label>}
+              {series ? <>
+                <label><input type="checkbox" checked={active} onChange={e => setActive(e.target.checked)}/> Manter geração automática ativa</label>
+                <label><input type="checkbox" checked={copySettings} onChange={e => setCopySettings(e.target.checked)}/> Usar os dados desta tarefa nas futuras ocorrências</label>
+              </> : frequency && <small>A primeira tarefa fica disponível ao salvar. As próximas usam a antecedência, os responsáveis e o lembrete definidos aqui.</small>}
+            </section></div>}
+          </details>}
           <details className={s.participants}>
             <summary>
               Compartilhar com a equipe
@@ -287,7 +345,7 @@ export function TaskForm({
               {team.members
                 .filter(
                   (m) =>
-                    m.id !== assignee && m.id !== (task?.creatorId || team.current),
+                    m.id !== assignee && !otherAssignees.includes(m.id) && m.id !== (task?.creatorId || team.current),
                 )
                 .map((m) => (
                   <label key={m.id}>
@@ -307,7 +365,7 @@ export function TaskForm({
                 ))}
               {!team.members.some(
                 (m) =>
-                  m.id !== assignee && m.id !== (task?.creatorId || team.current),
+                  m.id !== assignee && !otherAssignees.includes(m.id) && m.id !== (task?.creatorId || team.current),
               ) && <small>O responsável e o criador já têm acesso.</small>}
             </div>
           </details>

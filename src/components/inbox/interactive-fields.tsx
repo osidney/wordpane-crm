@@ -1,5 +1,6 @@
 "use client";
 
+import { CatalogCardFields } from "./catalog-card-fields";
 import { WhatsAppTextarea } from "@/components/ui/whatsapp-textarea";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -96,8 +97,9 @@ function ButtonEditor({
   );
 }
 
-export function InteractiveFields({ draft, onChange, disabled }: {
+export function InteractiveFields({ draft, onChange, disabled, catalogEndpoint }: {
   draft: UazInteractive;
+  catalogEndpoint?: string;
   onChange: (draft: UazInteractive) => void;
   disabled?: boolean;
 }) {
@@ -108,6 +110,8 @@ export function InteractiveFields({ draft, onChange, disabled }: {
 
   return (
     <fieldset disabled={disabled} className="min-w-0 space-y-3">
+      {draft.type === "carousel" && <CatalogCardFields key={catalogEndpoint} draft={draft} onChange={onChange}
+        endpoint={catalogEndpoint} disabled={disabled}/>}
       <WhatsAppTextarea label="Mensagem" required rows={2} maxLength={1024}
         value={draft.text} onValueChange={text => onChange({ ...draft, text })} />
       {draft.type === "buttons" ? (

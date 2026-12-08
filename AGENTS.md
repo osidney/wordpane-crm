@@ -215,3 +215,7 @@ Las instrucciones específicas de Claude Code están en `CLAUDE.md`.
 ## Personalização WordPane
 
 Nesta distribuição, o idioma da interface é pt-BR e a organização pode optar por Uazapi no WhatsApp. As decisões específicas desta edição estão em `specs/083-integracoes-wordpane/spec.md`. As chamadas à Meta permanecem no cliente da Graph API. Credenciais de provedores adicionais permanecem no servidor e o destino de qualquer cobrança deve estar vinculado à oferta e à conversa da mesma organização.
+
+Cada novo módulo de Negócios deve exibir seus registros vinculados em **Caixa de entrada → Detalhes → Registros do cliente**. Use o painel compartilhado e registre a consulta do módulo conforme [a especificação](specs/108-business-conversation/spec.md). O resumo e o destino devem respeitar as permissões da conversa, do módulo e do registro.
+
+Novas telas de módulos devem seguir os componentes visuais compartilhados do CRM, incluindo cabeçalhos, painéis e `CrmDialog` para popups. Antes de criar um cadastro ou fluxo, confira os vínculos pertinentes com Contatos, Caixa de entrada, Tarefas, Agenda, Meu dia, Portal, Propostas, Financeiro e Resultados. Reaproveite o registro de origem e aplique as permissões do destino em cada integração.

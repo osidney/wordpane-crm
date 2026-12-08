@@ -1,4 +1,5 @@
 "use client";
+import { InteractiveFields,blankCard } from "@/components/inbox/interactive-fields";
 import { LinkedText } from "@/components/inbox/linked-text";
 import { WhatsAppTextarea } from "@/components/ui/whatsapp-textarea";
 import { DeliveryControls } from "./delivery-controls";
@@ -130,6 +131,10 @@ function MessageFields({
           value={"model" in value ? value.model : value.kind}
           onChange={(e) => {
             const id = e.target.value;
+            if (sender.startsWith("uaz:") && id === "catalog-carousel") {
+              onChange({kind:"interactive",model:id,data:{type:"carousel",text:"",cards:[blankCard(),blankCard()]}});
+              return;
+            }
             if (!official && id === "media") {
               onChange({ kind: "media", assetId: "", fileName: "", caption: "" });
               return;
@@ -172,6 +177,7 @@ function MessageFields({
               <option value="text">Texto personalizado</option>
               <option value="media">Imagem ou PDF</option>
               <option value="poll">Enquete</option>
+              {sender.startsWith("uaz:") && <option value="catalog-carousel">Carrossel de produtos</option>}
             </>
           )}
           {official
@@ -189,6 +195,9 @@ function MessageFields({
               ))}
         </select>
       </label>
+      {value.kind === "interactive" && sender.startsWith("uaz:") && value.data.type === "carousel" &&
+        <InteractiveFields draft={value.data} catalogEndpoint={"/api/uazapi/catalog?"+new URLSearchParams({account:sender.slice(4)})}
+          onChange={draft=>onChange({...value,data:draft})}/>}
       {value.kind === "media" && <CampaignMediaField value={value} onChange={onChange} />}
       {value.kind === "poll" && <>
         <label>Pergunta da enquete

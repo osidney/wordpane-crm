@@ -16,7 +16,7 @@ export function ArchiveAction({target,archived,onDone,withText=false,feedback=fa
   withText?:boolean;archived?:boolean;feedback?:boolean;onDone:()=>void;
 }) {
   const [busy,setBusy]=useState(false),[error,setError]=useState(""),[notice,setNotice]=useState("");
-  const label=archived?"Reabrir conversa":"Fechar conversa";
+  const label=archived?"Reabrir conversa":feedback?"Fechar sem avaliação":"Fechar conversa";
   const Icon=archived?ArchiveRestore:Archive;
   async function change(requestFeedback=false){
     setBusy(true);setError("");setNotice("");
@@ -32,12 +32,12 @@ export function ArchiveAction({target,archived,onDone,withText=false,feedback=fa
   }
   const textClass = "flex items-center gap-1.5 rounded text-[13px] text-text-3 hover:text-foreground";
   return <div className="relative shrink-0 space-y-2">
-    <button type="button" title={label} aria-label={label} disabled={busy} onClick={()=>void change()}
+    <button type="button" title={label} aria-label={label} disabled={busy} onClick={()=>void change(false)}
       className={withText ? textClass : "rounded-full border border-border-strong p-1.5 hover:bg-subtle"}>
       <Icon size={withText?14:16} aria-hidden />{withText && <span>{label}</span>}
     </button>
     {feedback && !archived && <button type="button" className={textClass} disabled={busy} onClick={()=>void change(true)}>
-      <Star size={14} aria-hidden /> Fechar e pedir avaliação
+      <Star size={14} aria-hidden /> Fechar e enviar avaliação
     </button>}
     {notice&&<p role="status" className="text-xs text-text-2">{notice}</p>}
     {error&&<p role="alert" className="mt-2 text-xs text-danger-text">{error}</p>}

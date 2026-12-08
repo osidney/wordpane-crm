@@ -33,6 +33,7 @@ export const statuses = {
 } as const;
 export const proposalInput = z
   .object({
+    agroPropertyId: z.uuid().optional(),
     title: z.string().trim().min(1).max(180),
     contactId: z.string().trim().min(1).max(150),
     billingType: z.enum(["PIX", "BOLETO", "CREDIT_CARD"]),

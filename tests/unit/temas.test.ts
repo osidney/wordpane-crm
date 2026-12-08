@@ -139,6 +139,13 @@ describe("062 — qué apariencia vale", () => {
     expect(resolverApariencia(encodeURIComponent(JSON.stringify(mia)), negocio)).toEqual({ apariencia: mia, propia: true });
   });
 
+  it("mantém o fundo das conversas ao mudar entre os temas e aceita aparência antiga", () => {
+    const chosen = { ...APARIENCIA_POR_DEFECTO, tema: "lavanda" as const, fundoConversa: "ondas" as const };
+    expect(atributosHtml(resolverApariencia(undefined, chosen).apariencia)["data-fundo-conversa"]).toBe("ondas");
+    expect(parejaDe(chosen)).toMatchObject({ tema: "crepusculo", fundoConversa: "ondas" });
+    expect(atributosHtml(resolverApariencia(null, negocio).apariencia)["data-fundo-conversa"]).toBe("tradicional");
+  });
+
   it("una cookie manipulada o un tema propio ilegible caen a la del negocio", () => {
     expect(resolverApariencia("{no es json", negocio).apariencia).toEqual(negocio);
     expect(resolverApariencia(JSON.stringify({ tema: "hackeado", letra: "x" }), negocio).apariencia).toEqual(negocio);

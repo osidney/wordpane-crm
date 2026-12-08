@@ -1,0 +1,6 @@
+# Cadência de suporte e avaliação
+
+- Na Caixa de entrada, a ação **Fechar sem avaliação** nunca agenda a pesquisa. **Fechar e enviar avaliação** registra o fechamento e agenda o convite conforme as regras do módulo, incluindo o atraso configurado para a conexão quando aplicável.
+- Em Configurações → Módulos → Área de clientes, a confirmação de resolução é opcional e começa desligada. A equipe define de 5 a 120 minutos de silêncio após a orientação enviada pela IA. A solicitação fica vinculada ao turno de suporte em que o agente apresentou uma solução. Uma nova mensagem antes do envio reinicia o acompanhamento.
+- A confirmação e a abertura automática de chamado exigem a IA ativa na conversa e no perfil. A atribuição a um atendente, o transbordo e uma resposta da equipe impedem o envio. O worker revalida as condições antes de executar. A confirmação é enviada uma única vez e suas respostas explícitas são tratadas no fluxo de suporte.
+- A abertura por tempo aguarda uma hora sem nova mensagem do cliente e, se já houve confirmação de resolução, pelo menos uma hora desde a pergunta. A resposta “Ainda preciso de ajuda” permite abrir o chamado antes, desde que a automação ainda esteja autorizada.

@@ -56,7 +56,7 @@ export default async function ModulePage({
             <Icon size={22} aria-hidden />
           </span>
           <div className="min-w-0">
-            <div className="flex flex-wrap items-center gap-x-2 gap-y-1"><h1>{selected.name}</h1>{(selected.id === "gym" || isVerticalId(selected.id)) && <BusinessModuleLabel />}</div>
+            <div className="flex flex-wrap items-center gap-x-2 gap-y-1"><h1>{selected.name}</h1>{selected.id !== "projects" && (selected.id === "gym" || isVerticalId(selected.id)) && <BusinessModuleLabel />}</div>
             <p className="crm-band-muted max-w-prose">{selected.description}</p>
           </div>
         </div>
@@ -106,7 +106,10 @@ export default async function ModulePage({
               Abrir campanhas <ArrowRight size={16} aria-hidden />
             </Link>
           ) : selected.id === "uazapi" ? (
-            <UazapiSettings />
+            <>
+              {s.role === "owner" && <Link href="/settings/modules/uazapi/catalog" className={buttonVariants({variant:"outline"})}>Catálogo do WhatsApp</Link>}
+              <UazapiSettings />
+            </>
           ) : selected.id === "calendar" ? (
             <Calendar searchParams={searchParams} />
           ) : isVerticalId(selected.id) ? (

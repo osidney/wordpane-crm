@@ -203,6 +203,12 @@ describe("guardarraíl: ninguna ruta de webhook procesa por su cuenta", () => {
         const intake = readFileSync(join(process.cwd(), "src", "server", "forms", "intake.ts"), "utf8");
         expect(intake).toContain("await createLeadForContact(");
         expect(intake).not.toMatch(/\bafter\(/);
+      } else if (f.includes("/webhooks/shop-digital/")) {
+        expect(src, f).toContain("await ingestDigitalOrder(");
+        const intake = readFileSync(join(process.cwd(), "src", "server", "shop-orders", "digital", "service.ts"), "utf8");
+        expect(intake).toContain("getSql().begin(");
+        expect(intake).toContain("insert into shop_digital_event");
+        expect(intake).not.toMatch(/\bafter\(/);
       } else if (f.includes("/webhooks/uazapi/")) {
         expect(src, f).toMatch(/await ingestInboundMessage\(/);
         expect(src, f).toMatch(/await applyUazReceipt\(/);

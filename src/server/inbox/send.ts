@@ -520,6 +520,7 @@ export async function sendText(input: ExpectedRecipient & {
   uazapiButtons?: Extract<UazInteractive, { type: "buttons" }>;
   aiGenerated?: boolean;
   signatureUserId?: string;
+  beforeSend?: () => Promise<void>;
   voiceReplyKey?: string;
   agentTrace?: import("@/lib/types").AgentTrace;
   /** 039: id local del mensaje al que se responde citando. */
@@ -611,6 +612,8 @@ export async function sendText(input: ExpectedRecipient & {
     }
     return callUaz(target, "/send/text", { text, replyid });
   };
+
+  await input.beforeSend?.();
 
   const waMessageId = target.uazapi
     ? await enviarPorUazapi()

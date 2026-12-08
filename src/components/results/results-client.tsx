@@ -2,7 +2,7 @@
 
 import {
   Bot, CalendarDays, ChartNoAxesCombined, ClipboardCheck, FileText, Filter,
-  Headset, ListChecks, Megaphone, Radar, ReceiptText, Star,
+  Headset, ListChecks, Megaphone, Radar, ReceiptText, Star, Scale,
 } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 import { PageHeader } from "@/components/ui/page-header";
@@ -13,6 +13,8 @@ import type { PipelineInsightsDto } from "@/server/analytics/pipeline-insights";
 import type { prospectingResults, proposalResults } from "@/server/analytics/results-commercial";
 import type { resultsAgenda, resultsFinance, resultsTasks } from "@/server/analytics/results-operations";
 import type { campaignsResultsBlock, supportBlock } from "@/server/analytics/results-support";
+import { LegalResultsSection } from "./legal-section";
+import type { legalResults } from "@/server/legal/results";
 import { FeedbackResults,type FeedbackFilters } from "@/components/feedback/results";
 import type { feedbackReport } from "@/server/feedback/report";
 import { AdsSection } from "./ads-section";
@@ -55,6 +57,7 @@ const tabs=[
   {id:"prospecting",label:"Prospecção",icon:Radar,key:"prospecting"},
   {id:"proposals",label:"Propostas",icon:FileText,key:"proposals"},
   {id:"support",label:"Atendimento",icon:Headset,key:"support"},
+  {id:"legal",label:"Advocacia",icon:Scale,key:"legal"},
   {id:"feedback",label:"Avaliações",icon:Star,key:"feedback"},
   {id:"finance",label:"Financeiro",icon:ReceiptText,key:"finance"},
   {id:"campaigns",label:"Campanhas",icon:Megaphone,key:"campaigns"},
@@ -85,6 +88,7 @@ export function ResultsClient({access,funnels,currency,agenda,today,timezone,foo
   if(channel) channelQuery.set("channel",channel);
   const url=(id:string,params:URLSearchParams|null=query)=>"/api/analytics/"+id+(params?"?"+params:"");
   const feedbackQuery = new URLSearchParams({...Object.fromEntries(query),...feedbackFilters,refresh:String(feedbackRefresh)});
+  const legal = useReport<Awaited<ReturnType<typeof legalResults>>>(tab==="legal"?url("legal"):null);
   const feedback = useReport<Awaited<ReturnType<typeof feedbackReport>>>(tab==="feedback"?url("feedback",feedbackQuery):null);
   const sales=useReport<SalesBlockDto>(tab==="sales"&&access.sales?url("sales",funnelQuery):null);
   const insights=useReport<PipelineInsightsDto>(tab==="sales"?url("pipeline-insights",funnelQuery):null);
@@ -138,6 +142,7 @@ export function ResultsClient({access,funnels,currency,agenda,today,timezone,foo
       {tab==="prospecting"&&<ProspectingResultsSection {...prospecting}/>}
       {tab==="proposals"&&<ProposalResultsSection {...proposals}/>}
       {tab==="support"&&<SupportSection {...support} channel={channel} onChannelChange={setChannel}/>}
+      {tab==="legal"&&<LegalResultsSection {...legal}/>}
       {tab==="feedback"&&<FeedbackResults {...feedback} filters={feedbackFilters} onFilters={setFeedbackFilters} onRefresh={()=>setFeedbackRefresh(n=>n+1)}/>}
       {tab==="campaigns"&&<CampaignsResultsSection {...campaigns}/>}
       {tab==="finance"&&<FinanceResults {...finance}/>}

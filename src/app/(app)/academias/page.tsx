@@ -1,4 +1,4 @@
-import { BusinessWorkspace, BusinessNavigation, BusinessMetric, BusinessSection as Block } from "@/components/ui/business-workspace";
+import { BusinessWorkspace, BusinessNavigation, BusinessMetric, BusinessSummary, BusinessSection as Block } from "@/components/ui/business-workspace";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { CalendarDays, ChevronRight, ClipboardCheck, Dumbbell, MapPin, Users } from "lucide-react";
@@ -37,7 +37,7 @@ function Operation({op, id, label, children}:{op:string;id?:string;label:string;
   </ActionForm>;
 }
 
-export default async function Page({searchParams}:{searchParams:Promise<{guia?:string;turma?:string;matricula?:string;busca?:string}>}) {
+export default async function Page({searchParams}:{searchParams:Promise<{guia?:string;turma?:string;matricula?:string;contato?:string;busca?:string}>}) {
   const s=await getSessionOrNull();
   if (!s || !canUseModule(s,"gym") || needsConversationFilter(s) || !await gymEnabled(s.organizationId)) notFound();
   const org=s.organizationId,db=getSql(),query=await searchParams;
@@ -47,7 +47,7 @@ export default async function Page({searchParams}:{searchParams:Promise<{guia?:s
   const agenda=agendaEnabled() && canUseModule(s,"calendar");
   const search=query.busca?.trim().slice(0,100)??"";
   const [settings,units,plans,members,classes,contacts,leads,stages]=await Promise.all([
-    getSettings(org),gymUnits(org),gymPlans(org),gymMemberships(org,undefined,tab==="members"?search:""),
+    getSettings(org),gymUnits(org),gymPlans(org),gymMemberships(org,tab==="members"?query.contato?.slice(0,160):undefined,tab==="members"?search:""),
     gymClasses(org), canUseModule(s,"contacts") ? db<{id:string;name:string}[]>`
       select c.id,c.name from contact c where c.organization_id=${org} and c.archived_at is null
         and strpos(lower(c.name),lower(${search}))>0
@@ -82,12 +82,12 @@ export default async function Page({searchParams}:{searchParams:Promise<{guia?:s
       <Label name="Buscar contato"><input className={field} name="busca" defaultValue={search} placeholder="Nome do contato" /></Label><button className="min-h-10 rounded-xl border px-3 text-sm font-semibold">Buscar</button>
     </form>}
     {tab==="overview" && <>
-      <div className="grid gap-3 sm:grid-cols-3">
+      <BusinessSummary>
         {[{label:"Matrículas ativas",value:members.filter(m=>m.status==="active"&&m.from<=today&&(!m.until||m.until>=today)).length,icon:Users},
           {label:"Próximas turmas",value:classes.filter(c=>!c.cancelled&&new Date(c.starts)>new Date()).length,icon:CalendarDays},
           {label:"Unidades ativas",value:units.filter(u=>u.active).length,icon:MapPin}].map(({label,value,icon:Icon})=>
           <BusinessMetric key={label} label={label} value={value} icon={Icon}/>)}
-      </div>
+      </BusinessSummary>
       <div className={grid}>
         <Block title="Alunos para acompanhar">{attention.length ? <ul className="divide-y">{attention.map(row=><li key={row.id}><Link className="flex justify-between gap-3 py-3" href={view("members")+"&matricula="+row.id}><span><strong>{row.name}</strong><span className="block text-sm text-text-2">{row.hint}</span></span><ChevronRight size={16} aria-hidden /></Link></li>)}</ul> : <p className="text-sm text-text-2">Nenhuma renovação ou pendência de frequência para acompanhar.</p>}</Block>
         <Block title="Próximas aulas">{classes.filter(c=>!c.cancelled&&new Date(c.starts)>new Date()).slice(0,6).map(c=><Link className="block rounded-xl border p-3 hover:bg-muted" href={classLink(c.id)} key={c.id}><strong>{c.title}</strong><p className="text-sm text-text-2">{datetime.format(new Date(c.starts))} · {c.unit}</p></Link>)}{!classes.some(c=>!c.cancelled&&new Date(c.starts)>new Date())&&<p className="text-sm text-text-2">Nenhuma turma futura cadastrada.</p>}</Block>

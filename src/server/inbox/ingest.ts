@@ -3,7 +3,7 @@ import { recordFeedbackReply } from "@/server/feedback/service";
 import { mediaCaption } from "@/lib/media-caption";
 import { sentMessageActions } from "@/lib/sent-message-actions";
 import { and, eq, sql } from "drizzle-orm";
-import { getDb, schema } from "@/lib/db";
+import { getDb, getSql, schema } from "@/lib/db";
 import { newId } from "@/lib/db/ids";
 import { scoped } from "@/lib/db/tenant";
 import { normalizeMx } from "@/lib/meta/client";
@@ -655,6 +655,13 @@ export async function ingestInboundMessage(input: {
   // 074: las partes de un grupo que no son la última, y lo que el cerebro no
   // sabe leer, se quedan en la bandeja sin abrir un turno.
   if (input.despertar === false) return;
+
+  // A resposta à confirmação já foi tratada pelo fluxo do chamado.
+  if (contact.channel === "whatsapp" && /resolveu|preciso de ajuda/i.test(message.text ?? "")) {
+    const [handled] = await getSql()`select 1 from portal_case where conversation_id=${conversation.id}
+      and resolution_reply_id=${message.id} and state='resolved' limit 1`;
+    if (handled) return;
+  }
 
   // 076: una pausa vencida, o un traspaso que el equipo dejó de atender, se
   // levanta con este mensaje del cliente, que es el que abre la ventana. Antes

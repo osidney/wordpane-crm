@@ -14,7 +14,7 @@ replace("prompt.py",
         'Español neutro de negocios, de "tú", frases cortas, cero corporativo. Si el perfil del negocio define un tono, ese tono manda.',
         'Responda ao cliente em português do Brasil, tratando-o por você. Use frases curtas e o tom definido no perfil.')
 replace("prompt.py", '+ "\\n".join(lines)\n    )',
-        '+ "\\n".join(lines)\n        + "\\nEscreva todas as mensagens ao cliente em português do Brasil, inclusive ao retomar conversas com histórico em espanhol. Apresente datas, horários e resultados de ferramentas em português. Os exemplos em espanhol são apenas instruções internas."\n    )')
+        '+ "\\n".join(lines)\n        + "\\nEscreva todas as mensagens ao cliente em português do Brasil, inclusive ao retomar conversas com histórico em espanhol. Apresente datas, horários e resultados de ferramentas em português. Os exemplos em espanhol são apenas instruções internas. Deixe o envio de avaliações e a confirmação automática de resolução a cargo das regras do CRM."\n    )')
 replace("prompt.py", "Escribe UN único mensaje corto de seguimiento:",
         "Escreva uma única mensagem curta de acompanhamento em português do Brasil:")
 replace("llm.py", 'language="es"', 'language="pt"')

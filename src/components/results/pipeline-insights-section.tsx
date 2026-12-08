@@ -28,6 +28,16 @@ export function PipelineInsightsSection({data,loading,error}:{data:PipelineInsig
           <StatCard label="Sem próxima ação com prazo" value={String(snapshot.unscheduled)}/>
         </button>
       </div>
+      {data?.recovery && <ReportPanel title="Retomadas comerciais" icon={Sparkles}>
+        <div className="grid gap-2 sm:grid-cols-3">
+          <StatCard label="Negociações retomadas" value={String(data.recovery.followed)}/>
+          {data.recovery.financial && <>
+            <StatCard label="Cobranças confirmadas" value={String(data.recovery.paid)}/>
+            <StatCard label="Valor confirmado" value={new Intl.NumberFormat("pt-BR",{style:"currency",currency:"BRL"}).format(data.recovery.cents/100)}/>
+          </>}
+        </div>
+        <p className="mt-3 text-xs text-text-2">As negociações contam após o envio da resposta. Os valores mostram cobranças vinculadas confirmadas no período, após uma retomada.</p>
+      </ReportPanel>}
       <div className="grid gap-4 lg:grid-cols-2">
         <ReportPanel title="Tempo atual por etapa" icon={Clock3}>
           <p className="mb-3 text-xs text-text-2">Mediana em dias. O P90 indica o tempo que 90% das negociações ainda abertas não ultrapassam.</p>

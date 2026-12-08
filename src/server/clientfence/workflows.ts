@@ -3,9 +3,10 @@ import { isDeepStrictEqual } from "node:util";
 import { z } from "zod";
 import { getSql } from "@/lib/db";
 import { decryptSecret } from "@/lib/crypto";
-import { sendText } from "@/server/inbox/send";
+import { SendError, sendText } from "@/server/inbox/send";
 import type { UazInteractive } from "@/lib/uazapi-interactive";
 import { binding, service } from "./service";
+import { processAutomaticTickets } from "./tickets";
 import {
   call,
   guest,
@@ -235,92 +236,71 @@ async function processOrders() {
     }
   }
 }
-const survey =
-  "Isso resolveu sua dúvida? Responda “Sim, resolveu” ou “Ainda preciso de ajuda”.";
+const resolutionQuestion = "Isso resolveu sua dúvida?";
+const resolutionChoices = ["Sim, resolveu", "Ainda preciso de ajuda"];
+class SupportAutomationPaused extends Error {}
+
+function supportScope() {
+  const sql = getSql();
+  return sql`from portal_case p
+    join conversation c on c.id=p.conversation_id
+    join contact k on k.id=c.contact_id and k.organization_id=c.organization_id
+    join agent_profile a on a.organization_id=c.organization_id and a.enabled
+    join clientfence_connection f on f.organization_id=c.organization_id and f.enabled and f.base_url=p.base_url
+    where p.finished is null and f.helpdesk_id is not null
+      and c.channel='whatsapp' and not c.archived and not c.is_test and c.ai_enabled
+      and c.assignee_id is null and c.handoff_at is null and c.ai_paused_until is null
+      and not k.ai_paused and k.archived_at is null
+      and (c.last_team_out_at is null or c.last_team_out_at < p.started)
+      and p.last_in > now()-interval '24 hours'`;
+}
+
 async function processSupport() {
   const sql = getSql();
-  const jobs = await sql`select p.*,p.started<=now()-interval '1 hour' as overdue,c.organization_id,c.contact_id,f.helpdesk_id
-    from portal_case p join conversation c on c.id=p.conversation_id join clientfence_connection f on f.organization_id=c.organization_id
-    where p.finished is null and f.enabled and f.base_url=p.base_url and f.helpdesk_id is not null and not c.archived
-    and (p.state in ('due','ask') or (p.state='waiting' and (p.started<=now()-interval '1 hour' or (not p.asked and exists
-      (select 1 from message m where m.conversation_id=c.id and m.created_at>=p.started and m.direction='out' and m.origin in ('operator','manual') and m.status in ('sent','delivered','read'))
-      and not exists(select 1 from portal_offer o where o.conversation_id=c.id and o.created>=p.started)))))
+  const jobs = await sql`select p.id,p.conversation_id,p.last_in::text as inbound,c.organization_id
+    ${supportScope()} and p.state='ask' and not p.asked and f.resolution_delay_minutes is not null
+      and greatest(p.last_in,c.last_message_at) <= now()-f.resolution_delay_minutes*interval '1 minute'
+      and exists (select 1 from message m where m.conversation_id=c.id and m.organization_id=c.organization_id
+        and m.direction='out' and (m.ai_generated or m.origin='ai') and m.status in ('pending','sent','delivered','read')
+        and m.created_at>=p.last_in)
     order by p.started limit 40`;
-  for (const j of jobs) {
-    const due =
-      j.state === "due" ||
-      j.overdue;
-    const [claim] =
-      await sql`update portal_case set state=${due ? "opening" : "asking"},asked=asked or ${!due}
-      where id=${j.id} and state=${j.state} and finished is null returning id`;
+  for (const job of jobs) {
+    const [claim] = await sql`update portal_case set state='asking',asked=true,resolution_asked_at=now()
+      where id=${job.id} and state='ask' and last_in::text=${job.inbound} and finished is null returning id`;
     if (!claim) continue;
+    const text = resolutionQuestion + " Responda “Sim, resolveu” ou “Ainda preciso de ajuda”.";
+    const input = {
+      organizationId: job.organization_id,
+      conversationId: job.conversation_id,
+      text,
+      beforeSend: async () => {
+        const [live] = await sql`select 1 ${supportScope()} and p.id=${job.id} and p.state='asking'
+          and p.last_in::text=${job.inbound} and f.resolution_delay_minutes is not null
+          and greatest(p.last_in,c.last_message_at) <= now()-f.resolution_delay_minutes*interval '1 minute'`;
+        if (!live) throw new SupportAutomationPaused();
+      },
+    };
     try {
-      if (!due) {
-        await send(
-          j.organization_id,
-          j.conversation_id,
-          survey,
-          ["Sim, resolveu", "Ainda preciso de ajuda"].map((text) => ({
-            type: "REPLY",
-            text,
-            id: text,
-          })),
-        );
-        await sql`update portal_case set state='waiting' where id=${j.id} and state='asking'`;
-        continue;
-      }
-      const { conf } = await service(j.organization_id);
-      const link = await binding(j.organization_id, j.contact_id, conf.baseUrl);
-      if (!link) {
-        await sql`update portal_case set state='needs_link' where id=${j.id}`;
-        continue;
-      }
-      if (conf.baseUrl !== j.base_url || !conf.helpdeskId) throw new Error();
-      const history =
-        await sql`select direction,text,type from message where conversation_id=${j.conversation_id} and created_at>=${j.started} and
-        (direction='in' or status in ('sent','delivered','read')) and type in ('text','audio','image','video','document','interactive','button','location','contacts') order by created_at,id limit 80`;
-      const content = history
-        .map(
-          (m) =>
-            (m.direction === "in" ? "Cliente" : "Atendimento") +
-            ": " +
-            (m.text || "[" + m.type + "]"),
-        )
-        .join("\n")
-        .slice(0, 45000);
-      const ticket = positive.parse(
-        await call(
-          { baseUrl: conf.baseUrl, key: decryptSecret(conf.apiKey) },
-          "support/ticket_create",
-          {
-            client_id: link.clientId,
-            support_helpdesk_id: conf.helpdeskId,
-            status: "open",
-            subject:
-              "WhatsApp · " +
-              String(
-                history.find((m) => m.direction === "in")?.text ||
-                  "Solicitação de atendimento",
-              ).slice(0, 110),
-            content,
+      try {
+        await sendText({
+          ...input,
+          uazapiHistoryText: resolutionQuestion,
+          uazapiButtons: {
+            type: "buttons", text: resolutionQuestion,
+            buttons: resolutionChoices.map(choice => ({ type: "REPLY", text: choice, id: choice })),
           },
-        ),
-      );
-      await sql`update portal_case set ticket_id=${ticket},state='notifying' where id=${j.id}`;
-      await send(
-        j.organization_id,
-        j.conversation_id,
-        "Abri o chamado #" +
-          ticket +
-          " na Área de clientes. Nossa equipe vai revisar sua solicitação e responder por lá assim que possível.",
-      );
-      await sql`update portal_case set state='ticketed' where id=${j.id}`;
-    } catch {
-      if (!due) {
-        await sql`update portal_case set state='waiting' where id=${j.id} and state='asking'`;
-        continue;
+        });
+      } catch (error) {
+        if (!(error instanceof SendError) || !error.buttonRejected) throw error;
+        await sendText(input);
       }
-      await sql`update portal_case set state='review',detail='Confira o vínculo, o chamado e o aviso ao cliente.' where id=${j.id}`;
+      await sql`update portal_case set state='waiting' where id=${job.id} and state='asking'`;
+    } catch (error) {
+      if (error instanceof SupportAutomationPaused) {
+        await sql`update portal_case set state='ask',asked=false,resolution_asked_at=null where id=${job.id} and state='asking'`;
+      } else {
+        await sql`update portal_case set state='waiting' where id=${job.id} and state='asking'`;
+      }
     }
   }
 }
@@ -330,10 +310,13 @@ export async function tickPortal() {
   running = true;
   try {
     const sql = getSql();
-    await sql`update portal_case set state='due' from conversation c join clientfence_link l on l.contact_id=c.contact_id and l.organization_id=c.organization_id where portal_case.conversation_id=c.id and portal_case.base_url=l.base_url and portal_case.state='needs_link'`;
     await sql`update portal_case set state=case when state='asking' then 'waiting' else 'review' end where state in ('asking','opening','notifying') and changed<now()-interval '5 minutes'`;
     await sql`update portal_offer set state='review' where state in ('processing','created') and changed<now()-interval '5 minutes'`;
-    await Promise.all([processSupport(), processOrders()]);
+    await sql`update portal_case p set state='handed_off',finished=now()
+      from conversation c where c.id=p.conversation_id and p.finished is null
+        and p.state in ('waiting','ask','due','needs_link')
+        and (c.archived or c.handoff_at is not null or c.assignee_id is not null or c.last_team_out_at>=p.started)`;
+    await Promise.all([processSupport(), processOrders(), processAutomaticTickets()]);
   } finally {
     running = false;
   }

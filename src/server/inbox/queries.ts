@@ -213,6 +213,7 @@ export function serializeConversation(
     assigneeId: c.assigneeId,
     channel: c.channel,
     accountName: c.channel === "whatsapp" ? accountName : undefined,
+    feedbackAvailable: c.channel === "whatsapp" && !c.isTest && !/^(form:|prospect-email:)/.test(contact.waIdentity),
     contact: { id: contact.id, name: contact.name, phone: contact.phone },
     stageName,
     aiEnabled: c.aiEnabled,

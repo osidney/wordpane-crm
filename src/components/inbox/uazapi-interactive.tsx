@@ -20,13 +20,16 @@ const selectClass = "rounded-md border border-border bg-background px-2 py-2 tex
 
 export function UazapiInteractive({
   conversationId,
+  catalogAccounts,
   libraryOnly=false,
   onSent,
 }: {
   conversationId?: string;
+  catalogAccounts?: {id:string;name:string}[];
   libraryOnly?:boolean;
   onSent: () => void;
 }) {
+  const [catalogAccount,setCatalogAccount] = useState("");
   const dialog = useRef<HTMLDialogElement>(null),
     lock = useRef(false);
   const [type, setType] = useState<"buttons" | "carousel">("buttons"),
@@ -175,7 +178,16 @@ export function UazapiInteractive({
             </Button>
           )}
           <PopupChoice label="Formato" disabled={busy} options={[{label:"Botões",icon:MousePointerClick},{label:"Carrossel",icon:GalleryHorizontalEnd}]} value={type==="buttons"?"Botões":"Carrossel"} onChange={label=>setType(label==="Botões"?"buttons":"carousel")} />
-          <InteractiveFields draft={draft} onChange={next => {
+          {type === "carousel" && catalogAccounts && catalogAccounts.length>0 && <label className="grid gap-1 text-sm">
+            Conexão para consultar catálogo
+            <select className={selectClass} value={catalogAccount} disabled={busy} onChange={event=>setCatalogAccount(event.target.value)}>
+              <option value="">Selecionar conexão</option>
+              {catalogAccounts.map(account=><option key={account.id} value={account.id}>{account.name}</option>)}
+            </select>
+          </label>}
+          <InteractiveFields draft={draft} catalogEndpoint={conversationId
+            ? "/api/uazapi/catalog?"+new URLSearchParams({conversation:conversationId})
+            : catalogAccount ? "/api/uazapi/catalog?"+new URLSearchParams({account:catalogAccount}) : undefined} onChange={next => {
             setText(next.text);
             if (next.type === "buttons") setButtons(next.buttons);
             else setCards(next.cards);

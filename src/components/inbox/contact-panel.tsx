@@ -1,4 +1,6 @@
 "use client";
+import { BusinessRecordPanel } from "./business-record-panel";
+import { ShopOrderPanel } from "./shop-order-panel";
 import { ProspectContactLinks } from "@/components/prospecting/contact-links";
 import { salesAction, Snooze } from "@/components/pipeline/sales-tools";
 import { ConversationPipeline } from "./conversation-pipeline";
@@ -88,6 +90,9 @@ export function ContactPanel({
   customerPortal,
   feedback,
   legal,
+  shopOrders,
+  showBusinessRecords,
+  onShopOrderDraft,
   onAgendaSent,
   onInvoiceDraft,
   refreshKey = 0,
@@ -105,6 +110,9 @@ export function ContactPanel({
   customerPortal?: boolean;
   feedback?: boolean;
   legal?: boolean;
+  shopOrders?: boolean;
+  showBusinessRecords?: boolean;
+  onShopOrderDraft?: (text:string)=>void;
   onAgendaSent: () => void;
   /** Aumenta con cada evento SSE relevante: dispara un refetch en vivo. */
   onInvoiceDraft?: (text: string) => void;
@@ -717,6 +725,10 @@ export function ContactPanel({
           </details>
         )}
 
+        {showBusinessRecords&&<BusinessRecordPanel key={conversation.id} conversationId={conversation.id} refreshKey={refreshKey}/>}
+
+        {shopOrders&&<ShopOrderPanel key={conversation.id} conversationId={conversation.id} channel={conversation.channel} onDraft={onShopOrderDraft}/>}
+
         <section aria-label="Ações da conversa">
           <h4 className={styles.sectionTitle}>
             <span className={styles.sectionIcon}><Clock size={16} aria-hidden /></span>
@@ -815,7 +827,7 @@ export function ContactPanel({
           <div className={`${styles.expanded} space-y-3`}>
             <ArchiveAction
               withText
-              feedback={feedback && conversation.channel === "whatsapp"}
+              feedback={Boolean(feedback && conversation.feedbackAvailable)}
               target={{ conversationId: conversation.id }}
               archived={conversation.archived}
               onDone={onArchiveChange}

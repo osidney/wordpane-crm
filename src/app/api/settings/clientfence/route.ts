@@ -15,6 +15,8 @@ const input = z.discriminatedUnion("action", [
     baseUrl: z.string().max(512),
     key: z.string().trim().max(4096),
     helpdeskId: z.number().int().positive().nullable().optional(),
+    autoTicketDelayMinutes: z.number().int().min(5).max(10080).nullable().optional(),
+    resolutionDelayMinutes: z.number().int().min(5).max(120).nullable().optional(),
     saleProducts: z.array(z.number().int().positive()).max(200).optional(),
     agentTools: z.array(z.enum(fenceTools)).max(3).optional(),
     documentField: z
@@ -28,6 +30,8 @@ export const GET = fenceRoute(true, async (s, _req: Request) => {
     enabled: c?.enabled ?? false,
     baseUrl: c?.baseUrl ?? "",
     helpdeskId: c?.helpdeskId ?? null,
+    resolutionDelayMinutes: c?.resolutionDelayMinutes ?? null,
+    autoTicketDelayMinutes: c?.autoTicketDelayMinutes ?? null,
     saleProducts: c?.saleProducts ?? [],
     hasKey: !!c,
     agentTools: c?.agentTools ?? [],
@@ -69,15 +73,22 @@ export const POST = fenceRoute(true, async (s, req: Request) => {
     ),
   );
   if (action === "enable") {
+    const helpdeskId = b.data.helpdeskId === undefined
+      ? old?.baseUrl === baseUrl ? old.helpdeskId : null
+      : b.data.helpdeskId;
+    const autoTicketDelayMinutes = !helpdeskId ? null : b.data.autoTicketDelayMinutes === undefined
+      ? old?.baseUrl === baseUrl ? old.autoTicketDelayMinutes : null
+      : b.data.autoTicketDelayMinutes;
     const values = {
       baseUrl,
       apiKey: encryptSecret(secret),
-      helpdeskId:
-        b.data.helpdeskId === undefined
-          ? old?.baseUrl === baseUrl
-            ? old.helpdeskId
-            : null
-          : b.data.helpdeskId,
+      helpdeskId,
+      autoTicketDelayMinutes,
+      autoTicketSince: autoTicketDelayMinutes === null ? null
+        : old?.enabled && old.baseUrl === baseUrl && old.autoTicketSince ? old.autoTicketSince : new Date(),
+      resolutionDelayMinutes: !helpdeskId ? null : b.data.resolutionDelayMinutes === undefined
+        ? old?.baseUrl === baseUrl ? old.resolutionDelayMinutes : null
+        : b.data.resolutionDelayMinutes,
       saleProducts:
         b.data.saleProducts ??
         (old?.baseUrl === baseUrl ? old.saleProducts : []),

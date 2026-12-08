@@ -1,7 +1,8 @@
-import { Star, Utensils, Scale, BriefcaseBusiness, Sparkles, Scissors, PawPrint, Stethoscope, Dumbbell, Building2, Mail, FileSignature, ListTodo, Radar, CalendarDays, ContactRound, Megaphone, MessagesSquare, ReceiptText, Webhook } from "lucide-react";
+import { Wheat, Star, Utensils, Scale, BriefcaseBusiness, Sparkles, Scissors, PawPrint, Stethoscope, Dumbbell, Building2, Mail, FileSignature, ListTodo, Radar, CalendarDays, ContactRound, Megaphone, MessagesSquare, ReceiptText, ShoppingBag, Webhook } from "lucide-react";
 
 export const moduleIcons = {
   feedback: Star,
+  shop_orders: ShoppingBag,
   mailbox: Mail,
   proposals: FileSignature,
   tasks: ListTodo,
@@ -11,7 +12,7 @@ export const moduleIcons = {
   clientfence: ContactRound,
   customer_portal: Building2,
   gym: Dumbbell,
-  agency: BriefcaseBusiness, aesthetics: Sparkles, barber: Scissors, petshop: PawPrint, clinic: Stethoscope, legal: Scale, food: Utensils,
+  agro: Wheat, projects: ListTodo, agency: BriefcaseBusiness, aesthetics: Sparkles, barber: Scissors, petshop: PawPrint, clinic: Stethoscope, legal: Scale, food: Utensils,
   forms: Webhook,
   asaas: ReceiptText,
   uazapi: MessagesSquare,

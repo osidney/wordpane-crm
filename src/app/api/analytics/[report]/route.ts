@@ -4,6 +4,7 @@ import { isChannel } from "@/lib/channels";
 import { PeriodError, periodFromRequest } from "@/server/analytics/period";
 import { pipelineInsights } from "@/server/analytics/pipeline-insights";
 import { prospectingResults, proposalResults } from "@/server/analytics/results-commercial";
+import { legalResults } from "@/server/legal/results";
 import { feedbackReport } from "@/server/feedback/report";
 import { feedbackTypes } from "@/lib/support-feedback";
 import { supportBlock, campaignsResultsBlock } from "@/server/analytics/results-support";
@@ -28,6 +29,7 @@ export const GET=withAuth(async(session,request:Request,ctx:Params)=>{
       "pipeline-insights":()=>pipelineInsights(session,period,filters),
       prospecting:()=>prospectingResults(session,period),
       proposals:()=>proposalResults(session,period),
+      legal:()=>legalResults(session,period),
       feedback:()=>feedbackReport(session,period,feedbackFilters),
       support:()=>supportBlock(session,period,isChannel(channel)?channel:undefined),
       campaigns:()=>campaignsResultsBlock(session,period),

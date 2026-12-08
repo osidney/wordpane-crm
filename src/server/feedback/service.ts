@@ -2,7 +2,7 @@ import { createHmac, randomUUID, timingSafeEqual } from "node:crypto";
 import { getSql } from "@/lib/db";
 import { getEnv } from "@/lib/env";
 import type { SessionContext } from "@/lib/auth/session";
-import { defaultFeedbackSettings, feedbackSettingsSchema, parseFeedbackOption } from "@/lib/support-feedback";
+import { automaticFeedback, defaultFeedbackSettings, feedbackSettingsSchema, parseFeedbackOption } from "@/lib/support-feedback";
 import { nativeVisibility } from "@/server/access/scope";
 
 type FeedbackAvailability = "queued" | "cooldown" | "no_reply" | "disabled" | "unsupported";
@@ -48,8 +48,7 @@ export async function closeForFeedback(session: SessionContext, conversationId: 
     await tx`update conversation set archived=true,updated_at=${closedAt}::text::timestamptz,feedback_closed_at=${closedAt}::text::timestamptz
       where id=${conversationId} and organization_id=${org}`;
 
-    const auto = config.automatic && (!config.automaticConnections.length || config.automaticConnections.includes(chat.connection_key));
-    if (!requestFeedback && !auto) return {id:conversationId,feedback};
+    if (!requestFeedback) return {id:conversationId,feedback};
     if (!module) return {id:conversationId,feedback:"disabled" as const};
     if (chat.channel !== "whatsapp" || !chat.connection_key || chat.is_test) return {id:conversationId,feedback:"unsupported" as const};
     const [recent] = await tx`select 1 from support_feedback where organization_id=${org} and conversation_id=${conversationId}
@@ -68,12 +67,13 @@ export async function closeForFeedback(session: SessionContext, conversationId: 
         and (${previousClose}::text::timestamptz is null or m.created_at > ${previousClose}::text::timestamptz)`;
     if (!activity?.ai && !activity?.human) return {id:conversationId,feedback:"no_reply" as const};
     const kind = activity.ai ? activity.human ? "mixed" : "ai" : "human";
+    const delay = automaticFeedback(config, chat.connection_key) ? config.delayMinutes : 0;
     const [operator] = activity.operator ? await tx`select m.id,u.name from member m join "user" u on u.id=m.user_id
       where m.id=${activity.operator} and m.organization_id=${org}` : [];
     await tx`insert into support_feedback
       (id,organization_id,conversation_id,operator_id,operator_name,requested_by,connection_key,kind,closed_at,send_at,expires_at)
       values(${randomUUID()},${org},${conversationId},${operator?.id ?? null},${operator?.name ?? null},${session.userId},
-        ${chat.connection_key},${kind},${closedAt}::text::timestamptz,${closedAt}::text::timestamptz + ${requestFeedback ? 0 : config.delayMinutes} * interval '1 minute',
+        ${chat.connection_key},${kind},${closedAt}::text::timestamptz,${closedAt}::text::timestamptz + ${delay} * interval '1 minute',
         ${closedAt}::text::timestamptz + interval '7 days')`;
     return {id:conversationId,feedback:"queued" as const};
   });

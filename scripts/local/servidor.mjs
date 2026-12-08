@@ -8,6 +8,7 @@ const state = existsSync(file) ? JSON.parse(readFileSync(file, "utf8")) :
   { customers: [], payments: [], messages: [], hooks: [] };
 state.subscriptions ??= [];
 state.calendarEvents ??= [];
+state.uazProducts ??= [];
 function save() {
   writeFileSync(file + ".tmp", JSON.stringify(state), { mode: 0o600 });
   renameSync(file + ".tmp", file);
@@ -37,7 +38,39 @@ async function provider(req, res) {
     if (req.headers.token !== process.env.UAZ_SIM_TOKEN) return json(res, 401, {});
     if (path === "/chat/avatar" && req.method === "POST") return json(res, 200, { url: "" });
     if (path === "/instance/status" || path === "/instance/connect") {
-      return json(res, 200, {instance:{id:"wordpane-local",name:"WhatsApp de demonstração",status:"connected"}});
+      return json(res, 200, {instance:{id:"wordpane-local",name:"WhatsApp de demonstração",status:"connected",isBusiness:true},
+        status:{connected:true,jid:{User:"5511980000000",Server:"s.whatsapp.net"}}});
+    }
+    if (req.method === "POST" && path.startsWith("/business/catalog/")) {
+      const input = await body(req);
+      if (path === "/business/catalog/list") {
+        if (input.jid !== "5511980000000@s.whatsapp.net") return json(res, 422, {});
+        const start = Number(input.after || 0);
+        const limit = start+50;
+        return json(res, 200, {response:{products:state.uazProducts.slice(start,limit),next:state.uazProducts.length>limit ? String(limit) : undefined}});
+      }
+      const index = state.uazProducts.findIndex(item=>item.id===input.id);
+      if (path === "/business/catalog/info") {
+        return index<0 ? json(res,404,{}) : json(res,200,{response:state.uazProducts[index]});
+      }
+      if (path === "/business/catalog/delete") {
+        if (index<0) return json(res,404,{});
+        state.uazProducts.splice(index,1);
+        save();
+        return json(res,200,{response:{id:input.id}});
+      }
+      if (path === "/business/catalog/save") {
+        if (!input.name || !input.image_url || (input.id && index<0)) return json(res,422,{});
+        const product = {id:input.id || randomUUID(),name:input.name,description:input.description,
+          retailer_id:input.retailer_id,price:input.price || "",currency:input.currency || "",
+          is_hidden:input.is_hidden ?? false,is_sanctioned:false,status_info:{status:"approved"},
+          media:{images:[{id:"image",original_image_url:input.image_url}]}};
+        if (index<0) state.uazProducts.unshift(product);
+        else state.uazProducts[index]=product;
+        save();
+        return json(res,200,{response:product});
+      }
+      return json(res,404,{});
     }
     if (path === "/webhook" && req.method === "GET") return json(res, 200, state.hooks);
     if (path === "/webhook" && req.method === "POST") {

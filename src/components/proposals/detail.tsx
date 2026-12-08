@@ -47,11 +47,13 @@ export function ProposalDetail({
   proposal: p,
   links,
   canManage,
+  canCreateProject = false,
   today,
 }: {
   proposal: Document & { contactId: string; visibleFields: Field[] };
   links: { url: string; pdfUrl: string } | null;
   canManage: boolean;
+  canCreateProject?: boolean;
   today: string;
 }) {
   const router = useRouter(),
@@ -123,6 +125,8 @@ export function ProposalDetail({
         <ArrowLeft size={15} /> Propostas
       </Link>
       <PageHead title={p.title} subtitle={p.customer.name}>
+        {canCreateProject && p.status==="accepted" && <Link className={s.secondary}
+          href={"/projetos?"+new URLSearchParams({proposta:p.id})}>Criar ou abrir projeto</Link>}
         <Status status={p.status} expired={p.validUntil < today} />
         {p.status === "draft" && (
           <Link

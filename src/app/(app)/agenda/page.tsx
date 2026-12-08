@@ -32,6 +32,7 @@ const types = {
   gym: { label: "Turmas", icon: Dumbbell },
   barber: { label: "Barbearias", icon: Scissors },
   clinic: { label: "Clínicas", icon: Stethoscope },
+  project: { label: "Projetos", icon: ListChecks },
   legal: { label: "Advocacia", icon: Scale },
   petshop: { label: "Pet shops", icon: PawPrint },
 };
@@ -48,6 +49,7 @@ const dots = {
   action: styles.dotAction,
   task: styles.dotTask,
   proposal: styles.dotProposal,
+  project: styles.dotAction,
   campaign: styles.dotCampaign,
   email: styles.dotEmail,
   prospect: styles.dotProspect,
@@ -66,7 +68,7 @@ export default async function Agenda({ searchParams }: { searchParams: Promise<P
     agendaModuleKinds(session.organizationId,session),
   ]);
   const visibleTypes = Object.entries(types).filter(([key]) =>
-    key === "task" ? showTasks : key === "proposal" || key === "campaign" || key === "email" || key === "prospect" || key === "gym" || key === "barber" || key === "clinic" || key === "petshop" || key === "legal"
+    key === "task" ? showTasks : key === "proposal" || key === "campaign" || key === "email" || key === "prospect" || key === "gym" || key === "barber" || key === "clinic" || key === "petshop" || key === "project" || key === "legal"
       ? moduleKinds.has(key) : true,
   );
   const params = await searchParams;
@@ -84,7 +86,7 @@ export default async function Agenda({ searchParams }: { searchParams: Promise<P
     if (view === "mes") return date.startsWith(month);
     return true;
   };
-  const counts = { all: 0, message: 0, meet: 0, charge: 0, action: 0, task: 0, proposal: 0, campaign: 0, email: 0, prospect: 0, gym: 0, barber: 0, clinic: 0, petshop: 0, legal: 0 };
+  const counts = { all: 0, message: 0, meet: 0, charge: 0, action: 0, task: 0, proposal: 0, campaign: 0, email: 0, prospect: 0, gym: 0, barber: 0, clinic: 0, petshop: 0, legal: 0, project: 0 };
   const byDay = new Map<string, AgendaEntry[]>();
   for (const event of events) {
     const matchesList = !listFilter || (event.listId || "none") === listFilter;

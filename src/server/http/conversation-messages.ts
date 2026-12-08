@@ -10,6 +10,9 @@ import { serializeMessage } from "@/server/inbox/ingest";
 import { resolverCitas } from "@/server/inbox/quotes";
 import { reaccionesDe } from "@/server/inbox/reacciones";
 import { SendError, sendStructured, sendText } from "@/server/inbox/send";
+import { claimRecoverySend, recoveryDraft, recordRecoverySend, releaseRecoverySend } from "@/server/my-day/recovery";
+import { todayInTz } from "@/lib/time/slots";
+import { businessTimezone } from "@/server/analytics/period";
 import { pausarIaTrasEnvioDeLaBandeja } from "@/server/inbox/pausa-manual";
 
 
@@ -64,6 +67,7 @@ const sendSchema = z.union([
     // canal lo comprueba el envío (`text_too_long`).
     text: z.string().trim().min(1).max(MAX_TEXT_CHARS_ANY_CHANNEL, TEXT_TOO_LONG_ANY_CHANNEL),
     replyToMessageId,
+    recoveryId: z.uuid().optional(),
   }),
   z.object({
     type: z.literal("location"),
@@ -108,8 +112,13 @@ export const POST = conSesion(async (session, req: Request, ctx: Params) => {
   const body = await parseBody(req, sendSchema);
   if (!body.ok) return body.response;
 
+  const data = body.data;
+  const recovery = "text" in data && !("capabilities" in session) ? data.recoveryId : undefined;
   try {
-    const data = body.data;
+    if (recovery && (!await recoveryDraft(session,id,recovery,
+      todayInTz(new Date(),await businessTimezone(session.organizationId))) ||
+      !await claimRecoverySend(session,id,recovery)))
+      return apiError(409,"recovery_changed","Este aviso mudou. Revise o texto antes de enviar como mensagem normal.");
     const result =
       "text" in data
         ? await sendText({
@@ -139,9 +148,14 @@ export const POST = conSesion(async (session, req: Request, ctx: Params) => {
     // desde el teléfono. Solo tras un envío que salió.
     const responderId = "capabilities" in session ? undefined : session.userId;
     await pausarIaTrasEnvioDeLaBandeja(session.organizationId, id, responderId, result.messageId);
+    if (recovery) await recordRecoverySend(session,id,recovery,result.messageId)
+      .catch(()=>{ console.warn("[retomadas] não foi possível registrar a mensagem enviada"); });
     return Response.json({ messageId: result.messageId });
   } catch (err) {
     if (err instanceof SendError) {
+      if (recovery && (err.providerRejectionStatus !== undefined ||
+        !["meta_error","meta_unavailable"].includes(err.code)))
+        await releaseRecoverySend(session,id,recovery).catch(()=>{});
       return apiError(SEND_ERROR_STATUS[err.code], err.code, err.message);
     }
     throw err;

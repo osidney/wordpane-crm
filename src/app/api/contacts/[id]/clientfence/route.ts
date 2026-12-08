@@ -34,6 +34,8 @@ const actions = z.discriminatedUnion("action", [
     action: z.literal("records"),
     kind: z.enum(["orders", "invoices", "tickets"]),
     page: z.number().int().positive().max(100000),
+    query: z.string().trim().max(120).optional(),
+    status: z.enum(["active","suspended","canceled","unpaid","open","closed","on_hold","pending_setup","failed_setup","failed_renew"]).optional(),
   }),
   z.object({ action: z.literal("billing") }),
   z.object({ action: z.literal("completeProfile"), clientId:z.number().int().positive(), revision:z.string().uuid(), includeChanges:z.boolean().optional() }),
@@ -125,6 +127,6 @@ export const POST = fenceRoute(false, async (s, req: Request, ctx: Context) => {
     );
   }
   return Response.json(
-    await api.records(link.clientId, input.kind, input.page)
+    await api.records(link.clientId, input.kind, input.page, input)
   );
 });

@@ -1,3 +1,6 @@
+import { config as wordpaneClientAreaConfig } from "@/server/clientfence/service";
+import { conversationBusinessModules } from "@/server/verticals/conversation";
+import { shopOrdersEnabled } from "@/server/shop-orders/service";
 import { feedbackSettings } from "@/server/feedback/service";
 import { verticalActive } from "@/server/verticals/access";
 import { canUseModule, hasPermission, hasConversationPolicy, needsConversationFilter } from "@/lib/auth/crm-access";
@@ -35,7 +38,11 @@ export default async function InboxPage() {
   const customerPortal = !!session && canUseModule(session, "inbox") && !needsConversationFilter(session) && await portalEnabled(session.organizationId);
   const legal = !!session && canUseModule(session,"legal",true) && canUseModule(session,"contacts") && await verticalActive(session.organizationId,"legal");
   const feedback = session && canUseModule(session,"inbox",true) ? Boolean(await feedbackSettings(session.organizationId)) : false;
-  const inbox = <InboxClient feedback={feedback} legal={legal} customerPortal={customerPortal} canOperateInbox={!!session && canUseModule(session, "inbox", true)} team={session ? await teamDirectory(session.organizationId,session.userId) : {members:[],current:""}} agenda={agendaEnabled()} emailAccounts={otherAccounts.filter(a=>isEmailPlatform(a.platform))} channels={channels} canDelete={canConfigure(session?.role) && !!session && canUseModule(session, "inbox", true)} canManageAccess={!!session && hasPermission(session, "managePermissions") && canUseModule(session, "inbox", true)} />;
+  const showBusinessRecords = !!session && canUseModule(session,"inbox") && (await conversationBusinessModules(session)).length>0;
+  const shopOrders = !!session && canUseModule(session,"inbox") && await shopOrdersEnabled(session.organizationId);
+  const wordpaneTickets = !!session && canUseModule(session, "inbox", true) &&
+    Boolean((await wordpaneClientAreaConfig(session.organizationId))?.enabled);
+  const inbox = <InboxClient wordpaneTickets={wordpaneTickets} showBusinessRecords={showBusinessRecords} shopOrders={shopOrders} feedback={feedback} legal={legal} customerPortal={customerPortal} canOperateInbox={!!session && canUseModule(session, "inbox", true)} team={session ? await teamDirectory(session.organizationId,session.userId) : {members:[],current:""}} agenda={agendaEnabled()} emailAccounts={otherAccounts.filter(a=>isEmailPlatform(a.platform))} channels={channels} canDelete={canConfigure(session?.role) && !!session && canUseModule(session, "inbox", true)} canManageAccess={!!session && hasPermission(session, "managePermissions") && canUseModule(session, "inbox", true)} />;
   if (!otherAccounts.some(a=>!isEmailPlatform(a.platform))) return inbox;
   return <div className="flex h-full min-h-0 flex-col">
     <div className="border-b px-4 py-2 text-sm"><Link className="text-primary" href="/inbox/zernio">Conversas de outras redes · Zernio</Link></div>

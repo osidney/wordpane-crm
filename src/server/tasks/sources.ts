@@ -1,3 +1,4 @@
+import { verticalActive } from "@/server/verticals/access";
 import { connectionAllowed } from "@/server/channels/connection-access";
 import { needsConversationFilter } from "@/lib/auth/crm-access";
 import type { SessionContext } from "@/lib/auth/session";
@@ -31,6 +32,8 @@ export const linkKinds = [
   "message",
   "contact",
   "lead",
+  "project",
+  "projectMilestone",
   "booking",
   "charge",
   "campaign",
@@ -79,6 +82,12 @@ function catalog(org: string, kind: string, m: Member) {
       return sql`select c.id,p.name label,c.channel hint from conversation c join contact p on p.id=c.contact_id and p.organization_id=c.organization_id where c.organization_id=${org} and not c.is_test`;
     case "message":
       return sql`select m.id,concat(p.name,' · ',left(coalesce(nullif(m.text,''),m.type),120)) label,c.id parent,m.created_at recent from message m join conversation c on c.id=m.conversation_id and c.organization_id=m.organization_id join contact p on p.id=c.contact_id and p.organization_id=m.organization_id where m.organization_id=${org} and not c.is_test`;
+    case "project":
+      return sql`select id::text id,title label from agency_project where organization_id=${org}`;
+    case "projectMilestone":
+      return sql`select m.id::text id,m.title label,p.title hint,p.id::text parent
+        from project_milestone m join agency_project p on p.organization_id=m.organization_id and p.id=m.project_id
+        where m.organization_id=${org}`;
     case "lead":
       return sql`select l.id,p.name label,s.name hint from lead l join contact p on p.id=l.contact_id and p.organization_id=l.organization_id join pipeline_stage s on s.id=l.stage_id and s.organization_id=l.organization_id where l.organization_id=${org} and l.removed_from_funnel_at is null`;
     case "booking":
@@ -170,6 +179,8 @@ async function queryLinks(
   viewer?: SessionContext,
 ): Promise<SourceLink[]> {
   if (viewer?.access?.policy && !linkModuleVisible(viewer, kind)) return [];
+  if ((kind === "project" || kind === "projectMilestone") &&
+    (!viewer || !canUseModule(viewer,"projects") || !await verticalActive(org,"projects"))) return [];
   if (kind === "nativeMail") {
     if (!viewer || !query.ids?.length || !canUseModule(viewer,"mailbox") || !await mailboxEnabled(org)) return [];
     const pg=getSql();
@@ -205,6 +216,8 @@ async function queryLinks(
       conversation: () => pathWith("/inbox", { conversation: id }),
       message: () =>
         pathWith("/inbox", { conversation: r.parent, message: id }),
+      project: () => pathWith("/projetos", { projeto: id }),
+      projectMilestone: () => pathWith("/projetos", { projeto: r.parent, guia: "etapas" })+"#etapa-"+id,
       lead: () => pathWith("/pipeline", { oferta: id }),
       charge: () =>
         "/pipeline/" +

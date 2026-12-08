@@ -15,6 +15,8 @@ export default async function Page() {
         initial={{
           baseUrl: c?.baseUrl ?? "",
           helpdeskId: c?.helpdeskId ?? null,
+          resolutionDelayMinutes: c?.resolutionDelayMinutes ?? null,
+          autoTicketDelayMinutes: c?.autoTicketDelayMinutes ?? null,
           saleProducts: c?.saleProducts ?? [],
           hasKey: !!c,
           agentTools: c?.agentTools ?? [],

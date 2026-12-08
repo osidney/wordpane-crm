@@ -1,5 +1,7 @@
 "use client";
 
+import { Ticket } from "lucide-react";
+import { TicketDialog } from "@/components/clientfence/ticket-dialog";
 import { mentionElementId } from "@/lib/mentions";
 import { useMentionFocus, useMentionNote } from "@/components/mentions/use-note-focus";
 
@@ -438,6 +440,8 @@ function bubbleTime(iso: string): string {
 
 export function MessageThread({
   emailSource,
+  ticketConversation,
+  onTicketDraft,
   whatsapp = false,
   onSentChanged,
   senderLabels,
@@ -458,6 +462,8 @@ export function MessageThread({
   irA?: { messageId: string; nonce: number } | null;
   emailSource?: {accountId:string;thread:string;proof:string};
   whatsapp?: boolean;
+  ticketConversation?: string;
+  onTicketDraft?: (text: string) => void;
   messages: MessageDto[];
   onSentChanged?: (m: MessageDto) => void;
   senderLabels?: Record<string, string | undefined>;
@@ -500,6 +506,7 @@ export function MessageThread({
   // 059 · D6 — El mensaje cuyo menú (mantener presionado) está abierto.
   const [change, setChange] = useState<{ message: MessageDto; editing: boolean } | null>(null);
   const [menuDe, setMenuDe] = useState<MessageDto | null>(null);
+  const [ticketMessage, setTicketMessage] = useState<MessageDto | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [resaltado, setResaltado] = useState<string | null>(null);
   const resaltadoTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -618,9 +625,12 @@ export function MessageThread({
         onSentChanged?.(change.message);
         setChange(null);
       }} />}
+      {ticketConversation && ticketMessage && <TicketDialog conversationId={ticketConversation} message={ticketMessage}
+        onClose={() => setTicketMessage(null)} onDraft={onTicketDraft}/>}
       {menuDe && (
         <MenuMensaje
           message={menuDe}
+          onTicket={ticketConversation && menuDe.direction === "in" ? () => setTicketMessage(menuDe) : undefined}
           onTask={tasks ? () => {
             const origem = emailSource ? JSON.stringify([emailSource.accountId,emailSource.thread,emailSource.proof,menuDe.id]) : menuDe.id;
             try {
@@ -675,7 +685,7 @@ export function MessageThread({
         const textoCopiable = m.media ? m.media.caption : m.text;
         const reaccion = accionReaccion(m);
         const canChange = Boolean(onSentChanged && m.sentActions?.remove);
-        const tieneMenu = tasks || canChange ||
+        const tieneMenu = tasks || (!out && ticketConversation) || canChange ||
           puedeCitar || puedeReenviar || Boolean(textoCopiable) || Boolean(reaccion);
 
         return (
@@ -839,14 +849,14 @@ export function MessageThread({
               {/* 059 · D5 — Con ratón, dos iconos al pasar por la burbuja. En
                   una pantalla táctil no se pintan: ahí se desliza o se
                   mantiene presionado (D6). */}
-              {(tasks || canChange || puedeCitar || puedeReenviar || reaccion) && (
+              {(tasks || (!out && ticketConversation) || canChange || puedeCitar || puedeReenviar || reaccion) && (
                 <span
                   className={cn(
                     "hidden shrink-0 items-center [@media(hover:hover)]:flex",
                     out ? "flex-row-reverse" : "flex-row"
                   )}
                 >
-                  {(tasks || canChange) && (
+                  {(tasks || (!out && ticketConversation) || canChange) && (
                     <button type="button" aria-label="Mais ações da mensagem" title="Mais ações da mensagem" className={ICONO_ACCION} onClick={() => setMenuDe(m)}>
                       <MoreHorizontal className="h-4 w-4" />
                     </button>
@@ -918,6 +928,7 @@ const ICONO_ACCION =
  * la fila de reacciones, como en WhatsApp.
  */
 function MenuMensaje({
+  onTicket,
   onTask,
   message,
   onClose,
@@ -933,6 +944,7 @@ function MenuMensaje({
   onReply?: () => void;
   onForward?: () => void;
   onTask?: () => void;
+  onTicket?: () => void;
   onEdit?: () => void;
   onRemove?: () => void;
   onCopied: (ok: boolean) => void;
@@ -1012,6 +1024,7 @@ function MenuMensaje({
           </div>
         )}
         {onTask && item("Criar tarefa", ListTodo, onTask)}
+        {onTicket && item("Converter em ticket", Ticket, onTicket)}
         {onEdit && item("Editar mensagem", Pencil, onEdit)}
         {onRemove && item("Apagar para todos", Trash2, onRemove)}
         {onReply && item("Responder", Reply, onReply)}

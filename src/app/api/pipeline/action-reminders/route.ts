@@ -31,9 +31,11 @@ export const GET = withAuth(async session => {
   const enabled = canUseModule(session, "tasks") && await tasksEnabled(session.organizationId);
   const tasks = enabled ? await pg
     `select t.id, t.revision version, t.title action, t.due_at due, case when t.parent_id is null then 'Tarefa' else 'Subtarefa' end contact, 'task' kind
-     from crm_task t join member m on m.id=t.assignee_id and m.organization_id=t.organization_id
+     from crm_task t join member m on m.organization_id=t.organization_id
+       and (m.id=t.assignee_id or t.coassignee_ids @> array[m.id])
+     left join crm_task_coassignee_reminder seen on seen.task_id=t.id and seen.member_id=m.id
      where t.organization_id=${session.organizationId} and m.user_id=${session.userId} and t.status='open' ${taskVisibility(pg, session)}
-       and t.reminder_seen_at is null and t.due_at - t.reminder_minutes * interval '1 minute' <= now()
+       and (case when m.id=t.assignee_id then t.reminder_seen_at is null else seen.task_id is null end) and t.due_at - t.reminder_minutes * interval '1 minute' <= now()
      order by t.due_at limit 10` : [];
   const mentions = enabled ? await pg`select c.id, t.id as "taskId",1 as version,
     t.title as contact, coalesce(u.name,'Uma pessoa da equipe') || ' mencionou você' as action,
@@ -43,7 +45,7 @@ export const GET = withAuth(async session => {
     left join member author on author.id=c.author_id and author.organization_id=t.organization_id
     left join "user" u on u.id=author.user_id
     where m.organization_id=${session.organizationId} and m.user_id=${session.userId}
-    and (m.id=t.creator_id or m.id=t.assignee_id or m.id=any(t.participant_ids))
+    and (m.id=t.creator_id or m.id=t.assignee_id or m.id=any(t.coassignee_ids) or m.id=any(t.participant_ids))
     and n.seen_at is null ${taskVisibility(pg, session)} order by c.created_at limit 30` : [];
   const otherMentions = await unreadMentions(session);
   const items = [...reminders,...tasks,...mentions,...otherMentions].sort((a,b)=>new Date(a.due ?? 0).getTime()-new Date(b.due ?? 0).getTime());
@@ -69,10 +71,22 @@ export const PATCH = withAuth(async (session, request: Request) => {
   }
   if (parsed.data.kind === "task") {
     if (!z.string().uuid().safeParse(id).success || !await tasksEnabled(session.organizationId)) return new Response(null,{status:404});
-    await getSql()`update crm_task t set reminder_seen_at=now() from member m
-      where m.organization_id=t.organization_id and m.id=t.assignee_id and m.user_id=${session.userId}
-      and t.organization_id=${session.organizationId} and t.id=${id} and t.revision=${version}
-      and t.status='open' and t.reminder_seen_at is null and t.due_at - t.reminder_minutes * interval '1 minute' <= now()`;
+    const pg = getSql();
+    await pg`with selected as (
+      select t.id, m.id member_id, (m.id=t.assignee_id) as primary_assignee
+      from crm_task t join member m on m.organization_id=t.organization_id
+        and (m.id=t.assignee_id or t.coassignee_ids @> array[m.id])
+      where t.organization_id=${session.organizationId} and m.user_id=${session.userId} and t.id=${id}
+        and t.revision=${version} and t.status='open'
+        and t.due_at - t.reminder_minutes * interval '1 minute' <= now()
+        ${taskVisibility(pg, session)} for update of t
+    ), primary_seen as (
+      update crm_task t set reminder_seen_at=now() from selected s
+      where t.organization_id=${session.organizationId} and t.id=s.id and s.primary_assignee and t.reminder_seen_at is null
+    )
+    insert into crm_task_coassignee_reminder (task_id,member_id)
+    select id,member_id from selected where primary_assignee is not true
+    on conflict do nothing`;
     return new Response(null,{status:204});
   }
   if (!canUseModule(session, "pipeline") || !await readableLead(session, id)) return new Response(null, { status: 404 });

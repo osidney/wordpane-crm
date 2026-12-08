@@ -17,8 +17,8 @@ export async function activateModule(id: ModuleId) {
   redirect("/settings/modules/" + id);
 }
 
-export async function deactivateModule(id: "feedback" | "tasks" | "proposals" | "mailbox" | "customer_portal" | "gym" | VerticalId) {
-  if (id !== "feedback" && id !== "tasks" && id !== "proposals" && id !== "mailbox" && id !== "customer_portal" && id !== "gym" && !isVerticalId(id)) notFound();
+export async function deactivateModule(id: "shop_orders" | "feedback" | "tasks" | "proposals" | "mailbox" | "customer_portal" | "gym" | VerticalId) {
+  if (id !== "shop_orders" && id !== "feedback" && id !== "tasks" && id !== "proposals" && id !== "mailbox" && id !== "customer_portal" && id !== "gym" && !isVerticalId(id)) notFound();
   const session = await getSessionOrNull();
   if (!session || !canConfigure(session.role) || !canUseModule(session, "settings", true) || needsConversationFilter(session)) notFound();
   await getSql().begin(async tx => {

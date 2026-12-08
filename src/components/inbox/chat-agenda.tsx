@@ -250,7 +250,8 @@ export function ChatAgenda({target,contactId,name,onSent,uazapi=false,whatsapp=f
             />}
             {audioMode ? dialogOpen && <ScheduledAudioInput audio={audio} disabled={busy} onError={setError}
               onChange={draft => { setAudio(draft); setError(""); setNotice(""); key.current = ""; }} />
-              : interactiveMode ? <InteractiveFields draft={interactiveDrafts[interactiveMode]} disabled={busy}
+              : interactiveMode ? <InteractiveFields draft={interactiveDrafts[interactiveMode]} disabled={busy} catalogEndpoint={conversationId ?
+                "/api/uazapi/catalog?"+new URLSearchParams({conversation:conversationId}) : undefined}
                 onChange={draft => {
                   setInteractiveDrafts(previous => ({ ...previous, [interactiveMode]: draft }));
                   setError("");

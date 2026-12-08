@@ -10,7 +10,7 @@ import { addDaysISO, dayIsoInTz, timeInTz, zonedWallClockToUtc } from "@/lib/tim
 
 import { moduleEntries, type agendaModuleKinds } from "./module-events";
 
-export type AgendaEntry = {id:string;kind:"meet"|"message"|"charge"|"action"|"task"|"proposal"|"campaign"|"email"|"prospect"|"gym"|"barber"|"clinic"|"petshop"|"legal";recordHref?:string;recordLabel?:string;listId?:string|null;listName?:string|null;leadId?:string;isTest?:boolean;day:string;time:string;name:string;description:string;status:string;link?:string|null;conversation?:string|null;canCancel?:boolean};
+export type AgendaEntry = {id:string;kind:"meet"|"message"|"charge"|"action"|"task"|"proposal"|"campaign"|"email"|"prospect"|"gym"|"barber"|"clinic"|"petshop"|"legal"|"project";recordHref?:string;recordLabel?:string;listId?:string|null;listName?:string|null;leadId?:string;isTest?:boolean;day:string;time:string;name:string;description:string;status:string;link?:string|null;conversation?:string|null;canCancel?:boolean};
 const sentStatus:Record<string,string>={pending:"Agendada",sending:"Enviando",sent:"Enviada",failed:"Falha no envio",uncertain:"Verificar envio",cancelled:"Cancelada"};
 const paidStatus:Record<string,string>={PENDING:"Pendente",RECEIVED:"Recebida",CONFIRMED:"Confirmada",OVERDUE:"Vencida",REFUNDED:"Estornada",RECEIVED_IN_CASH:"Recebida em dinheiro",DELETED:"Excluída"};
 const bookingStatus={agendada:"Agendada",realizada:"Realizada",no_show:"Ausência",cancelada:"Cancelada"};
@@ -34,8 +34,9 @@ export async function agendaEntries(org:string,from:string,to:string,tz:string,f
     userId && allows("tasks") && (filter==="all" || filter==="task") ? pg<{
       id:string;title:string;description:string;due:Date|string;status:string;listId:string|null;listName:string|null
     }[]>`select t.id,t.title,left(t.description,500) description,t.due_at due,t.status,personal_list.id as "listId",personal_list.name as "listName"
-      from crm_task t join member m on m.id=t.assignee_id and m.organization_id=t.organization_id
-      ${personalListJoin(pg)}
+      from crm_task t join member m on m.organization_id=t.organization_id
+        and (m.id=t.assignee_id or t.coassignee_ids @> array[m.id])
+      ${personalListJoin(pg,pg`m.id`)}
       join settings_module s on s.organization_id=t.organization_id and s.module='tasks'
       where t.organization_id=${org} and m.user_id=${userId}
       and t.due_at>=${start.toISOString()} and t.due_at<${end.toISOString()} ${taskVisibility(pg, viewer)}` : [],

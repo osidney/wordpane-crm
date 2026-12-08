@@ -39,6 +39,7 @@ export type BrandingFavicon = {
 export type Branding = {
   name: string;
   description: string;
+  portalWelcome: string;
   accent: string; // hex del acento base elegido
   /** Moneda del negocio: la única que el tablero suma. */
   currency: Currency;
@@ -49,12 +50,18 @@ export type Branding = {
 export const DEFAULT_BRANDING: Branding = {
   name: PRODUCT_NAME,
   description: "",
+  portalWelcome: "",
   accent: "#00d164",
   currency: DEFAULT_CURRENCY,
   favicon: null,
 };
 
 export const BRANDING_DESCRIPTION_MAX_LENGTH = 120;
+export const PORTAL_WELCOME_MAX_LENGTH = 240;
+
+export function portalWelcomeText(branding: Pick<Branding, "name" | "portalWelcome">): string {
+  return branding.portalWelcome || `Um espaço para acompanhar seu atendimento e gerenciar sua conta com ${branding.name}.`;
+}
 
 /**
  * Presets. El primero es la marca Vocero (valores exactos de la landing); los
@@ -309,5 +316,8 @@ export function normalizeBranding(input: Partial<Branding> | null): Branding {
   const description = typeof input?.description === "string"
     ? input.description.trim().slice(0, BRANDING_DESCRIPTION_MAX_LENGTH)
     : DEFAULT_BRANDING.description;
-  return { name, description, accent, currency, favicon };
+  const portalWelcome = typeof input?.portalWelcome === "string"
+    ? input.portalWelcome.trim().slice(0, PORTAL_WELCOME_MAX_LENGTH)
+    : DEFAULT_BRANDING.portalWelcome;
+  return { name, description, portalWelcome, accent, currency, favicon };
 }

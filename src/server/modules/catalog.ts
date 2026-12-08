@@ -1,3 +1,4 @@
+import { WORDPANE_CLIENT_AREA } from "@/lib/clientfence-label";
 import { verticalCatalog } from "@/lib/verticals";
 import { getSql } from "@/lib/db";
 import { agendaEnabled } from "@/server/agenda/flag";
@@ -6,6 +7,7 @@ import { uazEnabled } from "@/server/uazapi/settings";
 
 export const catalog = {
   ...verticalCatalog,
+  shop_orders: { name: "Lojas integradas", description: "Consulte pedidos, pagamentos e rastreio na conversa com o cliente." },
   feedback: { name: "Avaliações de atendimento", description: "Peça uma nota ao concluir a conversa e acompanhe a satisfação dos clientes." },
   mailbox: { name: "Caixa de e-mail", description: "Receba, responda e acompanhe e-mails do atendimento e comercial." },
   proposals: { name: "Propostas", description: "Monte propostas comerciais, compartilhe pelo WhatsApp e acompanhe o aceite e a cobrança." },
@@ -19,7 +21,7 @@ export const catalog = {
   gym: { name: "Academias", description: "Matrículas, planos, turmas, frequência e renovações." },
   customer_portal: { name: "Portal do cliente", description: "Acesso dos clientes a solicitações, faturas, propostas e serviços." },
   clientfence: {
-    name: "Área de clientes",
+    name: WORDPANE_CLIENT_AREA,
     description:
       "Vínculo com clientes, serviços, faturas e tickets de atendimento.",
   },
@@ -41,6 +43,7 @@ export type ModuleId = keyof typeof catalog;
 export function availableModules() {
   const flags: Record<ModuleId, boolean> = {
     feedback:true,
+    shop_orders:true,
     mailbox:true,
     proposals:true,
     tasks:true,
@@ -53,7 +56,7 @@ export function availableModules() {
     clientfence: true,
     customer_portal: true,
     gym: true,
-    agency: true, aesthetics: true, barber: true, petshop: true, clinic: true, legal: true, food: true,
+    agro: true, projects: true, agency: true, aesthetics: true, barber: true, petshop: true, clinic: true, legal: true, food: true,
   };
   return (Object.keys(catalog) as ModuleId[]).filter((id) => flags[id]);
 }
@@ -75,6 +78,7 @@ export async function modulesFor(org: string) {
   if(!row) throw new Error("Não foi possível consultar os módulos.");
   const used: Record<ModuleId, boolean> = {
     feedback:false,
+    shop_orders:false,
     mailbox:false,
     proposals:false,
     tasks:false,
@@ -84,12 +88,13 @@ export async function modulesFor(org: string) {
     clientfence: row.portal,
     customer_portal: false,
     gym: false,
-    agency: false, aesthetics: false, barber: false, petshop: false, clinic: false, legal: false, food: false,
+    agro: false, projects: false, agency: false, aesthetics: false, barber: false, petshop: false, clinic: false, legal: false, food: false,
     forms: row.hooks > 0,
     asaas: !!row.billing,
     uazapi: row.accounts > 0,
   };
   const detail: Record<ModuleId, string> = {
+    shop_orders:"Pedidos no atendimento",
     feedback:"Pesquisas, notas e acompanhamento",
     mailbox:"Contas individuais e compartilhadas",
     proposals:"Catálogo, propostas e cobranças por aceite",
@@ -100,7 +105,7 @@ export async function modulesFor(org: string) {
       ? "Agenda em uso"
       : "Configure os horários da equipe",
     gym: "Unidades, turmas e atendimento de alunos",
-    agency: "Projetos e entregas", aesthetics: "Procedimentos e sessões",
+    agro: "Propriedades rurais, catálogo e cotações", projects: "Projetos, etapas e tarefas", agency: "Projetos e entregas", aesthetics: "Procedimentos e sessões",
     barber: "Agenda e planos de cortes", petshop: "Reservas e atendimento de pets",
     clinic: "Agenda e recepção de pacientes", legal: "Atendimentos, casos e portal jurídico", food: "Loja pública, pagamentos e cozinha",
     customer_portal: "Atendimento, convites e acesso externo",
@@ -121,10 +126,13 @@ export async function modulesFor(org: string) {
           : "Conecte sua conta Asaas",
     uazapi: row.connected + " de " + row.accounts + " números conectados",
   };
-  return availableModules().map((id) => ({
-    id,
-    ...catalog[id],
-    active: used[id] || row.installed.includes(id),
-    detail: detail[id],
-  }));
+  const byName = new Intl.Collator("pt-BR", { sensitivity: "base" });
+  return availableModules()
+    .map((id) => ({
+      id,
+      ...catalog[id],
+      active: used[id] || row.installed.includes(id),
+      detail: detail[id],
+    }))
+    .sort((a, b) => byName.compare(a.name, b.name));
 }

@@ -40,7 +40,7 @@ async function processFeedback() {
       const session = { organizationId:org, userId:job.requested_by, role:String(live.role), access };
       if (canUseModule(session,"inbox",true) && await canReadConversation(session,job.conversation_id)) {
         const link = feedbackLink(job.id);
-        const body = `${config.question}\n\nPara avaliar pelo link ou deixar um comentário: ${link}`;
+        const body = `${config.question}\n\nAvalie ou deixe um comentário: ${link}`;
         try {
           attempted = true;
           await sendFeedbackList(org,job.conversation_id,job.id,body);

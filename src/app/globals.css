@@ -395,6 +395,30 @@
     background-repeat: repeat, no-repeat;
   }
 
+  :is([data-fundo-conversa="pontilhado"].thread-bg, [data-fundo-conversa="pontilhado"] .thread-bg:not([data-fundo-conversa])) {
+    background-image: radial-gradient(circle, color-mix(in srgb, var(--text) 14%, transparent) 1px, transparent 1.5px);
+    background-size: 18px 18px;
+  }
+
+  :is([data-fundo-conversa="quadriculado"].thread-bg, [data-fundo-conversa="quadriculado"] .thread-bg:not([data-fundo-conversa])) {
+    --linha-fundo: color-mix(in srgb, var(--text) 9%, transparent);
+    background-image: linear-gradient(to right, var(--linha-fundo) 1px, transparent 1px),
+      linear-gradient(to bottom, var(--linha-fundo) 1px, transparent 1px);
+    background-size: 24px 24px;
+    background-repeat: repeat;
+  }
+
+  :is([data-fundo-conversa="ondas"].thread-bg, [data-fundo-conversa="ondas"] .thread-bg:not([data-fundo-conversa])) {
+    background-image: repeating-radial-gradient(ellipse at 86% 0%, transparent 0 28px,
+      color-mix(in srgb, var(--text) 9%, transparent) 29px, transparent 30px 38px);
+    background-size: auto;
+  }
+
+  :is([data-fundo-conversa="liso"].thread-bg, [data-fundo-conversa="liso"] .thread-bg:not([data-fundo-conversa])),
+  :root[data-tema="alto-contraste"] .thread-bg {
+    background-image: none;
+  }
+
   /* 215 — Rejilla del calendario de Citas: una línea por hora. El alto de la
      hora lo fija el componente (--cal-hour) para que líneas y citas no se
      desfasen si alguien lo cambia en un solo sitio. */
@@ -504,6 +528,9 @@
 :root[data-letra="archivo"] { --font-sans: var(--font-archivo), var(--font-urbanist); }
 :root[data-letra="inter"] { --font-sans: var(--font-inter), var(--font-urbanist); }
 :root[data-letra="plex"] { --font-sans: var(--font-plex-sans), var(--font-urbanist); }
+:root[data-letra="atkinson"] { --font-sans: var(--font-atkinson), var(--font-urbanist); }
+:root[data-letra="dm-sans"] { --font-sans: var(--font-dm-sans), var(--font-urbanist); }
+:root[data-letra="manrope"] { --font-sans: var(--font-manrope), var(--font-urbanist); }
 :root[data-tamano="chico"] { --escala: 0.93; }
 :root[data-tamano="grande"] { --escala: 1.1; }
 :root[data-densidad="compacta"] { --row-py: 7px; --hueco: 8px; }

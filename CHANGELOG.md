@@ -1,5 +1,131 @@
 # Histórico do WordPane CRM
 
+## 2.12.1-br.118
+
+- Subtarefas permitem selecionar o lembrete antes de salvar e alinham os campos de responsável, prazo e lembrete.
+- Inclui Projetos com tarefas por etapa, tarefas recorrentes e múltiplos responsáveis, e Agro com propriedades, catálogo e cotações.
+- Integra o catálogo Uazapi a Propostas, Agro, Cardápio e carrosséis. Organiza os módulos por nome e exibe registros de negócios na conversa.
+- Amplia Advocacia com DJEN e DataJud, adiciona pedidos de lojas e produtos digitais e reorganiza o portal, a agenda pública e a Área de clientes da WordPane.
+- A implantação aplica as migrações do CRM 0125 a 0136 ao iniciar a aplicação.
+
+## 2.12.1-br.117
+
+- Permite escolher o lembrete ao criar uma subtarefa e indica quando o prazo precisa ser preenchido.
+- A lista de subtarefas oferece uma opção de tentar novamente após falha de carregamento.
+
+## 2.12.1-br.116
+
+- Catálogo nativo Uazapi por conexão WhatsApp Business, com consulta e publicação de produtos de Propostas, Agro e Cardápio e Pedidos.
+- Seleção de produtos para carrosséis em conversas, mensagens agendadas, modelos e campanhas Uazapi.
+
+## 2.12.1-br.115
+
+- Configurações ordena os módulos ativos e os disponíveis para ativar pelo nome em português.
+
+## 2.12.1-br.114
+
+- Agro em Negócios com propriedades, contatos, cultura, safra e atalhos para conversar e planejar visitas.
+- Catálogo compartilhado com Propostas, cotações vinculadas à propriedade e seleção de produtos para carrosséis Uazapi.
+- A migração cria as tabelas do Agro e acrescenta um vínculo opcional às propostas existentes.
+
+## 2.12.1-br.113
+
+- Advocacia consulta publicações do DJEN por processo, OAB com UF ou nome da parte e permite registrá-las no histórico do caso.
+- Os módulos de negócios compartilham as guias, os cabeçalhos, os indicadores e a rolagem do padrão visual de Projetos.
+
+## 2.12.1-br.112
+
+- Atendimento do portal ganha rolagem, lista de acessos paginada e filtro pelo contato ao abrir a partir da conversa.
+
+## 2.12.1-br.111
+
+- Aparência ganha temas, fontes, fundos para conversas e a opção de manter somente a faixa de clientes aguardando.
+- Marca permite editar a mensagem de boas-vindas do portal e pré-visualizar a aba do navegador. Os cards da Agenda ganham um fundo suave baseado no tipo de compromisso.
+
+## 2.12.1-br.110
+
+- Renova o login e a visão do cliente no portal e reorganiza a área interna de atendimento, acessos e convites.
+
+## 2.12.1-br.109
+
+- Área de clientes da WordPane com consulta por categoria e filtros, conversão manual de mensagens em tickets e abertura automática opcional após tempo sem resposta.
+
+## 2.12.1-br.108
+
+- Pedidos de lojas e compras de produtos digitais abrem em uma janela de consulta na conversa, com filtros, busca, paginação e seleção de dados para o rascunho da resposta.
+
+## 2.12.1-br.107
+
+- Projetos deixa de exibir a etiqueta Negócios em Configurações → Módulos.
+
+## 2.12.1-br.106
+
+- Projetos usa o fundo padrão dos módulos, com destaque nos cabeçalhos e estados.
+
+## 2.12.1-br.105
+
+- Projetos ganha uma revisão visual da carteira, das guias e dos diálogos. As tarefas mostram prazo e responsáveis na guia Tarefas e nas etapas.
+
+## 2.12.1-br.104
+
+- Projetos exibe tarefas por etapa em lista e quadro, com prazo e movimentação. O histórico abre com datas no fuso da empresa.
+
+## 2.12.1-br.103
+
+- Tarefas recorrentes com antecedência e lembretes, responsáveis adicionais e controle das próximas ocorrências.
+
+## 2.12.1-br.102
+
+- Adiciona Projetos como módulo independente. Reaproveita contas e entregas de Agências e integra propostas aceitas, tarefas, agenda, Meu dia, conversas e portal.
+- Inclui modelos de etapas, quadro de acompanhamento, horas e custos, links, histórico e cotas mensais de manutenção compartilhadas por conta.
+
+## 2.12.1-br.101
+
+- Adiciona Vendas para retomar no Meu dia, com orçamentos sem resposta, propostas perto da validade e cobranças pendentes após o aceite.
+- O vendedor pode preparar uma resposta editável ou criar uma tarefa vinculada. O Meu dia avisa quando uma cobrança acompanhada é confirmada, e Resultados mostra negociações retomadas e valores confirmados no período.
+
+## 2.12.1-br.100
+
+- Separa o fechamento com e sem convite de avaliação na Caixa de entrada e simplifica o texto do convite.
+- A confirmação de resolução da Área de clientes é opcional, com tempo de espera configurável. Ela respeita a pausa da IA, o atendimento humano e a atividade recente na conversa.
+
+## 2.12.1-br.99
+
+- Simplifica o agendamento público: mostra somente as datas com disponibilidade e agrupa os horários do dia escolhido por período.
+
+## 2.12.1-br.98
+
+- Redesenha a página pública de agendamento com calendário semanal, horários selecionáveis, confirmação da reserva e uma visão diária no celular.
+
+## 2.12.1-br.97
+
+- Adiciona a Greenn em Lojas integradas → Produtos digitais. O webhook recebe mudanças de venda e assinatura e usa o mesmo card de pedidos nas conversas.
+- A migração é aditiva. Use o Webhook Token e configure o endereço de entrega nos produtos da Greenn.
+
+## 2.12.1-br.96
+
+- Adiciona Hotmart, Kiwify, Eduzz, Monetizze, Cakto e Perfect Pay em Lojas integradas → Produtos digitais.
+- Recebe eventos autenticados de compras e assinaturas e exibe os registros no painel Pedidos da conversa. O comprador pode ser associado por telefone, e-mail ou documento sem conflitos.
+- A migração aditiva é aplicada ao iniciar o CRM. Configure o webhook de cada plataforma na conta do vendedor.
+
+## 2.12.1-br.95
+
+- Organiza a lista de casos de Advocacia em linhas com situação compacta, informações do cliente e acesso direto à ficha.
+- Mostra registros dos oito módulos de negócios no painel Detalhes da conversa, agrupados por módulo e limitados aos vínculos do cliente e às permissões do atendente.
+
+## 2.12.1-br.94
+
+- Adiciona o módulo Lojas integradas para consultar pedidos de Nuvemshop, WooCommerce, Shopify, Shopee, Mercado Livre, Loja Integrada e Yampi no painel Detalhes da conversa.
+- Exibe pagamento, entrega, itens e rastreio quando a loja fornece esses dados. O vínculo usa o telefone disponível ou confirmação por um administrador.
+- A migração aditiva é aplicada ao iniciar o CRM. Ative em Configurações → Módulos e use credenciais com permissão de leitura para cada loja.
+
+## 2.12.1-br.93
+
+- Organiza Advocacia em seções por caso com vários processos, central de prazos com revisão, checklist de documentos no portal, minutas, assinaturas, horas e despesas.
+- Integra prazos à Agenda e ao Meu dia, e adiciona indicadores jurídicos em Resultados.
+- Adiciona a consulta manual do DataJud e o envio para assinatura pela Autentique após configurar as credenciais.
+- A migração aditiva é aplicada no arranque. Os prazos e as referências já cadastrados são preservados.
+
 ## 2.12.1-br.92
 
 - Adiciona o módulo Avaliações de atendimento, com convite no fechamento de conversas de WhatsApp, lista de notas de 1 a 5 e comentário opcional por link.

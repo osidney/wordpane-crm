@@ -1,4 +1,5 @@
-import { BusinessWorkspace, BusinessNavigation, BusinessMetric, BusinessSection } from "@/components/ui/business-workspace";
+import { formFieldClass } from "@/components/ui/form-field";
+import { BusinessWorkspace, BusinessNavigation, BusinessMetric, BusinessSummary, BusinessSection } from "@/components/ui/business-workspace";
 import type { ReactNode } from "react";
 import Link from "next/link";
 import { CalendarDays, ChevronRight, CircleDollarSign, Clock3, UsersRound } from "lucide-react";
@@ -15,7 +16,7 @@ import { getSettings } from "@/server/agenda/settings";
 
 export type ScheduleQuery = { guia?:string; busca?:string; atendimento?:string; contato?:string };
 
-const input="min-h-10 min-w-0 w-full rounded-xl border bg-background px-3 py-2 text-sm";
+const input = formFieldClass;
 const soft="rounded-xl border border-brand-soft bg-brand-tint px-2 py-1 text-xs font-semibold text-brand-text";
 const days=[["1","Seg"],["2","Ter"],["3","Qua"],["4","Qui"],["5","Sex"],["6","Sáb"],["7","Dom"]] as const;
 const money=new Intl.NumberFormat("pt-BR",{style:"currency",currency:"BRL"});
@@ -65,12 +66,12 @@ export async function ScheduleWorkspace({actor,module,query,header,extraTab,onAp
       {nav.map(item=><Link key={item.id} href={path+"?guia="+item.id} aria-current={tab===item.id?"page":undefined}>{item.label}</Link>)}
     </BusinessNavigation>
     {tab==="agenda"&&<>
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+      <BusinessSummary>
         {[{title:"Atendimentos hoje",value:appointments.filter(a=>dayIsoInTz(new Date(a.starts),settings.timezone)===today&&a.status!=="cancelled").length,icon:CalendarDays},
           {title:"Aguardando atendimento",value:appointments.filter(a=>a.status==="arrived").length,icon:Clock3},
           {title:"Profissionais ativos",value:professionals.filter(p=>p.active).length,icon:UsersRound}].map(({title,value,icon:Icon})=>
           <BusinessMetric key={title} label={title} value={value} icon={Icon} attention={title === "Aguardando atendimento" && value > 0}/>)}
-      </div>
+      </BusinessSummary>
       <form action={path} className="flex max-w-xl flex-wrap items-end gap-2 [&>label]:flex-[1_1_12rem]">
         <ScheduleLabel title={"Buscar "+personLabel.toLowerCase()}><input className={input} name="busca" defaultValue={search} placeholder="Nome no CRM"/></ScheduleLabel>
         <button className="min-h-10 rounded-xl border px-3 text-sm font-semibold">Buscar</button>

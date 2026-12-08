@@ -37,10 +37,11 @@ export default async function ResultsPage({searchParams}:{searchParams:Promise<{
     canUseModule(session,"mailbox") && mailboxEnabled(org),
   ]);
   const {tab} = await searchParams;
+  const legal=canUseModule(session,"legal") && await verticalActive(org,"legal");
   const feedback=canUseModule(session,"inbox") && Boolean(await feedbackSettings(org));
   const food=canUseModule(session,"food") && await verticalActive(org,"food") ? await foodMetrics(org) : null;
-  return <ResultsClient initialTab={tab === "feedback" ? "feedback" : "sales"} food={food&&<section className="space-y-4 rounded-2xl border bg-card p-5"><h2 className="text-lg font-bold">Cardápio e Pedidos · últimos 30 dias</h2><FoodMetrics metrics={food}/></section>}
-    access={{feedback,pipeline, sales:legacyResultsAccess(session,"sales"),ads:legacyResultsAccess(session,"ads"),
+  return <ResultsClient initialTab={tab === "feedback" ? "feedback" : tab === "legal" ? "legal" : "sales"} food={food&&<section className="space-y-4 rounded-2xl border bg-card p-5"><h2 className="text-lg font-bold">Cardápio e Pedidos · últimos 30 dias</h2><FoodMetrics metrics={food}/></section>}
+    access={{feedback,legal,pipeline, sales:legacyResultsAccess(session,"sales"),ads:legacyResultsAccess(session,"ads"),
       bot:legacyResultsAccess(session,"bot"),hygiene:legacyResultsAccess(session,"hygiene"),
       prospecting,proposals,campaigns,tasks,support:canUseModule(session,"inbox")||mailbox,
       finance:asaasEnabled()&&canUseModule(session,"finance"),calendar:agenda}}

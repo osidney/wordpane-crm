@@ -44,6 +44,7 @@ import {
   type Commitment,
   type DraftOrigin,
   type Scope,
+  taskAssignees,
   type Task,
 } from "./model";
 import s from "./tasks.module.css";
@@ -120,7 +121,12 @@ export function TaskWorkspace({
   const [initialOrigin, setInitialOrigin] = useState(origin);
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
-    const timer = setInterval(() => setNow(Date.now()), 60000);
+    const timer = setInterval(() => {
+      if (document.visibilityState === "visible") {
+        setNow(Date.now());
+        setVersion(previous => previous + 1);
+      }
+    }, 60000);
     return () => clearInterval(timer);
   }, []);
   const today = dayIsoInTz(new Date(now), timezone),
@@ -143,14 +149,14 @@ export function TaskWorkspace({
     .filter(
       (t) =>
         scope !== "mine" ||
-        t.assigneeId === team.current ||
+        taskAssignees(t).includes(team.current) ||
         (!t.assigneeId && t.creatorId === team.current),
     )
     .map((t) => ({
       key: t.id,
       kind: "task",
       title: t.title,
-      detail: (t.assigneeId && names.get(t.assigneeId)) || "Sem responsável",
+      detail: taskAssignees(t).map(id=>names.get(id)).filter(Boolean).join(", ") || "Sem responsável",
       day: t.dueAt ? dayIsoInTz(new Date(t.dueAt), timezone) : "",
       iso: t.dueAt,
       allDay: false,
@@ -411,7 +417,7 @@ export function TaskWorkspace({
                         </span>
                         <span className={s.rowText}>
                           <strong>{e.title}</strong>
-                          <small className={s.rowMeta}><span className={s.origin}>{e.kind === "task" ? (e.task?.parentId ? "Subtarefa" : "Tarefa") : commitmentNames[e.kind]}</span>
+                          <small className={s.rowMeta}><span className={s.origin}>{e.kind === "task" ? (e.task?.parentId ? "Subtarefa" : e.task?.seriesId ? "Recorrente" : "Tarefa") : commitmentNames[e.kind]}</span>
                             {e.task?.listName && <span className={s.listTag}><Folder size={12}/>{e.task.listName}</span>}
                             {e.detail && <span>{e.detail}</span>}
                           </small>

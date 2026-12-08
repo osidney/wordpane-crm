@@ -1,4 +1,6 @@
 export const verticalCatalog = {
+  agro: { name: "Agro", path: "/agro", description: "Carteira rural, catálogo e cotações por propriedade e safra." },
+  projects: { name: "Projetos", path: "/projetos", description: "Gerencie etapas, tarefas, entregas, horas e custos dos projetos." },
   agency: { name: "Agências", path: "/agencias", description: "Contas, projetos, entregas, aprovações e contratos de clientes." },
   aesthetics: { name: "Estéticas", path: "/esteticas", description: "Avaliações, procedimentos e acompanhamento de sessões e pacotes." },
   barber: { name: "Barbearias", path: "/barbearias", description: "Agendamento por barbeiro, histórico de cortes, pacotes e retornos." },
