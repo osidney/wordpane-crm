@@ -69,9 +69,9 @@ const tabs=[
 ] as const;
 type Tab=(typeof tabs)[number]["id"];
 
-export function ResultsClient({access,funnels,currency,agenda,today,timezone,food,initialTab="sales"}:{
+export function ResultsClient({access,funnels,currency,agenda,today,timezone,food,followup,initialTab="sales"}:{
   initialTab?:Tab;
-  food?:ReactNode; access:ResultsAccess;funnels:{id:string;name:string}[];currency:string;agenda:boolean;today:string;timezone:string;
+  food?:ReactNode;followup?:ReactNode; access:ResultsAccess;funnels:{id:string;name:string}[];currency:string;agenda:boolean;today:string;timezone:string;
 }) {
   const available=tabs.filter(item=>access[item.key]);
   const [current,setTab]=useState<Tab>(initialTab);
@@ -148,6 +148,7 @@ export function ResultsClient({access,funnels,currency,agenda,today,timezone,foo
       {tab==="finance"&&<FinanceResults {...finance}/>}
       {tab==="calendar"&&<AgendaResults {...calendar}/>}
       {tab==="tasks"&&<TasksResults {...tasks}/>}
+      {tab==="sales" && followup}
       {food}
     </div>
   </main>;

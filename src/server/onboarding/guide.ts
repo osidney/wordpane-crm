@@ -96,7 +96,7 @@ export function guideFrom(status: OnboardingStatus): Guide {
       key: "brain",
       title: "Conecte seu agente",
       description:
-        "Conecte o Nea ou outro agente para responder automaticamente. Sua equipe também pode atender pela caixa de entrada.",
+        "Conecte a Elo ou outro agente para responder automaticamente. Sua equipe também pode atender pela caixa de entrada.",
       done: ready(brain),
       href: GUIA_DEL_PAR,
       cta: "Como conectar",

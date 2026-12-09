@@ -554,7 +554,7 @@ export function checkDispatch(
       status: "warn",
       label,
       detail: "Despacho inativo. Informe uma URL HTTP ou HTTPS sem credenciais no endereço",
-      fix: "Defina BRAIN_DISPATCH_URL=http://nea:8000/vocero/dispatch para usar a rede interna do Nea",
+      fix: "Defina BRAIN_DISPATCH_URL=http://nea:8000/vocero/dispatch para usar a rede interna da Elo",
     };
   }
   if (config.problem === "sin_llave") {

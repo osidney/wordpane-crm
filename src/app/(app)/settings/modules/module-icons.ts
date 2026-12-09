@@ -1,6 +1,9 @@
 import { Wheat, Star, Utensils, Scale, BriefcaseBusiness, Sparkles, Scissors, PawPrint, Stethoscope, Dumbbell, Building2, Mail, FileSignature, ListTodo, Radar, CalendarDays, ContactRound, Megaphone, MessagesSquare, ReceiptText, ShoppingBag, Webhook } from "lucide-react";
 
+import { RotateCcw } from "lucide-react";
+
 export const moduleIcons = {
+  followup: RotateCcw,
   feedback: Star,
   shop_orders: ShoppingBag,
   mailbox: Mail,

@@ -1,5 +1,19 @@
 # Histórico do WordPane CRM
 
+## 2.12.1-br.121
+
+- Elo é o nome da agente no CRM, no atendimento e nos guias de configuração. A migração 0138 atualiza os perfis com o nome anterior e os perfis padrão sem personalização.
+
+## 2.12.1-br.120
+
+- Nova automação abre o construtor em uma tela própria e exibe a seleção de funil e etapa acima do fluxo.
+
+## 2.12.1-br.119
+
+- Follow-up abre na guia Construtor para quem gerencia automações. Fila de retornos e Histórico aparecem em seguida.
+- A lista de automações abre cada cadência em um construtor próprio e preserva o filtro por funil ao voltar.
+- A migração 0137 cria as tabelas de automações e retornos no início da aplicação.
+
 ## 2.12.1-br.118
 
 - Subtarefas permitem selecionar o lembrete antes de salvar e alinham os campos de responsável, prazo e lembrete.

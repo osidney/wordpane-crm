@@ -7,6 +7,7 @@ import { uazEnabled } from "@/server/uazapi/settings";
 
 export const catalog = {
   ...verticalCatalog,
+  followup: {name:"Follow-up", description:"Organize retornos de atendimento e cadências por etapa do funil."},
   shop_orders: { name: "Lojas integradas", description: "Consulte pedidos, pagamentos e rastreio na conversa com o cliente." },
   feedback: { name: "Avaliações de atendimento", description: "Peça uma nota ao concluir a conversa e acompanhe a satisfação dos clientes." },
   mailbox: { name: "Caixa de e-mail", description: "Receba, responda e acompanhe e-mails do atendimento e comercial." },
@@ -43,6 +44,7 @@ export type ModuleId = keyof typeof catalog;
 export function availableModules() {
   const flags: Record<ModuleId, boolean> = {
     feedback:true,
+    followup:true,
     shop_orders:true,
     mailbox:true,
     proposals:true,
@@ -78,6 +80,7 @@ export async function modulesFor(org: string) {
   if(!row) throw new Error("Não foi possível consultar os módulos.");
   const used: Record<ModuleId, boolean> = {
     feedback:false,
+    followup:false,
     shop_orders:false,
     mailbox:false,
     proposals:false,
@@ -94,6 +97,7 @@ export async function modulesFor(org: string) {
     uazapi: row.accounts > 0,
   };
   const detail: Record<ModuleId, string> = {
+    followup:"Conversas e cadências do funil",
     shop_orders:"Pedidos no atendimento",
     feedback:"Pesquisas, notas e acompanhamento",
     mailbox:"Contas individuais e compartilhadas",

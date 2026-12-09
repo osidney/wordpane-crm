@@ -12,6 +12,7 @@ import type { Apariencia } from "@/lib/temas";
 import type { ResolvedCommit } from "@/lib/version";
 import type { VerticalId } from "@/lib/verticals";
 import { ProposalsModuleContext } from "@/components/proposals/module-context";
+import { FollowupModuleContext } from "@/components/followup/workspace";
 import { TasksModuleContext } from "@/components/tasks/module-context";
 import { AppNav } from "@/components/app-nav";
 import { BrandLogo } from "@/components/brand-mark";
@@ -44,6 +45,7 @@ export function AppShell({
   menuOrder = [],
   proposals=false,
   tasks=false,
+  followup=false,
   prospecting=false,
   gym=false,
   verticals=[],
@@ -68,6 +70,7 @@ export function AppShell({
   menuOrder?: string[];
   proposals?:boolean;
   tasks?:boolean;
+  followup?:boolean;
   prospecting?:boolean;
   gym?:boolean;
   verticals?:VerticalId[];
@@ -116,7 +119,7 @@ export function AppShell({
   return (
     // 061 · D1 — El marco: en escritorio la app son tarjetas separadas sobre
     // un fondo suave; en el teléfono la pantalla entera es la tarjeta.
-    <ProposalsModuleContext.Provider value={proposals}><TasksModuleContext.Provider value={tasks}><RemindersProvider>
+    <ProposalsModuleContext.Provider value={proposals}><TasksModuleContext.Provider value={tasks}><FollowupModuleContext.Provider value={followup}><RemindersProvider>
     <div className="app-marco app-escala flex overflow-hidden lg:gap-[var(--hueco)] lg:p-[var(--hueco)]">
       {navOpen && (
         <button
@@ -137,6 +140,7 @@ export function AppShell({
         menuOrder={menuOrder}
         proposals={proposals}
         tasks={tasks}
+        followup={followup}
         prospecting={prospecting}
         gym={gym}
         verticals={verticals}
@@ -192,6 +196,6 @@ export function AppShell({
         </main>
       </div>
     </div>
-    </RemindersProvider></TasksModuleContext.Provider></ProposalsModuleContext.Provider>
+    </RemindersProvider></FollowupModuleContext.Provider></TasksModuleContext.Provider></ProposalsModuleContext.Provider>
   );
 }

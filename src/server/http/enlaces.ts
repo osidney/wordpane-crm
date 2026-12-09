@@ -61,7 +61,7 @@ function enlacesDe(s: ReadinessStep, origen: string): Enlace[] {
   if (s.key === "ai") return enlacesOpenRouter(origen);
   // El agente (cerebro) se conecta en el despliegue, no en una pantalla: la
   // receta del par dice cómo (BRAIN_DISPATCH_URL + BOT_API_KEY).
-  if (s.key === "brain") return [{ titulo: "Como conectar seu agente (Nea ou outro)", url: GUIA_DEL_PAR }];
+  if (s.key === "brain") return [{ titulo: "Como conectar seu agente (Elo ou outro)", url: GUIA_DEL_PAR }];
   if (!s.href) return [];
   return [{ titulo: `Abrir no CRM: ${PANTALLA[s.href] ?? s.label}`, url: `${origen}${s.href}` }];
 }

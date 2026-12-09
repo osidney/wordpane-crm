@@ -807,7 +807,7 @@ export const agentProfile = pgTable(
       .notNull()
       .references(() => organization.id, { onDelete: "cascade" }),
     enabled: boolean("enabled").notNull().default(false),
-    name: text("name").notNull().default("Assistente"),
+    name: text("name").notNull().default("Elo"),
     tone: text("tone"),
     instructions: text("instructions"),
     playbook: jsonb("playbook").$type<AgentPlaybook>().notNull().default({}),

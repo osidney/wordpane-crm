@@ -6,7 +6,7 @@ import { Wheat, Utensils, Scale,
   CalendarCheck,
   FlaskConical,
   Inbox, Mail,
-  Kanban,
+  Kanban, RotateCcw,
   ListChecks,
   Settings,
   Sparkles,
@@ -47,7 +47,7 @@ export const SETTINGS_ITEM: NavItem = {
   icon: Settings,
 };
 
-type AppNavModule = VerticalId | "gym" | "tasks" | "agenda" | "mailbox" | "prospecting" | "proposals" | "campaigns" | "recurring";
+type AppNavModule = VerticalId | "gym" | "tasks" | "followup" | "agenda" | "mailbox" | "prospecting" | "proposals" | "campaigns" | "recurring";
 type AppNavOptions = Partial<Record<AppNavModule, boolean>> & { role?: string | null; delegated?: boolean };
 type DefaultNavItem = NavItem & { module?: AppNavModule; configureOnly?: boolean; canDelegate?: boolean };
 
@@ -60,6 +60,7 @@ const defaultNav: readonly (readonly DefaultNavItem[])[] = [
     { href: "/tarefas", label: "Tarefas", icon: ListTodo, module: "tasks" },
     { href: "/agenda", label: "Agenda", icon: CalendarDays, module: "agenda" },
     { href: "/pipeline", label: "Pipeline", icon: Kanban },
+    { href: "/follow-up", label: "Follow-up", icon: RotateCcw, module:"followup" },
     { href: "/contacts", label: "Contatos", icon: Users },
     { href: "/emails", label: "Caixa de e-mail", icon: Mail, module: "mailbox" },
     { href: "/prospeccao", label: "Prospecção", icon: Radar, module: "prospecting" },

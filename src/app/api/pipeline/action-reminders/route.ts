@@ -1,3 +1,5 @@
+import { followupEnabled } from "@/server/followup/access";
+import { nativeVisibility } from "@/server/access/scope";
 import { markMentionSeen, unreadMentions } from "@/server/mentions";
 import { mismoOrigen } from "@/server/oauth/puerta";
 import { canUseModule } from "@/lib/auth/crm-access";
@@ -48,14 +50,31 @@ export const GET = withAuth(async session => {
     and (m.id=t.creator_id or m.id=t.assignee_id or m.id=any(t.coassignee_ids) or m.id=any(t.participant_ids))
     and n.seen_at is null ${taskVisibility(pg, session)} order by c.created_at limit 30` : [];
   const otherMentions = await unreadMentions(session);
-  const items = [...reminders,...tasks,...mentions,...otherMentions].sort((a,b)=>new Date(a.due ?? 0).getTime()-new Date(b.due ?? 0).getTime());
+  const followups=canUseModule(session,"inbox") && await followupEnabled(session.organizationId) ? await pg`
+    select f.id,f.step version,f.title action,ct.name contact,f.due_at due,'followup' kind,'/follow-up?guia=fila' href
+    from followup_run f join conversation c on c.organization_id=f.organization_id and c.id=f.conversation_id
+    join contact ct on ct.organization_id=c.organization_id and ct.id=c.contact_id
+    join member m on m.organization_id=f.organization_id and m.id=f.owner_id
+    where f.organization_id=${session.organizationId} and m.user_id=${session.userId} and f.seen_step<>f.step
+      and f.state in ('action','review','uncertain') ${nativeVisibility(pg,session,"c")} order by f.due_at limit 10` : [];
+  const items = [...reminders,...tasks,...mentions,...otherMentions,...followups].sort((a,b)=>new Date(a.due ?? 0).getTime()-new Date(b.due ?? 0).getTime());
   return Response.json(items, { headers: { "Cache-Control": "private, no-store" } });
 });
 
 export const PATCH = withAuth(async (session, request: Request) => {
-  const parsed = await parseBody(request, z.object({ kind:z.enum(["task","mention","crmMention"]).optional(), id: z.string(), version: z.number().int().nonnegative() }));
+  const parsed = await parseBody(request, z.object({ kind:z.enum(["task","mention","crmMention","followup"]).optional(), id: z.string(), version: z.number().int().nonnegative() }));
   if (!parsed.ok) return parsed.response;
   const { id, version } = parsed.data;
+  if (parsed.data.kind === "followup") {
+    if (!mismoOrigen(request) || !canUseModule(session,"inbox") || !z.uuid().safeParse(id).success ||
+      !await followupEnabled(session.organizationId)) return new Response(null,{status:404});
+    const db=getSql();
+    await db`update followup_run f set seen_step=f.step from member m,conversation c where f.organization_id=${session.organizationId}
+      and f.id=${id} and f.step=${version} and m.organization_id=f.organization_id and m.id=f.owner_id
+      and m.user_id=${session.userId} and c.organization_id=f.organization_id and c.id=f.conversation_id
+      ${nativeVisibility(db,session,"c")}`;
+    return new Response(null,{status:204});
+  }
   if (parsed.data.kind === "crmMention") {
     if (!mismoOrigen(request)) return new Response(null,{status:403});
     if (!z.uuid().safeParse(id).success) return new Response(null,{status:404});

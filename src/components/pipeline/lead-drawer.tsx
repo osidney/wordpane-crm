@@ -1,4 +1,6 @@
 "use client";
+
+import { ConversationFollowup } from "@/components/followup/workspace";
 import { CreateLinkedTask } from "@/components/tasks/create-linked-task";
 import { ProspectContactLinks } from "@/components/prospecting/contact-links";
 import { ResearchButton } from "@/components/prospecting/research-dialog";
@@ -613,6 +615,7 @@ export function LeadDrawer({
                   <PriorityPicker value={lead.priority} onChange={onPriority} />
                 </section>
 
+                {lead.conversationId && <ConversationFollowup key={lead.conversationId} conversation={lead.conversationId}/>}
                 <SalesTools
                   key={lead.id + lead.stageId}
                   suggestFollow={/proposta/i.test(

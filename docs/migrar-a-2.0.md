@@ -1,42 +1,42 @@
 # Migrar o agente para a versão 2.0
 
-O CRM cuida da caixa de entrada, do pipeline, da agenda, da configuração do agente e do Laboratório. Um serviço separado responde às conversas. Você pode usar o [Nea](https://github.com/kevinrivm/nea-agent) ou outro agente compatível com a API.
+O CRM cuida da caixa de entrada, do pipeline, da agenda, da configuração do agente e do Laboratório. Um serviço separado responde às conversas. Você pode usar a [Elo](https://github.com/kevinrivm/nea-agent), agente baseada no projeto Nea, ou outro agente compatível com a API.
 
 | Instalação anterior | Como atualizar |
 |---|---|
-| Agente incluído no CRM | Implante o Nea junto ao CRM, configure a conexão e ative o atendimento na tela Agente. A configuração da empresa e a base de conhecimento já estão no CRM. |
+| Agente incluído no CRM | Implante a Elo junto ao CRM, configure a conexão e ative o atendimento na tela Agente. A configuração da empresa e a base de conhecimento já estão no CRM. |
 | Nea 1.x recebendo o webhook | A integração anterior por `/api/bot/*` continua disponível. Para que o CRM encaminhe as mensagens ao agente, atualize o Nea, conecte os serviços e transfira o webhook para o CRM. |
 | Agente próprio | Consulte o contrato da API. O agente pode receber mensagens do CRM e usar o proxy `/api/bot/llm` com a chave configurada pela empresa. |
 
 <a id="el-par-crm--nea"></a>
 
-## Conectar o CRM ao Nea
+## Conectar o CRM à Elo
 
-Os serviços compartilham o PostgreSQL. O Nea usa o próprio esquema, `nea`. O CRM recebe os eventos dos canais, reúne as mensagens do cliente e envia ao agente uma solicitação assinada com `BOT_API_KEY`. O agente responde pelas rotas `/api/bot/*`.
+Os serviços compartilham o PostgreSQL. A Elo usa o próprio esquema, `nea`. O CRM recebe os eventos dos canais, reúne as mensagens do cliente e envia ao agente uma solicitação assinada com `BOT_API_KEY`. O agente responde pelas rotas `/api/bot/*`.
 
-Em **Configurações → IA**, informe o provedor, a chave e o modelo. O Nea pode usar essa configuração por meio do CRM ou um provedor próprio com `LLM_API_KEY`.
+Em **Configurações → IA**, informe o provedor, a chave e o modelo. A Elo pode usar essa configuração por meio do CRM ou um provedor próprio com `LLM_API_KEY`.
 
 ### Docker Compose
 
-Gere uma chave com `openssl rand -hex 32` ou use a chave gerada por `pnpm init-env`. Configure `BOT_API_KEY` no ambiente. O Compose define os endereços de entrega e de verificação do Nea na rede interna. Para iniciar os serviços, execute `docker compose up -d`. Para atendimento somente pela equipe, deixe `BRAIN_DISPATCH_URL` e `BRAIN_HEALTH_URL` vazias.
+Gere uma chave com `openssl rand -hex 32` ou use a chave gerada por `pnpm init-env`. Configure `BOT_API_KEY` no ambiente. O Compose define os endereços de entrega e de verificação da Elo na rede interna. Para iniciar os serviços, execute `docker compose up -d`. Para atendimento somente pela equipe, deixe `BRAIN_DISPATCH_URL` e `BRAIN_HEALTH_URL` vazias.
 
 ### Dokploy ou Coolify
 
-Adicione o serviço do Nea à rede interna do projeto. O exemplo da versão 2.0 usa a imagem `ghcr.io/kevinrivm/nea-agent:2.0.0` na porta interna 8000.
+Adicione o serviço da Elo à rede interna do projeto. O exemplo da versão 2.0 usa a imagem `ghcr.io/kevinrivm/nea-agent:2.0.0` na porta interna 8000.
 
-| Variável do Nea | Valor |
+| Variável da Elo | Valor |
 |---|---|
 | `CRM_BASE_URL` | URL interna do serviço do CRM, como `http://app:3000` |
 | `CRM_BOT_API_KEY` | Mesmo valor de `BOT_API_KEY` do CRM |
 | `DATABASE_URL` | Conexão com o banco usado pelo CRM |
 | `DATABASE_SCHEMA` | `nea` |
-| `LLM_MODEL` | Modelo de reserva opcional. Sem chave própria, o Nea usa o modelo configurado no CRM. |
+| `LLM_MODEL` | Modelo de reserva opcional. Sem chave própria, a Elo usa o modelo configurado no CRM. |
 
 No CRM, aponte `BRAIN_DISPATCH_URL` para o endpoint de entrega do agente e `BRAIN_HEALTH_URL` para o de saúde. Confira os caminhos no Compose do projeto e faça uma nova implantação para aplicar as variáveis.
 
 ### Render, Fly e Railway
 
-O arquivo `render.yaml` inclui o serviço do Nea. As configurações de Fly e Railway descrevem como conectar o agente como um segundo serviço na rede privada.
+O arquivo `render.yaml` inclui o serviço da agente. As configurações de Fly e Railway descrevem como conectar o agente como um segundo serviço na rede privada.
 
 ## Ativar o atendimento
 

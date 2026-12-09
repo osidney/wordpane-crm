@@ -33,6 +33,9 @@ import { Section } from "@/components/my-day/section";
 import { DayNotifications } from "@/components/my-day/notifications";
 import { redirect } from "next/navigation";
 import { and, asc, eq, inArray, lt } from "drizzle-orm";
+import { followupEnabled } from "@/server/followup/access";
+import { followupDetails } from "@/server/followup/service";
+import { followupStates } from "@/lib/followup";
 import { getSessionOrNull } from "@/lib/auth/session";
 import { getDb, schema } from "@/lib/db";
 import { scoped } from "@/lib/db/tenant";
@@ -68,6 +71,8 @@ export default async function MyDay({
   const canSeeTeam = !needsConversationFilter(s) &&
     (canConfigure(s.role) || s.access?.policy?.scope === "all");
   const teamView = canSeeTeam && escopo === "equipe";
+  const followups = canUseModule(s,"inbox") && await followupEnabled(org)
+    ? await followupDetails(s,{mine:!teamView}) : null;
   const billing = asaasEnabled() && canUseModule(s, "finance");
   const agenda = agendaEnabled() && canUseModule(s, "calendar");
   const now = new Date();
@@ -498,6 +503,10 @@ export default async function MyDay({
             empty="Nenhuma pendência urgente no momento." rows={attention} limit={3} />
           <Planning items={planning.filter(item=>item.kind!==taskKind || !taskIds.has(item.id))} today={today} agenda={agenda} />
           <aside className={styles.sidebar} aria-label="Acompanhamento">
+            {followups && <Section id="followup" title="Follow-ups" icon={MessagesSquare} limit={4}
+              empty="Nenhum acompanhamento nesta fila."
+              rows={followups.rows.map(row=>({id:row.id,title:row.title,detail:row.contact+" · "+followupStates[row.state],
+                href:"/inbox?conversation="+encodeURIComponent(row.conversation_id)}))} />}
             {!!birthdays.length && <Section id="aniversarios" title="Aniversários de hoje" icon={Cake} limit={5}
               rows={birthdays.map(c=>({id:c.id,title:c.name,detail:c.state==="sent"?"Mensagem enviada":c.state==="task"?"Tarefa criada":"Aniversário hoje",href:"/contacts?contato="+encodeURIComponent(c.id)}))} />}
             {!!academy.length && <Section id="academia" title="Acompanhamento da academia" icon={Dumbbell} limit={5}

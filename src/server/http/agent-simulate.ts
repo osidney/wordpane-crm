@@ -74,7 +74,7 @@ export const POST = conSesion(async (session, req: Request) => {
         error: {
           code: r.code,
           message: `${r.detalle} A conexão é configurada na implantação com BRAIN_DISPATCH_URL e BOT_API_KEY.`,
-          enlaces: [{ titulo: "Como conectar seu agente (Nea ou outro)", url: GUIA_DEL_PAR }],
+          enlaces: [{ titulo: "Como conectar seu agente (Elo ou outro)", url: GUIA_DEL_PAR }],
         },
       },
       { status: 409 }

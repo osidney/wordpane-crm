@@ -73,6 +73,7 @@ export function taskAssignees(task: Task): string[] {
   return [...(task.assigneeId ? [task.assigneeId] : []), ...(task.coassigneeIds ?? [])];
 }
 export const commitmentNames = {
+  followup: "Follow-up",
   action: "Ação do funil",
   booking: "Reunião",
   charge: "Cobrança",

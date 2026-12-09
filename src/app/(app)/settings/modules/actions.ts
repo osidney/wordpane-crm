@@ -3,6 +3,8 @@ import { isVerticalId, type VerticalId } from "@/lib/verticals";
 import { redirect, notFound } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { canUseModule, needsConversationFilter } from "@/lib/auth/crm-access";
+import { followupBuilderHref } from "@/lib/followup";
+import { mayManageRules } from "@/server/followup/service";
 import { canConfigure } from "@/lib/auth/roles";
 import { getSessionOrNull } from "@/lib/auth/session";
 import { getSql } from "@/lib/db";
@@ -14,15 +16,20 @@ export async function activateModule(id: ModuleId) {
   await getSql()`insert into settings_module(organization_id,module) values(${s.organizationId},${id}) on conflict do nothing`;
   revalidatePath("/", "layout");
   revalidatePath("/settings/modules");
-  redirect("/settings/modules/" + id);
+  redirect(id==="followup" && canUseModule(s,"inbox") && mayManageRules(s) ? followupBuilderHref : "/settings/modules/" + id);
 }
 
-export async function deactivateModule(id: "shop_orders" | "feedback" | "tasks" | "proposals" | "mailbox" | "customer_portal" | "gym" | VerticalId) {
-  if (id !== "shop_orders" && id !== "feedback" && id !== "tasks" && id !== "proposals" && id !== "mailbox" && id !== "customer_portal" && id !== "gym" && !isVerticalId(id)) notFound();
+export async function deactivateModule(id: "followup" | "shop_orders" | "feedback" | "tasks" | "proposals" | "mailbox" | "customer_portal" | "gym" | VerticalId) {
+  if (id !== "followup" && id !== "shop_orders" && id !== "feedback" && id !== "tasks" && id !== "proposals" && id !== "mailbox" && id !== "customer_portal" && id !== "gym" && !isVerticalId(id)) notFound();
   const session = await getSessionOrNull();
   if (!session || !canConfigure(session.role) || !canUseModule(session, "settings", true) || needsConversationFilter(session)) notFound();
   await getSql().begin(async tx => {
     await tx`delete from settings_module where organization_id=${session.organizationId} and module=${id}`;
+    if (id === "followup") {
+      await tx`update followup_run set state='paused',detail='Módulo desativado.',claimed_at=null
+        where organization_id=${session.organizationId} and state in ('pending','processing','action','review')`;
+      await tx`update followup_rule set active=false where organization_id=${session.organizationId}`;
+    }
     if (id === "feedback") {
       await tx`update support_feedback set state='cancelled' where organization_id=${session.organizationId} and state='pending'`;
     }

@@ -519,6 +519,7 @@ export async function sendText(input: ExpectedRecipient & {
   uazapiHistoryText?: string;
   uazapiButtons?: Extract<UazInteractive, { type: "buttons" }>;
   aiGenerated?: boolean;
+  automated?: boolean;
   signatureUserId?: string;
   beforeSend?: () => Promise<void>;
   voiceReplyKey?: string;
@@ -529,7 +530,7 @@ export async function sendText(input: ExpectedRecipient & {
   const target = await prepareSend(
     input.conversationId,
     input.organizationId,
-    input.aiGenerated ?? false
+    Boolean(input.aiGenerated || input.automated)
   );
   if (input.voiceReplyKey && input.aiGenerated && (!target.conversation.aiEnabled || target.conversation.handoffAt))
     throw new VoiceReplyPaused("A IA está pausada nesta conversa.");

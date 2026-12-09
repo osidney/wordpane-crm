@@ -70,6 +70,12 @@ export async function personalCommitments(
     allows("inbox") ? sql`select v.id,'return' kind,'Retomar conversa' title,p.name detail,r.due at time zone 'UTC' due from conversation_return r
       join conversation v on v.organization_id=r.organization_id and v.id=r.conversation_id join contact p on p.organization_id=v.organization_id and p.id=v.contact_id
       where r.organization_id=${org} and r.user_id=${userId} and not v.is_test and ${dated(sql`(r.due at time zone 'UTC')`)} ${visibility("v")}` : [],
+    allows("inbox") ? sql`select f.id,'followup' kind,f.title,p.name detail,f.due_at due,v.id conversation
+      from followup_run f join settings_module sm on sm.organization_id=f.organization_id and sm.module='followup'
+      join conversation v on v.organization_id=f.organization_id and v.id=f.conversation_id
+      join contact p on p.organization_id=v.organization_id and p.id=v.contact_id
+      where f.organization_id=${org} and f.owner_id=${m.id} and f.state in ('pending','action','review')
+        and not v.archived and ${dated(sql`f.due_at`)} ${visibility("v")}` : [],
     agenda
       ? sql`select b.id,'booking' kind,coalesce(nullif(b.title,''),'Reunião') title,concat_ws(' · ',p.name,b.host_name) detail,b.scheduled_at at time zone 'UTC' due,b.meeting_link external
       from booking b left join conversation v on v.id=b.conversation_id and v.organization_id=b.organization_id left join contact p on p.id=b.contact_id and p.organization_id=b.organization_id
@@ -93,9 +99,9 @@ export async function personalCommitments(
       join prospect_company p on p.id=o.company_id and p.organization_id=o.organization_id where o.organization_id=${org} and o.owner_id=${m.id} and p.status<>'discarded' and o.state in ('task','deferred','replied') and ${dated(sql`o.due`)}`
       : [],
   ]);
-  const [actions, returns, meetings, messages, charges, prospects] = rows;
+  const [actions, returns, followups, meetings, messages, charges, prospects] = rows;
   const visibleMeetings = viewer ? (await Promise.all(meetings.map(async row => await canReadBooking(viewer, row.id) ? row : null))).filter(row => row !== null) : meetings;
-  const items = [...actions, ...returns, ...visibleMeetings, ...messages, ...charges, ...prospects]
+  const items = [...actions, ...returns, ...followups, ...visibleMeetings, ...messages, ...charges, ...prospects]
     .map((r) => {
       const instant = new Date(r.due),
         day = dayIsoInTz(instant, timezone);
@@ -103,6 +109,9 @@ export async function personalCommitments(
       switch (r.kind) {
         case "booking":
           href = agendaItem("meet", r.id, day);
+          break;
+        case "followup":
+          href = pathWith("/inbox", { conversation: r.conversation });
           break;
         case "scheduled":
           href = r.conversation

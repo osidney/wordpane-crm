@@ -13,6 +13,9 @@ import { getBranding } from "@/server/branding";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft, ArrowRight, CircleCheck } from "lucide-react";
+import { followupBuilderHref } from "@/lib/followup";
+import { canUseModule } from "@/lib/auth/crm-access";
+import { mayManageRules } from "@/server/followup/service";
 import { canConfigure } from "@/lib/auth/roles";
 import { getSessionOrNull } from "@/lib/auth/session";
 import { cn } from "@/lib/utils";
@@ -81,7 +84,12 @@ export default async function ModulePage({
             "[&>section]:rounded-2xl [&>section]:border [&>section]:bg-card [&>section]:p-4 sm:[&>section]:p-6"
         )}>
           {selected.id === "proposals" && <IssuerSettings initial={await readIssuer(s.organizationId)} brand={(await getBranding(s.organizationId)).name} />}
-          {selected.id === "tasks" || selected.id === "proposals" ? (
+          {selected.id === "followup" ? (
+          <section className="space-y-3 rounded-2xl border bg-card p-5">
+            {canUseModule(s,"inbox") && mayManageRules(s) && <Link href={followupBuilderHref} className={buttonVariants()}>Abrir construtor <ArrowRight size={16}/></Link>}
+            <form action={deactivateModule.bind(null,"followup")}><Button variant="outline">Desativar módulo</Button></form>
+          </section>
+          ) : selected.id === "tasks" || selected.id === "proposals" ? (
             <section className="space-y-3 rounded-2xl border bg-card p-5">
               <Link href={selected.id === "tasks" ? "/tarefas" : "/propostas"} className={buttonVariants()}>Abrir {selected.id === "tasks" ? "tarefas" : "propostas"} <ArrowRight size={16} /></Link>
               <p className="text-sm text-text-2">{selected.id === "tasks" ? "Ao desativar, as tarefas ficam guardadas para a próxima ativação." : "Ao desativar, as propostas ficam guardadas e os links públicos ficam indisponíveis até a reativação."}</p>
@@ -144,9 +152,9 @@ export default async function ModulePage({
             <Portal />
           ) : selected.id === "forms" ? (
             <Forms />
-          ) : (
+          ) : selected.id === "asaas" ? (
             <Asaas />
-          )}
+          ) : null}
         </div>
       )}
     </div>

@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import type { TeamDirectory } from "@/lib/work-queue";
+import { followupBuilderHref } from "@/lib/followup";
 import { useEvents } from "@/components/use-events";
 import Link from "next/link";
 import {
@@ -36,6 +37,7 @@ import {
   Layers3,
   MessageSquareText,
   Search,
+  RotateCcw,
   Settings2,
   Sparkles,
   Trophy,
@@ -50,7 +52,7 @@ import { matchesQuery } from "@/lib/search";
 import { cn } from "@/lib/utils";
 import { CustomerAvatar } from "@/components/inbox/customer-avatar";
 import { CHANNEL_LABEL } from "@/lib/channels";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { PageHeader } from "@/components/ui/page-header";
 import { formatTime } from "@/components/inbox/helpers";
@@ -132,7 +134,7 @@ function orderColumn(leads: BoardLead[], { stageId, leadId, targetId, placement 
   });
 }
 
-export function PipelineClient({initialLead=null,legal=false}:{initialLead?:string|null;legal?:boolean}) {
+export function PipelineClient({initialLead=null,legal=false,followupRules=false}:{initialLead?:string|null;legal?:boolean;followupRules?:boolean}) {
   const [team,setTeam]=useState<TeamDirectory>({members:[],current:""});
   const [query, setQuery] = useState("");
   const [owner, setOwner] = useState("all");
@@ -429,6 +431,9 @@ export function PipelineClient({initialLead=null,legal=false}:{initialLead?:stri
                   <dt><Clock3 size={14} aria-hidden /> Ações atrasadas</dt><dd>{late.length}</dd>
                 </div>
               </dl>
+              {followupRules && <Link href={followupBuilderHref} className={buttonVariants({variant:"outline",size:"sm"})}>
+                <RotateCcw size={16} aria-hidden /> Construtor de follow-up
+              </Link>}
               <Button variant="outline" size="sm" onClick={() => setManaging(true)}>
                 <Settings2 className="h-4 w-4" /> Gerenciar etapas
               </Button>

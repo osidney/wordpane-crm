@@ -4,7 +4,7 @@ import Link from "next/link";
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
 import { Bell, X } from "lucide-react";
 
-type Reminder = { kind?:"task"|"mention"|"crmMention"; href?:string; taskId?:string; id: string; version: number; contact: string; action: string; due: string };
+type Reminder = { kind?:"task"|"mention"|"crmMention"|"followup"; href?:string; taskId?:string; id: string; version: number; contact: string; action: string; due: string };
 export const reminderHref = (item: Reminder) => item.href ?? (item.kind
   ? "/tarefas/" + encodeURIComponent(item.taskId ?? item.id)
   : "/pipeline?oferta=" + encodeURIComponent(item.id));
@@ -64,7 +64,7 @@ export function ActionReminders() {
       </button>
     </div>
     <div className="mt-3 flex items-center justify-between gap-2">
-      <Link onClick={()=>{if(isMentionReminder(first)) void dismissReminder(first);}} href={reminderHref(first)} className="rounded-md bg-brand px-3 py-1.5 text-[13px] font-semibold text-brand-fg hover:bg-brand-hover">{first.kind==="crmMention"?"Abrir menção":first.kind?"Abrir tarefa":"Abrir oferta"}</Link>
+      <Link onClick={()=>{if(isMentionReminder(first)) void dismissReminder(first);}} href={reminderHref(first)} className="rounded-md bg-brand px-3 py-1.5 text-[13px] font-semibold text-brand-fg hover:bg-brand-hover">{first.kind==="crmMention"?"Abrir menção":first.kind==="followup"?"Abrir follow-up":first.kind?"Abrir tarefa":"Abrir oferta"}</Link>
       {items.length>1 && <span className="text-xs text-text-3">+{items.length-1} na fila</span>}
     </div>
   </aside>;

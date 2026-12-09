@@ -3,6 +3,9 @@ import { isVerticalId } from "@/lib/verticals";
 import { notFound } from "next/navigation";
 import Link from "next/link";
 import { ArrowRight, LayoutGrid, Plus } from "lucide-react";
+import { canUseModule } from "@/lib/auth/crm-access";
+import { followupBuilderHref } from "@/lib/followup";
+import { mayManageRules } from "@/server/followup/service";
 import { canConfigure } from "@/lib/auth/roles";
 import { getSessionOrNull } from "@/lib/auth/session";
 import { modulesFor } from "@/server/modules/catalog";
@@ -16,6 +19,7 @@ export default async function Modules() {
   const session = await getSessionOrNull();
   if (!session || !canConfigure(session.role)) notFound();
   const modules = await modulesFor(session.organizationId);
+  const canBuildFollowups = canUseModule(session,"inbox") && mayManageRules(session);
   const groups = [
     { title: "Módulos ativos", items: modules.filter(m => m.active) },
     { title: "Disponíveis para ativar", items: modules.filter(m => !m.active) },
@@ -50,7 +54,7 @@ export default async function Modules() {
             <div className={styles.footer}>
               {m.active ? <>
                 <span className={styles.detail}>{m.detail}</span>
-                <Link aria-label={"Gerenciar " + m.name} href={"/settings/modules/" + m.id}
+                <Link aria-label={"Gerenciar " + m.name} href={m.id==="followup" && canBuildFollowups ? followupBuilderHref : "/settings/modules/" + m.id}
                   className={buttonVariants({ variant: "outline", size: "sm" })}>
                   Gerenciar <ArrowRight size={14} aria-hidden />
                 </Link>

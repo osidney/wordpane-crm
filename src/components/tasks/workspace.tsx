@@ -77,7 +77,7 @@ type Entry = {
 };
 const entryIcons = {
   task: ListTodo, action: BriefcaseBusiness, booking: Video, charge: Receipt,
-  scheduled: Send, prospect: Radar, return: MessagesSquare,
+  scheduled: Send, prospect: Radar, return: MessagesSquare, followup: MessagesSquare,
 };
 
 const shortMonth = new Intl.DateTimeFormat("pt-BR", { month: "short", timeZone: "UTC" });

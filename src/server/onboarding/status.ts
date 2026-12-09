@@ -155,7 +155,7 @@ async function pasoCerebro(): Promise<ReadinessStep> {
       ...base,
       status: "pending",
       nextAction:
-        "Inicie o agente Nea junto ao CRM e configure BRAIN_DISPATCH_URL e BOT_API_KEY no ambiente",
+        "Inicie a Elo junto ao CRM e configure BRAIN_DISPATCH_URL e BOT_API_KEY no ambiente",
       problem:
         despacho.problem === "url"
           ? "BRAIN_DISPATCH_URL precisa ser uma URL válida."

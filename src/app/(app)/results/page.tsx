@@ -1,3 +1,9 @@
+import Link from "next/link";
+import { MessageSquareText, TrendingUp, Send } from "lucide-react";
+import { BusinessSection, BusinessSummary, BusinessMetric } from "@/components/ui/business-workspace";
+import { buttonVariants } from "@/components/ui/button";
+import { followupEnabled } from "@/server/followup/access";
+import { followupDetails } from "@/server/followup/service";
 import { feedbackSettings } from "@/server/feedback/service";
 import { FoodMetrics } from "../cardapios/metrics";
 import { foodMetrics } from "@/server/food/service";
@@ -40,7 +46,15 @@ export default async function ResultsPage({searchParams}:{searchParams:Promise<{
   const legal=canUseModule(session,"legal") && await verticalActive(org,"legal");
   const feedback=canUseModule(session,"inbox") && Boolean(await feedbackSettings(org));
   const food=canUseModule(session,"food") && await verticalActive(org,"food") ? await foodMetrics(org) : null;
-  return <ResultsClient initialTab={tab === "feedback" ? "feedback" : tab === "legal" ? "legal" : "sales"} food={food&&<section className="space-y-4 rounded-2xl border bg-card p-5"><h2 className="text-lg font-bold">Cardápio e Pedidos · últimos 30 dias</h2><FoodMetrics metrics={food}/></section>}
+  const followup=canUseModule(session,"inbox") && await followupEnabled(org) ? (await followupDetails(session)).totals : null;
+  return <ResultsClient followup={followup && <BusinessSection title="Follow-up · últimos 30 dias"
+    actions={<Link href="/follow-up?guia=historico" className={buttonVariants({variant:"outline",size:"sm"})}>Ver histórico</Link>}>
+    <BusinessSummary>
+      <BusinessMetric label="Mensagens enviadas" value={followup.sent} icon={Send}/>
+      <BusinessMetric label="Retornos com resposta" value={followup.replied} icon={MessageSquareText}/>
+      <BusinessMetric label="Negociações com mudança de etapa" value={followup.advanced} icon={TrendingUp}/>
+    </BusinessSummary>
+  </BusinessSection>} initialTab={tab === "feedback" ? "feedback" : tab === "legal" ? "legal" : "sales"} food={food&&<section className="space-y-4 rounded-2xl border bg-card p-5"><h2 className="text-lg font-bold">Cardápio e Pedidos · últimos 30 dias</h2><FoodMetrics metrics={food}/></section>}
     access={{feedback,legal,pipeline, sales:legacyResultsAccess(session,"sales"),ads:legacyResultsAccess(session,"ads"),
       bot:legacyResultsAccess(session,"bot"),hygiene:legacyResultsAccess(session,"hygiene"),
       prospecting,proposals,campaigns,tasks,support:canUseModule(session,"inbox")||mailbox,

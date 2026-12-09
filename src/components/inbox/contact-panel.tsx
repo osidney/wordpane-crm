@@ -10,6 +10,7 @@ import { RegistrationDetails } from "./registration-details";
 import { ConversationProposals } from "@/components/proposals/conversation-proposals";
 import { useProposalsEnabled } from "@/components/proposals/module-context";
 import { ConversationBilling } from "@/components/asaas/conversation-billing";
+import { ConversationFollowup } from "@/components/followup/workspace";
 import { ConversationNextAction } from "./conversation-next-action";
 import { ProfileDialog } from "@/components/contacts/profile-dialog";
 import { PriorityPicker } from "@/components/pipeline/priority-picker";
@@ -735,6 +736,7 @@ export function ContactPanel({
             Ações da conversa
           </h4>
           <div className={`${panel.offerActions} ${panel.alignedActions}`}>
+            <ConversationFollowup key={conversation.id} conversation={conversation.id}/>
             {conversation.postponedUntil ? (
               <>
                 <button type="button" className={panel.offerAction} disabled={resuming} onClick={() => void resumeConversation()}>

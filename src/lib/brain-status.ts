@@ -110,12 +110,12 @@ export type BrainStatusDto = {
 };
 
 /**
- * El nombre que se puede afirmar. «Nea» solo si su `/health` habla el
+ * El nombre que se puede afirmar. «Elo» solo si su `/health` habla el
  * contrato de Nea (trae `mode`); con un bot propio o una Nea vieja no se
  * inventa ninguno.
  */
 export function externalBrainName(status: BrainStatusDto): string | null {
-  return status.external.health?.mode ? "Nea" : null;
+  return status.external.health?.mode ? "Elo" : null;
 }
 
 /**
@@ -141,7 +141,7 @@ function healthKnown(h: BrainHealthDto | null): h is BrainHealthDto {
   return h !== null && h.problem !== "config";
 }
 
-/** «Responde tu cerebro externo (Nea)», o sin paréntesis si no se sabe quién es. */
+/** «Responde tu cerebro externo (Elo)», o sin paréntesis si no se sabe quién es. */
 export function externalAnswerLabel(status: BrainStatusDto): string {
   const name = externalBrainName(status);
   return name

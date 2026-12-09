@@ -480,7 +480,7 @@ function ProfileSection({
             <input type="checkbox" className="mt-1" checked={form.playbook?.catalog ?? false}
               onChange={event=>setForm({...form,playbook:{...form.playbook,catalog:event.target.checked}})} />
             <span><span className="block font-medium">Usar o catálogo de Propostas</span>
-              <span className="text-xs text-text-2">Permite à Nea consultar produtos e preços ativos quando o módulo de Propostas estiver habilitado.</span></span>
+              <span className="text-xs text-text-2">Permite à Elo consultar produtos e preços ativos quando o módulo de Propostas estiver habilitado.</span></span>
           </label>
         </div>
         {saveFailed && (

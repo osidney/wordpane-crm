@@ -48,7 +48,7 @@ export function BrainStatusCard({
       <CardHeader className="pb-4">
         <CardTitle>Quem responde aos clientes</CardTitle>
         <CardDescription>
-          O agente conectado ao CRM, como o Nea, responde quando está ativado. Você também pode atender pela caixa de entrada.
+          A Elo ou outro agente conectado ao CRM responde quando o atendimento automático está ativado. Você também pode atender pela caixa de entrada.
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-3">
