@@ -1,5 +1,9 @@
 # Histórico do WordPane CRM
 
+## 2.12.1-br.122
+
+- O Compose de autodeploy para Dokploy gera segredos na primeira instalação e os reutiliza em um volume persistente. Consumidores continuam isolados e as instalações existentes exigem os valores originais.
+
 ## 2.12.1-br.121
 
 - Elo é o nome da agente no CRM, no atendimento e nos guias de configuração. A migração 0138 atualiza os perfis com o nome anterior e os perfis padrão sem personalização.

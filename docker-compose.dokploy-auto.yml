@@ -1,0 +1,54 @@
+# Para o Dokploy com Traefik. Configure APP_BASE_URL e publique app:3000.
+services:
+  secrets:
+    image: node:22.23.4-alpine
+    command: ["node", "--experimental-strip-types", "/run/wordpane-init-secrets.mjs"]
+    restart: "no"
+    network_mode: none
+    environment:
+      APP_BASE_URL: ${APP_BASE_URL:?Informe a URL HTTPS da instalação}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-}
+      SETUP_TOKEN: ${SETUP_TOKEN:-}
+      BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:-}
+      ENCRYPTION_KEY: ${ENCRYPTION_KEY:-}
+      META_WEBHOOK_VERIFY_TOKEN: ${META_WEBHOOK_VERIFY_TOKEN:-}
+      BOT_API_KEY: ${BOT_API_KEY:-}
+    volumes:
+      - vocero_pg:/var/lib/postgresql/data:ro
+      - vocero_secrets:/run/wordpane-secrets
+      - ./docker/dokploy/init-secrets.mjs:/run/wordpane-init-secrets.mjs:ro
+      - ./src/server/doctor/init-env.ts:/run/wordpane-init-env.ts:ro
+  app:
+    extends:
+      file: docker-compose.yml
+      service: app
+    entrypoint: ["/bin/sh", "/run/wordpane-load-secrets.sh", "app", "vocero-entrypoint.sh"]
+    command: ["sh", "-c", "node migrate.mjs && node server.js"]
+    volumes:
+      - vocero_secrets:/run/wordpane-secrets:ro
+      - ./docker/dokploy/load-secrets.sh:/run/wordpane-load-secrets.sh:ro
+  nea:
+    extends:
+      file: docker-compose.yml
+      service: nea
+    entrypoint: ["/bin/sh", "/run/wordpane-load-secrets.sh", "nea"]
+    command: ["sh", "-c", "uvicorn app.main:app --host 0.0.0.0 --port ${PORT:-8000}"]
+    volumes:
+      - vocero_secrets:/run/wordpane-secrets:ro
+      - ./docker/dokploy/load-secrets.sh:/run/wordpane-load-secrets.sh:ro
+  postgres:
+    extends:
+      file: docker-compose.yml
+      service: postgres
+    depends_on:
+      secrets:
+        condition: service_completed_successfully
+    entrypoint: ["/bin/sh", "/run/wordpane-load-secrets.sh", "postgres", "docker-entrypoint.sh"]
+    command: ["postgres"]
+    volumes:
+      - vocero_secrets:/run/wordpane-secrets:ro
+      - ./docker/dokploy/load-secrets.sh:/run/wordpane-load-secrets.sh:ro
+volumes:
+  vocero_pg:
+  vocero_app_data:
+  vocero_secrets:
