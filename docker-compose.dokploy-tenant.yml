@@ -1,0 +1,30 @@
+# Perfil das novas instalações contratadas. Total padrão: 2 vCPU e 2 GiB.
+services:
+  app:
+    extends:
+      file: docker-compose.dokploy-auto.yml
+      service: app
+    cpus: ${CRM_APP_CPUS:-1.0}
+    mem_limit: ${CRM_APP_MEMORY:-1024m}
+  postgres:
+    extends:
+      file: docker-compose.dokploy-auto.yml
+      service: postgres
+    cpus: ${CRM_DB_CPUS:-0.5}
+    mem_limit: ${CRM_DB_MEMORY:-512m}
+  nea:
+    extends:
+      file: docker-compose.dokploy-auto.yml
+      service: nea
+    cpus: ${CRM_ELO_CPUS:-0.4}
+    mem_limit: ${CRM_ELO_MEMORY:-384m}
+  secrets:
+    extends:
+      file: docker-compose.dokploy-auto.yml
+      service: secrets
+    cpus: ${CRM_SETUP_CPUS:-0.1}
+    mem_limit: ${CRM_SETUP_MEMORY:-128m}
+volumes:
+  vocero_pg:
+  vocero_app_data:
+  vocero_secrets:
