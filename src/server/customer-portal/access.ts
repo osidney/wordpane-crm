@@ -1,5 +1,6 @@
 import { createHash, createHmac, randomBytes, randomInt, timingSafeEqual } from "node:crypto";
 import { cookies } from "next/headers";
+import { hostOnlyCookieAttributes, strictBrowserAuthEnabled } from "@/lib/auth/browser-boundary";
 import { getSql } from "@/lib/db";
 import { getEnv } from "@/lib/env";
 import { resolveInstanceOrg } from "@/server/bot/auth";
@@ -11,12 +12,22 @@ export const portalRole = z.enum(["manager", "support", "finance"]);
 export type PortalRole = z.infer<typeof portalRole>;
 export type PortalMember = { id: string; org: string; contactId: string; email: string; role: PortalRole; name: string };
 
-const cookieName = "wordpane_customer_portal";
+const legacyCookieName = "wordpane_customer_portal";
 const sessionSeconds = 7 * 24 * 60 * 60;
 const hash = (value: string) => createHash("sha256").update(value).digest("hex");
 
 export function portalUrl(path = "") {
   return new URL("/portal" + path, getEnv().APP_BASE_URL).href;
+}
+
+function portalSessionCookie() {
+  if (strictBrowserAuthEnabled()) {
+    return { name: "__Host-wordpane_customer_portal", attributes: hostOnlyCookieAttributes(getEnv().APP_BASE_URL) };
+  }
+  return {
+    name: legacyCookieName,
+    attributes: { httpOnly: true, secure: new URL(portalUrl()).protocol === "https:", path: "/portal" },
+  };
 }
 
 export async function portalEnabled(org: string) {
@@ -68,6 +79,7 @@ export async function issuePortalCode(org: string, email: string) {
 }
 
 export async function verifyPortalCode(org: string, email: string, code: string) {
+  const cookie = portalSessionCookie();
   const token = randomBytes(32).toString("base64url");
   const verified = await getSql().begin(async tx => {
     const [record] = await tx<{ id: string; digest: string }[]>`
@@ -90,16 +102,15 @@ export async function verifyPortalCode(org: string, email: string, code: string)
     return true;
   });
   if (verified) {
-    (await cookies()).set(cookieName, token, {
-      httpOnly: true, secure: new URL(portalUrl()).protocol === "https:",
-      sameSite: "lax", path: "/portal", maxAge: sessionSeconds,
+    (await cookies()).set(cookie.name, token, {
+      ...cookie.attributes, sameSite: "lax", maxAge: sessionSeconds,
     });
   }
   return verified;
 }
 
 export async function portalSession(org: string) {
-  const token = (await cookies()).get(cookieName)?.value;
+  const token = (await cookies()).get(portalSessionCookie().name)?.value;
   if (!token || !/^[\w-]{43}$/.test(token)) return null;
   const [member] = await getSql()<PortalMember[]>`
     select m.id,m.organization_id as org,m.contact_id as "contactId",m.email,m.role,c.name
@@ -113,9 +124,11 @@ export async function portalSession(org: string) {
 
 export async function endPortalSession(org: string | null) {
   const jar = await cookies();
-  const token = jar.get(cookieName)?.value;
+  const cookie = portalSessionCookie();
+  const token = jar.get(cookie.name)?.value;
   if (org && token) {
     await getSql()`delete from customer_portal_session where organization_id=${org} and digest=${hash(token)}`;
   }
-  jar.set(cookieName, "", { path: "/portal", maxAge: 0 });
+  const attributes = cookie.name === legacyCookieName ? { path: "/portal" } : cookie.attributes;
+  jar.set(cookie.name, "", { ...attributes, maxAge: 0 });
 }

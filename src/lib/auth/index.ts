@@ -11,6 +11,7 @@ import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { organization } from "better-auth/plugins";
 import { getDb, schema } from "@/lib/db";
 import { getEnv } from "@/lib/env";
+import { hostOnlyAuthCookies, strictBrowserAuthEnabled } from "@/lib/auth/browser-boundary";
 import { AUTH_RATE_LIMIT, checkRateLimit, clientIp } from "@/lib/rate-limit";
 import {
   onUserCreated,
@@ -54,6 +55,7 @@ function createAuth() {
     appName: PRODUCT_NAME,
     baseURL: env.APP_BASE_URL,
     secret: env.BETTER_AUTH_SECRET,
+    ...(strictBrowserAuthEnabled() ? { advanced: hostOnlyAuthCookies(env.APP_BASE_URL) } : {}),
     database: drizzleAdapter(getDb(), {
       provider: "pg",
       schema: {

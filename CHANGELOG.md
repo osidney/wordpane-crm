@@ -1,5 +1,10 @@
 # Histórico do WordPane CRM
 
+## 2.12.1-br.123
+
+- Adiciona a opção `CRM_STRICT_BROWSER_AUTH=true` para isolar os cookies de sessão do CRM e do portal por host e verificar a origem de alterações autenticadas.
+- A opção exige a origem HTTPS definida em `APP_BASE_URL`. Ao ativá-la, a equipe e os clientes precisam entrar novamente.
+
 ## 2.12.1-br.122
 
 - O Compose de autodeploy para Dokploy gera segredos na primeira instalação e os reutiliza em um volume persistente. Consumidores continuam isolados e as instalações existentes exigem os valores originais.

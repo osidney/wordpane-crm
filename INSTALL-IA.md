@@ -4,7 +4,7 @@ Use o [guia de teste local](docs/teste-local.md) para experimentar a interface n
 
 ## Imagem versionada no Dokploy
 
-1. Escolha uma versão do WordPane CRM com publicação concluída no GitHub Actions. Uma tag Git como `v2.12.1-br.122` identifica a imagem `ghcr.io/osidney/wordpane-crm:2.12.1-br.122`.
+1. Escolha uma versão do WordPane CRM com publicação concluída no GitHub Actions. Uma tag Git como `v2.12.1-br.123` identifica a imagem `ghcr.io/osidney/wordpane-crm:2.12.1-br.123`.
 2. Para baixar o pacote privado, cadastre no registro do Dokploy o host `ghcr.io`, o usuário autorizado no GitHub e uma credencial com acesso de leitura ao pacote. [Autenticação no GHCR](https://docs.github.com/en/packages/working-with-a-github-packages-registry/working-with-the-container-registry)
 3. Em um projeto existente, use a imagem escolhida no serviço `app` do Compose, com acesso ao PostgreSQL e ao volume persistente de `/data`. Mantenha o roteamento do domínio para a porta interna 3000. Configure a política de download para permitir que o Docker obtenha a versão escolhida.
 4. Em uma instalação nova, crie também o PostgreSQL 16 com volume no diretório de dados. A agente opcional Elo usa o mesmo banco, no esquema `nea`. O [Compose do projeto](docker-compose.yml) mostra as referências entre os serviços. Quando o Dokploy cuidar do domínio, use seu proxy para o serviço `app`. O serviço Caddy do Compose se destina ao modo de hospedagem com domínio próprio fora do Dokploy.
@@ -28,6 +28,10 @@ No Dokploy, vincule o repositório à branch desejada e configure `./docker-comp
 Na primeira implantação, o serviço `secrets` gera os valores aleatórios faltantes. Os próximos deploys reutilizam os valores do volume `vocero_secrets`. Em um CRM existente, mantenha o mesmo nome de projeto e os volumes atuais, e forneça todos os segredos originais no primeiro deploy com esse Compose. Um banco existente sem os valores originais impede o início para preservar o acesso aos dados.
 
 Inclua `vocero_secrets` no backup. Para obter o código de configuração gerado automaticamente, abra um terminal do contêiner `app` como root no Dokploy e leia apenas `SETUP_TOKEN` em `/run/wordpane-secrets/app.env`. Entregue esse código apenas ao responsável pela instalação.
+
+## Sessões isoladas por host
+
+Em uma instalação HTTPS, configure `CRM_STRICT_BROWSER_AUTH=true` para vincular os cookies de sessão ao host do CRM e validar a origem de alterações autenticadas. A equipe e os clientes do portal precisam entrar novamente após a ativação. Use a origem pública canônica em `APP_BASE_URL` e redirecione os domínios alternativos para ela. No celular, acesse essa mesma origem pelo navegador ou instale o PWA a partir dela.
 
 ## Dados e configuração
 

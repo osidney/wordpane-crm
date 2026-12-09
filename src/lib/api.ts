@@ -1,6 +1,8 @@
 import { authorizeCrmRequest } from "@/server/access/authorize";
 import { z } from "zod";
+import { browserSessionWriteAllowed, strictBrowserAuthEnabled } from "@/lib/auth/browser-boundary";
 import { requireSession, UnauthorizedError, type SessionContext } from "@/lib/auth/session";
+import { getEnv } from "@/lib/env";
 
 const ptBr = z.locales.ptBR();
 
@@ -33,6 +35,9 @@ export function withAuth<Args extends unknown[]>(
     try {
       const request = args[0];
       if (request instanceof Request) {
+        if (strictBrowserAuthEnabled() && !browserSessionWriteAllowed(request, getEnv().APP_BASE_URL)) {
+          return apiError(403, "origin", "A solicitação deve partir deste CRM.");
+        }
         const denied = await authorizeCrmRequest(session, request);
         if (denied) return denied;
       }
