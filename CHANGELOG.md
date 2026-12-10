@@ -1,5 +1,11 @@
 # Histórico do WordPane CRM
 
+## 1.2.2
+
+- Corrige a renderização das guias Comentários e Resultados com registros carregados do banco.
+- Adiciona resultados por automação e período, identificação de quem respondeu ao Direct e acesso à conversa na Caixa de entrada.
+- Atribui respostas a partir das mensagens já registradas, inclusive as que não contêm palavras-chave. Atualização sem migração de banco.
+
 ## 1.2.1
 
 - Separa os grupos de WhatsApp em uma guia exclusiva da Caixa de entrada, com ordenação pela última mensagem e busca restrita à guia.

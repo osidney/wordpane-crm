@@ -1,7 +1,8 @@
 import Link from "next/link";
 import { ChevronLeft, ChevronRight, ExternalLink, GitBranch, Instagram, MessageCircle, Plus, Send } from "lucide-react";
 import { notFound } from "next/navigation";
-import { getSql } from "@/lib/db";
+import { replyWindow } from "@/server/inbox/window";
+import { getInstagramResults, instagramEventDate, instagramResultsQuery } from "@/server/instagram/automation-results";
 import type { SessionContext } from "@/lib/auth/session";
 import { buttonVariants } from "@/components/ui/button";
 import { getInstagramCredentialsByOrg } from "@/server/instagram/credentials";
@@ -14,29 +15,22 @@ const validTabs = { regras: "Automações", comentarios: "Comentários", resulta
 const formatDate = new Intl.DateTimeFormat("pt-BR", {
   timeZone: "America/Sao_Paulo", dateStyle: "short", timeStyle: "short",
 });
-const pageSize = 15;
 const statusName: Record<string, string> = {
   observed: "Recebido", processing: "Em execução", completed: "Concluído", failed: "Falhou",
   sent: "Resposta pública enviada", sending: "Resposta em andamento", uncertain: "Resposta sem confirmação",
   created: "Oportunidade criada", moved: "Etapa atualizada", already_there: "Já estava na etapa",
   stage_missing: "Etapa indisponível", stage_skipped: "Etapa preservada",
 };
-type Activity = {
-  id: string; kind: string; state: string; post_id: string | null; person_name: string | null; text: string;
-  received_at: Date; lead_id: string | null; funnel_result: string | null; direct_sent_at: Date | null;
-  public_status: string | null; detail: string | null; rule_name: string | null; connection_key: string; stale: boolean;
-};
-
 export async function InstagramAutomationWorkspace({ actor, search }: {
   actor: SessionContext;
-  search: { guia?: string; regra?: string; busca?: string; pagina?: string };
+  search: Record<string, string | string[] | undefined>;
 }) {
   if (!canManageInstagramAutomations(actor)) notFound();
   const org = actor.organizationId;
   const tab = search.guia === "comentarios" || search.guia === "resultados" ? search.guia : "regras";
   const [credentials, rules] = await Promise.all([getInstagramCredentialsByOrg(org), listInstagramRules(org)]);
   const connection = credentials?.status === "connected" ? instagramConnectionKey(credentials) : null;
-  const editing = tab === "regras" && search.regra;
+  const editing = tab === "regras" && typeof search.regra === "string" && search.regra;
   if (editing) {
     const rule = editing === "nova" ? undefined : rules.find(item => item.id === editing);
     if (editing !== "nova" && !rule) notFound();
@@ -52,26 +46,15 @@ export async function InstagramAutomationWorkspace({ actor, search }: {
     </div>;
   }
 
-  const page = Math.min(1000, Math.max(1, Math.floor(Number(search.pagina) || 1)));
-  const q = search.busca?.trim().slice(0, 100) ?? "";
-  const href = (next: number) => base + "?" + new URLSearchParams({ guia: tab, pagina: String(next), ...(q ? { busca: q } : {}) });
-  const sql = getSql();
-  const entries = tab === "regras" ? [] : await sql<Activity[]>`select
-      e.id,e.kind,e.state,e.post_id,e.person_name,e.text,e.received_at,e.lead_id,e.funnel_result,
-      e.direct_sent_at,e.public_status,e.detail,e.connection_key,r.name rule_name,
-      coalesce(e.started_at < now() - interval '2 minutes',false) stale
-    from instagram_automation_event e left join instagram_automation r on r.id=e.automation_id and r.organization_id=e.organization_id
-    where e.organization_id=${org} and (${tab} <> 'comentarios' or e.kind='comment')
-      and (${tab} <> 'resultados' or e.automation_id is not null)
-      and (${q}='' or position(lower(${q}) in lower(concat_ws(' ',e.person_name,e.text,e.post_id,r.name)))>0)
-    order by e.received_at desc,e.id desc limit ${pageSize + 1} offset ${(page - 1) * pageSize}`;
-  const [stats] = tab === "resultados" ? await sql`select
-      count(*) filter(where kind='comment') matched,
-      count(*) filter(where direct_sent_at is not null) direct,
-      count(*) filter(where public_status='sent') replies,
-      count(*) filter(where funnel_result in ('created','moved')) funnel,
-      count(*) filter(where state='failed' or (state='processing' and started_at < now() - interval '2 minutes')) errors
-    from instagram_automation_event where organization_id=${org} and automation_id is not null` : [];
+  const filters = instagramResultsQuery(tab === "comentarios" ? "comentarios" : "resultados", search);
+  const results = tab === "regras" ? null : await getInstagramResults(org, filters);
+  const { entries = [], pageSize = 15, totals: stats, byRule = [] } = results ?? {};
+  const { page, query: q } = filters;
+  const href = (next: number) => base + "?" + new URLSearchParams({
+    guia: tab, pagina: String(next), ...(q ? { busca: q } : {}),
+    ...(tab === "resultados" ? { periodo: String(filters.days), engajamento: filters.engagement } : {}),
+    ...(filters.rule ? { automacao: filters.rule } : {}),
+  });
   const stages = tab === "regras" && rules.length ? await listInstagramStages(org) : [];
 
   return <div className="space-y-4">
@@ -111,40 +94,89 @@ export async function InstagramAutomationWorkspace({ actor, search }: {
         </li>;
       })}</ul>
     </section> : <>
-      {stats && <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-5">{[
-        ["Comentários com regra", stats.matched], ["Directs enviados", stats.direct], ["Respostas públicas", stats.replies],
-        ["Ações no funil", stats.funnel], ["Falhas ou sem confirmação", stats.errors],
-      ].map(([label, total]) => <div key={label} className="rounded-xl border bg-card p-4"><p className="text-2xl font-bold tabular-nums">{String(total)}</p><p className="text-sm text-muted-foreground">{label}</p></div>)}</div>}
+      {stats && <>
+        <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-4">{[
+          ["Comentários que acionaram regras", stats.matched], ["Pessoas contatadas no Direct", stats.contacted],
+          ["Pessoas que responderam", stats.replied], ["Taxa de resposta", stats.contacted ? (stats.replied / stats.contacted).toLocaleString("pt-BR", { style: "percent", maximumFractionDigits: 1 }) : "—"],
+          ["Mensagens recebidas no Direct", stats.incoming], ["Respostas públicas enviadas", stats.public_replies],
+          ["Directs automáticos enviados", stats.automatic_dms], ["Oportunidades criadas", stats.opportunities],
+          ["Mudanças de etapa", stats.moved], ["Falhas ou sem confirmação", stats.errors],
+        ].map(([label, total]) => <div key={label} className="min-w-0 rounded-xl border bg-card p-4">
+          <p className="text-2xl font-bold tabular-nums">{typeof total === "number" ? total.toLocaleString("pt-BR") : total}</p>
+          <p className="text-sm text-muted-foreground">{label}</p>
+        </div>)}</div>
+        <p className="text-xs text-muted-foreground">Os indicadores mostram comentários dos últimos {filters.days} dias e respostas recebidas até sete dias após o primeiro Direct da automação.</p>
+        {byRule.length > 0 && <section className="overflow-hidden rounded-2xl border bg-card">
+          <h2 className="border-b bg-muted/60 px-5 py-4 font-semibold">Desempenho por automação</h2>
+          <ul className="divide-y">{byRule.map(rule => <li key={rule.id} className="flex flex-wrap items-center justify-between gap-x-5 gap-y-2 px-5 py-3">
+            <Link href={base + "?" + new URLSearchParams({ guia: "resultados", periodo: String(filters.days), automacao: rule.id })}
+              className="break-words text-sm font-semibold text-primary hover:underline">{rule.name || "Automação"}</Link>
+            <span className="text-sm text-muted-foreground">{rule.matched} comentários · {rule.contacted} pessoas contatadas · {rule.replied} responderam · {rule.opportunities} oportunidades</span>
+          </li>)}</ul>
+        </section>}
+      </>}
       <section className="min-w-0 overflow-hidden rounded-2xl border bg-card">
         <header className="flex flex-wrap items-center justify-between gap-3 border-b bg-muted/60 px-5 py-4">
-          <h2 className="font-semibold">{tab === "comentarios" ? "Comentários recebidos" : "Histórico das automações"}</h2>
+          <h2 className="font-semibold">{tab === "comentarios" ? "Comentários recebidos" : "Pessoas e respostas"}</h2>
           <form action={base} className="flex flex-wrap gap-2">
             <input type="hidden" name="guia" value={tab} />
+            {tab === "resultados" && <>
+              <select name="periodo" aria-label="Período" defaultValue={filters.days} className="rounded-xl border border-input bg-background px-3 py-1.5 text-sm">
+                <option value={7}>Últimos 7 dias</option><option value={30}>Últimos 30 dias</option><option value={90}>Últimos 90 dias</option>
+              </select>
+              <select name="automacao" aria-label="Automação" defaultValue={filters.rule} className="rounded-xl border border-input bg-background px-3 py-1.5 text-sm">
+                <option value="">Todas as automações</option>{rules.map(rule => <option key={rule.id} value={rule.id}>{rule.name}</option>)}
+              </select>
+              <select name="engajamento" aria-label="Engajamento" defaultValue={filters.engagement} className="rounded-xl border border-input bg-background px-3 py-1.5 text-sm">
+                <option value="todos">Todos os contatos</option><option value="responderam">Responderam ao Direct</option><option value="sem-resposta">Receberam o Direct, sem resposta</option>
+              </select>
+            </>}
             <input name="busca" aria-label="Buscar por texto, autor ou publicação" placeholder="Buscar no histórico" maxLength={100} defaultValue={q} className="rounded-xl border border-input bg-background px-3 py-1.5 text-sm" />
             <button className={buttonVariants({ variant: "outline", size: "sm" })}>Buscar</button>
           </form>
         </header>
         {!entries.length && <p className="p-5 text-sm text-muted-foreground">{q ? "Nenhum resultado para a busca." : "Os eventos aparecem aqui depois que o CRM recebe os webhooks."}</p>}
-        <ul className="divide-y">{entries.slice(0, pageSize).map(item => <li key={item.id} className="min-w-0 px-5 py-4">
+        <ul className="divide-y">{entries.slice(0, pageSize).map(item => {
+          const received = instagramEventDate(item.received_at);
+          const replyAt = instagramEventDate(item.reply_at);
+          const window = replyWindow("instagram", instagramEventDate(item.last_inbound_at));
+          const canOpen = item.conversation_id && item.connection_key === connection;
+          return <li key={item.id} className="min-w-0 px-5 py-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <p className="flex items-center gap-2 text-sm font-semibold">{item.kind === "comment" ? <MessageCircle size={16} aria-hidden /> : <Send size={16} aria-hidden />}
               {item.person_name || "Pessoa no Instagram"}</p>
-            <time dateTime={item.received_at.toISOString()} className="text-xs text-muted-foreground">{formatDate.format(item.received_at)}</time>
+            {received && <time dateTime={received.toISOString()} className="text-xs text-muted-foreground">{formatDate.format(received)}</time>}
           </div>
           <p className="my-2 whitespace-pre-wrap break-words text-sm">{item.text}</p>
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
             {item.rule_name && <span>{item.rule_name}</span>}
             {item.post_id && <span>Publicação {item.post_id}</span>}
             <span>{item.state === "processing" && item.stale ? "Execução sem confirmação" : statusName[item.state]}</span>
-            {item.direct_sent_at && <span>Direct enviado</span>}
+            {item.direct_sent_at && <span>{item.incoming_count ? "Respondeu ao Direct" : "Direct enviado · sem resposta no período"}</span>}
+            {item.incoming_count > 0 && <span>{item.incoming_count} {item.incoming_count === 1 ? "mensagem recebida" : "mensagens recebidas"}</span>}
+            {item.continuation_sent && <span>Mensagem de continuação enviada</span>}
+            {item.continuation_moved && <span>Avançou ao responder</span>}
             {item.public_status && <span>{statusName[item.public_status] ?? "Resposta pública recusada"}</span>}
             {item.funnel_result && <span>{statusName[item.funnel_result]}</span>}
             {item.lead_id && <Link href={"/pipeline?oferta=" + encodeURIComponent(item.lead_id)} className="inline-flex items-center gap-1 text-primary"><GitBranch size={14} aria-hidden /> Abrir negociação</Link>}
           </div>
+          {item.incoming_count > 0 && <div className="mt-3 rounded-xl border bg-muted/40 p-3 text-sm">
+            <p className="font-semibold">Última resposta no Direct {replyAt && <time className="ml-1 text-xs font-normal text-muted-foreground" dateTime={replyAt.toISOString()}>{formatDate.format(replyAt)}</time>}</p>
+            {item.reply_text && <p className="mt-1 whitespace-pre-wrap break-words">{item.reply_text}</p>}
+            {canOpen && item.conversation_id && (
+              <Link href={"/inbox?conversation=" + encodeURIComponent(item.conversation_id)} className={buttonVariants({ size: "sm", variant: "outline", className: "mt-2" })}>
+                <MessageCircle size={15} aria-hidden /> Abrir Direct
+              </Link>
+            )}
+            {canOpen && <p className="mt-2 text-xs text-muted-foreground">{window.standardOpen
+              ? "Dentro da janela de resposta" : window.operatorOpen
+                ? "Resposta manual sujeita à permissão de atendimento humano"
+                : "Janela de envio encerrada"}</p>}
+          </div>}
           {item.detail && <p className="mt-2 text-sm text-muted-foreground">{item.detail}</p>}
           {tab === "comentarios" && item.connection_key === connection && item.state !== "processing" &&
             (!item.public_status || item.public_status === "failed") && <InstagramPublicReply id={item.id} />}
-        </li>)}</ul>
+        </li>})}</ul>
         {(page > 1 || entries.length > pageSize) && <footer className="flex justify-end gap-2 border-t p-3">
           {page > 1 && <Link href={href(page - 1)} className={buttonVariants({ variant: "outline", size: "sm" })}><ChevronLeft size={15} aria-hidden /> Anterior</Link>}
           {entries.length > pageSize && <Link href={href(page + 1)} className={buttonVariants({ variant: "outline", size: "sm" })}>Próxima <ChevronRight size={15} aria-hidden /></Link>}
