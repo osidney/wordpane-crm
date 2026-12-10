@@ -16,3 +16,13 @@
 Com Postgres local migrado, execute `INSTAGRAM_AUTOMATIONS_DATABASE_QA=1 pnpm exec vitest run tests/unit/instagram-automations.test.ts tests/unit/instagram-results.test.ts` para validar os adaptadores com rede simulada e o funil e os resultados no banco.
 
 11. Ative o módulo e confira o atalho no menu principal e a ausência do submenu de Configurações na tela de trabalho. Selecione Instagram na Caixa de entrada e abra **Comentários**. Alterne entre pendentes e respondidos, publique uma resposta de teste e confirme que aparece abaixo do comentário com o status atualizado. Confira uma foto fornecida pela integração e as iniciais quando não houver foto.
+
+## Gestão de publicações
+
+1. Abra Comentários, selecione um Reel na galeria e valide a prévia, o link para Instagram e a atualização dos comentários anteriores. Confirme que a importação não envia mensagens.
+2. Responda um comentário, recarregue a página e confira o texto publicado abaixo dele. Simule uma recusa do provedor e confirme que a tela não informa sucesso.
+3. Faça dois comentários novos com a mesma palavra-chave usando a mesma conta. A regra padrão envia o Direct uma vez. Libere novo disparo no primeiro comentário, comente novamente e confirme que só o novo comentário dispara. Reenvie o mesmo webhook e verifique que não há novo envio.
+4. Exclua um comentário no CRM e confirme que ele desaparece após sucesso do provedor e a execução permanece em Resultados.
+5. Configure uma publicação para revisão humana e gere uma sugestão. Confirme que o envio é feito só após clicar em Publicar resposta. Teste IA automática e confirme que respeita a campanha existente, a configuração por mídia e o atendimento humano em andamento no Direct.
+6. Abra Stories, confira a mídia ativa e simule uma resposta com identificador da mídia e uma menção genérica. Acesse o Direct pelo módulo e confirme que o evento é registrado apenas uma vez.
+7. Repita a navegação em tela estreita e confira que galeria, filtros e editor não exigem rolagem horizontal da página.

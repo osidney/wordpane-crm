@@ -5,6 +5,8 @@ import { matchesInstagramKeyword, renderInstagramAutomationMessage, type Instagr
 import { continueInstagramAutomation, processInstagramComment } from "@/server/instagram/automation-engine";
 import { instagramConnectionKey } from "@/server/instagram/automation-store";
 import { parseMetaInstagramComment, parseZernioInstagramComment } from "@/server/instagram/comment-events";
+import { instagramStorySource, normalizeInstagramComments, respondToInstagramStory, syncInstagramPostComments } from "@/server/instagram/publications";
+import { instagramPageCursor, normalizeInstagramMedia } from "@/server/instagram/send";
 import type { InstagramCredentials } from "@/server/instagram/credentials";
 
 describe("Gatilhos de comentários do Instagram", () => {
@@ -41,6 +43,25 @@ describe("Gatilhos de comentários do Instagram", () => {
       ...zernio.comment, author: { ...zernio.comment.author, picture: "http://example.test/avatar.png" },
     } }, "11")?.photoUrl).toBeNull();
   });
+
+  it("normaliza mídia, tópicos de comentários e contexto de Stories", () => {
+    const posts = normalizeInstagramMedia({ data: [{ id: "10", media_product_type: "REELS", media_url: "https://cdn.example/clip.mp4", permalink: "https://www.instagram.com/reel/test/" }] }, false);
+    expect(posts).toEqual([{ id: "10", caption: "", url: "https://www.instagram.com/reel/test/", thumbnail: null, video: "https://cdn.example/clip.mp4", kind: "reel" }]);
+    const timestamp = "2026-12-10T12:00:00Z";
+    const rows = normalizeInstagramComments([{ id: "1", message: "Olá", timestamp, from: { id: "20" }, replies: [
+      { id: "2", text: "Resposta da loja", from: { id: "10" }, timestamp },
+      { id: "3", text: "Outra pessoa", from: { id: "30" }, timestamp, canReply: false },
+    ] }], "10", null);
+    expect(rows).toMatchObject([
+      { external_id: "1", public_reply_text: "Resposta da loja", thread: [{ owner: true }, { owner: false }] },
+      { external_id: "3", parent_id: "1", can_reply: false },
+    ]);
+    expect(instagramPageCursor({ pagination: { hasMore: true, cursor: "next" } })).toBe("next");
+    expect(instagramStorySource("123")).toEqual({ id: "123", mention: false });
+    expect(instagramStorySource(undefined, true)).toEqual({ id: null, mention: true });
+    expect(instagramStorySource("malformed")).toBeNull();
+  });
+
 });
 
 describe.skipIf(process.env.INSTAGRAM_AUTOMATIONS_DATABASE_QA !== "1")("Automações com Postgres e provedores simulados", () => {
@@ -69,6 +90,8 @@ describe.skipIf(process.env.INSTAGRAM_AUTOMATIONS_DATABASE_QA !== "1")("Automaç
         values (${org},${instagramConnectionKey(credentials(source))},${settings.postId},${settings.name},${JSON.stringify(settings)}::text::jsonb,now()-interval '1 minute')`;
     }
     vi.stubGlobal("fetch", vi.fn(async (url: string, init: RequestInit) => {
+      if (!init.body) return Response.json({ comments: [{ id: "historical", message: "eu quero", createdTime: "2026-12-10T12:00:00Z", from: { id: "buyer" },
+        replies: [{ message: "Respondido no Instagram", from: { isOwner: true } }] }] });
       const body = JSON.parse(String(init.body));
       requests.push({ url: new URL(url), body });
       if (body.recipient?.comment_id === "refused") return Response.json({ error: { code: 10 } }, { status: 403 });
@@ -132,4 +155,42 @@ describe.skipIf(process.env.INSTAGRAM_AUTOMATIONS_DATABASE_QA !== "1")("Automaç
       where organization_id=${org} and external_id='refused'`;
     expect(row).toMatchObject({ state: "failed", direct_sent_at: null, public_status: null, funnel_result: "created" });
   });
+
+  it("reabre a regra para um comentário novo e mantém idempotência do evento recebido", async () => {
+    const sql = getSql();
+    const meta = credentials("meta");
+    const input = { id: "repeat-first", postId: settings.postId!, personId: "repeat-buyer", name: null, text: "eu quero", at: new Date(), eligible: true };
+    const before = requests.length;
+    await processInstagramComment(meta, input);
+    await sql`update instagram_automation_event set comment_deleted_at=now()
+      where organization_id=${org} and external_id='repeat-first'`;
+    await processInstagramComment(meta, { ...input, id: "repeat-after-delete", at: new Date() });
+    expect(requests).toHaveLength(before + 2);
+    await sql`update instagram_automation_event set repeat_reset_at=now()-interval '1 millisecond'
+      where organization_id=${org} and external_id='repeat-first'`;
+    const fresh = { ...input, id: "repeat-after-reset", at: new Date() };
+    await Promise.all([processInstagramComment(meta, fresh), processInstagramComment(meta, fresh)]);
+    expect(requests).toHaveLength(before + 4);
+  });
+
+  it("importa respostas anteriores sem disparar campanha e registra uma resposta de Story uma vez", async () => {
+    const before = requests.length;
+    const zernio = credentials("zernio");
+    await syncInstagramPostComments(zernio, settings.postId!);
+    expect(requests).toHaveLength(before);
+    const sql = getSql();
+    expect(await sql`select public_status,public_reply_text from instagram_automation_event where organization_id=${org} and external_id='historical'`)
+      .toEqual([{ public_status: "sent", public_reply_text: "Respondido no Instagram" }]);
+    const contact = "ct_" + randomUUID(), conversationId = "cv_" + randomUUID();
+    await sql`insert into contact (id,organization_id,name,wa_identity,channel) values (${contact},${org},'Pessoa','ig:story-user','instagram')`;
+    await sql`insert into conversation (id,organization_id,contact_id,channel) values (${conversationId},${org},${contact},'instagram')`;
+    await sql`insert into instagram_publication_policy (organization_id,connection_key,post_id,mode)
+      values (${org},${instagramConnectionKey(zernio)},'91','manual')`;
+    const input = { id: "story-reply-1", story: { id: "91", mention: false }, conversationId, name: "Pessoa", text: "Oi!", at: new Date() };
+    const send = vi.fn();
+    expect(await Promise.all([respondToInstagramStory(zernio, input, send), respondToInstagramStory(zernio, input, send)])).toEqual([true, true]);
+    expect(send).not.toHaveBeenCalled();
+    expect(await sql`select text from instagram_story_reply where organization_id=${org} and external_id='story-reply-1'`).toEqual([{ text: "Oi!" }]);
+  });
+
 });

@@ -10,8 +10,10 @@ import type { SessionContext } from "@/lib/auth/session";
 import { buttonVariants } from "@/components/ui/button";
 import { getInstagramCredentialsByOrg } from "@/server/instagram/credentials";
 import { canManageInstagramAutomations, instagramConnectionKey, listInstagramRules, listInstagramStages } from "@/server/instagram/automation-store";
-import { InstagramActionButton, InstagramPublicReply } from "./actions";
+import { InstagramCommentActions, InstagramActionButton, InstagramPublicReply } from "./actions";
 import { InstagramAutomationBuilder } from "./builder";
+import { InstagramImportComments, InstagramMediaLibrary, InstagramPublicationControls } from "./publications";
+import { instagramPublicationPolicy, listInstagramStoryReplies } from "@/server/instagram/publications";
 
 import { instagramWorkspaceHref as base } from "@/lib/instagram-automations";
 const validTabs = { regras: "Automações", comentarios: "Comentários", resultados: "Resultados" };
@@ -50,57 +52,27 @@ export async function InstagramAutomationWorkspace({ actor, search }: {
   }
 
   const filters = instagramResultsQuery(tab === "comentarios" ? "comentarios" : "resultados", search);
-  const results = tab === "regras" ? null : await getInstagramResults(org, filters);
+  const story = tab === "comentarios" && search.midia === "stories";
+  const mentions = story && search.mencoes === "1";
+  const policyId = mentions ? "mentions" : filters.post;
+  const activeCredentials = connection && credentials ? credentials : null;
+  const [results, policy, storyReplies] = await Promise.all([
+    tab === "regras" || story ? null : getInstagramResults(org, filters),
+    tab === "comentarios" && activeCredentials && policyId ? instagramPublicationPolicy(activeCredentials, policyId) : null,
+    story && activeCredentials ? listInstagramStoryReplies(activeCredentials, filters.post, mentions) : [],
+  ]);
   const { entries = [], pageSize = 15, totals: stats, byRule = [] } = results ?? {};
   const { page, query: q } = filters;
   const href = (next: number) => base + "?" + new URLSearchParams({
     guia: tab, pagina: String(next), ...(q ? { busca: q } : {}),
     ...(tab === "resultados" ? { periodo: String(filters.days), engajamento: filters.engagement } : {}),
     ...(filters.rule ? { automacao: filters.rule } : {}),
+    ...(filters.post ? { post: filters.post } : {}),
     ...(tab === "comentarios" && filters.publicReply !== "todos" ? { respostas: filters.publicReply } : {}),
   });
   const stages = tab === "regras" && rules.length ? await listInstagramStages(org) : [];
 
-  return <div className="space-y-4">
-    <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border bg-card p-4">
-      <div className="flex min-w-0 items-center gap-3">
-        <span className="rounded-xl bg-primary/10 p-2.5 text-primary"><Instagram size={19} aria-hidden /></span>
-        <div><p className="font-semibold">{credentials?.username ? "@" + credentials.username : "Conta de Instagram"}</p>
-          <p className="text-sm text-muted-foreground">{connection ? credentials?.source === "zernio" ? "Conectada pela Zernio" : "Conectada pela Meta oficial" : "Conexão indisponível"}</p></div>
-      </div>
-      <div className="flex flex-wrap items-center gap-2">
-        {connection && <Link href="/inbox?canal=instagram" className={buttonVariants({ variant: "outline", size: "sm" })}>
-          <MessageCircle size={15} aria-hidden /> Caixa de Direct
-        </Link>}
-        <Link href="/settings/instagram" className={buttonVariants({ variant: "outline", size: "sm" })}>Configurar conta <ExternalLink size={14} aria-hidden /></Link>
-        {connection && <InstagramActionButton action={{ action: "sync" }} label="Sincronizar comentários" success="Inscrição de comentários atualizada." />}
-      </div>
-    </div>
-    <nav aria-label="Automações de Instagram" className="flex flex-wrap gap-1 rounded-2xl border bg-muted p-1.5">
-      {Object.entries(validTabs).map(([key, label]) => <Link key={key} href={base + "?guia=" + key}
-        aria-current={key === tab ? "page" : undefined}
-        className={buttonVariants({ variant: key === tab ? "outline" : "ghost", size: "sm" })}>{label}</Link>)}
-    </nav>
-    {tab === "regras" ? <section className="overflow-hidden rounded-2xl border bg-card">
-      <header className="flex flex-wrap items-center justify-between gap-3 border-b bg-muted/60 px-5 py-4">
-        <h2 className="font-semibold">Regras cadastradas</h2>
-        {connection && <Link href={base + "?regra=nova"} className={buttonVariants({ size: "sm" })}><Plus size={16} aria-hidden /> Nova automação</Link>}
-      </header>
-      {!rules.length && <p className="p-5 text-sm text-muted-foreground">Crie uma regra para enviar detalhes por Direct e registrar o interesse no funil.</p>}
-      <ul className="divide-y">{rules.map(rule => {
-        const stage = stages.find(item => rule.settings.entryStageId === item.id);
-        const current = connection === rule.connection_key;
-        return <li key={rule.id} className="flex flex-wrap items-center justify-between gap-3 px-5 py-4">
-          <div className="min-w-0 grow">
-            {current ? <Link href={base + "?regra=" + rule.id} className="break-words font-semibold text-primary hover:underline">{rule.name}</Link> : <p className="break-words font-semibold">{rule.name}</p>}
-            <p className="mt-1 flex flex-wrap gap-x-2 text-sm text-muted-foreground"><span>{rule.settings.keywords.join(", ")}</span><span>·</span><span>{stage ? stage.funnel + " / " + stage.name : "Etapa indisponível"}</span></p>
-          </div>
-          <span className={rule.active_since && current ? "rounded-full bg-primary/10 px-2.5 py-1 text-xs font-semibold text-primary" : "rounded-full bg-muted px-2.5 py-1 text-xs font-semibold text-muted-foreground"}>{!current ? "Outra conexão" : rule.active_since ? "Ativa" : "Pausada"}</span>
-          {(current || rule.active_since) && <InstagramActionButton action={{ action: "toggle", id: rule.id, enabled: !rule.active_since }}
-            label={rule.active_since ? "Pausar" : "Ativar"} success={rule.active_since ? "Regra pausada." : "Regra ativa."} />}
-        </li>;
-      })}</ul>
-    </section> : <>
+  const activity = <>
       {stats && <>
         <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-4">{[
           ["Comentários que acionaram regras", stats.matched], ["Pessoas contatadas no Direct", stats.contacted],
@@ -124,9 +96,10 @@ export async function InstagramAutomationWorkspace({ actor, search }: {
       </>}
       <section className="min-w-0 overflow-hidden rounded-2xl border bg-card">
         <header className="flex flex-wrap items-center justify-between gap-3 border-b bg-muted/60 px-5 py-4">
-          <h2 className="font-semibold">{tab === "comentarios" ? "Comentários recebidos" : "Pessoas e respostas"}</h2>
+          <h2 className="font-semibold">{tab === "comentarios" ? filters.post ? "Comentários da publicação" : "Comentários recebidos" : "Pessoas e respostas"}</h2>
           <form action={base} className="flex flex-wrap gap-2">
             <input type="hidden" name="guia" value={tab} />
+            {filters.post && <input type="hidden" name="post" value={filters.post} />}
             {tab === "comentarios" && <select name="respostas" aria-label="Status da resposta" defaultValue={filters.publicReply}
               className="rounded-xl border border-input bg-background px-3 py-1.5 text-sm">
               <option value="todos">Todos os comentários</option><option value="pendentes">Aguardando resposta</option>
@@ -147,6 +120,7 @@ export async function InstagramAutomationWorkspace({ actor, search }: {
             <button className={buttonVariants({ variant: "outline", size: "sm" })}>Buscar</button>
           </form>
         </header>
+        {tab === "comentarios" && connection && filters.post && <div className="border-b px-4 py-3"><InstagramImportComments key={filters.post} post={filters.post} /></div>}
         {!entries.length && <p className="p-5 text-sm text-muted-foreground">{q || filters.publicReply !== "todos"
           ? "Nenhum registro encontrado com esses filtros."
           : tab === "comentarios" ? "Os comentários recebidos pela conta conectada aparecem aqui." : "Os resultados aparecem quando uma automação é executada."}</p>}
@@ -157,7 +131,8 @@ export async function InstagramAutomationWorkspace({ actor, search }: {
             const name = item.person_name || (username ? "@" + username : "Pessoa no Instagram");
             const current = connection === item.connection_key;
             const publicStatus = item.public_status;
-            const canReply = current && Boolean(item.post_id) && item.state !== "processing" && (!publicStatus || publicStatus === "failed");
+            const thread = item.comment_thread.filter(reply => !reply.owner || reply.text !== item.public_reply_text);
+            const canReply = current && Boolean(item.post_id) && item.comment_can_reply && item.state !== "processing" && (!publicStatus || publicStatus === "failed");
             const label = publicStatus ? statusName[publicStatus] ?? "Resposta recusada"
               : item.state === "processing" ? "Em processamento" : "Aguardando resposta";
             return <li key={item.id} className="px-4 py-4 sm:px-5">
@@ -172,7 +147,8 @@ export async function InstagramAutomationWorkspace({ actor, search }: {
                       <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
                         {username && name !== username && name !== "@" + username && <span>@{username}</span>}
                         {received && <time dateTime={received.toISOString()}>{formatDate.format(received)}</time>}
-                        {item.post_id && <span>Publicação {item.post_id}</span>}
+                        {item.comment_parent_id && <span>Resposta em um comentário</span>}
+                        {item.post_id && !filters.post && <Link className="text-primary hover:underline" href={base + "?guia=comentarios&post=" + encodeURIComponent(item.post_id)}>Ver publicação</Link>}
                       </div>
                     </div>
                     <span className={cn("rounded-full px-2.5 py-1 text-xs font-medium", publicStatus === "sent"
@@ -180,13 +156,24 @@ export async function InstagramAutomationWorkspace({ actor, search }: {
                   </div>
                 </div>
                 <div className="grid min-w-0 gap-2.5 sm:ml-12">
-                  <p className="whitespace-pre-wrap break-words rounded-xl bg-muted/50 px-3 py-2.5 text-sm">{item.text}</p>
-                  {item.public_reply_text && <div className="rounded-xl border-l-2 border-primary/50 bg-primary/5 px-3 py-2.5 text-sm">
+                  <p className="whitespace-pre-wrap break-words w-fit max-w-full rounded-xl bg-muted/50 px-3 py-2.5 text-sm">{item.text}</p>
+                  {thread.length > 0 && <details className="w-fit max-w-full rounded-xl border px-3 py-2 text-sm">
+                    <summary className="cursor-pointer font-medium">Respostas no Instagram ({thread.length})</summary>
+                    <ul className="mt-2 grid gap-2 border-l pl-3">{thread.map((reply, index) => <li key={index}>
+                      <p className="text-xs font-semibold">{reply.owner ? "Sua conta" : reply.author ?? "Pessoa no Instagram"}</p>
+                      <p className="whitespace-pre-wrap break-words">{reply.text}</p>
+                    </li>)}</ul>
+                  </details>}
+                  {item.public_reply_text && <div className="w-fit max-w-full rounded-xl border-l-2 border-primary/50 bg-primary/5 px-3 py-2.5 text-sm">
                     <p className="mb-1 text-xs font-semibold text-primary">Resposta publicada</p>
                     <p className="whitespace-pre-wrap break-words">{item.public_reply_text}</p>
                   </div>}
                   {item.detail && <p className="text-xs text-muted-foreground">{item.detail}</p>}
-                  {canReply && <InstagramPublicReply id={item.id} />}
+                  <div className="flex flex-wrap items-start gap-2">
+                    {canReply && <InstagramPublicReply id={item.id} />}
+                    {current && <InstagramCommentActions id={item.id} canDelete={Boolean(item.post_id) && item.state !== "processing" && publicStatus !== "sending"}
+                      canReset={!!item.rule_name && (item.state === "completed" || item.state === "failed")} />}
+                  </div>
                 </div>
               </article>
             </li>;
@@ -233,6 +220,65 @@ export async function InstagramAutomationWorkspace({ actor, search }: {
           {entries.length > pageSize && <Link href={href(page + 1)} className={buttonVariants({ variant: "outline", size: "sm" })}>Próxima <ChevronRight size={15} aria-hidden /></Link>}
         </footer>}
       </section>
-    </>}
+  </>;
+
+  return <div className="space-y-4">
+    <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border bg-card p-4">
+      <div className="flex min-w-0 items-center gap-3">
+        <span className="rounded-xl bg-primary/10 p-2.5 text-primary"><Instagram size={19} aria-hidden /></span>
+        <div><p className="font-semibold">{credentials?.username ? "@" + credentials.username : "Conta de Instagram"}</p>
+          <p className="text-sm text-muted-foreground">{connection ? credentials?.source === "zernio" ? "Conectada pela Zernio" : "Conectada pela Meta oficial" : "Conexão indisponível"}</p></div>
+      </div>
+      <div className="flex flex-wrap items-center gap-2">
+        {connection && <Link href="/inbox?canal=instagram" className={buttonVariants({ variant: "outline", size: "sm" })}>
+          <MessageCircle size={15} aria-hidden /> Caixa de Direct
+        </Link>}
+        <Link href="/settings/instagram" className={buttonVariants({ variant: "outline", size: "sm" })}>Configurar conta <ExternalLink size={14} aria-hidden /></Link>
+        {connection && <InstagramActionButton action={{ action: "sync" }} label="Atualizar inscrição" success="Inscrição de comentários atualizada." />}
+      </div>
+    </div>
+    <nav aria-label="Automações de Instagram" className="flex flex-wrap gap-1 rounded-2xl border bg-muted p-1.5">
+      {Object.entries(validTabs).map(([key, label]) => <Link key={key} href={base + "?guia=" + key}
+        aria-current={key === tab ? "page" : undefined}
+        className={buttonVariants({ variant: key === tab ? "outline" : "ghost", size: "sm" })}>{label}</Link>)}
+    </nav>
+    {tab === "regras" ? <section className="overflow-hidden rounded-2xl border bg-card">
+      <header className="flex flex-wrap items-center justify-between gap-3 border-b bg-muted/60 px-5 py-4">
+        <h2 className="font-semibold">Regras cadastradas</h2>
+        {connection && <Link href={base + "?regra=nova"} className={buttonVariants({ size: "sm" })}><Plus size={16} aria-hidden /> Nova automação</Link>}
+      </header>
+      {!rules.length && <p className="p-5 text-sm text-muted-foreground">Crie uma regra para enviar detalhes por Direct e registrar o interesse no funil.</p>}
+      <ul className="grid gap-3 p-4 lg:grid-cols-2">{rules.map(rule => {
+        const stage = stages.find(item => rule.settings.entryStageId === item.id);
+        const current = connection === rule.connection_key;
+        return <li key={rule.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-muted/20 p-4">
+          <div className="min-w-0 grow">
+            {current ? <Link href={base + "?regra=" + rule.id} className="break-words font-semibold text-primary hover:underline">{rule.name}</Link> : <p className="break-words font-semibold">{rule.name}</p>}
+            <p className="mt-1 flex flex-wrap gap-x-2 text-sm text-muted-foreground"><span>{rule.settings.keywords.join(", ")}</span><span>·</span><span>{stage ? stage.funnel + " / " + stage.name : "Etapa indisponível"}</span></p>
+          </div>
+          <span className={rule.active_since && current ? "rounded-full bg-primary/10 px-2.5 py-1 text-xs font-semibold text-primary" : "rounded-full bg-muted px-2.5 py-1 text-xs font-semibold text-muted-foreground"}>{!current ? "Outra conexão" : rule.active_since ? "Ativa" : "Pausada"}</span>
+          {(current || rule.active_since) && <InstagramActionButton action={{ action: "toggle", id: rule.id, enabled: !rule.active_since }}
+            label={rule.active_since ? "Pausar" : "Ativar"} success={rule.active_since ? "Regra pausada." : "Regra ativa."} />}
+        </li>;
+      })}</ul>
+    </section> : tab === "comentarios" ? <InstagramMediaLibrary selected={filters.post} story={story} connected={!!connection}>
+      {connection && policyId && <InstagramPublicationControls key={policyId} post={policyId} mode={policy?.mode ?? "manual"} guidance={policy?.guidance ?? ""} story={story} />}
+      {story ? <section className="overflow-hidden rounded-2xl border bg-card">
+        <header className="flex flex-wrap items-center justify-between gap-2 border-b bg-muted/60 px-5 py-4">
+          <h2 className="font-semibold">{mentions ? "Menções em Stories" : filters.post ? "Respostas ao Story" : "Respostas e menções em Stories"}</h2>
+          <Link href={base + "?guia=comentarios&midia=stories" + (mentions ? "" : "&mencoes=1")} className={buttonVariants({ variant: "outline", size: "sm" })}>{mentions ? "Ver todos os Stories" : "Gerenciar menções"}</Link>
+        </header>
+        {storyReplies.length ? <ul className="divide-y">{storyReplies.map(reply => <li key={reply.external_id} className="grid gap-2 p-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <p className="text-sm font-semibold">{reply.person_name ?? "Pessoa no Instagram"} · {reply.is_mention ? "Menção" : "Resposta"}</p>
+            <time className="text-xs text-muted-foreground">{formatDate.format(new Date(reply.received_at))}</time>
+          </div>
+          <p className="break-words text-sm">{reply.text || "Story compartilhado"}</p>
+          {reply.draft && <p className="w-fit whitespace-pre-wrap break-words rounded-xl bg-primary/5 p-3 text-sm"><strong>{reply.status === "sent" ? "Resposta da IA" : "Sugestão da IA"}</strong><br />{reply.draft}</p>}
+          {reply.status === "uncertain" && <p className="text-xs text-muted-foreground">Confira o Direct antes de reenviar. O envio automático ficou sem confirmação.</p>}
+          {reply.conversation_id && <Link href={"/inbox?canal=instagram&conversation=" + encodeURIComponent(reply.conversation_id)} className={buttonVariants({ variant: "outline", size: "sm", className: "w-fit" })}><MessageCircle size={15} aria-hidden /> Abrir Direct</Link>}
+        </li>)}</ul> : <p className="p-5 text-sm text-muted-foreground">Respostas e menções recebidas pelo Direct aparecem aqui quando a conexão identifica o Story.</p>}
+      </section> : activity}
+    </InstagramMediaLibrary> : activity}
   </div>;
 }

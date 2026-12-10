@@ -1009,6 +1009,13 @@
       "when": 1796613646598,
       "tag": "0143_instagram_comment_workspace",
       "breakpoints": true
+    },
+    {
+      "idx": 144,
+      "version": "7",
+      "when": 1796613646599,
+      "tag": "0144_instagram_publication_management",
+      "breakpoints": true
     }
   ]
 }

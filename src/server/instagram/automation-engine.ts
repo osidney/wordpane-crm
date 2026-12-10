@@ -8,6 +8,7 @@ import { createLeadForContact } from "@/server/inbox/lead-activity";
 import { moveLeadToStage } from "@/server/leads/stage-history";
 import type { InstagramComment } from "./comment-events";
 import type { InstagramCredentials } from "./credentials";
+import { maybeReplyToInstagramComment } from "./publications";
 import { replyToInstagramComment } from "./send";
 import { instagramAutomationsEnabled, instagramConnectionKey, type InstagramRule } from "./automation-store";
 
@@ -75,13 +76,17 @@ async function claim(org: string, event: Event, rule: InstagramRule) {
     await tx`select pg_advisory_xact_lock(hashtextextended(${org + ":" + rule.id + ":" + event.person_id},0))`;
     const [row] = await tx`update instagram_automation_event e
       set automation_id=${rule.id}::uuid,state='processing',started_at=now()
-      where e.organization_id=${org} and e.id=${event.id}::uuid and e.state='observed'
+      where e.organization_id=${org} and e.id=${event.id}::uuid and e.state='observed' and e.comment_deleted_at is null
+        and (e.comment_delete_started_at is null or e.comment_delete_started_at<now()-interval '2 minutes')
         and exists(select 1 from instagram_automation r join settings_module m
           on m.organization_id=r.organization_id and m.module='instagram_automations'
           where r.id=${rule.id}::uuid and r.organization_id=e.organization_id and r.connection_key=e.connection_key
             and r.active_since <= e.received_at and r.settings=${JSON.stringify(rule.settings)}::text::jsonb)
         and not exists(select 1 from instagram_automation_event prev where prev.organization_id=e.organization_id
-          and prev.connection_key=e.connection_key and prev.automation_id=${rule.id}::uuid and prev.person_id=e.person_id and prev.kind=e.kind)
+          and prev.connection_key=e.connection_key and prev.automation_id=${rule.id}::uuid and prev.person_id=e.person_id and prev.kind=e.kind
+          and (prev.repeat_reset_at is null or prev.repeat_reset_at>e.received_at)
+          and (e.kind='direct' or ${rule.settings.repeat ?? "once"}='once' or prev.state='processing'
+            or prev.started_at > now()-make_interval(hours=>${rule.settings.repeat === "day" ? 24 : 1})))
       returning e.id`;
     return Boolean(row);
   });
@@ -107,7 +112,14 @@ export async function processInstagramComment(credentials: InstagramCredentials,
   const [inserted] = await sql<Event[]>`insert into instagram_automation_event
     (organization_id,connection_key,kind,external_id,post_id,person_id,person_name,person_full_name,person_username,person_photo_url,text,received_at)
     values(${org},${account},'comment',${input.id},${input.postId},${input.personId},${input.name},${input.fullName ?? null},${input.username ?? null},${input.photoUrl ?? null},${input.text},${input.at.toISOString()}::timestamptz)
-    on conflict (organization_id,connection_key,kind,external_id) do nothing returning id,kind,person_id,person_name`;
+    on conflict (organization_id,connection_key,kind,external_id) do update set
+      person_id=excluded.person_id,person_name=coalesce(excluded.person_name,instagram_automation_event.person_name),
+      person_username=coalesce(excluded.person_username,instagram_automation_event.person_username),
+      person_full_name=coalesce(excluded.person_full_name,instagram_automation_event.person_full_name),
+      person_photo_url=coalesce(excluded.person_photo_url,instagram_automation_event.person_photo_url),
+      received_at=excluded.received_at
+    where instagram_automation_event.state='observed' and instagram_automation_event.comment_deleted_at is null
+    returning id,kind,person_id,person_name`;
   const [event] = inserted ? [inserted] : await sql<Event[]>`select id,kind,person_id,person_name from instagram_automation_event
     where organization_id=${org} and connection_key=${account} and kind='comment' and external_id=${input.id} and state='observed'`;
   if (!event || !input.eligible || Date.now() - input.at.getTime() > 7 * 24 * hour || input.at.getTime() > Date.now() + 5 * 60_000) return;
@@ -116,7 +128,11 @@ export async function processInstagramComment(credentials: InstagramCredentials,
       and (post_id=${input.postId} or post_id is null)
     order by (post_id is not null) desc,active_since,id`;
   const rule = options.find(r => matchesInstagramKeyword(input.text, r.settings.keywords, r.settings.match));
-  if (!rule || !await claim(org, event, rule)) return;
+  if (!rule) {
+    await maybeReplyToInstagramComment(credentials, event.id, input.postId, input.text, input.at);
+    return;
+  }
+  if (!await claim(org, event, rule)) return;
 
   try {
     const reply = { credentials, postId: input.postId, commentId: input.id };

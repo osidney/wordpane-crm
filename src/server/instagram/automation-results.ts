@@ -12,6 +12,7 @@ export type InstagramResultsQuery = {
   rule: string;
   days: 7 | 30 | 90;
   engagement: "todos" | "responderam" | "sem-resposta";
+  post: string;
   publicReply: "todos" | "pendentes" | "respondidos";
 };
 
@@ -24,12 +25,14 @@ export function instagramResultsQuery(view: View, params: Record<string, string 
   const days = first("periodo");
   const engagement = first("engajamento");
   const publicReply = first("respostas");
+  const post = first("post");
   return {
     view,
     page: Math.min(1000, Math.max(1, Math.floor(Number(first("pagina")) || 1))),
     query: first("busca").trim().slice(0, 100),
     rule: z.uuid().safeParse(rule).success ? rule : "",
     days: days === "7" ? 7 : days === "90" ? 90 : 30,
+    post: /^\d{1,40}$/u.test(post) ? post : "",
     publicReply: publicReply === "pendentes" || publicReply === "respondidos" ? publicReply : "todos",
     engagement: engagement === "responderam" || engagement === "sem-resposta" ? engagement : "todos",
   };
@@ -45,6 +48,8 @@ export type InstagramActivity = {
   id: string; kind: "comment" | "direct"; state: string;
   post_id: string | null; person_name: string | null; text: string;
   person_username: string | null; person_photo_url: string | null; contact_id: string | null; public_reply_text: string | null;
+  comment_parent_id: string | null; comment_can_reply: boolean;
+  comment_thread: { author: string | null; text: string; owner: boolean }[];
   received_at: string; lead_id: string | null; funnel_result: string | null; direct_sent_at: string | null;
   public_status: string | null; detail: string | null; rule_name: string | null; connection_key: string; stale: boolean;
   conversation_id: string | null; last_inbound_at: string | null; continuation_sent: boolean; continuation_moved: boolean; incoming_count: number; reply_at: string | null; reply_text: string | null;
@@ -56,6 +61,7 @@ export async function getInstagramResults(org: string, input: InstagramResultsQu
   const sql = getSql();
   const cohort = sql`e.organization_id=${org} and e.kind='comment'
     and (${input.view}='comentarios' or (e.automation_id is not null and e.received_at>=now()-make_interval(days=>${input.days}::int)))
+    and (${input.view}<>'comentarios' or (e.comment_deleted_at is null and (${input.post}='' or e.post_id=${input.post})))
     and (${input.view}<>'comentarios' or ${input.publicReply}='todos'
       or (${input.publicReply}='respondidos' and e.public_status='sent')
       or (${input.publicReply}='pendentes' and e.state<>'processing' and (e.public_status is null or e.public_status='failed')))
@@ -65,7 +71,7 @@ export async function getInstagramResults(org: string, input: InstagramResultsQu
   const engagement = sql`
     select e.id,e.kind,e.state,e.post_id,coalesce(e.person_name,c.name) person_name,e.text,e.received_at::text,
       e.lead_id,e.funnel_result,e.direct_sent_at::text,e.public_status,e.detail,e.connection_key,e.automation_id,
-      e.person_username,e.person_photo_url,e.public_reply_text,c.id contact_id,
+      e.person_username,e.person_photo_url,e.public_reply_text,e.comment_parent_id,e.comment_can_reply,e.comment_thread,c.id contact_id,
       r.name rule_name,e.direct_recipient_id,
       coalesce(e.started_at < now() - interval '2 minutes',false) stale,
       cv.id conversation_id,(cv.last_inbound_at at time zone 'UTC')::text last_inbound_at,

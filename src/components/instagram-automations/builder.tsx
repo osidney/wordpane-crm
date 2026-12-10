@@ -107,7 +107,7 @@ export function InstagramAutomationBuilder({ base, rule, stages, connection }: {
     const fields = new FormData(event.currentTarget);
     const result = instagramRuleSchema.safeParse({
       name: fields.get("name"), postId: scope === "post" ? post : null, match, keywords: keywords(words),
-      privateText, publicText: publicText.trim() || null, funnelId: funnel, entryStageId: entry,
+      repeat: fields.get("repeat"), privateText, publicText: publicText.trim() || null, funnelId: funnel, entryStageId: entry,
       fromStageId: fields.get("from") || null,
       continuation: continuation ? {
         keywords: keywords(String(fields.get("next-words") ?? "")),
@@ -151,6 +151,12 @@ export function InstagramAutomationBuilder({ base, rule, stages, connection }: {
           <label className="grid gap-1.5 text-sm font-medium">Palavras-chave<Input value={words} onChange={event => setWords(event.target.value)} required placeholder="eu quero, tenho interesse" /></label>
           <label className="grid gap-1.5 text-sm font-medium">Correspondência<select value={match} onChange={event => setMatch(event.target.value as typeof match)} className={selectClass}><option value="exact">Frase exata</option><option value="phrase">Contém a frase inteira</option></select></label>
         </div>
+        <label className="grid gap-1.5 text-sm font-medium">Repetição para a mesma pessoa
+          <select name="repeat" className={selectClass} defaultValue={saved?.repeat ?? "once"}>
+            <option value="once">Uma vez por automação</option><option value="day">Novo comentário após 24 horas</option>
+            <option value="hour">Novo comentário após uma hora</option>
+          </select>
+        </label>
       </Section>
       <Section title="Mensagens" icon={<Send size={17} aria-hidden />}>
         <AutomationMessageField label="Primeira mensagem no Direct" value={privateText} onChange={setPrivateText}

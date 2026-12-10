@@ -1,3 +1,4 @@
+import { instagramStorySource, respondToInstagramStory } from "./publications";
 import { continueInstagramAutomation, processInstagramComment } from "./automation-engine";
 import { parseMetaInstagramComment, parseZernioInstagramComment } from "./comment-events";
 import type { InstagramCredentials } from "./credentials";
@@ -84,7 +85,8 @@ export async function processZernioEvent(payload: unknown): Promise<void> {
 
   // 074: un mensaje por texto y uno por adjunto (todos, no solo el primero),
   // cada adjunto copiado a MEDIA_DIR al llegar.
-  const partes = splitInbound(text, evt.message?.attachments, "zernio");
+  const story = instagramStorySource(evt.message?.metadata?.storyReply?.storyId, evt.message?.metadata?.isStoryMention === true);
+  const partes = splitInbound(text ?? (story?.mention ? "Mencionou a conta em um Story" : null), evt.message?.attachments, "zernio");
   if (partes.length === 0) return; // ni texto ni adjuntos: nada que guardar
 
   await ingerirPartes(
@@ -104,7 +106,7 @@ export async function processZernioEvent(payload: unknown): Promise<void> {
       timestamp: zernioSentAtSeconds(evt.message?.sentAt),
       threadRef: evt.message?.conversationId ?? evt.conversation?.id ?? null,
       beforeDispatch: instagramContinuation(creds, zernioMessageId, igsid, evt.message?.sender?.name ?? null,
-        text, new Date(Number(zernioSentAtSeconds(evt.message?.sentAt)) * 1000), evt.message?.sender?.username),
+        text, new Date(Number(zernioSentAtSeconds(evt.message?.sentAt)) * 1000), evt.message?.sender?.username, story),
     },
     // Prefijado para que no colisione jamas con un id de WhatsApp en el
     // indice unico de mensajes.
@@ -127,6 +129,7 @@ type MetaIgPayload = {
         mid?: string;
         text?: string;
         is_echo?: boolean;
+        reply_to?: { story?: { id?: string } };
         /** 074: fotos, videos, audios, publicaciones compartidas… */
         attachments?: RemoteAttachment[];
         /** 074: Meta avisa que llegó algo que no sabe entregar por la API. */
@@ -184,8 +187,10 @@ export async function processMetaInstagramPayload(
         typeof m.message?.text === "string" && m.message.text.length > 0
           ? m.message.text
           : null;
+      const story = instagramStorySource(m.message?.reply_to?.story?.id,
+        m.message?.attachments?.some(attachment => attachment.type === "story_mention") === true);
       const partes = splitInbound(
-        text,
+        text ?? (story?.mention ? "Mencionou a conta em um Story" : null),
         m.message?.attachments,
         "meta",
         m.message?.is_unsupported === true
@@ -208,7 +213,7 @@ export async function processMetaInstagramPayload(
             m.timestamp ? Math.floor(m.timestamp / 1000) : Math.floor(Date.now() / 1000)
           ),
           threadRef: null,
-          beforeDispatch: instagramContinuation(creds, mid, igsid, null, text, new Date(m.timestamp ?? Date.now())),
+          beforeDispatch: instagramContinuation(creds, mid, igsid, null, text, new Date(m.timestamp ?? Date.now()), null, story),
         },
         `ig_${mid}`,
         partes
@@ -218,11 +223,14 @@ export async function processMetaInstagramPayload(
 }
 
 function instagramContinuation(credentials: InstagramCredentials, id: string, personId: string, name: string | null,
-  text: string | null, at: Date, username?: string | null) {
-  if (!text || !Number.isFinite(at.getTime())) return undefined;
-  return (conversationId: string) => continueInstagramAutomation(credentials, { id, personId, name, username, text, at },
-    async reply => {
-      const { sendText } = await import("@/server/inbox/send");
-      return sendText({ conversationId, organizationId: credentials.organizationId, text: reply, automated: true });
+  text: string | null, at: Date, username?: string | null, story?: ReturnType<typeof instagramStorySource>) {
+  if ((!text && !story) || !Number.isFinite(at.getTime())) return undefined;
+  return async (conversationId: string) => {
+    const { sendText } = await import("@/server/inbox/send");
+    const send = (reply: string, aiGenerated = false) => sendText({
+      conversationId, organizationId: credentials.organizationId, text: reply, automated: true, aiGenerated,
     });
+    if (text && await continueInstagramAutomation(credentials, { id, personId, name, username, text, at }, reply => send(reply))) return true;
+    return story ? respondToInstagramStory(credentials, { id, story, conversationId, name, text, at }, reply => send(reply, true)) : false;
+  };
 }

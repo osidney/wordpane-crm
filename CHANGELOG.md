@@ -1,5 +1,12 @@
 # Histórico do WordPane CRM
 
+## 1.2.5
+
+- Organiza o Instagram em Automações, Comentários e Resultados, com galeria de posts, Reels e Stories, prévia de mídia e link para a publicação.
+- Sincroniza comentários e respostas do post escolhido, adiciona moderação e permite controlar a repetição da campanha por conta e pessoa. As regras existentes continuam limitadas a um disparo por pessoa até serem editadas.
+- Adiciona atendimento humano, sugestões com revisão e resposta automática por publicação. Respostas e menções em Stories aparecem com acesso ao Direct quando a conexão envia o evento.
+- A migração é aplicada ao iniciar o CRM e preserva o histórico das automações.
+
 ## 1.2.4
 
 - Adiciona Automações de Instagram ao menu principal e abre o módulo em uma tela própria.

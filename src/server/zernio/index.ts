@@ -87,6 +87,7 @@ export type ZernioEvent = {
     platform?: string;
     direction?: string;
     text?: string | null;
+    metadata?: { storyReply?: { storyId?: string }; isStoryMention?: boolean };
     /** Cuándo lo mandó la persona, ISO-8601. Ver `zernioSentAtSeconds`. */
     sentAt?: string;
     attachments?: { type?: string; url?: string }[];

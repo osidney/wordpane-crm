@@ -25,6 +25,7 @@ export const instagramRuleSchema = z.object({
   postId: instagramPost.nullable(),
   match: z.enum(["exact", "phrase"]),
   keywords,
+  repeat: z.enum(["once","day","hour"]).optional(),
   privateText: message,
   publicText: message.nullable(),
   funnelId: stage,
