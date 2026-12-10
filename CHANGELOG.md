@@ -1,5 +1,11 @@
 # Histórico do WordPane CRM
 
+## 2.12.1-br.124
+
+- A tela de instalação inicial segue o layout de tela cheia do login, com formulário acessível e orientação para localizar o código de instalação.
+- O Compose de novas instalações contratadas aceita a rede isolada adicionada pelo Dokploy.
+- Atualize a imagem para esta versão ou refaça o deploy a partir da branch principal no Dokploy, preservando os volumes da instalação.
+
 ## 2.12.1-br.123
 
 - Adiciona a opção `CRM_STRICT_BROWSER_AUTH=true` para isolar os cookies de sessão do CRM e do portal por host e verificar a origem de alterações autenticadas.

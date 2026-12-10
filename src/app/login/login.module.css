@@ -137,6 +137,7 @@
 .fieldControl { display: flex; align-items: center; position: relative; }
 .fieldControl > svg { position: absolute; inset-inline-start: .85rem; color: var(--text-2); pointer-events: none; }
 .fieldControl input { min-width: 0; height: 3.1rem; padding-inline-start: 2.5rem; border-radius: .75rem; }
+.installInput { height: 3.1rem; border-radius: .75rem; }
 .fieldControl .passwordInput { padding-inline-end: 3rem; }
 .passwordToggle {
   position: absolute;
@@ -185,7 +186,7 @@
   }
   .intro::before { display: block; }
   .intro h2 { font-size: clamp(1.95rem, 5vw, 2.7rem); }
-  .fieldControl input { font-size: 1rem; }
+  .fieldControl input, .installInput { font-size: 1rem; }
 }
 
 @media (max-width: 29rem) {

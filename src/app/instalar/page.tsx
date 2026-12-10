@@ -1,10 +1,11 @@
+import { BookOpen, KeyRound } from "lucide-react";
 import { redirect } from "next/navigation";
-import { BookOpen, KeyRound, Settings2 } from "lucide-react";
 import { BrandLogo } from "@/components/brand-mark";
 import RegisterForm from "@/components/register-form";
 import { DEFAULT_BRANDING } from "@/lib/branding";
 import { needsInstallation } from "@/server/auth/registration";
 import { getBranding } from "@/server/branding";
+import styles from "@/app/login/login.module.css";
 
 export const dynamic = "force-dynamic";
 
@@ -13,54 +14,30 @@ export default async function InstallPage() {
   const branding = await getBranding().catch(() => DEFAULT_BRANDING);
 
   return (
-    <main className="relative grid min-h-svh place-items-center overflow-hidden bg-subtle px-4 py-6 sm:p-8">
-      <div className="brand-grid pointer-events-none absolute inset-0" aria-hidden />
-      <div className="brand-glow brand-glow-a" aria-hidden />
-      <div className="brand-glow brand-glow-b" aria-hidden />
-      <div className="relative w-full max-w-5xl">
-        <header className="mb-4 sm:mb-5">
-          <BrandLogo branding={branding} />
-        </header>
-
-        <div className="grid items-start gap-4 md:grid-cols-[minmax(16rem,0.8fr)_minmax(0,1fr)] md:gap-5">
-          <section className="crm-brand-band flex flex-col gap-5 rounded-[1.35rem] p-5 sm:gap-8 sm:p-8">
-            <div>
-              <span className="crm-band-icon mb-3 inline-grid size-10 place-items-center rounded-xl">
-                <Settings2 className="size-5" aria-hidden />
-              </span>
-              <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">Instale seu CRM</h1>
-              <p className="mt-2 max-w-sm text-sm leading-relaxed crm-band-muted">
-                Crie a primeira conta para administrar o CRM da sua empresa.
-              </p>
-            </div>
-
-            <ol className="grid gap-2.5">
-              <li className="flex items-center gap-3 rounded-xl border border-white/20 bg-white/5 p-3" aria-current="step">
-                <span className="crm-band-icon inline-grid size-8 shrink-0 place-items-center rounded-lg">
-                  <KeyRound aria-hidden className="size-4" />
-                </span>
-                <div>
-                  <p className="crm-band-muted text-xs">Agora</p>
-                  <p className="font-semibold">Conta do proprietário</p>
-                </div>
-              </li>
-              <li className="flex items-center gap-3 rounded-xl border border-white/20 bg-white/5 p-3">
-                <span className="crm-band-icon inline-grid size-8 shrink-0 place-items-center rounded-lg">
-                  <BookOpen aria-hidden className="size-4" />
-                </span>
-                <div>
-                  <p className="crm-band-muted text-xs">Após a instalação</p>
-                  <p className="font-semibold">Guia de início</p>
-                </div>
-              </li>
-            </ol>
-          </section>
-
-          <div className="crm-card min-w-0 rounded-[1.35rem] border bg-card p-5 sm:p-7">
-            <RegisterForm installing requiresCode={Boolean(process.env.SETUP_TOKEN)} />
-          </div>
-        </div>
+    <main className={styles.page}>
+      <div aria-hidden className={styles.brandSurface} />
+      <header className={styles.brand}><BrandLogo branding={branding} size="lg" /></header>
+      <div className={styles.access}>
+        <RegisterForm installing requiresCode={Boolean(process.env.SETUP_TOKEN)} />
       </div>
+      <section className={styles.intro} aria-labelledby="setup-overview">
+        <div className={styles.content}>
+          <h2 id="setup-overview">Prepare seu CRM para começar.</h2>
+          <p className={styles.overview}>
+            Crie a conta de proprietário para configurar o ambiente da sua empresa e administrar os acessos.
+          </p>
+          <ol className={styles.features} aria-label="Primeiros passos">
+            <li aria-current="step">
+              <span className={styles.icon}><KeyRound size={19} strokeWidth={1.75} aria-hidden /></span>
+              <div><h3>Conta de proprietário</h3><p>Defina o e-mail e a senha do primeiro acesso.</p></div>
+            </li>
+            <li>
+              <span className={styles.icon}><BookOpen size={19} strokeWidth={1.75} aria-hidden /></span>
+              <div><h3>Guia de início</h3><p>Depois de entrar, siga as orientações para configurar o CRM.</p></div>
+            </li>
+          </ol>
+        </div>
+      </section>
     </main>
   );
 }
