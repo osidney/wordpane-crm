@@ -1,5 +1,11 @@
 # Histórico do WordPane CRM
 
+## 1.2.10
+
+- Confere no Instagram comentários que a integração informa estarem indisponíveis e sincroniza a lista do CRM quando a ausência pode ser verificada.
+- Permite retirar o comentário apenas da lista do CRM quando o provedor não confirmar a exclusão, preservando o histórico da automação.
+- Atualização sem migração de banco.
+
 ## 1.2.9
 
 - Alinha as ações de edição de automações do Instagram e evita submeter o formulário antes do carregamento do editor.

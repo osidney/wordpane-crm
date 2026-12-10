@@ -263,16 +263,73 @@ export async function listInstagramPosts(credentials: InstagramCredentials) {
   return (await listInstagramMedia(credentials)).posts;
 }
 
-export async function deleteInstagramComment(credentials: InstagramCredentials, postId: string, id: string) {
-  const qs = new URLSearchParams({ accountId: credentials.accountRef ?? "", commentId: id });
-  const result = (credentials.source === "meta"
-    ? await instagramGraphRequest(credentials, `/${encodeURIComponent(id)}`, undefined, "DELETE")
-    : await zernioFetch(`/inbox/comments/${encodeURIComponent(postId)}?${qs}`, {
-      method: "DELETE", token: credentials.token, timeoutMs: 10_000,
-    })) as { success?: boolean } | null;
-  if (result?.success !== true) {
-    throw new MetaApiError("O provedor não confirmou a exclusão do comentário.", { status: 502 });
+function isMissingInstagramObject(error: unknown) {
+  if (!(error instanceof MetaApiError) || ![400, 404].includes(error.status)) return false;
+  const details = error.details as {
+    error?: { code?: number; error_subcode?: number };
+    platformError?: { code?: number; error_subcode?: number };
+  } | null;
+  const graph = details?.platformError ?? details?.error;
+  return (graph?.code ?? error.code) === 100 && graph?.error_subcode === 33;
+}
+
+async function commentNoLongerAvailable(credentials: InstagramCredentials, postId: string, id: string) {
+  const scoped = new URLSearchParams({ accountId: credentials.accountRef ?? "", commentId: id, limit: "1" });
+  try {
+    if (credentials.source === "meta") await instagramGraphRequest(credentials, `/${encodeURIComponent(id)}?fields=id`);
+    else await zernioFetch(`/inbox/comments/${encodeURIComponent(postId)}?${scoped}`, { token: credentials.token, timeoutMs: 5_000 });
+    return false;
+  } catch (error) {
+    if (!isMissingInstagramObject(error)) return false;
   }
+
+  // Code 100/33 can also mean missing access. Only reconcile when the same
+  // account can read the publication and the complete list excludes this ID.
+  let cursor: string | undefined;
+  for (let page = 0; page < 3; page++) {
+    const result = await readInstagramPostComments(credentials, postId, cursor, 50);
+    if (!Array.isArray(result.comments) || (credentials.source === "zernio" && !result.post)) return false;
+    for (const row of result.comments as Array<{
+      id?: string;
+      repliesHasMore?: boolean;
+      replies?: Array<{ id?: string }> | { data?: Array<{ id?: string }>; paging?: { next?: unknown } };
+    } | null>) {
+      if (!row?.id || row.id === id || row.repliesHasMore) return false;
+      const replies = Array.isArray(row.replies) ? row.replies : row.replies?.data;
+      if ((!Array.isArray(row.replies) && row.replies?.paging?.next)
+        || replies?.some(reply => !reply?.id || reply.id === id)) return false;
+    }
+    if (!result.hasMore) return true;
+    if (!result.next || result.next === cursor) return false;
+    cursor = result.next;
+  }
+  return false;
+}
+
+export async function deleteInstagramComment(credentials: InstagramCredentials, postId: string, id: string, receivedAt?: Date | string) {
+  const qs = new URLSearchParams({ accountId: credentials.accountRef ?? "", commentId: id });
+  try {
+    const result = (credentials.source === "meta"
+      ? await instagramGraphRequest(credentials, `/${encodeURIComponent(id)}`, undefined, "DELETE")
+      : await zernioFetch(`/inbox/comments/${encodeURIComponent(postId)}?${qs}`, {
+        method: "DELETE", token: credentials.token, timeoutMs: 10_000,
+      })) as { success?: boolean } | null;
+    if (result?.success === true) return "deleted" as const;
+  } catch (error) {
+    if (!(error instanceof MetaApiError) || ![400, 404].includes(error.status) || error.isAuthError) throw error;
+    const details = error.details as { platformError?: { message?: unknown } } | null;
+    // Graph's "unsupported request" also covers missing permissions. Only an
+    // explicit statement about a deleted comment is conclusive.
+    const upstream = details?.platformError?.message;
+    if ([error.message, upstream].some(message => typeof message === "string"
+      && /\b(?:comment(?: (?:has|was|is))? (?:been )?already (?:been )?(?:deleted|removed)|comentário já (?:foi )?(?:excluído|removido))\b/i.test(message))) return "unavailable" as const;
+    // Zernio can return a listing cached for up to ten minutes.
+    const olderThanCache = receivedAt && Date.now() - new Date(receivedAt).getTime() > 10 * 60_000;
+    if (isMissingInstagramObject(error) && (credentials.source === "meta" || olderThanCache)
+      && await commentNoLongerAvailable(credentials, postId, id).catch(() => false)) return "unavailable" as const;
+    throw error;
+  }
+  throw new MetaApiError("O provedor não confirmou a exclusão do comentário.", { status: 502 });
 }
 
 export async function readInstagramPostComments(credentials: InstagramCredentials, id: string, cursor?: string, limit = 30) {
@@ -283,7 +340,9 @@ export async function readInstagramPostComments(credentials: InstagramCredential
   const response = (credentials.source === "meta"
     ? await instagramGraphRequest(credentials, `/${encodeURIComponent(id)}/comments?${qs}`)
     : await zernioFetch(`/inbox/comments/${encodeURIComponent(id)}?${qs}`, { token: credentials.token, timeoutMs: 8000 })) as ProviderPage | null;
-  return { comments: response?.comments ?? response?.data, post: response?.post, next: instagramPageCursor(response ?? {}) };
+  const next = instagramPageCursor(response ?? {});
+  const hasMore = Boolean(response?.paging?.next || response?.pagination?.hasMore || next);
+  return { comments: response?.comments ?? response?.data, post: response?.post, next, hasMore };
 }
 
 export async function subscribeInstagramComments(credentials: InstagramCredentials) {

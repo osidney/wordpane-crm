@@ -24,6 +24,7 @@ const action = z.discriminatedUnion("action", [
   z.object({ action: z.literal("policy"), post: z.union([mediaId, z.literal("mentions")]), mode: instagramPublicationMode, guidance: z.string().trim().max(1600) }),
   z.object({ action: z.literal("draft"), id: z.uuid() }),
   z.object({ action: z.literal("delete"), id: z.uuid(), releaseNext: z.boolean().optional() }),
+  z.object({ action: z.literal("archive_comment"), id: z.uuid() }),
   z.object({ action: z.literal("reset"), id: z.uuid() }),
 ]);
 const denied = () => apiError(403, "permission", "Seu perfil não pode gerenciar automações do Instagram.");
@@ -131,9 +132,21 @@ export const POST = withAuth(async (session, request: Request) => {
       set mode=excluded.mode,guidance=excluded.guidance,updated_at=now()`;
     return Response.json({ ok: true });
   }
+  if (data.action === "archive_comment") {
+    // A local tombstone also prevents an import or webhook retry from restoring the row.
+    const [archived] = await sql`update instagram_automation_event
+      set comment_deleted_at=coalesce(comment_deleted_at,now()),comment_delete_started_at=null
+      where id=${data.id}::uuid and organization_id=${org} and connection_key=${connection}
+        and kind='comment' and state<>'processing' and public_status is distinct from 'sending'
+        and (comment_delete_started_at is null or comment_delete_started_at < now()-interval '2 minutes')
+      returning id`;
+    return archived ? Response.json({ ok: true }) :
+      apiError(409, "processing", "Este comentário está indisponível ou tem uma ação em andamento.");
+  }
+
   if (data.action === "draft" || data.action === "delete" || data.action === "reset") {
-    const [event] = await sql<{post_id:string;external_id:string;text:string;automation_id:string|null;person_id:string;state:string;public_status:string|null}[]>`
-      select post_id,external_id,text,automation_id,person_id,state,public_status from instagram_automation_event
+    const [event] = await sql<{post_id:string;external_id:string;text:string;automation_id:string|null;person_id:string;received_at:Date|string}[]>`
+      select post_id,external_id,text,automation_id,person_id,received_at from instagram_automation_event
       where organization_id=${org} and connection_key=${connection} and id=${data.id}::uuid
         and kind='comment' and post_id is not null and (${data.action}='reset' or comment_deleted_at is null)`;
     if (!event) return missing();
@@ -163,7 +176,7 @@ export const POST = withAuth(async (session, request: Request) => {
       return apiError(409, "processing", "Aguarde a resposta em andamento antes de excluir.");
     }
     try {
-      await deleteInstagramComment(credentials, event.post_id, event.external_id);
+      await deleteInstagramComment(credentials, event.post_id, event.external_id, event.received_at);
     } catch (error) {
       await sql`update instagram_automation_event set comment_delete_started_at=null
         where id=${data.id}::uuid and organization_id=${org} and connection_key=${connection}`;
@@ -178,7 +191,7 @@ export const POST = withAuth(async (session, request: Request) => {
           return apiError(502, "delete", "O Instagram limitou temporariamente as exclusões. Aguarde e tente novamente.");
         }
       }
-      return apiError(502, "delete", "A exclusão não foi confirmada pelo Instagram. Confira o comentário na publicação antes de tentar novamente.");
+      return apiError(502, "delete_unconfirmed", "O Instagram não confirmou a exclusão. Se o comentário já sumiu da publicação, você pode removê-lo da lista do CRM.");
     }
     await sql`update instagram_automation_event set comment_deleted_at=now(),comment_delete_started_at=null
       where id=${data.id}::uuid and organization_id=${org} and connection_key=${connection}`;

@@ -44,7 +44,7 @@ describe("Gatilhos de comentários do Instagram", () => {
     } }, "11")?.photoUrl).toBeNull();
   });
 
-  it("exclui somente com confirmação explícita do provedor", async () => {
+  it("aceita exclusão confirmada e comentário explicitamente removido pelo provedor", async () => {
     const credentials: InstagramCredentials = {
       id: "integration", organizationId: "test", source: "meta", igUserId: "123",
       accountRef: null, username: null, webhookSecret: null, status: "connected", token: "test-token",
@@ -54,7 +54,15 @@ describe("Gatilhos de comentários do Instagram", () => {
       .mockResolvedValueOnce(Response.json({ success: true }))
       .mockResolvedValueOnce(Response.json({ success: false }))
       .mockResolvedValueOnce(Response.json({}))
-      .mockResolvedValueOnce(Response.json({ error: { code: 200 } }, { status: 403 }));
+      .mockResolvedValueOnce(Response.json({ error: { code: 200 } }, { status: 403 }))
+      .mockResolvedValueOnce(Response.json({ error: "This comment has already been deleted." }, { status: 400 }))
+      .mockResolvedValueOnce(Response.json({ error: "Platform rejected the operation", platformError: {
+        message: "This comment was already removed.",
+      } }, { status: 400 }))
+      .mockResolvedValueOnce(Response.json({ error: { code: 100, error_subcode: 33,
+        message: "Object does not exist or is missing permissions",
+      } }, { status: 400 }))
+      .mockResolvedValueOnce(Response.json({ id: "789" }));
     vi.stubGlobal("fetch", request);
     try {
       await deleteInstagramComment(credentials, "456", "789");
@@ -67,6 +75,58 @@ describe("Gatilhos de comentários do Instagram", () => {
       await expect(deleteInstagramComment(credentials, "456", "789")).rejects.toMatchObject({ status: 502 });
       await expect(deleteInstagramComment(credentials, "456", "789")).rejects.toMatchObject({ status: 502 });
       await expect(deleteInstagramComment(credentials, "456", "789")).rejects.toMatchObject({ status: 403, code: 200 });
+      await expect(deleteInstagramComment(credentials, "456", "789")).resolves.toBe("unavailable");
+      await expect(deleteInstagramComment({ ...credentials, source: "zernio", accountRef: "social-account" }, "456", "789")).resolves.toBe("unavailable");
+      await expect(deleteInstagramComment(credentials, "456", "789")).rejects.toMatchObject({ status: 400, code: 100 });
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it("reconcilia um comentário indisponível somente após ler a publicação completa", async () => {
+    const credentials: InstagramCredentials = {
+      id: "integration", organizationId: "test", source: "meta", igUserId: "123",
+      accountRef: null, username: null, webhookSecret: null, status: "connected", token: "test-token",
+    };
+    const missing = () => Response.json({ error: { code: 100, error_subcode: 33 } }, { status: 400 });
+    const request = vi.fn()
+      .mockResolvedValueOnce(missing()).mockResolvedValueOnce(missing())
+      .mockResolvedValueOnce(Response.json({ data: [{ id: "12" }], paging: { next: "next", cursors: { after: "p2" } } }))
+      .mockResolvedValueOnce(Response.json({ data: [] }))
+      .mockResolvedValueOnce(missing()).mockResolvedValueOnce(missing())
+      .mockResolvedValueOnce(Response.json({ data: [{ id: "12", replies: { data: [{ id: "789" }] } }] }))
+      .mockResolvedValueOnce(missing()).mockResolvedValueOnce(missing())
+      .mockResolvedValueOnce(Response.json({ error: { code: 200 } }, { status: 403 }));
+    vi.stubGlobal("fetch", request);
+    try {
+      await expect(deleteInstagramComment(credentials, "456", "789")).resolves.toBe("unavailable");
+      expect(new URL(request.mock.calls[3]![0]).searchParams.get("after")).toBe("p2");
+      await expect(deleteInstagramComment(credentials, "456", "789")).rejects.toMatchObject({ code: 100 });
+      await expect(deleteInstagramComment(credentials, "456", "789")).rejects.toMatchObject({ code: 100 });
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it("confere a publicação pelo Zernio sem assumir ausência para comentários novos", async () => {
+    const credentials: InstagramCredentials = {
+      id: "integration", organizationId: "test", source: "zernio", igUserId: "123",
+      accountRef: "social-account", username: null, webhookSecret: null, status: "connected", token: "test-token",
+    };
+    const missing = () => Response.json({ platformError: { code: 100, error_subcode: 33 } }, { status: 400 });
+    const request = vi.fn()
+      .mockResolvedValueOnce(missing())
+      .mockResolvedValueOnce(missing()).mockResolvedValueOnce(missing())
+      .mockResolvedValueOnce(Response.json({ post: { id: "456" }, comments: [], pagination: { hasMore: false } }));
+    vi.stubGlobal("fetch", request);
+    try {
+      await expect(deleteInstagramComment(credentials, "456", "789", new Date())).rejects.toMatchObject({ status: 400 });
+      expect(request).toHaveBeenCalledTimes(1);
+      await expect(deleteInstagramComment(credentials, "456", "789", new Date(Date.now() - 3_600_000)))
+        .resolves.toBe("unavailable");
+      const check = new URL(request.mock.calls[2]![0]);
+      expect(check.searchParams.get("commentId")).toBe("789");
+      expect(check.searchParams.get("accountId")).toBe("social-account");
     } finally {
       vi.unstubAllGlobals();
     }

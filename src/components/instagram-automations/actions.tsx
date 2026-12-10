@@ -15,7 +15,9 @@ export async function instagramAction(body: object) {
     body: JSON.stringify(body),
   });
   const result = await response.json();
-  if (!response.ok) throw new Error(result.error?.message ?? "Não foi possível concluir a ação.");
+  if (!response.ok) throw Object.assign(
+    new Error(result.error?.message ?? "Não foi possível concluir a ação."), { code: result.error?.code },
+  );
   return result as { id?: string; draft?: string; next?: string | null };
 }
 
@@ -101,6 +103,7 @@ export function InstagramCommentActions({ id, canDelete, canReset }: { id: strin
   const [busy, setBusy] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [releaseNext, setReleaseNext] = useState(false);
+  const [canArchive, setCanArchive] = useState(false);
   const menu = useRef<HTMLDetailsElement>(null);
 
   function closeMenu() {
@@ -109,19 +112,20 @@ export function InstagramCommentActions({ id, canDelete, canReset }: { id: strin
     menu.current.querySelector("summary")?.focus();
   }
 
-  async function run(action: "delete" | "reset") {
+  async function run(action: "delete" | "reset" | "archive_comment") {
     setBusy(true);
     setNotice("");
     try {
       await instagramAction({ action, id, ...(action === "delete" ? { releaseNext } : {}) });
       closeMenu();
-      if (action === "delete") {
+      if (action !== "reset") {
         setConfirmDelete(false);
         router.refresh();
       } else {
         setNotice("O próximo comentário poderá disparar esta automação.");
       }
     } catch (error) {
+      if (action === "delete") setCanArchive(error instanceof Error && "code" in error && error.code === "delete_unconfirmed");
       setNotice(error instanceof Error ? error.message : "Não foi possível concluir a ação.");
     } finally {
       setBusy(false);
@@ -145,6 +149,7 @@ export function InstagramCommentActions({ id, canDelete, canReset }: { id: strin
             closeMenu();
             setNotice("");
             setReleaseNext(false);
+            setCanArchive(false);
             setConfirmDelete(true);
           }}><Trash2 size={14} aria-hidden /> Excluir do Instagram</Button>}
       </div>
@@ -165,6 +170,8 @@ export function InstagramCommentActions({ id, canDelete, canReset }: { id: strin
         Liberar o próximo disparo
       </label>}
       {notice && <p role="alert" className="mt-2 text-sm text-destructive">{notice}</p>}
+      {canArchive && <Button type="button" size="sm" variant="outline" className="mt-3" disabled={busy}
+        onClick={() => void run("archive_comment")}>Remover apenas do CRM</Button>}
     </CrmDialog>}
     {!confirmDelete && notice && <p role="status" className="absolute right-0 top-full z-10 mt-1.5 w-56 rounded-xl border bg-popover p-2 text-xs text-muted-foreground shadow-sm">{notice}</p>}
   </div>;
