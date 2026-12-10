@@ -62,7 +62,7 @@ export function InstagramAutomationBuilder({ base, rule, stages, connection }: {
   const router = useRouter();
   const saved = rule?.settings;
   const [post, setPost] = useState(saved?.postId ?? "");
-  const [scope, setScope] = useState(saved?.postId ? "post" : "");
+  const [scope, setScope] = useState(saved ? (saved.postId ? "post" : "all") : "");
   const [funnel, setFunnel] = useState(saved?.funnelId ?? "");
   const [entry, setEntry] = useState(saved?.entryStageId ?? "");
   const [match, setMatch] = useState<InstagramRuleSettings["match"]>(saved?.match ?? "exact");

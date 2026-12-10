@@ -1,5 +1,11 @@
 # Histórico do WordPane CRM
 
+## 1.2.8
+
+- Preserva a seleção de todas as publicações ao editar e republicar uma automação do Instagram.
+- Usa o tom da marca nas regras ativas, na galeria e nas respostas públicas.
+- Atualização sem migração de banco.
+
 ## 1.2.7
 
 - Melhora os cartões de regras, a galeria e a visualização dos comentários do Instagram.

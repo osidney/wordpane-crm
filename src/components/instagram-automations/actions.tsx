@@ -53,7 +53,7 @@ export function InstagramPublicReply({ id }: { id: string }) {
   if (!expanded) return <Button variant="outline" size="sm" className="self-start" type="button" onClick={() => setExpanded(true)}>
     <MessageCircle size={15} aria-hidden /> Responder
   </Button>;
-  return <form className="grid w-full min-w-0 gap-3 rounded-xl border border-brand-soft bg-brand-tint/40 p-3 sm:p-4" onSubmit={async event => {
+  return <form className="grid w-full min-w-0 gap-3 rounded-xl border border-brand-soft bg-brand-tint p-3 sm:p-4" onSubmit={async event => {
     event.preventDefault();
     if (busy || tooLong || !reply.trim()) return;
     setBusy(true);

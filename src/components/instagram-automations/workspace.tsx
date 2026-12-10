@@ -74,7 +74,7 @@ export async function InstagramAutomationWorkspace({ actor, search }: {
   const activity = <>
       {stats && <>
         <section className="overflow-hidden rounded-2xl border bg-card" aria-label="Resumo de desempenho">
-          <header className="flex flex-wrap items-center justify-between gap-2 border-b bg-brand-tint/55 px-5 py-4">
+          <header className="flex flex-wrap items-center justify-between gap-2 border-b bg-brand-tint px-5 py-4">
             <h2 className="font-semibold">Resumo de desempenho</h2>
             <span className="text-xs font-medium text-text-2">Últimos {filters.days} dias</span>
           </header>
@@ -181,7 +181,7 @@ export async function InstagramAutomationWorkspace({ actor, search }: {
                       <p className="whitespace-pre-wrap break-words">{reply.text}</p>
                     </li>)}</ul>
                   </details>}
-                  {item.public_reply_text && <div className="max-w-[67ch] rounded-xl border border-brand-soft bg-brand-tint/50 px-3 py-2.5 text-sm">
+                  {item.public_reply_text && <div className="max-w-[67ch] rounded-xl border border-brand-soft bg-brand-tint px-3 py-2.5 text-sm">
                     <p className="mb-1 flex items-center gap-1.5 text-xs font-semibold text-brand-text"><MessageCircle size={13} aria-hidden /> Resposta publicada</p>
                     <p className="whitespace-pre-wrap break-words">{item.public_reply_text}</p>
                   </div>}
@@ -255,7 +255,7 @@ export async function InstagramAutomationWorkspace({ actor, search }: {
         const current = connection === rule.connection_key;
         const active = current && !!rule.active_since;
         return <li key={rule.id} className={cn("grid min-w-0 grid-rows-[auto_1fr_auto] rounded-xl border",
-          active ? "border-brand-soft bg-brand-tint/45" : "bg-card")}>
+          active ? "border-brand-soft bg-brand-tint" : "bg-card")}>
           <div className="flex items-start gap-3 p-4 pb-2">
             <span className={cn("grid size-9 shrink-0 place-items-center rounded-xl", active ? "bg-card text-brand-text" : "bg-muted text-text-2")}>
               <Workflow size={18} aria-hidden />

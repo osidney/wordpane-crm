@@ -67,7 +67,7 @@ export function InstagramMediaLibrary({ selected, story, connected, children }: 
 
   return <div className="grid min-w-0 items-start gap-4 lg:grid-cols-[minmax(260px,340px)_minmax(0,1fr)]">
     <aside className="min-w-0 overflow-hidden rounded-2xl border bg-card">
-      <header className="flex items-center justify-between gap-2 border-b bg-brand-tint/60 px-4 py-3">
+      <header className="flex items-center justify-between gap-2 border-b bg-brand-tint px-4 py-3">
         <h2 className="font-semibold">Mídia do Instagram</h2>
         <Button size="icon" variant="ghost" type="button" title="Atualizar mídia" aria-label="Atualizar mídia" disabled={!connected}
           onClick={() => { setData(undefined); setRevision(value => value + 1); }}><RefreshCw size={16} aria-hidden /></Button>
