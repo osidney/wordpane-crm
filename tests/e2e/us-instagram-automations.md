@@ -34,3 +34,10 @@ Com Postgres local migrado, execute `INSTAGRAM_AUTOMATIONS_DATABASE_QA=1 pnpm ex
 3. Abra uma regra ativa, altere e use Salvar e pausar. Reabra, publique as alterações e confirme a volta ao estado ativo.
 4. Em Comentários, abra o menu do comentário e verifique ações e confirmação. Confirme que a resposta aparece abaixo do comentário e que a galeria e o menu cabem no celular.
 5. Em Resultados, confira os indicadores, a opção para expandir os demais números, o filtro de engajamento e Abrir conversa. Confira que o texto da última resposta privada não aparece no relatório.
+
+## Ações do editor e exclusão
+
+1. Edite uma regra ativa. Confira que Cancelar, Salvar e pausar e Publicar alterações ficam lado a lado no rodapé, inclusive em tela estreita.
+2. Em Comentários, clique em Excluir do Instagram. Confira que a confirmação abre separada do menu e que Cancelar mantém o comentário.
+3. Simule uma recusa e confira que a confirmação exibe o motivo, permite tentar novamente e preserva o comentário.
+4. Simule a resposta `success: true`. Confirme que o comentário some da lista e o histórico da automação permanece disponível.

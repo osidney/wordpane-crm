@@ -1,3 +1,4 @@
+import { MetaApiError } from "@/lib/meta/client";
 import { checkRateLimit } from "@/lib/rate-limit";
 import { z } from "zod";
 import { apiError, parseBody, withAuth } from "@/lib/api";
@@ -163,15 +164,26 @@ export const POST = withAuth(async (session, request: Request) => {
     }
     try {
       await deleteInstagramComment(credentials, event.post_id, event.external_id);
-      await sql`update instagram_automation_event set comment_deleted_at=now(),comment_delete_started_at=null
-        where id=${data.id}::uuid and organization_id=${org} and connection_key=${connection}`;
-      const released = data.releaseNext && await releaseNext();
-      return Response.json({ ok: true, released: !!released });
-    } catch {
+    } catch (error) {
       await sql`update instagram_automation_event set comment_delete_started_at=null
         where id=${data.id}::uuid and organization_id=${org} and connection_key=${connection}`;
-      return apiError(502, "delete", "A exclusão não foi confirmada pelo Instagram.");
+      if (error instanceof MetaApiError) {
+        if (error.isAuthError) {
+          return apiError(502, "delete", "A credencial do Instagram foi recusada. Confira a conexão e tente novamente.");
+        }
+        if (error.status === 403 || error.code === 10 || error.code === 200) {
+          return apiError(502, "delete", "A conta conectada precisa de permissão para moderar comentários desta publicação.");
+        }
+        if (error.status === 429) {
+          return apiError(502, "delete", "O Instagram limitou temporariamente as exclusões. Aguarde e tente novamente.");
+        }
+      }
+      return apiError(502, "delete", "A exclusão não foi confirmada pelo Instagram. Confira o comentário na publicação antes de tentar novamente.");
     }
+    await sql`update instagram_automation_event set comment_deleted_at=now(),comment_delete_started_at=null
+      where id=${data.id}::uuid and organization_id=${org} and connection_key=${connection}`;
+    const released = data.releaseNext && await releaseNext();
+    return Response.json({ ok: true, released: !!released });
   }
 
   const [comment] = await sql<{ post_id: string; external_id: string }[]>`update instagram_automation_event set public_status='sending'

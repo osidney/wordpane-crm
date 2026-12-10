@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useRef, useState, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Eye, GitBranch, MessageCircle, Send } from "lucide-react";
@@ -85,6 +85,8 @@ export function InstagramAutomationBuilder({ base, rule, stages, connection }: {
   const [postNotice, setPostNotice] = useState("");
   const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState<"draft" | "publish" | null>(null);
+  const [ready, setReady] = useState(false);
+  useEffect(() => setReady(true), []);
   const funnels = [...new Map(stages.map(stage => [stage.funnel_id, stage.funnel])).entries()];
   const matchingStages = stages.filter(stage => stage.funnel_id === funnel);
   const validPreview = preview.trim() ? matchesInstagramKeyword(preview, keywords(words), match) : null;
@@ -199,16 +201,21 @@ export function InstagramAutomationBuilder({ base, rule, stages, connection }: {
         {publicText.trim() && <div className="rounded-xl bg-muted p-3"><h3 className="text-xs font-semibold">Resposta pública</h3><p className="mt-1 whitespace-pre-wrap break-words text-sm">{renderPreview(publicText)}</p></div>}
         {continuation && nextText.trim() && <div className="rounded-xl bg-muted p-3"><h3 className="text-xs font-semibold">Continuação no Direct</h3><p className="mt-1 whitespace-pre-wrap break-words text-sm">{renderPreview(nextText)}</p></div>}
       </Section>
-      <div className="flex flex-wrap items-center justify-end gap-2 rounded-2xl border bg-card p-3">
-        <Link className={buttonVariants({ variant: "outline" })} href={base}>Cancelar</Link>
-        <Button type="submit" value="draft" variant="outline" disabled={!!busy || !stages.length}>
+    </aside>
+    <div className="grid min-w-0 gap-2 xl:col-span-2">
+      {notice && <p role="alert" className="rounded-xl border border-danger-soft bg-danger-tint p-3 text-sm text-danger-text">{notice}</p>}
+      <div className="flex items-stretch justify-end gap-2 rounded-2xl border bg-card p-2 sm:items-center sm:p-3">
+        <Link className={buttonVariants({ variant: "outline", className: "h-auto min-h-9 px-2 text-xs sm:px-4 sm:text-sm" })} href={base}>Cancelar</Link>
+        <Button type="submit" value="draft" variant="outline" className="h-auto min-h-9 whitespace-normal px-2 text-center text-xs sm:px-4 sm:text-sm"
+          disabled={!ready || !!busy || !stages.length}>
           {busy === "draft" ? "Salvando…" : rule?.active_since ? "Salvar e pausar" : "Salvar rascunho"}
         </Button>
-        <Button type="submit" value="publish" disabled={!!busy || !stages.length}>
-          <Send size={15} aria-hidden />{busy === "publish" ? "Publicando…" : rule?.active_since ? "Publicar alterações" : "Publicar automação"}
+        <Button type="submit" value="publish" className="h-auto min-h-9 whitespace-normal px-2 text-center text-xs sm:px-4 sm:text-sm"
+          disabled={!ready || !!busy || !stages.length}>
+          <Send size={15} className="hidden shrink-0 sm:block" aria-hidden />
+          {busy === "publish" ? "Publicando…" : rule?.active_since ? "Publicar alterações" : "Publicar automação"}
         </Button>
       </div>
-      {notice && <p role="alert" className="rounded-xl border border-danger-soft bg-danger-tint p-3 text-sm text-danger-text">{notice}</p>}
-    </aside>
+    </div>
   </form>;
 }

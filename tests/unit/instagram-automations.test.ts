@@ -6,7 +6,7 @@ import { continueInstagramAutomation, processInstagramComment } from "@/server/i
 import { instagramConnectionKey } from "@/server/instagram/automation-store";
 import { parseMetaInstagramComment, parseZernioInstagramComment } from "@/server/instagram/comment-events";
 import { instagramStorySource, normalizeInstagramComments, respondToInstagramStory, syncInstagramPostComments } from "@/server/instagram/publications";
-import { instagramPageCursor, normalizeInstagramMedia } from "@/server/instagram/send";
+import { deleteInstagramComment, instagramPageCursor, normalizeInstagramMedia } from "@/server/instagram/send";
 import type { InstagramCredentials } from "@/server/instagram/credentials";
 
 describe("Gatilhos de comentários do Instagram", () => {
@@ -42,6 +42,34 @@ describe("Gatilhos de comentários do Instagram", () => {
     expect(parseZernioInstagramComment({ ...zernio, comment: {
       ...zernio.comment, author: { ...zernio.comment.author, picture: "http://example.test/avatar.png" },
     } }, "11")?.photoUrl).toBeNull();
+  });
+
+  it("exclui somente com confirmação explícita do provedor", async () => {
+    const credentials: InstagramCredentials = {
+      id: "integration", organizationId: "test", source: "meta", igUserId: "123",
+      accountRef: null, username: null, webhookSecret: null, status: "connected", token: "test-token",
+    };
+    const request = vi.fn()
+      .mockResolvedValueOnce(Response.json({ success: true }))
+      .mockResolvedValueOnce(Response.json({ success: true }))
+      .mockResolvedValueOnce(Response.json({ success: false }))
+      .mockResolvedValueOnce(Response.json({}))
+      .mockResolvedValueOnce(Response.json({ error: { code: 200 } }, { status: 403 }));
+    vi.stubGlobal("fetch", request);
+    try {
+      await deleteInstagramComment(credentials, "456", "789");
+      await deleteInstagramComment({ ...credentials, source: "zernio", accountRef: "social-account" }, "456", "789");
+      expect(new URL(request.mock.calls[0]![0]).pathname).toMatch(/\/789$/);
+      const zernioUrl = new URL(request.mock.calls[1]![0]);
+      expect(zernioUrl.pathname).toMatch(/\/inbox\/comments\/456$/);
+      expect(Object.fromEntries(zernioUrl.searchParams)).toEqual({ accountId: "social-account", commentId: "789" });
+      expect(request.mock.calls.slice(0, 2).map(call => call[1].method)).toEqual(["DELETE", "DELETE"]);
+      await expect(deleteInstagramComment(credentials, "456", "789")).rejects.toMatchObject({ status: 502 });
+      await expect(deleteInstagramComment(credentials, "456", "789")).rejects.toMatchObject({ status: 502 });
+      await expect(deleteInstagramComment(credentials, "456", "789")).rejects.toMatchObject({ status: 403, code: 200 });
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 
   it("normaliza mídia, tópicos de comentários e contexto de Stories", () => {

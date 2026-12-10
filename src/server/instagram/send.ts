@@ -269,9 +269,10 @@ export async function deleteInstagramComment(credentials: InstagramCredentials, 
     ? await instagramGraphRequest(credentials, `/${encodeURIComponent(id)}`, undefined, "DELETE")
     : await zernioFetch(`/inbox/comments/${encodeURIComponent(postId)}?${qs}`, {
       method: "DELETE", token: credentials.token, timeoutMs: 10_000,
-    })) as { success?: boolean; status?: string } | null;
-  if (result?.success === false || result?.status === "error") throw new Error("Exclusão recusada.");
-
+    })) as { success?: boolean } | null;
+  if (result?.success !== true) {
+    throw new MetaApiError("O provedor não confirmou a exclusão do comentário.", { status: 502 });
+  }
 }
 
 export async function readInstagramPostComments(credentials: InstagramCredentials, id: string, cursor?: string, limit = 30) {

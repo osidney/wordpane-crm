@@ -4,6 +4,7 @@ import { MessageCircle, MoreHorizontal, Pause, Play, RotateCcw, Send, Sparkles, 
 import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
+import { CrmDialog } from "@/components/ui/crm-dialog";
 import { Textarea } from "@/components/ui/textarea";
 
 export const instagramAutomationEndpoint = "/api/settings/instagram-automations";
@@ -101,49 +102,70 @@ export function InstagramCommentActions({ id, canDelete, canReset }: { id: strin
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [releaseNext, setReleaseNext] = useState(false);
   const menu = useRef<HTMLDetailsElement>(null);
+
+  function closeMenu() {
+    if (!menu.current) return;
+    menu.current.open = false;
+    menu.current.querySelector("summary")?.focus();
+  }
+
   async function run(action: "delete" | "reset") {
     setBusy(true);
     setNotice("");
     try {
       await instagramAction({ action, id, ...(action === "delete" ? { releaseNext } : {}) });
-      if (menu.current) menu.current.open = false;
-      if (action === "delete") router.refresh();
-      else setNotice("O próximo comentário poderá disparar esta automação.");
-    } catch (error) { setNotice(error instanceof Error ? error.message : "Não foi possível concluir a ação."); }
-    finally { setBusy(false); setConfirmDelete(false); }
+      closeMenu();
+      if (action === "delete") {
+        setConfirmDelete(false);
+        router.refresh();
+      } else {
+        setNotice("O próximo comentário poderá disparar esta automação.");
+      }
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : "Não foi possível concluir a ação.");
+    } finally {
+      setBusy(false);
+    }
   }
+
   if (!canDelete && !canReset) return null;
   return <div className="relative shrink-0">
-    <details ref={menu} onToggle={event => { if (!event.currentTarget.open) setConfirmDelete(false); }}
-      onKeyDown={event => {
-        if (event.key === "Escape" && event.currentTarget.open) {
-          event.currentTarget.open = false;
-          event.currentTarget.querySelector("summary")?.focus();
-        }
-      }}>
+    <details ref={menu} onKeyDown={event => {
+      if (event.key === "Escape" && event.currentTarget.open) closeMenu();
+    }}>
       <summary aria-label="Ações do comentário" title="Ações do comentário"
         className="grid size-9 cursor-pointer list-none place-items-center rounded-lg border bg-card text-muted-foreground hover:bg-muted focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring [&::-webkit-details-marker]:hidden">
         <MoreHorizontal size={18} aria-hidden />
       </summary>
       <div className="absolute right-0 top-full z-20 mt-1.5 w-56 rounded-xl border bg-popover p-1.5 shadow-lg">
-        {!confirmDelete ? <>
-          {canReset && <Button size="sm" type="button" variant="ghost" className="w-full justify-start" disabled={busy}
-            onClick={() => void run("reset")}><RotateCcw size={14} aria-hidden /> Liberar novo disparo</Button>}
-          {canDelete && <Button size="sm" type="button" variant="ghost" className="w-full justify-start text-destructive" disabled={busy}
-            onClick={() => setConfirmDelete(true)}><Trash2 size={14} aria-hidden /> Excluir do Instagram</Button>}
-        </> : <div className="space-y-2 p-2 text-sm">
-          <p className="font-medium">Excluir este comentário?</p>
-          {canReset && <label className="flex items-start gap-2 text-xs">
-            <input type="checkbox" checked={releaseNext} className="mt-0.5" onChange={event => setReleaseNext(event.target.checked)} />
-            Liberar o próximo disparo
-          </label>}
-          <div className="flex justify-end gap-1">
-            <Button type="button" variant="ghost" size="sm" disabled={busy} onClick={() => setConfirmDelete(false)}>Cancelar</Button>
-            <Button type="button" variant="destructive" size="sm" disabled={busy} onClick={() => void run("delete")}>Excluir</Button>
-          </div>
-        </div>}
+        {canReset && <Button size="sm" type="button" variant="ghost" className="w-full justify-start" disabled={busy}
+          onClick={() => { closeMenu(); void run("reset"); }}><RotateCcw size={14} aria-hidden /> Liberar novo disparo</Button>}
+        {canDelete && <Button size="sm" type="button" variant="ghost" className="w-full justify-start text-destructive" disabled={busy}
+          onClick={() => {
+            closeMenu();
+            setNotice("");
+            setReleaseNext(false);
+            setConfirmDelete(true);
+          }}><Trash2 size={14} aria-hidden /> Excluir do Instagram</Button>}
       </div>
     </details>
-    {notice && <p role="status" className="absolute right-0 top-full z-10 mt-1.5 w-56 rounded-xl border bg-popover p-2 text-xs text-muted-foreground shadow-sm">{notice}</p>}
+    {confirmDelete && <CrmDialog compact title="Excluir comentário do Instagram"
+      description="O comentário será removido da publicação." icon={Trash2} busy={busy}
+      onClose={() => { setConfirmDelete(false); setNotice(""); }}
+      footer={<>
+        <Button type="button" variant="outline" data-dialog-autofocus disabled={busy}
+          onClick={() => { setConfirmDelete(false); setNotice(""); }}>Cancelar</Button>
+        <Button type="button" variant="destructive" disabled={busy} onClick={() => void run("delete")}>
+          {busy ? "Excluindo…" : "Confirmar exclusão"}
+        </Button>
+      </>}>
+      {canReset && <label className="flex items-start gap-2 text-sm">
+        <input type="checkbox" checked={releaseNext} disabled={busy} className="mt-0.5"
+          onChange={event => setReleaseNext(event.target.checked)} />
+        Liberar o próximo disparo
+      </label>}
+      {notice && <p role="alert" className="mt-2 text-sm text-destructive">{notice}</p>}
+    </CrmDialog>}
+    {!confirmDelete && notice && <p role="status" className="absolute right-0 top-full z-10 mt-1.5 w-56 rounded-xl border bg-popover p-2 text-xs text-muted-foreground shadow-sm">{notice}</p>}
   </div>;
 }

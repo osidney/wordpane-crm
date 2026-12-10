@@ -1,5 +1,11 @@
 # Histórico do WordPane CRM
 
+## 1.2.9
+
+- Alinha as ações de edição de automações do Instagram e evita submeter o formulário antes do carregamento do editor.
+- Corrige a confirmação de exclusão de comentários e só remove o comentário da caixa do CRM após confirmação da integração.
+- Atualização sem migração de banco.
+
 ## 1.2.8
 
 - Preserva a seleção de todas as publicações ao editar e republicar uma automação do Instagram.
