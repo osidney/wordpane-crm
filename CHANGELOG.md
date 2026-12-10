@@ -1,5 +1,10 @@
 # Histórico do WordPane CRM
 
+## 1.0.128
+
+- Inicia a série `MAIOR.MENOR.CORREÇÃO` do WordPane CRM como sucessora da `2.12.1-br.128`.
+- Publica a imagem com a tag `1.0.128` e mantém o histórico das versões anteriores. A transição de numeração preserva os volumes e não adiciona migrações ao banco do CRM.
+
 ## 2.12.1-br.128
 
 - Corrige a distribuição por digest no Dokploy com um perfil separado para baixar a imagem do CRM sem tentar compilá-la. A Elo mantém seu processo de build e os volumes da instalação continuam vinculados.

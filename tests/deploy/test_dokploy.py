@@ -23,6 +23,7 @@ class DeployRecoveryTest(unittest.TestCase):
         self.operations = Mock()
         mocks = {
             "current_image": Mock(return_value=self.old_image),
+            "ensure_rollback_image": Mock(),
             "command": Mock(),
             "backup_database": self.operations.backup,
             "replace_compose": self.operations.replace,
@@ -63,6 +64,29 @@ class DeployRecoveryTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "recuperação automática falhou"):
             self.release()
         self.operations.wait.assert_not_called()
+
+
+class ReleaseNumberTest(unittest.TestCase):
+    def test_new_series_succeeds_the_legacy_series(self):
+        versions = ["2.12.1-br.127", "2.12.1-br.128", "1.0.128", "1.0.129", "1.1.0", "2.0.0"]
+        self.assertEqual(sorted(versions, key=deploy.release_number), versions)
+        with self.assertRaises(ValueError):
+            deploy.release_number("1.0.0128")
+
+
+class RollbackImageTest(unittest.TestCase):
+    def test_retags_exact_running_image_when_rollback_tag_is_missing(self):
+        active_id = "sha256:" + "a" * 64
+        missing = deploy.subprocess.CalledProcessError(1, "docker image inspect")
+        with patch.object(deploy, "command", side_effect=[active_id, missing, ""]) as docker:
+            deploy.ensure_rollback_image("wordpane-crm:abcdef0")
+        self.assertEqual(docker.call_args.args, ("docker", "tag", active_id, "wordpane-crm:abcdef0"))
+
+    def test_refuses_to_replace_a_tag_pointing_to_another_image(self):
+        with patch.object(deploy, "command", side_effect=["sha256:"+"a"*64, "sha256:"+"b"*64]) as docker:
+            with self.assertRaises(ValueError):
+                deploy.ensure_rollback_image("wordpane-crm:abcdef0")
+        self.assertEqual(docker.call_count, 2)
 
 
 class DeployCredentialTest(unittest.TestCase):

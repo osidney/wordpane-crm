@@ -18,7 +18,8 @@ CONTAINER = f"{APP}-app-1"
 REGISTRY = "ghcr.io"
 PACKAGE = f"{REGISTRY}/osidney/wordpane-crm"
 HEALTH_URL = "https://crm.wordpane.com/api/health"
-VERSION = r"([0-9]+)\.([0-9]+)\.([0-9]+)-br\.([0-9]+)"
+LEGACY_VERSION = r"([0-9]{1,4})\.([0-9]{1,4})\.([0-9]{1,4})-br\.([0-9]{1,6})"
+VERSION = r"(0|[1-9][0-9]{0,3})\.(0|[1-9][0-9]{0,3})\.(0|[1-9][0-9]{0,5})"
 APP_IMAGE = re.compile(r"(?m)^( +image: )(wordpane-crm:[0-9a-f]{7})$")
 BACKUP_DIR = Path("/var/backups/wordpane-crm")
 COMPOSE_QUOTE = "$wordpane$"
@@ -50,10 +51,13 @@ def verified(status, version, commit):
 
 
 def release_number(version):
-    matched = re.fullmatch(VERSION, version)
-    if not matched:
-        raise ValueError("Versão do WordPane inválida.")
-    return tuple(map(int, matched.groups()))
+    stable = re.fullmatch(VERSION, version)
+    if stable:
+        return (1, *map(int, stable.groups()), 0)
+    legacy = re.fullmatch(LEGACY_VERSION, version)
+    if legacy:
+        return (0, *map(int, legacy.groups()))
+    raise ValueError("Versão do WordPane inválida.")
 
 
 def current_image():
@@ -137,13 +141,28 @@ def wait_for_release(version, commit, image, timeout=300):
     return False
 
 
+def ensure_rollback_image(old_image):
+    running_id = command("docker", "inspect", "--format", "{{.Image}}", CONTAINER)
+    if not re.fullmatch(r"sha256:[0-9a-f]{64}", running_id):
+        raise ValueError("Não foi possível identificar a imagem ativa para recuperação.")
+    try:
+        tagged_id = command("docker", "image", "inspect", "--format", "{{.Id}}",
+                            old_image, stderr=subprocess.DEVNULL)
+    except subprocess.CalledProcessError:
+        # Docker retains the image used by the running container even if its tag was removed.
+        command("docker", "tag", running_id, old_image)
+        return
+    if tagged_id != running_id:
+        raise ValueError("A tag de recuperação aponta para uma imagem diferente da ativa.")
+
+
 def deploy_with_recovery(database, where, old, new, webhook, previous, version, commit):
     matches = list(APP_IMAGE.finditer(old))
     if len(matches) != 1 or matches[0][2] != current_image():
         raise ValueError("A configuração e o contêiner em execução apontam para imagens diferentes.")
     old_image = matches[0][2]
     target = f"wordpane-crm:{commit[:7]}"
-    command("docker", "image", "inspect", old_image)
+    ensure_rollback_image(old_image)
     backup_database(commit)
     replace_compose(database, where, old, new)
 

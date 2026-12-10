@@ -15,7 +15,7 @@ const pkg = JSON.parse(
 
 describe("versión de la app", () => {
   it("package.json lleva un SemVer válido", () => {
-    expect(pkg.version).toMatch(/^\d+\.\d+\.\d+(?:-br\.\d+)?$/);
+    expect(pkg.version).toMatch(/^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/);
   });
 
   it("no la duplica nadie: sale de package.json vía next.config", () => {
