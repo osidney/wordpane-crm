@@ -43,9 +43,11 @@ export function TituloSeccion({ children }: { children: React.ReactNode }) {
 
 export function ResultadosMensajes({
   query,
+  scope,
   onOpen,
 }: {
   query: string;
+  scope: "groups" | "individual";
   onOpen: (r: { conversationId: string; messageId: string }) => void;
 }) {
   const q = query.trim();
@@ -57,7 +59,7 @@ export function ResultadosMensajes({
     // Una respuesta vieja nunca pisa a la nueva: se aborta al teclear.
     const control = new AbortController();
     const timer = setTimeout(() => {
-      const params = new URLSearchParams({ q });
+      const params = new URLSearchParams({ q, scope });
       fetch(`/api/conversations/search-messages?${params}`, { signal: control.signal })
         .then(async (res) => {
           if (!res.ok) throw new Error(String(res.status));
@@ -72,7 +74,7 @@ export function ResultadosMensajes({
       clearTimeout(timer);
       control.abort();
     };
-  }, [q]);
+  }, [q, scope]);
 
   return (
     <section aria-label="Mensagens encontradas" data-resultados-mensajes>

@@ -15,7 +15,7 @@ Connection: keep-alive
 - **Heartbeat**: comentario `: ping\n\n` cada ~25s (mantiene vivo el stream detrás de
   Caddy/Traefik y proxies intermedios).
 - **Eventos** (`event: <tipo>`, `data: <json>`, `id: <epoch_ms>`):
-  - `message.new` — `{ conversationId, message: {...} }` (nunca de conversaciones `is_test`)
+  - `message.new` — `{ conversationId, message: {...}, group?: true }` (nunca de conversaciones `is_test`). `group` identifica eventos de grupos do WhatsApp para aplicar a preferência de som antes de atualizar a lista.
   - `message.status` — `{ conversationId, messageId, status }`
   - `conversation.updated` — `{ conversation: {...} }` (handoff, unread, last_message_at)
   - `lab.run` — `{ runId, status, progress: {done, total}, score? }`

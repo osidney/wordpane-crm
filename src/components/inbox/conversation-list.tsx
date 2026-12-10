@@ -134,8 +134,15 @@ export function ConversationList({
   const [query, setQuery] = useState("");
   // 052 (enmienda) — Dos pestañas y un botón «Filtrar» con lo demás.
   // 077 — Y «Esperando»: los clientes que esperan a una persona.
-  const [filter, setFilter] = useState<"all" | "unread" | "esperando" | "postponed" | "archived">("all");
-  const selectedArchived = conversationsProp?.find(conversation => conversation.id === selectedId)?.archived;
+  const [filter, setFilter] = useState<"all" | "unread" | "esperando" | "postponed" | "archived" | "groups">("all");
+  const selectedConversation = conversationsProp?.find(conversation => conversation.id === selectedId);
+  const selectedArchived = selectedConversation?.archived;
+  const selectedGroup = selectedConversation?.group;
+  useEffect(() => {
+    if (!selectedId || selectedGroup === undefined) return;
+    if (selectedGroup) setFilter("groups");
+    else setFilter(current => current === "groups" ? "all" : current);
+  }, [selectedId, selectedGroup]);
   const previousSelection = useRef<{ id: string | null; archived?: boolean }>({ id: null });
   useEffect(() => {
     const previous = previousSelection.current;
@@ -257,20 +264,25 @@ export function ConversationList({
     if (typed) setQuery(typed);
   }, []);
 
+  const groupsOnly = filter === "groups";
   const archivedOnly = filter === "archived";
   const loading = conversationsProp === null;
   const allConversations = conversationsProp ?? [];
-  const inCurrentTab = (conversation: ConversationDto) => filter === "postponed"
+  const inStatus = (conversation: ConversationDto) => filter === "postponed"
     ? Boolean(conversation.postponedUntil)
     : !conversation.postponedUntil && Boolean(conversation.archived) === archivedOnly;
-  const conversations = allConversations.filter(inCurrentTab);
-  const scopedEmails = filter === "postponed" ? [] : emails.filter((email) => Boolean(email.archived) === archivedOnly);
+  const individual = allConversations.filter(conversation => !conversation.group);
+  const groups = allConversations.filter(conversation =>
+    conversation.group && matchesQuery(query, { text: [conversation.contact.name], phone: null })
+  ).sort((a, b) => (Date.parse(b.lastMessageAt ?? "") || 0) - (Date.parse(a.lastMessageAt ?? "") || 0));
+  const conversations = individual.filter(inStatus);
+  const scopedEmails = groupsOnly || filter === "postponed" ? [] : emails.filter((email) => Boolean(email.archived) === archivedOnly);
 
   // Solo NOMBRE y TELÉFONO, como cualquier filtro de contactos. Antes también
   // miraba el preview, y como el agente nombra al dueño en sus propios
   // mensajes, buscar ese nombre devolvía media bandeja. Encima era una
   // búsqueda de mensajes a medias: solo el último de cada hilo, no el historial.
-  const searched = allConversations.filter(
+  const searched = individual.filter(
     (c) =>
       matchesQuery(query, {
         text: [c.contact.name],
@@ -282,7 +294,7 @@ export function ConversationList({
   const inInbox =
     inbox === "all" ? searched : searched.filter((c) => c.channel === inbox);
   const inboxCount = (ch: Channel) =>
-    searched.filter((c) => c.channel === ch && inCurrentTab(c)).length;
+    searched.filter((c) => c.channel === ch && inStatus(c)).length;
   // 018: las que abrió un anuncio (o una publicación con botón de WhatsApp).
   const deAnuncios = inInbox.filter((c) => c.anuncio !== null);
   // 052 — A la ventana le quedan 2 h o menos.
@@ -304,7 +316,7 @@ export function ConversationList({
   const esperando = active
     .filter((c) => estaEsperando(c, ahora))
     .sort((a, b) => Date.parse(a.espera!.desde) - Date.parse(b.espera!.desde));
-  const visible = archivedOnly ? fijadosPrimero(archived) :
+  const visible = groupsOnly ? groups : archivedOnly ? fijadosPrimero(archived) :
     filter === "postponed" ? postponed :
     filter === "esperando"
       ? esperando
@@ -313,7 +325,7 @@ export function ConversationList({
     ? emails.filter(t=>matchesOwner(t.assigneeId) && matchesQuery(query,{text:[t.name,t.subject ?? "",t.account.name],phone:null})) : [];
   const activeMail = mailRows.filter(t=>!t.archived);
   const archivedMail = mailRows.filter(t=>t.archived);
-  const shownMail = archivedOnly ? archivedMail : activeMail.filter(t=>filter==="all" || (filter==="unread" && t.unread));
+  const shownMail = groupsOnly ? [] : archivedOnly ? archivedMail : activeMail.filter(t=>filter==="all" || (filter==="unread" && t.unread));
   const combined: (InboxEmail | ConversationDto)[] = [...visible,...shownMail];
   if(shownMail.length) combined.sort((a,b)=>{
     const pin=(x:InboxEmail|ConversationDto)=>"pinnedAt" in x && x.pinnedAt ? 1 : 0;
@@ -326,7 +338,8 @@ export function ConversationList({
     { id: "unread", label: "Não lidas", count: unreadCount + activeMail.filter(t=>t.unread).length },
     { id: "esperando", label: "Aguardando", count: esperando.length },
     { id: "postponed", label: "Adiadas", count: postponed.length },
-    { id: "archived", label: "Fechado", count: archived.length + archivedMail.length },
+    { id: "archived", label: "Fechadas", count: archived.length + archivedMail.length },
+    { id: "groups", label: "Grupos", count: groups.length },
   ];
   function navigateTabs(event: ReactKeyboardEvent<HTMLButtonElement>, index: number) {
     if (event.altKey || event.ctrlKey || event.metaKey) return;
@@ -374,8 +387,8 @@ export function ConversationList({
         <div className={cn(styles.masthead, "crm-brand-band")}>
           <span aria-hidden className={cn(styles.headingIcon, "crm-band-icon")}><Inbox size={18} strokeWidth={1.8} /></span>
           <h2 id="inbox-list-title" className="min-w-0 text-lg font-bold leading-tight tracking-tight sm:text-xl">Caixa de entrada</h2>
-          <span className={styles.total}>{conversations.length+scopedEmails.length}</span>
-          <div ref={menuRef} className="relative ml-auto shrink-0">
+          <span className={styles.total}>{groupsOnly ? groups.length : conversations.length + scopedEmails.length}</span>
+          {!groupsOnly && <div ref={menuRef} className="relative ml-auto shrink-0">
             <button
               type="button"
               onClick={() => setMenuFiltros((v) => !v)}
@@ -468,9 +481,9 @@ export function ConversationList({
                 )}
               </div>
             )}
-          </div>
+          </div>}
         </div>
-          {(connected.channels.length > 0 || showEmail) && (
+          {!groupsOnly && (connected.channels.length > 0 || showEmail) && (
             <div aria-label="Canais" role="group" className={styles.channels}>
               {showEmail && <button title="Ver somente e-mails" aria-pressed={inbox==="email"} className={styles.channel} aria-label={`E-mails · ${scopedEmails.length}`} onClick={()=>setInbox(inbox==="email"?"all":"email")}><Mail size={14}/> {scopedEmails.length}</button>}
               {connected.channels.map((ch) => {
@@ -502,7 +515,7 @@ export function ConversationList({
           <Search className="h-4 w-4 shrink-0 text-text-3" strokeWidth={1.7} />
           <input
             ref={inputRef}
-            placeholder={onOpenMessage ? "Buscar conversas ou mensagens…" : "Buscar por nome ou telefone…"}
+            placeholder={groupsOnly ? "Buscar grupos ou mensagens…" : onOpenMessage ? "Buscar conversas ou mensagens…" : "Buscar por nome ou telefone…"}
             aria-label="Buscar conversa"
             defaultValue=""
             onChange={(e) => setQuery(e.target.value)}
@@ -547,7 +560,7 @@ export function ConversationList({
           ))}
         </div>
 
-        {nFiltros > 0 && (
+        {!groupsOnly && nFiltros > 0 && (
           <div className="mt-2 flex flex-wrap gap-1.5">
             {ownership!=="all" && <FiltroPuesto texto={ownership==="mine"?"Minhas":"Sem responsável"} onQuitar={()=>setOwnership("all")}/>}
             {stage !== "all" && (
@@ -572,15 +585,15 @@ export function ConversationList({
       >
         {/* 079 — Desde 3 letras, los mensajes van en su propia sección, debajo:
             nunca filtran la lista de chats. */}
-        {enMensajes && <TituloSeccion>Conversas</TituloSeccion>}
+        {enMensajes && <TituloSeccion>{groupsOnly ? "Grupos" : "Conversas"}</TituloSeccion>}
         {loading ? (
           <p className="p-6 text-center text-xs text-text-3">Carregando…</p>
-        ) : !archivedOnly && allConversations.length === 0 && !emailAccounts.length ? (
+        ) : !groupsOnly && !archivedOnly && individual.length === 0 && !emailAccounts.length ? (
           <InboxEmptyState onSeeded={onSeeded} channels={channels} />
         ) : combined.length === 0 ? (
           <p className="p-6 text-center text-xs text-text-3">
             {/* 028: un canal en el que nadie ha escrito no es una búsqueda fallida. */}
-            {inbox !== "all" &&
+            {groupsOnly ? (query ? "Nenhum grupo encontrado." : "Nenhum grupo por enquanto.") : inbox !== "all" &&
             !query &&
             filter === "all" &&
             nFiltros === 0 &&
@@ -622,7 +635,7 @@ export function ConversationList({
                       <AvatarChannel channel={c.channel} windowOpen={c.windowOpen}>
                         <CustomerAvatar name={c.contact.name} channel={c.channel} seed={c.contact.id} size="lg" />
                       </AvatarChannel>
-                      {c.pinnedAt && <span className={styles.pinMark}><PinMark pinned /></span>}
+                      {!c.group && c.pinnedAt && <span className={styles.pinMark}><PinMark pinned /></span>}
                     </span>
                     <span className={styles.chatContent}>
                       <span className={styles.chatTitle}>
@@ -669,7 +682,7 @@ export function ConversationList({
                           )}
                         </span>
                       )}
-                      {c.postponedUntil && (
+                      {!c.group && c.postponedUntil && (
                         <span className={styles.postponed}>
                           <Clock3 size={12} className="shrink-0" aria-hidden />
                           Retomar em {new Date(c.postponedUntil).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" })}
@@ -722,7 +735,7 @@ export function ConversationList({
                       </span>
                     </span>
                   </button>
-                  {onTogglePin && (
+                  {!c.group && onTogglePin && (
                     <PinRowButton pinned={Boolean(c.pinnedAt)} onToggle={() => onTogglePin(c)} />
                   )}
                 </li>
@@ -730,7 +743,7 @@ export function ConversationList({
             })}
           </ul>
         )}
-        {(inbox==="all" || inbox==="email") && emailAccounts.map(a=>{
+        {!groupsOnly && (inbox==="all" || inbox==="email") && emailAccounts.map(a=>{
           const box=emailBoxes[a.accountId];
           if (!box) return <p key={a.accountId} className="px-4 py-2 text-xs">Sincronizando e-mails…</p>;
           if (!box.error && !box.next) return null;
@@ -739,7 +752,7 @@ export function ConversationList({
             {box.error ? "Tentar novamente" : "Carregar e-mails anteriores"} · {a.name}</button></div>;
         })}
         {enMensajes && (
-          <ResultadosMensajes query={query} onOpen={onOpenMessage!} />
+          <ResultadosMensajes scope={groupsOnly ? "groups" : "individual"} query={query} onOpen={onOpenMessage!} />
         )}
       </div>
     </section>

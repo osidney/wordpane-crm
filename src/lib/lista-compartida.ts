@@ -17,6 +17,7 @@ import type { EsperaDto } from "@/lib/esperando";
 
 export type ConversacionDeLista = {
   archived?: boolean;
+  group?: boolean;
   id: string;
   unreadCount: number;
   contact: { name: string; phone: string | null };

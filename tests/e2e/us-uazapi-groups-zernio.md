@@ -7,3 +7,9 @@
 5. Com as flags de implantação desativadas, ative Zernio em **Configurações → Módulos**. Abra **Gerenciar conexões** e verifique Instagram, Messenger, TikTok e a caixa de outras contas. Em outra organização, confirme que a ativação continua independente. Desative e reative o módulo na primeira organização e verifique a preservação dos vínculos.
 
 A suíte `tests/unit/uazapi-integration.test.ts` cobre os eventos, o envio, a busca e a ativação por organização com Postgres local e chamadas da Uazapi simuladas. Execute com `UAZAPI_DATABASE_QA=1` em um banco local migrado.
+
+## Guia de grupos e sons
+
+- Abra cada uma das guias de atendimento e verifique que os grupos aparecem somente na guia **Grupos**, após **Fechadas**. Procure um texto de grupo na busca de mensagens das duas guias e confira a separação.
+- Envie mensagens para dois grupos. O mais recente aparece no topo mesmo se o outro tiver sido fixado ou fechado anteriormente. Reentregue ao segundo um evento com hora anterior e confira que o topo e a prévia são preservados.
+- Em **Aparência → Sons e avisos**, verifique que grupos começam sem som e individuais mantêm o som. Ligue apenas grupos, depois teste o sino lateral e o botão de silenciar uma conversa. Ligue novamente o sino lateral e confira se as preferências específicas foram preservadas.

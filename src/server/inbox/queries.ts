@@ -18,6 +18,7 @@ import type { EsperaDto } from "@/lib/esperando";
  * (organización, conversación) garantiza a lo más una fila por renglón, así
  * que el LEFT JOIN no multiplica la lista.
  */
+export const isGroupContact = sql`(${schema.contact.channel}='whatsapp' and ${schema.contact.waIdentity} ~ '@g[.]us$')`;
 export const visibleUazGroup = () => sql`crm_uaz_group_visible(${schema.contact.organizationId}, ${schema.contact.channel}, ${schema.contact.waIdentity}, ${uazEnabled()})`;
 
 const anuncioDeLaConversacion = and(
@@ -61,14 +62,21 @@ export async function listConversations(
   // 064 — `organization_id` primero: es la primera columna de
   // `message_org_conv_idx`. Sin ella Postgres recorre TODOS los mensajes por
   // cada conversación de la lista (segundos con unas decenas de miles).
-  const previewSql = sql<string | null>`(
+  const previewSql = sql<string | null>`case when ${isGroupContact} then (
+    select coalesce(m.text, m.type)
+    from message m
+    where m.organization_id = ${schema.conversation.organizationId}
+      and m.conversation_id = ${schema.conversation.id}
+    order by coalesce(m.wa_timestamp, m.created_at) desc, m.created_at desc
+    limit 1
+  ) else (
     select coalesce(m.text, m.type)
     from message m
     where m.organization_id = ${schema.conversation.organizationId}
       and m.conversation_id = ${schema.conversation.id}
     order by m.created_at desc
     limit 1
-  )`;
+  ) end`;
   const stageSql = sql<string | null>`(
     select s.name from lead l
     join pipeline_stage s on s.id = l.stage_id
@@ -107,7 +115,7 @@ export async function listConversations(
       anuncio: anuncioDeLista,
       // 077: desde cuándo espera a una persona. Las subconsultas solo corren
       // para las que pueden estar esperando: las demás cortan en el `case`.
-      esperaDesde: esperaDesdeSql({ ahora }),
+      esperaDesde: sql<string | null>`case when ${isGroupContact} then null else ${esperaDesdeSql({ ahora })} end`,
     })
     .from(schema.conversation)
     .innerJoin(
@@ -121,7 +129,7 @@ export async function listConversations(
         organizationId,
         eq(schema.conversation.isTest, false),
         visibleUazGroup(),
-        sql`(not exists(select 1 from conversation_return r where ${activeReturn}) or ${postponedUntil} is not null)`,
+        sql`(${isGroupContact} or not exists(select 1 from conversation_return r where ${activeReturn}) or ${postponedUntil} is not null)`,
         since ? gt(schema.conversation.updatedAt, since) : undefined,
         conversationScope(viewer)
       )
@@ -141,7 +149,7 @@ export async function listConversations(
       accounts.get(uazKey(r.contact.waIdentity))?.name
     ),
     ...(r.instagramOrigin ? { instagramOrigin: r.instagramOrigin } : {}),
-    ...(r.postponedUntil ? { postponedUntil: new Date(Number(r.postponedUntil)).toISOString() } : {}),
+    ...(r.postponedUntil && !isUazGroup(r.contact.waIdentity) ? { postponedUntil: new Date(Number(r.postponedUntil)).toISOString() } : {}),
   }));
 }
 
@@ -258,7 +266,7 @@ export function serializeConversation(
       quoteReply: caps.quoteReplies,
     },
     preview,
-    espera: c.archived ? null : espera,
+    espera: c.archived || group ? null : espera,
     anuncio,
   };
 }

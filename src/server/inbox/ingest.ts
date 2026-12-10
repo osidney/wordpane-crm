@@ -510,7 +510,7 @@ export async function ingestManualEcho(
   // Solo lastMessageAt: un mensaje del negocio NUNCA abre la ventana de 24 h.
   await db
     .update(schema.conversation)
-    .set({ lastMessageAt: waTimestamp, updatedAt: new Date() })
+    .set({ lastMessageAt: group ? sql`greatest(${schema.conversation.lastMessageAt}, ${waTimestamp.toISOString()}::timestamp)` : waTimestamp, updatedAt: new Date() })
     .where(eq(schema.conversation.id, conversation.id));
 
   // Pausa automática de la IA, idempotente y atómica (solo si no hay handoff).
@@ -522,6 +522,7 @@ export async function ingestManualEcho(
     type: "message.new",
     data: {
       conversationId: conversation.id,
+      ...(group ? { group: true } : {}),
       message: serializeMessage(
         message,
         asset,
@@ -637,7 +638,7 @@ export async function ingestInboundMessage(input: {
     .update(schema.conversation)
     .set({
       lastInboundAt: waTimestamp,
-      lastMessageAt: waTimestamp,
+      lastMessageAt: group ? sql`greatest(${schema.conversation.lastMessageAt}, ${waTimestamp.toISOString()}::timestamp)` : waTimestamp,
       unreadCount: sql`${schema.conversation.unreadCount} + 1`,
       updatedAt: new Date(),
     })
@@ -649,6 +650,7 @@ export async function ingestInboundMessage(input: {
     type: "message.new",
     data: {
       conversationId: conversation.id,
+      ...(group ? { group: true } : {}),
       message: serializeMessage(
         message,
         asset,

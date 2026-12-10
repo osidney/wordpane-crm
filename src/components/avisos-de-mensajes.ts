@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useSyncExternalStore } from "react";
 
 /**
  * 045 — Avisos de mensaje nuevo, como WhatsApp Web: un sonido corto cuando
@@ -14,6 +14,68 @@ import { useEffect } from "react";
  */
 
 const CLAVE_SONIDO = "vocero.sonido";
+const CLAVE_SONIDO_GRUPOS = "vocero.sonido.grupos";
+const CLAVE_SONIDO_INDIVIDUAIS = "vocero.sonido.individuais";
+const PREFIJO_SILENCIADO = "vocero.sonido.silenciado.";
+const EVENTO_SONIDO = "vocero:som-alterado";
+
+function preferenciaSom(clave: string, porDefecto: boolean): boolean {
+  try {
+    const valor = window.localStorage.getItem(clave);
+    return valor === "on" ? true : valor === "off" ? false : porDefecto;
+  } catch {
+    return porDefecto;
+  }
+}
+
+function escribirSom(clave: string, activado: boolean) {
+  try {
+    window.localStorage.setItem(clave, activado ? "on" : "off");
+    window.dispatchEvent(new Event(EVENTO_SONIDO));
+  } catch {}
+}
+
+function subscribeSom(callback: () => void) {
+  window.addEventListener(EVENTO_SONIDO, callback);
+  window.addEventListener("storage", callback);
+  return () => {
+    window.removeEventListener(EVENTO_SONIDO, callback);
+    window.removeEventListener("storage", callback);
+  };
+}
+
+export function useSonidoActivado() {
+  return useSyncExternalStore(subscribeSom, sonidoActivado, () => true);
+}
+
+function categoriaSonido(grupo: boolean) {
+  return grupo ? CLAVE_SONIDO_GRUPOS : CLAVE_SONIDO_INDIVIDUAIS;
+}
+
+export function useSomCategoria(grupo: boolean) {
+  return useSyncExternalStore(subscribeSom, () => preferenciaSom(categoriaSonido(grupo), !grupo), () => !grupo);
+}
+
+export function guardarSomCategoria(grupo: boolean, activado: boolean) {
+  escribirSom(categoriaSonido(grupo), activado);
+}
+
+export function useConversaSilenciada(id: string) {
+  return useSyncExternalStore(subscribeSom, () => preferenciaSom(PREFIJO_SILENCIADO + id, false), () => false);
+}
+
+export function silenciarConversa(id: string, silenciada: boolean) {
+  if (silenciada) return escribirSom(PREFIJO_SILENCIADO + id, true);
+  try {
+    window.localStorage.removeItem(PREFIJO_SILENCIADO + id);
+    window.dispatchEvent(new Event(EVENTO_SONIDO));
+  } catch {}
+}
+
+export function preferenciasPermitemSom(m: { group?: boolean; conversationId: string }) {
+  return sonidoActivado() && preferenciaSom(categoriaSonido(m.group === true), !m.group)
+    && !preferenciaSom(PREFIJO_SILENCIADO + m.conversationId, false);
+}
 /** Una ráfaga de mensajes suena una vez, no diez. */
 const PAUSA_ENTRE_SONIDOS_MS = 1500;
 
@@ -27,17 +89,11 @@ export function setConversacionAbierta(id: string | null): void {
 }
 
 export function sonidoActivado(): boolean {
-  try {
-    return window.localStorage.getItem(CLAVE_SONIDO) !== "off";
-  } catch {
-    return true;
-  }
+  return preferenciaSom(CLAVE_SONIDO, true);
 }
 
 export function guardarSonido(activado: boolean): void {
-  try {
-    window.localStorage.setItem(CLAVE_SONIDO, activado ? "on" : "off");
-  } catch {}
+  escribirSom(CLAVE_SONIDO, activado);
 }
 
 function obtenerContexto(): AudioContext | null {
@@ -101,6 +157,7 @@ export function reproducirAviso(): void {
  * se ve igual.
  */
 export function reproducirAvisoEspera(): void {
+  if (!sonidoActivado()) return;
   const ctx = obtenerContexto();
   if (!ctx || ctx.state !== "running") return;
   const t0 = ctx.currentTime;
@@ -123,8 +180,8 @@ export function reproducirAvisoEspera(): void {
  * ¿Suena este mensaje? Solo los que escribe el cliente, con el sonido
  * encendido, y no si el operador ya está mirando esa conversación.
  */
-export function debeSonar(m: { direction?: string; conversationId: string }): boolean {
-  if (m.direction !== "in" || !sonidoActivado()) return false;
+export function debeSonar(m: { direction?: string; conversationId: string; group?: boolean }): boolean {
+  if (m.direction !== "in" || !preferenciasPermitemSom(m)) return false;
   const mirando =
     document.visibilityState === "visible" &&
     document.hasFocus() &&
@@ -193,12 +250,14 @@ export async function mostrarAvisoSistema(a: {
   tag: string;
   url: string;
   icono?: string;
+  silencioso?: boolean;
   alAbrir: (url: string) => void;
 }): Promise<void> {
   const opciones: NotificationOptions & { renotify?: boolean } = {
     body: a.cuerpo,
     tag: a.tag,
-    renotify: true,
+    renotify: !a.silencioso,
+    silent: a.silencioso,
     icon: a.icono,
     data: { url: a.url },
   };

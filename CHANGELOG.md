@@ -1,5 +1,11 @@
 # Histórico do WordPane CRM
 
+## 1.2.1
+
+- Separa os grupos de WhatsApp em uma guia exclusiva da Caixa de entrada, com ordenação pela última mensagem e busca restrita à guia.
+- Adiciona controle de som geral, por tipo de conversa e por conversa. Por padrão, grupos recebem avisos silenciosos.
+- Atualização sem migração de banco.
+
 ## 1.2.0
 
 - Adiciona o módulo Automações de Instagram para contas conectadas pela Meta oficial ou Zernio.

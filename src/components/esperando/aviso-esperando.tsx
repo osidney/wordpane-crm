@@ -29,6 +29,7 @@ import {
   mostrarAvisoSistema,
   permisoAvisos,
   reproducirAvisoEspera,
+  sonidoActivado,
 } from "@/components/avisos-de-mensajes";
 import { guardarAvisoEsperando, useCambiosDeAjuste, useEsperas } from "./estado";
 
@@ -98,6 +99,7 @@ export function AvisoEsperando({
         titulo: "Aguardando uma pessoa",
         cuerpo: textoAviso(nuevas),
         tag: "esperando",
+        silencioso: !sonidoRef.current || !sonidoActivado(),
         url: urlParaAtender(nuevas),
         alAbrir: (url) => abrirConversacionDeAviso(url, (u) => router.push(u)),
       });

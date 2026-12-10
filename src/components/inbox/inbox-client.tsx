@@ -1,4 +1,6 @@
 "use client";
+
+import { ConversationSoundButton } from "./conversation-sound-button";
 import { chatHeader } from "./chat-layout";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -149,7 +151,7 @@ export function InboxClient({
     setConversations(data.conversations);
     lastFetchRef.current = new Date().toISOString();
     // 064 — El menú y Ctrl+K toman la lista de aquí en vez de pedir otra.
-    publicarLista(data.conversations.filter((conversation) => !conversation.postponedUntil));
+    publicarLista(data.conversations.filter((conversation) => conversation.group || !conversation.postponedUntil));
   }, []);
   // 070 — Chats fijados (de cada usuario).
   const fijar = useFijar(conversations, setConversations, refetchConversations);
@@ -664,10 +666,11 @@ export function InboxClient({
                 <ChevronLeft className="h-5 w-5" strokeWidth={1.8} />
               </button>
               <ConversationContactIdentity conversation={selected} />
-              <PinHeaderButton
+              <ConversationSoundButton id={selected.id} />
+              {!selected.group && <PinHeaderButton
                 pinned={Boolean(selected.pinnedAt)}
                 onToggle={() => void fijar.toggle(selected)}
-              />
+              />}
               {!panelOpen && (
                 <button
                   onClick={() => togglePanel(true)}

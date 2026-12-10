@@ -9,7 +9,7 @@ export type EventHandlers = {
   onLeadCreated?: () => void;
   onAssignmentChanged?: (data:{email:boolean})=>void;
   onMessageChanged?: (data: { conversationId: string; messageId: string }) => void;
-  onMessageNew?: (data: { conversationId: string; message: unknown }) => void;
+  onMessageNew?: (data: { conversationId: string; message: unknown; group?: boolean }) => void;
   onMessageStatus?: (data: {
     conversationId: string;
     messageId: string;

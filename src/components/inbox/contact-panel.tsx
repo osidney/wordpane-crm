@@ -333,7 +333,6 @@ export function ContactPanel({
           </section>
           {assignment}
           {visibility}
-          <ArchiveAction withText target={{ conversationId: conversation.id }} archived={conversation.archived} onDone={onArchiveChange} />
         </div>
       </div>
     );

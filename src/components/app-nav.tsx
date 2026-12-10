@@ -34,6 +34,8 @@ import {
   abrirConversacionDeAviso,
   mostrarAvisoSistema,
   permisoAvisos,
+  preferenciasPermitemSom,
+  useSonidoActivado,
   reproducirAviso,
   sonidoActivado,
   useDesbloquearAudio,
@@ -136,10 +138,10 @@ export function AppNav({
   const [unread, setUnread] = useState(0);
   // 045 — Chats con algo sin leer: es lo que WhatsApp cuenta en la pestaña.
   const [chats, setChats] = useState(0);
-  const [sonido, setSonido] = useState(true);
+  const sonido = useSonidoActivado();
 
   const contar = useCallback((lista: ConversacionDeLista[]) => {
-    const abertas = lista.filter(c => !c.archived);
+    const abertas = lista.filter(c => c.group || !c.archived);
     setUnread(abertas.reduce((a, c) => a + c.unreadCount, 0));
     setChats(abertas.filter((c) => c.unreadCount > 0).length);
     // 077 — El cintillo y el aviso de «Esperando» cuentan sobre esta misma
@@ -171,8 +173,6 @@ export function AppNav({
     if (!bandejaMontada()) void pedirLista();
   }, [pedirLista]);
 
-  useEffect(() => setSonido(sonidoActivado()), []);
-
   // 077 — Respaldo de baja frecuencia, por si se perdió un evento del tiempo
   // real fuera de la Bandeja (ella relee la suya al reconectar). Solo con la
   // página al frente: una pestaña olvidada no consulta nada.
@@ -200,9 +200,11 @@ export function AppNav({
   }, [router]);
 
   useEvents({
-    onMessageNew: async ({ conversationId, message }) => {
+    onMessageNew: async ({ conversationId, message, group }) => {
       const m = message as Parameters<typeof cuerpoAviso>[0] & { direction?: string };
-      if (debeSonar({ direction: m.direction, conversationId })) reproducirAviso();
+      const mensagem = { direction: m.direction, conversationId, group };
+      const silencioso = !preferenciasPermitemSom(mensagem);
+      if (debeSonar(mensagem)) reproducirAviso();
       // 056 · D2 — Se decide ANTES de releer la lista: lo que cuenta es si el
       // operador miraba cuando llegó.
       const avisar = debeAvisarSistema({
@@ -226,6 +228,7 @@ export function AppNav({
           tag: conversationId,
           url: urlDeConversacion(conversationId),
           icono: appIconHref(branding, 192),
+          silencioso,
           alAbrir: (url) => abrirConversacionDeAviso(url, (u) => router.push(u)),
         });
       }
@@ -289,11 +292,7 @@ export function AppNav({
   const campana = (
     <button
       type="button"
-      onClick={() => {
-        const v = !sonido;
-        setSonido(v);
-        guardarSonido(v);
-      }}
+      onClick={() => guardarSonido(!sonido)}
       aria-label={sonido ? "Som das mensagens ativado" : "Som das mensagens silenciado"}
       aria-pressed={sonido}
       title={sonido ? "Silenciar som de novas mensagens" : "Ativar som de novas mensagens"}
