@@ -686,8 +686,8 @@ export function InboxClient({
               // a él: el aviso «Imagen reenviada a…» no pasa a otra.
               key={selected.id}
               conversation={selected}
-              agenda={agenda}
-              copilotEnabled={canOperateInbox}
+              agenda={agenda && !selected.group}
+              copilotEnabled={canOperateInbox && !selected.group}
               onSend={sendText}
               onSignatureChange={canOperateInbox ? changeSignature : undefined}
               replyTo={replyTo?.conversationId === selected.id ? replyTo : null}
@@ -717,7 +717,7 @@ export function InboxClient({
               }}
             >
               <MessageThread
-                ticketConversation={wordpaneTickets ? selected.id : undefined}
+                ticketConversation={wordpaneTickets && !selected.group ? selected.id : undefined}
                 onTicketDraft={canOperateInbox && selected.windowOpen ? text=>setDraft({conversationId:selected.id,text,nonce:Date.now(),append:true}):undefined}
                 whatsapp={selected.channel === "whatsapp"}
                 key={selected.id}

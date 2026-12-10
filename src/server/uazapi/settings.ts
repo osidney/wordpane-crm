@@ -20,7 +20,7 @@ export function uazEnabled() {
 const table = schema.uazapiCredentials;
 export async function listUazAccounts(org: string) {
   if (!uazEnabled()) return [];
-  return getDb().select({ key: table.accountKey, name: table.instanceName, connected: table.connected })
+  return getDb().select({ key: table.accountKey, name: table.instanceName, connected: table.connected, groupsEnabled: table.groupsEnabled })
     .from(table).where(scoped(table.organizationId, org, eq(table.active, true))).orderBy(table.instanceName);
 }
 
@@ -45,6 +45,7 @@ export async function uazCredentials(org: string, key = PRIMARY_UAZ) {
     instanceId: row.instanceId,
     name: row.instanceName,
     connected: row.connected,
+    groupsEnabled: row.groupsEnabled,
     token: decryptSecret({
       cipher: row.tokenCipher,
       iv: row.tokenIv,
@@ -55,7 +56,7 @@ export async function uazCredentials(org: string, key = PRIMARY_UAZ) {
 
 // Some Uazapi servers serialize a missing webhook list as JSON null.
 const hookList = z.array(z.object({ id: z.string(), url: z.string() })).nullable();
-async function setHook(access: UazapiAccess, org: string, key: string, remove = false) {
+async function setHook(access: UazapiAccess, org: string, key: string, remove = false, groupsEnabled = false) {
   const address = new URL(
     "/api/webhooks/uazapi/" + encodeURIComponent(org),
     getEnv().APP_BASE_URL,
@@ -78,7 +79,7 @@ async function setHook(access: UazapiAccess, org: string, key: string, remove = 
     enabled: true,
     url,
     events: ["messages", "messages_update", "connection"],
-    excludeMessages: ["isGroupYes"],
+    excludeMessages: groupsEnabled ? [] : ["isGroupYes"],
     addUrlEvents: false,
     addUrlTypesMessages: false,
   });
@@ -128,7 +129,7 @@ export async function configureUaz(
       .onConflictDoUpdate({ target: [table.organizationId, table.accountKey], set: values });
     return accountKey;
   });
-  await setHook(access, org, key);
+  await syncUazWebhook(org, key);
   await updateUazConnection(org, live.connected, key);
   return { name: live.name, connected: live.connected };
 }
@@ -141,18 +142,7 @@ export async function updateUazConnection(org: string, connected: boolean, key =
 }
 
 export async function removeUaz(org: string, key = PRIMARY_UAZ) {
-  const access = await uazCredentials(org, key);
-  if (access) {
-    // A revoked token already prevents all deliveries and sends through this CRM.
-    try {
-      await setHook(access, org, key, true);
-    } catch (err) {
-      if (!(err instanceof UazapiError && [401, 403, 404].includes(err.status)))
-        throw err;
-    }
-    await getDb().update(table).set({ active: false, connected: false, tokenCipher: "", tokenIv: "", tokenTag: "" })
-      .where(scoped(table.organizationId, org, eq(table.accountKey, key)));
-  }
+  return changeUazWebhook(org, key, { remove: true });
 }
 
 export async function verifyUaz(org: string, pair: boolean, key = PRIMARY_UAZ) {
@@ -165,7 +155,44 @@ export async function verifyUaz(org: string, pair: boolean, key = PRIMARY_UAZ) {
       409,
       "A instância retornada não corresponde à configuração.",
     );
-  await setHook(access, org, key);
+  await syncUazWebhook(org, key);
   await updateUazConnection(org, live.connected, key);
   return { name: live.name, connected: live.connected, qr: live.qr };
+}
+
+function syncUazWebhook(org: string, key: string) {
+  return changeUazWebhook(org, key, {});
+}
+
+export async function configureUazGroups(org: string, key: string, enabled: boolean) {
+  await changeUazWebhook(org, key, { groupsEnabled: enabled });
+  return { groupsEnabled: enabled };
+}
+
+async function changeUazWebhook(
+  org: string,
+  key: string,
+  change: { groupsEnabled?: boolean; remove?: boolean },
+) {
+  // Use the same lock for refresh, group preferences and disconnect.
+  await getDb().transaction(async (tx) => {
+    const filter = scoped(table.organizationId, org, eq(table.accountKey, key), eq(table.active, true));
+    const [row] = await tx.select().from(table).where(filter).for("update");
+    if (!row) {
+      if (change.remove) return;
+      throw new UazapiError(404, "Conexão Uazapi indisponível.");
+    }
+    const token = decryptSecret({ cipher: row.tokenCipher, iv: row.tokenIv, tag: row.tokenTag });
+    const groupsEnabled = change.groupsEnabled ?? row.groupsEnabled;
+    try {
+      await setHook({ baseUrl: row.baseUrl, token }, org, key, change.remove, groupsEnabled);
+    } catch (err) {
+      if (!change.remove || !(err instanceof UazapiError && [401, 403, 404].includes(err.status))) throw err;
+    }
+    if (change.remove) {
+      await tx.update(table).set({ active: false, connected: false, tokenCipher: "", tokenIv: "", tokenTag: "" }).where(filter);
+    } else if (change.groupsEnabled !== undefined) {
+      await tx.update(table).set({ groupsEnabled }).where(filter);
+    }
+  });
 }

@@ -9,6 +9,7 @@ export type ConversationDto = {
   assigneeId?: string | null;
   archived?: boolean;
   accountName?: string;
+  group?: boolean;
   feedbackAvailable?: boolean;
   messageSignatureEnabled?: boolean;
   id: string;
@@ -96,6 +97,7 @@ export type MessageMediaDto = {
 export type AgentTrace = { agent:string; profile:string; model:string };
 export type MessageDto = {
   agentTrace?:AgentTrace|null;
+  groupSenderName?: string | null;
   sentActions?: { edit: boolean; remove: boolean };
   interactivePreview?: import("./uazapi-interactive").InteractivePreview | null;
   id: string;

@@ -19,8 +19,8 @@ export async function activateModule(id: ModuleId) {
   redirect(id==="followup" && canUseModule(s,"inbox") && mayManageRules(s) ? followupBuilderHref : "/settings/modules/" + id);
 }
 
-export async function deactivateModule(id: "followup" | "shop_orders" | "feedback" | "tasks" | "proposals" | "mailbox" | "customer_portal" | "gym" | VerticalId) {
-  if (id !== "followup" && id !== "shop_orders" && id !== "feedback" && id !== "tasks" && id !== "proposals" && id !== "mailbox" && id !== "customer_portal" && id !== "gym" && !isVerticalId(id)) notFound();
+export async function deactivateModule(id: "zernio" | "followup" | "shop_orders" | "feedback" | "tasks" | "proposals" | "mailbox" | "customer_portal" | "gym" | VerticalId) {
+  if (id !== "zernio" && id !== "followup" && id !== "shop_orders" && id !== "feedback" && id !== "tasks" && id !== "proposals" && id !== "mailbox" && id !== "customer_portal" && id !== "gym" && !isVerticalId(id)) notFound();
   const session = await getSessionOrNull();
   if (!session || !canConfigure(session.role) || !canUseModule(session, "settings", true) || needsConversationFilter(session)) notFound();
   await getSql().begin(async tx => {

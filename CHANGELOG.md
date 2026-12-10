@@ -1,5 +1,11 @@
 # Histórico do WordPane CRM
 
+## 1.1.0
+
+- Adiciona o módulo Zernio ao catálogo para habilitar Instagram, Messenger, TikTok e a caixa de outras redes por organização. A ativação reutiliza as configurações e credenciais existentes.
+- Permite habilitar conversas em grupo por conexão Uazapi. Novas mensagens aparecem na caixa de entrada com o autor disponível e podem ser respondidas pela equipe.
+- Atualize preservando os volumes. A migração é automática e deixa os grupos desativados nas conexões existentes.
+
 ## 1.0.128
 
 - Inicia a série `MAIOR.MENOR.CORREÇÃO` do WordPane CRM como sucessora da `2.12.1-br.128`.

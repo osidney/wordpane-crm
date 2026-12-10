@@ -1,3 +1,4 @@
+import { enabledChannelsForOrg } from "@/server/channels/enabled";
 import { IG_PREFIX } from "@/server/inbox/identity";
 import { ingerirPartes } from "@/server/inbox/partes";
 import { splitInbound, type RemoteAttachment } from "@/server/inbox/remote-media";
@@ -134,6 +135,7 @@ export async function processMetaInstagramPayload(
     if (!igUserId) continue;
 
     const creds = await getInstagramCredentialsByIgUserId(igUserId);
+    if (creds && !(await enabledChannelsForOrg(creds.organizationId)).has("instagram")) continue;
     if (!creds) {
       console.warn(
         `[ig] evento para IG_ID desconocido (${igUserId}): ` +

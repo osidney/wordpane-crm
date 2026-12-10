@@ -6,7 +6,7 @@ import { SettingsNav } from "@/components/settings/settings-nav";
 import { canConfigure } from "@/lib/auth/roles";
 import { getSessionOrNull } from "@/lib/auth/session";
 import { atribucionEnabled } from "@/server/attribution/flag";
-import { isChannelEnabled } from "@/server/channels/enabled";
+import { enabledChannelsForOrg } from "@/server/channels/enabled";
 
 // La bandera se lee en cada petición: si esto se resolviera al construir, la
 // imagen quedaría con la agenda apagada para siempre y encenderla en la
@@ -18,6 +18,7 @@ export default async function SettingsLayout({
 }: Readonly<{ children: React.ReactNode }>) {
   const session = await getSessionOrNull();
   const configurador = canConfigure(session?.role);
+  const enabled = await enabledChannelsForOrg(session?.organizationId);
   return (
     <div className={styles.shell}>
       <header className={`${styles.header} crm-panel-heading`}>
@@ -27,10 +28,10 @@ export default async function SettingsLayout({
       <div className={styles.layout}>
         <SettingsNav
           atribucion={atribucionEnabled()}
-          instagram={isChannelEnabled("instagram")}
-          messenger={isChannelEnabled("messenger")}
-          tiktok={isChannelEnabled("tiktok")}
-          zernio={extraInboxEnabled() && configurador}
+          instagram={enabled.has("instagram")}
+          messenger={enabled.has("messenger")}
+          tiktok={enabled.has("tiktok")}
+          zernio={Boolean(configurador && session && await extraInboxEnabled(session.organizationId))}
           uazapi={uazEnabled() && configurador}
           modules={configurador}
           api={configurador}

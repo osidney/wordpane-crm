@@ -28,7 +28,7 @@ export const POST=withAuth(async(session,req:Request)=>{
     return Response.json({archived:input.archived,feedback:result.feedback});
   } else {
     const {proof,...snapshot}=input.thread;
-    if(!extraInboxEnabled() || !verifyThread(org,input.accountId,snapshot.id,proof))return apiError(403,"scope","Conversa indisponível.");
+    if(!(await extraInboxEnabled(org)) || !verifyThread(org,input.accountId,snapshot.id,proof))return apiError(403,"scope","Conversa indisponível.");
     const account=await connectionAllowed(session,"zernio:"+input.accountId) && await accountAccess(org,input.accountId);
     if(!account || !isEmailPlatform(account.platform))return apiError(404,"mailbox","Caixa indisponível.");
     if(input.archived){

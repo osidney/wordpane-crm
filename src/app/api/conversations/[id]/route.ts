@@ -1,4 +1,4 @@
-import { uazKey } from "@/lib/uaz-account";
+import { isUazGroup, uazKey } from "@/lib/uaz-account";
 import { uazCredentials } from "@/server/uazapi/settings";
 import { z } from "zod";
 import { apiError, parseBody, withAuth } from "@/lib/api";
@@ -27,6 +27,11 @@ export const PATCH = withAuth(async (session, req: Request, ctx: Params) => {
   const { id } = await ctx.params;
   const body = await parseBody(req, patchSchema);
   if (!body.ok) return body.response;
+
+  const current = await getConversation(session.organizationId, id);
+  if (!current) return apiError(404, "not_found", "Conversa não encontrada.");
+  if (current.conversation.channel === "whatsapp" && isUazGroup(current.contact.waIdentity) && (body.data.aiEnabled || body.data.reactivate))
+    return apiError(422, "group_manual_only", "As conversas em grupo são atendidas pela equipe.");
 
   const updated = await updateConversation(session.organizationId, id, body.data);
   if (!updated) return apiError(404, "not_found", "Conversa não encontrada.");

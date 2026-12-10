@@ -15,14 +15,17 @@ vi.mock("@/lib/auth/session", async (original) => ({
   requireSession: async () => current,
 }));
 import { getDb, getSql, schema } from "@/lib/db";
-import { configureUaz, listUazAccounts, removeUaz, verifyUaz } from "@/server/uazapi/settings";
+import { configureUazGroups, configureUaz, listUazAccounts, removeUaz, verifyUaz } from "@/server/uazapi/settings";
 import { POST as hook } from "@/app/api/webhooks/uazapi/[organizationId]/route";
 import {
   sendText,
   sendMediaMessage,
   sendUazInteractive,
 } from "@/server/inbox/send";
-import { listConversations } from "@/server/inbox/queries";
+import { enabledChannelsForOrg } from "@/server/channels/enabled";
+import { extraInboxEnabled } from "@/server/zernio/module";
+import { buscarMensajes } from "@/server/inbox/buscar-mensajes";
+import { listConversations, listMessages } from "@/server/inbox/queries";
 import { ensureAssetAvailable, leerAdjunto } from "@/server/whatsapp/media";
 
 describe.skipIf(process.env.UAZAPI_DATABASE_QA !== "1")(
@@ -34,6 +37,7 @@ describe.skipIf(process.env.UAZAPI_DATABASE_QA !== "1")(
     let dir = "";
     const secondToken = "second-test-instance";
     const registeredHooks = new Map<string, {id:string;url:string}[]>();
+    const filters = new Map<string, string[]>();
     const outbound: { auth: string; path: string; body: Record<string, unknown> }[] = [];
     const webhook = async (event: Record<string, unknown>, auth = token, key = "principal") => {
       const req = new Request("http://localhost/api/webhooks/uazapi/" + org + "?account=" + key, {
@@ -82,6 +86,7 @@ describe.skipIf(process.env.UAZAPI_DATABASE_QA !== "1")(
               registeredHooks.set(auth, configured.filter(hook => hook.id !== body.id));
               return Response.json({});
             }
+            filters.set(auth, body.excludeMessages);
             registeredHooks.set(auth, configured);
             return Response.json(configured);
           }
@@ -290,6 +295,68 @@ describe.skipIf(process.env.UAZAPI_DATABASE_QA !== "1")(
       expect((await listUazAccounts(org)).find(a => a.name === "Filial")?.key).toBe(secondary.key);
       expect((await webhook({message}, secondToken, secondary.key)).status).toBe(204);
       expect((await listConversations(org)).filter(c => ids.includes(c.contact.id))).toHaveLength(2);
+    });
+    it("atende grupos somente na conexão habilitada e guarda o histórico ao desligar", async () => {
+      const secondary = (await listUazAccounts(org)).find(a => a.name === "Filial")!;
+      const message = {
+        messageid: "GROUP-IN",
+        chatid: "120363000000001@g.us",
+        senderName: "Pessoa de teste",
+        sender_pn: "5511977777777@s.whatsapp.net",
+        fromMe: false,
+        messageType: "Conversation",
+        text: "Mensagem exclusiva de grupo",
+        messageTimestamp: Date.now(),
+      };
+      const event = { message, chat: { name: "Grupo de teste" } };
+      await webhook(event);
+      expect((await listConversations(org)).some(c => c.group)).toBe(false);
+
+      await configureUazGroups(org, "principal", true);
+      expect(filters.get(token)).toEqual([]);
+      await verifyUaz(org, false);
+      expect(filters.get(token)).toEqual([]);
+      expect(filters.get(secondToken)).toEqual(["isGroupYes"]);
+      await webhook(event, secondToken, secondary.key);
+      expect((await listConversations(org)).some(c => c.group)).toBe(false);
+
+      await webhook(event);
+      await webhook(event);
+      const group = (await listConversations(org)).find(c => c.group)!;
+      expect(group).toMatchObject({ contact: { name: "Grupo de teste", phone: null }, aiEnabled: false, feedbackAvailable: false });
+      const rows = await listMessages(org, group.id);
+      expect(rows).toHaveLength(1);
+      expect(rows[0]?.message).toMatchObject({ groupSenderName: "Pessoa de teste" });
+      expect(await getDb().select().from(schema.lead).where(eq(schema.lead.contactId, group.contact.id))).toHaveLength(0);
+
+      await sendText({ organizationId: org, conversationId: group.id, text: "Resposta humana" });
+      expect(outbound.at(-1)).toMatchObject({ auth: token, path: "/send/text", body: { number: message.chatid } });
+      await expect(sendText({ organizationId: org, conversationId: group.id, text: "Automação", automated: true })).rejects.toThrow();
+
+      await configureUazGroups(org, "principal", false);
+      expect(filters.get(token)).toEqual(["isGroupYes"]);
+      expect((await listConversations(org)).some(c => c.group)).toBe(false);
+      expect(await buscarMensajes(org, "exclusiva de grupo")).toHaveLength(0);
+      await expect(sendText({ organizationId: org, conversationId: group.id, text: "Bloqueada" })).rejects.toThrow();
+      await configureUazGroups(org, "principal", true);
+      expect(await listMessages(org, group.id)).toHaveLength(2);
+    });
+
+    it("habilita o Zernio por organização sem depender das variáveis de implantação", async () => {
+      vi.stubEnv("ZERNIO_INBOX", "off");
+      const other = org + "-uninstalled";
+      expect(await extraInboxEnabled(org)).toBe(false);
+      await getSql()`insert into settings_module (organization_id,module) values (${org},'zernio')`;
+      try {
+        expect(await extraInboxEnabled(org)).toBe(true);
+        expect(await extraInboxEnabled(other)).toBe(false);
+        expect([...await enabledChannelsForOrg(org)]).toEqual(expect.arrayContaining(["whatsapp", "instagram", "messenger", "tiktok"]));
+      } finally {
+        await getSql()`delete from settings_module where organization_id=${org} and module='zernio'`;
+      }
+      expect(await extraInboxEnabled(org)).toBe(false);
+      vi.stubEnv("ZERNIO_INBOX", "on");
+      expect(await extraInboxEnabled(org)).toBe(true);
     });
   },
 );

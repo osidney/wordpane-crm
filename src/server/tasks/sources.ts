@@ -117,7 +117,7 @@ function catalog(org: string, kind: string, m: Member) {
   }
 }
 async function emailRef(org: string, ref: TaskRef, viewer?: SessionContext): Promise<SourceLink | null> {
-  if (!extraInboxEnabled()) return null;
+  if (!await extraInboxEnabled(org)) return null;
   let fields: unknown;
   try {
     fields = JSON.parse(ref.id);

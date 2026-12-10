@@ -1,3 +1,4 @@
+import { isUazGroup } from "@/lib/uaz-account";
 import { and, eq, or, notLike } from "drizzle-orm";
 import { CHANNEL_LABEL, type Channel } from "@/lib/channels";
 import { getDb, schema } from "@/lib/db";
@@ -287,7 +288,7 @@ export async function getOrCreateContactByIdentity(
       waIdentity: resolved.identity,
       phone: resolved.phone,
       waUserId: resolved.waUserId,
-      name: resolved.profileName?.trim() || displayFallback(resolved),
+      name: resolved.profileName?.trim() || (isUazGroup(resolved.identity) ? "Grupo do WhatsApp" : displayFallback(resolved)),
     })
     .onConflictDoNothing({
       target: [

@@ -529,6 +529,7 @@ export const message = pgTable(
       .notNull()
       .default("pending"),
     error: text("error"),
+    groupSenderName: text("group_sender_name"),
     aiVoiceReplyKey: text("ai_voice_reply_key"),
     agentTrace: jsonb("agent_trace").$type<import("@/lib/types").AgentTrace>(),
     aiGenerated: boolean("ai_generated").notNull().default(false),
@@ -1756,6 +1757,7 @@ export const uazapiCredentials = pgTable("uazapi_credentials", {
   baseUrl: text("base_url").notNull(),
   instanceId: text("instance_id").notNull(),
   instanceName: text("instance_name").notNull(),
+  groupsEnabled: boolean("groups_enabled").notNull().default(false),
   tokenCipher: text("token_cipher").notNull(),
   tokenIv: text("token_iv").notNull(),
   tokenTag: text("token_tag").notNull(),

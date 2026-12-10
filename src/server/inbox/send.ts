@@ -1,5 +1,5 @@
 import { feedbackOptions } from "@/lib/support-feedback";
-import { uazKey, uazRecipient, messageScope, PRIMARY_UAZ } from "@/lib/uaz-account";
+import { isUazGroup, uazKey, uazRecipient, messageScope, PRIMARY_UAZ } from "@/lib/uaz-account";
 import { applyUazReceipt } from "@/server/uazapi/receipts";
 import { uazCredentials } from "@/server/uazapi/settings";
 import { rawUazId, uazSend, UazapiError, type UazapiAccess } from "@/server/uazapi/client";
@@ -52,7 +52,7 @@ import {
   windowMsFor,
   aiWindowClosedMessage,
 } from "@/server/channels/capabilities";
-import { isChannelEnabled } from "@/server/channels/enabled";
+import { enabledChannelsForOrg } from "@/server/channels/enabled";
 import { serializeMessage } from "@/server/inbox/ingest";
 import { conCita, type CitaEncontrada } from "@/server/inbox/quotes";
 import {
@@ -191,7 +191,7 @@ export async function prepareSend(
   if (row.conversation.channel === "instagram") {
     // Una conversacion de un canal apagado puede existir (se apago despues de
     // recibirla): falla claro en vez de intentar un transporte que no aplica.
-    if (!isChannelEnabled("instagram")) {
+    if (!(await enabledChannelsForOrg(organizationId)).has("instagram")) {
       throw new SendError(
         "not_connected",
         "O canal do Instagram está desativado nesta instalação"
@@ -229,7 +229,7 @@ export async function prepareSend(
   // 017: Messenger, mismo trato que Instagram: transporte propio, ventana
   // propia (con etiqueta fuera de ella) y sin plantillas.
   if (row.conversation.channel === "messenger") {
-    if (!isChannelEnabled("messenger")) {
+    if (!(await enabledChannelsForOrg(organizationId)).has("messenger")) {
       throw new SendError(
         "not_connected",
         "O canal do Messenger está desativado nesta instalação"
@@ -269,7 +269,7 @@ export async function prepareSend(
   // y se comprueban AQUÍ, antes de llamar a nadie: el envío que la plataforma
   // rechazaría no sale, y falla con un motivo que el operador entiende.
   if (row.conversation.channel === "tiktok") {
-    if (!isChannelEnabled("tiktok")) {
+    if (!(await enabledChannelsForOrg(organizationId)).has("tiktok")) {
       throw new SendError(
         "not_connected",
         "O canal do TikTok está desativado nesta instalação"
@@ -316,6 +316,9 @@ export async function prepareSend(
 
   const key = uazKey(row.contact.waIdentity);
   const uazapi = await uazCredentials(organizationId, key);
+  if (isUazGroup(row.contact.waIdentity) && (!uazapi?.groupsEnabled || aiGenerated || schedulingWhatsApp)) {
+    throw new SendError("not_connected", "Confira se as conversas em grupo estão ativas nesta conexão Uazapi. Grupos são atendidos pela equipe.");
+  }
   if (!uazapi && key !== PRIMARY_UAZ) throw new SendError("not_connected", "Reconecte a conta Uazapi desta conversa.");
   if (uazapi) {
     if (!uazapi.connected) throw new SendError("reconnect_required", "Vincule a instância Uazapi ao WhatsApp em Configurações.");

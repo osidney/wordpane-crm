@@ -1,3 +1,5 @@
+import { getSql } from "@/lib/db";
+import { zernioModuleActive } from "@/server/zernio/module";
 import { getEnv } from "@/lib/env";
 import { isChannel, type Channel } from "@/lib/channels";
 
@@ -48,4 +50,20 @@ export function isChannelEnabled(channel: Channel): boolean {
  */
 export function channelDisabledResponse(): Response {
   return new Response(null, { status: 404 });
+}
+
+const zernioChannels = ["instagram", "messenger", "tiktok"] as const;
+
+export async function enabledChannelsForOrg(org: string | undefined) {
+  const enabled = enabledChannels();
+  if (org && await zernioModuleActive(org)) {
+    for (const channel of zernioChannels) enabled.add(channel);
+  }
+  return enabled;
+}
+
+export async function socialWebhookEnabled(channel: typeof zernioChannels[number]) {
+  if (isChannelEnabled(channel)) return true;
+  const [row] = await getSql()`select 1 from settings_module where module='zernio' limit 1`;
+  return Boolean(row);
 }

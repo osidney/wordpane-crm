@@ -1,3 +1,4 @@
+import { isUazGroup } from "@/lib/uaz-account";
 import { parseFeedbackOption } from "@/lib/support-feedback";
 import { recordFeedbackReply } from "@/server/feedback/service";
 import { mediaCaption } from "@/lib/media-caption";
@@ -273,7 +274,7 @@ export async function getOrCreateContact(
 export async function getOrCreateConversation(
   organizationId: string,
   contactId: string,
-  opts?: { channel?: Channel; threadRef?: string | null }
+  opts?: { channel?: Channel; threadRef?: string | null; group?: boolean }
 ) {
   const db = getDb();
   const inserted = await db
@@ -287,7 +288,7 @@ export async function getOrCreateConversation(
       // 027: hereda la pausa del contacto en el mismo INSERT. Si se leyera
       // antes, cada mensaje entrante pagaría una consulta más, y entre la
       // lectura y la inserción cabría el primer turno del agente.
-      aiEnabled: sql<boolean>`coalesce((select not c.ai_paused from contact c where c.id = ${contactId}), true)`,
+      aiEnabled: opts?.group ? false : sql<boolean>`coalesce((select not c.ai_paused from contact c where c.id = ${contactId}), true)`,
     })
     .onConflictDoNothing()
     .returning();
@@ -470,7 +471,8 @@ export async function ingestManualEcho(
     waUserId: null,
     profileName: null,
   });
-  const conversation = await getOrCreateConversation(organizationId, contact.id);
+  const group = !!providerIdentity && isUazGroup(providerIdentity.identity);
+  const conversation = await getOrCreateConversation(organizationId, contact.id, { group });
 
   const waTimestamp = toDate(echo.timestamp);
   // 074: una tarjeta o encuesta que el negocio mandó desde el teléfono se
@@ -514,7 +516,7 @@ export async function ingestManualEcho(
   // Pausa automática de la IA, idempotente y atómica (solo si no hay handoff).
   // 068: la misma que usa la Bandeja (`pausa-manual.ts`). 076: anota la hora
   // en que escribió la persona, la de Meta.
-  await pausarIaPorRespuestaManual(organizationId, conversation.id, waTimestamp);
+  if (!group) await pausarIaPorRespuestaManual(organizationId, conversation.id, waTimestamp);
 
   publish(organizationId, {
     type: "message.new",
@@ -543,6 +545,7 @@ export async function ingestInboundMessage(input: {
   media?: MediaInput | null;
   /** 039: `wamid` del mensaje que el cliente citó, si citó alguno. */
   interactiveReplyId?: string;
+  groupSenderName?: string;
   replyToWaMessageId?: string | null;
   /** 014: hilo en la plataforma de origen (Zernio); null en WhatsApp. */
   threadRef?: string | null;
@@ -563,10 +566,11 @@ export async function ingestInboundMessage(input: {
     organizationId,
     input.identity
   );
+  const group = (!input.identity.channel || input.identity.channel === "whatsapp") && isUazGroup(input.identity.identity);
   const conversation = await getOrCreateConversation(
     organizationId,
     contact.id,
-    { channel: contact.channel, threadRef: input.threadRef ?? null }
+    { channel: contact.channel, threadRef: input.threadRef ?? null, group }
   );
 
   if (input.interactiveReplyId && await recordFeedbackReply(organizationId,conversation.id,input.interactiveReplyId)) {
@@ -611,6 +615,7 @@ export async function ingestInboundMessage(input: {
       type: input.type,
       text: input.text,
       interactiveReplyId: input.interactiveReplyId,
+      groupSenderName: input.groupSenderName,
       status: "delivered",
       replyToWaMessageId: input.replyToWaMessageId ?? null,
       waTimestamp,
@@ -634,7 +639,7 @@ export async function ingestInboundMessage(input: {
     })
     .where(eq(schema.conversation.id, conversation.id));
 
-  await onLeadActivity(organizationId, contact.id, waTimestamp);
+  if (!group) await onLeadActivity(organizationId, contact.id, waTimestamp);
 
   publish(organizationId, {
     type: "message.new",
@@ -654,7 +659,7 @@ export async function ingestInboundMessage(input: {
 
   // 074: las partes de un grupo que no son la última, y lo que el cerebro no
   // sabe leer, se quedan en la bandeja sin abrir un turno.
-  if (input.despertar === false) return;
+  if (group || input.despertar === false) return;
 
   // A resposta à confirmação já foi tratada pelo fluxo do chamado.
   if (contact.channel === "whatsapp" && /resolveu|preciso de ajuda/i.test(message.text ?? "")) {
@@ -732,6 +737,7 @@ export function serializeMessage(
     /** Motivo del fallo, ya traducido a algo accionable (`describeSendError`). */
     error: m.error,
     agentTrace:m.agentTrace,
+    groupSenderName: m.groupSenderName,
     aiGenerated: m.aiGenerated,
     origin: m.origin,
     media: media

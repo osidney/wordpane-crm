@@ -64,6 +64,7 @@ export const GET = conSesion(async (session, req: Request) => {
   const priority = sql<typeof l.$inferSelect.priority>`case when ${l.removedFromFunnelAt} is null then ${l.priority} end`;
   const hasConversation = sql<boolean>`exists(select 1 from ${schema.conversation} cv where cv.organization_id = ${c.organizationId} and cv.contact_id = ${c.id} and cv.is_test = false)`;
   const filter = scoped(c.organizationId, session.organizationId, search, contactScope(session),
+    sql`(${c.channel} <> 'whatsapp' or ${c.waIdentity} not like '%@g.us')`,
     includeArchived ? undefined : isNull(c.archivedAt), stage ? eq(st.name, stage) : undefined);
   const result = await db.transaction(async tx => {
     const total = paginated ? (await tx.select({n:count()}).from(c)

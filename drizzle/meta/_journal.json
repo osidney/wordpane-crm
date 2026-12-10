@@ -974,6 +974,13 @@
       "when": 1796613646593,
       "tag": "0138_elo_agent_name",
       "breakpoints": true
+    },
+    {
+      "idx": 139,
+      "version": "7",
+      "when": 1796613646594,
+      "tag": "0139_uazapi_group_conversations",
+      "breakpoints": true
     }
   ]
 }

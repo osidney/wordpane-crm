@@ -1,3 +1,4 @@
+import { isUazGroup } from "@/lib/uaz-account";
 import { uazKey, PRIMARY_UAZ } from "@/lib/uaz-account";
 import { rawUazId,uazRequest,UazapiError } from "@/server/uazapi/client";
 import { uazCredentials } from "@/server/uazapi/settings";
@@ -16,7 +17,7 @@ import {
   type ReaccionDto,
 } from "@/lib/reacciones";
 import { publish } from "@/server/events/bus";
-import { isChannelEnabled } from "@/server/channels/enabled";
+import { enabledChannelsForOrg } from "@/server/channels/enabled";
 import { FB_PREFIX, IG_PREFIX, resolveIdentity } from "@/server/inbox/identity";
 import type { WebhookMessage, WebhookValue } from "@/server/inbox/webhook";
 import { replyWindow } from "@/server/inbox/window";
@@ -309,6 +310,7 @@ export async function reaccionar(input: {
     throw new ReaccionError("reaction_unavailable", "Esta mensagem não aceita reações");
   }
   const uaz = conversation.channel === "whatsapp" ? await uazCredentials(input.organizationId, uazKey(contact.waIdentity)) : null;
+  if (isUazGroup(contact.waIdentity) && !uaz?.groupsEnabled) throw new ReaccionError("reaction_unavailable", "Conversas em grupo desativadas nesta conexão.");
   if (!uaz && uazKey(contact.waIdentity) !== PRIMARY_UAZ) throw new ReaccionError("reaction_unavailable","Reconecte a conta desta conversa.");
   if (!uaz && !replyWindow(conversation.channel, conversation.lastInboundAt).standardOpen) {
     throw new ReaccionError("window_closed", MOTIVO_VENTANA_CERRADA);
@@ -361,7 +363,7 @@ export async function reaccionar(input: {
   } else {
     const channel = conversation.channel as "instagram" | "messenger";
     const etiqueta = channel === "instagram" ? "Instagram" : "Messenger";
-    if (!isChannelEnabled(channel)) {
+    if (!(await enabledChannelsForOrg(input.organizationId)).has(channel)) {
       throw new ReaccionError("not_connected", `O canal de ${etiqueta} está desativado nesta instalação`);
     }
     const creds =

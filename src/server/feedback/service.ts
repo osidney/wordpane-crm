@@ -1,3 +1,4 @@
+import { isUazGroup } from "@/lib/uaz-account";
 import { createHmac, randomUUID, timingSafeEqual } from "node:crypto";
 import { getSql } from "@/lib/db";
 import { getEnv } from "@/lib/env";
@@ -26,7 +27,7 @@ export async function closeForFeedback(session: SessionContext, conversationId: 
   const pg = getSql();
   const org = session.organizationId;
   return pg.begin(async tx => {
-    const [chat] = await tx`select c.id,c.archived,c.channel,c.is_test,c.feedback_closed_at,
+    const [chat] = await tx`select c.id,c.archived,c.channel,c.is_test,c.feedback_closed_at,co.wa_identity,
         crm_contact_connection(co.channel,co.wa_identity) as connection_key
       from conversation c join contact co on co.id=c.contact_id and co.organization_id=c.organization_id
       where c.id=${conversationId} and c.organization_id=${org} ${nativeVisibility(pg,session,"c")} for update of c`;
@@ -50,7 +51,7 @@ export async function closeForFeedback(session: SessionContext, conversationId: 
 
     if (!requestFeedback) return {id:conversationId,feedback};
     if (!module) return {id:conversationId,feedback:"disabled" as const};
-    if (chat.channel !== "whatsapp" || !chat.connection_key || chat.is_test) return {id:conversationId,feedback:"unsupported" as const};
+    if (chat.channel !== "whatsapp" || isUazGroup(chat.wa_identity) || !chat.connection_key || chat.is_test) return {id:conversationId,feedback:"unsupported" as const};
     const [recent] = await tx`select 1 from support_feedback where organization_id=${org} and conversation_id=${conversationId}
       and closed_at > ${closedAt}::text::timestamptz - ${config.cooldownHours} * interval '1 hour'
       and state in ('pending','sending','sent','uncertain') limit 1`;

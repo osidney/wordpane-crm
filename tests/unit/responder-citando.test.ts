@@ -542,7 +542,7 @@ const ig = vi.hoisted(() => ({ sendInstagramText: vi.fn() }));
 vi.mock("@/server/instagram/send", () => ({
   sendInstagramText: ig.sendInstagramText,
 }));
-vi.mock("@/server/channels/enabled", () => ({ isChannelEnabled: () => true }));
+vi.mock("@/server/channels/enabled", () => ({ enabledChannelsForOrg: async () => new Set(["whatsapp", "instagram", "messenger", "tiktok"]) }));
 vi.mock("@/server/instagram/credentials", () => ({
   getInstagramCredentialsByOrg: vi.fn(async () => ({
     organizationId: "org_1",

@@ -1,7 +1,7 @@
 import { apiError, withAuth } from "@/lib/api";
 import { canConfigure } from "@/lib/auth/roles";
 import { getEnv } from "@/lib/env";
-import { isChannelEnabled } from "@/server/channels/enabled";
+import { enabledChannelsForOrg } from "@/server/channels/enabled";
 import { registerWebhookForNumber } from "@/server/whatsapp/connect";
 import { getCredentialsByOrg } from "@/server/whatsapp/credentials";
 import { webhookUrl, webhookVerifyToken } from "@/server/whatsapp/webhook-url";
@@ -19,15 +19,16 @@ export const dynamic = "force-dynamic";
  * viajan las tres URLs y la pantalla de cada canal enseña la suya. Las de un
  * canal apagado van en null: no existen en esta instancia (ADR-001).
  */
-export const GET = withAuth(async () => {
+export const GET = withAuth(async (session) => {
+  const enabled = await enabledChannelsForOrg(session.organizationId);
   const env = getEnv();
   const url = webhookUrl("wa");
   return Response.json({
     url,
-    instagramUrl: isChannelEnabled("instagram") ? webhookUrl("ig") : null,
-    messengerUrl: isChannelEnabled("messenger") ? webhookUrl("messenger") : null,
+    instagramUrl: enabled.has("instagram") ? webhookUrl("ig") : null,
+    messengerUrl: enabled.has("messenger") ? webhookUrl("messenger") : null,
     // 022: la URL que se da de alta en Zernio para los mensajes de TikTok.
-    tiktokUrl: isChannelEnabled("tiktok") ? webhookUrl("tiktok") : null,
+    tiktokUrl: enabled.has("tiktok") ? webhookUrl("tiktok") : null,
     verifyToken: env.META_WEBHOOK_VERIFY_TOKEN,
     isHttps: url.startsWith("https://"),
     signatureLayer: Boolean(env.META_APP_SECRET),

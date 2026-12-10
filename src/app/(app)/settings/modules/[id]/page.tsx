@@ -113,6 +113,11 @@ export default async function ModulePage({
             <Link href="/campanhas" className={buttonVariants()}>
               Abrir campanhas <ArrowRight size={16} aria-hidden />
             </Link>
+          ) : selected.id === "zernio" ? (
+            <section className="flex flex-wrap items-center gap-3 rounded-2xl border bg-card p-5">
+              <Link href="/settings/zernio" className={buttonVariants()}>Gerenciar conexões <ArrowRight size={16} aria-hidden /></Link>
+              <form action={deactivateModule.bind(null, "zernio")}><Button variant="outline">Desativar módulo</Button></form>
+            </section>
           ) : selected.id === "uazapi" ? (
             <>
               {s.role === "owner" && <Link href="/settings/modules/uazapi/catalog" className={buttonVariants({variant:"outline"})}>Catálogo do WhatsApp</Link>}

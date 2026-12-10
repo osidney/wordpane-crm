@@ -19,4 +19,5 @@ export const moduleIcons = {
   forms: Webhook,
   asaas: ReceiptText,
   uazapi: MessagesSquare,
+  zernio: MessagesSquare,
 };

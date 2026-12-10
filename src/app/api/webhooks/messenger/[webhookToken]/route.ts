@@ -2,7 +2,7 @@ import { getEnv } from "@/lib/env";
 import { isValidSignature, isValidWebhookToken } from "@/server/inbox/webhook";
 import {
   channelDisabledResponse,
-  isChannelEnabled,
+  socialWebhookEnabled,
 } from "@/server/channels/enabled";
 import { looksLikeMetaPayload, zernioSignatureFrom } from "@/server/zernio";
 import { isAuthenticZernioDelivery } from "@/server/zernio/dispatch";
@@ -22,12 +22,12 @@ export const dynamic = "force-dynamic";
 type Params = { params: Promise<{ webhookToken: string }> };
 
 export async function GET(req: Request, { params }: Params) {
-  if (!isChannelEnabled("messenger")) return channelDisabledResponse();
   const { webhookToken } = await params;
   const env = getEnv();
   if (!isValidWebhookToken(webhookToken, env.META_WEBHOOK_VERIFY_TOKEN)) {
     return new Response(null, { status: 404 });
   }
+  if (!await socialWebhookEnabled("messenger")) return channelDisabledResponse();
 
   // Handshake de Meta (Zernio no lo hace, pero responderlo no estorba).
   const url = new URL(req.url);
@@ -42,12 +42,12 @@ export async function GET(req: Request, { params }: Params) {
 }
 
 export async function POST(req: Request, { params }: Params) {
-  if (!isChannelEnabled("messenger")) return channelDisabledResponse();
   const { webhookToken } = await params;
   const env = getEnv();
   if (!isValidWebhookToken(webhookToken, env.META_WEBHOOK_VERIFY_TOKEN)) {
     return new Response(null, { status: 404 });
   }
+  if (!await socialWebhookEnabled("messenger")) return channelDisabledResponse();
 
   const rawBody = await req.text();
 

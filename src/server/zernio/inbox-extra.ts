@@ -18,7 +18,7 @@ import { fetchZernioAccounts, zernioAccountName } from "./cuentas";
 import { listEmailThreads } from "./mail";
 import { zernioFetch } from "./index";
 
-export const extraInboxEnabled = () => process.env.ZERNIO_INBOX === "on";
+export { extraInboxEnabled } from "./module";
 const table = schema.zernioInboxAccount;
 export function sameOriginWrite(request: Request) {
   return (

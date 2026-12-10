@@ -316,6 +316,29 @@ export function ContactPanel({
     if (!res?.ok) void refreshLive();
   }
 
+  if (conversation.group) {
+    return (
+      <div className="flex h-full flex-col font-sans">
+        <header className={panel.header}>
+          <h3 className={panel.heading}>Detalhes do grupo</h3>
+          <button onClick={onClose} aria-label="Ocultar painel" className={panel.close}>
+            <ChevronRight className="h-4 w-4" strokeWidth={1.7} />
+          </button>
+        </header>
+        <div className={panel.body}>
+          <section className={styles.contactCard}>
+            <div className={`crm-brand-band ${styles.identityHeader}`}>
+              <ConversationContactIdentity conversation={conversation} inDetails nameClassName={panel.name} phoneClassName="crm-band-muted" />
+            </div>
+          </section>
+          {assignment}
+          {visibility}
+          <ArchiveAction withText target={{ conversationId: conversation.id }} archived={conversation.archived} onDone={onArchiveChange} />
+        </div>
+      </div>
+    );
+  }
+
   const currentStage = stages.find((s) => s.id === currentStageId);
   const currentFunnelName = funnels.find((funnel) => funnel.id === (currentStage?.funnelId ?? "principal"))?.name;
   const moneda = leadCurrency ?? "BRL";

@@ -78,7 +78,7 @@ async function deliver(row: typeof jobs.$inferSelect) {
     });
     await pausarIaTrasEnvioDeLaBandeja(org,row.conversationId).catch(() => {});
   } else {
-    const access = extraInboxEnabled() && row.mailbox && await accountAccess(org,row.mailbox);
+    const access = (await extraInboxEnabled(org)) && row.mailbox && await accountAccess(org,row.mailbox);
     if (!access || !row.mailbox || !row.thread || !row.parent || !isEmailPlatform(access.platform)) throw new Error("Caixa desconectada.");
     await replyToEmail({...access,accountId:row.mailbox},row.thread,access.token,row.body,row.id,row.parent);
   }

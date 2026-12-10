@@ -33,6 +33,7 @@ export const hookEnvelope = z.object({
   state: text,
   type: text,
   instance: z.unknown().optional(),
+  chat: z.object({ wa_name: text, name: text }).nullish().catch(null),
 });
 export type UazHook = z.infer<typeof hookEnvelope>;
 const mediaKinds = {
@@ -51,23 +52,23 @@ const kindSchema = z.enum([
   "document",
   "sticker",
 ]);
-export function inboundUaz(org: string, raw: unknown, key = PRIMARY_UAZ) {
+export function inboundUaz(org: string, raw: unknown, key = PRIMARY_UAZ, groupsEnabled = false, groupName?: string | null) {
   const validated = msg.safeParse(raw);
   if (!validated.success) return null;
   const m = validated.data;
-  if (m.isGroup || !/@(?:s\.whatsapp\.net|c\.us|lid)$/.test(m.chatid))
-    return null;
+  const group = /^\d+(?:-\d+)?@g\.us$/.test(m.chatid);
+  if (group ? !groupsEnabled : m.isGroup || !/@(?:s\.whatsapp\.net|c\.us|lid)$/.test(m.chatid)) return null;
   const digits = (jid: string | undefined | null) =>
     jid?.match(/^(\d{6,16})(?::\d+)?@(?:s\.whatsapp\.net|c\.us)$/)?.[1];
-  const number = digits(m.chatid) ?? (!m.fromMe ? digits(m.sender_pn) : null);
+  const number = group ? null : digits(m.chatid) ?? (!m.fromMe ? digits(m.sender_pn) : null);
   const lid = m.chatid.match(/^(\d{5,20})@lid$/)?.[0];
-  if (!number && !lid) return null;
+  if (!group && !number && !lid) return null;
   const phone = number ? normalizeMx(number) : null;
   const identity = {
-    identity: uazIdentity(key, phone ?? "uazlid:" + lid),
+    identity: uazIdentity(key, group ? m.chatid : phone ?? "uazlid:" + lid),
     phone,
     waUserId: null,
-    profileName: m.fromMe ? null : (m.senderName ?? null),
+    profileName: group ? groupName?.trim().slice(0, 250) || null : m.fromMe ? null : (m.senderName ?? null),
   };
   const content = (
     typeof m.content === "object" && m.content !== null ? m.content : {}
@@ -91,7 +92,7 @@ export function inboundUaz(org: string, raw: unknown, key = PRIMARY_UAZ) {
   const feedback = [m.buttonOrListid, content.selectedRowID, content.selectedRowId, content.selectedId,
     singleSelect.data?.selectedRowID, singleSelect.data?.selectedRowId]
     .find((value): value is string => typeof value === "string" && parseFeedbackOption(value) !== null);
-  const selected = offerReply ?? feedback;
+  const selected = group ? undefined : offerReply ?? feedback;
   const normalized =
     m.messageType?.toLowerCase().replace(/message$/, "") ?? "text";
   if (
@@ -101,6 +102,7 @@ export function inboundUaz(org: string, raw: unknown, key = PRIMARY_UAZ) {
       "senderkeydistribution",
       "messagesecret",
       "edited",
+      "groupstatus",
     ].includes(normalized)
   )
     return null;
@@ -119,7 +121,9 @@ export function inboundUaz(org: string, raw: unknown, key = PRIMARY_UAZ) {
     : null;
   const type = kind ?? (label ? "text" : "unsupported");
   return {
-    ...(anuncio?{anuncio}:{}),
+    ...(anuncio && !group ? {anuncio} : {}),
+    group,
+    groupSenderName: group && !m.fromMe ? m.senderName?.trim().slice(0, 250) || "Participante" : undefined,
     status: providerStatus(m.status),
     apiEcho: m.fromMe && m.wasSentByApi === true,
     fromMe: m.fromMe,
@@ -127,7 +131,7 @@ export function inboundUaz(org: string, raw: unknown, key = PRIMARY_UAZ) {
     identity,
     waMessageId: scopedUazId(messageScope(org, key), m.messageid),
     type,
-    text: offerReply ? "Confirmar" : label,
+    text: offerReply && !group ? "Confirmar" : label,
     ...(selected ? { interactiveReplyId: selected } : {}),
     timestamp: String(Math.floor(m.messageTimestamp / 1000)),
     replyToWaMessageId: m.quoted ? scopedUazId(messageScope(org, key), m.quoted) : null,

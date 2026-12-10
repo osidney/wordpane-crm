@@ -5,6 +5,7 @@ import { apiError, parseBody, withAuth } from "@/lib/api";
 import { UazapiError } from "@/server/uazapi/client";
 import {
   configureUaz,
+  configureUazGroups,
   listUazAccounts,
   removeUaz,
   uazCredentials,
@@ -77,12 +78,16 @@ export const POST = withAuth(async (session, req: Request) => {
     return apiError(403, "invalid_origin", "Origem não autorizada.");
   const data = await parseBody(
     req,
-    z.object({ action: z.enum(["pair", "refresh"]), key: z.string().max(80).optional() }),
+    z.union([
+      z.object({ action: z.enum(["pair", "refresh"]), key: z.string().max(80).optional() }),
+      z.object({ action: z.literal("groups"), key: z.string().min(1).max(80), enabled: z.boolean() }),
+    ]),
   );
   if (!data.ok) return data.response;
-  return result(() =>
-    verifyUaz(session.organizationId, data.data.action === "pair", data.data.key),
-  );
+  const request = data.data;
+  return result(() => request.action === "groups"
+    ? configureUazGroups(session.organizationId, request.key, request.enabled)
+    : verifyUaz(session.organizationId, request.action === "pair", request.key));
 });
 export const DELETE = withAuth(async (session, req: Request) => {
   if (!uazEnabled()) return unavailable();

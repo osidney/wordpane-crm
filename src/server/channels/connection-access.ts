@@ -1,7 +1,7 @@
 import { getSql } from "@/lib/db";
 import type { SessionContext } from "@/lib/auth/session";
 import { listUazAccounts } from "@/server/uazapi/settings";
-import { enabledChannels } from "@/server/channels/enabled";
+import { enabledChannelsForOrg } from "@/server/channels/enabled";
 import { extraInboxEnabled, listedAccounts } from "@/server/zernio/inbox-extra";
 import { CHANNEL_LABEL } from "@/lib/channels";
 
@@ -23,8 +23,8 @@ export async function allowedConnections<T>(session: SessionContext, accounts: r
 }
 
 async function connections(org: string) {
-  const [whatsapp, extra] = await Promise.all([listUazAccounts(org),extraInboxEnabled() ? listedAccounts(org) : []]);
-  const native = [...enabledChannels()].filter(channel=>channel!=="whatsapp").map(channel=>({
+  const [whatsapp, extra] = await Promise.all([listUazAccounts(org),(await extraInboxEnabled(org)) ? listedAccounts(org) : []]);
+  const native = [...await enabledChannelsForOrg(org)].filter(channel=>channel!=="whatsapp").map(channel=>({
     key:channel+":principal",name:CHANNEL_LABEL[channel],channel:CHANNEL_LABEL[channel],
   }));
   return [

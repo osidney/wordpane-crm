@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 
 type Configuration = {
-  accounts: {key:string; name:string; connected:boolean}[];
+  accounts: {key:string; name:string; connected:boolean; groupsEnabled:boolean}[];
   configured: boolean;
   connected: boolean;
   canManage: boolean;
@@ -47,7 +47,9 @@ export function UazapiSettings() {
       if(method === "PUT") setServer("");
       await load();
       setNotice(
-        method === "DELETE"
+        typeof data.groupsEnabled === "boolean"
+          ? data.groupsEnabled ? "Conversas em grupo ativadas." : "Conversas em grupo desativadas."
+          : method === "DELETE"
           ? "Integração removida."
           : data.connected
             ? "WhatsApp conectado."
@@ -67,6 +69,11 @@ export function UazapiSettings() {
       </p>
       <ul className="mt-3 space-y-2">{cfg?.accounts.map(account => <li key={account.key} className="rounded-lg border p-3">
         <div className="text-sm font-semibold">{account.name}</div><span className="text-xs text-text-3">{account.connected ? "Conectada" : "Aguardando conexão"}</span>
+        {cfg.canManage && <label className="mt-3 flex items-start gap-2 text-sm">
+          <input type="checkbox" checked={account.groupsEnabled} disabled={busy} className="mt-1 accent-primary"
+            onChange={(event) => void change("POST", { action: "groups", key: account.key, enabled: event.target.checked })} />
+          <span>Conversas em grupo <small className="block text-muted-foreground">Receba novas mensagens de grupos deste número e responda pela caixa de entrada.</small></span>
+        </label>}
         {cfg.canManage && <div className="mt-2 flex flex-wrap gap-2">
           {!account.connected && <Button type="button" variant="outline" disabled={busy} onClick={() => void change("POST",{action:"pair",key:account.key})}>Gerar QR Code</Button>}
           <Button type="button" variant="outline" disabled={busy} onClick={() => void change("POST",{action:"refresh",key:account.key})}>Verificar conexão</Button>

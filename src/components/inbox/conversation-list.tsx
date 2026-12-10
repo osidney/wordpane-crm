@@ -627,6 +627,7 @@ export function ConversationList({
                     <span className={styles.chatContent}>
                       <span className={styles.chatTitle}>
                         <span className={styles.chatName} title={c.contact.name}>{c.contact.name}</span>
+                        {c.group && <span className="rounded-md bg-primary/10 px-1.5 py-0.5 text-xs text-primary">Grupo</span>}
                         {c.lastMessageAt && <time dateTime={c.lastMessageAt}>{formatTime(c.lastMessageAt)}</time>}
                       </span>
                       <span className={styles.previewLine}>

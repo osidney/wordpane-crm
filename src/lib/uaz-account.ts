@@ -9,7 +9,11 @@ export function uazIdentity(key: string, identity: string) {
 export function uazAddress(identity: string) {
   return identity.replace(/^uazacct:[\w-]+:/, "").replace(/^uazlid:/, "");
 }
+export function isUazGroup(identity: string) {
+  return /^\d+(?:-\d+)?@g\.us$/.test(uazAddress(identity));
+}
 export function uazRecipient(phone: string | null, identity: string) {
+  if (isUazGroup(identity)) return uazAddress(identity);
   if (phone !== null) return phone.replace(/[^0-9]/g, "");
   const address = uazAddress(identity);
   return address.endsWith("@lid") ? address : null;

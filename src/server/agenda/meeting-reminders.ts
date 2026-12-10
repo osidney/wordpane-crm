@@ -48,7 +48,7 @@ export async function dispatchMeetingReminders() {
           }
         } else {
           const {accountId,thread,parent}=b.reminder_email;
-          const access=extraInboxEnabled() && await accountAccess(b.organization_id,accountId);
+          const access=(await extraInboxEnabled(b.organization_id)) && await accountAccess(b.organization_id,accountId);
           if(!access || !isEmailPlatform(access.platform))throw Error("Caixa indisponível.");
           await replyToEmail({...access,accountId},thread,access.token,text,randomUUID(),parent);
         }

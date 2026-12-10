@@ -725,6 +725,7 @@ export function MessageThread({
                   resaltado === m.id && "ring-2 ring-brand"
                 )}
               >
+                {m.groupSenderName && !out && <span className="mb-1 block break-words text-xs font-semibold text-brand-ink">{m.groupSenderName}</span>}
                 {senderLabels?.[m.id] && <span className="mb-0.5 block break-all text-[11px] text-text-3">{senderLabels[m.id]}</span>}
                 {m.replyTo && (
                   <QuoteBlock

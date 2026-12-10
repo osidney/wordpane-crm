@@ -42,7 +42,7 @@ export const GET=withAuth(async(session,req:Request)=>{
   if ("conversationId" in dest && !await canReadConversation(session,dest.conversationId)) return apiError(404,"missing","Conversa indisponível.");
   if ("conversationId" in dest) condition=eq(jobs.conversationId,dest.conversationId);
   else {
-    if (!extraInboxEnabled() || !verifyThread(org,dest.accountId,dest.thread,dest.proof)) return apiError(403,"scope","Conversa indisponível.");
+    if (!(await extraInboxEnabled(org)) || !verifyThread(org,dest.accountId,dest.thread,dest.proof)) return apiError(403,"scope","Conversa indisponível.");
     const access=await connectionAllowed(session,"zernio:"+dest.accountId) && await accountAccess(org,dest.accountId);
     if(!access || !isEmailPlatform(access.platform)) return apiError(404,"mailbox","Caixa desconectada.");
     condition=and(eq(jobs.mailbox,dest.accountId),eq(jobs.thread,dest.thread));
@@ -75,7 +75,7 @@ export const POST = withAuth(async (session, req:Request) => {
     if (input.action === "message" && !textFits(row.conversation.channel,input.body))
       return apiError(422,"length",textLimitMessage(row.conversation.channel));
   } else {
-    if (!extraInboxEnabled() || !verifyThread(org,dest.accountId,dest.thread,dest.proof)) return apiError(403,"scope","Conversa indisponível.");
+    if (!(await extraInboxEnabled(org)) || !verifyThread(org,dest.accountId,dest.thread,dest.proof)) return apiError(403,"scope","Conversa indisponível.");
     const access = await connectionAllowed(session,"zernio:"+dest.accountId) && await accountAccess(org,dest.accountId);
     if (!access || !isEmailPlatform(access.platform)) return apiError(404,"missing","Caixa desconectada.");
     const history = await emailHistory({...access,accountId:dest.accountId},dest.thread,access.token);

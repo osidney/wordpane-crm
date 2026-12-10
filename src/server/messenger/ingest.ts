@@ -1,3 +1,4 @@
+import { enabledChannelsForOrg } from "@/server/channels/enabled";
 import { and, eq } from "drizzle-orm";
 import { getDb, schema } from "@/lib/db";
 import { FB_PREFIX } from "@/server/inbox/identity";
@@ -230,6 +231,7 @@ async function ingestAll(
       source === "meta"
         ? await getMessengerCredentialsByPageId(evt.routeKey)
         : await getMessengerCredentialsByAccountRef(evt.routeKey);
+    if (creds && !(await enabledChannelsForOrg(creds.organizationId)).has("messenger")) continue;
 
     if (!creds) {
       console.warn(

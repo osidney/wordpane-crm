@@ -29,7 +29,7 @@ const form = z.discriminatedUnion("action", [
 ]);
 
 export const GET = withAuth(async (session) => {
-  if (!extraInboxEnabled()) return new Response(null, { status: 404 });
+  if (!(await extraInboxEnabled(session.organizationId))) return new Response(null, { status: 404 });
   return Response.json({
     accounts: await listedAccounts(session.organizationId),
   });
@@ -38,7 +38,7 @@ export const GET = withAuth(async (session) => {
 export const POST = withAuth(async (session, request: Request) => {
   if (!sameOriginWrite(request))
     return apiError(403, "origin", "Origem inválida.");
-  if (!extraInboxEnabled()) return new Response(null, { status: 404 });
+  if (!(await extraInboxEnabled(session.organizationId))) return new Response(null, { status: 404 });
   if (!canConfigure(session.role))
     return apiError(
       403,

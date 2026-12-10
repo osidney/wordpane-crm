@@ -45,7 +45,7 @@ const forbidden = () =>
   );
 
 export const GET = withAuth(async (session, request: Request) => {
-  if (!extraInboxEnabled()) return new Response(null, { status: 404 });
+  if (!(await extraInboxEnabled(session.organizationId))) return new Response(null, { status: 404 });
   const parsed = list.safeParse(
     Object.fromEntries(new URL(request.url).searchParams),
   );
@@ -86,7 +86,7 @@ export const GET = withAuth(async (session, request: Request) => {
 export const POST = withAuth(async (session, request: Request) => {
   if (!sameOriginWrite(request))
     return apiError(403, "origin", "Origem inválida.");
-  if (!extraInboxEnabled()) return new Response(null, { status: 404 });
+  if (!(await extraInboxEnabled(session.organizationId))) return new Response(null, { status: 404 });
   const parsed = await parseBody(request, send);
   if (!parsed.ok) return parsed.response;
   const { accountId, conversationId, proof, text, requestId } = parsed.data;
@@ -115,7 +115,7 @@ export const POST = withAuth(async (session, request: Request) => {
 });
 
 export const DELETE = withAuth(async (session, request: Request) => {
-  if (!extraInboxEnabled()) return new Response(null, { status: 404 });
+  if (!(await extraInboxEnabled(session.organizationId))) return new Response(null, { status: 404 });
   if (!canConfigure(session.role) || !sameOriginWrite(request)) return forbidden();
   const parsed = await parseBody(request, send.pick({ accountId: true, conversationId: true, proof: true }));
   if (!parsed.ok) return parsed.response;

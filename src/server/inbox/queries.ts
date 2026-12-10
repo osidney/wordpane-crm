@@ -1,7 +1,7 @@
 import { conversationScope } from "@/server/access/scope";
 import type { SessionContext } from "@/lib/auth/session";
-import { uazKey } from "@/lib/uaz-account";
-import { uazDirectory } from "@/server/uazapi/settings";
+import { isUazGroup, uazKey } from "@/lib/uaz-account";
+import { uazDirectory, uazEnabled } from "@/server/uazapi/settings";
 import { and, desc, eq, gt, sql } from "drizzle-orm";
 import { getDb, schema } from "@/lib/db";
 import { scoped } from "@/lib/db/tenant";
@@ -18,6 +18,8 @@ import type { EsperaDto } from "@/lib/esperando";
  * (organización, conversación) garantiza a lo más una fila por renglón, así
  * que el LEFT JOIN no multiplica la lista.
  */
+export const visibleUazGroup = () => sql`crm_uaz_group_visible(${schema.contact.organizationId}, ${schema.contact.channel}, ${schema.contact.waIdentity}, ${uazEnabled()})`;
+
 const anuncioDeLaConversacion = and(
   eq(schema.adAttribution.organizationId, schema.conversation.organizationId),
   eq(schema.adAttribution.conversationId, schema.conversation.id)
@@ -110,6 +112,7 @@ export async function listConversations(
         schema.conversation.organizationId,
         organizationId,
         eq(schema.conversation.isTest, false),
+        visibleUazGroup(),
         sql`(not exists(select 1 from conversation_return r where ${activeReturn}) or ${postponedUntil} is not null)`,
         since ? gt(schema.conversation.updatedAt, since) : undefined,
         conversationScope(viewer)
@@ -154,7 +157,8 @@ export async function getConversation(
       scoped(
         schema.conversation.organizationId,
         organizationId,
-        eq(schema.conversation.id, conversationId)
+        eq(schema.conversation.id, conversationId),
+        visibleUazGroup()
       )
     )
     .limit(1);
@@ -202,6 +206,7 @@ export function serializeConversation(
   accountName?: string
 ): ConversationDto {
   const uaz = c.channel === "whatsapp" && uazConfigured;
+  const group = c.channel === "whatsapp" && isUazGroup(contact.waIdentity);
   const caps = capabilitiesFor(c.channel);
   // 024: la extensión humana solo existe en los canales que la declaran.
   const reply =
@@ -213,10 +218,11 @@ export function serializeConversation(
     assigneeId: c.assigneeId,
     channel: c.channel,
     accountName: c.channel === "whatsapp" ? accountName : undefined,
-    feedbackAvailable: c.channel === "whatsapp" && !c.isTest && !/^(form:|prospect-email:)/.test(contact.waIdentity),
+    group,
+    feedbackAvailable: !group && c.channel === "whatsapp" && !c.isTest && !/^(form:|prospect-email:)/.test(contact.waIdentity),
     contact: { id: contact.id, name: contact.name, phone: contact.phone },
     stageName,
-    aiEnabled: c.aiEnabled,
+    aiEnabled: !group && c.aiEnabled,
     handoffAt: c.handoffAt?.toISOString() ?? null,
     aiPausedUntil: c.aiPausedUntil?.toISOString() ?? null,
     handoffReason: c.handoffReason,
@@ -238,7 +244,7 @@ export function serializeConversation(
     composer: {
       ...(uaz ? {uazapi:true} : {}),
       media: caps.outboundMedia,
-      structured: caps.structuredMessages,
+      structured: !group && caps.structuredMessages,
       // 039: la UI solo ofrece «Responder» donde el canal cita.
       quoteReply: caps.quoteReplies,
     },

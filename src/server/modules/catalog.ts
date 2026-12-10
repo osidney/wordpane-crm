@@ -35,6 +35,7 @@ export const catalog = {
     name: "Cobranças (Asaas)",
     description: "Conta de cobrança, notificações e lembretes de pagamento.",
   },
+  zernio: { name: "Zernio", description: "Conecte Instagram, Messenger, TikTok e outras redes à caixa de entrada." },
   uazapi: {
     name: "Conexões Uazapi",
     description: "Números de WhatsApp, pareamento e conexão de cada conta.",
@@ -54,6 +55,7 @@ export function availableModules() {
     calendar: agendaEnabled(),
     asaas: asaasEnabled(),
     uazapi: uazEnabled(),
+    zernio: true,
     forms: true,
     clientfence: true,
     customer_portal: true,
@@ -95,6 +97,7 @@ export async function modulesFor(org: string) {
     forms: row.hooks > 0,
     asaas: !!row.billing,
     uazapi: row.accounts > 0,
+    zernio: false,
   };
   const detail: Record<ModuleId, string> = {
     followup:"Conversas e cadências do funil",
@@ -128,6 +131,7 @@ export async function modulesFor(org: string) {
         : row.billing === "sandbox"
           ? "Conta de teste"
           : "Conecte sua conta Asaas",
+    zernio: "Redes sociais e mensagens diretas",
     uazapi: row.connected + " de " + row.accounts + " números conectados",
   };
   const byName = new Intl.Collator("pt-BR", { sensitivity: "base" });

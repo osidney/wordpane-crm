@@ -1,4 +1,4 @@
-import { isChannelEnabled } from "@/server/channels/enabled";
+import { enabledChannelsForOrg } from "@/server/channels/enabled";
 import { processZernioEvent } from "@/server/instagram/ingest";
 import { processZernioMessengerEvent } from "@/server/messenger/ingest";
 import { processZernioTiktokEvent, zernioPlatform } from "@/server/tiktok/ingest";
@@ -97,7 +97,8 @@ export async function processZernioPayload(payload: unknown): Promise<void> {
   const channel = zernioTargetChannel(payload);
   if (!channel) return; // otra plataforma conectada a la misma llave: no es nuestra
 
-  if (!isChannelEnabled(channel)) {
+  const found = await findZernioConnection(channel, (payload as ZernioEvent).account);
+  if (!found || !(await enabledChannelsForOrg(found.connection.organizationId)).has(channel)) {
     console.warn(
       `[zernio] evento de ${channel} com o canal desativado nesta instalação. Evento descartado`
     );

@@ -1,3 +1,4 @@
+import { visibleUazGroup } from "@/server/inbox/queries";
 import { conversationScope } from "@/server/access/scope";
 import type { SessionContext } from "@/lib/auth/session";
 import { and, desc, eq, sql } from "drizzle-orm";
@@ -88,7 +89,7 @@ export async function buscarMensajes(
         eq(schema.mediaAsset.organizationId, schema.message.organizationId)
       )
     )
-    .where(scoped(schema.message.organizationId, organizationId, eq(schema.conversation.isTest, false), coincide, conversationScope(viewer)))
+    .where(scoped(schema.message.organizationId, organizationId, eq(schema.conversation.isTest, false), coincide, visibleUazGroup(), conversationScope(viewer)))
     .orderBy(desc(schema.message.createdAt), desc(schema.message.id))
     .limit(Math.min(Math.max(limite, 1), BUSQUEDA_MAX_RESULTADOS));
 

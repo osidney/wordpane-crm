@@ -2,7 +2,7 @@ import { allowedConnections, connectionAllowed } from "@/server/channels/connect
 import { withAuth } from "@/lib/api";
 import { CHANNEL_ORDER, type Channel } from "@/lib/channels";
 import { isEmailPlatform } from "@/lib/zernio-inbox";
-import { enabledChannels } from "@/server/channels/enabled";
+import { enabledChannelsForOrg } from "@/server/channels/enabled";
 import { getCredentialsByOrg } from "@/server/whatsapp/credentials";
 import { getInstagramCredentialsByOrg } from "@/server/instagram/credentials";
 import { getMessengerCredentialsByOrg } from "@/server/messenger/credentials";
@@ -13,13 +13,13 @@ import { accountHealth, fetchZernioAccounts, type ZernioAccount } from "@/server
 
 export const GET = withAuth(async session => {
   const org=session.organizationId;
-  const enabled = enabledChannels();
+  const enabled = await enabledChannelsForOrg(org);
   const [wa, uaz, instagram, messenger, tiktok, extra] = await Promise.all([
     getCredentialsByOrg(org), listUazAccounts(org),
     enabled.has("instagram") ? getInstagramCredentialsByOrg(org) : null,
     enabled.has("messenger") ? getMessengerCredentialsByOrg(org) : null,
     enabled.has("tiktok") ? getTiktokCredentialsByOrg(org) : null,
-    extraInboxEnabled() ? listedAccounts(org) : [],
+    (await extraInboxEnabled(org)) ? listedAccounts(org) : [],
   ]);
   const connected = new Set<Channel>();
   const visibleNumbers=await allowedConnections(session,uaz,number=>"whatsapp:"+number.key);

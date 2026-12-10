@@ -50,7 +50,7 @@ export async function POST(
     for (const receipt of uazReceipts(organizationId, hook, key))
       await applyUazReceipt(organizationId, receipt.id, receipt.status);
   } else if (hook.EventType === "messages") {
-    const m = inboundUaz(organizationId, hook.message, key);
+    const m = inboundUaz(organizationId, hook.message, key, access.groupsEnabled, hook.chat?.wa_name || hook.chat?.name);
     if (m?.apiEcho) {
       // Sending creates the message. Echoes may confirm it before the send returns.
       if (m.status)
@@ -72,7 +72,7 @@ export async function POST(
         m.identity,
       );
     } else if (m)
-      await ingestInboundMessage({ ...m, despertar: m.type !== "unsupported" });
+      await ingestInboundMessage({ ...m, despertar: !m.group && m.type !== "unsupported" });
   } else if (hook.EventType === "connection") {
     const state =
       hook.state ?? (hook.instance as { status?: string } | null)?.status;
