@@ -52,7 +52,8 @@ describe("versión de la app", () => {
     // la nueva.
     const compose = readFileSync(path.join(RAIZ, "docker-compose.yml"), "utf8");
     expect(compose).toContain(
-      "image: ghcr.io/osidney/wordpane-crm:${WORDPANE_CRM_VERSION:-${VOCERO_CRM_VERSION:-" + pkg.version + "}}"
+      "image: ${WORDPANE_CRM_IMAGE:-ghcr.io/osidney/wordpane-crm:${WORDPANE_CRM_VERSION:-${VOCERO_CRM_VERSION:-" +
+        pkg.version + "}}}"
     );
   });
 

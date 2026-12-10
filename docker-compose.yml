@@ -23,7 +23,7 @@
 # ============================================================
 services:
   app:
-    image: ghcr.io/osidney/wordpane-crm:${WORDPANE_CRM_VERSION:-${VOCERO_CRM_VERSION:-2.12.1-br.126}}
+    image: ${WORDPANE_CRM_IMAGE:-ghcr.io/osidney/wordpane-crm:${WORDPANE_CRM_VERSION:-${VOCERO_CRM_VERSION:-2.12.1-br.127}}}
     pull_policy: ${WORDPANE_PULL_POLICY:-missing}
     build:
       context: .

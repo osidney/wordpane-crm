@@ -1,5 +1,11 @@
 # Histórico do WordPane CRM
 
+## 2.12.1-br.127
+
+- O Compose das instalações gerenciadas aceita a imagem do CRM fixada por digest.
+- O workflow de release pode enviar o digest e o commit validados à WordPane Plataforma para distribuição em lotes.
+- A distribuição exige a integração de versões configurada na plataforma. Atualize preservando os volumes.
+
 ## 2.12.1-br.126
 
 - A lista de tarefas mostra o título da tarefa principal junto da subtarefa para quem pode acessar as duas.

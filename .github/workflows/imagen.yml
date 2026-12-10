@@ -76,18 +76,13 @@ jobs:
           gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" \
             --verify-tag --title "WordPane CRM $version" --notes-file "$notes" --latest
 
-  producao:
-    name: Implantar no Dokploy
-    needs: [publicar, release]
-    if: vars.WORDPANE_DOKPLOY_HOST != ''
+  validar:
+    name: Validar a versão aprovada na main
+    needs: release
     runs-on: ubuntu-latest
-    timeout-minutes: 30
-    concurrency:
-      group: wordpane-crm-producao
-      cancel-in-progress: false
+    timeout-minutes: 20
     permissions:
       actions: read
-      packages: read
     steps:
       - name: Aguardar verificações da main para este commit
         env:
@@ -110,6 +105,41 @@ jobs:
           done
           echo "As verificações deste commit na main ainda não passaram." >&2
           exit 1
+
+  distribuir:
+    name: Registrar versão na WordPane Plataforma
+    needs: [publicar, validar]
+    if: vars.WORDPANE_PLATFORM_RELEASE_URL != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions: {}
+    steps:
+      - name: Enviar versão e digest validados
+        env:
+          RELEASE_URL: ${{ vars.WORDPANE_PLATFORM_RELEASE_URL }}
+          RELEASE_TOKEN: ${{ secrets.WORDPANE_PLATFORM_RELEASE_TOKEN }}
+          IMAGE_DIGEST: ${{ needs.publicar.outputs.digest }}
+        run: |
+          set -euo pipefail
+          : "${RELEASE_TOKEN:?Token de publicação ausente}"
+          jq -cn --arg version "${GITHUB_REF_NAME#v}" --arg commit "$GITHUB_SHA" --arg digest "$IMAGE_DIGEST" \
+            '{version:$version,commit:$commit,digest:$digest}' |
+            curl --fail-with-body --silent --show-error --proto '=https' --retry 3 --retry-all-errors --max-time 25 \
+              -H "x-platform-release: $RELEASE_TOKEN" -H 'Content-Type: application/json' --data-binary @- "$RELEASE_URL"
+
+  producao:
+    name: Implantar no Dokploy
+    needs: [publicar, validar]
+    if: vars.WORDPANE_DOKPLOY_HOST != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    concurrency:
+      group: wordpane-crm-producao
+      cancel-in-progress: false
+    permissions:
+      actions: read
+      packages: read
+    steps:
       - name: Implantar e conferir a versão em produção
         env:
           DOKPLOY_HOST: ${{ vars.WORDPANE_DOKPLOY_HOST }}
