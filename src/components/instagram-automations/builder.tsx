@@ -3,7 +3,7 @@
 import { useId, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowRight, Eye, GitBranch, MessageCircle, Send } from "lucide-react";
+import { Eye, GitBranch, MessageCircle, Send } from "lucide-react";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { instagramMessageVariables, instagramRuleSchema, matchesInstagramKeyword, renderInstagramAutomationMessage, type InstagramRuleSettings } from "@/lib/instagram-automations";
@@ -84,7 +84,7 @@ export function InstagramAutomationBuilder({ base, rule, stages, connection }: {
   const [loadingPosts, setLoadingPosts] = useState(false);
   const [postNotice, setPostNotice] = useState("");
   const [notice, setNotice] = useState("");
-  const [busy, setBusy] = useState(false);
+  const [busy, setBusy] = useState<"draft" | "publish" | null>(null);
   const funnels = [...new Map(stages.map(stage => [stage.funnel_id, stage.funnel])).entries()];
   const matchingStages = stages.filter(stage => stage.funnel_id === funnel);
   const validPreview = preview.trim() ? matchesInstagramKeyword(preview, keywords(words), match) : null;
@@ -104,6 +104,8 @@ export function InstagramAutomationBuilder({ base, rule, stages, connection }: {
   return <form className="grid min-w-0 items-start gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(17rem,23rem)]" onSubmit={async event => {
     event.preventDefault();
     if (busy) return;
+    const submitter = (event.nativeEvent as SubmitEvent).submitter;
+    const publish = submitter instanceof HTMLButtonElement && submitter.value === "publish";
     const fields = new FormData(event.currentTarget);
     const result = instagramRuleSchema.safeParse({
       name: fields.get("name"), postId: scope === "post" ? post : null, match, keywords: keywords(words),
@@ -118,15 +120,15 @@ export function InstagramAutomationBuilder({ base, rule, stages, connection }: {
       setNotice("Revise a publicação, as palavras-chave, os textos e as etapas escolhidas.");
       return;
     }
-    setBusy(true);
+    setBusy(publish ? "publish" : "draft");
     setNotice("");
     try {
-      await instagramAction({ action: "save", id: rule?.id, rule: result.data, connection });
+      await instagramAction({ action: "save", id: rule?.id, rule: result.data, connection, publish });
       router.push(base);
       router.refresh();
     } catch (error) {
       setNotice(error instanceof Error ? error.message : "Não foi possível salvar.");
-    } finally { setBusy(false); }
+    } finally { setBusy(null); }
   }}>
     <div className="grid min-w-0 gap-4">
       <Section title="Gatilho do comentário" icon={<MessageCircle size={17} aria-hidden />}>
@@ -197,9 +199,14 @@ export function InstagramAutomationBuilder({ base, rule, stages, connection }: {
         {publicText.trim() && <div className="rounded-xl bg-muted p-3"><h3 className="text-xs font-semibold">Resposta pública</h3><p className="mt-1 whitespace-pre-wrap break-words text-sm">{renderPreview(publicText)}</p></div>}
         {continuation && nextText.trim() && <div className="rounded-xl bg-muted p-3"><h3 className="text-xs font-semibold">Continuação no Direct</h3><p className="mt-1 whitespace-pre-wrap break-words text-sm">{renderPreview(nextText)}</p></div>}
       </Section>
-      <div className="flex flex-wrap justify-end gap-2">
+      <div className="flex flex-wrap items-center justify-end gap-2 rounded-2xl border bg-card p-3">
         <Link className={buttonVariants({ variant: "outline" })} href={base}>Cancelar</Link>
-        <Button disabled={busy || !stages.length}>{busy ? "Salvando…" : "Salvar rascunho"}<ArrowRight size={15} aria-hidden /></Button>
+        <Button type="submit" value="draft" variant="outline" disabled={!!busy || !stages.length}>
+          {busy === "draft" ? "Salvando…" : rule?.active_since ? "Salvar e pausar" : "Salvar rascunho"}
+        </Button>
+        <Button type="submit" value="publish" disabled={!!busy || !stages.length}>
+          <Send size={15} aria-hidden />{busy === "publish" ? "Publicando…" : rule?.active_since ? "Publicar alterações" : "Publicar automação"}
+        </Button>
       </div>
       {notice && <p role="alert" className="rounded-xl border border-danger-soft bg-danger-tint p-3 text-sm text-danger-text">{notice}</p>}
     </aside>

@@ -15,7 +15,7 @@ import { ensureWebhookForOrg } from "@/server/zernio/conexiones";
 export const dynamic = "force-dynamic";
 const mediaId = z.string().regex(/^\d{1,40}$/u);
 const action = z.discriminatedUnion("action", [
-  z.object({ action: z.literal("save"), id: z.uuid().optional(), rule: instagramRuleSchema, connection: z.string().max(300) }),
+  z.object({ action: z.literal("save"), id: z.uuid().optional(), publish: z.boolean().optional(), rule: instagramRuleSchema, connection: z.string().max(300) }),
   z.object({ action: z.literal("toggle"), id: z.uuid(), enabled: z.boolean() }),
   z.object({ action: z.literal("reply"), id: z.uuid(), text: z.string().trim().min(1).refine(value => Buffer.byteLength(value) <= 1000) }),
   z.object({ action: z.literal("sync") }),
@@ -88,13 +88,23 @@ export const POST = withAuth(async (session, request: Request) => {
   if (data.action === "save") {
     if (data.connection !== connection) return offline();
     if (!await validInstagramStages(org, data.rule)) return apiError(422, "pipeline", "Selecione etapas abertas do funil e uma etapa de resposta diferente da etapa de entrada.");
+    if (data.publish) {
+      const failure = await sync();
+      if (failure) return failure;
+    }
+    const activeSince = data.publish ? sql`now()` : sql`null`;
+    const ruleSettings = JSON.stringify(data.rule);
     const [row] = data.id
       ? await sql`update instagram_automation set name=${data.rule.name},post_id=${data.rule.postId},
-          settings=${JSON.stringify(data.rule)}::text::jsonb,active_since=null,updated_at=now()
-          where organization_id=${org} and connection_key=${connection} and id=${data.id}::uuid returning id`
-      : await sql`insert into instagram_automation (organization_id,connection_key,name,post_id,settings)
-          values(${org},${connection},${data.rule.name},${data.rule.postId},${JSON.stringify(data.rule)}::text::jsonb) returning id`;
-    return row ? Response.json({ id: row.id }) : missing();
+          settings=${ruleSettings}::text::jsonb,active_since=${activeSince},updated_at=now()
+          where organization_id=${org} and connection_key=${connection} and id=${data.id}::uuid
+          and exists(select 1 from settings_module where organization_id=${org} and module='instagram_automations')
+          returning id`
+      : await sql`insert into instagram_automation (organization_id,connection_key,name,post_id,settings,active_since)
+          select ${org},${connection},${data.rule.name},${data.rule.postId},${ruleSettings}::text::jsonb,${activeSince}
+          where exists(select 1 from settings_module where organization_id=${org} and module='instagram_automations')
+          returning id`;
+    return row ? Response.json({ id: row.id, active: !!data.publish }) : missing();
   }
   if (data.action === "toggle") {
     const [rule] = await sql<InstagramRule[]>`select id,settings from instagram_automation

@@ -1,5 +1,12 @@
 # Histórico do WordPane CRM
 
+## 1.2.7
+
+- Melhora os cartões de regras, a galeria e a visualização dos comentários do Instagram.
+- Adiciona publicação direta no editor e resume o engajamento em Resultados com acesso ao Direct na Caixa de entrada.
+- Corrige o foco no campo de nota interna ao abrir o compositor pelo painel de grupos do WhatsApp.
+- Atualização sem migração de banco.
+
 ## 1.2.6
 
 - Organiza responsável e visibilidade no painel de grupos do WhatsApp.

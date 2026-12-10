@@ -198,14 +198,19 @@ export function Composer({
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [hayNotas]);
+  const focusedNoteRequest = useRef<typeof noteRequest>(null);
   useEffect(() => {
-    if (!noteRequest || !hayNotas) return;
-    setModo("nota");
-    setError(null);
-    setAtalhosAbertos(false);
-    const frame = requestAnimationFrame(() => notaRef.current?.focus());
-    return () => cancelAnimationFrame(frame);
-  }, [noteRequest, hayNotas]);
+    if (!noteRequest || !hayNotas || focusedNoteRequest.current === noteRequest) return;
+    if (modo !== "nota") {
+      setModo("nota");
+      setError(null);
+      setAtalhosAbertos(false);
+      return;
+    }
+    if (!notaRef.current) return;
+    focusedNoteRequest.current = noteRequest;
+    notaRef.current.focus();
+  }, [noteRequest, hayNotas, modo]);
   const [nota, setNota] = useState(() => leerBorrador("nota", conversation.id));
   const [notePeople,setNotePeople] = useState<MentionPerson[]>([]);
   const noteBody = mentionBody(nota,notePeople);

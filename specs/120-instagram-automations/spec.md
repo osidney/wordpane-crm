@@ -9,3 +9,9 @@ Em Resultados, o operador pode filtrar por período, automação e engajamento. 
 O construtor oferece variáveis na primeira mensagem privada, na resposta pública e na continuação. As opções são primeiro nome, nome completo, usuário do participante, conta conectada e nome da automação. A prévia simula um perfil completo, apenas o usuário e a ausência dos dois. Quando o nome está ausente, pode ser substituído pelo @; se também não houver usuário, a mensagem usa a alternativa escolhida ou omite a variável. O formato `{{usuario|você}}` define uma alternativa explícita.
 
 O módulo ativo oferece um atalho no menu principal para perfis com permissão de gerenciamento. Na Caixa de entrada do Instagram, o mesmo perfil pode abrir a fila de comentários pelo atalho junto ao Direct. A fila permite filtrar pelo estado da resposta, apresenta a foto quando fornecida pela integração ou já disponível no contato, usa iniciais nos demais casos e mostra o texto das novas respostas após confirmação do provedor.
+
+## Editor e resultados
+
+As regras exibem ações explícitas de edição e ativação. O editor permite salvar como rascunho ou publicar em uma única operação. Publicar primeiro verifica as etapas e a inscrição da conexão. Se a verificação falhar, a regra salva permanece como estava. Em uma regra ativa, Salvar e pausar grava as alterações e desativa novos disparos.
+
+Resultados concentra os indicadores, os filtros de engajamento e a atividade da automação. O texto das respostas privadas fica na conversa original, que pode ser aberta pela Caixa de entrada.

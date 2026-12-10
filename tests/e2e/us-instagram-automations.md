@@ -26,3 +26,11 @@ Com Postgres local migrado, execute `INSTAGRAM_AUTOMATIONS_DATABASE_QA=1 pnpm ex
 5. Configure uma publicação para revisão humana e gere uma sugestão. Confirme que o envio é feito só após clicar em Publicar resposta. Teste IA automática e confirme que respeita a campanha existente, a configuração por mídia e o atendimento humano em andamento no Direct.
 6. Abra Stories, confira a mídia ativa e simule uma resposta com identificador da mídia e uma menção genérica. Acesse o Direct pelo módulo e confirme que o evento é registrado apenas uma vez.
 7. Repita a navegação em tela estreita e confira que galeria, filtros e editor não exigem rolagem horizontal da página.
+
+## Publicação e revisão visual
+
+1. Abra Automações e confirme as ações Editar, Ativar e Pausar e o estado correspondente.
+2. Crie uma regra válida e clique em Publicar automação. Ela deve aparecer ativa e usar a configuração salva. Simule recusa da inscrição e confirme que a regra não é alterada.
+3. Abra uma regra ativa, altere e use Salvar e pausar. Reabra, publique as alterações e confirme a volta ao estado ativo.
+4. Em Comentários, abra o menu do comentário e verifique ações e confirmação. Confirme que a resposta aparece abaixo do comentário e que a galeria e o menu cabem no celular.
+5. Em Resultados, confira os indicadores, a opção para expandir os demais números, o filtro de engajamento e Abrir conversa. Confira que o texto da última resposta privada não aparece no relatório.

@@ -67,7 +67,7 @@ export function InstagramMediaLibrary({ selected, story, connected, children }: 
 
   return <div className="grid min-w-0 items-start gap-4 lg:grid-cols-[minmax(260px,340px)_minmax(0,1fr)]">
     <aside className="min-w-0 overflow-hidden rounded-2xl border bg-card">
-      <header className="flex items-center justify-between gap-2 border-b bg-muted/50 px-4 py-3">
+      <header className="flex items-center justify-between gap-2 border-b bg-brand-tint/60 px-4 py-3">
         <h2 className="font-semibold">Mídia do Instagram</h2>
         <Button size="icon" variant="ghost" type="button" title="Atualizar mídia" aria-label="Atualizar mídia" disabled={!connected}
           onClick={() => { setData(undefined); setRevision(value => value + 1); }}><RefreshCw size={16} aria-hidden /></Button>
@@ -78,17 +78,20 @@ export function InstagramMediaLibrary({ selected, story, connected, children }: 
       </nav>
       {!story && <Link href={href({ id: "", story: false })} aria-current={!selected ? "page" : undefined}
         className="block border-b px-4 py-3 text-sm font-medium text-primary hover:bg-primary/5">Todos os comentários</Link>}
-      {page?.posts.length ? <ul className="grid max-h-[28rem] grid-cols-2 gap-px overflow-y-auto bg-border sm:grid-cols-3 xl:grid-cols-2">
-        {page.posts.map(post => <li key={post.id} className="min-w-0 bg-card">
+      {page?.posts.length ? <ul className="grid max-h-[28rem] grid-cols-2 gap-2.5 overflow-y-auto bg-muted/35 p-2.5 sm:grid-cols-3 lg:grid-cols-2">
+        {page.posts.map(post => <li key={post.id} className="min-w-0">
           <Link href={href({ id: post.id, story })} aria-current={selected === post.id ? "page" : undefined}
-            className={`group block h-full p-2.5 text-sm hover:bg-muted/60 focus-visible:outline focus-visible:outline-primary ${selected === post.id ? "bg-primary/10 ring-1 ring-inset ring-primary/50" : ""}`}>
+            className={`group block h-full rounded-xl border bg-card p-1.5 text-sm focus-visible:outline focus-visible:outline-primary ${selected === post.id ? "border-brand bg-brand-tint shadow-sm" : "border-transparent hover:border-border"}`}>
             <div className="relative grid aspect-[4/3] place-items-center overflow-hidden rounded-lg bg-muted text-muted-foreground">
               {post.thumbnail
                 // eslint-disable-next-line @next/next/no-img-element
                 ? <img src={post.thumbnail} alt="" loading="lazy" referrerPolicy="no-referrer" className="absolute inset-0 size-full object-cover" />
                 : post.video || post.kind === "reel" ? <Film size={24} aria-hidden /> : <ImageIcon size={24} aria-hidden />}
+              {post.thumbnail && (post.video || post.kind === "reel") && <span className="absolute bottom-1.5 right-1.5 grid size-6 place-items-center rounded-md bg-black/65 text-white">
+                <Film size={13} aria-label="Vídeo" />
+              </span>}
             </div>
-            <p className="mt-2 truncate font-medium">{post.caption || (post.kind === "reel" ? "Reel" : post.kind === "story" ? "Story" : "Publicação")}</p>
+            <p className="mt-1.5 truncate px-0.5 text-xs font-medium" title={post.caption || undefined}>{post.caption || (post.kind === "reel" ? "Reel" : post.kind === "story" ? "Story" : "Publicação")}</p>
           </Link>
         </li>)}
       </ul> : <p className="p-4 text-sm text-muted-foreground">{!connected ? "Conecte uma conta para ver as publicações."
@@ -109,15 +112,15 @@ export function InstagramMediaLibrary({ selected, story, connected, children }: 
       }}>{busy ? "Carregando…" : "Carregar mais mídias"}</Button></div>}
     </aside>
     <div className="grid min-w-0 gap-4">
-      {chosen && <section className="grid gap-3 rounded-2xl border bg-card p-4 sm:grid-cols-[minmax(120px,210px)_minmax(0,1fr)]" aria-label="Publicação selecionada">
+      {chosen && <section className="grid min-w-0 gap-3 rounded-2xl border bg-card p-4 sm:grid-cols-[minmax(120px,190px)_minmax(0,1fr)]" aria-label="Publicação selecionada">
         {chosen.video ? <video controls preload="none" src={chosen.video} poster={chosen.thumbnail ?? undefined} aria-label="Vídeo da publicação"
           className="max-h-56 w-full rounded-xl bg-muted" />
           // eslint-disable-next-line @next/next/no-img-element
           : chosen.thumbnail ? <img src={chosen.thumbnail} alt="Mídia da publicação" referrerPolicy="no-referrer" className="max-h-48 w-full rounded-xl object-contain bg-muted" />
           : <div className="grid h-24 place-items-center rounded-xl bg-muted"><Instagram size={22} aria-hidden /></div>}
         <div className="grid min-w-0 content-center gap-2">
-          <p className="text-xs font-medium text-muted-foreground">{chosen.kind === "reel" ? "Reel" : story ? "Story" : "Publicação"}</p>
-          {chosen.caption && <p className="line-clamp-4 break-words text-sm">{chosen.caption}</p>}
+          <p className="text-xs font-medium text-brand-text">{chosen.kind === "reel" ? "Reel" : story ? "Story" : "Publicação"}</p>
+          {chosen.caption && <p className="line-clamp-4 break-words text-sm font-semibold leading-relaxed">{chosen.caption}</p>}
           {chosen.url && <a href={chosen.url} target="_blank" rel="noopener noreferrer" className="inline-flex w-fit items-center gap-1.5 text-sm font-medium text-primary hover:underline">
             Abrir no Instagram <ArrowUpRight size={15} aria-hidden />
           </a>}
