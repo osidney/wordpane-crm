@@ -19,12 +19,15 @@ export async function activateModule(id: ModuleId) {
   redirect(id==="followup" && canUseModule(s,"inbox") && mayManageRules(s) ? followupBuilderHref : "/settings/modules/" + id);
 }
 
-export async function deactivateModule(id: "zernio" | "followup" | "shop_orders" | "feedback" | "tasks" | "proposals" | "mailbox" | "customer_portal" | "gym" | VerticalId) {
-  if (id !== "zernio" && id !== "followup" && id !== "shop_orders" && id !== "feedback" && id !== "tasks" && id !== "proposals" && id !== "mailbox" && id !== "customer_portal" && id !== "gym" && !isVerticalId(id)) notFound();
+export async function deactivateModule(id: "instagram_automations" | "zernio" | "followup" | "shop_orders" | "feedback" | "tasks" | "proposals" | "mailbox" | "customer_portal" | "gym" | VerticalId) {
+  if (id !== "instagram_automations" && id !== "zernio" && id !== "followup" && id !== "shop_orders" && id !== "feedback" && id !== "tasks" && id !== "proposals" && id !== "mailbox" && id !== "customer_portal" && id !== "gym" && !isVerticalId(id)) notFound();
   const session = await getSessionOrNull();
   if (!session || !canConfigure(session.role) || !canUseModule(session, "settings", true) || needsConversationFilter(session)) notFound();
   await getSql().begin(async tx => {
     await tx`delete from settings_module where organization_id=${session.organizationId} and module=${id}`;
+    if (id === "instagram_automations") {
+      await tx`update instagram_automation set active_since=null where organization_id=${session.organizationId}`;
+    }
     if (id === "followup") {
       await tx`update followup_run set state='paused',detail='Módulo desativado.',claimed_at=null
         where organization_id=${session.organizationId} and state in ('pending','processing','action','review')`;

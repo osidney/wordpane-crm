@@ -95,6 +95,14 @@ export async function listConversations(
       contact: schema.contact,
       preview: previewSql,
       stageName: stageSql,
+      instagramOrigin: sql<ConversationDto["instagramOrigin"]>`case when ${schema.conversation.channel} = 'instagram' then (
+        select json_build_object('rule',r.name,'postId',e.post_id)
+        from instagram_automation_event e
+        join instagram_automation r on r.id=e.automation_id and r.organization_id=e.organization_id
+        join lead l on l.id=e.lead_id and l.organization_id=e.organization_id
+        where e.organization_id=${schema.conversation.organizationId} and l.contact_id=${schema.contact.id} and e.kind='comment'
+        order by e.received_at desc limit 1
+      ) else null end`,
       postponedUntil,
       anuncio: anuncioDeLista,
       // 077: desde cuándo espera a una persona. Las subconsultas solo corren
@@ -132,6 +140,7 @@ export async function listConversations(
       Boolean(accounts.get(uazKey(r.contact.waIdentity))?.active),
       accounts.get(uazKey(r.contact.waIdentity))?.name
     ),
+    ...(r.instagramOrigin ? { instagramOrigin: r.instagramOrigin } : {}),
     ...(r.postponedUntil ? { postponedUntil: new Date(Number(r.postponedUntil)).toISOString() } : {}),
   }));
 }

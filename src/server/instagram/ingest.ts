@@ -1,3 +1,6 @@
+import { continueInstagramAutomation, processInstagramComment } from "./automation-engine";
+import { parseMetaInstagramComment, parseZernioInstagramComment } from "./comment-events";
+import type { InstagramCredentials } from "./credentials";
 import { enabledChannelsForOrg } from "@/server/channels/enabled";
 import { IG_PREFIX } from "@/server/inbox/identity";
 import { ingerirPartes } from "@/server/inbox/partes";
@@ -31,10 +34,10 @@ export async function processZernioEvent(payload: unknown): Promise<void> {
   // conectadas: sin este filtro acabariamos ingiriendo otra plataforma como
   // si fueran DMs de Instagram.
   if (evt.account?.platform !== "instagram") return;
-  if (evt.event !== "message.received") return;
+  if (evt.event !== "message.received" && evt.event !== "comment.received") return;
   if (evt.message?.direction && evt.message.direction !== "incoming") return;
 
-  const accountRef = evt.account?.id;
+  const accountRef = evt.account?.id ?? evt.account?.accountId;
   if (!accountRef) return;
 
   const creds = await getInstagramCredentialsByAccountRef(accountRef);
@@ -52,6 +55,12 @@ export async function processZernioEvent(payload: unknown): Promise<void> {
     console.warn(
       `[ig] evento do Zernio recebido em uma instalação configurada como '${creds.source}': descartado`
     );
+    return;
+  }
+
+  if (evt.event === "comment.received") {
+    const comment = parseZernioInstagramComment(payload, creds.igUserId);
+    if (comment) await processInstagramComment(creds, comment);
     return;
   }
 
@@ -93,7 +102,9 @@ export async function processZernioEvent(payload: unknown): Promise<void> {
             : null),
       },
       timestamp: zernioSentAtSeconds(evt.message?.sentAt),
-      threadRef: evt.message?.conversationId ?? null,
+      threadRef: evt.message?.conversationId ?? evt.conversation?.id ?? null,
+      beforeDispatch: instagramContinuation(creds, zernioMessageId, igsid, evt.message?.sender?.name ?? null,
+        text, new Date(Number(zernioSentAtSeconds(evt.message?.sentAt)) * 1000)),
     },
     // Prefijado para que no colisione jamas con un id de WhatsApp en el
     // indice unico de mensajes.
@@ -107,6 +118,7 @@ type MetaIgPayload = {
   entry?: Array<{
     id?: string;
     time?: number;
+    changes?: unknown[];
     messaging?: Array<{
       sender?: { id?: string };
       recipient?: { id?: string };
@@ -153,6 +165,10 @@ export async function processMetaInstagramPayload(
       continue;
     }
 
+    for (const change of entry.changes ?? []) {
+      const comment = parseMetaInstagramComment(change, igUserId, entry.time);
+      if (comment) await processInstagramComment(creds, comment);
+    }
     for (const m of entry.messaging ?? []) {
       // Los echos son mensajes que el dueno mando desde la app de Instagram.
       // Fuera del alcance del 014: se ignoran sin ruido.
@@ -192,10 +208,21 @@ export async function processMetaInstagramPayload(
             m.timestamp ? Math.floor(m.timestamp / 1000) : Math.floor(Date.now() / 1000)
           ),
           threadRef: null,
+          beforeDispatch: instagramContinuation(creds, mid, igsid, null, text, new Date(m.timestamp ?? Date.now())),
         },
         `ig_${mid}`,
         partes
       );
     }
   }
+}
+
+function instagramContinuation(credentials: InstagramCredentials, id: string, personId: string, name: string | null,
+  text: string | null, at: Date) {
+  if (!text || !Number.isFinite(at.getTime())) return undefined;
+  return (conversationId: string) => continueInstagramAutomation(credentials, { id, personId, name, text, at },
+    async reply => {
+      const { sendText } = await import("@/server/inbox/send");
+      return sendText({ conversationId, organizationId: credentials.organizationId, text: reply, automated: true });
+    });
 }

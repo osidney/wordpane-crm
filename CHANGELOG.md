@@ -1,5 +1,11 @@
 # Histórico do WordPane CRM
 
+## 1.2.0
+
+- Adiciona o módulo Automações de Instagram para contas conectadas pela Meta oficial ou Zernio.
+- Configura gatilhos por publicação e palavra-chave, respostas públicas e privadas, entrada em um funil e movimentação por resposta no Direct. A equipe pode acompanhar comentários, falhas e ações no funil.
+- A migração preserva conexões, conversas e negociações existentes. Depois de ativar o módulo, conecte ou confira a conta e sincronize os comentários.
+
 ## 1.1.0
 
 - Adiciona o módulo Zernio ao catálogo para habilitar Instagram, Messenger, TikTok e a caixa de outras redes por organização. A ativação reutiliza as configurações e credenciais existentes.

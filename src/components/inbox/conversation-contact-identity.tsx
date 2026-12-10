@@ -25,6 +25,9 @@ export function ConversationContactIdentity({
         <p className={nameClassName ?? "truncate text-[15px] font-bold leading-tight tracking-tight lg:text-lg lg:font-semibold"} title={contact.name}>
           {contact.name}
         </p>
+        {conversation.instagramOrigin && <p className={cn("mt-1 truncate text-xs", inDetails ? phoneClassName : "crm-band-muted")} title={"Comentário no Instagram · " + conversation.instagramOrigin.rule}>
+          Comentário no Instagram · {conversation.instagramOrigin.rule}
+        </p>}
         {inDetails ? (
           group ? <p className={cn("mt-1 text-xs", phoneClassName)}>Grupo do WhatsApp{accountName ? " · " + accountName : ""}</p> : contact.phone && <p className={cn("mt-1 text-xs tabular-nums", phoneClassName)}>{formatPhone(contact.phone)}</p>
         ) : (

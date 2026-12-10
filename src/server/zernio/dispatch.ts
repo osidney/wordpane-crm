@@ -85,7 +85,7 @@ export async function isAuthenticZernioDelivery(
     return true;
   }
   const fresh = await webhookSecretsFromZernio(token, segment, WEBHOOKS_RECHECK_MS);
-  if (stored.length === 0 && fresh.length === 0) return true;
+  if (stored.length === 0 && fresh.length === 0) return evt.event !== "comment.received";
   return fresh.length > 0 && isValidZernioSignatureAny(rawBody, signature, fresh);
 }
 

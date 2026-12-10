@@ -1,3 +1,4 @@
+import { instagramAutomationsEnabled } from "@/server/instagram/automation-store";
 import { randomBytes } from "node:crypto";
 import { eq } from "drizzle-orm";
 import { getDb, schema } from "@/lib/db";
@@ -291,6 +292,7 @@ export async function ensureWebhookForOrg(
 
     // Lo normal es una sola llave; si cada canal usa una cuenta de Zernio
     // distinta, cada llave lleva su webhook con sus cuentas.
+    const comments = await instagramAutomationsEnabled(organizationId);
     const porLlave = new Map<string, ZernioConnection[]>();
     for (const c of conns) porLlave.set(c.token, [...(porLlave.get(c.token) ?? []), c]);
 
@@ -308,6 +310,7 @@ export async function ensureWebhookForOrg(
         acceptableUrls,
         accountIds,
         secret,
+        comments: comments && grupo.some(account => account.channel === "instagram"),
       });
       created ||= r.created;
       for (const id of accountIds) cubiertas.add(id);

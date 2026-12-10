@@ -1,6 +1,6 @@
 import { Wheat, Star, Utensils, Scale, BriefcaseBusiness, Sparkles, Scissors, PawPrint, Stethoscope, Dumbbell, Building2, Mail, FileSignature, ListTodo, Radar, CalendarDays, ContactRound, Megaphone, MessagesSquare, ReceiptText, ShoppingBag, Webhook } from "lucide-react";
 
-import { RotateCcw } from "lucide-react";
+import { Instagram, RotateCcw } from "lucide-react";
 
 export const moduleIcons = {
   followup: RotateCcw,
@@ -20,4 +20,5 @@ export const moduleIcons = {
   asaas: ReceiptText,
   uazapi: MessagesSquare,
   zernio: MessagesSquare,
+  instagram_automations: Instagram,
 };

@@ -1,3 +1,4 @@
+import { instagramAutomationsEnabled } from "@/server/instagram/automation-store";
 import { getSql } from "@/lib/db";
 import { zernioModuleActive } from "@/server/zernio/module";
 import { getEnv } from "@/lib/env";
@@ -59,11 +60,13 @@ export async function enabledChannelsForOrg(org: string | undefined) {
   if (org && await zernioModuleActive(org)) {
     for (const channel of zernioChannels) enabled.add(channel);
   }
+  if (org && !enabled.has("instagram") && await instagramAutomationsEnabled(org)) enabled.add("instagram");
   return enabled;
 }
 
 export async function socialWebhookEnabled(channel: typeof zernioChannels[number]) {
   if (isChannelEnabled(channel)) return true;
-  const [row] = await getSql()`select 1 from settings_module where module='zernio' limit 1`;
+  const [row] = await getSql()`select 1 from settings_module where module='zernio'
+    or (${channel}='instagram' and module='instagram_automations') limit 1`;
   return Boolean(row);
 }

@@ -546,6 +546,7 @@ export async function ingestInboundMessage(input: {
   /** 039: `wamid` del mensaje que el cliente citó, si citó alguno. */
   interactiveReplyId?: string;
   groupSenderName?: string;
+  beforeDispatch?: (conversationId: string) => Promise<boolean>;
   replyToWaMessageId?: string | null;
   /** 014: hilo en la plataforma de origen (Zernio); null en WhatsApp. */
   threadRef?: string | null;
@@ -623,7 +624,10 @@ export async function ingestInboundMessage(input: {
     .onConflictDoNothing({ target: [schema.message.waMessageId] })
     .returning();
   const message = inserted[0];
-  if (!message) return; // duplicado
+  if (!message) {
+    if (input.despertar !== false) await input.beforeDispatch?.(conversation.id);
+    return;
+  }
 
   const asset = input.media
     ? await attachMediaAsset(organizationId, message.id, input.media)
@@ -660,6 +664,7 @@ export async function ingestInboundMessage(input: {
   // 074: las partes de un grupo que no son la última, y lo que el cerebro no
   // sabe leer, se quedan en la bandeja sin abrir un turno.
   if (group || input.despertar === false) return;
+  if (input.beforeDispatch && await input.beforeDispatch(conversation.id)) return;
 
   // A resposta à confirmação já foi tratada pelo fluxo do chamado.
   if (contact.channel === "whatsapp" && /resolveu|preciso de ajuda/i.test(message.text ?? "")) {

@@ -10,6 +10,7 @@ export type ConversationDto = {
   archived?: boolean;
   accountName?: string;
   group?: boolean;
+  instagramOrigin?: { rule: string; postId: string | null };
   feedbackAvailable?: boolean;
   messageSignatureEnabled?: boolean;
   id: string;

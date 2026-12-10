@@ -1,3 +1,5 @@
+import { getEnv } from "@/lib/env";
+import { zernioFetch } from "@/server/zernio";
 import { MetaApiError } from "@/lib/meta/client";
 import type { InstagramCredentials } from "@/server/instagram/credentials";
 
@@ -162,4 +164,66 @@ async function fetchJson(
     });
   }
   return json;
+}
+
+function graphRequest(credentials: InstagramCredentials, path: string, body?: object) {
+  return fetchJson(`${IG_GRAPH_BASE}/${IG_GRAPH_VERSION}${path}`, {
+    method: body ? "POST" : "GET",
+    headers: { Authorization: `Bearer ${credentials.token}`, "Content-Type": "application/json" },
+    body: body ? JSON.stringify(body) : undefined,
+    signal: AbortSignal.timeout(10_000),
+  });
+}
+
+export async function replyToInstagramComment(input: {
+  credentials: InstagramCredentials; postId: string; commentId: string; text: string; private: boolean;
+}) {
+  const { credentials, postId, commentId, text } = input;
+  if (credentials.source === "meta") {
+    return input.private
+      ? graphRequest(credentials, `/${encodeURIComponent(credentials.igUserId)}/messages`, {
+          recipient: { comment_id: commentId }, message: { text },
+        })
+      : graphRequest(credentials, `/${encodeURIComponent(commentId)}/replies`, { message: text });
+  }
+  const path = `/inbox/comments/${encodeURIComponent(postId)}`;
+  return zernioFetch(input.private ? path + `/${encodeURIComponent(commentId)}/private-reply` : path, {
+    token: credentials.token, method: "POST", timeoutMs: 10_000,
+    body: { accountId: credentials.accountRef, message: text, ...(input.private ? {} : { commentId }) },
+  });
+}
+
+export type InstagramPostOption = { id: string; caption: string; url: string | null };
+
+export async function listInstagramPosts(credentials: InstagramCredentials): Promise<InstagramPostOption[]> {
+  const payload = credentials.source === "meta"
+    ? await graphRequest(credentials, `/${encodeURIComponent(credentials.igUserId)}/media?fields=id,caption,permalink&limit=50`)
+    : await zernioFetch("/external-posts?" + new URLSearchParams({
+        accountId: credentials.accountRef ?? "", platform: "instagram", limit: "50",
+      }), { token: credentials.token, timeoutMs: 8_000 });
+  const response = payload as { data?: unknown; posts?: unknown } | null;
+  const entries = response?.posts ?? response?.data;
+  if (!Array.isArray(entries)) return [];
+  return entries.flatMap((row: Record<string, unknown> | null) => {
+    if (!row) return [];
+    const id = credentials.source === "meta" ? row.id : row.platformPostId;
+    if (typeof id !== "string" || !/^\d{1,40}$/.test(id)) return [];
+    const description = row.caption ?? row.content ?? row.text;
+    const link = row.permalink ?? row.platformPostUrl ?? row.url;
+    return [{
+      id,
+      caption: typeof description === "string" ? description.slice(0, 150) : "",
+      url: typeof link === "string" && /^https:\/\/(www\.)?instagram\.com\//i.test(link) ? link : null,
+    }];
+  });
+}
+
+export async function subscribeInstagramComments(credentials: InstagramCredentials) {
+  const path = `/${encodeURIComponent(credentials.igUserId)}/subscribed_apps`;
+  const subscriptions = await graphRequest(credentials, path) as { data?: { id: string; subscribed_fields?: string[] }[] } | null;
+  const appId = getEnv().META_APP_ID;
+  const existing = (appId ? subscriptions?.data?.find(item => item.id === appId) : subscriptions?.data?.[0])?.subscribed_fields ?? [];
+  if (existing.includes("comments") && existing.includes("messages")) return;
+  const subscribed = Array.from(new Set([...existing, "comments", "messages", "messaging_postbacks"]));
+  await graphRequest(credentials, path, { subscribed_fields: subscribed.join(",") });
 }

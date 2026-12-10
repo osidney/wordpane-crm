@@ -203,6 +203,7 @@ export async function ensureZernioWebhook(input: {
   acceptableUrls: readonly string[];
   accountIds: readonly string[];
   secret: string;
+  comments?: boolean;
 }): Promise<{ created: boolean; id: string }> {
   const existentes = await fetchZernioWebhooks(input.token);
   const previo =
@@ -217,7 +218,8 @@ export async function ensureZernioWebhook(input: {
     name: previo?.name && previo.name !== input.previousName ? previo.name : input.name,
     url,
     // 072: también las reacciones del cliente (D9).
-    events: [ZERNIO_MESSAGE_EVENT, ZERNIO_REACTION_EVENT],
+    events: [...new Set([...(previo?.events ?? []), ZERNIO_MESSAGE_EVENT, ZERNIO_REACTION_EVENT,
+      ...(input.comments ? ["comment.received"] : [])])],
     secret: input.secret,
     isActive: true,
     accountIds: [...new Set(input.accountIds)],

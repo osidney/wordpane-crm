@@ -1,3 +1,4 @@
+import { InstagramAutomationWorkspace } from "@/components/instagram-automations/workspace";
 import { FeedbackSettingsForm } from "@/components/feedback/settings";
 import { feedbackConnections, feedbackSettings } from "@/server/feedback/service";
 import { feedbackTemplates } from "@/server/feedback/worker";
@@ -36,7 +37,7 @@ export default async function ModulePage({
   searchParams,
 }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ google?: string }>;
+  searchParams: Promise<{ google?: string; guia?: string; regra?: string; busca?: string; pagina?: string }>;
 }) {
   const s = await getSessionOrNull();
   if (!s || !canConfigure(s.role)) notFound();
@@ -113,6 +114,11 @@ export default async function ModulePage({
             <Link href="/campanhas" className={buttonVariants()}>
               Abrir campanhas <ArrowRight size={16} aria-hidden />
             </Link>
+          ) : selected.id === "instagram_automations" ? (
+            <>
+              <InstagramAutomationWorkspace actor={s} search={await searchParams} />
+              <form action={deactivateModule.bind(null, "instagram_automations")}><Button variant="outline" size="sm">Desativar módulo</Button></form>
+            </>
           ) : selected.id === "zernio" ? (
             <section className="flex flex-wrap items-center gap-3 rounded-2xl border bg-card p-5">
               <Link href="/settings/zernio" className={buttonVariants()}>Gerenciar conexões <ArrowRight size={16} aria-hidden /></Link>

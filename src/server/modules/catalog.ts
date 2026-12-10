@@ -35,6 +35,7 @@ export const catalog = {
     name: "Cobranças (Asaas)",
     description: "Conta de cobrança, notificações e lembretes de pagamento.",
   },
+  instagram_automations: { name: "Automações de Instagram", description: "Transforme comentários e respostas no Direct em oportunidades no funil." },
   zernio: { name: "Zernio", description: "Conecte Instagram, Messenger, TikTok e outras redes à caixa de entrada." },
   uazapi: {
     name: "Conexões Uazapi",
@@ -56,6 +57,7 @@ export function availableModules() {
     asaas: asaasEnabled(),
     uazapi: uazEnabled(),
     zernio: true,
+    instagram_automations: true,
     forms: true,
     clientfence: true,
     customer_portal: true,
@@ -98,6 +100,7 @@ export async function modulesFor(org: string) {
     asaas: !!row.billing,
     uazapi: row.accounts > 0,
     zernio: false,
+    instagram_automations: false,
   };
   const detail: Record<ModuleId, string> = {
     followup:"Conversas e cadências do funil",
@@ -131,6 +134,7 @@ export async function modulesFor(org: string) {
         : row.billing === "sandbox"
           ? "Conta de teste"
           : "Conecte sua conta Asaas",
+    instagram_automations: "Comentários, Direct e etapas do funil",
     zernio: "Redes sociais e mensagens diretas",
     uazapi: row.connected + " de " + row.accounts + " números conectados",
   };

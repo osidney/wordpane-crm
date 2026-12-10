@@ -65,6 +65,10 @@ export async function POST(req: Request, { params }: Params) {
     (payload as { object?: string }).object === "instagram";
 
   if (isMeta) {
+    const entries = (payload as { entry?: unknown }).entry;
+    const includesComments = Array.isArray(entries) && entries.some(entry =>
+      Array.isArray(entry?.changes) && entry.changes.some((change: { field?: string } | null) => change?.field === "comments"));
+    if (includesComments && !env.META_APP_SECRET) return new Response(null, { status: 401 });
     // Meta firma cada entrega con el App Secret, igual que en WhatsApp. Sin
     // esta capa, quien conozca la URL secreta puede inyectar DMs falsos: el
     // agente los contestaria enviando un DM REAL desde la cuenta del cliente
