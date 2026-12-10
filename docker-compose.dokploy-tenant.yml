@@ -22,6 +22,8 @@ services:
     extends:
       file: docker-compose.dokploy-auto.yml
       service: secrets
+    # O Dokploy anexa a rede isolada da instalação ao publicar este perfil.
+    network_mode: ""
     cpus: ${CRM_SETUP_CPUS:-0.1}
     mem_limit: ${CRM_SETUP_MEMORY:-128m}
 volumes:
