@@ -1,5 +1,9 @@
 # Histórico do WordPane CRM
 
+## 2.12.1-br.128
+
+- Corrige a distribuição por digest no Dokploy com um perfil separado para baixar a imagem do CRM sem tentar compilá-la. A Elo mantém seu processo de build e os volumes da instalação continuam vinculados.
+
 ## 2.12.1-br.127
 
 - O Compose das instalações gerenciadas aceita a imagem do CRM fixada por digest.
