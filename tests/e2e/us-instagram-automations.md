@@ -14,3 +14,5 @@
 
 
 Com Postgres local migrado, execute `INSTAGRAM_AUTOMATIONS_DATABASE_QA=1 pnpm exec vitest run tests/unit/instagram-automations.test.ts tests/unit/instagram-results.test.ts` para validar os adaptadores com rede simulada e o funil e os resultados no banco.
+
+11. Ative o módulo e confira o atalho no menu principal e a ausência do submenu de Configurações na tela de trabalho. Selecione Instagram na Caixa de entrada e abra **Comentários**. Alterne entre pendentes e respondidos, publique uma resposta de teste e confirme que aparece abaixo do comentário com o status atualizado. Confira uma foto fornecida pela integração e as iniciais quando não houver foto.

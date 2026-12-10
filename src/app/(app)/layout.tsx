@@ -4,6 +4,7 @@ import { gymEnabled } from "@/server/gym/service";
 import { mailboxEnabled } from "@/server/mailbox/access";
 import { readMenuOrder } from "@/server/menu-order";
 import { proposalsEnabled } from "@/server/proposals/access";
+import { showInstagramAutomations } from "@/server/instagram/automation-store";
 import { followupEnabled } from "@/server/followup/access";
 import { tasksEnabled } from "@/server/tasks/access";
 import { prospectingEnabled } from "@/server/prospecting/access";
@@ -72,6 +73,7 @@ export default async function AppLayout({
       proposals={await proposalsEnabled(session.organizationId)}
       verticals={await enabledVerticals(session.organizationId)}
       gym={canUseModule(session,"gym") && await gymEnabled(session.organizationId)}
+      instagramAutomations={await showInstagramAutomations(session)}
       followup={canUseModule(session,"inbox") && await followupEnabled(session.organizationId)}
       tasks={await tasksEnabled(session.organizationId)}
       prospecting={await prospectingEnabled(session.organizationId)}

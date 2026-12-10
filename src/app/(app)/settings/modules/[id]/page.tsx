@@ -1,4 +1,5 @@
-import { InstagramAutomationWorkspace } from "@/components/instagram-automations/workspace";
+import { instagramWorkspaceHref } from "@/lib/instagram-automations";
+import { canManageInstagramAutomations } from "@/server/instagram/automation-store";
 import { FeedbackSettingsForm } from "@/components/feedback/settings";
 import { feedbackConnections, feedbackSettings } from "@/server/feedback/service";
 import { feedbackTemplates } from "@/server/feedback/worker";
@@ -12,7 +13,7 @@ import { IssuerSettings } from "@/components/proposals/issuer-settings";
 import { readIssuer } from "@/server/proposals/issuer";
 import { getBranding } from "@/server/branding";
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { ArrowLeft, ArrowRight, CircleCheck } from "lucide-react";
 import { followupBuilderHref } from "@/lib/followup";
 import { canUseModule } from "@/lib/auth/crm-access";
@@ -37,13 +38,21 @@ export default async function ModulePage({
   searchParams,
 }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ google?: string; guia?: string; regra?: string; busca?: string; pagina?: string }>;
+  searchParams: Promise<{ google?: string } & Record<string, string | string[] | undefined>>;
 }) {
   const s = await getSessionOrNull();
   if (!s || !canConfigure(s.role)) notFound();
   const { id } = await params;
   const selected = (await modulesFor(s.organizationId)).find((m) => m.id === id);
   if (!selected) notFound();
+  if (selected.id === "instagram_automations" && selected.active && canManageInstagramAutomations(s)) {
+    const query = new URLSearchParams();
+    for (const [key, value] of Object.entries(await searchParams)) {
+      if (typeof value === "string") query.append(key, value);
+      else if (Array.isArray(value)) for (const part of value) query.append(key, part);
+    }
+    if (query.size) redirect(instagramWorkspaceHref + "?" + query);
+  }
   const Icon = moduleIcons[selected.id];
 
   return (
@@ -115,10 +124,12 @@ export default async function ModulePage({
               Abrir campanhas <ArrowRight size={16} aria-hidden />
             </Link>
           ) : selected.id === "instagram_automations" ? (
-            <>
-              <InstagramAutomationWorkspace actor={s} search={await searchParams} />
+            <section className="flex flex-wrap items-center gap-3 rounded-2xl border bg-card p-5">
+              {canManageInstagramAutomations(s) && <Link href={instagramWorkspaceHref} className={buttonVariants()}>
+                Abrir automações <ArrowRight size={16} aria-hidden />
+              </Link>}
               <form action={deactivateModule.bind(null, "instagram_automations")}><Button variant="outline" size="sm">Desativar módulo</Button></form>
-            </>
+            </section>
           ) : selected.id === "zernio" ? (
             <section className="flex flex-wrap items-center gap-3 rounded-2xl border bg-card p-5">
               <Link href="/settings/zernio" className={buttonVariants()}>Gerenciar conexões <ArrowRight size={16} aria-hidden /></Link>

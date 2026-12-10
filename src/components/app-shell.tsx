@@ -46,6 +46,7 @@ export function AppShell({
   proposals=false,
   tasks=false,
   followup=false,
+  instagramAutomations=false,
   prospecting=false,
   gym=false,
   verticals=[],
@@ -71,6 +72,7 @@ export function AppShell({
   proposals?:boolean;
   tasks?:boolean;
   followup?:boolean;
+  instagramAutomations?:boolean;
   prospecting?:boolean;
   gym?:boolean;
   verticals?:VerticalId[];
@@ -141,6 +143,7 @@ export function AppShell({
         proposals={proposals}
         tasks={tasks}
         followup={followup}
+        instagramAutomations={instagramAutomations}
         prospecting={prospecting}
         gym={gym}
         verticals={verticals}

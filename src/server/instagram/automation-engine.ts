@@ -105,8 +105,8 @@ export async function processInstagramComment(credentials: InstagramCredentials,
   const account = instagramConnectionKey(credentials);
   const sql = getSql();
   const [inserted] = await sql<Event[]>`insert into instagram_automation_event
-    (organization_id,connection_key,kind,external_id,post_id,person_id,person_name,person_full_name,person_username,text,received_at)
-    values(${org},${account},'comment',${input.id},${input.postId},${input.personId},${input.name},${input.fullName ?? null},${input.username ?? null},${input.text},${input.at.toISOString()}::timestamptz)
+    (organization_id,connection_key,kind,external_id,post_id,person_id,person_name,person_full_name,person_username,person_photo_url,text,received_at)
+    values(${org},${account},'comment',${input.id},${input.postId},${input.personId},${input.name},${input.fullName ?? null},${input.username ?? null},${input.photoUrl ?? null},${input.text},${input.at.toISOString()}::timestamptz)
     on conflict (organization_id,connection_key,kind,external_id) do nothing returning id,kind,person_id,person_name`;
   const [event] = inserted ? [inserted] : await sql<Event[]>`select id,kind,person_id,person_name from instagram_automation_event
     where organization_id=${org} and connection_key=${account} and kind='comment' and external_id=${input.id} and state='observed'`;
@@ -142,8 +142,9 @@ export async function processInstagramComment(credentials: InstagramCredentials,
         where id=${event.id}::uuid and organization_id=${org} and public_status is null returning id`;
       if (reserved) {
         try {
-          await replyToInstagramComment({ ...reply, private: false, text: personalize(rule.settings.publicText, context) });
-          await sql`update instagram_automation_event set public_status='sent' where id=${event.id}::uuid and organization_id=${org}`;
+          const text = personalize(rule.settings.publicText, context);
+          await replyToInstagramComment({ ...reply, private: false, text });
+          await sql`update instagram_automation_event set public_status='sent',public_reply_text=${text} where id=${event.id}::uuid and organization_id=${org}`;
         } catch (error) {
           const failure = providerFailure(error);
           await sql`update instagram_automation_event set public_status=${failure.status} where id=${event.id}::uuid and organization_id=${org}`;

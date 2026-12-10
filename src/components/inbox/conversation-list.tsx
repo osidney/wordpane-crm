@@ -2,8 +2,10 @@
 
 import { useEffect, useId, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import styles from "./conversation-list.module.css";
+import Link from "next/link";
+import { instagramWorkspaceHref } from "@/lib/instagram-automations";
 import { useSearchParams } from "next/navigation";
-import { Clock3, Hourglass, Inbox, Megaphone, SlidersHorizontal, Search, Sparkles, UserRound, X } from "lucide-react";
+import { ArrowRight, Clock3, Hourglass, Inbox, MessageCircle, Megaphone, SlidersHorizontal, Search, Sparkles, UserRound, X } from "lucide-react";
 import type { ConversationDto } from "@/lib/types";
 import { etiquetaDeOrigen, titularDeOrigen } from "@/lib/anuncios";
 import { CHANNEL_LABEL, type Channel } from "@/lib/channels";
@@ -105,6 +107,7 @@ export function ConversationList({
   currentMember, emails, emailAccounts, emailSelected, emailBoxes, loadEmail, onEmail,
   conversations: conversationsProp,
   channels,
+  instagramComments = false,
   selectedId,
   onSelect,
   onSeeded,
@@ -119,6 +122,7 @@ export function ConversationList({
   loadEmail:(a:InboxAccount,cursor?:string)=>void;
   onEmail:(t:InboxEmail)=>void;
   conversations: ConversationDto[] | null;
+  instagramComments?: boolean;
   /** Canales encendidos en esta instancia (ADR-001). */
   channels: readonly Channel[];
   selectedId: string | null;
@@ -195,7 +199,9 @@ export function ConversationList({
     window.addEventListener("focus", refresh);
     return () => { controller.abort(); clearInterval(timer); window.removeEventListener("focus", refresh); };
   }, []);
-  const [selectedInbox, setInbox] = useState<Channel | "all" | "email">("all");
+  const params = useSearchParams();
+  const [selectedInbox, setInbox] = useState<Channel | "all" | "email">(() =>
+    params.get("canal") === "instagram" && channels.includes("instagram") ? "instagram" : "all");
   const showEmail = emailAccounts.some(a => connected.mailboxes.includes(a.accountId));
   const inbox = selectedInbox === "email" ? (showEmail ? "email" : "all")
     : selectedInbox !== "all" && connected.channels.includes(selectedInbox) ? selectedInbox : "all";
@@ -203,7 +209,7 @@ export function ConversationList({
   // 077 — El cintillo y el aviso abren «Esperando» con `?vista=esperando` o,
   // si la Bandeja ya está abierta, con un evento. Se quitan los filtros: lo
   // que se ve tiene que ser lo mismo que contó el cintillo.
-  const vista = useSearchParams().get("vista");
+  const vista = params.get("vista");
   useEffect(() => {
     const verEsperando = () => {
       setOwnership("all");
@@ -511,6 +517,13 @@ export function ConversationList({
               })}
             </div>
           )}
+        {!groupsOnly && inbox === "instagram" && instagramComments && <div className="mb-2 flex items-center justify-between gap-2 px-1 text-sm">
+          <span className="font-semibold">Direct</span>
+          <Link href={instagramWorkspaceHref + "?guia=comentarios"}
+            className="inline-flex items-center gap-1.5 rounded-md px-2 py-1.5 text-xs font-medium text-primary hover:bg-primary/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+            <MessageCircle size={14} aria-hidden /> Comentários <ArrowRight size={13} aria-hidden />
+          </Link>
+        </div>}
         <div className={styles.search}>
           <Search className="h-4 w-4 shrink-0 text-text-3" strokeWidth={1.7} />
           <input

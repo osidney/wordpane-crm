@@ -4,6 +4,8 @@ import { notFound } from "next/navigation";
 import Link from "next/link";
 import { ArrowRight, LayoutGrid, Plus } from "lucide-react";
 import { canUseModule } from "@/lib/auth/crm-access";
+import { instagramWorkspaceHref } from "@/lib/instagram-automations";
+import { canManageInstagramAutomations } from "@/server/instagram/automation-store";
 import { followupBuilderHref } from "@/lib/followup";
 import { mayManageRules } from "@/server/followup/service";
 import { canConfigure } from "@/lib/auth/roles";
@@ -54,7 +56,7 @@ export default async function Modules() {
             <div className={styles.footer}>
               {m.active ? <>
                 <span className={styles.detail}>{m.detail}</span>
-                <Link aria-label={"Gerenciar " + m.name} href={m.id==="followup" && canBuildFollowups ? followupBuilderHref : "/settings/modules/" + m.id}
+                <Link aria-label={"Gerenciar " + m.name} href={m.id==="followup" && canBuildFollowups ? followupBuilderHref : m.id === "instagram_automations" && canManageInstagramAutomations(session) ? instagramWorkspaceHref : "/settings/modules/" + m.id}
                   className={buttonVariants({ variant: "outline", size: "sm" })}>
                   Gerenciar <ArrowRight size={14} aria-hidden />
                 </Link>

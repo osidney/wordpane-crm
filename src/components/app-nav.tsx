@@ -89,6 +89,7 @@ export function AppNav({
   proposals=false,
   tasks=false,
   followup=false,
+  instagramAutomations=false,
   prospecting=false,
   gym=false,
   verticals=[],
@@ -121,6 +122,7 @@ export function AppNav({
   proposals?:boolean;
   tasks?:boolean;
   followup?:boolean;
+  instagramAutomations?:boolean;
   prospecting?:boolean;
   gym?:boolean;
   verticals?:VerticalId[];
@@ -245,7 +247,7 @@ export function AppNav({
   // solo se pinta.
   const [editingMenu,setEditingMenu] = useState(false);
   const user = { role, access };
-  const defaults = appNavGroups({ ...Object.fromEntries(verticals.map(id => [id, true])), mailbox, agenda, role, recurring, campaigns, gym, prospecting, tasks, followup, proposals, delegated: !!access?.policy })
+  const defaults = appNavGroups({ ...Object.fromEntries(verticals.map(id => [id, true])), mailbox, agenda, role, recurring, campaigns, gym, prospecting, tasks, followup, instagramAutomations, proposals, delegated: !!access?.policy })
     .map(group => ({ ...group, items: group.items.filter(item => {
       const section = pageModule(item.href);
       return !section || !access?.policy && !access?.confidential && !access?.connectionLimited || canUseModule(user, section);

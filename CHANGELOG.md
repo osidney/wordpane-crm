@@ -1,5 +1,11 @@
 # Histórico do WordPane CRM
 
+## 1.2.4
+
+- Adiciona Automações de Instagram ao menu principal e abre o módulo em uma tela própria.
+- Organiza a fila de comentários com fotos de perfil disponíveis, filtro de respostas e publicação inline. A Caixa de entrada do Instagram ganha um atalho para essa fila.
+- A migração preserva o histórico e passa a guardar as fotos recebidas da integração e o texto das novas respostas confirmadas.
+
 ## 1.2.3
 
 - Exibe nomes nas menções de grupos do WhatsApp e permite selecionar participantes pelo `@` no compositor. O CRM envia a marcação pela Uazapi e aproveita os nomes do grupo e das mensagens recebidas.

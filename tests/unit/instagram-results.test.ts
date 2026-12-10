@@ -30,6 +30,9 @@ describe.skipIf(process.env.INSTAGRAM_AUTOMATIONS_DATABASE_QA !== "1")("Resultad
         (${org},'meta:qa','comment','c',${b}::uuid,'public-b','Bia','eu quero',now()-interval '2 days',now()-interval '2 days','recipient-b','completed'),
         (${org},'meta:qa','comment','d',null,'public-c','Caio','Comentário espontâneo',now()-interval '1 day',null,null,'observed'),
         (${org},'meta:qa','direct','cont',${b}::uuid,'recipient-a',null,'sim',now()-interval '1 hour',now()-interval '1 hour',null,'completed')`;
+    await sql`update instagram_automation_event set public_status='sent',public_reply_text='Obrigada, Bia',
+      person_username='bia_qa',person_photo_url='https://scontent.cdninstagram.com/photo.jpg'
+      where external_id='c' and organization_id=${org}`;
     await sql`update instagram_automation_event set funnel_result='moved' where external_id='cont' and organization_id=${org}`;
     await sql`insert into message (id,organization_id,conversation_id,direction,text,created_at)
       values (${randomUUID()},${org},${conversation},'in','Antes das campanhas',now()-interval '5 days'),
@@ -64,5 +67,10 @@ describe.skipIf(process.env.INSTAGRAM_AUTOMATIONS_DATABASE_QA !== "1")("Resultad
     expect(other.entries[0]?.person_name).toBe("Bia");
     const comments = await getInstagramResults(org, instagramResultsQuery("comentarios", { busca: "espontâneo" }));
     expect(comments.entries[0]?.person_name).toBe("Caio");
+    const replied = await getInstagramResults(org, instagramResultsQuery("comentarios", { respostas: "respondidos", busca: "bia_qa" }));
+    expect(replied.entries).toHaveLength(1);
+    expect(replied.entries[0]).toMatchObject({ public_reply_text: "Obrigada, Bia", person_photo_url: "https://scontent.cdninstagram.com/photo.jpg" });
+    const pending = await getInstagramResults(org, instagramResultsQuery("comentarios", { respostas: "pendentes" }));
+    expect(pending.entries.map(entry => entry.person_name)).not.toContain("Bia");
   });
 });

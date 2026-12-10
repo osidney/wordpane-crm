@@ -30,11 +30,16 @@ describe("Gatilhos de comentários do Instagram", () => {
     expect(parseMetaInstagramComment(meta, "21", 1796920000)).toBeNull();
     const zernio = {
       event: "comment.received", account: { platform: "instagram" },
-      comment: { id: "88", platformPostId: "31", text: "eu quero", createdAt: "2026-12-10T12:00:00Z", author: { id: "21", username: "cliente" } },
+      comment: { id: "88", platformPostId: "31", text: "eu quero", createdAt: "2026-12-10T12:00:00Z", author: { id: "21", username: "cliente", picture: "https://scontent.cdninstagram.com/profile.jpg" } },
     };
-    expect(parseZernioInstagramComment(zernio, "11")).toMatchObject({ id: "88", personId: "21", postId: "31", eligible: true });
+    expect(parseZernioInstagramComment(zernio, "11")).toMatchObject({
+      id: "88", personId: "21", postId: "31", eligible: true, photoUrl: "https://scontent.cdninstagram.com/profile.jpg",
+    });
     expect(parseZernioInstagramComment({ ...zernio, comment: { ...zernio.comment, author: { ...zernio.comment.author, isOwnAccount: true } } }, "11")).toBeNull();
     expect(parseZernioInstagramComment({ ...zernio, comment: { ...zernio.comment, isReply: true } }, "11")?.eligible).toBe(false);
+    expect(parseZernioInstagramComment({ ...zernio, comment: {
+      ...zernio.comment, author: { ...zernio.comment.author, picture: "http://example.test/avatar.png" },
+    } }, "11")?.photoUrl).toBeNull();
   });
 });
 
@@ -80,7 +85,7 @@ describe.skipIf(process.env.INSTAGRAM_AUTOMATIONS_DATABASE_QA !== "1")("Automaç
 
   it("responde uma vez via Zernio, abre oportunidade e avança ao responder no Direct", async () => {
     const zernio = credentials("zernio");
-    const comment = { id: "z1", postId: settings.postId!, personId: "actor-z", name: "Ana Lima", fullName: "Ana Lima", username: "analima", text: "Eu quero!", at: new Date(), eligible: true };
+    const comment = { id: "z1", postId: settings.postId!, personId: "actor-z", name: "Ana Lima", fullName: "Ana Lima", username: "analima", photoUrl: "https://scontent.cdninstagram.com/profile.jpg", text: "Eu quero!", at: new Date(), eligible: true };
     await processInstagramComment(zernio, { ...comment, id: "irrelevant", postId: "999" });
     expect(requests).toHaveLength(0);
     await Promise.all([processInstagramComment(zernio, comment), processInstagramComment(zernio, comment)]);
@@ -89,9 +94,12 @@ describe.skipIf(process.env.INSTAGRAM_AUTOMATIONS_DATABASE_QA !== "1")("Automaç
     expect(requests[0]?.url.pathname).toMatch(/\/inbox\/comments\/123456\/z1\/private-reply$/);
     expect(requests[0]?.body.message).toBe("Mensagem privada para Ana");
     expect(requests[1]?.body).toEqual({ accountId: "ig-account", commentId: "z1", message: "Avisei @analima no Direct" });
-    const [created] = await getSql()`select lead_id,funnel_result,direct_sent_at,public_status from instagram_automation_event
+    const [created] = await getSql()`select lead_id,funnel_result,direct_sent_at,public_status,public_reply_text,person_photo_url from instagram_automation_event
       where organization_id=${org} and external_id='z1'`;
-    expect(created).toMatchObject({ funnel_result: "created", public_status: "sent" });
+    expect(created).toMatchObject({
+      funnel_result: "created", public_status: "sent", public_reply_text: "Avisei @analima no Direct",
+      person_photo_url: "https://scontent.cdninstagram.com/profile.jpg",
+    });
     const send = vi.fn(async () => true);
     const reply = { id: "direct-1", personId: comment.personId, name: null, text: "Sim", at: new Date(Date.now() + 1000) };
     expect(await continueInstagramAutomation(zernio, reply, send)).toBe(true);

@@ -5,7 +5,7 @@ import { Wheat, Utensils, Scale,
   ChartColumn,
   CalendarCheck,
   FlaskConical,
-  Inbox, Mail,
+  Inbox, Instagram, Mail,
   Kanban, RotateCcw,
   ListChecks,
   Settings,
@@ -14,6 +14,7 @@ import { Wheat, Utensils, Scale,
   type LucideIcon,
 } from "lucide-react";
 import { verticalCatalog, verticalIds, type VerticalId } from "@/lib/verticals";
+import { instagramWorkspaceHref } from "@/lib/instagram-automations";
 import { canConfigure } from "@/lib/auth/roles";
 
 /**
@@ -47,7 +48,7 @@ export const SETTINGS_ITEM: NavItem = {
   icon: Settings,
 };
 
-type AppNavModule = VerticalId | "gym" | "tasks" | "followup" | "agenda" | "mailbox" | "prospecting" | "proposals" | "campaigns" | "recurring";
+type AppNavModule = VerticalId | "gym" | "tasks" | "followup" | "instagramAutomations" | "agenda" | "mailbox" | "prospecting" | "proposals" | "campaigns" | "recurring";
 type AppNavOptions = Partial<Record<AppNavModule, boolean>> & { role?: string | null; delegated?: boolean };
 type DefaultNavItem = NavItem & { module?: AppNavModule; configureOnly?: boolean; canDelegate?: boolean };
 
@@ -57,6 +58,7 @@ const defaultNav: readonly (readonly DefaultNavItem[])[] = [
   [
     { href: "/meu-dia", label: "Meu dia", icon: CalendarCheck },
     { href: "/inbox", label: "Caixa de entrada", icon: Inbox, badge: true },
+    { href: instagramWorkspaceHref, label: "Automações de Instagram", icon: Instagram, module: "instagramAutomations" },
     { href: "/tarefas", label: "Tarefas", icon: ListTodo, module: "tasks" },
     { href: "/agenda", label: "Agenda", icon: CalendarDays, module: "agenda" },
     { href: "/pipeline", label: "Pipeline", icon: Kanban },

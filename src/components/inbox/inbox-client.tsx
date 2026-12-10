@@ -73,7 +73,7 @@ export function InboxClient({
   shopOrders = false,
   wordpaneTickets = false,
   showBusinessRecords = false,
-  team, emailAccounts, agenda = false, canOperateInbox = false,
+  team, emailAccounts, agenda = false, canOperateInbox = false, instagramComments = false,
 }: {
   team: TeamDirectory;
   channels: readonly Channel[];
@@ -82,6 +82,7 @@ export function InboxClient({
   canDelete?: boolean;
   canManageAccess?: boolean;
   canOperateInbox?: boolean;
+  instagramComments?: boolean;
   customerPortal?: boolean;
   feedback?: boolean;
   legal?: boolean;
@@ -642,6 +643,7 @@ export function InboxClient({
           emailBoxes={mail.boxes} loadEmail={mail.load}
           onEmail={t=>{setSelectedId(null);setEmail(t)}}
           channels={channels}
+          instagramComments={instagramComments}
           selectedId={selectedId}
           onSelect={elegirConversacion}
           onTogglePin={(c) => void fijar.toggle(c)}

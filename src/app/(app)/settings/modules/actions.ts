@@ -3,6 +3,8 @@ import { isVerticalId, type VerticalId } from "@/lib/verticals";
 import { redirect, notFound } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { canUseModule, needsConversationFilter } from "@/lib/auth/crm-access";
+import { instagramWorkspaceHref } from "@/lib/instagram-automations";
+import { canManageInstagramAutomations } from "@/server/instagram/automation-store";
 import { followupBuilderHref } from "@/lib/followup";
 import { mayManageRules } from "@/server/followup/service";
 import { canConfigure } from "@/lib/auth/roles";
@@ -16,6 +18,7 @@ export async function activateModule(id: ModuleId) {
   await getSql()`insert into settings_module(organization_id,module) values(${s.organizationId},${id}) on conflict do nothing`;
   revalidatePath("/", "layout");
   revalidatePath("/settings/modules");
+  if (id === "instagram_automations" && canManageInstagramAutomations(s)) redirect(instagramWorkspaceHref);
   redirect(id==="followup" && canUseModule(s,"inbox") && mayManageRules(s) ? followupBuilderHref : "/settings/modules/" + id);
 }
 

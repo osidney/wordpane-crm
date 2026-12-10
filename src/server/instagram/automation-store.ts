@@ -17,6 +17,10 @@ export function canManageInstagramAutomations(actor: SessionContext) {
     canUseModule(actor, "settings", true) && canUseModule(actor, "inbox", true) && canUseModule(actor, "pipeline", true);
 }
 
+export async function showInstagramAutomations(actor: SessionContext) {
+  return canManageInstagramAutomations(actor) && instagramAutomationsEnabled(actor.organizationId);
+}
+
 export function instagramConnectionKey(credentials: InstagramCredentials) {
   return credentials.source + ":" + (credentials.source === "zernio" ? credentials.accountRef : credentials.igUserId);
 }

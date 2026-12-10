@@ -94,11 +94,11 @@ export const POST = withAuth(async (session, request: Request) => {
 
   const [comment] = await sql<{ post_id: string; external_id: string }[]>`update instagram_automation_event set public_status='sending'
     where id=${data.id}::uuid and organization_id=${org} and connection_key=${connection} and kind='comment'
-      and state<>'processing' and (public_status is null or public_status='failed') returning post_id,external_id`;
+      and post_id is not null and state<>'processing' and (public_status is null or public_status='failed') returning post_id,external_id`;
   if (!comment) return apiError(409, "reply", "Este comentário já foi respondido ou está com uma resposta em andamento.");
   try {
     await replyToInstagramComment({ credentials, postId: comment.post_id, commentId: comment.external_id, private: false, text: data.text });
-    await sql`update instagram_automation_event set public_status='sent' where id=${data.id}::uuid and organization_id=${org}`;
+    await sql`update instagram_automation_event set public_status='sent',public_reply_text=${data.text} where id=${data.id}::uuid and organization_id=${org}`;
     return Response.json({ ok: true });
   } catch (error) {
     const status = (error as { status?: number } | null)?.status ?? 0;
