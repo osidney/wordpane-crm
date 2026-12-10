@@ -1,3 +1,4 @@
+import { participantAddress, participantName } from "@/lib/whatsapp-group-mentions";
 import { parseFeedbackOption } from "@/lib/support-feedback";
 import { messageScope, PRIMARY_UAZ, uazIdentity } from "@/lib/uaz-account";
 import { anuncioDeWhatsapp } from "@/server/attribution/referral";
@@ -12,6 +13,8 @@ const msg = z.object({
   id: text,
   chatid: z.string().min(1),
   sender_pn: text,
+  sender_lid: text,
+  sender: text,
   senderName: text,
   fromMe: z.boolean(),
   isGroup: z.boolean().optional(),
@@ -123,7 +126,10 @@ export function inboundUaz(org: string, raw: unknown, key = PRIMARY_UAZ, groupsE
   return {
     ...(anuncio && !group ? {anuncio} : {}),
     group,
-    groupSenderName: group && !m.fromMe ? m.senderName?.trim().slice(0, 250) || "Participante" : undefined,
+    groupSenderName: group && !m.fromMe ? participantName(m.senderName) ?? "Participante" : undefined,
+    groupSenderIds: group && !m.fromMe
+      ? [...new Set([m.sender_pn, m.sender_lid, m.sender].map(participantAddress).filter((id): id is string => Boolean(id)))]
+      : undefined,
     status: providerStatus(m.status),
     apiEcho: m.fromMe && m.wasSentByApi === true,
     fromMe: m.fromMe,

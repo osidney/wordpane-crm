@@ -99,6 +99,7 @@ export type AgentTrace = { agent:string; profile:string; model:string };
 export type MessageDto = {
   agentTrace?:AgentTrace|null;
   groupSenderName?: string | null;
+  groupSenderIds?: string[] | null;
   sentActions?: { edit: boolean; remove: boolean };
   interactivePreview?: import("./uazapi-interactive").InteractivePreview | null;
   id: string;

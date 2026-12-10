@@ -547,6 +547,7 @@ export async function ingestInboundMessage(input: {
   /** 039: `wamid` del mensaje que el cliente citó, si citó alguno. */
   interactiveReplyId?: string;
   groupSenderName?: string;
+  groupSenderIds?: string[];
   beforeDispatch?: (conversationId: string) => Promise<boolean>;
   replyToWaMessageId?: string | null;
   /** 014: hilo en la plataforma de origen (Zernio); null en WhatsApp. */
@@ -618,6 +619,7 @@ export async function ingestInboundMessage(input: {
       text: input.text,
       interactiveReplyId: input.interactiveReplyId,
       groupSenderName: input.groupSenderName,
+      groupSenderIds: input.groupSenderIds,
       status: "delivered",
       replyToWaMessageId: input.replyToWaMessageId ?? null,
       waTimestamp,
@@ -745,6 +747,7 @@ export function serializeMessage(
     error: m.error,
     agentTrace:m.agentTrace,
     groupSenderName: m.groupSenderName,
+    groupSenderIds: m.groupSenderIds,
     aiGenerated: m.aiGenerated,
     origin: m.origin,
     media: media

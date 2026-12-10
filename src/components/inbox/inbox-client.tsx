@@ -29,6 +29,8 @@ import { ConversationList } from "./conversation-list";
 import { useFijar } from "./use-fijar";
 import { PinHeaderButton } from "./pin-toggle";
 import { MessageThread } from "./message-thread";
+import type { GroupMention } from "@/lib/whatsapp-group-mentions";
+import { useGroupParticipants } from "./group-mentions";
 import { Composer } from "./composer";
 import {
   EVENTO_ABRIR_CONVERSACION,
@@ -418,6 +420,7 @@ export function InboxClient({
   });
 
   const selected = conversations?.find((c) => c.id === selectedId) ?? null;
+  const groupDirectory = useGroupParticipants(selected?.group ? selected.id : undefined, messages);
 
   /**
    * Hilo visible = lo confirmado + lo que aún viaja. El mensaje real puede
@@ -493,7 +496,7 @@ export function InboxClient({
    * jamás se pierde en silencio.
    */
   const sendText = useCallback(
-    async (text: string, cita: MessageDto | null = null): Promise<string | null> => {
+    async (text: string, cita: MessageDto | null = null, groupMentions?: GroupMention[]): Promise<string | null> => {
       const conversationId = selectedIdRef.current;
       if (!conversationId) return "Nenhuma conversa selecionada";
 
@@ -516,7 +519,7 @@ export function InboxClient({
           method: "POST",
           headers: { "content-type": "application/json" },
           body: JSON.stringify(
-            { text, replyToMessageId: cita?.id, recoveryId:recovery }
+            { text, replyToMessageId: cita?.id, recoveryId:recovery, groupMentions }
           ),
         }).catch(() => null);
         if (!res) {
@@ -692,6 +695,7 @@ export function InboxClient({
               agenda={agenda && !selected.group}
               copilotEnabled={canOperateInbox && !selected.group}
               onSend={sendText}
+              groupDirectory={selected.group ? groupDirectory : undefined}
               onSignatureChange={canOperateInbox ? changeSignature : undefined}
               replyTo={replyTo?.conversationId === selected.id ? replyTo : null}
               onReplyChange={setReplyTo}
@@ -723,6 +727,7 @@ export function InboxClient({
                 ticketConversation={wordpaneTickets && !selected.group ? selected.id : undefined}
                 onTicketDraft={canOperateInbox && selected.windowOpen ? text=>setDraft({conversationId:selected.id,text,nonce:Date.now(),append:true}):undefined}
                 whatsapp={selected.channel === "whatsapp"}
+                groupNames={groupDirectory.names}
                 key={selected.id}
                 onSentChanged={refreshChangedMessage}
                 irA={salto?.conversationId === selected.id ? salto : null}

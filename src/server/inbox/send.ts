@@ -1,5 +1,7 @@
 import { feedbackOptions } from "@/lib/support-feedback";
 import { isUazGroup, uazKey, uazRecipient, messageScope, PRIMARY_UAZ } from "@/lib/uaz-account";
+import { groupMentionPayload, type GroupMention } from "@/lib/whatsapp-group-mentions";
+import { groupRoster } from "@/server/uazapi/group-participants";
 import { applyUazReceipt } from "@/server/uazapi/receipts";
 import { uazCredentials } from "@/server/uazapi/settings";
 import { rawUazId, uazSend, UazapiError, type UazapiAccess } from "@/server/uazapi/client";
@@ -77,7 +79,8 @@ export class SendError extends Error {
     | "meta_unavailable"
     | "upload_failed"
     /** 039: el mensaje a citar no es de aquí, no salió a la plataforma, o el canal no cita. */
-    | "reply_unavailable";
+    | "reply_unavailable"
+    | "invalid_group_mentions";
   /** 008: presente cuando el fallo ocurrió TRAS persistir el mensaje (failed). */
   buttonRejected?: boolean;
   providerRejectionStatus?: number;
@@ -520,6 +523,7 @@ export async function sendText(input: ExpectedRecipient & {
   text: string;
   /** Versão interativa enviada pela Uazapi. O texto completo permanece no histórico e nos demais canais. */
   uazapiHistoryText?: string;
+  groupMentions?: GroupMention[];
   uazapiButtons?: Extract<UazInteractive, { type: "buttons" }>;
   aiGenerated?: boolean;
   automated?: boolean;
@@ -608,13 +612,25 @@ export async function sendText(input: ExpectedRecipient & {
     }
   };
 
+  const mentionPayload = groupMentionPayload(text, input.groupMentions ?? []);
+  if (input.groupMentions?.length) {
+    if (!target.uazapi || !isUazGroup(target.recipient) || input.uazapiButtons) {
+      throw new SendError("invalid_group_mentions", "Escolha os participantes numa conversa de grupo do WhatsApp.");
+    }
+    const participants = await groupRoster(input.organizationId, target.uazapi, target.recipient);
+    if (!participants || input.groupMentions.some(mention => !participants.some(person => person.id === mention.id))) {
+      throw new SendError("invalid_group_mentions", "Não foi possível confirmar os participantes. Atualize a lista de menções.");
+    }
+    if (!textFits(canal, mentionPayload.text)) throw new SendError("text_too_long", textLimitMessage(canal));
+  }
+
   const enviarPorUazapi = () => {
     const replyid = rawUazId(cita?.message.waMessageId);
     if (input.uazapiButtons) {
       const { path, body } = interactivePayload(target.recipient, input.uazapiButtons);
       return callUaz(target, path, { ...body, replyid });
     }
-    return callUaz(target, "/send/text", { text, replyid });
+    return callUaz(target, "/send/text", { ...mentionPayload, replyid });
   };
 
   await input.beforeSend?.();

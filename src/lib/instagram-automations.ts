@@ -35,3 +35,38 @@ export const instagramRuleSchema = z.object({
   }).nullable(),
 });
 export type InstagramRuleSettings = z.infer<typeof instagramRuleSchema>;
+
+export const instagramMessageVariables = [
+  { key: "primeiro_nome", label: "Primeiro nome" },
+  { key: "nome", label: "Nome completo" },
+  { key: "usuario", label: "@ do participante" },
+  { key: "conta_instagram", label: "@ da conta conectada" },
+  { key: "automacao", label: "Nome da automação" },
+] as const;
+
+function instagramHandle(value: string | null | undefined) {
+  const username = value?.trim().replace(/^@/, "");
+  return username && /^[a-z0-9._]{1,30}$/i.test(username) ? "@" + username : "";
+}
+
+export function renderInstagramAutomationMessage(template: string, data: {
+  fullName?: string | null; username?: string | null; account?: string | null; automation?: string | null;
+}) {
+  const fullName = data.fullName?.trim().replace(/\s+/gu, " ").slice(0, 160) ?? "";
+  const username = instagramHandle(data.username);
+  const values = {
+    primeiro_nome: fullName.split(" ", 1)[0] || username,
+    nome: fullName || username,
+    usuario: username,
+    conta_instagram: instagramHandle(data.account),
+    automacao: data.automation?.trim() ?? "",
+  };
+  let missing = false;
+  const text = template.replace(/\{\{\s*(primeiro_nome|nome|usuario|conta_instagram|automacao)\s*(?:\|([^{}\n]*))?\}\}/gu,
+    (_match, key: keyof typeof values, fallback?: string) => {
+      const value = values[key] || fallback?.trim();
+      if (!value) missing = true;
+      return value ?? "";
+    });
+  return (missing ? text.replace(/,[ \t]*(?=[.!?;:\n]|$)/gu, "").replace(/[ \t]+(?=[,.!?;:])/gu, "").replace(/ {2,}/gu, " ") : text).trim() || "Olá!";
+}

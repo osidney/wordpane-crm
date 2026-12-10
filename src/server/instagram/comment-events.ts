@@ -22,13 +22,13 @@ const metaComment = z.object({
   value: z.object({
     id,
     media: z.object({ id, media_product_type: z.string().optional() }),
-    from: z.object({ id, username: name, self_ig_scoped_id: id.optional() }),
+    from: z.object({ id, username: name, name, self_ig_scoped_id: id.optional() }),
     text,
     parent_id: id.nullish(),
   }),
 });
 
-export type InstagramComment = { id: string; postId: string; personId: string; name: string | null; text: string; at: Date; eligible: boolean };
+export type InstagramComment = { id: string; postId: string; personId: string; name: string | null; fullName?: string | null; username?: string | null; text: string; at: Date; eligible: boolean };
 
 export function parseZernioInstagramComment(payload: unknown, accountUserId: string): InstagramComment | null {
   const parsed = zernioComment.safeParse(payload);
@@ -36,7 +36,8 @@ export function parseZernioInstagramComment(payload: unknown, accountUserId: str
   const comment = parsed.data.comment;
   if (comment.author.isOwnAccount || comment.author.id === accountUserId) return null;
   return { id: comment.id, postId: comment.platformPostId, personId: comment.author.id,
-    name: comment.author.username || comment.author.name || null, text: comment.text, at: new Date(comment.createdAt),
+    name: comment.author.name || comment.author.username || null, fullName: comment.author.name ?? null,
+    username: comment.author.username ?? null, text: comment.text, at: new Date(comment.createdAt),
     eligible: !comment.isLive && !comment.isReply && !comment.ad };
 }
 
@@ -47,7 +48,8 @@ export function parseMetaInstagramComment(change: unknown, accountUserId: string
   if (comment.from.id === accountUserId || comment.from.self_ig_scoped_id === comment.from.id) return null;
   const at = typeof timestamp === "number" && Number.isFinite(timestamp) ? new Date(timestamp < 1e12 ? timestamp * 1000 : timestamp) : null;
   return { id: comment.id, postId: comment.media.id, personId: comment.from.id,
-    name: comment.from.username || null, text: comment.text,
+    name: comment.from.name || comment.from.username || null, fullName: comment.from.name ?? null,
+    username: comment.from.username ?? null, text: comment.text,
     at: at && Number.isFinite(at.getTime()) ? at : new Date(),
     eligible: Boolean(at && Number.isFinite(at.getTime()) && !comment.parent_id && !["AD", "STORY"].includes(comment.media.media_product_type ?? "")) };
 }

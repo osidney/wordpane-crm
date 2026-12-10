@@ -2,6 +2,7 @@
 
 import { Ticket } from "lucide-react";
 import { TicketDialog } from "@/components/clientfence/ticket-dialog";
+import { displayGroupText, mentionNumber } from "@/lib/whatsapp-group-mentions";
 import { mentionElementId } from "@/lib/mentions";
 import { useMentionFocus, useMentionNote } from "@/components/mentions/use-note-focus";
 
@@ -443,6 +444,7 @@ export function MessageThread({
   ticketConversation,
   onTicketDraft,
   whatsapp = false,
+  groupNames,
   onSentChanged,
   senderLabels,
   messages,
@@ -462,6 +464,7 @@ export function MessageThread({
   irA?: { messageId: string; nonce: number } | null;
   emailSource?: {accountId:string;thread:string;proof:string};
   whatsapp?: boolean;
+  groupNames?: ReadonlyMap<string, string>;
   ticketConversation?: string;
   onTicketDraft?: (text: string) => void;
   messages: MessageDto[];
@@ -682,7 +685,8 @@ export function MessageThread({
         // 059 — Qué acciones tiene esta burbuja.
         const puedeCitar = Boolean(onReply && m.quotable);
         const puedeReenviar = Boolean(onForwarded && claseReenvio(m));
-        const textoCopiable = m.media ? m.media.caption : m.text;
+        const textoCopiable = displayGroupText(m.media ? m.media.caption : m.text, groupNames);
+        const groupSender = m.groupSenderIds?.map(id => groupNames?.get(mentionNumber(id))).find(Boolean) ?? m.groupSenderName;
         const reaccion = accionReaccion(m);
         const canChange = Boolean(onSentChanged && m.sentActions?.remove);
         const tieneMenu = tasks || (!out && ticketConversation) || canChange ||
@@ -725,7 +729,7 @@ export function MessageThread({
                   resaltado === m.id && "ring-2 ring-brand"
                 )}
               >
-                {m.groupSenderName && !out && <span className="mb-1 block break-words text-xs font-semibold text-brand-ink">{m.groupSenderName}</span>}
+                {groupSender && !out && <span className="mb-1 block break-words text-xs font-semibold text-brand-ink">{groupSender}</span>}
                 {senderLabels?.[m.id] && <span className="mb-0.5 block break-all text-[11px] text-text-3">{senderLabels[m.id]}</span>}
                 {m.replyTo && (
                   <QuoteBlock
@@ -740,13 +744,13 @@ export function MessageThread({
                     <MediaBlock media={m.media} />
                     {m.media.caption && (
                       <span className="mt-1 block whitespace-pre-wrap break-words">
-                        <LinkedText text={m.media.caption} whatsapp={whatsapp} />
+                        <LinkedText text={displayGroupText(m.media.caption, groupNames)} whatsapp={whatsapp} />
                       </span>
                     )}
                   </span>
                 ) : m.type === "text" || m.type === "template" || m.type === "feedback_invite" ? (
                   <span className="whitespace-pre-wrap break-words">
-                    <LinkedText text={m.text} whatsapp={whatsapp} />
+                    <LinkedText text={displayGroupText(m.text, groupNames)} whatsapp={whatsapp} />
                   </span>
                 ) : esNoSoportado(m) ? (
                   // 074 — Llegó, pero la plataforma no manda su contenido (o

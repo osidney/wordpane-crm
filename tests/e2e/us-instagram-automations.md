@@ -10,5 +10,7 @@
 
 8. Receba uma resposta no Direct que não contenha a palavra-chave da continuação. Em **Resultados**, filtre por **Responderam ao Direct** e confirme que a pessoa e a mensagem aparecem. Confira **Abrir Direct** e a indicação da janela de atendimento. Compare com uma pessoa que recebeu a primeira mensagem sem responder.
 9. Confira que as guias **Comentários** e **Resultados** carregam com eventos salvos e com o parâmetro `busca` repetido na URL.
+10. Insira **Primeiro nome** no primeiro Direct e **@ do participante** na resposta pública pelo seletor do editor. Adicione uma variável à continuação e confira a prévia nas três opções de dados do perfil. Use um contato de teste sem nome para verificar o uso do @ ou do texto alternativo escolhido.
+
 
 Com Postgres local migrado, execute `INSTAGRAM_AUTOMATIONS_DATABASE_QA=1 pnpm exec vitest run tests/unit/instagram-automations.test.ts tests/unit/instagram-results.test.ts` para validar os adaptadores com rede simulada e o funil e os resultados no banco.

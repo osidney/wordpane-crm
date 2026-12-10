@@ -13,3 +13,7 @@ A suíte `tests/unit/uazapi-integration.test.ts` cobre os eventos, o envio, a bu
 - Abra cada uma das guias de atendimento e verifique que os grupos aparecem somente na guia **Grupos**, após **Fechadas**. Procure um texto de grupo na busca de mensagens das duas guias e confira a separação.
 - Envie mensagens para dois grupos. O mais recente aparece no topo mesmo se o outro tiver sido fixado ou fechado anteriormente. Reentregue ao segundo um evento com hora anterior e confira que o topo e a prévia são preservados.
 - Em **Aparência → Sons e avisos**, verifique que grupos começam sem som e individuais mantêm o som. Ligue apenas grupos, depois teste o sino lateral e o botão de silenciar uma conversa. Ligue novamente o sino lateral e confira se as preferências específicas foram preservadas.
+
+- No grupo de teste, abra uma mensagem que veio do celular com uma menção pelo LID. Confirme que o histórico apresenta o nome quando o provedor ou o grupo já o conhece.
+- Digite `@`, busque um participante pelo nome e selecione com mouse ou teclado. Envie em um grupo de teste autorizado e confirme a marcação nativa no WhatsApp. Confira que a seleção não aparece em conversas individuais.
+- Simule a indisponibilidade da lista de participantes. A conversa continua abrindo e permite enviar texto sem menções.

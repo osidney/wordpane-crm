@@ -14,6 +14,7 @@ vi.mock("@/lib/auth/session", async (original) => ({
   ...(await original<typeof import("@/lib/auth/session")>()),
   requireSession: async () => current,
 }));
+import { observedGroupNames } from "@/server/uazapi/group-participants";
 import { getDb, getSql, schema } from "@/lib/db";
 import { configureUazGroups, configureUaz, listUazAccounts, removeUaz, verifyUaz } from "@/server/uazapi/settings";
 import { POST as hook } from "@/app/api/webhooks/uazapi/[organizationId]/route";
@@ -89,6 +90,14 @@ describe.skipIf(process.env.UAZAPI_DATABASE_QA !== "1")(
             filters.set(auth, body.excludeMessages);
             registeredHooks.set(auth, configured);
             return Response.json(configured);
+          }
+          if (path === "/group/info") {
+            expect(body).toEqual({ groupjid: "120363000000001@g.us" });
+            return Response.json({
+              JID: body.groupjid,
+              Participants: [{ JID: "259205722321028@lid", PhoneNumber: "5511977777777@s.whatsapp.net" }],
+              participant_profiles: [{ lid: "259205722321028@lid", display_name: "Pessoa de teste" }],
+            });
           }
           if (path === "/message/download")
             return Response.json({
@@ -303,6 +312,7 @@ describe.skipIf(process.env.UAZAPI_DATABASE_QA !== "1")(
         chatid: "120363000000001@g.us",
         senderName: "Pessoa de teste",
         sender_pn: "5511977777777@s.whatsapp.net",
+        sender_lid: "259205722321028@lid",
         fromMe: false,
         messageType: "Conversation",
         text: "Mensagem exclusiva de grupo",
@@ -326,10 +336,18 @@ describe.skipIf(process.env.UAZAPI_DATABASE_QA !== "1")(
       expect(group).toMatchObject({ contact: { name: "Grupo de teste", phone: null }, aiEnabled: false, feedbackAvailable: false });
       const rows = await listMessages(org, group.id);
       expect(rows).toHaveLength(1);
-      expect(rows[0]?.message).toMatchObject({ groupSenderName: "Pessoa de teste" });
+      expect(rows[0]?.message).toMatchObject({ groupSenderName: "Pessoa de teste", groupSenderIds: ["5511977777777@s.whatsapp.net", "259205722321028@lid"] });
+      expect(await observedGroupNames(org, group.id)).toContainEqual({ id: "259205722321028@lid", name: "Pessoa de teste" });
       expect(await getDb().select().from(schema.lead).where(eq(schema.lead.contactId, group.contact.id))).toHaveLength(0);
 
-      await sendText({ organizationId: org, conversationId: group.id, text: "Resposta humana" });
+      await sendText({ organizationId: org, conversationId: group.id, text: "Valeu @Pessoa de teste!", groupMentions: [
+        { id: "5511977777777@s.whatsapp.net", label: "Pessoa de teste" },
+      ] });
+      expect(outbound.at(-1)?.body).toMatchObject({ text: "Valeu @5511977777777!", mentions: "5511977777777" });
+      expect((await listMessages(org, group.id)).at(-1)?.message.text).toBe("Valeu @Pessoa de teste!");
+      await expect(sendText({ organizationId: org, conversationId: group.id, text: "Valeu @Outro!",
+        groupMentions: [{ id: "5511923456789@s.whatsapp.net", label: "Outro" }],
+      })).rejects.toMatchObject({code: "invalid_group_mentions"});
       expect(outbound.at(-1)).toMatchObject({ auth: token, path: "/send/text", body: { number: message.chatid } });
       await expect(sendText({ organizationId: org, conversationId: group.id, text: "Automação", automated: true })).rejects.toThrow();
 

@@ -1,3 +1,4 @@
+import { participantAddress } from "@/lib/whatsapp-group-mentions";
 import { conSesion } from "@/server/http/compartido";
 import {
   MAX_TEXT_CHARS_ANY_CHANNEL,
@@ -68,6 +69,10 @@ const sendSchema = z.union([
     text: z.string().trim().min(1).max(MAX_TEXT_CHARS_ANY_CHANNEL, TEXT_TOO_LONG_ANY_CHANNEL),
     replyToMessageId,
     recoveryId: z.uuid().optional(),
+    groupMentions: z.array(z.object({
+      id: z.string().max(40).refine(id => id === participantAddress(id), "Participante inválido."),
+      label: z.string().min(1).max(150).refine(value => !/[@\r\n]/u.test(value), "Nome inválido."),
+    })).max(20).optional(),
   }),
   z.object({
     type: z.literal("location"),
@@ -105,6 +110,7 @@ const SEND_ERROR_STATUS: Record<SendError["code"], number> = {
   meta_unavailable: 503,
   upload_failed: 502,
   reply_unavailable: 422,
+  invalid_group_mentions: 422,
 };
 
 export const POST = conSesion(async (session, req: Request, ctx: Params) => {
@@ -125,6 +131,7 @@ export const POST = conSesion(async (session, req: Request, ctx: Params) => {
             conversationId: id,
             organizationId: session.organizationId,
             text: data.text,
+            groupMentions: data.groupMentions,
             signatureUserId: "capabilities" in session ? undefined : session.userId,
             replyToMessageId: data.replyToMessageId,
           })

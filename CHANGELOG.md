@@ -1,5 +1,11 @@
 # Histórico do WordPane CRM
 
+## 1.2.3
+
+- Exibe nomes nas menções de grupos do WhatsApp e permite selecionar participantes pelo `@` no compositor. O CRM envia a marcação pela Uazapi e aproveita os nomes do grupo e das mensagens recebidas.
+- Adiciona variáveis de nome, usuário, conta e automação aos textos do Instagram, com prévia e alternativa para dados ausentes.
+- A atualização aplica as migrações automaticamente. Conversas, mensagens e automações existentes são preservadas.
+
 ## 1.2.2
 
 - Corrige a renderização das guias Comentários e Resultados com registros carregados do banco.

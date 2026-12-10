@@ -1,12 +1,12 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import { useId, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ArrowRight, Eye, GitBranch, MessageCircle, Send } from "lucide-react";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { instagramRuleSchema, matchesInstagramKeyword, type InstagramRuleSettings } from "@/lib/instagram-automations";
+import { instagramMessageVariables, instagramRuleSchema, matchesInstagramKeyword, renderInstagramAutomationMessage, type InstagramRuleSettings } from "@/lib/instagram-automations";
 import type { InstagramRule, InstagramStage } from "@/server/instagram/automation-store";
 import type { InstagramPostOption } from "@/server/instagram/send";
 import { instagramAction, instagramAutomationEndpoint } from "./actions";
@@ -22,6 +22,40 @@ function Section({ title, icon, children }: { title: string; icon: ReactNode; ch
   </section>;
 }
 
+function AutomationMessageField({ label, value, onChange, placeholder, help, required }: {
+  label: string; value: string; onChange: (value: string) => void; placeholder: string; help?: string; required?: boolean;
+}) {
+  const id = useId();
+  const editor = useRef<HTMLTextAreaElement>(null);
+  return <div className="grid gap-1.5">
+    <div className="flex flex-wrap items-center justify-between gap-2">
+      <label htmlFor={id} className="text-sm font-medium">{label}</label>
+      <select aria-label={"Inserir variável em " + label.toLowerCase()} value=""
+        className="min-h-8 rounded-lg border border-input bg-background px-2 text-xs font-medium"
+        onChange={event => {
+          if (!event.target.value) return;
+          const field = editor.current;
+          const token = "{{" + event.target.value + "}}";
+          const start = field?.selectionStart ?? value.length;
+          const end = field?.selectionEnd ?? start;
+          const updated = value.slice(0, start) + token + value.slice(end);
+          if (updated.length > 1000) return;
+          onChange(updated);
+          requestAnimationFrame(() => {
+            editor.current?.focus();
+            editor.current?.setSelectionRange(start + token.length, start + token.length);
+          });
+        }}>
+        <option value="">Inserir variável</option>
+        {instagramMessageVariables.map(variable => <option key={variable.key} value={variable.key}>{variable.label}</option>)}
+      </select>
+    </div>
+    {help && <p id={id + "-help"} className="text-xs text-muted-foreground">{help}</p>}
+    <textarea id={id} ref={editor} aria-describedby={help ? id + "-help" : undefined} value={value}
+      onChange={event => onChange(event.target.value)} maxLength={1000} required={required} placeholder={placeholder} className={textClass} />
+  </div>;
+}
+
 export function InstagramAutomationBuilder({ base, rule, stages, connection }: {
   base: string; rule?: InstagramRule; stages: InstagramStage[]; connection: string;
 }) {
@@ -35,6 +69,15 @@ export function InstagramAutomationBuilder({ base, rule, stages, connection }: {
   const [words, setWords] = useState(saved?.keywords.join(", ") ?? "");
   const [privateText, setPrivateText] = useState(saved?.privateText ?? "");
   const [publicText, setPublicText] = useState(saved?.publicText ?? "");
+  const [nextText, setNextText] = useState(saved?.continuation?.text ?? "");
+  const [exampleIdentity, setExampleIdentity] = useState("all");
+  const [name, setName] = useState(saved?.name ?? "");
+  const renderPreview = (text: string) => renderInstagramAutomationMessage(text, {
+    fullName: exampleIdentity === "all" ? "Ana Lima" : null,
+    username: exampleIdentity !== "none" ? "analima" : null,
+    account: "minhaempresa",
+    automation: name || "Nome da automação",
+  });
   const [continuation, setContinuation] = useState(Boolean(saved?.continuation));
   const [preview, setPreview] = useState("");
   const [posts, setPosts] = useState<InstagramPostOption[]>([]);
@@ -68,7 +111,7 @@ export function InstagramAutomationBuilder({ base, rule, stages, connection }: {
       fromStageId: fields.get("from") || null,
       continuation: continuation ? {
         keywords: keywords(String(fields.get("next-words") ?? "")),
-        toStageId: fields.get("next-stage"), text: String(fields.get("next-text") ?? "").trim() || null,
+        toStageId: fields.get("next-stage"), text: nextText.trim() || null,
       } : null,
     });
     if (!scope || !result.success) {
@@ -87,7 +130,7 @@ export function InstagramAutomationBuilder({ base, rule, stages, connection }: {
   }}>
     <div className="grid min-w-0 gap-4">
       <Section title="Gatilho do comentário" icon={<MessageCircle size={17} aria-hidden />}>
-        <label className="grid gap-1.5 text-sm font-medium">Nome da regra<Input name="name" defaultValue={saved?.name} placeholder="Interessados no lançamento" maxLength={120} required /></label>
+        <label className="grid gap-1.5 text-sm font-medium">Nome da regra<Input name="name" value={name} onChange={event => setName(event.target.value)} placeholder="Interessados no lançamento" maxLength={120} required /></label>
         <label className="grid gap-1.5 text-sm font-medium">Publicação
           <select required value={scope} className={selectClass} onChange={event => setScope(event.target.value)}>
             <option value="">Escolha onde a regra será aplicada</option><option value="post">Um post ou Reel específico</option><option value="all">Todas as publicações da conta</option>
@@ -110,8 +153,11 @@ export function InstagramAutomationBuilder({ base, rule, stages, connection }: {
         </div>
       </Section>
       <Section title="Mensagens" icon={<Send size={17} aria-hidden />}>
-        <label className="grid gap-1.5 text-sm font-medium">Primeira mensagem no Direct<textarea className={textClass} value={privateText} onChange={event => setPrivateText(event.target.value)} maxLength={1000} required placeholder="Oi! Aqui estão os detalhes que você pediu." /></label>
-        <label className="grid gap-1.5 text-sm font-medium">Resposta pública <span className="text-xs font-normal text-muted-foreground">Opcional. Só será publicada após o envio do Direct.</span><textarea className={textClass} value={publicText} onChange={event => setPublicText(event.target.value)} maxLength={1000} placeholder="Enviei os detalhes no Direct!" /></label>
+        <AutomationMessageField label="Primeira mensagem no Direct" value={privateText} onChange={setPrivateText}
+          required placeholder="Oi, {{primeiro_nome}}! Aqui estão os detalhes que você pediu." />
+        <AutomationMessageField label="Resposta pública" value={publicText} onChange={setPublicText}
+          help="Opcional. Só será publicada após o envio do Direct." placeholder="Enviei os detalhes no Direct!" />
+        <p className="text-xs text-muted-foreground">Quando quiser definir um texto alternativo, use <code>{"{{usuario|por aqui}}"}</code>.</p>
       </Section>
       <Section title="Funil e continuação" icon={<GitBranch size={17} aria-hidden />}>
         <div className="grid gap-3 sm:grid-cols-2">
@@ -128,7 +174,7 @@ export function InstagramAutomationBuilder({ base, rule, stages, connection }: {
             <label className="grid gap-1.5 text-sm font-medium">Palavras-chave no Direct<Input name="next-words" defaultValue={saved?.continuation?.keywords.join(", ")} placeholder="sim, eu quero" required /></label>
             <label className="grid gap-1.5 text-sm font-medium">Mover da etapa de entrada para<select key={funnel + entry} name="next-stage" className={selectClass} defaultValue={saved?.continuation?.toStageId ?? ""} required><option value="">Selecione</option>{matchingStages.filter(stage => stage.id !== entry).map(stage => <option key={stage.id} value={stage.id}>{stage.name}</option>)}</select></label>
           </div>
-          <label className="grid gap-1.5 text-sm font-medium">Próxima mensagem no Direct<textarea name="next-text" maxLength={1000} defaultValue={saved?.continuation?.text ?? ""} placeholder="Opcional" className={textClass} /></label>
+          <AutomationMessageField label="Próxima mensagem no Direct" value={nextText} onChange={setNextText} placeholder="Opcional" />
         </div>}
       </Section>
     </div>
@@ -136,8 +182,14 @@ export function InstagramAutomationBuilder({ base, rule, stages, connection }: {
       <Section title="Testar regra" icon={<Eye size={17} aria-hidden />}>
         <label className="grid gap-1.5 text-sm font-medium">Comentário de exemplo<Input value={preview} onChange={event => setPreview(event.target.value)} placeholder="Eu quero!" /></label>
         {validPreview !== null && <p role="status" className={validPreview ? "text-sm font-medium text-primary" : "text-sm text-muted-foreground"}>{validPreview ? "O comentário corresponde à regra." : "O comentário não corresponde à regra."}</p>}
-        {privateText.trim() && <div className="rounded-xl bg-primary/10 p-3"><h3 className="text-xs font-semibold text-primary">Direct</h3><p className="mt-1 whitespace-pre-wrap break-words text-sm">{privateText}</p></div>}
-        {publicText.trim() && <div className="rounded-xl bg-muted p-3"><h3 className="text-xs font-semibold">Resposta pública</h3><p className="mt-1 whitespace-pre-wrap break-words text-sm">{publicText}</p></div>}
+        <label className="grid gap-1.5 text-sm font-medium">Dados do participante na prévia
+          <select className={selectClass} value={exampleIdentity} onChange={event => setExampleIdentity(event.target.value)}>
+            <option value="all">Nome e usuário</option><option value="username">Apenas usuário</option><option value="none">Sem dados de perfil</option>
+          </select>
+        </label>
+        {privateText.trim() && <div className="rounded-xl bg-primary/10 p-3"><h3 className="text-xs font-semibold text-primary">Direct</h3><p className="mt-1 whitespace-pre-wrap break-words text-sm">{renderPreview(privateText)}</p></div>}
+        {publicText.trim() && <div className="rounded-xl bg-muted p-3"><h3 className="text-xs font-semibold">Resposta pública</h3><p className="mt-1 whitespace-pre-wrap break-words text-sm">{renderPreview(publicText)}</p></div>}
+        {continuation && nextText.trim() && <div className="rounded-xl bg-muted p-3"><h3 className="text-xs font-semibold">Continuação no Direct</h3><p className="mt-1 whitespace-pre-wrap break-words text-sm">{renderPreview(nextText)}</p></div>}
       </Section>
       <div className="flex flex-wrap justify-end gap-2">
         <Link className={buttonVariants({ variant: "outline" })} href={base}>Cancelar</Link>

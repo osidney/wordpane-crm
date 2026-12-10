@@ -1,6 +1,6 @@
 import { sql as query } from "drizzle-orm";
 import { getDb, getSql } from "@/lib/db";
-import { matchesInstagramKeyword } from "@/lib/instagram-automations";
+import { matchesInstagramKeyword, renderInstagramAutomationMessage } from "@/lib/instagram-automations";
 import { MetaApiError } from "@/lib/meta/client";
 import { publish } from "@/server/events/bus";
 import { IG_PREFIX, getOrCreateContactByIdentity } from "@/server/inbox/identity";
@@ -16,10 +16,21 @@ type Event = { id: string; kind: "comment" | "direct"; person_id: string; person
 type FunnelResult = { lead: string | null; status: string };
 
 function providerFailure(error: unknown) {
+  if (error instanceof InstagramMessageTooLong) {
+    return { status: "failed", detail: "A mensagem passou de 1.000 bytes depois de preencher as variáveis." };
+  }
   if (!(error instanceof MetaApiError) || error.status === 0 || error.status >= 500) {
     return { status: "uncertain", detail: "O provedor não confirmou o envio. Confira no Instagram antes de reenviar." };
   }
   return { status: "failed", detail: `O provedor recusou a ação (HTTP ${error.status}). Confira as permissões da conta e a janela do Instagram.` };
+}
+
+class InstagramMessageTooLong extends Error {}
+
+function personalize(template: string, context: Parameters<typeof renderInstagramAutomationMessage>[1]) {
+  const result = renderInstagramAutomationMessage(template, context);
+  if (new TextEncoder().encode(result).length > 1000) throw new InstagramMessageTooLong();
+  return result;
 }
 
 async function runFunnel(org: string, event: Event, rule: InstagramRule, at: Date): Promise<FunnelResult> {
@@ -94,8 +105,8 @@ export async function processInstagramComment(credentials: InstagramCredentials,
   const account = instagramConnectionKey(credentials);
   const sql = getSql();
   const [inserted] = await sql<Event[]>`insert into instagram_automation_event
-    (organization_id,connection_key,kind,external_id,post_id,person_id,person_name,text,received_at)
-    values(${org},${account},'comment',${input.id},${input.postId},${input.personId},${input.name},${input.text},${input.at.toISOString()}::timestamptz)
+    (organization_id,connection_key,kind,external_id,post_id,person_id,person_name,person_full_name,person_username,text,received_at)
+    values(${org},${account},'comment',${input.id},${input.postId},${input.personId},${input.name},${input.fullName ?? null},${input.username ?? null},${input.text},${input.at.toISOString()}::timestamptz)
     on conflict (organization_id,connection_key,kind,external_id) do nothing returning id,kind,person_id,person_name`;
   const [event] = inserted ? [inserted] : await sql<Event[]>`select id,kind,person_id,person_name from instagram_automation_event
     where organization_id=${org} and connection_key=${account} and kind='comment' and external_id=${input.id} and state='observed'`;
@@ -109,10 +120,11 @@ export async function processInstagramComment(credentials: InstagramCredentials,
 
   try {
     const reply = { credentials, postId: input.postId, commentId: input.id };
+    const context = { fullName: input.fullName, username: input.username, account: credentials.username, automation: rule.name };
     let recipient = event.person_id;
     let privateFailure: unknown;
     try {
-      const sent = await replyToInstagramComment({ ...reply, private: true, text: rule.settings.privateText });
+      const sent = await replyToInstagramComment({ ...reply, private: true, text: personalize(rule.settings.privateText, context) });
       const resolved = (sent as { recipient_id?: unknown } | null)?.recipient_id;
       if (typeof resolved === "string" && resolved.length > 0 && resolved.length <= 160) recipient = resolved;
       await sql`update instagram_automation_event set direct_sent_at=now(),direct_recipient_id=${recipient}
@@ -130,7 +142,7 @@ export async function processInstagramComment(credentials: InstagramCredentials,
         where id=${event.id}::uuid and organization_id=${org} and public_status is null returning id`;
       if (reserved) {
         try {
-          await replyToInstagramComment({ ...reply, private: false, text: rule.settings.publicText });
+          await replyToInstagramComment({ ...reply, private: false, text: personalize(rule.settings.publicText, context) });
           await sql`update instagram_automation_event set public_status='sent' where id=${event.id}::uuid and organization_id=${org}`;
         } catch (error) {
           const failure = providerFailure(error);
@@ -147,7 +159,7 @@ export async function processInstagramComment(credentials: InstagramCredentials,
 }
 
 export async function continueInstagramAutomation(credentials: InstagramCredentials, input: {
-  id: string; personId: string; name: string | null; text: string; at: Date;
+  id: string; personId: string; name: string | null; username?: string | null; text: string; at: Date;
 }, send: (text: string) => Promise<unknown>) {
   const org = credentials.organizationId;
   if (credentials.status !== "connected" || Date.now() - input.at.getTime() >= 24 * hour || !await instagramAutomationsEnabled(org)) return false;
@@ -156,7 +168,8 @@ export async function continueInstagramAutomation(credentials: InstagramCredenti
   const [previous] = await sql`select state from instagram_automation_event
     where organization_id=${org} and connection_key=${account} and kind='direct' and external_id=${input.id}`;
   if (previous && previous.state !== "observed") return true;
-  const rules = await sql<InstagramRule[]>`select r.id,r.name,r.post_id,r.connection_key,r.settings,r.active_since::text
+  const rules = await sql<(InstagramRule & { person_full_name: string | null; person_username: string | null })[]>`
+    select r.id,r.name,r.post_id,r.connection_key,r.settings,r.active_since::text,c.person_full_name,c.person_username
     from instagram_automation r join instagram_automation_event c
       on c.organization_id=r.organization_id and c.automation_id=r.id
     where r.organization_id=${org} and r.connection_key=${account} and c.kind='comment'
@@ -180,7 +193,12 @@ export async function continueInstagramAutomation(credentials: InstagramCredenti
     }
     const text = rule.settings.continuation?.text;
     if (text) {
-      await send(text);
+      await send(personalize(text, {
+        fullName: input.name ?? rule.person_full_name,
+        username: input.username ?? rule.person_username,
+        account: credentials.username,
+        automation: rule.name,
+      }));
       await sql`update instagram_automation_event set direct_sent_at=now() where id=${event.id}::uuid and organization_id=${org}`;
     }
     await complete(org, event, "completed");

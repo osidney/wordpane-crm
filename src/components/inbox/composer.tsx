@@ -1,5 +1,8 @@
 "use client";
 import { WhatsAppFormatToolbar } from "@/components/ui/whatsapp-textarea";
+import { Button } from "@/components/ui/button";
+import { groupMentionPayload, groupMentionToken, mentionNumber, type GroupMention, type GroupParticipant } from "@/lib/whatsapp-group-mentions";
+import { filterGroupParticipants, type useGroupParticipants } from "./group-mentions";
 import { chatSurface, chatTool } from "./chat-layout";
 
 import { atajoBandeja } from "@/lib/atajos";
@@ -14,6 +17,7 @@ import {
   type ReactNode,
 } from "react";
 import {
+  AtSign,
   Bookmark,
   Clock3,
   FileText,
@@ -71,6 +75,7 @@ function growEditor(element?: HTMLTextAreaElement | null) {
 export function Composer({
   conversation, agenda=false, copilotEnabled = false,
   onSend,
+  groupDirectory,
   onSignatureChange,
   onSent,
   replyTo = null,
@@ -87,7 +92,8 @@ export function Composer({
   conversation: ConversationDto;
   agenda?:boolean;
   copilotEnabled?: boolean;
-  onSend: (text: string, replyTo: MessageDto | null) => Promise<string | null>;
+  onSend: (text: string, replyTo: MessageDto | null, mentions?: GroupMention[]) => Promise<string | null>;
+  groupDirectory?: ReturnType<typeof useGroupParticipants>;
   onSent: () => void;
   onSignatureChange?: (conversationId: string, enabled: boolean) => Promise<string | null>;
   /** 039: el mensaje al que se está respondiendo citando, si hay. */
@@ -115,6 +121,38 @@ export function Composer({
   const formattingId = useId();
   const [formattingOpen, setFormattingOpen] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
+  const mentionListId = useId();
+  const [mentionToken, setMentionToken] = useState<ReturnType<typeof groupMentionToken>>(null);
+  const [mentionedPeople, setMentionedPeople] = useState<GroupMention[]>([]);
+  const [activeMention, setActiveMention] = useState(0);
+  const mentionMenu = Boolean(groupDirectory && mentionToken && !file);
+  const mentionOptions = mentionMenu ? filterGroupParticipants(groupDirectory?.people ?? [], mentionToken?.query ?? "") : [];
+
+  function checkMention(editor: HTMLTextAreaElement) {
+    if (!groupDirectory || file) return;
+    const token = editor.selectionStart === editor.selectionEnd ? groupMentionToken(editor.value, editor.selectionStart) : null;
+    setMentionToken(token && !mentionedPeople.some(person => token.query.trimStart().startsWith(person.label + " ")) ? token : null);
+    setActiveMention(0);
+  }
+
+  function chooseMention(person: GroupParticipant) {
+    if (!mentionToken) return;
+    const name = (person.name ?? "Participante").replaceAll("@", "").trim() || "Participante";
+    const duplicate = !person.name || groupDirectory?.people?.some(other => other.id !== person.id && other.name === person.name);
+    const label = duplicate ? name + " · " + mentionNumber(person.id).slice(-6) : name;
+    const inserted = "@" + label + " ";
+    const updated = text.slice(0, mentionToken.start) + inserted + text.slice(mentionToken.end);
+    if (updated.length > 4096) return;
+    const caret = mentionToken.start + inserted.length;
+    setMentionedPeople(current => [...current.filter(picked => picked.id !== person.id), { id: person.id, label }]);
+    setMentionToken(null);
+    setText(updated);
+    requestAnimationFrame(() => {
+      taRef.current?.focus();
+      taRef.current?.setSelectionRange(caret, caret);
+      growEditor(taRef.current);
+    });
+  }
   // 042 — `sending` tarda un render en verse; esto corta el doble envío ya.
   const mediaSending = useRef(false);
   // 041 — Dónde dejar el cursor cuando el texto con el emoji ya se pintó.
@@ -482,6 +520,10 @@ export function Composer({
 
     const value = text.trim();
     if (!value) return;
+    const mentions = mentionedPeople.filter(person => groupMentionPayload(value, [person]).mentions);
+    if (mentions.length > 20) { setError("Mencione até 20 participantes por mensagem."); return; }
+    setMentionToken(null);
+    setMentionedPeople([]);
     // Aquí NO se espera al servidor. Enviar tarda ~1.5 s (el viaje a Meta) y
     // durante ese rato el renglón siguiente se escribía encima del anterior y
     // salía todo como un solo mensaje. El campo se limpia ya; la burbuja
@@ -490,11 +532,12 @@ export function Composer({
     if (taRef.current) taRef.current.style.height = "auto";
     const cita = replyTo;
     onReplyChange?.(null);
-    const err = await onSend(value, cita);
+    const err = await onSend(value, cita, mentions.length ? mentions : undefined);
     if (err) {
       setError(err);
       // 039: la cita vuelve con el texto.
       if (cita) onReplyChange?.(cita);
+      setMentionedPeople(current => [...new Map([...mentions, ...current].map(person => [person.id, person])).values()]);
       // Lo que no salió vuelve al campo. Si ya empezaste a escribir otra cosa
       // se antepone en vez de pisarte: nada se pierde en silencio.
       setText((actual) => (actual ? `${value}\n${actual}` : value));
@@ -844,7 +887,24 @@ export function Composer({
             e.target.value = "";
           }}
         />
-        {menuRapido && (
+        {mentionMenu && <div id={mentionListId} role="listbox" aria-label="Participantes do grupo"
+          className="max-h-48 overflow-auto rounded-xl border bg-card p-1.5 shadow-sm">
+          {mentionOptions.map((person, index) => <button type="button" role="option" aria-selected={index === activeMention}
+            id={mentionListId + "-" + index} key={person.id}
+            className={cn("flex w-full items-center justify-between gap-2 rounded-md px-2.5 py-1.5 text-left text-sm hover:bg-secondary",
+              index === activeMention && "bg-secondary")}
+            onMouseDown={event => event.preventDefault()} onClick={() => chooseMention(person)}>
+            <span className="min-w-0 break-words font-medium">{person.name ?? "Participante"}</span>
+            <span className="shrink-0 text-xs text-muted-foreground">Final {mentionNumber(person.id).slice(-6)}</span>
+          </button>)}
+          {!mentionOptions.length && <div className="flex flex-wrap items-center justify-between gap-1 px-2 py-1.5">
+            <p role="status" className="text-sm text-muted-foreground">{groupDirectory?.available === false
+              ? "Lista de participantes indisponível." : groupDirectory?.people ? "Nenhum participante encontrado." : "Carregando participantes…"}</p>
+            {groupDirectory?.available === false && <Button size="sm" variant="ghost" type="button"
+              onMouseDown={event => event.preventDefault()} onClick={groupDirectory.refresh}>Tentar novamente</Button>}
+          </div>}
+        </div>}
+        {menuRapido && !mentionMenu && (
           <QuickReplyMenu
             opciones={opcionesRapidas}
             activa={activa}
@@ -864,7 +924,11 @@ export function Composer({
         )}
         <textarea
           ref={taRef}
-          placeholder={file ? "Legenda do anexo (opcional)…" : "Escreva uma resposta…"}
+          placeholder={file ? "Legenda do anexo (opcional)…" : groupDirectory ? "Escreva uma resposta ou digite @ para mencionar…" : "Escreva uma resposta…"}
+          aria-label="Mensagem"
+          aria-autocomplete={groupDirectory && !file ? "list" : undefined}
+          aria-controls={mentionMenu ? mentionListId : undefined}
+          aria-activedescendant={mentionMenu && mentionOptions[activeMention] ? mentionListId + "-" + activeMention : undefined}
           value={text}
           rows={2}
           onPaste={(e) => {
@@ -884,14 +948,33 @@ export function Composer({
             setText(e.target.value);
             autogrow();
             releerToken();
+            checkMention(e.currentTarget);
           }}
-          onSelect={releerToken}
+          onSelect={event => { releerToken(); checkMention(event.currentTarget); }}
           onBlur={() => {
+            setMentionToken(null);
             setToken(null);
             setAtalhosAbertos(false);
           }}
           onKeyDown={(e) => {
             if (e.nativeEvent.isComposing) return;
+            if (mentionMenu) {
+              if (e.key === "Escape") {
+                e.preventDefault();
+                setMentionToken(null);
+                return;
+              }
+              if (mentionOptions.length && (e.key === "ArrowDown" || e.key === "ArrowUp")) {
+                e.preventDefault();
+                setActiveMention(index => (index + (e.key === "ArrowDown" ? 1 : mentionOptions.length - 1)) % mentionOptions.length);
+                return;
+              }
+              if (mentionOptions[activeMention] && ((e.key === "Enter" && !e.shiftKey) || e.key === "Tab")) {
+                e.preventDefault();
+                chooseMention(mentionOptions[activeMention]);
+                return;
+              }
+            }
             // 049 — Con el menú abierto, el teclado es suyo.
             if (menuRapido) {
               if (e.key === "ArrowDown" || e.key === "ArrowUp") {
@@ -928,6 +1011,18 @@ export function Composer({
         />
         <div className={editorFooter}>
         <div role="group" aria-label="Ferramentas da resposta" className="flex min-w-0 flex-wrap items-center gap-0.5 sm:gap-1">
+          {groupDirectory && !file && <button type="button" className={chatTool} title="Mencionar participante" aria-label="Mencionar participante"
+            onClick={() => {
+              const editor = taRef.current;
+              if (!editor) return;
+              const start = editor.selectionStart;
+              const inserted = start && !/\s/u.test(text.charAt(start - 1)) ? " @" : "@";
+              const value = text.slice(0, start) + inserted + text.slice(editor.selectionEnd);
+              setText(value);
+              setMentionToken(groupMentionToken(value, start + inserted.length));
+              setActiveMention(0);
+              requestAnimationFrame(() => { editor.focus(); editor.setSelectionRange(start + inserted.length, start + inserted.length); });
+            }}><AtSign size={17} aria-hidden /></button>}
           <EmojiPicker
             triggerClassName={chatTool}
             disabled={sending}

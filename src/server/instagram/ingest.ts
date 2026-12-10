@@ -104,7 +104,7 @@ export async function processZernioEvent(payload: unknown): Promise<void> {
       timestamp: zernioSentAtSeconds(evt.message?.sentAt),
       threadRef: evt.message?.conversationId ?? evt.conversation?.id ?? null,
       beforeDispatch: instagramContinuation(creds, zernioMessageId, igsid, evt.message?.sender?.name ?? null,
-        text, new Date(Number(zernioSentAtSeconds(evt.message?.sentAt)) * 1000)),
+        text, new Date(Number(zernioSentAtSeconds(evt.message?.sentAt)) * 1000), evt.message?.sender?.username),
     },
     // Prefijado para que no colisione jamas con un id de WhatsApp en el
     // indice unico de mensajes.
@@ -218,9 +218,9 @@ export async function processMetaInstagramPayload(
 }
 
 function instagramContinuation(credentials: InstagramCredentials, id: string, personId: string, name: string | null,
-  text: string | null, at: Date) {
+  text: string | null, at: Date, username?: string | null) {
   if (!text || !Number.isFinite(at.getTime())) return undefined;
-  return (conversationId: string) => continueInstagramAutomation(credentials, { id, personId, name, text, at },
+  return (conversationId: string) => continueInstagramAutomation(credentials, { id, personId, name, username, text, at },
     async reply => {
       const { sendText } = await import("@/server/inbox/send");
       return sendText({ conversationId, organizationId: credentials.organizationId, text: reply, automated: true });

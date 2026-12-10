@@ -14,3 +14,7 @@ O módulo **Zernio** aparece no catálogo e é ativado por organização. A ativ
 - `POST /api/settings/uazapi` aceita `{ action: "groups", key, enabled }` do proprietário autenticado e da mesma origem.
 - DTO de conversa inclui `group`. DTO de mensagem inclui `groupSenderName`.
 - O módulo grava `zernio` na tabela `settings_module`. A configuração de cada conta continua usando os endpoints existentes e os webhooks exigem o token de instalação e as validações de assinatura do provedor.
+
+Nas conversas em grupo, o CRM resolve nomes de remetentes e menções pelos perfis da Uazapi e pelos nomes informados nas mensagens recebidas. Identificadores por telefone e LID do mesmo participante podem apontar para o mesmo nome. Se o nome não estiver disponível, o histórico mostra “Participante”.
+
+O compositor de texto permite digitar `@` ou abrir o seletor de participantes. A seleção insere o nome visível e envia uma menção nativa pela conexão do próprio grupo. A lista e o envio respeitam as permissões da conversa.
