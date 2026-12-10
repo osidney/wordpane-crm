@@ -31,6 +31,7 @@ import { PinHeaderButton } from "./pin-toggle";
 import { MessageThread } from "./message-thread";
 import type { GroupMention } from "@/lib/whatsapp-group-mentions";
 import { useGroupParticipants } from "./group-mentions";
+import { GroupDetails } from "./group-details";
 import { Composer } from "./composer";
 import {
   EVENTO_ABRIR_CONVERSACION,
@@ -116,6 +117,7 @@ export function InboxClient({
   // ENCIMA del hilo, así que abrirlo por defecto taparía la conversación. El
   // efecto de abajo lo abre solo si de veras hay tres columnas de ancho.
   const [panelOpen, setPanelOpen] = useState(false);
+  const [noteRequest, setNoteRequest] = useState<{ conversationId: string } | null>(null);
   // Se incrementa con cada evento SSE que puede cambiar la etapa/lead o el
   // estado del agente: el panel de detalles lo observa y refetch en vivo.
   const [registrationRev, setRegistrationRev] = useState(0);
@@ -195,6 +197,7 @@ export function InboxClient({
   const select = useCallback(
     (id: string) => {
       setEmail(null);
+      if (selectedIdRef.current !== id) setNoteRequest(null);
       setSelectedId(id);
       setMessages([]);
       setNotas([]);
@@ -422,6 +425,8 @@ export function InboxClient({
 
   const selected = conversations?.find((c) => c.id === selectedId) ?? null;
   const groupDirectory = useGroupParticipants(selected?.group ? selected.id : undefined, messages);
+  const assignment = selected && <Assignment id={selected.id} owner={selected.assigneeId} team={team} fullWidth refresh={() => void refetchJunta()} />;
+  const visibility = selected && canManageAccess ? <ConversationAccess id={selected.id} team={team} group={selected.group} /> : null;
 
   /**
    * Hilo visible = lo confirmado + lo que aún viaja. El mensaje real puede
@@ -702,6 +707,7 @@ export function InboxClient({
               replyTo={replyTo?.conversationId === selected.id ? replyTo : null}
               onReplyChange={setReplyTo}
               draft={draft?.conversationId === selected.id ? draft : null}
+              noteRequest={noteRequest?.conversationId === selected.id ? noteRequest : null}
               onSent={() => {
                 if (selectedIdRef.current)
                   void refetchMessages(selectedIdRef.current);
@@ -819,11 +825,22 @@ export function InboxClient({
                 borrador de la ficha, confirmación de borrado) sobrevivía al
                 cambio de chat, y guardar en ese instante escribía las notas
                 del contacto anterior en el nuevo. */}
-            <ContactPanel
+            {selected.group ? <GroupDetails
               key={selected.id}
               conversation={selected}
-              assignment={<Assignment id={selected.id} owner={selected.assigneeId} team={team} fullWidth refresh={() => void refetchJunta()} />}
-              visibility={canManageAccess && <ConversationAccess id={selected.id} team={team} />}
+              assignment={assignment}
+              visibility={visibility}
+              directory={groupDirectory}
+              onClose={() => togglePanel(false)}
+              onNote={canOperateInbox ? () => {
+                setNoteRequest({ conversationId: selected.id });
+                if (!isWideEnoughForPanel()) togglePanel(false);
+              } : undefined}
+            /> : <ContactPanel
+              key={selected.id}
+              conversation={selected}
+              assignment={assignment}
+              visibility={visibility}
               agenda={agenda}
               customerPortal={customerPortal}
               feedback={feedback}
@@ -843,7 +860,7 @@ export function InboxClient({
               onResumed={() => void refetchJunta()}
               onDeleteConversation={canDelete ? deleteConversation : undefined}
               onClose={() => togglePanel(false)}
-            />
+            />}
           </div>
         )}
       </section>

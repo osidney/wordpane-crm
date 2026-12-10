@@ -83,12 +83,14 @@ export function Composer({
   children,
   onNota,
   draft = null,
+  noteRequest = null,
 }: {
   /**
    * 074 — Texto sugerido que se escribe en la caja (no se envía): la persona
    * lo revisa y lo manda. `nonce` permite pedir el mismo texto otra vez.
    */
   draft?: { text: string; nonce: number; append?:boolean } | null;
+  noteRequest?: { conversationId: string } | null;
   conversation: ConversationDto;
   agenda?:boolean;
   copilotEnabled?: boolean;
@@ -196,6 +198,14 @@ export function Composer({
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [hayNotas]);
+  useEffect(() => {
+    if (!noteRequest || !hayNotas) return;
+    setModo("nota");
+    setError(null);
+    setAtalhosAbertos(false);
+    const frame = requestAnimationFrame(() => notaRef.current?.focus());
+    return () => cancelAnimationFrame(frame);
+  }, [noteRequest, hayNotas]);
   const [nota, setNota] = useState(() => leerBorrador("nota", conversation.id));
   const [notePeople,setNotePeople] = useState<MentionPerson[]>([]);
   const noteBody = mentionBody(nota,notePeople);

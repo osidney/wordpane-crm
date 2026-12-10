@@ -1,12 +1,12 @@
 "use client";
 
-import { LockKeyhole } from "lucide-react";
+import { ChevronDown, LockKeyhole } from "lucide-react";
 import { useState } from "react";
 import type { TeamDirectory } from "@/lib/work-queue";
 
 type Grant = { confidential: boolean; members: string[] };
 
-export function ConversationAccess({ id, team }: { id: string; team: TeamDirectory }) {
+export function ConversationAccess({ id, team, group }: { id: string; team: TeamDirectory; group?: boolean }) {
   const [grant, setGrant] = useState<Grant | null>(null);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
@@ -45,10 +45,12 @@ export function ConversationAccess({ id, team }: { id: string; team: TeamDirecto
   }
 
   return (
-    <details className="rounded-xl border bg-card px-3 py-2.5 text-sm"
+    <details className={`group/access border bg-card px-3 py-2.5 text-sm ${group ? "rounded-lg" : "rounded-xl"}`}
       onToggle={event => { if (event.currentTarget.open && !grant && !busy) void load(); }}>
       <summary className="flex cursor-pointer list-none items-center gap-2 font-medium">
-        <LockKeyhole size={15} aria-hidden /> Visibilidade da conversa
+        <LockKeyhole className="shrink-0" size={15} aria-hidden />
+        <span className="flex-1">{group ? "Visibilidade no CRM" : "Visibilidade da conversa"}</span>
+        <ChevronDown size={14} className="shrink-0 group-open/access:rotate-180" aria-hidden />
       </summary>
       {!grant && busy && <p className="mt-3 text-muted-foreground">Carregando…</p>}
       {grant && <div className="mt-3 space-y-3">

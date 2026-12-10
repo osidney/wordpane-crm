@@ -1,5 +1,11 @@
 # Histórico do WordPane CRM
 
+## 1.2.6
+
+- Organiza responsável e visibilidade no painel de grupos do WhatsApp.
+- Adiciona lista pesquisável de participantes e atalhos para silenciar o grupo e escrever notas internas.
+- Atualização sem migração de banco.
+
 ## 1.2.5
 
 - Organiza o Instagram em Automações, Comentários e Resultados, com galeria de posts, Reels e Stories, prévia de mídia e link para a publicação.
