@@ -53,7 +53,8 @@ export async function uazCredentials(org: string, key = PRIMARY_UAZ) {
   };
 }
 
-const hookList = z.array(z.object({ id: z.string(), url: z.string() }));
+// Some Uazapi servers serialize a missing webhook list as JSON null.
+const hookList = z.array(z.object({ id: z.string(), url: z.string() })).nullable();
 async function setHook(access: UazapiAccess, org: string, key: string, remove = false) {
   const address = new URL(
     "/api/webhooks/uazapi/" + encodeURIComponent(org),
@@ -64,7 +65,7 @@ async function setHook(access: UazapiAccess, org: string, key: string, remove = 
   const existing = hookList.safeParse(await uazRequest(access, "/webhook"));
   if (!existing.success)
     throw new UazapiError(502, "A Uazapi não retornou a lista de webhooks.");
-  const hooks = existing.data.filter((h) => h.url === url);
+  const hooks = (existing.data ?? []).filter((h) => h.url === url);
   if (remove) {
     for (const hook of hooks)
       await uazRequest(access, "/webhook", { action: "delete", id: hook.id });

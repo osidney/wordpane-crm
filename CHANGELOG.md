@@ -1,5 +1,10 @@
 # Histórico do WordPane CRM
 
+## 2.12.1-br.125
+
+- Aceita a resposta JSON nula da Uazapi quando a instância ainda não tem webhooks, permitindo concluir o cadastro após o pareamento.
+- Atualize a imagem preservando os volumes. Para uma conexão que já foi salva parcialmente, clique em Verificar conexão nos ajustes da Uazapi.
+
 ## 2.12.1-br.124
 
 - A tela de instalação inicial segue o layout de tela cheia do login, com formulário acessível e orientação para localizar o código de instalação.

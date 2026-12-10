@@ -15,7 +15,7 @@ vi.mock("@/lib/auth/session", async (original) => ({
   requireSession: async () => current,
 }));
 import { getDb, getSql, schema } from "@/lib/db";
-import { configureUaz, listUazAccounts, removeUaz } from "@/server/uazapi/settings";
+import { configureUaz, listUazAccounts, removeUaz, verifyUaz } from "@/server/uazapi/settings";
 import { POST as hook } from "@/app/api/webhooks/uazapi/[organizationId]/route";
 import {
   sendText,
@@ -33,6 +33,7 @@ describe.skipIf(process.env.UAZAPI_DATABASE_QA !== "1")(
     const token = "test-instance-token";
     let dir = "";
     const secondToken = "second-test-instance";
+    const registeredHooks = new Map<string, {id:string;url:string}[]>();
     const outbound: { auth: string; path: string; body: Record<string, unknown> }[] = [];
     const webhook = async (event: Record<string, unknown>, auth = token, key = "principal") => {
       const req = new Request("http://localhost/api/webhooks/uazapi/" + org + "?account=" + key, {
@@ -70,7 +71,20 @@ describe.skipIf(process.env.UAZAPI_DATABASE_QA !== "1")(
               instance: { id: auth === token ? instance : "second-instance", name: auth === token ? "Loja" : "Filial", status: "connected" },
               status: { connected: true },
             });
-          if (path === "/webhook") return Response.json([]);
+          if (path === "/webhook") {
+            const configured = registeredHooks.get(auth) ?? [];
+            if (options.method === "GET") return Response.json(configured.length ? configured : null);
+            if (body.action === "add") {
+              configured.push({ id: randomUUID(), url: body.url });
+            } else if (body.action === "update") {
+              expect(configured.find(hook => hook.id === body.id)?.url).toBe(body.url);
+            } else if (body.action === "delete") {
+              registeredHooks.set(auth, configured.filter(hook => hook.id !== body.id));
+              return Response.json({});
+            }
+            registeredHooks.set(auth, configured);
+            return Response.json(configured);
+          }
           if (path === "/message/download")
             return Response.json({
               mimetype: "image/png",
@@ -103,6 +117,9 @@ describe.skipIf(process.env.UAZAPI_DATABASE_QA !== "1")(
     });
     it("valida a origem, persiste e deduplica eventos, envia texto, arquivo e interativos e concilia recibo antecipado", async () => {
       await configureUaz(org, "https://mock.uazapi.com", token);
+      expect(registeredHooks.get(token)).toHaveLength(1);
+      await verifyUaz(org, false);
+      expect(registeredHooks.get(token)).toHaveLength(1);
       const input = {
         id: "local-in",
         messageid: "IN",
