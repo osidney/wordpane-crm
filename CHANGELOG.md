@@ -1,5 +1,11 @@
 # Histórico do WordPane CRM
 
+## 1.2.11
+
+- Adiciona o módulo SLA e Tempo de Resposta, com metas por canal e equipe, horário comercial e feriados.
+- Integra os prazos à Caixa de entrada e ao Meu dia. Resultados mostra agilidade por atendente, respostas da Elo e conversão por prazo.
+- Aplica a migração 0145 para salvar metas, transferências e encerramentos. O módulo é ativado individualmente em Configurações.
+
 ## 1.2.10
 
 - Confere no Instagram comentários que a integração informa estarem indisponíveis e sincroniza a lista do CRM quando a ausência pode ser verificada.

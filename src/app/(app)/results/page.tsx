@@ -1,3 +1,4 @@
+import { slaFor } from "@/server/sla/settings";
 import Link from "next/link";
 import { MessageSquareText, TrendingUp, Send } from "lucide-react";
 import { BusinessSection, BusinessSummary, BusinessMetric } from "@/components/ui/business-workspace";
@@ -44,6 +45,7 @@ export default async function ResultsPage({searchParams}:{searchParams:Promise<{
   ]);
   const {tab} = await searchParams;
   const legal=canUseModule(session,"legal") && await verticalActive(org,"legal");
+  const sla=canUseModule(session,"inbox") && !!await slaFor(org);
   const feedback=canUseModule(session,"inbox") && Boolean(await feedbackSettings(org));
   const food=canUseModule(session,"food") && await verticalActive(org,"food") ? await foodMetrics(org) : null;
   const followup=canUseModule(session,"inbox") && await followupEnabled(org) ? (await followupDetails(session)).totals : null;
@@ -54,8 +56,8 @@ export default async function ResultsPage({searchParams}:{searchParams:Promise<{
       <BusinessMetric label="Retornos com resposta" value={followup.replied} icon={MessageSquareText}/>
       <BusinessMetric label="Negociações com mudança de etapa" value={followup.advanced} icon={TrendingUp}/>
     </BusinessSummary>
-  </BusinessSection>} initialTab={tab === "feedback" ? "feedback" : tab === "legal" ? "legal" : "sales"} food={food&&<section className="space-y-4 rounded-2xl border bg-card p-5"><h2 className="text-lg font-bold">Cardápio e Pedidos · últimos 30 dias</h2><FoodMetrics metrics={food}/></section>}
-    access={{feedback,legal,pipeline, sales:legacyResultsAccess(session,"sales"),ads:legacyResultsAccess(session,"ads"),
+  </BusinessSection>} initialTab={tab === "sla" ? "sla" : tab === "feedback" ? "feedback" : tab === "legal" ? "legal" : "sales"} food={food&&<section className="space-y-4 rounded-2xl border bg-card p-5"><h2 className="text-lg font-bold">Cardápio e Pedidos · últimos 30 dias</h2><FoodMetrics metrics={food}/></section>}
+    access={{sla,feedback,legal,pipeline, sales:legacyResultsAccess(session,"sales"),ads:legacyResultsAccess(session,"ads"),
       bot:legacyResultsAccess(session,"bot"),hygiene:legacyResultsAccess(session,"hygiene"),
       prospecting,proposals,campaigns,tasks,support:canUseModule(session,"inbox")||mailbox,
       finance:asaasEnabled()&&canUseModule(session,"finance"),calendar:agenda}}

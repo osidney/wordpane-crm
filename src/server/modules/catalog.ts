@@ -7,6 +7,7 @@ import { uazEnabled } from "@/server/uazapi/settings";
 
 export const catalog = {
   ...verticalCatalog,
+  sla: { name: "SLA e Tempo de Resposta", description: "Defina prazos, acompanhe conversas aguardando e meça a agilidade no atendimento." },
   followup: {name:"Follow-up", description:"Organize retornos de atendimento e cadências por etapa do funil."},
   shop_orders: { name: "Lojas integradas", description: "Consulte pedidos, pagamentos e rastreio na conversa com o cliente." },
   feedback: { name: "Avaliações de atendimento", description: "Peça uma nota ao concluir a conversa e acompanhe a satisfação dos clientes." },
@@ -45,6 +46,7 @@ export const catalog = {
 export type ModuleId = keyof typeof catalog;
 export function availableModules() {
   const flags: Record<ModuleId, boolean> = {
+    sla: true,
     feedback:true,
     followup:true,
     shop_orders:true,
@@ -83,6 +85,7 @@ export async function modulesFor(org: string) {
  (select count(*)::int from uazapi_credentials where organization_id=${org} and active and connected) connected`;
   if(!row) throw new Error("Não foi possível consultar os módulos.");
   const used: Record<ModuleId, boolean> = {
+    sla: false,
     feedback:false,
     followup:false,
     shop_orders:false,
@@ -103,6 +106,7 @@ export async function modulesFor(org: string) {
     instagram_automations: false,
   };
   const detail: Record<ModuleId, string> = {
+    sla: "Metas, alertas e desempenho da equipe",
     followup:"Conversas e cadências do funil",
     shop_orders:"Pedidos no atendimento",
     feedback:"Pesquisas, notas e acompanhamento",

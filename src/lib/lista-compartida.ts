@@ -1,3 +1,4 @@
+import type { SlaWait } from "@/lib/sla";
 /**
  * 064 — Una sola lista de conversaciones por pestaña.
  *
@@ -23,6 +24,7 @@ export type ConversacionDeLista = {
   contact: { name: string; phone: string | null };
   /** 077 — Si espera a una persona (`lib/esperando.ts`). */
   espera?: EsperaDto | null;
+  sla?: SlaWait | null;
 };
 
 const EVENTO_LISTA = "crm:lista-conversaciones";

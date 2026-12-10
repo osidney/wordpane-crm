@@ -1,3 +1,4 @@
+import { slaStatus, type SlaWait } from "@/lib/sla";
 /**
  * 077 — Clientes que esperan a una persona.
  *
@@ -40,12 +41,22 @@ export type NivelEspera = "neutro" | "ambar" | "rojo";
 
 /** ¿Espera a una persona AHORA? Con la ventana cerrada ya no cuenta. */
 export function estaEsperando(
-  c: { espera?: EsperaDto | null },
+  c: { espera?: EsperaDto | null; sla?: SlaWait | null },
   ahora: number = Date.now()
 ): boolean {
+  if (c.sla !== undefined) return Boolean(c.sla);
   if (!c.espera) return false;
   const hasta = Date.parse(c.espera.hasta);
   return Number.isFinite(hasta) && ahora < hasta;
+}
+
+export function esperaInicio(c: { espera?: EsperaDto | null; sla?: SlaWait | null }) {
+  return c.sla !== undefined ? c.sla?.since : c.espera?.desde;
+}
+
+export function nivelDoSla(wait: SlaWait, now: number): NivelEspera {
+  const status = slaStatus(wait, now);
+  return status === "overdue" ? "rojo" : status === "warning" ? "ambar" : "neutro";
 }
 
 /** Minutos de reloj desde `desde`. Nunca negativo. */
@@ -83,9 +94,10 @@ export type Espera = {
   nombre: string;
   desde: string;
   minutos: number;
+  sla?: SlaWait;
 };
 
-type ConEspera = { id: string; contact: { name: string }; espera?: EsperaDto | null };
+type ConEspera = { id: string; contact: { name: string }; espera?: EsperaDto | null; sla?: SlaWait | null };
 
 /**
  * Las que esperan, de la que más lleva a la que menos. Es la MISMA lista para
@@ -94,12 +106,14 @@ type ConEspera = { id: string; contact: { name: string }; espera?: EsperaDto | n
 export function esperasDe(lista: readonly ConEspera[], ahora: number = Date.now()): Espera[] {
   const salida: Espera[] = [];
   for (const c of lista) {
-    if (!c.espera || !estaEsperando(c, ahora)) continue;
+    const desde = esperaInicio(c);
+    if (!desde || !estaEsperando(c, ahora)) continue;
     salida.push({
       id: c.id,
       nombre: c.contact.name,
-      desde: c.espera.desde,
-      minutos: minutosDeEspera(c.espera.desde, ahora),
+      desde,
+      minutos: minutosDeEspera(desde, ahora),
+      ...(c.sla ? { sla: c.sla } : {}),
     });
   }
   return salida.sort((a, b) => Date.parse(a.desde) - Date.parse(b.desde));
@@ -118,13 +132,18 @@ export function claveDeEspera(e: Pick<Espera, "id" | "desde">): string {
 export function nuevasParaAvisar(
   esperas: readonly Espera[],
   avisadas: { has(clave: string): boolean },
-  umbral = UMBRAL_AVISO_MIN
+  umbral = UMBRAL_AVISO_MIN,
+  now = Date.now()
 ): Espera[] {
-  return esperas.filter((e) => e.minutos >= umbral && !avisadas.has(claveDeEspera(e)));
+  return esperas.filter(e => !avisadas.has(claveDeEspera(e))
+    && (e.sla ? e.sla.notify && slaStatus(e.sla, now) === "overdue" : e.minutos >= umbral));
 }
 
 /** «Ana lleva 16 min esperando a una persona» o «3 clientes llevan más de 15 min…». */
 export function textoAviso(nuevas: readonly Espera[], umbral = UMBRAL_AVISO_MIN): string {
+  if (nuevas.every(e => e.sla)) return nuevas.length === 1
+    ? `${nuevas[0]!.nombre} ultrapassou o SLA de resposta`
+    : `${nuevas.length} conversas ultrapassaram o SLA de resposta`;
   if (nuevas.length === 1) {
     const e = nuevas[0]!;
     return `${e.nombre} aguarda atendimento há ${textoMinutos(e.minutos)}`;
@@ -178,9 +197,9 @@ export const ETIQUETA_MODO_ESPERANDO: Record<ModoEsperando, {
   todo: {
     faixa: true,
     aviso: true,
-    titulo: "Faixa e aviso após 15 minutos",
+    titulo: "Faixa e aviso de espera",
     cuando:
-      "A faixa no topo indica quantos clientes aguardam. Você recebe um aviso quando a espera passa de 15 minutos.",
+      "A faixa no topo indica quantos clientes aguardam. O aviso aparece quando o prazo de resposta vence. Sem SLA configurado, o prazo é de 15 minutos.",
   },
   solo_faixa: {
     faixa: true,
@@ -191,8 +210,8 @@ export const ETIQUETA_MODO_ESPERANDO: Record<ModoEsperando, {
   solo_aviso: {
     faixa: false,
     aviso: true,
-    titulo: "Aviso após 15 minutos",
-    cuando: "Receba um aviso quando um cliente aguardar por mais de 15 minutos.",
+    titulo: "Somente aviso de espera",
+    cuando: "Receba um aviso ao vencer o prazo de resposta. Sem SLA configurado, o prazo é de 15 minutos.",
   },
   nada: {
     faixa: false,

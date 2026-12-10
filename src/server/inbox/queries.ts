@@ -1,3 +1,7 @@
+import { canConfigure } from "@/lib/auth/roles";
+import { slaClock, slaTarget } from "@/lib/sla";
+import { slaCycleStart } from "@/server/sla/response";
+import { slaFor, slaSchedule } from "@/server/sla/settings";
 import { conversationScope } from "@/server/access/scope";
 import type { SessionContext } from "@/lib/auth/session";
 import { isUazGroup, uazKey } from "@/lib/uaz-account";
@@ -59,6 +63,9 @@ export async function listConversations(
   viewer?: SessionContext,
 ): Promise<ConversationDto[]> {
   const db = getDb();
+  const sla = await slaFor(organizationId);
+  const schedule = sla?.businessHours ? await slaSchedule(organizationId) : null;
+  const clock = sla && slaClock(sla, schedule?.timezone ?? "UTC", schedule?.week ?? {});
   // 064 — `organization_id` primero: es la primera columna de
   // `message_org_conv_idx`. Sin ella Postgres recorre TODOS los mensajes por
   // cada conversación de la lista (segundos con unas decenas de miles).
@@ -115,6 +122,13 @@ export async function listConversations(
       anuncio: anuncioDeLista,
       // 077: desde cuándo espera a una persona. Las subconsultas solo corren
       // para las que pueden estar esperando: las demás cortan en el `case`.
+      slaSince: sla ? sql<string | null>`case when not ${schema.conversation.archived} and not ${isGroupContact}
+        and (${schema.conversation.lastInboundAt} is not null or ${schema.conversation.handoffAt} is not null)
+        then ${slaCycleStart("conversation")} end` : sql<null>`null`,
+      slaTeams: sla && Object.keys(sla.teams).length ? sql<string[] | null>`(
+        select m.crm_groups from member m where m.id=${schema.conversation.assigneeId}
+          and m.organization_id=${schema.conversation.organizationId}
+      )` : sql<null>`null`,
       esperaDesde: sql<string | null>`case when ${isGroupContact} then null else ${esperaDesdeSql({ ahora })} end`,
     })
     .from(schema.conversation)
@@ -136,21 +150,38 @@ export async function listConversations(
     )
     .orderBy(desc(sql`coalesce(${schema.conversation.lastMessageAt}, ${schema.conversation.createdAt})`));
 
-  const accounts = await uazDirectory(organizationId);
-  return rows.map((r) => ({
-    ...serializeConversation(
-      r.conversation,
-      r.contact,
-      r.preview,
-      r.stageName,
-      aAnuncioDeLista(r.anuncio),
-      esperaConVentana(r.conversation, aFecha(r.esperaDesde), { ahora }),
-      Boolean(accounts.get(uazKey(r.contact.waIdentity))?.active),
-      accounts.get(uazKey(r.contact.waIdentity))?.name
-    ),
-    ...(r.instagramOrigin ? { instagramOrigin: r.instagramOrigin } : {}),
-    ...(r.postponedUntil && !isUazGroup(r.contact.waIdentity) ? { postponedUntil: new Date(Number(r.postponedUntil)).toISOString() } : {}),
-  }));
+  const [accounts, memberId] = await Promise.all([
+    uazDirectory(organizationId),
+    sla && viewer && !viewer.access ? db.select({ id: schema.member.id }).from(schema.member)
+      .where(and(eq(schema.member.organizationId, organizationId), eq(schema.member.userId, viewer.userId)))
+      .then(([member]) => member?.id) : viewer?.access?.memberId,
+  ]);
+  return rows.map((r) => {
+    const start = aFecha(r.slaSince);
+    const target = sla && slaTarget(sla, r.conversation.channel, r.slaTeams ?? []);
+    const wait = sla && clock && start && target && !r.postponedUntil ? {
+      since: start.toISOString(),
+      warningAt: clock.after(start, Math.max(0, target - sla.warning)).toISOString(),
+      dueAt: clock.after(start, target).toISOString(),
+      notify: (!!memberId && memberId === r.conversation.assigneeId) ||
+        Boolean(sla.notifyManagers && canConfigure(viewer?.role)),
+    } : null;
+    return {
+      ...serializeConversation(
+        r.conversation,
+        r.contact,
+        r.preview,
+        r.stageName,
+        aAnuncioDeLista(r.anuncio),
+        esperaConVentana(r.conversation, aFecha(r.esperaDesde), { ahora }),
+        Boolean(accounts.get(uazKey(r.contact.waIdentity))?.active),
+        accounts.get(uazKey(r.contact.waIdentity))?.name
+      ),
+      ...(sla ? { sla: wait } : {}),
+      ...(r.instagramOrigin ? { instagramOrigin: r.instagramOrigin } : {}),
+      ...(r.postponedUntil && !isUazGroup(r.contact.waIdentity) ? { postponedUntil: new Date(Number(r.postponedUntil)).toISOString() } : {}),
+    };
+  });
 }
 
 export async function getConversation(

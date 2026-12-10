@@ -1,3 +1,6 @@
+import { SlaSettingsForm } from "@/components/sla/settings";
+import { defaultSlaSettings } from "@/lib/sla";
+import { slaFor, slaGroups, slaSchedule } from "@/server/sla/settings";
 import { instagramWorkspaceHref } from "@/lib/instagram-automations";
 import { canManageInstagramAutomations } from "@/server/instagram/automation-store";
 import { FeedbackSettingsForm } from "@/components/feedback/settings";
@@ -53,6 +56,9 @@ export default async function ModulePage({
     }
     if (query.size) redirect(instagramWorkspaceHref + "?" + query);
   }
+  const [slaConfig, slaTeams, slaHours] = selected.active && selected.id === "sla"
+    ? await Promise.all([slaFor(s.organizationId), slaGroups(s.organizationId), slaSchedule(s.organizationId)])
+    : [null, [], null] as const;
   const Icon = moduleIcons[selected.id];
 
   return (
@@ -94,7 +100,15 @@ export default async function ModulePage({
             "[&>section]:rounded-2xl [&>section]:border [&>section]:bg-card [&>section]:p-4 sm:[&>section]:p-6"
         )}>
           {selected.id === "proposals" && <IssuerSettings initial={await readIssuer(s.organizationId)} brand={(await getBranding(s.organizationId)).name} />}
-          {selected.id === "followup" ? (
+          {selected.id === "sla" && slaHours ? (
+            <>
+              <SlaSettingsForm config={slaConfig ?? defaultSlaSettings} groups={[...slaTeams]} timezone={slaHours.timezone} />
+              <div className="flex flex-wrap items-center gap-3 border-t pt-4">
+                {canUseModule(s, "results") && canUseModule(s, "inbox") && <Link href="/results?tab=sla" className={buttonVariants({ variant: "outline" })}>Ver resultados <ArrowRight size={16} aria-hidden /></Link>}
+                <form action={deactivateModule.bind(null, "sla")}><Button variant="outline">Desativar módulo</Button></form>
+              </div>
+            </>
+          ) : selected.id === "followup" ? (
           <section className="space-y-3 rounded-2xl border bg-card p-5">
             {canUseModule(s,"inbox") && mayManageRules(s) && <Link href={followupBuilderHref} className={buttonVariants()}>Abrir construtor <ArrowRight size={16}/></Link>}
             <form action={deactivateModule.bind(null,"followup")}><Button variant="outline">Desativar módulo</Button></form>

@@ -29,10 +29,13 @@ import { buscaEnMensajes } from "@/lib/busqueda-mensajes";
 import {
   EVENTO_VER_ESPERANDO,
   estaEsperando,
+  esperaInicio,
+  nivelDoSla,
   minutosDeEspera,
   nivelDeEspera,
   textoMinutos,
 } from "@/lib/esperando";
+import { slaLabels, slaStatus, type SlaStatus } from "@/lib/sla";
 import { useReloj } from "@/components/esperando/estado";
 import { COLOR_NIVEL } from "@/components/esperando/aviso-esperando";
 
@@ -139,6 +142,7 @@ export function ConversationList({
   // 052 (enmienda) — Dos pestañas y un botón «Filtrar» con lo demás.
   // 077 — Y «Esperando»: los clientes que esperan a una persona.
   const [filter, setFilter] = useState<"all" | "unread" | "esperando" | "postponed" | "archived" | "groups">("all");
+  const [slaFilter, setSlaFilter] = useState<"all" | "unassigned" | SlaStatus>("all");
   const selectedConversation = conversationsProp?.find(conversation => conversation.id === selectedId);
   const selectedArchived = selectedConversation?.archived;
   const selectedGroup = selectedConversation?.group;
@@ -210,10 +214,12 @@ export function ConversationList({
   // si la Bandeja ya está abierta, con un evento. Se quitan los filtros: lo
   // que se ve tiene que ser lo mismo que contó el cintillo.
   const vista = params.get("vista");
+  const slaParam = params.get("sla");
   useEffect(() => {
     const verEsperando = () => {
       setOwnership("all");
       setFilter("esperando");
+      setSlaFilter(slaParam === "vencido" ? "overdue" : "all");
       setStage("all");
       setSoloPorVencer(false);
       setSoloAnuncios(false);
@@ -224,7 +230,7 @@ export function ConversationList({
     if (vista === "esperando") verEsperando();
     window.addEventListener(EVENTO_VER_ESPERANDO, verEsperando);
     return () => window.removeEventListener(EVENTO_VER_ESPERANDO, verEsperando);
-  }, [vista]);
+  }, [vista, slaParam]);
   // 055 · D3 — Alt+J / Alt+K recorren la lista en el orden que se ve (con los
   // filtros puestos) y «/» lleva al buscador. Se lee lo visible por ref: el
   // oyente se pone una vez.
@@ -321,11 +327,17 @@ export function ConversationList({
   // (aquí los fijados no suben: manda quién lleva más esperando).
   const esperando = active
     .filter((c) => estaEsperando(c, ahora))
-    .sort((a, b) => Date.parse(a.espera!.desde) - Date.parse(b.espera!.desde));
+    .sort((a, b) => {
+      if (a.sla && b.sla) return Date.parse(a.sla.dueAt) - Date.parse(b.sla.dueAt);
+      return Date.parse(esperaInicio(a) ?? "") - Date.parse(esperaInicio(b) ?? "");
+    });
+  const slaAvailable = conversationsProp?.some(chat => chat.sla !== undefined);
+  const waitingForDisplay = !slaAvailable || slaFilter === "all" ? esperando : esperando.filter(chat =>
+    chat.sla && (slaFilter === "unassigned" ? !chat.assigneeId : slaStatus(chat.sla, ahora) === slaFilter));
   const visible = groupsOnly ? groups : archivedOnly ? fijadosPrimero(archived) :
     filter === "postponed" ? postponed :
     filter === "esperando"
-      ? esperando
+      ? waitingForDisplay
       : fijadosPrimero(filter === "unread" ? active.filter((c) => c.unreadCount > 0) : active);
   const mailRows = (inbox==="all" || inbox==="email") && stage==="all" && !soloPorVencer && !soloAnuncios
     ? emails.filter(t=>matchesOwner(t.assigneeId) && matchesQuery(query,{text:[t.name,t.subject ?? "",t.account.name],phone:null})) : [];
@@ -572,6 +584,17 @@ export function ConversationList({
             </button>
           ))}
         </div>
+        {filter === "esperando" && slaAvailable && <div className="flex flex-wrap items-center gap-2 px-3 py-2 text-xs font-medium text-text-2">
+          <label htmlFor={tabsId + "-sla"}>SLA</label>
+          <select id={tabsId + "-sla"} value={slaFilter} onChange={event => setSlaFilter(event.target.value as typeof slaFilter)}
+            className="max-w-full rounded-md border bg-card px-2 py-1 text-sm text-foreground">
+            <option value="all">Todas em espera</option>
+            <option value="overdue">SLA vencido</option>
+            <option value="warning">Perto de vencer</option>
+            <option value="on-time">No prazo</option>
+            <option value="unassigned">Sem responsável</option>
+          </select>
+        </div>}
 
         {!groupsOnly && nFiltros > 0 && (
           <div className="mt-2 flex flex-wrap gap-1.5">
@@ -634,7 +657,8 @@ export function ConversationList({
 
               const unread = c.unreadCount > 0;
               const active = selectedId === c.id;
-              const minutos = estaEsperando(c, ahora) ? minutosDeEspera(c.espera!.desde, ahora) : null;
+              const since = esperaInicio(c);
+              const minutos = since && estaEsperando(c, ahora) ? minutosDeEspera(since, ahora) : null;
               return (
                 <li key={c.id} className="group relative">
                   <button
@@ -719,11 +743,11 @@ export function ConversationList({
                             title="Aguarda atendimento desde a primeira mensagem sem resposta"
                             className={cn(
                               "inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-semibold",
-                              COLOR_NIVEL[nivelDeEspera(minutos)]
+                              COLOR_NIVEL[c.sla ? nivelDoSla(c.sla, ahora) : nivelDeEspera(minutos)]
                             )}
                           >
                             <Hourglass className="h-3 w-3" strokeWidth={1.8} />
-                            Espera · {textoMinutos(minutos)}
+                            {c.sla ? slaLabels[slaStatus(c.sla, ahora)] : "Espera"} · {textoMinutos(minutos)}
                           </span>
                         ) : (
                           c.handoffAt && (

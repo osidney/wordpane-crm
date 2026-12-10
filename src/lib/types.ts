@@ -1,3 +1,4 @@
+import type { SlaWait } from "@/lib/sla";
 /** DTOs que viajan por la API interna (lado cliente). */
 
 import type { ReaccionDto } from "@/lib/reacciones";
@@ -48,6 +49,7 @@ export type ConversationDto = {
    * esto mismo con `lib/esperando.ts`.
    */
   espera: EsperaDto | null;
+  sla?: SlaWait | null;
   /** 018: el anuncio que abrió la conversación, para la marca de la lista. */
   anuncio: {
     headline: string | null;

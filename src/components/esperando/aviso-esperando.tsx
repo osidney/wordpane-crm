@@ -12,6 +12,7 @@ import {
   guardarAvisadas,
   leerAvisadas,
   nivelDeEspera,
+  nivelDoSla,
   nuevasParaAvisar,
   pedirVerEsperando,
   textoAviso,
@@ -129,7 +130,8 @@ export function AvisoEsperando({
 
   if (!esperas?.length || (!faixa && !notificar)) return null;
   const masAntigua = esperas[0]!;
-  const nivel = nivelDeEspera(masAntigua.minutos);
+  const levels = esperas.map(e => e.sla ? nivelDoSla(e.sla, Date.now()) : nivelDeEspera(e.minutos));
+  const nivel = levels.includes("rojo") ? "rojo" : levels.includes("ambar") ? "ambar" : "neutro";
   const mostrarAviso = notificar && vigentes?.length ? vigentes : null;
 
   return (

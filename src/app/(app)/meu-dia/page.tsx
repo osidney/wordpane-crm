@@ -1,3 +1,4 @@
+import { slaLabels, slaStatus } from "@/lib/sla";
 import { canUseModule, needsConversationFilter } from "@/lib/auth/crm-access";
 import { contactScope, conversationScope, nativeVisibility, taskVisibility } from "@/server/access/scope";
 import { tasksEnabled } from "@/server/tasks/access";
@@ -39,7 +40,7 @@ import { followupStates } from "@/lib/followup";
 import { getSessionOrNull } from "@/lib/auth/session";
 import { getDb, schema } from "@/lib/db";
 import { scoped } from "@/lib/db/tenant";
-import { estaEsperando, esperasDe, nuevasParaAvisar, textoMinutos } from "@/lib/esperando";
+import { estaEsperando, esperaInicio, esperasDe, nuevasParaAvisar, textoMinutos } from "@/lib/esperando";
 import { listConversations } from "@/server/inbox/queries";
 import { teamDirectory } from "@/server/team/directory";
 import { agendaEnabled } from "@/server/agenda/flag";
@@ -217,7 +218,10 @@ export default async function MyDay({
       !x.postponedUntil &&
       (teamView || !x.assigneeId || x.assigneeId === team.current) &&
       estaEsperando(x, now.getTime()),
-  );
+  ).sort((a, b) => {
+    if (a.sla && b.sla) return Date.parse(a.sla.dueAt) - Date.parse(b.sla.dueAt);
+    return Date.parse(esperaInicio(a) ?? "") - Date.parse(esperaInicio(b) ?? "");
+  });
   const upcoming = meetings.filter((m) => m.canCancel && !m.isTest);
   const planning: PlannedItem[] = [];
   const attention = [...commercial.alerts];
@@ -284,9 +288,11 @@ export default async function MyDay({
       Number(r.due) > now.getTime() && !teamView
         ? "/meu-dia?aba=adiadas"
         : "/inbox?conversation=" + encodeURIComponent(r.id));
-  for (const wait of nuevasParaAvisar(esperasDe(waiting, now.getTime()), new Set())) {
+  for (const wait of esperasDe(waiting, now.getTime()).filter(wait => wait.sla
+    ? slaStatus(wait.sla, now.getTime()) === "overdue"
+    : nuevasParaAvisar([wait], new Set()).length > 0)) {
     attention.push({ id: "espera:" + wait.id, priority: 0, title: wait.nombre,
-      detail: "Aguardando atendimento há " + textoMinutos(wait.minutos),
+      detail: (wait.sla ? "SLA vencido · " : "Aguardando atendimento há ") + textoMinutos(wait.minutos),
       href: "/inbox?conversation=" + encodeURIComponent(wait.id), at: Date.parse(wait.desde) });
   }
   const commercialKinds = {
@@ -552,10 +558,15 @@ export default async function MyDay({
               empty="Nenhuma conversa aguardando atendimento."
               title="Conversas aguardando atendimento"
               icon={MessagesSquare}
+              limit={8}
               rows={waiting.map((x) => ({
                 id: x.id,
                 title: x.contact.name,
-                detail: x.assigneeId ? (x.assigneeId === team.current ? "Seu atendimento" : membership.get(x.assigneeId) ?? "Atendimento da equipe") : "Sem responsável",
+                detail: [
+                  x.assigneeId ? (x.assigneeId === team.current ? "Seu atendimento" : membership.get(x.assigneeId) ?? "Atendimento da equipe") : "Sem responsável",
+                  x.sla && slaStatus(x.sla, now.getTime()) !== "overdue" ? slaLabels[slaStatus(x.sla, now.getTime())] : null,
+                ].filter(Boolean).join(" · "),
+                overdue: x.sla && slaStatus(x.sla, now.getTime()) === "overdue" ? "SLA vencido" : undefined,
                 href: "/inbox?conversation=" + encodeURIComponent(x.id),
               }))}
             />}

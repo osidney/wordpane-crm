@@ -2,7 +2,7 @@
 
 import {
   Bot, CalendarDays, ChartNoAxesCombined, ClipboardCheck, FileText, Filter,
-  Headset, ListChecks, Megaphone, Radar, ReceiptText, Star, Scale,
+  Headset, Timer, ListChecks, Megaphone, Radar, ReceiptText, Star, Scale,
 } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 import { PageHeader } from "@/components/ui/page-header";
@@ -26,6 +26,8 @@ import { PipelineInsightsSection } from "./pipeline-insights-section";
 import { ProspectingResultsSection, ProposalResultsSection } from "./commercial-section";
 import { AgendaResults, FinanceResults, TasksResults } from "./operations-section";
 import { CampaignsResultsSection, SupportSection } from "./support-section";
+import { SlaResults } from "@/components/sla/results";
+import type { slaReport } from "@/server/sla/report";
 import styles from "./results.module.css";
 
 type Block<T> = { data: T | null; loading: boolean; error: string | null };
@@ -57,6 +59,7 @@ const tabs=[
   {id:"prospecting",label:"Prospecção",icon:Radar,key:"prospecting"},
   {id:"proposals",label:"Propostas",icon:FileText,key:"proposals"},
   {id:"support",label:"Atendimento",icon:Headset,key:"support"},
+  {id:"sla",label:"SLA e Resposta",icon:Timer,key:"sla"},
   {id:"legal",label:"Advocacia",icon:Scale,key:"legal"},
   {id:"feedback",label:"Avaliações",icon:Star,key:"feedback"},
   {id:"finance",label:"Financeiro",icon:ReceiptText,key:"finance"},
@@ -79,6 +82,7 @@ export function ResultsClient({access,funnels,currency,agenda,today,timezone,foo
   const [range,setRange]=useState<Range>(()=>defaultRange(today));
   const [selected,setSelected]=useState<string[]>([]);
   const [channel,setChannel]=useState<Channel>();
+  const [slaFunnel,setSlaFunnel]=useState("");
   const [feedbackFilters,setFeedbackFilters]=useState<FeedbackFilters>({kind:"",operator:"",connection:""});
   const [feedbackRefresh,setFeedbackRefresh]=useState(0);
   const query=new URLSearchParams({from:range.from,to:range.to});
@@ -97,6 +101,9 @@ export function ResultsClient({access,funnels,currency,agenda,today,timezone,foo
   const hygiene=useReport<HygieneBlockDto>(tab==="hygiene"?url("hygiene",null):null);
   const prospecting=useReport<Awaited<ReturnType<typeof prospectingResults>>>(tab==="prospecting"?url("prospecting"):null);
   const proposals=useReport<Awaited<ReturnType<typeof proposalResults>>>(tab==="proposals"?url("proposals"):null);
+  const slaQuery = new URLSearchParams(channelQuery);
+  if (slaFunnel) slaQuery.set("funil", slaFunnel);
+  const sla = useReport<Awaited<ReturnType<typeof slaReport>>>(tab === "sla" ? url("sla", slaQuery) : null);
   const support=useReport<Awaited<ReturnType<typeof supportBlock>>>(tab==="support"?url("support",channelQuery):null);
   const campaigns=useReport<Awaited<ReturnType<typeof campaignsResultsBlock>>>(tab==="campaigns"?url("campaigns"):null);
   const finance=useReport<Awaited<ReturnType<typeof resultsFinance>>>(tab==="finance"?url("finance"):null);
@@ -141,6 +148,7 @@ export function ResultsClient({access,funnels,currency,agenda,today,timezone,foo
       {tab==="hygiene"&&<HygieneSection {...hygiene} currency={currency}/>}
       {tab==="prospecting"&&<ProspectingResultsSection {...prospecting}/>}
       {tab==="proposals"&&<ProposalResultsSection {...proposals}/>}
+      {tab==="sla"&&<SlaResults {...sla} channel={channel} setChannel={setChannel} funnels={funnels} funnel={slaFunnel} setFunnel={setSlaFunnel}/>}
       {tab==="support"&&<SupportSection {...support} channel={channel} onChannelChange={setChannel}/>}
       {tab==="legal"&&<LegalResultsSection {...legal}/>}
       {tab==="feedback"&&<FeedbackResults {...feedback} filters={feedbackFilters} onFilters={setFeedbackFilters} onRefresh={()=>setFeedbackRefresh(n=>n+1)}/>}

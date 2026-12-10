@@ -1,3 +1,4 @@
+import { slaReport } from "@/server/sla/report";
 import { apiError, withAuth } from "@/lib/api";
 import { canUseModule } from "@/lib/auth/crm-access";
 import { isChannel } from "@/lib/channels";
@@ -17,7 +18,7 @@ export const GET=withAuth(async(session,request:Request,ctx:Params)=>{
   const {report}=await ctx.params;
   const url=new URL(request.url);
   const channel=url.searchParams.get("channel") ?? "";
-  if (report==="support" && channel && !isChannel(channel)) return apiError(422,"channel","Selecione um canal válido.");
+  if ((report==="support" || report==="sla") && channel && !isChannel(channel)) return apiError(422,"channel","Selecione um canal válido.");
   const feedbackFilters = {kind:url.searchParams.get("kind") ?? "",operator:url.searchParams.get("operator") ?? "",connection:url.searchParams.get("connection") ?? ""};
   if (report==="feedback" && (feedbackFilters.operator.length>150 || feedbackFilters.connection.length>150 ||
       (feedbackFilters.kind && !feedbackTypes.some(kind=>kind===feedbackFilters.kind)))) return apiError(422,"feedback","Confira os filtros de avaliação.");
@@ -31,6 +32,7 @@ export const GET=withAuth(async(session,request:Request,ctx:Params)=>{
       proposals:()=>proposalResults(session,period),
       legal:()=>legalResults(session,period),
       feedback:()=>feedbackReport(session,period,feedbackFilters),
+      sla:()=>slaReport(session,period,isChannel(channel)?channel:undefined,filters[0]),
       support:()=>supportBlock(session,period,isChannel(channel)?channel:undefined),
       campaigns:()=>campaignsResultsBlock(session,period),
       finance:()=>resultsFinance(session,period),
