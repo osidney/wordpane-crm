@@ -26,6 +26,7 @@ export type ResolvedLink = TaskLink & {
 export type TaskList = { id: string; name: string };
 export type Task = {
   parentId?: string | null;
+  parentTitle?: string | null;
   listId?: string | null;
   listName?: string | null;
   id: string;

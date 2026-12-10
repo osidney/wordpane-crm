@@ -15,6 +15,7 @@ import {
   Calendar,
   CalendarDays,
   CheckCheck,
+  CornerDownRight,
   ChevronRight,
   CircleCheck,
   Clock3,
@@ -200,7 +201,7 @@ export function TaskWorkspace({
     (e) =>
       matches(e, view) &&
       (view === "all" || !filter || e.kind === filter) &&
-      (!text || normalize(e.title + " " + e.detail).includes(text)),
+      (!text || normalize([e.title, e.detail, e.task?.parentTitle].join(" ")).includes(text)),
   );
   const groupDay = (e: Entry) =>
     view === "done" && e.task
@@ -421,6 +422,12 @@ export function TaskWorkspace({
                             {e.task?.listName && <span className={s.listTag}><Folder size={12}/>{e.task.listName}</span>}
                             {e.detail && <span>{e.detail}</span>}
                           </small>
+                          {e.task?.parentTitle && (
+                            <small className={s.rowParent}>
+                              <CornerDownRight size={13} aria-hidden />
+                              <span>Tarefa principal · <b>{e.task.parentTitle}</b></span>
+                            </small>
+                          )}
                         </span>
                         <span className={s.due} data-late={overdue} data-done={e.done}>
                           {e.done ? <><CircleCheck size={13} aria-hidden /> Concluída</>

@@ -3,6 +3,18 @@
 .row { gap: .7rem; padding: .65rem 0; border-bottom: 1px solid var(--border); }
 .link { justify-content: space-between; gap: .5rem; flex: 1; min-width: 0; }
 .link strong { display: block; overflow-wrap: anywhere; font-size: .88rem; }
+.title { display: flex; flex-wrap: wrap; align-items: center; gap: .3rem .5rem; }
+.row[data-done=true] .title strong {
+  color: var(--text-2);
+  text-decoration: line-through;
+}
+.doneLabel {
+  border-radius: .35rem;
+  padding: .08rem .4rem;
+  color: var(--success-text);
+  background: var(--success-tint);
+  font-size: .72rem;
+}
 .link small, .empty { color: var(--text-2); font-size: .8rem; }
 .reminder { display: inline-flex; gap: .25rem; margin-left: .5rem; }
 .check { flex: none; justify-content: center; border: 1px solid var(--border-strong); border-radius: .35rem; height: 1.3rem; width: 1.3rem; }

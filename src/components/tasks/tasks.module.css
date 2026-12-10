@@ -365,6 +365,9 @@
   overflow-wrap: anywhere;
 }
 .rowMeta { display: flex; align-items: center; flex-wrap: wrap; gap: .25rem .55rem; }
+.rowParent { display: flex; align-items: flex-start; gap: .35rem; color: var(--text-2); }
+.rowParent svg { flex: none; margin-top: .12rem; color: var(--accent-ink); }
+.rowParent b { font-weight: 650; }
 .origin {
   padding: .05rem .4rem;
   border-radius: .35rem;

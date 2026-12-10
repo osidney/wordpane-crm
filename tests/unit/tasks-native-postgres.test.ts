@@ -180,6 +180,13 @@ describe.runIf(enabled)(
       expect((await listSubtasks(ctx(2), parent.id)).map(row => row.id)).toEqual([child.id]);
       expect((await taskDetails(ctx(0), child.id)).parent?.canManage).toBe(true);
       expect((await listTasks(ctx(3))).items.find(row=>row.id===child.id)?.reminderMinutes).toBe(15);
+      const withParent = { includeParent: true };
+      expect((await listTasks(ctx(1), "delegated", withParent)).items.find(row=>row.id===child.id)?.parentTitle)
+        .toBe("Preparar lançamento");
+      expect((await listTasks(ctx(2), "mine", withParent)).items.find(row=>row.id===child.id)?.parentTitle)
+        .toBe("Preparar lançamento");
+      expect((await listTasks(ctx(3), "mine", withParent)).items.find(row=>row.id===child.id)?.parentTitle)
+        .toBeNull();
       expect((await taskDetails(ctx(3), child.id)).parent).toBeNull();
       await expect(taskDetails(ctx(3), parent.id)).rejects.toMatchObject({status:404});
       await expect(taskDetails(ctx(4), child.id)).rejects.toMatchObject({status:404});

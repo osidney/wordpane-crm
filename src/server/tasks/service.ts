@@ -31,10 +31,15 @@ async function memberId(sql: ISql, ctx: Context) {
   if (!member) throw new TaskError(403, "Você não está na equipe.");
   return String(member.id);
 }
+const directlyVisible = (sql: ISql, member: string, alias: "t" | "parent") => {
+  const task = sql(alias);
+  return sql`(${task}.creator_id=${member} or ${task}.assignee_id=${member}
+    or ${task}.coassignee_ids @> array[${member}::text] or ${task}.participant_ids @> array[${member}::text])`;
+};
 const visible = (sql: ISql, member: string) =>
-  sql`(t.creator_id=${member} or t.assignee_id=${member} or t.coassignee_ids @> array[${member}::text] or t.participant_ids @> array[${member}::text]
+  sql`(${directlyVisible(sql, member, "t")}
     or exists(select 1 from crm_task parent where parent.id=t.parent_id and parent.organization_id=t.organization_id
-      and (parent.creator_id=${member} or parent.assignee_id=${member} or parent.coassignee_ids @> array[${member}::text] or parent.participant_ids @> array[${member}::text])))`;
+      and ${directlyVisible(sql, member, "parent")}))`;
 async function parentForMember(sql: ISql, org: string, id: string | null, member: string) {
   if (!id) return null;
   const [parent] = await sql<{id:string;title:string;canManage:boolean}[]>`
@@ -79,7 +84,7 @@ function checkReminder(due: Date | string | null, minutes: number | null) {
   if (!due && minutes !== null)
     throw new TaskError(422, "Defina o prazo para usar um lembrete.");
 }
-export async function listTasks(ctx: Context, scope: Scope = "mine") {
+export async function listTasks(ctx: Context, scope: Scope = "mine", { includeParent = false } = {}) {
   const sql = getSql();
   const team = await teamDirectory(ctx.organizationId, ctx.userId);
   if (!team.current) throw new TaskError(403, "Você não está na equipe.");
@@ -90,9 +95,15 @@ export async function listTasks(ctx: Context, scope: Scope = "mine") {
       : scope === "delegated"
         ? sql`t.creator_id=${member} and (t.assignee_id is distinct from ${member} or cardinality(t.coassignee_ids)>0)`
         : visible(sql, member);
-  const items = await sql<
-    TaskRow[]
-  >`select ${fields(sql)},personal_list.id as "listId",personal_list.name as "listName" from crm_task t ${personalListJoin(sql, member)} where t.organization_id=${ctx.organizationId} and ${filter} ${taskVisibility(sql, viewerOf(ctx))}
+  const viewer = viewerOf(ctx);
+  const parentField = includeParent
+    ? sql`,(select parent.title from crm_task parent
+        where parent.id=t.parent_id and parent.organization_id=t.organization_id
+          and ${directlyVisible(sql, member, "parent")} ${taskVisibility(sql, viewer, "parent")}) as "parentTitle"`
+    : sql``;
+  const items = await sql<(TaskRow & { parentTitle?: string | null })[]>
+    `select ${fields(sql)},personal_list.id as "listId",personal_list.name as "listName"${parentField}
+ from crm_task t ${personalListJoin(sql, member)} where t.organization_id=${ctx.organizationId} and ${filter} ${taskVisibility(sql, viewer)}
  order by t.status='done',t.due_at asc nulls last,t.updated_at desc,t.id`;
   return { items, team };
 }

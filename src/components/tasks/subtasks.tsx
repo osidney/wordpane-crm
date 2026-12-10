@@ -75,13 +75,16 @@ export function Subtasks({ task, team, timezone, onUpdated }: Props) {
       {rows.map(row => {
         const canToggle = manage || row.creatorId === team.current || (row.assigneeId === team.current || row.coassigneeIds?.includes(team.current));
         const done = row.status === "done";
-        return <div className={styles.row} key={row.id}>
+        return <div className={styles.row} data-done={done} key={row.id}>
           <button type="button" className={styles.check} role="checkbox" aria-checked={done} aria-label={`Concluir subtarefa ${row.title}`}
             disabled={busy || !canToggle} onClick={() => void change(() => request("/api/tasks/"+row.id,"PATCH",{revision:row.revision,status:done?"open":"done"}))}>
             {done && <Check size={14}/>}
           </button>
           <Link className={styles.link} href={`/tarefas/${row.id}`}>
-            <span><strong>{row.title}</strong>
+            <span><span className={styles.title}>
+              <strong>{row.title}</strong>
+              {done && <span className={styles.doneLabel}>Concluída</span>}
+            </span>
               <small>{team.members.find(m=>m.id===row.assigneeId)?.name ?? "Sem responsável"}
                 {row.dueAt && " · "+dateTime(row.dueAt,timezone)}
                 {row.reminderMinutes !== null && <span className={styles.reminder}><Bell size={12}/>{row.reminderMinutes === 0 ? "No horário" : row.reminderMinutes+" min antes"}</span>}

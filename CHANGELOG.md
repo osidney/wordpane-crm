@@ -1,5 +1,11 @@
 # Histórico do WordPane CRM
 
+## 2.12.1-br.126
+
+- A lista de tarefas mostra o título da tarefa principal junto da subtarefa para quem pode acessar as duas.
+- O painel de subtarefas marca as concluídas com um título riscado e o status Concluída.
+- Atualize a imagem preservando os volumes. Esta versão não adiciona migrações.
+
 ## 2.12.1-br.125
 
 - Aceita a resposta JSON nula da Uazapi quando a instância ainda não tem webhooks, permitindo concluir o cadastro após o pareamento.

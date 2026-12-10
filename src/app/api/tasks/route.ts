@@ -9,7 +9,7 @@ export const GET = taskRoute(async (s, req) => {
   );
   if (!scope.success)
     return apiError(422, "scope", "Confira o filtro das tarefas.");
-  return Response.json(await listTasks(s, scope.data));
+  return Response.json(await listTasks(s, scope.data, { includeParent: true }));
 });
 export const POST = taskRoute(async (s, req) => {
   const body = await parseBody(req, createInput);
