@@ -23,6 +23,11 @@ services:
       file: docker-compose.yml
       service: app
     entrypoint: ["/bin/sh", "/run/wordpane-load-secrets.sh", "app", "vocero-entrypoint.sh"]
+    environment:
+      AGENDA: ${AGENDA:-on}
+      ASAAS: ${ASAAS:-on}
+      UAZAPI_ENABLED: ${UAZAPI_ENABLED:-true}
+      CHANNELS: ${CHANNELS:-whatsapp,instagram,messenger,tiktok}
     command: ["sh", "-c", "node migrate.mjs && node server.js"]
     volumes:
       - vocero_secrets:/run/wordpane-secrets:ro

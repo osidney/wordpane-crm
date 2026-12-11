@@ -5,6 +5,11 @@ services:
       file: docker-compose.crm-runtime.yml
       service: app-dokploy
     image: ${WORDPANE_CRM_IMAGE:?Informe a imagem publicada do CRM}
+    environment:
+      AGENDA: ${AGENDA:-on}
+      ASAAS: ${ASAAS:-on}
+      UAZAPI_ENABLED: ${UAZAPI_ENABLED:-true}
+      CHANNELS: ${CHANNELS:-whatsapp,instagram,messenger,tiktok}
     cpus: ${CRM_APP_CPUS:-1.0}
     mem_limit: ${CRM_APP_MEMORY:-1024m}
   postgres:

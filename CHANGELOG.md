@@ -1,5 +1,10 @@
 # Histórico do WordPane CRM
 
+## 1.2.12
+
+- Disponibiliza Agenda, Cobranças Asaas, conexões Uazapi e canais sociais por padrão nos perfis gerenciados do Dokploy.
+- Mantém os valores individuais definidos no ambiente da instalação, as permissões do CRM e a ativação dos módulos opcionais.
+
 ## 1.2.11
 
 - Adiciona o módulo SLA e Tempo de Resposta, com metas por canal e equipe, horário comercial e feriados.
