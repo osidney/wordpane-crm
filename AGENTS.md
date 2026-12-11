@@ -46,6 +46,11 @@ curl -fsS http://127.0.0.1:3220/api/health
 Confirme que a versão da resposta corresponde à versão em `package.json`
 antes de informar que a atualização local está disponível.
 
+No Windows, use `curl.exe` (no PowerShell `curl` é alias de
+`Invoke-WebRequest`). Os comandos `pnpm` exigem a versão do `packageManager`
+do `package.json` — `corepack enable` ativa a correta; um pnpm antigo falha ao
+ler o `pnpm-workspace.yaml` do projeto.
+
 
 ```bash
 pnpm install

@@ -1,5 +1,11 @@
 # Histórico do WordPane CRM
 
+## 1.2.13
+
+- Corrige a preparação do ambiente de teste no Windows: o script local agora encontra o OpenSSL do Git for Windows quando ele não está no PATH.
+- Documenta o uso de `curl.exe` no PowerShell e alinha o pnpm local à versão fixada em `package.json` (`corepack enable`).
+- Atualização sem migração de banco.
+
 ## 1.2.12
 
 - Disponibiliza Agenda, Cobranças Asaas, conexões Uazapi e canais sociais por padrão nos perfis gerenciados do Dokploy.
