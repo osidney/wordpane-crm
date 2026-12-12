@@ -1,7 +1,7 @@
 "use client";
 
 import styles from "./contact-panel.module.css";
-import { ArrowRight, CalendarClock, ListChecks, UserRound } from "lucide-react";
+import { ArrowRight, Pencil, CalendarClock, ListChecks, UserRound } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { ConversationDialog } from "./conversation-dialog";
@@ -78,7 +78,9 @@ export function ConversationNextAction({
       )}
       <button
         type="button"
-        className={styles.nextButton}
+        className={action ? styles.editNext : styles.nextButton}
+        title={action ? "Gerenciar próxima ação" : undefined}
+        aria-label={action ? "Gerenciar próxima ação" : undefined}
         data-primary={!action && Boolean(data) && !notice}
         aria-haspopup="dialog"
         onClick={() => {
@@ -86,8 +88,10 @@ export function ConversationNextAction({
           void load();
         }}
       >
-        {action ? "Gerenciar próxima ação" : data && !notice ? "Definir próxima ação" : "Abrir próxima ação"}
-        <ArrowRight size={15} aria-hidden />
+        {action ? <Pencil size={15} aria-hidden /> : <>
+          {data && !notice ? "Definir próxima ação" : "Abrir próxima ação"}
+          <ArrowRight size={15} aria-hidden />
+        </>}
       </button>
       {open && createPortal(
         <ConversationDialog

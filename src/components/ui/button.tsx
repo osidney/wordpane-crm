@@ -2,7 +2,7 @@ import { cva, type VariantProps } from "class-variance-authority";
 import { cn } from "@/lib/utils";
 
 /**
- * Botones en píldora, como los `.btn` de vocerocrm.com: semibold, apretados y
+ * Botones, como los `.btn` de vocerocrm.com: semibold, apretados y
  * con un leve levantamiento al pasar el cursor. El principal lleva el acento
  * white-label; el `outline` es el fantasma de la landing (borde fino que se
  * oscurece al pasar).
@@ -13,15 +13,15 @@ import { cn } from "@/lib/utils";
 // Exportado para pintar un <Link> como botón (la guía de inicio): un botón
 // que navega es un enlace, y un enlace no puede ser un <button>.
 export const buttonVariants = cva(
-  "inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-full text-sm font-semibold tracking-[-0.01em] transition-[color,background-color,border-color,transform,box-shadow] duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:pointer-events-none disabled:opacity-50",
+  "inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-lg text-sm font-semibold tracking-[-0.01em] transition-[color,background-color,border-color,transform,box-shadow] duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:pointer-events-none disabled:opacity-50",
   {
     variants: {
       variant: {
         default:
-          "bg-primary text-primary-foreground shadow-sm hover:-translate-y-px hover:bg-brand-hover active:translate-y-0",
+          "bg-primary text-primary-foreground hover:bg-brand-hover",
         secondary: "bg-secondary text-secondary-foreground hover:bg-accent",
         outline:
-          "border border-border-strong bg-transparent text-foreground hover:-translate-y-px hover:border-foreground active:translate-y-0",
+          "border border-border-strong bg-transparent text-foreground hover:bg-subtle hover:border-brand-text",
         ghost: "hover:bg-accent hover:text-accent-foreground",
         destructive:
           "bg-destructive text-destructive-foreground shadow-sm hover:opacity-90",

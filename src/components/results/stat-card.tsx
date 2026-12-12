@@ -1,18 +1,9 @@
 "use client";
 
-import { ArrowDownRight, ArrowRight, ArrowUpRight } from "lucide-react";
+import { Metric } from "@/components/ui/metric";
+import { ChartNoAxesColumn, Percent, ArrowDownRight, ArrowRight, ArrowUpRight } from "lucide-react";
 import { delta, type Comparable, type RateDto } from "@/lib/analytics";
 import { cn } from "@/lib/utils";
-
-/** El marco común de las tarjetas de indicador. */
-function Tile({ label, children }: { label: string; children: React.ReactNode }) {
-  return (
-    <div className="min-w-0 rounded-xl border bg-subtle px-3 py-2.5">
-      <p className="text-xs font-medium text-text-2">{label}</p>
-      {children}
-    </div>
-  );
-}
 
 /**
  * 019 — Tarjeta de indicador. Todo número comparable viaja con el mismo número
@@ -41,8 +32,7 @@ export function StatCard({
   const Icon = d === null || d === 0 ? ArrowRight : d > 0 ? ArrowUpRight : ArrowDownRight;
 
   return (
-    <Tile label={label}>
-      <p className="mt-0.5 break-words text-lg font-semibold tracking-tight tabular-nums [overflow-wrap:anywhere] sm:text-xl">{value}</p>
+    <Metric label={label} value={value} icon={ChartNoAxesColumn} tone={inverted ? "danger" : undefined}>
       {compare && (
         <p
           className={cn(
@@ -62,7 +52,7 @@ export function StatCard({
         </p>
       )}
       {hint && <p className="mt-1 text-[11px] text-text-3">{hint}</p>}
-    </Tile>
+    </Metric>
   );
 }
 
@@ -77,10 +67,7 @@ export function RateCard({
   unit: string;
 }) {
   return (
-    <Tile label={label}>
-      <p className="mt-0.5 text-lg font-semibold tracking-tight tabular-nums sm:text-xl">
-        {rate.value === null ? "—" : `${rate.value}%`}
-      </p>
+    <Metric label={label} icon={Percent} tone="teal" value={rate.value === null ? "—" : `${rate.value}%`}>
       <p className="mt-1 text-xs">
         {rate.value === null ? (
           <span className="text-text-3">sem casos no período</span>
@@ -91,6 +78,6 @@ export function RateCard({
           </span>
         )}
       </p>
-    </Tile>
+    </Metric>
   );
 }

@@ -437,7 +437,7 @@ export async function followupRules(s: SessionContext) {
   if (!mayManageRules(s)) return null;
   const sql=getSql(),org=s.organizationId;
   const [stages,rules] = await Promise.all([
-    sql<Array<{id:string;name:string;funnel:string;funnelId:string}>>`select st.id,st.name,f.name funnel,f.id "funnelId" from pipeline_stage st
+    sql<Array<{id:string;name:string;color:string|null;funnel:string;funnelId:string}>>`select st.id,st.name,st.color,f.name funnel,f.id "funnelId" from pipeline_stage st
       join sales_funnel f on f.organization_id=st.organization_id and f.id=st.funnel_id
       where st.organization_id=${org} and st.kind='open' order by f.name,st.position`,
     sql<Array<{id:string;stage_id:string;name:string;steps:FollowupStep[];active:boolean}>>`

@@ -1,5 +1,6 @@
 "use client";
 
+import { ArchiveAction } from "./archive-action";
 import { ConversationSoundButton } from "./conversation-sound-button";
 import { chatHeader } from "./chat-layout";
 
@@ -628,7 +629,7 @@ export function InboxClient({
   return (
     // 061 · D3 — En escritorio, la lista, el hilo y el panel son tarjetas
     // separadas sobre el marco.
-    <div className="flex h-full lg:gap-[var(--hueco)]">
+    <div className="wp-inbox flex h-full lg:gap-[var(--hueco)]">
       {/* Móvil: una columna a la vez. La lista cede la pantalla completa al
           hilo en cuanto hay conversación elegida (patrón maestro-detalle). */}
       <section
@@ -676,6 +677,10 @@ export function InboxClient({
                 <ChevronLeft className="h-5 w-5" strokeWidth={1.8} />
               </button>
               <ConversationContactIdentity conversation={selected} />
+              {!selected.group && <div className="chat-complete hidden xl:block">
+                <ArchiveAction key={selected.id} compact target={{conversationId:selected.id}}
+                  archived={selected.archived} onDone={()=>{setSelectedId(null);void refetchConversations();}} />
+              </div>}
               <ConversationSoundButton id={selected.id} />
               {!selected.group && <PinHeaderButton
                 pinned={Boolean(selected.pinnedAt)}

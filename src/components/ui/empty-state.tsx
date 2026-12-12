@@ -30,12 +30,12 @@ export function EmptyState({
         className
       )}
     >
-      <span className="mb-1 flex h-12 w-12 items-center justify-center rounded-full bg-brand-tint text-brand">
+      <span className="mb-1 flex h-10 w-10 items-center justify-center rounded-xl bg-brand-tint text-brand-text">
         <Icon className="h-6 w-6" strokeWidth={1.6} aria-hidden />
       </span>
       <p className="text-sm font-semibold text-foreground">{title}</p>
       {description && (
-        <p className="max-w-sm text-sm leading-relaxed text-text-3">{description}</p>
+        <p className="max-w-sm text-balance text-[13px] leading-relaxed text-text-2">{description}</p>
       )}
       {action && <div className="mt-2">{action}</div>}
     </div>

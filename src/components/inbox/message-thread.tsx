@@ -716,8 +716,8 @@ export function MessageThread({
               <div
                 data-message-id={m.id}
                 className={cn(
-                  // 061 · D4 — El cliente en la burbuja oscura, la respuesta en
-                  // pastilla clara. `burbuja-in` / `burbuja-out` redeclaran los
+                  // 061 · D4 — El cliente en la burbuja neutra, la respuesta en
+                  // verde. `burbuja-in` / `burbuja-out` redeclaran los
                   // neutros adentro (hora, cita, enlaces) para que se lean.
                   // `flow-root` contiene la hora (un float): desde la 059 la
                   // burbuja va envuelta y ya no es un elemento flex que lo haga.

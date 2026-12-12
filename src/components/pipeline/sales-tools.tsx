@@ -327,7 +327,7 @@ export function Snooze({ id, onSaved }: { id: string; onSaved: () => void }) {
   return (
     <details className="text-sm">
       <summary className={`${panel.offerAction} ${panel.disclosure} cursor-pointer`}>
-        <Clock size={16} aria-hidden /> Adiar conversa <ChevronDown size={15} aria-hidden />
+        <Clock size={16} aria-hidden /> Adiar<span className="sr-only"> conversa</span> <ChevronDown size={15} aria-hidden />
       </summary>
       <p className="mt-2 text-xs leading-relaxed text-text-3">
         A conversa fica na lista Adiadas até o horário escolhido.

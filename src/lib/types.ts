@@ -19,6 +19,7 @@ export type ConversationDto = {
   channel: Channel;
   contact: { id: string; name: string; phone: string | null };
   stageName: string | null;
+  stageColor?: string | null;
   aiEnabled: boolean;
   handoffAt: string | null;
   /** 076 — Fin de la pausa manual con duración; null = indefinida (o sin pausa). */
@@ -154,6 +155,8 @@ export type TemplateDto = {
 };
 
 export type StageDto = {
+  color?: string | null;
+  emoji?: string | null;
   funnelId?:string;
   id: string;
   name: string;
@@ -183,6 +186,7 @@ export type ContactDto = {
   notes: string | null;
   /** Etapa del embudo del lead asociado; null si el contacto no tiene lead. */
   stageName: string | null;
+  stageColor?: string | null;
   archivedAt: string | null;
   /** De dónde salió el prospecto, capturada o deducida. */
   source?: SourceDto;

@@ -1,4 +1,5 @@
 "use client";
+import { Metric, MetricGrid } from "@/components/ui/metric";
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import {
@@ -123,19 +124,17 @@ export function FinanceLedger({
           vínculo(s). Atualize para consultar novamente.
         </p>
       )}
-      <div className={styles.metrics + " " + styles.financeOverview}>
+      <MetricGrid>
         {[
           { icon: ReceiptText, label: "Total cobrado", value: total("open", "overdue", "received", "confirmed"), tone: "total" },
           { icon: CircleDollarSign, label: "Recebido", value: total("received"), tone: "received" },
           { icon: CalendarDays, label: "A receber", value: total("open", "overdue"), tone: "open" },
           { icon: Clock3, label: "Em atraso", value: total("overdue"), tone: "overdue" },
         ].map(({ icon: Icon, label, value, tone }) => (
-          <article key={tone} className={styles.metric} data-tone={tone}>
-            <div><span className={styles.metricIcon}><Icon size={17} aria-hidden /></span>{label}</div>
-            <strong>{value}</strong>
-          </article>
+          <Metric key={label} icon={Icon} label={label} value={value}
+            tone={tone === "overdue" ? "danger" : tone === "open" ? "blue" : tone === "received" ? "teal" : undefined} />
         ))}
-      </div>
+      </MetricGrid>
       <section className={styles.list} aria-label="Cobranças por vencimento">
         <header className={styles.toolbar + " " + styles.ledgerHeading}>
           <div className={styles.directoryHeading}>

@@ -1,6 +1,7 @@
 import { funnelDirectory } from "@/server/funnels/settings";
 import { conSesion } from "@/server/http/compartido";
 import { asc, eq, sql } from "drizzle-orm";
+import { stageAppearanceFields } from "./stage-appearance";
 import { z } from "zod";
 import { parseBody } from "@/lib/api";
 import { getDb, schema } from "@/lib/db";
@@ -23,6 +24,7 @@ export const GET = conSesion(async (session, req: Request) => {
 });
 
 const createSchema = z.object({
+  ...stageAppearanceFields,
   funnelId:z.string().optional(),
   name: z.string().trim().min(1).max(60),
 });
@@ -47,6 +49,8 @@ export const POST = conSesion(async (session, req: Request) => {
       organizationId: session.organizationId,
       funnelId:funnelId,
       name: body.data.name,
+      color: body.data.color,
+      emoji: body.data.emoji,
       position: (maxPos[0]?.max ?? -1) + 1,
       kind: "open",
     })

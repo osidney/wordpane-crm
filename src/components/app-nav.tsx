@@ -8,7 +8,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { AlertTriangle, Bell, BellOff, UserRound, LogOut, X } from "lucide-react";
 import { PhotoOverlay } from "@/components/avatar";
 import { MenuOrganizer } from "./menu-organizer";
-import { ListOrdered } from "lucide-react";
+import { ChevronRight, ListOrdered, PanelLeftClose, PanelLeftOpen } from "lucide-react";
 import { BrandTile } from "@/components/brand-mark";
 import { BotonInstalar } from "@/components/pwa";
 import { BotonActivarAvisos } from "@/components/activar-avisos";
@@ -291,20 +291,22 @@ export function AppNav({
     router.push("/login");
     router.refresh();
   };
-  const campana = (
+  const campana = (expanded: boolean) => (
     <button
       type="button"
       onClick={() => guardarSonido(!sonido)}
       aria-label={sonido ? "Som das mensagens ativado" : "Som das mensagens silenciado"}
       aria-pressed={sonido}
       title={sonido ? "Silenciar som de novas mensagens" : "Ativar som de novas mensagens"}
-      className="rounded p-1 text-text-3 transition-colors hover:text-foreground"
+      className={expanded ? "wp-nav-link text-left" : "rounded p-1 text-text-3 transition-colors hover:text-foreground"}
     >
-      {sonido ? (
-        <Bell className="h-4 w-4" strokeWidth={1.7} />
-      ) : (
-        <BellOff className="h-4 w-4" strokeWidth={1.7} />
-      )}
+      {sonido ? <Bell size={expanded ? 18 : 16} strokeWidth={1.7} /> : <BellOff size={expanded ? 18 : 16} strokeWidth={1.7} />}
+      {expanded && <>
+        Som do chat
+        <span aria-hidden className={cn("ml-auto flex h-4 w-7 shrink-0 items-center rounded-full p-0.5", sonido ? "bg-emerald-500" : "bg-white/25")}>
+          <span className={cn("size-3 rounded-full bg-white transition-transform", sonido && "translate-x-3")} />
+        </span>
+      </>}
     </button>
   );
   const versionTitulo = versionTitle(branding.name, version);
@@ -412,7 +414,7 @@ export function AppNav({
           </span>
         </span>
         <span className="flex shrink-0 items-center">
-          {campana}
+          {campana(false)}
           <ThemeToggle initial={apariencia} />
           <button
             aria-label="Sair"
@@ -479,12 +481,20 @@ function Riel({
   role: string;
   settingsItem?: NavItem;
   apariencia: Apariencia;
-  campana: React.ReactNode;
+  campana: (expanded: boolean) => React.ReactNode;
   version: React.ReactNode;
   versionTitulo: string;
   organize: () => void;
   onSalir: () => void;
 }) {
+  const [compact, setCompact] = useState(false);
+  useEffect(() => {
+    try { setCompact(localStorage.getItem("wp.menu.compact") === "1"); } catch {}
+  }, []);
+  function toggleMenu() {
+    setCompact(!compact);
+    try { localStorage.setItem("wp.menu.compact", compact ? "0" : "1"); } catch {}
+  }
   const [cuenta, setCuenta] = useState(false);
   const cuentaRef = useRef<HTMLDivElement>(null);
   const accountButton = useRef<HTMLButtonElement>(null);
@@ -518,14 +528,11 @@ function Riel({
         title={item.label}
         aria-current={active ? "page" : undefined}
         className={cn(
-          "relative flex h-11 w-11 items-center justify-center rounded-full border transition-colors",
-          "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-          active
-            ? "border-transparent bg-brand text-brand-fg"
-            : "border-border-strong text-text-2 hover:bg-accent hover:text-foreground"
+          "wp-nav-link", compact && "justify-center"
         )}
       >
-        <item.icon className="h-[19px] w-[19px]" strokeWidth={1.8} aria-hidden />
+        <item.icon className="size-[19px] shrink-0" strokeWidth={1.8} aria-hidden />
+        {!compact && <span>{item.label}</span>}
         {item.badge && unread > 0 && (
           <span className="pointer-events-none absolute -right-1 -top-1 flex h-4 min-w-4 items-center justify-center whitespace-nowrap rounded-full bg-brand px-1 text-[10px] font-semibold leading-none tabular-nums text-brand-fg ring-2 ring-card">
             {unread > 99 ? "99+" : unread}
@@ -538,23 +545,35 @@ function Riel({
   return (
     <nav
       aria-label="Seções"
-      className="tarjeta hidden w-[76px] shrink-0 flex-col items-center border py-4 lg:flex"
+      className="wp-nav hidden shrink-0 flex-col lg:flex"
+      data-compact={compact}
     >
-      <Link href="/meu-dia" aria-label={`${branding.name} · Meu dia`} title="Meu dia" className="rounded-[14px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
-        <BrandTile branding={branding} className="h-11 w-11 rounded-[14px] text-[18px]" />
-      </Link>
-      <div className="mt-5 flex min-h-0 w-full flex-1 flex-col items-center gap-2.5 overflow-y-auto py-2">
+      <div className={cn("nav-dark flex items-center gap-2 py-3", compact ? "flex-col" : "justify-between pl-2")}>
+        <Link href="/meu-dia" aria-label={`${branding.name} · Meu dia`} title="Meu dia" className="flex min-w-0 items-center rounded-lg">
+          {compact ? <BrandTile branding={branding} className="size-10" /> : <BrandLogo branding={branding} />}
+        </Link>
+        <button type="button" onClick={toggleMenu} aria-expanded={!compact}
+          aria-label={compact ? "Expandir menu" : "Recolher menu"}
+          className="grid size-8 shrink-0 place-items-center rounded-lg hover:bg-white/10">
+          {compact ? <PanelLeftOpen size={18}/> : <PanelLeftClose size={18}/>}
+        </button>
+      </div>
+      <div className="wp-nav-scroll nav-dark">
         {groups.map((g, i) => (
-          <div key={`${g.title ?? "sec"}-${i}`} className="flex flex-col items-center gap-2.5">
-            {i > 0 && <span role="separator" className="my-0.5 h-px w-6 bg-border" />}
+          <div key={`${g.title ?? "sec"}-${i}`}>
+            {!compact && (g.title || i === 0) ? <p>{g.title || "Espaço de trabalho"}</p>
+              : i > 0 && <hr className="my-2 border-white/15" />}
             {g.items.map(boton)}
           </div>
         ))}
       </div>
-      <div className="mt-3 flex flex-col items-center gap-2.5">
-        <span className="flex h-11 w-11 items-center justify-center">{campana}</span>
+      <div className={cn("flex flex-col items-center border-t border-white/15 pt-2", compact && "gap-2")}>
         {settingsItem && boton(settingsItem)}
-        <div ref={cuentaRef} className="relative">
+        <div className={cn("flex w-full flex-col items-center", compact && "gap-2")}>
+        {compact ? (
+          <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-white/10 text-white [&>button]:text-inherit">{campana(false)}</span>
+        ) : campana(true)}
+        <div ref={cuentaRef} className={cn("relative", !compact && "mt-1 w-full border-t border-white/15 pt-2")}>
           <button
             type="button"
             ref={accountButton}
@@ -563,24 +582,39 @@ function Riel({
             aria-expanded={cuenta}
             aria-haspopup="dialog"
             title={userName}
-            className="relative flex h-11 w-11 items-center justify-center rounded-full bg-riel-activo text-[13px] font-bold text-riel-activo-texto focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className={cn(
+              "flex items-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+              compact ? "rounded-full" : "w-full gap-2.5 rounded-xl bg-white/[.06] p-2 text-left hover:bg-white/10 aria-expanded:bg-white/10"
+            )}
           >
-            {initials(userName)}<PhotoOverlay src={userPhoto} />
+            <span className={cn("relative grid shrink-0 place-items-center rounded-full text-[13px] font-bold",
+              compact ? "size-11 bg-riel-activo text-riel-activo-texto" : "size-9 bg-emerald-100 text-emerald-950")}>
+              {initials(userName)}<PhotoOverlay src={userPhoto} />
+            </span>
+            {!compact && <>
+              <span className="min-w-0 flex-1">
+                <span className="line-clamp-2 break-words text-[13px] font-semibold leading-4">{userName}</span>
+                <span className="mt-0.5 block text-xs text-white/70">{role === "owner" ? "Proprietário" : "Equipe"}</span>
+              </span>
+              <ChevronRight size={15} className="shrink-0 text-white/70" aria-hidden />
+            </>}
           </button>
           {cuenta && (
             <div
               role="dialog"
               aria-label="Sua conta"
-              className="absolute bottom-0 left-full z-50 ml-3 w-64 overflow-hidden rounded-2xl border bg-card text-foreground shadow-pop"
+              className="absolute bottom-0 left-full z-50 ml-3 w-64 overflow-hidden rounded-2xl border bg-[var(--bg-raised)] text-foreground shadow-pop"
             >
-              <div className="flex items-center gap-2.5 border-b bg-subtle p-3">
-                <UserRound size={18} className="shrink-0 text-brand-text" aria-hidden />
+              <div className="flex items-center gap-2.5 border-b bg-brand-tint p-3">
+                <span className="relative grid size-9 shrink-0 place-items-center rounded-full border border-brand-soft bg-card text-xs font-bold text-brand-text" aria-hidden>
+                  {initials(userName)}<PhotoOverlay src={userPhoto} />
+                </span>
                 <div className="min-w-0">
                   <p className="truncate text-sm font-semibold">{userName}</p>
-                  <p className="text-xs text-text-3">{role === "owner" ? "Proprietário" : "Equipe"}</p>
+                  <p className="text-xs text-text-2">{role === "owner" ? "Proprietário" : "Equipe"}</p>
                 </div>
               </div>
-              <div className="p-2">
+              <div className="p-2 [&>button]:w-full">
               <div className="flex items-center justify-between rounded-lg px-2.5 py-1.5 text-sm text-text-2">
                 Tema
                 <ThemeToggle initial={apariencia} />
@@ -606,6 +640,7 @@ function Riel({
             </div>
           )}
         </div>
+      </div>
       </div>
     </nav>
   );

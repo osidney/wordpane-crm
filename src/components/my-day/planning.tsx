@@ -1,7 +1,7 @@
 import styles from "./day.module.css";
 import Link from "next/link";
 import { dayHref } from "@/lib/my-day";
-import { ArrowUpRight, CalendarDays, ChevronRight, CircleDollarSign, ClipboardList, FileText, ListChecks, Mail, Megaphone, Phone, ScanSearch, Video } from "lucide-react";
+import { ChevronRight, CircleDollarSign, ClipboardList, FileText, ListChecks, Mail, Megaphone, Phone, ScanSearch, Video } from "lucide-react";
 
 export type PlannedItem = {
   id: string;
@@ -59,7 +59,7 @@ export function sortPlannedItems(items: PlannedItem[]) {
   );
 }
 
-export function Planning({
+export function planningRows({
   items,
   today,
   agenda,
@@ -68,74 +68,23 @@ export function Planning({
   today: string;
   agenda: boolean;
 }) {
-  const days = new Map<string, PlannedItem[]>();
-  for (const item of sortPlannedItems(items)) {
-    const group = days.get(item.day);
-    if (group) group.push(item);
-    else days.set(item.day, [item]);
-  }
-  return (
-    <section className={styles.plan} id="planejamento">
-      <header className={styles.planHeader}>
-        <h2>
-          <span className={styles.planHeaderIcon}><CalendarDays size={17} aria-hidden /></span>
-          Planejamento
-        </h2>
-        <span className={styles.count}>
-          {items.length === 1
-            ? "1 compromisso"
-            : items.length + " compromissos"}
-        </span>
-      </header>
-      {!days.size && (
-        <p className={styles.empty}>
-          Nenhum compromisso previsto para este período.
-        </p>
-      )}
-      {[...days].map(([day, rows]) => (
-        <section key={day} className={styles.dayGroup}>
-          <header className={styles.date}>
-            <span className={styles.dateNumber} data-today={day === today} aria-hidden>{day.slice(-2)}</span>
-            <h3>
-              {day === today ? "Hoje · " : ""}
-              {dayLabel(day, true)}
-            </h3>
-            {agenda && (
-              <Link href={"/agenda?vista=dia&data=" + day}>
-                Agenda <ArrowUpRight size={13} aria-hidden />
-              </Link>
-            )}
-          </header>
-          <ul className={styles.timeline}>
-            {rows.map((r) => {
-              const { icon: Icon, tone } = activityTypes[r.kind as keyof typeof activityTypes] ?? { icon: Phone, tone: "other" };
-              return <li key={r.kind + r.id} id={"item-" + r.id}>
-                <Link className={styles.entry} href={r.href} data-tone={tone}>
-                  <span className={styles.time}>{r.time || "Dia todo"}</span>
-                  <span className={styles.entryIcon}><Icon size={17} aria-hidden /></span>
-                  <div className={styles.details}>
-                    <strong>{r.title}</strong>
-                    <p>
-                      <span className={styles.kind}>{r.kind}</span>
-                      {r.detail && <span className={styles.entryDetail}>{r.detail}</span>}
-                    </p>
-                  </div>
-                  {r.overdue && (
-                    <span className={styles.late}>
-                      {r.kind === "Cobrança" ? "Vencida" : "Atrasada"}
-                    </span>
-                  )}
-                  <ChevronRight
-                    size={15}
-                    aria-hidden
-                    className="shrink-0 text-text-3"
-                  />
-                </Link>
-              </li>;
-            })}
-          </ul>
-        </section>
-      ))}
-    </section>
-  );
+  return items.map(r => {
+    const { icon: Icon, tone } = activityTypes[r.kind as keyof typeof activityTypes] ?? { icon: Phone, tone: "other" };
+    const date = r.day === today ? "Hoje" : r.day.slice(8) + "/" + r.day.slice(5, 7);
+    const stamp = <time dateTime={r.day}>{r.time || "Dia todo"}{r.day !== today && <small>{date}</small>}</time>;
+    return (
+      <li key={r.kind + r.id} className={styles.planned}>
+        {agenda ? <Link className={styles.stamp} href={"/agenda?vista=dia&data=" + r.day}
+          aria-label={"Abrir agenda de " + dayLabel(r.day) + " · " + (r.time || "Dia todo")}>{stamp}</Link>
+          : <span className={styles.stamp}>{stamp}</span>}
+        <Link className={styles.row} href={r.href} data-tone={tone}>
+          <span className={styles.ico}><Icon size={17} aria-hidden /></span>
+          <span className={styles.copy}><b>{r.title}</b><small>{r.kind}{r.detail && " · " + r.detail}</small></span>
+          {r.overdue ? <span className={styles.late}>{r.kind === "Cobrança" ? "Vencida" : r.kind.includes("tarefa") ? "Atrasada" : "Em atraso"}</span>
+            : <span className={styles.tag}>Agendado</span>}
+          <ChevronRight size={15} aria-hidden />
+        </Link>
+      </li>
+    );
+  });
 }

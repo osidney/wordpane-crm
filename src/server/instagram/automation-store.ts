@@ -32,10 +32,10 @@ export function listInstagramRules(org: string) {
     from instagram_automation where organization_id=${org} order by updated_at desc,id desc`;
 }
 
-export type InstagramStage = { id: string; name: string; funnel: string; funnel_id: string };
+export type InstagramStage = { color?: string | null; id: string; name: string; funnel: string; funnel_id: string };
 
 export function listInstagramStages(org: string) {
-  return getSql()<InstagramStage[]>`select s.id,s.name,f.name funnel,f.id funnel_id
+  return getSql()<InstagramStage[]>`select s.id,s.name,s.color,f.name funnel,f.id funnel_id
     from pipeline_stage s join sales_funnel f on f.id=s.funnel_id and f.organization_id=s.organization_id
     where s.organization_id=${org} and s.kind='open'
     order by f.name,s.position,s.id`;

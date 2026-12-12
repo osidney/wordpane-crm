@@ -142,7 +142,7 @@ describe("tema oscuro: escalera de superficies", () => {
   it("las burbujas se despegan del hilo y lo de adentro se lee", () => {
     // 061 — Cada burbuja lleva su texto, su gris (hora, cita) y sus enlaces.
     for (const t of [claro, oscuro]) {
-      piso(t, "--bubble-in", "--chat-bg", 1.3);
+      piso(t, "--bubble-in-border", "--chat-bg", 1.3);
       piso(t, "--bubble-in-text", "--bubble-in", 7);
       piso(t, "--bubble-in-muted", "--bubble-in", 4.5);
       piso(t, "--bubble-in-link", "--bubble-in", 4.5);

@@ -11,7 +11,7 @@
   flex-direction: column;
   gap: .85rem;
   padding: clamp(.75rem, 2vw, 1.75rem);
-  background: color-mix(in srgb, var(--bg) 75%, var(--bg-subtle));
+  background: var(--wp-canvas);
 }
 .workspace > * {
   flex-shrink: 0;
@@ -138,38 +138,24 @@
   color: var(--accent-ink);
   box-shadow: 0 1px 3px var(--border);
 }
-.metrics,
 .columns,
 .documentMeta,
 .customerFields {
   display: grid;
   gap: 0.8rem;
 }
-.metrics,
 .documentMeta {
   grid-template-columns: repeat(3, minmax(0, 1fr));
 }
-.metrics > div,
 .panel,
 .sheet {
   border: 1px solid var(--border);
   border-radius: 1.1rem;
   background: var(--bg);
 }
-.metrics > div {
-  display: grid;
-  gap: 0.5rem;
-  padding: 1.1rem;
-}
-.metrics > div:first-child,
 .total {
   background: var(--accent-tint);
   color: var(--accent-text);
-}
-.metrics strong {
-  font-size: 1.55rem;
-  line-height: 1.1;
-  letter-spacing: -0.03em;
 }
 .panel,
 .stack,
@@ -433,15 +419,8 @@
     align-items: flex-start;
     flex-direction: column;
   }
-  .metrics,
   .documentMeta {
     grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr));
-  }
-  .metrics {
-    gap: 0.45rem;
-  }
-  .metrics > div {
-    padding: 0.7rem;
   }
   .columns,
   .customerFields {
@@ -463,14 +442,6 @@
   border-radius: 1.25rem;
   background: var(--crm-heading-bg);
 }
-.workspaceBar,
-.workspace > .hero {
-  overflow: hidden;
-  border: 1px solid var(--border);
-  border-radius: 1.15rem;
-  box-shadow: var(--crm-surface-shadow);
-}
-.workspace .hero { padding: clamp(1rem, 2.1vw, 1.8rem); }
 .hero .secondary {
   background: transparent;
   color: var(--crm-band-fg);
@@ -480,13 +451,6 @@
   background: #ffffff1c;
   border-color: var(--crm-band-muted);
 }
-.workspaceBar .tabs {
-  margin: 0;
-  padding: .45rem .85rem;
-  border-top: 1px solid var(--border);
-  border-radius: 0;
-}
-.workspaceBar .tabs a { border-radius: .65rem; padding: .4rem .7rem; }
 .workspace .headTitle { min-width: 0; }
 .workspace .toolbar {
   padding: 0.7rem;
@@ -716,19 +680,6 @@
 .documentBody .issuerBlock h2 { font-size: .85rem; color: var(--text-2); margin-bottom: .35rem; }
 .issuerBlock p { margin: .25rem 0 0; }
 
-.metrics small { display: flex; align-items: center; gap: .55rem; }
-.metrics small svg { color: var(--accent-text); }
-.metrics > div { box-shadow: var(--crm-surface-shadow); }
-.workspace .metrics > div {
-  padding: .8rem .95rem;
-  border-block-end: 2px solid var(--accent-soft);
-  background: var(--bg-raised);
-  color: var(--text);
-}
-.workspace .metrics > :nth-child(2) { border-block-end-color: var(--info-soft); }
-.workspace .metrics > :nth-child(2) svg { color: var(--info-text); }
-.workspace .metrics > :nth-child(3) { border-block-end-color: var(--success-soft); }
-.workspace .metrics > :nth-child(3) svg { color: var(--success-text); }
 .resultCount { color: var(--text-2); }
 .proposalGrid {
   display: grid;

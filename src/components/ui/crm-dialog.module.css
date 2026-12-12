@@ -8,7 +8,7 @@
   overflow: hidden;
   border: 1px solid var(--border);
   border-radius: 1.15rem;
-  background: var(--bg);
+  background: var(--bg-raised);
   color: var(--text);
   box-shadow: var(--crm-surface-shadow);
 }
@@ -29,7 +29,7 @@
   gap: .75rem;
   padding: .85rem clamp(.8rem, 3vw, 1.25rem);
 }
-.header { border-bottom: 1px solid var(--border); background: var(--bg); }
+.header { border-bottom: 1px solid var(--border); background: var(--bg-raised); }
 .icon {
   display: grid;
   place-items: center;
@@ -50,5 +50,5 @@
   justify-content: flex-end;
   flex-wrap: wrap;
   border-top: 1px solid var(--border);
-  background: var(--bg-subtle);
+  background: var(--wp-canvas);
 }

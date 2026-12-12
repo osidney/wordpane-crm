@@ -153,7 +153,7 @@ export function RegistrationLink({
         }}
       >
         <Link2 aria-hidden />
-        Solicitar dados ao cliente
+        Solicitar dados<span className={onDraft ? "sr-only" : undefined}> ao cliente</span>
         <ChevronDown aria-hidden />
       </button>
       <div id={contentId} hidden={!expanded} className={`${panel.registrationContent} pt-3`}>

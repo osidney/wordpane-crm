@@ -1,5 +1,6 @@
 "use client";
 
+import { StageBadge, stageTint } from "@/components/pipeline/stage-badge";
 import { ConversationFollowup } from "@/components/followup/workspace";
 import { CreateLinkedTask } from "@/components/tasks/create-linked-task";
 import { ProspectContactLinks } from "@/components/prospecting/contact-links";
@@ -291,7 +292,7 @@ export function LeadDrawer({
         aria-label={`Negociação de ${lead.contact.name}`}
         className={styles.drawer}
       >
-        <header className={cn(panel.header, "crm-brand-band")}>
+        <header className={cn(panel.header, "crm-brand-band crm-light-heading")}>
           <h3 className={panel.heading}>
             <span className={cn(panel.headingIcon, "crm-band-icon")}>
               <BriefcaseBusiness size={17} aria-hidden />
@@ -343,7 +344,7 @@ export function LeadDrawer({
             <dl className={styles.summary}>
               <div>
                 <dt>Etapa</dt>
-                <dd>{stage?.name ?? "—"}</dd>
+                <dd>{stage ? <StageBadge name={stage.name} color={stage.color} /> : "—"}</dd>
                 <span title={funnelName}>{funnelName}</span>
               </div>
               <div>
@@ -454,7 +455,7 @@ export function LeadDrawer({
                     {stages.map((stage) => {
                       const selected = stage.id === lead.stageId;
                       return (
-                        <button key={stage.id} type="button" aria-pressed={selected}
+                        <button key={stage.id} type="button" aria-pressed={selected} style={stageTint(stage.color)}
                           aria-label={selected ? `Etapa atual: ${stage.name}` : `Mover para ${stage.name}`}
                           onClick={() => { if (!selected) onMoveStage(stage.id); }}>
                           {selected && <Check size={14} aria-hidden />}
@@ -615,18 +616,26 @@ export function LeadDrawer({
                   <PriorityPicker value={lead.priority} onChange={onPriority} />
                 </section>
 
-                {lead.conversationId && <ConversationFollowup key={lead.conversationId} conversation={lead.conversationId}/>}
-                <SalesTools
-                  key={lead.id + lead.stageId}
-                  suggestFollow={/proposta/i.test(
-                    stages.find((s) => s.id === lead.stageId)?.name ?? ""
-                  )}
-                  lead={lead.id}
-                  stage={lead.stageId}
-                  conversation={lead.conversationId}
-                  whatsapp={lead.contact.channel === "whatsapp"}
-                  amount={lead.currency === "BRL" ? lead.amountCents : null}
-                />
+                <section>
+                  <div className={cn(styles.cardHeading, "flex-wrap")}>
+                    <span className={styles.icon}><CalendarClock size={17} aria-hidden /></span>
+                    <h4 className="flex-1">Acompanhamento</h4>
+                    {lead.conversationId && <ConversationFollowup key={lead.conversationId} conversation={lead.conversationId} />}
+                  </div>
+                  <div className="border-t pt-3">
+                    <SalesTools
+                      key={lead.id + lead.stageId}
+                      suggestFollow={/proposta/i.test(
+                        stages.find((s) => s.id === lead.stageId)?.name ?? ""
+                      )}
+                      lead={lead.id}
+                      stage={lead.stageId}
+                      conversation={lead.conversationId}
+                      whatsapp={lead.contact.channel === "whatsapp"}
+                      amount={lead.currency === "BRL" ? lead.amountCents : null}
+                    />
+                  </div>
+                </section>
 
                 <section>
                   <div className={styles.cardHeading}>

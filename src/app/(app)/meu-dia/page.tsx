@@ -10,7 +10,7 @@ import {
   Cake,
   Dumbbell,
   ArrowLeft,
-  ArrowDownRight,
+  CalendarDays, CalendarPlus, ListTodo, ReceiptText, UserRound, Users, Video,
   ArrowRight,
   BriefcaseBusiness,
   CalendarClock,
@@ -19,18 +19,20 @@ import {
   FileText,
   ListChecks,
   MessagesSquare,
-  Target,
+
 } from "lucide-react";
 import { ConversationReturns } from "@/components/my-day/conversation-returns";
 import { getSql } from "@/lib/db";
 import {
-  Planning,
+  planningRows,
   dayLabel,
   PeriodNav,
   sortPlannedItems,
   type PlannedItem,
 } from "@/components/my-day/planning";
-import { Section } from "@/components/my-day/section";
+import { CHANNEL_LABEL } from "@/lib/channels";
+import { DayList, PlanningMetric } from "@/components/my-day/plan-body";
+import { DayAvatar, Section } from "@/components/my-day/section";
 import { DayNotifications } from "@/components/my-day/notifications";
 import { redirect } from "next/navigation";
 import { and, asc, eq, inArray, lt } from "drizzle-orm";
@@ -225,6 +227,8 @@ export default async function MyDay({
   const upcoming = meetings.filter((m) => m.canCancel && !m.isTest);
   const planning: PlannedItem[] = [];
   const attention = [...commercial.alerts];
+  const waitingDetails = new Map<string, { subtitle: string; duration: string }>();
+  const chatById = new Map(waiting.map(chat => [chat.id, chat]));
   const plannedProspects = new Set<string>();
   const actionKind = teamView ? "Ação da equipe" : "Minha ação";
   const taskKind = teamView ? "Tarefa da equipe" : "Minha tarefa";
@@ -291,8 +295,16 @@ export default async function MyDay({
   for (const wait of esperasDe(waiting, now.getTime()).filter(wait => wait.sla
     ? slaStatus(wait.sla, now.getTime()) === "overdue"
     : nuevasParaAvisar([wait], new Set()).length > 0)) {
+    const chat = chatById.get(wait.id);
+    if (chat) {
+      const owner = chat.assigneeId ? membership.get(chat.assigneeId) ?? "Equipe" : "Sem responsável";
+      waitingDetails.set("espera:" + wait.id, {
+        subtitle: CHANNEL_LABEL[chat.channel] + " · " + owner,
+        duration: textoMinutos(wait.minutos),
+      });
+    }
     attention.push({ id: "espera:" + wait.id, priority: 0, title: wait.nombre,
-      detail: (wait.sla ? "SLA vencido · " : "Aguardando atendimento há ") + textoMinutos(wait.minutos),
+      detail: (wait.sla ? "SLA vencido há " : "Aguardando atendimento há ") + textoMinutos(wait.minutos),
       href: "/inbox?conversation=" + encodeURIComponent(wait.id), at: Date.parse(wait.desde) });
   }
   const commercialKinds = {
@@ -362,9 +374,9 @@ export default async function MyDay({
   const hour = Number(new Intl.DateTimeFormat("pt-BR",{timeZone:timezone,hour:"2-digit",hourCycle:"h23"}).format(now));
   const greeting = hour < 5 || hour >= 18 ? "Boa noite" : hour < 12 ? "Bom dia" : "Boa tarde";
   const taskRows = planning.filter(item => item.kind === taskKind && (horizon || item.day === today));
-  const taskIds = new Set(taskRows.map(t=>t.id));
+
   const indicators = [
-    ...(showTasks ? [{id:"tarefas",label:horizon ? "Tarefas do período" : "Tarefas de hoje",value:taskRows.length,icon:ListChecks}] : []),
+    ...(showTasks ? [{id:"tarefas",label:teamView ? "Tarefas da equipe" : horizon ? "Tarefas do período" : "Tarefas de hoje",value:taskRows.length,icon:ListTodo}] : []),
     {
       id: "acoes",
       label: teamView ? "Ações da equipe" : "Minhas ações",
@@ -383,7 +395,7 @@ export default async function MyDay({
             id: "reunioes",
             label: teamView ? "Reuniões da equipe" : "Minhas reuniões",
             value: upcoming.length,
-            icon: CalendarClock,
+            icon: Video,
           },
         ]
       : []),
@@ -393,19 +405,11 @@ export default async function MyDay({
             id: "cobrancas",
             label: teamView ? "Cobranças da equipe" : "Minhas cobranças",
             value: periodBills.length,
-            icon: CircleDollarSign,
+            icon: ReceiptText,
           },
         ]
       : []),
   ];
-  const anchors: Record<string, string> = { conversas: "conversas", tarefas: "tarefas", cobrancas: "cobrancas" };
-  for (const [key, kind] of Object.entries({
-    acoes: actionKind,
-    reunioes: meetingKind,
-  })) {
-    const first = planning.find((item) => item.kind === kind);
-    anchors[key] = first ? "item-" + first.id : "planejamento";
-  }
   const sortedPlanning = sortPlannedItems(planning);
   const currentTime = time.format(now);
   const priority = sortedPlanning.find(item => item.overdue)
@@ -428,164 +432,155 @@ export default async function MyDay({
     <main className={styles.page}>
       <div className={styles.content}>
         <header className={styles.hero}>
-          <div className={styles.heroContent}>
-            <p className={styles.eyebrow}><CalendarClock size={16} aria-hidden /> Meu dia</p>
+          <div>
             <h1>{greeting + (firstName ? ", " + firstName : "") + "!"}</h1>
             <p className={styles.periodDate}>
-              {horizon
+              <CalendarDays size={15} aria-hidden />
+              <span>{horizon
                 ? dayLabel(tomorrow) + " a " + dayLabel(lastDay)
-                : new Intl.DateTimeFormat("pt-BR", {
-                    dateStyle: "full",
-                    timeZone: timezone,
-                  }).format(now)}
+                : new Intl.DateTimeFormat("pt-BR", { dateStyle: "full", timeZone: timezone }).format(now)}</span>
             </p>
-            {agenda && (
-              <Link
-                className={styles.agendaLink}
-                href={"/agenda?vista=dia&data=" + (horizon ? tomorrow : today)}
-              >
-                Abrir agenda <ArrowRight size={16} aria-hidden />
-              </Link>
-            )}
           </div>
-          <section className={styles.focus} aria-labelledby="day-focus">
-            <div className={styles.focusHeader}>
-              <span className={styles.focusIcon}><Target size={20} aria-hidden /></span>
-              <h2 id="day-focus">Em foco</h2>
-              {!focusAlert && priority?.overdue && (
-                <span className={styles.focusLate}>
-                  {priority.kind === "Cobrança" ? "Vencida" : "Em atraso"}
-                </span>
-              )}
-            </div>
-            {focusHref ? (
-              <Link href={focusHref} className={styles.focusLink}>
-                <span>
-                  <strong>{focusTitle}</strong>
-                  {focusDetail && <small>{focusDetail}</small>}
-                </span>
-                <ChevronRight size={20} aria-hidden />
-              </Link>
-            ) : (
-              <div className={styles.focusLink}>
-                <span>
-                  <strong>{focusTitle}</strong>
-                  {focusDetail && <small>{focusDetail}</small>}
-                </span>
-              </div>
-            )}
-          </section>
+          {agenda && (
+            <Link className={styles.agendaLink} aria-label="Abrir agenda"
+              href={"/agenda?vista=dia&data=" + (horizon ? tomorrow : today)}>
+              <CalendarPlus size={17} aria-hidden /><span><span>Abrir </span>agenda</span>
+            </Link>
+          )}
         </header>
         <section className={styles.overview} aria-label="Período e resumo">
           <div className={styles.overviewHeader}>
             <PeriodNav horizon={horizon} team={teamView} />
             {canSeeTeam && (
               <nav aria-label="Escopo do Meu dia" className={`${styles.periods} ${styles.scope}`}>
-                <Link href={dayHref(horizon, false)} aria-current={!teamView ? "page" : undefined}>Minhas pendências</Link>
-                <Link href={dayHref(horizon, true)} aria-current={teamView ? "page" : undefined}>Da equipe</Link>
+                <Link href={dayHref(horizon, false)} aria-current={!teamView ? "page" : undefined}><UserRound size={15} aria-hidden /> Minhas pendências</Link>
+                <Link href={dayHref(horizon, true)} aria-current={teamView ? "page" : undefined}><Users size={15} aria-hidden /> Da equipe</Link>
               </nav>
             )}
           </div>
           <nav aria-label="Resumo do período" className={styles.metrics}>
-            {indicators.map(({ id, label, value, icon: Icon }) => (
-              <a
-                key={id}
-                href={"#" + anchors[id]}
-                className={styles.metric}
-                data-kind={id}
-              >
-                <span className={styles.metricIcon}><Icon size={19} aria-hidden /></span>
-                <span className={styles.metricText}>
-                  <strong>{value}</strong>
-                  <span className={styles.metricLabel}>{label}</span>
-                </span>
-                <ArrowDownRight size={15} className={styles.metricArrow} aria-hidden />
-              </a>
-            ))}
+            {indicators.map(({ id, label, value, icon: Icon }) => {
+              const content = (
+                <>
+                  <span className={styles.ico}><Icon size={21} aria-hidden /></span>
+                  <span className={styles.metricText}>{label}<strong>{value}</strong></span>
+                </>
+              );
+              const kind = id === "acoes" ? actionKind : id === "reunioes" ? meetingKind : null;
+              if (kind && value > 0) {
+                return <PlanningMetric key={id} title={label} kind={id} rows={
+                  planningRows({ items: sortedPlanning.filter(item => item.kind === kind), today, agenda })
+                }>{content}</PlanningMetric>;
+              }
+              return <a key={id} href={"#" + (kind ? "planejamento" : id)} className={`wp-metric ${styles.metric}`} data-kind={id}>{content}</a>;
+            })}
           </nav>
         </section>
+        <section className={styles.alert} data-urgent={Boolean(focusAlert || priority?.overdue)} aria-label="Prioridade">
+          <span><AlarmClock size={17} aria-hidden /><strong>Prioridade</strong></span>
+          <div><b>{focusTitle}</b>{focusDetail && <small>{focusDetail}</small>}</div>
+          {focusHref && <Link href={focusHref}>
+            {focusHref.startsWith("/inbox?") ? "Atender" : "Abrir"} <ArrowRight size={17} aria-hidden />
+          </Link>}
+        </section>
         <div className={styles.dashboard}>
-          <Section id="atencao" title="Requer sua atenção" icon={AlarmClock}
-            empty="Nenhuma pendência urgente no momento." rows={attention} limit={3} />
-          <Planning items={planning.filter(item=>item.kind!==taskKind || !taskIds.has(item.id))} today={today} agenda={agenda} />
-          <aside className={styles.sidebar} aria-label="Acompanhamento">
-            {followups && <Section id="followup" title="Follow-ups" icon={MessagesSquare} limit={4}
-              empty="Nenhum acompanhamento nesta fila."
-              rows={followups.rows.map(row=>({id:row.id,title:row.title,detail:row.contact+" · "+followupStates[row.state],
-                href:"/inbox?conversation="+encodeURIComponent(row.conversation_id)}))} />}
-            {!!birthdays.length && <Section id="aniversarios" title="Aniversários de hoje" icon={Cake} limit={5}
-              rows={birthdays.map(c=>({id:c.id,title:c.name,detail:c.state==="sent"?"Mensagem enviada":c.state==="task"?"Tarefa criada":"Aniversário hoje",href:"/contacts?contato="+encodeURIComponent(c.id)}))} />}
-            {!!academy.length && <Section id="academia" title="Acompanhamento da academia" icon={Dumbbell} limit={5}
-              rows={academy.map(a=>({id:a.id,title:a.name,detail:a.hint,href:"/academias?guia=members&matricula="+encodeURIComponent(a.id)}))} />}
-            {canUseModule(s,"pipeline") && canUseModule(s,"inbox") &&
-              <RecoveryPanel rows={recoveryRows} canTask={canUseModule(s,"tasks",true) && showTasks} />}
-            {recoveryPaid.length > 0 && (
-              <Section id="retomadas-pagas" title="Retomadas com pagamento" icon={CircleDollarSign}
-                rows={recoveryPaid} limit={3} />
-            )}
-            {commercialReviewRows.length > 0 && (
-              <Section id="revisao-comercial" title="Revisão comercial" icon={BriefcaseBusiness}
-                rows={commercialReviewRows} limit={3} />
-            )}
-            {proposalRows.length > 0 && (
-              <Section id="propostas" title="Propostas para acompanhar" icon={FileText}
-                rows={proposalRows} limit={3} />
-            )}
-            {billing && (
-              <section id="cobrancas" className={styles.sidePanel} aria-label="Cobranças a acompanhar">
-                <h2 className={styles.sideHeading}>
-                  <span className={styles.sideIcon}><CircleDollarSign size={17} aria-hidden /></span>
-                  Cobranças a acompanhar
-                </h2>
-                <div className={styles.billingSummary}>
-                  <Link href="/recorrencias?vencimento=hoje&situacao=open">
-                    <span>Vencem hoje</span><strong>{billsToday.length}</strong>
+          <DayList id="planejamento" title="Planejamento" empty="Nenhum compromisso previsto para este período.">
+            {planningRows({ items: sortedPlanning, today, agenda })}
+          </DayList>
+          <DayList id="atencao" title="Requer sua atenção" empty="Nenhuma pendência urgente no momento.">
+            {attention.map((row, index) => {
+              const wait = waitingDetails.get(row.id);
+              return (
+                <li key={row.id}>
+                  <Link href={row.href} className={styles.row}>
+                    <DayAvatar name={row.title} index={index} />
+                    <span className={styles.copy}><b>{row.title}</b><small>{wait?.subtitle ?? row.detail}</small></span>
+                    {wait && <span className={styles.late} title={row.detail}>{wait.duration}</span>}
+                    <ChevronRight size={15} aria-hidden />
                   </Link>
-                  <Link href="/recorrencias?situacao=overdue">
-                    <span>Em atraso</span><strong>{billsOverdue.length}</strong>
-                  </Link>
-                  <Link href={"/recorrencias?situacao=pendentes&ate=" + lastDay}>
-                    <span>Total pendente no CRM até {dayLabel(lastDay)}</span><strong>{formatMoneyCents(billTotal, "BRL")}</strong>
-                  </Link>
-                </div>
-              </section>
-            )}
-            {showTasks && <Section id="tarefas" title={teamView ? "Tarefas da equipe" : horizon ? "Minhas tarefas do período" : "Minhas tarefas de hoje"} icon={ListChecks}
-              empty={horizon ? "Nenhuma tarefa pendente neste período." : "Nenhuma tarefa pendente para hoje."}
-              rows={taskRows.map(t=>({id:t.id,title:t.title,detail:horizon ? dayLabel(t.day) : "Hoje",time:t.time,href:t.href,overdue:t.overdue?"Atrasada":undefined}))}/>}
-            {canUseModule(s, "inbox") && <Section
-              id="conversas"
-              empty="Nenhuma conversa aguardando atendimento."
-              title="Conversas aguardando atendimento"
-              icon={MessagesSquare}
-              limit={8}
-              rows={waiting.map((x) => ({
-                id: x.id,
-                title: x.contact.name,
-                detail: [
-                  x.assigneeId ? (x.assigneeId === team.current ? "Seu atendimento" : membership.get(x.assigneeId) ?? "Atendimento da equipe") : "Sem responsável",
-                  x.sla && slaStatus(x.sla, now.getTime()) !== "overdue" ? slaLabels[slaStatus(x.sla, now.getTime())] : null,
-                ].filter(Boolean).join(" · "),
-                overdue: x.sla && slaStatus(x.sla, now.getTime()) === "overdue" ? "SLA vencido" : undefined,
-                href: "/inbox?conversation=" + encodeURIComponent(x.id),
-              }))}
-            />}
-            <DayNotifications timezone={timezone} />
-            {canUseModule(s, "inbox") && (teamView ? (
-              <Section title="Conversas para retomar" icon={MessagesSquare} empty="Nenhum retorno neste período."
-                rows={plannedReturns.filter(row => !horizon || Number(row.due) >= start.getTime()).map(row => ({
-                  id: row.id, title: row.name, detail: dayLabel(dayIsoInTz(new Date(Number(row.due)), timezone)),
-                  time: time.format(new Date(Number(row.due))),
-                  href: "/inbox?conversation=" + encodeURIComponent(row.id),
-                }))} />
-            ) : (
-              <ConversationReturns timezone={timezone}
-                rows={plannedReturns.filter(row => !horizon || Number(row.due) >= start.getTime()).map(row => ({
-                  ...row, due: Number(row.due),
-                }))} />
-            ))}
-          </aside>
+                </li>
+              );
+            })}
+          </DayList>
         </div>
+        <aside className={styles.tracking} aria-label="Acompanhamento">
+          {canUseModule(s, "inbox") && <Section
+            id="conversas"
+            empty="Nenhuma conversa aguardando atendimento."
+            title="Conversas aguardando atendimento"
+            icon={MessagesSquare}
+            limit={3}
+            rows={waiting.map((x) => ({
+              id: x.id,
+              title: x.contact.name,
+              detail: [
+                x.assigneeId ? (x.assigneeId === team.current ? "Seu atendimento" : membership.get(x.assigneeId) ?? "Atendimento da equipe") : "Sem responsável",
+                x.sla && slaStatus(x.sla, now.getTime()) !== "overdue" ? slaLabels[slaStatus(x.sla, now.getTime())] : null,
+              ].filter(Boolean).join(" · "),
+              overdue: x.sla && slaStatus(x.sla, now.getTime()) === "overdue" ? "SLA vencido" : undefined,
+              href: "/inbox?conversation=" + encodeURIComponent(x.id),
+            }))}
+          />}
+          <DayNotifications timezone={timezone} />
+          {showTasks && <Section limit={3} id="tarefas" title={teamView ? "Tarefas da equipe" : horizon ? "Minhas tarefas do período" : "Minhas tarefas de hoje"} icon={ListChecks}
+            empty={horizon ? "Nenhuma tarefa pendente neste período." : "Nenhuma tarefa pendente para hoje."}
+            rows={taskRows.map(t=>({id:t.id,title:t.title,detail:horizon ? dayLabel(t.day) : "Hoje",time:t.time,href:t.href,overdue:t.overdue?"Atrasada":undefined}))}/>}
+          {followups && <Section id="followup" title="Follow-ups" icon={MessagesSquare} limit={3}
+            empty="Nenhum acompanhamento nesta fila."
+            rows={followups.rows.map(row=>({id:row.id,title:row.title,detail:row.contact+" · "+followupStates[row.state],
+              href:"/inbox?conversation="+encodeURIComponent(row.conversation_id)}))} />}
+          {!!birthdays.length && <Section id="aniversarios" title="Aniversários de hoje" icon={Cake} limit={3}
+            rows={birthdays.map(c=>({id:c.id,title:c.name,detail:c.state==="sent"?"Mensagem enviada":c.state==="task"?"Tarefa criada":"Aniversário hoje",href:"/contacts?contato="+encodeURIComponent(c.id)}))} />}
+          {!!academy.length && <Section id="academia" title="Acompanhamento da academia" icon={Dumbbell} limit={3}
+            rows={academy.map(a=>({id:a.id,title:a.name,detail:a.hint,href:"/academias?guia=members&matricula="+encodeURIComponent(a.id)}))} />}
+          {canUseModule(s,"pipeline") && canUseModule(s,"inbox") &&
+            <RecoveryPanel rows={recoveryRows} canTask={canUseModule(s,"tasks",true) && showTasks} />}
+          {recoveryPaid.length > 0 && (
+            <Section id="retomadas-pagas" title="Retomadas com pagamento" icon={CircleDollarSign}
+              rows={recoveryPaid} limit={3} />
+          )}
+          {commercialReviewRows.length > 0 && (
+            <Section id="revisao-comercial" title="Revisão comercial" icon={BriefcaseBusiness}
+              rows={commercialReviewRows} limit={3} />
+          )}
+          {proposalRows.length > 0 && (
+            <Section id="propostas" title="Propostas para acompanhar" icon={FileText}
+              rows={proposalRows} limit={3} />
+          )}
+          {billing && (
+            <section id="cobrancas" className={styles.panel} aria-label="Cobranças a acompanhar">
+              <header className={styles.head}>
+                <CircleDollarSign size={19} aria-hidden />
+                <h2>Cobranças a acompanhar</h2>
+                <span>{billRows.length}</span>
+              </header>
+              <div className={styles.billingSummary}>
+                <Link href="/recorrencias?vencimento=hoje&situacao=open">
+                  <span>Vencem hoje</span><strong>{billsToday.length}</strong>
+                </Link>
+                <Link href="/recorrencias?situacao=overdue">
+                  <span>Em atraso</span><strong>{billsOverdue.length}</strong>
+                </Link>
+                <Link href={"/recorrencias?situacao=pendentes&ate=" + lastDay}>
+                  <span>Total pendente no CRM até {dayLabel(lastDay)}</span><strong>{formatMoneyCents(billTotal, "BRL")}</strong>
+                </Link>
+              </div>
+            </section>
+          )}
+          {canUseModule(s, "inbox") && (teamView ? (
+            <Section limit={3} title="Conversas para retomar" icon={MessagesSquare} empty="Nenhum retorno neste período."
+              rows={plannedReturns.filter(row => !horizon || Number(row.due) >= start.getTime()).map(row => ({
+                id: row.id, title: row.name, detail: dayLabel(dayIsoInTz(new Date(Number(row.due)), timezone)),
+                time: time.format(new Date(Number(row.due))),
+                href: "/inbox?conversation=" + encodeURIComponent(row.id),
+              }))} />
+          ) : (
+            <ConversationReturns timezone={timezone}
+              rows={plannedReturns.filter(row => !horizon || Number(row.due) >= start.getTime()).map(row => ({
+                ...row, due: Number(row.due),
+              }))} />
+          ))}
+        </aside>
       </div>
     </main>
   );

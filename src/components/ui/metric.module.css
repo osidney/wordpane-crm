@@ -1,0 +1,75 @@
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr));
+  gap: var(--wp-gap);
+}
+.metric {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  height: 100%;
+  --tone: var(--accent);
+  gap: .875rem;
+  padding: 1.0625rem;
+  container-type: inline-size;
+}
+.metric:nth-child(5n+2), li:nth-child(5n+2) > a > .metric:not([data-tone]) { --tone: var(--wp-violet); }
+.metric:nth-child(5n+3), li:nth-child(5n+3) > a > .metric:not([data-tone]) { --tone: var(--wp-blue); }
+.metric:nth-child(5n+4) { --tone: var(--wp-teal); }
+.metric:nth-child(5n) { --tone: var(--wp-amber); }
+.metric[data-tone="blue"] { --tone: var(--wp-blue); }
+.metric[data-tone="amber"] { --tone: var(--wp-amber); }
+.metric[data-tone="teal"] { --tone: var(--wp-teal); }
+.metric[data-tone="violet"] { --tone: var(--wp-violet); }
+.metric[data-tone="brand"] { --tone: var(--accent); }
+.metric[data-tone="danger"] { --tone: var(--danger-text); }
+.metric {
+  background: var(--wp-metric-bg);
+  border: 1px solid var(--wp-metric-line);
+  border-radius: .94rem;
+}
+a:hover > .metric { border-color: var(--tone, var(--accent)); }
+.icon {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 2.625rem;
+  height: 2.625rem;
+  border-radius: .75rem;
+  background: var(--wp-icon-bg);
+  color: var(--wp-icon-fg);
+}
+.text {
+  min-width: 0;
+  font-size: .8125rem;
+  font-weight: 550;
+  color: var(--text-2);
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+.text strong {
+  display: block;
+  margin-top: .31rem;
+  font-size: clamp(1.125rem, 10cqi, 1.75rem);
+  line-height: 1.12;
+  letter-spacing: -.035em;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: var(--text);
+}
+@container (max-width: 14rem) {
+  .icon { width: 2rem; height: 2rem; border-radius: .6rem; }
+  .icon svg { width: 1.125rem; }
+  .text { font-size: .765rem; }
+}
+@media (max-width: 560px) {
+  .grid { grid-template-columns: repeat(2,minmax(0,1fr)); gap: .55rem; }
+  .metric { padding: .75rem; gap: .5rem; flex-direction: column; align-items: start; }
+  .text strong { font-size: 1.25rem; }
+  .text { width: 100%; }
+  .grid > :last-child:nth-child(odd) { grid-column: 1/-1; }
+}
+@container (max-width: 10rem) {
+  .icon { width: 1.75rem; height: 1.75rem; }
+  .icon svg { width: 1rem; }
+}

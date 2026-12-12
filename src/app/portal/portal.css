@@ -34,8 +34,7 @@
 .portal-nav svg, .portal-summary-row svg, .portal-button svg, .portal-inline svg { flex: none; }
 .portal-banner, .portal-login-intro {
   background-color: #102d25;
-  background-image: repeating-radial-gradient(circle at 88% 24%, transparent 0 46px, #b8efcf2b 47px, transparent 48px 58px),
-    linear-gradient(125deg, #102923, color-mix(in srgb, var(--portal-accent) 22%, #102d25));
+  background-image: linear-gradient(160deg, #102923 10%, color-mix(in srgb, var(--portal-accent) 20%, #092824));
   color: #f4fdf9;
 }
 .portal-banner {
@@ -43,7 +42,7 @@
   border-radius: 1.2rem; padding: clamp(1.25rem, 4vw, 2.3rem); margin-bottom: 1.15rem;
 }
 .portal-banner div { min-width: 0; overflow-wrap: anywhere; }
-.portal-banner h1, .portal-login h1 { font-size: clamp(1.8rem, 4.5vw, 3.2rem); line-height: 1.05; font-weight: 750; letter-spacing: -.035em; text-wrap: balance; }
+.portal-banner h1, .portal-login h1 { font-size: clamp(1.55rem, 2.5vw, 2rem); line-height: 1.05; font-weight: 750; letter-spacing: -.035em; text-wrap: balance; }
 .portal-banner p, .portal-login-intro p { color: #d1e7dd; margin-top: .65rem; max-width: 63ch; line-height: 1.5; }
 .portal-button {
   min-height: 42px; display: inline-flex; align-items: center; justify-content: center; gap: .55rem;
@@ -190,9 +189,9 @@
   display: grid; grid-area: intro; align-content: center; padding: clamp(2rem, 6vh, 5rem) var(--portal-login-gutter);
   background-position: center;
 }
-.portal-login-intro h1 { font-size: clamp(2.65rem, 5.1vw, 4.75rem); text-wrap: initial; }
+.portal-login-intro h1 { font-size: clamp(2.1rem, 3.45vw, 3.75rem); text-wrap: initial; }
 .portal-login-features { list-style: none; display: grid; gap: .65rem; padding: 0; margin-top: 1.65rem; max-width: 29rem; }
-.portal-login-features li { display: grid; grid-template-columns: 2.35rem minmax(0, 1fr); align-items: start; gap: .75rem; background: #ffffff10; border: 1px solid #ffffff29; border-radius: .75rem; padding: .8rem; }
+.portal-login-features li { display: grid; grid-template-columns: 2.35rem minmax(0, 1fr); align-items: start; gap: .75rem; border-top: 1px solid #ffffff29; padding-block: .8rem; }
 .portal-login-features li > svg { width: 2.35rem; height: 2.35rem; padding: .57rem; background: #ffffff18; border-radius: .55rem; }
 .portal-login-features strong { display: block; font-size: .9rem; }
 .portal-login-features span { display: block; margin-top: .17rem; color: #d4e9df; font-size: .8rem; }

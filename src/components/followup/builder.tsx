@@ -1,5 +1,6 @@
 "use client";
 
+import { StageBadge } from "@/components/pipeline/stage-badge";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useRef, useState, useTransition } from "react";
@@ -114,7 +115,7 @@ export function FollowupBuilder({stage,rule,listHref,showHeader}:{
     {showHeader && <div className="flex flex-wrap items-start justify-between gap-3">
       <div>
         <h2 className="text-lg font-bold">Construtor de follow-up</h2>
-        <p className="mt-1 text-sm text-text-2">{stage.funnel} · {stage.name}</p>
+        <p className="mt-1 text-sm text-text-2">{stage.funnel} · <StageBadge name={stage.name} color={stage.color} /></p>
       </div>
       <Link href={listHref} className={buttonVariants({variant:"outline",size:"sm"})}>
         <ArrowLeft size={15} aria-hidden/> Voltar às automações
@@ -136,7 +137,7 @@ export function FollowupBuilder({stage,rule,listHref,showHeader}:{
               <span className="inline-flex rounded-lg bg-brand-tint p-2 text-brand-text"><GitBranch size={17} aria-hidden/></span>
               <div className="min-w-0">
                 <p className="text-xs font-medium text-text-2">Entrada no funil</p>
-                <p className="break-words font-semibold">{stage.name}</p>
+                <p className="break-words font-semibold"><StageBadge name={stage.name} color={stage.color} /></p>
               </div>
             </div>
             <ol aria-label="Ordem dos retornos">

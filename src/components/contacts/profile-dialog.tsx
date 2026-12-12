@@ -303,7 +303,7 @@ export function ProfileDialog({
       }}
     >
       <div className={s.frame}>
-        <header className={`${s.hero} crm-brand-band`}>
+        <header className={`${s.hero} crm-brand-band crm-light-heading`}>
           <span className={`${s.avatar} crm-band-icon`} aria-hidden>
             {profile.kind === "company" ? <Building2 /> : <ContactRound />}
           </span>

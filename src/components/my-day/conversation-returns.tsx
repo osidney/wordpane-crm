@@ -1,5 +1,6 @@
 "use client";
 import { RotateCcw } from "lucide-react";
+import { DayList } from "./plan-body";
 import styles from "./day.module.css";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -19,20 +20,12 @@ export function ConversationReturns({
     return () => clearInterval(timer);
   }, [router]);
   return (
-    <section id="conversas-para-retomar" className={styles.sidePanel}>
-      <h2 className={styles.sideHeading}>
-        <span className={styles.sideIcon}>
-          <RotateCcw size={17} aria-hidden />
-        </span>
-        Conversas para retomar
-        <span className={styles.sideCount}>{rows.length}</span>
-      </h2>
-      {rows.length === 0 && <p className={styles.sideEmpty}>Você não tem conversas adiadas para retomar.</p>}
+    <DayList id="conversas-para-retomar" title="Conversas para retomar" limit={3}
+      icon={<RotateCcw size={19} aria-hidden />} empty="Você não tem conversas adiadas para retomar."
+      notice={error && <p className={styles.sideEmpty} role="alert">{error}</p>}>
       {rows.map((r) => (
-        <div
-          className={styles.returnRow}
-          key={r.id}
-        >
+        <li className={styles.returnRow} key={r.id}>
+          <div className={styles.copy}>
           {r.due > Date.now() ? (
             <strong>{r.name}</strong>
           ) : (
@@ -40,10 +33,12 @@ export function ConversationReturns({
               {r.name}
             </Link>
           )}
-          <span>{new Date(r.due).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short", timeZone: timezone })}</span>
+          <small>{new Date(r.due).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short", timeZone: timezone })}</small>
+          </div>
           <button
             className="rounded-full border px-3 py-1 text-xs font-medium hover:bg-accent"
             onClick={async () => {
+              setError("");
               try {
                 const reopen = r.due > Date.now();
                 await salesAction({ action: "dismiss", conversation: r.id });
@@ -56,9 +51,8 @@ export function ConversationReturns({
           >
             {r.due > Date.now() ? "Retomar agora" : "Concluir"}
           </button>
-        </div>
+        </li>
       ))}
-      {error && <p className={styles.sideEmpty} role="alert">{error}</p>}
-    </section>
+    </DayList>
   );
 }

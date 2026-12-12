@@ -180,7 +180,7 @@ export async function overview(org: string) {
         c.spec::text spec,md5(c.spec::text) as revision,count(j.id) filter(where step=1)::int total,count(j.id) filter(where j.state='sent')::int sent,count(distinct j.phone) filter(where j.replied is not null)::int replies,count(j.id) filter(where m.status in ('delivered','read'))::int delivered,count(j.id) filter(where m.status='read')::int seen,count(j.id) filter(where j.state in ('failed','uncertain') or m.status='failed')::int attention from wa_campaign c left join wa_campaign_job j on j.campaign_id=c.id left join message m on m.id=j.message_id and m.organization_id=c.organization_id where c.organization_id=${org} group by c.id order by c.created_at desc`,
       sql`select id,name,content::text content from uazapi_template where organization_id=${org} order by name`,
       sql`select id,name,body,language from template where organization_id=${org} and status='approved' and upper(category)='MARKETING' order by name`,
-      sql`select s.id,s.name,s.kind,f.id funnel,f.name funnel_name from pipeline_stage s join sales_funnel f on f.id=s.funnel_id where s.organization_id=${org} order by f.name,s.position`,
+      sql`select s.id,s.name,s.color,s.kind,f.id funnel,f.name funnel_name from pipeline_stage s join sales_funnel f on f.id=s.funnel_id and f.organization_id=s.organization_id where s.organization_id=${org} order by f.name,s.position`,
       sql`select m.id,u.name from member m join "user" u on u.id=m.user_id where m.organization_id=${org} order by u.name`,
       sql`select id,name,filters::text filters from wa_campaign_segment where organization_id=${org} order by name`,
     ]);

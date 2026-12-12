@@ -1,11 +1,12 @@
 "use client";
 
+import { StageBadge } from "@/components/pipeline/stage-badge";
 import { useEffect, useId, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import styles from "./conversation-list.module.css";
 import Link from "next/link";
 import { instagramWorkspaceHref } from "@/lib/instagram-automations";
 import { useSearchParams } from "next/navigation";
-import { ArrowRight, Clock3, Hourglass, Inbox, MessageCircle, Megaphone, SlidersHorizontal, Search, Sparkles, UserRound, X } from "lucide-react";
+import { ArrowRight, ChevronDown, Clock3, Inbox, MessageCircle, Megaphone, SlidersHorizontal, Search, Sparkles, UserRound, X } from "lucide-react";
 import type { ConversationDto } from "@/lib/types";
 import { etiquetaDeOrigen, titularDeOrigen } from "@/lib/anuncios";
 import { CHANNEL_LABEL, type Channel } from "@/lib/channels";
@@ -33,6 +34,7 @@ import {
   nivelDoSla,
   minutosDeEspera,
   nivelDeEspera,
+  minutosCompactos,
   textoMinutos,
 } from "@/lib/esperando";
 import { slaLabels, slaStatus, type SlaStatus } from "@/lib/sla";
@@ -402,8 +404,8 @@ export function ConversationList({
   return (
     <section aria-labelledby="inbox-list-title" className="flex h-full min-h-0 flex-col bg-background lg:tarjeta lg:overflow-hidden">
       <header className={styles.header}>
-        <div className={cn(styles.masthead, "crm-brand-band")}>
-          <span aria-hidden className={cn(styles.headingIcon, "crm-band-icon")}><Inbox size={18} strokeWidth={1.8} /></span>
+        <div className={styles.masthead}>
+          <span aria-hidden className={styles.headingIcon}><Inbox size={18} strokeWidth={1.8} /></span>
           <h2 id="inbox-list-title" className="min-w-0 text-lg font-bold leading-tight tracking-tight sm:text-xl">Caixa de entrada</h2>
           <span className={styles.total}>{groupsOnly ? groups.length : conversations.length + scopedEmails.length}</span>
           {!groupsOnly && <div ref={menuRef} className="relative ml-auto shrink-0">
@@ -415,7 +417,7 @@ export function ConversationList({
               aria-label={nFiltros > 0 ? `Filtrar · ${nFiltros}` : "Filtrar"}
               title="Filtrar"
               className={cn(
-                "crm-band-button flex items-center gap-1.5 whitespace-nowrap rounded-lg border px-2 py-1.5 text-[12.5px] font-semibold transition-colors aria-expanded:bg-white/15",
+                "flex items-center gap-1.5 whitespace-nowrap rounded-lg p-1.5 text-xs font-semibold text-text-2 hover:bg-subtle aria-expanded:bg-brand-tint",
                 FOCO_SEPARADO
               )}
             >
@@ -501,34 +503,6 @@ export function ConversationList({
             )}
           </div>}
         </div>
-          {!groupsOnly && (connected.channels.length > 0 || showEmail) && (
-            <div aria-label="Canais" role="group" className={styles.channels}>
-              {showEmail && <button title="Ver somente e-mails" aria-pressed={inbox==="email"} className={styles.channel} aria-label={`E-mails · ${scopedEmails.length}`} onClick={()=>setInbox(inbox==="email"?"all":"email")}><Mail size={14}/> {scopedEmails.length}</button>}
-              {connected.channels.map((ch) => {
-                const on = inbox === ch;
-                return (
-                  <button
-                    key={ch}
-                    onClick={() => setInbox(on ? "all" : ch)}
-                    aria-pressed={on}
-                    title={
-                      on
-                        ? "Ver todas as caixas de entrada"
-                        : `Ver somente ${CHANNEL_LABEL[ch]}`
-                    }
-                    aria-label={`${CHANNEL_LABEL[ch]} · ${inboxCount(ch)}`}
-                    className={styles.channel}
-                  >
-                    <ChannelBadge
-                      channel={ch}
-                      className="h-[13px] w-[13px] rounded-[4px]"
-                    />
-                    {inboxCount(ch)}
-                  </button>
-                );
-              })}
-            </div>
-          )}
         {!groupsOnly && inbox === "instagram" && instagramComments && <div className="mb-2 flex items-center justify-between gap-2 px-1 text-sm">
           <span className="font-semibold">Direct</span>
           <Link href={instagramWorkspaceHref + "?guia=comentarios"}
@@ -544,7 +518,7 @@ export function ConversationList({
             aria-label="Buscar conversa"
             defaultValue=""
             onChange={(e) => setQuery(e.target.value)}
-            className="w-full bg-transparent text-[13px] outline-none placeholder:text-text-3"
+            className="min-w-0 flex-1 bg-transparent text-[13px] outline-none placeholder:text-text-3"
           />
           {query && (
             <button
@@ -554,6 +528,20 @@ export function ConversationList({
             >
               <X className="h-3.5 w-3.5" strokeWidth={2} />
             </button>
+          )}
+          {!groupsOnly && (connected.channels.length > 0 || showEmail) && (
+            <label className={styles.channel} data-active={inbox !== "all"}
+              title={inbox === "all" ? "Todos os canais" : inbox === "email" ? "E-mails" : CHANNEL_LABEL[inbox]}>
+              {inbox === "all" ? <MessageCircle size={16} aria-hidden /> : inbox === "email" ? <Mail size={16} aria-hidden /> :
+                <ChannelBadge channel={inbox} className="size-4" />}
+              <ChevronDown size={13} aria-hidden />
+              <select aria-label="Canais" value={inbox} onChange={event => setInbox(event.target.value as typeof selectedInbox)}
+                className="absolute inset-0 h-full w-full cursor-pointer opacity-0">
+                <option value="all">Todos os canais</option>
+                {connected.channels.map(ch => <option key={ch} value={ch}>{CHANNEL_LABEL[ch]} · {inboxCount(ch)}</option>)}
+                {showEmail && <option value="email">E-mails · {scopedEmails.length}</option>}
+              </select>
+            </label>
           )}
         </div>
       </header>
@@ -659,6 +647,7 @@ export function ConversationList({
               const active = selectedId === c.id;
               const since = esperaInicio(c);
               const minutos = since && estaEsperando(c, ahora) ? minutosDeEspera(since, ahora) : null;
+              const waitLabel = minutos === null ? "" : (c.sla ? slaLabels[slaStatus(c.sla, ahora)] : "Espera") + " · " + textoMinutos(minutos);
               return (
                 <li key={c.id} className="group relative">
                   <button
@@ -702,16 +691,17 @@ export function ConversationList({
                           </span>
                         )}
                       </span>
-                      {(c.stageName || c.accountName) && (
+                      {(c.stageName || c.accountName || minutos !== null) && (
                         <span className={styles.chatMetadata}>
                           {c.stageName && (
-                            <span className={styles.stage} title={c.stageName}>
-                              <span
-                                className={styles.stageDot}
-                                style={{ background: STAGE_DOT[c.stageName] ?? STAGE_DOT_FALLBACK }}
-                                aria-hidden
-                              />
-                              <span className="truncate">{c.stageName}</span>
+                            <StageBadge className={styles.stage} name={c.stageName} color={c.stageColor}
+                              fallbackDot={STAGE_DOT[c.stageName] ?? STAGE_DOT_FALLBACK} />
+                          )}
+                          {minutos !== null && (
+                            <span data-espera={minutos} title={waitLabel} aria-label={waitLabel}
+                              className={cn(styles.waitTime, COLOR_NIVEL[c.sla ? nivelDoSla(c.sla, ahora) : nivelDeEspera(minutos)])}>
+                              <Clock3 size={12} aria-hidden />
+                              {minutosCompactos(minutos)}
                             </span>
                           )}
                           {c.accountName && (
@@ -736,26 +726,11 @@ export function ConversationList({
                             {etiquetaVence(c.windowRemainingMs)}
                           </span>
                         )}
-                        {minutos !== null ? (
-                          // 077 — Espera a una persona: cuánto lleva, con color.
-                          <span
-                            data-espera={minutos}
-                            title="Aguarda atendimento desde a primeira mensagem sem resposta"
-                            className={cn(
-                              "inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-semibold",
-                              COLOR_NIVEL[c.sla ? nivelDoSla(c.sla, ahora) : nivelDeEspera(minutos)]
-                            )}
-                          >
-                            <Hourglass className="h-3 w-3" strokeWidth={1.8} />
-                            {c.sla ? slaLabels[slaStatus(c.sla, ahora)] : "Espera"} · {textoMinutos(minutos)}
-                          </span>
-                        ) : (
-                          c.handoffAt && (
+                        {minutos === null && c.handoffAt && (
                             <span aria-label="Atendimento humano" title="Atendimento humano" className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full border border-warning-soft bg-warning-tint px-1.5 py-px text-[10.5px] leading-4 text-warning-text">
                               <UserRound className="h-3 w-3" strokeWidth={1.7} />
                               Humano
                             </span>
-                          )
                         )}
                         {c.anuncio && (
                           <span

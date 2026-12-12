@@ -48,17 +48,17 @@
     /* 215 — Lo no hábil del calendario de Citas (ver .cal-off). */
     --cal-off: #eef4f0;
 
-    /* Chat: el cliente entra en verde WhatsApp, el CRM contesta en el acento */
+    /* Chat: mensagens recebidas neutras e enviadas em verde */
     --chat-bg: #eef4f0;
     /* Los dibujos del fondo del chat, a la WhatsApp (ver .thread-bg). El
        tono va dentro del SVG: negro muy tenue en claro, blanco en oscuro.
        Ruta absoluta: dentro de una variable, una relativa se resolvería
        contra la página. */
     --chat-dibujos: url("/fondo-chat/claro.svg");
-    --bubble-in: #151b18;
-    --bubble-in-border: #151b18;
-    --bubble-out: #ffffff;
-    --bubble-out-border: #d8e2dc;
+    --bubble-in: #ffffff;
+    --bubble-in-border: #c6d6ce;
+    --bubble-out: #d8f6e5;
+    --bubble-out-border: #b3dfc7;
     --bubble-out-text: var(--text);
 
     /* Verde da edição WordPane, com contraste para superfícies claras */
@@ -137,12 +137,12 @@
     /* Lo que va DENTRO de una burbuja (ver .burbuja-in / .burbuja-out): su
        texto, lo secundario (hora, cita), los enlaces y una superficie para lo
        que se apoya encima (un documento, el audio). */
-    --bubble-in-text: #f3f6f4;
-    --bubble-in-muted: #a7b2ac;
-    --bubble-in-link: #8fcbff;
-    --bubble-in-raised: #252c28;
-    --bubble-in-line: #3a443f;
-    --bubble-out-muted: #5f6a65;
+    --bubble-in-text: #15231b;
+    --bubble-in-muted: #52645a;
+    --bubble-in-link: #005ba6;
+    --bubble-in-raised: #f1f6f3;
+    --bubble-in-line: #d6e4dc;
+    --bubble-out-muted: #445e50;
   }
 
   /*
@@ -181,8 +181,8 @@
     /* Chat */
     --chat-bg: #121916;
     --chat-dibujos: url("/fondo-chat/oscuro.svg");
-    --bubble-in: #e6eee9;
-    --bubble-in-border: #e6eee9;
+    --bubble-in: #25312c;
+    --bubble-in-border: #40534a;
 
     /* Acento: respaldo con el verde WordPane calculado para este fondo; el
        white-label lo recalcula (ver resolveAccentSet en lib/branding). */
@@ -230,17 +230,16 @@
     --shadow-pop: 0 30px 80px -20px rgba(0, 0, 0, 0.75),
       0 8px 24px -12px rgba(0, 0, 0, 0.5);
 
-    /* 061 — Noche: la pareja oscura de Menta. Se invierten las burbujas: el
-       cliente en claro, la respuesta en una tarjeta un escalón arriba. */
-    --bubble-out: #26312c;
-    --bubble-out-border: #3b4a43;
+    /* 061 — Noche: la pareja oscura de Menta. O verde identifica as respostas da equipe. */
+    --bubble-out: #134733;
+    --bubble-out-border: #316d54;
     --bubble-out-text: #eaf1ed;
-    --bubble-out-muted: #a3b0a9;
-    --bubble-in-text: #111613;
-    --bubble-in-muted: #4f5b55;
-    --bubble-in-link: #0b4bd1;
-    --bubble-in-raised: #d6e0da;
-    --bubble-in-line: #b9c6be;
+    --bubble-out-muted: #b2d2c2;
+    --bubble-in-text: #f0f7f3;
+    --bubble-in-muted: #b0c4ba;
+    --bubble-in-link: #92d1ff;
+    --bubble-in-raised: #32453c;
+    --bubble-in-line: #486254;
     --bg-active: #25332c;
     --marco-1: #090d0b;
     --marco-2: #0d1210;
@@ -501,7 +500,7 @@
 
   /* 061 — Dentro de una burbuja se redeclaran los neutros, como hace .nav-dark
      con la barra: así la hora (text-3), la cita (quote), los enlaces
-     (accent-ink) y un documento (bg) se leen sobre la burbuja oscura sin
+     (accent-ink) y un documento (bg) se leen sobre la burbuja entrante sin
      tocar cada componente. */
   .burbuja-in {
     --text: var(--bubble-in-text);
@@ -553,8 +552,8 @@
     radial-gradient(ellipse at 74% 16%, color-mix(in srgb, var(--accent) 31%, #122b27), transparent 70%),
     linear-gradient(120deg, #102722, color-mix(in srgb, var(--accent) 31%, #15262e));
   --crm-band-pattern: repeating-radial-gradient(circle at 78% 24%, transparent 0 1.8rem, #fff2 1.85rem 1.9rem, transparent 1.95rem 3.65rem);
-  --crm-heading-bg: color-mix(in srgb, var(--bg) 90%, var(--bg-subtle));
-  --crm-surface-shadow: 0 10px 28px color-mix(in srgb, var(--text) 5%, transparent);
+  --crm-heading-bg: color-mix(in srgb, var(--bg) 55%, var(--bg-subtle));
+  --crm-surface-shadow: 0 4px 16px color-mix(in srgb, var(--text) 4%, transparent);
 }
 
 :is(header, section, div).crm-brand-band,
@@ -576,22 +575,43 @@ header.crm-page-heading::before {
   content: "";
 }
 
-header.crm-page-heading {
-  padding: clamp(1rem, 2.1vw, 1.8rem);
-  border-color: var(--crm-band-line);
-  border-style: solid;
-  border-width: 1px;
-  border-radius: 1.15rem;
+/* Cabeçalhos de trabalho usam o tema da conta. As faixas de marca públicas
+   e as prévias de personalização mantêm o contraste original. */
+header.crm-page-heading, .crm-brand-band.crm-light-heading {
+  --crm-band-fg: var(--text);
+  --crm-band-muted: var(--text-2);
+  --crm-band-line: var(--border);
+  --crm-band-bg: var(--bg-raised);
+  --crm-band-pattern: none;
 }
-
-.crm-page-heading h1 {
-  color: var(--crm-band-fg);
-  font-size: clamp(1.55rem, 2.5vw, 2.3rem);
-  line-height: 1.1;
-  letter-spacing: -.042em;
+header.crm-page-heading, header.crm-light-heading:has(h1) {
+  --crm-band-bg: transparent;
+  padding: .25rem 0;
+  min-width: 0;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+header.crm-page-heading h1, header.crm-light-heading h1 {
+  color: var(--text);
+  font-size: clamp(1.4rem, 2vw, 1.8125rem);
+  font-weight: 720;
+  line-height: 1.15;
+  letter-spacing: -.035em;
   overflow-wrap: anywhere;
 }
-
+:is(.crm-page-heading,.crm-light-heading) .crm-band-actions {
+  min-width: 0;
+  max-width: 100%;
+}
+:is(.crm-page-heading,.crm-light-heading) .crm-band-actions :is(button,a) {
+  max-width: 100%;
+  height: auto;
+  min-height: 2.15rem;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+:is(.crm-page-heading,.crm-light-heading) .crm-band-actions svg { flex-shrink: 0; }
 .crm-brand-band .crm-band-muted,
 .crm-page-heading .crm-band-muted {
   color: var(--crm-band-muted);
@@ -604,9 +624,21 @@ header.crm-page-heading {
   border-color: var(--crm-band-line);
 }
 
-.crm-page-heading .crm-heading-icon {
-  width: clamp(2.5rem, 4vw, 3rem);
-  height: clamp(2.5rem, 4vw, 3rem);
+header.crm-page-heading .crm-heading-icon,
+.crm-light-heading.crm-brand-band .crm-band-icon {
+  color: var(--accent-text);
+  background: var(--accent-tint);
+  border-color: var(--accent-soft);
+}
+header.crm-page-heading .crm-heading-icon, header.crm-light-heading:has(h1) .crm-band-icon {
+  width: 2.6rem;
+  height: 2.6rem;
+  border-radius: .75rem;
+  flex-shrink: 0;
+}
+header.crm-page-heading svg.crm-heading-icon { padding: .6rem; }
+.crm-light-heading.crm-brand-band .crm-band-button:hover, header.crm-page-heading .crm-band-button:hover {
+  background: var(--bg-hover);
 }
 
 :is(.crm-brand-band, .crm-page-heading) .crm-band-button,
@@ -628,4 +660,181 @@ header.crm-page-heading {
 
 .crm-card {
   box-shadow: var(--crm-surface-shadow);
+}
+
+/* Navegação do espaço de trabalho */
+.wp-nav {
+  position: relative;
+  z-index: 26;
+  width: 14.5rem;
+  padding: .5rem .8rem .9rem;
+  background: linear-gradient(165deg,#10342e,#092824);
+  color: #e4f2ec;
+}
+.wp-nav[data-compact=true] { width: 4.5rem; padding-inline: .6rem; }
+.wp-nav-scroll {
+  min-height: 0;
+  flex: 1;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: #ffffff40 transparent;
+  padding: .35rem .18rem .75rem;
+}
+.wp-nav-scroll p {
+  font-size: .66rem;
+  font-weight: 650;
+  text-transform: uppercase;
+  letter-spacing: .11em;
+  color: #a0bfb6;
+  margin: .65rem .6rem;
+}
+.wp-nav-link {
+  position: relative;
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: .65rem;
+  min-height: 2.5rem;
+  padding: .55rem .64rem;
+  margin-bottom: .15rem;
+  font-size: .86rem;
+  font-weight: 520;
+  line-height: 1.3;
+  border-radius: .58rem;
+  overflow-wrap: anywhere;
+}
+.wp-nav-link svg { color:#b9d6ce; }
+.wp-nav-link:hover { background:#ffffff14; }
+.wp-nav-link[aria-current] { background:#147452; color:white; font-weight:650; }
+.wp-nav-link[aria-current] svg { color:inherit; }
+.wp-nav-link:focus-visible { outline:2px solid #96ecc8; outline-offset:-2px; }
+.wp-nav[data-compact=false] .wp-nav-link .pointer-events-none {
+  position: static;
+  margin-left:auto;
+  box-shadow:none;
+  background:#cbf5e1;
+  color:#135842;
+  padding:.2rem .35rem;
+  height:auto;
+}
+@media(min-width:1024px){
+  .app-marco { padding:0; gap:0; background:var(--bg-subtle); }
+  .app-marco { --radio-tarjeta: .9rem; --sombra-tarjeta: 0 1px 3px #132d2010; }
+  .wp-inbox { padding:.65rem; gap:.65rem; }
+}
+.wp-inbox :is(header,div).crm-brand-band:not([role=dialog] *) {
+  --crm-band-bg:var(--bg-raised);
+  --crm-band-fg:var(--text);
+  --crm-band-muted:var(--text-2);
+  --crm-band-line:var(--border);
+  --crm-band-pattern:none;
+}
+.wp-inbox header.crm-brand-band { container: chat-heading / inline-size; }
+@container chat-heading (max-width: 32rem) {
+  [data-fijar-cabecera] span { display:none; }
+}
+@container chat-heading (max-width: 28rem) {
+  .chat-complete { display:none; }
+}
+.wp-inbox .crm-brand-band .crm-band-button:hover { background:var(--bg-hover); }
+
+/* Superfícies de trabalho. As variáveis de cada indicador são resolvidas no próprio elemento. */
+:root {
+  --wp-blue: #2173cd;
+  --wp-violet: #7846cc;
+  --wp-teal: #087f86;
+  --wp-amber: #aa6809;
+  --wp-gap: .8125rem;
+  --wp-panel-radius: 1rem;
+  --wp-inset: clamp(1rem, 2.2vw, 2.125rem);
+  --wp-content: 90.625rem;
+  --wp-canvas: color-mix(in srgb, var(--bg-subtle) 45%, var(--bg));
+  --wp-tab-shadow: 0 1px 4px color-mix(in srgb, var(--text) 10%, transparent);
+}
+.wp-metric {
+  --wp-metric-bg: linear-gradient(105deg, color-mix(in srgb, var(--tone, var(--accent)) 5%, var(--bg-raised)), var(--bg-raised) 130%);
+  --wp-metric-line: color-mix(in srgb, var(--tone, var(--accent)) 17%, var(--bg-raised));
+  --wp-icon-bg: color-mix(in srgb, var(--tone, var(--accent)) 10%, var(--bg-raised));
+  --wp-icon-fg: color-mix(in srgb, var(--tone, var(--accent)) 85%, var(--text));
+}
+[data-theme="dark"] .wp-metric {
+  --wp-metric-line: color-mix(in srgb, var(--tone, var(--accent)) 28%, var(--bg-raised));
+  --wp-icon-fg: color-mix(in srgb, var(--tone, var(--accent)) 47%, white);
+}
+.wp-count {
+  display: inline-flex;
+  align-items: center;
+  padding: .25rem .5rem;
+  background: var(--bg-subtle);
+  color: var(--text-2);
+  font-size: .75rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  border-radius: .5rem;
+  line-height: 1.2;
+}
+div.wp-workbar {
+  display: grid;
+  gap: 1rem;
+  min-width: 0;
+  border: 0;
+  border-radius: 0;
+  overflow: visible;
+  background: transparent;
+  box-shadow: none;
+}
+div.wp-workbar > header.crm-light-heading {
+  padding: .25rem 0;
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+}
+div.wp-workbar > nav, nav.wp-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  width: fit-content;
+  max-width: 100%;
+  margin: 0;
+  padding: .25rem;
+  gap: .125rem;
+  border: 0;
+  background: var(--bg-subtle);
+  border-radius: .69rem;
+}
+div.wp-workbar > nav > :is(button,a), nav.wp-tabs > a {
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  gap: .44rem;
+  min-height: 2.25rem;
+  padding: .5rem .875rem;
+  border-radius: .56rem;
+  color: var(--text-2);
+  font-size: .8125rem;
+  font-weight: 600;
+  border: 1px solid transparent;
+  background: transparent;
+}
+div.wp-workbar > nav > :is(button,a):hover, nav.wp-tabs > a:hover { background: var(--bg-hover); }
+div.wp-workbar > nav > :is([aria-current="page"],[aria-pressed="true"]), nav.wp-tabs > a[aria-current] {
+  color: var(--accent-text);
+  background: var(--bg-raised);
+  box-shadow: var(--wp-tab-shadow);
+  border-color: var(--border);
+}
+.app-marco header:is(.crm-light-heading,.crm-page-heading):has(h1) .crm-band-muted {
+  font-size: .8125rem;
+  line-height: 1.45;
+  margin-top: .375rem;
+}
+.app-marco header:is(.crm-light-heading,.crm-page-heading):has(h1) .crm-band-actions :is(button,a) {
+  border-radius: .56rem;
+  min-height: 2.375rem;
+}
+@media (max-width: 38rem) {
+  div.wp-workbar > nav, nav.wp-tabs { width: 100%; }
+  div.wp-workbar > nav > :is(button,a), nav.wp-tabs > a { flex: 1 1 auto; padding-inline: .5rem; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .app-marco :is(button, a, input, select, textarea) { transition-duration: 0s; }
 }

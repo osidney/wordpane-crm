@@ -1,12 +1,13 @@
 .body {
-  background: var(--bg);
+  background: var(--wp-canvas);
   scrollbar-gutter: stable;
 }
 
 .body > :is(section, details) {
   margin-bottom: .7rem;
   padding: .8rem;
-  box-shadow: var(--shadow-sm);
+  background: var(--bg-raised);
+  box-shadow: none;
 }
 
 .body > :is(section, details):last-child {
@@ -229,3 +230,115 @@
   border-radius: .75rem;
   background: var(--bg-subtle);
 }
+
+.scroll {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  background: var(--bg-raised);
+  min-height: 0;
+  flex: 1;
+  scrollbar-width: thin;
+}
+.scroll .body {
+  padding: .65rem .8rem;
+  background: transparent;
+  scrollbar-gutter: auto;
+  overflow: visible;
+}
+.scroll .body > :is(section,details) {
+  box-shadow:none;
+  border:0;
+  border-radius:0;
+  margin:0;
+  padding:.8rem .1rem;
+}
+.scroll .body > :is(section,details) + :is(section,details) { border-top:1px solid var(--border); }
+.scroll .body > section.contactCard { padding:0; }
+.scroll .identityHeader { padding:.45rem .1rem .7rem; }
+.scroll .contactActions { padding:.15rem 0; }
+.scroll .assignment { margin:0; padding:0; background:none; border:none; }
+.scroll .wait {
+  display:flex; align-items:center; gap:.4rem;
+  margin:.2rem 0 0 3.75rem;
+  color:var(--accent-text);
+  font-weight:600;
+  font-size:.8rem;
+}
+.scroll .wait[data-status=overdue] {color:var(--danger-text)}
+.tabs {
+  position:sticky; top:0; z-index:5;
+  display:flex;
+  background:var(--bg-raised);
+  border-block:1px solid var(--border);
+  padding-inline:.45rem;
+}
+.tabs button {
+  flex:auto;
+  min-height:2.7rem;
+  color:var(--text-2);
+  font-weight:600;
+  font-size:clamp(.69rem,3vw,.8rem);
+  border-bottom:2px solid transparent;
+}
+.tabs button:hover {background:var(--bg-hover)}
+.tabs [aria-pressed=true] {color:var(--accent-text);border-bottom-color:var(--accent)}
+.scroll .sections > .body {padding-block:.1rem}
+.empty { font-size:.84rem; color:var(--text-2); padding:1rem 0; }
+.sections > .body:has(> section, > details, > div:not(:empty), > p:not(.empty)) > .empty {display:none}
+.scroll .common { border-top:1px solid var(--border); padding-block:.25rem; }
+
+.scroll .contactActions, .scroll .quick {
+  display:grid;
+  grid-template-columns:repeat(2,minmax(0,1fr));
+  gap:.45rem;
+}
+.scroll .contactActions > :nth-child(n+3),
+.scroll .contactActions > div:has(> button[aria-expanded=true]),
+.scroll :is(.contactActions, .quick) > details[open],
+.scroll .quick > p { grid-column:1 / -1; }
+.scroll :is(.contactActions,.quick) > :is(button,a),
+.scroll :is(.contactActions,.quick) > details > summary,
+.scroll .contactActions > div > button {
+  display:flex;
+  align-items:center;
+  justify-content:flex-start;
+  width:100%;
+  min-width:0;
+  height:auto;
+  min-height:2.3rem;
+  gap:.4rem;
+  padding:.4rem .55rem;
+  font-size:.78rem;
+  font-weight:550;
+  border-radius:.6rem;
+  background:var(--bg-raised);
+  border:1px solid var(--border);
+  white-space:normal;
+}
+.scroll :is(.quick,.contactActions) :is(button,a,summary):hover {background:var(--bg-subtle)}
+.scroll :is(.quick,.contactActions) svg {color:var(--accent-text);width:.95rem;height:.95rem}
+.scroll .contactActions > div > button > svg:last-child {display:none}
+.scroll .aiStatus {background:transparent;border:0;padding:.25rem 0}
+.scroll .accessSummary {padding:.55rem 0 0;border-top:1px solid var(--border)}
+.scroll .body > section.nextCard {
+  border:0;
+  border-radius:.78rem;
+  position:relative;
+  padding:.75rem;
+  margin-bottom:.75rem;
+  background:var(--accent-tint);
+}
+.nextCard .sectionTitle {color:var(--accent-text);font-size:.78rem;padding-right:2rem}
+.nextCard .sectionIcon {height:auto;width:auto}
+.nextCard .nextSummary {background:none;padding:0;border:0;gap:.2rem;margin-top:.4rem}
+.editNext {
+  position:absolute;
+  right:.4rem;top:.35rem;
+  width:2rem;height:2rem;
+  display:grid;place-items:center;
+  border-radius:.5rem;
+  color:var(--accent-text);
+}
+.editNext:hover {background:var(--bg-raised)}
+.scroll .common .sectionTitle {font-size:.85rem}
+.scroll .summary .sectionIcon {width:1.2rem;height:1.2rem;background:none;color:var(--text-2)}

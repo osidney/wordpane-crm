@@ -46,19 +46,20 @@
   border-inline-start: 1px solid var(--border);
 }
 .totals dt { font-size: .8rem; font-weight: 500; }
-.totals dd { font-size: 1.7rem; font-weight: 650; line-height: 1.2; font-variant-numeric: tabular-nums; }
-.sectionTitle { margin: 0 0 .7rem; font-size: 1.12rem; font-weight: 650; letter-spacing: -.025em; }
+.totals dd { color: var(--accent-text); font-size: 1.55rem; font-weight: 650; line-height: 1.2; font-variant-numeric: tabular-nums; }
+.sectionTitle { margin: 0 0 .7rem; font-size: 1rem; font-weight: 700; letter-spacing: -.025em; }
 .cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .8rem; }
 .card {
   display: flex;
   flex-direction: column;
   min-width: 0;
   border: 1px solid var(--border);
-  border-radius: 1rem;
-  background: var(--bg);
+  border-radius: var(--wp-panel-radius);
+  background: var(--bg-raised);
   overflow: hidden;
 }
-.cardHeading { padding: 1.1rem 1.1rem 0; }
+.card:focus-within, .card:hover { border-color: var(--border-strong); box-shadow: var(--crm-surface-shadow); }
+.cardHeading { padding: 1rem 1.125rem 0; }
 .moduleIcon {
   width: 2.45rem;
   height: 2.45rem;
@@ -76,7 +77,7 @@
   gap: .65rem;
   padding: .7rem 1.1rem;
   border-top: 1px solid var(--border);
-  background: var(--bg-subtle);
+  background: var(--bg-raised);
 }
 .detail { font-size: .78rem; line-height: 1.4; color: var(--text-2); overflow-wrap: anywhere; }
 @container (min-width: 65rem) {

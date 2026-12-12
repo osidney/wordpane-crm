@@ -49,8 +49,8 @@ export function AccountPasswordForm({ token, reset, invitation, recoveryUnavaila
   }
 
   return <section className="crm-card overflow-hidden rounded-2xl border bg-card">
-    <div className="p-2 pb-0 sm:p-2.5 sm:pb-0">
-      <PageHeader icon={Icon} title={title} />
+    <div className="px-4 pt-5 sm:px-5">
+      <PageHeader variant="standard" icon={Icon} title={title} />
     </div>
     <div className="space-y-4 p-4 sm:p-5">
     {done ? (

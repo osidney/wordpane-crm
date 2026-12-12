@@ -72,6 +72,15 @@ export function nivelDeEspera(minutos: number): NivelEspera {
   return "rojo";
 }
 
+/** Formato curto para a lista de conversas. */
+export function minutosCompactos(minutes: number): string {
+  const m = Math.max(0, Math.floor(minutes));
+  const h = Math.floor(m / 60);
+  if (h >= 24) return Math.floor(h / 24) + "d" + (h % 24 ? " " + h % 24 + "h" : "");
+  if (h) return h + "h" + (m % 60 ? " " + String(m % 60).padStart(2, "0") + "min" : "");
+  return m + " min";
+}
+
 /** «7 min», «1 h 05 min», «3 h». */
 export function textoMinutos(minutos: number): string {
   const m = Math.max(0, Math.floor(minutos));

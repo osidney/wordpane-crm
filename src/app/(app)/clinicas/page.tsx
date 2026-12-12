@@ -1,3 +1,4 @@
+import { Metric, MetricGrid } from "@/components/ui/metric";
 import Link from "next/link";
 import { CalendarClock, ClipboardList, Stethoscope, UserRoundX } from "lucide-react";
 import { ActionForm } from "@/components/automation/action-form";
@@ -175,10 +176,9 @@ export default async function ClinicsPage({ searchParams }: { searchParams: Prom
   return <ScheduleWorkspace actor={actor} module="clinic" query={query}
     header={<>
       <PageHeader businessModule icon={Stethoscope} title="Clínicas" description="Organize consultas, retornos e encaixes da recepção."/>
-      <div className="grid gap-3 sm:grid-cols-3">{metrics.map(({ label, value, icon: Icon }) => <div key={label} className="flex items-center gap-3 rounded-2xl border bg-card p-4">
-        <span className="rounded-xl bg-brand-tint p-3 text-brand-text"><Icon size={18} aria-hidden/></span>
-        <div><strong className="text-xl">{value}</strong><p className={muted}>{label}</p></div>
-      </div>)}</div>
+      <MetricGrid>
+        {metrics.map(({ label, value, icon }) => <Metric key={label} label={label} value={value} icon={icon} />)}
+      </MetricGrid>
     </>}
     extraTab={{ id: "recepcao", label: "Recepção" }}
     onAppointment={item => canUseModule(actor,"contacts") && <Link className={link} href={href("recepcao", item.contactId)}>Ficha e retorno do paciente</Link>}

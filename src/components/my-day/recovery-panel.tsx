@@ -6,7 +6,7 @@ import { ArrowUpRight, MessageSquareText, Plus, Sparkles } from "lucide-react";
 import { useState } from "react";
 import { Button, buttonVariants } from "@/components/ui/button";
 import type { RecoveryKind } from "@/server/my-day/recovery";
-import styles from "./day.module.css";
+import { DayList } from "./plan-body";
 
 export type RecoveryCard = {
   kind: RecoveryKind;
@@ -54,7 +54,7 @@ function RecoveryItem({row, canTask}: {row:RecoveryCard; canTask:boolean}) {
     ? row.title + " · vence em " + row.validUntil.split("-").reverse().join("/")
     : row.kind === "payment" ? row.title : row.evidence;
   const amount = row.amountCents===null ? "" : new Intl.NumberFormat("pt-BR",{style:"currency",currency:"BRL"}).format(row.amountCents/100);
-  return <li className="space-y-2 px-4 py-3">
+  return <li className="space-y-2 py-3">
     <div>
       <p className="text-xs font-semibold text-brand-text">{labels[row.kind]}</p>
       <div className="mt-1 flex flex-wrap items-baseline justify-between gap-x-2">
@@ -82,21 +82,10 @@ function RecoveryItem({row, canTask}: {row:RecoveryCard; canTask:boolean}) {
 }
 
 export function RecoveryPanel({rows,canTask}:{rows:RecoveryCard[];canTask:boolean}) {
-  return <section id="retomar-vendas" aria-label="Vendas para retomar" className={styles.sidePanel}>
-    <h2 className={styles.sideHeading}>
-      <span className={styles.sideIcon}><Sparkles size={17} aria-hidden /></span>
-      Vendas para retomar
-      <span className={styles.sideCount}>{rows.length}</span>
-    </h2>
-    {!rows.length && <p className={styles.sideEmpty}>Nenhuma oportunidade para retomar no momento.</p>}
-    {rows.length > 0 && <ul className="divide-y border-t">
-      {rows.slice(0,3).map(row=><RecoveryItem key={row.kind+row.source} row={row} canTask={canTask}/>)}
-    </ul>}
-    {rows.length > 3 && <details className={styles.moreRows}>
-      <summary>Ver mais ({rows.length-3})</summary>
-      <ul className="divide-y">
-        {rows.slice(3).map(row=><RecoveryItem key={row.kind+row.source} row={row} canTask={canTask}/>)}
-      </ul>
-    </details>}
-  </section>;
+  return (
+    <DayList id="retomar-vendas" title="Vendas para retomar" limit={3}
+      icon={<Sparkles size={19} aria-hidden />} empty="Nenhuma oportunidade para retomar no momento.">
+      {rows.map(row => <RecoveryItem key={row.kind + row.source} row={row} canTask={canTask} />)}
+    </DayList>
+  );
 }

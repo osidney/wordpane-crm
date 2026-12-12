@@ -31,7 +31,7 @@ export function PageHead({
   children?: ReactNode;
 }) {
   return (
-    <header className={`${s.hero} crm-brand-band`}>
+    <header className={`${s.hero} crm-brand-band crm-light-heading`}>
       <div className={s.headTitle}>
         <span className={`${s.icon} crm-band-icon`} aria-hidden>
           <FileText size={20} />

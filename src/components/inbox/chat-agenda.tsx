@@ -190,9 +190,9 @@ export function ChatAgenda({target,contactId,name,onSent,uazapi=false,whatsapp=f
   const inputClass="mt-1 w-full rounded-lg border bg-background p-2 text-sm";
   return <>
     {sidebar ? (
-      <button type="button" className={panel.offerAction} aria-haspopup="dialog" onClick={() => void open()}>
+      <button type="button" className={panel.offerAction} title="Agenda da conversa" aria-haspopup="dialog" onClick={() => void open()}>
         <CalendarClock aria-hidden />
-        Agenda da conversa
+        Agendar
       </button>
     ) : <button type="button" title="Agenda da conversa" aria-label={meetingOnly?"Preparar reunião":"Agenda da conversa"} onClick={()=>void open()} className={meetingOnly ? "inline-flex items-center gap-1.5 rounded p-1.5 text-text-3 hover:bg-secondary hover:text-foreground" : chatTool}><CalendarClock size={18} strokeWidth={1.7}/>{meetingOnly && " Preparar reunião"}</button>}
     {mounted && createPortal(<ConversationDialog

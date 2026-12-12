@@ -96,14 +96,14 @@
   gap: .8rem;
   padding: 1rem clamp(.9rem, 2vw, 1.25rem);
   border-bottom: 1px solid var(--border);
-  background: var(--bg-subtle);
+  background: var(--bg-raised);
 }
 .sectionIcon {
   width: 2.3rem;
   height: 2.3rem;
   border-radius: .65rem;
 }
-.sectionHeading :is(h2,h3) { font-size: .98rem; font-weight: 650; }
+.sectionHeading :is(h2,h3) { font-size: 1rem; font-weight: 700; letter-spacing: -.028em; }
 .sectionHeading p { margin-top: .15rem; font-size: .8rem; line-height: 1.45; color: var(--text-2); }
 .panel {
   min-width: 0;

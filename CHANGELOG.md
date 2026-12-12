@@ -1,5 +1,58 @@
 # Histórico do WordPane CRM
 
+## 1.2.23
+
+- Reorganiza a caixa de entrada com filtro por canal, tempos de espera compactos e ações rápidas nos detalhes da conversa.
+- Integra as abas de resposta e nota ao editor e destaca as notas internas com um aviso de privacidade.
+- A atualização desde a 1.2.13 também inclui o novo padrão visual do Meu dia, navegação e campanhas, atalhos do Pipeline e identificação das etapas por cor e emoji.
+- A imagem aplica automaticamente a migração 0146 na inicialização. Ela adiciona duas colunas opcionais às etapas existentes.
+
+## 1.2.22
+
+- O menu da conta acompanha o tema do CRM e exibe a foto ou as iniciais do usuário no cabeçalho.
+- Recompile a aplicação. Sem alteração de banco.
+
+## 1.2.21
+
+- Reordena os indicadores do Pipeline para exibir Em aberto, Ações atrasadas e Valor em aberto.
+- Recompile a aplicação. Sem alteração de banco.
+
+## 1.2.20
+
+- Agrupa Follow-up e Etapas na barra de filtros do Pipeline. Em espaços menores, os dois atalhos ficam em Ações.
+- Recompile a aplicação. Sem alteração de banco.
+
+## 1.2.19
+
+- Posiciona as ações do Pipeline antes dos indicadores e alinha os três cards à direita em telas amplas.
+- Recompile a aplicação. Sem alteração de banco.
+
+## 1.2.18
+
+- Padroniza a criação e edição de campanhas, agrupa os filtros de público e identifica a etapa selecionada no resumo.
+- Exibe a cor da etapa do funil em Conversas, Contatos, negociações, Follow-up e regras do Instagram.
+- Recompile a aplicação. Usa a coluna de cor existente, sem migração adicional.
+
+## 1.2.17
+
+- Agrupa as ações do Pipeline à direita e separa os indicadores em telas menores. Destaca Gerenciar etapas e mantém o acesso ao construtor de follow-up.
+- Recompile a aplicação. Sem alterações de banco.
+
+## 1.2.16
+
+- Compartilha o padrão visual do Meu dia entre indicadores, painéis, navegação, filtros e diálogos da área interna. Mantém os temas da conta e as ações de cada módulo.
+- Recompile a aplicação para atualizar os estilos. Esta alteração visual dispensa migração adicional.
+
+## 1.2.15
+
+- Permite escolher cor e emoji por etapa no pipeline e restaurar o padrão. Integra o Follow-up ao acompanhamento da negociação e simplifica o cabeçalho do quadro.
+- Aplique a migração 0146 antes de iniciar a nova versão. A imagem aplica a migração na inicialização e preserva as etapas existentes.
+
+## 1.2.14
+
+- Organiza o rodapé do menu expandido com controle de som separado e acesso à conta pelo avatar e nome. Preserva a navegação compacta.
+- Atualização sem migrações adicionais. Recompile a aplicação para aplicar o novo visual.
+
 ## 1.2.13
 
 - Corrige a preparação do ambiente de teste no Windows: o script local agora encontra o OpenSSL do Git for Windows quando ele não está no PATH.

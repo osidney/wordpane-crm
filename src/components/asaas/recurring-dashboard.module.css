@@ -1,4 +1,5 @@
 .page {
+  background: var(--wp-canvas);
   height: 100%;
   overflow: auto;
   container-type: inline-size;
@@ -9,44 +10,6 @@
   padding: clamp(.75rem, 2vw, 1.75rem);
   display: grid;
   gap: .85rem;
-}
-.metrics {
-  display: grid;
-  grid-template-columns: 1.25fr 1.15fr 1fr 1fr;
-  gap: 0.7rem;
-}
-.metric {
-  padding: clamp(1rem, 1.5vw, 1.55rem);
-  border: 1px solid var(--border);
-  border-radius: 1rem;
-  background: var(--bg);
-}
-.metric > div {
-  display: flex;
-  align-items: center;
-  gap: 0.55rem;
-  color: var(--text-2);
-  font-size: 0.85rem;
-  font-weight: 600;
-}
-.metric strong {
-  display: block;
-  line-height: 1.15;
-  margin-top: 0.9rem;
-  font-size: clamp(1.5rem, 2.2vw, 2.3rem);
-  letter-spacing: -0.035em;
-  font-variant-numeric: tabular-nums;
-}
-.metric:first-child {
-  background: var(--accent);
-  border-color: transparent;
-  color: var(--accent-fg);
-}
-.metric:first-child > div {
-  color: inherit;
-}
-.metric:nth-child(2) {
-  background: var(--accent-tint);
 }
 .list {
   min-width: 0;
@@ -64,7 +27,7 @@
   gap: 0.75rem;
 }
 .toolbar h2 {
-  font-size: 1.2rem;
+  font-size: 1rem;
   font-weight: 700;
   letter-spacing: -0.02em;
 }
@@ -230,9 +193,6 @@
   font-size: 0.875rem;
 }
 @container (max-width: 54rem) {
-  .metrics {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
   .columns {
     display: none;
   }
@@ -258,22 +218,6 @@
   .content {
     padding: 0.9rem;
     gap: 1rem;
-  }
-  .metric {
-    padding: 0.8rem;
-  }
-  .metric > div {
-    align-items: flex-start;
-    gap: 0.35rem;
-    font-size: 0.77rem;
-  }
-  .metric svg {
-    flex: none;
-    width: 0.95rem;
-  }
-  .metric strong {
-    font-size: 1.35rem;
-    overflow-wrap: anywhere;
   }
   .toolbar,
   .filters,
@@ -632,34 +576,7 @@
   .financeFilters > * { max-width: 100%; }
 }
 
-.page { background: color-mix(in srgb, var(--bg) 75%, var(--bg-subtle)); }
-.financeTabs {
-  justify-self: start;
-  padding: .45rem .85rem;
-  border-top: 1px solid var(--border);
-  background: var(--bg-subtle);
-}
-.financeTabs button { min-height: 2.15rem; padding-inline: .7rem; }
-.financeTabs button[aria-pressed="true"] { background: var(--bg); box-shadow: var(--crm-surface-shadow); }
-.financeOverview { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-.financeOverview .metric {
-  min-width: 0;
-  padding: .8rem .95rem;
-  border-color: var(--border);
-  border-block-end: 2px solid var(--finance-metric-line, var(--accent-soft));
-  background: var(--bg-raised);
-  color: var(--text);
-}
-.metric[data-tone="received"] { --finance-metric-line: var(--success-soft); }
-.metric[data-tone="open"], .metric[data-tone="forecast"] { --finance-metric-line: var(--info-soft); }
-.metric[data-tone="overdue"] { --finance-metric-line: var(--danger-soft); }
-.financeOverview .metric strong { margin-top: .4rem; font-size: clamp(1.15rem, 2.3cqw, 1.7rem); }
-.metricIcon { display: grid; flex: none; place-items: center; width: 2.1rem; height: 2.1rem; border-radius: .65rem; background: var(--accent-tint); color: var(--accent-text); }
-
-.metric[data-tone="received"] .metricIcon { background: var(--success-tint); color: var(--success-text); }
-.metric:is([data-tone="open"], [data-tone="forecast"]) .metricIcon { background: var(--info-tint); color: var(--info-text); }
-.metric[data-tone="overdue"] .metricIcon { background: var(--danger-tint); color: var(--danger-text); }
-.ledgerHeading, .subscriptions > .toolbar { padding-block: .8rem; background: var(--bg-subtle); }
+.ledgerHeading, .subscriptions > .toolbar { padding-block: 1rem; background: var(--bg-raised); }
 .subscriptions > .filters {
   gap: .35rem;
   padding-block: .65rem;
@@ -690,8 +607,6 @@
 .financeSelection summary > svg:last-child { margin-inline-start: auto; }
 .financeSelection[open] summary > svg:last-child { transform: rotate(180deg); }
 @container (max-width: 42rem) {
-  .financeOverview { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .financeOverview .metric strong { font-size: clamp(1.05rem, 4cqw, 1.55rem); overflow-wrap: anywhere; }
   .financeFilters, .chargeGrid { padding-inline: .75rem; }
   .financeFilters .search { width: 100%; }
   .financeFilters .search input { width: 100%; }

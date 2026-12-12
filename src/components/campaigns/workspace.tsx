@@ -1,4 +1,5 @@
 "use client";
+import { Metric, MetricGrid } from "@/components/ui/metric";
 import { Report } from "./report";
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
@@ -88,8 +89,8 @@ export function CampaignWorkspace({ initialId }: { initialId?: string }) {
   return (
     <main className="campaign-page">
       <div className="campaign-wrap">
-        <div className="campaign-bar">
-          <header className="campaign-heading campaign-masthead crm-brand-band">
+        <div className="campaign-bar wp-workbar">
+          <header className="campaign-heading campaign-masthead crm-brand-band crm-light-heading">
             <div className="campaign-heading-identity">
               <span className="campaign-editor-mark crm-band-icon" aria-hidden><Megaphone /></span>
               <div><h1>Campanhas</h1><p className="crm-band-muted">Mensagens de WhatsApp da equipe</p></div>
@@ -143,7 +144,7 @@ export function CampaignWorkspace({ initialId }: { initialId?: string }) {
           <p>Carregando campanhas…</p>
         ) : (
           <>
-            <div className="campaign-metrics">
+            <MetricGrid>
               {[
                 {
                   label: "Mensagens enviadas",
@@ -168,15 +169,10 @@ export function CampaignWorkspace({ initialId }: { initialId?: string }) {
                   icon: FileText,
                 },
               ].map(({ label, n, tone, icon: Icon }) => (
-                <section key={label} data-tone={tone}>
-                  <span>
-                    <span className="campaign-metric-icon" aria-hidden><Icon size={15} /></span>
-                    {label}
-                  </span>
-                  <strong>{n}</strong>
-                </section>
+                <Metric key={label} icon={Icon} label={label} value={n}
+                  tone={tone === "scheduled" ? "blue" : tone === "replies" ? "teal" : undefined} />
               ))}
-            </div>
+            </MetricGrid>
             {tab === "Campanhas" &&
               (report ? (
                 <Report row={report} back={() => R(null)} />

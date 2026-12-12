@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { Metric } from "./metric";
 import type { LucideIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
 import styles from "./business-workspace.module.css";
@@ -52,13 +53,5 @@ export function BusinessMetric({
   icon: LucideIcon;
   attention?: boolean;
 }) {
-  return (
-    <div className={styles.metric} data-attention={attention || undefined}>
-      <span className={styles.metricIcon}><Icon size={18} aria-hidden /></span>
-      <dl>
-        <dt>{label}</dt>
-        <dd>{value}</dd>
-      </dl>
-    </div>
-  );
+  return <Metric label={label} value={value} icon={Icon} tone={attention ? "amber" : undefined} />;
 }

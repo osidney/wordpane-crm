@@ -84,10 +84,10 @@ export async function listConversations(
     order by m.created_at desc
     limit 1
   ) end`;
-  const stageSql = sql<string | null>`(
-    select s.name from lead l
-    join pipeline_stage s on s.id = l.stage_id
-    where l.contact_id = ${schema.contact.id} and l.removed_from_funnel_at is null
+  const stageSql = sql<{ name: string; color: string | null } | null>`(
+    select json_build_object('name', s.name, 'color', s.color) from lead l
+    join pipeline_stage s on s.id = l.stage_id and s.organization_id = l.organization_id
+    where l.organization_id = ${schema.contact.organizationId} and l.contact_id = ${schema.contact.id} and l.removed_from_funnel_at is null
     limit 1
   )`;
 
@@ -109,7 +109,7 @@ export async function listConversations(
       conversation: schema.conversation,
       contact: schema.contact,
       preview: previewSql,
-      stageName: stageSql,
+      stage: stageSql,
       instagramOrigin: sql<ConversationDto["instagramOrigin"]>`case when ${schema.conversation.channel} = 'instagram' then (
         select json_build_object('rule',r.name,'postId',e.post_id)
         from instagram_automation_event e
@@ -171,12 +171,13 @@ export async function listConversations(
         r.conversation,
         r.contact,
         r.preview,
-        r.stageName,
+        r.stage?.name ?? null,
         aAnuncioDeLista(r.anuncio),
         esperaConVentana(r.conversation, aFecha(r.esperaDesde), { ahora }),
         Boolean(accounts.get(uazKey(r.contact.waIdentity))?.active),
         accounts.get(uazKey(r.contact.waIdentity))?.name
       ),
+      stageColor: r.stage?.color ?? null,
       ...(sla ? { sla: wait } : {}),
       ...(r.instagramOrigin ? { instagramOrigin: r.instagramOrigin } : {}),
       ...(r.postponedUntil && !isUazGroup(r.contact.waIdentity) ? { postponedUntil: new Date(Number(r.postponedUntil)).toISOString() } : {}),

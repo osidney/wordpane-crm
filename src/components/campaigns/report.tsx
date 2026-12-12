@@ -1,5 +1,6 @@
 "use client";
 
+import { Metric, MetricGrid } from "@/components/ui/metric";
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { CheckCheck, Eye, MessageCircleReply, RefreshCw, Send, TriangleAlert } from "lucide-react";
@@ -89,9 +90,12 @@ export function Report({ row, back }: { row: CampaignRow; back: () => void }) {
       </header>
       {error && <p role="alert" className="campaign-review">{error}</p>}
       {result && <>
-        <div className="campaign-metrics campaign-delivery-metrics">
-          {metrics.map(({ key, title, icon: Icon, tone }) => <section key={key} data-tone={tone}><span><span className="campaign-metric-icon" aria-hidden><Icon size={15} /></span>{title}</span><strong>{groups.reduce((n, g) => n + g[key], 0)}</strong></section>)}
-        </div>
+        <MetricGrid>
+          {metrics.map(({ key, title, icon, tone }) => (
+            <Metric key={key} icon={icon} label={title} value={groups.reduce((n, g) => n + g[key], 0)}
+              tone={tone === "failed" ? "danger" : tone === "seen" ? "blue" : undefined} />
+          ))}
+        </MetricGrid>
         {groups.length > 1 && <VariantComparison groups={groups} spec={row.spec} />}
       </>}
       <section className="campaign-panel" aria-busy={loading}>

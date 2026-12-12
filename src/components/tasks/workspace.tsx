@@ -270,7 +270,7 @@ export function TaskWorkspace({
         <div className={s.layout}>
           <nav className={s.views} aria-label="Planejamento de tarefas">
             {views.map(({ id, label, icon: Icon }) => (
-              <button key={id} className={s.viewCard} data-view={id} aria-pressed={view === id}
+              <button key={id} className={`wp-metric ${s.viewCard}`} data-view={id} aria-pressed={view === id}
                 onClick={() => setView(id)}>
                 <span className={s.viewIcon}><Icon size={19} aria-hidden /></span>
                 <strong aria-hidden={busy || !!failed}>{busy || failed ? "—" : m.get(id)}</strong>
@@ -282,10 +282,8 @@ export function TaskWorkspace({
             <div className={s.listHead}>
               <div className={s.listHeading}>
                 <span className={s.listHeadingIcon}><ListChecks size={18} aria-hidden /></span>
-                <div>
-                  <h2>{views.find((x) => x.id === view)?.label}</h2>
-                  {!busy && !failed && <p className={s.context} aria-live="polite">{rows.length === 1 ? "1 item na lista" : rows.length + " itens na lista"}</p>}
-                </div>
+                <h2>{views.find((x) => x.id === view)?.label}</h2>
+                {!busy && !failed && <span className="wp-count" aria-live="polite">{rows.length}<span className="sr-only">{rows.length === 1 ? " item na lista" : " itens na lista"}</span></span>}
               </div>
               {view === "next" && (
                 <select

@@ -1,3 +1,5 @@
+import { StageBadge } from "@/components/pipeline/stage-badge";
+import { Metric, MetricGrid } from "@/components/ui/metric";
 import Link from "next/link";
 import { ContactAvatar } from "@/components/avatar";
 import { CustomerAvatar } from "@/components/inbox/customer-avatar";
@@ -74,19 +76,18 @@ export async function InstagramAutomationWorkspace({ actor, search }: {
   const activity = <>
       {stats && <>
         <section className="overflow-hidden rounded-2xl border bg-card" aria-label="Resumo de desempenho">
-          <header className="flex flex-wrap items-center justify-between gap-2 border-b bg-brand-tint px-5 py-4">
+          <header className="flex flex-wrap items-center justify-between gap-2 border-b bg-card px-5 py-4">
             <h2 className="font-semibold">Resumo de desempenho</h2>
             <span className="text-xs font-medium text-text-2">Últimos {filters.days} dias</span>
           </header>
-          <dl className="grid grid-cols-2 gap-px bg-border lg:grid-cols-4">{([
-            ["Comentários que acionaram regras", stats.matched],
-            ["Pessoas contatadas no Direct", stats.contacted],
-            ["Pessoas que responderam", stats.replied],
-            ["Oportunidades criadas", stats.opportunities],
-          ] as const).map(([label, total]) => <div key={label} className="min-w-0 bg-card p-3.5 sm:p-5">
-            <dt className="text-xs font-medium text-muted-foreground">{label}</dt>
-            <dd className="mt-1 text-2xl font-semibold tabular-nums sm:text-3xl">{total.toLocaleString("pt-BR")}</dd>
-          </div>)}</dl>
+          <div className="p-4">
+            <MetricGrid>
+              <Metric icon={MessageCircle} label="Comentários que acionaram regras" value={stats.matched.toLocaleString("pt-BR")} />
+              <Metric icon={Send} label="Pessoas contatadas no Direct" value={stats.contacted.toLocaleString("pt-BR")} />
+              <Metric icon={Instagram} label="Pessoas que responderam" value={stats.replied.toLocaleString("pt-BR")} />
+              <Metric icon={GitBranch} label="Oportunidades criadas" value={stats.opportunities.toLocaleString("pt-BR")} />
+            </MetricGrid>
+          </div>
           <details className="border-t px-5 py-3">
             <summary className="w-fit cursor-pointer text-sm font-medium text-primary">Ver outros indicadores</summary>
             <dl className="mt-3 grid gap-3 text-sm sm:grid-cols-2 lg:grid-cols-3">{([
@@ -100,7 +101,7 @@ export async function InstagramAutomationWorkspace({ actor, search }: {
           </details>
         </section>
         {byRule.length > 0 && <section className="overflow-hidden rounded-2xl border bg-card">
-          <h2 className="border-b bg-muted/60 px-5 py-4 font-semibold">Desempenho por automação</h2>
+          <h2 className="border-b crm-panel-heading px-5 py-4 font-semibold">Desempenho por automação</h2>
           <ul className="divide-y">{byRule.map(rule => <li key={rule.id} className="flex flex-wrap items-center justify-between gap-x-5 gap-y-2 px-5 py-3">
             <Link href={base + "?" + new URLSearchParams({ guia: "resultados", periodo: String(filters.days), automacao: rule.id })}
               className="break-words text-sm font-semibold text-primary hover:underline">{rule.name || "Automação"}</Link>
@@ -109,7 +110,7 @@ export async function InstagramAutomationWorkspace({ actor, search }: {
         </section>}
       </>}
       <section className="min-w-0 rounded-2xl border bg-card">
-        <header className="flex flex-wrap items-center justify-between gap-3 rounded-t-2xl border-b bg-muted/60 px-5 py-4">
+        <header className="flex flex-wrap items-center justify-between gap-3 rounded-t-2xl border-b crm-panel-heading px-5 py-4">
           <h2 className="font-semibold">{tab === "comentarios" ? filters.post ? "Comentários da publicação" : "Comentários recebidos" : "Atividade das automações"}</h2>
           <form action={base} className="flex flex-wrap gap-2">
             <input type="hidden" name="guia" value={tab} />
@@ -227,7 +228,7 @@ export async function InstagramAutomationWorkspace({ actor, search }: {
   return <div className="space-y-4">
     <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border bg-card p-4">
       <div className="flex min-w-0 items-center gap-3">
-        <span className="rounded-xl bg-primary/10 p-2.5 text-primary"><Instagram size={19} aria-hidden /></span>
+        <span className="rounded-xl bg-brand-tint p-2.5 text-brand-text"><Instagram size={19} aria-hidden /></span>
         <div><p className="font-semibold">{credentials?.username ? "@" + credentials.username : "Conta de Instagram"}</p>
           <p className="text-sm text-muted-foreground">{connection ? credentials?.source === "zernio" ? "Conectada pela Zernio" : "Conectada pela Meta oficial" : "Conexão indisponível"}</p></div>
       </div>
@@ -239,18 +240,21 @@ export async function InstagramAutomationWorkspace({ actor, search }: {
         {connection && <InstagramActionButton action={{ action: "sync" }} label="Atualizar conexão de comentários" success="Inscrição de comentários atualizada." />}
       </div>
     </div>
-    <nav aria-label="Automações de Instagram" className="flex flex-wrap gap-1 rounded-2xl border bg-muted p-1.5">
+    <nav aria-label="Automações de Instagram" className="wp-tabs">
       {Object.entries(validTabs).map(([key, label]) => <Link key={key} href={base + "?guia=" + key}
         aria-current={key === tab ? "page" : undefined}
-        className={buttonVariants({ variant: key === tab ? "outline" : "ghost", size: "sm" })}>{label}</Link>)}
+        className={buttonVariants({ variant: key === tab ? "outline" : "ghost", size: "sm", className: key === tab ? "bg-background text-brand-text shadow-sm" : undefined })}>{label}</Link>)}
     </nav>
     {tab === "regras" ? <section className="overflow-hidden rounded-2xl border bg-card">
-      <header className="flex flex-wrap items-center justify-between gap-3 rounded-t-2xl border-b bg-muted/60 px-5 py-4">
-        <h2 className="font-semibold">Regras cadastradas</h2>
+      <header className="flex flex-wrap items-center justify-between gap-3 rounded-t-2xl border-b crm-panel-heading px-5 py-4">
+        <h2 className="flex items-center gap-2 text-base font-bold tracking-tight">
+          <Workflow size={19} aria-hidden className="text-brand-text" /> Regras cadastradas
+          <span className="wp-count">{rules.length}</span>
+        </h2>
         {connection && <Link href={base + "?regra=nova"} className={buttonVariants({ size: "sm" })}><Plus size={16} aria-hidden /> Nova automação</Link>}
       </header>
       {!rules.length && <p className="p-5 text-sm text-muted-foreground">Crie uma regra para enviar detalhes por Direct e registrar o interesse no funil.</p>}
-      <ul className="grid gap-3 p-4 lg:grid-cols-2 2xl:grid-cols-3">{rules.map(rule => {
+      <ul className="grid gap-3 p-4 empty:hidden lg:grid-cols-2 2xl:grid-cols-3">{rules.map(rule => {
         const stage = stages.find(item => rule.settings.entryStageId === item.id);
         const current = connection === rule.connection_key;
         const active = current && !!rule.active_since;
@@ -270,7 +274,7 @@ export async function InstagramAutomationWorkspace({ actor, search }: {
           </div>
           <dl className="grid gap-2 px-4 pb-4 pt-2 text-sm">
             <div><dt className="text-xs text-text-2">Palavras-chave</dt><dd className="mt-0.5 break-words font-medium">{rule.settings.keywords.join(", ")}</dd></div>
-            <div><dt className="text-xs text-text-2">Funil e etapa</dt><dd className="mt-0.5 break-words">{stage ? stage.funnel + " · " + stage.name : "Etapa indisponível"}</dd></div>
+            <div><dt className="text-xs text-text-2">Funil e etapa</dt><dd className="mt-0.5 break-words">{stage ? <>{stage.funnel} · <StageBadge name={stage.name} color={stage.color} /></> : "Etapa indisponível"}</dd></div>
           </dl>
           <div className="flex flex-wrap items-start gap-2 border-t border-border/70 px-4 py-3">
             {current && <Link href={base + "?regra=" + rule.id} className={buttonVariants({ variant: "outline", size: "sm" })}>
@@ -284,7 +288,7 @@ export async function InstagramAutomationWorkspace({ actor, search }: {
     </section> : tab === "comentarios" ? <InstagramMediaLibrary selected={filters.post} story={story} connected={!!connection}>
       {connection && policyId && <InstagramPublicationControls key={policyId} post={policyId} mode={policy?.mode ?? "manual"} guidance={policy?.guidance ?? ""} story={story} />}
       {story ? <section className="overflow-hidden rounded-2xl border bg-card">
-        <header className="flex flex-wrap items-center justify-between gap-2 border-b bg-muted/60 px-5 py-4">
+        <header className="flex flex-wrap items-center justify-between gap-2 border-b crm-panel-heading px-5 py-4">
           <h2 className="font-semibold">{mentions ? "Menções em Stories" : filters.post ? "Respostas ao Story" : "Respostas e menções em Stories"}</h2>
           <Link href={base + "?guia=comentarios&midia=stories" + (mentions ? "" : "&mencoes=1")} className={buttonVariants({ variant: "outline", size: "sm" })}>{mentions ? "Ver todos os Stories" : "Gerenciar menções"}</Link>
         </header>

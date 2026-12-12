@@ -67,6 +67,8 @@ export const GET = withAuth(async (session) => {
     stages: stages.map((s) => ({
       id: s.id, funnelId:s.funnelId,
       name: s.name,
+      color: s.color,
+      emoji: s.emoji,
       position: s.position,
       kind: s.kind,
     })),

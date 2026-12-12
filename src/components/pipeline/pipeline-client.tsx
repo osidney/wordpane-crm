@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import type { TeamDirectory } from "@/lib/work-queue";
 import { followupBuilderHref } from "@/lib/followup";
 import { useEvents } from "@/components/use-events";
@@ -132,6 +132,56 @@ function orderColumn(leads: BoardLead[], { stageId, leadId, targetId, placement 
     const position = positions.get(item.id);
     return position === undefined ? item : { ...item, position };
   });
+}
+
+function PipelineActions({ followupRules, manage }: { followupRules: boolean; manage: () => void }) {
+  const [open, setOpen] = useState(false);
+  const trigger = useRef<HTMLButtonElement>(null);
+  const group = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    const dismiss = (event: PointerEvent) => {
+      if (!group.current?.contains(event.target as Node)) setOpen(false);
+    };
+    document.addEventListener("pointerdown", dismiss);
+    return () => document.removeEventListener("pointerdown", dismiss);
+  }, [open]);
+
+  return (
+    <div ref={group} role="group" aria-label="Ações do pipeline" className={styles.actions}
+      onBlur={event => {
+        if (!event.currentTarget.contains(event.relatedTarget)) setOpen(false);
+      }}
+      onKeyDown={event => {
+        if (open && event.key === "Escape") {
+          setOpen(false);
+          trigger.current?.focus();
+        }
+      }}>
+      <button ref={trigger} type="button" aria-expanded={open} aria-controls="pipeline-tools"
+        className={cn(buttonVariants({ variant: "outline", size: "sm" }), styles.actionToggle)}
+        onClick={() => setOpen(!open)}>
+        Ações <ChevronDown size={15} aria-hidden />
+      </button>
+      <div id="pipeline-tools" className={styles.tools} data-open={open}>
+        {followupRules && (
+          <Link href={followupBuilderHref} title="Construtor de follow-up"
+            className={buttonVariants({ variant: "outline", size: "sm" })}>
+            <RotateCcw size={15} aria-hidden /> Follow-up
+          </Link>
+        )}
+        <Button type="button" variant="outline" size="sm" title="Gerenciar etapas"
+          onClick={() => {
+            if (open) trigger.current?.focus();
+            setOpen(false);
+            manage();
+          }}>
+          <Settings2 size={15} aria-hidden /> Etapas
+        </Button>
+      </div>
+    </div>
+  );
 }
 
 export function PipelineClient({initialLead=null,legal=false,followupRules=false}:{initialLead?:string|null;legal?:boolean;followupRules?:boolean}) {
@@ -423,25 +473,18 @@ export function PipelineClient({initialLead=null,legal=false,followupRules=false
           icon={Kanban}
           title="Pipeline"
           actions={
-            <>
-              <dl className={styles.indicators} aria-label="Indicadores do funil selecionado">
-                <div><dt><Layers3 size={14} aria-hidden /> Em aberto</dt><dd>{open.length}</dd></div>
-                <div><dt><Wallet size={14} aria-hidden /> Valor em aberto</dt><dd>{openValue}</dd></div>
-                <div data-late={late.length > 0}>
-                  <dt><Clock3 size={14} aria-hidden /> Ações atrasadas</dt><dd>{late.length}</dd>
-                </div>
-              </dl>
-              {followupRules && <Link href={followupBuilderHref} className={buttonVariants({variant:"outline",size:"sm"})}>
-                <RotateCcw size={16} aria-hidden /> Construtor de follow-up
-              </Link>}
-              <Button variant="outline" size="sm" onClick={() => setManaging(true)}>
-                <Settings2 className="h-4 w-4" /> Gerenciar etapas
-              </Button>
-            </>
+            <dl className={styles.indicators} aria-label="Indicadores do funil selecionado">
+              <div><dt><Layers3 size={14} aria-hidden /> Em aberto</dt><dd>{open.length}</dd></div>
+              <div data-late={late.length > 0}>
+                <dt><Clock3 size={14} aria-hidden /> Ações atrasadas</dt><dd>{late.length}</dd>
+              </div>
+              <div><dt><Wallet size={14} aria-hidden /> Valor em aberto</dt><dd>{openValue}</dd></div>
+            </dl>
           }
         />
 
         <div role="region" aria-label="Filtros do pipeline" className={styles.filters}>
+        <div className={styles.filterFields}>
         <label className="flex min-w-0 max-w-full items-center gap-2 text-xs font-semibold text-text-2">
           <span>Funil</span>
           <span className={styles.funnelSelect}>
@@ -566,8 +609,10 @@ export function PipelineClient({initialLead=null,legal=false,followupRules=false
           )}
         </button>
 
+        </div>
+        <PipelineActions followupRules={followupRules} manage={() => setManaging(true)} />
         {hasActiveFilters && (
-          <div className="flex items-center gap-2 sm:ml-auto">
+          <div className={styles.filterStatus}>
             <span className="text-xs tabular-nums text-text-2">
               {filteredCurrent.length} de {current.length}
             </span>
@@ -751,11 +796,14 @@ function StageColumn({
       data-over={isOver}
       className={styles.stage}
     >
-      <header className={styles.stageHeader}>
+      <header className={styles.stageHeader} data-colored={!!stage.color}
+        style={stage.color ? { "--stage-color": stage.color } as CSSProperties : undefined}>
         <div className={styles.stageTitle}>
+          {stage.emoji ? <span aria-hidden>{stage.emoji}</span> : <>
           {stage.kind === "won" && <Trophy size={15} className="text-success-text" aria-hidden />}
           {stage.kind === "lost" && <XCircle size={15} className="text-text-3" aria-hidden />}
           {stage.kind === "open" && <span className={styles.stageMarker} aria-hidden />}
+          </>}
           <h2>{stage.name}</h2>
           <span className={styles.stageCount} aria-label={`${leads.length} negociações`}>{leads.length}</span>
         </div>

@@ -37,7 +37,7 @@ export function ConversationDialog({
       onCancel={onCancel}
       className={`m-auto max-h-[88dvh] ${width} overflow-hidden rounded-2xl border border-border bg-background p-0 text-foreground shadow-xl open:flex open:flex-col backdrop:bg-black/40`}
     >
-      <header className={`${panel.header} crm-brand-band`}>
+      <header className={`${panel.header} crm-brand-band crm-light-heading`}>
         <div className="flex min-w-0 items-center gap-3">
           <span className={`${panel.headingIcon} crm-band-icon`}><Icon size={18} aria-hidden /></span>
           <div className="min-w-0">

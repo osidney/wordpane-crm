@@ -10,7 +10,7 @@ export function DayNotifications({ timezone }: { timezone: string }) {
   const reminders = useActionReminders();
   const waits = useEsperas() ?? [];
   const fmt = new Intl.DateTimeFormat("pt-BR", { dateStyle: "short", timeStyle: "short", timeZone: timezone });
-  return <Section title="Notificações" icon={Bell} rows={[
+  return <Section limit={3} title="Notificações" icon={Bell} rows={[
     ...reminders.map(item => ({
       id: "action-" + item.id, title: item.action, detail: item.contact + (isMentionReminder(item) ? " · Menção " : " · Prazo ") + fmt.format(new Date(item.due)),
       href: reminderHref(item),

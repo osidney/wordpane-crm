@@ -8,6 +8,8 @@ import { useRef, useState, type ReactNode } from "react";
 import { ArrowLeft, ArrowUpRight, CalendarClock, CheckCheck, ListChecks, Megaphone, MessageCircle, Radio, Save, Send, Users, type LucideIcon } from "lucide-react";
 import { CampaignMediaField } from "./media-field";
 import { ContactPicker } from "./contact-picker";
+import { PageHeader } from "@/components/ui/page-header";
+import { StageBadge } from "@/components/pipeline/stage-badge";
 import { Button } from "@/components/ui/button";
 import { CrmDialog } from "@/components/ui/crm-dialog";
 import {
@@ -38,7 +40,7 @@ export function FilterFields({
 }) {
   const update = (v: Partial<Filters>) => onChange({ ...value, ...v });
   return (
-    <div className="campaign-fields">
+    <div className="campaign-fields campaign-audience-filters">
       <label>
         Funil
         <select
@@ -323,7 +325,7 @@ function MessagePreview({ data, value }: { data: Overview; value: Content }) {
       <div className="campaign-bubble campaign-editor-preview">
         <p className="whitespace-pre-wrap break-words">
           <LinkedText whatsapp text={value.kind === "text"
-            ? personalize(value.body || "…", "Ana Silva")
+            ? personalize(value.body || "A primeira mensagem aparecerá aqui.", "Ana Silva")
             : value.kind === "meta"
               ? renderBody(
                   model?.body || "",
@@ -455,20 +457,22 @@ export function Editor({
     }
   }
   const reviewRef = useRef<HTMLDivElement>(null);
+  const audienceStage = s.contactIds === undefined && data.stages.find(stage => stage.id === s.filters.stage);
   const audience = s.contactIds === undefined ? "Filtros de público" : s.contactIds.length + (s.contactIds.length === 1 ? " contato selecionado" : " contatos selecionados");
   const summary = [
     {id:"campaign-identity", icon:Radio, label:"Conexão", value:account?.name || "Selecionar conexão"},
-    {id:"campaign-audience", icon:Users, label:"Público", value:audience},
+    {id:"campaign-audience", icon:Users, label:"Público", value:audienceStage ? audienceStage.funnel_name : audience},
     {id:"campaign-message", icon:MessageCircle, label:"Mensagem", value:(alternatives.length ? (alternatives.length + 1) + " variações" : "Uma versão") + (s.follow ? " · Com retorno" : "")},
     {id:"campaign-schedule", icon:CalendarClock, label:"Início", value:when === "later" ? (date ? new Date(date).toLocaleString("pt-BR",{dateStyle:"short",timeStyle:"short"}) : "Escolher data e hora") : "Após a confirmação"},
   ];
   return (
     <section className="campaign-editor">
-      <header className="campaign-editor-hero crm-brand-band">
-        <span className="campaign-editor-mark crm-band-icon"><Megaphone aria-hidden /></span>
-        <div><h1>{row ? "Editar campanha" : "Nova campanha"}</h1><p className="crm-band-muted">{row ? row.name : "Campanha de WhatsApp"}</p></div>
-        <Button variant="outline" className="crm-band-button" onClick={close}><ArrowLeft size={16}/> Voltar</Button>
-      </header>
+      <PageHeader
+        icon={Megaphone}
+        title={row ? "Editar campanha" : "Nova campanha"}
+        description={row ? row.name : "Campanha de WhatsApp"}
+        actions={<Button type="button" variant="outline" size="sm" onClick={close}><ArrowLeft size={16} aria-hidden /> Voltar</Button>}
+      />
       <fieldset disabled={busy} className="campaign-editor-layout">
         <div className="campaign-editor-fields campaign-panel">
         <EditorSection id="campaign-identity" title="Identificação" icon={Radio}>
@@ -507,30 +511,23 @@ export function Editor({
         </div>
         </EditorSection>
         <EditorSection id="campaign-audience" title="Público" icon={Users}>
-        <label>
-          Destinatários da campanha
-          <select
-            value={s.contactIds === undefined ? "segment" : "manual"}
-            onChange={(e) =>
-              update({
-                contactIds: e.target.value === "manual" ? [] : undefined,
-                filters: emptySegment,
-              })
-            }
-          >
-            <option value="segment">Usar filtros de público</option>
-            <option value="manual">Escolher contatos</option>
-          </select>
-        </label>
-        {s.contactIds !== undefined ? (
-          <ContactPicker
-            key={s.sender}
-            sender={s.sender}
-            ids={s.contactIds}
-            change={(contactIds) => update({ contactIds })}
-          />
-        ) : (
-          <>
+        <div className="campaign-fields">
+          <label>
+            Destinatários da campanha
+            <select
+              value={s.contactIds === undefined ? "segment" : "manual"}
+              onChange={(e) =>
+                update({
+                  contactIds: e.target.value === "manual" ? [] : undefined,
+                  filters: emptySegment,
+                })
+              }
+            >
+              <option value="segment">Usar filtros de público</option>
+              <option value="manual">Escolher contatos</option>
+            </select>
+          </label>
+          {s.contactIds === undefined && (
             <label>
               Usar público salvo
               <select
@@ -551,12 +548,21 @@ export function Editor({
                 ))}
               </select>
             </label>
+          )}
+        </div>
+        {s.contactIds !== undefined ? (
+          <ContactPicker
+            key={s.sender}
+            sender={s.sender}
+            ids={s.contactIds}
+            change={(contactIds) => update({ contactIds })}
+          />
+        ) : (
             <FilterFields
               data={data}
               value={s.filters}
               onChange={(filters) => update({ filters })}
             />
-          </>
         )}
         {[s.first, s.follow, ...alternatives.map((v) => v.message)].some((m) => m?.kind === "text" && m.actions) && (
           <label>
@@ -733,7 +739,9 @@ export function Editor({
               heading?.focus({preventScroll:true});
               heading?.scrollIntoView({block:"start"});
             }}>
-              <Icon aria-hidden/><span><small>{label}</small><strong>{value}</strong></span><ArrowUpRight aria-hidden/>
+              <Icon aria-hidden/><span><small>{label}</small><strong>{value}</strong>
+                {id === "campaign-audience" && audienceStage && <StageBadge className="mt-1" name={audienceStage.name} color={audienceStage.color} />}
+              </span><ArrowUpRight aria-hidden/>
             </button>
           )}</div>
           <div className="campaign-editor-actions">

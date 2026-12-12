@@ -1,4 +1,8 @@
 "use client";
+import { StageBadge } from "@/components/pipeline/stage-badge";
+import { useReloj } from "@/components/esperando/estado";
+import { esperaInicio, estaEsperando, minutosDeEspera, minutosCompactos, textoMinutos } from "@/lib/esperando";
+import { slaLabels, slaStatus } from "@/lib/sla";
 import { BusinessRecordPanel } from "./business-record-panel";
 import { ShopOrderPanel } from "./shop-order-panel";
 import { ProspectContactLinks } from "@/components/prospecting/contact-links";
@@ -39,7 +43,7 @@ import {
   RotateCcw,
   Trash2,
   UserRound,
-  UsersRound,
+  Bot,
   X,
 } from "lucide-react";
 import {
@@ -131,6 +135,11 @@ export function ContactPanel({
   onDeleteConversation?: (alsoContact: boolean) => Promise<string | null>;
   onClose: () => void;
 }) {
+  const [tab, setTab] = useState("Atendimento");
+  const now = useReloj();
+  const since = esperaInicio(conversation);
+  const waiting = since && estaEsperando(conversation, now);
+  const sla = conversation.sla && slaStatus(conversation.sla, now);
   const [openingProfile, setOpeningProfile] = useState(false);
   const [confirmingDelete, setConfirmingDelete] = useState(false);
   const [resuming, setResuming] = useState(false);
@@ -329,7 +338,7 @@ export function ContactPanel({
           <span className={panel.headingIcon}>
             <UserRound size={17} aria-hidden />
           </span>
-          Detalhes
+          Detalhes da conversa
         </h3>
         <button
           onClick={onClose}
@@ -340,15 +349,19 @@ export function ContactPanel({
         </button>
       </header>
 
+      <div className={styles.scroll}>
       <div className={`${panel.body} ${styles.body}`}>
         <section className={styles.contactCard} aria-label="Contato">
-          <div className={`crm-brand-band ${styles.identityHeader}`}>
+          <div className={styles.identityHeader}>
             <ConversationContactIdentity
               conversation={conversation}
               inDetails
               nameClassName={panel.name}
-              phoneClassName="crm-band-muted"
+              phoneClassName="text-text-2"
             />
+        {waiting && since && <p className={styles.wait} title={textoMinutos(minutosDeEspera(since, now))} data-status={sla}>
+          <Clock size={14} aria-hidden />{sla ? slaLabels[sla] : "Aguardando"} · {minutosCompactos(minutosDeEspera(since, now))}
+        </p>}
           </div>
           <div className={`${panel.offerActions} ${panel.alignedActions} ${styles.contactActions}`}>
             <button
@@ -371,11 +384,17 @@ export function ContactPanel({
           </div>
         </section>
 
+
+      </div>
+      <div className={styles.tabs} role="group" aria-label="Seções dos detalhes">
+        {["Atendimento", "Comercial", "Integrações"].map(name =>
+          <button type="button" key={name} aria-pressed={tab === name}
+            onClick={() => setTab(name)}>{name}</button>
+        )}
+      </div>
+      <div className={styles.sections}>
+        <div className={`${panel.body} ${styles.body}`} hidden={tab !== "Atendimento"}>
         <section aria-label="Atendimento">
-          <h4 className={styles.sectionTitle}>
-            <span className={styles.sectionIcon}><UsersRound size={16} aria-hidden /></span>
-            Atendimento
-          </h4>
           {assignment && (
             <div className={styles.assignment}>
               <div className={styles.assignmentLabel}>
@@ -409,7 +428,7 @@ export function ContactPanel({
             <div className="flex items-center justify-between gap-3">
               <div className="min-w-0">
                 <p className={styles.state}>
-                  <span className={aiActive && externalActive ? styles.onlineDot : styles.statusDot} aria-hidden />
+                  <Bot size={16} className="text-brand-text" aria-hidden />
                   {conversation.handoffAt || !aiActive
                     ? "IA pausada"
                     : externalActive ? "IA ativa" : "Atendimento manual"}
@@ -560,15 +579,64 @@ export function ContactPanel({
           />
         )}
 
+        <details aria-label="Observações do contato">
+          <summary className={`${panel.disclosure} ${styles.summary}`}>
+            <span className={styles.sectionIcon}><StickyNote size={16} aria-hidden /></span>
+            <span className="kicker">Observações do contato</span>
+            <ChevronDown size={15} aria-hidden />
+          </summary>
+          <div className="mt-3">
+            <Textarea
+              rows={4}
+              aria-label="Observações do contato"
+              placeholder="Ex.: prefere receber propostas por e-mail."
+              value={notes}
+              disabled={!notesLoaded}
+              onChange={(e) => {
+                setNotes(e.target.value);
+                if (notesStatus !== "idle") setNotesStatus("idle");
+              }}
+              onBlur={() => {
+                if (notesDirty) void saveNotes(notes);
+              }}
+            />
+            {notesStatus === "error" && (
+              <p role="alert" className="mt-2 text-xs text-danger-text">
+                Não foi possível salvar as observações. Tente salvar novamente.
+              </p>
+            )}
+            {notesDirty && (
+              <div className="mt-2 flex justify-end">
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  disabled={savingNotes || !notesLoaded}
+                  onMouseDown={(e) => e.preventDefault()}
+                  onClick={() => void saveNotes(notes)}
+                >
+                  {savingNotes ? "Salvando…" : "Salvar"}
+                </Button>
+              </div>
+            )}
+            {savingNotes && <p role="status" className="mt-2 text-xs text-text-3">Salvando…</p>}
+            {notesStatus === "saved" && !notesDirty && (
+              <p role="status" className="mt-2 text-xs text-text-3">Observações salvas</p>
+            )}
+          </div>
+        </details>
+
+        </div>
+        <div className={`${panel.body} ${styles.body}`} hidden={tab !== "Comercial"}>
+          {!leadId && !proposalsEnabled && <p className="p-3 text-sm text-text-2">Nenhuma negociação vinculada a esta conversa.</p>}
         {(leadId || proposalsEnabled) && (
-          <details aria-label="Negociação">
+          <details open aria-label="Negociação">
             <summary className={`${panel.disclosure} ${styles.summary}`}>
               <span className={styles.sectionIcon}><Workflow size={16} aria-hidden /></span>
               <span className={styles.summaryText}>
                 <span className="kicker">Negociação</span>
                 {currentStage && (
                   <span className={styles.summaryMeta}>
-                    {[currentFunnelName, currentStage.name].filter(Boolean).join(" · ")}
+                    {currentFunnelName && currentFunnelName + " · "}<StageBadge name={currentStage.name} color={currentStage.color} />
                   </span>
                 )}
                 {leadId && (
@@ -726,40 +794,13 @@ export function ContactPanel({
           </details>
         )}
 
+        </div>
+        <div className={`${panel.body} ${styles.body}`} hidden={tab !== "Integrações"}>
         {showBusinessRecords&&<BusinessRecordPanel key={conversation.id} conversationId={conversation.id} refreshKey={refreshKey}/>}
 
         {shopOrders&&<ShopOrderPanel key={conversation.id} conversationId={conversation.id} channel={conversation.channel} onDraft={onShopOrderDraft}/>}
 
-        <section aria-label="Ações da conversa">
-          <h4 className={styles.sectionTitle}>
-            <span className={styles.sectionIcon}><Clock size={16} aria-hidden /></span>
-            Ações da conversa
-          </h4>
           <div className={`${panel.offerActions} ${panel.alignedActions}`}>
-            <ConversationFollowup key={conversation.id} conversation={conversation.id}/>
-            {conversation.postponedUntil ? (
-              <>
-                <button type="button" className={panel.offerAction} disabled={resuming} onClick={() => void resumeConversation()}>
-                  <RotateCcw aria-hidden />
-                  {resuming ? "Retomando…" : "Retomar agora"}
-                </button>
-                {resumeError && <p role="alert" className="text-xs text-danger-text">{resumeError}</p>}
-              </>
-            ) : (
-              <Snooze key={conversation.id} id={conversation.id} onSaved={onArchiveChange} />
-            )}
-            {agenda && (
-              <ChatAgenda
-                target={{ conversationId: conversation.id }}
-                contactId={contactId}
-                name={conversation.contact.name}
-                onSent={onAgendaSent}
-                uazapi={conversation.composer.uazapi}
-                whatsapp={conversation.channel === "whatsapp"}
-                allowAudio={conversation.channel === "whatsapp" && conversation.composer.media}
-                sidebar
-              />
-            )}
             {legal && <Link className={panel.offerAction} href={`/advocacia?guia=triagem&conversa=${encodeURIComponent(conversation.id)}`}><Scale aria-hidden /> Abrir triagem jurídica</Link>}
             {customerPortal && <Link className={panel.offerAction} href={`/atendimento-portal?contato=${encodeURIComponent(contactId)}`}>
               <Headset aria-hidden /> Portal do cliente
@@ -772,53 +813,43 @@ export function ContactPanel({
               onDraft={onInvoiceDraft}
             />
           </div>
-        </section>
-
-        <details aria-label="Observações do contato">
-          <summary className={`${panel.disclosure} ${styles.summary}`}>
-            <span className={styles.sectionIcon}><StickyNote size={16} aria-hidden /></span>
-            <span className="kicker">Observações do contato</span>
-            <ChevronDown size={15} aria-hidden />
-          </summary>
-          <div className="mt-3">
-            <Textarea
-              rows={4}
-              aria-label="Observações do contato"
-              placeholder="Ex.: prefere receber propostas por e-mail."
-              value={notes}
-              disabled={!notesLoaded}
-              onChange={(e) => {
-                setNotes(e.target.value);
-                if (notesStatus !== "idle") setNotesStatus("idle");
-              }}
-              onBlur={() => {
-                if (notesDirty) void saveNotes(notes);
-              }}
-            />
-            {notesStatus === "error" && (
-              <p role="alert" className="mt-2 text-xs text-danger-text">
-                Não foi possível salvar as observações. Tente salvar novamente.
-              </p>
+          <p className={styles.empty}>Nenhuma integração disponível para este contato.</p>
+        </div>
+      </div>
+      <div className={`${panel.body} ${styles.body} ${styles.common}`}>
+        <section aria-label="Ações da conversa">
+          <h4 className={styles.sectionTitle}>
+            Ações rápidas
+          </h4>
+          <div className={`${panel.offerActions} ${panel.alignedActions} ${styles.quick}`}>
+            <ConversationFollowup key={conversation.id} conversation={conversation.id}/>
+            {agenda && (
+              <ChatAgenda
+                target={{ conversationId: conversation.id }}
+                contactId={contactId}
+                name={conversation.contact.name}
+                onSent={onAgendaSent}
+                uazapi={conversation.composer.uazapi}
+                whatsapp={conversation.channel === "whatsapp"}
+                allowAudio={conversation.channel === "whatsapp" && conversation.composer.media}
+                sidebar
+              />
             )}
-            {notesDirty && (
-              <div className="mt-2 flex justify-end">
-                <Button
-                  size="sm"
-                  variant="secondary"
-                  disabled={savingNotes || !notesLoaded}
-                  onMouseDown={(e) => e.preventDefault()}
-                  onClick={() => void saveNotes(notes)}
-                >
-                  {savingNotes ? "Salvando…" : "Salvar"}
-                </Button>
-              </div>
+            {conversation.postponedUntil ? (
+              <>
+                <button type="button" className={panel.offerAction} disabled={resuming} onClick={() => void resumeConversation()}>
+                  <RotateCcw aria-hidden />
+                  {resuming ? "Retomando…" : "Retomar agora"}
+                </button>
+                {resumeError && <p role="alert" className="text-xs text-danger-text">{resumeError}</p>}
+              </>
+            ) : (
+              <Snooze key={conversation.id} id={conversation.id} onSaved={onArchiveChange} />
             )}
-            {savingNotes && <p role="status" className="mt-2 text-xs text-text-3">Salvando…</p>}
-            {notesStatus === "saved" && !notesDirty && (
-              <p role="status" className="mt-2 text-xs text-text-3">Observações salvas</p>
-            )}
+            <CreateLinkedTask kind="conversation" id={conversation.id}
+              title={"Acompanhar " + conversation.contact.name} className={panel.offerAction} />
           </div>
-        </details>
+        </section>
 
         <details aria-label="Gerenciar conversa">
           <summary className={`${panel.disclosure} ${styles.summary}`}>
@@ -846,6 +877,8 @@ export function ContactPanel({
             )}
           </div>
         </details>
+      </div>
+
       </div>
 
       {openingProfile && (

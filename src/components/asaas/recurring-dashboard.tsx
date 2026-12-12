@@ -1,4 +1,5 @@
 "use client";
+import { Metric, MetricGrid } from "@/components/ui/metric";
 import {
   ArrowUpRight,
   Send,
@@ -559,8 +560,8 @@ export function RecurringDashboard({
   return (
     <main className={styles.page}>
       <div className={styles.content}>
-        <div className={styles.workspaceBar}>
-          <header className={`${styles.hero} crm-brand-band`}>
+        <div className={`${styles.workspaceBar} wp-workbar`}>
+          <header className={`${styles.hero} crm-brand-band crm-light-heading`}>
             <span className={`${styles.heroIcon} crm-band-icon`} aria-hidden>
               <Repeat2 size={20} />
             </span>
@@ -593,7 +594,7 @@ export function RecurringDashboard({
               </Button>
             </div>
           </header>
-          <nav className={styles.filters + " " + styles.financeTabs} aria-label="Visões do financeiro">
+          <nav className={styles.filters} aria-label="Visões do financeiro">
             {[{ label: "Cobranças", icon: ReceiptText }, { label: "Assinaturas", icon: Repeat2 }].map(({ label, icon: Icon }) => (
               <button key={label} aria-pressed={tab === label} onClick={() => setTab(label)}>
                 <Icon size={16} aria-hidden /> {label}
@@ -628,7 +629,7 @@ export function RecurringDashboard({
         )}
         {tab === "Assinaturas" && data && (
           <>
-            <div className={styles.metrics + " " + styles.financeOverview}>
+            <MetricGrid>
               {[
                 {
                   label: "Receita mensal (MRR)",
@@ -654,15 +655,10 @@ export function RecurringDashboard({
                   icon: UsersRound,
                 },
               ].map(({ label, value, tone, icon: Icon }) => (
-                <section key={label} className={styles.metric} data-tone={tone}>
-                  <div>
-                    <span className={styles.metricIcon}><Icon size={17} aria-hidden /></span>
-                    <span>{label}</span>
-                  </div>
-                  <strong>{value}</strong>
-                </section>
+                <Metric key={label} icon={Icon} label={label} value={value}
+                  tone={tone === "overdue" ? "danger" : tone === "open" ? "blue" : tone === "received" ? "teal" : undefined} />
               ))}
-            </div>
+            </MetricGrid>
             {data.pending.map((r) => (
               <div className="rounded-lg border p-3" key={r.id}>
                 Aguardando confirmação · {r.name} · {r.title}{" "}

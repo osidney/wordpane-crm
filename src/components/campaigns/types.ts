@@ -30,6 +30,7 @@ export type Overview = {
     language: string;
   }[];
   stages: {
+    color?: string | null;
     id: string;
     name: string;
     funnel: string;

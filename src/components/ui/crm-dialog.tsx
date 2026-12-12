@@ -65,10 +65,10 @@ export function CrmDialog({
       }}
     >
       <div className={styles.shell}>
-        <header className={cn(styles.header, "crm-brand-band")}>
+        <header className={cn(styles.header, "crm-brand-band crm-light-heading")}>
           <span className={cn(styles.icon, "crm-band-icon")} aria-hidden><Icon size={19} strokeWidth={1.8} /></span>
           <div className="min-w-0 flex-1">
-            <h2 id={titleId} className="text-base font-semibold tracking-tight">{title}</h2>
+            <h2 id={titleId} className="text-base font-bold tracking-tight">{title}</h2>
             {description && <p id={descriptionId} className="break-words text-xs crm-band-muted">{description}</p>}
           </div>
           <Button type="button" variant="outline" size="icon" className="crm-band-button size-8 shrink-0 rounded-full" aria-label={closeLabel} disabled={busy} onClick={onClose}>

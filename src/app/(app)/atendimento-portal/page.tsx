@@ -1,3 +1,4 @@
+import { Metric } from "@/components/ui/metric";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft, ArrowRight, ArrowUpRight, CheckCircle2, ChevronLeft, ChevronRight, Clock3, Headset, Inbox, MessageSquareText, UserRoundPlus, UsersRound } from "lucide-react";
@@ -54,9 +55,9 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ s
   const selectedContact = contato ? contacts.find(contact => contact.id === contato) : undefined;
 
   const summary = [
-    { label: "Em atendimento", count: requests.filter(row => row.status === "open" || row.status === "progress").length, icon: Headset, tone: statusTone.open },
-    { label: "Aguardando cliente", count: requests.filter(row => row.status === "waiting").length, icon: Clock3, tone: statusTone.waiting },
-    { label: "Resolvidas", count: requests.filter(row => row.status === "resolved").length, icon: CheckCircle2, tone: statusTone.resolved },
+    { label: "Em atendimento", count: requests.filter(row => row.status === "open" || row.status === "progress").length, icon: Headset, tone: "brand" as const },
+    { label: "Aguardando cliente", count: requests.filter(row => row.status === "waiting").length, icon: Clock3, tone: "amber" as const },
+    { label: "Resolvidas", count: requests.filter(row => row.status === "resolved").length, icon: CheckCircle2, tone: "teal" as const },
   ];
   return <div role="region" aria-label="Atendimento do portal" tabIndex={0} className="h-full min-h-0 overflow-y-auto overscroll-y-contain">
     <div className="portal-staff mx-auto max-w-7xl space-y-5 p-4 md:p-7">
@@ -65,7 +66,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ s
           <Headset className="crm-heading-icon" size={24} aria-hidden />
           <div className="min-w-0"><h1 className="break-words text-2xl font-bold">Atendimento do portal</h1><p className="crm-band-muted">Acompanhe solicitações e acessos dos seus clientes.</p></div>
         </div>
-        <Link href="/portal" target="_blank" rel="noopener noreferrer" className="inline-flex min-h-9 items-center gap-2 rounded-lg border border-white/35 px-3 py-1.5 text-sm font-semibold text-white hover:bg-white/10">
+        <Link href="/portal" target="_blank" rel="noopener noreferrer" className="inline-flex min-h-9 items-center gap-2 rounded-lg border border-border-strong px-3 py-1.5 text-sm font-semibold text-brand-text hover:bg-brand-tint">
           Abrir portal do cliente <ArrowUpRight size={16} aria-hidden />
         </Link>
       </header>
@@ -94,15 +95,14 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ s
         </section>
       </> : <>
         <section aria-label="Resumo das solicitações recentes" className="grid gap-3 sm:grid-cols-3">
-          {summary.map(({ label, count, icon: Icon, tone }) => <div className="flex items-center gap-3 rounded-xl border bg-card p-3.5" key={label}>
-            <span className={"flex size-10 shrink-0 items-center justify-center rounded-lg " + tone}><Icon size={19} aria-hidden /></span>
-            <div><strong className="block text-xl font-bold leading-tight tabular-nums">{count}</strong><span className="text-sm text-text-2">{label}</span></div>
-          </div>)}
+          {summary.map(({ label, count, icon, tone }) => (
+            <Metric key={label} label={label} icon={icon} value={count} tone={tone} />
+          ))}
         </section>
         <div className={"grid items-start gap-4 " + (manage ? "lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]" : "")}>
           <div className="grid min-w-0 gap-4">
             <section className={block}>
-              <div className="flex flex-wrap items-center justify-between gap-2 border-b bg-subtle px-4 py-3.5 sm:px-5">
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b bg-card px-4 py-3.5 sm:px-5">
                 <h2 className="flex items-center gap-2 font-bold"><Inbox size={18} className="text-brand-text" aria-hidden /> Solicitações de clientes</h2>
                 {contato && <Link href={base} className={quiet}>Ver todos os clientes</Link>}
               </div>
@@ -114,7 +114,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ s
               </li>)}</ul> : <p className="m-4 rounded-xl border border-dashed bg-subtle p-4 text-sm text-text-2">Nenhuma solicitação recebida.</p>}
             </section>
             {access && <section id="acessos" aria-labelledby="portal-access-heading" className={block + " scroll-mt-4"}>
-              <header className="flex flex-wrap items-center justify-between gap-2 border-b bg-subtle px-4 py-3.5 sm:px-5">
+              <header className="flex flex-wrap items-center justify-between gap-2 border-b bg-card px-4 py-3.5 sm:px-5">
                 <div className="min-w-0">
                   <h2 id="portal-access-heading" className="flex items-center gap-2 font-bold"><UsersRound size={18} className="shrink-0 text-brand-text" aria-hidden /> Pessoas com acesso</h2>
                   <p className="mt-1 break-words text-xs text-text-2">{selectedContact?.name ?? (contato ? "Contato selecionado" : "Todos os clientes")}</p>
@@ -148,7 +148,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ s
           </div>
           {manage && <div className="grid min-w-0 gap-4" id="convite">
             <section className={block}>
-              <h2 className="flex items-center gap-2 border-b bg-subtle px-4 py-3.5 font-bold sm:px-5"><UserRoundPlus size={18} className="text-brand-text" aria-hidden /> Convidar para o portal</h2>
+              <h2 className="flex items-center gap-2 border-b bg-card px-4 py-3.5 font-bold sm:px-5"><UserRoundPlus size={18} className="text-brand-text" aria-hidden /> Convidar para o portal</h2>
               <div className="space-y-3 p-4 sm:p-5">
                 {!mail && <p role="status" className="text-sm text-text-2">Configure o <Link href="/settings/smtp" className="underline">SMTP</Link> para entregar convites e códigos de acesso.</p>}
                 <form action={base + "#convite"} className="flex items-end gap-2">

@@ -22,6 +22,7 @@ import {
   Clock3,
   FileText,
   Lock,
+  MessageSquare,
   Mic,
   Paperclip,
   Send,
@@ -61,9 +62,9 @@ import {
   type RespuestaRapida,
 } from "@/lib/respuestas-rapidas";
 
-const editorFrame = "relative space-y-2 rounded-xl border border-border bg-card p-2.5 shadow-sm focus-within:border-brand/50";
+const editorFrame = "relative mx-2 mb-2 mt-2 rounded-2xl border px-2.5 pb-2 pt-1 shadow-sm sm:mx-3.5 sm:mb-3.5";
 const editorInput = "block min-h-11 max-h-[120px] w-full resize-none bg-transparent px-1 text-sm leading-relaxed outline-none placeholder:text-text-3";
-const editorFooter = "flex flex-wrap items-center justify-between gap-2 border-t border-border pt-1.5";
+const editorFooter = "flex items-center justify-between gap-1";
 const editorAction = "ml-auto inline-flex h-9 shrink-0 items-center gap-2 rounded-lg bg-primary px-3 text-sm font-semibold text-primary-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 disabled:opacity-40";
 
 function growEditor(element?: HTMLTextAreaElement | null) {
@@ -599,7 +600,7 @@ export function Composer({
       ref={tabsRef}
       role="tablist"
       aria-label="Tipo de mensagem"
-      className="mb-2 flex gap-2 border-b border-border px-1"
+      className={cn("mb-2 flex gap-2 border-b", modo === "nota" ? "border-warning-soft" : "border-border")}
       onKeyDown={(event) => {
         if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
         event.preventDefault();
@@ -624,7 +625,7 @@ export function Composer({
           tabIndex={modo === valor ? 0 : -1}
           onClick={() => mudarModo(valor)}
           className={cn(
-            "border-b-2 px-2.5 py-2 text-sm font-semibold transition-colors",
+            "border-b-2 px-1.5 py-2 text-[13px] font-semibold transition-colors",
             modo === valor
               ? valor === "nota"
                 ? "border-warning-text text-warning-text"
@@ -632,6 +633,7 @@ export function Composer({
               : "border-transparent text-text-3 hover:text-foreground"
           )}
         >
+          {valor === "responder" && <MessageSquare aria-hidden="true" className="mr-1 inline size-3.5 align-[-2px]" />}
           {valor === "nota" && <Lock aria-hidden="true" className="mr-1 inline size-3 align-[-1px]" />}
           {etiqueta}
         </button>
@@ -657,10 +659,13 @@ export function Composer({
 
   if (onNota && modo === "nota") {
     return withDropZone(
-      <div className="px-[18px] pb-3.5 pt-2">
-        {pestanas}
+      <div data-modo="nota" className={cn(editorFrame,"bg-warning-tint border-warning-soft focus-within:border-warning-text")}>
+        <div className="flex flex-wrap items-center justify-between gap-x-2">
+          {pestanas}
+          <p className="mb-2 text-xs font-medium text-warning-text">Visível somente para a equipe</p>
+        </div>
         <div {...painel}>
-        <div data-modo="nota" className={cn(editorFrame,"focus-within:border-warning-soft")}>
+        <div className="relative space-y-2">
           <textarea
             ref={notaRef}
             value={nota}
@@ -687,25 +692,14 @@ export function Composer({
                 people={notePeople} onPeople={setNotePeople} disabled={guardandoNota} />
             </div>
             <button type="button" onClick={() => void guardarNota()}
-              disabled={guardandoNota || !nota.trim() || noteBody.length>NOTA_MAX} className={editorAction}>
+              disabled={guardandoNota || !nota.trim() || noteBody.length>NOTA_MAX} className={cn(editorAction,"bg-[#905400] text-white hover:bg-[#774600]")}>
               <Lock size={16} aria-hidden />
               {guardandoNota ? "Salvando…" : "Salvar nota"}
             </button>
           </div>
         </div>
         {noteBody.length>NOTA_MAX && <p className="text-xs text-destructive">Reduza a nota para incluir as menções.</p>}
-        <div className="mt-1.5 flex items-center justify-between">
-          {error ? (
-            <p role="alert" className="text-xs text-destructive">
-              {error}
-            </p>
-          ) : (
-            <span />
-          )}
-          <p className="font-mono text-[10.5px] tracking-[0.04em] text-text-3">
-            Visível somente para a equipe
-          </p>
-        </div>
+        {error && <p role="alert" className="text-xs text-destructive">{error}</p>}
         </div>
       </div>
     );
@@ -794,7 +788,7 @@ export function Composer({
   const soloPersona = !conversation.windowOpen && Boolean(human?.open);
 
   return withDropZone(
-    <div className="relative px-[18px] pb-3.5 pt-2">
+    <div className={cn(editorFrame, "border-border bg-card focus-within:border-brand/50")}>
       {pestanas}
       <div {...painel}>
       {soloPersona && (
@@ -890,7 +884,7 @@ export function Composer({
           }}
         />
       ) : (
-      <div className={editorFrame}>
+      <div className="relative space-y-2">
         <input
           ref={fileRef}
           type="file"
@@ -1074,6 +1068,7 @@ export function Composer({
           {/* 028: solo lo que el canal puede mandar; en las redes, la caja sola.
               045: ubicación y contacto ya no se ofrecen (el servidor los sigue
               sabiendo enviar, para un cerebro conectado). */}
+          {conversation.composer.media && <span aria-hidden className="mx-1 hidden h-4 w-px bg-border sm:block" />}
           {conversation.composer.media && (
             <button
               type="button"
@@ -1117,6 +1112,7 @@ export function Composer({
                 });
               }} />
           )}
+          {conversation.composer.uazapi && <span aria-hidden className="mx-1 hidden h-4 w-px bg-border sm:block" />}
           {conversation.composer.uazapi && (
             <UazapiInteractive
               key={`interactive-${conversation.id}`}

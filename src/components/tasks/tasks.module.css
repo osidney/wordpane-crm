@@ -2,13 +2,13 @@
   height: 100%;
   overflow: auto;
   container-type: inline-size;
-  background: color-mix(in srgb, var(--bg) 75%, var(--bg-subtle));
+  background: var(--wp-canvas);
   color: var(--text);
 }
 .content {
   display: grid;
   gap: .9rem;
-  max-width: 96rem;
+  max-width: var(--wp-content);
   margin: auto;
   padding: clamp(1rem, 2.4vw, 2.4rem);
 }
@@ -44,53 +44,58 @@
 }
 .viewCard {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: center;
-  gap: .75rem;
+  grid-template-columns: auto minmax(0,1fr);
+  grid-template-rows: auto auto;
   text-align: left;
-  padding: .75rem .85rem;
-  border: 1px solid var(--border);
-  border-radius: 1rem;
-  background: var(--bg);
-  box-shadow: var(--crm-surface-shadow);
+  align-content: center;
+  gap: .25rem .7rem;
+  padding: 1rem .875rem;
+  border: 1px solid var(--wp-metric-line);
+  border-radius: .94rem;
+  background: var(--wp-metric-bg);
 }
-.viewCard:hover { border-color: var(--accent-soft); }
-.scopes button:hover, .item:hover {
-  background: var(--bg-subtle);
-}
+.viewCard[data-view="today"] { --tone: var(--wp-blue); }
+.viewCard[data-view="next"] { --tone: var(--wp-violet); }
+.viewCard[data-view="late"] { --tone: var(--danger-text); }
+.viewCard[data-view="done"] { --tone: var(--wp-teal); }
+.viewCard[data-view="undated"] { --tone: var(--wp-amber); }
+.viewCard:hover { border-color: var(--tone, var(--accent)); }
+.scopes button:hover, .item:hover { background: var(--bg-subtle); }
 .viewIcon {
+  grid-row: span 2;
   display: grid;
-  width: 2.2rem;
-  height: 2.2rem;
+  align-self: center;
+  width: 2.375rem;
+  height: 2.375rem;
   place-items: center;
   border-radius: .7rem;
-  background: var(--bg);
-  color: var(--text-2);
+  background: var(--wp-icon-bg);
+  color: var(--wp-icon-fg);
 }
-.viewCard[data-view="today"] .viewIcon,
-.viewCard[data-view="next"] .viewIcon { background: var(--info-tint); color: var(--info-text); }
-.viewCard[data-view="late"] .viewIcon { background: var(--danger-tint); color: var(--danger-text); }
-.viewCard[data-view="done"] .viewIcon { background: var(--success-tint); color: var(--success-text); }
 .viewCard strong {
-  line-height: 1;
-  font-size: clamp(1.4rem, 2vw, 1.9rem);
+  grid-column: 2;
+  line-height: 1.1;
+  font-weight: 700;
+  font-size: 1.625rem;
   font-variant-numeric: tabular-nums;
-  letter-spacing: -.045em;
+  letter-spacing: -.035em;
 }
 .viewLabel {
-  grid-column: 1/-1;
-  font-size: .88rem;
-  font-weight: 600;
+  grid-area: 1 / 2;
+  font-size: .8125rem;
+  font-weight: 550;
+  color: var(--text-2);
+  overflow-wrap: anywhere;
 }
 .viewCard[aria-pressed="true"] {
-  background: var(--accent-tint);
-  color: var(--accent-text);
-  border-color: var(--accent-soft);
-  box-shadow: inset 0 -3px 0 var(--accent), var(--crm-surface-shadow);
+  border-color: var(--tone, var(--accent));
+  box-shadow: inset 0 0 0 1px var(--tone, var(--accent));
 }
-.viewCard[aria-pressed="true"] .viewIcon {
-  color: var(--accent-fg);
-  background: var(--accent);
+@container (max-width: 68rem) {
+  .viewCard { grid-template-columns: auto 1fr; align-items: center; }
+  .viewIcon { grid-row: 1; }
+  .viewCard strong { justify-self: end; }
+  .viewLabel { grid-area: 2 / 1 / 3 / -1; }
 }
 .scopes {
   display: flex;
@@ -143,18 +148,14 @@
 .listHead {
   justify-content: space-between;
   flex-wrap: wrap;
-  padding: clamp(.9rem, 2vw, 1.45rem);
-  background: linear-gradient(110deg, var(--accent-tint), var(--bg-raised) 80%);
+  padding: 1.0625rem 1.25rem;
+  background: var(--bg-raised);
 }
-.listHeading { display: flex; align-items: center; gap: .7rem; }
-.listHeadingIcon { display: grid; flex: none; place-items: center; width: 2.35rem; height: 2.35rem; border-radius: .7rem; background: var(--accent-tint); color: var(--accent-text); }
-.context {
-  font-size: 0.77rem;
-  color: var(--text-3);
-}
+.listHeading { display: flex; align-items: center; gap: .625rem; }
+.listHeadingIcon { display: inline-flex; color: var(--accent-text); }
 .listHead h2 {
-  font-size: 1.4rem;
-  font-weight: 650;
+  font-size: 1rem;
+  font-weight: 700;
   letter-spacing: -0.04em;
 }
 .tools {

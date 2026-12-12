@@ -231,6 +231,8 @@ export const pipelineStage = pgTable(
     name: text("name").notNull(),
     position: integer("position").notNull(),
     funnelId: text("funnel_id").notNull().default("principal"),
+    color: text("color"),
+    emoji: text("emoji"),
     /** open = etapa normal · won / lost = anclas no borrables */
     kind: text("kind", { enum: ["open", "won", "lost"] })
       .notNull()

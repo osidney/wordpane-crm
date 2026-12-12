@@ -9,7 +9,7 @@ export function TechnicalHero({ icon: Icon, title, description, actions }: {
   actions?: ReactNode;
 }) {
   return (
-    <header className={`${styles.hero} crm-brand-band`}>
+    <header className={`${styles.hero} crm-brand-band crm-light-heading`}>
       <div className={styles.heroContent}>
         <span className={`${styles.heroIcon} crm-band-icon`}><Icon size={22} aria-hidden /></span>
         <div className="min-w-0">

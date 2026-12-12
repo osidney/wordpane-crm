@@ -95,13 +95,11 @@ export function AgendaTimeline({ entries, day, view, dayHref }: {
   return <section aria-label="Detalhes da agenda" className={styles.timeline}>
     <header className={styles.timelineHeader}>
       <div className="flex min-w-0 items-center gap-3">
-        <span className={styles.emblem}><CalendarDays size={20} aria-hidden /></span>
-        <div>
-          <h2 className="text-lg font-semibold tracking-tight first-letter:uppercase">
-            {view === "dia" ? longDayLabel(day) : titles[view]}
-          </h2>
-          <p className="text-xs text-text-2">{countLabel(entries.length)}</p>
-        </div>
+        <CalendarDays size={19} aria-hidden className="shrink-0 text-brand-text" />
+        <h2 className="text-base font-bold tracking-tight first-letter:uppercase">
+          {view === "dia" ? longDayLabel(day) : titles[view]}
+        </h2>
+        <span className="wp-count" aria-label={countLabel(entries.length)}>{entries.length}</span>
       </div>
       {dayHref && <Link className={styles.openDay} href={dayHref} aria-label={"Abrir dia completo · " + longDayLabel(day)}>
         Abrir dia completo<ChevronRight size={15} aria-hidden />

@@ -1,8 +1,9 @@
 "use client";
 
+import { StageBadge } from "@/components/pipeline/stage-badge";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowUpRight, Plus } from "lucide-react";
+import { ArrowUpRight, Plus, Workflow } from "lucide-react";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { RecordStatus } from "@/components/ui/record-status";
 import { cn } from "@/lib/utils";
@@ -32,10 +33,11 @@ export function FollowupAutomationList({stages,rules,listHref,funnelId,canCreate
       </Link>
     </div>
     <section aria-labelledby="followup-inventory-title" className="overflow-hidden rounded-xl border bg-card">
-      <header className="flex flex-wrap items-center justify-between gap-3 border-b bg-subtle px-4 py-3">
+      <header className="flex flex-wrap items-center justify-between gap-3 border-b px-5 py-4">
         <div className="flex min-w-0 flex-wrap items-center gap-2">
-          <h2 id="followup-inventory-title" className="text-sm font-semibold">Automações de follow-up</h2>
-          <span className="rounded-md border bg-card px-2 py-0.5 text-xs tabular-nums text-text-2">{rules.length}</span>
+          <Workflow size={19} aria-hidden className="text-brand-text" />
+          <h2 id="followup-inventory-title" className="text-base font-bold tracking-tight">Automações de follow-up</h2>
+          <span className="wp-count">{rules.length}</span>
         </div>
         {canCreate
           ? <Link href={listHref+"&nova=1"} className={buttonVariants({size:"sm"})}>
@@ -57,7 +59,7 @@ export function FollowupAutomationList({stages,rules,listHref,funnelId,canCreate
               <Link aria-label={"Editar automação "+automation.name} href={stageHref(item.id)} className="flex w-full flex-wrap items-center justify-between gap-2 rounded-lg p-3 text-left hover:bg-subtle focus-visible:outline focus-visible:outline-ring">
                 <span className="min-w-0">
                   <span className="block break-words text-sm font-semibold">{automation.name}</span>
-                  <span className="mt-1 block break-words text-xs text-text-2">{item.funnel} · {item.name}</span>
+                  <span className="mt-1 block break-words text-xs text-text-2">{item.funnel} · <StageBadge name={item.name} color={item.color} /></span>
                 </span>
                 <span className="flex shrink-0 items-center gap-2">
                   <RecordStatus tone={automation.active?"active":"neutral"}>{automation.active?"Ativa":"Desativada"}</RecordStatus>
@@ -66,7 +68,7 @@ export function FollowupAutomationList({stages,rules,listHref,funnelId,canCreate
               </Link>
             </li>;
           })}
-        </ul> : <p className="rounded-xl bg-subtle p-3 text-sm text-text-2">{funnelId?"Nenhuma automação neste funil.":"Nenhuma automação cadastrada. Crie uma para uma etapa aberta do funil."}</p>}
+        </ul> : <p className="text-sm text-text-2">{funnelId?"Nenhuma automação neste funil.":"Nenhuma automação cadastrada. Crie uma para uma etapa aberta do funil."}</p>}
         {stages.length>0 && !canCreate && <p className="text-xs text-text-2">Todas as etapas abertas já têm uma automação. Selecione uma para editar.</p>}
       </div>
     </section>

@@ -2,7 +2,7 @@
   height: 100%;
   overflow: auto;
   container-type: inline-size;
-  background: color-mix(in srgb, var(--bg) 75%, var(--bg-subtle));
+  background: var(--wp-canvas);
 }
 .content {
   max-width: 100rem;
@@ -75,35 +75,11 @@
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 0.75rem;
 }
-.metrics > div {
-  background: var(--bg);
-  border-radius: 1rem;
-  padding: 1rem;
-}
-.metrics > div:first-child {
-  background: var(--accent);
-  color: var(--accent-fg);
-  border-color: transparent;
-}
-.metrics > div:first-child p {
-  color: inherit;
-}
-.metrics > div:nth-child(2) {
-  background: var(--accent-tint);
-}
-.metrics > div > p:nth-child(2) {
-  font-size: clamp(1.3rem, 2vw, 2rem);
-  letter-spacing: -0.035em;
-  margin: 0.5rem 0;
-  line-height: 1.15;
-}
 @container (max-width:42rem) {
   .metrics {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
-  .metrics > div {
-    padding: 0.75rem;
-  }
+
   .tabs {
     flex-wrap: nowrap;
     overflow-x: auto;

@@ -1,5 +1,6 @@
 import { conSesion } from "@/server/http/compartido";
 import { count, eq, isNull } from "drizzle-orm";
+import { stageAppearanceFields } from "./stage-appearance";
 import { z } from "zod";
 import { apiError, parseBody } from "@/lib/api";
 import { getDb, schema } from "@/lib/db";
@@ -10,6 +11,7 @@ import { relocateDetachedStageReferences, relocateLeadsFromStage } from "@/serve
 type Params = { params: Promise<{ id: string }> };
 
 const patchSchema = z.object({
+  ...stageAppearanceFields,
   name: z.string().trim().min(1).max(60).optional(),
   position: z.number().int().min(0).optional(),
 });
@@ -22,12 +24,7 @@ export const PATCH = conSesion(async (session, req: Request, ctx: Params) => {
   const db = getDb();
   const updated = await db
     .update(schema.pipelineStage)
-    .set({
-      ...(body.data.name !== undefined ? { name: body.data.name } : {}),
-      ...(body.data.position !== undefined
-        ? { position: body.data.position }
-        : {}),
-    })
+    .set(body.data)
     .where(
       scoped(
         schema.pipelineStage.organizationId,

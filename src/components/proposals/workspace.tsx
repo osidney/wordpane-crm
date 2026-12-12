@@ -1,4 +1,5 @@
 "use client";
+import { Metric, MetricGrid } from "@/components/ui/metric";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { CrmDialog } from "@/components/ui/crm-dialog";
@@ -218,7 +219,7 @@ export function ProposalWorkspace({
     : "";
   return (
     <main className={s.workspace}>
-      <div className={s.workspaceBar}>
+      <div className="wp-workbar">
         <PageHead
           title="Propostas"
           subtitle="Orçamentos, serviços e aceites dos clientes"
@@ -253,32 +254,13 @@ export function ProposalWorkspace({
         </>
       ) : (
         <>
-          <div className={s.metrics}>
-            <div>
-              <small><FileText size={16} aria-hidden /> Em rascunho</small>
-              <strong>{list.filter((p) => p.status === "draft").length}</strong>
-            </div>
-            <div>
-              <small><CalendarClock size={16} aria-hidden /> Aguardando aceite</small>
-              <strong>
-                {
-                  list.filter(
-                    (p) => p.status === "published" && p.validUntil >= today,
-                  ).length
-                }
-              </strong>
-            </div>
-            <div>
-              <small><CircleCheck size={16} aria-hidden /> Valor aceito</small>
-              <strong>
-                {brl(
-                  list
-                    .filter((p) => p.status === "accepted")
-                    .reduce((v, p) => v + p.totalCents, 0),
-                )}
-              </strong>
-            </div>
-          </div>
+          <MetricGrid>
+            <Metric label="Em rascunho" icon={FileText} value={list.filter(p => p.status === "draft").length} />
+            <Metric label="Aguardando aceite" icon={CalendarClock} tone="blue"
+              value={list.filter(p => p.status === "published" && p.validUntil >= today).length} />
+            <Metric label="Valor aceito" icon={CircleCheck} tone="teal"
+              value={brl(list.filter(p => p.status === "accepted").reduce((v, p) => v + p.totalCents, 0))} />
+          </MetricGrid>
           <section className={s.panel}>
             <div className={s.panelHead}>
               <h2>

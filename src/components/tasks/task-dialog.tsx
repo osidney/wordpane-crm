@@ -199,7 +199,7 @@ export function TaskDialog({
   };
   const panel = (
     <>
-      <header className={`${s.dialogHead} ${id && !editing ? "crm-panel-heading" : "crm-brand-band crm-band-actions"}`}>
+      <header className={`${s.dialogHead} ${id && !editing ? "crm-panel-heading" : "crm-brand-band crm-light-heading crm-band-actions"}`}>
         <div>
           <span className={`${s.dialogIcon} crm-band-icon`}>
             <ListTodo size={20} />
@@ -264,7 +264,7 @@ export function TaskDialog({
       )}
       {!editing && detail && task && path && (
         <div className={s.panelBody}>
-          <section className={`${s.taskTitle} crm-brand-band`}>
+          <section className={`${s.taskTitle} crm-brand-band crm-light-heading`}>
             <div className={s.taskHeading}>
               <span className={s.state} data-done={task.status === "done"}>
                 {task.status === "done" ? "Concluída" : "Em aberto"}

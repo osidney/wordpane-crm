@@ -7,6 +7,7 @@ import {
   estaEsperando,
   ETIQUETA_MODO_ESPERANDO,
   minutosDeEspera,
+  minutosCompactos,
   MODOS_ESPERANDO,
   nivelDeEspera,
   nuevasParaAvisar,
@@ -196,5 +197,14 @@ describe("el aviso del sistema puede abrir la pestaña «Esperando»", () => {
     expect(urlDeAvisoSegura("/inbox?conversation=cv_1&vista=esperando")).toBe("/inbox?conversation=cv_1&vista=esperando");
     expect(urlDeAvisoSegura("/inbox?vista=otra")).toBeNull();
     expect(urlDeAvisoSegura("https://otro.sitio/inbox")).toBeNull();
+  });
+});
+
+describe("minutosCompactos", () => {
+  it.each([
+    [-1, "0 min"], [59, "59 min"], [60, "1h"], [65, "1h 05min"],
+    [1440, "1d"], [1500, "1d 1h"], [6062, "4d 5h"],
+  ] as const)("exibe %i minutos como %s", (minutes, expected) => {
+    expect(minutosCompactos(minutes)).toBe(expected);
   });
 });

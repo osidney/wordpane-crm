@@ -1,4 +1,4 @@
-.workspace { display:flex; flex-direction:column; gap:1rem; padding:clamp(1rem,2vw,2rem); height:100%; min-height:0; }
+.workspace { background:var(--wp-canvas); display:flex; flex-direction:column; gap:1rem; padding:clamp(1rem,2vw,2rem); height:100%; min-height:0; }
 .hero { padding:.85rem 1rem; border:1px solid var(--border); border-radius:1.15rem; background:var(--bg); }
 .actions { display:flex; align-items:center; gap:.65rem; flex-wrap:wrap; }
 .layout {

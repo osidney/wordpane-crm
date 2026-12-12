@@ -1,4 +1,5 @@
 "use client";
+import { Metric, MetricGrid } from "@/components/ui/metric";
 import { useState } from "react";
 import {
   ArrowUpRight,
@@ -233,7 +234,7 @@ export function ProspectReport({
           </select>
         </label>
       </div>
-      <div className={s.metrics}>
+      <MetricGrid>
         {[
           { label: "Empresas na lista", value: total.listed, Icon: Building2 },
           { label: "Qualificadas", tone: "qualified", value: total.qualified, Icon: Target },
@@ -250,15 +251,10 @@ export function ProspectReport({
             Icon: Banknote,
           },
         ].map(({ Icon, label, tone, value }) => (
-          <div key={label} data-tone={tone}>
-            <span>
-              <span className={s.metricIcon} aria-hidden><Icon size={15} /></span>
-              {label}
-            </span>
-            <strong>{value}</strong>
-          </div>
+          <Metric key={label} label={label} icon={Icon} value={value}
+            tone={tone === "revenue" ? "amber" : tone === "qualified" ? "teal" : undefined} />
         ))}
-      </div>
+      </MetricGrid>
       <div className={s.sectionHead}>
         <h3>
           {mode === "service"

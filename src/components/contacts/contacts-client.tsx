@@ -1,4 +1,5 @@
 "use client";
+import { StageBadge } from "@/components/pipeline/stage-badge";
 import { ProfileDialog } from "./profile-dialog";
 
 import { useEffect, useRef, useState } from "react";
@@ -112,7 +113,6 @@ export function ContactsClient({billing=false,initialContact=null,canExport=fals
 
   return (
     <div className={styles.page}>
-      <section aria-label="Diretório de contatos" className={styles.directory}>
         <PageHeader className={styles.heading}
           icon={Users}
           title="Contatos"
@@ -131,6 +131,7 @@ export function ContactsClient({billing=false,initialContact=null,canExport=fals
             </>
           }
         />
+      <section aria-label="Diretório de contatos" className={styles.directory}>
         <div className={styles.toolbar}>
           <div className={styles.search}>
             <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
@@ -237,7 +238,7 @@ export function ContactsClient({billing=false,initialContact=null,canExport=fals
                       {c.removedFromFunnel ? (
                         <RestoreDeal contactId={c.id} onRestored={refetch} />
                       ) : c.stageName ? (
-                        <Badge variant="secondary" className={styles.stageBadge}>{c.stageName}</Badge>
+                        <StageBadge name={c.stageName} color={c.stageColor} className={styles.stageBadge} />
                       ) : (
                         <span className="text-xs text-text-3">Sem negociação</span>
                       )}

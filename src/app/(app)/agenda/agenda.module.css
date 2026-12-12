@@ -2,7 +2,7 @@
   height: 100%;
   overflow: auto;
   container-type: inline-size;
-  background: color-mix(in srgb, var(--bg) 75%, var(--bg-subtle));
+  background: var(--wp-canvas);
 }
 
 .content {

@@ -201,8 +201,8 @@ export function ProspectingWorkspace({
   return (
     <div className={s.page} ref={viewport}>
       <div className={s.wrap}>
-        <div className={v.workspaceBar}>
-          <header className={`${v.masthead} crm-brand-band`}>
+        <div className={`${v.workspaceBar} wp-workbar`}>
+          <header className={`${v.masthead} crm-brand-band crm-light-heading`}>
             <span className={`${v.brandIcon} crm-band-icon`} aria-hidden>
               <Radar size={20} />
             </span>

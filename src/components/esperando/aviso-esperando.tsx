@@ -142,17 +142,17 @@ export function AvisoEsperando({
           data-esperando-cintillo
           data-total={esperas.length}
           className={cn(
-            "flex shrink-0 flex-wrap items-center gap-x-3 gap-y-1 border-b px-4 py-2 text-[13px] lg:rounded-[var(--radio-tarjeta)] lg:border",
+            "flex shrink-0 flex-wrap items-center gap-x-2 gap-y-1 border-b px-3 py-2 text-[13px] sm:gap-x-3 sm:px-4 lg:rounded-[var(--radio-tarjeta)] lg:border",
             COLOR_NIVEL[nivel]
           )}
         >
           <Hourglass className="h-4 w-4 shrink-0" strokeWidth={1.8} aria-hidden />
-          <span className="min-w-0 flex-1 font-medium">{textoCintillo(esperas.length, masAntigua.minutos)}</span>
+          <span className="min-w-0 flex-1 basis-[calc(100%-1.5rem)] font-medium sm:basis-72">{textoCintillo(esperas.length, masAntigua.minutos)}</span>
           <Link
             href={URL_ESPERANDO}
             onClick={() => pedirVerEsperando()}
             data-esperando-ver
-            className="shrink-0 rounded-md px-2 py-0.5 font-semibold underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="mr-auto min-h-8 shrink-0 rounded-md px-1 py-0.5 font-semibold underline-offset-2 sm:mr-0 sm:min-h-0 sm:px-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
             Ver quem está aguardando
           </Link>

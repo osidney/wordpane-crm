@@ -71,7 +71,7 @@ export function ProfileForm({ name, email, photo, custom }: { name: string; emai
   return (
     <div className="h-full overflow-auto p-4 md:p-6">
       <div className="mx-auto w-full max-w-4xl space-y-4">
-        <PageHeader variant="featured" icon={UserRound} title="Meu perfil" />
+        <PageHeader variant="featured" icon={UserRound} title="Meu perfil" description="Personalize sua identificação e gerencie os dados de acesso." />
         <div className="grid items-start gap-4 md:grid-cols-2">
           <div className="space-y-4">
             <ProfilePhoto name={name} src={photo} custom={custom} />

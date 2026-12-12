@@ -263,7 +263,7 @@ export function MailboxWorkspace({ features, initialThread, initialRecipient, in
         {thread && <Button className="mb-3 md:hidden" variant="outline" size="sm" onClick={()=>select("")}><ArrowLeft size={15}/> Voltar à lista</Button>}
         {!detail && <div className={styles.empty}><MailOpen size={30}/><p>{thread ? "Abrindo conversa…" : "Selecione um e-mail para ler a conversa."}</p></div>}
         {detail && <>
-          <header className={`${styles.threadHeader} crm-brand-band`}>
+          <header className={`${styles.threadHeader} crm-brand-band crm-light-heading`}>
             <p className="crm-band-muted text-xs">{activeBox?.name}</p><h2 className="my-2 text-xl font-semibold break-words">{detail.thread.subject}</h2>
             <div className={`${styles.actions} crm-band-actions`}>
               {features.write && !trash && <Button size="sm" variant="outline" disabled={busy} onClick={()=>void action({action:"thread",thread,archived:!detail.thread.archived})}><Archive size={15}/>{detail.thread.archived ? "Restaurar" : "Arquivar"}</Button>}
