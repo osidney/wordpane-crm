@@ -186,12 +186,23 @@
   border-bottom: 1px solid var(--border);
   background: var(--bg-raised);
 }
-.stageHeader[data-colored="true"] {
-  background: color-mix(in srgb, var(--stage-color) 9%, var(--bg-raised));
+.stage[data-colored="true"] {
+  background: color-mix(in srgb, var(--stage-color) 5%, var(--bg-raised));
+}
+.stage[data-colored="true"][data-over="true"] {
+  background: color-mix(in srgb, var(--stage-color) 10%, var(--bg-raised));
+  border-color: var(--stage-color);
+  box-shadow: inset 0 0 0 1px var(--stage-color);
+}
+.stage[data-colored="true"] .stageTitle > svg {
+  color: var(--stage-color);
+}
+.stage[data-colored="true"] .stageHeader {
+  background: color-mix(in srgb, var(--stage-color) 12%, var(--bg-raised));
   box-shadow: inset 0 3px var(--stage-color);
 }
-.stageHeader[data-colored="true"] .stageCount {
-  background: color-mix(in srgb, var(--stage-color) 16%, var(--bg-raised));
+.stage[data-colored="true"] .stageCount {
+  background: color-mix(in srgb, var(--stage-color) 18%, var(--bg-raised));
   color: var(--text);
 }
 .stageTitle {
@@ -217,7 +228,7 @@
   font-variant-numeric: tabular-nums;
   font-weight: 700;
 }
-.stage[data-kind="won"] .stageCount {
+.stage[data-kind="won"][data-colored="false"] .stageCount {
   background: var(--success-tint);
   color: var(--success-text);
 }

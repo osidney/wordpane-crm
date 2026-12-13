@@ -795,9 +795,10 @@ function StageColumn({
       data-kind={stage.kind}
       data-over={isOver}
       className={styles.stage}
+      data-colored={!!stage.color}
+      style={stage.color ? { "--stage-color": stage.color } as CSSProperties : undefined}
     >
-      <header className={styles.stageHeader} data-colored={!!stage.color}
-        style={stage.color ? { "--stage-color": stage.color } as CSSProperties : undefined}>
+      <header className={styles.stageHeader}>
         <div className={styles.stageTitle}>
           {stage.emoji ? <span aria-hidden>{stage.emoji}</span> : <>
           {stage.kind === "won" && <Trophy size={15} className="text-success-text" aria-hidden />}

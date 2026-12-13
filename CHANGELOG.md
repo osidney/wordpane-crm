@@ -1,5 +1,10 @@
 # Histórico do WordPane CRM
 
+## 1.2.29
+
+- O Pipeline aplica a cor escolhida em cada etapa ao fundo da coluna, cabeçalho, ícone e contador. Os cards mantêm o fundo do tema.
+- Recompile a aplicação. Sem alteração de banco.
+
 ## 1.2.28
 
 - Em Configurações > Marca, envie a logo horizontal e o ícone separadamente e confira a prévia do menu aberto e recolhido.
