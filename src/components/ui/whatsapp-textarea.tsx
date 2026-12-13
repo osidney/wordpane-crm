@@ -1,5 +1,6 @@
 "use client";
 
+import { MessageVariables, type MessageOptions } from "./message-variables";
 import { useId, useRef, useState, type ComponentProps, type RefObject } from "react";
 import { Bold, Braces, Code, Italic, List, ListOrdered, Quote, Strikethrough } from "lucide-react";
 import { formatWhatsAppSelection, type WhatsAppFormat } from "@/lib/whatsapp-format";
@@ -66,8 +67,9 @@ export function WhatsAppFormatToolbar({ editor, onChange, disabled, id, maxChara
 }
 
 export function WhatsAppTextarea({
-  label, value, defaultValue = "", onValueChange, className, fieldClassName, format = true, formatLimit, ...props
+  variables, label, value, defaultValue = "", onValueChange, className, fieldClassName, format = true, formatLimit, ...props
 }: Omit<ComponentProps<"textarea">, "ref" | "value" | "defaultValue" | "onChange"> & {
+  variables?: MessageOptions;
   label: string;
   value?: string;
   defaultValue?: string;
@@ -88,7 +90,10 @@ export function WhatsAppTextarea({
 
   return (
     <div className={cn("min-w-0 space-y-1", fieldClassName)}>
-      <label htmlFor={id} className="block text-sm font-medium text-text-2">{label}</label>
+      {variables ? <div className="flex flex-wrap items-center justify-between gap-2">
+        <label htmlFor={id} className="block text-sm font-medium text-text-2">{label}</label>
+        <MessageVariables options={variables} editor={editor} change={update} label={label}/>
+      </div> : <label htmlFor={id} className="block text-sm font-medium text-text-2">{label}</label>}
       {format && !props.readOnly && <WhatsAppFormatToolbar editor={editor} onChange={update} disabled={props.disabled} maxCharacters={formatLimit} />}
       <textarea
         {...props}

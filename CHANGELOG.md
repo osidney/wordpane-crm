@@ -1,5 +1,14 @@
 # Histórico do WordPane CRM
 
+## 1.2.37
+
+- No celular, o cabeçalho ganha espaço sob a barra do sistema, o menu mostra só a marca e os atalhos da resposta ficam na mesma linha.
+
+- A lista de campanhas reúne situação, conexão, horário, indicadores e ações em linhas adaptadas à tela.
+
+- Campanhas permite inserir variáveis de contato, CRM e WhatsApp em mensagens, variações, retornos e parâmetros de modelos. A prévia usa dados de exemplo e o envio preenche os valores por destinatário.
+- Recompile a aplicação. Sem alteração de banco.
+
 ## 1.2.36
 
 - Campanhas permite revisar contatos pendentes e registrar autorizações existentes com origem e data, inclusive ao importar CSV. Descadastros prevalecem nas duas grafias de celular brasileiro.

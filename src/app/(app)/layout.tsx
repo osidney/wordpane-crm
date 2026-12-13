@@ -21,8 +21,6 @@ import { AppShell } from "@/components/app-shell";
 import { SessionKeepalive } from "@/components/session-keepalive";
 import { resolveCommit } from "@/lib/version";
 import { agendaEnabled } from "@/server/agenda/flag";
-import { enabledChannels } from "@/server/channels/enabled";
-import { navKicker } from "@/lib/channels";
 import { avisoIaDe } from "@/server/ai/aviso";
 import { AvisoIaBanner } from "@/components/avisos/aviso-ia";
 import { avisoEsperandoDeCookie, ESPERANDO_COOKIE } from "@/lib/esperando";
@@ -80,7 +78,6 @@ export default async function AppLayout({
       campaigns={canUseModule(session, "campaigns") && await campaignsEnabled(session.organizationId)}
       recurring={asaasEnabled()}
       agenda={agendaEnabled()}
-      kicker={navKicker([...enabledChannels()])}
       aviso={<AvisoIaBanner aviso={aviso} />}
       esperando={{ userId: session.userId, ...avisoEsperando }}
     >

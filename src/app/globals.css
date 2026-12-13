@@ -838,3 +838,21 @@ div.wp-workbar > nav > :is([aria-current="page"],[aria-pressed="true"]), nav.wp-
 @media (prefers-reduced-motion: reduce) {
   .app-marco :is(button, a, input, select, textarea) { transition-duration: 0s; }
 }
+
+/* Keep the installed app header clear of the iOS status bar. */
+.crm-mobile-bar {
+  background:var(--bg);
+  height:calc(3.25rem + env(safe-area-inset-top, 0px));
+  padding-top:env(safe-area-inset-top, 0px);
+}
+@media (display-mode:standalone) {
+  .crm-mobile-bar {
+    height:calc(4rem + env(safe-area-inset-top, 0px));
+    padding-top:calc(.75rem + env(safe-area-inset-top, 0px));
+  }
+}
+@media (max-width:639px) {
+  .crm-reply-tools { flex:1 1 auto; justify-content:space-between; }
+  .crm-reply-tools .crm-chat-tool { flex:1 1 2.25rem; min-width:0; max-width:2.5rem; height:2.5rem; }
+  .crm-reply-tools + button { width:2.25rem; justify-content:center; padding-inline:0; }
+}

@@ -97,7 +97,6 @@ export function AppNav({
   campaigns=false,
   recurring = false,
   agenda = false,
-  kicker = "CRM · WhatsApp",
   open = false,
   onClose,
 }: {
@@ -130,7 +129,6 @@ export function AppNav({
   campaigns?:boolean;
   recurring?: boolean;
   agenda?: boolean;
-  kicker?: string;
   /** Solo aplica por debajo de `lg`: en escritorio el lateral es fijo. */
   open?: boolean;
   onClose?: () => void;
@@ -358,11 +356,10 @@ export function AppNav({
       )}
     >
       {/* Marca: el logo de Vocero o, white-label, la inicial y el nombre */}
-      <div className="mb-3 flex shrink-0 items-center justify-between gap-3 rounded-xl border bg-subtle p-2.5">
-        <div className="min-w-0">
-          <Link href="/meu-dia" aria-label={`${branding.name} · Meu dia`} onClick={onClose} className="inline-flex rounded-md"><BrandLogo branding={branding} /></Link>
-          <p className="mt-1 text-xs text-text-3">{kicker}</p>
-        </div>
+      <div className="mb-3 flex shrink-0 items-center justify-between gap-3 px-2.5 py-1">
+        <Link href="/meu-dia" aria-label={`${branding.name} · Meu dia`} onClick={onClose} className="inline-flex min-w-0 rounded-md">
+          <BrandLogo branding={branding} />
+        </Link>
         <button
           type="button"
           onClick={onClose}

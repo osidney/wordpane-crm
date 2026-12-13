@@ -5,6 +5,7 @@ import { Report } from "./report";
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import {
+  Pause, Play, Pencil,
   CalendarClock,
   CheckCheck,
   ChevronRight,
@@ -221,39 +222,41 @@ export function CampaignWorkspace({ initialId }: { initialId?: string }) {
                       <article key={c.id} className="campaign-tile" data-state={c.state}>
                         <header className="campaign-tile-heading">
                           <span className="campaign-editor-icon"><Megaphone size={19} aria-hidden /></span>
-                          <span className="campaign-pill">{labels[c.state]}</span>
+                          <div className="campaign-tile-title">
+                            <div className="campaign-tile-name">
+                              <h3>{c.name}</h3>
+                              <span className="campaign-pill">{labels[c.state]}</span>
+                            </div>
+                            <small>{data.connections.find((n) => n.id === c.spec.sender)?.name || (c.spec.sender ? "Conexão indisponível" : "Sem conexão")}</small>
+                          </div>
                         </header>
-                        <div className="campaign-tile-title">
-                          <h3>{c.name}</h3>
-                          <small>{data.connections.find((n) => n.id === c.spec.sender)?.name || (c.spec.sender ? "Conexão indisponível" : "Sem conexão")}</small>
-                        </div>
-                        <dl className="campaign-tile-stats">
-                          <div><dt><Users size={14} aria-hidden /> Público</dt><dd>{c.total}</dd></div>
-                          <div><dt><CheckCheck size={14} aria-hidden /> Enviadas</dt><dd>{c.sent}</dd></div>
-                          <div><dt><MessageCircle size={14} aria-hidden /> Respostas</dt><dd>{c.replies}</dd></div>
-                        </dl>
                         <div className="campaign-tile-schedule">
                           <small><CalendarClock size={14} aria-hidden />{(c.due || c.spec.startsAt)
-                            ? new Date((c.due || c.spec.startsAt)!).toLocaleString("pt-BR")
+                            ? new Date((c.due || c.spec.startsAt)!).toLocaleString("pt-BR",{dateStyle:"short",timeStyle:"short"})
                             : "Sem agendamento"}</small>
                           {c.spec.deliveryRules?.dailyLimit && <small>{c.todayAttempts} de {c.spec.deliveryRules.dailyLimit} envios hoje</small>}
                           {c.state === "scheduled" && c.spec.deliveryRules?.dailyLimit && c.todayAttempts >= c.spec.deliveryRules.dailyLimit
                             ? <small>Limite diário atingido</small>
                             : c.state === "scheduled" && !c.inWindow && <small>Aguardando a janela de envio</small>}
                           {c.spec.cadence && <small>{c.spec.cadence.batchSize} por lote · pausa de {c.spec.cadence.pauseMinutes} min</small>}
-                          {c.state==="scheduled" && c.resumeAt && new Date(c.resumeAt).getTime()>Date.now() && <small>Em intervalo até {new Date(c.resumeAt).toLocaleString("pt-BR")}</small>}
+                          {c.state==="scheduled" && c.resumeAt && new Date(c.resumeAt).getTime()>Date.now() && <small>Em intervalo até {new Date(c.resumeAt).toLocaleString("pt-BR",{dateStyle:"short",timeStyle:"short"})}</small>}
                         </div>
+                        <dl className="campaign-tile-stats">
+                          <div><dt><Users size={14} aria-hidden /> Público</dt><dd>{c.total}</dd></div>
+                          <div><dt><CheckCheck size={14} aria-hidden /> Enviadas</dt><dd>{c.sent}</dd></div>
+                          <div><dt><MessageCircle size={14} aria-hidden /> Respostas</dt><dd>{c.replies}</dd></div>
+                        </dl>
                         <div className="campaign-tile-actions">
                           {c.state === "draft" ? (
-                            <Button variant="outline" size="sm" onClick={() => E(c)}>Editar</Button>
+                            <Button variant="outline" size="sm" onClick={() => E(c)}><Pencil size={14}/>Editar</Button>
                           ) : (
-                            <Button variant="outline" size="sm" onClick={() => R(c)}>
+                            <Button size="sm" onClick={() => R(c)}>
                               Ver resultados{" "}
                               <ChevronRight size={14} />
                             </Button>
                           )}
                           {["scheduled", "paused"].includes(c.state) && (
-                            <button
+                            <Button variant="outline" size="sm"
                               disabled={busy}
                               onClick={() =>
                                 void run(async () => {
@@ -265,10 +268,10 @@ export function CampaignWorkspace({ initialId }: { initialId?: string }) {
                                 })
                               }
                             >
-                              {c.state === "paused" ? "Retomar" : "Pausar"}
-                            </button>
+                              {c.state === "paused" ? <><Play size={14}/>Retomar</> : <><Pause size={14}/>Pausar</>}
+                            </Button>
                           )}
-                          <button
+                          <Button variant="outline" size="sm"
                             disabled={busy}
                             aria-label={"Duplicar " + c.name}
                             title="Duplicar campanha"
@@ -281,8 +284,8 @@ export function CampaignWorkspace({ initialId }: { initialId?: string }) {
                               })
                             }
                           >
-                            <Copy size={16} />
-                          </button>
+                            <Copy size={15} />
+                          </Button>
                         </div>
                       </article>
                     ))}

@@ -2,6 +2,8 @@
 import { MaskedInput } from "@/components/ui/masked-input";
 import { InteractiveFields,blankCard } from "@/components/inbox/interactive-fields";
 import { LinkedText } from "@/components/inbox/linked-text";
+import { VariableInput } from "@/components/ui/message-variables";
+import { campaignVariables, previewCampaignText } from "@/lib/campaign-variables";
 import { WhatsAppTextarea } from "@/components/ui/whatsapp-textarea";
 import { DeliveryControls } from "./delivery-controls";
 import { cadence, defaultCadence, deliveryRules } from "@/lib/wa-campaign";
@@ -16,7 +18,6 @@ import { Button } from "@/components/ui/button";
 import { CrmDialog } from "@/components/ui/crm-dialog";
 import {
   emptySegment,
-  personalize,
   type Spec,
   type Content,
   type Filters,
@@ -199,14 +200,13 @@ function MessageFields({
               ))}
         </select>
       </label>
-      {value.kind === "interactive" && sender.startsWith("uaz:") && value.data.type === "carousel" &&
-        <InteractiveFields draft={value.data} catalogEndpoint={"/api/uazapi/catalog?"+new URLSearchParams({account:sender.slice(4)})}
+      {value.kind === "interactive" && sender.startsWith("uaz:") &&
+        <InteractiveFields variables={campaignVariables} draft={value.data} catalogEndpoint={"/api/uazapi/catalog?"+new URLSearchParams({account:sender.slice(4)})}
           onChange={draft=>onChange({...value,data:draft})}/>}
       {value.kind === "media" && <CampaignMediaField value={value} onChange={onChange} />}
       {value.kind === "poll" && <>
-        <label>Pergunta da enquete
-          <input maxLength={240} value={value.question} onChange={(e) => onChange({ ...value, question: e.target.value })} />
-        </label>
+        <VariableInput label="Pergunta da enquete" options={campaignVariables} value={value.question}
+          maxLength={240} change={question=>onChange({...value,question})}/>
         {value.choices.map((choice, index) => <div key={index} className="flex items-end gap-2">
           <label className="flex-1">Opção {index + 1}
             <input value={choice} maxLength={90} onChange={(e) =>
@@ -222,7 +222,7 @@ function MessageFields({
       </>}
       {value.kind === "text" && (
         <>
-          <WhatsAppTextarea
+          <WhatsAppTextarea variables={campaignVariables}
             label="Mensagem"
             placeholder="Olá, {{primeiro_nome}}!"
             rows={3}
@@ -254,20 +254,8 @@ function MessageFields({
       )}
       {value.kind === "meta" &&
         value.variables.map((v, i) => (
-          <label key={i}>
-            Variável {i + 1}
-            <input
-              value={v}
-              onChange={(e) =>
-                onChange({
-                  ...value,
-                  variables: value.variables.map((x, k) =>
-                    k === i ? e.target.value : x,
-                  ),
-                })
-              }
-            />
-          </label>
+          <VariableInput key={i} label={`Variável ${i+1}`} options={campaignVariables} value={v}
+            change={text=>onChange({...value,variables:value.variables.map((x,k)=>k===i?text:x)})}/>
         ))}
       {value.kind === "meta" &&
         model?.cards?.map((card, i) => {
@@ -291,31 +279,20 @@ function MessageFields({
                 />
               </label>
               {fields.variables.map((v, k) => (
-                <label key={k}>
-                  Variável {k + 1} do cartão {i + 1}
-                  <input
-                    value={v}
-                    onChange={(e) =>
-                      update({
-                        ...fields,
-                        variables: fields.variables.map((x, n) =>
-                          n === k ? e.target.value : x,
-                        ),
-                      })
-                    }
-                  />
-                </label>
+                <VariableInput key={k} label={`Variável ${k+1} do cartão ${i+1}`} options={campaignVariables}
+                  value={v} change={text=>update({...fields,variables:fields.variables.map((x,n)=>n===k?text:x)})}/>
               ))}
               <p>
                 {renderBody(
                   card.body,
-                  fields.variables.map((v) => personalize(v, "Ana Silva")),
+                  fields.variables.map((v) => previewCampaignText(v)),
                 )}
               </p>
               <small>{card.buttons.map((b) => b.text).join(" · ")}</small>
             </fieldset>
           );
         })}
+      <p className="text-xs text-text-2">Na prévia usamos dados de exemplo. Para definir um texto caso falte um dado, use {"{{cidade|sua região}}"}. Sem alternativa, o valor fica em branco.</p>
       {showPreview && <MessagePreview data={data} value={value} />}
 
     </div>
@@ -327,15 +304,15 @@ function MessagePreview({ data, value }: { data: Overview; value: Content }) {
       <div className="campaign-bubble campaign-editor-preview">
         <p className="whitespace-pre-wrap break-words">
           <LinkedText whatsapp text={value.kind === "text"
-            ? personalize(value.body || "A primeira mensagem aparecerá aqui.", "Ana Silva")
+            ? previewCampaignText(value.body || "A primeira mensagem aparecerá aqui.")
             : value.kind === "meta"
               ? renderBody(
                   model?.body || "",
-                  value.variables.map((v) => personalize(v, "Ana Silva")),
+                  value.variables.map((v) => previewCampaignText(v)),
                 )
-              : value.kind === "interactive" ? personalize(value.data.text, "Ana Silva")
-              : value.kind === "media" ? [value.fileName, personalize(value.caption, "Ana Silva")].filter(Boolean).join(" · ")
-              : personalize(value.question || "Enquete", "Ana Silva")} />
+              : value.kind === "interactive" ? previewCampaignText(value.data.text)
+              : value.kind === "media" ? [value.fileName, previewCampaignText(value.caption)].filter(Boolean).join(" · ")
+              : previewCampaignText(value.question || "Enquete")} />
         </p>
         {value.kind === "poll" && value.choices.filter(Boolean).map((choice, i) => <b key={i}>{choice}</b>)}
         {value.kind === "interactive" &&
@@ -343,7 +320,7 @@ function MessagePreview({ data, value }: { data: Overview; value: Content }) {
             ? value.data.buttons.map((b) => <b key={b.id}>{b.text}</b>)
             : value.data.cards.map((c, i) => (
                 <div className="rounded-lg border p-2" key={i}>
-                  <p className="whitespace-pre-wrap break-words"><LinkedText whatsapp text={personalize(c.text, "Ana Silva")} /></p>
+                  <p className="whitespace-pre-wrap break-words"><LinkedText whatsapp text={previewCampaignText(c.text)} /></p>
                   {c.buttons.map((b) => (
                     <b key={b.id}>{b.text}</b>
                   ))}

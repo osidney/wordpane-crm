@@ -1,3 +1,4 @@
+import { messageKeys, campaignVariables } from "@/lib/campaign-variables";
 import { whatsappNumbers } from "@/server/inbox/whatsapp-number";
 import { createHash, randomUUID } from "node:crypto";
 import { getSql } from "@/lib/db";
@@ -51,6 +52,10 @@ export async function senderRef(org: string, id: string) {
   throw new CampaignError("A conexão selecionada está indisponível.");
 }
 export async function validateContent(org: string, sender: string, c: Content) {
+  for (const key of messageKeys(c)) {
+    if (!campaignVariables.some(([,id])=>id===key))
+      throw new CampaignError("Variável desconhecida: {{"+key+"}}. Escolha uma opção em Inserir variável.");
+  }
   if (sender === "meta" && c.kind === "meta") {
     if (c.model.startsWith("carousel:")) {
       const cred = await getCredentialsByOrg(org);

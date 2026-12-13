@@ -2,7 +2,8 @@ import { whatsappNumbers } from "@/server/inbox/whatsapp-number";
 import { automaticRecipientProblem } from "@/server/prospecting/auto-permission";
 import { randomUUID } from "node:crypto";
 import { getSql } from "@/lib/db";
-import { campaign, personalize, type Content } from "@/lib/wa-campaign";
+import { prepareCampaignMessage } from "./variables";
+import { campaign, type Content } from "@/lib/wa-campaign";
 import { interactiveSchema } from "@/lib/uazapi-interactive";
 import { uazKey } from "@/lib/uaz-account";
 import { getOrCreateConversation } from "@/server/inbox/ingest";
@@ -21,43 +22,28 @@ type Target = {
   job: string;
 };
 export async function deliver(t: Target, c: Content) {
-  const render = (s: string) => personalize(s, t.name);
+  return sendPrepared(t,await prepareCampaignMessage(t,c));
+}
+async function sendPrepared(t: Target, c: Content) {
   if (c.kind === "poll")
-    return sendUazPoll(t.org, t.conv, t.ref, render(c.question), c.choices, c.multiple);
+    return sendUazPoll(t.org, t.conv, t.ref, c.question, c.choices, c.multiple);
   if (c.kind === "media") {
     const asset = await campaignAsset(t.org, c.assetId);
     if (!asset) throw new CampaignError("O arquivo desta mensagem não está disponível.");
-    return sendUazCampaignMedia(t.org, t.conv, t.ref, asset, render(c.caption));
+    return sendUazCampaignMedia(t.org, t.conv, t.ref, asset, c.caption);
   }
   if (c.kind === "meta")
     return sendTemplate({
       organizationId: t.org,
       conversationId: t.conv,
       templateId: c.model,
-      variables: c.variables.map(render),
+      variables: c.variables,
       campaignPhoneId: t.ref,
-      cards: c.cards?.map((card) => ({
-        ...card,
-        variables: card.variables.map(render),
-      })),
+      cards: c.cards,
     });
-  if (c.kind === "interactive") {
-    const d = c.data;
-    const personal = interactiveSchema.parse(
-      d.type === "buttons"
-        ? { ...d, text: render(d.text) }
-        : {
-            ...d,
-            text: render(d.text),
-            cards: d.cards.map((card) => ({
-              ...card,
-              text: render(card.text),
-            })),
-          },
-    );
-    return sendUazInteractive(t.org, t.conv, personal, t.ref);
-  }
-  const text = render(c.body) + "\n\nPara sair das campanhas, responda SAIR.";
+  if (c.kind === "interactive")
+    return sendUazInteractive(t.org, t.conv, c.data, t.ref);
+  const text = c.body + "\n\nPara sair das campanhas, responda SAIR.";
   if (!c.actions && !c.booking)
     return sendText({
       organizationId: t.org,
@@ -165,6 +151,10 @@ export async function dispatch() {
       const problem = await automaticRecipientProblem(sql, j.organization_id, prospect.company_id, j.contact_id, j.phone, j.campaign_id);
       if (problem) throw new CampaignError(problem);
     }
+    const target = {
+      org:j.organization_id, conv, name:r.name, sender:s.sender, ref:r.sender_ref, lead:j.lead_id, job:j.id,
+    };
+    const prepared = await prepareCampaignMessage(target,c);
     // Reserve the daily allowance at dispatch, including ambiguous provider outcomes.
     const [slot] = await sql`with instant as materialized (select clock_timestamp() as t)
       update wa_campaign c set last_dispatch_at=t,
@@ -179,18 +169,7 @@ export async function dispatch() {
       return true;
     }
     attempted = true;
-    const { messageId } = await deliver(
-      {
-        org: j.organization_id,
-        conv,
-        name: r.name,
-        sender: s.sender,
-        ref: r.sender_ref,
-        lead: j.lead_id,
-        job: j.id,
-      },
-      c,
-    );
+    const { messageId } = await sendPrepared(target, prepared);
     await sql.begin(async (tx) => {
       await tx`update wa_campaign_job set state='sent',message_id=${messageId},sent=now() where id=${j.id}`;
       await tx`insert into conversation_note(id,organization_id,conversation_id,texto) values(${randomUUID()},${j.organization_id},${conv},${"Campanha · " + r.title + (j.step === 2 ? " · Retorno" : "")})`;

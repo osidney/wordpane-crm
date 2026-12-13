@@ -54,7 +54,6 @@ export function AppShell({
   campaigns=false,
   recurring = false,
   agenda = false,
-  kicker,
   aviso = null,
   esperando = null,
   children,
@@ -80,8 +79,6 @@ export function AppShell({
   campaigns?:boolean;
   recurring?: boolean;
   agenda?: boolean;
-  kicker?: string;
-  /** 028 — La etiqueta bajo el logo (`navKicker`). */
   /**
    * Franja de aviso por encima de TODA la aplicación (#85).
    *
@@ -151,13 +148,12 @@ export function AppShell({
         campaigns={campaigns}
         recurring={recurring}
         agenda={agenda}
-        kicker={kicker}
         open={navOpen}
         onClose={() => setNavOpen(false)}
       />
 
       <div className="flex min-w-0 flex-1 flex-col bg-background lg:gap-[var(--hueco)] lg:bg-transparent">
-        <header className="flex h-12 shrink-0 items-center gap-2 border-b bg-background px-2.5 text-foreground lg:hidden">
+        <header className="crm-mobile-bar relative isolate z-10 flex h-12 shrink-0 items-center gap-2 border-b bg-background px-2.5 text-foreground lg:hidden">
           <button
             onClick={() => setNavOpen(true)}
             aria-label="Abrir menu"

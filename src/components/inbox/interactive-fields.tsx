@@ -1,6 +1,7 @@
 "use client";
 
 import { CatalogCardFields } from "./catalog-card-fields";
+import type { MessageOptions } from "@/components/ui/message-variables";
 import { WhatsAppTextarea } from "@/components/ui/whatsapp-textarea";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -98,7 +99,8 @@ function ButtonEditor({
   );
 }
 
-export function InteractiveFields({ draft, onChange, disabled, catalogEndpoint }: {
+export function InteractiveFields({ draft, onChange, disabled, catalogEndpoint, variables }: {
+  variables?: MessageOptions;
   draft: UazInteractive;
   catalogEndpoint?: string;
   onChange: (draft: UazInteractive) => void;
@@ -113,7 +115,7 @@ export function InteractiveFields({ draft, onChange, disabled, catalogEndpoint }
     <fieldset disabled={disabled} className="min-w-0 space-y-3">
       {draft.type === "carousel" && <CatalogCardFields key={catalogEndpoint} draft={draft} onChange={onChange}
         endpoint={catalogEndpoint} disabled={disabled}/>}
-      <WhatsAppTextarea label="Mensagem" required rows={2} maxLength={1024}
+      <WhatsAppTextarea variables={variables} label="Mensagem" required rows={2} maxLength={1024}
         value={draft.text} onValueChange={text => onChange({ ...draft, text })} />
       {draft.type === "buttons" ? (
         <ButtonEditor items={draft.buttons} onChange={buttons => onChange({ ...draft, buttons })} />
@@ -125,7 +127,7 @@ export function InteractiveFields({ draft, onChange, disabled, catalogEndpoint }
               className="space-y-2 rounded-md border border-border p-3"
             >
               <legend>Cartão {i + 1}</legend>
-              <WhatsAppTextarea label="Texto" required rows={2} maxLength={1024}
+              <WhatsAppTextarea variables={variables} label="Texto" required rows={2} maxLength={1024}
                 value={card.text} onValueChange={text => updateCard(i, { text })} />
               <label className="grid gap-1 text-sm">
                 URL HTTPS da imagem

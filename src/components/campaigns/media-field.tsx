@@ -1,5 +1,6 @@
 "use client";
 
+import { campaignVariables } from "@/lib/campaign-variables";
 import { WhatsAppTextarea } from "@/components/ui/whatsapp-textarea";
 import { useEffect, useRef, useState } from "react";
 import type { Content } from "@/lib/wa-campaign";
@@ -42,7 +43,7 @@ export function CampaignMediaField({ value, onChange }: { value: Media; onChange
     <small role="status">{uploading ? "Carregando arquivo…" : value.fileName || "JPEG, PNG ou WebP até 5 MB. PDF ou Ogg/Opus até 16 MB."}</small>
     {error && <p role="alert">{error}</p>}
     {!value.fileName.toLowerCase().endsWith(".ogg") && (
-      <WhatsAppTextarea label="Legenda (opcional)" rows={2} maxLength={950}
+      <WhatsAppTextarea variables={campaignVariables} label="Legenda (opcional)" rows={2} maxLength={950}
         value={value.caption} onValueChange={caption => onChange({ ...value, caption })} />
     )}
   </>;

@@ -1019,7 +1019,7 @@ export function Composer({
           className={editorInput}
         />
         <div className={editorFooter}>
-        <div role="group" aria-label="Ferramentas da resposta" className="flex min-w-0 flex-wrap items-center gap-0.5 sm:gap-1">
+        <div role="group" aria-label="Ferramentas da resposta" className="crm-reply-tools flex min-w-0 flex-nowrap items-center gap-0 sm:gap-1">
           {groupDirectory && !file && <button type="button" className={chatTool} title="Mencionar participante" aria-label="Mencionar participante"
             onClick={() => {
               const editor = taRef.current;
@@ -1150,7 +1150,7 @@ export function Composer({
             className={editorAction}
           >
             <Send className="size-4" strokeWidth={1.8} />
-            <span>{sending ? "Enviando…" : "Enviar"}</span>
+            <span className="max-sm:sr-only">{sending ? "Enviando…" : "Enviar"}</span>
           </button>
         )}
         </div>

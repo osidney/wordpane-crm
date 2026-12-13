@@ -266,12 +266,23 @@
 .campaign-search { position: relative; display: flex; align-items: center; }
 .campaign-search > svg { position: absolute; inset-inline-start: .75rem; color: var(--text-2); pointer-events: none; }
 .campaign-panel .campaign-search > input:not([type="checkbox"]) { padding-inline-start: 2rem; width: 100%; }
-.campaign-directory-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr)); gap: .85rem; }
-.campaign-directory-grid:empty { display: none; }
-.campaign-tile { display: grid; grid-template-rows: auto 1fr auto auto auto; min-width: 0; padding: 1rem; gap: .75rem; border: 1px solid var(--border); border-radius: 1rem; background: var(--bg); }
-.campaign-tile-heading, .campaign-tile-actions { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: .5rem; }
-.campaign-tile-title { overflow-wrap: anywhere; }
-.campaign-tile-title h3 { font-size: 1.05rem; }
+.campaign-directory-grid { display:grid; gap:.7rem; min-width:0; container: listings / inline-size; }
+.campaign-directory-grid:empty { display:none; }
+.campaign-tile {
+  display:grid; align-items:center; gap:1rem; min-width:0; padding:1rem;
+  grid-template-columns:minmax(0,1fr) minmax(13rem,.8fr) minmax(18rem,1fr) 17rem;
+  border:1px solid var(--border); border-radius:.9rem; background:var(--bg);
+}
+.campaign-tile-heading, .campaign-tile-name, .campaign-tile-actions {
+  display:flex; align-items:center; gap:.5rem; min-width:0;
+}
+.campaign-tile-heading { gap:.75rem; }
+.campaign-tile-heading .campaign-editor-icon { flex:none; width:2.5rem; height:2.5rem; }
+.campaign-tile-title, .campaign-tile-schedule { min-width:0; overflow-wrap:anywhere; }
+.campaign-tile-name { flex-wrap:wrap; row-gap:.25rem; margin-bottom:.15rem; }
+.campaign-tile-title h3 { font-size:1.05rem; line-height:1.25; }
+.campaign-tile-schedule { display:grid; gap:.18rem; }
+.campaign-tile-schedule small:first-child { font-weight:600; color:var(--text); }
 .campaign-tile[data-state="scheduled"] .campaign-pill { color: var(--info-text); background: var(--info-tint); }
 .campaign-tile[data-state="completed"] .campaign-pill { color: var(--success-text); background: var(--success-tint); }
 .campaign-tile[data-state="paused"] .campaign-pill { color: var(--warning-text); background: var(--warning-tint); }
@@ -281,8 +292,24 @@
 .campaign-tile-stats dt svg { color: var(--accent-text); flex: none; }
 .campaign-tile-stats dd { font-size: 1.15rem; font-weight: 650; font-variant-numeric: tabular-nums; }
 .campaign-tile-schedule small:first-child { display: flex; align-items: center; gap: .38rem; }
-.campaign-tile-actions { justify-content: start; border-top: 1px solid var(--border); padding-top: .7rem; }
-.campaign-tile-actions > button:last-child { margin-inline-start: auto; padding: .38rem; }
+.campaign-tile-stats > div + div { border-inline-start:1px solid var(--border); }
+.campaign-tile-actions { flex-wrap:wrap; justify-content:flex-end; }
+.campaign-tile-actions > button:last-child { width:2rem; padding:0; }
+@container listings (max-width:66rem) {
+  .campaign-tile { grid-template-columns: minmax(0,1fr) minmax(18rem,1fr); }
+  .campaign-tile-schedule { grid-row:2; grid-column:1; }
+}
+@container listings (max-width:40rem) {
+  .campaign-tile { grid-template-columns:minmax(0,1fr); gap:.75rem; padding:.8rem; }
+  .campaign-tile-actions { justify-content:flex-start; border-top:1px solid var(--border); padding-top:.75rem; }
+  .campaign-tile-actions button { padding-inline:.5rem; gap:.3rem; }
+}
+@container listings (max-width:19rem) {
+  .campaign-tile-stats dt svg, .campaign-tile-actions button:not(:last-child) svg { display:none; }
+  .campaign-tile-stats dt { font-size:.65rem; }
+  .campaign-tile-actions { gap:.3rem; }
+  .campaign-tile-actions button { padding-inline:.38rem; }
+}
 .campaign-preview-thread { display: grid; gap: .5rem; padding: .8rem; background: var(--bg-subtle); border-bottom: 1px solid var(--border); }
 .campaign-preview-thread .campaign-bubble { width: 100%; background: var(--bg-raised); border: 1px solid var(--border); text-align: start; }
 .campaign-editor-card > header, .campaign-editor-summary > header { background: var(--wp-canvas); }
