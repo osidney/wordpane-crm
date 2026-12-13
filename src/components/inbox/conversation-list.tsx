@@ -577,17 +577,25 @@ export function ConversationList({
             </button>
           ))}
         </div>
-        {filter === "esperando" && slaAvailable && <div className="flex flex-wrap items-center gap-2 px-3 py-2 text-xs font-medium text-text-2">
-          <label htmlFor={tabsId + "-sla"}>SLA</label>
-          <select id={tabsId + "-sla"} value={slaFilter} onChange={event => setSlaFilter(event.target.value as typeof slaFilter)}
-            className="max-w-full rounded-md border bg-card px-2 py-1 text-sm text-foreground">
-            <option value="all">Todas em espera</option>
-            <option value="overdue">SLA vencido</option>
-            <option value="warning">Perto de vencer</option>
-            <option value="on-time">No prazo</option>
-            <option value="unassigned">Sem responsável</option>
-          </select>
-        </div>}
+        {filter === "esperando" && slaAvailable && (
+          <div className={styles.slaFilter} data-active={slaFilter !== "all"}>
+            <label htmlFor={tabsId + "-sla"}>
+              <Clock3 size={15} aria-hidden /> SLA
+            </label>
+            <select
+              id={tabsId + "-sla"}
+              value={slaFilter}
+              onChange={event => setSlaFilter(event.target.value as typeof slaFilter)}
+            >
+              <option value="all">Todas em espera</option>
+              <option value="overdue">SLA vencido</option>
+              <option value="warning">Perto de vencer</option>
+              <option value="on-time">No prazo</option>
+              <option value="unassigned">Sem responsável</option>
+            </select>
+            <ChevronDown size={16} aria-hidden />
+          </div>
+        )}
 
         {!groupsOnly && nFiltros > 0 && (
           <div className="mt-2 flex flex-wrap gap-1.5">

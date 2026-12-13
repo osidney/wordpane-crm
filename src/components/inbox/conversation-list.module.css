@@ -68,6 +68,47 @@
   background: var(--bg);
   flex-shrink: 0;
 }
+.slaFilter {
+  position: relative;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  margin-top: .5rem;
+  border: 1px solid var(--border);
+  border-radius: .75rem;
+  background: var(--bg-raised);
+  color: var(--text-2);
+}
+.slaFilter label {
+  display: flex;
+  align-items: center;
+  gap: .4rem;
+  padding-inline: .75rem;
+  border-inline-end: 1px solid var(--border-strong);
+  color: var(--accent-text);
+  font-size: .78rem;
+  font-weight: 650;
+  cursor: pointer;
+}
+.slaFilter select {
+  appearance: none;
+  width: 100%;
+  min-width: 0;
+  min-height: 2.5rem;
+  padding-inline: .75rem 2.15rem;
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  font-size: .875rem;
+  font-weight: 500;
+  text-overflow: ellipsis;
+  cursor: pointer;
+}
+.slaFilter > svg { position: absolute; inset-inline-end: .7rem; pointer-events: none; }
+.slaFilter[data-active=true] { border-color: var(--accent); }
+.slaFilter[data-active=true] select { color: var(--accent-text); }
+.slaFilter:focus-within { outline: 2px solid var(--ring); outline-offset: 2px; }
+.slaFilter select:focus { outline: none; }
 .tabs {
   display:grid;
   grid-template-columns:repeat(3,minmax(0,1fr));

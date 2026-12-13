@@ -680,6 +680,7 @@ header.crm-page-heading svg.crm-heading-icon { padding: .6rem; }
   scrollbar-color: #ffffff40 transparent;
   padding: .35rem .18rem .75rem;
 }
+.wp-nav[data-compact=true] .wp-nav-scroll { padding-top: .75rem; }
 .wp-nav-scroll p {
   font-size: .66rem;
   font-weight: 650;

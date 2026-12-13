@@ -1,5 +1,12 @@
 # Histórico do WordPane CRM
 
+## 1.2.38
+
+- O contador de mensagens não lidas exibe o contorno inteiro no menu recolhido.
+
+- Na guia Aguardando, o rótulo e o seletor de SLA ficam alinhados em um único campo com destaque para o filtro ativo.
+- Recompile a aplicação. Sem alteração de banco.
+
 ## 1.2.37
 
 - No celular, o cabeçalho ganha espaço sob a barra do sistema, o menu mostra só a marca e os atalhos da resposta ficam na mesma linha.

@@ -462,7 +462,7 @@ function Riel({
         <item.icon className="size-[19px] shrink-0" strokeWidth={1.8} aria-hidden />
         {!compact && <span>{item.label}</span>}
         {item.badge && unread > 0 && (
-          <span className="pointer-events-none absolute -right-1 -top-1 flex h-4 min-w-4 items-center justify-center whitespace-nowrap rounded-full bg-brand px-1 text-[10px] font-semibold leading-none tabular-nums text-brand-fg ring-2 ring-card">
+          <span className="pointer-events-none absolute right-px -top-2 flex h-4 min-w-4 items-center justify-center whitespace-nowrap rounded-full bg-brand px-1 text-[10px] font-semibold leading-none tabular-nums text-brand-fg ring-2 ring-card">
             {unread > 99 ? "99+" : unread}
           </span>
         )}
