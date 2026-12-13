@@ -411,7 +411,7 @@ export function ConversationList({
           <h2 id="inbox-list-title" className="min-w-0 text-lg font-bold leading-tight tracking-tight sm:text-xl">Caixa de entrada</h2>
           <span className={styles.total}>{groupsOnly ? groups.length : conversations.length + scopedEmails.length}</span>
           {!groupsOnly && <div className="ml-auto flex shrink-0 items-center gap-1">
-          {onStarted && <NewConversation numbers={connected.channels.includes("whatsapp") ? connected.numbers ?? [] : []} instagram={connected.channels.includes("instagram")}
+          {onStarted && <NewConversation comments={instagramComments} numbers={connected.channels.includes("whatsapp") ? connected.numbers ?? [] : []} instagram={connected.channels.includes("instagram")}
             conversations={conversationsProp ?? []} onStarted={onStarted} />}
           <div ref={menuRef} className="relative shrink-0">
             <button

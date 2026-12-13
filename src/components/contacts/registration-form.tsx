@@ -12,6 +12,7 @@ import { RegistrationSuccess } from "./registration-success";
 import s from "./registration-form.module.css";
 
 type Info = {
+  marketing?: boolean;
   missing: RegistrationField[];
   socials: (keyof typeof socialLabels)[];
   kind: ContactProfile["kind"];
@@ -114,7 +115,7 @@ function RegistrationFields({ token }: { token: string }) {
       const response = await fetch("/api/contact-registration", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ token, submission: { name: value("name"), phone: value("phone"), profile } }),
+        body: JSON.stringify({ token, submission: { marketing: data.has("marketing"), name: value("name"), phone: value("phone"), profile } }),
       });
       const result = await response.json();
       if (!response.ok) throw Error(result.error?.message || "Não foi possível salvar.");
@@ -226,6 +227,10 @@ function RegistrationFields({ token }: { token: string }) {
             </button>
           </details>}
           {error && <p className={s.error} role="alert"><CircleAlert size={18} aria-hidden />{error}</p>}
+          {info.marketing && <label className="flex items-start gap-2 rounded-xl border p-4 text-sm">
+            <input className="mt-1 accent-primary" type="checkbox" name="marketing"/>
+            Quero receber novidades e ofertas desta empresa pelo WhatsApp. Posso responder SAIR a qualquer momento.
+          </label>}
           <footer className={s.formFooter}>
             <span>Confira os dados antes de enviar.</span>
             <button className={s.primary} type="submit" disabled={busy || lookup.loading}>

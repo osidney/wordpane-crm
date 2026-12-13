@@ -1,3 +1,4 @@
+import { whatsappNumbers } from "@/server/inbox/whatsapp-number";
 import { createHash, randomUUID } from "node:crypto";
 import { getSql } from "@/lib/db";
 import { campaignAsset } from "./media";
@@ -117,8 +118,13 @@ export async function candidates(
  case when regexp_replace(coalesce(p.phone,''),'[^0-9]','','g') !~ '^[1-9][0-9]{7,14}$' then 'Telefone inválido' when a.allowed=false then 'Descadastrado' when a.allowed is null then 'Sem autorização' else '' end reason
  from contact p left join lateral(select cv.* from conversation cv where cv.organization_id=p.organization_id and cv.contact_id=p.id and not cv.is_test and cv.channel='whatsapp' order by cv.updated_at desc limit 1)c on true
  left join lateral(select o.id,o.stage_id,o.next_owner,s.funnel_id from lead o join pipeline_stage s on s.id=o.stage_id where o.organization_id=p.organization_id and o.contact_id=p.id and o.removed_from_funnel_at is null and (${f.funnel}='' or s.funnel_id=${f.funnel}) and (${f.stage}='' or s.id=${f.stage}) and (${f.owner}='' or coalesce(o.next_owner,c.assignee_id)=${f.owner}) order by o.updated_at desc limit 1)l on true
- left join wa_marketing_permission a on a.organization_id=p.organization_id and a.phone=regexp_replace(p.phone,'[^0-9]','','g')
- where p.organization_id=${org} and p.channel='whatsapp' and p.archived_at is null
+ cross join lateral (select regexp_replace(p.phone,'[^0-9]','','g') as digits) n
+ left join lateral (select bool_and(w.allowed) allowed from wa_marketing_permission w
+   where w.organization_id=p.organization_id and w.phone in (n.digits,case
+     when n.digits ~ '^55[1-9][0-9]9[6-9][0-9]{7}$' then left(n.digits,4)||right(n.digits,8)
+     when n.digits ~ '^55[1-9][0-9][6-9][0-9]{7}$' then left(n.digits,4)||'9'||right(n.digits,8)
+     else n.digits end)) a on true
+ where p.organization_id=${org} and p.channel='whatsapp' and p.archived_at is null and coalesce(p.wa_identity,'') not like '%@g.us'
  ${selection === undefined ? sql`` : sql`and p.id=any(${selection}::text[])`}
  ${lookup?.search ? sql`and (strpos(lower(p.name),lower(${lookup.search}))>0 or strpos(regexp_replace(coalesce(p.phone,''),'[^0-9]','','g'),nullif(${lookup.search.replace(/\D/g, "")} ,''))>0)` : sql``}
  and not exists(select 1 from conversation t where t.contact_id=p.id and t.is_test)
@@ -139,24 +145,34 @@ export async function preview(org: string, s: Spec) {
   const booking = messages.some(
     (c) => c?.kind === "text" && c.booking,
   );
+  const pending: {id:string;name:string;phone:string}[] = [];
   const recipients = list.filter((r) => {
+    const number = whatsappNumbers(r.phone)[0]!;
+    if (r.reason === "Sem autorização" && seen.has(number)) {
+      excluded["Telefone repetido"] = (excluded["Telefone repetido"] ?? 0) + 1;
+      return false;
+    }
+    if (r.reason === "Sem autorização") {
+      pending.push({id:r.id, name:r.name, phone:r.phone});
+      seen.add(number);
+    }
     const reason =
       r.reason ||
       (booking && !r.lead
         ? "Sem oferta para agendamento"
-        : seen.has(r.phone)
+        : seen.has(number)
           ? "Telefone repetido"
           : "");
     if (reason) {
       excluded[reason] = (excluded[reason] || 0) + 1;
       return false;
     }
-    seen.add(r.phone);
+    seen.add(number);
     return true;
   });
   const groups = groupSizes(recipients.length, s.alternatives ?? []);
-  if (groups.length > 1 && groups[0]! < 1)
-    throw new CampaignError(`O público elegível tem ${recipients.length} contato(s). Ajuste as quantidades para reservar pelo menos um contato para cada variação, incluindo a variação A.`);
+  const groupError = groups.length > 1 && groups[0]! < 1
+    ? `O público elegível tem ${recipients.length} contato(s). Ajuste as quantidades para reservar pelo menos um contato para cada variação, incluindo a variação A.` : undefined;
   const token = createHash("sha256")
     .update(
       JSON.stringify([
@@ -167,7 +183,7 @@ export async function preview(org: string, s: Spec) {
       ]),
     )
     .digest("hex");
-  return { ref, recipients, excluded, token, groups };
+  return { ref, groupError, pending, recipients, excluded, token, groups };
 }
 export async function overview(org: string) {
   const sql = getSql();
@@ -215,6 +231,7 @@ export async function launch(
 ) {
   const p = await preview(org, s),
     sql = getSql();
+  if (p.groupError) throw new CampaignError(p.groupError);
   if (!p.recipients.length || p.token !== token)
     throw new CampaignError("O público mudou ou está vazio. Revise a prévia.");
   date = s.startsAt ?? date;

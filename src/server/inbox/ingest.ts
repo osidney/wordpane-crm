@@ -1,3 +1,5 @@
+import { acceptsCampaigns } from "@/lib/campaign-consent";
+import { recordCampaignReply } from "@/server/campaigns/consent";
 import { isUazGroup } from "@/lib/uaz-account";
 import { parseFeedbackOption } from "@/lib/support-feedback";
 import { recordFeedbackReply } from "@/server/feedback/service";
@@ -630,6 +632,11 @@ export async function ingestInboundMessage(input: {
   if (!message) {
     if (input.despertar !== false) await input.beforeDispatch?.(conversation.id);
     return;
+  }
+
+  if (!group && contact.channel === "whatsapp" && contact.phone && input.type === "text" && acceptsCampaigns(input.text)) {
+    await recordCampaignReply(organizationId, conversation.id, contact.phone, waTimestamp)
+      .catch(() => console.warn("Não foi possível registrar o aceite de campanhas."));
   }
 
   const asset = input.media

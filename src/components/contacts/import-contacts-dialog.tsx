@@ -1,5 +1,6 @@
 "use client";
 
+import { EvidenceFields, blankEvidence, validEvidence } from "../campaigns/evidence-fields";
 import { Upload } from "lucide-react";
 import { CrmDialog } from "@/components/ui/crm-dialog";
 import { useState } from "react";
@@ -13,7 +14,7 @@ import { formatPhone } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 
 type Preview = { valid: ImportRow[]; problems: ImportProblem[]; total: number };
-type Result = { created: number; existing: number; paused: number };
+type Result = { added:number; created: number; existing: number; paused: number };
 
 /**
  * Importar una lista que ya existe en otro lado (clientes, miembros de una
@@ -30,6 +31,7 @@ export function ImportContactsDialog({
 }) {
   const [fileName, setFileName] = useState("");
   const [preview, setPreview] = useState<Preview | null>(null);
+  const [evidence,setEvidence] = useState(blankEvidence);
   const [aiPaused, setAiPaused] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
@@ -37,6 +39,7 @@ export function ImportContactsDialog({
 
   async function leer(file: File | undefined) {
     setError(null);
+    setEvidence(blankEvidence);
     setPreview(null);
     setResult(null);
     if (!file) return;
@@ -56,7 +59,7 @@ export function ImportContactsDialog({
     const res = await fetch("/api/contacts/import", {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ contacts: preview.valid, aiPaused }),
+      body: JSON.stringify({ contacts: preview.valid, aiPaused, evidence:evidence.confirmed ? evidence : undefined }),
     }).catch(() => null);
     setSaving(false);
     const data = (await res?.json().catch(() => null)) as
@@ -66,7 +69,7 @@ export function ImportContactsDialog({
       setError(data?.error?.message ?? "Não foi possível importar. Verifique a conexão.");
       return;
     }
-    setResult({ created: data.created, existing: data.existing, paused: data.paused });
+    setResult({ added:data.added, created: data.created, existing: data.existing, paused: data.paused });
     onImported();
   }
 
@@ -84,7 +87,7 @@ export function ImportContactsDialog({
           </Button>
           {!result && (
             <Button
-              disabled={!preview || preview.valid.length === 0 || saving}
+              disabled={(evidence.confirmed && !validEvidence(evidence)) || !preview || preview.valid.length === 0 || saving}
               onClick={() => void importar()}
             >
             {saving
@@ -116,6 +119,7 @@ export function ImportContactsDialog({
             )}
             .
           </p>
+          {result.added > 0 && <p>Novas autorizações de campanha registradas · {result.added}</p>}
           {result.paused > 0 && (
             <p>
               O agente foi desativado para <strong>{result.paused}</strong>.
@@ -180,6 +184,7 @@ export function ImportContactsDialog({
                 </details>
               )}
 
+              <EvidenceFields value={evidence} change={setEvidence} csv/>
               <label className="flex items-start gap-2 text-sm">
                 <input
                   type="checkbox"

@@ -1,3 +1,4 @@
+import { consentStatus } from "./campaigns/consent";
 import { randomBytes, createHash } from "node:crypto";
 import { z } from "zod";
 import { getDb, getSql } from "@/lib/db";
@@ -48,6 +49,7 @@ export const registrationBody = z
         name: z.string().trim().max(120).default(""),
         phone: contactPhone.default(""),
         profile: contactProfileSchema,
+        marketing: z.boolean().optional(),
       })
       .strict()
       .optional(),
@@ -55,7 +57,8 @@ export const registrationBody = z
   .strict();
 async function registrationContact(hash: string) {
   const [link] =
-    await getSql()`select l.organization_id,l.contact_id from contact_registration_link l join contact c on c.organization_id=l.organization_id and c.id=l.contact_id and c.archived_at is null where l.token_hash=${hash} and l.expires_at>now()`;
+    await getSql()`select l.organization_id,l.contact_id, (c.channel='whatsapp' and coalesce(c.wa_identity,'') not like '%@g.us'
+    and exists(select 1 from settings_module sm where sm.organization_id=l.organization_id and sm.module='campaigns')) marketing from contact_registration_link l join contact c on c.organization_id=l.organization_id and c.id=l.contact_id and c.archived_at is null where l.token_hash=${hash} and l.expires_at>now()`;
   if (!link) throw invalid();
   const current = await readContactProfile(
     link.organization_id,
@@ -79,8 +82,11 @@ export async function processRegistration(input: z.infer<typeof registrationBody
   const socials = (
     Object.keys(socialLabels) as (keyof typeof socialLabels)[]
   ).filter((k) => !profile.socials[k]);
+  const marketing = !!link.marketing && !!contact.phone && /^[1-9][0-9]{7,14}$/.test(contact.phone)
+    && await consentStatus(link.organization_id,contact.phone) === null;
   if (!input.submission)
     return {
+      marketing,
       missing,
       socials,
       kind: profile.kind,
@@ -110,6 +116,7 @@ export async function processRegistration(input: z.infer<typeof registrationBody
   if (!name)
     throw new ContactProfileError(422, "Informe seu nome ou razão social.");
   if (
+    !(marketing && submitted.marketing) &&
     name === contact.name &&
     phone === (contact.phone || "") &&
     JSON.stringify(next) === JSON.stringify(profile)
@@ -127,6 +134,7 @@ export async function processRegistration(input: z.infer<typeof registrationBody
       profile: parsed.data,
     },
     hash,
+    marketing && submitted.marketing ? contact.phone : undefined,
   );
   return { saved: true, whatsappUrl: await registrationWhatsappUrl(hash) };
 }

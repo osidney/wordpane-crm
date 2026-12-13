@@ -8,6 +8,7 @@ import { cadence, defaultCadence, deliveryRules } from "@/lib/wa-campaign";
 import { useRef, useState, type ReactNode } from "react";
 import { ArrowLeft, ArrowUpRight, CalendarClock, CheckCheck, ListChecks, Megaphone, MessageCircle, Radio, Save, Send, Users, type LucideIcon } from "lucide-react";
 import { CampaignMediaField } from "./media-field";
+import { ConsentReview } from "./consent-review";
 import { ContactPicker } from "./contact-picker";
 import { PageHeader } from "@/components/ui/page-header";
 import { StageBadge } from "@/components/pipeline/stage-badge";
@@ -391,6 +392,7 @@ export function Editor({
     ),
     [id, setId] = useState<string | null>(row?.id ?? null),
     [revision, setRevision] = useState(row?.revision),
+    [consentRevision, refreshContacts] = useState(0),
     [p, setP] = useState<Preview | null>(null),
     [when, setWhen] = useState(row?.spec?.startsAt ? "later" : "now"),
     [date, setDate] = useState(() => {
@@ -553,6 +555,12 @@ export function Editor({
         </div>
         {s.contactIds !== undefined ? (
           <ContactPicker
+            onSaved={added=>{
+              setP(null);
+              refreshContacts(x=>x+1);
+              N(added+" nova(s) autorização(ões). Revise o público antes de enviar.");
+            }}
+            revision={consentRevision}
             key={s.sender}
             sender={s.sender}
             ids={s.contactIds}
@@ -779,7 +787,7 @@ export function Editor({
         {p && (
           <div ref={reviewRef} tabIndex={-1} className="campaign-review">
             <strong>
-              {p.count} destinatário(s) · {account?.name} · {account?.provider}
+              {p.count} de {p.count + Object.values(p.excluded).reduce((sum,n)=>sum+n,0)} receberão a campanha · {account?.name} · {account?.provider}
             </strong>
             <p>
               {when === "now"
@@ -790,19 +798,28 @@ export function Editor({
             {s.deliveryRules?.dailyLimit && <p>Até {s.deliveryRules.dailyLimit} envios por dia.</p>}
             {!!s.deliveryRules?.delaySeconds && <p>Intervalo mínimo entre mensagens de {s.deliveryRules.delaySeconds} segundos.</p>}
             {s.cadence && <p>Lotes para a primeira mensagem: {Math.ceil(p.count / s.cadence.batchSize)}. Até {s.cadence.batchSize} por lote, com pausa de {s.cadence.pauseMinutes} min.</p>}
-            {p.groups?.length > 1 && <ul aria-label="Distribuição das variações" className="flex flex-wrap gap-2">
+            {p.groupError && <p role="alert">{p.groupError}</p>}
+            {!p.groupError && p.groups?.length > 1 && <ul aria-label="Distribuição das variações" className="flex flex-wrap gap-2">
               {p.groups.map((size, i) => <li key={i} className="rounded-full border border-line px-3 py-1 text-sm">
                 Variação {String.fromCharCode(65 + i)} · {size} {size === 1 ? "contato" : "contatos"}
               </li>)}
             </ul>}
             {p.sample.length > 0 && <p>Amostra: {p.sample.join(", ")}</p>}
+            <ConsentReview rows={p.pending} onSaved={added => {
+              setP(null);
+              refreshContacts(x=>x+1);
+              void run(async () => {
+                setP(await request<Preview>("", {op:"preview",spec:s}));
+                N(added+" nova(s) autorização(ões). Confira o público antes de confirmar.");
+              });
+            }}/>
             {Object.entries(p.excluded).map(([k, v]) => (
               <p key={k}>
                 {k}: {v}
               </p>
             ))}
             <Button
-              disabled={!p.count}
+              disabled={!p.count || !!p.groupError}
               onClick={() =>
                 void run(async () => {
                   await request("", {

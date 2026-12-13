@@ -1,3 +1,4 @@
+import { whatsappNumbers } from "@/server/inbox/whatsapp-number";
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import { getSql } from "@/lib/db";
@@ -125,7 +126,10 @@ export async function runBirthdays(now = new Date()) {
         await validateContent(org,spec.sender,content);
         const [allowed] = await db`select 1 from wa_marketing_permission a join contact c on c.organization_id=a.organization_id
           and regexp_replace(c.phone,'[^0-9]','','g')=a.phone
-          where a.organization_id=${org} and a.phone=${phone} and a.allowed and c.id=${recipient.id}
+          where a.organization_id=${org} and a.phone=${phone} and a.allowed
+            and not exists(select 1 from wa_marketing_permission veto where veto.organization_id=a.organization_id
+              and veto.phone=any(${whatsappNumbers(phone)}::text[]) and not veto.allowed)
+            and c.id=${recipient.id}
             and c.archived_at is null and c.wa_identity=${recipient.identity}`;
         if (!allowed) {
           await db`update birthday_event set state='skipped',detail='Autorização alterada.',updated_at=now() where organization_id=${org} and contact_id=${recipient.id} and event_year=${eventYear}`;

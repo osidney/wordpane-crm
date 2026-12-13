@@ -1,5 +1,16 @@
 # Histórico do WordPane CRM
 
+## 1.2.36
+
+- Campanhas permite revisar contatos pendentes e registrar autorizações existentes com origem e data, inclusive ao importar CSV. Descadastros prevalecem nas duas grafias de celular brasileiro.
+- O cadastro por link permite aceitar campanhas. A conversa permite inserir um pedido de autorização e reconhecer a resposta explícita.
+- Inclui as melhorias do Instagram da versão 1.2.35. Recompile a aplicação. Sem alteração de banco.
+
+## 1.2.35
+
+- A nova conversa do Instagram busca perfis das conversas, permite responder em privado a comentários elegíveis e abre perfis externos pelo nome de usuário.
+- Recompile a aplicação. Sem alteração de banco.
+
 ## 1.2.34
 
 - A busca de contato e o recebimento de mensagens reconhecem celulares brasileiros com e sem o nono dígito na mesma conexão. Históricos anteriores permanecem preservados.

@@ -10,6 +10,7 @@ import { salesAction, Snooze } from "@/components/pipeline/sales-tools";
 import { ConversationPipeline } from "./conversation-pipeline";
 import { FencePanel } from "@/components/clientfence/panel";
 import { ArchiveAction } from "./archive-action";
+import { ContactConsent } from "../campaigns/consent-review";
 import { RegistrationDetails } from "./registration-details";
 import { ConversationProposals } from "@/components/proposals/conversation-proposals";
 import { useProposalsEnabled } from "@/components/proposals/module-context";
@@ -382,6 +383,8 @@ export function ContactPanel({
             />
             <ProspectContactLinks contactId={contactId} />
           </div>
+          {conversation.channel === "whatsapp" && conversation.contact.phone &&
+            <ContactConsent key={contactId} id={contactId} onDraft={onInvoiceDraft}/>}
         </section>
 
 

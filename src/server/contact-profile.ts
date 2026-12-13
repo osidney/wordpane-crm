@@ -1,4 +1,4 @@
-import { lockWhatsappNumber, whatsappNumberMatch, whatsappContactOrder } from "./inbox/whatsapp-number";
+import { whatsappNumbers, lockWhatsappNumber, whatsappNumberMatch, whatsappContactOrder } from "./inbox/whatsapp-number";
 import { completeRegistration, publishRegistration } from "./registration-completion";
 import { birthdayKey } from "@/lib/birthday";
 import { createHash } from "node:crypto";
@@ -157,6 +157,7 @@ export async function writeContactProfile(
   id: string,
   input: ProfileInput,
   registrationHash?: string,
+  marketingPhone?: string | null,
 ) {
   const duplicate = () =>
     new ContactProfileError(
@@ -184,6 +185,13 @@ export async function writeContactProfile(
       if (registrationHash) {
         if (before.archivedAt) throw new ContactProfileError(410,"Este cadastro não está disponível.");
         const used = await tx.execute(sql`delete from contact_registration_link where organization_id=${org} and contact_id=${id} and token_hash=${registrationHash} and expires_at>now() returning contact_id`);
+        if (marketingPhone && marketingPhone === before.phone && before.channel === "whatsapp") {
+          const numbers = whatsappNumbers(marketingPhone);
+          await tx.execute(sql`insert into wa_marketing_permission(organization_id,phone,allowed,source)
+            select ${org},${numbers[0]},true,${"Aceite no cadastro · "+id}
+            where not exists(select 1 from wa_marketing_permission where organization_id=${org}
+              and phone in (${numbers[0]},${numbers[1] ?? numbers[0]})) on conflict do nothing`);
+        }
         if (!used.length) throw new ContactProfileError(410,"Este link venceu ou já foi utilizado.");
       }
       const completion = registrationHash ? await completeRegistration(tx,org,id,registrationHash,"contact") : null;

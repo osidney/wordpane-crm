@@ -1,3 +1,4 @@
+import { whatsappNumbers } from "@/server/inbox/whatsapp-number";
 import { automaticRecipientProblem } from "@/server/prospecting/auto-permission";
 import { randomUUID } from "node:crypto";
 import { getSql } from "@/lib/db";
@@ -112,7 +113,7 @@ export async function dispatch() {
   let attempted = false;
   try {
     const [r] =
-      await sql`select c.spec::text spec,c.sender_ref,c.name title,c.state,p.name,p.wa_identity,p.phone,p.archived_at,a.allowed from wa_campaign c left join contact p on p.id=${j.contact_id} and p.organization_id=c.organization_id left join wa_marketing_permission a on a.organization_id=c.organization_id and a.phone=${j.phone} where c.id=${j.campaign_id} and c.organization_id=${j.organization_id}`;
+      await sql`select c.spec::text spec,c.sender_ref,c.name title,c.state,p.name,p.wa_identity,p.phone,p.archived_at,a.allowed from wa_campaign c left join contact p on p.id=${j.contact_id} and p.organization_id=c.organization_id left join lateral (select bool_and(w.allowed) allowed from wa_marketing_permission w where w.organization_id=c.organization_id and w.phone=any(${whatsappNumbers(j.phone)}::text[])) a on true where c.id=${j.campaign_id} and c.organization_id=${j.organization_id}`;
     if (
       !r ||
       !r.allowed ||

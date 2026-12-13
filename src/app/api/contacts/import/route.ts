@@ -1,3 +1,8 @@
+import { consentEvidence } from "@/lib/campaign-consent";
+import { registerConsents } from "@/server/campaigns/consent";
+import { enabled } from "@/server/campaigns/service";
+import { canUseModule } from "@/lib/auth/crm-access";
+import { mismoOrigen } from "@/server/oauth/puerta";
 import { z } from "zod";
 import { apiError, parseBody, withAuth } from "@/lib/api";
 import { IMPORT_MAX_ROWS, prepareImport } from "@/lib/contact-import";
@@ -6,6 +11,7 @@ import { importContacts } from "@/server/contacts-import";
 export const dynamic = "force-dynamic";
 
 const importSchema = z.object({
+  evidence: consentEvidence.optional(),
   contacts: z
     .array(
       z.object({
@@ -40,8 +46,12 @@ export const POST = withAuth(async (session, req: Request) => {
     );
   }
 
+  const evidence = body.data.evidence;
+  if (evidence && (!mismoOrigen(req) || !canUseModule(session,"campaigns",true) || !await enabled(session.organizationId)))
+    return apiError(403,"forbidden","É necessário acesso de edição a Campanhas para registrar autorizações.");
   const result = await importContacts(session.organizationId, valid, {
     aiPaused: body.data.aiPaused ?? false,
   });
-  return Response.json({ ...result, skipped: problems });
+  const added = evidence ? await registerConsents(session.organizationId, valid.map(c=>c.phone), "CSV · "+evidence.date+" · "+evidence.source) : 0;
+  return Response.json({ ...result, added, skipped: problems });
 });

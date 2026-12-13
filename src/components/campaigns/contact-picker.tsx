@@ -1,5 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
+import { ConsentReview } from "./consent-review";
+import { formatPhone } from "@/lib/utils";
 import { request } from "./types";
 type List = {
   rows: { id: string; name: string; phone: string; reason: string }[];
@@ -8,10 +10,14 @@ type List = {
 export function ContactPicker({
   sender,
   ids,
+  onSaved,
+  revision,
   change,
 }: {
   sender: string;
   ids: string[];
+  onSaved:(added:number)=>void;
+  revision: number;
   change: (ids: string[]) => void;
 }) {
   const [search, S] = useState(""),
@@ -46,7 +52,7 @@ export function ContactPicker({
       active = false;
       clearTimeout(timer);
     };
-  }, [sender, search, page, selection]);
+  }, [sender, search, page, selection, revision]);
   return (
     <section
       aria-label="Escolher contatos"
@@ -86,6 +92,8 @@ export function ContactPicker({
           </button>
         )}
       </div>
+      <p className="text-xs text-text-2">Pode selecionar contatos sem autorização para revisão. Só quem autorizou receberá a campanha.</p>
+      <ConsentReview rows={data?.rows.filter(c=>ids.includes(c.id) && c.reason==="Sem autorização") ?? []} onSaved={onSaved}/>
       <div aria-live="polite">
         {!sender
           ? "Escolha uma conexão de saída."
@@ -101,7 +109,7 @@ export function ContactPicker({
           <input
             type="checkbox"
             checked={ids.includes(c.id)}
-            disabled={!!c.reason && !ids.includes(c.id)}
+            disabled={!!c.reason && c.reason !== "Sem autorização" && !ids.includes(c.id)}
             onChange={(e) =>
               change(
                 e.target.checked
@@ -113,7 +121,7 @@ export function ContactPicker({
           <span>
             {c.name}
             <small className="block">
-              {[c.phone, c.reason].filter(Boolean).join(" · ")}
+              {formatPhone(c.phone)} · <span className={c.reason ? "text-warning-text" : "text-success-text"}>{c.reason || "Autorizado"}</span>
             </small>
           </span>
         </label>

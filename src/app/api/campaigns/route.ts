@@ -1,3 +1,6 @@
+import { consentEvidence } from "@/lib/campaign-consent";
+import { registerConsents, consentStatus } from "@/server/campaigns/consent";
+import { canReadContact } from "@/server/access/scope";
 import { campaignReport } from "@/server/campaigns/report";
 import { historyFilters } from "@/lib/campaign-report";
 import { syncTemplates } from "@/server/whatsapp/templates";
@@ -37,6 +40,9 @@ const actions = z.discriminatedUnion("op", [
     page: z.number().int().min(0).max(100000),
     ids: contactIds.optional(),
   }),
+  z.object({ op: z.literal("consentStatus"), contactId: z.string().min(1).max(160) }),
+  z.object({ op: z.literal("consents"), evidence: consentEvidence,
+    contacts: z.array(z.object({id:z.string().min(1).max(160),phone})).min(1).max(500) }),
   z.object({ op: z.literal("sync") }),
   z.object({ op: z.literal("save"), id: id.nullable(), spec: draftCampaign, revision }),
   z.object({ op: z.literal("preview"), spec: campaign }),
@@ -92,6 +98,24 @@ export const POST = withAuth(async (s, req: Request) => {
   const a = parsed.data,
     sql = getSql();
   try {
+    if (a.op === "consentStatus") {
+      if (!await canReadContact(s,a.contactId)) return apiError(404,"missing","Contato indisponível.");
+      const [row] = await sql`select id,name,regexp_replace(phone,'[^0-9]','','g') phone from contact
+        where organization_id=${org} and id=${a.contactId} and channel='whatsapp' and archived_at is null
+        and coalesce(wa_identity,'') not like '%@g.us'`;
+      if (!row || !phone.safeParse(row.phone).success) return apiError(404,"missing","Telefone indisponível.");
+      return Response.json({...row,allowed:await consentStatus(org,row.phone)});
+    }
+    if (a.op === "consents") {
+      const ids = a.contacts.map(c=>c.id);
+      const rows = await sql`select id,regexp_replace(phone,'[^0-9]','','g') phone from contact
+        where organization_id=${org} and id=any(${ids}::text[]) and channel='whatsapp' and archived_at is null
+        and coalesce(wa_identity,'') not like '%@g.us'`;
+      const linked = new Map(rows.map(c=>[c.id,c.phone]));
+      if (a.contacts.some(c=>linked.get(c.id)!==c.phone)) throw new CampaignError("O cadastro mudou. Revise os contatos.");
+      const added = await registerConsents(org,a.contacts.map(c=>c.phone),a.evidence.date+" · "+a.evidence.source);
+      return Response.json({added});
+    }
     if (a.op === "contacts") {
       await senderRef(org, a.sender);
       const rows = await candidates(org, a.sender, emptySegment, a.ids, {
@@ -122,6 +146,8 @@ export const POST = withAuth(async (s, req: Request) => {
     if (a.op === "preview") {
       const p = await preview(org, a.spec);
       return Response.json({
+        groupError: p.groupError,
+        pending: p.pending,
         count: p.recipients.length,
         groups: p.groups,
         sample: p.recipients.slice(0, 5).map((r) => r.name),
@@ -144,8 +170,10 @@ export const POST = withAuth(async (s, req: Request) => {
     }
     if (a.op === "segment")
       await sql`insert into wa_campaign_segment(id,organization_id,name,filters) values(${randomUUID()},${org},${a.name},${JSON.stringify(a.filters)}::jsonb) on conflict(organization_id,name) do update set filters=excluded.filters`;
+    if (a.op === "permission" && a.allowed && await consentStatus(org,a.phone) === false)
+      throw new CampaignError("Este número solicitou descadastro. O envio continua bloqueado.");
     if (a.op === "permission")
-      await sql`insert into wa_marketing_permission(organization_id,phone,allowed,source) values(${org},${a.phone},${a.allowed},${a.source}) on conflict(organization_id,phone) do update set allowed=excluded.allowed,source=excluded.source,changed_at=now()`;
+      await sql`insert into wa_marketing_permission(organization_id,phone,allowed,source) values(${org},${a.phone},${a.allowed},${a.source}) on conflict(organization_id,phone) do update set allowed=excluded.allowed,source=excluded.source,changed_at=now() where not excluded.allowed or wa_marketing_permission.allowed`;
     if (a.op === "test") {
       const ref = await senderRef(org, a.spec.sender);
       const variant = a.variant ?? 1;

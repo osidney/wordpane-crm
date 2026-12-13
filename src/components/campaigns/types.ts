@@ -41,6 +41,8 @@ export type Overview = {
   segments: { id: string; name: string; filters: Filters }[];
 };
 export type Preview = {
+  groupError?: string;
+  pending: {id:string;name:string;phone:string}[];
   groups: number[];
   count: number;
   sample: string[];
