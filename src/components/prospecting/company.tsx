@@ -1,5 +1,6 @@
 "use client";
 
+import { WhatsApp } from "@/components/channel-icons";
 import { MaskedInput } from "@/components/ui/masked-input";
 import { InternalComments } from "@/components/mentions/comments";
 import { CreateLinkedTask } from "@/components/tasks/create-linked-task";
@@ -24,7 +25,6 @@ import {
   Headset,
   Mail,
   Megaphone,
-  MessageCircle,
   Phone,
   Sparkles,
 } from "lucide-react";
@@ -237,7 +237,7 @@ export function CompanyDetail({
             <div className={s.companyProfileMeta}>
               {company.category && <span>{company.category}</span>}
               {whatsapp && whatsapp.replace(/\D/g, "") !== digits && (
-                <span><MessageCircle size={14} aria-hidden /> WhatsApp · {whatsapp}</span>
+                <span><WhatsApp size={14} aria-hidden /> WhatsApp · {whatsapp}</span>
               )}
               {company.unit && (
                 <span>

@@ -1,6 +1,6 @@
 "use client";
 
-import { MessageCircle } from "lucide-react";
+import { WhatsApp } from "@/components/channel-icons";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { guardarBorrador,leerBorrador } from "@/lib/borradores";
@@ -14,5 +14,5 @@ export function LegalPortalNotice({caseId,conversationId}:{caseId:string;convers
     const current=leerBorrador("responder",conversationId);
     guardarBorrador("responder",conversationId,[current,draft].filter(Boolean).join("\n\n").slice(0,4096));
     router.push("/inbox?conversation="+encodeURIComponent(conversationId));
-  }}><MessageCircle size={15} aria-hidden/> Preparar aviso no WhatsApp</Button>;
+  }}><WhatsApp size={15} aria-hidden/> Preparar aviso no WhatsApp</Button>;
 }

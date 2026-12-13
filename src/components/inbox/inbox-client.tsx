@@ -652,6 +652,7 @@ export function InboxClient({
           instagramComments={instagramComments}
           selectedId={selectedId}
           onSelect={elegirConversacion}
+          onStarted={canOperateInbox ? async id=>{await refetchConversations(); elegirConversacion(id);} : undefined}
           onTogglePin={(c) => void fijar.toggle(c)}
           onSeeded={() => void refetchConversations()}
           onOpenMessage={abrirMensaje}

@@ -1,5 +1,16 @@
 # Histórico do WordPane CRM
 
+## 1.2.33
+
+- Identificamos o CRM na consulta à BrasilAPI para corrigir a busca por CNPJ na ficha e no link de cadastro.
+- Editar contato e Solicitar dados permanecem lado a lado ao abrir o link de cadastro.
+- Recompile a aplicação. Sem alteração de banco.
+
+## 1.2.32
+
+- A Caixa de entrada permite iniciar uma conversa pelo número do WhatsApp e localizar conversas do Instagram pelo nome. Ícones dos canais unificados.
+- Recompile a aplicação. Sem alteração de banco.
+
 ## 1.2.31
 
 - Os botões Editar contato e Solicitar dados ficam alinhados nos detalhes da conversa, inclusive fora da janela de resposta.

@@ -24,15 +24,18 @@ function countVariables(body: string): number {
  * muestra: gastar una plantilla ahí sería tirar dinero.
  */
 export function StartConversation({
-  contactId,
+  contactId, prepare, provider, onBusy,
   onStarted,
 }: {
   contactId: string;
+  prepare?: () => Promise<string>;
+  provider?: boolean;
+  onBusy?: (busy:boolean)=>void;
   onStarted: (conversationId: string) => void;
 }) {
   const [templates, setTemplates] = useState<TemplateDto[] | null>(null);
   const [firstText,setFirstText]=useState("");
-  const [uaz,setUaz]=useState(false);
+  const [uaz,setUaz]=useState(provider ?? false);
   const [templateId, setTemplateId] = useState("");
   const [vars, setVars] = useState<string[]>([]);
   const [enviando, setEnviando] = useState(false);
@@ -40,7 +43,8 @@ export function StartConversation({
 
   useEffect(() => {
     void (async () => {
-      const config=await fetch("/api/settings/uazapi").catch(()=>null);
+      if(provider) return;
+      const config=provider===false ? null : await fetch("/api/settings/uazapi").catch(()=>null);
       if(config?.ok && (await config.json()).configured){setUaz(true);return;}
       const res = await fetch("/api/templates").catch(() => null);
       if (!res?.ok) return setTemplates([]);
@@ -49,7 +53,7 @@ export function StartConversation({
       setTemplates(aprobadas);
       setTemplateId(aprobadas[0]?.id ?? "");
     })();
-  }, []);
+  }, [provider]);
 
   const elegida = templates?.find((t) => t.id === templateId) ?? null;
   const nVars = elegida ? countVariables(elegida.body) : 0;
@@ -57,7 +61,11 @@ export function StartConversation({
   async function enviar() {
     setEnviando(true);
     setError(null);
-    const res = await fetch(`/api/contacts/${contactId}/start-conversation`, {
+    onBusy?.(true);
+    let id=contactId;
+    try { if(prepare) id=await prepare(); }
+    catch(err){setError((err as Error).message);setEnviando(false);onBusy?.(false);return;}
+    const res = await fetch(`/api/contacts/${id}/start-conversation`, {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify(uaz?{text:firstText.trim()}:{
@@ -66,6 +74,7 @@ export function StartConversation({
       }),
     }).catch(() => null);
     setEnviando(false);
+    onBusy?.(false);
     const data = (await res?.json().catch(() => null)) as
       | { error?: { message?: string }; conversationId?: string }
       | null;

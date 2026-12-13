@@ -1,4 +1,4 @@
-import { Music2 } from "lucide-react";
+import { TikTok } from "@/components/channel-icons";
 import { PageHeader } from "@/components/ui/page-header";
 import { notFound } from "next/navigation";
 import { TiktokClient } from "@/components/settings/tiktok-client";
@@ -14,7 +14,7 @@ export default async function TiktokSettingsPage() {
   if (!enabled.has("tiktok")) notFound();
   return (
     <div className="max-w-3xl space-y-4">
-      <PageHeader variant="featured" icon={Music2} title="TikTok" />
+      <PageHeader variant="featured" icon={TikTok} title="TikTok" />
       <TiktokClient />
     </div>
   );

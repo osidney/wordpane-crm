@@ -111,7 +111,7 @@ export async function listConversations(
       preview: previewSql,
       stage: stageSql,
       instagramOrigin: sql<ConversationDto["instagramOrigin"]>`case when ${schema.conversation.channel} = 'instagram' then (
-        select json_build_object('rule',r.name,'postId',e.post_id)
+        select json_build_object('rule',r.name,'postId',e.post_id,'username',e.person_username)
         from instagram_automation_event e
         join instagram_automation r on r.id=e.automation_id and r.organization_id=e.organization_id
         join lead l on l.id=e.lead_id and l.organization_id=e.organization_id

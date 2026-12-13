@@ -78,7 +78,9 @@ export async function lookupContactData(req: Request, kind: LookupKind, value: s
   try {
     const result = await fetch(providerUrl(kind, code), {
       signal: AbortSignal.any([req.signal, AbortSignal.timeout(4500)]),
-      redirect: "error", cache: "no-store", headers: { Accept: "application/json" },
+      redirect: "error", cache: "no-store",
+      // A BrasilAPI pode recusar o agente genérico "node" com HTTP 403.
+      headers: { Accept: "application/json", "User-Agent": "WordPaneCRM/1.2 (+https://wordpanecrm.com.br)" },
     });
     if (result.status === 404) throw new LookupNotFound();
     if (!result.ok) throw new Error("Consulta indisponível");

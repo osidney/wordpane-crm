@@ -1,7 +1,8 @@
 "use client";
 
+import { WhatsApp } from "@/components/channel-icons";
 import { useCallback, useEffect, useId, useRef, useState, type FormEvent } from "react";
-import { Archive, ArrowLeft, CalendarPlus, Check, Inbox, Kanban, ListTodo, Mail, MailOpen, MessageCircle, Paperclip, Pencil, Plus, RefreshCw, Reply, Search, Send, Trash2, Undo2 } from "lucide-react";
+import { Archive, ArrowLeft, CalendarPlus, Check, Inbox, Kanban, ListTodo, Mail, MailOpen, Paperclip, Pencil, Plus, RefreshCw, Reply, Search, Send, Trash2, Undo2 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -330,7 +331,7 @@ export function MailboxWorkspace({ features, initialThread, initialRecipient, in
               {features.write&&["draft","queued"].includes(message.state)&&<Button size="sm" variant="ghost" onClick={()=>void action({action:"cancel",id:message.id},"Mensagem retirada da fila.")}>Descartar</Button>}
               {!trash&&features.agenda&&activeBox?.canSend&&message.state==="received"&&message.sender&&<Button size="sm" variant="outline" onClick={()=>setMeeting({message,id:crypto.randomUUID()})}><CalendarPlus size={15}/> Agendar reunião</Button>}
               {!trash&&features.task&&["received","sent"].includes(message.state)&&<Button size="sm" variant="outline" onClick={()=>task(message)}><ListTodo size={15}/> Criar tarefa</Button>}
-              {!trash&&detail.conversationId&&["received","sent"].includes(message.state)&&<Button size="sm" variant="outline" onClick={()=>whatsapp(message)}><MessageCircle size={15}/> Preparar WhatsApp</Button>}
+              {!trash&&detail.conversationId&&["received","sent"].includes(message.state)&&<Button size="sm" variant="outline" onClick={()=>whatsapp(message)}><WhatsApp size={15}/> Preparar WhatsApp</Button>}
             </footer>
             </>}
           </MessageTimeline>

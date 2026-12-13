@@ -6,6 +6,7 @@ import styles from "./conversation-list.module.css";
 import Link from "next/link";
 import { instagramWorkspaceHref } from "@/lib/instagram-automations";
 import { useSearchParams } from "next/navigation";
+import { NewConversation, type OutboundNumber } from "./new-conversation";
 import { ArrowRight, ChevronDown, Clock3, Inbox, MessageCircle, Megaphone, SlidersHorizontal, Search, Sparkles, UserRound, X } from "lucide-react";
 import type { ConversationDto } from "@/lib/types";
 import { etiquetaDeOrigen, titularDeOrigen } from "@/lib/anuncios";
@@ -114,7 +115,7 @@ export function ConversationList({
   channels,
   instagramComments = false,
   selectedId,
-  onSelect,
+  onSelect, onStarted,
   onSeeded,
   onTogglePin,
   onOpenMessage,
@@ -131,6 +132,7 @@ export function ConversationList({
   /** Canales encendidos en esta instancia (ADR-001). */
   channels: readonly Channel[];
   selectedId: string | null;
+  onStarted?: (id:string)=>Promise<void>;
   onSelect: (id: string) => void;
   onSeeded: () => void;
   /** 070 — Fijar o desfijar el chat (de cada usuario). */
@@ -185,7 +187,7 @@ export function ConversationList({
     };
   }, [menuFiltros]);
   const [stage, setStage] = useState<string>("all");
-  const [connected, setConnected] = useState<{channels: Channel[]; mailboxes: string[]}>({channels: [], mailboxes: []});
+  const [connected, setConnected] = useState<{channels: Channel[]; mailboxes: string[]; numbers?:OutboundNumber[]}>({channels: [], mailboxes: []});
   useEffect(() => {
     const controller = new AbortController();
     let loading = false;
@@ -408,7 +410,10 @@ export function ConversationList({
           <span aria-hidden className={styles.headingIcon}><Inbox size={18} strokeWidth={1.8} /></span>
           <h2 id="inbox-list-title" className="min-w-0 text-lg font-bold leading-tight tracking-tight sm:text-xl">Caixa de entrada</h2>
           <span className={styles.total}>{groupsOnly ? groups.length : conversations.length + scopedEmails.length}</span>
-          {!groupsOnly && <div ref={menuRef} className="relative ml-auto shrink-0">
+          {!groupsOnly && <div className="ml-auto flex shrink-0 items-center gap-1">
+          {onStarted && <NewConversation numbers={connected.channels.includes("whatsapp") ? connected.numbers ?? [] : []} instagram={connected.channels.includes("instagram")}
+            conversations={conversationsProp ?? []} onStarted={onStarted} />}
+          <div ref={menuRef} className="relative shrink-0">
             <button
               type="button"
               onClick={() => setMenuFiltros((v) => !v)}
@@ -501,7 +506,7 @@ export function ConversationList({
                 )}
               </div>
             )}
-          </div>}
+          </div></div>}
         </div>
         {!groupsOnly && inbox === "instagram" && instagramComments && <div className="mb-2 flex items-center justify-between gap-2 px-1 text-sm">
           <span className="font-semibold">Direct</span>

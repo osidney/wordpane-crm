@@ -1,4 +1,4 @@
-import { Instagram } from "lucide-react";
+import { Instagram } from "@/components/channel-icons";
 import { PageHeader } from "@/components/ui/page-header";
 import { notFound } from "next/navigation";
 import { InstagramClient } from "@/components/settings/instagram-client";

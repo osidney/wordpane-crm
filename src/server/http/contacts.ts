@@ -89,6 +89,7 @@ export const GET = conSesion(async (session, req: Request) => {
 });
 
 const createSchema = z.object({
+  useProfileName: z.boolean().optional(),
   accountKey: z.string().max(80).optional(),
   name: z.string().trim().min(1).max(120),
   /**
@@ -165,7 +166,7 @@ export const POST = conSesion(async (session, req: Request) => {
           id: newId("contact"),
           organizationId: session.organizationId,
           name: body.data.name,
-          nameSource: "manual",
+          nameSource: body.data.useProfileName ? "perfil" : "manual",
           birthdayKey: body.data.profile ? birthdayKey(body.data.profile) : null,
           directoryProfile: body.data.profile
             ? encryptSecret(JSON.stringify(body.data.profile))

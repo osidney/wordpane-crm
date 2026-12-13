@@ -1,6 +1,7 @@
 "use client";
+import { WhatsApp } from "@/components/channel-icons";
 import { useId, useState } from "react";
-import { ChevronDown, Link2, Send, Copy } from "lucide-react";
+import { ChevronDown, Link2, Copy } from "lucide-react";
 import s from "@/components/proposals/proposals.module.css";
 import panel from "@/components/customer-panel.module.css";
 export function RegistrationLink({
@@ -112,7 +113,7 @@ export function RegistrationLink({
                 disabled={sent || busy}
                 onClick={() => void action("send")}
               >
-                <Send size={14} /> Enviar no WhatsApp
+                <WhatsApp size={14} /> Enviar no WhatsApp
               </button>
             ) : (
               phone && (
@@ -127,7 +128,7 @@ export function RegistrationLink({
                   target="_blank"
                   rel="noreferrer"
                 >
-                  Abrir no WhatsApp
+                  <WhatsApp size={14} /> Abrir no WhatsApp
                 </a>
               )
             )}
@@ -141,7 +142,7 @@ export function RegistrationLink({
   if (!expandable) return share;
 
   return (
-    <div className="min-w-0">
+    <>
       <button
         type="button"
         className={actionClassName}
@@ -157,9 +158,9 @@ export function RegistrationLink({
         Solicitar dados
         <ChevronDown aria-hidden />
       </button>
-      <div id={contentId} hidden={!expanded} className={`${panel.registrationContent} pt-3`}>
+      <div id={contentId} hidden={!expanded} className={`${panel.registrationContent} col-span-full min-w-0`}>
         {share}
       </div>
-    </div>
+    </>
   );
 }

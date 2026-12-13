@@ -1,6 +1,7 @@
+import { Instagram } from "@/components/channel-icons";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { Instagram, Settings2 } from "lucide-react";
+import { Settings2 } from "lucide-react";
 import { InstagramAutomationWorkspace } from "@/components/instagram-automations/workspace";
 import { buttonVariants } from "@/components/ui/button";
 import { BusinessWorkspace } from "@/components/ui/business-workspace";

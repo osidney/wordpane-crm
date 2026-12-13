@@ -3,7 +3,8 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowRight, ArrowUpRight, Bot, CalendarDays, Check, CircleCheck, Cpu, Inbox, ListChecks, MessageCircle, Plug, Power } from "lucide-react";
+import { WhatsApp } from "@/components/channel-icons";
+import { ArrowRight, ArrowUpRight, Bot, CalendarDays, Check, CircleCheck, Cpu, Inbox, ListChecks, Plug, Power } from "lucide-react";
 import type { Guide, GuideStep } from "@/server/onboarding/guide";
 import { cn } from "@/lib/utils";
 import { Badge } from "@/components/ui/badge";
@@ -13,7 +14,7 @@ import { PageHeader } from "@/components/ui/page-header";
 const stepIcons = {
   agent: Bot,
   ai: Cpu,
-  whatsapp: MessageCircle,
+  whatsapp: WhatsApp,
   brain: Plug,
   calendar: CalendarDays,
 } as const;

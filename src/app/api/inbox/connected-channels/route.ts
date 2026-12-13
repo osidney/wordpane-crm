@@ -53,6 +53,9 @@ export const GET = withAuth(async session => {
       connected.add(channel);
     })),
   ]);
-  return Response.json({channels: CHANNEL_ORDER.filter(c => enabled.has(c) && connected.has(c)), mailboxes: mailboxes.filter(Boolean)},
+  const numbers=visibleNumbers.filter(a=>a.connected).map(a=>({key:a.key,name:a.name,uaz:true}));
+  if(wa?.status==="connected" && !uaz.some(a=>a.key==="principal") && await connectionAllowed(session,"whatsapp:principal"))
+    numbers.push({key:"principal", name:wa.displayPhoneNumber || "WhatsApp oficial",uaz:false});
+  return Response.json({numbers:enabled.has("whatsapp") ? numbers : [],channels: CHANNEL_ORDER.filter(c => enabled.has(c) && connected.has(c)), mailboxes: mailboxes.filter(Boolean)},
     {headers:{"Cache-Control":"private, no-store"}});
 });

@@ -1,9 +1,10 @@
 "use client";
 
+import { Instagram } from "@/components/channel-icons";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { ArrowUpRight, Film, ImageIcon, Instagram, RefreshCw } from "lucide-react";
+import { ArrowUpRight, Film, ImageIcon, RefreshCw } from "lucide-react";
 import { instagramWorkspaceHref } from "@/lib/instagram-automations";
 import type { InstagramPostOption } from "@/server/instagram/send";
 import { Button, buttonVariants } from "@/components/ui/button";

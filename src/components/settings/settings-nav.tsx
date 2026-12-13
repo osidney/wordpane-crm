@@ -1,19 +1,20 @@
 "use client";
 
+import { Instagram, Messenger, WhatsApp, TikTok } from "@/components/channel-icons";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
-  Activity, Cake, Bot, ChevronDown, Code2, FileText, Images, Layers3,
-  Mail, Megaphone, MessageCircle, MessagesSquare, Music2, Network, Palette,
-  PanelsTopLeft, Phone, Plug, SlidersHorizontal, Smartphone, UsersRound, Zap,
+  Activity, Cake, Bot, ChevronDown, Code2, FileText, Layers3,
+  Mail, Megaphone, MessagesSquare, Network, Palette,
+  PanelsTopLeft, Plug, SlidersHorizontal, UsersRound, Zap,
   type LucideIcon,
 } from "lucide-react";
 import styles from "./settings-shell.module.css";
 import { activeSettingsLink, settingsSections } from "@/lib/nav";
 
 const icons: Record<string, LucideIcon> = {
-  channels: Activity, whatsapp: Phone, uazapi: Smartphone, instagram: Images, messenger: MessageCircle,
-  tiktok: Music2, zernio: Plug, ai: Bot, branding: Palette, appearance: PanelsTopLeft,
+  channels: Activity, whatsapp: WhatsApp, uazapi: WhatsApp, instagram: Instagram, messenger: Messenger,
+  tiktok: TikTok, zernio: Plug, ai: Bot, branding: Palette, appearance: PanelsTopLeft,
   templates: FileText, "quick-replies": Zap, team: UsersRound, modules: Layers3,
   funnels: Network, ads: Megaphone, api: Code2, smtp: Mail, birthdays: Cake,
 };

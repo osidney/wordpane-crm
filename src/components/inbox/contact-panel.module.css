@@ -293,16 +293,23 @@
   gap:.45rem;
 }
 .scroll .contactActions {
-  grid-template-columns:repeat(auto-fit,minmax(min(100%,8.25rem),1fr));
+  grid-template-columns:repeat(auto-fit,minmax(min(100%,7rem),1fr));
+  container-type:inline-size;
+}
+@container (width < 17rem) {
+  .scroll .contactActions > button:is([aria-haspopup], [aria-expanded]) {
+    justify-content:center;
+    padding-inline:.2rem;
+    gap:.2rem;
+    font-size:.74rem;
+  }
 }
 .scroll .contactActions > :nth-child(n+3),
-.scroll .contactActions > div:has(> button[aria-expanded=true]),
 .scroll :is(.contactActions, .quick) > details[open],
 .scroll .quick > p { grid-column:1 / -1; }
 .scroll .sections .body .integrationActions > :is(button,a),
 .scroll :is(.contactActions,.quick) > :is(button,a),
-.scroll :is(.contactActions,.quick) > details > summary,
-.scroll .contactActions > div > button {
+.scroll :is(.contactActions,.quick) > details > summary {
   display:flex;
   align-items:center;
   justify-content:flex-start;
@@ -322,8 +329,7 @@
 .scroll .contactActions :is(button,summary) {overflow-wrap:normal}
 .scroll :is(.quick,.contactActions) :is(button,a,summary):hover {background:var(--bg-subtle)}
 .scroll :is(.quick,.contactActions) svg {color:var(--accent-text);width:.95rem;height:.95rem}
-.scroll .contactActions > div > button > svg:last-child {display:none}
-.scroll .contactActions > div > button[aria-expanded="false"],
+.scroll .contactActions > button[aria-expanded] > svg:last-child {display:none}
 .scroll .contactActions > details:not([open]) > summary {height:100%}
 
 .scroll .aiStatus {background:transparent;border:0;padding:.25rem 0}

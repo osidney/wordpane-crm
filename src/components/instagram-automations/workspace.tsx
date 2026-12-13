@@ -1,10 +1,11 @@
+import { Instagram } from "@/components/channel-icons";
 import { StageBadge } from "@/components/pipeline/stage-badge";
 import { Metric, MetricGrid } from "@/components/ui/metric";
 import Link from "next/link";
 import { ContactAvatar } from "@/components/avatar";
 import { CustomerAvatar } from "@/components/inbox/customer-avatar";
 import { cn } from "@/lib/utils";
-import { ChevronLeft, ChevronRight, ExternalLink, GitBranch, Instagram, MessageCircle, PencilLine, Plus, Send, Workflow } from "lucide-react";
+import { ChevronLeft, ChevronRight, ExternalLink, GitBranch, MessageCircle, PencilLine, Plus, Send, Workflow } from "lucide-react";
 import { notFound } from "next/navigation";
 import { getInstagramResults, instagramEventDate, instagramResultsQuery } from "@/server/instagram/automation-results";
 import type { SessionContext } from "@/lib/auth/session";

@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { autofillContact, normalizeLookupCode, validCnpj } from "@/lib/contact-lookup";
 import { mapCep, mapCnpj } from "@/server/contact-lookup";
 
@@ -45,5 +45,27 @@ describe("Consulta cadastral brasileira", () => {
       companyName: "Empresa", address: "Rua da filial", postalCode: "90000-123",
     }, { postalCode: "01001-000" }, {});
     expect(patch).toEqual({ companyName: "Empresa" });
+  });
+});
+
+describe("Consulta pelo link de cadastro", () => {
+  it("identifica o CRM no provedor e preserva o CEP existente", async () => {
+    const { lookupContactData } = await import("@/server/contact-lookup");
+    const fetchMock = vi.spyOn(globalThis, "fetch").mockResolvedValue(Response.json({
+      cnpj: "33000167000101", razao_social: "EMPRESA EXEMPLO", email: null,
+      cep: "90000123", logradouro: "Rua Teste",
+    }));
+    try {
+      const response = await lookupContactData(new Request("https://example.test/api/contact-registration/lookup"),
+        "cnpj", "33.000.167/0001-01", "registration-test", { cnpj: true, cep: true, existingPostalCode: "01001000" });
+      expect(response.status).toBe(200);
+      expect(fetchMock).toHaveBeenCalledOnce();
+      const [url, options] = fetchMock.mock.calls[0]!;
+      expect(String(url)).toMatch(/\/cnpj\/v1\/33000167000101$/);
+      expect(new Headers(options?.headers).get("user-agent")).toMatch(/^WordPaneCRM\//);
+      expect(await response.json()).toEqual({ fields: { name: "EMPRESA EXEMPLO", companyName: "EMPRESA EXEMPLO" } });
+    } finally {
+      fetchMock.mockRestore();
+    }
   });
 });

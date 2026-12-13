@@ -1,4 +1,4 @@
-import { Phone } from "lucide-react";
+import { WhatsApp } from "@/components/channel-icons";
 import { buttonVariants } from "@/components/ui/button";
 import { PageHeader } from "@/components/ui/page-header";
 import Link from "next/link";
@@ -15,7 +15,7 @@ export default async function WhatsappSettingsPage() {
     <div className="max-w-3xl space-y-4">
       <PageHeader
         variant="featured"
-        icon={Phone}
+        icon={WhatsApp}
         title="WhatsApp"
         actions={canManage && (
           <Link href="/settings/modules/uazapi" className={buttonVariants({ variant: "outline", size: "sm" })}>

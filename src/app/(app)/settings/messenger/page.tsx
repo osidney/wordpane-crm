@@ -1,4 +1,4 @@
-import { MessageCircle } from "lucide-react";
+import { Messenger } from "@/components/channel-icons";
 import { PageHeader } from "@/components/ui/page-header";
 import { notFound } from "next/navigation";
 import { MessengerClient } from "@/components/settings/messenger-client";
@@ -14,7 +14,7 @@ export default async function MessengerSettingsPage() {
   if (!enabled.has("messenger")) notFound();
   return (
     <div className="max-w-3xl space-y-4">
-      <PageHeader variant="featured" icon={MessageCircle} title="Messenger" />
+      <PageHeader variant="featured" icon={Messenger} title="Messenger" />
       <MessengerClient />
     </div>
   );
