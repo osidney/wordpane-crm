@@ -153,10 +153,10 @@ await recorrer(phone, "phone");
 
 console.log("\n== 2. Teléfono: el lateral es un cajón con hamburguesa ==");
 await phone.goto(`${BASE}/pipeline`);
-const hamburguesa = phone.getByRole("button", { name: "Abrir el menú" });
+const hamburguesa = phone.getByRole("button", { name: "Abrir menu" });
 await hamburguesa.waitFor({ timeout: 20000 });
 ok("la hamburguesa se ve", await hamburguesa.isVisible());
-const linkBandeja = phone.getByRole("link", { name: /Bandeja/ });
+const linkBandeja = phone.getByRole("link", { name: /Caixa de entrada/ });
 ok(
   "el lateral arranca oculto (sus enlaces no son alcanzables)",
   !(await linkBandeja.isVisible())
@@ -181,6 +181,19 @@ ok(
   JSON.stringify(encima)
 );
 await phone.screenshot({ path: `${SHOTS}/phone-cajon-abierto.png` });
+const accountTrigger = phone.getByRole("button", { name: "Sua conta" });
+const accountPanel = phone.getByRole("dialog", { name: "Sua conta" });
+await accountTrigger.click();
+await accountPanel.waitFor();
+const accountBox = await accountPanel.boundingBox();
+ok("menu da conta fica dentro da tela", accountBox !== null &&
+  accountBox.x >= 0 && accountBox.y >= 0 &&
+  accountBox.x + accountBox.width <= PHONE.width && accountBox.y + accountBox.height <= PHONE.height);
+ok("menu da conta oferece perfil e organização", await accountPanel.getByRole("link", { name: "Meu perfil" }).isVisible() &&
+  await accountPanel.getByRole("button", { name: "Organizar menu" }).isVisible());
+await phone.keyboard.press("Escape");
+await accountPanel.waitFor({ state: "hidden" });
+ok("Esc fecha só a conta e mantém a navegação", await accountTrigger.isVisible());
 await linkBandeja.click();
 await until(async () => phone.url().includes("/inbox"), 15000);
 ok("navegar desde el cajón lleva a la Bandeja", phone.url().includes("/inbox"));
@@ -295,7 +308,7 @@ await desk.getByText(NAME).first().click();
 await desk.getByPlaceholder("Escribe una respuesta").waitFor({ timeout: 20000 });
 ok(
   "el lateral sigue fijo (sin hamburguesa)",
-  !(await desk.getByRole("button", { name: "Abrir el menú" }).isVisible()) &&
+  !(await desk.getByRole("button", { name: "Abrir menu" }).isVisible()) &&
     (await desk.getByRole("link", { name: /Bandeja/ }).isVisible())
 );
 const medirColumnas = () =>
@@ -477,7 +490,7 @@ ok(
 await desk.keyboard.press("Escape");
 await desk.setViewportSize(PHONE);
 await desk.goto(`${BASE}/inbox`, { waitUntil: "domcontentloaded" });
-await desk.getByRole("button", { name: "Abrir el menú" }).waitFor({ timeout: 20000 });
+await desk.getByRole("button", { name: "Abrir menu" }).waitFor({ timeout: 20000 });
 const franja = await desk.evaluate(() => {
   const aside = document.querySelector("aside");
   const barra = document.querySelector("main")?.previousElementSibling;

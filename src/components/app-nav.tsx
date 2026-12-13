@@ -353,12 +353,12 @@ export function AppNav({
         // `.nav-dark` — y un texto oscuro sobre este fondo oscuro se pierde.
         // 061 — Solo el teléfono: en escritorio el menú es el riel de iconos
         // (abajo). Ya no lleva la barra azul marino: los neutros del tema.
-        "fixed inset-y-0 left-0 z-50 flex w-[min(18rem,calc(100vw-1.5rem))] shrink-0 flex-col overflow-y-auto rounded-r-[var(--radio-tarjeta)] border-r bg-background p-3 text-foreground transition-[transform,visibility] duration-200 lg:hidden",
+        "fixed inset-y-0 left-0 z-50 flex w-[min(18rem,calc(100vw-1.5rem))] shrink-0 flex-col overflow-hidden rounded-r-[var(--radio-tarjeta)] border-r bg-background p-3 text-foreground transition-[transform,visibility] duration-200 lg:hidden",
         open ? "visible translate-x-0 shadow-pop" : "invisible -translate-x-full"
       )}
     >
       {/* Marca: el logo de Vocero o, white-label, la inicial y el nombre */}
-      <div className="mb-4 flex items-center justify-between gap-3 rounded-xl border bg-subtle p-2.5">
+      <div className="mb-3 flex shrink-0 items-center justify-between gap-3 rounded-xl border bg-subtle p-2.5">
         <div className="min-w-0">
           <Link href="/meu-dia" aria-label={`${branding.name} · Meu dia`} onClick={onClose} className="inline-flex rounded-md"><BrandLogo branding={branding} /></Link>
           <p className="mt-1 text-xs text-text-3">{kicker}</p>
@@ -376,7 +376,7 @@ export function AppNav({
       {/* Grupos con encabezado pequeño, sin letras ni colapsables: se leen
           de arriba abajo como una lista de lo que hay. Un grupo sin título
           (Resultados) es una entrada suelta separada por el espacio. */}
-      <nav className="flex flex-col gap-3" aria-label="Seções">
+      <nav className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto overscroll-contain" aria-label="Seções">
         {groups.map((group, i) => (
           <div key={`${group.title ?? "sec"}-${i}`} className="flex flex-col gap-0.5">
             {group.title ? (
@@ -389,63 +389,16 @@ export function AppNav({
             {group.items.map(renderItem)}
           </div>
         ))}
+        {settingsItem && renderItem(settingsItem)}
       </nav>
-
-      <div className="flex-1" />
-
-      {/* 048 — Solo cuando el navegador ofrece instalar la app: una fila
-          propia y no un icono más en el pie, que ya va lleno. */}
-      <BotonActivarAvisos className={navItemClass(false)} />
-      <BotonInstalar className={navItemClass(false)} />
-
-      {/* Ajustes va abajo, solo: no es trabajo del día. */}
-      <button className={navItemClass(false)} onClick={()=>setEditingMenu(true)}><ListOrdered size={19}/>Organizar menu</button>
-      {settingsItem && renderItem(settingsItem)}
-      {renderItem({ label: "Meu perfil", icon: UserRound, href: "/perfil" })}
-
-      <div className="mt-1 flex items-center gap-2.5 rounded-sm px-2.5 py-2 hover:bg-accent">
-        <span className="relative flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-brand-soft text-xs font-bold text-brand-text">
-          {initials(userName)}<PhotoOverlay src={userPhoto} />
-        </span>
-        <span className="min-w-0 flex-1">
-          <span className="block truncate text-[13px] font-semibold">{userName}</span>
-          <span className="block truncate text-[11px] text-text-3">
-            {role === "owner" ? "Proprietário" : "Equipe"} · Online
-          </span>
-        </span>
-        <span className="flex shrink-0 items-center">
+      <div className="relative mt-2 flex shrink-0 items-center gap-2 border-t pt-2 pb-[env(safe-area-inset-bottom)]">
+        {open && <AccountMenu mobile userName={userName} userPhoto={userPhoto} role={role}
+          apariencia={apariencia} organize={() => setEditingMenu(true)} onSalir={() => void salir()}
+          version={versionTexto} versionTitulo={versionTitulo} onNavigate={onClose} />}
+        <span className="shrink-0 [&>button]:grid [&>button]:size-11 [&>button]:place-items-center [&>button]:rounded-xl [&>button]:border">
           {campana(false)}
-          <ThemeToggle initial={apariencia} />
-          <button
-            aria-label="Sair"
-            title="Sair"
-            className="rounded p-1 text-text-3 hover:text-foreground"
-            onClick={() => void salir()}
-          >
-            <LogOut className="h-4 w-4" strokeWidth={1.7} />
-          </button>
         </span>
       </div>
-
-      {/* Qué versión está corriendo. Discreta pero siempre visible: la duda
-          "¿ya se desplegó?" aparece justo cuando algo no funciona, y mandar a
-          alguien a comparar commits en el servidor significa que no lo hará. */}
-      {/* `text-2` y no `text-3`: a 10.5px, el gris más claro no pasa AA contra
-          el fondo de la barra. Discreta sí, ilegible no. */}
-      {/* El nombre sale de la marca, no de una constante: esto es white-label,
-          y una instancia rebautizada que dice "Vocero" en el tooltip delata el
-          producto de debajo justo donde el operador la mira todos los días. */}
-      {/* Un commit que no salió del build lo dice (#50): presentarlo igual
-          que uno verificado es la insignia mintiendo justo cuando alguien la
-          consulta para saber qué código corre. El aviso es el ícono (color de
-          advertencia: basta 3:1 para un gráfico) y el texto va en `text-2`,
-          que pasa AA sobre la barra en cualquier tema. */}
-      <p
-        className="mt-2 px-2.5 font-mono text-[10.5px] tracking-[0.06em] text-text-2"
-        title={versionTitle(branding.name, version)}
-      >
-        {versionTexto}
-      </p>
     </aside>
     </>
   );
@@ -495,28 +448,6 @@ function Riel({
     setCompact(!compact);
     try { localStorage.setItem("wp.menu.compact", compact ? "0" : "1"); } catch {}
   }
-  const [cuenta, setCuenta] = useState(false);
-  const cuentaRef = useRef<HTMLDivElement>(null);
-  const accountButton = useRef<HTMLButtonElement>(null);
-  useEffect(() => {
-    if (!cuenta) return;
-    const fuera = (e: MouseEvent) => {
-      if (!cuentaRef.current?.contains(e.target as Node)) setCuenta(false);
-    };
-    const escape = (e: KeyboardEvent) => {
-      if (e.key === "Escape") {
-        setCuenta(false);
-        accountButton.current?.focus();
-      }
-    };
-    document.addEventListener("mousedown", fuera);
-    document.addEventListener("keydown", escape);
-    return () => {
-      document.removeEventListener("mousedown", fuera);
-      document.removeEventListener("keydown", escape);
-    };
-  }, [cuenta]);
-
   const boton = (item: NavItem) => {
     const active = isNavActive(pathname, item.href);
     return (
@@ -573,75 +504,126 @@ function Riel({
         {compact ? (
           <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-white/10 text-white [&>button]:text-inherit">{campana(false)}</span>
         ) : campana(true)}
-        <div ref={cuentaRef} className={cn("relative", !compact && "mt-1 w-full border-t border-white/15 pt-2")}>
-          <button
-            type="button"
-            ref={accountButton}
-            onClick={() => setCuenta((v) => !v)}
-            aria-label="Sua conta"
-            aria-expanded={cuenta}
-            aria-haspopup="dialog"
-            title={userName}
-            className={cn(
-              "flex items-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-              compact ? "rounded-full" : "w-full gap-2.5 rounded-xl bg-white/[.06] p-2 text-left hover:bg-white/10 aria-expanded:bg-white/10"
-            )}
-          >
-            <span className={cn("relative grid shrink-0 place-items-center rounded-full text-[13px] font-bold",
-              compact ? "size-11 bg-riel-activo text-riel-activo-texto" : "size-9 bg-emerald-100 text-emerald-950")}>
-              {initials(userName)}<PhotoOverlay src={userPhoto} />
-            </span>
-            {!compact && <>
-              <span className="min-w-0 flex-1">
-                <span className="line-clamp-2 break-words text-[13px] font-semibold leading-4">{userName}</span>
-                <span className="mt-0.5 block text-xs text-white/70">{role === "owner" ? "Proprietário" : "Equipe"}</span>
-              </span>
-              <ChevronRight size={15} className="shrink-0 text-white/70" aria-hidden />
-            </>}
-          </button>
-          {cuenta && (
-            <div
-              role="dialog"
-              aria-label="Sua conta"
-              className="absolute bottom-0 left-full z-50 ml-3 w-64 overflow-hidden rounded-2xl border bg-[var(--bg-raised)] text-foreground shadow-pop"
-            >
-              <div className="flex items-center gap-2.5 border-b bg-brand-tint p-3">
-                <span className="relative grid size-9 shrink-0 place-items-center rounded-full border border-brand-soft bg-card text-xs font-bold text-brand-text" aria-hidden>
-                  {initials(userName)}<PhotoOverlay src={userPhoto} />
-                </span>
-                <div className="min-w-0">
-                  <p className="truncate text-sm font-semibold">{userName}</p>
-                  <p className="text-xs text-text-2">{role === "owner" ? "Proprietário" : "Equipe"}</p>
-                </div>
-              </div>
-              <div className="p-2 [&>button]:w-full">
-              <div className="flex items-center justify-between rounded-lg px-2.5 py-1.5 text-sm text-text-2">
-                Tema
-                <ThemeToggle initial={apariencia} />
-              </div>
-              <button onClick={() => { accountButton.current?.focus(); setCuenta(false); organize(); }} className={navItemClass(false)}><ListOrdered size={19}/>Organizar menu</button>
-              <Link href="/perfil" className={navItemClass(pathname === "/perfil")} onClick={() => setCuenta(false)}>
-                <UserRound className="h-5 w-5" strokeWidth={1.8} /> Meu perfil
-              </Link>
-              <BotonActivarAvisos className={navItemClass(false)} />
-              <BotonInstalar className={navItemClass(false)} />
-              <button
-                type="button"
-                onClick={onSalir}
-                className={cn(navItemClass(false), "w-full")}
-              >
-                <LogOut className="h-5 w-5 shrink-0 text-text-3" strokeWidth={1.8} aria-hidden />
-                Sair
-              </button>
-              </div>
-              <p className="border-t bg-subtle px-3 py-2 font-mono text-[10.5px] tracking-[0.06em] text-text-2" title={versionTitulo}>
-                {version}
-              </p>
-            </div>
-          )}
-        </div>
+        <AccountMenu compact={compact} userName={userName} userPhoto={userPhoto} role={role}
+          apariencia={apariencia} organize={organize} onSalir={onSalir}
+          version={version} versionTitulo={versionTitulo} />
       </div>
       </div>
     </nav>
+  );
+}
+
+function AccountMenu({
+  mobile = false, compact = false, userName, userPhoto, role, apariencia,
+  organize, onSalir, version, versionTitulo, onNavigate,
+}: {
+  mobile?: boolean;
+  compact?: boolean;
+  userName: string;
+  userPhoto?: string;
+  role: string;
+  apariencia: Apariencia;
+  organize: () => void;
+  onSalir: () => void;
+  version: React.ReactNode;
+  versionTitulo: string;
+  onNavigate?: () => void;
+}) {
+  const pathname = usePathname();
+  const [cuenta, setCuenta] = useState(false);
+  const cuentaRef = useRef<HTMLDivElement>(null);
+  const accountButton = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (!cuenta) return;
+    const fuera = (e: PointerEvent) => {
+      if (!cuentaRef.current?.contains(e.target as Node)) setCuenta(false);
+    };
+    const escape = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        e.stopPropagation();
+        setCuenta(false);
+        accountButton.current?.focus();
+      }
+    };
+    document.addEventListener("pointerdown", fuera);
+    document.addEventListener("keydown", escape);
+    return () => {
+      document.removeEventListener("pointerdown", fuera);
+      document.removeEventListener("keydown", escape);
+    };
+  }, [cuenta]);
+
+  return (
+    <div ref={cuentaRef} className={cn(mobile ? "min-w-0 flex-1" : "relative", !mobile && !compact && "mt-1 w-full border-t border-white/15 pt-2")}>
+      <button
+        type="button"
+        ref={accountButton}
+        onClick={() => setCuenta((v) => !v)}
+        aria-label="Sua conta"
+        aria-expanded={cuenta}
+        aria-haspopup="dialog"
+        title={userName}
+        className={cn(
+          "flex items-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+          mobile ? "w-full gap-2.5 rounded-xl border bg-subtle p-2 text-left aria-expanded:border-brand-soft aria-expanded:bg-brand-tint" :
+          compact ? "rounded-full" : "w-full gap-2.5 rounded-xl bg-white/[.06] p-2 text-left hover:bg-white/10 aria-expanded:bg-white/10"
+        )}
+      >
+        <span className={cn("relative grid shrink-0 place-items-center rounded-full text-[13px] font-bold",
+          compact ? "size-11 bg-riel-activo text-riel-activo-texto" : "size-9 bg-emerald-100 text-emerald-950")}>
+          {initials(userName)}<PhotoOverlay src={userPhoto} />
+        </span>
+        {!compact && <>
+          <span className="min-w-0 flex-1">
+            <span className="line-clamp-2 break-words text-[13px] font-semibold leading-4">{userName}</span>
+            <span className={cn("mt-0.5 block text-xs", mobile ? "text-text-2" : "text-white/70")}>{role === "owner" ? "Proprietário" : "Equipe"}</span>
+          </span>
+          <ChevronRight size={15} className={cn("shrink-0", mobile ? (cuenta ? "rotate-90" : "-rotate-90") : "text-white/70")} aria-hidden />
+        </>}
+      </button>
+      {cuenta && (
+        <div
+          role="dialog"
+          aria-label="Sua conta"
+          className={cn(
+            "absolute z-50 overflow-y-auto overscroll-contain rounded-2xl border bg-[var(--bg-raised)] text-foreground shadow-pop",
+            mobile ? "inset-x-0 bottom-full mb-2 max-h-[calc(100dvh-7rem)]" : "bottom-0 left-full ml-3 w-64 max-h-[calc(100dvh-2rem)]"
+          )}
+        >
+          <div className="flex items-center gap-2.5 border-b bg-brand-tint p-3">
+            <span className="relative grid size-9 shrink-0 place-items-center rounded-full border border-brand-soft bg-card text-xs font-bold text-brand-text" aria-hidden>
+              {initials(userName)}<PhotoOverlay src={userPhoto} />
+            </span>
+            <div className="min-w-0">
+              <p className="truncate text-sm font-semibold">{userName}</p>
+              <p className="text-xs text-text-2">{role === "owner" ? "Proprietário" : "Equipe"}</p>
+            </div>
+          </div>
+          <div className="p-2 [&>button]:w-full">
+          <div className="flex items-center justify-between rounded-lg px-2.5 py-1.5 text-sm text-text-2">
+            Tema
+            <ThemeToggle initial={apariencia} />
+          </div>
+          <button onClick={() => { accountButton.current?.focus(); setCuenta(false); organize(); }} className={navItemClass(false)}><ListOrdered size={19}/>Organizar menu</button>
+          <Link href="/perfil" className={navItemClass(pathname === "/perfil")} onClick={() => { setCuenta(false); onNavigate?.(); }}>
+            <UserRound className="h-5 w-5" strokeWidth={1.8} /> Meu perfil
+          </Link>
+          <BotonActivarAvisos className={navItemClass(false)} />
+          <BotonInstalar className={navItemClass(false)} />
+          <button
+            type="button"
+            onClick={onSalir}
+            className={cn(navItemClass(false), "w-full")}
+          >
+            <LogOut className="h-5 w-5 shrink-0 text-text-3" strokeWidth={1.8} aria-hidden />
+            Sair
+          </button>
+          </div>
+          <p className="border-t bg-subtle px-3 py-2 font-mono text-[10.5px] tracking-[0.06em] text-text-2" title={versionTitulo}>
+            {version}
+          </p>
+        </div>
+      )}
+    </div>
   );
 }

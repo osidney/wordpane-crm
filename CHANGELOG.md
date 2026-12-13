@@ -1,5 +1,10 @@
 # Histórico do WordPane CRM
 
+## 1.2.27
+
+- O toque no perfil abre as opções da conta no menu lateral do celular. O perfil fica visível durante a rolagem das seções.
+- Recompile a aplicação. Sem alteração de banco.
+
 ## 1.2.26
 
 - Padroniza cadastro e recuperação de senha com a tela de login e inclui máscaras de telefone, CPF e CNPJ nos formulários.
