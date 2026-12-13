@@ -6,7 +6,6 @@ import { useRouter } from "next/navigation";
 import { ArrowRight, KeyRound, UserPlus } from "lucide-react";
 import { signUp } from "@/lib/auth/client";
 import { Button } from "@/components/ui/button";
-import { PageHeader } from "@/components/ui/page-header";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import styles from "@/app/login/login.module.css";
@@ -45,21 +44,21 @@ export default function RegisterForm({ installing = false, requiresCode = false 
   }
 
   const form = (
-    <form onSubmit={onSubmit} aria-busy={loading} className={installing ? styles.form : "space-y-4"}>
-      <div className={installing ? styles.field : "space-y-1.5"}>
+    <form onSubmit={onSubmit} aria-busy={loading} className={styles.form}>
+      <div className={styles.field}>
         <Label htmlFor="name">Seu nome</Label>
         <Input
-          className={installing ? styles.installInput : undefined} id="name"
+          className={styles.installInput} id="name"
           autoComplete="name"
           required
           value={name}
           onChange={(e) => setName(e.target.value)}
         />
       </div>
-      <div className={installing ? styles.field : "space-y-1.5"}>
+      <div className={styles.field}>
         <Label htmlFor="email">E-mail</Label>
         <Input
-          className={installing ? styles.installInput : undefined} id="email"
+          className={styles.installInput} id="email"
           type="email"
           autoComplete="email"
           required
@@ -67,10 +66,10 @@ export default function RegisterForm({ installing = false, requiresCode = false 
           onChange={(e) => setEmail(e.target.value)}
         />
       </div>
-      <div className={installing ? styles.field : "space-y-1.5"}>
+      <div className={styles.field}>
         <Label htmlFor="password">Senha</Label>
         <Input
-          className={installing ? styles.installInput : undefined} id="password"
+          className={styles.installInput} id="password"
           type="password"
           autoComplete="new-password"
           aria-describedby={installing ? "password-help" : undefined}
@@ -82,14 +81,14 @@ export default function RegisterForm({ installing = false, requiresCode = false 
         {installing && <p id="password-help" className="text-xs text-muted-foreground">Use pelo menos 8 caracteres.</p>}
       </div>
       {requiresCode && (
-        <div className={installing ? styles.field : "space-y-1.5"}>
+        <div className={styles.field}>
           <Label htmlFor="code">Código de instalação</Label>
-          <Input className={installing ? styles.installInput : undefined} id="code" type="password" autoComplete="off" aria-describedby={installing ? "install-code-help" : undefined} required value={code} onChange={(e) => setCode(e.target.value)} />
+          <Input className={styles.installInput} id="code" type="password" autoComplete="off" aria-describedby={installing ? "install-code-help" : undefined} required value={code} onChange={(e) => setCode(e.target.value)} />
           {installing && <p id="install-code-help" className={styles.fieldHint}>Use o código recebido na contratação ou fornecido por quem instalou o CRM.</p>}
         </div>
       )}
-      {error && <p role="alert" className={installing ? styles.error : "text-sm text-destructive"}>{error}</p>}
-      <Button type="submit" className={installing ? styles.submit : "w-full"} size={installing ? "lg" : "default"} disabled={loading}>
+      {error && <p role="alert" className={styles.error}>{error}</p>}
+      <Button type="submit" className={styles.submit} size={installing ? "lg" : "default"} disabled={loading}>
         {loading ? "Criando…" : installing ? "Concluir instalação" : "Criar conta"}
         {installing && !loading && <ArrowRight aria-hidden className="size-4" />}
       </Button>
@@ -102,25 +101,15 @@ export default function RegisterForm({ installing = false, requiresCode = false 
     </form>
   );
 
-  if (installing) {
-    return (
-      <section aria-labelledby="install-account" className={styles.card}>
-        <header className={styles.cardHeader}>
-          <span className={styles.cardIcon}><KeyRound size={23} strokeWidth={1.8} aria-hidden /></span>
-          <h1 id="install-account">Instale seu CRM</h1>
-          <p>Preencha os dados de quem será responsável pelo primeiro acesso.</p>
-        </header>
-        {form}
-      </section>
-    );
-  }
-
+  const Icon = installing ? KeyRound : UserPlus;
   return (
-    <section className="crm-card overflow-hidden rounded-2xl border bg-card">
-      <div className="p-2 pb-0 sm:p-2.5 sm:pb-0">
-        <PageHeader icon={UserPlus} title="Criar conta" />
-      </div>
-      <div className="p-4 sm:p-5">{form}</div>
+    <section aria-labelledby="install-account" className={styles.card}>
+      <header className={styles.cardHeader}>
+        <span className={styles.cardIcon}><Icon size={23} strokeWidth={1.8} aria-hidden /></span>
+        <h1 id="install-account">{installing ? "Instale seu CRM" : "Criar conta"}</h1>
+        <p>{installing ? "Preencha os dados de quem será responsável pelo primeiro acesso." : "Informe seus dados de acesso ao CRM."}</p>
+      </header>
+      {form}
     </section>
   );
 }

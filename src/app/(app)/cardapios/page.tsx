@@ -1,3 +1,4 @@
+import { MaskedInput } from "@/components/ui/masked-input";
 import { uazEnabled } from "@/server/uazapi/settings";
 import { BusinessWorkspace, BusinessNavigation, BusinessMetric, BusinessSummary } from "@/components/ui/business-workspace";
 import Link from "next/link";
@@ -202,7 +203,7 @@ export default async function FoodAdmin({searchParams}:{searchParams:Promise<Que
           <div className="grid gap-3 sm:grid-cols-2">
             <ScheduleLabel title="Nome da loja"><input className={field} name="name" required maxLength={100} defaultValue={shop.name}/></ScheduleLabel>
             <ScheduleLabel title="URL do logo"><input className={field} name="logo" type="url" maxLength={1000} defaultValue={shop.logo} placeholder="https://"/></ScheduleLabel>
-            <ScheduleLabel title="WhatsApp da loja"><input className={field} name="phone" inputMode="tel" maxLength={30} defaultValue={shop.phone}/></ScheduleLabel>
+            <ScheduleLabel title="WhatsApp da loja"><MaskedInput mask="phone" className={field} name="phone" inputMode="tel" maxLength={30} defaultValue={shop.phone}/></ScheduleLabel>
             <ScheduleLabel title="Endereço para retirada"><input className={field} name="pickupAddress" maxLength={240} defaultValue={shop.pickupAddress}/></ScheduleLabel>
             <ScheduleLabel title="Abre às"><input className={field} name="opens" required type="time" defaultValue={shop.opens.slice(0,5)}/></ScheduleLabel>
             <ScheduleLabel title="Fecha às"><input className={field} name="closes" required type="time" defaultValue={shop.closes.slice(0,5)}/></ScheduleLabel>

@@ -5,7 +5,7 @@ import { useState } from "react";
 import { KeyRound, Mail } from "lucide-react";
 import { authClient } from "@/lib/auth/client";
 import { Button, buttonVariants } from "@/components/ui/button";
-import { PageHeader } from "@/components/ui/page-header";
+import styles from "@/app/login/login.module.css";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 
@@ -48,11 +48,13 @@ export function AccountPasswordForm({ token, reset, invitation, recoveryUnavaila
     }
   }
 
-  return <section className="crm-card overflow-hidden rounded-2xl border bg-card">
-    <div className="px-4 pt-5 sm:px-5">
-      <PageHeader variant="standard" icon={Icon} title={title} />
-    </div>
-    <div className="space-y-4 p-4 sm:p-5">
+  return <section className={styles.card}>
+    <header className={styles.cardHeader}>
+      <span className={styles.cardIcon}><Icon size={23} aria-hidden /></span>
+      <h1>{title}</h1>
+      {!done && !unavailable && !recoveryUnavailable && <p>{reset ? "Escolha uma senha para entrar no CRM." : "Enviaremos um link para o e-mail da sua conta."}</p>}
+    </header>
+    <div className="space-y-4">
     {done ? (
       <p role="status" className="rounded-xl border border-success-soft bg-success-tint p-3 text-sm text-success-text">
         {reset ? "Senha salva. Você já pode entrar com a nova senha." : "Se houver uma conta com esse endereço, você receberá um e-mail com o link de redefinição."}
@@ -68,18 +70,18 @@ export function AccountPasswordForm({ token, reset, invitation, recoveryUnavaila
         {reset ? <>
           <div className="space-y-2">
             <Label htmlFor="account-password">Nova senha</Label>
-            <Input id="account-password" name="password" type="password" minLength={8} maxLength={128} autoComplete="new-password" required />
+            <Input className={styles.installInput} id="account-password" name="password" type="password" minLength={8} maxLength={128} autoComplete="new-password" required />
             <p className="text-xs text-muted-foreground">Use pelo menos oito caracteres.</p>
           </div>
           <div className="space-y-2">
             <Label htmlFor="account-confirmation">Confirme a nova senha</Label>
-            <Input id="account-confirmation" name="confirmation" type="password" minLength={8} maxLength={128} autoComplete="new-password" required />
+            <Input className={styles.installInput} id="account-confirmation" name="confirmation" type="password" minLength={8} maxLength={128} autoComplete="new-password" required />
           </div>
         </> : <div className="space-y-2">
           <Label htmlFor="account-email">E-mail da sua conta</Label>
-          <Input id="account-email" name="email" type="email" autoComplete="email" maxLength={254} required />
+          <Input className={styles.installInput} id="account-email" name="email" type="email" autoComplete="email" maxLength={254} required />
         </div>}
-        <Button type="submit" className="w-full" disabled={busy}>
+        <Button type="submit" className={styles.submit} disabled={busy}>
           {busy ? "Aguarde…" : reset ? "Salvar nova senha" : "Enviar link de redefinição"}
         </Button>
       </form>

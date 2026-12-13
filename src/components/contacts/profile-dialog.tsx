@@ -1,4 +1,5 @@
 "use client";
+import { MaskedInput } from "@/components/ui/masked-input";
 import { useEffect, useId, useState, type ReactNode } from "react";
 import Link from "next/link";
 import {
@@ -427,9 +428,9 @@ export function ProfileDialog({
                   />
                 </FieldLabel>
                 <FieldLabel label="Telefone com DDI e DDD">
-                  <input
+                  <MaskedInput mask="international"
                     type="tel"
-                    placeholder="+55 11 99999-9999"
+                    placeholder="+55 (11) 99999-9999"
                     value={phone}
                     onChange={(e) => setPhone(e.target.value)}
                   />
@@ -468,7 +469,7 @@ export function ProfileDialog({
                 <FieldLabel label={profile.kind === "company" ? "CNPJ" : "CPF"} feedback={profile.kind === "company" &&
                   <LookupFeedback kind="cnpj" value={profile.cpfCnpj} status={lookup.status.cnpj}
                     onRetry={() => lookup.run("cnpj", profile.cpfCnpj, true)} />}>
-                  <input
+                  <MaskedInput mask={profile.kind === "company" ? "cnpj" : "document"}
                     inputMode={profile.kind === "company" ? "text" : "numeric"}
                     spellCheck={false}
                     autoCapitalize="characters"
@@ -639,7 +640,7 @@ export function ProfileDialog({
                       ] as const
                     ).map(([k, label]) => (
                       <FieldLabel key={k} label={label}>
-                        <input
+                        <MaskedInput mask={k === "phone" ? "international" : undefined}
                           type={
                             k === "email"
                               ? "email"

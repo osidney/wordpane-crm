@@ -1,56 +1,19 @@
-import { CalendarDays, FileText, ListChecks, Mail, Megaphone, MessagesSquare, Radar, ReceiptText } from "lucide-react";
-import { redirect } from "next/navigation";
-import { BrandLogo } from "@/components/brand-mark";
-import LoginForm from "@/components/login-form";
 import { DEFAULT_BRANDING } from "@/lib/branding";
+import { redirect } from "next/navigation";
+import LoginForm from "@/components/login-form";
+import AccessLayout from "./access-layout";
 import { needsInstallation } from "@/server/auth/registration";
 import { getBrandingContext } from "@/server/branding";
 import { emailLoginEnabled } from "@/server/mail/smtp";
-import { agendaEnabled } from "@/server/agenda/flag";
-import { asaasEnabled } from "@/server/asaas/access";
-import styles from "./login.module.css";
 
 export const dynamic = "force-dynamic";
 
 export default async function LoginPage() {
   if (await needsInstallation()) redirect("/instalar");
-  const { branding, organizationId } = await getBrandingContext()
-    .catch(() => ({ branding: DEFAULT_BRANDING, organizationId: null }));
+  const { organizationId, branding } = await getBrandingContext()
+    .catch(() => ({ organizationId: null, branding: DEFAULT_BRANDING }));
   const showCodeLogin = organizationId ? await emailLoginEnabled(organizationId) : false;
-  const finance = asaasEnabled();
-  const calendar = agendaEnabled();
-  const features = [
-    { icon: MessagesSquare, title: "Atendimento multicanal", description: "Reúna WhatsApp e redes sociais com notas internas e transcrição de áudio." },
-    { icon: Radar, title: "Prospecção e Pipeline", description: "Encontre empresas, complete fichas e acompanhe oportunidades por funil." },
-    { icon: Mail, title: "Caixa de e-mail", description: "Gerencie contas e transforme mensagens em tarefas ou negociações." },
-    { icon: Megaphone, title: "Campanhas de WhatsApp", description: "Programe envios por horário e compare variações de mensagem." },
-    { icon: finance ? ReceiptText : FileText, title: finance ? "Propostas e financeiro" : "Propostas comerciais",
-      description: finance ? "Envie propostas com link e PDF, acompanhe aceites, cobranças e assinaturas." : "Envie propostas com link e PDF e acompanhe o aceite do cliente." },
-    { icon: calendar ? CalendarDays : ListChecks, title: calendar ? "Agenda e tarefas" : "Tarefas e Meu dia",
-      description: calendar ? "Organize reuniões, lembretes, tarefas e próximas ações em Meu dia." : "Delegue tarefas e planeje as próximas ações da equipe." },
-  ];
-
-  return (
-    <main className={styles.page}>
-      <div aria-hidden className={styles.brandSurface} />
-      <header className={styles.brand}><BrandLogo branding={branding} size="lg" /></header>
-      <div className={styles.access}>
-        <LoginForm allowRegistration={process.env.ALLOW_SIGNUP === "true"} codeLoginEnabled={showCodeLogin} />
-      </div>
-      <section className={styles.intro} aria-labelledby="crm-overview">
-        <div className={styles.content}>
-          <h2 id="crm-overview">Do primeiro contato ao fechamento da venda.</h2>
-          <p className={styles.overview}>Atenda clientes, organize a rotina da equipe e acompanhe cada negociação no mesmo CRM.</p>
-          <ul className={styles.features}>
-            {features.map(({ icon: Icon, title, description }) => (
-              <li key={title}>
-                <span className={styles.icon}><Icon size={19} strokeWidth={1.75} aria-hidden /></span>
-                <div><h3>{title}</h3><p>{description}</p></div>
-              </li>
-            ))}
-          </ul>
-        </div>
-      </section>
-    </main>
-  );
+  return <AccessLayout brand={branding}>
+    <LoginForm allowRegistration={process.env.ALLOW_SIGNUP === "true"} codeLoginEnabled={showCodeLogin} />
+  </AccessLayout>;
 }

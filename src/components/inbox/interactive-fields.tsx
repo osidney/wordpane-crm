@@ -69,8 +69,9 @@ function ButtonEditor({
             }
             <Input
               required
+              mask={b.type === "CALL" ? "international" : undefined}
               value={b.id}
-              onChange={(e) => update(i, { id: e.target.value })}
+              onChange={(e) => update(i, { id: b.type === "CALL" ? e.target.value.replace(/\D/g, "") : e.target.value })}
             />
           </label>
           {items.length > 1 && (

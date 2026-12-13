@@ -1,3 +1,4 @@
+import { MaskedInput } from "@/components/ui/masked-input";
 import { DjenPanel } from "./djen-panel";
 import { dayIsoInTz } from "@/lib/time/slots";
 import { RecordStatus } from "@/components/ui/record-status";
@@ -206,7 +207,7 @@ export default async function Advocacy({searchParams}:{searchParams:Promise<Quer
                 <ScheduleLabel title="Nome da parte"><input name="name" className={field} maxLength={180} required/></ScheduleLabel>
                 <ScheduleLabel title="Relação com o caso"><select name="role" className={field} defaultValue="opposing">{options(legalRoles)}</select></ScheduleLabel>
               </div>
-              <ScheduleLabel title="CPF ou CNPJ para conferência"><input name="document" className={field} maxLength={22} inputMode="numeric" autoComplete="off"/></ScheduleLabel>
+              <ScheduleLabel title="CPF ou CNPJ para conferência"><MaskedInput mask="document" name="document" className={field} maxLength={22} inputMode="numeric" autoComplete="off"/></ScheduleLabel>
             </ActionForm>}
             {manages&&<ActionForm action={action("review")} label="Confirmar revisão">
               <label className="flex gap-2 text-sm"><input name="acknowledged" type="checkbox" required/>Revisei as partes e os possíveis conflitos.</label>

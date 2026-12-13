@@ -23,7 +23,7 @@ export function IssuerSettings({ initial, brand }: { initial: ProposalIssuer | n
         {(Object.keys(issuerLabels) as (keyof ProposalIssuer)[]).map((key) => (
           <label key={key} className={"grid min-w-0 gap-1 text-sm " + (key === "address" ? "sm:col-span-2" : "")}>
             {issuerLabels[key]}
-            <Input name={key} type={key === "email" ? "email" : key === "phone" ? "tel" : "text"}
+            <Input mask={key === "cnpj" ? "cnpj" : undefined} name={key} type={key === "email" ? "email" : key === "phone" ? "tel" : "text"}
               defaultValue={initial?.[key] ?? (key === "companyName" ? brand : "")} required={key === "companyName"} />
           </label>
         ))}

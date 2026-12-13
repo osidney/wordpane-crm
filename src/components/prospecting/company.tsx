@@ -1,5 +1,6 @@
 "use client";
 
+import { MaskedInput } from "@/components/ui/masked-input";
 import { InternalComments } from "@/components/mentions/comments";
 import { CreateLinkedTask } from "@/components/tasks/create-linked-task";
 import { initials as companyInitials, formatPhone } from "@/lib/utils";
@@ -714,10 +715,10 @@ export function CompanyDetail({
                 <div className={s.grid}>
                   {group.fields.map(([key, label]) => (
                     <Field key={key} label={label}>
-                      <input
+                      <MaskedInput mask={key === "phone" || key === "cnpj" ? key : undefined}
                         name={key}
                         type={
-                          key === "email"
+                          key === "phone" ? "tel" : key === "email"
                             ? "email"
                             : key === "website"
                               ? "url"
@@ -750,13 +751,13 @@ export function CompanyDetail({
                         ] as const
                       ).map(([k, l]) => (
                         <Field key={k} label={l}>
-                          <input
+                          <MaskedInput mask={k === "phone" ? "phone" : undefined}
                             value={p[k] || ""}
                             required={k === "name"}
                             onChange={(e) =>
                               setPeople((rows) =>
                                 rows.map((x, j) =>
-                                  j === i ? { ...x, [k]: e.target.value } : x,
+                                  j === i ? { ...x, [k]: k === "phone" ? e.target.value.replace(/[() -]/g, "") : e.target.value } : x,
                                 ),
                               )
                             }

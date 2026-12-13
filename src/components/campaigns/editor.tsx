@@ -1,4 +1,5 @@
 "use client";
+import { MaskedInput } from "@/components/ui/masked-input";
 import { InteractiveFields,blankCard } from "@/components/inbox/interactive-fields";
 import { LinkedText } from "@/components/inbox/linked-text";
 import { WhatsAppTextarea } from "@/components/ui/whatsapp-textarea";
@@ -671,8 +672,7 @@ export function Editor({
           </label>}
           <label>
             Seu telefone de teste cadastrado, com DDI
-            <input
-              type="tel"
+            <MaskedInput mask="international" type="tel"
               value={test}
               onChange={(e) => setTest(e.target.value)}
             />

@@ -1,5 +1,6 @@
 "use client";
 
+import { MaskedInput } from "@/components/ui/masked-input";
 import { useEffect, useState, type ReactNode } from "react";
 import { ArrowRight, CircleAlert, ContactRound, Globe, LoaderCircle, LockKeyhole, MapPin, Plus, Trash2, UsersRound } from "lucide-react";
 import { BrandLogo, type BrandingMark } from "@/components/brand-mark";
@@ -133,7 +134,7 @@ function RegistrationFields({ token }: { token: string }) {
     const lookupType = key === "postalCode" ? "cep" : key === "cpfCnpj" && kind === "company" ? "cnpj" : undefined;
     return <div key={key} className={s.field}>
       <label htmlFor={id}>{label}</label>
-      <input id={id} name={key}
+      <MaskedInput id={id} name={key} mask={key === "phone" ? "international" : key === "cpfCnpj" ? (kind === "company" ? "cnpj" : "document") : undefined}
         type={key === "email" ? "email" : key === "phone" ? "tel" : "text"}
         inputMode={key === "postalCode" || (key === "cpfCnpj" && kind === "person") ? "numeric" : undefined}
         spellCheck={key === "cpfCnpj" || key === "postalCode" ? false : undefined}
@@ -212,7 +213,7 @@ function RegistrationFields({ token }: { token: string }) {
               <div className={s.fields}>{([["name", "Nome"], ["role", "Cargo"], ["email", "E-mail"], ["phone", "Telefone"]] as const)
                 .map(([key, label]) => <div className={s.field} key={key}>
                   <label htmlFor={key + index}>{label}</label>
-                  <input id={key + index} name={key + index} required={key === "name"}
+                  <MaskedInput id={key + index} name={key + index} required={key === "name"}
                     type={key === "email" ? "email" : key === "phone" ? "tel" : "text"} />
                 </div>)}</div>
               <button className={s.remove} type="button" onClick={() => setPeople(current => current.filter(person => person !== index))}>

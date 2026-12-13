@@ -1,5 +1,6 @@
 "use client";
 
+import { MaskedInput } from "@/components/ui/masked-input";
 import { useState, type FormEvent } from "react";
 import { ArrowRight, Clock3, Minus, Plus, ShoppingBag, Store, Truck, Utensils } from "lucide-react";
 import { foodPhone, FoodError, moneyFood, priceFoodCart, type Cart, type Product } from "@/lib/food";
@@ -138,7 +139,7 @@ export function FoodStore({shop,menu,delivery,initial,cartId}:{shop:PublicShop;m
               {delivery&&<button className={method==="delivery"?solid:outline} type="button" onClick={()=>{setMethod("delivery");setQuote(null);}}><Truck size={17}/> Entrega</button>}
             </div>
             <label className="grid gap-1 text-sm font-medium">Nome<input name="buyer" autoComplete="name" className={field} required minLength={2} maxLength={100}/></label>
-            <label className="grid gap-1 text-sm font-medium">WhatsApp<input name="phone" type="tel" autoComplete="tel-national" className={field} required maxLength={25} placeholder="(11) 99999-9999"/></label>
+            <label className="grid gap-1 text-sm font-medium">WhatsApp<MaskedInput name="phone" type="tel" autoComplete="tel-national" className={field} required maxLength={25} placeholder="(11) 99999-9999"/></label>
             {method==="pickup"&&shop.pickupAddress&&<p className="text-sm text-text-2">Retirada em {shop.pickupAddress}</p>}
             {method==="delivery"&&<>
               <label className="grid gap-1 text-sm font-medium">CEP<input name="zip" inputMode="numeric" autoComplete="postal-code" required className={field} maxLength={9}/></label>
@@ -148,7 +149,7 @@ export function FoodStore({shop,menu,delivery,initial,cartId}:{shop:PublicShop;m
             <label className="grid gap-1 text-sm font-medium">Forma de pagamento<select className={field} value={payment} onChange={e=>setPayment(e.target.value)}>
               {shop.pix&&<option value="pix">Pix antecipado</option>}{shop.onsite&&<option value="onsite">{method==="delivery"?"Pagamento na entrega":"Pagamento na retirada"}</option>}
             </select></label>
-            {payment==="pix"&&<label className="grid gap-1 text-sm font-medium">CPF ou CNPJ para o Pix<input name="document" inputMode="numeric" className={field} required maxLength={18}/></label>}
+            {payment==="pix"&&<label className="grid gap-1 text-sm font-medium">CPF ou CNPJ para o Pix<MaskedInput mask="document" name="document" inputMode="numeric" className={field} required maxLength={18}/></label>}
             <label className="grid gap-1 text-sm font-medium">Observação do pedido<textarea name="note" className={field} rows={2} maxLength={400}/></label>
             {!quote&&<button className={solid} type="submit" disabled={busy||!priced}>Revisar pedido <ArrowRight size={16}/></button>}
           </form>}

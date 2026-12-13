@@ -136,7 +136,7 @@ export function ProfileForm({
         {fields.map(([key, label]) => (
           <label key={key} className="text-sm">
             {label}
-            <Input
+            <Input mask={key === "cpfCnpj" ? "document" : undefined}
               name={key}
               type={
                 key === "email" ? "email" : key === "phone" ? "tel" : "text"

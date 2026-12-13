@@ -398,7 +398,7 @@ export function BillingPanel({
                     inputMode="numeric"
                     maxLength={18}
                     autoComplete="off"
-                    value={document}
+                    mask="document" value={document}
                     onChange={(e) => setDocument(e.target.value)}
                   />
                 </label>

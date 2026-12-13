@@ -1,5 +1,10 @@
 # Histórico do WordPane CRM
 
+## 1.2.26
+
+- Padroniza cadastro e recuperação de senha com a tela de login e inclui máscaras de telefone, CPF e CNPJ nos formulários.
+- Recompile a aplicação. Sem alteração de banco.
+
 ## 1.2.25
 
 - Compacta a faixa de espera no celular e ajusta os atalhos da guia Integrações nos detalhes da conversa.

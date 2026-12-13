@@ -1,4 +1,5 @@
 "use client";
+import { MaskedInput } from "@/components/ui/masked-input";
 import { Metric, MetricGrid } from "@/components/ui/metric";
 import { Report } from "./report";
 import { useEffect, useRef, useState } from "react";
@@ -390,8 +391,7 @@ export function CampaignWorkspace({ initialId }: { initialId?: string }) {
                   <div className="campaign-fields">
                     <label>
                       Telefone com DDI
-                      <input
-                        type="tel"
+                      <MaskedInput mask="international" type="tel"
                         value={phone}
                         onChange={(e) => Phone(e.target.value)}
                       />
