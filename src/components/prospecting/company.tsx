@@ -2,11 +2,14 @@
 
 import { InternalComments } from "@/components/mentions/comments";
 import { CreateLinkedTask } from "@/components/tasks/create-linked-task";
+import { initials as companyInitials, formatPhone } from "@/lib/utils";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
   ArrowLeft,
+  CalendarDays,
+  ReceiptText,
   Building2,
   BriefcaseBusiness,
   ChevronDown,
@@ -197,30 +200,24 @@ export function CompanyDetail({
       ],
     },
   ] as const;
-  const initials = company.name
-    .trim()
-    .split(/\s+/)
-    .slice(0, 2)
-    .map((word) => Array.from(word)[0])
-    .join("")
-    .toLocaleUpperCase("pt-BR");
+  const initials = companyInitials(company.name);
   const location = [company.city, company.state].filter(Boolean).join(", ");
   const owner = team.members.find(
     (member) => member.id === company.ownerId,
   )?.name;
   return (
     <section className={s.companyProfile} aria-label="Ficha da empresa">
-      <header className={s.companyProfileHeader}>
-        <div className={`${s.companyProfileTop} crm-brand-band`}>
-          <span className="crm-band-muted">
+      <header className={`${s.companyProfileHeader} wp-metric`}>
+        <div className={s.companyProfileTop}>
+          <span>
             <Building2 size={15} aria-hidden />
             Ficha da empresa
           </span>
-          <div className={`${s.actions} crm-band-actions`}>
+          <div className={s.actions}>
             <CreateLinkedTask kind="prospect" id={company.id} title={"Acompanhar " + company.name} />
             {onEnrich && (
               <Button variant="outline" size="sm" onClick={onEnrich}>
-                Enriquecer ficha
+                <Sparkles size={14} aria-hidden /> Enriquecer ficha
               </Button>
             )}
             <ResearchButton companyId={company.id} name={company.name} initialService={company.services[0]} />
@@ -265,7 +262,7 @@ export function CompanyDetail({
             {phoneLink && (
               <a href={phoneLink} className={s.companyContactCard}>
                 <Phone aria-hidden size={16} />
-                <span><small>Telefone</small><strong>{rawPhone}</strong></span>
+                <span><small>Telefone</small><strong>{/^55\d{10,11}$/.test(digits) ? formatPhone(rawPhone) : rawPhone}</strong></span>
               </a>
             )}
             {emailLink && (
@@ -289,13 +286,13 @@ export function CompanyDetail({
         aria-label="Ações da empresa"
       >
         {conversationLink ? (
-          <Link className={s.companyAction} href={conversationLink}>
+          <Link className={`${s.companyAction} wp-metric`} href={conversationLink}>
             <Headset aria-hidden size={19} />
             Contato humano
           </Link>
         ) : (
           <button
-            className={s.companyAction}
+            className={`${s.companyAction} wp-metric`}
             aria-expanded={active === "human"}
             aria-controls="prospect-human"
             onClick={() => {
@@ -308,7 +305,7 @@ export function CompanyDetail({
           </button>
         )}
         <button
-          className={s.companyAction}
+          data-action="ai" className={`${s.companyAction} wp-metric`}
           aria-expanded={active === "ai"}
           aria-controls="prospect-ai"
           onClick={() => {
@@ -322,7 +319,7 @@ export function CompanyDetail({
         {campaigns && (
           <button
             type="button"
-            className={s.companyAction}
+            data-action="campaign" className={`${s.companyAction} wp-metric`}
             aria-expanded={active === "campaign"}
             aria-controls="prospect-campaign"
             onClick={() => {
@@ -336,13 +333,13 @@ export function CompanyDetail({
           </button>
         )}
         {negotiationLink ? (
-          <Link className={s.companyAction} href={negotiationLink}>
+          <Link data-action="lead" className={`${s.companyAction} wp-metric`} href={negotiationLink}>
             <BriefcaseBusiness aria-hidden size={19} />
             Abrir negociação
           </Link>
         ) : (
           <button
-            className={s.companyAction}
+            data-action="lead" className={`${s.companyAction} wp-metric`}
             aria-expanded={active === "funnel"}
             aria-controls="prospect-funnel"
             onClick={() => {
@@ -353,6 +350,19 @@ export function CompanyDetail({
             <BriefcaseBusiness aria-hidden size={19} />
             Adicionar ao funil
           </button>
+        )}
+        {agenda && conversationLink && (
+          <Link className={`${s.companyAction} wp-metric`} href={conversationLink + "&acao=agendar"}>
+            <CalendarDays size={19} aria-hidden /> Agendar
+          </Link>
+        )}
+        {billing && leadId && (
+          <Link
+            className={`${s.companyAction} wp-metric`}
+            href={"/pipeline/" + encodeURIComponent(leadId) + "/cobrancas"}
+          >
+            <ReceiptText size={19} aria-hidden /> Ver cobranças
+          </Link>
         )}
       </div>
       <Notice message={error} error />
@@ -379,7 +389,7 @@ export function CompanyDetail({
               {phoneLink && (
                 <a className={s.link} href={phoneLink}>
                   <Phone size={15} aria-hidden />
-                  Ligar para {rawPhone}
+                  Ligar para {/^55\d{10,11}$/.test(digits) ? formatPhone(rawPhone) : rawPhone}
                 </a>
               )}
               {emailLink && (
@@ -648,21 +658,6 @@ export function CompanyDetail({
           </form>
         </div>
       )}
-      <div className={s.companyLinks}>
-        {agenda && conversationLink && (
-          <Link className={s.link} href={conversationLink + "&acao=agendar"}>
-            Agendar
-          </Link>
-        )}
-        {billing && leadId && (
-          <Link
-            className={s.link}
-            href={"/pipeline/" + encodeURIComponent(leadId) + "/cobrancas"}
-          >
-            Ver cobranças
-          </Link>
-        )}
-      </div>
       <div className={s.companyLayout}>
         <details className={s.companySection} ref={dataSection} open>
           <summary className={s.companyProfileSummary}>
@@ -714,7 +709,7 @@ export function CompanyDetail({
             }}
           >
             {fieldGroups.map((group) => (
-              <fieldset key={group.title} className={s.companyProfileFields}>
+              <fieldset key={group.title} className={s.companyProfileFields} data-fields={group.fields[0][0]}>
                 <legend>{group.title}</legend>
                 <div className={s.grid}>
                   {group.fields.map(([key, label]) => (

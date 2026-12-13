@@ -90,22 +90,44 @@
   font-weight: 650;
   letter-spacing: -0.035em;
 }
-.count {
-  padding: 0.12rem 0.55rem;
-  border-radius: 1rem;
-  background: var(--accent-tint);
-  color: var(--accent-ink);
-  font-size: 0.78rem;
-  font-weight: 650;
+.directoryHeading {
+  display:flex;
+  flex-wrap:wrap;
+  align-items:center;
+  justify-content:space-between;
+  gap:.75rem;
+}
+.titleRow { flex-wrap:wrap; }
+.titleRow svg {color:var(--accent-text)}
+.directorySearch {
+  container-type:inline-size;
+  border:1px solid var(--border);
+  border-radius:1rem;
+  background:var(--bg-raised);
+  padding:.9rem 1rem;
+  min-width:0;
 }
 .filters {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 0.75rem;
-  background: var(--bg-subtle);
-  padding: 1rem;
-  border: 1px solid var(--border);
-  border-radius: 1rem;
+  display:grid;
+  grid-template-columns:minmax(0,1.35fr) repeat(2,minmax(0,1fr)) auto;
+  gap:.8rem;
+  align-items:end;
+}
+.filters[hidden] {display:none}
+.filters + .filters {
+  grid-template-columns:repeat(auto-fit,minmax(min(100%,13rem),1fr));
+  padding-top:.8rem;
+  margin-top:.8rem;
+  border-top:1px solid var(--border);
+}
+.filterHeading {display:flex;align-items:center;gap:.4rem;flex-wrap:wrap}
+.filterHeading button {min-height:2.5rem}
+.filterHeading button[aria-expanded=true] {color:var(--accent-text);background:var(--accent-tint)}
+@container (max-width:54rem) {
+  .filters, .filters + .filters {grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@container (max-width:33rem) {
+  .filters, .filters + .filters {grid-template-columns:minmax(0,1fr)}
 }
 .batch {
   justify-content: space-between;
@@ -114,7 +136,7 @@
 }
 .cards {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 31rem), 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 25rem), 1fr));
   gap: 0.85rem;
 }
 .card {
@@ -136,7 +158,10 @@
   align-items: flex-start;
   justify-content: space-between;
   gap: 0.5rem;
-  padding: var(--card-pad) var(--card-pad) 0.65rem;
+  padding: .85rem var(--card-pad);
+  background: var(--wp-metric-bg);
+  border-bottom:1px solid var(--border);
+  margin-bottom:.7rem;
 }
 .identity {
   display: flex;
@@ -156,6 +181,7 @@
   align-items: center;
   flex-wrap: wrap;
   gap: 0.3rem 0.55rem;
+  overflow-wrap:anywhere;
   margin-top: 0.35rem;
   color: var(--text-3);
   font-size: 0.78rem;
@@ -179,6 +205,11 @@
   font-weight: 700;
 }
 .companyName {
+  display:-webkit-box;
+  -webkit-box-orient:vertical;
+  min-height:2.5em;
+  -webkit-line-clamp:2;
+  overflow:hidden;
   font-size: 1rem;
   font-weight: 650;
   text-align: left;
@@ -212,7 +243,7 @@
   color: var(--text-3);
 }
 .activity {
-  margin: auto 0 0;
+  margin: 0;
   padding: 0.75rem var(--card-pad);
   font-size: 0.76rem;
   color: var(--text-2);
@@ -225,9 +256,8 @@
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
 
-  background: var(--bg-subtle);
+  padding: 0.7rem var(--card-pad);
   border-top: 1px solid var(--border);
-  padding: 0.65rem var(--card-pad);
   gap: 0.45rem;
 }
 .cardActions :is(button, a) {
@@ -258,11 +288,6 @@
 .report tbody tr:hover {
   background: var(--bg-subtle);
 }
-@media (max-width: 850px) {
-  .filters {
-    grid-template-columns: 1fr 1fr;
-  }
-}
 @media (max-width: 600px) {
   .masthead {
     flex-wrap: wrap;
@@ -276,19 +301,16 @@
   .masthead > a {
     margin: 0;
   }
-  .navigation {
+  .workspaceBar > nav.navigation {
     display: grid;
     width: 100%;
     grid-template-columns: repeat(2, 1fr);
   }
-  .navigation button {
+  .workspaceBar > nav.navigation > button {
     justify-content: flex-start;
     padding: 0.5rem;
   }
-  .filters {
-    gap: 0.55rem;
-    padding: 0.75rem;
-  }
+
   .filters > * {
     min-width: 0;
   }
@@ -311,49 +333,18 @@
   gap: 0.2rem;
   background: var(--bg-subtle);
   padding: 0.22rem;
-  border-radius: 1rem;
+  border-radius: .75rem;
 }
 .listScope button {
   font-size: 0.82rem;
   padding: 0.45rem 0.8rem;
-  border-radius: 0.85rem;
+  border-radius: .55rem;
 }
 .listScope button[aria-pressed="true"] {
-  background: var(--accent-tint);
-  color: var(--accent-ink);
+  background: var(--bg-raised);
+  box-shadow:var(--wp-tab-shadow);
+  color: var(--accent-text);
   font-weight: 650;
-}
-
-.directorySearch {
-  min-width: 0;
-  border: 1px solid var(--border);
-  border-radius: 1rem;
-  overflow: hidden;
-  background: var(--bg-subtle);
-}
-.directorySearch .filters {
-  border: 0;
-  border-radius: 0;
-}
-.filterHeading {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.5rem;
-  padding: 0.6rem 1rem;
-  border-bottom: 1px solid var(--border);
-  background: var(--bg);
-  min-height: 2.6rem;
-}
-.filterHeading h3 {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  font-size: 0.87rem;
-  font-weight: 600;
-}
-.filterHeading svg {
-  color: var(--accent-ink);
 }
 
 @container (min-width: 40rem) {
@@ -366,12 +357,26 @@
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 }
-@container (max-width: 23rem) {
-  .cardHead {
-    display: grid;
-    gap: 0.25rem;
-  }
-  .cardTools {
-    justify-self: end;
-  }
+.card { --tone:var(--wp-blue); }
+.card[data-status=qualified] {--tone:var(--accent)}
+.card[data-status=discarded] {--tone:var(--text-3)}
+.card .avatar {
+  color:var(--wp-icon-fg);
+  background:color-mix(in srgb,var(--tone) 10%,var(--bg-raised));
+}
+.card:has(.identity input:checked) {border-color:var(--accent);box-shadow:0 0 0 1px var(--accent)}
+.directoryHeading button, .directorySearch button, .batch button {border-radius:.6rem}
+.directory input[type=checkbox] {accent-color:var(--accent);width:.95rem;height:.95rem}
+.cardTools button {color:var(--accent-text);padding-inline:.4rem}
+.cardActions :is(button,a) {border-radius:.6rem;background:var(--bg-raised)}
+.cardActions :is(button,a):hover {background:var(--accent-tint)}
+.cardActions :is(button,a):nth-child(2) svg {color:color-mix(in srgb,var(--wp-violet) 75%,var(--text))}
+.cardActions :is(button,a):nth-child(3) svg {color:color-mix(in srgb,var(--wp-blue) 75%,var(--text))}
+.card .activity:is([data-state=failed],[data-state=blocked]) {color:var(--danger-text)}
+@container (max-width:28rem) {
+  .cardTools button span {display:none}
+  .cardTools button {width:2rem}
+}
+@container (max-width:22rem) {
+  .cardActions :is(button,a) {gap:.35rem;padding-inline:.4rem}
 }

@@ -296,6 +296,7 @@
 .scroll .contactActions > div:has(> button[aria-expanded=true]),
 .scroll :is(.contactActions, .quick) > details[open],
 .scroll .quick > p { grid-column:1 / -1; }
+.scroll .sections .body .integrationActions > :is(button,a),
 .scroll :is(.contactActions,.quick) > :is(button,a),
 .scroll :is(.contactActions,.quick) > details > summary,
 .scroll .contactActions > div > button {
@@ -342,3 +343,37 @@
 .editNext:hover {background:var(--bg-raised)}
 .scroll .common .sectionTitle {font-size:.85rem}
 .scroll .summary .sectionIcon {width:1.2rem;height:1.2rem;background:none;color:var(--text-2)}
+
+.scroll .sections .body > .integrationActions {
+  margin:.7rem .1rem;
+  gap:.5rem;
+}
+.scroll .sections .body .integrationActions > :is(button,a) {
+  display:grid;
+  grid-template-columns:1.75rem minmax(0,1fr) auto;
+  gap:.55rem;
+  padding:.5rem .65rem;
+  line-height:1.35;
+  overflow-wrap:anywhere;
+}
+.scroll .integrationActions > :is(button,a) > svg {
+  width:1.75rem;
+  height:1.75rem;
+  padding:.35rem;
+  border-radius:.5rem;
+  color:var(--accent-text);
+  background:var(--accent-tint);
+}
+.integrationActions > :is(button,a)::after {
+  content:"";
+  width:.42rem;
+  height:.42rem;
+  margin-right:.2rem;
+  border:solid var(--text-3);
+  border-width:1.5px 1.5px 0 0;
+  transform:rotate(45deg);
+}
+.scroll .sections .body .integrationActions > :is(button,a):hover {
+  background:var(--bg-subtle);
+  border-color:var(--border-strong);
+}

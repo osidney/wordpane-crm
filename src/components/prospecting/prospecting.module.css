@@ -1,9 +1,10 @@
 .page {
   height: 100%;
   overflow: auto;
-  background: color-mix(in srgb, var(--bg) 75%, var(--bg-subtle));
+  background: var(--wp-canvas);
 }
 .wrap {
+  grid-template-columns:minmax(0,1fr);
   max-width: 100rem;
   margin: auto;
   padding: clamp(.75rem, 2vw, 1.75rem);
@@ -322,13 +323,13 @@
   display:grid; align-content:start; gap:.85rem; min-width:0;
 }
 .companyProfileHeader {
-  overflow:hidden; border:1px solid var(--border); border-radius:1.2rem;
+  overflow:hidden; border:1px solid var(--border); border-radius:1rem;
   background: var(--bg);
-  box-shadow: var(--crm-surface-shadow);
+  min-width:0;
 }
 .companyProfileTop {
   display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between;
-  gap:.65rem; padding:.75rem .95rem;
+  gap:.65rem; padding:.75rem 1rem; border-bottom:1px solid var(--border);background:var(--wp-metric-bg);
 }
 .companyProfileTop > span, .companyProfileMeta > span, .companyProfileSummary > span {
   display:inline-flex; align-items:center; gap:.45rem;
@@ -341,7 +342,7 @@
   font-size:1.05rem;font-weight:700;letter-spacing:-.05em;
 }
 .companyProfileName {flex:1;min-width:min(14rem,100%);}
-.companyProfileName h2 {font-size:clamp(1.3rem,2.2vw,1.7rem);letter-spacing:-.033em;line-height:1.13;font-weight:650;overflow-wrap:anywhere;}
+.companyProfileName h2 {font-size:clamp(1.1rem,1.65vw,1.35rem);letter-spacing:-.033em;line-height:1.13;font-weight:650;overflow-wrap:anywhere;}
 .companyProfileMeta {display:flex;flex-wrap:wrap;gap:.4rem 1rem;line-height:1.4;font-size:.83rem;color:var(--text-2);}
 .companyProfileMeta:not(:empty) {margin-top:.45rem;}
 .companyProfileMeta svg {color:var(--text-3); flex-shrink:0;}
@@ -351,9 +352,9 @@
 }
 .companyProfileStatus > span {width:.45rem;height:.45rem;background:currentColor;border-radius:100%;}
 .companyProfileStatus[data-status="qualified"] {background:var(--success-tint);color:var(--success-text);border-color:var(--success-soft);}
-.companyProfile .companyAction {background:var(--bg-raised);font-weight:650;padding:.8rem;gap:.65rem;border-bottom:2px solid var(--accent-soft);}
+.companyProfile .companyAction {background:var(--wp-metric-bg);border:1px solid var(--wp-metric-line);font-weight:650;padding:.75rem;gap:.65rem;}
 .companyProfile .companyAction > svg {
-  box-sizing:content-box;padding:.45rem;background:var(--accent-tint);border-radius:.65rem;
+  box-sizing:content-box;padding:.45rem;background:var(--wp-icon-bg);color:var(--wp-icon-fg);border-radius:.65rem;
 }
 .companyProfile .companyAction:hover,.companyProfile .companyAction[aria-expanded="true"]{background:var(--accent-tint);}
 .companyProfile .companyAction[aria-expanded="true"] {border-color:var(--accent);}
@@ -377,8 +378,7 @@
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(13rem, 100%), 1fr));
   gap: .65rem;
-  border-top: 1px solid var(--border);
-  padding: .75rem .95rem;
+  padding: 0 1rem 1rem;
 }
 .companyContactCard {
   display: flex;
@@ -452,13 +452,11 @@
 }
 .companyProfileFields {
   min-width: 0;
-  padding: .8rem;
-  border: 1px solid var(--border);
-  border-radius: .8rem;
-  background: var(--bg-subtle);
+  padding: .65rem 0 0;
+  border:0;
 }
 .companyProfileFields > legend {
-  padding: 0 .35rem;
+  padding:0;
   font-size: .84rem;
   font-weight: 700;
   color: var(--accent-ink);
@@ -480,4 +478,48 @@
 }
 .companyContext .companyProfileSummary svg {
   flex-shrink: 0;
+}
+
+.companyProfile {grid-template-columns:minmax(0,1fr)}
+.companyProfileTop > span svg, .companyProfileSummary > span svg {
+  box-sizing:content-box;
+  padding:.4rem;
+  color:var(--accent-text);
+  border-radius:.6rem;
+  background:var(--accent-tint);
+}
+.companyProfileTop :is(a,button), .companyFollowUp button, .page .toolbar button {
+  border-radius:.65rem;
+}
+.companyProfileMeta {overflow-wrap:anywhere}
+.companyProfileStatus {border-radius:.6rem}
+.companyProfile .companyAction[data-action=ai] {--tone:var(--wp-violet)}
+.companyProfile .companyAction[data-action=campaign] {--tone:var(--wp-blue)}
+.companyProfile .companyAction[data-action=lead] {--tone:var(--wp-teal)}
+.companyProfile .companyAction[data-action=billing] {--tone:var(--wp-amber)}
+.companyProfile .companyAction:focus-visible {outline:2px solid var(--ring);outline-offset:2px}
+.companySection > .companyProfileSummary {padding:.75rem 1rem;font-size:.96rem}
+.companySection[open] > .companyProfileSummary {background:color-mix(in srgb,var(--bg-subtle) 45%,var(--bg));border-radius:1rem 1rem 0 0}
+.companyProfileFields[data-fields] {container-type:inline-size}
+.companyProfileFields[data-fields] .grid {grid-template-columns:minmax(0,1fr)}
+@container (min-width:32rem) {
+  .companyProfileFields[data-fields] .grid {grid-template-columns:repeat(2,minmax(0,1fr))}
+  .companyProfileFields[data-fields] .grid > :first-child {grid-column:1/-1}
+}
+@container (min-width:48rem) {
+  .companyProfileFields[data-fields=name] .grid {grid-template-columns:repeat(4,minmax(0,1fr))}
+  .companyProfileFields[data-fields=phone] .grid {grid-template-columns:1fr 1.35fr 1.35fr}
+  .companyProfileFields[data-fields=address] .grid {grid-template-columns:2fr 1fr 1fr}
+  .companyProfileFields[data-fields]:not([data-fields=name]) .grid > :first-child {grid-column:auto}
+}
+.companyFollowUp dl {grid-template-columns:repeat(auto-fit,minmax(min(9rem,100%),1fr));background:var(--accent-tint)}
+.companyFollowUp dl > :first-child {grid-column:1/-1}
+.companyFollowUp button {width:100%}
+.panel > h2 {padding-bottom:.75rem;border-bottom:1px solid var(--border);font-size:1rem}
+@media(max-width:550px) {
+  .companyProfileTop .actions {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:stretch;width:100%}
+  .companyProfileTop :is(a,button) {white-space:normal;height:auto;min-height:2.3rem;line-height:1.2;padding:.45rem}
+  .companyProfile .companyAction {min-width:0;font-size:.78rem;padding:.5rem}
+  .companyProfileIdentity {align-items:flex-start}
+  .companyProfileStatus {margin-left:3.65rem}
 }

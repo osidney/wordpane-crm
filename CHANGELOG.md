@@ -1,5 +1,15 @@
 # Histórico do WordPane CRM
 
+## 1.2.25
+
+- Compacta a faixa de espera no celular e ajusta os atalhos da guia Integrações nos detalhes da conversa.
+- Recompile a aplicação. Sem alteração de banco.
+
+## 1.2.24
+
+- Atualiza o visual da Prospecção, com filtros adicionais recolhíveis, cartões de empresas mais compactos e ações agrupadas na ficha.
+- Padroniza busca, abordagens, resultados e configurações do módulo. Recompile a aplicação. Sem alteração de banco.
+
 ## 1.2.23
 
 - Reorganiza a caixa de entrada com filtro por canal, tempos de espera compactos e ações rápidas nos detalhes da conversa.

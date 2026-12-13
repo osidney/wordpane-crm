@@ -170,7 +170,7 @@ export function AppShell({
         </header>
 
         {aviso}
-        <div className="pointer-events-none fixed bottom-4 right-4 z-50 grid max-h-[calc(100dvh-2rem)] w-[min(360px,calc(100vw-2rem))] gap-2 overflow-y-auto rounded-2xl empty:hidden">
+        <div className="pointer-events-none fixed bottom-4 right-4 z-50 grid grid-cols-1 max-h-[calc(100dvh-2rem)] w-[min(360px,calc(100vw-2rem))] gap-2 overflow-y-auto rounded-2xl empty:hidden">
           <ActionReminders />
           <div ref={setNoticeStack} className="contents empty:hidden" />
         </div>

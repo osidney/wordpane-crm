@@ -1,8 +1,9 @@
 .group {
   margin-inline: var(--card-pad);
+  margin-top:auto;
   border: 1px solid var(--border);
   border-radius: 0.8rem;
-  background: var(--bg-subtle);
+  background:color-mix(in srgb,var(--bg-subtle) 55%,var(--bg));
   color: var(--text);
 }
 .group summary,
@@ -14,6 +15,7 @@
 }
 .noOrigin {
   margin-inline: var(--card-pad);
+  margin-top:auto;
   padding-inline: 0;
 }
 .group summary > span:first-of-type {
@@ -51,7 +53,7 @@
 .counter {
   border-radius: 99px;
   padding: 0.12rem 0.42rem;
-  background: var(--bg-subtle);
+  background:color-mix(in srgb,var(--bg-subtle) 55%,var(--bg));
   font-size: 0.72rem;
 }
 .chevron {
@@ -90,3 +92,8 @@
   padding: 0.5rem 0.75rem;
   color: var(--danger-text);
 }
+.group summary > span:first-of-type {display:flex;flex-wrap:wrap;gap:.15rem .5rem;align-items:baseline}
+.group summary small:last-child {flex-basis:100%;overflow-wrap:anywhere}
+.group summary small:first-child {font-weight:600;color:var(--accent-text)}
+.group:not([open]) summary strong {white-space:nowrap;text-overflow:ellipsis;overflow:hidden;min-width:0;flex:1}
+.group summary:hover {background:var(--accent-tint);border-radius:.75rem}

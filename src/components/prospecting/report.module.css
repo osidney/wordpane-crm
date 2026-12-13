@@ -29,7 +29,7 @@
 }
 .heading h2 {
   font-weight: 650;
-  font-size: 1.15rem;
+  font-size: 1rem;
   letter-spacing: -0.035em;
 }
 .heading p,
@@ -64,7 +64,7 @@
 }
 .sectionHead h3,
 .cardHead h3 {
-  font-size: 1.05rem;
+  font-size: 1rem;
   font-weight: 650;
   letter-spacing: -0.025em;
 }
@@ -250,3 +250,5 @@
     width: 100%;
   }
 }
+.heading, .card, .sectionHead {min-width:0;overflow-wrap:anywhere}
+.switch {max-width:100%;flex-wrap:wrap}

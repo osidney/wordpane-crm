@@ -5,7 +5,7 @@ import { createPortal } from "react-dom";
 import { floatingNoticeClass } from "@/components/floating-notice";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Bell, BellOff, Hourglass, X } from "lucide-react";
+import { Bell, BellOff, Hourglass, Settings2, X } from "lucide-react";
 import {
   claveDeEspera,
   ETIQUETA_MODO_ESPERANDO,
@@ -17,6 +17,7 @@ import {
   pedirVerEsperando,
   textoAviso,
   textoCintillo,
+  textoMinutos,
   URL_AJUSTE_ESPERANDO,
   URL_ESPERANDO,
   type AvisoEsperandoDto,
@@ -122,7 +123,7 @@ export function AvisoEsperando({
       aria-label={sonido ? "Som do aviso de espera ativado" : "Som do aviso de espera desativado"}
       title={sonido ? "Silenciar este aviso para mim" : "Ativar som deste aviso"}
       data-esperando-sonido
-      className="shrink-0 rounded-md p-1 opacity-80 hover:bg-black/5 hover:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring dark:hover:bg-white/10"
+      className="inline-flex size-9 shrink-0 items-center justify-center rounded-md p-1 opacity-80 sm:size-6 hover:bg-black/5 hover:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring dark:hover:bg-white/10"
     >
       {sonido ? <Bell className="h-4 w-4" strokeWidth={1.8} /> : <BellOff className="h-4 w-4" strokeWidth={1.8} />}
     </button>
@@ -142,29 +143,35 @@ export function AvisoEsperando({
           data-esperando-cintillo
           data-total={esperas.length}
           className={cn(
-            "flex shrink-0 flex-wrap items-center gap-x-2 gap-y-1 border-b px-3 py-2 text-[13px] sm:gap-x-3 sm:px-4 lg:rounded-[var(--radio-tarjeta)] lg:border",
+            "flex shrink-0 items-center gap-x-1 gap-y-1 border-b px-2 py-1.5 text-[13px] sm:flex-wrap sm:py-2 sm:gap-x-3 sm:px-4 lg:rounded-[var(--radio-tarjeta)] lg:border",
             COLOR_NIVEL[nivel]
           )}
         >
           <Hourglass className="h-4 w-4 shrink-0" strokeWidth={1.8} aria-hidden />
-          <span className="min-w-0 flex-1 basis-[calc(100%-1.5rem)] font-medium sm:basis-72">{textoCintillo(esperas.length, masAntigua.minutos)}</span>
+          <span className="hidden min-w-0 flex-1 font-medium sm:block sm:basis-72">{textoCintillo(esperas.length, masAntigua.minutos)}</span>
+          <span className="flex min-w-0 flex-1 flex-col pl-1 text-xs leading-4 sm:hidden">
+            <strong className="font-semibold">{esperas.length === 1 ? "1 cliente aguardando" : esperas.length + " clientes aguardando"}</strong>
+            <span className="text-[11px] tabular-nums">Maior espera · {textoMinutos(masAntigua.minutos)}</span>
+          </span>
           <Link
             href={URL_ESPERANDO}
             onClick={() => pedirVerEsperando()}
             data-esperando-ver
-            className="mr-auto min-h-8 shrink-0 rounded-md px-1 py-0.5 font-semibold underline-offset-2 sm:mr-0 sm:min-h-0 sm:px-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="inline-flex min-h-9 shrink-0 items-center rounded-lg border border-current px-2 py-0.5 max-sm:text-xs sm:border-0 font-semibold underline-offset-2 sm:mr-0 sm:min-h-0 sm:px-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
-            Ver quem está aguardando
+            <span className="sm:hidden">Ver fila</span>
+            <span className="hidden sm:inline">Ver quem está aguardando</span>
           </Link>
           {notificar && botonSonido}
           <button
             type="button"
             onClick={() => router.push(URL_AJUSTE_ESPERANDO)}
-            title="Personalizar este aviso"
+            title="Personalizar este aviso" aria-label="Ocultar ou personalizar este aviso"
             data-esperando-ocultar
-            className="shrink-0 rounded-md px-2 py-0.5 text-[12.5px] font-semibold opacity-80 hover:bg-black/5 hover:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring dark:hover:bg-white/10"
+            className="inline-flex min-h-9 min-w-9 shrink-0 items-center justify-center rounded-md px-2 py-0.5 sm:min-h-0 text-[12.5px] font-semibold opacity-80 hover:bg-black/5 hover:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring dark:hover:bg-white/10"
           >
-            Ocultar
+            <Settings2 className="size-4 sm:hidden" aria-hidden />
+            <span className="hidden sm:inline">Ocultar</span>
           </button>
         </div>
       )}
@@ -204,7 +211,7 @@ export function AvisoEsperando({
               <X className="h-4 w-4" strokeWidth={2} />
             </button>
           </div>
-          <div className="mt-3 flex items-center gap-2">
+          <div className="mt-3 flex flex-wrap items-center gap-2">
             <button
               type="button"
               data-esperando-atender

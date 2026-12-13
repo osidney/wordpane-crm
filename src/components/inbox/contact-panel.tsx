@@ -800,7 +800,7 @@ export function ContactPanel({
 
         {shopOrders&&<ShopOrderPanel key={conversation.id} conversationId={conversation.id} channel={conversation.channel} onDraft={onShopOrderDraft}/>}
 
-          <div className={`${panel.offerActions} ${panel.alignedActions}`}>
+          <div className={`${panel.offerActions} ${panel.alignedActions} ${styles.integrationActions}`}>
             {legal && <Link className={panel.offerAction} href={`/advocacia?guia=triagem&conversa=${encodeURIComponent(conversation.id)}`}><Scale aria-hidden /> Abrir triagem jurídica</Link>}
             {customerPortal && <Link className={panel.offerAction} href={`/atendimento-portal?contato=${encodeURIComponent(contactId)}`}>
               <Headset aria-hidden /> Portal do cliente

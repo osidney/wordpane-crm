@@ -1,8 +1,11 @@
 "use client";
+import { initials as companyInitials, formatPhone } from "@/lib/utils";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import {
   Building2,
+  History,
+  SlidersHorizontal,
   MessageCircle,
   Sparkles,
   Megaphone,
@@ -92,6 +95,8 @@ export function ProspectingWorkspace({
     [q, setQ] = useState(""),
     [status, setStatus] = useState(""),
     [service, setService] = useState("");
+  const [moreFilters, setMoreFilters] = useState(false);
+  const extraCount = [foundMode, missing, service].filter(Boolean).length;
   const [initialAction, setInitialAction] = useState<
     "human" | "ai" | "funnel"
   >();
@@ -263,42 +268,46 @@ export function ProspectingWorkspace({
         )}
         {tab === "companies" && !id && (
           <section className={v.directory}>
-            <div className={v.titleRow}>
-              <h2>Empresas encontradas</h2>
-              {companies.data && (
-                <span className={v.count}>
-                  {companies.data.total.toLocaleString("pt-BR")}
-                </span>
-              )}
-            </div>
-            <div className={s.actions}>
-              <div
-                className={v.listScope}
-                role="group"
-                aria-label="Visibilidade das empresas"
-              >
-                {[
-                  { key: false, label: "Lista de empresas" },
-                  { key: true, label: "Retiradas de buscas" },
-                ].map((item) => (
-                  <button
-                    key={item.label}
-                    type="button"
-                    aria-pressed={removed === item.key}
-                    onClick={() => {
-                      setRemoved(item.key);
-                      setPage(1);
-                      setSelected([]);
-                      setOriginNotice("");
-                    }}
-                  >
-                    {item.label}
-                  </button>
-                ))}
+            <div className={v.directoryHeading}>
+              <div className={v.titleRow}>
+                <Building2 size={18} aria-hidden />
+                <h2>{removed ? "Empresas retiradas" : "Empresas encontradas"}</h2>
+                {companies.data && (
+                  <span className="wp-count">
+                    {companies.data.total.toLocaleString("pt-BR")}
+                  </span>
+                )}
               </div>
-              <Button size="sm" variant="ghost" onClick={() => setEnrich([])}>
-                Histórico de enriquecimento
-              </Button>
+              <div className={s.actions}>
+                <div
+                  className={v.listScope}
+                  role="group"
+                  aria-label="Visibilidade das empresas"
+                >
+                  {[
+                    { key: false, label: "Lista de empresas" },
+                    { key: true, label: "Retiradas de buscas" },
+                  ].map((item) => (
+                    <button
+                      key={item.label}
+                      type="button"
+                      aria-pressed={removed === item.key}
+                      onClick={() => {
+                        setRemoved(item.key);
+                        setPage(1);
+                        setSelected([]);
+                        setOriginNotice("");
+                      }}
+                    >
+                      {item.label}
+                    </button>
+                  ))}
+                </div>
+                <Button size="sm" variant="outline" onClick={() => setEnrich([])}>
+                  <History size={15} aria-hidden />
+                  Histórico de enriquecimento
+                </Button>
+              </div>
             </div>
             {originNotice && (
               <p role="status" className={s.meta}>
@@ -306,37 +315,6 @@ export function ProspectingWorkspace({
               </p>
             )}
             <div className={v.directorySearch}>
-              <div className={v.filterHeading}>
-                <h3>
-                  <Search size={16} aria-hidden /> Pesquisar na lista
-                </h3>
-                {(q ||
-                  searchId ||
-                  service ||
-                  status ||
-                  foundMode ||
-                  missing) && (
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant="ghost"
-                    onClick={() => {
-                      setQ("");
-                      setService("");
-                      setStatus("");
-                      setSearchId("");
-                      setSelectedSearchLabel("");
-                      setFoundMode("");
-                      setFoundDay("");
-                      setMissing("");
-                      setPage(1);
-                      setSelected([]);
-                    }}
-                  >
-                    Limpar filtros
-                  </Button>
-                )}
-              </div>
               <div className={v.filters}>
                 <Field label="Buscar empresa">
                   <input
@@ -390,6 +368,42 @@ export function ProspectingWorkspace({
                     ))}
                   </select>
                 </Field>
+                <div className={v.filterHeading}>
+                  <Button type="button" size="sm" variant="outline" aria-expanded={moreFilters}
+                    aria-controls="prospect-extra-filters" onClick={() => setMoreFilters(!moreFilters)}>
+                    <SlidersHorizontal size={15} aria-hidden />
+                    {moreFilters ? "Menos filtros" : "Mais filtros"}
+                    {extraCount > 0 && <span className="wp-count">{extraCount}</span>}
+                  </Button>
+                  {(q ||
+                    searchId ||
+                    service ||
+                    status ||
+                    foundMode ||
+                    missing) && (
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="ghost"
+                      onClick={() => {
+                        setQ("");
+                        setService("");
+                        setStatus("");
+                        setSearchId("");
+                        setSelectedSearchLabel("");
+                        setFoundMode("");
+                        setFoundDay("");
+                        setMissing("");
+                        setPage(1);
+                        setSelected([]);
+                      }}
+                    >
+                      Limpar filtros
+                    </Button>
+                  )}
+                </div>
+              </div>
+              <div className={v.filters} id="prospect-extra-filters" hidden={!moreFilters}>
                 <Field label="Data da descoberta">
                   <select
                     value={foundMode}
@@ -521,7 +535,7 @@ export function ProspectingWorkspace({
             )}
             <div className={v.cards}>
               {companies.data?.items.map((x) => (
-                <article key={x.id} className={v.card} data-status={x.status}>
+                <article key={x.id} className={`${v.card} wp-metric`} data-status={x.status}>
                   <div className={v.cardHead}>
                     <div className={v.identity}>
                       {(campaigns || manage) && (
@@ -544,17 +558,11 @@ export function ProspectingWorkspace({
                         />
                       )}
                       <span aria-hidden="true" className={v.avatar}>
-                        {x.name
-                          .trim()
-                          .split(/\s+/)
-                          .slice(0, 2)
-                          .map((word) => word[0])
-                          .join("")
-                          .toLocaleUpperCase("pt-BR")}
+                        {companyInitials(x.name)}
                       </span>
                       <div className={v.identityText}>
                         <button
-                          className={v.companyName}
+                          className={v.companyName} title={x.name}
                           onClick={() => open(x.id)}
                         >
                           {x.name}
@@ -577,9 +585,11 @@ export function ProspectingWorkspace({
                       <Button
                         variant="ghost"
                         size="sm"
+                        aria-label={"Abrir ficha de " + x.name}
+                        title="Abrir ficha"
                         onClick={() => open(x.id)}
                       >
-                        Abrir ficha <ArrowUpRight size={14} />
+                        <span>Abrir ficha</span> <ArrowUpRight size={14} />
                       </Button>
                     </div>
                   </div>
@@ -593,7 +603,7 @@ export function ProspectingWorkspace({
                     {x.phone && (
                       <span>
                         <Phone />
-                        {x.phone}
+                        {/^55\d{10,11}$/.test(x.phone.replace(/\D/g, "")) ? formatPhone(x.phone) : x.phone}
                       </span>
                     )}
                     {x.whatsapp && (
@@ -697,7 +707,8 @@ export function ProspectingWorkspace({
             </div>
             {companies.data && !companies.data.items.length && (
               <p className={s.empty}>
-                Nenhuma empresa para os filtros selecionados.
+                {q || status || searchId || extraCount ? "Nenhuma empresa para os filtros selecionados."
+                  : removed ? "Nenhuma empresa retirada de buscas." : "Nenhuma empresa encontrada. Use Buscar empresas para iniciar uma pesquisa."}
               </p>
             )}
             {companies.data &&
