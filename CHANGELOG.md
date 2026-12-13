@@ -1,5 +1,11 @@
 # Histórico do WordPane CRM
 
+## 1.2.34
+
+- A busca de contato e o recebimento de mensagens reconhecem celulares brasileiros com e sem o nono dígito na mesma conexão. Históricos anteriores permanecem preservados.
+- A nova conversa mostra a bandeira do Brasil junto ao DDI +55 e usa um botão quadrado com cantos suavizados na Caixa de entrada.
+- Recompile a aplicação. Sem alteração de banco.
+
 ## 1.2.33
 
 - Identificamos o CRM na consulta à BrasilAPI para corrigir a busca por CNPJ na ficha e no link de cadastro.

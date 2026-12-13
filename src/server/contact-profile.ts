@@ -1,7 +1,8 @@
+import { lockWhatsappNumber, whatsappNumberMatch, whatsappContactOrder } from "./inbox/whatsapp-number";
 import { completeRegistration, publishRegistration } from "./registration-completion";
 import { birthdayKey } from "@/lib/birthday";
 import { createHash } from "node:crypto";
-import { and, eq, ne, notLike, or, sql } from "drizzle-orm";
+import { and, eq, ne, sql } from "drizzle-orm";
 import { getDb, schema } from "@/lib/db";
 import { scoped } from "@/lib/db/tenant";
 import { encryptSecret, decryptSecret } from "@/lib/crypto";
@@ -134,10 +135,7 @@ export async function lockMatchingNumber(
   phone: string,
   id?: string,
 ) {
-  const next = uazIdentity(account, phone);
-  await tx.execute(
-    sql`select pg_advisory_xact_lock(hashtextextended(${org + ":contact-number:" + next},0))`,
-  );
+  await lockWhatsappNumber(tx, org, account, phone);
   const [conflict] = await tx
     .select({ id: c.id, name: c.name })
     .from(c)
@@ -147,17 +145,10 @@ export async function lockMatchingNumber(
         org,
         eq(c.channel, "whatsapp"),
         id ? ne(c.id, id) : undefined,
-        or(
-          eq(c.waIdentity, next),
-          and(
-            eq(c.phone, phone),
-            account === "principal"
-              ? notLike(c.waIdentity, "uazacct:%")
-              : sql`split_part(${c.waIdentity}, ':', 2)=${account} and ${c.waIdentity} like 'uazacct:%'`,
-          ),
-        ),
+        whatsappNumberMatch(account, phone),
       ),
     )
+    .orderBy(...whatsappContactOrder())
     .limit(1);
   return conflict;
 }

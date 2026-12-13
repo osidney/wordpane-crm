@@ -1,5 +1,6 @@
-import { isUazGroup } from "@/lib/uaz-account";
-import { and, eq, or, notLike } from "drizzle-orm";
+import { lockWhatsappNumber, whatsappNumberMatch, whatsappContactOrder, whatsappNumbers } from "./whatsapp-number";
+import { isUazGroup, uazKey } from "@/lib/uaz-account";
+import { and, eq, or, notLike, isNull, sql } from "drizzle-orm";
 import { CHANNEL_LABEL, type Channel } from "@/lib/channels";
 import { getDb, schema } from "@/lib/db";
 import { newId } from "@/lib/db/ids";
@@ -84,31 +85,38 @@ export function resolveIdentity(
  */
 export async function findWhatsappContact(
   organizationId: string,
-  resolved: ResolvedIdentity
+  resolved: ResolvedIdentity,
+  db: Pick<ReturnType<typeof getDb>, "select"> = getDb(),
 ) {
   const matchers = [eq(schema.contact.waIdentity, resolved.identity)];
-  if (resolved.waUserId) {
+  if (resolved.waUserId && !resolved.identity.startsWith("uazacct:")) {
     matchers.push(eq(schema.contact.waUserId, resolved.waUserId));
     matchers.push(
       eq(schema.contact.waIdentity, `${BSUID_PREFIX}${resolved.waUserId}`)
     );
   }
-  if (resolved.phone && !resolved.identity.startsWith("uazacct:")) {
-    matchers.push(eq(schema.contact.phone, resolved.phone));
+  const named = resolved.identity.startsWith("uazacct:");
+  if (resolved.phone && !isUazGroup(resolved.identity)) {
+    const number = whatsappNumberMatch(uazKey(resolved.identity), resolved.phone);
+    matchers.push(resolved.waUserId ? and(number, isNull(schema.contact.waUserId))! : number);
   }
 
-  const rows = await getDb()
+  const rows = await db
     .select()
     .from(schema.contact)
     .where(
       and(
         eq(schema.contact.organizationId, organizationId),
         eq(schema.contact.channel, "whatsapp"),
-        resolved.identity.startsWith("uazacct:") ? eq(schema.contact.waIdentity, resolved.identity) : notLike(schema.contact.waIdentity, "uazacct:%"),
+        named ? undefined : notLike(schema.contact.waIdentity, "uazacct:%"),
         or(...matchers)
       )
     )
-    .orderBy(schema.contact.createdAt)
+    .orderBy(
+      ...(resolved.waUserId ? [sql`case when ${schema.contact.waUserId} = ${resolved.waUserId}
+        or ${schema.contact.waIdentity} = ${BSUID_PREFIX + resolved.waUserId} then 0 else 1 end`] : []),
+      ...whatsappContactOrder(),
+    )
     .limit(1);
   return rows[0];
 }
@@ -244,7 +252,22 @@ export async function getOrCreateContactByIdentity(
     return { contact: contactIg, isNew: false };
   }
 
-  const existing = await findWhatsappContact(organizationId, resolved);
+  if (resolved.phone && whatsappNumbers(resolved.phone).length > 1) {
+    const phone = resolved.phone;
+    return db.transaction(async tx => {
+      await lockWhatsappNumber(tx, organizationId, uazKey(resolved.identity), phone);
+      return saveWhatsappContact(tx, organizationId, resolved);
+    });
+  }
+  return saveWhatsappContact(db, organizationId, resolved);
+}
+
+async function saveWhatsappContact(
+  db: Pick<ReturnType<typeof getDb>, "select" | "insert" | "update">,
+  organizationId: string,
+  resolved: ResolvedIdentity,
+) {
+  const existing = await findWhatsappContact(organizationId, resolved, db);
   if (existing) {
     const patch: Partial<typeof schema.contact.$inferInsert> = {};
     if (resolved.waUserId && !existing.waUserId)

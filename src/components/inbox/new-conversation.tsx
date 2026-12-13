@@ -17,7 +17,7 @@ export function NewConversation(props:Props) {
   const [open,setOpen]=useState(false);
   if(!props.numbers.length && !props.instagram) return null;
   return <>
-    <Button size="icon" className="size-8 rounded-lg" title="Nova conversa" aria-label="Nova conversa" onClick={()=>setOpen(true)}><Plus size={17}/></Button>
+    <Button size="icon" className="size-8 shrink-0 !rounded-[7px]" title="Nova conversa" aria-label="Nova conversa" onClick={()=>setOpen(true)}><Plus size={17}/></Button>
     {open && <Panel {...props} close={()=>setOpen(false)}/>}
   </>;
 }
@@ -30,7 +30,8 @@ function Panel({numbers,instagram,conversations,onStarted,close}:Props & {close:
   const [raw,setRaw]=useState("+55");
   const digits=raw.replace(/\D/g,"");
   const phone=!raw.startsWith("+") && digits.length<=11 ? "55"+digits : digits;
-  const valid=phone.startsWith("55") ? /^55[1-9]\d{9,10}$/.test(phone) : /^[1-9]\d{6,14}$/.test(phone);
+  const brazil = phone.startsWith("55");
+  const valid=brazil ? /^55[1-9]\d{9,10}$/.test(phone) : /^[1-9]\d{6,14}$/.test(phone);
   const [match,setMatch]=useState<Match>();
   const [name,setName]=useState("");
   const [error,setError]=useState("");
@@ -114,8 +115,20 @@ function Panel({numbers,instagram,conversations,onStarted,close}:Props & {close:
           </select>
         </label>
         <label className="grid gap-2 font-semibold">Número do WhatsApp
-          <Input type="tel" data-dialog-autofocus value={raw} placeholder="+55 (51) 99999-0000"
+          <span className="relative block">
+            {brazil && (
+              <svg aria-hidden="true" viewBox="0 0 28 20" width="22" height="16"
+                className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 rounded-[2px]">
+                <rect width="28" height="20" fill="#009739" />
+                <path d="M2 10 14 2 26 10 14 18Z" fill="#ffdf00" />
+                <circle cx="14" cy="10" r="5" fill="#012169" />
+                <path d="M9.4 8.1Q14.8 7.9 18.6 12" fill="none" stroke="white" strokeWidth=".95" />
+                <path d="M11.5 10h.1m1.5 2.3h.1m2.6-.4h.1m-.6-4.2h.1" stroke="white" strokeWidth=".7" strokeLinecap="round" />
+              </svg>
+            )}
+            <Input type="tel" className={brazil ? "!pl-11" : undefined} data-dialog-autofocus value={raw} placeholder="+55 (51) 99999-0000"
             onChange={e=>{const value=e.target.value;if(value.replace(/\D/g,"")!==digits || value.startsWith("+")!==raw.startsWith("+"))reset();setRaw(value);}}/>
+          </span>
         </label>
         {error ? <p role="alert" className="text-danger-text">{error}</p> : !match ?
           <p role="status">{valid?"Consultando contato…":"Informe o número com DDD. Para outros países, inclua + e o DDI."}</p> :
