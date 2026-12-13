@@ -247,3 +247,16 @@ describe("white-label: normalización", () => {
     expect(normalizeBranding({ accent: "#3F6B66" }).accent).toBe("#3f6b66");
   });
 });
+
+describe("Imagens da marca", () => {
+  it("mantém o ícone de cadastros anteriores e permite remover cada imagem separadamente", () => {
+    const favicon = { mime: "image/png", version: 14 };
+    const logo = { mime: "image/svg+xml", version: 15 };
+    const legacy = normalizeBranding({ favicon });
+    expect(legacy).toMatchObject({ favicon, logo: null });
+    const both = normalizeBranding({ ...legacy, logo });
+    expect(both).toMatchObject({ favicon, logo });
+    expect(normalizeBranding({ ...both, favicon: null })).toMatchObject({ favicon: null, logo });
+    expect(normalizeBranding({ ...both, logo: null })).toEqual(legacy);
+  });
+});

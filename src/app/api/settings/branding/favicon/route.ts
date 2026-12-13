@@ -1,6 +1,6 @@
 import { apiError, withAuth } from "@/lib/api";
 import {
-  FAVICON_ASSET,
+  FAVICON_ASSET, LOGO_ASSET,
   MAX_FAVICON_BYTES,
   sniffFaviconMime,
 } from "@/lib/favicon";
@@ -19,6 +19,7 @@ export const PUT = withAuth(async (session, req: Request) => {
     return apiError(403, "forbidden", "Somente o proprietário pode alterar a marca.");
   }
 
+  const key = new URL(req.url).searchParams.get("asset") === "logo" ? "logo" : "favicon";
   const buf = new Uint8Array(await req.arrayBuffer());
   if (buf.byteLength === 0) {
     return apiError(422, "empty", "Nenhum arquivo recebido.");
@@ -27,7 +28,7 @@ export const PUT = withAuth(async (session, req: Request) => {
     return apiError(
       413,
       "too_large",
-      `O ícone pode ter até ${Math.round(MAX_FAVICON_BYTES / 1024)} KB.`
+      `A imagem pode ter até ${Math.round(MAX_FAVICON_BYTES / 1024)} KB.`
     );
   }
 
@@ -43,7 +44,7 @@ export const PUT = withAuth(async (session, req: Request) => {
     );
   }
 
-  await saveMediaFile(session.organizationId, FAVICON_ASSET, buf, mime);
+  await saveMediaFile(session.organizationId, key === "logo" ? LOGO_ASSET : FAVICON_ASSET, buf, mime);
 
   // Marca de tiempo y no un contador: al quitar el icono no queda dónde
   // recordar por cuál íbamos, así que un contador reiniciaría en 1 y la URL
@@ -51,23 +52,24 @@ export const PUT = withAuth(async (session, req: Request) => {
   // enseñando el viejo, que es justo lo que este número existe para evitar.
   const version = Date.now();
   await saveBranding(session.organizationId, {
-    favicon: { mime, version },
+    [key]: { mime, version },
   });
 
-  return Response.json({ favicon: { mime, version } });
+  return Response.json({ [key]: { mime, version } });
 });
 
 /** Quitar el subido y volver al generado de la marca. */
-export const DELETE = withAuth(async (session) => {
+export const DELETE = withAuth(async (session, req: Request) => {
   if (session.role !== "owner") {
     return apiError(403, "forbidden", "Somente o proprietário pode alterar a marca.");
   }
 
-  await saveBranding(session.organizationId, { favicon: null });
+  const key = new URL(req.url).searchParams.get("asset") === "logo" ? "logo" : "favicon";
+  await saveBranding(session.organizationId, { [key]: null });
   // El archivo se borra DESPUÉS de que la marca ya no lo referencia: si esto
   // falla, queda un archivo huérfano —inofensivo— en vez de una marca
   // apuntando a algo que ya no está.
-  await deleteMediaFile(session.organizationId, FAVICON_ASSET).catch(() => null);
+  await deleteMediaFile(session.organizationId, key === "logo" ? LOGO_ASSET : FAVICON_ASSET).catch(() => null);
 
-  return Response.json({ favicon: null });
+  return Response.json({ [key]: null });
 });

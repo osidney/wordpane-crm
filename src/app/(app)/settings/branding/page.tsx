@@ -3,7 +3,7 @@ import { FaviconCard } from "@/components/settings/favicon-card";
 import { getBranding } from "@/server/branding";
 import { getSessionOrNull } from "@/lib/auth/session";
 import { enabledChannels } from "@/server/channels/enabled";
-import { navKicker, productName } from "@/lib/channels";
+import { productName } from "@/lib/channels";
 
 export const dynamic = "force-dynamic";
 
@@ -18,7 +18,7 @@ export default async function BrandingSettingsPage() {
   return (
     <BrandingClient
       favicon={branding.favicon}
-      kicker={navKicker(channels)}
+      horizontalLogo={branding.logo}
       defaultTabDescription={productName(channels)}
       logo={<FaviconCard branding={branding} />}
     />

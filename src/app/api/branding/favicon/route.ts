@@ -4,7 +4,7 @@ import { BRAND_ASSETS, isWordPaneName } from "@/lib/brand";
 import { readMediaFile } from "@/server/whatsapp/media";
 import { getBrandingContext } from "@/server/branding";
 import { DEFAULT_BRANDING } from "@/lib/branding";
-import { FAVICON_ASSET, generatedFaviconSvg } from "@/lib/favicon";
+import { FAVICON_ASSET, LOGO_ASSET, generatedFaviconSvg } from "@/lib/favicon";
 
 export const dynamic = "force-dynamic";
 
@@ -41,11 +41,13 @@ export async function GET(req: Request) {
   const ctx = await getBrandingContext().catch(() => null);
   const branding = ctx?.branding ?? DEFAULT_BRANDING;
 
-  if (ctx?.organizationId && branding.favicon) {
+  const horizontal = new URL(req.url).searchParams.get("asset") === "logo";
+  const image = horizontal ? branding.logo : branding.favicon;
+  if (ctx?.organizationId && image) {
     try {
-      const buf = await readMediaFile(ctx.organizationId, FAVICON_ASSET);
+      const buf = await readMediaFile(ctx.organizationId, horizontal ? LOGO_ASSET : FAVICON_ASSET);
       return new Response(new Uint8Array(buf), {
-        headers: cabeceras(branding.favicon.mime, cacheable),
+        headers: cabeceras(image.mime, cacheable),
       });
     } catch {
       // El archivo se perdió (volumen sin montar, restauración a medias). Se
@@ -54,7 +56,8 @@ export async function GET(req: Request) {
     }
   }
 
-  if (isWordPaneName(branding.name)) {
+  if (horizontal) return new Response(null, { status: 404 });
+  if (!branding.logo && isWordPaneName(branding.name)) {
     const icon = await readFile(join(process.cwd(), "public", BRAND_ASSETS, "favicon.ico"));
     return new Response(new Uint8Array(icon), { headers: cabeceras("image/x-icon", cacheable) });
   }

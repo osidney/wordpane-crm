@@ -32,7 +32,7 @@ export async function appIconResponse(
   const ctx = await getBrandingContext(organizationId).catch(() => null);
   const branding = ctx?.branding ?? DEFAULT_BRANDING;
   const logo = await logoSubido(ctx?.organizationId ?? null, branding);
-  if (!logo && isWordPaneName(branding.name)) {
+  if (!logo && !branding.logo && isWordPaneName(branding.name)) {
     const icon = await readFile(join(process.cwd(), "public", BRAND_ASSETS, `icon-${size}.png`));
     return new Response(new Uint8Array(icon), { headers: { "content-type": "image/png" } });
   }

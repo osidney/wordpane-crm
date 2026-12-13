@@ -3,7 +3,7 @@ import type { Branding } from "@/lib/branding";
 import { faviconHref, faviconInitial } from "@/lib/favicon";
 import { cn } from "@/lib/utils";
 
-export type BrandingMark = Pick<Branding, "name" | "accent" | "favicon">;
+export type BrandingMark = Pick<Branding, "name" | "accent" | "favicon" | "logo">;
 
 export function BrandTile({
   branding,
@@ -12,7 +12,7 @@ export function BrandTile({
   branding: BrandingMark;
   className?: string;
 }) {
-  const wordpane = !branding.favicon && isWordPaneName(branding.name);
+  const wordpane = !branding.logo && !branding.favicon && isWordPaneName(branding.name);
   return (
     <span
       className={cn(
@@ -51,6 +51,16 @@ export function BrandLogo({
   size?: "md" | "lg";
   className?: string;
 }) {
+  if (branding.logo) {
+    return (
+      // eslint-disable-next-line @next/next/no-img-element
+      <img
+        src={`/api/branding/favicon?asset=logo&v=${branding.logo.version}`}
+        alt={branding.name}
+        className={cn("max-w-full object-contain object-left", size === "lg" ? "h-14 w-52" : "h-10 w-36", className)}
+      />
+    );
+  }
   if (isWordPaneName(branding.name) && !branding.favicon) {
     return (
       <span

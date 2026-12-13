@@ -2,7 +2,7 @@
 
 import { useEffect, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
-import { Check, Eye, Inbox, PanelsTopLeft, Palette, Store } from "lucide-react";
+import { Check, Eye, PanelsTopLeft, Palette, Store } from "lucide-react";
 import {
   ACCENT_PRESETS,
   BRANDING_DESCRIPTION_MAX_LENGTH,
@@ -11,7 +11,6 @@ import {
   PORTAL_WELCOME_MAX_LENGTH,
   portalWelcomeText,
   resolveAccentSet,
-  resolveNavAccentSet,
   type AccentSet,
   type Branding,
 } from "@/lib/branding";
@@ -21,10 +20,8 @@ import {
   DEFAULT_CURRENCY,
   type Currency,
 } from "@/lib/money";
-import { cn } from "@/lib/utils";
 import { useResolvedTheme } from "@/components/use-theme";
 import { BrandLogo, BrandTile } from "@/components/brand-mark";
-import { navItemClass } from "@/components/app-nav";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -47,11 +44,10 @@ function accentVars(s: AccentSet): React.CSSProperties {
 export function BrandingClient({
   favicon = null,
   logo,
-  kicker = "CRM · WhatsApp",
+  horizontalLogo,
   defaultTabDescription,
 }: {
-  /** 028 — La etiqueta bajo el logo, la misma que enseña el menú. */
-  kicker?: string;
+  horizontalLogo?: Branding["logo"];
   logo: ReactNode;
   defaultTabDescription: string;
   /**
@@ -96,8 +92,7 @@ export function BrandingClient({
   // presets están pensados para fondo claro y en oscuro se aclaran. La barra
   // lateral es azul marino en los dos temas y lleva su propio cálculo.
   const previewSet = resolveAccentSet(accent, mode);
-  const navSet = resolveNavAccentSet(accent);
-  const previewBrand = { name: name.trim() || DEFAULT_BRANDING.name, accent, favicon };
+  const previewBrand = { name: name.trim() || DEFAULT_BRANDING.name, accent, favicon, logo: horizontalLogo };
   const tabTitle = `${previewBrand.name} — ${description.trim() || defaultTabDescription}`;
 
   async function save() {
@@ -216,15 +211,15 @@ export function BrandingClient({
               <CustomizationHeading icon={Eye} title="Prévia da marca" description="Confira como a identidade aparece antes de salvar." />
               <div className={styles.body}>
                 <div className={styles.preview}>
-                  <div className="nav-dark bg-subtle p-3 text-foreground" style={accentVars(navSet)}>
-                    <div className="px-2 pt-0.5">
-                      <BrandLogo branding={previewBrand} />
-                      <span className="kicker mt-2 block">{kicker}</span>
+                  <div className="nav-dark grid grid-cols-[minmax(0,1fr)_auto] gap-3 bg-[linear-gradient(165deg,#10342e,#092824)] p-4 text-white">
+                    <div className="min-w-0">
+                      <p className="mb-2 text-xs text-white/80">Menu aberto</p>
+                      <div className="flex h-10 min-w-0 items-center"><BrandLogo branding={previewBrand} /></div>
                     </div>
-                    <span className={cn(navItemClass(true), "mt-3")}>
-                      <Inbox size={17} strokeWidth={1.8} aria-hidden />
-                      <span>Caixa de entrada</span>
-                    </span>
+                    <div className="flex flex-col items-center border-l border-white/20 pl-3">
+                      <p className="mb-2 text-xs text-white/80">Recolhido</p>
+                      <BrandTile branding={previewBrand} className="size-10" />
+                    </div>
                   </div>
                   <div className={styles.previewApp} style={accentVars(previewSet)}>
                     <span className="rounded-full bg-brand px-3.5 py-1.5 text-xs font-semibold text-brand-fg">Botão de exemplo</span>

@@ -5,6 +5,7 @@ import { resolveAccentSet, type Branding } from "./branding";
  * icono. Vive aquí y no en la ruta que lo sirve porque Next solo admite
  * handlers como exports de un `route.ts` — cualquier otra cosa rompe el build.
  */
+export const LOGO_ASSET = "brand-logo";
 export const FAVICON_ASSET = "favicon";
 
 /** Lo que el navegador acepta como icono y nosotros sabemos verificar. */
@@ -103,11 +104,11 @@ export function generatedFaviconSvg(branding: Branding): string {
  * son justo lo que lo cambia.
  */
 export function faviconCacheKey(
-  branding: Pick<Branding, "name" | "accent" | "favicon">
+  branding: Pick<Branding, "name" | "accent" | "favicon" | "logo">
 ): string {
   if (branding.favicon) return `u${branding.favicon.version}`;
   let h = 0;
-  const semilla = `${branding.name}|${branding.accent}`;
+  const semilla = `${branding.name}|${branding.accent}${branding.logo ? "|initial" : ""}`;
   for (let i = 0; i < semilla.length; i++) {
     h = (h * 31 + semilla.charCodeAt(i)) >>> 0;
   }
@@ -116,7 +117,7 @@ export function faviconCacheKey(
 
 /** URL que va en el `<link rel="icon">`. */
 export function faviconHref(
-  branding: Pick<Branding, "name" | "accent" | "favicon">
+  branding: Pick<Branding, "name" | "accent" | "favicon" | "logo">
 ): string {
   return `/api/branding/favicon?v=${faviconCacheKey(branding)}`;
 }

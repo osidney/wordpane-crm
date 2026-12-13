@@ -44,6 +44,7 @@ export type Branding = {
   /** Moneda del negocio: la única que el tablero suma. */
   currency: Currency;
   /** `null` = se dibuja con la inicial sobre el acento (ver `lib/favicon`). */
+  logo?: BrandingFavicon | null;
   favicon: BrandingFavicon | null;
 };
 
@@ -53,6 +54,7 @@ export const DEFAULT_BRANDING: Branding = {
   portalWelcome: "",
   accent: "#00d164",
   currency: DEFAULT_CURRENCY,
+  logo: null,
   favicon: null,
 };
 
@@ -308,8 +310,7 @@ export function normalizeBranding(input: Partial<Branding> | null): Branding {
     : DEFAULT_BRANDING.currency;
   // El icono no se toca desde el formulario de marca: se sube y se quita por
   // su propia ruta. Un PUT de nombre/color no debe borrarlo de rebote.
-  const f = input?.favicon;
-  const favicon =
+  const image = (f: BrandingFavicon | null | undefined) =>
     f && typeof f.mime === "string" && Number.isFinite(f.version)
       ? { mime: f.mime, version: Math.max(1, Math.floor(f.version)) }
       : null;
@@ -319,5 +320,5 @@ export function normalizeBranding(input: Partial<Branding> | null): Branding {
   const portalWelcome = typeof input?.portalWelcome === "string"
     ? input.portalWelcome.trim().slice(0, PORTAL_WELCOME_MAX_LENGTH)
     : DEFAULT_BRANDING.portalWelcome;
-  return { name, description, portalWelcome, accent, currency, favicon };
+  return { name, description, portalWelcome, accent, currency, favicon: image(input?.favicon), logo: image(input?.logo) };
 }

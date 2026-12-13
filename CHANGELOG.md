@@ -1,5 +1,10 @@
 # Histórico do WordPane CRM
 
+## 1.2.28
+
+- Em Configurações > Marca, envie a logo horizontal e o ícone separadamente e confira a prévia do menu aberto e recolhido.
+- Recompile a aplicação. Sem alteração de banco.
+
 ## 1.2.27
 
 - O toque no perfil abre as opções da conta no menu lateral do celular. O perfil fica visível durante a rolagem das seções.
