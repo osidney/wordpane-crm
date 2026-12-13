@@ -27,13 +27,16 @@ const folders = [
   ["inbox","Entrada",Inbox],["unread","Não lidos",Mail],["sent","Enviados",Send],
   ["draft","Rascunhos",Pencil],["scheduled","Agendados",CalendarPlus],["archived","Arquivados",Archive],["trash","Lixeira",Trash2],
 ] as const;
+type FolderCounts = Record<(typeof folders)[number][0], number> & { trashVersion:string|null };
+type MailList = { boxes:Box[]; threads:Row[]; counts?:FolderCounts };
+const number = new Intl.NumberFormat("pt-BR");
 const date = (when:string) => new Date(when).toLocaleString("pt-BR",{dateStyle:"short",timeStyle:"short"});
 
 export function MailboxWorkspace({ features, initialThread, initialRecipient, initialMessage, prospect }:{
   features:MailboxFeatures; initialThread?:string; initialRecipient?:string; initialMessage?:string; prospect?:string;
 }) {
   const router = useRouter();
-  const [data,setData] = useState<{boxes:Box[];threads:Row[]}>({boxes:[],threads:[]});
+  const [data,setData] = useState<MailList>({boxes:[],threads:[]});
   const [box,setBox] = useState("");
   const [view,setView] = useState("inbox");
   const trash = view === "trash";
@@ -60,6 +63,7 @@ export function MailboxWorkspace({ features, initialThread, initialRecipient, in
   const [selected,setSelected] = useState<string[]>([]);
   const [listKey,setListKey] = useState("");
   const [showBulkDialog,setShowBulkDialog] = useState(false);
+  const [purge,setPurge] = useState<{box:string; label:string; version:string; expected:number}|null>(null);
   const pageCheckbox = useRef<HTMLInputElement>(null);
   const listParams = new URLSearchParams({box,view,q,page:String(page),...(prospect?{prospect}:{})}).toString();
   const selectionEnabled = features.write && view === "inbox" && listKey === listParams;
@@ -72,7 +76,7 @@ export function MailboxWorkspace({ features, initialThread, initialRecipient, in
   },[checkedIds.length,allChecked]);
   const openedRecipient = useRef(false);
   const canSend = data.boxes.some(b=>b.canSend);
-  const loadList = useCallback(async () => mailboxFetch<{boxes:Box[];threads:Row[]}>("/api/mailbox?" + listParams),[listParams]);
+  const loadList = useCallback(async () => mailboxFetch<MailList>("/api/mailbox?" + listParams),[listParams]);
 
   useEffect(()=>{
     let current = true;
@@ -134,6 +138,17 @@ export function MailboxWorkspace({ features, initialThread, initialRecipient, in
     const moved = await action({action:"trash",id,trash:!trash},
       trash ? "E-mail restaurado." : "E-mail movido para a lixeira do CRM.");
     if (moved && detail?.messages.length === 1) select("");
+  }
+
+  async function emptyTrash() {
+    if (!purge || busy) return;
+    const {box,version,expected} = purge;
+    const ok = await action({action:"empty_trash",box,version,expected},"Mensagens excluídas da lixeira do CRM.");
+    setPurge(null);
+    if (ok) {
+      setPage(1);
+      select("");
+    } else setReload(n=>n+1);
   }
 
   function toggleRow(id:string) {
@@ -215,13 +230,24 @@ export function MailboxWorkspace({ features, initialThread, initialRecipient, in
           <option value="">Todas as contas</option>{data.boxes.map(b=><option key={b.id} value={b.id}>{b.name}</option>)}</select>
         </label>
         <div className={styles.folders}>
-        {folders.map(([id,label,Icon])=><button key={id} aria-current={view===id} onClick={()=>{setView(id);setSelected([]);setPage(1);select("");}}><Icon size={17}/>{label}</button>)}
+        {folders.map(([id,label,Icon])=><button key={id} aria-current={view===id} onClick={()=>{setView(id);setSelected([]);setPage(1);select("");}}><Icon size={17} aria-hidden/>{label}
+          {data.counts && <span className={styles.folderCount}>{number.format(data.counts[id])}</span>}
+        </button>)}
         </div>
         {data.boxes.filter(b=>b.error&&(!box||b.id===box)).map(b=><p className="mt-3 text-xs" key={b.id}>{b.name} · {b.error}</p>)}
       </nav>
       <div className={styles.listing} role="region" aria-label="Lista de e-mails" tabIndex={0}>
         <div className={styles.listHeader}><label className={styles.field}><span>Buscar e-mails</span>
           <span className={styles.searchBox}><Search size={16} aria-hidden /><input type="search" value={q} onChange={e=>{setQ(e.target.value);setSelected([]);setPage(1);}} placeholder="Assunto, remetente ou mensagem" maxLength={160}/></span></label></div>
+        {trash && features.write && !prospect && !q && listKey === listParams && data.counts?.trashVersion && (
+          <div className={styles.selectionBar}>
+            <Button size="sm" variant="ghost" className="text-danger-text" disabled={busy} onClick={()=>{
+              const counts=data.counts;
+              if (counts?.trashVersion) setPurge({box,version:counts.trashVersion,expected:counts.trash,
+                label:box ? data.boxes.find(b=>b.id===box)?.email || "conta selecionada" : "todas as contas acessíveis"});
+            }}><Trash2 size={15} aria-hidden/> Esvaziar lixeira</Button>
+          </div>
+        )}
         {!data.threads.length && <div className={styles.empty}><Inbox size={24}/><p>{loading ? "Carregando e-mails…" : data.boxes.length ? "Nenhum e-mail nesta lista." : "Nenhuma conta disponível."}</p></div>}
         {selectionEnabled && pageIds.length > 0 && (
           <div className={styles.selectionBar}>
@@ -324,6 +350,21 @@ export function MailboxWorkspace({ features, initialThread, initialRecipient, in
         </>}
       </div>
     </div>
+    {purge && (
+      <CrmDialog title="Esvaziar a lixeira do CRM?" icon={Trash2} busy={busy} onClose={()=>setPurge(null)}
+        footer={<>
+          <Button variant="outline" disabled={busy} onClick={()=>setPurge(null)}>Cancelar</Button>
+          <Button variant="destructive" disabled={busy} onClick={()=>void emptyTrash()}>
+            <Trash2 size={15} aria-hidden/> Excluir definitivamente
+          </Button>
+        </>}>
+        <p className="text-sm text-text-2 break-words">
+          Você vai excluir <strong>{number.format(purge.expected)} {purge.expected===1 ? "mensagem" : "mensagens"}</strong> de <strong>{purge.label}</strong>,
+          incluindo anexos e todas as páginas da lixeira. A exclusão afeta todos que usam essas contas no CRM e não pode ser desfeita.
+          Os originais no provedor de e-mail serão mantidos.
+        </p>
+      </CrmDialog>
+    )}
     {showBulkDialog && (
       <CrmDialog
         title="Mover todos os resultados para a lixeira?"

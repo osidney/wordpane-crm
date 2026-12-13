@@ -27,6 +27,39 @@ function threadFilters(session: SessionContext, {box,q,prospect}: MailboxFilter,
       and strpos(lower(concat_ws(' ',m.subject,m.sender,m.body)),lower(${q}))>0))`;
 }
 
+// Totais por mensagem, independentemente da busca e da página de conversas.
+export async function folderCounts(session: SessionContext, box: string, prospect: string) {
+  const pg = getSql();
+  const [counts] = await pg`select
+    count(*) filter (where not t.archived and m.state not in ('draft','queued') and m.trashed_at is null)::int as inbox,
+    count(*) filter (where not t.archived and m.unread and m.state not in ('draft','queued') and m.trashed_at is null)::int as unread,
+    count(*) filter (where m.state='sent' and m.trashed_at is null)::int as sent,
+    count(*) filter (where m.state='draft' and m.trashed_at is null)::int as draft,
+    count(*) filter (where m.state='queued' and m.trashed_at is null)::int as scheduled,
+    count(*) filter (where t.archived and m.state not in ('draft','queued') and m.trashed_at is null)::int as archived,
+    count(*) filter (where m.trashed_at is not null)::int as trash,
+    (extract(epoch from max(m.trashed_at))*1000000)::bigint::text as "trashVersion"
+    from crm_mail_message m join crm_mail_thread t on t.id=m.thread_id and t.mailbox_id=m.mailbox_id
+    join crm_mailbox b on b.id=m.mailbox_id and b.active
+    where b.organization_id=${session.organizationId} ${mailboxScope(session)} and (${!box} or b.id=${box})
+      and (${!prospect} or t.prospect_id::text=${prospect}) and m.state<>'cancelled'
+      and (m.state not in ('draft','queued') or m.creator_id=${session.userId})`;
+  return counts;
+}
+
+// A confirmação vale apenas para as mensagens já na lixeira naquele instante.
+export async function emptyTrash(session: SessionContext, box: string, version: string, expected: number) {
+  const pg = getSql();
+  await pg.begin(async tx => {
+    const deleted = await tx`delete from crm_mail_message m using crm_mailbox b
+      where m.mailbox_id=b.id and b.active and b.organization_id=${session.organizationId}
+        ${mailboxScope(session)} and (${!box} or b.id=${box})
+        and m.state in ('received','sent','failed') and m.trashed_at is not null
+        and (extract(epoch from m.trashed_at)*1000000)::bigint <= ${version}::bigint`;
+    if (deleted.count !== expected) throw new MailboxError("A lixeira mudou. Confira o total e tente novamente.",409);
+  });
+}
+
 export async function threadList(session: SessionContext, options: MailboxFilter & { view: string; page: number }) {
   const pg = getSql();
   const {view,page} = options;

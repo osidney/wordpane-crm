@@ -7,7 +7,7 @@ import { canUseModule } from "@/lib/auth/crm-access";
 import { getSql } from "@/lib/db";
 import { mailboxEnabled, mailboxScope, mailboxes } from "@/server/mailbox/access";
 import { saveMessage } from "@/server/mailbox/delivery";
-import { createContactFromEmail, downloadAttachment, linkContact, markMessagesRead, moveToTrash, readMessageHtml, readThread, threadList, trashInboxThreads, updateThread } from "@/server/mailbox/threads";
+import { emptyTrash, folderCounts, createContactFromEmail, downloadAttachment, linkContact, markMessagesRead, moveToTrash, readMessageHtml, readThread, threadList, trashInboxThreads, updateThread } from "@/server/mailbox/threads";
 import { mismoOrigen } from "@/server/oauth/puerta";
 import { addInternalNote, meetingFromEmail } from "@/server/mailbox/meeting";
 import { MailboxError } from "@/server/mailbox/transport";
@@ -33,9 +33,12 @@ export const GET = withAuth(async (session,request:Request) => {
     }
     const view = params.get("view") ?? "inbox";
     const page = Math.min(10000,Math.max(1, Number.parseInt(params.get("page") ?? "",10) || 1));
+    const box = params.get("box") ?? "";
+    const prospect = canUseModule(session,"prospecting") ? (z.uuid().safeParse(params.get("prospect")).data ?? "") : "";
     const data = thread ? await readThread(session,thread,view === "trash",params.get("nota") ?? "") : {
       boxes: await mailboxes(session),
-      threads: await threadList(session,{box:params.get("box") ?? "",q:(params.get("q") ?? "").slice(0,160),view,page,prospect:canUseModule(session,"prospecting") ? (z.uuid().safeParse(params.get("prospect")).data ?? "") : ""}),
+      counts: await folderCounts(session,box,prospect),
+      threads: await threadList(session,{box,q:(params.get("q") ?? "").slice(0,160),view,page,prospect}),
     };
     return Response.json(data,{headers:{"Cache-Control":"private, no-store"}});
   } catch (error) {
@@ -52,6 +55,7 @@ const intent = z.discriminatedUnion("action",[
   z.object({ action:z.literal("contact"),thread:z.uuid(),contact:z.string().min(1).max(100),stage:z.string().min(1).max(100).optional() }),
   z.object({ action:z.literal("trash_inbox"), box:z.uuid().or(z.literal("")), q:z.string().max(160),
     prospect:z.uuid().optional(), selection:z.union([z.literal("all"), z.array(z.uuid()).min(1).max(30)]) }),
+  z.object({ action:z.literal("empty_trash"), box:z.uuid().or(z.literal("")), version:z.string().regex(/^\d{1,18}$/), expected:z.number().int().positive() }),
   z.object({ action:z.literal("trash"), id:z.uuid(), trash:z.boolean() }),
   z.object({ action:z.literal("cancel"), id:z.uuid() }),
   z.object({ action:z.literal("sync") }),
@@ -82,6 +86,7 @@ export const POST = withAuth(async (session,request:Request) => {
         return Response.json(await trashInboxThreads(session,{...input,prospect:input.prospect ?? ""},
           input.selection === "all" ? undefined : input.selection));
       }
+      case "empty_trash": await emptyTrash(session,input.box,input.version,input.expected); break;
       case "trash": await moveToTrash(session,input.id,input.trash); break;
       case "cancel": {
         const [cancelled] = await pg`update crm_mail_message m set state='cancelled' from crm_mailbox b

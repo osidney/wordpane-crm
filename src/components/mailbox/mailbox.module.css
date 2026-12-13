@@ -33,6 +33,18 @@
   color: var(--text-2);
   font-size: .88rem;
 }
+.folderCount {
+  margin-inline-start: auto;
+  min-width: 1.45rem;
+  padding: .12rem .38rem;
+  border-radius: .5rem;
+  background: var(--bg-subtle);
+  font-size: .74rem;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+.folders button[aria-current="true"] .folderCount { background: var(--bg-raised); }
 .folders button:hover { background: var(--bg-subtle); }
 .folders button[aria-current="true"] {
   border-color: var(--accent-soft);

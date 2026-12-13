@@ -145,6 +145,7 @@ export function RegistrationLink({
       <button
         type="button"
         className={actionClassName}
+        aria-label="Solicitar dados ao cliente"
         aria-expanded={expanded}
         aria-controls={contentId}
         onClick={() => {
@@ -153,7 +154,7 @@ export function RegistrationLink({
         }}
       >
         <Link2 aria-hidden />
-        Solicitar dados<span className={onDraft ? "sr-only" : undefined}> ao cliente</span>
+        Solicitar dados
         <ChevronDown aria-hidden />
       </button>
       <div id={contentId} hidden={!expanded} className={`${panel.registrationContent} pt-3`}>

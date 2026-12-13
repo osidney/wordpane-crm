@@ -1,5 +1,11 @@
 # Histórico do WordPane CRM
 
+## 1.2.31
+
+- Os botões Editar contato e Solicitar dados ficam alinhados nos detalhes da conversa, inclusive fora da janela de resposta.
+- A caixa de e-mail mostra o total de mensagens por pasta e permite esvaziar a lixeira do CRM com confirmação por conta ou em todas as contas acessíveis.
+- Recompile a aplicação. Sem alteração de banco.
+
 ## 1.2.30
 
 - No Pipeline, a contagem de negociações e a opção de limpar filtros ficam antes da divisória das ações na barra de filtros do desktop.
