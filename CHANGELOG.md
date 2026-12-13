@@ -1,5 +1,10 @@
 # Histórico do WordPane CRM
 
+## 1.2.30
+
+- No Pipeline, a contagem de negociações e a opção de limpar filtros ficam antes da divisória das ações na barra de filtros do desktop.
+- Recompile a aplicação. Sem alteração de banco.
+
 ## 1.2.29
 
 - O Pipeline aplica a cor escolhida em cada etapa ao fundo da coluna, cabeçalho, ícone e contador. Os cards mantêm o fundo do tema.

@@ -4,7 +4,7 @@ Use o [guia de teste local](docs/teste-local.md) para experimentar a interface n
 
 ## Imagem versionada no Dokploy
 
-1. Escolha uma versão do WordPane CRM com publicação concluída no GitHub Actions. Uma tag Git como `v1.2.29` identifica a imagem `ghcr.io/osidney/wordpane-crm:1.2.29`.
+1. Escolha uma versão do WordPane CRM com publicação concluída no GitHub Actions. Uma tag Git como `v1.2.30` identifica a imagem `ghcr.io/osidney/wordpane-crm:1.2.30`.
 2. Para baixar o pacote privado, cadastre no registro do Dokploy o host `ghcr.io`, o usuário autorizado no GitHub e uma credencial com acesso de leitura ao pacote. [Autenticação no GHCR](https://docs.github.com/en/packages/working-with-a-github-packages-registry/working-with-the-container-registry)
 3. Em um projeto existente, use a imagem escolhida no serviço `app` do Compose, com acesso ao PostgreSQL e ao volume persistente de `/data`. Mantenha o roteamento do domínio para a porta interna 3000. Configure a política de download para permitir que o Docker obtenha a versão escolhida.
 4. Em uma instalação nova, crie também o PostgreSQL 16 com volume no diretório de dados. A agente opcional Elo usa o mesmo banco, no esquema `nea`. O [Compose do projeto](docker-compose.yml) mostra as referências entre os serviços. Quando o Dokploy cuidar do domínio, use seu proxy para o serviço `app`. O serviço Caddy do Compose se destina ao modo de hospedagem com domínio próprio fora do Dokploy.

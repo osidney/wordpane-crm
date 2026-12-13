@@ -67,7 +67,17 @@
   gap: .5rem;
 }
 .filterFields { flex-wrap: wrap; min-width: 0; }
-.filterStatus { grid-column: 1 / -1; justify-content: flex-end; }
+.filterStatus { justify-content: flex-end; white-space: nowrap; }
+@container (width > 46rem) {
+  .filters { grid-auto-flow: column; }
+}
+@container (min-width: 51rem) {
+  .filterFields > label { flex: none; max-width: 10rem; }
+  .funnelSelect > span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .filterFields { flex-wrap: nowrap; }
+  .filterFields .search { min-width: 8rem; }
+  .filterFields > button { flex-shrink: 0; }
+}
 .actions {
   position: relative;
   padding-inline-start: 1rem;
@@ -83,6 +93,11 @@
   background: var(--bg-subtle);
   color: var(--accent-text);
   border-color: var(--border-strong);
+}
+@container (min-width: 51rem) and (max-width: 75rem) {
+  .filters { column-gap: .6rem; padding-inline: .65rem; }
+  .filters:has(.filterStatus) .filterSelect + .filterSelect { max-width: 8rem; }
+  .actions { padding-inline-start: .6rem; }
 }
 @container (max-width: 66rem) {
   .actions .actionToggle { display: inline-flex; }
@@ -105,6 +120,7 @@
 @container (max-width: 46rem) {
   .filters { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .filterFields { display: contents; }
+  .filterStatus { grid-column: 1 / -1; order: 1; }
   .filterFields > button { justify-content: center; }
   .actions { padding: 0; border: none; }
   .actions .actionToggle { width: 100%; }

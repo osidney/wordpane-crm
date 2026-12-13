@@ -610,7 +610,6 @@ export function PipelineClient({initialLead=null,legal=false,followupRules=false
         </button>
 
         </div>
-        <PipelineActions followupRules={followupRules} manage={() => setManaging(true)} />
         {hasActiveFilters && (
           <div className={styles.filterStatus}>
             <span className="text-xs tabular-nums text-text-2">
@@ -622,6 +621,7 @@ export function PipelineClient({initialLead=null,legal=false,followupRules=false
             </Button>
           </div>
         )}
+        <PipelineActions followupRules={followupRules} manage={() => setManaging(true)} />
         </div>
       </section>
 
