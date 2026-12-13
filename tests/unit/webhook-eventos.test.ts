@@ -197,9 +197,12 @@ describe("guardarraíl: ninguna ruta de webhook procesa por su cuenta", () => {
       if (f.includes("/webhooks/asaas/")) {
         expect(src, f).toContain("return asaasWebhook(");
       } else if (f.includes("/webhooks/forms/")) {
-        expect(src, f).toContain("await db.transaction(");
-        expect(src, f).toContain("await tx.insert(formReceipt)");
-        expect(src, f).toContain("await saveFormSubmission(tx");
+        expect(src, f).toContain("receive(req");
+        const receive = readFileSync(join(process.cwd(),"src/server/forms/receive.ts"),"utf8");
+        expect(receive).not.toMatch(/\bafter\(/);
+        expect(receive).toContain("await db.transaction(");
+        expect(receive).toMatch(/await tx\s*\.insert\(formReceipt\)/);
+        expect(receive).toContain("await saveFormSubmission(tx");
         const intake = readFileSync(join(process.cwd(), "src", "server", "forms", "intake.ts"), "utf8");
         expect(intake).toContain("await createLeadForContact(");
         expect(intake).not.toMatch(/\bafter\(/);

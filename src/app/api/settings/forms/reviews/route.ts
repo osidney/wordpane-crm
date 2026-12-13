@@ -67,7 +67,8 @@ export const POST = withAuth(async (session, req: Request) => {
         phone: !selected.byPhone && matches.some(contact => contact.byPhone),
         email: !selected.byEmail && matches.some(contact => contact.byEmail),
       } : undefined;
-      await saveFormSubmission(tx, hook, data, new Date(), contactId ?? undefined, keepIdentity);
+      const leadId=await saveFormSubmission(tx, hook, data, new Date(), contactId ?? undefined, keepIdentity);
+      const a=schema.formAnswer;await tx.update(a).set({leadId}).where(scoped(a.organizationId,org,eq(a.hookId,hookId),eq(a.fingerprint,fingerprint),eq(a.createdAt,row.createdAt)));
       await tx.update(formReceipt).set({ review: null }).where(where);
       return true;
     });

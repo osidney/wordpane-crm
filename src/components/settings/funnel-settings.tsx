@@ -6,6 +6,7 @@ import { ChartNoAxesCombined, Kanban, Plus, Star, Target, Workflow } from "lucid
 import { Button } from "@/components/ui/button";
 import { PageHeader } from "@/components/ui/page-header";
 import type { FunnelView } from "@/server/funnels/settings";
+import { RenameFunnel } from "@/components/pipeline/rename-funnel";
 import { FunnelAiSettings } from "./funnel-ai-settings";
 import { CustomizationHeading } from "./customization-heading";
 import styles from "./customization.module.css";
@@ -95,6 +96,7 @@ export function FunnelSettings({ funnels, stages }: { funnels: FunnelView[]; sta
               </select>
             </label>
             {funnel && <div className="flex flex-wrap items-center gap-2">
+              <RenameFunnel key={funnel.id} funnel={funnel} onSaved={() => router.refresh()} />
               {funnel.is_default ? (
                 <span className="inline-flex items-center gap-1.5 rounded-md bg-brand-tint px-2 py-1 text-sm font-medium text-brand-text">
                   <Star size={15} aria-hidden /> Funil padrão para novos contatos

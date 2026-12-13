@@ -1,7 +1,7 @@
 import { Instagram } from "@/components/channel-icons";
 import { Wheat, Utensils, Scale,
   BriefcaseBusiness, Scissors, PawPrint, Stethoscope, WandSparkles, ListTodo, Radar, Megaphone, CalendarDays, Dumbbell,
-  FileSignature,
+  FileSignature, PanelsTopLeft,
   ReceiptText,
   ChartColumn,
   CalendarCheck,
@@ -49,7 +49,7 @@ export const SETTINGS_ITEM: NavItem = {
   icon: Settings,
 };
 
-type AppNavModule = VerticalId | "gym" | "tasks" | "followup" | "instagramAutomations" | "agenda" | "mailbox" | "prospecting" | "proposals" | "campaigns" | "recurring";
+type AppNavModule = VerticalId | "gym" | "tasks" | "followup" | "instagramAutomations" | "agenda" | "mailbox" | "prospecting" | "proposals" | "forms" | "campaigns" | "recurring";
 type AppNavOptions = Partial<Record<AppNavModule, boolean>> & { role?: string | null; delegated?: boolean };
 type DefaultNavItem = NavItem & { module?: AppNavModule; configureOnly?: boolean; canDelegate?: boolean };
 
@@ -71,6 +71,7 @@ const defaultNav: readonly (readonly DefaultNavItem[])[] = [
     ...verticalIds.map(id => ({ href: verticalCatalog[id].path, label: verticalCatalog[id].name, icon: verticalIcons[id], module: id })),
     { href: "/academias", label: "Academias", icon: Dumbbell, module: "gym" },
     { href: "/campanhas", label: "Campanhas", icon: Megaphone, module: "campaigns", configureOnly: true, canDelegate: true },
+    { href: "/formularios", label: "Formulários", icon: PanelsTopLeft, module: "forms", configureOnly: true },
   ],
   [
     { href: "/recorrencias", label: "Financeiro", icon: ReceiptText, module: "recurring", configureOnly: true, canDelegate: true },
@@ -109,6 +110,12 @@ export function menuOrderEntries(groups: NavGroup[]): string[] {
 
 export function orderNavGroups(defaults: NavGroup[], menuOrder: string[]): NavGroup[] {
   if (menuOrder.length === 0) return defaults;
+  // Preserve a ordem personalizada e inclua a nova entrada ao lado de Campanhas.
+  const campaignsIndex = menuOrder.indexOf("/campanhas");
+  if (campaignsIndex >= 0 && !menuOrder.includes("/formularios")) {
+    menuOrder = [...menuOrder];
+    menuOrder.splice(campaignsIndex + 1, 0, "/formularios");
+  }
   if (menuOrder[0] === CUSTOM_MENU) {
     const remaining = new Map(defaults.flatMap(({ items }) => items.map((item) => [item.href, item])));
     const groups: NavGroup[] = [{ items: [] }];

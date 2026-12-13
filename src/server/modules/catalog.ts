@@ -79,7 +79,8 @@ export async function modulesFor(org: string) {
  exists(select 1 from booking where organization_id=${org}) booked,
  exists(select 1 from clientfence_connection where organization_id=${org}) portal,
  exists(select 1 from clientfence_connection where organization_id=${org} and enabled) portal_on,
- (select count(*)::int from form_hook where organization_id=${org}) hooks,
+ (select count(*)::int from form_hook where organization_id=${org} and draft is null) hooks,
+ (select count(*)::int from form_hook where organization_id=${org} and draft is not null) native_forms,
  (select environment from asaas_connection where organization_id=${org} and active limit 1) billing,
  (select count(*)::int from uazapi_credentials where organization_id=${org} and active) accounts,
  (select count(*)::int from uazapi_credentials where organization_id=${org} and active and connected) connected`;
@@ -99,7 +100,7 @@ export async function modulesFor(org: string) {
     customer_portal: false,
     gym: false,
     agro: false, projects: false, agency: false, aesthetics: false, barber: false, petshop: false, clinic: false, legal: false, food: false,
-    forms: row.hooks > 0,
+    forms: row.hooks > 0 || row.native_forms > 0,
     asaas: !!row.billing,
     uazapi: row.accounts > 0,
     zernio: false,
@@ -129,7 +130,7 @@ export async function modulesFor(org: string) {
         ? "Integração desabilitada"
         : "Conecte a área de clientes",
     forms:
-      row.hooks === 1
+      row.native_forms > 0 ? row.native_forms + " formulário(s) · " + row.hooks + " webhook(s)" : row.hooks === 1
         ? "1 webhook cadastrado"
         : row.hooks + " webhooks cadastrados",
     asaas:

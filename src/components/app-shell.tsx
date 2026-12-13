@@ -51,7 +51,7 @@ export function AppShell({
   gym=false,
   verticals=[],
   mailbox=false,
-  campaigns=false,
+  forms=false, campaigns=false,
   recurring = false,
   agenda = false,
   aviso = null,
@@ -76,7 +76,7 @@ export function AppShell({
   gym?:boolean;
   verticals?:VerticalId[];
   mailbox?:boolean;
-  campaigns?:boolean;
+  forms?:boolean; campaigns?:boolean;
   recurring?: boolean;
   agenda?: boolean;
   /**
@@ -145,7 +145,7 @@ export function AppShell({
         gym={gym}
         verticals={verticals}
         mailbox={mailbox}
-        campaigns={campaigns}
+        forms={forms} campaigns={campaigns}
         recurring={recurring}
         agenda={agenda}
         open={navOpen}
@@ -181,7 +181,7 @@ export function AppShell({
         {/* 056 — El tiempo real caído se ve desde cualquier pantalla. */}
         <BandaSinConexion />
         {/* 055 — Ctrl+K y «?» desde cualquier pantalla. */}
-        <AtajosGlobales access={access} role={role} modules={{ ...Object.fromEntries(verticals.map(id => [id, true])), agenda, campaigns, gym, mailbox, proposals, prospecting, recurring, tasks }} />
+        <AtajosGlobales access={access} role={role} modules={{ ...Object.fromEntries(verticals.map(id => [id, true])), agenda, forms, campaigns, gym, mailbox, proposals, prospecting, recurring, tasks }} />
 
         {/* La Bandeja trae sus propias tarjetas (lista, hilo, panel); el resto
             de las pantallas vive en una sola. */}

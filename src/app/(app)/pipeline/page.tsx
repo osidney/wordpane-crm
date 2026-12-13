@@ -1,4 +1,5 @@
-import { canUseModule } from "@/lib/auth/crm-access";
+import { canConfigure } from "@/lib/auth/roles";
+import { canUseModule, needsConversationFilter } from "@/lib/auth/crm-access";
 import { verticalActive } from "@/server/verticals/access";
 import { requireCrmPage } from "@/server/access/page";
 import { followupEnabled } from "@/server/followup/access";
@@ -12,5 +13,6 @@ export default async function PipelinePage({searchParams}:{searchParams:Promise<
   const legal=canUseModule(actor,"legal",true)&&canUseModule(actor,"contacts")&&await verticalActive(actor.organizationId,"legal");
   const followupRules=mayManageRules(actor)&&await followupEnabled(actor.organizationId);
   const {oferta,nota} = await searchParams;
-  return <PipelineClient legal={legal} followupRules={followupRules} key={nota} initialLead={oferta ?? null}/>;
+  const canRename = canConfigure(actor.role) && canUseModule(actor,"settings",true) && !needsConversationFilter(actor);
+  return <PipelineClient canRename={canRename} legal={legal} followupRules={followupRules} key={nota} initialLead={oferta ?? null}/>;
 }

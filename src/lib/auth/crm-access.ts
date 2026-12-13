@@ -79,7 +79,7 @@ export function pageModule(path: string): CrmModule | undefined {
   if (path.endsWith("/cobrancas") || path.endsWith("/faturamento")) return "finance";
   return ({
     emails: "mailbox", inbox: "inbox", "follow-up": "inbox", "automacoes-instagram": "inbox", contacts: "contacts", pipeline: "pipeline", tarefas: "tasks", agenda: "calendar", bookings: "calendar",
-    academias: "gym", propostas: "proposals", prospeccao: "prospecting", campanhas: "campaigns", recorrencias: "finance",
+    academias: "gym", propostas: "proposals", prospeccao: "prospecting", formularios: "settings", campanhas: "campaigns", recorrencias: "finance",
     results: "results", agent: "agent", lab: "lab", settings: "settings", onboarding: "settings",
   } as Record<string, CrmModule>)[path.split("/")[1] ?? ""];
 }

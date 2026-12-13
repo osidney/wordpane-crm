@@ -1,3 +1,4 @@
+import { formsActive } from "@/server/forms/studio";
 import { canUseModule, hasPermission, needsConversationFilter, pageModule } from "@/lib/auth/crm-access";
 import { enabledVerticals } from "@/server/verticals/access";
 import { gymEnabled } from "@/server/gym/service";
@@ -75,6 +76,7 @@ export default async function AppLayout({
       followup={canUseModule(session,"inbox") && await followupEnabled(session.organizationId)}
       tasks={await tasksEnabled(session.organizationId)}
       prospecting={await prospectingEnabled(session.organizationId)}
+      forms={canUseModule(session,"settings") && await formsActive(session.organizationId)}
       campaigns={canUseModule(session, "campaigns") && await campaignsEnabled(session.organizationId)}
       recurring={asaasEnabled()}
       agenda={agendaEnabled()}

@@ -54,8 +54,21 @@ export const PUT=withAuth(async(s,req:Request)=>{
 export const PATCH = withAuth(async (session, request: Request) => {
   if (!canConfigure(session.role)) return denied();
   if (!mismoOrigen(request)) return apiError(403,"origin","Origem não autorizada.");
-  const form = await parseBody(request,z.object({id:z.string().min(1).max(100)}));
+  const form = await parseBody(request,z.strictObject({id:z.string().min(1).max(100),name:z.string().trim().min(1).max(60).optional()}));
   if (!form.ok) return form.response;
+  if (form.data.name !== undefined) {
+    const { id, name } = form.data;
+    try {
+      const [updated] = await getSql()`UPDATE sales_funnel SET name=${name}
+        WHERE organization_id=${session.organizationId} AND id=${id} RETURNING name`;
+      if (!updated) return apiError(404, "missing", "Funil não encontrado.");
+      return Response.json({ ok: true, name: updated.name });
+    } catch (error) {
+      if (error instanceof Error && "code" in error && error.code === "23505")
+        return apiError(409, "duplicate", "Já existe um funil com esse nome.");
+      throw error;
+    }
+  }
   const selected = await setDefaultFunnel(session.organizationId,form.data.id);
   if (!selected) return apiError(422,"default_funnel","Escolha um funil com uma etapa aberta.");
   return Response.json({ok:true});

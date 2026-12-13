@@ -1,5 +1,5 @@
 import { randomBytes, createHash } from "node:crypto";
-import { eq, isNotNull } from "drizzle-orm";
+import { isNull, eq, isNotNull } from "drizzle-orm";
 import { z } from "zod";
 import { apiError, parseBody, withAuth } from "@/lib/api";
 import { canConfigure } from "@/lib/auth/roles";
@@ -42,7 +42,7 @@ export const DELETE=withAuth(async(session,req:Request)=>{
       formReceipt.organizationId, org, eq(formReceipt.hookId, p.data.id), isNotNull(formReceipt.review),
     )).limit(1);
     if (pending) return apiError(409, "pending", "Revise os envios pendentes antes de desativar esta integração.");
-    await tx.delete(formHook).where(scoped(formHook.organizationId, org, eq(formHook.id, p.data.id)));
+    await tx.delete(formHook).where(scoped(formHook.organizationId, org, eq(formHook.id, p.data.id),isNull(formHook.draft)));
     return new Response(null, { status: 204 });
   });
 });
@@ -56,6 +56,6 @@ export const PATCH=withAuth(async(session,req:Request)=>{
   const { entryStage, mapping, id } = parsed.data,{pipelineStage:st,formHook:h}=schema,org=session.organizationId;
   if(entryStage && !(await getDb().select({id:st.id}).from(st).where(scoped(st.organizationId,org,eq(st.id,entryStage),eq(st.kind,"open")))).length)
     return apiError(422,"stage","Selecione uma etapa aberta da empresa.");
-  const rows=await getDb().update(h).set({ entryStage, mapping }).where(scoped(h.organizationId,org,eq(h.id,id))).returning({id:h.id});
+  const rows=await getDb().update(h).set({ entryStage, mapping }).where(scoped(h.organizationId,org,eq(h.id,id),isNull(h.draft))).returning({id:h.id});
   return rows.length?Response.json({ok:true}):apiError(404,"missing","Webhook não encontrado.");
 });

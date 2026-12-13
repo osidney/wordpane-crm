@@ -1,0 +1,8 @@
+# Formulários e funis
+
+1. No CRM local com o módulo ativo, crie um orçamento a partir de Modelos e arraste Empresa ao topo. Confira o editor no celular e no desktop.
+2. Escolha uma etapa aberta e um responsável. Publique, abra em sessão anônima, envie dados fictícios e confira a resposta vinculada, a negociação e a próxima ação.
+3. Confira que o envio incompleto é recusado. Verifique a captura de utm_source pelo código de incorporação e pop-up.
+4. Salve uma mudança de título como rascunho e confirme que o site mantém o título publicado. Pause e confira que o link deixa de responder com o formulário.
+5. Envie duas vezes o mesmo identificador por webhook. Confira uma única resposta e revogue o webhook temporário.
+6. No Pipeline, rejeite nome vazio, duplicado ou acima de 60 caracteres. Renomeie um funil de teste, recarregue e confira o nome com filtros ativos em 320, 390, 820, 980, 1100, 1280 e 1440 px. Restaure o nome por Configurações.

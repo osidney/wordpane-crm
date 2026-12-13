@@ -290,7 +290,20 @@ export const lead = pgTable(
   ]
 );
 
+export const formAnswer = pgTable("form_answer",{
+ id:text("id").primaryKey(),
+ organizationId:text("organization_id").notNull().references(()=>organization.id,{onDelete:"cascade"}),
+ hookId:text("hook_id").notNull().references(()=>formHook.id,{onDelete:"cascade"}),
+ content:jsonb("content").$type<AsaasEncryptedValue>().notNull(),
+ fingerprint:text("fingerprint").notNull(),
+ leadId:text("lead_id").references(()=>lead.id,{onDelete:"set null"}),
+ createdAt:timestamp("created_at").notNull().defaultNow()
+},t=>[index("form_answer_recent").on(t.organizationId,t.hookId,t.createdAt)]);
 export const formHook = pgTable("form_hook", {
+  draft:jsonb("draft").$type<import("@/lib/form-studio").Design>(),
+  published:jsonb("published").$type<import("@/lib/form-studio").Design>(),
+  views:integer("views").notNull().default(0),
+  revision:integer("revision").notNull().default(0),
   id: text("id").primaryKey(),
   organizationId: text("organization_id").notNull().references(() => organization.id, {onDelete:"cascade"}),
   name: text("name").notNull(),

@@ -125,7 +125,7 @@ export async function saveFormSubmission(
   const title = data.service
     ? (created ? "Primeiro contato · " : "Novo pedido · ") + data.service.slice(0, 170)
     : created ? "Primeiro contato" : "Acompanhar novo formulário";
-  const schedule = !existing || (!existing.removedFromFunnelAt && !existing.nextAction);
+  const schedule = hook.published?.schedule !== false && (!existing || (!existing.removedFromFunnelAt && !existing.nextAction));
   await tx.update(lead).set({
     lastActivityAt: now,
     updatedAt: now,
@@ -140,11 +140,12 @@ export async function saveFormSubmission(
     {
       id: crypto.randomUUID(), leadId: offer.id, kind: "note",
       body: [
-        "Recebido por webhook · " + hook.name,
+        (hook.draft ? "Formulário · " : "Recebido por webhook · ") + hook.name,
         ...Object.entries(ficha).filter(([key]) => key !== "Formulário").map(([key, value]) => key + " · " + value),
         data.message,
       ].filter(Boolean).join("\n"),
     },
     ...(schedule ? [{ id: crypto.randomUUID(), leadId: offer.id, kind: "scheduled" as const, body: title, due }] : []),
   ]);
+  return offer.id;
 }

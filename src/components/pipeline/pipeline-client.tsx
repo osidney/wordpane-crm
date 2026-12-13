@@ -58,6 +58,7 @@ import { PageHeader } from "@/components/ui/page-header";
 import { formatTime } from "@/components/inbox/helpers";
 import { StageManager } from "./stage-manager";
 import { LossReasonDialog } from "./loss-reason-dialog";
+import { RenameFunnel } from "./rename-funnel";
 import { AmountDialog } from "./amount-dialog";
 import { PriorityBadge } from "./priority-picker";
 import { LeadDrawer } from "./lead-drawer";
@@ -184,7 +185,7 @@ function PipelineActions({ followupRules, manage }: { followupRules: boolean; ma
   );
 }
 
-export function PipelineClient({initialLead=null,legal=false,followupRules=false}:{initialLead?:string|null;legal?:boolean;followupRules?:boolean}) {
+export function PipelineClient({initialLead=null,legal=false,followupRules=false,canRename=false}:{canRename?:boolean;initialLead?:string|null;legal?:boolean;followupRules?:boolean}) {
   const [team,setTeam]=useState<TeamDirectory>({members:[],current:""});
   const [query, setQuery] = useState("");
   const [owner, setOwner] = useState("all");
@@ -233,6 +234,7 @@ export function PipelineClient({initialLead=null,legal=false,followupRules=false
   const abierto = leads.find((l) => l.id === abiertoId) ?? null;
 
   const activeFunnel=allStages.find(s=>abierto && s.id===abierto.stageId)?.funnelId ?? funnel;
+  const selectedFunnel = funnels.find(f => f.id === activeFunnel);
   const stages=allStages.filter(s=>(s.funnelId??"principal")===activeFunnel);
 
   const sensors = useSensors(
@@ -485,11 +487,12 @@ export function PipelineClient({initialLead=null,legal=false,followupRules=false
 
         <div role="region" aria-label="Filtros do pipeline" className={styles.filters}>
         <div className={styles.filterFields}>
-        <label className="flex min-w-0 max-w-full items-center gap-2 text-xs font-semibold text-text-2">
+        <div className={styles.funnelControl}>
+        <label className="flex min-w-0 items-center gap-2 text-xs font-semibold text-text-2">
           <span>Funil</span>
           <span className={styles.funnelSelect}>
             <span aria-hidden="true" className="min-w-0 break-words">
-              {funnels.find((f) => f.id === activeFunnel)?.name ?? "Carregando…"}
+              {selectedFunnel?.name ?? "Carregando…"}
             </span>
             <ChevronDown size={14} aria-hidden="true" className="shrink-0 text-muted-foreground" />
             <select
@@ -507,6 +510,13 @@ export function PipelineClient({initialLead=null,legal=false,followupRules=false
             </select>
           </span>
         </label>
+        {canRename && selectedFunnel && (
+          <RenameFunnel compact key={selectedFunnel.id} funnel={selectedFunnel} onSaved={updated => {
+            setFunnels(previous => previous.map(item => item.id === updated.id ? updated : item));
+            void refetch();
+          }} />
+        )}
+        </div>
 
         <div className={styles.search}>
           <Search

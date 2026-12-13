@@ -1,5 +1,12 @@
 # Histórico do WordPane CRM
 
+## 1.3.0
+
+- Formulários ganha um construtor visual com modelos, rascunhos, publicação por link ou incorporação, captura de campanhas e acompanhamento de respostas e negociações. Os webhooks existentes continuam disponíveis em Integrações.
+- Configure o destino no funil, o responsável fixo ou em rodízio e o prazo da próxima ação. O botão opcional de WhatsApp permite ao visitante iniciar a conversa.
+- Administradores podem renomear o funil pelo Pipeline ou em Funis e conversões. O seletor exibe o nome completo e os filtros se adaptam à largura disponível.
+- Atualize a imagem e mantenha o banco e os volumes atuais. Na inicialização, a migração 0147 adiciona as definições e o histórico de respostas de formulários. Veja docs/formularios.md.
+
 ## 1.2.38
 
 - O contador de mensagens não lidas exibe o contorno inteiro no menu recolhido.
