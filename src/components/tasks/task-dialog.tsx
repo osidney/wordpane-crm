@@ -24,6 +24,7 @@ import {
   RotateCcw,
   UserRound,
   UsersRound,
+  ArrowLeft,
   X,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -211,15 +212,16 @@ export function TaskDialog({
             {editing && task && <p className="crm-band-muted">{task.title}</p>}
           </div>
         </div>
-        <button
-          type="button"
-          aria-label={id ? "Voltar às tarefas" : "Fechar tarefa"}
-          onClick={close}
-          className={id && !editing ? undefined : "crm-band-button"}
-          disabled={busy}
-        >
-          {id ? "Voltar às tarefas" : <X size={19} />}
-        </button>
+        {id ? (
+          <Button type="button" variant="outline" size="sm" onClick={close} disabled={busy}>
+            <ArrowLeft size={16} aria-hidden /> Voltar às tarefas
+          </Button>
+        ) : (
+          <button type="button" aria-label="Fechar tarefa" onClick={close}
+            className="crm-band-button" disabled={busy}>
+            <X size={19} />
+          </button>
+        )}
       </header>
       {failure && (
         <div className={s.panelBody}>

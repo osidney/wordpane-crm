@@ -15,9 +15,9 @@ import {
   Calendar,
   CalendarDays,
   CheckCheck,
-  CornerDownRight,
-  ChevronRight,
-  CircleCheck,
+  Check,
+  ChevronUp,
+  ChevronDown,
   Clock3,
   FileCheck2,
   Folder,
@@ -41,6 +41,7 @@ import { DeleteTaskDialog } from "./delete-task-dialog";
 import { TaskDialog } from "./task-dialog";
 import {
   commitmentNames,
+  request,
   time,
   type Commitment,
   type DraftOrigin,
@@ -48,6 +49,7 @@ import {
   taskAssignees,
   type Task,
 } from "./model";
+import { pendingTask, timeline, type Entry, type Family } from "./timeline";
 import s from "./tasks.module.css";
 
 const views = [
@@ -64,33 +66,10 @@ const scopes = [
   { id: "shared", label: "Compartilhadas comigo", icon: Share2 },
   { id: "delegated", label: "Delegadas por mim", icon: UsersRound },
 ] as const;
-type Entry = {
-  key: string;
-  title: string;
-  detail: string;
-  day: string;
-  iso: string | null;
-  kind: "task" | Commitment["kind"];
-  done: boolean;
-  allDay: boolean;
-  task?: Task;
-  href?: string;
-};
 const entryIcons = {
   task: ListTodo, action: BriefcaseBusiness, booking: Video, charge: Receipt,
   scheduled: Send, prospect: Radar, return: MessagesSquare, followup: MessagesSquare,
 };
-
-const shortMonth = new Intl.DateTimeFormat("pt-BR", { month: "short", timeZone: "UTC" });
-
-const fullDay = (day: string) =>
-  new Date(day + "T12:00:00Z").toLocaleDateString("pt-BR", {
-    timeZone: "UTC",
-    weekday: "long",
-    day: "numeric",
-    month: "long",
-    year: "numeric",
-  });
 
 export function TaskWorkspace({
   team,
@@ -110,7 +89,8 @@ export function TaskWorkspace({
   canDelete: boolean;
 }) {
   const router = useRouter();
-  const [view, setView] = useState<View>("today"),
+  const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
+  const [view, setView] = useState<View>("all"),
     [scope, setScope] = useState<Scope>("mine"),
     [span, setSpan] = useState(7);
   const [listId, setListId] = useState("");
@@ -146,6 +126,7 @@ export function TaskWorkspace({
     version,
   );
   const names = new Map(team.members.map((m) => [m.id, m.name]));
+  const familyDetail = (t: Task) => taskAssignees(t).map(id=>names.get(id)).filter(Boolean).join(", ") || "Sem responsável";
   const entries: Entry[] = (native.data?.items || [])
     .filter(
       (t) =>
@@ -157,7 +138,7 @@ export function TaskWorkspace({
       key: t.id,
       kind: "task",
       title: t.title,
-      detail: taskAssignees(t).map(id=>names.get(id)).filter(Boolean).join(", ") || "Sem responsável",
+      detail: familyDetail(t),
       day: t.dueAt ? dayIsoInTz(new Date(t.dueAt), timezone) : "",
       iso: t.dueAt,
       allDay: false,
@@ -181,7 +162,7 @@ export function TaskWorkspace({
   const late = (e: Entry) =>
     !e.done && !!e.iso && (e.allDay ? e.day < today : Date.parse(e.iso) < now);
   const matches = (e: Entry, v: View) =>
-    v === "all" ? !!e.task : v === "done"
+    v === "all" ? pendingTask(e) : v === "done"
       ? e.done
       : !e.done &&
         (v === "today"
@@ -200,29 +181,17 @@ export function TaskWorkspace({
   const rows = listed.filter(
     (e) =>
       matches(e, view) &&
-      (view === "all" || !filter || e.kind === filter) &&
+      (view === "all" || view === "done" || !filter || e.kind === filter) &&
       (!text || normalize([e.title, e.detail, e.task?.parentTitle].join(" ")).includes(text)),
   );
   const groupDay = (e: Entry) =>
     view === "done" && e.task
       ? dayIsoInTz(new Date(e.task.completedAt || e.task.updatedAt), timezone)
       : e.day;
-  rows.sort((a, b) =>
-    view === "done"
-      ? Date.parse(b.task!.completedAt || b.task!.updatedAt) -
-        Date.parse(a.task!.completedAt || a.task!.updatedAt)
-      : (a.iso ? Date.parse(a.iso) : 0) - (b.iso ? Date.parse(b.iso) : 0) ||
-        a.title.localeCompare(b.title, "pt-BR"),
-  );
-  const groups = new Map<string, Entry[]>();
-  for (const e of rows) {
-    const key = groupDay(e);
-    const list = groups.get(key) || [];
-    list.push(e);
-    groups.set(key, list);
-  }
+  const groups = timeline(rows, native.data?.items ?? [], view === "done", groupDay);
   const previousScope = (next: Scope) => {
     setScope(next);
+    setCollapsed(new Set());
     setFilter("");
     setQuery("");
   };
@@ -250,6 +219,84 @@ export function TaskWorkspace({
   const m = new Map(
     views.map((v) => [v.id, listed.filter((e) => matches(e, v.id)).length]),
   );
+  const [changing, setChanging] = useState("");
+  const [error, setError] = useState("");
+  const byId = new Map(native.data?.items.map(t => [t.id, t]));
+  const manages = (t?: Task) => !!t && (t.creatorId === team.current || taskAssignees(t).includes(team.current));
+
+  async function toggle(t: Task) {
+    if (changing) return;
+    setChanging(t.id);
+    setError("");
+    try {
+      await request("/api/tasks/" + t.id, "PATCH", {
+        revision: t.revision, status: t.status === "done" ? "open" : "done",
+      });
+    } catch (failure) {
+      setError((failure as Error).message);
+    } finally {
+      setChanging("");
+      update();
+    }
+  }
+
+  function progress(f: Family) {
+    if (!f.total) return null;
+    const fold = collapsed.has(f.key);
+    const label = <><progress value={f.completed} max={f.total} aria-label="Subtarefas concluídas"/>
+      {f.completed} de {f.total} {f.total === 1 ? "concluída" : "concluídas"}</>;
+    if (!f.children.length) return <span className={s.progress}>{label}</span>;
+    return <button className={s.progress} aria-expanded={!fold}
+      aria-label={(fold ? "Expandir" : "Recolher") + " subtarefas de " + f.title}
+      onClick={() => setCollapsed(prev => {
+        const next = new Set(prev);
+        if (fold) next.delete(f.key); else next.add(f.key);
+        return next;
+      })}>
+      {label}{fold ? <ChevronDown size={15}/> : <ChevronUp size={15}/>}
+    </button>;
+  }
+
+  function renderEntry(e: Entry, family?: Family, showParentInfo = false) {
+    const t = e.task;
+    const parent = t?.parentId && t.parentTitle ? byId.get(t.parentId) : undefined;
+    const editable = canDelete && (manages(t) || manages(parent));
+    const stamp = e.done && t ? t.completedAt || t.updatedAt : e.iso;
+    const day = groupDay(e);
+    const date = day === today ? "Hoje" : day && new Date(day+"T12:00:00Z").toLocaleDateString("pt-BR", {
+      day:"numeric",month:"short", timeZone:"UTC", year: day.slice(0,4) === today.slice(0,4) ? undefined : "numeric",
+    }).replace(" de ", " ").replace(".", "");
+    const Icon = entryIcons[e.kind];
+    const text = <><strong className={e.done ? s.finished : undefined}>{e.title}</strong>
+      <small className={s.rowMeta}>
+        {!t && <span>{commitmentNames[e.kind as Commitment["kind"]]}</span>}
+        {t?.seriesId && <span>Recorrente</span>}
+        {t?.parentId && !t.parentTitle && <span>Subtarefa</span>}
+        {t?.listName && (showParentInfo || !parent || parent.listId !== t.listId) && <span className={s.listTag}><Folder size={12}/>{t.listName}</span>}
+        {e.detail && (showParentInfo || !parent || e.detail !== familyDetail(parent)) && <span>{e.detail}</span>}
+      </small></>;
+    return <div className={s.taskRow}>
+      {t ? <button type="button" role="checkbox" aria-checked={e.done}
+        aria-label={(e.done ? "Reabrir " : "Concluir ") + t.title}
+        disabled={!editable || !!changing} className={s.check} onClick={() => void toggle(t)}>
+        <Check size={15} aria-hidden/>
+      </button> : <Icon size={18} className={s.externalIcon}/>}
+      {t ? <button className={s.item} onClick={() => open(e.key)}>{text}</button>
+        : <Link className={s.item} href={e.href!}>{text}<ArrowUpRight size={14}/></Link>}
+      <span className={s.due} data-late={late(e)} data-today={!e.done && day === today}>
+        <Clock3 size={14} aria-hidden/>
+        {late(e) && "Atrasada · "}{e.done && "Concluída · "}
+        {day ? <time dateTime={stamp ?? day}>{date}{stamp && !e.allDay ? " · " + time(stamp, timezone) : " · Dia todo"}</time> : "Sem prazo"}
+      </span>
+      {family && progress(family)}
+      {t && canDelete && (t.creatorId === team.current || t.assigneeId === team.current) && (
+        <Button type="button" variant="ghost" size="icon" className={s.deleteRow}
+          aria-label={"Excluir tarefa: " + t.title} title="Excluir tarefa" onClick={() => setDeleting(t)}>
+          <Trash2 size={15} aria-hidden/>
+        </Button>
+      )}
+    </div>;
+  }
   return (
     <main className={s.page}>
       <div className={s.content}>
@@ -257,7 +304,7 @@ export function TaskWorkspace({
           className={s.hero}
           icon={ListChecks}
           title="Tarefas"
-          description={fullDay(today)}
+          description="Organize os prazos e acompanhe as subtarefas da equipe."
           actions={
             <Button size="sm" onClick={() => {
               setCreating(true);
@@ -271,7 +318,7 @@ export function TaskWorkspace({
           <nav className={s.views} aria-label="Planejamento de tarefas">
             {views.map(({ id, label, icon: Icon }) => (
               <button key={id} className={`wp-metric ${s.viewCard}`} data-view={id} aria-pressed={view === id}
-                onClick={() => setView(id)}>
+                onClick={() => { setView(id); setCollapsed(new Set()); setFilter(""); }}>
                 <span className={s.viewIcon}><Icon size={19} aria-hidden /></span>
                 <strong aria-hidden={busy || !!failed}>{busy || failed ? "—" : m.get(id)}</strong>
                 <span className={s.viewLabel}>{label}</span>
@@ -285,6 +332,7 @@ export function TaskWorkspace({
                 <h2>{views.find((x) => x.id === view)?.label}</h2>
                 {!busy && !failed && <span className="wp-count" aria-live="polite">{rows.length}<span className="sr-only">{rows.length === 1 ? " item na lista" : " itens na lista"}</span></span>}
               </div>
+              {view === "all" && <span className={s.hint}>Somente pendentes · Ordenadas pelo próximo prazo</span>}
               {view === "next" && (
                 <select
                   aria-label="Período futuro"
@@ -300,7 +348,7 @@ export function TaskWorkspace({
             <nav aria-label="Responsabilidade" className={s.scopes}>
               {scopes.map(({ id, label, icon: Icon }) => (
                 <button key={id} aria-pressed={scope === id} onClick={() => previousScope(id)}>
-                  <Icon size={15} aria-hidden />{label}
+                  <Icon size={15} aria-hidden /><span className={s.longLabel}>{label}</span><span className={s.shortLabel}>{id === "mine" ? "Minhas" : id === "shared" ? "Compartilhadas" : "Delegadas"}</span>
                 </button>
               ))}
             </nav>
@@ -313,13 +361,13 @@ export function TaskWorkspace({
                     aria-label="Buscar na lista"
                     type="search"
                     value={query}
-                    onChange={(e) => setQuery(e.target.value)}
-                    placeholder="Buscar na lista"
+                    onChange={(e) => {setQuery(e.target.value);setCollapsed(new Set());}}
+                    placeholder="Buscar tarefa ou subtarefa"
                   />
                 </span>
               </label>
-              <TaskListPicker label="Filtrar por lista" value={listId} onChange={id => { setListId(id); if (id) {setView("all");setFilter("");} }} filter/>
-              {scope === "mine" && view !== "all" && (
+              <TaskListPicker label="Filtrar por lista" value={listId} onChange={id => { setCollapsed(new Set()); setListId(id); if (id) setFilter(""); }} filter/>
+              {scope === "mine" && view !== "all" && view !== "done" && (
                 <label className={s.toolField}>
                   Origem
                   <select
@@ -390,83 +438,29 @@ export function TaskWorkspace({
                 )}
               </div>
             )}
+            {error && <div className={s.alert} role="alert">{error} <button onClick={()=>setError("")}>Fechar</button></div>}
             {[...groups].map(([day, items]) => (
               <div className={s.day} key={day}>
                 <header className={s.dayHeader}>
-                  <span className={s.dayMark} data-today={day === today} aria-hidden>
-                    {day ? <><small>{shortMonth.format(new Date(day + "T12:00:00Z")).replace(".", "")}</small><strong>{Number(day.slice(8))}</strong></> : <Inbox size={19} aria-hidden />}
-                  </span>
-                  <div>
-                    <h3>{day ? fullDay(day) : "Sem prazo definido"}</h3>
-                  </div>
-                  <span className={s.dayCount}>{items.length} {items.length === 1 ? "item" : "itens"}</span>
+                  <CalendarDays size={17} aria-hidden/>
+                  <h3>{day ? (day === today ? "Hoje · " : day === addDaysISO(today,1) ? "Amanhã · " : "") +
+                    new Date(day+"T12:00:00Z").toLocaleDateString("pt-BR", {
+                      day:"numeric", month:"long", timeZone:"UTC", year:day.slice(0,4) === today.slice(0,4) ? undefined : "numeric",
+                    }) : "Sem prazo"}</h3>
                 </header>
                 <ul>
-                  {items.map((e) => {
-                    const Icon = e.done ? CircleCheck : entryIcons[e.kind];
-                    const overdue = late(e);
-                    const stamp = view === "done" && e.task ? e.task.completedAt || e.task.updatedAt : e.iso;
-                    const inner = (
-                      <>
-                        <span className={s.rowTime}>
-                          {e.allDay ? "Dia todo" : stamp && <time dateTime={stamp}>{time(stamp, timezone)}</time>}
-                        </span>
-                        <span className={s.rowIcon} data-kind={e.kind}>
-                          <Icon size={18} aria-hidden />
-                        </span>
-                        <span className={s.rowText}>
-                          <strong>{e.title}</strong>
-                          <small className={s.rowMeta}><span className={s.origin}>{e.kind === "task" ? (e.task?.parentId ? "Subtarefa" : e.task?.seriesId ? "Recorrente" : "Tarefa") : commitmentNames[e.kind]}</span>
-                            {e.task?.listName && <span className={s.listTag}><Folder size={12}/>{e.task.listName}</span>}
-                            {e.detail && <span>{e.detail}</span>}
-                          </small>
-                          {e.task?.parentTitle && (
-                            <small className={s.rowParent}>
-                              <CornerDownRight size={13} aria-hidden />
-                              <span>Tarefa principal · <b>{e.task.parentTitle}</b></span>
-                            </small>
-                          )}
-                        </span>
-                        <span className={s.due} data-late={overdue} data-done={e.done}>
-                          {e.done ? <><CircleCheck size={13} aria-hidden /> Concluída</>
-                            : overdue && <><Clock3 size={13} aria-hidden /> Atrasada</>}
-                        </span>
-                        {e.kind === "task" ? (
-                          <ChevronRight className={s.rowArrow} size={16} aria-hidden />
-                        ) : (
-                          <ArrowUpRight className={s.rowArrow} size={16} aria-hidden />
-                        )}
-                      </>
-                    );
-                    return (
-                      <li key={e.key} data-kind={e.kind} data-late={overdue} data-done={e.done}>
-                        {e.task ? (
-                          <div className={s.taskRow}>
-                            <button className={s.item} onClick={() => open(e.key)}>
-                              {inner}
-                            </button>
-                            {canDelete && (e.task.creatorId === team.current || e.task.assigneeId === team.current) && (
-                              <Button
-                                type="button"
-                                variant="ghost"
-                                size="icon"
-                                className={s.deleteRow}
-                                aria-label={"Excluir tarefa: " + e.task.title}
-                                title="Excluir tarefa"
-                                onClick={() => setDeleting(e.task ?? null)}
-                              >
-                                <Trash2 size={16} aria-hidden />
-                              </Button>
-                            )}
-                          </div>
-                        ) : (
-                          <Link className={s.item} href={e.href!}>
-                            {inner}
-                          </Link>
-                        )}
-                      </li>
-                    );
-                  })}
+                  {items.map(f => <li className={s.family} key={f.key}>
+                    {f.root ? renderEntry(f.root, f) : <div className={s.taskRow}>
+                      <Folder size={18} className={s.externalIcon}/>
+                      <button className={s.item} onClick={()=>open(f.key)}>
+                        <strong>{f.title}</strong><small className={s.rowMeta}>Tarefa principal</small>
+                      </button>
+                      {progress(f)}
+                    </div>}
+                    {!collapsed.has(f.key) && f.children.length > 0 &&
+                      <ul className={s.children}>{f.children.map(child =>
+                        <li key={child.key}>{renderEntry(child, undefined, !f.root)}</li>)}</ul>}
+                  </li>)}
                 </ul>
               </div>
             ))}

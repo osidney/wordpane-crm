@@ -1,5 +1,12 @@
 # Histórico do WordPane CRM
 
+## 1.3.4
+
+- Todas as tarefas passa a abrir por padrão e exibe e conta apenas as pendentes. Consulte o histórico em Concluídas.
+- As subtarefas aparecem em ordem de prazo sob a tarefa principal, com progresso e opção de recolher o grupo. A lista permite concluir e reabrir tarefas. O botão Voltar às tarefas segue o padrão do CRM.
+- Remover do funil fica ao final das guias Atendimento, Comercial e Ficha e Notas da negociação, com confirmação.
+- Atualize a imagem mantendo o banco e os volumes atuais. Não há novas migrações.
+
 ## 1.3.3
 
 - O CRM avisa quando uma negociação entra no funil e permite abri-la pelo alerta ou por Meu dia. Mudar de etapa no mesmo funil não repete o aviso.

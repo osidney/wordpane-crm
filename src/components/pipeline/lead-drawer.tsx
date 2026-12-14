@@ -718,22 +718,22 @@ export function LeadDrawer({
                     </div>
                   )}
                 </section>
-
-                <div className="px-1 py-2">
-                  <Button
-                    size="sm"
-                    variant="ghost"
-                    className="text-danger-text"
-                    onClick={() => {
-                      setRemovalError("");
-                      setShowRemoval(true);
-                    }}
-                  >
-                    <Trash2 size={15} aria-hidden /> Remover do funil
-                  </Button>
-                </div>
               </>
             )}
+
+            <div className="px-1 py-2">
+              <Button
+                size="sm"
+                variant="ghost"
+                className="text-danger-text"
+                onClick={() => {
+                  setRemovalError("");
+                  setShowRemoval(true);
+                }}
+              >
+                <Trash2 size={15} aria-hidden /> Remover do funil
+              </Button>
+            </div>
           </div>
         </div>
 
