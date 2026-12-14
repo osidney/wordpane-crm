@@ -1,5 +1,10 @@
 # Histórico do WordPane CRM
 
+## 1.3.10
+
+- O ícone do Instagram no menu lateral acompanha o traço, o tamanho e a cor dos demais atalhos, tanto no menu aberto quanto no recolhido.
+- Atualize a imagem mantendo o banco e os volumes existentes. Nenhuma migração adicional.
+
 ## 1.3.9
 
 - A tela Conexões do WhatsApp reúne busca, configuração por conta, catálogo, cadastro e atualização de credenciais.

@@ -1,4 +1,3 @@
-import { Instagram } from "@/components/channel-icons";
 import { Wheat, Utensils, Scale,
   BriefcaseBusiness, Scissors, PawPrint, Stethoscope, WandSparkles, ListTodo, Radar, Megaphone, CalendarDays, Dumbbell,
   FileSignature, PanelsTopLeft,
@@ -6,7 +5,7 @@ import { Wheat, Utensils, Scale,
   ChartColumn,
   CalendarCheck,
   FlaskConical,
-  Inbox, Mail,
+  Inbox, Instagram, Mail,
   Kanban, RotateCcw,
   ListChecks,
   Settings,
