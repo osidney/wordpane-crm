@@ -5,6 +5,7 @@ services:
       file: docker-compose.crm-runtime.yml
       service: app-dokploy
     image: ${WORDPANE_CRM_IMAGE:?Informe a imagem publicada do CRM}
+    pull_policy: ${WORDPANE_PULL_POLICY:-always}
     environment:
       AGENDA: ${AGENDA:-on}
       ASAAS: ${ASAAS:-on}
