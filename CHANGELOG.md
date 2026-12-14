@@ -1,5 +1,11 @@
 # Histórico do WordPane CRM
 
+## 1.3.12
+
+- Os avisos de leads, vínculos, menções, tarefas, ofertas e follow-ups ficam em cascata. Use o contador para expandir a lista e abrir ou dispensar cada aviso.
+- As entradas no funil mostram o contato, o funil e a cor da etapa. Inclui as mudanças de Configurações da versão 1.3.11.
+- Atualize a imagem mantendo o banco e os volumes existentes. Nenhuma migração adicional.
+
 ## 1.3.11
 
 - Atualizamos a navegação das Configurações, o painel de canais e as telas de WhatsApp oficial, Instagram, Messenger, TikTok, Zernio e IA.

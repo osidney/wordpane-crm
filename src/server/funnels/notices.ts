@@ -15,7 +15,7 @@ export async function funnelNotices(s: SessionContext) {
     ? pg`and crm_can_read_contact(n.organization_id,c.id,m.id,${s.access!.policy?.scope ?? "all"},${s.access!.policy?.triage ?? true})`
     : pg``;
   const leads = canUseModule(s, "pipeline") ? await pg`
-    select n.id,n.arrived_at due,l.id as target,c.name,f.name as funnel,st.name as stage
+    select n.id,n.arrived_at due,l.id as target,c.name,f.name as funnel,st.name as stage,st.color as color
     from funnel_notice n
     join member m on m.organization_id=n.organization_id and m.user_id=${s.userId}
     join lead l on l.organization_id=n.organization_id and l.id=n.lead_id
@@ -38,9 +38,10 @@ export async function funnelNotices(s: SessionContext) {
       try { name = (JSON.parse(decryptSecret(r.review)) as Submission).name || name; }
       catch { /* Keep the queue accessible if a legacy payload cannot be read. */ }
       return { kind:"review", id:r.id, version:1, due:r.due, action:"Contato para revisar",
-        contact:name+" · "+r.name, href:"/formularios?revisao="+r.id };
+        name, source:r.name, contact:name+" · "+r.name, href:"/formularios?revisao="+r.id };
     }),
     ...leads.map(l => ({ kind:"entry", id:l.id, version:1, due:l.due, action:"Novo lead no funil",
+      name:l.name || "Contato", funnel:l.funnel, stage:l.stage, stageColor:l.color,
       contact:[l.name || "Contato",l.funnel,l.stage].join(" · "), href:"/pipeline?oferta="+encodeURIComponent(l.target)+"&entrada="+l.id })),
   ].sort((a,b) => new Date(b.due).getTime() - new Date(a.due).getTime());
 }

@@ -1,10 +1,11 @@
 "use client";
-import { floatingNoticeClass } from "@/components/floating-notice";
+import { StageBadge } from "./stage-badge";
+import s from "./action-reminders.module.css";
 import Link from "next/link";
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
-import { Bell, X } from "lucide-react";
+import { ArrowUpRight, Bell, ChevronRight, ChevronUp, ChevronDown, ClipboardCheck, ContactRound, Filter, Layers, AtSign, RotateCcw, X } from "lucide-react";
 
-type Reminder = { kind?:"task"|"mention"|"crmMention"|"followup"|"entry"|"review"; href?:string; taskId?:string; id: string; version: number; contact: string; action: string; due: string };
+type Reminder = { name?: string; source?: string; funnel?: string; stage?: string; stageColor?: string | null;  kind?:"task"|"mention"|"crmMention"|"followup"|"entry"|"review"; href?:string; taskId?:string; id: string; version: number; contact: string; action: string; due: string };
 export const reminderHref = (item: Reminder) => item.href ?? (item.kind
   ? "/tarefas/" + encodeURIComponent(item.taskId ?? item.id)
   : "/pipeline?oferta=" + encodeURIComponent(item.id));
@@ -26,7 +27,7 @@ export function RemindersProvider({children}: {children: ReactNode}) {
       try {
         const res = await fetch(endpoint, { cache: "no-store", signal: controller.signal });
         if (res.ok) setItems(await res.json());
-        else setItems([]);
+        else if (res.status === 401 || res.status === 403) setItems([]);
       } catch { /* Retry on the next refresh. */ }
     }
     void refresh();
@@ -46,28 +47,74 @@ export async function dismissReminder(reminder: Reminder) {
   const res = await fetch(endpoint, { method: "PATCH", keepalive:true, headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ kind: reminder.kind, id: reminder.id, version: reminder.version }) }).catch(() => null);
   if (res?.ok) window.dispatchEvent(new Event("action-reminders-changed"));
+  return Boolean(res?.ok);
 }
-export function ActionReminders() {
-  const items = useActionReminders();
-  const first = items.find(isArrival) ?? items.find(isMentionReminder) ?? items[0];
-  if (!first) return null;
-  return <aside aria-label="Lembrete de ação" className={floatingNoticeClass}>
-    <div className="flex items-start gap-3">
-      <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full border bg-brand-tint text-brand-text">
-        <Bell className="h-4 w-4" aria-hidden />
-      </span>
-      <div role="status" className="min-w-0 flex-1 break-words">
-        <p className="text-[14px] font-semibold leading-snug">{first.action}</p>
-        <p className="mt-1 text-[12.5px] text-text-2">{first.contact}</p>
-        <p className="text-[12.5px] text-text-2">{reminderTime(first)} · {new Date(first.due).toLocaleString("pt-BR",{day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"})}</p>
-      </div>
-      <button type="button" onClick={()=>void dismissReminder(first)} aria-label="Dispensar lembrete" className="shrink-0 rounded-md p-1 text-text-3 hover:bg-accent hover:text-foreground">
-        <X className="h-4 w-4" />
-      </button>
+
+const kinds = {
+  entry: [Bell, "Abrir negociação"],
+  review: [ContactRound, "Revisar vínculo"],
+  task: [ClipboardCheck, "Abrir tarefa"],
+  mention: [AtSign, "Abrir tarefa"],
+  crmMention: [AtSign, "Abrir menção"],
+  followup: [RotateCcw, "Abrir follow-up"],
+  offer: [Bell, "Abrir oferta"],
+} as const;
+
+export function orderedReminders(items: Reminder[]) {
+  const priority = (r: Reminder) => isArrival(r) ? 0 : isMentionReminder(r) ? 1 : 2;
+  return [...items].sort((a,b) => priority(a)-priority(b) ||
+    (priority(a) === 2 ? 1 : -1) * (Date.parse(a.due)-Date.parse(b.due)));
+}
+
+function ReminderCard({item, more, expand}: {item: Reminder; more: number; expand: () => void}) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState(false);
+  const kind = item.kind ?? "offer";
+  const [Icon, label] = kinds[kind];
+  const title = isArrival(item) || isMentionReminder(item) ? item.action :
+    kind === "task" ? item.contact : kind === "followup" ? "Follow-up" : "Próxima ação";
+  const date = new Date(item.due);
+  async function close() {
+    setBusy(true);
+    setError(!(await dismissReminder(item)));
+    setBusy(false);
+  }
+  return <article data-kind={kind} className={s.card}>
+    <div className={s.line}>
+      <span className={s.icon}><Icon size={19} aria-hidden /></span>
+      <strong>{title}</strong>
+      <time dateTime={item.due} title={reminderTime(item)}>
+        {date.toLocaleDateString("pt-BR",{day:"2-digit",month:"2-digit"})} · {date.toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit"})}
+      </time>
+      <button type="button" onClick={close} disabled={busy} aria-label={"Dispensar lembrete de "+item.contact}><X size={16}/></button>
     </div>
-    <div className="mt-3 flex items-center justify-between gap-2">
-      <Link onClick={()=>{if(isMentionReminder(first) || isArrival(first)) void dismissReminder(first);}} href={reminderHref(first)} className="rounded-md bg-brand px-3 py-1.5 text-[13px] font-semibold text-brand-fg hover:bg-brand-hover">{first.kind==="review"?"Revisar vínculo":first.kind==="entry"?"Abrir negociação":first.kind==="crmMention"?"Abrir menção":first.kind==="followup"?"Abrir follow-up":first.kind?"Abrir tarefa":"Abrir oferta"}</Link>
-      {items.length>1 && <span className="text-xs text-text-3">+{items.length-1} na fila</span>}
+    <div className={s.body}>
+      <p>{item.name ?? (isArrival(item) || isMentionReminder(item) ? item.contact : item.action)}</p>
+      {item.stage && <div className={s.meta}><Filter size={14}/><span>{item.funnel}</span><ChevronRight size={14}/><StageBadge name={item.stage} color={item.stageColor}/></div>}
+      {item.source && <div className={s.meta}>{item.source}</div>}
+      {(kind==="offer" || kind==="followup") && <div className={s.meta}>{item.contact}</div>}
+      {error && <div role="alert">Não foi possível dispensar. Tente novamente.</div>}
+    </div>
+    <div className={s.bottom}>
+      {more>0 ? <button type="button" className={s.more} aria-expanded={false} onClick={expand}><Layers size={15}/>+{more} {more===1?"aviso":"avisos"}<ChevronUp size={15}/></button> : <small>WordPane CRM</small>}
+      <Link href={reminderHref(item)} onClick={()=>{if(isMentionReminder(item)||isArrival(item)) void dismissReminder(item);}} className="bg-brand text-brand-fg hover:bg-brand-hover">{label}<ArrowUpRight size={16}/></Link>
+    </div>
+  </article>;
+}
+
+export function ActionReminders() {
+  const items = orderedReminders(useActionReminders());
+  const [expanded,setExpanded] = useState(false);
+  const open = expanded && items.length>1;
+  useEffect(()=>{if(items.length<2) setExpanded(false)},[items.length]);
+  if (!items.length) return null;
+  return <aside aria-label="Notificações" className={s.stack} data-depth={open?1:Math.min(items.length,3)}
+    onKeyDown={e=>{if(e.key==="Escape" && open){e.stopPropagation();setExpanded(false)}}}>
+    <span role="status" className="sr-only">{items.length} {items.length===1?"aviso":"avisos"}. {items[0]?.action} · {items[0]?.contact}</span>
+    <div className={s.panel} data-open={open}>
+      {open && <div className={s.head}><Bell size={16}/><strong>Notificações ({items.length})</strong>
+        <button type="button" className={s.more} aria-expanded onClick={()=>setExpanded(false)}>Recolher<ChevronDown size={15}/></button></div>}
+      {(open?items:items.slice(0,1)).map(item=><ReminderCard key={[item.kind,item.id,item.version].join(":")} item={item} more={open?0:items.length-1} expand={()=>setExpanded(true)}/>)}
     </div>
   </aside>;
 }
