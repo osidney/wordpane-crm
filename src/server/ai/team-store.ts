@@ -49,14 +49,18 @@ export async function accounts(org: string) {
  union all select 'tt:'||account_ref,'TikTok · '||coalesce(username,'Conta'),'tiktok',status='connected' from tiktok_credentials where organization_id=${org}`;
 }
 export async function directory(org: string): Promise<Directory> {
-  const [channels, funnels, stages] = await Promise.all([
+  const [channels, funnels, stages, members] = await Promise.all([
     accounts(org),
     funnelDirectory(org),
     getSql()<
       { id: string; name: string; funnel: string }[]
     >`select id,name,funnel_id funnel from pipeline_stage where organization_id=${org} order by position`,
+    getSql()<
+      { id: string; name: string }[]
+    >`select m.id,u.name from member m join "user" u on u.id=m.user_id where m.organization_id=${org} order by u.name`,
   ]);
   return {
+    members,
     channels: channels.map((a) => ({
       id: a.id,
       name: a.name + (a.allowed ? "" : " · indisponível"),
@@ -68,7 +72,7 @@ export async function directory(org: string): Promise<Directory> {
 export async function context(org: string, id: string, cityNeeded = false) {
   const pg = getSql();
   const [row] =
-    await pg`select c.ai_enabled and c.handoff_at is null and not c.archived and not c.is_test and p.archived_at is null and a.enabled live,
+    await pg`select c.ai_enabled and not p.ai_paused and c.handoff_at is null and not c.archived and not c.is_test and p.archived_at is null and a.enabled live,
  c.last_team_out_at,c.channel,p.wa_identity,p.id contact,p.ficha,coalesce(s.id,'') stage,coalesce(s.funnel_id,'') funnel,
  (select m.id from message m where m.organization_id=c.organization_id and m.conversation_id=c.id and m.direction='in' order by m.created_at desc,m.id desc limit 1) latest
  from conversation c join contact p on p.id=c.contact_id and p.organization_id=c.organization_id
@@ -97,6 +101,7 @@ export async function context(org: string, id: string, cityNeeded = false) {
   return {
     live: !!row.live && !!account?.allowed,
     channel: account?.id ?? "",
+    date: new Intl.DateTimeFormat("sv-SE", { timeZone: tz }).format(new Date()),
     hour,
     city: profile?.profile.city ?? "",
     stage: String(row.stage),

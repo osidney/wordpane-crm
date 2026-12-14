@@ -4,10 +4,7 @@ import { canReadConversation } from "@/server/access/scope";
 import { getSql } from "@/lib/db";
 import { published, context } from "@/server/ai/team-store";
 import { valid, deliver, notify } from "@/server/ai/team-engine";
-import { createTask } from "@/server/tasks/service";
-import { upsertFicha } from "@/server/bot/ficha";
-import { moverEtapaPorElCerebro } from "@/server/bot/stage";
-import { publish } from "@/server/events/bus";
+import { execute } from "@/server/ai/team-actions";
 import { canUseModule } from "@/lib/auth/crm-access";
 
 const denied = () => apiError(403, "forbidden", "Sem acesso a esta ação.");
@@ -60,20 +57,9 @@ export const POST = withAuth(async (s, req: Request) => {
     !canUseModule(s, "inbox", true)
   )
     return denied();
-  const { action, detail } = r.result;
   if (
     op === "apply" &&
-    (!a.permissions.includes(action) ||
-      !["task", "stage", "qualify"].includes(action) ||
-      !canUseModule(
-        s,
-        action === "task"
-          ? "tasks"
-          : action === "stage"
-            ? "pipeline"
-            : "contacts",
-        true,
-      ))
+    !["task", "followup", "stage", "qualify"].includes(r.result.action)
   )
     return denied();
   if (op === "send" && !reply) return stale();
@@ -84,29 +70,7 @@ export const POST = withAuth(async (s, req: Request) => {
     if (op === "send") await deliver(org, id, reply!);
     if (op === "apply") {
       if (!(await valid(org, id))) throw Error();
-      if (action === "task")
-        await createTask(s, {
-          title: detail || "Retornar contato",
-          links: [{ kind: "conversation", id: thread }],
-        });
-      if (
-        action === "qualify" &&
-        !(await upsertFicha({
-          organizationId: org,
-          contactId: c.contact,
-          ficha: { interesse: detail },
-        }))
-      )
-        throw Error();
-      if (action === "stage") {
-        const result = await moverEtapaPorElCerebro({
-          organizationId: org,
-          conversationId: thread,
-          stage: detail,
-        });
-        if (!result.ok) throw Error();
-        publish(org, { type: "pipeline.updated", data: {} });
-      }
+      await execute(s, thread, c.contact, a, r.result);
       await pg`update agent_turn set state='approved',updated_at=now() where organization_id=${org} and id=${id}`;
     }
     notify(org, thread);

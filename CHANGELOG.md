@@ -1,5 +1,12 @@
 # Histórico do WordPane CRM
 
+## 1.6.0
+
+- Perfis com disponibilidade, limites, voz, fontes de conhecimento e permissões por ferramenta. Transferência para atendentes selecionados.
+- Ações de CRM, propostas em rascunho, agendamento e cobrança de oferta autorizada mediante confirmação. As novas automações começam desativadas.
+- Laboratório com conversa contínua, testes em lote e nota mínima por perfil. Resultados com consumo, tempo de resposta e satisfação.
+- A imagem inclui ferramentas de extração de PDF e DOCX. Consulte [as políticas de operação](specs/152-agent-policies/spec.md).
+
 ## 1.5.0
 
 - Central de agentes com regras por conexão, funil, etapa, horário e intenção. Transferências entre perfis e atendimento humano.

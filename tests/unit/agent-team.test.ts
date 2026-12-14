@@ -122,3 +122,71 @@ describe("Equipe", () => {
       "pending",
     ));
 });
+describe("Política por agente", () => {
+  it("respeita os dias e as folgas no calendário da empresa", () => {
+    const team = build();
+    team.agents[0]!.policy = { days: [1], exceptions: ["2026-12-21"] };
+    expect(route(team, { ...scene, date: "2026-12-14" }).agent?.id).toBe("A");
+    for (const date of [undefined, "2026-12-15", "2026-12-21"])
+      expect(route(team, { ...scene, date }).agent).toBeUndefined();
+  });
+  it("mantém a seleção humana mesmo com pedido explícito", () => {
+    const team = build();
+    team.links[0] = {
+      ...team.links[0]!,
+      target: "human",
+      members: ["m"],
+      keywords: "atendente",
+    };
+    const d = route(team, { ...scene, text: "quero um atendente" });
+    expect(d.link?.members).toEqual(["m"]);
+    expect(d.agent).toBeUndefined();
+  });
+  it("limita a automação ao escopo autorizado e respeita copiloto", () => {
+    const team = build(),
+      a = team.agents[0]!;
+    a.permissions = ["task", "stage", "billing", "discount"];
+    a.policy = {
+      automatic: ["task", "stage", "billing", "discount"],
+      destinations: ["abc"],
+    };
+    const d = route(team, scene);
+    expect(review(d, { ...out, action: "task", detail: "Retornar" })).toBe(
+      "sending",
+    );
+    expect(review(d, { ...out, action: "billing" })).toBe("pending");
+    expect(review(d, { ...out, action: "stage", detail: "Fim" })).toBe(
+      "pending",
+    );
+    expect(review(d, { ...out, action: "stage", detail: "abc" })).toBe(
+      "sending",
+    );
+    expect(review(d, { ...out, action: "discount", detail: "Plano" })).toBe(
+      "pending",
+    );
+    expect(
+      review(
+        { ...d, mode: "copilot" },
+        { ...out, action: "task", detail: "Retornar" },
+      ),
+    ).toBe("pending");
+  });
+  it("rejeita políticas fora dos limites", () => {
+    const team = build();
+    for (const policy of [
+      { speed: 3 },
+      { days: [7] },
+      { exceptions: ["2026-02-30"] },
+      { automatic: ["human"] },
+      { discountPercent: 100 },
+      { maxTurns: -1 },
+    ]) {
+      expect(
+        configSchema.safeParse({
+          ...team,
+          agents: team.agents.map((a) => ({ ...a, policy })),
+        }).success,
+      ).toBe(false);
+    }
+  });
+});

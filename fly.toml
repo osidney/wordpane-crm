@@ -22,7 +22,7 @@ app = "wordpane-crm"
 primary_region = "qro"
 
 [build]
-  image = "ghcr.io/osidney/wordpane-crm:1.5.0"
+  image = "ghcr.io/osidney/wordpane-crm:1.6.0"
 
 [env]
   APP_BASE_URL = "https://wordpane-crm.fly.dev"

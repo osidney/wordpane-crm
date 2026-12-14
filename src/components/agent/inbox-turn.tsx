@@ -91,7 +91,9 @@ export function TurnPanel({
               <div className="grid gap-1 rounded-xl border bg-card p-2">
                 <b>{tools[out.action]}</b>
                 <p>{out.detail}</p>
-                {["task", "stage", "qualify"].includes(out.action) ? (
+                {["followup", "task", "stage", "qualify"].includes(
+                  out.action,
+                ) ? (
                   <Button
                     disabled={busy}
                     size="sm"

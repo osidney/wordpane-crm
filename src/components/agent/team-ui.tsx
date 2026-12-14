@@ -99,6 +99,14 @@ export function Permissions({
             onChange={(e) =>
               set({
                 ...agent,
+                policy: e.target.checked
+                  ? agent.policy
+                  : {
+                      ...agent.policy,
+                      automatic: agent.policy?.automatic?.filter(
+                        (k) => k !== key,
+                      ),
+                    },
                 permissions: e.target.checked
                   ? [...agent.permissions, key]
                   : agent.permissions.filter((t) => t !== key),
@@ -113,14 +121,17 @@ export function Permissions({
 }
 export function Editor({
   initial,
+  options,
   close,
   submit,
 }: {
   initial: Agent;
+  options: Directory;
   close: () => void;
   submit: (a: Agent) => void;
 }) {
   const [a, set] = useState(initial);
+  const [tab, select] = useState(0);
   function input(
     key: "name" | "role" | "model" | "instructions" | "tone" | "knowledge",
     title: string,
@@ -168,35 +179,67 @@ export function Editor({
       }
     >
       <div className="grid gap-4">
-        <div className={grid}>
-          {input("name", "Nome")}
-          {input("role", "Especialidade")}
-          {input("tone", "Tom de voz")}
-          {input("model", "Modelo de IA", false, "Padrão da empresa")}
-        </div>
-        {input(
-          "instructions",
-          "Instruções de atendimento",
-          true,
-          "Objetivo, perguntas de qualificação e quando chamar a equipe",
+        <nav className="flex flex-wrap gap-1 rounded-xl bg-subtle p-1">
+          {[
+            "Perfil",
+            "Inteligência e voz",
+            "Conhecimento",
+            "Disponibilidade",
+            "Permissões",
+          ].map((label, i) => (
+            <button
+              className={
+                "rounded-lg px-3 py-2 text-sm font-semibold " +
+                (i === tab
+                  ? "bg-card text-brand-text shadow-sm"
+                  : "text-text-2")
+              }
+              key={label}
+              aria-pressed={tab === i}
+              onClick={() => select(i)}
+            >
+              {label}
+            </button>
+          ))}
+        </nav>
+        {tab === 0 && (
+          <>
+            <div className={grid}>
+              {input("name", "Nome")}
+              {input("role", "Especialidade")}
+              {input("tone", "Tom de voz")}
+            </div>
+            {input(
+              "instructions",
+              "Instruções de atendimento",
+              true,
+              "Objetivo, perguntas de qualificação e quando chamar a equipe",
+            )}
+          </>
         )}
-        {input(
-          "knowledge",
-          "Conhecimento exclusivo",
-          true,
-          "Informações sobre serviços, políticas e documentos",
+        {tab === 2 &&
+          input(
+            "knowledge",
+            "Conhecimento exclusivo",
+            true,
+            "Informações sobre serviços, políticas e documentos",
+          )}
+        {tab === 1 && (
+          <div className={grid}>
+            {input("model", "Modelo de IA", false, "Padrão da empresa")}
+            <Field label="Custo estimado por resposta (R$)">
+              <input
+                className={field}
+                type="number"
+                step=".001"
+                min="0"
+                value={a.cost}
+                onChange={(e) => set({ ...a, cost: Number(e.target.value) })}
+              />
+            </Field>
+          </div>
         )}
-        <div className={grid}>
-          <Field label="Custo estimado por resposta (R$)">
-            <input
-              className={field}
-              type="number"
-              step=".001"
-              min="0"
-              value={a.cost}
-              onChange={(e) => set({ ...a, cost: Number(e.target.value) })}
-            />
-          </Field>
+        {tab === 0 && (
           <label className="flex items-center gap-2 text-sm">
             <input
               type="checkbox"
@@ -205,14 +248,9 @@ export function Editor({
             />
             Disponível para atendimento
           </label>
-        </div>
-        <h3 className="font-semibold">Permissões no CRM</h3>
-        <Permissions agent={a} set={set} />
-        <p className={muted}>
-          A voz segue as configurações de áudio da empresa. Alterações de
-          cadastro, etapa e tarefas exigem aprovação. Agenda, propostas,
-          descontos e financeiro são encaminhados para revisão manual.
-        </p>
+        )}
+        {tab === 4 && <Permissions agent={a} set={set} />}
+        <Controls tab={tab} a={a} set={set} options={options} />
       </div>
     </CrmDialog>
   );
@@ -438,6 +476,37 @@ export function Flow({
           </Button>
         ))}
       </div>
+      {!!team.links.length && (
+        <div className="mb-4 grid gap-3 rounded-xl border p-3">
+          <h3 className="font-semibold">Mapa de atendimento</h3>
+          {team.links.map((l) => (
+            <div
+              key={l.id}
+              className="grid min-w-0 items-center gap-2 text-sm sm:grid-cols-[1fr_auto_2fr_auto_1fr]"
+            >
+              <span className={stamp}>
+                {targets.find((t) => t.id === l.source)?.name}
+              </span>
+              <ArrowRight className="hidden sm:block" size={14} />
+              <span className="break-words rounded-lg bg-subtle px-3 py-2">
+                {l.keywords || "Defina uma intenção"}
+              </span>
+              <ArrowRight className="hidden sm:block" size={14} />
+              <span className="font-semibold">
+                {targets.find((t) => t.id === l.target)?.name}
+                <small className="block font-normal">
+                  {l.target === "human"
+                    ? options.members
+                        ?.filter((m) => l.members?.includes(m.id))
+                        .map((m) => m.name)
+                        .join(", ")
+                    : transfers[l.mode]}
+                </small>
+              </span>
+            </div>
+          ))}
+        </div>
+      )}
       {!team.links.length && (
         <p className={muted}>Nenhuma transferência configurada.</p>
       )}
@@ -470,6 +539,34 @@ export function Flow({
                 onChange={(e) => patch(l, { keywords: e.target.value })}
               />
             </Field>
+            {l.target === "human" && (
+              <div className="lg:col-span-2">
+                <b>Distribuir entre atendentes</b>
+                <p className={muted}>
+                  Sem seleção, o responsável atual permanece. Entre os
+                  selecionados com acesso, recebe quem tem menos conversas
+                  abertas.
+                </p>
+                <div className="mt-2 flex flex-wrap gap-2">
+                  {options.members?.map((m) => (
+                    <label className="rounded-lg border px-3 py-2" key={m.id}>
+                      <input
+                        type="checkbox"
+                        checked={l.members?.includes(m.id) ?? false}
+                        onChange={(e) =>
+                          patch(l, {
+                            members: e.target.checked
+                              ? [...(l.members ?? []), m.id]
+                              : l.members?.filter((x) => x !== m.id),
+                          })
+                        }
+                      />{" "}
+                      {m.name}
+                    </label>
+                  ))}
+                </div>
+              </div>
+            )}
             {l.target !== "human" && (
               <>
                 <Select
@@ -491,5 +588,544 @@ export function Flow({
         </div>
       ))}
     </div>
+  );
+}
+type Policy = NonNullable<Agent["policy"]>;
+function Controls({
+  tab,
+  a,
+  set,
+  options,
+}: {
+  tab: number;
+  a: Agent;
+  set: (v: Agent) => void;
+  options: Directory;
+}) {
+  const p = a.policy ?? {};
+  const update = (delta: Policy) => set({ ...a, policy: { ...p, ...delta } });
+  const [date, setDate] = useState("");
+  const [url, setUrl] = useState("");
+  const [status, report] = useState("");
+  const [loading, wait] = useState(false);
+  const docs = p.documents ?? [];
+  async function importSource(source: string | File) {
+    const site = typeof source === "string";
+    const name = site ? source : source.name;
+    wait(true);
+    report("Lendo fonte…");
+    try {
+      if (name.length > 160 || (!site && source.size > 5000000)) throw Error();
+      const kind = site ? "site" : name.split(".").pop()?.toLowerCase();
+      const res = await fetch(
+        "/api/agent/team/source?kind=" + encodeURIComponent(kind || ""),
+        { method: "POST", body: source },
+      );
+      if (!res.ok) throw Error();
+      const result = await res.json();
+      const next = [
+        ...docs.filter((d) => d.name !== name),
+        { name, body: result.body },
+      ];
+      if (next.length > 5) {
+        report("Remova uma das cinco fontes antes de importar outra.");
+        return;
+      }
+      update({ documents: next });
+      setUrl("");
+      report(
+        result.truncated
+          ? "Importados os primeiros 30 mil caracteres."
+          : "Confira o texto antes de aplicar.",
+      );
+    } catch {
+      report(
+        "Confira o arquivo ou página pública. Use texto selecionável e um nome de até 160 caracteres.",
+      );
+    } finally {
+      wait(false);
+    }
+  }
+  async function preview() {
+    wait(true);
+    report("");
+    try {
+      const endpoint = "/api/settings/ai/voice";
+      const r = await fetch(endpoint);
+      if (!r.ok) throw Error();
+      const { settings } = await r.json();
+      const res = await fetch(endpoint, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          op: "preview",
+          voiceId: p.voiceId || settings.voiceId,
+          model: settings.model,
+          speed: p.speed,
+          text: p.greeting || "Olá, aqui é " + a.name + ". Como posso ajudar?",
+        }),
+      });
+      if (!res.ok) throw Error();
+      const src = URL.createObjectURL(await res.blob());
+      const audio = new Audio(src);
+      audio.onended = () => URL.revokeObjectURL(src);
+      try {
+        await audio.play();
+      } catch {
+        URL.revokeObjectURL(src);
+        throw Error();
+      }
+    } catch {
+      report("Confira a conexão da ElevenLabs, a voz e o acesso à prévia.");
+    } finally {
+      wait(false);
+    }
+  }
+  function num(
+    key: keyof Policy,
+    label: string,
+    min: number,
+    max: number,
+    step = 1,
+    hint = "Padrão",
+  ) {
+    return (
+      <Field label={label}>
+        <input
+          type="number"
+          className={field}
+          min={min}
+          max={max}
+          step={step}
+          value={String(p[key] ?? "")}
+          placeholder={hint}
+          onChange={(e) =>
+            update({
+              [key]: e.target.value === "" ? undefined : Number(e.target.value),
+            })
+          }
+        />
+      </Field>
+    );
+  }
+  function text(key: keyof Policy, label: string, hint: string) {
+    return (
+      <Field label={label}>
+        <input
+          className={field}
+          value={String(p[key] ?? "")}
+          maxLength={180}
+          placeholder={hint}
+          onChange={(e) => update({ [key]: e.target.value })}
+        />
+      </Field>
+    );
+  }
+  async function photo(file: File) {
+    try {
+      if (file.size > 5000000) throw Error();
+      const img = await createImageBitmap(file);
+      const canvas = document.createElement("canvas");
+      canvas.width = canvas.height = 112;
+      const size = Math.min(img.width, img.height);
+      canvas
+        .getContext("2d")!
+        .drawImage(
+          img,
+          (img.width - size) / 2,
+          (img.height - size) / 2,
+          size,
+          size,
+          0,
+          0,
+          112,
+          112,
+        );
+      img.close();
+      update({ photo: canvas.toDataURL("image/jpeg", 0.85) });
+      report("");
+    } catch {
+      report("Selecione uma imagem de até 5 MB.");
+    }
+  }
+  if (tab === 0)
+    return (
+      <>
+        <div className="flex flex-wrap items-center gap-3">
+          <Field label="Foto do agente">
+            <input
+              className={field}
+              type="file"
+              accept="image/jpeg,image/png,image/webp"
+              onChange={(e) => {
+                const f = e.target.files?.[0];
+                if (f) void photo(f);
+              }}
+            />
+          </Field>
+          {p.photo && (
+            <>
+              <span
+                className="size-12 rounded-xl bg-cover"
+                style={{ backgroundImage: "url(" + p.photo + ")" }}
+              />
+              <Button
+                variant="ghost"
+                onClick={() => update({ photo: undefined })}
+              >
+                Remover foto
+              </Button>
+            </>
+          )}
+        </div>
+        <p role="alert">{status}</p>
+        <div className={grid}>
+          {text("department", "Departamento", "Comercial")}
+          {text("language", "Idioma", "Português do Brasil")}
+          {text("goal", "Objetivo", "Qualificar e identificar a necessidade")}
+          {text("greeting", "Apresentação inicial", "Olá, como posso ajudar?")}
+        </div>
+      </>
+    );
+  if (tab === 1)
+    return (
+      <>
+        <h3 className="font-semibold">Respostas e memória</h3>
+        <div className={grid}>
+          {num(
+            "minScore",
+            "Nota mínima para publicação automática · 0 a 100",
+            0,
+            100,
+            1,
+            "Desativada",
+          )}
+          {num("temperature", "Criatividade · 0 a 1", 0, 1, 0.1)}
+          {num(
+            "length",
+            "Limite de caracteres · 50 a 2.000",
+            50,
+            2000,
+            1,
+            "2.000",
+          )}
+          {num("history", "Mensagens anteriores · 1 a 40", 1, 40, 1, "16")}
+          {num("delay", "Espera adicional em segundos · 0 a 10", 0, 10, 1, "0")}
+        </div>
+        <p className={muted}>
+          A nota mínima exige um teste aprovado do perfil nesta sessão antes de
+          publicar com canais automáticos. A memória usa o histórico e o resumo
+          da conversa quando autorizados. Respostas acima do limite vão para a
+          equipe.
+        </p>
+        <div className={grid}>
+          {num(
+            "inputRate",
+            "R$ por milhão de tokens de entrada",
+            0,
+            100000,
+            0.01,
+          )}
+          {num(
+            "outputRate",
+            "R$ por milhão de tokens de saída",
+            0,
+            100000,
+            0.01,
+          )}
+        </div>
+        <p className={muted}>
+          Informe as duas tarifas para estimar o custo pelo consumo informado
+          pelo provedor. Na ausência desses dados, vale o custo fixo.
+        </p>
+        <h3 className="font-semibold">Voz do agente</h3>
+        <div className={grid}>
+          {text("voiceId", "ID da voz ElevenLabs", "Voz da empresa")}
+          {num("speed", "Velocidade · 0,7 a 1,2", 0.7, 1.2, 0.05, "1")}
+        </div>
+        <div>
+          <Button variant="outline" disabled={loading} onClick={preview}>
+            Ouvir apresentação
+          </Button>
+        </div>
+        <p className={muted}>
+          A prévia consome créditos. O envio respeita o modo de áudio da empresa
+          e a permissão do agente.
+        </p>
+        <p role="status">{status}</p>
+      </>
+    );
+  if (tab === 2)
+    return (
+      <>
+        <div className={grid}>
+          <Field label="Página pública">
+            <input
+              className={field}
+              value={url}
+              onChange={(e) => setUrl(e.target.value)}
+              placeholder="https://…"
+            />
+          </Field>
+          <Field label="PDF, DOCX ou TXT · até 5 MB">
+            <input
+              className={field}
+              disabled={loading}
+              type="file"
+              accept=".pdf,.docx,.txt"
+              onChange={(e) => {
+                const f = e.target.files?.[0];
+                if (f) void importSource(f);
+                e.target.value = "";
+              }}
+            />
+          </Field>
+        </div>
+        <div>
+          <Button
+            variant="outline"
+            disabled={loading || !url.trim()}
+            onClick={() => importSource(url.trim())}
+          >
+            Importar página
+          </Button>
+        </div>
+        <p className={muted}>
+          Até cinco fontes por agente. PDFs até a página 60. Revise os trechos
+          importados e remova dados privados. Reimporte o arquivo com o mesmo
+          nome para substituir o texto.
+        </p>
+        <p role="status">{status}</p>
+        {docs.map((d) => (
+          <details className="min-w-0 rounded-xl border p-3" key={d.name}>
+            <summary className="cursor-pointer break-all font-semibold">
+              {d.name}
+            </summary>
+            <textarea
+              aria-label={"Texto de " + d.name}
+              className={field}
+              rows={6}
+              maxLength={30000}
+              value={d.body}
+              onChange={(e) =>
+                update({
+                  documents: docs.map((x) =>
+                    x === d ? { ...x, body: e.target.value } : x,
+                  ),
+                })
+              }
+            />
+            <div className="mt-2 flex gap-2">
+              {d.name.startsWith("https://") && (
+                <Button
+                  disabled={loading}
+                  variant="outline"
+                  onClick={() => importSource(d.name)}
+                >
+                  Atualizar
+                </Button>
+              )}
+              <Button
+                disabled={loading}
+                variant="ghost"
+                onClick={() =>
+                  update({ documents: docs.filter((x) => x !== d) })
+                }
+              >
+                Remover
+              </Button>
+            </div>
+          </details>
+        ))}
+      </>
+    );
+  if (tab === 3) {
+    const days = p.days ?? [0, 1, 2, 3, 4, 5, 6];
+    return (
+      <>
+        <h3 className="font-semibold">Dias de atendimento</h3>
+        <div className="flex flex-wrap gap-2">
+          {["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"].map((day, i) => (
+            <button
+              type="button"
+              key={day}
+              aria-pressed={days.includes(i)}
+              className={
+                "rounded-xl border px-4 py-2 font-semibold " +
+                (days.includes(i) ? "bg-brand-tint text-brand-text" : "")
+              }
+              onClick={() =>
+                update({
+                  days: days.includes(i)
+                    ? days.filter((x) => x !== i)
+                    : [...days, i],
+                })
+              }
+            >
+              {day}
+            </button>
+          ))}
+        </div>
+        <p className={muted}>
+          Os horários são definidos em Canais e regras. Valem o dia local da
+          empresa e as exceções abaixo.
+        </p>
+        <div className="flex flex-wrap items-end gap-3">
+          <Field label="Feriado ou folga">
+            <input
+              className={field}
+              type="date"
+              value={date}
+              onChange={(e) => setDate(e.target.value)}
+            />
+          </Field>
+          <Button
+            variant="outline"
+            disabled={!date}
+            onClick={() => {
+              update({
+                exceptions: [
+                  ...new Set([...(p.exceptions ?? []), date]),
+                ].sort(),
+              });
+              setDate("");
+            }}
+          >
+            Adicionar exceção
+          </Button>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          {p.exceptions?.map((x) => (
+            <button
+              className={stamp}
+              key={x}
+              onClick={() =>
+                update({ exceptions: p.exceptions?.filter((v) => v !== x) })
+              }
+            >
+              {x.split("-").reverse().join("/")} ×
+            </button>
+          ))}
+        </div>
+        {num(
+          "maxTurns",
+          "Limite de interações por conversa em 24 horas · 0 a 200",
+          0,
+          200,
+          1,
+          "Sem limite",
+        )}
+        <p className={muted}>
+          Ao atingir o limite, a equipe assume o atendimento automático. Use
+          zero para desativar o limite.
+        </p>
+      </>
+    );
+  }
+  const auto = p.automatic ?? [];
+  return (
+    <>
+      <h3 className="font-semibold">Execução no modo automático</h3>
+      <p className={muted}>
+        Autorize cada ferramenta acima. Por padrão, a equipe precisa aprovar a
+        ação. Na execução automática, o agente pode responder ao registrar a
+        ação. Avanços de etapa registram apenas a ação. O follow-up fica para
+        revisão antes do envio. Imagens e documentos seguem para revisão e,
+        quando autorizados, são analisados pelo provedor de IA.
+      </p>
+      {(
+        [
+          "task",
+          "followup",
+          "qualify",
+          "stage",
+          "booking",
+          "offer",
+          "billing",
+          "discount",
+        ] as const
+      ).map((k) => (
+        <label key={k} className={row + " rounded-xl border p-3"}>
+          {tools[k]}
+          <select
+            className="rounded-lg border bg-background p-2"
+            disabled={!a.permissions.includes(k)}
+            value={
+              !a.permissions.includes(k)
+                ? "off"
+                : auto.includes(k)
+                  ? "auto"
+                  : "review"
+            }
+            onChange={(e) =>
+              update({
+                automatic:
+                  e.target.value === "auto"
+                    ? [...auto, k]
+                    : auto.filter((x) => x !== k),
+              })
+            }
+          >
+            {!a.permissions.includes(k) && (
+              <option value="off">Desativada</option>
+            )}
+            <option value="review">Com aprovação</option>
+            <option value="auto">Automática</option>
+          </select>
+        </label>
+      ))}
+      {a.permissions.includes("followup") &&
+        num("hours", "Retorno em horas · 1 a 168", 1, 168, 1, "24")}
+      {a.permissions.includes("stage") && auto.includes("stage") && (
+        <>
+          <b>Etapas autorizadas para avanço automático</b>
+          {options.stages.map((s) => (
+            <label key={s.id}>
+              <input
+                type="checkbox"
+                checked={p.destinations?.includes(s.id) ?? false}
+                onChange={(e) =>
+                  update({
+                    destinations: e.target.checked
+                      ? [...(p.destinations ?? []), s.id]
+                      : p.destinations?.filter((id) => id !== s.id),
+                  })
+                }
+              />{" "}
+              {options.funnels.find((f) => f.id === s.funnel)?.name} · {s.name}
+            </label>
+          ))}
+        </>
+      )}
+      {auto.includes("billing") && (
+        <Field label="Teto da cobrança por oferta (R$)">
+          <input
+            className={field}
+            type="number"
+            min={0}
+            step=".01"
+            value={(p.chargeLimit ?? 0) / 100}
+            onChange={(e) =>
+              update({ chargeLimit: Math.round(Number(e.target.value) * 100) })
+            }
+          />
+        </Field>
+      )}
+      {auto.includes("discount") &&
+        num(
+          "discountPercent",
+          "Desconto fixo no rascunho (%) · até 50",
+          0,
+          50,
+          1,
+          "0",
+        )}
+      <p className={muted}>
+        Agenda e cobrança pedem confirmação por código na conversa. A cobrança
+        exige oferta pré-autorizada, cadastro válido e teto maior que zero.
+        Propostas e descontos geram rascunhos de um item do catálogo, sem envio.
+        Ative a consulta ao catálogo para essas ações.
+      </p>
+    </>
   );
 }

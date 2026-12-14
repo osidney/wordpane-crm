@@ -13,7 +13,7 @@ const denied = () => apiError(403, "forbidden", "Somente administradores podem c
 const options = z.discriminatedUnion("op", [
   z.object({ op: z.literal("models"), apiKey: voiceSelection.shape.apiKey }),
   z.object({ op: z.literal("voices"), apiKey: voiceSelection.shape.apiKey, query: z.string().trim().max(100), cursor: z.string().max(1000).optional() }),
-  voiceSelection.extend({ op: z.literal("preview"), text: z.string().trim().min(1).max(350) }),
+  voiceSelection.extend({ op: z.literal("preview"), speed:z.number().min(.7).max(1.2).optional(), text: z.string().trim().min(1).max(350) }),
 ]);
 
 export const GET = withAuth(async s => {

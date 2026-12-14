@@ -1,3 +1,10 @@
+import { confirm, acceptance, type Challenge } from "@/server/ai/team-confirm";
+const billing = vi.hoisted(() =>
+  vi.fn(async () => Response.json({ issued: true })),
+);
+vi.mock("@/server/ai/authorized-billing", () => ({
+  authorizedBilling: billing,
+}));
 import { it, expect, vi } from "vitest";
 import postgres from "postgres";
 import { configSchema } from "@/lib/agent-team";
@@ -166,6 +173,35 @@ it.skipIf(!url)(
       const transfer = await dispatch("auto", "pending");
       expect((await valid(org, transfer))?.a?.name).toBe("Nina");
       expect(sent).toHaveBeenCalledOnce();
+      const challenge: Challenge = {
+        action: "billing",
+        token: "test",
+        code: "123ABC",
+      };
+      expect(acceptance(challenge, "sim")).toBeNull();
+      expect(acceptance(challenge, "CONFIRMO 123ABC agora")).toBeNull();
+      expect(
+        acceptance(
+          { action: "booking", code: "123ABC", slots: ["utc"] },
+          "AGENDAR 123ABC 1",
+        ),
+      ).toBe("utc");
+      await pg`update agent_turn set state='sent',result=${pg.json({ challenge })},updated_at=now()-interval '20 minutes' where organization_id=${org} and id=${transfer}`;
+      const mid = crypto.randomUUID();
+      await pg`insert into message(id,organization_id,conversation_id,direction,text) values(${mid},${org},${id},'in','CONFIRMO 123ABC')`;
+      const accept = () =>
+        confirm(session, id, mid, transfer, challenge, "CONFIRMO 123ABC");
+      await expect(accept()).rejects.toThrow("expired");
+      await pg`update agent_turn set updated_at=(select created_at from message where organization_id=${org} and id=${mid})-interval '1 microsecond' where organization_id=${org} and id=${transfer}`;
+      await accept();
+      await expect(accept()).rejects.toThrow("expired");
+      expect(billing).toHaveBeenCalledOnce();
+      await pg`insert into member(id,organization_id,user_id,role) values(${user},${org},${user},'owner')`;
+      team.links[0] = { ...team.links[0]!, target: "human", members: [user] };
+      await dispatch("auto", "human");
+      const [assigned] =
+        await pg`select assignee_id,ai_enabled from conversation where organization_id=${org} and id=${id}`;
+      expect(assigned).toMatchObject({ assignee_id: user, ai_enabled: false });
       await pg`update uazapi_credentials set sync_policy='{"mode":"selective","ai":false}' where organization_id=${org}`;
       expect(await valid(org, transfer)).toBeNull();
     } finally {

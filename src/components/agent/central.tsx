@@ -104,6 +104,11 @@ type Data = {
     cost: string;
     won: number;
     responses: number;
+    inputs: string | null;
+    outputs: string | null;
+    closed: number;
+    satisfaction: string | null;
+    seconds: string | null;
     booked: number;
   }[];
 };
@@ -111,6 +116,10 @@ type Simulation = {
   name?: string;
   reason: string;
   state: string;
+  certificate?: string;
+  score?: number;
+  agent?: string;
+  usage?: { input: number; output: number; calls: number };
   assessment?: string;
   result?: Output;
 };
@@ -160,6 +169,9 @@ export function Central({ lab = false }: { lab?: boolean }) {
     [draft, edit] = useState<Team>(),
     [agent, setAgent] = useState<Agent>(),
     [focus, pick] = useState(""),
+    [history, remember] = useState<string[]>([]),
+    [certificates, certify] = useState<Record<string, string>>({}),
+    [batch, fill] = useState(""),
     [scene, scenario] = useState(sample),
     [status, notice] = useState(""),
     [busy, wait] = useState(false),
@@ -174,6 +186,11 @@ export function Central({ lab = false }: { lab?: boolean }) {
     edit(undefined);
     scenario((old) => ({
       ...old,
+      date:
+        old.date ??
+        new Intl.DateTimeFormat("sv-SE", { timeZone: d.timezone }).format(
+          new Date(),
+        ),
       channel: old.channel || d.options.channels[0]?.id || "test",
     }));
   }
@@ -204,12 +221,33 @@ export function Central({ lab = false }: { lab?: boolean }) {
       wait(false);
     }
   }
+  async function simulate(
+    config: Team,
+    input: Scene,
+    conversation: string[] = [],
+  ) {
+    const result = await request<Simulation>({
+      op: "simulate",
+      scene: input,
+      history: conversation,
+      config,
+      model: true,
+    });
+    if (result.certificate && result.agent && config === simulationTeam) {
+      const key = result.agent,
+        token = result.certificate;
+      certify((prev) => ({ ...prev, [key]: token }));
+    }
+    return result;
+  }
   function change(t: Team) {
+    remember([]);
     edit(t);
     notice("");
     show([]);
   }
   function test(s: Partial<Scene>) {
+    if (!("text" in s)) remember([]);
     scenario({ ...scene, ...s });
     show([]);
   }
@@ -490,18 +528,27 @@ export function Central({ lab = false }: { lab?: boolean }) {
                   >
                     <div className={row}>
                       <div className="flex min-w-0 items-center gap-3">
-                        <span
-                          className={
-                            "rounded-xl p-3 " +
-                            [
-                              "bg-brand-tint text-brand-text",
-                              "bg-blue-100 text-blue-700",
-                              "bg-violet-100 text-violet-700",
-                            ][i % 3]
-                          }
-                        >
-                          <Icon size={20} />
-                        </span>
+                        {a.policy?.photo ? (
+                          <span
+                            className="size-11 shrink-0 rounded-xl bg-cover"
+                            style={{
+                              backgroundImage: "url(" + a.policy.photo + ")",
+                            }}
+                          />
+                        ) : (
+                          <span
+                            className={
+                              "rounded-xl p-3 " +
+                              [
+                                "bg-brand-tint text-brand-text",
+                                "bg-blue-100 text-blue-700",
+                                "bg-violet-100 text-violet-700",
+                              ][i % 3]
+                            }
+                          >
+                            <Icon size={20} />
+                          </span>
+                        )}
                         <div className="min-w-0 break-words">
                           <h3 className="text-base font-bold">{a.name}</h3>
                           <p className={muted}>{a.role}</p>
@@ -559,8 +606,9 @@ export function Central({ lab = false }: { lab?: boolean }) {
                   <div>
                     <h2 className="font-bold">Permissões de {active.name}</h2>
                     <p className={muted}>
-                      Ações que alteram o CRM exigem revisão. Operações
-                      comerciais e financeiras seguem para a equipe.
+                      Edite o agente para escolher quais ações podem ser
+                      automáticas. Desativar uma ferramenta também remove a
+                      autorização automática.
                     </p>
                   </div>
                   <Button variant="outline" onClick={() => go(6)}>
@@ -657,6 +705,14 @@ export function Central({ lab = false }: { lab?: boolean }) {
                   value={scene.stage}
                   set={(stage) => test({ stage })}
                 />
+                <Field label="Data local">
+                  <input
+                    type="date"
+                    className={field}
+                    value={scene.date ?? ""}
+                    onChange={(e) => test({ date: e.target.value })}
+                  />
+                </Field>
                 <Field label="Hora local">
                   <input
                     type="number"
@@ -706,6 +762,24 @@ export function Central({ lab = false }: { lab?: boolean }) {
                   set={(text) => test({ text })}
                 />
               </div>
+              {!!history.length && (
+                <div className="grid gap-2 rounded-xl bg-subtle p-3">
+                  {history.map((msg, i) => (
+                    <p key={i} className="break-words">
+                      {msg}
+                    </p>
+                  ))}
+                  <Button
+                    variant="outline"
+                    onClick={() => {
+                      remember([]);
+                      test({ previous: "" });
+                    }}
+                  >
+                    Reiniciar conversa
+                  </Button>
+                </div>
+              )}
               <Field label="Mensagem do cliente">
                 <textarea
                   rows={4}
@@ -733,6 +807,7 @@ export function Central({ lab = false }: { lab?: boolean }) {
                 disabled={busy || takeover || !scene.text.trim()}
                 onClick={() =>
                   run(async () => {
+                    fill("");
                     const list = [simulationTeam];
                     if (compare) {
                       const old = (await request<Data>(undefined, compare))
@@ -749,14 +824,7 @@ export function Central({ lab = false }: { lab?: boolean }) {
                     }
                     show(
                       await Promise.all(
-                        list.map((config) =>
-                          request<Simulation>({
-                            op: "simulate",
-                            scene,
-                            config,
-                            model: true,
-                          }),
-                        ),
+                        list.map((config) => simulate(config, scene, history)),
                       ),
                     );
                   })
@@ -764,6 +832,53 @@ export function Central({ lab = false }: { lab?: boolean }) {
               >
                 {busy ? "Simulando…" : "Gerar e avaliar respostas"}
               </Button>
+              <details>
+                <summary className="cursor-pointer font-semibold">
+                  Testes em lote
+                </summary>
+                <Field label="Até cinco casos independentes, um por linha">
+                  <textarea
+                    className={field}
+                    rows={4}
+                    value={batch}
+                    onChange={(e) => fill(e.target.value)}
+                  />
+                </Field>
+                <p className={muted}>
+                  Cada caso usa a configuração atual e consome créditos do
+                  provedor.
+                </p>
+                <Button
+                  variant="outline"
+                  disabled={
+                    busy ||
+                    takeover ||
+                    !batch.trim() ||
+                    batch.trim().split("\n").length > 5
+                  }
+                  onClick={() =>
+                    run(async () => {
+                      const res: Simulation[] = [];
+                      for (const text of batch
+                        .split("\n")
+                        .map((x) => x.trim())
+                        .filter(Boolean)) {
+                        const result = await simulate(simulationTeam, {
+                          ...scene,
+                          text,
+                        });
+                        res.push({
+                          ...result,
+                          reason: text + " · " + result.reason,
+                        });
+                        show([...res]);
+                      }
+                    })
+                  }
+                >
+                  Avaliar lote
+                </Button>
+              </details>
             </section>
             <section className={box + " grid gap-4"}>
               <div className={row}>
@@ -786,12 +901,42 @@ export function Central({ lab = false }: { lab?: boolean }) {
               {results.map((r, i) => (
                 <div className="grid gap-2 rounded-xl bg-subtle p-4" key={i}>
                   <b>
-                    {i ? "Versão " + compare : "Configuração atual"} ·{" "}
-                    {r.name || "Equipe"}
+                    {i && compare && !batch.trim()
+                      ? "Versão " + compare
+                      : "Configuração atual"}{" "}
+                    · {r.name || "Equipe"}
                   </b>
                   <p className={muted}>
                     {r.reason} · {states[r.state]}
                   </p>
+                  {!!r.usage?.calls && (
+                    <span className={muted}>
+                      {r.usage.input} tokens de entrada · {r.usage.output} de
+                      saída
+                    </span>
+                  )}
+                  {r.result &&
+                    r.agent &&
+                    i === 0 &&
+                    !batch.trim() &&
+                    r.state !== "human" && (
+                      <Button
+                        variant="outline"
+                        onClick={() => {
+                          remember(
+                            [
+                              ...history,
+                              "Cliente · " + scene.text,
+                              (r.name ?? "Agente") + " · " + r.result!.reply,
+                            ].slice(-16),
+                          );
+                          scenario({ ...scene, previous: r.agent!, text: "" });
+                          show([]);
+                        }}
+                      >
+                        Continuar conversa
+                      </Button>
+                    )}
                   {r.result && (
                     <>
                       <p className="rounded-xl bg-brand-tint p-3">
@@ -806,6 +951,9 @@ export function Central({ lab = false }: { lab?: boolean }) {
                         {r.result.detail}
                       </p>
                       <p className={muted}>
+                        {r.score != null && (
+                          <strong>Nota {r.score}/100 · </strong>
+                        )}
                         {r.assessment || "Avaliação indisponível"}
                       </p>
                     </>
@@ -836,7 +984,9 @@ export function Central({ lab = false }: { lab?: boolean }) {
             </div>
             <p className={muted}>
               Ganhos mostram negociações atendidas que estão na etapa ganha. O
-              custo é estimado pelo valor por resposta informado em cada perfil.
+              custo usa as tarifas do perfil ou a estimativa por resposta. A
+              satisfação considera as avaliações posteriores a cada interação,
+              ponderadas por atendimento.
             </p>
             {!data.metrics.length && (
               <p className="py-5">
@@ -855,6 +1005,14 @@ export function Central({ lab = false }: { lab?: boolean }) {
                     Equipe: m.human,
                     Qualificações: m.qualified,
                     Ganhos: m.won,
+                    "Conversão assistida": m.threads
+                      ? Math.round((100 * m.won) / m.threads) + "%"
+                      : "—",
+                    "Conversas arquivadas": m.closed,
+                    "Satisfação média": m.satisfaction ?? "—",
+                    "Até o envio (s)": m.seconds ?? "—",
+                    "Tokens de entrada": m.inputs ?? "—",
+                    "Tokens de saída": m.outputs ?? "—",
                     "Com agendamento": m.booked,
                     "Respostas geradas": m.responses,
                     Falhas: m.failed,
@@ -963,6 +1121,7 @@ export function Central({ lab = false }: { lab?: boolean }) {
         {agent && (
           <Editor
             initial={agent}
+            options={options}
             close={() => setAgent(undefined)}
             submit={update}
           />
@@ -1017,6 +1176,7 @@ export function Central({ lab = false }: { lab?: boolean }) {
                     ask(false);
                     await request({
                       op: "save",
+                      certificates,
                       revision: data.revision,
                       config: team,
                     });

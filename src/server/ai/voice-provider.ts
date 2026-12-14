@@ -86,9 +86,10 @@ export async function availableVoices(key: string, query: string, cursor?: strin
   };
 }
 
-export async function synthesizeVoice(key: string, selection: Pick<VoiceSettings, "model" | "voiceId">, text: string) {
+export async function synthesizeVoice(key: string, selection: Pick<VoiceSettings, "model" | "voiceId"> & {speed?:number}, text: string) {
   const res = await request(key, "/v1/text-to-speech/" + encodeURIComponent(selection.voiceId) + "?output_format=opus_48000_32", {
     model_id: selection.model,
+    voice_settings:selection.speed ? {speed:selection.speed}:undefined,
     text,
   });
   const chunks: Uint8Array[] = [];

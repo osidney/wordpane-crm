@@ -7,12 +7,15 @@ export const tools = {
   catalog: "Consultar catálogo",
   qualify: "Atualizar qualificação",
   stage: "Mover negociação",
-  task: "Criar tarefa ou follow-up",
-  booking: "Sugerir agendamento",
-  offer: "Sugerir proposta",
-  billing: "Encaminhar cobrança à equipe",
-  discount: "Solicitar desconto",
+  task: "Criar tarefa",
+  followup: "Programar follow-up",
+  booking: "Agendar com confirmação",
+  offer: "Preparar proposta",
+  billing: "Cobrar oferta autorizada",
+  discount: "Propor desconto",
   voice: "Responder por voz",
+  images: "Analisar imagens recebidas",
+  documents: "Ler PDF, DOCX e TXT recebidos",
 };
 export const modes = {
   human: "Somente humano",
@@ -40,6 +43,52 @@ const agentSchema = z.object({
   instructions: z.string().max(6000),
   knowledge: z.string().max(12000),
   permissions: z.array(toolKey).max(16),
+  policy: z
+    .object({
+      photo: z
+        .string()
+        .max(45000)
+        .regex(/^data:image\/jpeg;base64,[a-zA-Z0-9+/]+=*$/),
+      minScore: z.int().min(0).max(100),
+      department: short,
+      language: short,
+      greeting: short,
+      goal: z.string().max(600),
+      days: z.array(z.int().min(0).max(6)).max(7),
+      exceptions: z.array(z.iso.date()).max(365),
+      maxTurns: z.int().min(0).max(200),
+      length: z.int().min(50).max(2000),
+      temperature: z.number().min(0).max(1),
+      history: z.int().min(1).max(40),
+      inputRate: z.number().nonnegative().max(100000),
+      outputRate: z.number().nonnegative().max(100000),
+      automatic: z
+        .array(
+          z.enum([
+            "task",
+            "qualify",
+            "followup",
+            "stage",
+            "billing",
+            "booking",
+            "offer",
+            "discount",
+          ]),
+        )
+        .max(8),
+      destinations: z.array(id).max(100),
+      hours: z.int().min(1).max(168),
+      voiceId: z.string().regex(/^[\w-]{0,100}$/),
+      speed: z.number().min(0.7).max(1.2),
+      documents: z
+        .array(z.object({ name: id, body: z.string().min(1).max(30000) }))
+        .max(5),
+      chargeLimit: z.int().min(0).max(100000000),
+      discountPercent: z.int().min(0).max(50),
+      delay: z.int().min(0).max(10),
+    })
+    .partial()
+    .optional(),
   cost: z.number().min(0).max(1000),
 });
 const ruleSchema = z.object({
@@ -57,6 +106,7 @@ const ruleSchema = z.object({
 });
 const linkSchema = z.object({
   id,
+  members: z.array(id).max(100).optional(),
   source: id,
   target: id,
   keywords: id,
@@ -101,6 +151,7 @@ export const sceneSchema = z.object({
   city: short.optional(),
   funnel: short,
   stage: short,
+  date: z.iso.date().optional(),
   hour: z.int().min(0).max(23),
   text: z.string().trim().min(1).max(4000),
   previous: short,
@@ -135,8 +186,22 @@ export function route(team: Team, scene: Scene, intent = "") {
       "falar com humano,falar com uma pessoa,atendente humano,quero um atendente,falar com atendente,falar com um humano",
     ) ||
     intent === "human"
-  )
-    return stop("Cliente pediu atendimento humano");
+  ) {
+    const source = eligible(team, scene)
+      .sort((x, y) => x.priority - y.priority)
+      .find((r) =>
+        scene.previous
+          ? r.agent === scene.previous
+          : !r.keywords || matches(scene.text, r.keywords),
+      );
+    const human = team.links.find(
+      (l) =>
+        l.source === source?.agent &&
+        l.target === "human" &&
+        matches(scene.text, l.keywords),
+    );
+    return { ...stop("Cliente pediu atendimento humano"), link: human };
+  }
   const active = (id: string) =>
     team.agents.find((a) => a.id === id && a.enabled);
   const rules = eligible(team, scene).sort((a, b) => a.priority - b.priority);
@@ -154,13 +219,11 @@ export function route(team: Team, scene: Scene, intent = "") {
       (matches(scene.text, l.keywords) || intent === "link:" + l.id),
   );
   if (link) {
+    if (link.target === "human")
+      return { ...stop("Transferência para a equipe"), link };
     const target = active(link.target);
     if (!target || !rules.some((r) => r.agent === link.target))
-      return stop(
-        link.target === "human"
-          ? "Transferência para a equipe"
-          : "Destino indisponível nesta conexão, etapa ou horário",
-      );
+      return stop("Destino indisponível nesta conexão, etapa ou horário");
     return {
       mode,
       agent: target,
@@ -185,6 +248,7 @@ export function route(team: Team, scene: Scene, intent = "") {
 export type Decision = ReturnType<typeof route>;
 export type Option = { id: string; name: string };
 export type Directory = {
+  members?: Option[];
   channels: Option[];
   funnels: Option[];
   stages: (Option & { funnel: string })[];
@@ -198,6 +262,7 @@ export const outputSchema = z.object({
     "qualify",
     "stage",
     "task",
+    "followup",
     "booking",
     "offer",
     "billing",
@@ -213,7 +278,7 @@ export function review(d: Decision, o: Output) {
     d.mode === "copilot" ||
     d.link?.mode === "review" ||
     d.link?.stage ||
-    o.action !== "none"
+    (o.action !== "none" && !automatic(d.agent, o))
   )
     return "pending";
   return "sending";
@@ -223,7 +288,9 @@ export function eligible(team: Team, scene: Omit<Scene, "text" | "previous">) {
   return team.rules.filter(
     (r) =>
       r.enabled &&
-      team.agents.some((a) => a.enabled && a.id === r.agent) &&
+      team.agents.some(
+        (a) => a.enabled && a.id === r.agent && available(a, scene.date),
+      ) &&
       (!r.channel || r.channel === scene.channel) &&
       (!r.city || normalize(r.city) === normalize(scene.city ?? "")) &&
       (!r.funnel || r.funnel === scene.funnel) &&
@@ -231,5 +298,25 @@ export function eligible(team: Team, scene: Omit<Scene, "text" | "previous">) {
       (r.from <= r.until
         ? scene.hour >= r.from && scene.hour < r.until
         : scene.hour >= r.from || scene.hour < r.until),
+  );
+}
+
+export function available(a: Agent, date?: string) {
+  const p = a.policy;
+  if (!p?.days && !p?.exceptions?.length) return true;
+  if (!date || p.exceptions?.includes(date)) return false;
+  return p.days?.includes(new Date(date + "T12:00:00Z").getUTCDay()) ?? true;
+}
+export function automatic(a: Agent, o: Output) {
+  const p = a.policy;
+  return (
+    (!["offer", "discount"].includes(o.action) ||
+      a.permissions.includes("catalog")) &&
+    (["billing", "booking"].includes(o.action) || !!o.detail.trim()) &&
+    (o.action !== "billing" || !!p?.chargeLimit) &&
+    (o.action !== "discount" || !!p?.discountPercent) &&
+    a.permissions.some((x) => x === o.action) &&
+    !!p?.automatic?.some((x) => x === o.action) &&
+    (o.action !== "stage" || !!p.destinations?.includes(o.detail))
   );
 }

@@ -20,6 +20,7 @@ import { marcarEstadoPorRespuesta } from "@/server/ai/credentials";
 export type ChatMessage = {
   role: "system" | "user" | "assistant";
   content: string;
+  image?:string;
 };
 
 export type AiFailure =
@@ -49,6 +50,8 @@ export async function chatJson<T>(
   opts?: {
     model?: string;
     judge?: boolean;
+    temperature?:number;
+    onUsage?:(input:number,output:number)=>void;
     timeoutMs?: number;
     /**
      * De quién es la configuración con la que se paga esta llamada. Sin ella
@@ -97,7 +100,7 @@ export async function chatJson<T>(
         provider,
         model,
         attemptMessages,
-        opts?.timeoutMs
+        opts?.timeoutMs,opts?.temperature,opts?.onUsage
       );
       const extracted = extractJson(raw);
       if (extracted === null) {
@@ -176,7 +179,7 @@ async function callProvider(
   provider: AiProvider,
   model: string,
   messages: ChatMessage[],
-  timeoutMs = 60_000
+  timeoutMs = 60_000, temperature?:number,onUsage?:(input:number,output:number)=>void
 ): Promise<string> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
@@ -188,7 +191,7 @@ async function callProvider(
         Authorization: `Bearer ${provider.token}`,
         "Content-Type": "application/json",
       },
-      body: JSON.stringify({ model, messages }),
+      body: JSON.stringify({ model, messages:messages.map(({role,content,image})=>image?{role,content:[{type:"text",text:content},{type:"image_url",image_url:{url:image}}]}:{role,content}), temperature }),
       signal: controller.signal,
     });
     if (!res.ok) {
@@ -196,8 +199,11 @@ async function callProvider(
       throw new ProviderHttpError(res.status, text);
     }
     const json = (await res.json()) as {
+      usage?:{prompt_tokens:number;completion_tokens:number};
       choices?: { message?: { content?: string } }[];
     };
+    const u=json.usage;
+    if(u && [u.prompt_tokens,u.completion_tokens].every(x=>Number.isSafeInteger(x)&&x>=0&&x<1e9))onUsage?.(u.prompt_tokens,u.completion_tokens);
     const content = json.choices?.[0]?.message?.content;
     if (typeof content !== "string" || content.length === 0) {
       throw new EmptyProviderResponse("O provedor retornou uma resposta vazia.");
