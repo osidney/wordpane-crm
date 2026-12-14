@@ -1,5 +1,10 @@
 # Histórico do WordPane CRM
 
+## 1.3.7
+
+- O Financeiro agora alinha cliente, valor, vencimento, origem, situação e ações em uma linha por cobrança nas telas largas. Em telas menores, os dados se reorganizam para facilitar a leitura.
+- Atualize a imagem preservando o banco e os volumes atuais. Não há novas migrações.
+
 ## 1.3.6
 
 - Quando houver mais de um cadastro ativo no Asaas para o mesmo CPF ou CNPJ, escolha o pagador ao emitir a cobrança ou criar a assinatura. O CRM reutiliza a escolha nas próximas cobranças da mesma organização e ambiente.

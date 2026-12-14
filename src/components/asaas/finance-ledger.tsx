@@ -136,76 +136,75 @@ export function FinanceLedger({
         ))}
       </MetricGrid>
       <section className={styles.list} aria-label="Cobranças por vencimento">
+        <div className={styles.ledgerMeta}>
+          <span>{data.simulated ? "Simulador local" : data.environment === "production" ? "Produção" : "Ambiente de teste"}</span>
+          <small>A compensar <strong>{total("confirmed")}</strong></small>
+          {next && <small>Próximo vencimento <strong>{date(next.due)}</strong></small>}
+        </div>
         <header className={styles.toolbar + " " + styles.ledgerHeading}>
           <div className={styles.directoryHeading}>
-            <ReceiptText size={20} aria-hidden />
-            <h2>Cobranças por vencimento</h2>
+            <h2>Cobranças</h2>
             <span aria-live="polite">{rows.length}</span>
           </div>
-          <div className={styles.ledgerMeta}>
-            <span>{data.simulated ? "Simulador local" : data.environment === "production" ? "Produção" : "Ambiente de teste"}</span>
-            <small>A compensar <strong>{total("confirmed")}</strong></small>
-            {next && <small>Próximo vencimento <strong>{date(next.due)}</strong></small>}
-          </div>
-        </header>
-        <div className={styles.financeFilters}>
-          <label className={styles.search}>
-            <Search size={15} />
-            <input
-              aria-label="Buscar cobranças"
-              placeholder="Cliente, serviço ou identificador"
-              value={query}
+          <div className={styles.financeFilters}>
+            <label className={styles.search}>
+              <Search size={15} />
+              <input
+                aria-label="Buscar cobranças"
+                placeholder="Buscar cobranças"
+                value={query}
+                onChange={(e) => {
+                  setQuery(e.target.value);
+                  setPage(0);
+                }}
+              />
+            </label>
+            <select
+              aria-label="Tipo de cobrança"
+              value={kind}
               onChange={(e) => {
-                setQuery(e.target.value);
+                setKind(e.target.value);
                 setPage(0);
               }}
-            />
-          </label>
-          <select
-            aria-label="Tipo de cobrança"
-            value={kind}
-            onChange={(e) => {
-              setKind(e.target.value);
-              setPage(0);
-            }}
-          >
-            <option value="all">Todos os tipos</option>
-            <option>Avulsa</option>
-            <option>Recorrente</option>
-          </select>
-          <select
-            aria-label="Situação da cobrança"
-            value={status}
-            onChange={(e) => {
-              setStatus(e.target.value);
-              setPage(0);
-            }}
-          >
-            <option value="all">Todas as situações</option>
-            <option value="pendentes">Em aberto ou em atraso</option>
-            {Object.entries(financeStates).map(([v, t]) => (
-              <option key={v} value={v}>
-                {t}
-              </option>
-            ))}
-          </select>
-          <select
-            aria-label="Período de vencimento"
-            value={period}
-            onChange={(e) => {
-              setPeriod(e.target.value);
-              setPage(0);
-            }}
-          >
-            <option value="all">Todos os vencimentos</option>
-            <option value="today">Vencem hoje</option>
-            {[7, 15, 30].map((n) => (
-              <option key={n} value={n}>
-                Próximos {n} dias
-              </option>
-            ))}
-          </select>
-        </div>
+            >
+              <option value="all">Todos os tipos</option>
+              <option>Avulsa</option>
+              <option>Recorrente</option>
+            </select>
+            <select
+              aria-label="Situação da cobrança"
+              value={status}
+              onChange={(e) => {
+                setStatus(e.target.value);
+                setPage(0);
+              }}
+            >
+              <option value="all">Todas as situações</option>
+              <option value="pendentes">Em aberto ou em atraso</option>
+              {Object.entries(financeStates).map(([v, t]) => (
+                <option key={v} value={v}>
+                  {t}
+                </option>
+              ))}
+            </select>
+            <select
+              aria-label="Período de vencimento"
+              value={period}
+              onChange={(e) => {
+                setPeriod(e.target.value);
+                setPage(0);
+              }}
+            >
+              <option value="all">Todos os vencimentos</option>
+              <option value="today">Vencem hoje</option>
+              {[7, 15, 30].map((n) => (
+                <option key={n} value={n}>
+                  Próximos {n} dias
+                </option>
+              ))}
+            </select>
+          </div>
+        </header>
         {through && (
           <div className="mb-3 flex items-center gap-2 text-sm text-text-2">
             Vencimentos até {date(through)}
@@ -220,13 +219,13 @@ export function FinanceLedger({
               <header>
                 <span className={styles.chargeIcon}><ReceiptText size={18} aria-hidden /></span>
                 <div><h3>{r.title}</h3><small>{r.name}</small></div>
-                <span className={r.state === "received" ? styles.active : styles.status}>{financeStates[r.state]}</span>
               </header>
               <dl className={styles.chargeFacts}>
                 <div><dt>Valor</dt><dd>{formatBRL(r.cents)}</dd></div>
                 <div><dt>Vencimento</dt><dd>{date(r.due)}</dd></div>
                 <div><dt>Origem</dt><dd>{r.kind} · {r.origin}</dd></div>
               </dl>
+              <span className={r.state === "received" ? styles.active : styles.status}>{financeStates[r.state]}</span>
               {(r.invoice || r.subscription || r.lead) && (
                 <footer className={styles.financeLinks}>
                   {r.invoice && <a className={buttonVariants({ size: "sm" })} href={r.invoice} target="_blank" rel="noreferrer"><ReceiptText size={15} aria-hidden /> Abrir fatura <ArrowUpRight size={14} aria-hidden /></a>}
