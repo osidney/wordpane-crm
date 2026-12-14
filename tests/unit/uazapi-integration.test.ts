@@ -1,5 +1,5 @@
 import {defaultSync} from "@/lib/uaz-sync";
-import {saveSync, syncOptions, revokeSync} from "@/server/uazapi/sync";
+import {saveSync, syncOptions, syncGrants, revokeSync} from "@/server/uazapi/sync";
 import { randomUUID } from "node:crypto";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -281,6 +281,7 @@ describe.skipIf(process.env.UAZAPI_DATABASE_QA !== "1")(
       const base = "https://mock.uazapi.com";
       await configureUaz(org, base, token);
       await configureUaz(org, base, secondToken);
+      await expect(configureUaz(org,base,secondToken,undefined,"principal")).rejects.toMatchObject({status:409});
       const secondary = (await listUazAccounts(org)).find(a => a.name === "Filial")!;
       await getDb().insert(schema.pipelineStage).values({id: randomUUID(), organizationId: org, name: "Entrada", position: 0});
       const number = "5511977777777";
@@ -366,11 +367,17 @@ describe.skipIf(process.env.UAZAPI_DATABASE_QA !== "1")(
       const key="principal";
       const policy={...defaultSync,mode:"selective" as const};
       await expect(saveSync(org,key,policy)).rejects.toMatchObject({status:409});
-      await configureUazGroups(org,key,false);
       const stageId=randomUUID();
       await getDb().insert(schema.pipelineStage).values({id:stageId,organizationId:org,name:"Indicação",position:10});
-      await expect(saveSync(org,key,{...policy,assigneeId:"unknown"})).rejects.toMatchObject({status:422});
-      await saveSync(org,key,{...policy,stageId});
+      await expect(saveSync(org,key,{...policy,assigneeId:"unknown"},true)).rejects.toMatchObject({status:422});
+      expect(filters.get(token)).toEqual([]);
+      vi.mocked(fetch).mockResolvedValueOnce(new Response(null,{status:503}));
+      await expect(saveSync(org,key,{...policy,stageId},true)).rejects.toThrow();
+      expect((await listUazAccounts(org)).find(a=>a.key===key)).toMatchObject({groupsEnabled:true,mode:"full"});
+      await saveSync(org,key,{...policy,stageId},true);
+      expect(filters.get(token)).toEqual(["isGroupYes"]);
+      expect((await listUazAccounts(org)).find(a=>a.key===key)).toMatchObject({groupsEnabled:false,mode:"selective"});
+      expect((await syncOptions(org,key)).policy.stageId).toBe(stageId);
       const number="5511983342233";
       const now=Date.now()+10000;
       const msg=(offset:number,text:string,extra:object={})=>({message:{messageid:"select-"+offset,
@@ -385,8 +392,12 @@ describe.skipIf(process.env.UAZAPI_DATABASE_QA !== "1")(
       await Promise.all([webhook(msg(6,policy.start)),webhook(msg(6,policy.start))]);
       expect(await contacts()).toHaveLength(1);
       const opts=await syncOptions(org,key);
-      expect(opts.grants).toHaveLength(1);
-      const id=opts.grants[0]!.id;
+      expect(opts.grantCount).toBe(1);
+      expect(opts).not.toHaveProperty("grants");
+      const page=await syncGrants(org,key,"(11) 98334-2233",4);
+      expect(page).toMatchObject({total:1,found:1,page:1,pages:1});
+      expect(await syncGrants(org,key,"inexistente",1)).toMatchObject({total:1,found:0,items:[]});
+      const id=page.items[0]!.id;
       const [chat]=await getSql()`select id,ai_enabled from conversation where organization_id=${org} and contact_id=${id}`;
       expect(chat!.ai_enabled).toBe(false);
       expect(await getSql()`select stage_id from lead where organization_id=${org} and contact_id=${id}`).toEqual([{stage_id:stageId}]);
@@ -399,15 +410,35 @@ describe.skipIf(process.env.UAZAPI_DATABASE_QA !== "1")(
       await webhook(msg(10,"privada novamente",{fromMe:false}));
       await expect(sendText({organizationId:org,conversationId:chat!.id,text:"teste"})).rejects.toThrow("liberada");
       expect((await listMessages(org,chat!.id)).map(r=>r.message.text).sort()).toEqual(["pedido","resposta"]);
-      expect((await syncOptions(org,key)).grants).toHaveLength(0);
+      expect((await syncOptions(org,key)).grantCount).toBe(0);
       await webhook(msg(11,policy.start));
       await revokeSync(org,key,id);
-      expect((await syncOptions(org,key)).grants).toHaveLength(0);
+      expect((await syncOptions(org,key)).grantCount).toBe(0);
       await saveSync(org,key,{...policy,mode:"registered"});
       await webhook(msg(12,"cadastrado",{fromMe:false}));
       await webhook(msg(13,"desconhecido",{fromMe:false,chatid:"5511983342211@s.whatsapp.net"}));
       expect(await getSql()`select id from contact where organization_id=${org} and phone='5511983342211'`).toHaveLength(0);
       expect(await listMessages(org,chat!.id)).toHaveLength(3);
+    });
+
+    it("pagina por conta e ajusta a última página após uma pausa", async () => {
+      const key = "principal";
+      await saveSync(org, key, {...defaultSync,mode:"selective"});
+      const pg = getSql();
+      await pg`with people as (
+        insert into contact(id, organization_id, name, wa_identity)
+        select gen_random_uuid()::text, ${org}, 'Pessoa ' || n, 'qa-' || n from generate_series(1,11) n
+        returning id, wa_identity
+      ) insert into uaz_sync_grant(organization_id,account_key,identity,contact_id,changed_at)
+        select ${org},${key},wa_identity,id,1 from people`;
+      const second = await syncGrants(org,key,"pessoa",2);
+      expect(second).toMatchObject({total:11,found:11,page:2,pages:2});
+      expect(second.items).toHaveLength(1);
+      await revokeSync(org,key,second.items[0]!.id);
+      const last = await syncGrants(org,key,"",2);
+      expect(last).toMatchObject({total:10,page:1,pages:1});
+      expect(last.items).toHaveLength(10);
+      expect((await syncGrants(org,"outra","",1)).items).toHaveLength(0);
     });
 
     it("habilita o Zernio por organização sem depender das variáveis de implantação", async () => {

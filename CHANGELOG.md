@@ -1,5 +1,12 @@
 # Histórico do WordPane CRM
 
+## 1.3.9
+
+- A tela Conexões do WhatsApp reúne busca, configuração por conta, catálogo, cadastro e atualização de credenciais.
+- Gerencie as conversas liberadas em uma janela com busca por nome ou telefone e dez contatos por página. As ações da conta ficam alinhadas à direita.
+- Ao salvar a sincronização seletiva ou de contatos cadastrados, é possível confirmar a desativação dos grupos na mesma operação. O histórico é preservado.
+- Atualize a imagem mantendo o banco e os volumes existentes. Nenhuma migração adicional.
+
 ## 1.3.8
 
 - Cada conta Uazapi pode receber todas as conversas, apenas as de contatos cadastrados ou apenas as liberadas por comando pelo WhatsApp. O proprietário pode escolher etapa, responsável e IA e pausar a sincronização pelo painel.

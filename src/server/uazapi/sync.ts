@@ -1,3 +1,4 @@
+import { updateAccountHook } from "./settings";
 import { eq, sql } from "drizzle-orm";
 import { getDb, getSql, schema } from "@/lib/db";
 import { scoped } from "@/lib/db/tenant";
@@ -36,20 +37,46 @@ export async function syncOptions(org: string, key: string) {
     .from(accounts)
     .where(filter(org, key));
   if (!account) throw new UazapiError(404, "Conexão não encontrada.");
-  const [stages, members, grants] = await Promise.all([
+  const [stages, members, counts] = await Promise.all([
     pg`select s.id,s.name,coalesce(f.name,'Principal') as funnel from pipeline_stage s
       left join sales_funnel f on f.organization_id=s.organization_id and f.id=s.funnel_id
       where s.organization_id=${org} and s.kind='open' order by f.name,s.position`,
     getDb().execute(
       sql`select m.id,u.name from member m join "user" u on u.id=m.user_id where ${eligible(org, key)} order by u.name`,
     ),
-    pg`select distinct c.id,c.name,c.phone from uaz_sync_grant g join contact c on c.id=g.contact_id and c.organization_id=g.organization_id
-      where g.organization_id=${org} and g.account_key=${key} order by c.name`,
+    pg`select count(distinct contact_id)::int as total from uaz_sync_grant
+      where organization_id=${org} and account_key=${key}`,
   ]);
-  return { policy: account.policy ?? defaultSync, stages, members, grants };
+  return { policy: account.policy ?? defaultSync, stages, members, grantCount: counts[0]!.total };
 }
 
-export async function saveSync(org: string, key: string, policy: SyncPolicy) {
+export async function syncGrants(org: string, key: string, query: string, page: number) {
+  const pg = getSql();
+  const digits = /^[+() .0-9-]+$/.test(query) ? query.replace(/[^0-9]/g, "") : "";
+  const size = 10;
+  const [result] = await pg<{
+    total: number; found: number; page: number;
+    items: {id:string;name:string;phone:string|null}[];
+  }[]>`
+    with allowed as (
+      select distinct contact_id from uaz_sync_grant
+      where organization_id=${org} and account_key=${key} and contact_id is not null
+    ), matches as (
+      select c.id,c.name,c.phone from allowed a join contact c on c.id=a.contact_id
+      where c.organization_id=${org} and (${query}='' or strpos(lower(c.name),lower(${query}))>0
+        or (${digits}<>'' and strpos(c.phone,${digits})>0))
+    ), totals as (
+      select (select count(*)::int from allowed) as total, count(*)::int as found,
+        least(${page}::int,greatest(1,ceil(count(*)::numeric/${size})::int)) as page from matches
+    )
+    select totals.*,coalesce((select json_agg(rows) from (
+      select * from matches order by name,id limit ${size} offset ((totals.page-1)*${size})
+    ) rows),'[]') as items from totals`;
+  if (!result) throw new UazapiError(500,"Não foi possível consultar as conversas.");
+  return { ...result, pages: Math.max(1, Math.ceil(result.found / size)) };
+}
+
+export async function saveSync(org: string, key: string, policy: SyncPolicy, disableGroups = false) {
   return getDb().transaction(async (tx) => {
     const [row] = await tx
       .select()
@@ -57,10 +84,11 @@ export async function saveSync(org: string, key: string, policy: SyncPolicy) {
       .where(filter(org, key))
       .for("update");
     if (!row) throw new UazapiError(404, "Conexão não encontrada.");
-    if (row.groupsEnabled && policy.mode !== "full")
+    const stopGroups = row.groupsEnabled && policy.mode !== "full";
+    if (stopGroups && !disableGroups)
       throw new UazapiError(
         409,
-        "Desative os grupos antes de restringir a sincronização.",
+        "Os grupos estão ativos. Atualize a página para confirmar a desativação ao salvar.",
       );
     if (
       policy.mode === "selective" &&
@@ -94,8 +122,9 @@ export async function saveSync(org: string, key: string, policy: SyncPolicy) {
       );
     await tx
       .update(accounts)
-      .set({ syncPolicy: policy, ...(reset || commandsChanged ? { syncSince: new Date() } : {}) })
+      .set({ syncPolicy: policy, ...(stopGroups ? { groupsEnabled: false } : {}), ...(reset || commandsChanged ? { syncSince: new Date() } : {}) })
       .where(filter(org, key));
+    if (stopGroups) await updateAccountHook(row, false, false);
     return { ok: true };
   });
 }

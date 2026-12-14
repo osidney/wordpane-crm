@@ -69,7 +69,7 @@ export default async function ModulePage({
         </Link>
       </nav>
 
-      <header className={`${styles.hero} crm-page-heading`}>
+      {!(selected.active && selected.id === "uazapi") && <header className={`${styles.hero} crm-page-heading`}>
         <div className="flex min-w-0 items-start gap-3">
           <span className={`${styles.heroIcon} crm-heading-icon`}>
             <Icon size={22} aria-hidden />
@@ -89,7 +89,7 @@ export default async function ModulePage({
             <Button variant="secondary">Ativar módulo</Button>
           </form>
         )}
-      </header>
+      </header>}
 
       {selected.active && (
         <div className={cn(
@@ -150,10 +150,7 @@ export default async function ModulePage({
               <form action={deactivateModule.bind(null, "zernio")}><Button variant="outline">Desativar módulo</Button></form>
             </section>
           ) : selected.id === "uazapi" ? (
-            <>
-              {s.role === "owner" && <Link href="/settings/modules/uazapi/catalog" className={buttonVariants({variant:"outline"})}>Catálogo do WhatsApp</Link>}
-              <UazapiSettings />
-            </>
+            <UazapiSettings />
           ) : selected.id === "calendar" ? (
             <Calendar searchParams={searchParams} />
           ) : isVerticalId(selected.id) ? (

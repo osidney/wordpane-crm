@@ -93,6 +93,7 @@ export async function configureUaz(
   baseUrl: string,
   token: string,
   mode?: SyncPolicy["mode"],
+  expectedAccount?: string,
 ) {
   const access = { baseUrl: uazapiOrigin(baseUrl), token };
   const live = await uazInstance(access);
@@ -116,6 +117,8 @@ export async function configureUaz(
       );
     const accounts = await tx.select().from(table).where(scoped(table.organizationId, org));
     const previous = accounts.find(a => a.baseUrl === access.baseUrl && a.instanceId === live.id);
+    if (expectedAccount && (!previous?.active || previous.accountKey !== expectedAccount))
+      throw new UazapiError(409, "As credenciais não correspondem à conexão selecionada.");
     const accountKey = previous?.accountKey ?? (accounts.length ? randomUUID() : PRIMARY_UAZ);
     if (previous?.active && mode && mode !== "full" && (previous.syncPolicy?.mode ?? "full") !== mode)
       throw new UazapiError(409, "Conta já vinculada. Altere a sincronização no painel da conexão antes de atualizar o token.");
@@ -178,6 +181,12 @@ export async function configureUazGroups(org: string, key: string, enabled: bool
   return { groupsEnabled: enabled };
 }
 
+// The caller holds the account row lock until the local settings are saved.
+export async function updateAccountHook(row: typeof table.$inferSelect, remove: boolean, groupsEnabled: boolean) {
+  const token = decryptSecret({ cipher: row.tokenCipher, iv: row.tokenIv, tag: row.tokenTag });
+  await setHook({ baseUrl: row.baseUrl, token }, row.organizationId, row.accountKey, remove, groupsEnabled);
+}
+
 async function changeUazWebhook(
   org: string,
   key: string,
@@ -191,12 +200,11 @@ async function changeUazWebhook(
       if (change.remove) return;
       throw new UazapiError(404, "Conexão Uazapi indisponível.");
     }
-    const token = decryptSecret({ cipher: row.tokenCipher, iv: row.tokenIv, tag: row.tokenTag });
     if (change.groupsEnabled && row.syncPolicy && row.syncPolicy.mode !== "full")
       throw new UazapiError(409, "Grupos disponíveis apenas na sincronização completa.");
     const groupsEnabled = change.groupsEnabled ?? row.groupsEnabled;
     try {
-      await setHook({ baseUrl: row.baseUrl, token }, org, key, change.remove, groupsEnabled);
+      await updateAccountHook(row, !!change.remove, groupsEnabled);
     } catch (err) {
       if (!change.remove || !(err instanceof UazapiError && [401, 403, 404].includes(err.status))) throw err;
     }

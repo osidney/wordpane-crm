@@ -1,5 +1,5 @@
 import { syncModes, syncPolicy } from "@/lib/uaz-sync";
-import { revokeSync, saveSync, syncOptions } from "@/server/uazapi/sync";
+import { revokeSync, saveSync, syncGrants, syncOptions } from "@/server/uazapi/sync";
 import { allowedConnections } from "@/server/channels/connection-access";
 import { mismoOrigen } from "@/server/oauth/puerta";
 import { z } from "zod";
@@ -61,6 +61,7 @@ export const GET = withAuth(async (session) => {
 const config = z.object({
   baseUrl: z.string().max(512),
   mode: syncModes.optional(),
+  account: z.string().min(1).max(80).optional(),
   token: z.string().trim().min(8).max(512),
 });
 export const PUT = withAuth(async (session, req: Request) => {
@@ -71,7 +72,7 @@ export const PUT = withAuth(async (session, req: Request) => {
   const data = await parseBody(req, config);
   if (!data.ok) return data.response;
   return result(() =>
-    configureUaz(session.organizationId, data.data.baseUrl, data.data.token, data.data.mode),
+    configureUaz(session.organizationId, data.data.baseUrl, data.data.token, data.data.mode, data.data.account),
   );
 });
 export const POST = withAuth(async (session, req: Request) => {
@@ -83,16 +84,18 @@ export const POST = withAuth(async (session, req: Request) => {
     req,
     z.union([
       z.object({ action: z.enum(["pair", "refresh"]), key: z.string().max(80).optional() }),
+      z.object({action:z.literal("grants"),key:z.string().min(1).max(80),query:z.string().trim().max(100),page:z.number().int().min(1).max(10000000)}),
       z.object({action:z.literal("syncOptions"),key:z.string().min(1).max(80)}),
-      z.object({action:z.literal("sync"),key:z.string().min(1).max(80),policy:syncPolicy}),
+      z.object({action:z.literal("sync"),key:z.string().min(1).max(80),policy:syncPolicy,disableGroups:z.boolean().optional()}),
       z.object({action:z.literal("revoke"),key:z.string().min(1).max(80),id:z.string().min(1).max(128)}),
       z.object({ action: z.literal("groups"), key: z.string().min(1).max(80), enabled: z.boolean() }),
     ]),
   );
   if (!data.ok) return data.response;
   const request = data.data;
+  if(request.action==="grants") return result(()=>syncGrants(session.organizationId,request.key,request.query,request.page));
   if(request.action==="syncOptions") return result(()=>syncOptions(session.organizationId,request.key));
-  if(request.action==="sync") return result(()=>saveSync(session.organizationId,request.key,request.policy));
+  if(request.action==="sync") return result(()=>saveSync(session.organizationId,request.key,request.policy,request.disableGroups));
   if(request.action==="revoke") return result(()=>revokeSync(session.organizationId,request.key,request.id));
   return result(() => request.action === "groups"
     ? configureUazGroups(session.organizationId, request.key, request.enabled)

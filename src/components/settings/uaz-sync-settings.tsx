@@ -1,6 +1,10 @@
 "use client";
 import { useState } from "react";
-import { ShieldCheck } from "lucide-react";
+import { Switch } from "@/components/ui/switch";
+import styles from "./uazapi.module.css";
+import { CrmDialog } from "@/components/ui/crm-dialog";
+import { formatPhone } from "@/lib/utils";
+import { MessagesSquare, RefreshCw, Search, ShieldCheck } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { syncPolicy, type SyncPolicy } from "@/lib/uaz-sync";
 
@@ -8,7 +12,7 @@ type Options = {
   policy: SyncPolicy;
   stages: { id: string; name: string; funnel: string }[];
   members: { id: string; name: string }[];
-  grants: { id: string; name: string; phone: string | null }[];
+  grantCount: number;
 };
 const field = "min-w-0 rounded-lg border border-border bg-background px-3 py-2";
 export const modes = {
@@ -19,13 +23,15 @@ export const modes = {
 export function SyncMode({
   value,
   onChange,
+  compact = false,
 }: {
+  compact?: boolean;
   value: SyncPolicy["mode"];
   onChange: (mode: SyncPolicy["mode"]) => void;
 }) {
   return (
     <label className="grid gap-1 text-sm">
-      Sincronização
+      <span className={compact ? "sr-only" : undefined}>Sincronização</span>
       <select
         className={field}
         value={value}
@@ -43,10 +49,12 @@ export function SyncMode({
 export function UazSyncSettings({
   account,
   groups,
+  open,
   onSaved,
 }: {
   account: string;
   groups: boolean;
+  open: boolean;
   onSaved: () => Promise<void>;
 }) {
   const [options, setOptions] = useState<Options>();
@@ -66,7 +74,53 @@ export function UazSyncSettings({
       );
     return data;
   }
-  async function update(action: "sync" | "revoke" | "refresh", id?: string) {
+  const [directory, setDirectory] = useState<{
+    items: { id: string; name: string; phone: string | null }[];
+    page: number;
+    pages: number;
+    found: number;
+    query: string;
+  }>();
+  const [search, setSearch] = useState("");
+  const [listNotice, setListNotice] = useState("");
+  async function list(
+    page: number,
+    query: string,
+    pause?: { id: string; name: string },
+  ) {
+    if (busy) return;
+    if (
+      pause &&
+      !window.confirm(
+        "Pausar a sincronização de " +
+          pause.name +
+          "? O histórico já salvo será mantido.",
+      )
+    )
+      return;
+    setBusy(true);
+    setListNotice("");
+    if (!directory) setNotice("");
+    try {
+      if (pause) await request("revoke", { id: pause.id });
+      const data = await request("grants", { page, query });
+      setDirectory({ ...data, query });
+      setOptions((old) => old && { ...old, grantCount: data.total });
+      if (pause)
+        setListNotice("Sincronização pausada para " + pause.name + ".");
+    } catch (e) {
+      const message =
+        e instanceof Error
+          ? e.message
+          : "Não foi possível consultar as conversas.";
+      if (directory) setListNotice(message);
+      else setNotice(message);
+    } finally {
+      setBusy(false);
+    }
+  }
+  const disableGroups = groups && !!draft && draft.mode !== "full";
+  async function update(action: "sync" | "refresh") {
     if (busy) return;
     if (action === "sync" && !syncPolicy.safeParse(draft).success) {
       setNotice("Use comandos diferentes com 2 a 48 caracteres.");
@@ -74,33 +128,30 @@ export function UazSyncSettings({
     }
     if (
       action === "sync" &&
-      options?.policy.mode !== draft?.mode &&
+      (disableGroups || options?.policy.mode !== draft?.mode) &&
       !window.confirm(
-        "Alterar o modo de sincronização? As liberações anteriores serão removidas. O histórico existente será mantido.",
-      )
-    )
-      return;
-    if (
-      action === "revoke" &&
-      !window.confirm(
-        "Pausar novas mensagens deste contato? O histórico já salvo será mantido.",
+        disableGroups
+          ? "Salvar o novo modo e desativar as conversas em grupo nesta conta? O histórico será mantido. Para voltar a receber grupos, escolha Completa e reative os grupos."
+          : "Alterar o modo de sincronização? As liberações anteriores serão removidas. O histórico existente será mantido.",
       )
     )
       return;
     setBusy(true);
     setNotice("");
     try {
-      if (action === "sync") await request("sync", { policy: draft });
-      if (action === "revoke") await request("revoke", { id });
+      if (action === "sync")
+        await request("sync", { policy: draft, disableGroups });
       const next: Options = await request("syncOptions");
       setOptions(next);
       if (action === "sync" || !draft) setDraft(next.policy);
       if (action === "sync") {
         await onSaved();
-        setNotice("Sincronização salva.");
+        setNotice(
+          disableGroups
+            ? "Sincronização salva. Grupos desativados nesta conta."
+            : "Sincronização salva.",
+        );
       }
-      if (action === "revoke")
-        setNotice("Sincronização pausada para este contato.");
     } catch (e) {
       setNotice(
         e instanceof Error ? e.message : "Falha ao consultar a conexão.",
@@ -111,15 +162,13 @@ export function UazSyncSettings({
   }
   return (
     <details
-      className="my-3 rounded-xl border border-border text-sm"
+      open={open}
+      className={styles.panel}
       onToggle={(e) => {
         if (e.currentTarget.open && !options) void update("refresh");
       }}
     >
-      <summary className="cursor-pointer p-3 font-semibold">
-        <ShieldCheck className="mr-2 inline text-brand-text" size={17} />
-        Sincronização de conversas
-      </summary>
+      <summary hidden>Sincronização de conversas</summary>
       {notice && (
         <p role="status" className="px-3 pb-2">
           {notice}
@@ -137,12 +186,25 @@ export function UazSyncSettings({
         </Button>
       )}
       {draft && options && (
-        <fieldset disabled={busy} className="grid min-w-0 gap-3 border-t p-3">
-          <SyncMode
-            value={draft.mode}
-            onChange={(mode) => setDraft({ ...draft, mode })}
-          />
-          <p className="text-xs text-muted-foreground">
+        <fieldset disabled={busy} className="grid min-w-0 gap-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h3 className="flex items-center gap-2 text-base font-bold">
+              <ShieldCheck className="text-brand-text" size={19} />
+              Sincronização de conversas
+            </h3>
+            <SyncMode
+              compact
+              value={draft.mode}
+              onChange={(mode) => setDraft({ ...draft, mode })}
+            />
+          </div>
+          <p
+            className={
+              draft.mode === options.policy.mode && draft.mode === "selective"
+                ? "sr-only"
+                : "text-xs text-muted-foreground"
+            }
+          >
             {draft.mode === "full"
               ? "Recebe todas as conversas individuais. Os grupos seguem a configuração da conta."
               : draft.mode === "registered"
@@ -150,12 +212,9 @@ export function UazSyncSettings({
                 : "Envie o comando sozinho pelo WhatsApp da conta. O destinatário verá o comando. O CRM registra apenas as mensagens seguintes. Grupos ficam de fora."}{" "}
             O histórico já salvo permanece no CRM.
           </p>
-          {groups && draft.mode !== "full" && (
-            <p role="alert">Desative as conversas em grupo antes de salvar.</p>
-          )}
           {draft.mode === "selective" && (
             <>
-              <div className="grid gap-3 sm:grid-cols-2">
+              <div className={styles.fields}>
                 {(["start", "stop"] as const).map((k) => (
                   <label className="grid gap-1" key={k}>
                     {k === "start" ? "Liberar conversa" : "Pausar conversa"}
@@ -187,7 +246,7 @@ export function UazSyncSettings({
                   </select>
                 </label>
                 <label className="grid min-w-0 gap-1">
-                  Responsável pelo atendimento
+                  Responsável
                   <select
                     className={field}
                     value={draft.assigneeId ?? ""}
@@ -206,66 +265,171 @@ export function UazSyncSettings({
                   </select>
                 </label>
               </div>
-              <label className="flex items-center gap-2">
-                <input
-                  type="checkbox"
-                  className="accent-primary"
+              <div className="flex items-center gap-2">
+                <Switch
+                  size="sm"
+                  label="Permitir respostas automáticas da IA"
                   checked={draft.ai}
-                  onChange={(e) => setDraft({ ...draft, ai: e.target.checked })}
+                  onCheckedChange={(ai) => setDraft({ ...draft, ai })}
                 />
                 Permitir respostas automáticas da IA
-              </label>
-              <p className="text-xs text-muted-foreground">
-                Novas negociações geram o alerta do funil. Negociações
-                existentes mantêm a etapa. A pausa individual da IA é
-                respeitada.
-              </p>
+              </div>
             </>
           )}
-          <Button
-            type="button"
-            className="justify-self-end"
-            disabled={busy || (groups && draft.mode !== "full")}
-            onClick={() => void update("sync")}
+          {disableGroups && (
+            <p role="status" className="rounded-lg bg-subtle p-3 text-sm">
+              Ao confirmar, você também desativa as conversas em grupo nesta
+              conta. O histórico será preservado.
+            </p>
+          )}
+          <div className={styles.footer}>
+            {options.policy.mode === "selective" && (
+              <>
+                <span className="mr-auto flex items-center gap-2 font-semibold">
+                  <MessagesSquare size={16} className="text-brand-text" />
+                  Conversas liberadas
+                  <span className={styles.count}>{options.grantCount}</span>
+                </span>
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => {
+                    setSearch("");
+                    void list(1, "");
+                  }}
+                >
+                  Gerenciar conversas
+                </Button>
+              </>
+            )}
+            <Button
+              type="button"
+              disabled={busy}
+              onClick={() => void update("sync")}
+            >
+              Salvar sincronização
+            </Button>
+          </div>
+        </fieldset>
+      )}
+      {directory && (
+        <CrmDialog
+          title="Conversas liberadas"
+          icon={MessagesSquare}
+          busy={busy}
+          onClose={() => setDirectory(undefined)}
+          footer={
+            <>
+              <span className="mr-auto text-xs text-text-2" aria-live="polite">
+                {directory.found}{" "}
+                {directory.found === 1 ? "resultado" : "resultados"} · Página{" "}
+                {directory.page} de {directory.pages}
+              </span>
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                disabled={busy || directory.page <= 1}
+                onClick={() => void list(directory.page - 1, directory.query)}
+              >
+                Anterior
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                disabled={busy || directory.page >= directory.pages}
+                onClick={() => void list(directory.page + 1, directory.query)}
+              >
+                Próxima
+              </Button>
+            </>
+          }
+        >
+          <form
+            className="flex items-center gap-2"
+            onSubmit={(e) => {
+              e.preventDefault();
+              void list(1, search);
+            }}
           >
-            Salvar sincronização
-          </Button>
-          {options.policy.mode === "selective" && (
-            <div className="border-t pt-3">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <strong>Conversas liberadas ({options.grants.length})</strong>
+            <input
+              data-dialog-autofocus
+              className={field + " flex-1"}
+              type="search"
+              maxLength={100}
+              placeholder="Nome ou telefone"
+              aria-label="Nome ou telefone"
+              value={search}
+              disabled={busy}
+              onChange={(e) => setSearch(e.target.value)}
+            />
+            <Button
+              type="submit"
+              size="icon"
+              aria-label="Buscar"
+              disabled={busy}
+            >
+              <Search size={16} />
+            </Button>
+            <Button
+              type="button"
+              size="icon"
+              variant="outline"
+              aria-label="Atualizar"
+              disabled={busy}
+              onClick={() =>
+                void list(
+                  search === directory.query ? directory.page : 1,
+                  search,
+                )
+              }
+            >
+              <RefreshCw size={16} />
+            </Button>
+          </form>
+          {listNotice && (
+            <p role="status" className="mt-3">
+              {listNotice}
+            </p>
+          )}
+          {!directory.items.length && (
+            <p className="py-6 text-center text-text-2">
+              {directory.query
+                ? "Nenhum contato encontrado."
+                : "Nenhuma conversa liberada."}
+            </p>
+          )}
+          <ul
+            className="mt-3 max-h-[45dvh] divide-y overflow-y-auto"
+            aria-busy={busy}
+          >
+            {directory.items.map((g) => (
+              <li
+                key={g.id}
+                className="flex items-center justify-between gap-3 py-3"
+              >
+                <div className="min-w-0 break-words">
+                  <strong>{g.name}</strong>
+                  {g.phone && (
+                    <div className="text-xs text-text-2">
+                      {formatPhone(g.phone)}
+                    </div>
+                  )}
+                </div>
                 <Button
                   type="button"
                   size="sm"
                   variant="outline"
-                  onClick={() => void update("refresh")}
+                  disabled={busy}
+                  onClick={() => void list(directory.page, directory.query, g)}
                 >
-                  Atualizar
+                  Pausar
                 </Button>
-              </div>
-              <ul className="max-h-60 divide-y overflow-auto">
-                {options.grants.map((g) => (
-                  <li
-                    key={g.id}
-                    className="flex items-center justify-between gap-2 py-2"
-                  >
-                    <span className="break-all">
-                      {g.name} {g.phone}
-                    </span>
-                    <Button
-                      type="button"
-                      size="sm"
-                      variant="outline"
-                      onClick={() => void update("revoke", g.id)}
-                    >
-                      Pausar
-                    </Button>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          )}
-        </fieldset>
+              </li>
+            ))}
+          </ul>
+        </CrmDialog>
       )}
     </details>
   );
