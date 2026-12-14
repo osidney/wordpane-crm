@@ -183,9 +183,9 @@ export async function findContactByIdentity(
  */
 export async function getOrCreateContactByIdentity(
   organizationId: string,
-  resolved: ResolvedIdentity
+  resolved: ResolvedIdentity,
+  db: Pick<ReturnType<typeof getDb>, "select" | "insert" | "update" | "transaction"> = getDb(),
 ) {
-  const db = getDb();
 
   const channel: Channel = resolved.channel ?? "whatsapp";
 

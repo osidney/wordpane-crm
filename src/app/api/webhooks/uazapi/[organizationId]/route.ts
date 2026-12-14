@@ -1,3 +1,4 @@
+import { acceptSync } from "@/server/uazapi/sync";
 import { PRIMARY_UAZ } from "@/lib/uaz-account";
 import { safeEqual } from "@/server/inbox/webhook";
 import { ingestInboundMessage, ingestManualEcho } from "@/server/inbox/ingest";
@@ -55,7 +56,9 @@ export async function POST(
       // Sending creates the message. Echoes may confirm it before the send returns.
       if (m.status)
         await applyUazReceipt(organizationId, m.waMessageId, m.status);
-    } else if (m?.fromMe) {
+    } else if (!m || !(await acceptSync(organizationId,key,m,access.sync,access.syncSince,hook.chat?.wa_name || hook.chat?.name))) {
+      return new Response(null, { status: 204 });
+    } else if (m.fromMe) {
       await ingestManualEcho(
         organizationId,
         {
@@ -72,7 +75,7 @@ export async function POST(
         m.identity,
       );
     } else if (m)
-      await ingestInboundMessage({ ...m, despertar: !m.group && m.type !== "unsupported" });
+      await ingestInboundMessage({ ...m, despertar: (access.sync.mode !== "selective" || access.sync.ai) && !m.group && m.type !== "unsupported" });
   } else if (hook.EventType === "connection") {
     const state =
       hook.state ?? (hook.instance as { status?: string } | null)?.status;

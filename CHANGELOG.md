@@ -1,5 +1,11 @@
 # Histórico do WordPane CRM
 
+## 1.3.8
+
+- Cada conta Uazapi pode receber todas as conversas, apenas as de contatos cadastrados ou apenas as liberadas por comando pelo WhatsApp. O proprietário pode escolher etapa, responsável e IA e pausar a sincronização pelo painel.
+- Aplique a migração 0149 pelo inicializador normal da imagem, preservando banco e volumes. Contas existentes permanecem em modo completo. Antes de vincular um número pessoal, escolha o modo seletivo. O destinatário vê os comandos enviados.
+- O filtro atua na entrada de novas mensagens e não apaga o histórico. A mudança de modo remove as liberações anteriores.
+
 ## 1.3.7
 
 - O Financeiro agora alinha cliente, valor, vencimento, origem, situação e ações em uma linha por cobrança nas telas largas. Em telas menores, os dados se reorganizam para facilitar a leitura.

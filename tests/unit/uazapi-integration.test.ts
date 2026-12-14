@@ -1,3 +1,5 @@
+import {defaultSync} from "@/lib/uaz-sync";
+import {saveSync, syncOptions, revokeSync} from "@/server/uazapi/sync";
 import { randomUUID } from "node:crypto";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -358,6 +360,54 @@ describe.skipIf(process.env.UAZAPI_DATABASE_QA !== "1")(
       await expect(sendText({ organizationId: org, conversationId: group.id, text: "Bloqueada" })).rejects.toThrow();
       await configureUazGroups(org, "principal", true);
       expect(await listMessages(org, group.id)).toHaveLength(2);
+    });
+
+    it("mantém conversas privadas até o comando do aparelho e impede reativação por replay",async()=>{
+      const key="principal";
+      const policy={...defaultSync,mode:"selective" as const};
+      await expect(saveSync(org,key,policy)).rejects.toMatchObject({status:409});
+      await configureUazGroups(org,key,false);
+      const stageId=randomUUID();
+      await getDb().insert(schema.pipelineStage).values({id:stageId,organizationId:org,name:"Indicação",position:10});
+      await expect(saveSync(org,key,{...policy,assigneeId:"unknown"})).rejects.toMatchObject({status:422});
+      await saveSync(org,key,{...policy,stageId});
+      const number="5511983342233";
+      const now=Date.now()+10000;
+      const msg=(offset:number,text:string,extra:object={})=>({message:{messageid:"select-"+offset,
+        chatid:number+"@s.whatsapp.net",messageType:"Conversation",fromMe:true,wasSentByApi:false,
+        messageTimestamp:now+offset,text,...extra}});
+      const contacts=()=>getSql()`select id from contact where organization_id=${org} and phone=${number}`;
+      await webhook(msg(1,"privada"));
+      await webhook(msg(2,policy.start,{fromMe:false}));
+      await webhook(msg(3,policy.start,{wasSentByApi:true}));
+      await webhook(msg(4,policy.start,{messageType:"ImageMessage"}));
+      expect(await contacts()).toHaveLength(0);
+      await Promise.all([webhook(msg(6,policy.start)),webhook(msg(6,policy.start))]);
+      expect(await contacts()).toHaveLength(1);
+      const opts=await syncOptions(org,key);
+      expect(opts.grants).toHaveLength(1);
+      const id=opts.grants[0]!.id;
+      const [chat]=await getSql()`select id,ai_enabled from conversation where organization_id=${org} and contact_id=${id}`;
+      expect(chat!.ai_enabled).toBe(false);
+      expect(await getSql()`select stage_id from lead where organization_id=${org} and contact_id=${id}`).toEqual([{stage_id:stageId}]);
+      expect(await getSql()`select 1 from funnel_notice where organization_id=${org} and lead_id in (select id from lead where contact_id=${id})`).toHaveLength(1);
+      await webhook(msg(5,"antiga",{fromMe:false}));
+      await webhook(msg(7,"pedido",{fromMe:false}));
+      await webhook(msg(8,"resposta"));
+      await webhook(msg(9,policy.stop));
+      await webhook(msg(6,policy.start));
+      await webhook(msg(10,"privada novamente",{fromMe:false}));
+      await expect(sendText({organizationId:org,conversationId:chat!.id,text:"teste"})).rejects.toThrow("liberada");
+      expect((await listMessages(org,chat!.id)).map(r=>r.message.text).sort()).toEqual(["pedido","resposta"]);
+      expect((await syncOptions(org,key)).grants).toHaveLength(0);
+      await webhook(msg(11,policy.start));
+      await revokeSync(org,key,id);
+      expect((await syncOptions(org,key)).grants).toHaveLength(0);
+      await saveSync(org,key,{...policy,mode:"registered"});
+      await webhook(msg(12,"cadastrado",{fromMe:false}));
+      await webhook(msg(13,"desconhecido",{fromMe:false,chatid:"5511983342211@s.whatsapp.net"}));
+      expect(await getSql()`select id from contact where organization_id=${org} and phone='5511983342211'`).toHaveLength(0);
+      expect(await listMessages(org,chat!.id)).toHaveLength(3);
     });
 
     it("habilita o Zernio por organização sem depender das variáveis de implantação", async () => {

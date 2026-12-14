@@ -1773,6 +1773,8 @@ export const uazapiCredentials = pgTable("uazapi_credentials", {
   baseUrl: text("base_url").notNull(),
   instanceId: text("instance_id").notNull(),
   instanceName: text("instance_name").notNull(),
+  syncPolicy: jsonb("sync_policy").$type<import("@/lib/uaz-sync").SyncPolicy>(),
+  syncSince: timestamp("sync_since"),
   groupsEnabled: boolean("groups_enabled").notNull().default(false),
   tokenCipher: text("token_cipher").notNull(),
   tokenIv: text("token_iv").notNull(),

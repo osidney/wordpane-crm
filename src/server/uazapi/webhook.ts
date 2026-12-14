@@ -131,6 +131,8 @@ export function inboundUaz(org: string, raw: unknown, key = PRIMARY_UAZ, groupsE
       ? [...new Set([m.sender_pn, m.sender_lid, m.sender].map(participantAddress).filter((id): id is string => Boolean(id)))]
       : undefined,
     status: providerStatus(m.status),
+    timeMs: Math.trunc(m.messageTimestamp),
+    deviceText: m.fromMe && m.wasSentByApi === false && ["conversation","extendedtext","text"].includes(normalized) && !!m.text?.trim() && m.text.trim() === label && !selected,
     apiEcho: m.fromMe && m.wasSentByApi === true,
     fromMe: m.fromMe,
     organizationId: org,

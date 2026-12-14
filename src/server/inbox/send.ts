@@ -7,7 +7,7 @@ import { uazCredentials } from "@/server/uazapi/settings";
 import { rawUazId, uazSend, UazapiError, type UazapiAccess } from "@/server/uazapi/client";
 import { interactivePayload, interactivePreview, type UazInteractive } from "@/lib/uazapi-interactive";
 import { and, eq } from "drizzle-orm";
-import { getDb, schema } from "@/lib/db";
+import { getDb, getSql, schema } from "@/lib/db";
 import { newId } from "@/lib/db/ids";
 import { graphRequest, MetaApiError, normalizeRecipient } from "@/lib/meta/client";
 import { destinatarioMeta, type Destinatario } from "@/lib/meta/destinatario";
@@ -324,6 +324,12 @@ export async function prepareSend(
   }
   if (!uazapi && key !== PRIMARY_UAZ) throw new SendError("not_connected", "Reconecte a conta Uazapi desta conversa.");
   if (uazapi) {
+    if (uazapi.sync?.mode === "selective") {
+      const [grant] = await getSql()`select 1 from uaz_sync_grant where organization_id=${organizationId}
+        and account_key=${key} and contact_id=${row.contact.id} limit 1`;
+      if (!grant || row.contact.archivedAt)
+        throw new SendError("not_connected", "Esta conversa precisa ser liberada pelo WhatsApp da conta.");
+    }
     if (!uazapi.connected) throw new SendError("reconnect_required", "Vincule a instância Uazapi ao WhatsApp em Configurações.");
     const recipient = uazRecipient(row.contact.phone, row.contact.waIdentity);
     if (!recipient) throw new SendError("meta_error", "Este contato não tem telefone ou identificador Uazapi.");

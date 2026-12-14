@@ -1,10 +1,11 @@
 "use client";
+import { UazSyncSettings, SyncMode, modes } from "./uaz-sync-settings";
 import Image from "next/image";
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 
 type Configuration = {
-  accounts: {key:string; name:string; connected:boolean; groupsEnabled:boolean}[];
+  accounts: {key:string; name:string; connected:boolean; groupsEnabled:boolean; mode:keyof typeof modes}[];
   configured: boolean;
   connected: boolean;
   canManage: boolean;
@@ -12,6 +13,7 @@ type Configuration = {
   baseUrl?: string | null;
 };
 export function UazapiSettings() {
+  const [mode,setMode]=useState<keyof typeof modes>("full");
   const [cfg, setCfg] = useState<Configuration | null>(null);
   const [server, setServer] = useState(""),
     [token, setToken] = useState("");
@@ -69,7 +71,9 @@ export function UazapiSettings() {
       </p>
       <ul className="mt-3 space-y-2">{cfg?.accounts.map(account => <li key={account.key} className="rounded-lg border p-3">
         <div className="text-sm font-semibold">{account.name}</div><span className="text-xs text-text-3">{account.connected ? "Conectada" : "Aguardando conexão"}</span>
-        {cfg.canManage && <label className="mt-3 flex items-start gap-2 text-sm">
+        {cfg.canManage && <small className="ml-2 text-text-2">{modes[account.mode]}</small>}
+        {cfg.canManage && <UazSyncSettings account={account.key} groups={account.groupsEnabled} onSaved={load}/>}
+        {cfg.canManage && account.mode==="full" && <label className="mt-3 flex items-start gap-2 text-sm">
           <input type="checkbox" checked={account.groupsEnabled} disabled={busy} className="mt-1 accent-primary"
             onChange={(event) => void change("POST", { action: "groups", key: account.key, enabled: event.target.checked })} />
           <span>Conversas em grupo <small className="block text-muted-foreground">Receba novas mensagens de grupos deste número e responda pela caixa de entrada.</small></span>
@@ -85,7 +89,7 @@ export function UazapiSettings() {
           className="mt-4 grid max-w-lg gap-3"
           onSubmit={(e) => {
             e.preventDefault();
-            void change("PUT", { baseUrl: server, token });
+            void change("PUT", { baseUrl: server, token, mode });
           }}
         >
           <label className="grid gap-1 text-sm">
@@ -110,6 +114,8 @@ export function UazapiSettings() {
               className="rounded-md border bg-background px-3 py-2"
             />
           </label>
+          <SyncMode value={mode} onChange={setMode}/>
+          <p className="text-xs text-muted-foreground">Aplicado a contas novas. Atualizar o token preserva as regras existentes.{mode==="selective" && " Para liberar, envie 🚀🚀 pelo WhatsApp. Para pausar, envie 🔒🔒. O destinatário verá os comandos."}</p>
           <div className="flex flex-wrap gap-2">
             <Button type="submit" disabled={busy}>
               Adicionar ou atualizar conta

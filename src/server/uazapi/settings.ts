@@ -1,6 +1,7 @@
+import { defaultSync, type SyncPolicy } from "@/lib/uaz-sync";
 import { randomUUID } from "node:crypto";
 import { PRIMARY_UAZ } from "@/lib/uaz-account";
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { z } from "zod";
 import { decryptSecret, encryptSecret } from "@/lib/crypto";
 import { scoped } from "@/lib/db/tenant";
@@ -20,7 +21,7 @@ export function uazEnabled() {
 const table = schema.uazapiCredentials;
 export async function listUazAccounts(org: string) {
   if (!uazEnabled()) return [];
-  return getDb().select({ key: table.accountKey, name: table.instanceName, connected: table.connected, groupsEnabled: table.groupsEnabled })
+  return getDb().select({ key: table.accountKey, name: table.instanceName, connected: table.connected, groupsEnabled: table.groupsEnabled, mode: sql<SyncPolicy["mode"]>`coalesce(${table.syncPolicy}->>'mode','full')` })
     .from(table).where(scoped(table.organizationId, org, eq(table.active, true))).orderBy(table.instanceName);
 }
 
@@ -46,6 +47,8 @@ export async function uazCredentials(org: string, key = PRIMARY_UAZ) {
     name: row.instanceName,
     connected: row.connected,
     groupsEnabled: row.groupsEnabled,
+    sync: row.syncPolicy ?? defaultSync,
+    syncSince: row.syncSince,
     token: decryptSecret({
       cipher: row.tokenCipher,
       iv: row.tokenIv,
@@ -89,6 +92,7 @@ export async function configureUaz(
   org: string,
   baseUrl: string,
   token: string,
+  mode?: SyncPolicy["mode"],
 ) {
   const access = { baseUrl: uazapiOrigin(baseUrl), token };
   const live = await uazInstance(access);
@@ -113,7 +117,12 @@ export async function configureUaz(
     const accounts = await tx.select().from(table).where(scoped(table.organizationId, org));
     const previous = accounts.find(a => a.baseUrl === access.baseUrl && a.instanceId === live.id);
     const accountKey = previous?.accountKey ?? (accounts.length ? randomUUID() : PRIMARY_UAZ);
+    if (previous?.active && mode && mode !== "full" && (previous.syncPolicy?.mode ?? "full") !== mode)
+      throw new UazapiError(409, "Conta já vinculada. Altere a sincronização no painel da conexão antes de atualizar o token.");
     const values = {
+      ...(!previous?.active && mode && mode !== "full" ? {
+        syncPolicy: { ...defaultSync, mode }, syncSince: new Date(), groupsEnabled: false,
+      } : {}),
       baseUrl: access.baseUrl,
       instanceId: live.id,
       instanceName: live.name,
@@ -183,6 +192,8 @@ async function changeUazWebhook(
       throw new UazapiError(404, "Conexão Uazapi indisponível.");
     }
     const token = decryptSecret({ cipher: row.tokenCipher, iv: row.tokenIv, tag: row.tokenTag });
+    if (change.groupsEnabled && row.syncPolicy && row.syncPolicy.mode !== "full")
+      throw new UazapiError(409, "Grupos disponíveis apenas na sincronização completa.");
     const groupsEnabled = change.groupsEnabled ?? row.groupsEnabled;
     try {
       await setHook({ baseUrl: row.baseUrl, token }, org, key, change.remove, groupsEnabled);
@@ -190,7 +201,8 @@ async function changeUazWebhook(
       if (!change.remove || !(err instanceof UazapiError && [401, 403, 404].includes(err.status))) throw err;
     }
     if (change.remove) {
-      await tx.update(table).set({ active: false, connected: false, tokenCipher: "", tokenIv: "", tokenTag: "" }).where(filter);
+      await tx.execute(sql`delete from uaz_sync_grant where organization_id=${org} and account_key=${key}`);
+      await tx.update(table).set({ syncSince: new Date(), active: false, connected: false, tokenCipher: "", tokenIv: "", tokenTag: "" }).where(filter);
     } else if (change.groupsEnabled !== undefined) {
       await tx.update(table).set({ groupsEnabled }).where(filter);
     }
