@@ -68,11 +68,16 @@ function conflicts(team: Team, scene: Scene) {
   )
     return [];
   const matched = eligible(team, scene)
-    .filter(
-      (r) =>
-        route({ ...team, rules: [r], links: [] }, { ...scene, previous: "" })
-          .agent,
-    )
+    .filter((r) => {
+      const decision = route(
+        { ...team, rules: [r], links: [] },
+        { ...scene, previous: "" },
+      );
+      return (
+        decision.agent ||
+        decision.reason.startsWith("Transferência para a equipe por regra")
+      );
+    })
     .sort((a, b) => a.priority - b.priority);
   const first = matched[0];
   const problems: string[] = [];

@@ -1,11 +1,11 @@
 "use client";
+import { Retrieval } from "./retrieval";
 import type { ReactNode } from "react";
 import { useState } from "react";
 import {
   Bot,
   Check,
   GripVertical,
-  Plus,
   ArrowRight,
   Trash2,
 } from "lucide-react";
@@ -16,7 +16,7 @@ import {
   transfers,
   type Team,
   type Agent,
-  type Rule,
+  type Scene,
   type Link,
   type Directory,
   type Option,
@@ -255,156 +255,28 @@ export function Editor({
     </CrmDialog>
   );
 }
-export function Rules({
-  team,
-  options,
-  set,
+export function LeadPriority({
+  value,
+  change,
 }: {
-  team: Team;
-  options: Directory;
-  set: (team: Team) => void;
+  value: Scene["leadPriority"];
+  change: (v: Scene["leadPriority"]) => void;
 }) {
-  const agents = team.agents;
-  function patch(rule: Rule, change: Partial<Rule>) {
-    set({
-      ...team,
-      rules: team.rules.map((r) => (r === rule ? { ...r, ...change } : r)),
-    });
-  }
   return (
-    <section className={box}>
-      <div className={row}>
-        <div>
-          <h2 className="font-semibold">Regras de atendimento</h2>
-          <p className={muted}>
-            A menor prioridade numérica é avaliada primeiro. Sem
-            correspondência, a equipe assume.
-          </p>
-        </div>
-        <Button
-          variant="outline"
-          disabled={!agents.length}
-          onClick={() =>
-            set({
-              ...team,
-              rules: [
-                ...team.rules,
-                {
-                  id: crypto.randomUUID(),
-                  agent: agents[0]!.id,
-                  priority: team.rules.length + 1,
-                  enabled: true,
-                  from: 0,
-                  until: 24,
-                  keywords: "",
-                  channel: "",
-                  funnel: "",
-                  stage: "",
-                },
-              ],
-            })
-          }
-        >
-          <Plus size={16} />
-          Nova regra
-        </Button>
-      </div>
-      {team.rules.map((r) => (
-        <div
-          key={r.id}
-          className="mt-4 grid gap-3 border-t pt-4 sm:grid-cols-2 xl:grid-cols-4"
-        >
-          <Select
-            label="Agente"
-            value={r.agent}
-            options={agents}
-            set={(agent) => patch(r, { agent })}
-          />
-          <Select
-            label="Conexão"
-            blank="Todas com IA"
-            value={r.channel}
-            options={options.channels}
-            set={(channel) => patch(r, { channel })}
-          />
-          <Select
-            label="Funil"
-            blank="Todos os funis"
-            value={r.funnel}
-            options={options.funnels}
-            set={(funnel) => patch(r, { funnel, stage: "" })}
-          />
-          <Select
-            label="Etapa"
-            blank="Todas as etapas"
-            value={r.stage}
-            options={options.stages.filter(
-              (s) => !r.funnel || s.funnel === r.funnel,
-            )}
-            set={(stage) => patch(r, { stage })}
-          />
-          <Field label="Cidade do contato">
-            <input
-              className={field}
-              value={r.city ?? ""}
-              placeholder="Todas as cidades"
-              onChange={(e) => patch(r, { city: e.target.value })}
-            />
-          </Field>
-          <Field label="Intenções separadas por vírgula">
-            <input
-              className={field}
-              placeholder="Ex. preço, orçamento"
-              value={r.keywords}
-              onChange={(e) => patch(r, { keywords: e.target.value })}
-            />
-          </Field>
-          <div className="grid grid-cols-2 gap-2">
-            {(["from", "until"] as const).map((k) => (
-              <Field key={k} label={k === "from" ? "Das (h)" : "Até (h)"}>
-                <input
-                  type="number"
-                  min={k === "from" ? 0 : 1}
-                  max={k === "from" ? 23 : 24}
-                  className={field}
-                  value={r[k]}
-                  onChange={(e) => patch(r, { [k]: +e.target.value })}
-                />
-              </Field>
-            ))}
-          </div>
-          <Field label="Prioridade">
-            <input
-              className={field}
-              type="number"
-              min="1"
-              max="999"
-              value={r.priority}
-              onChange={(e) => patch(r, { priority: +e.target.value })}
-            />
-          </Field>
-          <div className={row}>
-            <label className="flex items-center gap-2">
-              <input
-                type="checkbox"
-                checked={r.enabled}
-                onChange={(e) => patch(r, { enabled: e.target.checked })}
-              />
-              Ativa
-            </label>
-            <Button
-              variant="ghost"
-              aria-label="Remover regra"
-              onClick={() =>
-                set({ ...team, rules: team.rules.filter((x) => x !== r) })
-              }
-            >
-              <Trash2 size={16} />
-            </Button>
-          </div>
-        </div>
-      ))}
-    </section>
+    <Field label="Prioridade da negociação">
+      <select
+        className={field}
+        value={value ?? ""}
+        onChange={(e) =>
+          change((e.target.value || undefined) as Scene["leadPriority"])
+        }
+      >
+        <option value="">Sem prioridade</option>
+        <option value="alta">Alta</option>
+        <option value="media">Média</option>
+        <option value="baja">Baixa</option>
+      </select>
+    </Field>
   );
 }
 export function Flow({
@@ -992,6 +864,7 @@ function Controls({
             </div>
           </details>
         ))}
+        <Retrieval agent={a} />
       </>
     );
   if (tab === 3) {

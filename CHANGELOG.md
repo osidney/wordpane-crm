@@ -1,5 +1,12 @@
 # Histórico do WordPane CRM
 
+## 1.8.0
+
+- Fluxo de atendimento com ordem ajustável por arraste, teclado ou botões. Regras por prioridade comercial e encaminhamento direto para pessoas.
+- Laboratório com comparação de dois perfis, critérios de regressão e prévia da busca nos documentos do agente.
+- Resultados com revisão em lote, prioridades comerciais e custos por agente em CSV.
+- Consulte [o guia de configuração e limites](specs/154-agent-flows/spec.md).
+
 ## 1.7.0
 
 - Memória por contato revisada pela equipe, respostas em partes e modelo alternativo configurável.

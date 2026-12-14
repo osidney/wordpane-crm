@@ -1,3 +1,4 @@
+import { retrieveDocuments } from "@/lib/agent-retrieval";
 import { budgetStatus, splitReply } from "@/lib/agent-controls";
 import { monthlySpend } from "./team-budget";
 import { attachment } from "./team-media";
@@ -105,25 +106,7 @@ export async function generate(
   const pg = getSql(),
     allow = a.permissions;
   const policy = a.policy;
-  const terms = new Set(
-    text
-      .toLowerCase()
-      .split(/\W+/)
-      .filter((x) => x.length > 2),
-  );
-  const docs = (policy?.documents ?? [])
-    .flatMap((doc) =>
-      (doc.body.match(/[\s\S]{1,800}/g) ?? []).map((part) => ({
-        part,
-        score: part
-          .toLowerCase()
-          .split(/\W+/)
-          .filter((x) => terms.has(x)).length,
-      })),
-    )
-    .sort((x, y) => y.score - x.score)
-    .slice(0, 8)
-    .map((d) => d.part);
+  const docs = retrieveDocuments(a, text);
   const [kb, history, catalog, memory] = await Promise.all([
     allow.includes("knowledge")
       ? pg`select question,answer,content from kb_entry where organization_id=${org} order by updated_at desc limit 40`

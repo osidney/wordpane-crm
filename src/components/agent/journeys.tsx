@@ -11,6 +11,7 @@ import {
   TriangleAlert,
   CheckCircle2,
 } from "lucide-react";
+import { LeadPriority } from "./team-ui";
 import { Button } from "@/components/ui/button";
 import { type Team, type Directory, modes } from "@/lib/agent-team";
 import {
@@ -260,6 +261,10 @@ export function Journeys({
                   />
                 </Field>
               </div>
+              <LeadPriority
+                value={scenario.leadPriority}
+                change={(leadPriority) => edit({ leadPriority })}
+              />
               <Field label="Cidade da jornada">
                 <input
                   className={field}

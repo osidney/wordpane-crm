@@ -1,5 +1,13 @@
 "use client";
-import { useState } from "react";
+import { AgentCosts } from "./agent-costs";
+import { CrmDialog } from "@/components/ui/crm-dialog";
+import {
+  auditCandidates,
+  runAudit,
+  auditLimit,
+  type Audit,
+} from "@/lib/agent-audit";
+import { useEffect, useRef, useState } from "react";
 import { Activity, ArrowUpRight, Gauge, Trophy, Sparkles } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { budgetStatus, rankAgents } from "@/lib/agent-controls";
@@ -28,7 +36,7 @@ type Report = {
     created_at: string;
   }[];
 };
-type Audit = { risk: string; finding: string; recommendation: string };
+
 const money = (n: number) =>
   n.toLocaleString("pt-BR", {
     style: "currency",
@@ -67,23 +75,62 @@ export function Supervision({
   const queue = latest.filter((t) =>
     ["failed", "pending", "human"].includes(t.state),
   );
-  const visible = queue.filter((t) => filter === "all" || t.state === filter);
-  async function analyze(id: string) {
-    run(id);
+  const [risk, setRisk] = useState("all");
+  const [issues, setIssues] = useState<Record<string, string>>({});
+  const [review, setReview] = useState<string[] | null>(null);
+  const [progress, setProgress] = useState("");
+  const active = useRef<AbortController | null>(null);
+  useEffect(() => () => active.current?.abort(), []);
+  const filtered = queue.filter((t) => filter === "all" || t.state === filter);
+  const visible = filtered.filter(
+    (t) => risk === "all" || (audits[t.id]?.risk ?? "pending") === risk,
+  );
+  const candidates = auditCandidates(visible, audits, issues);
+  const selected = candidates.filter((t) => review?.includes(t.id));
+  async function analyze(ids: string[], batch = false) {
+    if (active.current || !ids.length) return;
+    setReview(null);
+    const controller = new AbortController();
+    active.current = controller;
     notice("");
+    let done = 0,
+      skipped = 0;
     try {
-      const response = await fetch("/api/agent/team", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ op: "audit", id }),
-      });
-      const body = await response.json();
-      if (!response.ok)
-        throw Error(body.error?.message || "Não foi possível avaliar.");
-      save((old) => ({ ...old, [id]: body }));
+      await runAudit(
+        ids,
+        controller.signal,
+        (id, index) => {
+          run(id);
+          setProgress(
+            batch ? "Avaliando " + (index + 1) + " de " + ids.length : "",
+          );
+        },
+        (id, result) => {
+          if (typeof result === "string") {
+            skipped++;
+            setIssues((old) => ({ ...old, [id]: result }));
+            return;
+          }
+          done++;
+          save((old) => ({ ...old, [id]: result }));
+          setIssues((old) => ({ ...old, [id]: "" }));
+        },
+      );
     } catch (e) {
-      notice(e instanceof Error ? e.message : "Falha ao avaliar.");
+      if (!controller.signal.aborted)
+        notice(e instanceof Error ? e.message : "Falha ao avaliar.");
     } finally {
+      setProgress(
+        batch
+          ? (controller.signal.aborted ? "Lote interrompido. " : "") +
+              "Avaliações concluídas · " +
+              done +
+              " de " +
+              ids.length +
+              (skipped ? " · Sem texto · " + skipped : "")
+          : "",
+      );
+      active.current = null;
       run("");
     }
   }
@@ -116,7 +163,13 @@ export function Supervision({
                   : "text-text-2")
               }
               aria-pressed={filter === key}
-              onClick={() => set(key)}
+              disabled={!!busy}
+              onClick={() => {
+                set(key);
+                setRisk("all");
+                setProgress("");
+                notice("");
+              }}
             >
               {label} ·{" "}
               {key === "all"
@@ -125,6 +178,108 @@ export function Supervision({
             </button>
           ))}
         </div>
+        {queue.length > 0 && (
+          <div className="mb-3 grid gap-2">
+            <div className={row}>
+              <select
+                className="max-w-full rounded-lg border bg-card px-2 py-2 text-xs font-semibold"
+                aria-label="Filtrar por risco"
+                value={risk}
+                disabled={!!busy}
+                onChange={(e) => setRisk(e.target.value)}
+              >
+                <option value="all">Todos os riscos</option>
+                {["alto", "médio", "baixo"].map((r) => (
+                  <option key={r} value={r}>
+                    Risco {r} ·{" "}
+                    {filtered.filter((t) => audits[t.id]?.risk === r).length}
+                  </option>
+                ))}
+                <option value="pending">
+                  Sem avaliação · {filtered.filter((t) => !audits[t.id]).length}
+                </option>
+              </select>
+              {busy && progress ? (
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={() => active.current?.abort()}
+                >
+                  Interromper lote
+                </Button>
+              ) : (
+                <Button
+                  size="sm"
+                  variant="outline"
+                  disabled={!!busy || !candidates.length}
+                  onClick={() => setReview(candidates.map((t) => t.id))}
+                >
+                  <Sparkles size={14} />
+                  Avaliar em lote
+                </Button>
+              )}
+            </div>
+            <div role="status" className={muted}>
+              {progress ||
+                "As avaliações ficam disponíveis até sair desta aba."}
+            </div>
+          </div>
+        )}
+        {review && (
+          <CrmDialog
+            icon={Sparkles}
+            title="Avaliar em lote"
+            onClose={() => setReview(null)}
+            footer={
+              <>
+                <Button variant="outline" onClick={() => setReview(null)}>
+                  Cancelar
+                </Button>
+                <Button
+                  disabled={!selected.length}
+                  onClick={() =>
+                    analyze(
+                      selected.map((t) => t.id),
+                      true,
+                    )
+                  }
+                >
+                  Avaliar com IA ({selected.length})
+                </Button>
+              </>
+            }
+          >
+            <p className="mb-3 text-sm">
+              Até {auditLimit} decisões recentes do filtro atual. Cada avaliação
+              envia a mensagem e a sugestão ao modelo e pode consumir créditos.
+              Nenhum cliente receberá mensagens.
+            </p>
+            {candidates.map((t) => (
+              <label
+                key={t.id}
+                className="flex items-start gap-3 border-t py-3 text-sm"
+              >
+                <input
+                  type="checkbox"
+                  checked={review.includes(t.id)}
+                  className="mt-1"
+                  onChange={(e) =>
+                    setReview(
+                      e.target.checked
+                        ? [...review, t.id]
+                        : review.filter((id) => id !== t.id),
+                    )
+                  }
+                />
+                <span className="min-w-0 break-words">
+                  <strong>{t.label || "Equipe humana"}</strong> ·{" "}
+                  {new Date(t.created_at).toLocaleString("pt-BR")}
+                  <span className={"block " + muted}>{t.reason}</span>
+                </span>
+              </label>
+            ))}
+          </CrmDialog>
+        )}
         {error && (
           <p role="alert" className="mb-2 text-sm">
             {error}
@@ -167,21 +322,34 @@ export function Supervision({
                     size="sm"
                     variant="outline"
                     disabled={!!busy}
-                    onClick={() => analyze(t.id)}
+                    onClick={() => analyze([t.id])}
                   >
                     <Sparkles size={14} />
                     {busy === t.id ? "Avaliando…" : "Avaliar com IA"}
                   </Button>
                 </div>
+                {issues[t.id] && <p className={muted}>{issues[t.id]}</p>}
                 {audit && (
                   <div className="grid gap-2 rounded-xl bg-subtle p-3">
-                    <b>Risco {audit.risk}</b>
+                    <b
+                      className={
+                        "w-fit rounded-lg px-2 py-1 text-xs " +
+                        (audit.risk === "alto"
+                          ? "bg-red-100 text-red-800 dark:bg-red-950 dark:text-red-200"
+                          : audit.risk === "médio"
+                            ? "bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-200"
+                            : "bg-brand-tint text-brand-text")
+                      }
+                    >
+                      Risco {audit.risk}
+                    </b>
                     <p>{audit.finding}</p>
                     <label className="text-xs font-semibold">
                       Melhoria sugerida
                       <textarea
                         className={field}
                         rows={3}
+                        disabled={!!busy}
                         value={audit.recommendation}
                         maxLength={500}
                         onChange={(e) =>
@@ -198,7 +366,9 @@ export function Supervision({
                     {agent && (
                       <Button
                         variant="outline"
+                        className="h-auto whitespace-normal text-center"
                         disabled={
+                          !!busy ||
                           !audit.recommendation.trim() ||
                           agent.instructions.length +
                             audit.recommendation.length +
@@ -311,6 +481,7 @@ export function Supervision({
           ))}
         </section>
       </div>
+      <AgentCosts metrics={data.metrics} spend={data.spend} />
     </div>
   );
 }

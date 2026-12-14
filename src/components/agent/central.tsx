@@ -41,12 +41,15 @@ import {
   Editor,
   Permissions,
   Flow,
-  Rules,
+  LeadPriority,
   Select,
   Field,
   entries,
 } from "./team-ui";
 import { AgentClient } from "./agent-client";
+import { Opportunities } from "./opportunities";
+import { Compare } from "./compare";
+import { FlowBuilder } from "./flow-builder";
 import { Journeys } from "./journeys";
 import { Supervision } from "./supervision";
 import { Sequence } from "./sequence";
@@ -672,7 +675,7 @@ export function Central({ lab = false }: { lab?: boolean }) {
                 </div>
               ))}
             </section>
-            <Rules team={team} options={options} set={change} />
+            <FlowBuilder team={team} options={options} change={change} />
           </>
         )}
         {page === 2 && <Flow team={team} set={change} options={options} />}
@@ -746,6 +749,10 @@ export function Central({ lab = false }: { lab?: boolean }) {
                 />
               </div>
               <div className={grid}>
+                <LeadPriority
+                  value={scene.leadPriority}
+                  change={(leadPriority) => test({ leadPriority })}
+                />
                 <Field label="Cidade do contato">
                   <input
                     className={field}
@@ -984,7 +991,9 @@ export function Central({ lab = false }: { lab?: boolean }) {
         {page === 3 && (
           <Journeys team={team} options={options} timezone={data.timezone} />
         )}
+        {page === 3 && <Compare team={team} />}
         {page === 4 && <Supervision data={data} team={team} edit={setAgent} />}
+        {page === 4 && <Opportunities />}
         {page === 4 && (
           <section className={box}>
             <div className={row}>

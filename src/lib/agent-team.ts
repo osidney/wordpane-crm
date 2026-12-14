@@ -101,6 +101,7 @@ const ruleSchema = z.object({
   agent: id,
   channel: short,
   city: short.optional(),
+  leadPriority: z.enum(["alta", "media", "baja"]).optional(),
   funnel: short,
   stage: short,
   keywords: z.string().max(500),
@@ -131,7 +132,7 @@ export const configSchema = z
     return (
       !ids.has("human") &&
       ids.size === c.agents.length &&
-      c.rules.every((r) => ids.has(r.agent)) &&
+      c.rules.every((r) => r.agent === "human" || ids.has(r.agent)) &&
       c.links.every(
         (l) =>
           ids.has(l.source) &&
@@ -154,6 +155,7 @@ export const empty: Team = {
 export const sceneSchema = z.object({
   channel: id,
   city: short.optional(),
+  leadPriority: z.enum(["alta", "media", "baja"]).optional(),
   funnel: short,
   stage: short,
   date: z.iso.date().optional(),
@@ -215,6 +217,10 @@ export function route(team: Team, scene: Scene, intent = "") {
       ? matches(scene.text, r.keywords) || intent === "rule:" + r.id
       : true,
   );
+  if (first?.agent === "human")
+    return stop(
+      "Transferência para a equipe por regra de prioridade " + first.priority,
+    );
   const current = rules.find((r) => r.agent === scene.previous);
   const source = current?.agent ?? first?.agent;
   if (!source) return stop("Nenhuma regra disponível neste horário e etapa");
@@ -333,9 +339,11 @@ export function eligible(team: Team, scene: Omit<Scene, "text" | "previous">) {
   return team.rules.filter(
     (r) =>
       r.enabled &&
-      team.agents.some(
-        (a) => a.enabled && a.id === r.agent && available(a, scene.date),
-      ) &&
+      (r.agent === "human" ||
+        team.agents.some(
+          (a) => a.enabled && a.id === r.agent && available(a, scene.date),
+        )) &&
+      (!r.leadPriority || r.leadPriority === scene.leadPriority) &&
       (!r.channel || r.channel === scene.channel) &&
       (!r.city || normalize(r.city) === normalize(scene.city ?? "")) &&
       (!r.funnel || r.funnel === scene.funnel) &&

@@ -190,3 +190,38 @@ describe("Política por agente", () => {
     }
   });
 });
+
+it("permite reservar atendimento humano por prioridade mesmo com agente anterior", () => {
+  const t = build();
+  t.rules.unshift({
+    ...t.rules[0]!,
+    agent: "human",
+    id: "vip",
+    leadPriority: "alta",
+  });
+  expect(configSchema.parse(t).rules[0]?.leadPriority).toBe("alta");
+  expect(
+    route(t, {
+      ...scene,
+      previous: "A",
+      leadPriority: "alta",
+      text: "proposta",
+    }).agent,
+  ).toBeUndefined();
+  expect(route(t, scene).agent?.id).toBe("A");
+  expect(route(t, { ...scene, leadPriority: "media" }).agent?.id).toBe("A");
+});
+it("ignora destino humano se as condições não baterem", () => {
+  const t = build();
+  t.rules.unshift({
+    ...t.rules[0]!,
+    agent: "human",
+    id: "vip",
+    keywords: "cancelamento",
+  });
+  expect(route(t, scene).agent?.id).toBe("A");
+  expect(route(t, { ...scene, text: "Cancelamento" }).reason).toContain(
+    "equipe por regra",
+  );
+  expect(route(t, { ...scene, channel: "other" }).agent).toBeUndefined();
+});
