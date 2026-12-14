@@ -49,6 +49,11 @@ const agentSchema = z.object({
         .string()
         .max(45000)
         .regex(/^data:image\/jpeg;base64,[a-zA-Z0-9+/]+=*$/),
+      memory: z.boolean(),
+      fallbackModel: short,
+      split: z.boolean(),
+      sequence: z.boolean(),
+      monthlyBudget: z.number().min(0).max(1000000),
       minScore: z.int().min(0).max(100),
       department: short,
       language: short,
@@ -253,29 +258,69 @@ export type Directory = {
   funnels: Option[];
   stages: (Option & { funnel: string })[];
 };
-export const outputSchema = z.object({
-  reply: z.string().trim().min(1).max(2000),
-  summary: z.string().max(600),
-  action: z.enum([
-    "none",
-    "human",
-    "qualify",
-    "stage",
-    "task",
-    "followup",
-    "booking",
-    "offer",
-    "billing",
-    "discount",
-  ]),
-  detail: z.string().max(220),
+const stepSchema = z.strictObject({
+  action: z.enum(["qualify", "task", "stage", "offer", "discount", "followup"]),
+  detail: z.string().trim().min(1).max(220),
 });
+export type PlanStep = z.infer<typeof stepSchema>;
+export const outputSchema = z
+  .object({
+    plan: z.array(stepSchema).min(2).max(5).optional(),
+    reply: z.string().trim().min(1).max(2000),
+    summary: z.string().max(600),
+    action: z.enum([
+      "none",
+      "human",
+      "qualify",
+      "stage",
+      "task",
+      "followup",
+      "booking",
+      "offer",
+      "billing",
+      "discount",
+    ]),
+    detail: z.string().trim().max(220),
+  })
+  .refine(({ plan, action, detail }) => {
+    if (!plan) return true;
+    if (action !== plan[0]?.action || detail !== plan[0].detail) return false;
+    const kinds = new Set(
+      plan.map((step) => (step.action === "discount" ? "offer" : step.action)),
+    );
+    return (
+      !(kinds.has("stage") && kinds.has("followup")) &&
+      kinds.size === plan.length &&
+      plan.every(
+        (step, i) =>
+          (step.action !== "stage" || i === plan.length - 1) &&
+          (!(step.action === "task" || step.action === "followup") ||
+            step.detail.length <= 140),
+      )
+    );
+  }, "Verifique a ordem e as ações da sequência.");
 export type Output = z.infer<typeof outputSchema>;
+export function allowedPlan(a: Agent, o: Output) {
+  return (
+    !!a.policy?.sequence &&
+    !!o.plan &&
+    o.plan.every(
+      ({ action }) =>
+        a.permissions.includes(action) &&
+        (!(action === "discount" || action === "offer") ||
+          a.permissions.includes("catalog")) &&
+        (action !== "discount" || !!a.policy?.discountPercent),
+    )
+  );
+}
 export function review(d: Decision, o: Output) {
   if (!d.agent || o.action === "human") return "human";
   if (d.mode === "observe") return "observed";
   if (
     d.mode === "copilot" ||
+    (o.plan &&
+      (!allowedPlan(d.agent, o) ||
+        o.plan.some((step) => !automatic(d.agent!, step)))) ||
     d.link?.mode === "review" ||
     d.link?.stage ||
     (o.action !== "none" && !automatic(d.agent, o))
@@ -307,7 +352,7 @@ export function available(a: Agent, date?: string) {
   if (!date || p.exceptions?.includes(date)) return false;
   return p.days?.includes(new Date(date + "T12:00:00Z").getUTCDay()) ?? true;
 }
-export function automatic(a: Agent, o: Output) {
+export function automatic(a: Agent, o: Pick<Output, "action" | "detail">) {
   const p = a.policy;
   return (
     (!["offer", "discount"].includes(o.action) ||

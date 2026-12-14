@@ -1,5 +1,12 @@
 # Histórico do WordPane CRM
 
+## 1.7.0
+
+- Memória por contato revisada pela equipe, respostas em partes e modelo alternativo configurável.
+- Planos de até cinco ações com aprovação conjunta e registro do progresso.
+- Jornadas de teste com importação e exportação, supervisão de atendimentos e orçamento estimado por agente.
+- Consulte [operação e limites](specs/153-agent-operations/spec.md). A atualização requer a migração 0152.
+
 ## 1.6.0
 
 - Perfis com disponibilidade, limites, voz, fontes de conhecimento e permissões por ferramenta. Transferência para atendentes selecionados.

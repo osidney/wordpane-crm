@@ -1,4 +1,5 @@
 "use client";
+import { Sequence } from "./sequence";
 import { useEffect, useState } from "react";
 import { ConversationBilling } from "@/components/asaas/conversation-billing";
 import { Button } from "@/components/ui/button";
@@ -89,9 +90,22 @@ export function TurnPanel({
             <p>{out.summary}</p>
             {out.action !== "none" && out.action !== "human" && (
               <div className="grid gap-1 rounded-xl border bg-card p-2">
-                <b>{tools[out.action]}</b>
-                <p>{out.detail}</p>
-                {["followup", "task", "stage", "qualify"].includes(
+                {out.plan?.length ? (
+                  <>
+                    <Sequence plan={out.plan} />
+                    <p>
+                      Aprovar executa as ações na ordem acima, sem enviar o
+                      texto. Enviar só a resposta descarta o plano.
+                    </p>
+                  </>
+                ) : (
+                  <>
+                    <b>{tools[out.action]}</b>
+                    <p>{out.detail}</p>
+                  </>
+                )}
+                {out.plan?.length ||
+                ["followup", "task", "stage", "qualify"].includes(
                   out.action,
                 ) ? (
                   <Button
@@ -100,7 +114,9 @@ export function TurnPanel({
                     variant="outline"
                     onClick={() => act("apply")}
                   >
-                    Aprovar somente ação
+                    {out.plan?.length
+                      ? "Aprovar sequência"
+                      : "Aprovar somente ação"}
                   </Button>
                 ) : out.action === "billing" ? (
                   whatsapp ? (

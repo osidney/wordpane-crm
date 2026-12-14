@@ -2090,3 +2090,13 @@ export const supportFeedback = pgTable("support_feedback", {
   check("support_feedback_comment_check",sql`char_length(${t.comment}) <= 1000`),
   check("support_feedback_resolution_check",sql`char_length(${t.resolution}) <= 1000`),
 ]);
+
+// 152 — Memória aprovada pela equipe e compartilhada só com agentes autorizados.
+export const agentContactMemory = pgTable("agent_contact_memory", {
+  organizationId: text("organization_id").notNull().references(() => organization.id, { onDelete: "cascade" }),
+  contactId: text("contact_id").notNull().references(() => contact.id, { onDelete: "cascade" }),
+  version: uuid("version").notNull(),
+  content: jsonb("content").$type<AsaasEncryptedValue>(),
+  approvedBy: text("approved_by").references(() => user.id, { onDelete: "set null" }),
+  updatedAt: timestamp("updated_at").notNull().defaultNow(),
+}, t => [primaryKey({ columns: [t.organizationId, t.contactId] })]);

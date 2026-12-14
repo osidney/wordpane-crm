@@ -355,7 +355,7 @@ export async function followupCommand(s: SessionContext, input: FollowupInput) {
       on conflict do nothing returning id`;
     if (!job) throw new FollowupError("A conversa já tem um follow-up em andamento. Abra os retornos para gerenciá-lo.");
     await event(org,String(job.id),"created");
-    return;
+    return {followupId:String(job.id)};
   }
   const [run] = await sql<Run[]>`select *,claimed_at::text version from followup_run where organization_id=${org} and id=${input.id}`;
   if (!run) throw new FollowupError("Retorno indisponível.",404);

@@ -4,7 +4,12 @@ import { canReadConversation } from "@/server/access/scope";
 import { getSql } from "@/lib/db";
 import { published, context } from "@/server/ai/team-store";
 import { valid, deliver, notify } from "@/server/ai/team-engine";
-import { execute } from "@/server/ai/team-actions";
+import {
+  execute,
+  canApplyPlan,
+  executePlan,
+  failureReason,
+} from "@/server/ai/team-actions";
 import { canUseModule } from "@/lib/auth/crm-access";
 
 const denied = () => apiError(403, "forbidden", "Sem acesso a esta ação.");
@@ -59,7 +64,9 @@ export const POST = withAuth(async (s, req: Request) => {
     return denied();
   if (
     op === "apply" &&
-    !["task", "followup", "stage", "qualify"].includes(r.result.action)
+    (r.result?.plan
+      ? !canApplyPlan(s, a, r.result)
+      : !["task", "followup", "stage", "qualify"].includes(r.result?.action))
   )
     return denied();
   if (op === "send" && !reply) return stale();
@@ -70,17 +77,25 @@ export const POST = withAuth(async (s, req: Request) => {
     if (op === "send") await deliver(org, id, reply!);
     if (op === "apply") {
       if (!(await valid(org, id))) throw Error();
-      await execute(s, thread, c.contact, a, r.result);
+      if (r.result.plan)
+        await executePlan(
+          s,
+          id,
+          thread,
+          c.contact,
+          a,
+          r.result,
+          "applying",
+          () => valid(org, id),
+        );
+      else await execute(s, thread, c.contact, a, r.result);
       await pg`update agent_turn set state='approved',updated_at=now() where organization_id=${org} and id=${id}`;
     }
     notify(org, thread);
     return Response.json({ ok: true });
   } catch {
-    await pg`update agent_turn set state='failed',updated_at=now() where organization_id=${org} and id=${id}`;
-    return apiError(
-      409,
-      "failed",
-      "A ação não foi confirmada. Verifique as permissões e o histórico antes de continuar.",
-    );
+    const reason = await failureReason(org, id);
+    notify(org, thread);
+    return apiError(409, "failed", reason);
   }
 });

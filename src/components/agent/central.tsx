@@ -47,6 +47,9 @@ import {
   entries,
 } from "./team-ui";
 import { AgentClient } from "./agent-client";
+import { Journeys } from "./journeys";
+import { Supervision } from "./supervision";
+import { Sequence } from "./sequence";
 import { LabClient } from "../lab/lab-client";
 const tabs = [
   ["Agentes", Bot],
@@ -79,7 +82,12 @@ type Data = {
   revision: number;
   options: Directory;
   versions: Version[];
+  spend: Record<string, number>;
   turns: {
+    agent: string;
+    plan?: Output["plan"];
+    completed?: string;
+    model?: string;
     id: string;
     label: string;
     state: string;
@@ -942,14 +950,18 @@ export function Central({ lab = false }: { lab?: boolean }) {
                       <p className="rounded-xl bg-brand-tint p-3">
                         {r.result.reply}
                       </p>
-                      <p>
-                        {r.result.action === "none"
-                          ? "Sem ação no CRM"
-                          : r.result.action === "human"
-                            ? "Encaminhar à equipe"
-                            : tools[r.result.action]}{" "}
-                        {r.result.detail}
-                      </p>
+                      {r.result.plan?.length ? (
+                        <Sequence plan={r.result.plan} />
+                      ) : (
+                        <p>
+                          {r.result.action === "none"
+                            ? "Sem ação no CRM"
+                            : r.result.action === "human"
+                              ? "Encaminhar à equipe"
+                              : tools[r.result.action]}{" "}
+                          {r.result.detail}
+                        </p>
+                      )}
                       <p className={muted}>
                         {r.score != null && (
                           <strong>Nota {r.score}/100 · </strong>
@@ -969,6 +981,10 @@ export function Central({ lab = false }: { lab?: boolean }) {
             </section>
           </div>
         )}
+        {page === 3 && (
+          <Journeys team={team} options={options} timezone={data.timezone} />
+        )}
+        {page === 4 && <Supervision data={data} team={team} edit={setAgent} />}
         {page === 4 && (
           <section className={box}>
             <div className={row}>
@@ -1053,8 +1069,13 @@ export function Central({ lab = false }: { lab?: boolean }) {
                         {t.reply}
                       </p>
                       <p className={muted}>
-                        {t.summary} {t.detail}
+                        {t.summary} {t.plan?.length ? "" : t.detail}
                       </p>
+                      {t.model && <p className={muted}>Modelo · {t.model}</p>}
+                      <Sequence
+                        plan={t.plan}
+                        completed={Number(t.completed ?? 0)}
+                      />
                     </details>
                   )}
                 </div>

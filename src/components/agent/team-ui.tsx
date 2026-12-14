@@ -791,6 +791,48 @@ function Controls({
     return (
       <>
         <h3 className="font-semibold">Respostas e memória</h3>
+        <div className="grid gap-3 rounded-xl border bg-subtle p-3">
+          <label className="flex items-start gap-2">
+            <input
+              className="mt-1"
+              type="checkbox"
+              checked={!!p.memory && a.permissions.includes("history")}
+              disabled={!a.permissions.includes("history")}
+              onChange={(e) => update({ memory: e.target.checked })}
+            />
+            <span>
+              Usar memória aprovada do contato
+              <small className={"block " + muted}>
+                Requer acesso ao histórico. A equipe revisa e salva o que o
+                agente pode lembrar nas próximas conversas.
+              </small>
+            </span>
+          </label>
+          <label className="flex items-start gap-2">
+            <input
+              className="mt-1"
+              type="checkbox"
+              checked={!!p.split}
+              onChange={(e) => update({ split: e.target.checked })}
+            />
+            <span>
+              Dividir respostas longas
+              <small className={"block " + muted}>
+                Até três mensagens, com pausa entre elas. Respostas por voz e
+                pedidos de confirmação continuam inteiros.
+              </small>
+            </span>
+          </label>
+          {text(
+            "fallbackModel",
+            "Modelo alternativo",
+            "Identificador de outro modelo do mesmo provedor",
+          )}
+          <p className={muted}>
+            Usado na última tentativa de resposta. Erros de credencial e saldo
+            exigem revisão da conexão.
+          </p>
+        </div>
         <div className={grid}>
           {num(
             "minScore",
@@ -837,6 +879,19 @@ function Controls({
         <p className={muted}>
           Informe as duas tarifas para estimar o custo pelo consumo informado
           pelo provedor. Na ausência desses dados, vale o custo fixo.
+        </p>
+        {num(
+          "monthlyBudget",
+          "Orçamento mensal estimado (R$)",
+          0,
+          1000000,
+          0.01,
+          "Sem limite",
+        )}
+        <p className={muted}>
+          Ao atingir a estimativa, os próximos atendimentos automáticos vão para
+          a equipe. Informe custos no perfil para acompanhar o uso. Zero
+          desativa o limite.
         </p>
         <h3 className="font-semibold">Voz do agente</h3>
         <div className={grid}>
@@ -1025,6 +1080,22 @@ function Controls({
   const auto = p.automatic ?? [];
   return (
     <>
+      <label className="flex items-start gap-3 rounded-xl border bg-brand-tint p-3">
+        <input
+          className="mt-1"
+          type="checkbox"
+          checked={!!p.sequence}
+          onChange={(e) => update({ sequence: e.target.checked })}
+        />
+        <span className="font-semibold">
+          Permitir sequência de ações
+          <small className={"block font-normal " + muted}>
+            Até cinco ações. Se uma exigir revisão, a equipe aprova o plano
+            completo. Agenda e cobrança continuam separadas. A mudança de etapa
+            cancela retornos, por isso essas ações ficam em planos distintos.
+          </small>
+        </span>
+      </label>
       <h3 className="font-semibold">Execução no modo automático</h3>
       <p className={muted}>
         Autorize cada ferramenta acima. Por padrão, a equipe precisa aprovar a

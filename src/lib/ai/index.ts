@@ -50,6 +50,8 @@ export async function chatJson<T>(
   opts?: {
     model?: string;
     judge?: boolean;
+    fallbackModel?:string;
+    onModel?:(name:string)=>void;
     temperature?:number;
     onUsage?:(input:number,output:number)=>void;
     timeoutMs?: number;
@@ -96,9 +98,12 @@ export async function chatJson<T>(
             },
           ];
     try {
+      const alternative=opts?.fallbackModel?.trim();
+      const selected=attempt===MAX_ATTEMPTS&&alternative?alternative:model;
+      opts?.onModel?.(selected)
       const raw = await callProvider(
         provider,
-        model,
+        selected,
         attemptMessages,
         opts?.timeoutMs,opts?.temperature,opts?.onUsage
       );
@@ -146,6 +151,7 @@ export async function chatJson<T>(
         ).catch(() => false);
         if (pausada) break;
       }
+      if(opts?.fallbackModel&&err instanceof ProviderHttpError&&[401,402,403].includes(err.status))break;
       if (attempt < MAX_ATTEMPTS) {
         await sleep(RETRY_DELAY_MS * attempt);
       }

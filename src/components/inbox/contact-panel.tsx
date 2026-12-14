@@ -1,4 +1,5 @@
 "use client";
+import {ContactMemory} from "@/components/agent/contact-memory";
 import {useTeamTurn,TurnPanel} from "@/components/agent/inbox-turn";
 import {modes} from "@/lib/agent-team";
 import { StageBadge } from "@/components/pipeline/stage-badge";
@@ -559,6 +560,8 @@ export function ContactPanel({
               </p>
             ) : null}
           </div>
+
+          {teamInfo && <ContactMemory key={conversation.id + ":" + contactId} thread={conversation.id} contact={contactId} />}
 
           {visibility && (
             <details className={styles.access}>

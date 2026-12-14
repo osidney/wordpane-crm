@@ -1065,6 +1065,13 @@
       "when": 1797260000000,
       "tag": "0151_agent_team",
       "breakpoints": true
+    },
+    {
+      "idx": 152,
+      "version": "7",
+      "when": 1797270000000,
+      "tag": "0152_agent_memory",
+      "breakpoints": true
     }
   ]
 }

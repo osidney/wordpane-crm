@@ -4,7 +4,14 @@ import { proposalInput } from "@/lib/proposals";
 import { addDaysISO, todayInTz } from "@/lib/time/slots";
 import { businessTimezone } from "@/server/analytics/period";
 import { getSql } from "@/lib/db";
-import type { Agent, Output } from "@/lib/agent-team";
+import {
+  allowedPlan,
+  automatic,
+  outputSchema,
+  type Agent,
+  type PlanStep,
+  type Output,
+} from "@/lib/agent-team";
 import type { SessionContext } from "@/lib/auth/session";
 import { readCrmAccess, canReadConversation } from "@/server/access/scope";
 import { canUseModule } from "@/lib/auth/crm-access";
@@ -12,6 +19,7 @@ import { createTask } from "@/server/tasks/service";
 import { upsertFicha } from "@/server/bot/ficha";
 import { moverEtapaPorElCerebro } from "@/server/bot/stage";
 import { publish } from "@/server/events/bus";
+import { followupEnabled } from "@/server/followup/access";
 import { followupCommand } from "@/server/followup/service";
 
 export async function publisher(org: string, revision: number) {
@@ -67,12 +75,7 @@ export async function execute(
     canUseModule(s, "proposals", true) &&
     (await proposalsEnabled(org))
   ) {
-    const products =
-      await getSql()`select id,name,description,unit_cents from proposal_product where organization_id=${org} and archived_at is null and lower(name)=lower(${detail.trim()}) limit 2`;
-    const product = products[0];
-    const rate = action === "discount" ? a.policy?.discountPercent : 0;
-    if (!product || products.length !== 1 || rate == null)
-      throw Error("catalog");
+    const { product, rate } = await productFor(org, a, action, detail);
     const date = addDaysISO(
       todayInTz(new Date(), await businessTimezone(org)),
       7,
@@ -134,4 +137,139 @@ export async function execute(
     }
   }
   throw Error("action");
+}
+
+async function productFor(
+  org: string,
+  a: Agent,
+  action: "offer" | "discount",
+  detail: string,
+) {
+  const products =
+    await getSql()`select id,name,description,unit_cents from proposal_product where organization_id=${org} and archived_at is null and lower(name)=lower(${detail.trim()}) limit 2`;
+  const product = products[0];
+  const rate = action === "discount" ? a.policy?.discountPercent : 0;
+  if (!product || products.length !== 1 || rate == null) throw Error("catalog");
+
+  if (!(product.unit_cents > 0)) throw Error("catalog");
+  return { product, rate };
+}
+
+const modules = {
+  task: "tasks",
+  qualify: "contacts",
+  stage: "pipeline",
+  followup: "inbox",
+  offer: "proposals",
+  discount: "proposals",
+} as const;
+
+export function canApplyPlan(s: SessionContext, a: Agent, input: unknown) {
+  const parsed = outputSchema.safeParse(input);
+  return (
+    parsed.success &&
+    allowedPlan(a, parsed.data) &&
+    parsed.data.plan!.every((step) =>
+      canUseModule(s, modules[step.action], true),
+    )
+  );
+}
+
+// Resolve all static dependencies before the first write. The individual services
+// remain authoritative and recheck live business rules at the time of execution.
+async function preflight(
+  org: string,
+  contact: string,
+  a: Agent,
+  plan: PlanStep[],
+) {
+  for (const { action, detail } of plan) {
+    if (action === "followup" && !(await followupEnabled(org)))
+      throw Error("followup");
+    if (action === "offer" || action === "discount") {
+      if (!(await proposalsEnabled(org))) throw Error("proposals");
+      await productFor(org, a, action, detail);
+    }
+    if (action === "stage") {
+      const rows =
+        await getSql()`select dest.id from lead l join pipeline_stage current_stage on current_stage.id=l.stage_id and current_stage.organization_id=l.organization_id
+ join pipeline_stage dest on dest.organization_id=l.organization_id and dest.funnel_id=current_stage.funnel_id
+ where l.organization_id=${org} and l.contact_id=${contact} and current_stage.kind='open' and dest.kind='open' and dest.position>current_stage.position and (dest.id=${detail} or lower(dest.name)=lower(${detail})) limit 2`;
+      if (rows.length !== 1) throw Error("stage");
+    }
+  }
+}
+
+export async function executePlan(
+  s: SessionContext,
+  turn: string,
+  thread: string,
+  contact: string,
+  a: Agent,
+  input: Output,
+  state: "thinking" | "applying",
+  current: () => Promise<{
+    a?: Agent;
+    c: { contact: string };
+    r: { [key: string]: unknown };
+  } | null>,
+) {
+  const out = outputSchema.parse(input);
+  const plan = out.plan;
+  const org = s.organizationId,
+    pg = getSql();
+  if (
+    !plan ||
+    !canApplyPlan(s, a, out) ||
+    !canUseModule(s, "inbox", true) ||
+    !(await canReadConversation(s, thread)) ||
+    (state === "thinking" && plan.some((step) => !automatic(a, step)))
+  )
+    throw Error("plan");
+  await preflight(org, contact, a, plan);
+  for (const [i, step] of plan.entries()) {
+    const live = await current();
+    if (
+      !live ||
+      live.a?.id !== a.id ||
+      live.c.contact !== contact ||
+      live.r.state !== state ||
+      live.r.conversation_id !== thread
+    )
+      throw Error("stale");
+    // Claim the index before calling a service. An interrupted write requires human
+    // reconciliation. Replaying the turn must never retry an uncertain step.
+    const [locked] =
+      await pg`update agent_turn set actor=${s.userId},updated_at=now(),result=result||${pg.json({ started: i + 1 })}::jsonb
+ where organization_id=${org} and id=${turn} and conversation_id=${thread} and agent=${a.id} and state=${state}
+ and result->'plan'=${pg.json(plan)}::jsonb
+ and coalesce((result->>'started')::int,0)=${i}
+ and coalesce((result->>'completed')::int,0)=${i}
+ returning id`;
+    if (!locked) throw Error("claimed");
+    const effect = await execute(s, thread, contact, a, {
+      ...out,
+      ...step,
+      plan: undefined,
+    });
+    const followup =
+      step.action === "followup" && effect && "followupId" in effect
+        ? { followupId: effect.followupId }
+        : {};
+    const [done] =
+      await pg`update agent_turn set updated_at=now(),result=result||${pg.json({ ...followup, completed: i + 1, executed: i + 1 === plan.length })}::jsonb where organization_id=${org} and id=${turn} and state=${state} and (result->>'started')::int=${i + 1} returning id`;
+    if (!done) throw Error("stale");
+  }
+}
+
+export async function failureReason(org: string, id: string) {
+  const [r] =
+    await getSql()`update agent_turn set state='failed',reason=case when result?'plan' then
+ 'Sequência com '||coalesce(result->>'completed','0')||' de '||jsonb_array_length(result->'plan')||' ações confirmadas. Confira o histórico antes de continuar.'
+ else 'Falha no processamento. Revise a conversa.' end,updated_at=now()
+ where organization_id=${org} and id=${id} and state in ('applying','thinking','sending') returning reason`;
+  return (
+    r?.reason ??
+    "A ação não foi confirmada. Verifique o histórico antes de continuar."
+  );
 }

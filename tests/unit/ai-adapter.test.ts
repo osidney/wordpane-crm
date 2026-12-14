@@ -86,6 +86,22 @@ describe("chatJson (reintentos y errores tipados)", () => {
     );
   }
 
+  it("usa o modelo alternativo apenas na última tentativa e informa o modelo efetivo",async()=>{
+    const mock=vi.fn().mockResolvedValueOnce(providerResponse("inválida")).mockResolvedValueOnce(providerResponse("inválida")).mockResolvedValueOnce(providerResponse('{"action":"reply","text":"ok"}'))
+    vi.stubGlobal("fetch",mock)
+    const onModel=vi.fn()
+    const result=await chatJson(schema,[{role:"user",content:"Oi"}],{fallbackModel:"alternativo",onModel})
+    expect(result.ok).toBe(true)
+    expect(mock.mock.calls.map(c=>JSON.parse(c[1].body).model)).toEqual(["modelo-test","modelo-test","alternativo"])
+    expect(onModel).toHaveBeenLastCalledWith("alternativo")
+  })
+  it("não tenta outro modelo quando o saldo acabou",async()=>{
+    const mock=vi.fn().mockResolvedValueOnce(new Response("saldo",{status:402}))
+    vi.stubGlobal("fetch",mock)
+    const result=await chatJson(schema,[{role:"user",content:"Oi"}],{fallbackModel:"alternativo"})
+    expect(result.ok).toBe(false)
+    expect(mock).toHaveBeenCalledOnce()
+  })
   it("salida inválida al primer intento → reintenta con STRICT y triunfa", async () => {
     const fetchMock = vi
       .fn()
