@@ -1,5 +1,10 @@
 # Histórico do WordPane CRM
 
+## 1.3.2
+
+- Na lista de formulários, o nome recebe sublinhado e a cor de destaque ao passar o mouse ou navegar pelo teclado. O fundo colorido permanece apenas no ícone.
+- Atualize a imagem mantendo o banco e os volumes atuais. Não há novas migrações.
+
 ## 1.3.1
 
 - Em Seus formulários, a lixeira permite excluir um formulário e suas respostas após confirmação. Os contatos e as negociações permanecem no CRM. Se o formulário mudar ou receber novas respostas, atualize a lista antes de confirmar.

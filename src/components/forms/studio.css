@@ -243,6 +243,12 @@
   gap: 12px;
   justify-content: start;
 }
+.wf-tr > button.bare:is(:enabled:hover, :focus-visible) {
+  background: transparent;
+  color: var(--accent-text);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
 .wf-tr .wf-row {
   gap: 5px;
   justify-content: end;
