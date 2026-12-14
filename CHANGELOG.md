@@ -1,5 +1,9 @@
 # Histórico do WordPane CRM
 
+## 1.4.1
+
+- Organize o menu pessoal arrastando itens e separadores com o mouse, pelo toque ou pelo teclado.
+
 ## 1.4.0
 
 - Central de configurações com busca, visão geral, ações pendentes, contas e filtros de módulos.
