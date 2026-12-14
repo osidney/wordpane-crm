@@ -1,3 +1,4 @@
+import { savedToken } from "@/server/zernio/saved-keys";
 import { z } from "zod";
 import { apiError, parseBody, withAuth } from "@/lib/api";
 import { canConfigure } from "@/lib/auth/roles";
@@ -15,11 +16,13 @@ export const dynamic = "force-dynamic";
 const form = z.discriminatedUnion("action", [
   z.object({
     action: z.literal("discover"),
-    token: z.string().trim().min(1).max(4096),
+    token: z.string().trim().min(1).max(4096).optional(),
+    savedKey: z.string().length(64).optional(),
   }),
   z.object({
     action: z.literal("connect"),
-    token: z.string().trim().min(1).max(4096),
+    token: z.string().trim().min(1).max(4096).optional(),
+    savedKey: z.string().length(64).optional(),
     accountId: z.string().min(1).max(500),
   }),
   z.object({
@@ -36,15 +39,10 @@ export const GET = withAuth(async (session) => {
 });
 
 export const POST = withAuth(async (session, request: Request) => {
-  if (!sameOriginWrite(request))
-    return apiError(403, "origin", "Origem inválida.");
+  if (!sameOriginWrite(request)) return apiError(403, "origin", "Origem inválida.");
   if (!(await extraInboxEnabled(session.organizationId))) return new Response(null, { status: 404 });
   if (!canConfigure(session.role))
-    return apiError(
-      403,
-      "forbidden",
-      "Somente administradores podem configurar canais.",
-    );
+    return apiError(403, "forbidden", "Somente administradores podem configurar canais.");
   const parsed = await parseBody(request, form);
   if (!parsed.ok) return parsed.response;
   const input = parsed.data;
@@ -53,16 +51,16 @@ export const POST = withAuth(async (session, request: Request) => {
     return Response.json({ ok: true });
   }
   try {
-    const accounts = await discoverAccounts(input.token);
+    const token =
+      input.savedKey && session.role === "owner"
+        ? await savedToken(session.organizationId, input.savedKey)
+        : input.token;
+    if (!token) return apiError(400, "invalid_body", "Selecione uma chave válida.");
+    const accounts = await discoverAccounts(token);
     if (input.action === "discover") return Response.json({ accounts });
     const account = accounts.find((a) => a.accountId === input.accountId);
-    if (!account)
-      return apiError(
-        422,
-        "unknown_account",
-        "A conta não está disponível com esta chave.",
-      );
-    return await saveAccount(session.organizationId, input.token, account);
+    if (!account) return apiError(422, "unknown_account", "A conta não está disponível com esta chave.");
+    return await saveAccount(session.organizationId, token, account);
   } catch (error) {
     return zernioError(error);
   }

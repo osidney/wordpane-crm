@@ -13,8 +13,13 @@ export default async function TiktokSettingsPage() {
   const enabled = await enabledChannelsForOrg(session?.organizationId);
   if (!enabled.has("tiktok")) notFound();
   return (
-    <div className="max-w-3xl space-y-4">
-      <PageHeader variant="featured" icon={TikTok} title="TikTok" />
+    <div className="space-y-5">
+      <PageHeader
+        variant="featured"
+        description="Gerencie as mensagens da sua conta comercial."
+        icon={TikTok}
+        title="TikTok"
+      />
       <TiktokClient />
     </div>
   );

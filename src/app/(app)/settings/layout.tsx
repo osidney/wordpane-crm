@@ -1,5 +1,7 @@
 import { extraInboxEnabled } from "@/server/zernio/inbox-extra";
 import { uazEnabled } from "@/server/uazapi/settings";
+import { getDb, schema } from "@/lib/db";
+import { scoped } from "@/lib/db/tenant";
 import { Settings2 } from "lucide-react";
 import styles from "@/components/settings/settings-shell.module.css";
 import { SettingsNav } from "@/components/settings/settings-nav";
@@ -13,25 +15,54 @@ import { enabledChannelsForOrg } from "@/server/channels/enabled";
 // plataforma no haría nada.
 export const dynamic = "force-dynamic";
 
-export default async function SettingsLayout({
-  children,
-}: Readonly<{ children: React.ReactNode }>) {
+export default async function SettingsLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   const session = await getSessionOrNull();
   const configurador = canConfigure(session?.role);
   const enabled = await enabledChannelsForOrg(session?.organizationId);
+  const org = session?.organizationId;
+  const central = Boolean(configurador && org && (await extraInboxEnabled(org)));
+  // Only hide shortcuts when there is another entry point for connecting.
+  const visible = async (channel: "instagram" | "messenger" | "tiktok") => {
+    if (!enabled.has(channel)) return false;
+    if (!central || !org) return true;
+    const table =
+      schema[
+        (
+          {
+            instagram: "instagramCredentials",
+            messenger: "messengerCredentials",
+            tiktok: "tiktokCredentials",
+          } as const
+        )[channel]
+      ];
+    const rows = await getDb()
+      .select({ id: table.id })
+      .from(table)
+      .where(scoped(table.organizationId, org))
+      .limit(1);
+    return rows.length > 0;
+  };
+  const [instagram, messenger, tiktok] = await Promise.all([
+    visible("instagram"),
+    visible("messenger"),
+    visible("tiktok"),
+  ]);
   return (
     <div className={styles.shell}>
       <header className={`${styles.header} crm-panel-heading`}>
-        <span className={styles.headingIcon}><Settings2 size={19} aria-hidden /></span>
+        <span className={styles.headingIcon}>
+          <Settings2 size={19} aria-hidden />
+        </span>
         <h2>Configurações</h2>
       </header>
       <div className={styles.layout}>
         <SettingsNav
           atribucion={atribucionEnabled()}
-          instagram={enabled.has("instagram")}
-          messenger={enabled.has("messenger")}
-          tiktok={enabled.has("tiktok")}
-          zernio={Boolean(configurador && session && await extraInboxEnabled(session.organizationId))}
+          instagram={instagram}
+          messenger={messenger}
+          tiktok={tiktok}
+          zernio={central}
+          socialStatus={enabled.has("instagram") || enabled.has("messenger") || enabled.has("tiktok")}
           uazapi={uazEnabled() && configurador}
           modules={configurador}
           api={configurador}

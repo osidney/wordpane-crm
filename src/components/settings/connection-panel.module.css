@@ -1,0 +1,99 @@
+.panel {
+  container-type: inline-size;
+  border: 1px solid var(--border);
+  border-radius: 1rem;
+  background: var(--bg-raised);
+  overflow-wrap: anywhere;
+  font-size: 0.875rem;
+}
+.row {
+  display: grid;
+  grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr) minmax(0, 1fr) auto;
+  gap: 1rem;
+  padding: 1.15rem;
+  align-items: center;
+}
+.account,
+.actions,
+.actions button,
+.actions a,
+.logo {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+}
+.account {
+  gap: 0.8rem;
+}
+.account strong {
+  display: block;
+  font-size: 1rem;
+  margin-bottom: 0.18rem;
+}
+.logo {
+  width: 2.85rem;
+  height: 2.85rem;
+  flex: none;
+  justify-content: center;
+  border-radius: 50%;
+  background: var(--accent-tint);
+}
+.panel[data-channel="instagram"] .logo {
+  background: #ed417416;
+}
+.actions {
+  justify-content: flex-end;
+  flex-wrap: wrap;
+}
+.actions button,
+.actions a {
+  padding: 0.55rem 0.78rem;
+  border: 1px solid var(--border-strong);
+  border-radius: 0.65rem;
+  font-size: 0.825rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+.actions :is(a, button):hover,
+.actions button[aria-expanded="true"] {
+  background: var(--accent-tint);
+  color: var(--accent-text);
+  border-color: var(--accent-text);
+}
+.actions button[aria-expanded="true"] svg:last-child {
+  transform: rotate(180deg);
+}
+.fact {
+  min-width: 0;
+  font-weight: 600;
+}
+.fact small {
+  display: block;
+  font-size: 0.775rem;
+  font-weight: 400;
+  color: var(--text-2);
+  margin-bottom: 0.2rem;
+}
+.row > .fact {
+  border-left: 1px solid var(--border);
+  padding-left: 1rem;
+}
+.details {
+  margin: 0 1rem;
+  padding: 1rem 0;
+  border-top: 1px solid var(--border);
+}
+@container (max-width:45rem) {
+  .row {
+    grid-template-columns: 1fr 1fr;
+    padding: 1rem;
+  }
+  .account,
+  .actions {
+    grid-column: 1/-1;
+  }
+  .row > .fact:nth-child(2) {
+    border: 0;
+    padding: 0;
+  }
+}

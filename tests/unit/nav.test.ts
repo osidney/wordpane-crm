@@ -147,7 +147,7 @@ describe("ajustes en tres secciones", () => {
     const sections = settingsSections({});
     expect(sections.map((s) => s.title)).toEqual(["Canais", "Agente", "Negócio"]);
     expect(links(sections)).toEqual({
-      Canais: ["WhatsApp"],
+      Canais: ["WhatsApp oficial"],
       Agente: ["IA"],
       Negócio: ["Marca", "Aparência", "Modelos", "Respostas rápidas", "Equipe"],
     });
@@ -156,30 +156,30 @@ describe("ajustes en tres secciones", () => {
   it("cada bandera añade su enlace en su sección y en ninguna otra", () => {
     // 023: con un canal social, "Status" abre la sección.
     expect(links(settingsSections({ messenger: true }))).toEqual({
-      Canais: ["Status", "WhatsApp", "Messenger"],
+      Canais: ["Status", "WhatsApp oficial", "Messenger"],
       Agente: ["IA"],
       Negócio: ["Marca", "Aparência", "Modelos", "Respostas rápidas", "Equipe"],
     });
     expect(links(settingsSections({ instagram: true })).Canais).toEqual([
       "Status",
-      "WhatsApp",
+      "WhatsApp oficial",
       "Instagram",
     ]);
     expect(
       links(settingsSections({ instagram: true, messenger: true, tiktok: true })).Canais
-    ).toEqual(["Status", "WhatsApp", "Instagram", "Messenger", "TikTok"]);
+    ).toEqual(["Status", "WhatsApp oficial", "Instagram", "Messenger", "TikTok"]);
     expect(links(settingsSections({ modules: true }))).toEqual({
-      Canais: ["WhatsApp"],
+      Canais: ["WhatsApp oficial"],
       Agente: ["IA"],
       Negócio: ["Módulos", "Marca", "Aparência", "Modelos", "Respostas rápidas", "Equipe", "Funis e conversões"],
     });
     expect(links(settingsSections({ atribucion: true }))).toEqual({
-      Canais: ["WhatsApp"],
+      Canais: ["WhatsApp oficial"],
       Agente: ["IA"],
       Negócio: ["Marca", "Aparência", "Modelos", "Respostas rápidas", "Equipe", "Anúncios"],
     });
     expect(links(settingsSections({ uazapi: true }))).toEqual({
-      Canais: ["WhatsApp", "WhatsApp Uazapi"],
+      Canais: ["WhatsApp oficial", "WhatsApp Uazapi"],
       Agente: ["IA"],
       Negócio: ["Marca", "Aparência", "Modelos", "Respostas rápidas", "Equipe"],
     });
@@ -189,7 +189,7 @@ describe("ajustes en tres secciones", () => {
     const sections = settingsSections({ uazapi: true, modules: true, instagram: true });
     expect(sections[0]!.links.map((l) => l.label)).toEqual([
       "Status",
-      "WhatsApp",
+      "WhatsApp oficial",
       "WhatsApp Uazapi",
       "Instagram",
     ]);
@@ -249,4 +249,9 @@ describe("ajustes en tres secciones", () => {
     });
     expect(activeSettingsLink(settingsSections({}), "/settings/api")).toBeUndefined();
   });
+});
+
+it("preserva Status e Zernio sem atalhos de redes ainda não conectadas", () => {
+  const links = settingsSections({socialStatus:true,zernio:true})[0]!.links;
+  expect(links.map(l=>l.href)).toEqual(["/settings/channels","/settings/whatsapp","/settings/zernio"]);
 });

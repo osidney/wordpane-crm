@@ -1,27 +1,48 @@
 "use client";
+import { brandForAccount, ChannelBadge } from "@/components/channel-badge";
 import { ArrowUpRight, Inbox, Link2, Plug } from "lucide-react";
 import { TechnicalHeading, TechnicalHero } from "./technical-heading";
 import styles from "./technical-settings.module.css";
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import {
-  Card,
-  CardContent,
-} from "@/components/ui/card";
+import { Card, CardContent } from "@/components/ui/card";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { nativeZernioSettings, type InboxAccount } from "@/lib/zernio-inbox";
 import { CHANNEL_LABEL, type Channel } from "@/lib/channels";
 
+function Profile({ account }: { account: InboxAccount }) {
+  const channel = brandForAccount(account.platform);
+  const label =
+    channel && Object.hasOwn(CHANNEL_LABEL, channel) ? CHANNEL_LABEL[channel as Channel] : account.platform;
+  return (
+    <div className="flex min-w-0 items-center gap-3">
+      {channel && <ChannelBadge channel={channel} className="size-7 shrink-0" />}
+      <div>
+        <strong>{account.name}</strong>
+        <p className="text-xs text-text-2">{label}</p>
+      </div>
+    </div>
+  );
+}
+
 export function ZernioSettings({
   accounts,
+  keys,
+  connected,
+  owner,
   native,
 }: {
   accounts: InboxAccount[];
+  keys: { id: string; label: string }[];
+  connected: InboxAccount[];
+  owner: boolean;
   native: Channel[];
 }) {
   const router = useRouter();
+  const [key, setKey] = useState<string | null>(null);
+  const selected = key ?? keys[0]?.id ?? "";
   const [token, setToken] = useState("");
   const [available, setAvailable] = useState<InboxAccount[]>([]);
   const [busy, setBusy] = useState(false);
@@ -29,36 +50,33 @@ export function ZernioSettings({
   async function perform(
     action: "discover" | "connect" | "disconnect",
     accountId?: string,
+    endpoint?: string,
   ) {
     setBusy(true);
     setNotice("");
     try {
-      const response = await fetch("/api/settings/zernio-extra", {
-        method: "POST",
+      const response = await fetch(endpoint ? "/api" + endpoint : "/api/settings/zernio-extra", {
+        method: endpoint ? "PUT" : "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           action,
           accountId,
-          token: action === "disconnect" ? undefined : token.trim(),
+          ...(endpoint ? { source: "zernio", accountRef: accountId } : {}),
+          ...(action === "disconnect" ? {} : selected ? { savedKey: selected } : { token: token.trim() }),
         }),
       });
       const data = await response.json();
-      if (!response.ok)
-        throw new Error(
-          data.error?.message ?? "Não foi possível concluir a operação.",
-        );
+      if (!response.ok) throw new Error(data.error?.message ?? "Não foi possível concluir a operação.");
       if (action === "discover") {
         setAvailable(data.accounts);
-        if (!data.accounts.length)
-          setNotice("Nenhuma conta ativa encontrada para esta chave.");
+        if (!data.accounts.length) setNotice("Nenhuma conta ativa encontrada para esta chave.");
       } else {
         setNotice(
-          action === "connect"
-            ? "Conta conectada."
-            : "Conta desconectada do CRM.",
+          action === "connect" ? data.webhook?.message || "Conta conectada." : "Conta desconectada do CRM.",
         );
         setAvailable([]);
         setToken("");
+        setKey(null);
         router.refresh();
       }
     } catch (err) {
@@ -68,114 +86,155 @@ export function ZernioSettings({
     }
   }
 
+  const all = [...connected, ...accounts];
+  const pending = available.filter((item) => !all.some((a) => a.accountId === item.accountId));
+  function reset() {
+    setToken("");
+    setAvailable([]);
+    setNotice("");
+  }
   return (
     <div className={styles.page}>
-      <TechnicalHero icon={Plug} title="Zernio" description="Conecte contas e gerencie os canais atendidos pela caixa de entrada." actions={
-        <Link href="/inbox/zernio" className={buttonVariants({ variant: "outline" })}>
-          Abrir conversas <ArrowUpRight size={16} aria-hidden />
-        </Link>
-      } />
-      {native.length > 0 && <Card className={styles.panel}>
-        <TechnicalHeading icon={Link2} title="Canais integrados" description="Acesse as configurações da rede que você deseja conectar." />
-        <CardContent className={styles.panelBody + " flex flex-wrap gap-2"}>
-          {native.map(channel => (
-            <Link key={channel} href={"/settings/" + channel} className={buttonVariants({ variant: "outline" })}>
-              {CHANNEL_LABEL[channel]} <ArrowUpRight size={15} aria-hidden />
-            </Link>
-          ))}
-        </CardContent>
-      </Card>}
-      <div className={styles.twoColumns}>
-        <Card className={styles.panel}>
-          <TechnicalHeading icon={Plug} title="Outras contas do Zernio" description="Busque contas com mensagens diretas disponíveis pela API de caixa de entrada." />
-          <CardContent className={styles.panelBody + " space-y-3"}>
-          <label className="block text-sm font-semibold" htmlFor="zernio-key">
-            Chave da API Zernio
-          </label>
-          <Input
-            id="zernio-key"
-            type="password"
-            autoComplete="new-password"
-            value={token}
-            onChange={(e) => {
-              setToken(e.target.value);
-              setAvailable([]);
-            }}
-            disabled={busy}
-          />
-          <Button
-            disabled={busy || !token.trim()}
-            onClick={() => void perform("discover")}
-          >
-            Buscar contas
+      <TechnicalHero
+        icon={Plug}
+        title="Conexões do Zernio"
+        description="Busque perfis vinculados à sua conta e escolha quais conectar ao CRM."
+        actions={
+          <Link href="/inbox/zernio" className={buttonVariants({ variant: "outline" })}>
+            Abrir conversas <ArrowUpRight size={16} />
+          </Link>
+        }
+      />
+      <Card className="space-y-3 p-5">
+        <div className="flex flex-wrap items-end gap-3">
+          {keys.length > 0 && (
+            <label className="grid min-w-0 flex-1 basis-56 gap-2 text-sm font-semibold">
+              Chave salva
+              <select
+                disabled={busy}
+                className="min-w-0 rounded-lg border bg-background p-2"
+                value={selected}
+                onChange={(e) => {
+                  reset();
+                  setKey(e.target.value);
+                }}
+              >
+                {keys.map((k) => (
+                  <option key={k.id} value={k.id}>
+                    {k.label}
+                  </option>
+                ))}
+                <option value="">Usar outra chave</option>
+              </select>
+            </label>
+          )}
+          {!selected && (
+            <label className="grid min-w-0 flex-1 basis-60 gap-2 text-sm font-semibold">
+              Chave de API do Zernio
+              <Input
+                type="password"
+                autoComplete="off"
+                disabled={busy}
+                value={token}
+                onChange={(e) => {
+                  reset();
+                  setToken(e.target.value);
+                }}
+              />
+            </label>
+          )}
+          <Button disabled={busy || (!selected && !token.trim())} onClick={() => void perform("discover")}>
+            {busy ? "Aguarde…" : "Buscar novas contas"}
           </Button>
-          {available.map((a) => {
-            const nativeLink = Object.hasOwn(nativeZernioSettings, a.platform)
+        </div>
+        {!selected && <p className="text-xs text-text-2">A chave fica salva ao conectar uma conta.</p>}
+        {notice && (
+          <p role="status" className="text-sm">
+            {notice}
+          </p>
+        )}
+      </Card>
+      {available.length > 0 && (
+        <Card className={styles.panel}>
+          <TechnicalHeading icon={Link2} title={`Disponíveis para conectar (${pending.length})`} />
+          {!pending.length && <p className="p-4 text-sm">Todas as contas encontradas já estão conectadas.</p>}
+          {pending.map((a) => {
+            const path = Object.hasOwn(nativeZernioSettings, a.platform)
               ? nativeZernioSettings[a.platform]
               : undefined;
+            const supported = native.some((c) => path === "/settings/" + c);
             return (
               <div
+                className="flex flex-wrap items-center gap-3 border-b p-4 [&>:last-child]:ml-auto text-sm"
                 key={a.accountId}
-                className="flex flex-wrap items-center justify-between gap-2 border-t py-2 text-sm"
               >
-                <span>
-                  <strong>{a.name}</strong> · {a.platform}
-                </span>
-                {nativeLink ? (
-                  native.some((c) => nativeLink === "/settings/" + c) ? (
-                    <Link className="text-primary" href={nativeLink}>
-                      Configurar canal
-                    </Link>
-                  ) : (
-                    <span>Canal desativado na instalação</span>
-                  )
+                <Profile account={a} />
+                {path && (!supported || !owner) ? (
+                  <span>{supported ? "Somente o proprietário pode conectar." : "Canal desativado"}</span>
                 ) : (
                   <Button
-                    size="sm"
                     variant="outline"
                     disabled={busy}
-                    onClick={() => void perform("connect", a.accountId)}
+                    onClick={() => {
+                      if (
+                        path &&
+                        !window.confirm(
+                          "Conectar " +
+                            a.name +
+                            "? Se já houver uma conta neste canal, ela será substituída.",
+                        )
+                      )
+                        return;
+                      void perform("connect", a.accountId, path);
+                    }}
                   >
-                    {accounts.some((item) => item.accountId === a.accountId)
-                      ? "Atualizar conexão"
-                      : "Conectar"}
+                    Conectar
                   </Button>
                 )}
               </div>
             );
           })}
-          {notice && (
-            <p role="status" className="text-sm">
-              {notice}
-            </p>
-          )}
-        </CardContent>
-      </Card>
-        <Card className={styles.panel}>
-          <TechnicalHeading icon={Inbox} title="Contas conectadas" description="Contas disponíveis para atendimento da equipe." />
-          <CardContent className={styles.panelBody + " space-y-3"}>
-            {!accounts.length && <p className={styles.empty}>Nenhuma conta adicional conectada.</p>}
-            {accounts.map((a) => (
-              <div
-                className="flex flex-wrap items-center justify-between gap-2 rounded-xl border p-3 text-sm"
-                key={a.accountId}
-              >
-                <span>
-                  {a.name} · {a.platform}
-                </span>
+        </Card>
+      )}
+      <Card className={styles.panel}>
+        <TechnicalHeading icon={Inbox} title={`Já conectadas ao CRM (${all.length})`} />
+        <CardContent className="divide-y px-4 pb-0">
+          {!all.length && <p className="py-4 text-sm text-text-2">Nenhuma conta conectada pelo Zernio.</p>}
+          {all.map((a) => (
+            <div
+              key={a.accountId}
+              className="flex flex-wrap items-center gap-2 py-4 [&>:last-child]:ml-auto text-sm"
+            >
+              <Profile account={a} />
+              {connected.includes(a) ? (
+                <Link className={buttonVariants({ variant: "outline" })} href={"/settings/" + a.platform}>
+                  Configurar
+                </Link>
+              ) : (
                 <Button
-                  size="sm"
                   variant="outline"
                   disabled={busy}
                   onClick={() => void perform("disconnect", a.accountId)}
                 >
                   Desconectar
                 </Button>
-              </div>
+              )}
+            </div>
+          ))}
+        </CardContent>
+      </Card>
+      {native.length > 0 && (
+        <details className="rounded-2xl border bg-card p-4">
+          <summary className="cursor-pointer text-sm font-semibold">Configuração avançada por canal</summary>
+          <div className="mt-3 flex flex-wrap gap-2">
+            {native.map((c) => (
+              <Link key={c} href={"/settings/" + c} className={buttonVariants({ variant: "outline" })}>
+                {CHANNEL_LABEL[c]}
+              </Link>
             ))}
-          </CardContent>
-        </Card>
-      </div>
+          </div>
+        </details>
+      )}
     </div>
   );
 }

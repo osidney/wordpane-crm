@@ -37,6 +37,7 @@ import {
  */
 
 export type ChannelStatus = {
+  accountKey?: string;
   channel: Channel;
   connected: boolean;
   source: "meta" | "zernio" | "uazapi" | null;
@@ -119,7 +120,7 @@ export async function channelsStatus(organizationId: string): Promise<ChannelSta
     listUazAccounts(organizationId),
   ]);
 
-  const uaz = accounts.find(a => a.connected) ?? accounts[0];
+
   // Una lectura por llave, no por canal: lo normal es que los tres compartan una.
   const llaves = [...new Set(zernio.map((c) => c.token))];
   const lecturas = new Map<string, Lectura>(
@@ -132,14 +133,27 @@ export async function channelsStatus(organizationId: string): Promise<ChannelSta
     const base = { channel, lastInboundAt: ultimos[channel] ?? null };
 
     if (channel === "whatsapp") {
-      filas.push({
-        ...base,
-        connected: uaz ? uaz.connected : Boolean(wa),
-        source: uaz ? "uazapi" : wa ? "meta" : null,
-        account: uaz?.name ?? wa?.displayPhoneNumber ?? null,
-        status: uaz ? (uaz.connected?"connected":"reconnect_required") : wa?.status ?? null,
-        health: null,
-      });
+      for (const account of accounts) {
+        filas.push({
+          ...base,
+          accountKey: "uazapi:" + account.key,
+          connected: account.connected,
+          source: "uazapi",
+          account: account.name,
+          status: account.connected ? "connected" : "reconnect_required",
+          health: null,
+        });
+      }
+      if (wa || !accounts.length) {
+        filas.push({
+          ...base,
+          connected: Boolean(wa),
+          source: wa ? "meta" : null,
+          account: wa?.displayPhoneNumber ?? null,
+          status: wa?.status ?? null,
+          health: null,
+        });
+      }
       continue;
     }
 

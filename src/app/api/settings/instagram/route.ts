@@ -1,3 +1,4 @@
+import { savedToken } from "@/server/zernio/saved-keys";
 import { z } from "zod";
 import { apiError, parseBody, withAuth } from "@/lib/api";
 import {
@@ -5,10 +6,7 @@ import {
   saveInstagramCredentials,
   tokenLast4,
 } from "@/server/instagram/credentials";
-import {
-  channelDisabledResponse,
-  enabledChannelsForOrg,
-} from "@/server/channels/enabled";
+import { channelDisabledResponse, enabledChannelsForOrg } from "@/server/channels/enabled";
 import { ensureWebhookForOrg } from "@/server/zernio/conexiones";
 import { accountHealth, zernioAccountName } from "@/server/zernio/cuentas";
 import { resolveZernioAccount } from "@/server/zernio/guardar";
@@ -17,7 +15,8 @@ export const dynamic = "force-dynamic";
 
 /** 014 — Estado de la conexión de Instagram (el token nunca sale entero). */
 export const GET = withAuth(async (session) => {
-  if (!(await enabledChannelsForOrg(session.organizationId)).has("instagram")) return channelDisabledResponse();
+  if (!(await enabledChannelsForOrg(session.organizationId)).has("instagram"))
+    return channelDisabledResponse();
   const creds = await getInstagramCredentialsByOrg(session.organizationId);
   if (!creds) return Response.json({ connection: null });
   return Response.json({
@@ -39,7 +38,8 @@ const putSchema = z.object({
   /** Con Zernio: opcional si la llave tiene una sola cuenta de Instagram. */
   accountRef: z.string().trim().min(1).nullish(),
   username: z.string().trim().nullish(),
-  token: z.string().trim().min(1),
+  token: z.string().trim().min(1).optional(),
+  savedKey: z.string().length(64).optional(),
   webhookSecret: z.string().trim().min(1).nullish(),
 });
 
@@ -50,21 +50,26 @@ const putSchema = z.object({
  * revisaba; Messenger y TikTok sí).
  */
 export const PUT = withAuth(async (session, req: Request) => {
-  if (!(await enabledChannelsForOrg(session.organizationId)).has("instagram")) return channelDisabledResponse();
+  if (!(await enabledChannelsForOrg(session.organizationId)).has("instagram"))
+    return channelDisabledResponse();
   if (session.role !== "owner") {
     return apiError(403, "forbidden", "Somente o proprietário pode conectar o Instagram.");
   }
   const body = await parseBody(req, putSchema);
   if (!body.ok) return body.response;
-  const data = body.data;
+  const token =
+    body.data.savedKey && body.data.source === "zernio"
+      ? await savedToken(session.organizationId, body.data.savedKey)
+      : body.data.token;
+  if (!token) return apiError(400, "invalid_body", "Informe uma credencial válida.");
+
+  const data = { ...body.data, token };
 
   const previa = await getInstagramCredentialsByOrg(session.organizationId);
   // Sin secreto nuevo se conserva el que había: reconectar no debe apagar la
   // verificación de firma.
   const webhookSecret =
-    data.webhookSecret ??
-    (previa?.source === data.source ? previa.webhookSecret : null) ??
-    null;
+    data.webhookSecret ?? (previa?.source === data.source ? previa.webhookSecret : null) ?? null;
 
   if (data.source === "zernio") {
     // 023: la cuenta se resuelve contra Zernio, no se guarda a ciegas.
@@ -98,7 +103,7 @@ export const PUT = withAuth(async (session, req: Request) => {
     return apiError(
       422,
       "invalid_body",
-      "Informe o ID da conta do Instagram para usar um aplicativo próprio da Meta."
+      "Informe o ID da conta do Instagram para usar um aplicativo próprio da Meta.",
     );
   }
   const check = await verify({ token: data.token, igUserId: data.igUserId });
@@ -120,8 +125,7 @@ export const PUT = withAuth(async (session, req: Request) => {
 });
 
 type Check =
-  | { ok: true; username: string | null }
-  | { ok: false; status: number; code: string; message: string };
+  { ok: true; username: string | null } | { ok: false; status: number; code: string; message: string };
 
 /** Fuente Meta: el token tiene que ser de ESA cuenta de Instagram. */
 async function verify(data: { token: string; igUserId: string }): Promise<Check> {

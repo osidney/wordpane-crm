@@ -1,17 +1,13 @@
 "use client";
+import { useRouter } from "next/navigation";
+import { ConnectionPanel, Fact } from "./connection-panel";
 
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { AlertTriangle, CheckCircle2, Copy, Info } from "lucide-react";
-import { Badge } from "@/components/ui/badge";
+
 import { Button } from "@/components/ui/button";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { ZernioConnect } from "@/components/settings/zernio-connect";
@@ -63,6 +59,7 @@ const HELP: Record<Source, { title: string; items: string[] }> = {
 };
 
 export function InstagramClient() {
+  const router = useRouter();
   const [connection, setConnection] = useState<Connection | null>(null);
   const [webhook, setWebhook] = useState<WebhookInfo | null>(null);
   const [loaded, setLoaded] = useState(false);
@@ -119,6 +116,7 @@ export function InstagramClient() {
     setToken("");
     setSaved(data.username ? `Conta conectada: @${data.username}` : "Conexão salva");
     void refetch();
+    router.refresh();
   }
 
   async function copy(text: string, what: "url" | "token") {
@@ -137,7 +135,7 @@ export function InstagramClient() {
   const canSaveMeta = token.trim().length > 0 && igUserId.trim().length > 0;
 
   return (
-    <div className="max-w-3xl space-y-6">
+    <div className="space-y-4">
       {connection?.status === "reconnect_required" && (
         <div className="flex items-start gap-2 rounded-lg border border-danger-soft bg-danger-tint p-4 text-sm">
           <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-destructive" />
@@ -155,173 +153,189 @@ export function InstagramClient() {
       )}
 
       {connection?.status === "connected" && (
-        <div className="flex items-center gap-3 rounded-lg border border-success-soft bg-success-tint p-4">
-          <CheckCircle2 className="h-5 w-5 text-success" />
-          <div className="flex-1 text-sm">
-            <p className="font-medium text-success-text">
-              Conectado via {connection.source === "zernio" ? "Zernio" : "Meta"}
-              {connection.username ? `: @${connection.username}` : ""}
-            </p>
-            <p className="text-success-text opacity-80">
-              {connection.source === "zernio"
-                ? `Conta ${connection.accountRef}`
-                : `Conta ${connection.igUserId}`}{" "}
-              · {connection.source === "zernio" ? "chave" : "token"} com final ····
-              {connection.tokenLast4}
-            </p>
-          </div>
-          <Badge variant="success">Instagram ativo</Badge>
-        </div>
-      )}
-
-      <Card>
-        <CardHeader>
-          <CardTitle>
-            {connection ? "Reconectar Instagram" : "Conectar Instagram"}
-          </CardTitle>
-          <CardDescription>
-            As mensagens diretas chegam à mesma caixa de entrada do WhatsApp e são identificadas pelo canal. {help.title}.
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="space-y-4">
-          <div className="space-y-2">
-            <Label>Origem das mensagens</Label>
-            <div className="flex flex-wrap gap-2">
-              {(["zernio", "meta"] as const).map((s) => (
-                <button
-                  key={s}
-                  type="button"
-                  onClick={() => setSource(s)}
-                  aria-pressed={source === s}
-                  className={cn(
-                    "rounded-full border px-3.5 py-1.5 text-[12.5px] font-semibold transition-colors",
-                    source === s
-                      ? "border-brand bg-brand-tint text-brand-text"
-                      : "border-border-strong hover:bg-accent"
-                  )}
-                >
-                  {s === "zernio" ? "Zernio (API unificada)" : "Aplicativo próprio da Meta"}
-                </button>
-              ))}
-            </div>
-          </div>
-
-          <ul className="list-disc space-y-1 pl-5 text-xs text-text-2">
-            {help.items.map((item, i) => (
-              <li key={i}>{item}</li>
-            ))}
-          </ul>
-
-          {source === "zernio" ? (
-            <ZernioConnect
-              endpoint="/api/settings/instagram"
-              extraBody={{ source: "zernio" }}
-              what="sua conta do Instagram"
-              idPrefix="ig"
-              onSaved={() => void refetch()}
-            />
-          ) : (
+        <ConnectionPanel
+          channel="instagram"
+          name={
+            connection.username
+              ? "@" + connection.username
+              : connection.igUserId || connection.accountRef || "Instagram"
+          }
+          info={
             <>
-              <div className="grid gap-4 sm:grid-cols-2">
-                <div className="space-y-1.5">
-                  <Label htmlFor="ig-user-id">ID da conta do Instagram</Label>
-                  <Input
-                    id="ig-user-id"
-                    value={igUserId}
-                    onChange={(e) => setIgUserId(e.target.value)}
-                    placeholder="17841400000000000"
-                    autoComplete="off"
-                  />
-                </div>
-                <div className="space-y-1.5">
-                  <Label htmlFor="ig-token">Token de acesso</Label>
-                  <Input
-                    id="ig-token"
-                    type="password"
-                    value={token}
-                    onChange={(e) => setToken(e.target.value)}
-                    placeholder="IGAA…"
-                    autoComplete="off"
-                  />
-                </div>
-              </div>
-
-              {error && <p className="text-sm text-destructive">{error}</p>}
-              {saved && <p className="text-sm text-success-text">{saved} ✓</p>}
-
-              <Button disabled={saving || !canSaveMeta} onClick={() => void saveMeta()}>
-                {saving ? "Testando…" : "Testar e salvar"}
-              </Button>
+              <Fact label="Conexão">{connection.source === "zernio" ? "Zernio" : "Meta"}</Fact>
+              <Fact label="Credencial">•••• {connection.tokenLast4}</Fact>
             </>
-          )}
-
-          <p className="flex items-start gap-2 text-xs text-text-2">
-            <Info className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-            A caixa de entrada recebe as mensagens diretas do Instagram. Os comentários das publicações ficam no Instagram. Uma página do Facebook vinculada só é exigida pelo Messenger.
-          </p>
-        </CardContent>
-      </Card>
-
-      {source === "zernio" ? (
-        <p className="flex items-start gap-2 text-xs text-text-2">
-          <Info className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-          <span>
-            O CRM registra o webhook no Zernio para suas contas conectadas. Se as mensagens pararem de chegar, consulte{" "}
-            <Link href="/settings/channels" className="font-semibold underline">
-              o status dos canais
-            </Link>
-            .
-          </span>
-        </p>
-      ) : (
-        webhook?.instagramUrl && (
+          }
+        >
+          <Fact label="Identificador da conta">{connection.accountRef ?? connection.igUserId}</Fact>
+        </ConnectionPanel>
+      )}
+      <details className="rounded-2xl border bg-card p-4" open={connection?.status !== "connected"}>
+        <summary className="cursor-pointer font-semibold">Configuração da conexão</summary>
+        <div className="mt-4 space-y-4">
           <Card>
             <CardHeader>
-              <CardTitle>Webhook do Instagram</CardTitle>
+              <CardTitle>{connection ? "Reconectar Instagram" : "Conectar Instagram"}</CardTitle>
               <CardDescription>
-                No aplicativo da Meta, abra Instagram → Configurações → Webhooks. Objeto{" "}
-                <code>instagram</code>, campo <code>messages</code>. Cole esta URL e este token de verificação.
+                As mensagens diretas chegam à mesma caixa de entrada do WhatsApp e são identificadas pelo
+                canal. {help.title}.
               </CardDescription>
             </CardHeader>
-            <CardContent className="space-y-3">
-              <div className="space-y-1.5">
-                <Label>URL de callback</Label>
-                <div className="flex gap-2">
-                  <Input readOnly value={webhook.instagramUrl} className="font-mono text-xs" />
-                  <Button
-                    variant="outline"
-                    size="icon"
-                    aria-label="Copiar URL"
-                    onClick={() => void copy(webhook.instagramUrl!, "url")}
-                  >
-                    {copied === "url" ? <CheckCircle2 className="h-4 w-4" /> : <Copy className="h-4 w-4" />}
-                  </Button>
+            <CardContent className="space-y-4">
+              <div className="space-y-2">
+                <Label>Origem das mensagens</Label>
+                <div className="flex flex-wrap gap-2">
+                  {(["zernio", "meta"] as const).map((s) => (
+                    <button
+                      key={s}
+                      type="button"
+                      onClick={() => setSource(s)}
+                      aria-pressed={source === s}
+                      className={cn(
+                        "rounded-full border px-3.5 py-1.5 text-[12.5px] font-semibold transition-colors",
+                        source === s
+                          ? "border-brand bg-brand-tint text-brand-text"
+                          : "border-border-strong hover:bg-accent",
+                      )}
+                    >
+                      {s === "zernio" ? "Zernio (API unificada)" : "Aplicativo próprio da Meta"}
+                    </button>
+                  ))}
                 </div>
               </div>
-              <div className="space-y-1.5">
-                <Label>Token de verificação</Label>
-                <div className="flex gap-2">
-                  <Input readOnly value={webhook.verifyToken} className="font-mono text-xs" />
-                  <Button
-                    variant="outline"
-                    size="icon"
-                    aria-label="Copiar token de verificação"
-                    onClick={() => void copy(webhook.verifyToken, "token")}
-                  >
-                    {copied === "token" ? <CheckCircle2 className="h-4 w-4" /> : <Copy className="h-4 w-4" />}
+
+              <ul className="list-disc space-y-1 pl-5 text-xs text-text-2">
+                {help.items.map((item, i) => (
+                  <li key={i}>{item}</li>
+                ))}
+              </ul>
+
+              {source === "zernio" ? (
+                <ZernioConnect
+                  endpoint="/api/settings/instagram"
+                  extraBody={{ source: "zernio" }}
+                  what="sua conta do Instagram"
+                  idPrefix="ig"
+                  onSaved={() => {
+                    void refetch();
+                    router.refresh();
+                  }}
+                />
+              ) : (
+                <>
+                  <div className="grid gap-4 sm:grid-cols-2">
+                    <div className="space-y-1.5">
+                      <Label htmlFor="ig-user-id">ID da conta do Instagram</Label>
+                      <Input
+                        id="ig-user-id"
+                        value={igUserId}
+                        onChange={(e) => setIgUserId(e.target.value)}
+                        placeholder="17841400000000000"
+                        autoComplete="off"
+                      />
+                    </div>
+                    <div className="space-y-1.5">
+                      <Label htmlFor="ig-token">Token de acesso</Label>
+                      <Input
+                        id="ig-token"
+                        type="password"
+                        value={token}
+                        onChange={(e) => setToken(e.target.value)}
+                        placeholder="IGAA…"
+                        autoComplete="off"
+                      />
+                    </div>
+                  </div>
+
+                  {error && <p className="text-sm text-destructive">{error}</p>}
+                  {saved && <p className="text-sm text-success-text">{saved} ✓</p>}
+
+                  <Button disabled={saving || !canSaveMeta} onClick={() => void saveMeta()}>
+                    {saving ? "Testando…" : "Testar e salvar"}
                   </Button>
-                </div>
-              </div>
+                </>
+              )}
+
               <p className="flex items-start gap-2 text-xs text-text-2">
-                <Info className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-                {webhook.signatureLayer
-                  ? "Cada entrega é validada com o App Secret do aplicativo."
-                  : "Configure META_APP_SECRET na instalação para validar a assinatura de cada entrega."}
+                <Info className="mt-0.5 h-3.5 w-3.5 shrink-0" />A caixa de entrada recebe as mensagens diretas
+                do Instagram. Os comentários das publicações ficam no Instagram. Uma página do Facebook
+                vinculada só é exigida pelo Messenger.
               </p>
             </CardContent>
           </Card>
-        )
-      )}
+
+          {source === "zernio" ? (
+            <p className="flex items-start gap-2 text-xs text-text-2">
+              <Info className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+              <span>
+                O CRM registra o webhook no Zernio para suas contas conectadas. Se as mensagens pararem de
+                chegar, consulte{" "}
+                <Link href="/settings/channels" className="font-semibold underline">
+                  o status dos canais
+                </Link>
+                .
+              </span>
+            </p>
+          ) : (
+            webhook?.instagramUrl && (
+              <Card>
+                <CardHeader>
+                  <CardTitle>Webhook do Instagram</CardTitle>
+                  <CardDescription>
+                    No aplicativo da Meta, abra Instagram → Configurações → Webhooks. Objeto{" "}
+                    <code>instagram</code>, campo <code>messages</code>. Cole esta URL e este token de
+                    verificação.
+                  </CardDescription>
+                </CardHeader>
+                <CardContent className="space-y-3">
+                  <div className="space-y-1.5">
+                    <Label>URL de callback</Label>
+                    <div className="flex gap-2">
+                      <Input readOnly value={webhook.instagramUrl} className="font-mono text-xs" />
+                      <Button
+                        variant="outline"
+                        size="icon"
+                        aria-label="Copiar URL"
+                        onClick={() => void copy(webhook.instagramUrl!, "url")}
+                      >
+                        {copied === "url" ? (
+                          <CheckCircle2 className="h-4 w-4" />
+                        ) : (
+                          <Copy className="h-4 w-4" />
+                        )}
+                      </Button>
+                    </div>
+                  </div>
+                  <div className="space-y-1.5">
+                    <Label>Token de verificação</Label>
+                    <div className="flex gap-2">
+                      <Input readOnly value={webhook.verifyToken} className="font-mono text-xs" />
+                      <Button
+                        variant="outline"
+                        size="icon"
+                        aria-label="Copiar token de verificação"
+                        onClick={() => void copy(webhook.verifyToken, "token")}
+                      >
+                        {copied === "token" ? (
+                          <CheckCircle2 className="h-4 w-4" />
+                        ) : (
+                          <Copy className="h-4 w-4" />
+                        )}
+                      </Button>
+                    </div>
+                  </div>
+                  <p className="flex items-start gap-2 text-xs text-text-2">
+                    <Info className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+                    {webhook.signatureLayer
+                      ? "Cada entrega é validada com o App Secret do aplicativo."
+                      : "Configure META_APP_SECRET na instalação para validar a assinatura de cada entrega."}
+                  </p>
+                </CardContent>
+              </Card>
+            )
+          )}
+        </div>
+      </details>
     </div>
   );
 }

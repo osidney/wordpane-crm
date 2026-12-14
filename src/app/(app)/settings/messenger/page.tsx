@@ -13,8 +13,13 @@ export default async function MessengerSettingsPage() {
   const enabled = await enabledChannelsForOrg(session?.organizationId);
   if (!enabled.has("messenger")) notFound();
   return (
-    <div className="max-w-3xl space-y-4">
-      <PageHeader variant="featured" icon={Messenger} title="Messenger" />
+    <div className="space-y-5">
+      <PageHeader
+        variant="featured"
+        description="Gerencie o atendimento da sua página do Facebook."
+        icon={Messenger}
+        title="Messenger"
+      />
       <MessengerClient />
     </div>
   );

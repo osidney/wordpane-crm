@@ -6,8 +6,13 @@ export const dynamic = "force-dynamic";
 
 export default function AiSettingsPage() {
   return (
-    <div className="max-w-2xl space-y-4">
-      <PageHeader variant="featured" icon={Bot} title="Inteligência artificial" />
+    <div className="space-y-5">
+      <PageHeader
+        variant="featured"
+        description="Configure o provedor, os modelos e as respostas por voz."
+        icon={Bot}
+        title="Inteligência artificial"
+      />
       <AiClient />
     </div>
   );

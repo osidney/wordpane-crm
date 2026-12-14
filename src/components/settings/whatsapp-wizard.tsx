@@ -1,13 +1,8 @@
 "use client";
+import { ConnectionPanel, Fact } from "./connection-panel";
 
 import { useCallback, useEffect, useState } from "react";
-import {
-  AlertTriangle,
-  CheckCircle2,
-  Copy,
-  Info,
-  ShieldCheck,
-} from "lucide-react";
+import { AlertTriangle, CheckCircle2, Copy, Info, ShieldCheck } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { ConfirmActionDialog } from "@/components/ui/confirm-action-dialog";
 import { Button } from "@/components/ui/button";
@@ -42,8 +37,7 @@ type WebhookRegistration =
 
 /** 065 — El registro en la Cuenta de mensajes, aparte del del número. */
 type MessagingAccountRegistration =
-  | { ok: true; skipped?: "override_ajeno"; host?: string }
-  | { ok: false; message: string };
+  { ok: true; skipped?: "override_ajeno"; host?: string } | { ok: false; message: string };
 
 /**
  * El último registro, y desde dónde se pidió. Uno solo para las dos tarjetas:
@@ -59,9 +53,7 @@ export function WhatsappWizard() {
   const [connection, setConnection] = useState<Connection | null>(null);
   const [webhook, setWebhook] = useState<WebhookInfo | null>(null);
   const [loaded, setLoaded] = useState(false);
-  const [registration, setRegistration] = useState<LastRegistration | null>(
-    null
-  );
+  const [registration, setRegistration] = useState<LastRegistration | null>(null);
 
   const refetch = useCallback(async () => {
     const [c, w] = await Promise.all([
@@ -82,14 +74,12 @@ export function WhatsappWizard() {
   }
 
   return (
-    <div className="max-w-3xl space-y-6">
+    <div className="space-y-4">
       {connection?.status === "reconnect_required" && (
         <div className="flex flex-wrap items-start gap-2 rounded-lg border border-danger-soft bg-danger-tint p-4 text-sm">
           <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-destructive" />
           <div className="min-w-[12rem] flex-1">
-            <p className="font-medium text-danger-text">
-              O token do WhatsApp expirou ou foi revogado.
-            </p>
+            <p className="font-medium text-danger-text">O token do WhatsApp expirou ou foi revogado.</p>
             <p className="text-danger-text opacity-80">
               Os envios estão pausados. Cole um novo token abaixo e teste a conexão.
             </p>
@@ -104,25 +94,31 @@ export function WhatsappWizard() {
       )}
 
       {connection && connection.status === "connected" && (
-        <div className="flex flex-wrap items-center gap-3 rounded-lg border border-success-soft bg-success-tint p-4">
-          <CheckCircle2 className="h-5 w-5 text-success" />
-          <div className="min-w-[12rem] flex-1 text-sm">
-            <p className="font-medium text-success-text">
-              Número conectado: {connection.displayPhoneNumber ?? connection.phoneNumberId}
-            </p>
-            <p className="text-success-text opacity-80">
-              {connection.verifiedName ? `${connection.verifiedName} · ` : ""}
-              token …{connection.tokenLast4}
-            </p>
+        <ConnectionPanel
+          channel="whatsapp"
+          name={connection.verifiedName || "WhatsApp oficial"}
+          badge={<Badge variant="success">Conectado</Badge>}
+          info={
+            <>
+              <Fact label="Número">{connection.displayPhoneNumber ?? connection.phoneNumberId}</Fact>
+              <Fact label="Conexão">Meta</Fact>
+            </>
+          }
+        >
+          <div className="grid gap-4 sm:grid-cols-3">
+            <Fact label="WABA ID">•••• {connection.wabaId.slice(-4)}</Fact>
+            <Fact label="Phone Number ID">•••• {connection.phoneNumberId.slice(-4)}</Fact>
+            <Fact label="Token de acesso">•••• {connection.tokenLast4}</Fact>
           </div>
-          <Badge variant="success">Ligado</Badge>
-          <Desconectar
-            onHecho={() => {
-              setRegistration(null);
-              void refetch();
-            }}
-          />
-        </div>
+          <div className="mt-4 flex justify-end">
+            <Desconectar
+              onHecho={() => {
+                setRegistration(null);
+                void refetch();
+              }}
+            />
+          </div>
+        </ConnectionPanel>
       )}
 
       {/* 066 — La conexión oficial con Meta. Sin la app configurada en la
@@ -137,27 +133,38 @@ export function WhatsappWizard() {
         <RegistrationNotice registration={registration.result} afterSave />
       )}
 
-      <ConnectForm
-        // 066 — Se rehace si la conexión cambia por «Conectar con Meta»:
-        // los campos toman los IDs nuevos.
-        key={connection?.phoneNumberId ?? "sin-conexion"}
-        existing={connection}
-        registration={registration?.from === "save" ? registration.result : null}
-        onRegistration={(result) =>
-          setRegistration(result ? { result, from: "save" } : null)
-        }
-        onSaved={() => void refetch()}
-      />
-
+      <details
+        open={connection?.status !== "connected" || registration?.from === "save"}
+        className="rounded-2xl border bg-card p-4"
+      >
+        <summary className="cursor-pointer font-semibold">Configuração manual</summary>
+        <div className="mt-4">
+          <ConnectForm
+            // 066 — Se rehace si la conexión cambia por «Conectar con Meta»:
+            // los campos toman los IDs nuevos.
+            key={connection?.phoneNumberId ?? "sin-conexion"}
+            existing={connection}
+            registration={registration?.from === "save" ? registration.result : null}
+            onRegistration={(result) => setRegistration(result ? { result, from: "save" } : null)}
+            onSaved={() => void refetch()}
+          />
+        </div>
+      </details>
       {webhook && (
-        <WebhookCard
-          webhook={webhook}
-          connection={connection}
-          registration={registration?.from === "button" ? registration.result : null}
-          onRegistration={(result) =>
-            setRegistration(result ? { result, from: "button" } : null)
-          }
-        />
+        <details
+          className="rounded-2xl border bg-card p-4"
+          open={!connection || registration?.result.ok === false}
+        >
+          <summary className="cursor-pointer font-semibold">Webhook do WhatsApp</summary>
+          <div className="mt-4">
+            <WebhookCard
+              webhook={webhook}
+              connection={connection}
+              registration={registration?.from === "button" ? registration.result : null}
+              onRegistration={(result) => setRegistration(result ? { result, from: "button" } : null)}
+            />
+          </div>
+        </details>
       )}
 
       {/* 047 — Lo que llegó y no pudo entrar a la bandeja. */}
@@ -211,20 +218,10 @@ function Desconectar({ onHecho }: { onHecho: () => void }) {
       <span className="text-xs text-muted-foreground">
         O envio e o recebimento serão interrompidos. As conversas serão preservadas.
       </span>
-      <Button
-        variant="outline"
-        size="sm"
-        disabled={yendo}
-        onClick={() => setConfirmando(false)}
-      >
+      <Button variant="outline" size="sm" disabled={yendo} onClick={() => setConfirmando(false)}>
         Cancelar
       </Button>
-      <Button
-        variant="destructive"
-        size="sm"
-        disabled={yendo}
-        onClick={() => void desconectar()}
-      >
+      <Button variant="destructive" size="sm" disabled={yendo} onClick={() => void desconectar()}>
         {yendo ? "Desconectando…" : "Sim, desconectar"}
       </Button>
       {error && (
@@ -248,17 +245,11 @@ function ConnectForm({
   onSaved: () => void;
 }) {
   const [wabaId, setWabaId] = useState(existing?.wabaId ?? "");
-  const [messagingAccountId, setMessagingAccountId] = useState(
-    existing?.messagingAccountId ?? ""
-  );
-  const [phoneNumberId, setPhoneNumberId] = useState(
-    existing?.phoneNumberId ?? ""
-  );
+  const [messagingAccountId, setMessagingAccountId] = useState(existing?.messagingAccountId ?? "");
+  const [phoneNumberId, setPhoneNumberId] = useState(existing?.phoneNumberId ?? "");
   const [token, setToken] = useState("");
   const [testResult, setTestResult] = useState<
-    | { ok: true; display: string }
-    | { ok: false; message: string }
-    | null
+    { ok: true; display: string } | { ok: false; message: string } | null
   >(null);
   const [testing, setTesting] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -335,7 +326,8 @@ function ConnectForm({
           {existing ? "Reconectar ou atualizar número" : "Conectar seu número do WhatsApp"}
         </CardTitle>
         <CardDescription>
-          Informe as credenciais da API oficial do WhatsApp. O CRM valida o token com a Meta, salva-o criptografado e registra o webhook.
+          Informe as credenciais da API oficial do WhatsApp. O CRM valida o token com a Meta, salva-o
+          criptografado e registra o webhook.
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">
@@ -346,14 +338,18 @@ function ConnectForm({
               <p className="mb-1 font-medium text-primary">Modo direto</p>
               <p className="text-muted-foreground">
                 A empresa tem um aplicativo próprio em{" "}
-                <span className="text-foreground">developers.facebook.com</span>: use um token de <span className="text-foreground">usuário do sistema</span>{" "}
-                com permissões do WhatsApp. Configure também o App Secret para validar a assinatura do webhook.
+                <span className="text-foreground">developers.facebook.com</span>: use um token de{" "}
+                <span className="text-foreground">usuário do sistema</span> com permissões do WhatsApp.
+                Configure também o App Secret para validar a assinatura do webhook.
               </p>
             </div>
             <div className="rounded-md border p-3">
               <p className="mb-1 font-medium text-primary">Modo agência (Tech Provider)</p>
               <p className="text-muted-foreground">
-                Sua agência executa o Embedded Signup e fornece o token do cliente. Ao salvar, o webhook será registrado para o número (<span className="text-foreground">configuração específica do número</span>). Se a agência já encaminha a conta para o próprio sistema, o roteamento será preservado.
+                Sua agência executa o Embedded Signup e fornece o token do cliente. Ao salvar, o webhook será
+                registrado para o número (
+                <span className="text-foreground">configuração específica do número</span>). Se a agência já
+                encaminha a conta para o próprio sistema, o roteamento será preservado.
               </p>
             </div>
           </div>
@@ -381,8 +377,7 @@ function ConnectForm({
         </div>
         <div className="space-y-1.5">
           <Label htmlFor="messaging-account-id">
-            ID da conta de mensagens{" "}
-            <span className="font-normal text-muted-foreground">(recomendado)</span>
+            ID da conta de mensagens <span className="font-normal text-muted-foreground">(recomendado)</span>
           </Label>
           <Input
             id="messaging-account-id"
@@ -392,7 +387,8 @@ function ConnectForm({
             onChange={(e) => setMessagingAccountId(e.target.value)}
           />
           <p className="text-xs text-muted-foreground">
-            A Meta pode usar uma conta de mensagens separada da conta do número. Informe o ID dessa conta se ela estiver disponível no seu portfólio.
+            A Meta pode usar uma conta de mensagens separada da conta do número. Informe o ID dessa conta se
+            ela estiver disponível no seu portfólio.
           </p>
         </div>
         <div className="space-y-1.5">
@@ -400,7 +396,9 @@ function ConnectForm({
           <Input
             id="token"
             type="password"
-            placeholder={existing ? `Salvo (…${existing.tokenLast4}) — cole um novo token para substituí-lo` : "EAAG…"}
+            placeholder={
+              existing ? `Salvo (…${existing.tokenLast4}) — cole um novo token para substituí-lo` : "EAAG…"
+            }
             value={token}
             onChange={(e) => {
               setToken(e.target.value);
@@ -410,31 +408,20 @@ function ConnectForm({
         </div>
 
         {testResult && (
-          <p
-            className={`text-sm ${testResult.ok ? "text-success" : "text-destructive"}`}
-          >
+          <p className={`text-sm ${testResult.ok ? "text-success" : "text-destructive"}`}>
             {testResult.ok
               ? `✓ Token válido para ${testResult.display}. Você já pode salvar.`
               : testResult.message}
           </p>
         )}
         {saveError && <p className="text-sm text-destructive">{saveError}</p>}
-        {registration && (
-          <RegistrationNotice registration={registration} afterSave />
-        )}
+        {registration && <RegistrationNotice registration={registration} afterSave />}
 
         <div className="flex gap-2">
-          <Button
-            variant="outline"
-            disabled={!canTest || testing}
-            onClick={() => void test()}
-          >
+          <Button variant="outline" disabled={!canTest || testing} onClick={() => void test()}>
             {testing ? "Testando…" : "Testar conexão"}
           </Button>
-          <Button
-            disabled={!testResult?.ok || saving}
-            onClick={() => void save()}
-          >
+          <Button disabled={!testResult?.ok || saving} onClick={() => void save()}>
             {saving ? "Salvando…" : "Salvar conexão"}
           </Button>
         </div>
@@ -471,7 +458,8 @@ function RegistrationNotice({
         <Info className="mt-0.5 h-4 w-4 shrink-0" />
         <span>
           Sua conta do WhatsApp já encaminha os webhooks para{" "}
-          <span className="text-foreground">{registration.host}</span> . O roteamento atual foi mantido. As mensagens continuam chegando ao serviço configurado.
+          <span className="text-foreground">{registration.host}</span> . O roteamento atual foi mantido. As
+          mensagens continuam chegando ao serviço configurado.
         </span>
       </p>
     );
@@ -490,12 +478,15 @@ function RegistrationNotice({
       <span>
         {registration.ok ? (
           <>
-            O webhook foi registrado para o número. Se as mensagens ainda não chegam, configure também o webhook do aplicativo no painel da Meta{" "}
-            <code>messages</code>. Esta configuração é feita uma vez por aplicativo.
+            O webhook foi registrado para o número. Se as mensagens ainda não chegam, configure também o
+            webhook do aplicativo no painel da Meta <code>messages</code>. Esta configuração é feita uma vez
+            por aplicativo.
           </>
         ) : (
           <>
-            {afterSave ? "A conexão foi salva, mas não" : "Não"} foi possível registrar o webhook na Meta. {registration.message} Clique em Registrar na Meta para tentar novamente ou informe a URL e o token de verificação manualmente.
+            {afterSave ? "A conexão foi salva, mas não" : "Não"} foi possível registrar o webhook na Meta.{" "}
+            {registration.message} Clique em Registrar na Meta para tentar novamente ou informe a URL e o
+            token de verificação manualmente.
           </>
         )}
       </span>
@@ -528,7 +519,8 @@ function MessagingAccountNotice({ result }: { result: MessagingAccountRegistrati
     <p className="flex items-start gap-2 rounded-md border border-warning-soft bg-warning-tint p-3 text-xs text-warning-text">
       <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
       <span>
-        {result.message} Em contas separadas pela Meta, a entrega dos eventos também pode depender dessa inscrição.
+        {result.message} Em contas separadas pela Meta, a entrega dos eventos também pode depender dessa
+        inscrição.
       </span>
     </p>
   );
@@ -561,8 +553,7 @@ function WebhookCard({
         : {}),
     }).catch(() => null);
     const data = (await res?.json().catch(() => null)) as
-      | (WebhookRegistration & { error?: { message?: string } })
-      | null;
+      (WebhookRegistration & { error?: { message?: string } }) | null;
     setRegistering(false);
     if (res?.ok && data?.ok) {
       onRegistration(data);
@@ -586,18 +577,14 @@ function WebhookCard({
       <CardHeader>
         <CardTitle>Webhook do WhatsApp</CardTitle>
         <CardDescription>
-          Ao salvar a conexão, o CRM registra esta URL no número. Se necessário, use os controles abaixo para revisar ou reparar o webhook.
+          Ao salvar a conexão, o CRM registra esta URL no número. Se necessário, use os controles abaixo para
+          revisar ou reparar o webhook.
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-3">
         {canRegister && (
           <div className="space-y-2">
-            <Button
-              variant="outline"
-              size="sm"
-              disabled={registering}
-              onClick={() => void register(false)}
-            >
+            <Button variant="outline" size="sm" disabled={registering} onClick={() => void register(false)}>
               {registering ? "Registrando…" : "Registrar na Meta"}
             </Button>
             {registration && <RegistrationNotice registration={registration} />}
@@ -617,8 +604,8 @@ function WebhookCard({
         )}
         {!webhook.isHttps && (
           <p className="flex items-start gap-2 rounded-md border border-warning-soft bg-warning-tint p-3 text-xs text-warning-text">
-            <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-            A Meta exige HTTPS para webhooks. Configure APP_BASE_URL com a URL pública HTTPS do CRM.
+            <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />A Meta exige HTTPS para webhooks.
+            Configure APP_BASE_URL com a URL pública HTTPS do CRM.
           </p>
         )}
         <div className="space-y-1.5">
@@ -635,9 +622,7 @@ function WebhookCard({
             >
               <Copy className="h-4 w-4" />
             </Button>
-            {copied === "url" && (
-              <span className="text-xs text-primary">Copiada ✓</span>
-            )}
+            {copied === "url" && <span className="text-xs text-primary">Copiada ✓</span>}
           </div>
           <p className="text-xs text-muted-foreground">
             A URL contém um token secreto. Proteja-a como uma senha.
@@ -657,25 +642,33 @@ function WebhookCard({
             >
               <Copy className="h-4 w-4" />
             </Button>
-            {copied === "vt" && (
-              <span className="text-xs text-primary">Copiado ✓</span>
-            )}
+            {copied === "vt" && <span className="text-xs text-primary">Copiado ✓</span>}
           </div>
         </div>
         {webhook.signatureLayer ? (
           <p className="flex items-center gap-2 text-xs text-success">
-            <ShieldCheck className="h-4 w-4" /> Assinatura ativa: cada evento é verificado com META_APP_SECRET e x-hub-signature-256.
+            <ShieldCheck className="h-4 w-4" /> Assinatura ativa: cada evento é verificado com META_APP_SECRET
+            e x-hub-signature-256.
           </p>
         ) : (
           <p className="flex items-start gap-2 text-xs text-muted-foreground">
-            <Info className="mt-0.5 h-4 w-4 shrink-0" /> A URL secreta protege o webhook. Configure META_APP_SECRET para verificar também a assinatura dos eventos.
+            <Info className="mt-0.5 h-4 w-4 shrink-0" /> A URL secreta protege o webhook. Configure
+            META_APP_SECRET para verificar também a assinatura dos eventos.
           </p>
         )}
-        {recoveringHost && <ConfirmActionDialog title="Recuperar o webhook do WhatsApp?" icon={AlertTriangle}
-          confirmLabel="Recuperar webhook" busy={registering} onClose={() => setRecoveringHost(null)}
-          onConfirm={() => void register(true)}>
-          As mensagens deste número deixarão de chegar a <strong>{recoveringHost}</strong> e passarão a chegar a este CRM.
-        </ConfirmActionDialog>}
+        {recoveringHost && (
+          <ConfirmActionDialog
+            title="Recuperar o webhook do WhatsApp?"
+            icon={AlertTriangle}
+            confirmLabel="Recuperar webhook"
+            busy={registering}
+            onClose={() => setRecoveringHost(null)}
+            onConfirm={() => void register(true)}
+          >
+            As mensagens deste número deixarão de chegar a <strong>{recoveringHost}</strong> e passarão a
+            chegar a este CRM.
+          </ConfirmActionDialog>
+        )}
       </CardContent>
     </Card>
   );

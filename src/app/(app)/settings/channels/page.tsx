@@ -1,5 +1,5 @@
-import { Activity } from "lucide-react";
-import { PageHeader } from "@/components/ui/page-header";
+import { extraInboxEnabled } from "@/server/zernio/module";
+import { canConfigure } from "@/lib/auth/roles";
 import { notFound } from "next/navigation";
 import { ChannelsClient } from "@/components/settings/channels-client";
 import { getSessionOrNull } from "@/lib/auth/session";
@@ -14,9 +14,10 @@ export default async function ChannelsSettingsPage() {
   const enabled = await enabledChannelsForOrg(session?.organizationId);
   if (!ZERNIO_CHANNELS.some((c) => enabled.has(c))) notFound();
   return (
-    <div className="max-w-3xl space-y-4">
-      <PageHeader variant="featured" icon={Activity} title="Canais de atendimento" />
-      <ChannelsClient />
-    </div>
+    <ChannelsClient
+      central={Boolean(
+        session && canConfigure(session.role) && (await extraInboxEnabled(session.organizationId)),
+      )}
+    />
   );
 }

@@ -10,8 +10,8 @@
   flex-shrink: 0;
   display: flex;
   align-items: center;
-  gap: .8rem;
-  padding: .75rem clamp(1rem, 2.1vw, 1.85rem);
+  gap: 0.8rem;
+  padding: 0.75rem clamp(1rem, 2.1vw, 1.85rem);
   border-bottom: 1px solid var(--border);
 }
 .headingIcon {
@@ -19,7 +19,7 @@
   place-items: center;
   width: 2.25rem;
   height: 2.25rem;
-  border-radius: .7rem;
+  border-radius: 0.7rem;
   color: var(--accent-text);
   background: var(--accent-tint);
 }
@@ -27,7 +27,7 @@
   font-size: clamp(1.15rem, 1.65vw, 1.45rem);
   font-weight: 700;
   line-height: 1.2;
-  letter-spacing: -.035em;
+  letter-spacing: -0.035em;
 }
 .layout {
   display: grid;
@@ -37,24 +37,29 @@
 }
 .nav {
   overflow-y: auto;
-  padding: .8rem .65rem;
+  padding: 0.8rem 0.65rem;
   background: var(--bg);
   border-right: 1px solid var(--border);
 }
-.groups, .group {
+.groups,
+.group {
   display: grid;
   align-content: start;
 }
-.groups { gap: 1rem; }
-.group { gap: .15rem; }
+.groups {
+  gap: 1rem;
+}
+.group {
+  gap: 0.15rem;
+}
 .group + .group {
   border-top: 1px solid var(--border);
-  padding-top: .85rem;
+  padding-top: 0.85rem;
 }
 .groupLabel {
-  margin: 0 .65rem .35rem;
-  font-size: .68rem;
-  letter-spacing: .085em;
+  margin: 0 0.65rem 0.35rem;
+  font-size: 0.68rem;
+  letter-spacing: 0.085em;
   text-transform: uppercase;
   font-weight: 700;
   color: var(--text-3);
@@ -62,16 +67,20 @@
 .link {
   display: flex;
   align-items: center;
-  gap: .6rem;
-  padding: .58rem .65rem;
+  gap: 0.6rem;
+  padding: 0.58rem 0.65rem;
   border: 1px solid transparent;
-  border-radius: .65rem;
+  border-radius: 0.65rem;
   color: var(--text-2);
-  font-size: .85rem;
+  font-size: 0.85rem;
   font-weight: 550;
 }
-.link svg { flex-shrink: 0; }
-.link:hover { background: var(--bg-hover); }
+.link svg {
+  flex-shrink: 0;
+}
+.link:hover {
+  background: var(--bg-hover);
+}
 .link[aria-current="page"] {
   background: var(--accent-tint);
   color: var(--accent-text);
@@ -79,34 +88,53 @@
   box-shadow: inset 3px 0 var(--accent-text);
   font-weight: 700;
 }
-.link:focus-visible, .mobilePicker:focus-within {
+.link:focus-visible,
+.mobilePicker:focus-within {
   outline: 2px solid var(--ring);
   outline-offset: 1px;
 }
-.mobilePicker { display: none; }
+.mobilePicker {
+  display: none;
+}
 .content {
   min-width: 0;
   min-height: 0;
   overflow: auto;
-  padding: clamp(.85rem, 2vw, 1.85rem);
+  padding: clamp(0.85rem, 2vw, 1.85rem);
   background: color-mix(in srgb, var(--bg) 76%, var(--bg-subtle));
 }
 @media (max-width: 47.99rem) {
   .header {
-  background: var(--bg-raised); padding: .7rem 1rem; }
-  .headingIcon { width: 2.1rem; height: 2.1rem; border-radius: .65rem; }
-  .layout { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
-  .nav { padding: .55rem 1rem; border-right: 0; border-bottom: 1px solid var(--border); overflow: visible; }
-  .groups { display: none; }
+    background: var(--bg-raised);
+    padding: 0.7rem 1rem;
+  }
+  .headingIcon {
+    width: 2.1rem;
+    height: 2.1rem;
+    border-radius: 0.65rem;
+  }
+  .layout {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
+  }
+  .nav {
+    padding: 0.55rem 1rem;
+    border-right: 0;
+    border-bottom: 1px solid var(--border);
+    overflow: visible;
+  }
+  .groups {
+    display: none;
+  }
   .mobilePicker {
     position: relative;
     display: flex;
     align-items: center;
     justify-content: space-between;
     min-height: 2.65rem;
-    padding: 0 .75rem;
+    padding: 0 0.75rem;
     border: 1px solid var(--border-strong);
-    border-radius: .7rem;
+    border-radius: 0.7rem;
     color: var(--accent-text);
     background: var(--bg);
   }
@@ -122,7 +150,69 @@
     font-size: 1rem;
     font-weight: 600;
   }
-  .mobilePicker option, .mobilePicker optgroup { background: var(--bg); }
-  .mobilePicker select:focus-visible { outline: none; }
-  .mobilePicker svg { pointer-events: none; }
+  .mobilePicker option,
+  .mobilePicker optgroup {
+    background: var(--bg);
+  }
+  .mobilePicker select:focus-visible {
+    outline: none;
+  }
+  .mobilePicker svg {
+    pointer-events: none;
+  }
+}
+
+/* A mesma hierarquia visual nas páginas de configurações e de módulos. */
+.content {
+  container-type: inline-size;
+  overflow-wrap: anywhere;
+}
+.content > :is(div, main, section) {
+  margin-inline: auto;
+  width: 100%;
+  max-width: 80rem;
+  min-width: 0;
+}
+.content header:is(:global(.crm-page-heading), :global(.crm-light-heading)):has(h1) {
+  background: transparent;
+  border: 0;
+  border-bottom: 1px solid var(--border);
+  border-radius: 0;
+  box-shadow: none;
+  padding: 0 0 1.25rem;
+  gap: 1rem;
+}
+.content header:is(:global(.crm-page-heading), :global(.crm-light-heading)) h1 {
+  font-size: clamp(1.3rem, 2.35cqi, 1.75rem);
+  line-height: 1.2;
+  font-weight: 750;
+  letter-spacing: -0.035em;
+}
+.content :global(.crm-band-actions) {
+  margin-left: auto;
+  justify-content: flex-end;
+}
+.content :global(.bg-card) {
+  border-radius: 1rem;
+  background: var(--bg-raised);
+}
+.content :is(input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"]), select, textarea) {
+  max-width: 100%;
+}
+.content :is(button, a):focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+@container (max-width:38rem) {
+  .content :global(.crm-band-actions) {
+    width: 100%;
+    gap: 0.45rem;
+  }
+  .content :global(.crm-band-actions) :is(a, button) {
+    max-width: 100%;
+    white-space: normal;
+  }
+  .content :is(input, select, textarea) {
+    min-width: 0;
+  }
 }

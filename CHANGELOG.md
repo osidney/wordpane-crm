@@ -1,5 +1,13 @@
 # Histórico do WordPane CRM
 
+## 1.3.11
+
+- Atualizamos a navegação das Configurações, o painel de canais e as telas de WhatsApp oficial, Instagram, Messenger, TikTok, Zernio e IA.
+- As redes sociais conectadas ganham atalhos no menu. Use o Zernio para localizar e conectar outras contas.
+- O proprietário pode reutilizar as chaves de contas conectadas ao Zernio na mesma organização. A tela identifica cada chave pelos quatro últimos caracteres.
+- Mantivemos o ícone de contorno do Instagram no menu lateral.
+- Atualize a imagem mantendo o banco, as chaves de criptografia e os volumes existentes. Nenhuma migração adicional.
+
 ## 1.3.10
 
 - O ícone do Instagram no menu lateral acompanha o traço, o tamanho e a cor dos demais atalhos, tanto no menu aberto quanto no recolhido.

@@ -249,7 +249,11 @@ export function AiClient() {
   }
 
   return (
-    <div className="max-w-2xl space-y-6">
+    <div className="space-y-4">
+      <nav aria-label="Configurações de IA" className="flex flex-wrap gap-2">
+        {Object.entries({provedor:"Provedor e modelos",audios:"Transcrição e resumo",voz:"Voz no WhatsApp"}).map(([id,title])=>
+          <a key={id} href={"#"+id} className="rounded-lg border bg-card px-4 py-2 text-sm font-semibold text-brand-text hover:bg-brand-tint">{title}</a>)}
+      </nav>
       <Card id="provedor">
         <CardHeader>
           <CardTitle>Provedor de IA</CardTitle>

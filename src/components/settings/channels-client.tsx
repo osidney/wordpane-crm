@@ -2,17 +2,13 @@
 
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import { CheckCircle2, Copy, RefreshCw } from "lucide-react";
-import { ChannelBadge } from "@/components/channel-badge";
+import { PageHeader } from "@/components/ui/page-header";
+import { ConnectionPanel, Fact } from "./connection-panel";
+import { Activity, Plus, SlidersHorizontal, CheckCircle2, Copy, RefreshCw } from "lucide-react";
+
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
+import { Button, buttonVariants } from "@/components/ui/button";
+import { CardContent, CardDescription } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { CHANNEL_LABEL, type Channel } from "@/lib/channels";
 import { cn } from "@/lib/utils";
@@ -30,6 +26,7 @@ type Level = "ok" | "warn" | "error";
 type Health = { level: Level; message: string };
 
 type Row = {
+  accountKey?: string;
   channel: Channel;
   connected: boolean;
   source: "meta" | "zernio" | "uazapi" | null;
@@ -69,7 +66,8 @@ function fecha(iso: string): string {
   return new Date(iso).toLocaleString("pt-BR", { dateStyle: "medium", timeStyle: "short" });
 }
 
-export function ChannelsClient() {
+export function ChannelsClient({ central = false }: { central?: boolean }) {
+  const [search, setSearch] = useState("");
   const [rows, setRows] = useState<Row[] | null>(null);
   const [canManage, setCanManage] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -156,102 +154,115 @@ export function ChannelsClient() {
   const porZernio = rows.filter((r) => r.source === "zernio");
   const webhookMal = porZernio.some((r) => r.health && r.health.webhook.level === "error");
 
+  const active = rows.filter((r) => r.connected || r.status === "reconnect_required");
+  const filtered = active.filter((r) =>
+    [CHANNEL_LABEL[r.channel], r.account, r.source]
+      .join(" ")
+      .toLowerCase()
+      .includes(search.trim().toLowerCase()),
+  );
   return (
-    <div className="max-w-3xl space-y-6">
-      <Card>
-        <CardHeader className="flex-row items-start justify-between gap-4 space-y-0">
-          <div className="space-y-1.5">
-            <CardTitle>Status dos canais</CardTitle>
-            <CardDescription>
-              Veja os canais ativos, a data da última mensagem recebida e o status das contas e webhooks do Zernio.
-            </CardDescription>
-          </div>
-          <Button
-            variant="outline"
-            size="sm"
-            disabled={loading}
-            onClick={() => void refetch()}
-            className="shrink-0"
-          >
-            <RefreshCw className={cn("mr-1.5 h-3.5 w-3.5", loading && "animate-spin")} />
-            Atualizar
-          </Button>
-        </CardHeader>
-        <CardContent className="divide-y p-0">
-          {rows.map((r) => (
-            <div key={r.channel} data-channel={r.channel} className="space-y-2 px-6 py-4">
-              <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-                <ChannelBadge channel={r.channel} className="h-6 w-6" />
-                <span className="text-[14.5px] font-bold">{CHANNEL_LABEL[r.channel]}</span>
-                <Estado row={r} />
-                <Link
-                  href={SETTINGS_HREF[r.channel]}
-                  className="ml-auto text-xs font-semibold text-brand-text underline-offset-2 hover:underline"
-                >
-                  {r.connected ? "Configurar" : "Ligar"}
-                </Link>
-              </div>
-
-              {r.connected && (
-                <dl className="grid gap-x-6 gap-y-1.5 text-sm sm:grid-cols-[9.5rem_1fr]">
-                  <dt className="text-text-2">Conta</dt>
-                  <dd>
-                    {r.account ?? "Sem nome"}
-                    {r.channel !== "whatsapp" && (
-                      <span className="text-text-2">
-                        {" "}
-                        · {r.source === "uazapi" ? "Uazapi" : r.source === "zernio" ? "via Zernio" : "aplicativo próprio da Meta"}
-                      </span>
-                    )}
-                  </dd>
-
-                  <dt className="text-text-2">Última mensagem</dt>
-                  <dd>
-                    {r.lastInboundAt ? (
-                      <>
-                        {hace(r.lastInboundAt, now)}
-                        <span className="text-text-2"> · {fecha(r.lastInboundAt)}</span>
-                      </>
-                    ) : (
-                      <span className="text-text-2">Nenhuma mensagem recebida por este canal</span>
-                    )}
-                  </dd>
-
-                  {r.health && (
-                    <>
-                      <dt className="text-text-2">Conta no Zernio</dt>
-                      <dd>
-                        <Salud health={r.health.account} />
-                      </dd>
-                      <dt className="text-text-2">Webhook do Zernio</dt>
-                      <dd>
-                        <Salud health={r.health.webhook} />
-                        {r.health.webhook.lastFiredAt && (
-                          <span className="text-text-2">
-                            {" "}
-                            · última notificação {hace(r.health.webhook.lastFiredAt, now)}
-                          </span>
-                        )}
-                      </dd>
-                    </>
-                  )}
-                </dl>
-              )}
+    <div className="space-y-5">
+      <PageHeader
+        icon={Activity}
+        title="Canais de atendimento"
+        description="Acompanhe as contas conectadas e a última mensagem de cada canal."
+        actions={
+          <>
+            <Button variant="outline" disabled={loading} onClick={() => void refetch()}>
+              <RefreshCw size={15} className={loading ? "animate-spin" : ""} />
+              Atualizar
+            </Button>
+            {central && (
+              <Link className={buttonVariants()} href="/settings/zernio">
+                <Plus size={16} />
+                Conectar via Zernio
+              </Link>
+            )}
+          </>
+        }
+      />
+      {failed && <p role="alert">Não foi possível atualizar. Exibindo o último status disponível.</p>}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h2 className="flex items-center gap-2 text-xl font-bold">
+          Contas configuradas <Badge variant="secondary">{filtered.length}</Badge>
+        </h2>
+        <Input
+          type="search"
+          aria-label="Buscar conta"
+          placeholder="Buscar conta"
+          style={{ maxWidth: "20rem" }}
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+        />
+      </div>
+      {!filtered.length && (
+        <p className="rounded-xl border bg-card p-5 text-sm">
+          {search ? "Nenhuma conta encontrada." : "Nenhuma conta configurada."}
+        </p>
+      )}
+      {filtered.map((r) => (
+        <ConnectionPanel
+          key={r.accountKey ?? r.channel}
+          channel={r.channel}
+          name={CHANNEL_LABEL[r.channel]}
+          badge={<Estado row={r} />}
+          info={
+            <>
+              <Fact label="Conta">
+                {r.account ?? "Sem nome"}
+                <p className="text-xs font-normal text-text-2">
+                  {r.source === "uazapi" ? "Uazapi" : r.source === "zernio" ? "Zernio" : "Meta"}
+                </p>
+              </Fact>
+              <Fact label={r.channel === "whatsapp" ? "Última no canal" : "Última mensagem"}>
+                {r.lastInboundAt ? (
+                  <span title={fecha(r.lastInboundAt)}>{hace(r.lastInboundAt, now)}</span>
+                ) : (
+                  "Nenhuma mensagem"
+                )}
+              </Fact>
+            </>
+          }
+          actions={
+            <Link href={r.source === "uazapi" ? "/settings/modules/uazapi" : SETTINGS_HREF[r.channel]}>
+              <SlidersHorizontal size={15} />
+              Configurar
+            </Link>
+          }
+        >
+          {r.health ? (
+            <div className="grid gap-4 sm:grid-cols-2">
+              <Fact label="Conta no Zernio">
+                <Salud health={r.health.account} />
+              </Fact>
+              <Fact label="Webhook do Zernio">
+                <Salud health={r.health.webhook} />
+                {r.health.webhook.lastFiredAt && (
+                  <p className="text-xs font-normal">
+                    Última notificação {hace(r.health.webhook.lastFiredAt, now)}
+                  </p>
+                )}
+              </Fact>
             </div>
-          ))}
-        </CardContent>
-      </Card>
-
+          ) : (
+            <Fact label="Última mensagem no canal">
+              {r.lastInboundAt ? fecha(r.lastInboundAt) : "Nenhuma mensagem"}
+            </Fact>
+          )}
+        </ConnectionPanel>
+      ))}
       {porZernio.length > 0 && (
-        <Card>
-          <CardHeader>
-            <CardTitle>Webhook do Zernio</CardTitle>
+        <details className="rounded-2xl border bg-card p-4" open={webhookMal || !!notice}>
+          <summary className="cursor-pointer font-semibold">Webhook do Zernio</summary>
+          <div className="py-3">
             <CardDescription>
               O CRM registra o webhook no Zernio ao conectar o canal. Ele recebe o evento{" "}
-              <code>message.received</code> somente das contas conectadas. Se a entrega parar, você pode reparar a configuração aqui.
+              <code>message.received</code> somente das contas conectadas. Se a entrega parar, você pode
+              reparar a configuração aqui.
             </CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-3">
+          </div>
+          <CardContent className="space-y-3 px-0 pb-0 sm:px-0 sm:pb-0">
             {canManage ? (
               <Button
                 variant={webhookMal ? "default" : "outline"}
@@ -265,9 +276,7 @@ export function ChannelsClient() {
                     : "Registrar webhook novamente"}
               </Button>
             ) : (
-              <p className="text-sm text-text-2">
-                Somente o proprietário pode alterar o webhook.
-              </p>
+              <p className="text-sm text-text-2">Somente o proprietário pode alterar o webhook.</p>
             )}
             {notice && (
               <p
@@ -284,8 +293,8 @@ export function ChannelsClient() {
                 </summary>
                 <div className="mt-3 space-y-2">
                   <p className="text-xs text-text-2">
-                    Em Zernio → Webhooks, cadastre esta URL para o evento{" "}
-                    <code>message.received</code> e selecione suas contas. O CRM lê o segredo de assinatura diretamente no Zernio.
+                    Em Zernio → Webhooks, cadastre esta URL para o evento <code>message.received</code> e
+                    selecione suas contas. O CRM lê o segredo de assinatura diretamente no Zernio.
                   </p>
                   <div className="flex gap-2">
                     <Input readOnly value={webhookUrl} className="font-mono text-xs" />
@@ -302,7 +311,7 @@ export function ChannelsClient() {
               </details>
             )}
           </CardContent>
-        </Card>
+        </details>
       )}
     </div>
   );
@@ -320,16 +329,13 @@ function Estado({ row }: { row: Row }) {
   const niveles = row.health ? [row.health.account.level, row.health.webhook.level] : [];
   if (niveles.includes("error")) return <Badge variant="destructive">Com problemas</Badge>;
   if (niveles.includes("warn")) return <Badge variant="warning">Revisar</Badge>;
-  return <Badge variant="success">Ligado</Badge>;
+  return <Badge variant="success">Conectada</Badge>;
 }
 
 function Salud({ health }: { health: Health }) {
   return (
     <span className="inline-flex items-start gap-2">
-      <span
-        aria-hidden
-        className={cn("mt-[0.45em] h-2 w-2 shrink-0 rounded-full", DOT[health.level])}
-      />
+      <span aria-hidden className={cn("mt-[0.45em] h-2 w-2 shrink-0 rounded-full", DOT[health.level])} />
       <span>{health.message}</span>
     </span>
   );

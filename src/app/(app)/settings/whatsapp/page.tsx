@@ -12,16 +12,22 @@ export const dynamic = "force-dynamic";
 export default async function WhatsappSettingsPage() {
   const canManage = uazEnabled() && canConfigure((await getSessionOrNull())?.role);
   return (
-    <div className="max-w-3xl space-y-4">
+    <div className="space-y-5">
       <PageHeader
         variant="featured"
+        description="Gerencie seu número na API oficial da Meta."
         icon={WhatsApp}
-        title="WhatsApp"
-        actions={canManage && (
-          <Link href="/settings/modules/uazapi" className={buttonVariants({ variant: "outline", size: "sm" })}>
-            Gerenciar conexões Uazapi
-          </Link>
-        )}
+        title="WhatsApp oficial"
+        actions={
+          canManage && (
+            <Link
+              href="/settings/modules/uazapi"
+              className={buttonVariants({ variant: "outline", size: "sm" })}
+            >
+              Gerenciar conexões Uazapi
+            </Link>
+          )
+        }
       />
       <WhatsappWizard />
     </div>
