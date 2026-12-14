@@ -76,3 +76,15 @@ no se abría.
 16. **Reconexión**: (cubierto por diseño: EventSource reconecta y el cliente
     refetch-ea con el evento `open`; verificación funcional en el checkpoint
     de compose).
+
+## Abrir WhatsApp pelo botão +
+
+1. Consulte um número novo na conexão simulada. Confira que a consulta por si só não cria contato ou conversa.
+2. Clique em Abrir conversa. Confira a ficha, o editor completo, os anexos e a nota interna, sem pedir ou enviar uma primeira mensagem. No canal oficial, respeite a janela e os modelos aprovados.
+3. Repita com o mesmo número e conexão e confirme que abre o mesmo histórico. Repita com um contato cadastrado sem conversa. Verifique que nenhum envio foi registrado.
+
+## Cobrança pelo WhatsApp
+
+1. Abra um chat individual simulado sem negociação. Verifique Cobrar no editor e Ver cobranças em Comercial. Fechar a janela deve manter o contato sem negociação.
+2. Confirme Criar negociação e continuar. Confira uma única negociação no funil padrão, o formulário de cobrança aberto e nenhum pagamento ou mensagem emitidos.
+3. Reabra por Comercial e depois de remover do funil. O formulário deve reutilizar a mesma negociação sem restaurá-la. Um perfil sem permissão de operação não deve poder criar a negociação.

@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { POST } from "@/app/api/inbox/quick-contact/route";
 
 const api = vi.hoisted(() => ({
+  create: vi.fn(), read: vi.fn(), visible: vi.fn(), rows: vi.fn(),
   allowed: vi.fn(), lookup: vi.fn(), existing: vi.fn(), access: vi.fn(),
 }));
 
@@ -16,15 +17,21 @@ vi.mock("@/server/oauth/puerta", () => ({ mismoOrigen: () => true }));
 vi.mock("@/server/channels/enabled", () => ({ enabledChannelsForOrg: () => new Set(["whatsapp"]) }));
 vi.mock("@/server/channels/connection-access", () => ({ connectionAllowed: api.allowed }));
 vi.mock("@/server/contact-profile", () => ({ lockMatchingNumber: api.existing }));
-vi.mock("@/server/access/scope", () => ({ canReadContact: () => false }));
+vi.mock("@/server/access/scope", () => ({ canReadContact: api.read, canReadConversation: api.visible }));
+vi.mock("@/server/inbox/ingest", () => ({ getOrCreateConversation: api.create }));
 vi.mock("@/server/uazapi/settings", () => ({ uazCredentials: api.access }));
 vi.mock("@/server/uazapi/client", () => ({ uazRequest: api.lookup }));
 vi.mock("@/server/whatsapp/credentials", () => ({ getCredentialsByOrg: () => ({ status: "connected" }) }));
-vi.mock("@/lib/db", () => ({ getDb: () => ({ transaction: (fn: () => unknown) => fn() }) }));
+vi.mock("@/lib/db", async () => {
+  const query = { from: () => query, leftJoin: () => query, where: () => query, limit: api.rows };
+  return { schema: await import("@/lib/db/schema"), getDb: () => ({
+    transaction: (fn: () => unknown) => fn(), select: () => query,
+  }) };
+});
 
-function check() {
+function check(openContactId?: string) {
   const req = new Request("https://example.test/api/inbox/quick-contact", {
-    method: "POST", body: JSON.stringify({ phone: "5551999990000", key: "principal" }),
+    method: "POST", body: JSON.stringify({ phone: "5551999990000", key: "principal", openContactId }),
   });
   return (POST as unknown as (req: Request) => Promise<Response>)(req);
 }
@@ -63,5 +70,30 @@ describe("Consulta da nova conversa", () => {
     api.existing.mockResolvedValue({ id: "private", name: "Restrito" });
     expect((await check()).status).toBe(409);
     expect(api.lookup).not.toHaveBeenCalled();
+  });
+
+  it("só cria o chat após a confirmação e reutiliza o histórico", async () => {
+    api.existing.mockResolvedValue({ id: "ct", name: "Ana" });
+    api.read.mockResolvedValue(true);
+    api.visible.mockResolvedValue(true);
+    api.rows.mockResolvedValue([{ archived: null, conversationId: null }]);
+    api.create.mockResolvedValue({ id: "cv" });
+    expect((await check()).status).toBe(200);
+    expect(api.create).not.toHaveBeenCalled();
+    expect((await (await check("ct")).json()).conversationId).toBe("cv");
+    expect(api.create).toHaveBeenCalledWith("org", "ct");
+    api.rows.mockResolvedValue([{ archived: null, conversationId: "cv" }]);
+    expect((await (await check("ct")).json()).conversationId).toBe("cv");
+    expect(api.create).toHaveBeenCalledTimes(1);
+  });
+
+  it("não abre uma ficha diferente da selecionada nem um histórico restrito", async () => {
+    api.existing.mockResolvedValue({ id: "ct", name: "Ana" });
+    api.read.mockResolvedValue(true);
+    api.visible.mockResolvedValue(false);
+    api.rows.mockResolvedValue([{ archived: null, conversationId: "private" }]);
+    expect((await check("outra")).status).toBe(409);
+    expect((await check("ct")).status).toBe(409);
+    expect(api.create).not.toHaveBeenCalled();
   });
 });

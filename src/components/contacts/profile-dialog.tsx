@@ -67,6 +67,7 @@ const addressFields: [Field, string][] = [
   ["state", "Estado / UF"],
   ["country", "País"],
 ];
+const emailError = "Informe um e-mail válido ou deixe o campo em branco.";
 const sources = {
   referido: "Indicação",
   organico: "Conteúdo orgânico",
@@ -223,7 +224,7 @@ export function ProfileDialog({
               ? "address"
               : "identity",
       );
-      setError(issue.message);
+      setError(key === "email" ? emailError : issue.message);
       return;
     }
     const number = contactPhone.safeParse(phone);
@@ -384,6 +385,11 @@ export function ProfileDialog({
                   ))}
                 </div>
               )}
+              {!contact && (
+                <p className="text-sm text-text-2">
+                  Apenas nome e WhatsApp são obrigatórios. A etapa inicial pode ficar no padrão.
+                </p>
+              )}
               <div className={s.grid}>
                 <FieldLabel label="Tipo de contato">
                   <select
@@ -427,8 +433,9 @@ export function ProfileDialog({
                     autoComplete="off"
                   />
                 </FieldLabel>
-                <FieldLabel label="Telefone com DDI e DDD">
+                <FieldLabel label={contact ? "Telefone com DDI e DDD" : "WhatsApp com DDI e DDD"}>
                   <MaskedInput mask="international"
+                    required={!contact}
                     type="tel"
                     placeholder="+55 (11) 99999-9999"
                     value={phone}
@@ -440,7 +447,11 @@ export function ProfileDialog({
                     type="email"
                     maxLength={254}
                     value={profile.email}
-                    onChange={(e) => field("email", e.target.value)}
+                    aria-invalid={error === emailError || undefined}
+                    onChange={(e) => {
+                      if (error === emailError) setError("");
+                      field("email", e.target.value);
+                    }}
                   />
                 </FieldLabel>
                 {profile.kind === "person" && (
@@ -762,7 +773,7 @@ export function ProfileDialog({
               loading ||
               lookup.loading ||
               !name.trim() ||
-              (contact ? !revision : !stage)
+              (contact ? !revision : !phone.replace(/\D/g, ""))
             }
           >
             {saving

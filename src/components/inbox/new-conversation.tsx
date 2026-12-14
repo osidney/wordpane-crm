@@ -4,7 +4,6 @@ import { InstagramDirectory } from "./instagram-directory";
 import { useEffect, useState } from "react";
 import { ArrowRight, MessageCirclePlus, Plus } from "lucide-react";
 import { ChannelBadge } from "@/components/channel-badge";
-import { StartConversation } from "@/components/contacts/start-conversation";
 import { CrmDialog } from "@/components/ui/crm-dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -37,7 +36,6 @@ function Panel({numbers,instagram,comments,conversations,onStarted,close}:Props 
   const [name,setName]=useState("");
   const [error,setError]=useState("");
   const [busy,setBusy]=useState(false);
-  const [compose,setCompose]=useState(false);
   useEffect(()=>{
     if(ig || !valid || provider===undefined) return;
     const ctrl=new AbortController();
@@ -53,7 +51,7 @@ function Panel({numbers,instagram,comments,conversations,onStarted,close}:Props 
     return ()=>{clearTimeout(timer);ctrl.abort();};
   },[phone,key,valid,ig,provider]);
 
-  function reset(){setMatch(undefined);setName("");setError("");setCompose(false);}
+  function reset(){setMatch(undefined);setName("");setError("");}
   async function start(id:string){setBusy(true);try{await onStarted(id);close();}finally{setBusy(false);}}
   async function prepare(){
     if(match?.id)return match.id;
@@ -65,29 +63,49 @@ function Panel({numbers,instagram,comments,conversations,onStarted,close}:Props 
     setMatch({...match,name,id:data.contact.id});
     return data.contact.id as string;
   }
-  const target=match?.conversationId;
+  async function openWhatsApp(){
+    if(!match || !account || busy) return;
+    setBusy(true);
+    setError("");
+    try {
+      let id=match.conversationId;
+      if(!id){
+        const openContactId=await prepare();
+        const res=await fetch("/api/inbox/quick-contact",{
+          method:"POST",headers:{"Content-Type":"application/json"},
+          body:JSON.stringify({phone,key,openContactId}),
+        });
+        const data=await res.json();
+        if(!res.ok || !data.conversationId) throw Error(data.error?.message || "Não foi possível abrir a conversa.");
+        id=data.conversationId as string;
+      }
+      await onStarted(id);
+      close();
+    } catch(e){
+      setError((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
   return <CrmDialog compact title="Nova conversa" icon={MessageCirclePlus} onClose={close} busy={busy}
     footer={!ig && <>
-      <Button variant="outline" disabled={busy} onClick={()=>compose?setCompose(false):close()}>{compose?"Voltar":"Cancelar"}</Button>
-      {!compose && <Button disabled={busy || !account || !match} onClick={()=>target ? void start(target) : setCompose(true)}>
-        Abrir conversa <ArrowRight size={16}/></Button>}
+      <Button variant="outline" disabled={busy} onClick={close}>Cancelar</Button>
+      <Button disabled={busy || !account || !match} onClick={()=>void openWhatsApp()}>
+        {busy ? "Abrindo…" : "Abrir conversa"} <ArrowRight size={16}/></Button>
     </>}>
     <div className="grid min-w-0 gap-4 text-sm">
-      {!compose && <div className="flex gap-1 rounded-xl bg-subtle p-1">
+      <div className="flex gap-1 rounded-xl bg-subtle p-1">
         {(["whatsapp","instagram"] as const).map(channel=>(channel==="instagram"?instagram:numbers.length>0) &&
           <button key={channel} type="button" disabled={busy} aria-pressed={ig===(channel==="instagram")}
             className="flex flex-1 items-center justify-center gap-2 rounded-lg py-2 font-semibold aria-pressed:bg-card aria-pressed:shadow-sm"
             onClick={()=>{if(ig!==(channel==="instagram")){reset();setIg(!ig);}}}>
             <span aria-hidden="true" className="flex"><ChannelBadge channel={channel} className="!size-5"/></span>{channel==="instagram"?"Instagram":"WhatsApp"}
           </button>)}
-      </div>}
+      </div>
       {ig ? <InstagramDirectory conversations={conversations} comments={comments} busy={busy} setBusy={setBusy} open={start}/>
-      : compose && account ? <>
-        <p className="rounded-xl bg-brand-tint p-3"><strong>{name || raw}</strong> · {account.name}</p>
-        <StartConversation contactId={match?.id||""} provider={account.uaz} onBusy={setBusy} prepare={prepare} onStarted={start}/>
-      </> : <>
+      : <>
         <label className="grid gap-2 font-semibold">Conexão de saída
-          <select className="h-10 min-w-0 rounded-lg border bg-card px-3" value={key} onChange={e=>{reset();setKey(e.target.value);}}>
+          <select disabled={busy} className="h-10 min-w-0 rounded-lg border bg-card px-3" value={key} onChange={e=>{reset();setKey(e.target.value);}}>
             {numbers.map(n=><option key={n.key} value={n.key}>{n.name}</option>)}
           </select>
         </label>
@@ -103,7 +121,7 @@ function Panel({numbers,instagram,comments,conversations,onStarted,close}:Props 
                 <path d="M11.5 10h.1m1.5 2.3h.1m2.6-.4h.1m-.6-4.2h.1" stroke="white" strokeWidth=".7" strokeLinecap="round" />
               </svg>
             )}
-            <Input type="tel" className={brazil ? "!pl-11" : undefined} data-dialog-autofocus value={raw} placeholder="+55 (51) 99999-0000"
+            <Input disabled={busy} type="tel" className={brazil ? "!pl-11" : undefined} data-dialog-autofocus value={raw} placeholder="+55 (51) 99999-0000"
             onChange={e=>{const value=e.target.value;if(value.replace(/\D/g,"")!==digits || value.startsWith("+")!==raw.startsWith("+"))reset();setRaw(value);}}/>
           </span>
         </label>
@@ -112,9 +130,9 @@ function Panel({numbers,instagram,comments,conversations,onStarted,close}:Props 
           <div className="grid gap-2 rounded-xl bg-brand-tint p-3">
             {match.id ? <strong>{match.name} · Contato do CRM</strong> :
               <label className="grid gap-2">{match.name?"Nome no WhatsApp":"Nome (opcional)"}
-                <Input value={name} maxLength={120} placeholder="Usar o número até receber o nome" onChange={e=>setName(e.target.value)}/>
+                <Input disabled={busy} value={name} maxLength={120} placeholder="Usar o número até receber o nome" onChange={e=>setName(e.target.value)}/>
               </label>}
-            <p className="text-xs text-text-2">{match.conversationId?"Abrir o histórico existente.":match.id?"Use a ficha existente.":"O contato será criado ao iniciar o envio da primeira mensagem."}</p>
+            <p className="text-xs text-text-2">{match.conversationId?"Abrir o histórico existente.":match.id?"Use a ficha existente.":"Ao abrir a conversa, o CRM salvará o contato sem enviar mensagens."}</p>
           </div>}
       </>}
     </div>

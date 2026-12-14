@@ -630,8 +630,8 @@ export function ContactPanel({
 
         </div>
         <div className={`${panel.body} ${styles.body}`} hidden={tab !== "Comercial"}>
-          {!leadId && !proposalsEnabled && <p className="p-3 text-sm text-text-2">Nenhuma negociação vinculada a esta conversa.</p>}
-        {(leadId || proposalsEnabled) && (
+          {!leadId && !proposalsEnabled && conversation.channel !== "whatsapp" && <p className="p-3 text-sm text-text-2">Nenhuma negociação vinculada a esta conversa.</p>}
+        {(leadId || proposalsEnabled || conversation.channel === "whatsapp") && (
           <details open aria-label="Negociação">
             <summary className={`${panel.disclosure} ${styles.summary}`}>
               <span className={styles.sectionIcon}><Workflow size={16} aria-hidden /></span>
@@ -677,10 +677,10 @@ export function ContactPanel({
                     whatsapp: conversation.channel === "whatsapp",
                   } : undefined}
                 />
-                {leadId && conversation.channel === "whatsapp" && (
+                {conversation.channel === "whatsapp" && (
                   <ConversationBilling
                     key={conversation.id}
-                    detailsLead={leadId}
+                    details
                     contactId={contactId}
                     conversationId={conversation.id}
                   />

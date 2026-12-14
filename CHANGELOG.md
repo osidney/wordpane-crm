@@ -1,5 +1,12 @@
 # Histórico do WordPane CRM
 
+## 1.3.5
+
+- Na caixa de entrada do WhatsApp, use Cobrar ou Comercial → Ver cobranças mesmo em contatos sem negociação. Confirme a criação da negociação antes de preencher a cobrança. Consultar o histórico financeiro mantém as negociações removidas fora do funil.
+- O cadastro de contatos aceita nome e WhatsApp com a etapa padrão. O formulário orienta a corrigir ou limpar um e-mail inválido.
+- Nova conversa abre o editor completo do WhatsApp e reaproveita o histórico. Para um número novo, o CRM salva o contato ao abrir a conversa, sem enviar mensagens.
+- Atualize a imagem preservando o banco e os volumes atuais. Não há novas migrações.
+
 ## 1.3.4
 
 - Todas as tarefas passa a abrir por padrão e exibe e conta apenas as pendentes. Consulte o histórico em Concluídas.
