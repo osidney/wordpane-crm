@@ -14,12 +14,21 @@ import { sameOriginWrite } from "@/server/zernio/inbox-extra";
 const { formHook: h, formAnswer: a, member, pipelineStage: s } = schema;
 const denied = () => apiError(403, "forbidden", "Acesso indisponível.");
 const bad = (m: string) => apiError(422, "invalid", m);
-const input = z.object({
+const saveInput = z.object({
   id: z.uuid().optional(),
   revision: z.number().int().nonnegative(),
   action: z.enum(["save", "publish", "pause"]),
   draft: studio,
 });
+const input = z.union([
+  saveInput,
+  z.object({
+    action: z.literal("delete"),
+    id: z.uuid(),
+    revision: z.number().int().nonnegative(),
+    total: z.number().int().nonnegative(),
+  }),
+]);
 export const POST = withAuth(async (u, req: Request) => {
   const org = u.organizationId;
   if (
@@ -35,6 +44,32 @@ export const POST = withAuth(async (u, req: Request) => {
     return bad(
       "Confira título, campos, número internacional do WhatsApp e prazo de retorno.",
     );
+  if (p.data.action === "delete") {
+    const { id, revision, total } = p.data;
+    return getDb().transaction(async (tx) => {
+      await lockFormIntake(tx, org);
+      const [removed] = await tx
+        .delete(h)
+        .where(
+          scoped(
+            h.organizationId,
+            org,
+            eq(h.id, id),
+            isNotNull(h.draft),
+            eq(h.revision, revision),
+            sql`(select count(*) from ${a} where ${a.organizationId} = ${org} and ${a.hookId} = ${id}) = ${total}`,
+          ),
+        )
+        .returning({ id: h.id });
+      return removed
+        ? Response.json(removed)
+        : apiError(
+            409,
+            "conflict",
+            "O formulário ou suas respostas mudaram. Atualize a página antes de excluir.",
+          );
+    });
+  }
   const { draft: d, action, id, revision } = p.data;
   if (action === "publish" && problem(d)) return bad(problem(d));
   return getDb().transaction(async (tx) => {

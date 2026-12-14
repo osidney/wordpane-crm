@@ -6,3 +6,4 @@
 4. Salve uma mudança de título como rascunho e confirme que o site mantém o título publicado. Pause e confira que o link deixa de responder com o formulário.
 5. Envie duas vezes o mesmo identificador por webhook. Confira uma única resposta e revogue o webhook temporário.
 6. No Pipeline, rejeite nome vazio, duplicado ou acima de 60 caracteres. Renomeie um funil de teste, recarregue e confira o nome com filtros ativos em 320, 390, 820, 980, 1100, 1280 e 1440 px. Restaure o nome por Configurações.
+7. Publique um formulário descartável. Em Seus formulários, clique na lixeira, cancele e confirme que o link permanece ativo. Com a lista aberta, envie uma resposta de outra janela e tente excluir. Confira o conflito, atualize a lista e confirme a exclusão com a contagem correta. Recarregue, confira que o link retorna 404 e que o contato e a negociação permanecem. Verifique que um webhook externo não pode ser excluído pela rota do editor.

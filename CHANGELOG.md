@@ -1,5 +1,11 @@
 # Histórico do WordPane CRM
 
+## 1.3.1
+
+- Em Seus formulários, a lixeira permite excluir um formulário e suas respostas após confirmação. Os contatos e as negociações permanecem no CRM. Se o formulário mudar ou receber novas respostas, atualize a lista antes de confirmar.
+- O botão Voltar aos formulários segue o padrão do CRM e mantém o aviso de alterações não salvas.
+- Atualize a imagem mantendo o banco e os volumes atuais. Esta versão dispensa novas migrações.
+
 ## 1.3.0
 
 - Formulários ganha um construtor visual com modelos, rascunhos, publicação por link ou incorporação, captura de campanhas e acompanhamento de respostas e negociações. Os webhooks existentes continuam disponíveis em Integrações.

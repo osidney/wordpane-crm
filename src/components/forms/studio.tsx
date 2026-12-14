@@ -62,6 +62,7 @@ import {
 } from "@/lib/form-studio";
 import type { TeamDirectory } from "@/lib/work-queue";
 import { Paper } from "./paper";
+import { Button } from "@/components/ui/button";
 import "./studio.css";
 
 const icons = {
@@ -290,6 +291,35 @@ export function Studio({
     fields.splice(i + by, 0, x);
     change({ fields });
   }
+  async function removeForm({ id, revision, total, draft, live }: RecordForm) {
+    if (busy) return;
+    const warning = [
+      `Excluir definitivamente o formulário “${draft.title}”?`,
+      live && "O link e as incorporações em sites deixarão de funcionar.",
+      total > 0 && `Respostas que serão apagadas: ${total}.`,
+      "Os contatos e as negociações permanecerão no CRM.",
+    ].filter(Boolean).join("\n\n");
+    if (!confirm(warning)) return;
+    wait(true);
+    tell("");
+    try {
+      const res = await fetch(api, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "delete", id, revision, total }),
+      });
+      const data = await res.json();
+      if (!res.ok || data.id !== id)
+        return tell(data.error?.message || "Falha ao excluir o formulário.");
+      list((rows) => rows.filter((row) => row.id !== id));
+      if (page && visible.length === page * 10 + 1) turn(page - 1);
+      tell("Formulário excluído.");
+    } catch {
+      tell("Não foi possível confirmar a exclusão. Atualize a página.");
+    } finally {
+      wait(false);
+    }
+  }
   async function save(action: "save" | "pause" | "publish" = "save") {
     if (!record || !d || busy) return;
     if (action === "publish" && problem(d)) return tell(problem(d));
@@ -440,8 +470,11 @@ export function Studio({
     <div className="wf-scroll">
       <div className="wf">
         {record && (
-          <button
-            className="bare"
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            className="wf-back justify-self-start"
             disabled={busy}
             onClick={() => {
               if (!dirty || confirm("Descartar alterações não salvas?")) {
@@ -452,9 +485,9 @@ export function Studio({
               }
             }}
           >
-            <ArrowLeft />
-            Formulários
-          </button>
+            <ArrowLeft aria-hidden />
+            Voltar aos formulários
+          </Button>
         )}
         <header className="wf-row">
           <i>
@@ -601,10 +634,12 @@ export function Studio({
                                 },
                               }),
                           ],
+                          [Trash2, "Excluir formulário", () => removeForm(r)],
                         ] as const
                       ).map(([I, t, click]) => (
                         <button
                           key={t}
+                          className={I === Trash2 ? "wf-delete" : undefined}
                           title={t}
                           aria-label={t + " " + r.draft.title}
                           onClick={click}
