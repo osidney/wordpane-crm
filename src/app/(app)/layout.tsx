@@ -1,3 +1,5 @@
+import {FieldCatalog} from "@/components/settings/record-fields"
+import {readPreference} from "@/server/settings/center"
 import { formsActive } from "@/server/forms/studio";
 import { canUseModule, hasPermission, needsConversationFilter, pageModule } from "@/lib/auth/crm-access";
 import { enabledVerticals } from "@/server/verticals/access";
@@ -39,7 +41,12 @@ export default async function AppLayout({
   if (section && (session.access?.policy || needsConversationFilter(session)) &&
       (!canUseModule(session, section) || (section === "settings" && needsConversationFilter(session))) &&
       !(permissionPage && managesPermissions)) notFound();
-  const branding = await getBranding(session.organizationId);
+  const [branding,alerts,fields,sources]=await Promise.all([
+  getBranding(session.organizationId),
+  readPreference(session.organizationId,"alerts",session.userId),
+  readPreference(session.organizationId,"fields"),
+  readPreference(session.organizationId,"sources")
+  ])
   const authSession = await leerSesion(requestHeaders);
   // 062 — Para el botón de sol y luna: salta a la pareja del tema actual.
   const { apariencia } = await aparienciaActual(session.organizationId);
@@ -54,6 +61,7 @@ export default async function AppLayout({
 
   return (
     <AppShell
+      initialAlerts={alerts.data}
       menuOrder={await readMenuOrder(session)}
       branding={branding}
       userPhoto={authSession ? profilePhoto(authSession.user.email, authSession.user.image) : undefined}
@@ -85,7 +93,7 @@ export default async function AppLayout({
     >
       {/* 073 — La sesión la renueva el navegador: ver `leerSesion`. */}
       <SessionKeepalive />
-      {children}
+      <FieldCatalog fields={fields.data} sources={sources.data}>{children}</FieldCatalog>
     </AppShell>
   );
 }

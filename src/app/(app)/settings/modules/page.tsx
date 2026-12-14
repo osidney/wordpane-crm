@@ -1,3 +1,4 @@
+import {ModuleBrowser} from "@/components/settings/module-browser"
 import { BusinessModuleLabel } from "@/components/ui/business-module-label";
 import { isVerticalId } from "@/lib/verticals";
 import { notFound } from "next/navigation";
@@ -42,12 +43,9 @@ export default async function Modules() {
       </dl>
     </header>
 
-    {groups.map(({ title, items }) => items.length > 0 && <section key={title}>
-      <h2 className={styles.sectionTitle}>{title}</h2>
-      <div className={styles.cards}>
-        {items.map(m => {
+    <ModuleBrowser items={modules.map(m=>{
           const Icon = moduleIcons[m.id];
-          return <article key={m.id} className={styles.card} data-active={m.active}>
+          return {id:m.id,name:m.name,active:m.active,card:<article key={m.id} className={styles.card} data-active={m.active}>
             <div className={styles.cardHeading}>
               <span className={styles.moduleIcon}><Icon size={20} aria-hidden /></span>
               <div className="flex flex-wrap items-center gap-x-2 gap-y-1"><h3>{m.name}</h3>{m.id !== "projects" && (m.id === "gym" || isVerticalId(m.id)) && <BusinessModuleLabel />}</div>
@@ -64,9 +62,6 @@ export default async function Modules() {
                 <Button aria-label={"Ativar " + m.name} size="sm"><Plus size={15} aria-hidden />Ativar módulo</Button>
               </form>}
             </div>
-          </article>;
-        })}
-      </div>
-    </section>)}
+          </article>};})}/>
   </main>;
 }

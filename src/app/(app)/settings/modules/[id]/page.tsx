@@ -1,3 +1,4 @@
+import {readPreference} from "@/server/settings/center"
 import { SlaSettingsForm } from "@/components/sla/settings";
 import { defaultSlaSettings } from "@/lib/sla";
 import { slaFor, slaGroups, slaSchedule } from "@/server/sla/settings";
@@ -46,6 +47,9 @@ export default async function ModulePage({
   const s = await getSessionOrNull();
   if (!s || !canConfigure(s.role)) notFound();
   const { id } = await params;
+  const company=id==="proposals"?(await readPreference(s.organizationId,"company")).data:null
+  const info=company?.section==="company"?company.value:null
+  const suggested=info?{companyName:info.legal||info.trade,cnpj:info.document.replace(/[^A-Za-z0-9]/g,"").length===14?info.document:"",address:[info.address,info.city,info.state,info.zip].filter(Boolean).join(", "),email:info.email,phone:info.phone}:null
   const selected = (await modulesFor(s.organizationId)).find((m) => m.id === id);
   if (!selected) notFound();
   if (selected.id === "instagram_automations" && selected.active && canManageInstagramAutomations(s)) {
@@ -99,7 +103,7 @@ export default async function ModulePage({
           (selected.id === "asaas" || selected.id === "clientfence") &&
             "[&>section]:rounded-2xl [&>section]:border [&>section]:bg-card [&>section]:p-4 sm:[&>section]:p-6"
         )}>
-          {selected.id === "proposals" && <IssuerSettings initial={await readIssuer(s.organizationId)} brand={(await getBranding(s.organizationId)).name} />}
+          {selected.id === "proposals" && <IssuerSettings initial={(await readIssuer(s.organizationId))??suggested} brand={(await getBranding(s.organizationId)).name} />}
           {selected.id === "sla" && slaHours ? (
             <>
               <SlaSettingsForm config={slaConfig ?? defaultSlaSettings} groups={[...slaTeams]} timezone={slaHours.timezone} />

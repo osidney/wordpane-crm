@@ -1,4 +1,6 @@
 "use client";
+import {useRef} from "react"
+import {quietNow,alertLabels,defaultAlerts,type Alerts} from "@/lib/settings-center"
 import { StageBadge } from "./stage-badge";
 import s from "./action-reminders.module.css";
 import Link from "next/link";
@@ -102,17 +104,49 @@ function ReminderCard({item, more, expand}: {item: Reminder; more: number; expan
   </article>;
 }
 
-export function ActionReminders() {
-  const items = orderedReminders(useActionReminders());
+import {playAlert} from "@/components/settings/alert-tone"
+const keyFor=(r:Reminder)=>[r.kind,r.id,r.version].join(":")
+export function ActionReminders({preferences=defaultAlerts}:{preferences?:Alerts}={}) {
+  const all=useActionReminders()
+  const known=useRef<Map<string,number>|null>(null)
+  const [now,tick]=useState(0)
+  const [local,setLocal]=useState<Alerts|null>(null)
+  const prefs=local??preferences
+  useEffect(()=>{
+   const update=(e:Event)=>setLocal((e as CustomEvent<Alerts>).detail)
+   window.addEventListener("crm-alerts",update)
+   return ()=>window.removeEventListener("crm-alerts",update)
+  },[])
+  useEffect(()=>{
+   const seen=known.current
+   const next=new Map<string,number>()
+   const date=Date.now()
+   let play=false
+   for(const item of all){
+    const key=keyFor(item),kind=item.kind??"offer",setting=prefs.events[kind]
+    next.set(key,seen?.get(key)??date)
+    if(!seen||seen.has(key)||quietNow(prefs))continue
+    if(setting.sound)play=true
+    if(setting.desktop&&document.hidden&&"Notification" in window&&Notification.permission==="granted"){
+     try{const note=new Notification(alertLabels[kind],{tag:key,silent:true});note.onclick=()=>{window.focus();note.close()}}catch{/* Unsupported on some mobile browsers. */}
+    }
+   }
+   if(play)playAlert(prefs)
+   known.current=next
+   const id=window.setInterval(()=>tick(Date.now()),prefs.duration==="0"?30000:1000)
+   return ()=>clearInterval(id)
+  },[all,prefs])
+  const items=orderedReminders(all.filter(r=>prefs.events[r.kind??"offer"].visible&&!quietNow(prefs)&&(prefs.duration==="0"||now-(known.current?.get(keyFor(r))??now)<Number(prefs.duration)*1000)))
+
   const [expanded,setExpanded] = useState(false);
-  const open = expanded && items.length>1;
+  const open = (!prefs.stacked||expanded) && items.length>1;
   useEffect(()=>{if(items.length<2) setExpanded(false)},[items.length]);
   if (!items.length) return null;
-  return <aside aria-label="Notificações" className={s.stack} data-depth={open?1:Math.min(items.length,3)}
+  return <aside data-left={prefs.left} aria-label="Notificações" className={s.stack} data-depth={open?1:Math.min(items.length,3)}
     onKeyDown={e=>{if(e.key==="Escape" && open){e.stopPropagation();setExpanded(false)}}}>
     <span role="status" className="sr-only">{items.length} {items.length===1?"aviso":"avisos"}. {items[0]?.action} · {items[0]?.contact}</span>
     <div className={s.panel} data-open={open}>
-      {open && <div className={s.head}><Bell size={16}/><strong>Notificações ({items.length})</strong>
+      {open && prefs.stacked && <div className={s.head}><Bell size={16}/><strong>Notificações ({items.length})</strong>
         <button type="button" className={s.more} aria-expanded onClick={()=>setExpanded(false)}>Recolher<ChevronDown size={15}/></button></div>}
       {(open?items:items.slice(0,1)).map(item=><ReminderCard key={[item.kind,item.id,item.version].join(":")} item={item} more={open?0:items.length-1} expand={()=>setExpanded(true)}/>)}
     </div>

@@ -1,8 +1,13 @@
 "use client";
 
-import { Instagram, Messenger, WhatsApp, TikTok } from "@/components/channel-icons";
+import {
+  Instagram,
+  Messenger,
+  WhatsApp,
+  TikTok,
+} from "@/components/channel-icons";
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
 import {
   Activity,
   Cake,
@@ -24,9 +29,51 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import styles from "./settings-shell.module.css";
-import { activeSettingsLink, settingsSections } from "@/lib/nav";
+import {
+  centerSections,
+  filterSettings,
+  findSetting,
+  type MenuOptions,
+} from "@/lib/settings-navigation";
+import { useState, useRef, useEffect } from "react";
+import {
+  LayoutGrid,
+  ChartColumn,
+  Building2,
+  Headset,
+  BriefcaseBusiness,
+  Workflow,
+  Settings,
+  Search,
+  ChevronUp,
+  CalendarDays,
+  Timer,
+  Bell,
+  Target,
+  ShieldCheck,
+  History,
+  Database,
+  Lock,
+  ListPlus,
+  LayoutDashboard,
+} from "lucide-react";
 
 const icons: Record<string, LucideIcon> = {
+  settings: LayoutDashboard,
+  company: Building2,
+  calendar: CalendarDays,
+  sla: Timer,
+  alerts: Bell,
+  fields: ListPlus,
+  sources: Target,
+  departments: Network,
+  permissions: ShieldCheck,
+  security: Lock,
+  usage: ChartColumn,
+  followup: Workflow,
+  rules: Workflow,
+  data: Database,
+  audit: History,
   channels: Activity,
   whatsapp: WhatsApp,
   uazapi: WhatsApp,
@@ -48,97 +95,154 @@ const icons: Record<string, LucideIcon> = {
   birthdays: Cake,
 };
 
-export function SettingsNav({
-  atribucion = false,
-  socialStatus = false,
-  instagram = false,
-  messenger = false,
-  tiktok = false,
-  zernio = false,
-  uazapi = false,
-  modules = false,
-  api = false,
-  smtp = false,
-  birthdays = false,
-}: {
-  atribucion?: boolean;
-  socialStatus?: boolean;
-  instagram?: boolean;
-  messenger?: boolean;
-  tiktok?: boolean;
-  zernio?: boolean;
-  uazapi?: boolean;
-  modules?: boolean;
-  api?: boolean;
-  smtp?: boolean;
-  birthdays?: boolean;
-}) {
-  const pathname = usePathname();
-  const sections = settingsSections({
-    socialStatus,
-    atribucion,
-    instagram,
-    messenger,
-    tiktok,
-    zernio,
-    uazapi,
-    modules,
-    api,
-    smtp,
-    birthdays,
-  });
-  const router = useRouter();
-  const current = activeSettingsLink(sections, pathname);
-
+const groupIcons: Record<string, LucideIcon> = {
+  Geral: LayoutGrid,
+  Canais: MessagesSquare,
+  "Inteligência artificial": Bot,
+  Atendimento: Headset,
+  Comercial: BriefcaseBusiness,
+  Comunicação: Mail,
+  "Equipe e acesso": UsersRound,
+  Automações: Workflow,
+  Integrações: Plug,
+  Sistema: Settings,
+};
+export function SettingsNav(props: MenuOptions) {
+  const path = usePathname(),
+    tab = useSearchParams().get("aba");
+  const groups = centerSections(props),
+    current = findSetting(groups, path, tab);
+  const active =
+    groups.find((g) => g.links.includes(current!))?.title ?? "Geral";
   return (
-    <nav aria-label="Configurações" className={styles.nav}>
-      <label className={styles.mobilePicker}>
-        <SlidersHorizontal size={18} aria-hidden />
-        <span className="sr-only">Seção de configurações</span>
-        <select value={current?.href ?? ""} onChange={(event) => router.push(event.target.value)}>
-          {!current && (
-            <option disabled value="">
-              {(
-                {
-                  "/settings/instagram": "Instagram",
-                  "/settings/messenger": "Messenger",
-                  "/settings/tiktok": "TikTok",
-                } as Record<string, string>
-              )[pathname] ?? "Escolher seção"}
-            </option>
-          )}
-          {sections.map((section) => (
-            <optgroup key={section.title} label={section.title}>
-              {section.links.map((link) => (
-                <option key={link.href} value={link.href}>
-                  {link.label}
-                </option>
-              ))}
-            </optgroup>
-          ))}
-        </select>
-        <ChevronDown size={16} aria-hidden />
-      </label>
-      <div className={styles.groups}>
-        {sections.map((section) => (
-          <div key={section.title} className={styles.group}>
-            <p className={styles.groupLabel}>{section.title}</p>
-            {section.links.map((link) => {
-              const Icon = icons[link.href.split("/").at(-1) ?? ""] ?? MessagesSquare;
-              return (
-                <Link
-                  key={link.href}
-                  href={link.href}
-                  aria-current={current?.href === link.href ? "page" : undefined}
-                  className={styles.link}
-                >
-                  <Icon size={16} aria-hidden />
-                  {link.label}
-                </Link>
-              );
-            })}
-          </div>
-        ))}
+    <Navigation
+      key={path + "-" + tab}
+      initial={active}
+      groups={groups}
+      current={current}
+    />
+  );
+}
+function Navigation({
+  initial,
+  groups,
+  current,
+}: {
+  initial: string;
+  groups: ReturnType<typeof centerSections>;
+  current?: { href: string; label: string };
+}) {
+  const [open, setOpen] = useState(initial),
+    [q, search] = useState(""),
+    [mobile, show] = useState(false);
+  const input = useRef<HTMLInputElement>(null),
+    nav = useRef<HTMLElement>(null);
+  useEffect(() => {
+    const el = nav.current?.querySelector<HTMLElement>('[aria-current="page"]');
+    if (el && nav.current)
+      nav.current.scrollTop = Math.max(
+        0,
+        el.offsetTop - nav.current.clientHeight + 120,
+      );
+    const handler = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        show(false);
+        search("");
+      }
+      if (
+        e.key === "/" &&
+        !e.altKey &&
+        !e.ctrlKey &&
+        !e.metaKey &&
+        !(e.target as HTMLElement)?.closest(
+          "input,textarea,select,[contenteditable],dialog",
+        )
+      ) {
+        e.preventDefault();
+        show(true);
+        requestAnimationFrame(() => input.current?.focus());
+      }
+    };
+    document.addEventListener("keydown", handler);
+    return () => document.removeEventListener("keydown", handler);
+  }, []);
+  const matches = filterSettings(groups, q);
+  return (
+    <nav ref={nav} aria-label="Configurações" className={styles.nav}>
+      <button
+        className={styles.mobileToggle}
+        aria-expanded={mobile}
+        onClick={() => show(!mobile)}
+      >
+        <SlidersHorizontal size={17} />
+        {current?.label ?? "Seções"}
+        <ChevronDown size={16} className="ml-auto" />
+      </button>
+      <div className={styles.tree} data-visible={mobile}>
+        <label className={styles.search}>
+          <Search size={17} />
+          <input
+            ref={input}
+            type="search"
+            aria-label="Buscar configuração"
+            placeholder="Buscar configuração"
+            value={q}
+            onChange={(e) => search(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter")
+                nav.current?.querySelector<HTMLAnchorElement>("a")?.click();
+            }}
+          />
+          <kbd>/</kbd>
+        </label>
+        {matches.map((g) => {
+          const Icon = groupIcons[g.title] ?? Settings;
+          const visible = !!q || open === g.title;
+          return (
+            <div key={g.title}>
+              <button
+                className={styles.category}
+                aria-expanded={visible}
+                onClick={() => {
+                  search("");
+                  setOpen(!q && visible ? "" : g.title);
+                }}
+              >
+                <Icon size={17} />
+                {g.title}
+                {visible ? <ChevronUp size={15} /> : <ChevronDown size={15} />}
+              </button>
+              {visible && (
+                <div className={styles.children}>
+                  {g.links.map((l) => {
+                    const Icon =
+                      icons[l.href.split("?")[0]!.split("/").pop()!] ??
+                      Settings;
+                    return (
+                      <Link
+                        key={l.href}
+                        href={l.href}
+                        className={styles.link}
+                        aria-current={
+                          current?.href === l.href ? "page" : undefined
+                        }
+                        onClick={() => show(false)}
+                      >
+                        <Icon size={16} />
+                        {l.label}
+                      </Link>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          );
+        })}
+        {!matches.length && (
+          <p className="text-sm text-text-2">
+            Nenhuma configuração encontrada.
+          </p>
+        )}
       </div>
     </nav>
   );

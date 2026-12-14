@@ -1,4 +1,5 @@
 "use client";
+import Link from "next/link"
 
 import { AppearanceButton, AppearanceEditor } from "./stage-appearance";
 import { defaultAppearance, type StageAppearance } from "@/lib/stage-appearance";
@@ -238,9 +239,9 @@ export function StageManager({
       )}
 
       {error && <p role="alert" className="mt-3 text-sm text-danger-text">{error}</p>}
-      <a href="/settings/funnels" className="mt-4 inline-flex items-center gap-2 text-sm text-brand-text hover:underline">
+      <Link href="/settings/funnels" className="mt-4 inline-flex items-center gap-2 text-sm text-brand-text hover:underline">
         <Settings2 size={16} aria-hidden /> Configurar funis e conversões
-      </a>
+      </Link>
     </CrmDialog>
   );
 }

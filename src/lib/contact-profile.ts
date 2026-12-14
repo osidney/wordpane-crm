@@ -75,6 +75,8 @@ export const webLink = z
   });
 export const contactProfileSchema = z
   .object({
+    customFields:z.record(z.uuid(),z.string().max(500)).refine(x=>Object.keys(x).length<=150).optional(),
+    customSource:z.uuid().optional(),
     kind: z.enum(["person", "company"]).default("person"),
     email,
     birthDate: birthDate.nullable().default(null),

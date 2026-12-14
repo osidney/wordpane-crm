@@ -1,4 +1,5 @@
 "use client";
+import {useSearchParams} from "next/navigation"
 
 import { useState } from "react";
 import { MailCheck, Send, Server, MailOpen, Mail, KeyRound, UserRoundPlus, Hash } from "lucide-react";
@@ -61,7 +62,8 @@ export function SmtpClient({ initial, previews }: { initial: SmtpView | null; pr
     }
   }
 
-  return <div className={styles.twoColumns}>
+  const models=useSearchParams().get("aba")==="modelos"
+  return <div>{!models?
     <form onSubmit={event => { event.preventDefault(); void submit(true); }} className={styles.panel}>
       <TechnicalHeading icon={Server} title="Servidor SMTP" description="Conexão e identidade do remetente." actions={
         <span className={saved ? "rounded-full bg-brand-tint px-2.5 py-1 text-xs font-semibold text-brand-text" : "rounded-full border bg-card px-2.5 py-1 text-xs text-text-2"}>{saved ? "Ativado" : "Desativado"}</span>
@@ -125,7 +127,7 @@ export function SmtpClient({ initial, previews }: { initial: SmtpView | null; pr
       {notice && <p role="status" className="text-sm text-brand-text">{notice}</p>}
       {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
       </div>
-    </form>
+    </form>:
     <section className={styles.panel}>
       <TechnicalHeading icon={MailOpen} title="Modelos de e-mail" description="Confira como as mensagens de conta chegam aos destinatários." />
       <div className={styles.panelBody + " space-y-4"}>
@@ -150,6 +152,6 @@ export function SmtpClient({ initial, previews }: { initial: SmtpView | null; pr
         <iframe title={preview.label} srcDoc={preview.html} sandbox="" className="block h-[36rem] w-full bg-white" />
       </div>}
       </div>
-    </section>
+    </section>}
   </div>;
 }

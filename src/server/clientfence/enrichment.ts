@@ -67,7 +67,7 @@ export async function completeLinkedProfile(org: string, id: string, clientId: n
     const patch = emptyContactProfile();
     patch.kind = after.profile.kind;
     for (const key of Object.keys(patch) as (keyof typeof patch)[]) {
-      if (key !== "socials" && key !== "people" && key !== "kind" && key !== "birthDate" && effective[key] !== after.profile[key])
+      if (key !== "customFields" && key !== "customSource" && key !== "socials" && key !== "people" && key !== "kind" && key !== "birthDate" && effective[key] !== after.profile[key])
         patch[key] = after.profile[key];
     }
     for (const network of Object.keys(after.profile.socials) as (keyof typeof patch.socials)[]) {

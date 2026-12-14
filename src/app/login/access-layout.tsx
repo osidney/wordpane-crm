@@ -1,3 +1,6 @@
+import {LoginSurface} from "@/components/settings/login-surface"
+import {loginTheme} from "@/server/settings/center"
+import {getBrandingContext} from "@/server/branding"
 import { CalendarDays, FileText, ListChecks, Mail, Megaphone, MessagesSquare, Radar, ReceiptText } from "lucide-react";
 import { BrandLogo } from "@/components/brand-mark";
 import { DEFAULT_BRANDING, type Branding } from "@/lib/branding";
@@ -8,6 +11,9 @@ import styles from "./login.module.css";
 
 export default async function AccessLayout({ children, brand }: { children: React.ReactNode; brand?: Branding }) {
   const branding = brand ?? await getBranding().catch(() => DEFAULT_BRANDING);
+  const ctx=await getBrandingContext().catch(()=>null)
+  const theme=ctx?.organizationId?await loginTheme(ctx.organizationId).catch(()=>null):null
+  if(theme)return <main><LoginSurface theme={theme} brand={branding}>{children}</LoginSurface></main>
   const finance = asaasEnabled();
   const calendar = agendaEnabled();
   const features = [

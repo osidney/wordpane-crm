@@ -1,3 +1,4 @@
+import {readPreference} from "@/server/settings/center"
 import { BrandingClient } from "@/components/settings/branding-client";
 import { FaviconCard } from "@/components/settings/favicon-card";
 import { getBranding } from "@/server/branding";
@@ -13,10 +14,11 @@ export default async function BrandingSettingsPage() {
   // subido mientras un fetch del cliente va y vuelve.
   const session = await getSessionOrNull();
   const branding = await getBranding(session?.organizationId);
+  const login=session?.role==="owner"?await readPreference(session.organizationId,"login"):null
   const channels = [...enabledChannels()];
 
   return (
-    <BrandingClient
+    <BrandingClient login={login?{brand:branding,revision:login.revision,initial:login.data?.section==="login"?login.data.value:null}:undefined}
       favicon={branding.favicon}
       horizontalLogo={branding.logo}
       defaultTabDescription={productName(channels)}

@@ -1,4 +1,5 @@
 "use client";
+import {LeadFields} from "@/components/settings/record-fields"
 
 import { StageBadge, stageTint } from "@/components/pipeline/stage-badge";
 import { ConversationFollowup } from "@/components/followup/workspace";
@@ -671,6 +672,7 @@ export function LeadDrawer({
                 </div>
 
                 <FichaPanel ficha={ficha} onSave={guardarFicha} />
+                <LeadFields key={lead.id} id={lead.id}/>
 
                 <section>
                   <div className="mb-2 flex items-center justify-between gap-2">

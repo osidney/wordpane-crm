@@ -41,7 +41,12 @@ export function withAuth<Args extends unknown[]>(
         const denied = await authorizeCrmRequest(session, request);
         if (denied) return denied;
       }
-      return await handler(session, ...args);
+      const response=await handler(session,...args);
+      if(response.ok && request instanceof Request && ["PUT","PATCH","DELETE","POST"].includes(request.method) && new URL(request.url).pathname.startsWith("/api/settings/")){
+        const {logSetting}=await import("@/server/settings/center")
+        await logSetting(session,request).catch(()=>console.error("[settings] Não foi possível registrar a atividade."))
+      }
+      return response;
     } catch (err) {
       console.error("[api] error no controlado:", err);
       return apiError(500, "internal", "Erro interno.");

@@ -1,4 +1,5 @@
 "use client";
+
 import { VoiceReplySettings } from "./voice-reply-settings";
 import {AudioNoteSettings} from "./audio-note-settings";
 
@@ -64,7 +65,8 @@ const BADGE_DE_ESTADO: Record<AiStatus, "success" | "warning" | "destructive"> =
   paused_invalid_token: "destructive",
 };
 
-export function AiClient() {
+export function AiClient({tab}:{tab?:string}={}) {
+const voice=tab==="voz", models=tab==="modelos"
   const [vista, setVista] = useState<Vista | null>(null);
   const [provider, setProvider] = useState<AiProviderId>("openrouter");
   const [baseUrl, setBaseUrl] = useState("");
@@ -250,13 +252,10 @@ export function AiClient() {
 
   return (
     <div className="space-y-4">
-      <nav aria-label="Configurações de IA" className="flex flex-wrap gap-2">
-        {Object.entries({provedor:"Provedor e modelos",audios:"Transcrição e resumo",voz:"Voz no WhatsApp"}).map(([id,title])=>
-          <a key={id} href={"#"+id} className="rounded-lg border bg-card px-4 py-2 text-sm font-semibold text-brand-text hover:bg-brand-tint">{title}</a>)}
-      </nav>
+      {!voice&&<div className="space-y-3">
       <Card id="provedor">
         <CardHeader>
-          <CardTitle>Provedor de IA</CardTitle>
+          <CardTitle>{models?"Modelos de IA":"Provedor de IA"}</CardTitle>
           <CardDescription>
             Configure o provedor, o modelo e a chave de API usados pelo agente e pelo avaliador do laboratório.
           </CardDescription>
@@ -327,7 +326,7 @@ export function AiClient() {
               </div>
             )}
 
-            <div className="space-y-1.5">
+            <div className={models?"rounded-xl bg-brand-tint p-4 space-y-1.5":"space-y-1.5"}>
               <Label htmlFor="ai-model">Modelo</Label>
               <div className="flex gap-2">
                 <Input
@@ -424,8 +423,8 @@ export function AiClient() {
           </form>
         </CardContent>
       </Card>
-      <AudioNoteSettings/>
-      <VoiceReplySettings />
+      </div>}
+      {(voice||models)&&<><AudioNoteSettings/><VoiceReplySettings /></>}
     </div>
   );
 }

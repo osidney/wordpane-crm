@@ -1,5 +1,12 @@
 # Histórico do WordPane CRM
 
+## 1.4.0
+
+- Central de configurações com busca, visão geral, ações pendentes, contas e filtros de módulos.
+- Editor de login com prévia, ícones, imagens e cores. Preferências pessoais de avisos e histórico de alterações.
+- Dados de empresa, campos de cadastro, origens complementares, departamentos, sessões e consumo estimado de IA.
+- Aplique a migração 0150 antes de executar a nova versão. Os contêineres fazem isso na inicialização.
+
 ## 1.3.12
 
 - Os avisos de leads, vínculos, menções, tarefas, ofertas e follow-ups ficam em cascata. Use o contador para expandir a lista e abrir ou dispensar cada aviso.

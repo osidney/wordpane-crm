@@ -40,6 +40,7 @@ export function AppShell({
   userPhoto,
   role,
   access,
+  initialAlerts,
   apariencia,
   commit,
   menuOrder = [],
@@ -63,6 +64,7 @@ export function AppShell({
   userPhoto?: string;
   role: string;
   access?: CrmAccess;
+  initialAlerts?: import("@/lib/settings-center").Preference|null;
   apariencia: Apariencia;
   /** Commit resuelto en el servidor, con su procedencia (ver `resolveCommit`). */
   commit?: ResolvedCommit;
@@ -166,8 +168,8 @@ export function AppShell({
         </header>
 
         {aviso}
-        <div className="pointer-events-none fixed bottom-4 right-4 z-50 grid grid-cols-1 max-h-[calc(100dvh-2rem)] w-[min(386px,calc(100vw-2rem))] gap-2 overflow-y-auto overscroll-contain rounded-2xl empty:hidden">
-          <ActionReminders />
+        <div className="pointer-events-none fixed bottom-4 has-[[data-left=true]]:left-4 has-[[data-left=true]]:right-auto right-4 z-50 grid grid-cols-1 max-h-[calc(100dvh-2rem)] w-[min(386px,calc(100vw-2rem))] gap-2 overflow-y-auto overscroll-contain rounded-2xl empty:hidden">
+          <ActionReminders preferences={initialAlerts?.section==="alerts"?initialAlerts.value:undefined} />
           <div ref={setNoticeStack} className="contents empty:hidden" />
         </div>
         {/* 077 — Clientes que esperan a una persona, desde cualquier pantalla. */}

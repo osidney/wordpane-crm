@@ -1,3 +1,5 @@
+import { hasPermission,canUseModule } from "@/lib/auth/crm-access";
+import {agendaEnabled} from "@/server/agenda/flag";
 import { extraInboxEnabled } from "@/server/zernio/inbox-extra";
 import { uazEnabled } from "@/server/uazapi/settings";
 import { getDb, schema } from "@/lib/db";
@@ -57,6 +59,10 @@ export default async function SettingsLayout({ children }: Readonly<{ children: 
       </header>
       <div className={styles.layout}>
         <SettingsNav
+          permissions={!!session&&hasPermission(session,"managePermissions")}
+          dataTools={!!session&&canUseModule(session,"contacts")}
+          calendar={agendaEnabled()}
+          followups={!!session&&canUseModule(session,"inbox")}
           atribucion={atribucionEnabled()}
           instagram={instagram}
           messenger={messenger}

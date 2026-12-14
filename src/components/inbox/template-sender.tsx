@@ -1,4 +1,5 @@
 "use client";
+import Link from "next/link"
 
 import { useEffect, useState } from "react";
 import { templateLanguageName } from "@/lib/template-languages";
@@ -52,9 +53,9 @@ export function TemplateSender({
     return (
       <p className="text-sm text-muted-foreground">
         Ainda não há modelos aprovados. Crie um em{" "}
-        <a href="/settings/templates" className="text-primary hover:underline">
+        <Link href="/settings/templates" className="text-primary hover:underline">
           Configurações → Modelos
-        </a>{" "}
+        </Link>{" "}
         e aguarde a aprovação da Meta.
       </p>
     );

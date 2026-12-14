@@ -173,7 +173,8 @@
   max-width: 80rem;
   min-width: 0;
 }
-.content header:is(:global(.crm-page-heading), :global(.crm-light-heading)):has(h1) {
+.content
+  header:is(:global(.crm-page-heading), :global(.crm-light-heading)):has(h1) {
   background: transparent;
   border: 0;
   border-bottom: 1px solid var(--border);
@@ -196,7 +197,17 @@
   border-radius: 1rem;
   background: var(--bg-raised);
 }
-.content :is(input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"]), select, textarea) {
+.content
+  :is(
+    input:not(
+      [type="checkbox"],
+      [type="radio"],
+      [type="range"],
+      [type="color"]
+    ),
+    select,
+    textarea
+  ) {
   max-width: 100%;
 }
 .content :is(button, a):focus-visible {
@@ -214,5 +225,98 @@
   }
   .content :is(input, select, textarea) {
     min-width: 0;
+  }
+}
+.nav {
+  position: relative;
+  padding: 1rem 0.85rem;
+  scrollbar-width: thin;
+}
+.tree {
+  display: grid;
+  gap: 6px;
+}
+.mobileToggle {
+  display: none;
+}
+.category,
+.search,
+.mobileToggle {
+  align-items: center;
+  gap: 9px;
+  border-radius: 10px;
+  padding: 11px 9px;
+  width: 100%;
+  font-size: 13px;
+  font-weight: 600;
+  text-align: left;
+}
+.category,
+.search {
+  display: flex;
+}
+.category svg:last-child {
+  margin-left: auto;
+}
+.category svg {
+  flex: none;
+}
+.category:hover {
+  background: var(--bg-hover);
+}
+.children {
+  border-left: 1px solid var(--border);
+  margin: 2px 0 6px 17px;
+  padding-left: 9px;
+}
+.children .link {
+  font-size: 12.5px;
+  gap: 8px;
+}
+.search,
+.mobileToggle {
+  border: 1px solid var(--border);
+  background: var(--bg-subtle);
+}
+.search {
+  margin-bottom: 8px;
+  color: var(--text-3);
+}
+.search:focus-within {
+  outline: 2px solid var(--ring);
+}
+.search input {
+  background: none;
+  font-size: 12px;
+  width: 100%;
+  min-width: 0;
+  outline: none;
+  border: 0;
+  font-weight: 450;
+}
+.search kbd {
+  border: 1px solid var(--border);
+  border-radius: 5px;
+  padding: 0 5px;
+}
+@media (min-width: 48rem) {
+  .layout {
+    grid-template-columns: clamp(14rem, 18vw, 16rem) minmax(0, 1fr);
+  }
+}
+@media (max-width: 47.99rem) {
+  .mobileToggle {
+    display: flex;
+  }
+  .tree[data-visible="false"] {
+    display: none;
+  }
+  .tree {
+    max-height: 52dvh;
+    overflow: auto;
+    padding-top: 10px;
+  }
+  .nav {
+    padding: 0.6rem 0.8rem;
   }
 }

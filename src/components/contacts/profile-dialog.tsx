@@ -1,4 +1,5 @@
 "use client";
+import {ContactFields} from "@/components/settings/record-fields"
 import { MaskedInput } from "@/components/ui/masked-input";
 import { useEffect, useId, useState, type ReactNode } from "react";
 import Link from "next/link";
@@ -554,6 +555,7 @@ export function ProfileDialog({
                     )}
                   </>
                 )}
+                <ContactFields profile={profile} update={setProfile}/>
                 <FieldLabel label="Notas" full>
                   <textarea
                     rows={3}
