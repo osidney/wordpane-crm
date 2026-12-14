@@ -49,7 +49,7 @@ type KbEntry = {
   content: string | null;
 };
 
-export function AgentClient() {
+export function AgentClient({managed=false}:{managed?:boolean}={}) {
   const [profile, setProfile] = useState<Profile | null>(null);
   const [aiConfigured, setAiConfigured] = useState(true);
   const [aiMensaje, setAiMensaje] = useState<string | null>(null);
@@ -157,7 +157,7 @@ export function AgentClient() {
   // servidor lo exige igual: 409 `sin_cerebro`). Apagarlo se puede siempre:
   // un perfil que quedó encendido sin cerebro no debe quedarse atrapado.
   const brainConnected = brain?.dispatch.active === true;
-  const switchDisabled = !profile.enabled && brain !== null && !brainConnected;
+  const switchDisabled = !managed && !profile.enabled && brain !== null && !brainConnected;
 
   // 036 — Sin llave de IA el agente conectado no tiene con qué pensar (piensa
   // por el CRM, `/api/bot/llm`). Sin agente conectado no hace falta pedirla:

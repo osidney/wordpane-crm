@@ -1,3 +1,4 @@
+import { published } from "@/server/ai/team-store";
 import { and, eq } from "drizzle-orm";
 import { getDb, schema } from "@/lib/db";
 import { encolarDespacho, ventanaCoalesceMs, ventanaLargaMs } from "@/server/dispatch/outbox";
@@ -77,7 +78,7 @@ export async function despacharAlCerebro(
     });
     // Y el cliente ve «escribiendo…» desde ya: la espera no parece silencio.
     // Best-effort y sin esperar: el turno no depende de esto.
-    void mostrarEscribiendo(organizationId, { id: conversationId, ...conv });
+    if (!(await published(organizationId)).config.enabled) void mostrarEscribiendo(organizationId, { id: conversationId, ...conv });
     iniciarWorker();
     // Que despierte justo cuando la ventana venza, no en su siguiente barrido.
     programarTanda(notBefore);

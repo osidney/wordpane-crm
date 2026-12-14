@@ -1,3 +1,5 @@
+import { published } from "@/server/ai/team-store";
+import { handleTeam } from "@/server/ai/team-engine";
 import { and, eq } from "drizzle-orm";
 import { getDb, schema } from "@/lib/db";
 import { leerConfigDespacho } from "@/server/brains/config";
@@ -152,7 +154,8 @@ export async function tanda(ahora: Date = new Date()): Promise<number> {
 
 async function procesar(fila: FilaDespacho): Promise<void> {
   const config = leerConfigDespacho();
-  if (!config.active) {
+  const team = await published(fila.organizationId);
+  if (!config.active && !team.config.enabled) {
     // Quedó de antes de que se quitara o se rompiera la configuración: ya no
     // hay a quién entregarlo, y el agente incluido vuelve a ser quien manda.
     await descartarDespacho(fila, "o envio ao agente está desativado");
@@ -210,7 +213,14 @@ async function procesar(fila: FilaDespacho): Promise<void> {
     return;
   }
 
-  const resultado = await entregar(evento, config);
+  const native = team.config.enabled && !conv.isTest;
+  if (native) await handleTeam(evento, team.config, team.revision);
+  if (!native && !config.active) {
+    await descartarDespacho(fila, "Agente externo indisponível");
+    return;
+  }
+  const resultado = native ? { ok: true as const } : config.active ? await entregar(evento, config) : null;
+  if (!resultado) return;
   // El lease pudo vencer mientras se esperaba al cerebro y otro pudo retomar
   // la fila: si ya no es nuestra, lo que hagamos aquí pisaría su trabajo.
   if (!(await renovarLease(fila))) return;

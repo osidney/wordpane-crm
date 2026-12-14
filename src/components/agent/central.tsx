@@ -1,0 +1,1043 @@
+"use client";
+import { useState, useEffect } from "react";
+import {
+  Bot,
+  FlaskConical,
+  Network,
+  Plus,
+  Briefcase,
+  Headphones,
+  SlidersHorizontal,
+  Users,
+  Check,
+  History,
+  ChartColumn,
+  RefreshCw,
+  BookOpen,
+  Power,
+  ArrowRight,
+} from "lucide-react";
+import { PageHeader } from "@/components/ui/page-header";
+import { Button } from "@/components/ui/button";
+import { CrmDialog } from "@/components/ui/crm-dialog";
+import {
+  configSchema,
+  route,
+  modes,
+  tools,
+  type Team,
+  type Directory,
+  type Agent,
+  type Scene,
+  type Output,
+} from "@/lib/agent-team";
+import {
+  box,
+  field,
+  grid,
+  row,
+  stamp,
+  muted,
+  Editor,
+  Permissions,
+  Flow,
+  Rules,
+  Select,
+  Field,
+  entries,
+} from "./team-ui";
+import { AgentClient } from "./agent-client";
+import { LabClient } from "../lab/lab-client";
+const tabs = [
+  ["Agentes", Bot],
+  ["Canais e regras", Network],
+  ["Transferências", Users],
+  ["Laboratório", FlaskConical],
+  ["Resultados", ChartColumn],
+  ["Histórico", History],
+  ["Perfil geral", SlidersHorizontal],
+] as const;
+const states: Record<string, string> = {
+  failed: "Falha",
+  observed: "Observação",
+  manual: "Equipe",
+  sending: "Envio automático",
+  thinking: "Analisando",
+  human: "Atendimento humano",
+  sent: "Enviada",
+  pending: "Em revisão",
+  approved: "Ação aprovada",
+  rejected: "Descartada",
+  cancelled: "Cancelada",
+  applying: "Aplicando",
+};
+type Version = { revision: number; actor: string; created_at: string };
+type Data = {
+  global: boolean;
+  config: Team;
+  timezone: string;
+  revision: number;
+  options: Directory;
+  versions: Version[];
+  turns: {
+    id: string;
+    label: string;
+    state: string;
+    conversation_id: string;
+    created_at: string;
+    reason: string;
+    summary?: string;
+    reply?: string;
+    detail?: string;
+    revision: number;
+  }[];
+  metrics: {
+    agent: string;
+    label: string;
+    threads: number;
+    turns: number;
+    sent: number;
+    human: number;
+    pending: number;
+    qualified: number;
+    failed: number;
+    cost: string;
+    won: number;
+    responses: number;
+    booked: number;
+  }[];
+};
+type Simulation = {
+  name?: string;
+  reason: string;
+  state: string;
+  assessment?: string;
+  result?: Output;
+};
+const api = "/api/agent/team";
+async function request<T>(body?: unknown, version?: string): Promise<T> {
+  const res = await fetch(
+    api + (version ? "?version=" + version : ""),
+    body
+      ? {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(body),
+        }
+      : { cache: "no-store" },
+  );
+  const json = await res.json();
+  if (!res.ok)
+    throw Error(json.error?.message || "Não foi possível carregar a equipe.");
+  return json;
+}
+const sample: Scene = {
+  channel: "",
+  stage: "",
+  funnel: "",
+  hour: 10,
+  previous: "",
+  text: "Gostaria de receber um orçamento.",
+};
+function preset(name: string, role: string, instructions: string): Agent {
+  return {
+    id: crypto.randomUUID(),
+    name,
+    role,
+    instructions,
+    model: "",
+    tone: "Cordial e objetivo",
+    knowledge: "",
+    cost: 0,
+    enabled: true,
+    permissions: ["history"],
+  };
+}
+export function Central({ lab = false }: { lab?: boolean }) {
+  const [power, setPower] = useState(false);
+  const [page, go] = useState(lab ? 3 : 0),
+    [data, load] = useState<Data>(),
+    [draft, edit] = useState<Team>(),
+    [agent, setAgent] = useState<Agent>(),
+    [focus, pick] = useState(""),
+    [scene, scenario] = useState(sample),
+    [status, notice] = useState(""),
+    [busy, wait] = useState(false),
+    [confirm, ask] = useState(false),
+    [compare, version] = useState(""),
+    [results, show] = useState<Simulation[]>([]),
+    [takeover, take] = useState(false);
+  const team = draft ?? data?.config;
+  async function refresh() {
+    const d = await request<Data>();
+    load(d);
+    edit(undefined);
+    scenario((old) => ({
+      ...old,
+      channel: old.channel || d.options.channels[0]?.id || "test",
+    }));
+  }
+  useEffect(() => {
+    void refresh().catch((e) => notice(e.message));
+  }, []);
+  useEffect(() => {
+    if (!draft) return;
+    const leave = (e: BeforeUnloadEvent) => {
+      e.preventDefault();
+      e.returnValue = true;
+    };
+    window.addEventListener("beforeunload", leave);
+    return () => window.removeEventListener("beforeunload", leave);
+  }, [draft]);
+  async function run(fn: () => Promise<void>) {
+    wait(true);
+    notice("");
+    try {
+      await fn();
+    } catch (e) {
+      notice(
+        e instanceof Error
+          ? e.message
+          : "Falha ao processar. Verifique os dados.",
+      );
+    } finally {
+      wait(false);
+    }
+  }
+  function change(t: Team) {
+    edit(t);
+    notice("");
+    show([]);
+  }
+  function test(s: Partial<Scene>) {
+    scenario({ ...scene, ...s });
+    show([]);
+  }
+  const back = (
+    <div className="flex shrink-0 items-center gap-2 bg-subtle px-4 pt-3">
+      <Button
+        variant="outline"
+        onClick={() => {
+          go(lab ? 3 : 0);
+          void request<Data>()
+            .then(load)
+            .catch(() => notice("Atualize a página para consultar o status."));
+        }}
+      >
+        ← Voltar à central
+      </Button>
+    </div>
+  );
+  if (page === 6 || page === 7)
+    return (
+      <div className="flex h-full min-h-0 flex-col">
+        {back}
+        <div className="min-h-0 flex-1">
+          {page === 6 ? (
+            <AgentClient managed={data?.config.enabled} />
+          ) : (
+            <LabClient />
+          )}
+        </div>
+      </div>
+    );
+  if (!data || !team)
+    return (
+      <main className="p-5">
+        {status || "Carregando agentes…"}
+        {status && (
+          <Button onClick={() => go(lab ? 7 : 6)}>
+            Abrir {lab ? "testes" : "perfil geral"}
+          </Button>
+        )}
+      </main>
+    );
+  const options = data.options;
+  const active = team.agents.find((a) => a.id === focus) ?? team.agents[0];
+  const agentChannels = options.channels.filter(
+    (c) => team.channels[c.id] && team.channels[c.id] !== "human",
+  );
+  const simulationTeam =
+    scene.channel === "test"
+      ? {
+          ...team,
+          enabled: true,
+          channels: { ...team.channels, test: "auto" as const },
+        }
+      : team;
+  const decision = route(simulationTeam, scene);
+  function update(a: Agent) {
+    if (!team) return;
+    change({
+      ...team,
+      agents: team.agents.some((v) => v.id === a.id)
+        ? team.agents.map((v) => (v.id === a.id ? a : v))
+        : [...team.agents, a],
+    });
+    pick(a.id);
+    setAgent(undefined);
+  }
+  function starter() {
+    if (!team) return;
+    const agents = [
+      preset(
+        "Lia",
+        "Pré-vendas",
+        "Identifique a necessidade, qualifique o interesse e combine o próximo passo.",
+      ),
+      preset(
+        "Caio",
+        "Comercial",
+        "Oriente sobre soluções e propostas. Encaminhe descontos para aprovação.",
+      ),
+      preset(
+        "Nina",
+        "Suporte",
+        "Entenda o problema e sugira apenas procedimentos documentados.",
+      ),
+    ];
+    change({
+      ...team,
+      agents,
+      rules: [1, 2, 0].map((n, i) => ({
+        id: crypto.randomUUID(),
+        agent: agents[n]!.id,
+        priority: i + 1,
+        keywords: ["orçamento, preço, proposta", "suporte, erro, problema", ""][
+          i
+        ]!,
+        stage: "",
+        funnel: "",
+        from: 0,
+        until: 24,
+        channel: "",
+        enabled: true,
+      })),
+      links: [1, 2].map((n) => ({
+        id: crypto.randomUUID(),
+        source: agents[0]!.id,
+        target: agents[n]!.id,
+        mode: "introduce",
+        keywords: n === 1 ? "orçamento, proposta" : "suporte, erro",
+        stage: "",
+      })),
+    });
+  }
+  return (
+    <main className="h-full overflow-y-auto bg-subtle">
+      <div className="mx-auto grid min-w-0 max-w-[94rem] gap-4 p-3 text-sm sm:p-5 xl:p-7">
+        <PageHeader
+          title={page === 3 ? "Laboratório de IA" : "Agentes de IA"}
+          icon={page === 3 ? FlaskConical : Bot}
+          description={
+            page === 3
+              ? "Teste o atendimento sem enviar mensagens ou alterar o CRM."
+              : "Escolha quem atende, em quais canais e com quais permissões."
+          }
+          actions={
+            <div className="flex flex-wrap items-center gap-2">
+              {draft ? (
+                <>
+                  <Button
+                    variant="outline"
+                    onClick={() => {
+                      edit(undefined);
+                      show([]);
+                      notice("");
+                    }}
+                  >
+                    Descartar
+                  </Button>
+                  <Button
+                    disabled={busy}
+                    onClick={() => {
+                      const parsed = configSchema.safeParse(team);
+                      if (parsed.success) ask(true);
+                      else
+                        notice(
+                          "Revise os campos obrigatórios, horários, prioridades e condições das transferências.",
+                        );
+                    }}
+                  >
+                    Publicar alterações
+                  </Button>
+                </>
+              ) : (
+                <Button onClick={() => go(page === 3 ? 7 : 3)}>
+                  <FlaskConical size={16} />
+                  {page === 3
+                    ? "Testes com personagens"
+                    : "Testar no laboratório"}
+                </Button>
+              )}
+            </div>
+          }
+        />
+        <nav className="flex flex-wrap gap-1 rounded-2xl border bg-card p-1.5">
+          {tabs.map(([label, Icon], i) => (
+            <Button
+              key={label}
+              variant="ghost"
+              size="sm"
+              aria-pressed={page === i}
+              className={page === i ? "bg-brand-tint text-brand-text" : ""}
+              onClick={() => go(i)}
+            >
+              <Icon size={15} />
+              {label}
+            </Button>
+          ))}
+        </nav>
+        {status && (
+          <div role="status" className="rounded-xl border bg-card p-3">
+            {status}
+          </div>
+        )}
+        {page < 3 && (
+          <section className={"crm-brand-band rounded-2xl p-5 sm:p-6 " + row}>
+            <div>
+              <p className="mb-2 text-[10px] font-bold uppercase tracking-[.17em] crm-band-muted">
+                {draft
+                  ? "Rascunho · ainda não publicado"
+                  : "Atendimento multicanal · versão " + data.revision}
+              </p>
+              <h2 className="text-xl font-bold">
+                {team.agents.filter((a) => a.enabled).length} agentes
+                disponíveis · {agentChannels.length} conexões com IA
+              </h2>
+              <p className="mt-1 text-xs crm-band-muted">
+                {!team.enabled
+                  ? "Central desativada. O perfil geral controla o atendimento."
+                  : !data.global
+                    ? "IA geral pausada. Ative o perfil geral para receber mensagens."
+                    : "Central ativa. Canais sem regra ficam com a equipe."}
+              </p>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              {data.config.enabled && (
+                <Button
+                  disabled={busy}
+                  className="crm-band-button"
+                  variant="outline"
+                  onClick={() => setPower(true)}
+                >
+                  <Power size={15} />
+                  {data.global ? "Pausar toda a IA" : "Ligar IA geral"}
+                </Button>
+              )}
+              {page === 0 && (
+                <Button
+                  className="crm-band-button"
+                  variant="outline"
+                  onClick={() => go(1)}
+                >
+                  <Network size={15} />
+                  Configurar canais
+                </Button>
+              )}
+              <Button
+                className="crm-band-button"
+                variant="outline"
+                onClick={() => change({ ...team, enabled: !team.enabled })}
+              >
+                <Power size={15} />
+                {team.enabled ? "Voltar ao perfil geral" : "Ativar central"}
+              </Button>
+            </div>
+          </section>
+        )}
+        {page === 0 && (
+          <>
+            <div className={row}>
+              <h2 className="text-base font-bold">Equipe virtual</h2>
+              <div className="flex flex-wrap gap-2">
+                {!team.agents.length && (
+                  <Button variant="outline" onClick={starter}>
+                    Usar equipe inicial
+                  </Button>
+                )}
+                <Button onClick={() => setAgent(preset("", "", ""))}>
+                  <Plus size={16} />
+                  Novo agente
+                </Button>
+              </div>
+            </div>
+            {!team.agents.length && (
+              <div className={box}>
+                <BookOpen className="mb-3 text-brand-text" />
+                <strong>Comece com pré-vendas, comercial e suporte</strong>
+                <p className={muted}>
+                  Use a equipe inicial para revisar três perfis, regras e
+                  transferências. As conexões começam em atendimento humano.
+                </p>
+              </div>
+            )}
+            <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+              {team.agents.map((a, i) => {
+                const Icon = [Bot, Briefcase, Headphones][i % 3]!;
+                const rules = team.rules.filter(
+                    (r) => r.agent === a.id && r.enabled,
+                  ),
+                  r = rules[0];
+                return (
+                  <article
+                    className={
+                      box +
+                      " flex flex-col gap-4 " +
+                      (a === active ? "ring-1 ring-brand-text" : "")
+                    }
+                    key={a.id}
+                  >
+                    <div className={row}>
+                      <div className="flex min-w-0 items-center gap-3">
+                        <span
+                          className={
+                            "rounded-xl p-3 " +
+                            [
+                              "bg-brand-tint text-brand-text",
+                              "bg-blue-100 text-blue-700",
+                              "bg-violet-100 text-violet-700",
+                            ][i % 3]
+                          }
+                        >
+                          <Icon size={20} />
+                        </span>
+                        <div className="min-w-0 break-words">
+                          <h3 className="text-base font-bold">{a.name}</h3>
+                          <p className={muted}>{a.role}</p>
+                        </div>
+                      </div>
+                      <span className={stamp}>
+                        {a.enabled ? "Disponível" : "Pausado"}
+                      </span>
+                    </div>
+                    <p className={muted + " line-clamp-3 flex-1 break-words"}>
+                      {a.instructions || a.tone}
+                    </p>
+                    <div className="border-t pt-3">
+                      <p className={muted}>Regra de atendimento</p>
+                      <strong>
+                        {r
+                          ? [
+                              options.funnels.find((f) => f.id === r.funnel)
+                                ?.name || "Todos os funis",
+                              options.stages.find((s) => s.id === r.stage)
+                                ?.name ||
+                                r.keywords ||
+                                "Todas as etapas",
+                            ].join(" · ")
+                          : "Sem regras"}
+                        {rules.length > 1 ? " +" + (rules.length - 1) : ""}
+                      </strong>
+                    </div>
+                    <div className="flex flex-wrap gap-2">
+                      <Button
+                        className="flex-1"
+                        variant="outline"
+                        onClick={() => pick(a.id)}
+                      >
+                        {active === a ? (
+                          <Check size={14} />
+                        ) : (
+                          a.permissions.length
+                        )}{" "}
+                        {active !== a && a.permissions.length === 1
+                          ? "permissão"
+                          : "Permissões"}
+                      </Button>
+                      <Button variant="outline" onClick={() => setAgent(a)}>
+                        Editar
+                      </Button>
+                    </div>
+                  </article>
+                );
+              })}
+            </div>
+            {active && (
+              <section className={box}>
+                <div className={row + " mb-4"}>
+                  <div>
+                    <h2 className="font-bold">Permissões de {active.name}</h2>
+                    <p className={muted}>
+                      Ações que alteram o CRM exigem revisão. Operações
+                      comerciais e financeiras seguem para a equipe.
+                    </p>
+                  </div>
+                  <Button variant="outline" onClick={() => go(6)}>
+                    Base de conhecimento
+                  </Button>
+                </div>
+                <Permissions agent={active} set={update} />
+              </section>
+            )}
+          </>
+        )}
+        {page === 1 && (
+          <>
+            <section className={box}>
+              <h2 className="font-semibold">Conexões</h2>
+              <p className={muted}>
+                Observação registra sem enviar. Copiloto aguarda aprovação.
+                Automático responde diretamente. Horários em {data.timezone}.
+              </p>
+              {!options.channels.length && (
+                <p className="mt-4">
+                  Conecte uma conta em Configurações para começar.
+                </p>
+              )}
+              {options.channels.map((c) => (
+                <div key={c.id} className={row + " mt-3 border-t pt-3"}>
+                  <strong>{c.name}</strong>
+                  <div className="flex flex-wrap items-end gap-2">
+                    <Select
+                      label="Atendimento"
+                      options={entries(modes)}
+                      value={team.channels[c.id] ?? "human"}
+                      set={(mode) =>
+                        change({
+                          ...team,
+                          channels: {
+                            ...team.channels,
+                            [c.id]: mode as keyof typeof modes,
+                          },
+                        })
+                      }
+                    />
+                    <Button
+                      variant="outline"
+                      onClick={() => {
+                        test({ channel: c.id });
+                        go(3);
+                      }}
+                    >
+                      Simular <ArrowRight size={15} />
+                    </Button>
+                  </div>
+                </div>
+              ))}
+            </section>
+            <Rules team={team} options={options} set={change} />
+          </>
+        )}
+        {page === 2 && <Flow team={team} set={change} options={options} />}
+        {page === 3 && (
+          <div className={grid + " items-start"}>
+            <section className={box + " grid gap-4"}>
+              <h2 className="font-bold">Simular atendimento</h2>
+              <div className={grid}>
+                <Select
+                  label="Conexão"
+                  options={[
+                    ...options.channels,
+                    { id: "test", name: "Canal de teste" },
+                  ]}
+                  value={scene.channel}
+                  set={(channel) => test({ channel })}
+                />
+                <Select
+                  label="Agente anterior"
+                  blank="Primeiro atendimento"
+                  options={team.agents}
+                  value={scene.previous}
+                  set={(previous) => test({ previous })}
+                />
+                <Select
+                  label="Funil"
+                  blank="Sem funil"
+                  options={options.funnels}
+                  value={scene.funnel}
+                  set={(funnel) => test({ funnel, stage: "" })}
+                />
+                <Select
+                  label="Etapa"
+                  blank="Sem etapa"
+                  options={options.stages.filter(
+                    (o) => o.funnel === scene.funnel,
+                  )}
+                  value={scene.stage}
+                  set={(stage) => test({ stage })}
+                />
+                <Field label="Hora local">
+                  <input
+                    type="number"
+                    className={field}
+                    value={scene.hour}
+                    min={0}
+                    max={23}
+                    onChange={(e) => test({ hour: +e.target.value })}
+                  />
+                </Field>
+                <Select
+                  label="Comparar com"
+                  blank="Sem comparação"
+                  options={data.versions.map((v) => ({
+                    id: String(v.revision),
+                    name: "Versão " + v.revision,
+                  }))}
+                  value={compare}
+                  set={(v) => {
+                    version(v);
+                    show([]);
+                  }}
+                />
+              </div>
+              <div className={grid}>
+                <Field label="Cidade do contato">
+                  <input
+                    className={field}
+                    placeholder="Não informada"
+                    value={scene.city ?? ""}
+                    onChange={(e) => test({ city: e.target.value })}
+                  />
+                </Field>
+                <Select
+                  label="Cenário de teste"
+                  blank="Personalizado"
+                  value=""
+                  options={entries({
+                    "Estou comparando preços. Pode me enviar uma proposta?":
+                      "Cliente indeciso",
+                    "O serviço continua com erro. Quero resolver hoje.":
+                      "Cliente insatisfeito",
+                    "Já sou cliente e preciso da segunda via do boleto.":
+                      "Cliente recorrente",
+                    "Quero falar com um humano.": "Transferência humana",
+                  })}
+                  set={(text) => test({ text })}
+                />
+              </div>
+              <Field label="Mensagem do cliente">
+                <textarea
+                  rows={4}
+                  className={field}
+                  value={scene.text}
+                  onChange={(e) => test({ text: e.target.value })}
+                />
+              </Field>
+              <label>
+                <input
+                  type="checkbox"
+                  checked={takeover}
+                  onChange={(e) => {
+                    take(e.target.checked);
+                    show([]);
+                  }}
+                />{" "}
+                Um atendente assumiu a conversa
+              </label>
+              <p className={muted}>
+                Revise nomes e dados pessoais antes do teste. Gerar respostas
+                utiliza o provedor configurado e pode consumir créditos.
+              </p>
+              <Button
+                disabled={busy || takeover || !scene.text.trim()}
+                onClick={() =>
+                  run(async () => {
+                    const list = [simulationTeam];
+                    if (compare) {
+                      const old = (await request<Data>(undefined, compare))
+                        .config;
+                      list.push(
+                        scene.channel === "test"
+                          ? {
+                              ...old,
+                              enabled: true,
+                              channels: { ...old.channels, test: "auto" },
+                            }
+                          : old,
+                      );
+                    }
+                    show(
+                      await Promise.all(
+                        list.map((config) =>
+                          request<Simulation>({
+                            op: "simulate",
+                            scene,
+                            config,
+                            model: true,
+                          }),
+                        ),
+                      ),
+                    );
+                  })
+                }
+              >
+                {busy ? "Simulando…" : "Gerar e avaliar respostas"}
+              </Button>
+            </section>
+            <section className={box + " grid gap-4"}>
+              <div className={row}>
+                <h2 className="font-bold">Decisão do CRM</h2>
+                <span className={stamp}>{modes[decision.mode]}</span>
+              </div>
+              <div className="border-l-2 pl-4">
+                <p className={muted}>Prévia pelas regras · {scene.hour}h</p>
+                <h3 className="my-2 text-lg font-semibold">
+                  {takeover
+                    ? "Equipe humana"
+                    : decision.agent?.name || "Atendimento humano"}
+                </h3>
+                <p>
+                  {takeover
+                    ? "A pausa da conversa tem prioridade."
+                    : decision.reason}
+                </p>
+              </div>
+              {results.map((r, i) => (
+                <div className="grid gap-2 rounded-xl bg-subtle p-4" key={i}>
+                  <b>
+                    {i ? "Versão " + compare : "Configuração atual"} ·{" "}
+                    {r.name || "Equipe"}
+                  </b>
+                  <p className={muted}>
+                    {r.reason} · {states[r.state]}
+                  </p>
+                  {r.result && (
+                    <>
+                      <p className="rounded-xl bg-brand-tint p-3">
+                        {r.result.reply}
+                      </p>
+                      <p>
+                        {r.result.action === "none"
+                          ? "Sem ação no CRM"
+                          : r.result.action === "human"
+                            ? "Encaminhar à equipe"
+                            : tools[r.result.action]}{" "}
+                        {r.result.detail}
+                      </p>
+                      <p className={muted}>
+                        {r.assessment || "Avaliação indisponível"}
+                      </p>
+                    </>
+                  )}
+                  {r.state === "failed" && (
+                    <p>Revise a configuração do modelo e as permissões.</p>
+                  )}
+                </div>
+              ))}
+              <Button variant="outline" onClick={() => go(1)}>
+                Revisar canais
+              </Button>
+            </section>
+          </div>
+        )}
+        {page === 4 && (
+          <section className={box}>
+            <div className={row}>
+              <h2 className="font-bold">Desempenho · últimos 30 dias</h2>
+              <Button
+                disabled={busy || !!draft}
+                variant="outline"
+                onClick={() => run(refresh)}
+              >
+                <RefreshCw size={14} />
+                Atualizar
+              </Button>
+            </div>
+            <p className={muted}>
+              Ganhos mostram negociações atendidas que estão na etapa ganha. O
+              custo é estimado pelo valor por resposta informado em cada perfil.
+            </p>
+            {!data.metrics.length && (
+              <p className="py-5">
+                Os indicadores aparecerão após o primeiro atendimento da
+                central.
+              </p>
+            )}
+            {data.metrics.map((m) => (
+              <div className="mt-4 border-t pt-4" key={m.agent ?? "manual"}>
+                <strong>{m.label || "Equipe humana"}</strong>
+                <div className="mt-3 grid grid-cols-2 gap-2 md:grid-cols-4 xl:grid-cols-5">
+                  {Object.entries({
+                    Conversas: m.threads,
+                    Enviadas: m.sent,
+                    "Em revisão": m.pending,
+                    Equipe: m.human,
+                    Qualificações: m.qualified,
+                    Ganhos: m.won,
+                    "Com agendamento": m.booked,
+                    "Respostas geradas": m.responses,
+                    Falhas: m.failed,
+                    "Custo estimado": "R$ " + m.cost,
+                  }).map(([k, v]) => (
+                    <div className="rounded-xl bg-subtle p-3" key={k}>
+                      <p className={muted}>{k}</p>
+                      <b>{v}</b>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            ))}
+          </section>
+        )}
+        {(page === 4 || page === 5) && (
+          <section className={box}>
+            <h2 className="font-bold">Decisões recentes</h2>
+            {!data.turns.length && (
+              <p className={muted}>Nenhuma decisão registrada.</p>
+            )}
+            {data.turns.map((t) => (
+              <div className={row + " mt-3 border-t pt-3"} key={t.id}>
+                <div className="min-w-0 max-w-2xl break-words">
+                  <strong>
+                    {t.label || "Equipe"} · {states[t.state]}
+                  </strong>
+                  <p className={muted}>
+                    {t.reason} · v{t.revision} ·{" "}
+                    {new Date(t.created_at).toLocaleString("pt-BR")}
+                  </p>
+                  {t.reply && (
+                    <details className="mt-2">
+                      <summary className="cursor-pointer text-xs font-semibold text-brand-text">
+                        Ver resposta e resumo
+                      </summary>
+                      <p className="my-2 whitespace-pre-wrap rounded-xl bg-subtle p-3">
+                        {t.reply}
+                      </p>
+                      <p className={muted}>
+                        {t.summary} {t.detail}
+                      </p>
+                    </details>
+                  )}
+                </div>
+                <div className="flex gap-2">
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() =>
+                      run(async () => {
+                        const v = await request<Partial<Scene>>({
+                          op: "replay",
+                          id: t.id,
+                        });
+                        test({ ...v, previous: "" });
+                        go(3);
+                        notice(
+                          "Revise os dados da mensagem antes de gerar uma resposta.",
+                        );
+                      })
+                    }
+                  >
+                    Reproduzir
+                  </Button>
+                  <a
+                    className={stamp}
+                    href={
+                      "/inbox?conversation=" +
+                      encodeURIComponent(t.conversation_id)
+                    }
+                  >
+                    Abrir conversa
+                  </a>
+                </div>
+              </div>
+            ))}
+          </section>
+        )}
+        {page === 5 && (
+          <section className={box}>
+            <h2 className="font-bold">Versões publicadas</h2>
+            {data.versions.map((v) => (
+              <div key={v.revision} className={row + " mt-3 border-t pt-3"}>
+                Versão {v.revision} · {v.actor} ·{" "}
+                {new Date(v.created_at).toLocaleString("pt-BR")}
+                <Button
+                  variant="outline"
+                  disabled={busy || !!draft}
+                  onClick={() =>
+                    run(async () => {
+                      change(
+                        (await request<Data>(undefined, String(v.revision)))
+                          .config,
+                      );
+                      go(0);
+                    })
+                  }
+                >
+                  Restaurar como rascunho
+                </Button>
+              </div>
+            ))}
+          </section>
+        )}
+        {agent && (
+          <Editor
+            initial={agent}
+            close={() => setAgent(undefined)}
+            submit={update}
+          />
+        )}
+        {power && (
+          <CrmDialog
+            icon={Power}
+            title={data.global ? "Pausar toda a IA" : "Ativar atendimento"}
+            onClose={() => setPower(false)}
+            busy={busy}
+            footer={
+              <Button
+                disabled={busy}
+                onClick={() =>
+                  run(async () => {
+                    setPower(false);
+                    const res = await fetch("/api/agent/profile", {
+                      method: "PUT",
+                      headers: { "Content-Type": "application/json" },
+                      body: JSON.stringify({ enabled: !data.global }),
+                    });
+                    if (!res.ok) throw Error((await res.json()).error.message);
+                    load({ ...data, global: !data.global });
+                    notice(
+                      data.global ? "IA geral pausada." : "IA geral ligada.",
+                    );
+                  })
+                }
+              >
+                Confirmar
+              </Button>
+            }
+          >
+            <p>
+              {data.global
+                ? "O atendimento ficará com a equipe em todas as conexões."
+                : "Valem apenas as regras publicadas. Conexões em modo automático poderão responder clientes."}
+            </p>
+          </CrmDialog>
+        )}
+        {confirm && (
+          <CrmDialog
+            icon={Check}
+            title="Publicar configuração"
+            onClose={() => ask(false)}
+            busy={busy}
+            footer={
+              <Button
+                disabled={busy}
+                onClick={() =>
+                  run(async () => {
+                    ask(false);
+                    await request({
+                      op: "save",
+                      revision: data.revision,
+                      config: team,
+                    });
+                    await refresh();
+                    notice("Configuração publicada.");
+                  })
+                }
+              >
+                Confirmar publicação
+              </Button>
+            }
+          >
+            <p>
+              {team.enabled
+                ? "A central substituirá o agente externo nos atendimentos reais. Conexões automáticas poderão enviar respostas."
+                : "O perfil geral voltará a controlar o atendimento em todos os canais."}{" "}
+              Sugestões pendentes serão canceladas.
+            </p>
+          </CrmDialog>
+        )}
+      </div>
+    </main>
+  );
+}

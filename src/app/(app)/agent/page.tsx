@@ -1,7 +1,11 @@
+import {Central} from "@/components/agent/central";
+import {requireSession} from "@/lib/auth/session";
 import { AgentClient } from "@/components/agent/agent-client";
 
 export const dynamic = "force-dynamic";
 
-export default function AgentPage() {
+export default async function AgentPage() {
+  const session=await requireSession();
+  if(session.role==="owner")return <Central />;
   return <AgentClient />;
 }

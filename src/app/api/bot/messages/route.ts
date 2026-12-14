@@ -1,3 +1,4 @@
+import { isManaged } from "@/server/ai/team-store";
 import { setTimeout as delay } from "node:timers/promises";
 import { responseCadenceDelay } from "@/lib/agent-response-cadence";
 import { and, eq } from "drizzle-orm";
@@ -99,6 +100,7 @@ export async function POST(req: Request) {
     }
   }
 
+  if (!conv.isTest && await isManaged(organizationId,body.data.dispatchId??"")) return paused();
   if (!conv.aiEnabled || conv.handoffAt) {
     return paused();
   }
@@ -128,6 +130,7 @@ export async function POST(req: Request) {
       beforeSend: async () => {
         req.signal.throwIfAborted();
         const [latest] = await readConversation();
+        if (await isManaged(organizationId,body.data.dispatchId??"")) throw paused();
         if (!latest?.aiEnabled || latest.handoffAt || latest.isTest) throw paused();
         if (currentDispatch && await despachoSuperado(currentDispatch)) throw superseded();
         req.signal.throwIfAborted();

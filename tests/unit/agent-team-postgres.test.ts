@@ -1,0 +1,178 @@
+import { it, expect, vi } from "vitest";
+import postgres from "postgres";
+import { configSchema } from "@/lib/agent-team";
+import { save, published, context } from "@/server/ai/team-store";
+import { handleTeam, valid } from "@/server/ai/team-engine";
+import type { EventoDespacho } from "@/server/brains/contract";
+import { GET as teamReport } from "@/app/api/agent/team/route";
+const session = vi.hoisted(() => ({
+  organizationId: "",
+  role: "owner",
+  userId: "",
+}));
+vi.mock("@/lib/api", () => ({
+  withAuth:
+    (handler: (s: typeof session, r: Request) => Promise<Response>) =>
+    (req: Request) =>
+      handler(session, req),
+}));
+const sent = vi.hoisted(() => vi.fn());
+const reply = vi.hoisted(() =>
+  vi.fn(async () => ({
+    ok: true,
+    data: { reply: "Olá!", summary: "Resumo", action: "none", detail: "" },
+  })),
+);
+vi.mock("@/server/inbox/send", () => ({ sendText: sent }));
+vi.mock("@/server/ai/voice-reply", () => ({ replyWithConfiguredVoice: sent }));
+vi.mock("@/lib/ai", () => ({ chatJson: reply }));
+vi.mock("@/server/events/bus", () => ({ publish: vi.fn() }));
+vi.mock("@/server/bot/catalog", () => ({ agentCatalog: async () => "" }));
+vi.mock("@/server/analytics/period", () => ({
+  businessTimezone: async () => "America/Sao_Paulo",
+}));
+vi.mock("@/server/uazapi/settings", () => ({ uazEnabled: () => true }));
+const url = process.env.AGENT_TEST_DB;
+it.skipIf(!url)(
+  "publicação, modos, concorrência e intervenção humana com PostgreSQL isolado",
+  async () => {
+    if (!url || new URL(url).hostname !== "127.0.0.1")
+      throw Error("Use um banco local descartável");
+    const pg = postgres(url, { max: 1 });
+    const db = globalThis as typeof globalThis & { __voceroSql?: typeof pg };
+    const org = crypto.randomUUID(),
+      user = crypto.randomUUID(),
+      id = crypto.randomUUID();
+    db.__voceroSql = pg;
+    session.organizationId = org;
+    session.userId = user;
+    try {
+      await pg`insert into organization(id,name) values(${org},'Empresa teste')`;
+      await pg`insert into "user"(id,name,email) values(${user},'QA',${user + "@example.invalid"})`;
+      await pg`insert into agent_profile(id,organization_id,enabled) values(${id},${org},true)`;
+      await pg`insert into contact(wa_identity,id,organization_id,name) values('1234',${id},${org},'Teste')`;
+      await pg`insert into conversation(id,organization_id,contact_id) values(${id},${org},${id})`;
+      await pg`insert into uazapi_credentials(organization_id,base_url,instance_id,instance_name,token_cipher,token_iv,token_tag,connected) values(${org},'https://example.invalid',${id},'Teste','x','x','x',true)`;
+      const c = await context(org, id);
+      expect(c?.live).toBe(true);
+      const team = configSchema.parse({
+        enabled: true,
+        agents: [
+          {
+            name: "Lia",
+            id: "a",
+            role: "Suporte",
+            enabled: true,
+            tone: "",
+            model: "",
+            knowledge: "",
+            instructions: "",
+            cost: 0,
+            permissions: ["history"],
+          },
+        ],
+        links: [],
+        rules: [
+          {
+            enabled: true,
+            id: "r",
+            agent: "a",
+            priority: 1,
+            keywords: "",
+            channel: "",
+            stage: "",
+            funnel: "",
+            from: 0,
+            until: 24,
+          },
+        ],
+        channels: {},
+      });
+      let n = 0;
+      async function dispatch(
+        mode: "human" | "auto" | "observe" | "copilot",
+        expected: string,
+      ) {
+        const mid = crypto.randomUUID();
+        team.channels[c!.channel] = mode;
+        expect(await save(org, user, n, team)).toBe(true);
+        expect(await save(org, user, n, team)).toBe(false);
+        n++;
+        await pg`insert into message(id,organization_id,conversation_id,direction,text) values(${mid},${org},${id},'in','Olá')`;
+        const e = {
+          organization: { id: org },
+          conversation: { id },
+          dispatchId: mid,
+          messages: [{ id: mid, text: "olá" }],
+        } as EventoDespacho;
+        const version = await published(org);
+        await Promise.all([
+          handleTeam(e, version.config, n),
+          handleTeam(e, version.config, n),
+        ]);
+        const [row] =
+          await pg`select state from agent_turn where organization_id=${org} and id=${mid}`;
+        expect(row?.state).toBe(expected);
+        return mid;
+      }
+      await dispatch("human", "manual");
+      expect(reply).not.toHaveBeenCalled();
+      await dispatch("observe", "observed");
+      expect(sent).not.toHaveBeenCalled();
+      const pending = await dispatch("copilot", "pending");
+      expect(sent).not.toHaveBeenCalled();
+      expect(await valid(org, pending)).not.toBeNull();
+      await dispatch("auto", "sent");
+      expect(sent).toHaveBeenCalledOnce();
+      expect(await valid(org, pending)).toBeNull();
+      const report = await (
+        await teamReport(new Request("http://localhost/api/agent/team"))
+      ).json();
+      expect(report.revision).toBe(4);
+      expect(report.turns).toHaveLength(4);
+      expect(
+        report.metrics.find((m: { agent: string }) => m.agent === "a"),
+      ).toMatchObject({ sent: 1, pending: 0, responses: 3 });
+      expect(
+        report.turns.find((t: { state: string }) => t.state === "observed")
+          .reply,
+      ).toBe("Olá!");
+      expect((await published("other-org")).revision).toBe(0);
+      reply.mockImplementationOnce(async () => {
+        await pg`update conversation set ai_enabled=false where organization_id=${org} and id=${id}`;
+        return {
+          ok: true,
+          data: { reply: "Teste", summary: "", action: "none", detail: "" },
+        };
+      });
+      await dispatch("auto", "cancelled");
+      expect(sent).toHaveBeenCalledOnce();
+      await pg`update conversation set ai_enabled=true where organization_id=${org} and id=${id}`;
+      team.agents.push({ ...team.agents[0]!, id: "b", name: "Nina" });
+      team.rules.push({
+        ...team.rules[0]!,
+        id: "regra2",
+        agent: "b",
+        priority: 2,
+      });
+      team.links.push({
+        id: "transfer",
+        source: "a",
+        target: "b",
+        keywords: "olá",
+        mode: "review",
+        stage: "",
+      });
+      const transfer = await dispatch("auto", "pending");
+      expect((await valid(org, transfer))?.a?.name).toBe("Nina");
+      expect(sent).toHaveBeenCalledOnce();
+      await pg`update uazapi_credentials set sync_policy='{"mode":"selective","ai":false}' where organization_id=${org}`;
+      expect(await valid(org, transfer)).toBeNull();
+    } finally {
+      await pg`delete from organization where id=${org}`;
+      await pg`delete from "user" where id=${user}`;
+      delete db.__voceroSql;
+      await pg.end();
+    }
+  },
+);

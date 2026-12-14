@@ -1,0 +1,124 @@
+import { it, expect, describe } from "vitest";
+import {
+  configSchema,
+  route,
+  review,
+  type Team,
+  type Scene,
+  type Output,
+} from "@/lib/agent-team";
+const build = (): Team =>
+  configSchema.parse({
+    enabled: true,
+    channels: { wa: "auto", ig: "copilot", test: "observe", other: "human" },
+    agents: ["A", "B"].map((id) => ({
+      id,
+      name: id,
+      role: "Suporte",
+      instructions: "",
+      knowledge: "",
+      model: "",
+      tone: "",
+      cost: 0,
+      enabled: true,
+      permissions: ["history"],
+    })),
+    rules: ["A", "B"].map((agent, i) => ({
+      id: agent,
+      agent,
+      priority: i + 1,
+      channel: "",
+      funnel: "f",
+      stage: "novo",
+      keywords: i ? "preço" : "",
+      enabled: true,
+      from: 9,
+      until: 18,
+    })),
+    links: [
+      {
+        id: "L",
+        source: "A",
+        target: "B",
+        mode: "review",
+        keywords: "proposta, desconto",
+        stage: "",
+      },
+    ],
+  });
+const scene: Scene = {
+  channel: "wa",
+  funnel: "f",
+  stage: "novo",
+  hour: 9,
+  text: "Olá",
+  previous: "",
+};
+const out: Output = { action: "none", reply: "Olá", summary: "", detail: "" };
+describe("Equipe", () => {
+  it.each(["other", "missing"])("bloqueia canal %s", (channel) =>
+    expect(
+      route(build(), { ...scene, channel }, "link:L").agent,
+    ).toBeUndefined(),
+  );
+  it.each([
+    { hour: 18 },
+    { hour: 8 },
+    { stage: "perdido" },
+    { funnel: "outro" },
+    { text: "Quero falar com um humano" },
+  ])("respeita escopo %j", (patch) =>
+    expect(route(build(), { ...scene, ...patch }).agent).toBeUndefined(),
+  );
+  it("respeita cidades e acentos", () => {
+    const t = build();
+    t.rules[0]!.city = "São Paulo";
+    expect(route(t, { ...scene, city: "sao paulo" }).agent?.id).toBe("A");
+    expect(route(t, scene).agent).toBeUndefined();
+  });
+  it("não permite destino inexistente", () => {
+    const t = build();
+    t.agents.pop();
+    expect(configSchema.safeParse(t).success).toBe(false);
+  });
+  it("não transfere para agente indisponível", () => {
+    const t = build();
+    t.agents[1]!.enabled = false;
+    expect(route(t, { ...scene, text: "Proposta!" }).agent).toBeUndefined();
+  });
+  it("uma transferência mesmo com regra inversa", () => {
+    const t = build();
+    t.links.push({ ...t.links[0]!, id: "M", source: "B", target: "A" });
+    const d = route(t, { ...scene, text: "DESCONTO!" });
+    expect(d.agent?.id).toBe("B");
+    expect(review(d, out)).toBe("pending");
+  });
+  it("retém o especialista após a passagem", () =>
+    expect(route(build(), { ...scene, previous: "B" }).agent?.id).toBe("B"));
+  it("não confunde palavras parecidas", () =>
+    expect(route(build(), { ...scene, text: "descontos" }).agent?.id).toBe(
+      "A",
+    ));
+  it("avalia intenção sem quebrar o escopo", () => {
+    expect(route(build(), scene, "link:L").agent?.id).toBe("B");
+    expect(
+      route(build(), { ...scene, hour: 20 }, "link:L").agent,
+    ).toBeUndefined();
+  });
+  it("atende de madrugada em horário noturno", () => {
+    const t = build();
+    Object.assign(t.rules[0]!, { from: 21, until: 6 });
+    expect(route(t, { ...scene, hour: 2 }).agent?.id).toBe("A");
+  });
+  it.each([
+    ["wa", "sending"],
+    ["ig", "pending"],
+    ["test", "observed"],
+  ])("respeita o modo %s", (channel, state) =>
+    expect(review(route(build(), { ...scene, channel }), out)).toBe(state),
+  );
+  it("requer revisão para ações", () =>
+    expect(review(route(build(), scene), { ...out, action: "billing" })).toBe(
+      "pending",
+    ));
+});

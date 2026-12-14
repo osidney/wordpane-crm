@@ -1,4 +1,6 @@
 "use client";
+import {useTeamTurn,TurnPanel} from "@/components/agent/inbox-turn";
+import {modes} from "@/lib/agent-team";
 import { StageBadge } from "@/components/pipeline/stage-badge";
 import { useReloj } from "@/components/esperando/estado";
 import { esperaInicio, estaEsperando, minutosDeEspera, minutosCompactos, textoMinutos } from "@/lib/esperando";
@@ -176,6 +178,7 @@ export function ContactPanel({
 
   // Hasta donde se sabe, contesta: el CRM le despacha (agente conectado e
   // interruptor encendido) y, si hay /health, está en línea.
+  const teamInfo=useTeamTurn(conversation.id);
   const externalActive = brain ? externalAnswering(brain) : false;
   // El control es la FUENTE DE VERDAD de la conversación: el agente conectado
   // (por despacho o por /api/bot/*) respeta este flag, así que el toggle opera
@@ -434,14 +437,14 @@ export function ContactPanel({
                   <Bot size={16} className="text-brand-text" aria-hidden />
                   {conversation.handoffAt || !aiActive
                     ? "IA pausada"
-                    : externalActive ? "IA ativa" : "Atendimento manual"}
+                    : teamInfo?modes[teamInfo.mode]: externalActive ? "IA ativa" : "Atendimento manual"}
                 </p>
                 <p className="text-[11px] text-text-3">
                   {conversation.handoffAt
                     ? "Pausada para atendimento da equipe"
                     : !aiActive
                       ? textoPausaHasta(conversation.aiPausedUntil)
-                      : externalActive
+                      : teamInfo ? teamInfo.live&&teamInfo.mode!=="human"?"Central de agentes":"Atendimento pela equipe" : externalActive
                         ? "Respostas automáticas nesta conversa"
                         : "A equipe pode responder por aqui"}
                 </p>
@@ -504,7 +507,7 @@ export function ContactPanel({
               </div>
             )}
 
-            {brain && externalActive ? (
+            {teamInfo?<TurnPanel key={conversation.id+teamInfo.turn?.id+teamInfo.turn?.state} contact={contactId} whatsapp={conversation.channel==="whatsapp"} info={teamInfo} thread={conversation.id}/>:brain && externalActive ? (
               <p className="mt-2 flex items-center gap-1.5 text-[11px] text-text-3">
                 <Cable className="h-3.5 w-3.5 shrink-0" strokeWidth={1.7} />
                 {externalAnswerLabel(brain)}

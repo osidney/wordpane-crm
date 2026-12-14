@@ -1,3 +1,4 @@
+import { isManaged } from "@/server/ai/team-store";
 import { and, desc, eq, gt, isNull, lte, ne, sql } from "drizzle-orm";
 import { getDb, schema } from "@/lib/db";
 import { scoped } from "@/lib/db/tenant";
@@ -312,6 +313,7 @@ export async function barrido(
       opciones.soloConversacion
     );
     for (const fila of filas) {
+      if (await isManaged(fila.organizationId,fila.id)) { await reclamar(fila,ahora); continue; }
       const { decision, pendientes } = await leer(fila, ahora);
       if (!(await reclamar(fila, ahora))) continue;
       resumen.revisados++;

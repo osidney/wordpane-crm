@@ -1,7 +1,11 @@
+import {Central} from "@/components/agent/central";
+import {requireSession} from "@/lib/auth/session";
 import { LabClient } from "@/components/lab/lab-client";
 
 export const dynamic = "force-dynamic";
 
-export default function LabPage() {
+export default async function LabPage() {
+  const session=await requireSession();
+  if(session.role==="owner")return <Central lab/>;
   return <LabClient />;
 }

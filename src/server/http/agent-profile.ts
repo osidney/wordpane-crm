@@ -1,3 +1,4 @@
+import {published} from "@/server/ai/team-store";
 import { RESPONSE_CADENCES } from "@/lib/agent-response-cadence";
 import { agentPlaybookSchema } from "@/lib/agent-playbook";
 import { conSesion } from "@/server/http/compartido";
@@ -5,7 +6,7 @@ import { z } from "zod";
 import { apiError, parseBody } from "@/lib/api";
 import { getDb, schema } from "@/lib/db";
 import { scoped } from "@/lib/db/tenant";
-import { estadoIaDe, mensajeDeEstado } from "@/lib/ai/provider";
+import { resolveAiProvider, estadoIaDe, mensajeDeEstado } from "@/lib/ai/provider";
 import {
   CLAVES_HERRAMIENTA,
   herramientasEfectivas,
@@ -87,7 +88,10 @@ export const PUT = conSesion(async (session, req: Request) => {
   // 036 — El interruptor decide si el CRM le despacha al cerebro. Encenderlo
   // sin un cerebro que conteste dejaría a los clientes sin respuesta creyendo
   // que la tienen; apagarlo siempre se puede.
-  if (body.data.enabled === true) {
+  if(body.data.enabled===true&&(await published(session.organizationId)).config.enabled){
+    const ai=await resolveAiProvider(session.organizationId);
+    if(!ai.ok||!ai.provider.model)return apiError(409,"no_ai","Configure o provedor e o modelo em Configurações de IA antes de ativar a equipe.");
+  }else if (body.data.enabled === true) {
     const problema = await problemaDelCerebro();
     if (problema) return apiError(409, "sin_cerebro", problema);
   }

@@ -12,6 +12,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
  *   - Apagarlo siempre se puede.
  */
 
+const teamConfig = vi.hoisted(() => vi.fn(async () => ({config:{enabled:false}})));
+vi.mock("@/server/ai/team-store", () => ({published:teamConfig}));
+
 const LLAVE = "k".repeat(32);
 
 // Base falsa: cada `select` devuelve la siguiente respuesta de la cola.
@@ -91,6 +94,14 @@ describe("el despacho respeta el interruptor", () => {
       ventanaMs: 3000,
     });
     expect(mostrarEscribiendo).toHaveBeenCalledTimes(1);
+  });
+
+  it("central ativa aguarda o roteamento sem sinalizar digitação",async()=>{
+    teamConfig.mockResolvedValueOnce({config:{enabled:true}});
+    cola.push([CONV_ABIERTA],[{enabled:true}],[{type:"text",text:"Olá"}]);
+    await despacharAlCerebro("cv_1","org_1","msg_1");
+    expect(encolarDespacho).toHaveBeenCalledOnce();
+    expect(mostrarEscribiendo).not.toHaveBeenCalled();
   });
 
   it("078 — un «Hola» espera la ventana larga", async () => {

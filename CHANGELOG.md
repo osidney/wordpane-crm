@@ -1,5 +1,11 @@
 # Histórico do WordPane CRM
 
+## 1.5.0
+
+- Central de agentes com regras por conexão, funil, etapa, horário e intenção. Transferências entre perfis e atendimento humano.
+- Revisão de sugestões na conversa, simulação e comparação de versões no Laboratório. Histórico e indicadores por agente.
+- A migração 0151 é aplicada na inicialização. A central começa desativada. Configure o provedor, publique as regras e confira o interruptor geral antes de atender.
+
 ## 1.4.1
 
 - Organize o menu pessoal arrastando itens e separadores com o mouse, pelo toque ou pelo teclado.
