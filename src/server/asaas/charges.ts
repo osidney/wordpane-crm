@@ -1,3 +1,4 @@
+import { matchCustomer, CustomerChoice } from "./customer-match";
 import { billingDetails } from "@/lib/billing-profile";
 import { readProfile, profileVersion } from "./profile";
 import { offerTerms, type OfferTerms } from "./types";
@@ -334,7 +335,7 @@ const payerSchema = billingDetails.partial().extend({
   cpfCnpj: z.string(),
 });
 export type InvoicePayer = z.infer<typeof payerSchema>;
-export async function ensureCustomer(c: Pick<Charge,"customerId"|"payer"|"organizationId">, access: Access) {
+export async function ensureCustomer(c: Pick<Charge,"customerId"|"payer"|"organizationId">, access: Access, selected?: string) {
   if (c.customerId) return c.customerId;
   if (!c.payer) throw new BillingError("Dados de cobrança indisponíveis.");
   const payer = payerSchema.parse(JSON.parse(decryptSecret(c.payer)));
@@ -351,20 +352,12 @@ export async function ensureCustomer(c: Pick<Charge,"customerId"|"payer"|"organi
     eq(customers.id, key)
   );
   const [record] = await getDb().select().from(customers).where(where);
-  if (record?.providerId) return record.providerId;
-  const remote = await requestAsaas(
-    access,
-    "/customers?limit=2&cpfCnpj=" + encodeURIComponent(payer.cpfCnpj),
-    z.object({ data: z.array(customerSchema) })
-  );
-  const matches = remote.data.filter(
-    (row) => row.cpfCnpj.replace(/\D/g, "") === payer.cpfCnpj
-  );
-  if (matches.length > 1)
-    throw new BillingError(
-      "Há cadastros duplicados para este documento no Asaas. Unifique-os antes de continuar."
-    );
-  let customerId = matches[0]?.id;
+  if (record?.providerId) {
+    if (selected && selected !== record.providerId)
+      throw new BillingError("Outro cadastro já foi vinculado. Confira o histórico antes de continuar.");
+    return record.providerId;
+  }
+  let customerId = await matchCustomer(access, payer.cpfCnpj, key, selected);
   if (!customerId) {
     const claimed = await getDb()
       .insert(customers)
@@ -399,7 +392,7 @@ export async function ensureCustomer(c: Pick<Charge,"customerId"|"payer"|"organi
       throw err;
     }
   }
-  await getDb()
+  const [linked] = await getDb()
     .insert(customers)
     .values({
       id: key,
@@ -409,7 +402,13 @@ export async function ensureCustomer(c: Pick<Charge,"customerId"|"payer"|"organi
     .onConflictDoUpdate({
       target: customers.id,
       set: { providerId: customerId },
-    });
+      setWhere: isNull(customers.providerId),
+    }).returning({ id: customers.providerId });
+  if (!linked) {
+    const [current] = await getDb().select().from(customers).where(where);
+    if (current?.providerId !== customerId)
+      throw new BillingError("O vínculo do pagador mudou. Consulte a cobrança novamente.");
+  }
   return customerId;
 }
 
@@ -441,12 +440,13 @@ async function reconcilePayment(c: Charge, access: Access) {
     );
   return exact[0];
 }
-async function issue(c: Charge, access: Access) {
+async function issue(c: Charge, access: Access, selected?: string) {
   const where = chargeScope(c.organizationId, c.id);
   let customer: string;
   try {
-    customer = await ensureCustomer(c, access);
+    customer = await ensureCustomer(c, access, selected);
   } catch (err) {
+    if (err instanceof CustomerChoice) err.chargeId = c.id;
     if (err instanceof ProviderError && err.rejected)
       await getDb()
         .update(charges)
@@ -610,7 +610,7 @@ async function deliver(c: Charge, access: Access, options: { repeat?: boolean; e
     await pausarIaTrasEnvioDeLaBandeja(c.organizationId, c.conversationId);
 }
 
-async function resume(org: string, leadId: string, id: string, prepareOnly = false) {
+async function resume(org: string, leadId: string, id: string, prepareOnly = false, selected?: string) {
   const where = scoped(
     charges.organizationId,
     org,
@@ -637,7 +637,9 @@ async function resume(org: string, leadId: string, id: string, prepareOnly = fal
   const access = await credentials(org, c.environment);
   if (!prepareOnly && (c.createState === "draft" || c.delivery === "held") && c.environment === "production")
     await validateChannel(org, c.conversationId);
-  if (c.createState !== "ready") await issue(c, access);
+  if (selected && (c.createState !== "draft" || c.customerId || c.providerId))
+    throw new BillingError("Esta tentativa já mudou. Confira o histórico antes de continuar.");
+  if (c.createState !== "ready") await issue(c, access, selected);
   const [created] = await getDb().select().from(charges).where(where);
   if (!prepareOnly && created?.createState === "ready") {
     if (created.delivery === "held" && c.environment === "production") {
@@ -713,8 +715,8 @@ export function prepareTaskCharge(
     return { id: charge.id };
   });
 }
-export function resumeCharge(org: string, leadId: string, id: string) {
-  return withBillingLock(org, () => resume(org, leadId, id));
+export function resumeCharge(org: string, leadId: string, id: string, selected?: string) {
+  return withBillingLock(org, () => resume(org, leadId, id, false, selected));
 }
 
 export function removeCharge(org: string, leadId: string, id: string, localOnly: boolean) {

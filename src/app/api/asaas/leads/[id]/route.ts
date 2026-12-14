@@ -48,7 +48,7 @@ export const POST = billingRoute(async (s, req: Request, ctx: Context) => {
   return Response.json(
     input.data.action === "create"
       ? await createCharge(s.organizationId, id, input.data, s.userId)
-      : await resumeCharge(s.organizationId, id, input.data.chargeId),
+      : await resumeCharge(s.organizationId, id, input.data.chargeId, input.data.action === "resume" ? input.data.selectedCustomer : undefined),
   );
 });
 

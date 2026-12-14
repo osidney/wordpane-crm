@@ -1,4 +1,5 @@
 "use client";
+import { CustomerPicker, type CustomerOptions } from "./customer-choice";
 import {RecurringForm} from "./recurring-form";
 import {ProfileForm} from "./profile-form";
 import type {BillingDetails} from "@/lib/billing-profile";
@@ -84,6 +85,8 @@ export function BillingPanel({
   const [method, setMethod] = useState<BillingMethod>("PIX");
   const [kind, setKind] = useState<"single" | "recurring">("single");
   const [review, setReview] = useState<ChargeInput | null>(null);
+  const [choice, setChoice] = useState<(CustomerOptions & {chargeId:string}) | null>(null);
+  const [selectedCustomer, selectCustomer] = useState("");
   const [notice, setNotice] = useState("");
   const [removing,setRemoving] = useState<string|null>(null);
   const [busy, setBusy] = useState(false);
@@ -92,11 +95,13 @@ export function BillingPanel({
     body:
       | ChargeInput
       | { action: "authorize"; terms: OfferTerms | null }
-      | { action: "resume" | "removeDraft" | "cancelPayment"; chargeId: string }
+      | { action: "resume" | "removeDraft" | "cancelPayment"; chargeId: string; selectedCustomer?: string }
   ) {
     if (busy) return;
     setBusy(true);
     setNotice("");
+    setChoice(null);
+    selectCustomer("");
     try {
       const r = await fetch(url, {
         method: "POST",
@@ -108,6 +113,10 @@ export function BillingPanel({
         ),
       });
       const result = await r.json();
+      if (result.error?.code === "customer_choice" && result.error.chargeId) {
+        setChoice(result.error);
+        throw new Error("Selecione o cadastro na tentativa em preparação abaixo.");
+      }
       if (!r.ok)
         throw new Error(
           result.error?.message || "Não foi possível concluir a operação."
@@ -529,6 +538,16 @@ export function BillingPanel({
                       ? `Simulação · ${deliveryLabels[c.delivery]}`
                       : deliveryLabels[c.delivery]}
                 </p>}
+                {choice?.chargeId === c.id && c.createState === "draft" && !cancelled && (
+                  <div>
+                    <CustomerPicker choice={choice} selected={selectedCustomer} onSelect={selectCustomer} busy={busy} />
+                    <Button size="sm" disabled={busy || !selectedCustomer}
+                      onClick={() => void perform({action:"resume", chargeId:c.id, selectedCustomer})}>
+                      {data.localSimulator ? "Vincular e simular envio" : c.environment === "sandbox"
+                        ? "Vincular e emitir no sandbox" : "Vincular, emitir e enviar pelo WhatsApp"}
+                    </Button>
+                  </div>
+                )}
                 <div className="flex flex-wrap items-center gap-3">
                   {href && (
                     <a
@@ -543,7 +562,7 @@ export function BillingPanel({
                     </a>
                   )}
                   {!cancelled && c.environment === data.environment &&
-                    c.createState !== "rejected" &&
+                    choice?.chargeId !== c.id && c.createState !== "rejected" &&
                     (c.createState !== "ready" ||
                       (c.environment === "production" &&
                         c.delivery !== "sent")) && (
@@ -560,7 +579,7 @@ export function BillingPanel({
                           : c.delivery === "uncertain" ||
                               c.delivery === "sending"
                             ? "Verificar envio"
-                            : c.delivery === "held" ? "Enviar pelo WhatsApp" : "Consultar e concluir envio"}
+                            : c.createState === "draft" && c.delivery !== "held" ? "Retomar emissão e envio" : c.delivery === "held" ? "Enviar pelo WhatsApp" : "Consultar e concluir envio"}
                       </Button>
                     )}
                   {canRemove && removing !== c.id && <Button size="sm" variant="ghost" className="text-danger-text" disabled={busy}

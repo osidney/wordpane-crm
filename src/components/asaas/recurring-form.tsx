@@ -1,4 +1,5 @@
 "use client";
+import { CustomerPicker, type CustomerOptions } from "./customer-choice";
 import { useState } from "react";
 import Link from "next/link";
 import { cycles, type Cycle } from "@/lib/recurring-billing";
@@ -35,6 +36,8 @@ export function RecurringForm({
   const [review, setReview] = useState(false),
     [message, setMessage] = useState(""),
     [busy, setBusy] = useState(false);
+  const [choice, setChoice] = useState<CustomerOptions | null>(null);
+  const [selectedCustomer, selectCustomer] = useState("");
   const cents = Math.round(Number(amount.replace(",", ".")) * 100);
   return (
     <section className="rounded-xl border p-4">
@@ -75,9 +78,16 @@ export function RecurringForm({
                   dueDate: due,
                   billingType: method,
                   notify,
+                  selectedCustomer: selectedCustomer || undefined,
                 }),
               });
               const result = await res.json();
+              selectCustomer("");
+              setChoice(null);
+              if (result.error?.code === "customer_choice") {
+                setChoice(result.error);
+                return;
+              }
               if (!res.ok)
                 throw Error(
                   result.error?.message || "Falha ao criar assinatura.",
@@ -177,11 +187,12 @@ export function RecurringForm({
               partir de {due.split("-").reverse().join("/")}
             </p>
           )}
-          <Button disabled={busy || !(cents > 0 && cents <= 2147483647)}>
+          {choice && <CustomerPicker choice={choice} selected={selectedCustomer} onSelect={selectCustomer} busy={busy} />}
+          <Button disabled={busy || Boolean(choice && !selectedCustomer) || !(cents > 0 && cents <= 2147483647)}>
             {busy
               ? "Criando…"
               : review
-                ? "Confirmar assinatura"
+                ? choice ? "Vincular e confirmar assinatura" : "Confirmar assinatura"
                 : "Revisar assinatura"}
           </Button>{" "}
           {review && (
@@ -189,7 +200,7 @@ export function RecurringForm({
               variant="ghost"
               type="button"
               disabled={busy}
-              onClick={() => setReview(false)}
+              onClick={() => { setReview(false); setChoice(null); selectCustomer(""); }}
             >
               Editar
             </Button>

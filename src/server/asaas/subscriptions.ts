@@ -29,6 +29,7 @@ export {
 
 const cycle = z.enum(Object.keys(cycles) as [Cycle, ...Cycle[]]);
 export const createTerms = offerTerms.extend({
+  selectedCustomer: z.string().min(1).max(100).optional(),
   lead: z.string().min(1).max(160),
   notify: z.boolean(),
   cycle,
@@ -195,6 +196,7 @@ export async function createSubscription(
       payer: encryptSecret(JSON.stringify(profile)),
     },
     access,
+    input.selectedCustomer,
   );
   const id = randomUUID();
   const inserted =

@@ -1,3 +1,4 @@
+import { CustomerChoice } from "./customer-match";
 import { eq, isNotNull, sql } from "drizzle-orm";
 import { z } from "zod";
 import { withAuth, apiError } from "@/lib/api";
@@ -36,6 +37,9 @@ export function billingRoute<Args extends [Request, ...unknown[]]>(
     try {
       return await handler(session, ...args);
     } catch (err) {
+      if (err instanceof CustomerChoice)
+        return Response.json({ error: { code: "customer_choice", message: err.message,
+          options: err.options, lastFour: err.lastFour, chargeId: err.chargeId } }, { status: 409 });
       if (err instanceof BillingError)
         return apiError(err.status, "billing_error", err.message);
       // Database errors can carry bound parameters; never log credentials or payer data.

@@ -1,5 +1,11 @@
 # Histórico do WordPane CRM
 
+## 1.3.6
+
+- Quando houver mais de um cadastro ativo no Asaas para o mesmo CPF ou CNPJ, escolha o pagador ao emitir a cobrança ou criar a assinatura. O CRM reutiliza a escolha nas próximas cobranças da mesma organização e ambiente.
+- Para uma cobrança em preparação, use Retomar emissão e envio no histórico da conversa. O CRM confere o documento novamente e mantém a tentativa original. Os demais cadastros e faturas no Asaas permanecem intactos.
+- Atualize a imagem preservando o banco e os volumes atuais. Não há novas migrações.
+
 ## 1.3.5
 
 - Na caixa de entrada do WhatsApp, use Cobrar ou Comercial → Ver cobranças mesmo em contatos sem negociação. Confirme a criação da negociação antes de preencher a cobrança. Consultar o histórico financeiro mantém as negociações removidas fora do funil.

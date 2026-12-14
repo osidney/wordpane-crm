@@ -88,3 +88,9 @@ no se abría.
 1. Abra um chat individual simulado sem negociação. Verifique Cobrar no editor e Ver cobranças em Comercial. Fechar a janela deve manter o contato sem negociação.
 2. Confirme Criar negociação e continuar. Confira uma única negociação no funil padrão, o formulário de cobrança aberto e nenhum pagamento ou mensagem emitidos.
 3. Reabra por Comercial e depois de remover do funil. O formulário deve reutilizar a mesma negociação sem restaurá-la. Um perfil sem permissão de operação não deve poder criar a negociação.
+
+## Mesmo CPF ou CNPJ em dois cadastros do Asaas
+
+1. No simulador com dois pagadores ativos para o mesmo documento, confirme uma cobrança avulsa. Confira que a escolha aparece na tentativa em preparação sem criar fatura, cliente ou mensagem.
+2. Reabra o histórico e retome a tentativa. Selecione o cadastro e confirme. Verifique uma única fatura com o identificador da tentativa original e o pagador escolhido.
+3. Repita para outra cobrança e uma assinatura do mesmo documento. O vínculo deve permanecer na organização e no ambiente. Em outro ambiente, a escolha deve ser independente.
