@@ -4,11 +4,13 @@ import Link from "next/link";
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
 import { Bell, X } from "lucide-react";
 
-type Reminder = { kind?:"task"|"mention"|"crmMention"|"followup"; href?:string; taskId?:string; id: string; version: number; contact: string; action: string; due: string };
+type Reminder = { kind?:"task"|"mention"|"crmMention"|"followup"|"entry"|"review"; href?:string; taskId?:string; id: string; version: number; contact: string; action: string; due: string };
 export const reminderHref = (item: Reminder) => item.href ?? (item.kind
   ? "/tarefas/" + encodeURIComponent(item.taskId ?? item.id)
   : "/pipeline?oferta=" + encodeURIComponent(item.id));
 export const isMentionReminder = (item: Reminder) => item.kind === "mention" || item.kind === "crmMention";
+export const isArrival = (item: Reminder) => item.kind === "entry" || item.kind === "review";
+export const reminderTime = (item: Reminder) => isArrival(item) ? "Entrada" : isMentionReminder(item) ? "Menção" : "Prazo";
 const endpoint = "/api/pipeline/action-reminders";
 const RemindersContext = createContext<Reminder[]>([]);
 export function useActionReminders() {
@@ -47,7 +49,7 @@ export async function dismissReminder(reminder: Reminder) {
 }
 export function ActionReminders() {
   const items = useActionReminders();
-  const first = items.find(isMentionReminder) ?? items[0];
+  const first = items.find(isArrival) ?? items.find(isMentionReminder) ?? items[0];
   if (!first) return null;
   return <aside aria-label="Lembrete de ação" className={floatingNoticeClass}>
     <div className="flex items-start gap-3">
@@ -57,14 +59,14 @@ export function ActionReminders() {
       <div role="status" className="min-w-0 flex-1 break-words">
         <p className="text-[14px] font-semibold leading-snug">{first.action}</p>
         <p className="mt-1 text-[12.5px] text-text-2">{first.contact}</p>
-        <p className="text-[12.5px] text-text-2">{isMentionReminder(first)?"Menção":"Prazo"} · {new Date(first.due).toLocaleString("pt-BR",{day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"})}</p>
+        <p className="text-[12.5px] text-text-2">{reminderTime(first)} · {new Date(first.due).toLocaleString("pt-BR",{day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"})}</p>
       </div>
       <button type="button" onClick={()=>void dismissReminder(first)} aria-label="Dispensar lembrete" className="shrink-0 rounded-md p-1 text-text-3 hover:bg-accent hover:text-foreground">
         <X className="h-4 w-4" />
       </button>
     </div>
     <div className="mt-3 flex items-center justify-between gap-2">
-      <Link onClick={()=>{if(isMentionReminder(first)) void dismissReminder(first);}} href={reminderHref(first)} className="rounded-md bg-brand px-3 py-1.5 text-[13px] font-semibold text-brand-fg hover:bg-brand-hover">{first.kind==="crmMention"?"Abrir menção":first.kind==="followup"?"Abrir follow-up":first.kind?"Abrir tarefa":"Abrir oferta"}</Link>
+      <Link onClick={()=>{if(isMentionReminder(first) || isArrival(first)) void dismissReminder(first);}} href={reminderHref(first)} className="rounded-md bg-brand px-3 py-1.5 text-[13px] font-semibold text-brand-fg hover:bg-brand-hover">{first.kind==="review"?"Revisar vínculo":first.kind==="entry"?"Abrir negociação":first.kind==="crmMention"?"Abrir menção":first.kind==="followup"?"Abrir follow-up":first.kind?"Abrir tarefa":"Abrir oferta"}</Link>
       {items.length>1 && <span className="text-xs text-text-3">+{items.length-1} na fila</span>}
     </div>
   </aside>;

@@ -1,3 +1,4 @@
+import { publish } from "@/server/events/bus";
 import { and, asc, desc, eq, sql } from "drizzle-orm";
 import { getDb, schema } from "@/lib/db";
 import { newId } from "@/lib/db/ids";
@@ -30,7 +31,8 @@ export async function onLeadActivity(
     return;
   }
 
-  await createLeadForContact({ organizationId, contactId, at });
+  if (await createLeadForContact({ organizationId, contactId, at }))
+    publish(organizationId, { type: "lead.created", data: {} });
 }
 
 /**

@@ -1,3 +1,4 @@
+import { funnelNotices, canReviewForms } from "@/server/funnels/notices";
 import { followupEnabled } from "@/server/followup/access";
 import { nativeVisibility } from "@/server/access/scope";
 import { markMentionSeen, unreadMentions } from "@/server/mentions";
@@ -58,13 +59,24 @@ export const GET = withAuth(async session => {
     where f.organization_id=${session.organizationId} and m.user_id=${session.userId} and f.seen_step<>f.step
       and f.state in ('action','review','uncertain') ${nativeVisibility(pg,session,"c")} order by f.due_at limit 10` : [];
   const items = [...reminders,...tasks,...mentions,...otherMentions,...followups].sort((a,b)=>new Date(a.due ?? 0).getTime()-new Date(b.due ?? 0).getTime());
-  return Response.json(items, { headers: { "Cache-Control": "private, no-store" } });
+  return Response.json([...(await funnelNotices(session)), ...items], { headers: { "Cache-Control": "private, no-store" } });
 });
 
 export const PATCH = withAuth(async (session, request: Request) => {
-  const parsed = await parseBody(request, z.object({ kind:z.enum(["task","mention","crmMention","followup"]).optional(), id: z.string(), version: z.number().int().nonnegative() }));
+  const parsed = await parseBody(request, z.object({ kind:z.enum(["task","mention","crmMention","followup","entry","review"]).optional(), id: z.string(), version: z.number().int().nonnegative() }));
   if (!parsed.ok) return parsed.response;
   const { id, version } = parsed.data;
+  if (parsed.data.kind === "entry" || parsed.data.kind === "review") {
+    const review = parsed.data.kind === "review";
+    if (!mismoOrigen(request) || !z.uuid().safeParse(id).success ||
+      !(review ? canReviewForms(session) : canUseModule(session,"pipeline")))
+      return new Response(null,{status:404});
+    await getSql()`update funnel_notice n set seen_by=array_append(n.seen_by,m.id)
+      from member m where m.organization_id=n.organization_id and m.user_id=${session.userId}
+      and n.organization_id=${session.organizationId} and n.id=${id}
+      and (n.lead_id is null)=${review} and not(m.id=any(n.seen_by))`;
+    return new Response(null,{status:204});
+  }
   if (parsed.data.kind === "followup") {
     if (!mismoOrigen(request) || !canUseModule(session,"inbox") || !z.uuid().safeParse(id).success ||
       !await followupEnabled(session.organizationId)) return new Response(null,{status:404});

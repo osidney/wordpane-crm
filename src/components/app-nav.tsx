@@ -199,7 +199,10 @@ export function AppNav({
     return () => sw.removeEventListener("message", alMensaje);
   }, [router]);
 
+  const refreshReminders = () => window.dispatchEvent(new Event("action-reminders-changed"));
   useEvents({
+    onLeadCreated: refreshReminders,
+    onPipelineUpdated: refreshReminders,
     onMessageNew: async ({ conversationId, message, group }) => {
       const m = message as Parameters<typeof cuerpoAviso>[0] & { direction?: string };
       const mensagem = { direction: m.direction, conversationId, group };

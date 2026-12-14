@@ -7,12 +7,43 @@ import { teamDirectory } from "@/server/team/directory";
 import type { RecordForm } from "@/lib/form-studio";
 import { Studio } from "@/components/forms/studio";
 import FormsSettings from "../settings/modules/forms-settings";
-export default async function Page() {
+import { canReviewForms } from "@/server/funnels/notices";
+import { FocusedReview } from "@/components/settings/form-reviews";
+import { buttonVariants } from "@/components/ui/button";
+import { ArrowLeft } from "lucide-react";
+import Link from "next/link";
+import { z } from "zod";
+import { decryptSecret } from "@/lib/crypto";
+import type { Submission } from "@/server/forms/intake";
+
+export default async function Page({searchParams}: {searchParams: Promise<{revisao?:string}>}) {
   const u = await getSessionOrNull();
   if (!u || !canConfigure(u.role)) notFound();
   const org = u.organizationId;
   if (!(await formsActive(org))) redirect("/settings/modules/forms");
   const sql = getSql();
+  const { revisao } = await searchParams;
+  if (revisao) {
+    if (!canReviewForms(u) || !z.uuid().safeParse(revisao).success) notFound();
+    const [row] = await sql`
+      select h.name as hook, r.hook_id, r.fingerprint, r.review from funnel_notice n
+      join form_receipt r on r.organization_id=n.organization_id and r.hook_id=n.hook_id and r.fingerprint=n.fingerprint
+      join form_hook h on h.organization_id=n.organization_id and h.id=n.hook_id
+      where n.organization_id=${org} and n.id=${revisao} and r.review is not null`;
+    const data: Submission | null = row ? JSON.parse(decryptSecret(row.review)) : null;
+    return <div className="w-full overflow-auto p-4 md:p-8">
+      <div className="mx-auto max-w-3xl space-y-5">
+        <Link href="/formularios" className={buttonVariants({ variant:"outline", size:"sm" })}>
+          <ArrowLeft size={16} aria-hidden /> Voltar aos formulários
+        </Link>
+        <h1 className="text-2xl font-bold">Revisar vínculo do formulário</h1>
+        {row && data ? <FocusedReview key={revisao} review={{
+          hook:row.hook, hookId:row.hook_id, fingerprint:row.fingerprint,
+          name:data.name, phone:data.phone, email:data.email,
+        }}/> : <p>Este envio não está mais pendente.</p>}
+      </div>
+    </div>;
+  }
   const [team, items, stages] = await Promise.all([
     teamDirectory(org, u.userId),
     sql<

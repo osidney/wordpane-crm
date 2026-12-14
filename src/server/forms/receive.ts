@@ -164,7 +164,7 @@ export async function receive(
       return { duplicate: false, pending };
     });
 
-    if (!result.duplicate && !result.pending)
+    if (!result.duplicate)
       publish(hook.organizationId, { type: "lead.created", data: {} });
     if (hook.published)
       return Response.json({

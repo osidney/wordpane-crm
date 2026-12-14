@@ -16,6 +16,7 @@ import { scoped } from "@/lib/db/tenant";
 import { normalizeMx } from "@/lib/meta/client";
 import { digitsOnly, normalizeText } from "@/lib/search";
 import { serializeContact } from "@/server/contacts";
+import { publish } from "@/server/events/bus";
 import { createLeadForContact } from "@/server/inbox/lead-activity";
 
 
@@ -120,7 +121,7 @@ export const POST = conSesion(async (session, req: Request) => {
   if (selected && !(await uazCredentials(session.organizationId, selected)))
     return apiError(422, "account", "Selecione uma conta Uazapi ativa.");
   try {
-    return await db.transaction(async (tx) => {
+    const response = await db.transaction(async (tx) => {
       if (body.data.stageId) {
         const stage = schema.pipelineStage;
         const [exists] = await tx
@@ -213,6 +214,8 @@ export const POST = conSesion(async (session, req: Request) => {
         { status: 201 },
       );
     });
+    if (response.status === 201) publish(session.organizationId, { type: "lead.created", data: {} });
+    return response;
   } catch (error) {
     if (error instanceof Error && error.message === "contact_no_stage")
       return apiError(

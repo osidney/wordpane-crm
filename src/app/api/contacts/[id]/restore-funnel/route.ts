@@ -20,6 +20,7 @@ export const POST = withAuth(async (session, request: Request, ctx: { params: Pr
     if (!existing) return apiError(404, "not_found", "Negociação não encontrada.");
     return Response.json({ lead: existing });
   }
+  publish(session.organizationId, { type: "lead.created", data: {} });
   const conversations = await db.select({ id: schema.conversation.id }).from(schema.conversation)
     .where(and(eq(schema.conversation.organizationId, session.organizationId), eq(schema.conversation.contactId, id)));
   for (const conversation of conversations) {

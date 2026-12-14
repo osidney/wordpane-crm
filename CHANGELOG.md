@@ -1,5 +1,11 @@
 # Histórico do WordPane CRM
 
+## 1.3.3
+
+- O CRM avisa quando uma negociação entra no funil e permite abri-la pelo alerta ou por Meu dia. Mudar de etapa no mesmo funil não repete o aviso.
+- Administradores autorizados recebem um atalho para revisar envios de formulários com contatos conflitantes. A leitura é individual e a resolução remove a pendência de toda a equipe.
+- Atualize a imagem preservando o banco e os volumes. A migração 0148 cria os avisos e inclui revisões pendentes, sem emitir alertas retroativos para negociações já existentes.
+
 ## 1.3.2
 
 - Na lista de formulários, o nome recebe sublinhado e a cor de destaque ao passar o mouse ou navegar pelo teclado. O fundo colorido permanece apenas no ícone.

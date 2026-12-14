@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useCallback, useState } from "react";
 import { Button } from "@/components/ui/button";
 
 type Review = {
@@ -25,13 +25,13 @@ async function request(query = "", body?: object) {
   return data;
 }
 
-function ReviewRow({ review, onSaved }: { review: Review; onSaved: () => void }) {
+function ReviewRow({ review, onSaved, auto = false }: { review: Review; onSaved: () => void; auto?: boolean }) {
   const [matches, setMatches] = useState<Match[]>();
   const [selection, setSelection] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const { hookId, fingerprint } = review;
-  const load = async () => {
+  const load = useCallback(async () => {
     setError("");
     setBusy(true);
     try {
@@ -41,13 +41,15 @@ function ReviewRow({ review, onSaved }: { review: Review; onSaved: () => void })
     } catch (failure) {
       setError(failure instanceof Error ? failure.message : "Não foi possível localizar os contatos.");
     } finally { setBusy(false); }
-  };
+  }, [hookId, fingerprint]);
+  useEffect(() => { if (auto) void load(); }, [auto, load]);
 
   const save = async () => {
     setError("");
     setBusy(true);
     try {
       await request("", { hookId, fingerprint, contactId: selection === "new" ? null : selection });
+      window.dispatchEvent(new Event("action-reminders-changed"));
       onSaved();
     } catch (failure) {
       setError(failure instanceof Error ? failure.message : "Não foi possível vincular o envio.");
@@ -87,6 +89,14 @@ function ReviewRow({ review, onSaved }: { review: Review; onSaved: () => void })
     </div>}
     {error && <p role="alert" className="text-xs text-danger-text">{error}</p>}
   </article>;
+}
+
+export function FocusedReview({review}: {review:Review}) {
+  const [saved, setSaved] = useState(false);
+  return saved ? <p role="status">Vínculo confirmado. O envio foi registrado no CRM.</p> : <>
+    <p className="text-sm text-text-2">Confira o telefone e o e-mail antes de escolher o contato que receberá este envio.</p>
+    <ReviewRow auto review={review} onSaved={() => setSaved(true)} />
+  </>;
 }
 
 export function FormReviews() {
