@@ -1,6 +1,7 @@
 import { describe, it, expect } from "vitest";
 import {
   runJourney,
+  simulateJourney,
   journeySchema,
   script,
   type Journey,
@@ -136,5 +137,126 @@ describe("Jornadas de atendimento", () => {
       [{ text: "   ", expected: "" }],
     ])
       expect(journeySchema.safeParse({ ...j, turns }).success).toBe(false);
+  });
+});
+
+describe("Jornadas com modelos no laboratório", () => {
+  const task = {
+    action: "task" as const,
+    reply: "Teste",
+    detail: "Revisar",
+    summary: "",
+  };
+  it("leva o histórico da triagem ao comercial, mostra ações e encerra sem consultar outro modelo", async () => {
+    const team = build();
+    const before = structuredClone(team);
+    const inputs: [string, string[]][] = [];
+    const steps = await simulateJourney(
+      team,
+      j,
+      async (_config, scene, history) => {
+        inputs.push([scene.previous, history]);
+        return {
+          agent: scene.previous ? "Caio" : "Lia",
+          reason: "Simulação",
+          modelLabel: scene.previous ? "Comercial" : "Triagem",
+          result: task,
+          state: "pending",
+        };
+      },
+      new AbortController().signal,
+    );
+    expect(inputs).toEqual([
+      ["", []],
+      ["Lia", ["Cliente · " + j.turns[0]!.text, "Lia · Teste"]],
+    ]);
+    expect(steps.map((s) => s.target)).toEqual(["Lia", "Caio", "human"]);
+    expect(steps.map((s) => s.simulation?.modelLabel)).toEqual([
+      "Triagem",
+      "Comercial",
+      undefined,
+    ]);
+    expect(steps[1]).toMatchObject({
+      review: true,
+      simulation: { result: task },
+    });
+    expect(team).toEqual(before);
+  });
+  it("respeita canal manual e transferência humana decidida pelo modelo", async () => {
+    let calls = 0;
+    const simulate = async () => {
+      calls++;
+      return {
+        agent: "Lia",
+        reason: "Modelo",
+        result: { ...task, action: "human" as const },
+      };
+    };
+    for (const channel of ["manual", "wa"]) {
+      const steps = await simulateJourney(
+        build(),
+        { ...j, channel },
+        simulate,
+        new AbortController().signal,
+      );
+      expect(steps.map((s) => s.target)).toEqual(["human", "", ""]);
+    }
+    expect(calls).toBe(1);
+  });
+  it("permite classificação semântica quando não há regra geral", async () => {
+    const team = build();
+    team.rules = team.rules.filter((rule) => rule.keywords);
+    const steps = await simulateJourney(
+      team,
+      { ...j, turns: [{ text: "Quais são os preços?", expected: "Caio" }] },
+      async () => ({ agent: "Caio", reason: "Intenção", result: task }),
+      new AbortController().signal,
+    );
+    expect(steps[0]?.passed).toBe(true);
+  });
+  it("interrompe ao cancelar ou ao falhar a inferência", async () => {
+    const c = new AbortController();
+    await expect(
+      simulateJourney(
+        build(),
+        j,
+        async () => ({ agent: "Lia", reason: "Erro", result: null }),
+        c.signal,
+      ),
+    ).rejects.toThrow("passo 1");
+    await expect(
+      simulateJourney(
+        build(),
+        j,
+        async () => {
+          c.abort();
+          return { agent: "Lia", reason: "Modelo", result: task };
+        },
+        c.signal,
+      ),
+    ).rejects.toMatchObject({ name: "AbortError" });
+  });
+  it("compara doze destinos e limita o contexto às dezesseis últimas falas", async () => {
+    const scenario = {
+      ...j,
+      turns: Array.from({ length: 12 }, (_, i) => ({
+        text: "Olá " + i,
+        expected: "Lia",
+      })),
+    };
+    let last: string[] = [];
+    const steps = await simulateJourney(
+      build(),
+      scenario,
+      async (_team, _scene, history) => {
+        last = history;
+        return { agent: "Lia", reason: "Modelo", result: task };
+      },
+      new AbortController().signal,
+    );
+    expect(steps).toHaveLength(12);
+    expect(steps.every((s) => s.passed)).toBe(true);
+    expect(last).toHaveLength(16);
+    expect(last[0]).toBe("Cliente · Olá 3");
   });
 });

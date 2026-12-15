@@ -106,6 +106,7 @@ export async function generate(
   },
   onUsage?: (i: number, o: number) => void,
   simulation?: string[],
+  simulationModel?: (name: string) => void,
 ) {
   const a = d.agent;
   if (!a) return null;
@@ -199,7 +200,7 @@ export async function generate(
       onUsage,
       temperature: policy?.temperature,
       fallbackModel: policy?.fallbackModel,
-      onModel: thread?.onModel,
+      onModel: thread?.onModel ?? simulationModel,
       model: a.model || undefined,
       timeoutMs: 15000,
     },

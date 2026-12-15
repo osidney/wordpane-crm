@@ -1,11 +1,12 @@
 "use client";
-import { useRef, useState } from "react";
+import { useRef, useState, useEffect } from "react";
 import {
   Route,
   ChevronDown,
   Plus,
   Trash2,
   Play,
+  Sparkles,
   Download,
   Upload,
   TriangleAlert,
@@ -13,12 +14,13 @@ import {
 } from "lucide-react";
 import { LeadPriority } from "./team-ui";
 import { Button } from "@/components/ui/button";
-import { type Team, type Directory, modes } from "@/lib/agent-team";
+import { type Team, type Directory, modes, tools } from "@/lib/agent-team";
 import {
   characters,
   script,
   journeySchema,
   runJourney,
+  simulateJourney,
   type Journey,
 } from "@/lib/agent-journeys";
 import { box, field, grid, muted, row, stamp, Field, Select } from "./team-ui";
@@ -45,7 +47,7 @@ export function Journeys({
   options,
   timezone = "America/Sao_Paulo",
 }: Props) {
-  const [open, toggle] = useState(false);
+  const [open, toggle] = useState(true);
   const [preset, select] = useState("0");
   const [scenario, set] = useState<Journey>(() => ({
     ...script(0),
@@ -64,7 +66,69 @@ export function Journeys({
   }>();
   const [error, notify] = useState("");
   const input = useRef<HTMLInputElement>(null);
+  const active = useRef<AbortController | null>(null);
+  const [progress, track] = useState<number | null>(null);
+  useEffect(() => {
+    track(null);
+    return () => active.current?.abort();
+  }, [team]);
+  async function start() {
+    const j = validate();
+    if (
+      !j ||
+      active.current ||
+      !window.confirm(
+        "A jornada pode consumir créditos de classificação, resposta e avaliação. Os modelos recebem os dados do cenário e o contexto autorizado do agente. Iniciar o teste?",
+      )
+    )
+      return;
+    const controller = new AbortController();
+    active.current = controller;
+    let current = 0;
+    track(0);
+    show(undefined);
+    try {
+      const steps = await simulateJourney(
+        team,
+        j,
+        async (config, scene, history) => {
+          track(++current);
+          const res = await fetch("/api/agent/team", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              op: "simulate",
+              model: true,
+              config,
+              scene,
+              history,
+            }),
+            signal: controller.signal,
+          });
+          const data = await res.json();
+          if (!res.ok)
+            throw Error(
+              data.error?.message || "Não foi possível testar esta mensagem.",
+            );
+          return data;
+        },
+        controller.signal,
+      );
+      if (!controller.signal.aborted) show({ team, steps });
+    } catch (err) {
+      if (!controller.signal.aborted)
+        notify(
+          err instanceof Error ? err.message : "Falha ao testar a jornada.",
+        );
+    } finally {
+      if (active.current === controller) {
+        active.current = null;
+        track(null);
+      }
+    }
+  }
   function edit(values: Partial<Journey>) {
+    active.current?.abort();
     set((old) => ({ ...old, ...values }));
     notify("");
     show(undefined);
@@ -131,7 +195,10 @@ export function Journeys({
         type="button"
         aria-expanded={open}
         className="flex w-full items-center gap-3 rounded-xl text-left"
-        onClick={() => toggle(!open)}
+        onClick={() => {
+          active.current?.abort();
+          toggle(!open);
+        }}
       >
         <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-brand-tint text-brand-text">
           <Route size={20} />
@@ -148,8 +215,10 @@ export function Journeys({
         <div className="mt-4 grid min-w-0 gap-4 border-t pt-4">
           <div className={row}>
             <p className={muted}>
-              Simulação local por palavras e regras. Sem usar o modelo, enviar
-              mensagens ou alterar o CRM. Use apenas dados fictícios.
+              Simule as regras gratuitamente ou teste as respostas com os
+              modelos dos perfis. O histórico acompanha a transferência quando o
+              agente tem permissão. Use dados fictícios. Nenhuma ação é
+              executada e nenhuma mensagem é enviada ao cliente.
             </p>
             <div className="flex flex-wrap gap-2">
               <input
@@ -165,6 +234,7 @@ export function Journeys({
                 }}
               />
               <Button
+                disabled={progress !== null}
                 size="sm"
                 variant="outline"
                 onClick={() => input.current?.click()}
@@ -178,7 +248,10 @@ export function Journeys({
               </Button>
             </div>
           </div>
-          <div className="grid min-w-0 items-start gap-4 xl:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
+          <fieldset
+            disabled={progress !== null}
+            className="grid min-w-0 items-start gap-4 xl:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]"
+          >
             <div className="grid min-w-0 gap-3 rounded-xl bg-subtle p-3">
               <h3 className="font-semibold">Cenário do cliente</h3>
               <div className={grid}>
@@ -323,7 +396,7 @@ export function Journeys({
                   </Button>
                 </div>
               ))}
-              <div className={row + " mt-2 border-t pt-3"}>
+              <div className="flex flex-wrap justify-end gap-2 border-t pt-3">
                 <Button
                   variant="outline"
                   disabled={scenario.turns.length >= 12}
@@ -337,6 +410,7 @@ export function Journeys({
                   Adicionar mensagem
                 </Button>
                 <Button
+                  variant="outline"
                   onClick={() => {
                     const j = validate();
                     if (j) show({ team, steps: runJourney(team, j) });
@@ -345,9 +419,27 @@ export function Journeys({
                   <Play size={15} />
                   Simular jornada
                 </Button>
+                <Button onClick={start}>
+                  <Sparkles size={15} />
+                  Testar com IA
+                </Button>
               </div>
             </div>
-          </div>
+          </fieldset>
+          {progress !== null && (
+            <div className={row} role="status">
+              <span className={muted}>
+                Testando mensagem {progress} de {scenario.turns.length}
+              </span>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => active.current?.abort()}
+              >
+                Interromper teste
+              </Button>
+            </div>
+          )}
           {error && (
             <p role="alert" className="text-danger-text">
               {error}
@@ -423,6 +515,49 @@ export function Journeys({
                         {r.reason}
                         {r.review ? " · Exige revisão" : ""}
                       </p>
+                      {r.simulation?.result && (
+                        <div className="mt-2 grid gap-2 rounded-xl border bg-subtle p-3">
+                          <div className={row}>
+                            <strong className="text-sm">
+                              {name(r.simulation.agent ?? "")}
+                            </strong>
+                            <span className={muted}>
+                              {r.simulation.modelLabel ||
+                                team.agents.find(
+                                  (a) => a.id === r.simulation?.agent,
+                                )?.model ||
+                                "Modelo padrão"}
+                              {r.simulation.score != null
+                                ? " · Nota " + r.simulation.score
+                                : ""}
+                            </span>
+                          </div>
+                          <p className="whitespace-pre-wrap">
+                            {r.simulation.result.reply}
+                          </p>
+                          <div className="grid gap-1 border-t pt-2 text-xs font-medium">
+                            {(
+                              r.simulation.result.plan ?? [r.simulation.result]
+                            ).map(({ action, detail }, i) => (
+                              <span key={i}>
+                                {action === "none"
+                                  ? "Somente resposta"
+                                  : action === "human"
+                                    ? "Transferência humana"
+                                    : "Simulação · " + tools[action]}
+                                {action !== "none" && detail
+                                  ? " · " + detail
+                                  : ""}
+                              </span>
+                            ))}
+                          </div>
+                          {!!r.simulation.steps?.length && (
+                            <p className={muted}>
+                              {r.simulation.steps.join(" › ")}
+                            </p>
+                          )}
+                        </div>
+                      )}
                       {r.warnings.map((w) => (
                         <div
                           key={w}

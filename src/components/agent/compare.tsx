@@ -8,6 +8,7 @@ import {
   Upload,
   Play,
 } from "lucide-react";
+import { ComparisonHistory, comparisonPath } from "./comparison-history";
 import { Button } from "@/components/ui/button";
 import type { Team } from "@/lib/agent-team";
 import {
@@ -43,7 +44,17 @@ const initial: Suite = {
     },
   ],
 };
-export function Compare({ team }: { team: Team }) {
+export function Compare({
+  team,
+  revision,
+  draft,
+}: {
+  team: Team;
+  revision: number;
+  draft: boolean;
+}) {
+  const [epoch, reload] = useState(0);
+  const [open, toggle] = useState(true);
   const [a, left] = useState(team.agents[0]?.id ?? "");
   const [b, right] = useState(team.agents[1]?.id ?? "");
   const [suite, update] = useState(initial);
@@ -87,6 +98,7 @@ export function Compare({ team }: { team: Team }) {
     warn("");
     set({ key, list: [] });
     try {
+      const completed: Simulation[] = [];
       for (const c of suite.cases)
         for (const profile of profiles) {
           if (!profile || job.signal.aborted) return;
@@ -101,8 +113,31 @@ export function Compare({ team }: { team: Team }) {
             throw Error(
               data.error?.message || "Verifique as configurações do agente.",
             );
+          completed.push(data);
           set((old) => ({ key, list: [...old.list, data] }));
         }
+      if (job.signal.aborted) return;
+      const save = await fetch(comparisonPath, {
+        method: "POST",
+        signal: job.signal,
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          revision,
+          draft,
+          suite,
+          profiles: profiles.map((p) => ({
+            id: p!.id,
+            name: p!.name,
+            model: p!.model,
+          })),
+          list: completed,
+        }),
+      });
+      if (!save.ok)
+        throw Error(
+          "Teste concluído, mas não foi possível salvar o histórico.",
+        );
+      reload((v) => v + 1);
     } catch (e) {
       if (!job.signal.aborted)
         warn(e instanceof Error ? e.message : "Falha na comparação.");
@@ -124,7 +159,11 @@ export function Compare({ team }: { team: Team }) {
     setTimeout(() => URL.revokeObjectURL(url), 5000);
   }
   return (
-    <details className={box}>
+    <details
+      open={open}
+      className={box}
+      onToggle={(event) => toggle(event.currentTarget.open)}
+    >
       <summary className="cursor-pointer font-semibold">
         <FlaskConical className="mx-2 inline text-brand-text" size={18} />
         Comparação A/B e testes de regressão
@@ -132,7 +171,7 @@ export function Compare({ team }: { team: Team }) {
       <p className={muted + " mt-3"}>
         Teste dois perfis com as mesmas mensagens, sem horários, regras de
         distribuição ou ações reais. Cada caso começa sem histórico. Use dados
-        fictícios.
+        fictícios. Os resultados completos ficam salvos no histórico da empresa.
       </p>
       {team.agents.length < 2 ? (
         <p className="mt-3 rounded-xl bg-subtle p-3 text-sm">
@@ -372,6 +411,36 @@ export function Compare({ team }: { team: Team }) {
             </div>
           )}
         </>
+      )}
+      {open && (
+        <ComparisonHistory
+          key={epoch}
+          restore={(item) => {
+            if (busy || controller.current) {
+              warn("Aguarde o fim da comparação.");
+              return;
+            }
+            if (
+              !window.confirm(
+                "Substituir os casos atuais e usar os perfis disponíveis no rascunho?",
+              )
+            )
+              return;
+            update(item.suite);
+            left(
+              team.agents.some((a) => a.id === item.profiles[0].id)
+                ? item.profiles[0].id
+                : "",
+            );
+            right(
+              team.agents.some((a) => a.id === item.profiles[1].id)
+                ? item.profiles[1].id
+                : "",
+            );
+            set({ key: "", list: [] });
+            warn("");
+          }}
+        />
       )}
     </details>
   );

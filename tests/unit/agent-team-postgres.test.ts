@@ -18,7 +18,19 @@ import {
 import { POST as reviewFlow } from "@/app/api/agent/flow-review/route";
 import { failureReason } from "@/server/ai/team-actions";
 import { refreshWait } from "@/server/ai/team-wait";
-import { GET as teamReport } from "@/app/api/agent/team/route";
+import {
+  collectLearning,
+  listLearning,
+  reviewLearning,
+} from "@/server/ai/team-learning";
+import * as comparisons from "@/app/api/agent/comparisons/route";
+vi.mock("@/lib/env", () => ({
+  getEnv: () => ({ ENCRYPTION_KEY: Buffer.alloc(32, 9).toString("base64") }),
+}));
+import {
+  GET as teamReport,
+  POST as teamPost,
+} from "@/app/api/agent/team/route";
 const session = vi.hoisted(() => ({
   organizationId: "",
   role: "owner",
@@ -141,7 +153,66 @@ it.skipIf(!url)(
       const pending = await dispatch("copilot", "pending");
       expect(sent).not.toHaveBeenCalled();
       expect(await valid(org, pending)).not.toBeNull();
-      await dispatch("auto", "sent");
+      const tested = await dispatch("auto", "sent");
+      const req = (payload: unknown) =>
+        new Request("http://localhost/api/agent/team", {
+          method: "POST",
+          body: JSON.stringify(payload),
+        });
+      const input = { revision: n, config: team };
+      const proof = await teamPost(req({ ...input, op: "critical" }));
+      expect((await proof.json()).token).toBeTruthy();
+      expect(
+        (await teamPost(req({ ...input, op: "save", certificates: {} })))
+          .status,
+      ).toBe(422);
+      const log = {
+        revision: n,
+        draft: false,
+        profiles: ["a", "b"].map((id) => ({ id, name: id, model: "test" })),
+        suite: {
+          minimum: 70,
+          cases: [{ text: "Mensagem fictícia", expected: "any" }],
+        },
+        list: [{ reason: "A" }, { reason: "B" }],
+      };
+      const { id: runId } = await (await comparisons.POST(req(log))).json();
+      expect(
+        (await (await comparisons.GET(req({}))).json()).items[0].suite,
+      ).toEqual(log.suite);
+      expect((await comparisons.DELETE(req({ id: runId }))).ok).toBe(true);
+      expect(await collectLearning(org, tested, user, "Dúvida")).toBe(true);
+      expect(await collectLearning(org, tested, user, "Repetida")).toBe(false);
+      expect((await listLearning(org, "pending", "", 0))[0]?.question).toBe(
+        "Olá",
+      );
+      expect(
+        await reviewLearning(
+          org,
+          tested,
+          "QA",
+          "approved",
+          "Motivo",
+          "Orientação",
+          n,
+          user,
+        ),
+      ).toBe(true);
+      expect(
+        await reviewLearning(
+          org,
+          tested,
+          "QA",
+          "reverted",
+          "Motivo",
+          "",
+          n,
+          user,
+        ),
+      ).toBe(true);
+      expect(
+        (await listLearning(org, "reverted", "a", 0))[0]?.trail,
+      ).toHaveLength(2);
       expect(sent).toHaveBeenCalledOnce();
       expect(await valid(org, pending)).toBeNull();
       const report = await (

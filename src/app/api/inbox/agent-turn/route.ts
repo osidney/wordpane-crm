@@ -1,3 +1,4 @@
+import { collectLearning } from "@/server/ai/team-learning";
 import { readDocument } from "@/server/ai/team-document";
 import { documentChannel } from "@/lib/agent-document";
 import { sendMediaMessage } from "@/server/inbox/send";
@@ -33,7 +34,7 @@ export const GET = withAuth(async (s, req: Request) => {
   if (!c) return Response.json(null);
   const mode = config.channels[c.channel] ?? "human";
   const [row] =
-    await getSql()`select id,label,reason,state,result from agent_turn where organization_id=${org} and conversation_id=${thread} and revision=${revision} and message_id=${c.latest} order by created_at desc limit 1`;
+    await getSql()`select id,label,reason,state,result,agent from agent_turn where organization_id=${org} and conversation_id=${thread} and revision=${revision} and message_id=${c.latest} order by created_at desc limit 1`;
   const download = new URL(req.url).searchParams.get("document");
   if (download !== null) {
     if (!canUseModule(s, "inbox", true)) return denied();
@@ -63,6 +64,8 @@ export const GET = withAuth(async (s, req: Request) => {
     live: c.live,
     turn: row && {
       ...row,
+      canLearn: !!row.agent && canUseModule(s, "inbox", true),
+      agent: undefined,
       result:
         row.state === "pending" && c.live && (await valid(org, row.id))
           ? row.result
@@ -171,7 +174,24 @@ export const POST = withAuth(async (s, req: Request) => {
       await pg`update agent_turn set state='approved',updated_at=now() where organization_id=${org} and id=${id}`;
     }
     notify(org, thread);
-    return Response.json({ ok: true });
+    // Failure to save a suggestion must never trigger a second delivery.
+    let learning: boolean | undefined;
+    if (
+      (op === "send" || op === "sendDocument") &&
+      reply &&
+      r.result?.reply &&
+      r.result.reply.trim() !== reply.trim()
+    ) {
+      learning = await collectLearning(
+        org,
+        id,
+        s.userId,
+        "A equipe corrigiu a resposta.",
+        reply,
+        r.result.reply,
+      ).catch(() => false);
+    }
+    return Response.json({ ok: true, learning });
   } catch {
     const reason = await failureReason(org, id);
     notify(org, thread);

@@ -48,6 +48,8 @@ import {
 } from "./team-ui";
 import { AgentClient } from "./agent-client";
 import { Opportunities } from "./opportunities";
+import { Critical, type CriticalReport } from "./critical";
+import { Learning } from "./learning";
 import { Compare } from "./compare";
 import { FlowHistory, PathSteps } from "./flow-history";
 import type { BlockTrace } from "@/lib/agent-graph";
@@ -185,6 +187,8 @@ function preset(name: string, role: string, instructions: string): Agent {
   };
 }
 export function Central({ lab = false }: { lab?: boolean }) {
+  const [labPage, setLabPage] = useState(0);
+  const [proof, prove] = useState<CriticalReport & { team: Team }>();
   const [power, setPower] = useState(false);
   const [page, go] = useState(lab ? 3 : 0),
     [data, load] = useState<Data>(),
@@ -206,6 +210,7 @@ export function Central({ lab = false }: { lab?: boolean }) {
     const d = await request<Data>();
     load(d);
     edit(undefined);
+    prove(undefined);
     scenario((old) => ({
       ...old,
       date:
@@ -264,6 +269,7 @@ export function Central({ lab = false }: { lab?: boolean }) {
   }
   function change(t: Team) {
     remember([]);
+    prove(undefined);
     edit(t);
     notice("");
     show([]);
@@ -402,6 +408,7 @@ export function Central({ lab = false }: { lab?: boolean }) {
                     variant="outline"
                     onClick={() => {
                       edit(undefined);
+                      prove(undefined);
                       show([]);
                       notice("");
                     }}
@@ -412,8 +419,21 @@ export function Central({ lab = false }: { lab?: boolean }) {
                     disabled={busy}
                     onClick={() => {
                       const parsed = configSchema.safeParse(team);
-                      if (parsed.success) ask(true);
-                      else
+                      if (parsed.success) {
+                        if (
+                          team.enabled &&
+                          Object.values(team.channels).includes("auto") &&
+                          (proof?.team !== team ||
+                            !proof.token ||
+                            proof.until <= Date.now())
+                        ) {
+                          go(3);
+                          setLabPage(3);
+                          notice(
+                            "Execute os cenários críticos deste rascunho antes de publicar.",
+                          );
+                        } else ask(true);
+                      } else
                         notice(
                           "Revise os campos obrigatórios, horários, prioridades e condições das transferências.",
                         );
@@ -677,6 +697,7 @@ export function Central({ lab = false }: { lab?: boolean }) {
                       variant="outline"
                       onClick={() => {
                         test({ channel: c.id });
+                        setLabPage(0);
                         go(3);
                       }}
                     >
@@ -691,6 +712,31 @@ export function Central({ lab = false }: { lab?: boolean }) {
         )}
         {page === 2 && <Flow team={team} set={change} options={options} />}
         {page === 3 && (
+          <div
+            className="flex flex-wrap gap-1 rounded-xl bg-subtle p-1"
+            role="group"
+            aria-label="Ferramentas do laboratório"
+          >
+            {[
+              "Simulador",
+              "Jornadas",
+              "Comparação A/B",
+              "Cenários críticos",
+              "Aprendizado",
+            ].map((label, i) => (
+              <Button
+                key={label}
+                size="sm"
+                variant={i === labPage ? "default" : "ghost"}
+                aria-pressed={labPage === i}
+                onClick={() => setLabPage(i)}
+              >
+                {label}
+              </Button>
+            ))}
+          </div>
+        )}
+        {page === 3 && labPage === 0 && (
           <div className={grid + " items-start"}>
             <section className={box + " grid gap-4"}>
               <h2 className="font-bold">Simular atendimento</h2>
@@ -1011,9 +1057,43 @@ export function Central({ lab = false }: { lab?: boolean }) {
           </div>
         )}
         {page === 3 && (
-          <Journeys team={team} options={options} timezone={data.timezone} />
+          <div hidden={labPage !== 1} className="min-w-0">
+            <Journeys team={team} options={options} timezone={data.timezone} />
+          </div>
         )}
-        {page === 3 && <Compare team={team} />}
+        {page === 3 && (
+          <div hidden={labPage !== 2} className="min-w-0">
+            <Compare team={team} revision={data.revision} draft={!!draft} />
+          </div>
+        )}
+        {page === 3 && (
+          <div hidden={labPage !== 3} className="min-w-0">
+            <Critical
+              team={team}
+              options={options}
+              scene={scene}
+              busy={busy}
+              change={change}
+              report={proof?.team === team ? proof : undefined}
+              execute={() =>
+                run(async () => {
+                  prove(undefined);
+                  prove({
+                    ...(await request<CriticalReport>({
+                      op: "critical",
+                      config: team,
+                      revision: data.revision,
+                    })),
+                    team,
+                  });
+                })
+              }
+            />
+          </div>
+        )}
+        {page === 3 && labPage === 4 && (
+          <Learning team={team} revision={data.revision} change={change} />
+        )}
         {page === 4 && <Supervision data={data} team={team} edit={setAgent} />}
         {page === 4 && <Opportunities />}
         {page === 4 && (
@@ -1101,14 +1181,27 @@ export function Central({ lab = false }: { lab?: boolean }) {
                         steps={t.steps}
                         trace={t.trace}
                         turn={t}
-                        onReview={() => load((prev) => prev && ({
-                          ...prev,
-                          turns: prev.turns.map((item) => item.id === t.id
-                            ? { ...item, state: "pending", recoverable: false,
-                                reason: "Sequência devolvida para revisão.",
-                                reviewed_at: new Date().toISOString(), updated_at: undefined }
-                            : item),
-                        }))}
+                        onReview={() =>
+                          load(
+                            (prev) =>
+                              prev && {
+                                ...prev,
+                                turns: prev.turns.map((item) =>
+                                  item.id === t.id
+                                    ? {
+                                        ...item,
+                                        state: "pending",
+                                        recoverable: false,
+                                        reason:
+                                          "Sequência devolvida para revisão.",
+                                        reviewed_at: new Date().toISOString(),
+                                        updated_at: undefined,
+                                      }
+                                    : item,
+                                ),
+                              },
+                          )
+                        }
                       />
                       {t.updated_at && (
                         <p className={muted}>
@@ -1148,6 +1241,7 @@ export function Central({ lab = false }: { lab?: boolean }) {
                           id: t.id,
                         });
                         test({ ...v, previous: "" });
+                        setLabPage(0);
                         go(3);
                         notice(
                           "Revise os dados da mensagem antes de gerar uma resposta.",
@@ -1255,6 +1349,8 @@ export function Central({ lab = false }: { lab?: boolean }) {
                     ask(false);
                     await request({
                       op: "save",
+                      criticalToken:
+                        proof?.team === team ? proof.token : undefined,
                       certificates,
                       revision: data.revision,
                       config: team,

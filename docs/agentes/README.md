@@ -1,6 +1,6 @@
 # Roteiro oficial dos agentes de IA e do Laboratório
 
-Revisão de 14 de dezembro de 2026 · Piloto 1.8.2 · Referência inicial `f07f563f`
+Revisão de 14 de dezembro de 2026 · Laboratório local 1.9.0 · Piloto 1.8.2 · Referência inicial `f07f563f`
 
 Os números abaixo indicam onde cada frente deve ficar completa. Entregas antecipadas mantêm seu histórico. A numeração não muda quando outra frente avança em paralelo. Nenhum marco implica implantação nas contas dos clientes.
 
@@ -8,16 +8,16 @@ Os números abaixo indicam onde cada frente deve ficar completa. Entregas anteci
 |---|---|---:|---:|---:|---:|
 | 1.7.0 | [Base preservada](fluxos.md) | 6 | 1 | 0 | 0 |
 | 1.8.x | [Construtor de fluxos](fluxos.md) | 8 | 0 | 0 | 1 |
-| 1.9.0 | [Laboratório e aprendizado](qualidade.md) | 2 | 4 | 1 | 0 |
+| 1.9.0 | [Laboratório e aprendizado](qualidade.md) | 7 | 0 | 0 | 0 |
 | 1.10.0 | [Supervisor](qualidade.md) | 1 | 3 | 2 | 0 |
 | 1.11.0 | [Inteligência comercial](negocios.md) | 1 | 3 | 4 | 0 |
 | 1.12.0 | [Conhecimento](negocios.md) | 2 | 5 | 1 | 0 |
 | 1.13.0 | [Custos e retorno](negocios.md) | 2 | 3 | 1 | 0 |
-| Total | 51 itens | 22 | 19 | 9 | 1 |
+| Total | 51 itens | 27 | 15 | 8 | 1 |
 
 ## Ordem de execução
 
-1. **Iniciar a 1.9.0.** Conferir o [roteiro do Laboratório](qualidade.md) e usar o histórico por bloco para comparar cenários.
+1. **Homologar a 1.9.0.** Conferir o [roteiro do Laboratório](qualidade.md) e usar o histórico por bloco para comparar cenários.
 2. **Manter a distribuição isolada.** A implantação técnica da 1.8.2 foi conferida em um piloto. A distribuição para clientes continua separada. Antes de ampliar, validar permissões, confirmações e entrega real com canal e contato de teste autorizados. Repetir o [guia de implantação](../../specs/156-agent-actions/spec.md) uma instalação por vez e interromper na primeira falha.
 3. **Evoluir por dependência.** LAB-03 a LAB-05 precisam do caminho registrado por FLX-08. LAB-06 e LAB-07 definem a aprovação das sugestões de SUP-02 a SUP-06. A área comercial pode preparar os critérios de classificação em paralelo, mas COM-05 e COM-06 dependem do cancelamento de esperas. Ao desenvolver cada frente, registrar consumo e origem dos dados para CON-07 e CUS-03. Concluir cada marco na ordem da tabela.
 

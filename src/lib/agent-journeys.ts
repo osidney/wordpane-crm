@@ -1,9 +1,11 @@
 import { z } from "zod";
+import { hasDirect } from "./agent-direct";
 import {
   eligible,
   route,
   sceneSchema,
   type Scene,
+  type Output,
   type Team,
 } from "./agent-team";
 
@@ -118,7 +120,26 @@ function conflicts(team: Team, scene: Scene) {
     );
   return problems;
 }
-export function runJourney(config: Team, scenario: Journey) {
+type Simulation = {
+  agent?: string;
+  modelLabel?: string;
+  reason: string;
+  result?: Output | null;
+  state?: string | null;
+  score?: number | null;
+  steps?: string[];
+};
+export type JourneyStep = {
+  text: string;
+  expected: string;
+  target: string;
+  reason: string;
+  warnings: string[];
+  passed: boolean | null;
+  review: boolean;
+  simulation?: Simulation;
+};
+function session(config: Team, scenario: Journey) {
   const { turns, ...context } = journeySchema.parse(scenario);
   const team =
     context.channel === "test"
@@ -131,7 +152,13 @@ export function runJourney(config: Team, scenario: Journey) {
   const handled: string[] = [];
   const counts = new Map<string, number>();
   let ended = false;
-  return turns.map(({ text, expected }) => {
+  function sceneFor(text: string) {
+    return { ...context, previous: handled.at(-1) ?? "", text };
+  }
+  function step(
+    { text, expected }: Journey["turns"][number],
+    simulation?: Simulation,
+  ): JourneyStep {
     if (ended)
       return {
         text,
@@ -142,19 +169,28 @@ export function runJourney(config: Team, scenario: Journey) {
         passed: null,
         review: false,
       };
-    const scene = { ...context, previous: handled.at(-1) ?? "", text };
+    const scene = sceneFor(text);
     const d = route(team, scene);
-    const agent = d.agent;
+    const agent = simulation
+      ? team.agents.find((a) => a.id === simulation.agent)
+      : d.agent;
     const cycle =
       !!agent && handled.at(-2) === agent.id && handled.at(-1) !== agent.id;
     const limit = agent?.policy?.maxTurns;
     const exceeded = !!(agent && limit && (counts.get(agent.id) ?? 0) >= limit);
-    const target = (!cycle && !exceeded && agent?.id) || "human";
+    const target =
+      (!cycle &&
+        !exceeded &&
+        simulation?.result?.action !== "human" &&
+        agent?.id) ||
+      "human";
     const reason = cycle
       ? "Retorno circular evitado"
       : exceeded
         ? "Limite de interações desta jornada atingido"
-        : d.reason;
+        : simulation?.result?.action === "human"
+          ? "O agente solicitou atendimento humano."
+          : (simulation?.reason ?? d.reason);
     const warnings = conflicts(team, scene);
     if (cycle)
       warnings.push(
@@ -176,7 +212,71 @@ export function runJourney(config: Team, scenario: Journey) {
       passed: expected ? target === expected : null,
       review:
         target !== "human" &&
-        (d.mode === "copilot" || d.link?.mode === "review" || !!d.link?.stage),
+        (simulation
+          ? simulation.state === "pending"
+          : d.mode === "copilot" ||
+            d.link?.mode === "review" ||
+            !!d.link?.stage),
+      simulation: cycle || exceeded ? undefined : simulation,
     };
-  });
+  }
+  return { team, turns, step, sceneFor, ended: () => ended };
+}
+
+export function runJourney(config: Team, scenario: Journey) {
+  const run = session(config, scenario);
+  return run.turns.map((turn) => run.step(turn));
+}
+
+export async function simulateJourney(
+  config: Team,
+  scenario: Journey,
+  simulate: (
+    team: Team,
+    scene: Scene,
+    history: string[],
+  ) => Promise<Simulation>,
+  signal: AbortSignal,
+) {
+  const run = session(config, scenario);
+  const steps: JourneyStep[] = [];
+  const history: string[] = [];
+  for (const turn of run.turns) {
+    signal.throwIfAborted();
+    const scene = run.sceneFor(turn.text);
+    // Explicit human requests and human-only channels never require inference.
+    const decision = route(run.team, scene);
+    // A keyword-only team can still find a semantic match in choose().
+    const canClassify =
+      !decision.agent &&
+      decision.reason.startsWith("Nenhuma regra") &&
+      eligible(run.team, scene).some(
+        (rule) => rule.keywords && !hasDirect(rule),
+      );
+    if (run.ended() || (!decision.agent && !canClassify)) {
+      steps.push(run.step(turn));
+      continue;
+    }
+    const result = await simulate(run.team, scene, history.slice(-16));
+    signal.throwIfAborted();
+    const profile = run.team.agents.find((a) => a.id === result.agent);
+    if (
+      result.state === "failed" ||
+      (result.agent && (!profile || !result.result))
+    )
+      throw Error(
+        "Não foi possível gerar a resposta no passo " +
+          (steps.length + 1) +
+          ". Confira o provedor e o modelo do agente.",
+      );
+    const step = run.step(turn, result);
+    steps.push(step);
+    if (profile && result.result && !run.ended()) {
+      history.push(
+        "Cliente · " + turn.text,
+        profile.name + " · " + result.result.reply,
+      );
+    }
+  }
+  return steps;
 }

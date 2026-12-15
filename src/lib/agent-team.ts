@@ -131,6 +131,18 @@ const linkSchema = z.object({
   mode: z.enum(["silent", "introduce", "review"]),
   stage: short,
 });
+export const sceneSchema = z.object({
+  channel: id,
+  city: short.optional(),
+  leadPriority: z.enum(["alta", "media", "baja"]).optional(),
+  funnel: short,
+  stage: short,
+  date: z.iso.date().optional(),
+  hour: z.int().min(0).max(23),
+  text: z.string().trim().min(1).max(4000),
+  previous: short,
+});
+export type Scene = z.infer<typeof sceneSchema>;
 export const configSchema = z
   .object({
     enabled: z.boolean(),
@@ -138,6 +150,17 @@ export const configSchema = z
     channels: z.record(id, z.enum(["human", "observe", "copilot", "auto"])),
     rules: z.array(ruleSchema).max(200),
     links: z.array(linkSchema).max(200),
+    critical: z
+      .array(
+        z.object({
+          scene: sceneSchema.extend({
+            text: z.string().trim().min(1).max(500),
+          }),
+          expected: id,
+        }),
+      )
+      .max(20)
+      .optional(),
   })
   .refine((c) => {
     const ids = new Set(c.agents.map((a) => a.id));
@@ -174,18 +197,6 @@ export const empty: Team = {
   rules: [],
   links: [],
 };
-export const sceneSchema = z.object({
-  channel: id,
-  city: short.optional(),
-  leadPriority: z.enum(["alta", "media", "baja"]).optional(),
-  funnel: short,
-  stage: short,
-  date: z.iso.date().optional(),
-  hour: z.int().min(0).max(23),
-  text: z.string().trim().min(1).max(4000),
-  previous: short,
-});
-export type Scene = z.infer<typeof sceneSchema>;
 export type Decision = {
   mode: keyof typeof modes;
   reason: string;
@@ -222,7 +233,9 @@ export function eligibleAgent(
   const rule = rules.find((r) => r.id === run.ruleId);
   if (
     !rule?.graph ||
-    (run.direct && rule.keywords && !matches(scene.text ?? "", rule.keywords)) ||
+    (run.direct &&
+      rule.keywords &&
+      !matches(scene.text ?? "", rule.keywords)) ||
     run.agent !== agentId ||
     !targetAllowed(team, rules, scene, agentId)
   )

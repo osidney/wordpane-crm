@@ -1,0 +1,78 @@
+import type { Team } from "./agent-team";
+
+export type LearningState = "pending" | "approved" | "rejected" | "reverted";
+export type LearningRow = {
+  turn_id: string;
+  agent: string;
+  source: "correction" | "question";
+  state: LearningState;
+  revision: number;
+  created_at: string;
+  repeats: number;
+  question: string;
+  original: string;
+  correction: string;
+  reason: string;
+  trail: {
+    actor: string;
+    at: string;
+    state: LearningState;
+    reason: string;
+    text: string;
+    revision: number;
+  }[];
+};
+
+export function redactLearning(text: string, name = "") {
+  let value = text
+    .slice(0, 4096)
+    .normalize("NFKC")
+    .replace(
+      /https?:\/\/\S+|www\.\S+|\S+@\S+|@\S+|\+?\d(?:[\d.\s()/-]*\d){4,}|\b(?:cpf|cnpj|senha|cep|token|rg|pix)\s*[:=]?\s*\S+/giu,
+      "[oculto]",
+    );
+  for (const word of name
+    .normalize("NFKC")
+    .split(/\s+/)
+    .filter((w) => w.length > 2))
+    value = value.replace(
+      new RegExp(
+        "(?<![\\p{L}\\p{N}])" +
+          word.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") +
+          "(?![\\p{L}\\p{N}])",
+        "giu",
+      ),
+      "[oculto]",
+    );
+  return value
+    .replace(
+      /\b(me chamo|meu nome é|moro (?:na|em)|endereço)\s*:?[^,;.!?\n]+/giu,
+      "[oculto]",
+    )
+    .trim()
+    .slice(0, 2000);
+}
+
+export function learningDraft(
+  team: Team,
+  id: string,
+  text: string,
+  remove = false,
+) {
+  const profile = team.agents.find((a) => a.id === id);
+  if (!profile || !text.trim()) return null;
+  const block = "Orientação revisada · " + text.trim();
+  const parts = profile.instructions.split("\n\n");
+  const exists = parts.includes(block);
+  if (exists === !remove) return null;
+  const instructions = remove
+    ? parts.filter((line) => line !== block).join("\n\n")
+    : [profile.instructions, block].filter(Boolean).join("\n\n");
+  if (instructions.length > 6000) return null;
+  return {
+    ...team,
+    agents: team.agents.map((a) =>
+      a === profile ? { ...a, instructions } : a,
+    ),
+  };
+}

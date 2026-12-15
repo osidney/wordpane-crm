@@ -2120,3 +2120,38 @@ export const agentWait = pgTable("agent_wait", {
   index("agent_wait_queue").on(t.checkedAt,t.dueAt).where(sql`${t.state} in ('waiting','review')`),
   index("agent_wait_org").on(t.organizationId,t.state,t.dueAt),
 ]);
+
+// 154–155 — Laboratório e fila de aprendizado.
+export const agentLabRun = pgTable("agent_lab_run", {
+  organizationId: text("organization_id").notNull().references(() => organization.id, { onDelete: "cascade" }),
+  id: uuid("id").notNull().defaultRandom(),
+  revision: integer("revision").notNull(),
+  draft: boolean("draft").notNull(),
+  actor: text("actor").references(() => user.id, { onDelete: "set null" }),
+  content: jsonb("content").notNull().$type<AsaasEncryptedValue>(),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+}, t => [
+  primaryKey({ columns: [t.organizationId, t.id] }),
+  index("agent_lab_run_recent").on(t.organizationId, t.createdAt.desc(), t.id.desc()),
+  check("agent_lab_run_revision_check", sql`${t.revision} >= 0`),
+]);
+
+export const agentLearning = pgTable("agent_learning", {
+  organizationId: text("organization_id").notNull().references(() => organization.id, { onDelete: "cascade" }),
+  turnId: text("turn_id").notNull(),
+  agent: text("agent").notNull(),
+  revision: integer("revision").notNull(),
+  source: text("source").notNull(),
+  fingerprint: text("fingerprint").notNull(),
+  content: jsonb("content").notNull().$type<AsaasEncryptedValue>(),
+  author: text("author").references(() => user.id, { onDelete: "set null" }),
+  state: text("state").notNull().default("pending"),
+  trail: jsonb("trail").notNull().default([]),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+}, t => [
+  primaryKey({ columns: [t.organizationId, t.turnId] }),
+  index("agent_learning_queue").on(t.organizationId,t.state,t.agent,t.fingerprint,t.createdAt.desc()),
+  check("agent_learning_source_check", sql`${t.source} in ('correction','question')`),
+  check("agent_learning_state_check", sql`${t.state} in ('pending','approved','rejected','reverted')`),
+]);

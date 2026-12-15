@@ -1,5 +1,12 @@
 # Histórico do WordPane CRM
 
+## 1.9.0
+
+- Laboratório com cinco guias, jornadas de múltiplos agentes e histórico cifrado de comparações A/B.
+- A publicação com canais automáticos exige aprovação dos cenários críticos de roteamento no rascunho atual, válida por 24 horas.
+- Correções e dúvidas entram na fila de aprendizado. O proprietário revisa as sugestões e publica separadamente.
+- Migrações 0154 e 0155. [Escopo e validação](specs/157-agent-lab/spec.md).
+
 ## 1.8.2
 
 - Respostas fixas e ações diretas configuráveis nos destinos do fluxo.

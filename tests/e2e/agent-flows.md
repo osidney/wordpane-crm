@@ -23,3 +23,10 @@
 3. Selecione Resposta fixa e anexe um PDF curto. Tente escolher uma espera no mesmo destino. A configuração incompatível deve impedir aplicar o rascunho. Desative a espera e confira a prévia. Verifique em tela móvel e desktop. Descartar a alteração não muda a revisão publicada.
 4. Com canal de teste do WhatsApp e envio simulado, confirme que o anexo aguarda aprovação, inclusive em modo automático. Confira o download, a legenda, a opção de responder apenas em texto e a recusa de um segundo envio. Remova acesso à conversa antes da aprovação e confirme a recusa. Um destino de outro canal não pode enviar o PDF.
 5. Em Decisões recentes, reavalie um bloco visitado depois de mudar a prioridade da negociação. Confira resultado, duração e ausência de envio. Em sequência com falha antes de iniciar a ação, tente devolver à revisão em duas sessões. Uma devolução deve ser aceita. Se qualquer passo já começou ou a entrega tem estado incerto, a repetição deve continuar bloqueada.
+
+## 1.9.0 · Laboratório
+
+1. Em uma equipe de teste com canal automático, tentar publicar e verificar o redirecionamento para Cenários críticos. Incluir uma proposta com destino humano quando uma regra a envia para vendas. Confirmar a falha, corrigir o caso e testar novamente. Alterar o rascunho e conferir que precisa repetir a aprovação.
+2. Simular triagem, vendas e atendimento humano. Cancelar a confirmação de consumo e verificar zero chamadas ao modelo. Com provedor de teste autorizado, confirmar e conferir contexto, modelo, ações e parada sem envio.
+3. Comparar dois perfis, recarregar a página, recuperar o conjunto, comparar uma segunda revisão e excluir a execução de teste.
+4. Sinalizar uma dúvida e revisar uma correção no piloto isolado. Verificar máscaras, repetições e ausência em outra organização. Aprovar, recuperar o rascunho, reverter e conferir a trilha. Rejeitar outra sugestão sem mudar a revisão publicada.

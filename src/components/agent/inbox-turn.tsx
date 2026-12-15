@@ -8,6 +8,7 @@ type Turn = {
   id: string;
   state: string;
   label: string;
+  canLearn?: boolean;
   reason: string;
   result?: Output & {
     graphRun?: { document?: import("@/lib/agent-document").AgentDocument };
@@ -58,6 +59,27 @@ export function TurnPanel({
   const [reply, write] = useState(out?.reply ?? ""),
     [busy, wait] = useState(false),
     [msg, notice] = useState("");
+  const [reason, setReason] = useState("Dúvida sem resposta");
+  const [saved, report] = useState("");
+  async function collect() {
+    wait(true);
+    try {
+      const res = await fetch("/api/agent/learning", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ op: "collect", id: turn?.id, reason }),
+      });
+      report(
+        res.ok
+          ? "Dúvida enviada para revisão."
+          : (await res.json()).error.message,
+      );
+    } catch {
+      report("Não foi possível registrar a dúvida.");
+    } finally {
+      wait(false);
+    }
+  }
   async function act(op: string) {
     wait(true);
     try {
@@ -66,6 +88,15 @@ export function TurnPanel({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ op, id: turn?.id, reply }),
       });
+      const result = await res.json();
+      if (res.ok && result.learning !== undefined) {
+        notice(
+          result.learning
+            ? "Envio concluído. Correção registrada para revisão."
+            : "Envio concluído. Não foi possível registrar a correção na fila.",
+        );
+        return;
+      }
       notice(
         res.ok
           ? op === "sendDocument"
@@ -75,7 +106,7 @@ export function TurnPanel({
               : op === "apply"
                 ? "Ação revisada. A mensagem não foi enviada."
                 : "Sugestão descartada."
-          : (await res.json()).error.message,
+          : result.error.message,
       );
     } catch {
       notice("Confira o histórico da conversa antes de tentar novamente.");
@@ -87,6 +118,34 @@ export function TurnPanel({
     <div className="mt-2 grid gap-2 text-xs">
       <b>{turn?.label || modes[info.mode]}</b>
       <p>{turn?.reason}</p>
+      {turn?.canLearn &&
+        ["human", "failed", "observed", "rejected", "sent"].includes(
+          turn.state,
+        ) && (
+          <details>
+            <summary className="cursor-pointer font-semibold text-brand-text">
+              Sinalizar dúvida para revisão
+            </summary>
+            <label className="my-2 block">
+              Motivo sem dados pessoais
+              <input
+                className="mt-1 w-full rounded-xl border bg-background p-2"
+                maxLength={360}
+                value={reason}
+                onChange={(e) => setReason(e.target.value)}
+              />
+            </label>
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={busy || reason.trim().length < 3}
+              onClick={collect}
+            >
+              Enviar para revisão
+            </Button>
+            <p role="status">{saved}</p>
+          </details>
+        )}
       {msg ? (
         <p role="status">{msg}</p>
       ) : (
@@ -189,6 +248,12 @@ export function TurnPanel({
               rows={5}
               onChange={(e) => write(e.target.value)}
             />
+            {reply.trim() !== out.reply?.trim() && (
+              <p>
+                Ao enviar, a correção vai para revisão no Laboratório. A
+                publicação depende do proprietário.
+              </p>
+            )}
             <div className="flex flex-wrap justify-end gap-1">
               <Button
                 variant="outline"
