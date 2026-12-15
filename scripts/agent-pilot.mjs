@@ -1,7 +1,7 @@
 // Piloto local descartável. Nunca usa DATABASE_URL nem acessa canais reais.
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import {
   mkdtempSync,
   readFileSync,
@@ -94,9 +94,9 @@ try {
           ...process.env,
           AGENT_PILOT_ORG: "",
           AGENT_RESUME_ORG: "",
-          ...extra,
           AGENT_TEST_DB: url,
           DATABASE_URL: url,
+          ...extra,
         },
       },
     );
@@ -107,8 +107,94 @@ try {
   );
   const pilot = randomUUID();
   run({ AGENT_PILOT_ORG: pilot }, "tests/unit/agent-wait.test.ts");
-  run({ AGENT_RESUME_ORG: pilot }, "tests/unit/agent-pilot-resume.test.ts");
-  console.log("Retomada em novo processo validada.");
+  // Sem volumes do host. A revisão com PDF usa a mesma chave de mídia do CRM.
+  const exec = (...args) => docker("exec", container, ...args);
+  const bytes = Buffer.from(
+    "%PDF-1.4\n% WordPane piloto " + randomUUID() + "\n%%EOF\n",
+  );
+  const digest = (data) => createHash("sha256").update(data).digest("hex");
+  const doc = { id: digest(bytes), name: "Piloto.pdf" };
+  const mediaKey = `${org}/agent-pdf-${doc.id}`;
+  const [fixture] =
+    await pg`select config from agent_team_version where organization_id=${pilot} and revision=1`;
+  const config = fixture.config;
+  config.enabled = false;
+  config.channels = {};
+  config.agents[0].permissions.push("attachPdf");
+  config.rules[0].graph = {
+    entry: "pdf",
+    nodes: [
+      { type: "target", id: "pdf", agent: config.agents[0].id, document: doc },
+    ],
+  };
+  await pg`insert into agent_team_version(organization_id,revision,config) values(${org},2,${JSON.stringify(config)}::text::jsonb)`;
+  exec("mkdir", "-p", "/tmp/media/" + org, "/tmp/restored");
+  execFileSync(
+    "docker",
+    [
+      "exec",
+      "-i",
+      container,
+      "sh",
+      "-c",
+      'cat > "$1"',
+      "pilot",
+      "/tmp/media/" + mediaKey,
+    ],
+    { input: bytes },
+  );
+  exec("pg_dump", "-U", "postgres", "-Fc", "-f", "/tmp/pilot.dump", "postgres");
+  exec("tar", "-C", "/tmp/media", "-cf", "/tmp/media.tar", ".");
+  // Alterações após o ponto de recuperação não podem aparecer no destino.
+  await pg`insert into agent_team_version(organization_id,revision,config) values(${org},3,${JSON.stringify(legacy)}::text::jsonb)`;
+  exec("rm", "/tmp/media/" + mediaKey);
+  exec("createdb", "-U", "postgres", "pilot_restored");
+  exec(
+    "pg_restore",
+    "-U",
+    "postgres",
+    "--single-transaction",
+    "-d",
+    "pilot_restored",
+    "/tmp/pilot.dump",
+  );
+  exec("tar", "-C", "/tmp/restored", "-xf", "/tmp/media.tar");
+  const restoredUrl = new URL("/pilot_restored", url).href;
+  const restored = postgres(restoredUrl, { max: 1, onnotice: () => {} });
+  try {
+    const rows =
+      await restored`select revision,config from agent_team_version where organization_id=${org} order by revision`;
+    assert.deepEqual(
+      [...rows],
+      [
+        { revision: 1, config: legacy },
+        { revision: 2, config },
+      ],
+    );
+    const ref = rows[1].config.rules[0].graph.nodes[0].document;
+    const file = execFileSync("docker", [
+      "exec",
+      container,
+      "cat",
+      `/tmp/restored/${org}/agent-pdf-${ref.id}`,
+    ]);
+    assert.equal(digest(file), ref.id);
+    assert.deepEqual(file, bytes);
+    console.log(
+      "Backup restaurado em banco separado com as revisões 1 e 2 e o PDF íntegro.",
+    );
+  } finally {
+    await restored.end({ timeout: 2 });
+  }
+  run(
+    {
+      AGENT_RESUME_ORG: pilot,
+      AGENT_TEST_DB: restoredUrl,
+      DATABASE_URL: restoredUrl,
+    },
+    "tests/unit/agent-pilot-resume.test.ts",
+  );
+  console.log("Retomada em novo processo a partir do backup validada.");
 } finally {
   if (pg) await pg.end({ timeout: 2 });
   rmSync(tmp, { recursive: true, force: true });

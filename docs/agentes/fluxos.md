@@ -28,7 +28,7 @@ As entregas das versões 1.5 a 1.7 continuam como testes de regressão em todos 
 | FLX-06 | Espera persistente e retomada | Implementado | [Fila persistente](../../src/server/ai/team-wait.ts) e [testes](../../tests/unit/agent-wait.test.ts) | Reiniciar o serviço durante a espera em conta de teste. Confirmar uma única revisão, sem disparo automático. |
 | FLX-07 | Ações no CRM e mensagens por bloco | Implementado | [Ações diretas](../../src/lib/agent-direct.ts) e [PDF com aprovação](../../src/components/agent/flow-document.tsx) | Conferir políticas por canal e homologar ações e anexos em conta de teste. |
 | FLX-08 | Histórico e tratamento de falhas por execução | Implementado | [Caminhos](../../src/components/agent/flow-history.tsx) e [reavaliação](../../src/app/api/agent/flow-review/route.ts) | Validar tempos de decisão e devolução única à revisão antes de qualquer efeito. |
-| FLX-09 | Compatibilidade e publicação gradual | Parcial | [Piloto local](../../scripts/agent-pilot.mjs) e [guia de publicação](../../specs/156-agent-actions/spec.md) | Migração, restauração e retomada locais verificadas. Falta homologação em instalação externa antes da distribuição gradual. |
+| FLX-09 | Compatibilidade e publicação gradual | Homologado | [Piloto local](../../scripts/agent-pilot.mjs) e [guia de publicação](../../specs/156-agent-actions/spec.md) | Piloto externo verificado em 14/12/2026. [Ensaio de reversão](../../scripts/agent-canary.mjs) em instalações isoladas e [verificador sequencial](../../scripts/agent-rollout-check.mjs). A homologação técnica não abrange entrega real de mensagens. |
 
 ### Cenário de aceite do construtor
 

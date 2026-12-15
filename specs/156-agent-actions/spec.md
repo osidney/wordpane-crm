@@ -24,3 +24,17 @@ O caminho mostra a duração da avaliação das condições e da decisão do des
 Execute `node scripts/agent-pilot.mjs` na raiz com Docker, Node e pnpm disponíveis. O script cria um PostgreSQL 16 descartável na interface local, aplica as migrações até 0152, insere uma revisão sintética e aplica duas vezes a sequência de migrações atual. Testa a restauração, a concorrência e o retorno de uma espera após encerrar o primeiro processo e iniciar outro. A expiração da reserva é simulada pelo horário no banco. As integrações são simuladas. O banco da instalação local fica fora do teste.
 
 Para homologar em uma instalação piloto, registre a imagem, a revisão ativa e o estado da fila, verifique o backup do banco e da mídia e mantenha as demais instalações na versão anterior. Confira /api/health e repita os cenários do guia de testes com contas de teste. Interrompa a distribuição em caso de duplicidade, divergência de canal, permissão ou falha de entrega. Desative o atendimento automático afetado, confira ações já executadas e restaure a revisão compatível antes de reverter a imagem. Uma restauração não desfaz mensagens nem cobranças. Com o piloto aprovado, atualize uma instalação por vez e confira versão, fila e erros antes da próxima.
+
+### Ensaiar a instalação e a reversão
+
+Com as imagens Docker disponíveis localmente, rode `node scripts/agent-canary.mjs wordpane-crm:025ee52 wordpane-crm:b74c3ea` na raiz do projeto. O primeiro argumento é a imagem de origem e o segundo é a candidata. A versão esperada vem de package.json. O roteiro usa Docker Compose, OpenSSL, o simulador local em Node e PostgreSQL 16. As imagens auxiliares de docker-compose.local.yml também precisam estar disponíveis. Os projetos de teste têm redes internas, dados sintéticos, nomes aleatórios e nenhuma porta publicada.
+
+O teste cria uma conta descartável na versão original, atualiza a aplicação, conecta o simulador, grava uma regra e tenta sobrescrever uma revisão obsoleta. Verifica o caminho humano e o de copiloto, reinicia a aplicação, preserva o histórico, desativa a configuração de teste, reverte a imagem e reaplica a candidata. A segunda instalação só começa após o piloto passar. Os projetos de teste são removidos ao final.
+
+O teste de recuperação `node scripts/agent-pilot.mjs` também usa pg_dump e pg_restore em outro banco. Compara o conteúdo e o SHA-256 de um PDF sintético recuperado do arquivo de mídia e verifica a retomada da espera em outro processo usando o banco restaurado.
+
+### Conferir uma implantação
+
+Rode `node scripts/agent-rollout-check.mjs --version 1.8.2 --commit b74c3ea --pilot https://piloto.example.com` substituindo a origem pelo endereço autorizado. Omitir o commit deixa de conferir a procedência da imagem. Para auditar instalações já atualizadas, acrescente as origens HTTPS na ordem de verificação. O comando só consulta a saúde. Não ativa a fila, não publica imagens e não interrompe uma distribuição iniciada por outro serviço.
+
+O código de saída 0 indica que os critérios técnicos passaram. O código 1 aponta a primeira falha e 2 indica argumentos inválidos. Verifique também os avisos de webhooks em retentativa. Em implantação manual, aguarde a aprovação de cada instalação antes de iniciar a próxima. Em piloto isolado mantenha a versão fora da fila automática até a decisão de distribuição.
