@@ -1,3 +1,4 @@
+import { dismissIncident, incidentNotices } from "@/server/ai/supervisor-alerts";
 import { funnelNotices, canReviewForms } from "@/server/funnels/notices";
 import { followupEnabled } from "@/server/followup/access";
 import { nativeVisibility } from "@/server/access/scope";
@@ -59,13 +60,18 @@ export const GET = withAuth(async session => {
     where f.organization_id=${session.organizationId} and m.user_id=${session.userId} and f.seen_step<>f.step
       and f.state in ('action','review','uncertain') ${nativeVisibility(pg,session,"c")} order by f.due_at limit 10` : [];
   const items = [...reminders,...tasks,...mentions,...otherMentions,...followups].sort((a,b)=>new Date(a.due ?? 0).getTime()-new Date(b.due ?? 0).getTime());
-  return Response.json([...(await funnelNotices(session)), ...items], { headers: { "Cache-Control": "private, no-store" } });
+  return Response.json([...(await incidentNotices(session)), ...(await funnelNotices(session)), ...items], { headers: { "Cache-Control": "private, no-store" } });
 });
 
 export const PATCH = withAuth(async (session, request: Request) => {
-  const parsed = await parseBody(request, z.object({ kind:z.enum(["task","mention","crmMention","followup","entry","review"]).optional(), id: z.string(), version: z.number().int().nonnegative() }));
+  const parsed = await parseBody(request, z.object({ kind:z.enum(["task","mention","crmMention","followup","entry","review","incident"]).optional(), id: z.string(), version: z.number().int().nonnegative() }));
   if (!parsed.ok) return parsed.response;
   const { id, version } = parsed.data;
+  if (parsed.data.kind === "incident") {
+    if (!mismoOrigen(request)) return new Response(null,{status:403});
+    await dismissIncident(session,id);
+    return new Response(null,{status:204});
+  }
   if (parsed.data.kind === "entry" || parsed.data.kind === "review") {
     const review = parsed.data.kind === "review";
     if (!mismoOrigen(request) || !z.uuid().safeParse(id).success ||

@@ -1,3 +1,5 @@
+import * as supervisor from "@/app/api/agent/supervisor/route";
+import { auditTurn } from "@/server/ai/supervisor-audit";
 import { confirm, acceptance, type Challenge } from "@/server/ai/team-confirm";
 const billing = vi.hoisted(() =>
   vi.fn(async () => Response.json({ issued: true })),
@@ -9,6 +11,11 @@ import { it, expect, vi } from "vitest";
 import postgres from "postgres";
 import { configSchema } from "@/lib/agent-team";
 import { save, published, context } from "@/server/ai/team-store";
+import {
+  alertIncident,
+  dismissIncident,
+  incidentNotices,
+} from "@/server/ai/supervisor-alerts";
 import { handleTeam, valid } from "@/server/ai/team-engine";
 import type { EventoDespacho } from "@/server/brains/contract";
 import {
@@ -148,12 +155,50 @@ it.skipIf(!url)(
       }
       await dispatch("human", "manual");
       expect(reply).not.toHaveBeenCalled();
-      await dispatch("observe", "observed");
+      const observed = await dispatch("observe", "observed");
       expect(sent).not.toHaveBeenCalled();
       const pending = await dispatch("copilot", "pending");
       expect(sent).not.toHaveBeenCalled();
       expect(await valid(org, pending)).not.toBeNull();
       const tested = await dispatch("auto", "sent");
+      await pg`insert into member(id,organization_id,user_id,role) values(${user},${org},${user},'owner')`;
+      expect((await valid(org, tested))?.r.result.sentReply).toBe("Olá!");
+      await pg`insert into agent_incident(organization_id,turn_id,conversation_id,agent,channel,risk,state,automatic,paused,content)
+        values(${org},${tested},${id},'a',${c!.channel},'alto','sent',true,true,'{}')`;
+      expect((await context(org, id))?.live).toBe(false);
+      expect(await valid(org, tested)).toBeNull();
+      await Promise.all([
+        alertIncident(org, tested),
+        alertIncident(org, tested),
+      ]);
+      const notices = await incidentNotices(session);
+      expect(notices).toHaveLength(1);
+      expect(notices[0]).toMatchObject({
+        kind: "incident",
+        id: tested,
+        href: "/inbox?conversation=" + id,
+      });
+      const outsider = {
+        ...session,
+        role: "member",
+        access: {
+          memberId: crypto.randomUUID(),
+          confidential: true,
+          policy: null,
+        },
+      };
+      await pg`update conversation set crm_confidential=true where organization_id=${org} and id=${id}`;
+      expect(await incidentNotices(outsider)).toEqual([]);
+      await dismissIncident(outsider, tested);
+      expect(await incidentNotices(session)).toHaveLength(1);
+      await pg`update conversation set crm_confidential=false where organization_id=${org} and id=${id}`;
+      await dismissIncident(session, tested);
+      await alertIncident(org, tested);
+      expect(await incidentNotices(session)).toEqual([]);
+      expect((await context(org, id))?.live).toBe(false);
+      await pg`update agent_incident set resolved_at=now(), reviewer=${user}, paused=false where organization_id=${org} and turn_id=${tested}`;
+      expect((await context(org, id))?.live).toBe(true);
+      await pg`delete from agent_incident where organization_id=${org} and turn_id=${tested}`;
       const req = (payload: unknown) =>
         new Request("http://localhost/api/agent/team", {
           method: "POST",
@@ -213,6 +258,68 @@ it.skipIf(!url)(
       expect(
         (await listLearning(org, "reverted", "a", 0))[0]?.trail,
       ).toHaveLength(2);
+      const auditData = {
+        risk: "alto",
+        finding: "Promessa sem fonte",
+        category: "Promessa indevida",
+        evidence: "Revisar",
+        recommendation: "Consultar a tabela de preços",
+      };
+      const mockAudit = () =>
+        reply.mockResolvedValueOnce({
+          ok: true,
+          data: {
+            ...auditData,
+            reply: "",
+            summary: "",
+            action: "none",
+            detail: "",
+          },
+        });
+      mockAudit();
+      const before = reply.mock.calls.length;
+      await Promise.all([
+        auditTurn(org, tested, false),
+        auditTurn(org, tested, true),
+      ]);
+      expect(reply.mock.calls.length).toBe(before + 1);
+      expect(JSON.stringify(reply.mock.calls.at(-1))).toContain("enviada");
+      mockAudit();
+      await auditTurn(org, observed, false);
+      const readReport = async (q: string) =>
+        (
+          await supervisor.GET(
+            new Request("http://localhost/api/agent/supervisor?" + q),
+          )
+        ).json();
+      expect((await readReport("period=week")).stats).toMatchObject({
+        audited: 2,
+        high: 2,
+        repeats: 1,
+        resolved: 0,
+      });
+      expect((await readReport("channel=other")).stats.total).toBe(0);
+      const learning = req({ op: "learn", id: observed });
+      expect((await supervisor.POST(learning.clone())).ok).toBe(true);
+      expect((await supervisor.POST(learning)).status).toBe(409);
+      expect((await listLearning(org, "pending", "a", 0))[0]?.correction).toBe(
+        auditData.recommendation,
+      );
+      expect(
+        (
+          await supervisor.POST(
+            req({ op: "resolve", id: tested, reason: "Revisado" }),
+          )
+        ).ok,
+      ).toBe(true);
+      const day = await readReport("period=day");
+      expect(day.stats.resolved).toBe(1);
+      expect(
+        day.rows.find((r: { id: string }) => r.id === tested).resolution,
+      ).toBe("Revisado");
+      session.role = "member";
+      expect((await supervisor.GET(req({}))).status).toBe(403);
+      session.role = "owner";
       expect(sent).toHaveBeenCalledOnce();
       expect(await valid(org, pending)).toBeNull();
       const report = await (
@@ -279,7 +386,6 @@ it.skipIf(!url)(
       await accept();
       await expect(accept()).rejects.toThrow("expired");
       expect(billing).toHaveBeenCalledOnce();
-      await pg`insert into member(id,organization_id,user_id,role) values(${user},${org},${user},'owner')`;
       const original = structuredClone(team);
       team.links = [];
       team.agents[0]!.permissions.push("followup");

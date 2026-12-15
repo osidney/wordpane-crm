@@ -10,6 +10,7 @@ export async function collectLearning(
   reason: string,
   correction = "",
   original?: string,
+  recommendation?: string,
 ) {
   const pg = getSql();
   const [r] =
@@ -18,7 +19,7 @@ export async function collectLearning(
  join conversation c on c.organization_id=t.organization_id and c.id=t.conversation_id
  join contact p on p.organization_id=t.organization_id and p.id=c.contact_id
  where t.organization_id=${org} and t.id=${turn} and t.agent is not null and not c.is_test
- and t.state in ('failed','human','observed','sent','rejected') and (t.state='sent' or ${!correction}::boolean)`;
+ and (t.state in ('failed','human','observed','sent','rejected') or (t.state='pending' and ${!!recommendation}::boolean)) and (t.state='sent' or ${!correction}::boolean)`;
   if (!r) return false;
   const clean = (v?: string) => redactLearning(v ?? "", r.name ?? "");
   const question = clean(r.text);
@@ -34,7 +35,7 @@ export async function collectLearning(
   const content = encryptSecret(
     JSON.stringify({
       question,
-      correction: clean(correction),
+      correction: clean(recommendation ?? correction),
       original: clean(original ?? r.original),
       reason: clean(reason),
     }),

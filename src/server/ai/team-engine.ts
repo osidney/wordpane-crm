@@ -1,3 +1,4 @@
+import {encryptSecret} from "@/lib/crypto";
 import { directOutput, hasDirect } from "@/lib/agent-direct";
 import { restrictAgent } from "@/lib/agent-graph";
 import { graphInput } from "./team-graph-input";
@@ -98,6 +99,7 @@ export async function generate(
   d: Decision,
   text: string,
   thread?: {
+    turn?:string;
     id: string;
     ficha: unknown;
     onModel?: (name: string) => void;
@@ -127,6 +129,10 @@ export async function generate(
       ? approvedMemory(org, thread.id)
       : undefined,
   ]);
+  if(thread?.turn && (catalog || kb.length || docs.length)){
+    const sources=encryptSecret(JSON.stringify({catalog:catalog.slice(0,12000),knowledge:JSON.stringify(kb).slice(0,8000),docs}));
+    await pg`update agent_turn set audit_sources=${JSON.stringify(sources)}::text::jsonb where organization_id=${org} and id=${thread.turn} and conversation_id=${thread.id}`;
+  }
   const result = await chatJson(
     outputSchema,
     [
@@ -340,9 +346,9 @@ export async function deliver(org: string, id: string, reply: string) {
     !r.result.followupId &&
     a.permissions.includes("followup")
   ) {
-    await scheduleWait(org, id, run.waitMinutes, run.followup);
+    await scheduleWait(org, id, run.waitMinutes, run.followup, reply);
   } else
-    await getSql()`update agent_turn set state='sent',updated_at=now() where organization_id=${org} and id=${id}`;
+    await getSql()`update agent_turn set state='sent',result=result||jsonb_build_object('sentReply',${reply}::text),updated_at=now() where organization_id=${org} and id=${id}`;
   notify(org, r.conversation_id);
 }
 export async function handleTeam(
@@ -469,6 +475,7 @@ export async function handleTeam(
             text,
             {
               id,
+              turn,
               media,
               ficha: c.ficha,
               onModel: (name) => {

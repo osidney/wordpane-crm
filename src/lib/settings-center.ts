@@ -83,6 +83,7 @@ export const newLogin = (accent: string): LoginTheme => ({
   })),
 });
 export const alertLabels = {
+  incident: "Supervisor de IA",
   entry: "Novo lead",
   review: "Contato para revisar",
   task: "Tarefas",
@@ -98,17 +99,24 @@ const event = z.object({
 });
 const clock = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/);
 export const alertsSchema = z.object({
-  events: z.record(
-    z.enum([
-      "entry",
-      "review",
-      "task",
-      "mention",
-      "crmMention",
-      "followup",
-      "offer",
-    ]),
-    event,
+  events: z.preprocess(
+    (v) =>
+      v && typeof v === "object" && !Array.isArray(v)
+        ? { incident: { visible: true, sound: false, desktop: false }, ...v }
+        : v,
+    z.record(
+      z.enum([
+        "incident",
+        "entry",
+        "review",
+        "task",
+        "mention",
+        "crmMention",
+        "followup",
+        "offer",
+      ]),
+      event,
+    ),
   ),
   tone: z.enum(["Suave", "Clássico", "Sem som"]).default("Suave"),
   volume: z.number().min(0).max(100).default(75),

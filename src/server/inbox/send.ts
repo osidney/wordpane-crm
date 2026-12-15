@@ -102,6 +102,12 @@ export class SendError extends Error {
 
 export class VoiceReplyPaused extends Error {}
 
+async function checkSupervisor(org:string, conversation:string) {
+  const [blocked]=await getSql()`select 1 from agent_incident
+    where organization_id=${org} and conversation_id=${conversation} and paused and resolved_at is null limit 1`;
+  if (blocked) throw new VoiceReplyPaused("O Supervisor pausou a IA até a resolução do incidente.");
+}
+
 type SendResult = { messageId: string };
 
 type SendTarget = {
@@ -640,6 +646,7 @@ export async function sendText(input: ExpectedRecipient & {
   };
 
   await input.beforeSend?.();
+  if (input.aiGenerated) await checkSupervisor(input.organizationId,input.conversationId);
 
   const waMessageId = target.uazapi
     ? await enviarPorUazapi()
@@ -757,6 +764,7 @@ export async function sendMediaMessage(input: ExpectedRecipient & {
       if (kind === "document" && file.fileName) {
         mediaPayload.filename = file.fileName;
       }
+      if (ai) await checkSupervisor(input.organizationId,input.conversationId);
       return callGraphSend(
         credentials!,
         conCita(
@@ -770,6 +778,7 @@ export async function sendMediaMessage(input: ExpectedRecipient & {
         )
       );
     };
+    if (ai && target.uazapi) await checkSupervisor(input.organizationId,input.conversationId);
     const waMessageId = target.uazapi
       ? await callUaz(target,"/send/media",{
         type:audio.voice?"ptt":kind,file:file.data.toString("base64"),mimetype:file.mimeType,

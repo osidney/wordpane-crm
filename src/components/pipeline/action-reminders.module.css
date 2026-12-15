@@ -17,6 +17,7 @@
   box-shadow:0 12px 34px -8px #102c202b,0 2px 7px #153d2610;
 }
 .card {padding:16px 16px 13px;overflow-wrap:anywhere;--ink:var(--accent-text)}
+.card[data-kind="incident"] {--ink:light-dark(#bc3030,#ffa3a3)}
 .card[data-kind="review"] {--ink:light-dark(#985800,#ffcb76)}
 .card:is([data-kind="task"],[data-kind="mention"],[data-kind="crmMention"]) {--ink:light-dark(#315ec2,#9ebfff)}
 .line,.head,.bottom,.meta,.stack button,.bottom a,.icon {display:flex;align-items:center;gap:10px}

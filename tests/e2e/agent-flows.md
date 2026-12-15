@@ -30,3 +30,11 @@
 2. Simular triagem, vendas e atendimento humano. Cancelar a confirmação de consumo e verificar zero chamadas ao modelo. Com provedor de teste autorizado, confirmar e conferir contexto, modelo, ações e parada sem envio.
 3. Comparar dois perfis, recarregar a página, recuperar o conjunto, comparar uma segunda revisão e excluir a execução de teste.
 4. Sinalizar uma dúvida e revisar uma correção no piloto isolado. Verificar máscaras, repetições e ausência em outra organização. Aprovar, recuperar o rascunho, reverter e conferir a trilha. Rejeitar outra sugestão sem mudar a revisão publicada.
+
+## 1.10.0 · Supervisor
+
+1. Acessar como proprietário, abrir Supervisor por teclado e comparar o relatório diário e os sete dias até a data selecionada. Verificar filtros, tela estreita, tema escuro e ausência de rolagem horizontal.
+2. Com provedor simulado e equipe publicada em ambiente isolado, selecionar um único perfil e canal automático, amostragem de 100%, gasto diário para duas tentativas e pausa de risco alto. Confirmar que outras conversas, agentes e empresas ficam fora da amostra.
+3. Editar a resposta antes de enviar ao simulador. Conferir que o avaliador recebe sugestão e texto efetivo separados. Repetir o evento, interromper o processo e validar que o parecer e o alerta não se duplicam.
+4. Em duas sessões, conferir visibilidade e dispensar o alerta. O envio automático continua suspenso até resolução justificada. Confirmar que outras pausas não são removidas. Sugerir aprendizado e conferir um único registro na fila, sem publicação.
+5. Simular falha do avaliador e conferir recuo e reserva de gasto. Restaurar o backup local em banco descartável e verificar a retomada.

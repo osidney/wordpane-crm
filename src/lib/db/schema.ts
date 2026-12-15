@@ -2155,3 +2155,49 @@ export const agentLearning = pgTable("agent_learning", {
   check("agent_learning_source_check", sql`${t.source} in ('correction','question')`),
   check("agent_learning_state_check", sql`${t.state} in ('pending','approved','rejected','reverted')`),
 ]);
+
+export const supervisorConfig = pgTable("supervisor_config", {
+  organizationId: text("organization_id").primaryKey().references(() => organization.id, { onDelete: "cascade" }),
+  revision: integer("revision").notNull(),
+  config: jsonb("config").notNull().$type<import("@/lib/supervisor-config").SupervisorConfig>(),
+  usageDay: text("usage_day").notNull().default(""),
+  used: integer("used").notNull().default(0),
+  spent: integer("spent").notNull().default(0),
+  availableAt: timestamp("available_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const supervisorQueue = pgTable("supervisor_queue", {
+  organizationId: text("organization_id").notNull().references(() => organization.id, { onDelete: "cascade" }),
+  turnId: text("turn_id").notNull(),
+  attempts: integer("attempts").notNull().default(0),
+  state: text("state").notNull().default("waiting"),
+  readyAt: timestamp("ready_at", { withTimezone: true }).notNull().defaultNow(),
+}, t => [
+  primaryKey({ columns: [t.organizationId, t.turnId] }),
+  index("supervisor_queue_due").on(t.organizationId,t.state,t.readyAt),
+]);
+
+export const agentIncident = pgTable("agent_incident", {
+  organizationId: text("organization_id").notNull().references(() => organization.id, { onDelete: "cascade" }),
+  turnId: text("turn_id").notNull(),
+  conversationId: text("conversation_id").notNull().references(() => conversation.id, {onDelete:"cascade"}),
+  agent: text("agent").notNull(),
+  channel: text("channel").notNull(),
+  risk: text("risk").notNull(),
+  state: text("state").notNull(),
+  responsible: text("responsible").references(() => user.id, {onDelete:"set null"}),
+  automatic: boolean("automatic").notNull(),
+  paused: boolean("paused").notNull().default(false),
+  content: jsonb("content").notNull().$type<AsaasEncryptedValue>(),
+  createdAt: timestamp("created_at", {withTimezone:true}).notNull().defaultNow(),
+  alertedAt: timestamp("alerted_at", {withTimezone:true}),
+  seenBy: text("seen_by").array().notNull().default([]),
+  resolvedAt: timestamp("resolved_at", {withTimezone:true}),
+  reviewer: text("reviewer").references(() => user.id, {onDelete:"set null"}),
+  resolution: jsonb("resolution").$type<AsaasEncryptedValue>(),
+}, t => [
+  primaryKey({ columns: [t.organizationId,t.turnId] }),
+  index("agent_incident_pause").on(t.organizationId,t.conversationId).where(sql`paused and resolved_at is null`),
+  index("agent_incident_recent").on(t.organizationId,t.createdAt.desc()),
+  check("agent_incident_risk_check", sql`${t.risk} in ('alto','médio','baixo')`),
+]);

@@ -14,3 +14,8 @@ it("coloca entradas recentes na frente sem alterar a fila de Meu dia",()=>{
 it("preserva o destino individual de cada aviso",()=>{
  expect([lead,review,task,{...task,kind:undefined}].map(reminderHref)).toEqual([lead.href,review.href,"/tarefas/t","/pipeline?oferta=t"]);
 });
+it("prioriza o risco alto e abre a conversa correspondente",()=>{
+ const incident={...task,kind:"incident" as const,href:"/inbox?conversation=x"};
+ expect(orderedReminders([lead,task,incident])).toEqual([incident,lead,task]);
+ expect(reminderHref(incident)).toBe(incident.href);
+});

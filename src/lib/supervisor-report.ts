@@ -1,0 +1,41 @@
+export type Incident = {
+  id: string;
+  conversation: string;
+  agent: string;
+  label: string;
+  channel: string;
+  created: string;
+  responsible: string | null;
+  risk: "alto" | "médio" | "baixo";
+  finding: string;
+  recommendation: string;
+  evidence: string;
+  category: string;
+  sent: boolean;
+  automatic: boolean;
+  paused: boolean;
+  resolved: string | null;
+  resolution: string | null;
+  reviewer: string | null;
+  learned: boolean;
+};
+export type SupervisorReport = {
+  date: string;
+  timezone: string;
+  start: string;
+  end: string;
+  stats: {
+    total: number;
+    audited: number;
+    high: number;
+    medium: number;
+    low: number;
+    transfers: number;
+    repeats: number;
+    resolved: number;
+    minutes: number | null;
+    paused: number;
+  };
+  rows: Incident[];
+  more: boolean;
+};

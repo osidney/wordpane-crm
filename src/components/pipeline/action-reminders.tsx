@@ -5,15 +5,15 @@ import { StageBadge } from "./stage-badge";
 import s from "./action-reminders.module.css";
 import Link from "next/link";
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
-import { ArrowUpRight, Bell, ChevronRight, ChevronUp, ChevronDown, ClipboardCheck, ContactRound, Filter, Layers, AtSign, RotateCcw, X } from "lucide-react";
+import { ShieldAlert, ArrowUpRight, Bell, ChevronRight, ChevronUp, ChevronDown, ClipboardCheck, ContactRound, Filter, Layers, AtSign, RotateCcw, X } from "lucide-react";
 
-type Reminder = { name?: string; source?: string; funnel?: string; stage?: string; stageColor?: string | null;  kind?:"task"|"mention"|"crmMention"|"followup"|"entry"|"review"; href?:string; taskId?:string; id: string; version: number; contact: string; action: string; due: string };
+type Reminder = { name?: string; source?: string; funnel?: string; stage?: string; stageColor?: string | null;  kind?:"incident"|"task"|"mention"|"crmMention"|"followup"|"entry"|"review"; href?:string; taskId?:string; id: string; version: number; contact: string; action: string; due: string };
 export const reminderHref = (item: Reminder) => item.href ?? (item.kind
   ? "/tarefas/" + encodeURIComponent(item.taskId ?? item.id)
   : "/pipeline?oferta=" + encodeURIComponent(item.id));
 export const isMentionReminder = (item: Reminder) => item.kind === "mention" || item.kind === "crmMention";
-export const isArrival = (item: Reminder) => item.kind === "entry" || item.kind === "review";
-export const reminderTime = (item: Reminder) => isArrival(item) ? "Entrada" : isMentionReminder(item) ? "Menção" : "Prazo";
+export const isArrival = (item: Reminder) => item.kind === "incident" || item.kind === "entry" || item.kind === "review";
+export const reminderTime = (item: Reminder) => item.kind === "incident" ? "Alerta" : isArrival(item) ? "Entrada" : isMentionReminder(item) ? "Menção" : "Prazo";
 const endpoint = "/api/pipeline/action-reminders";
 const RemindersContext = createContext<Reminder[]>([]);
 export function useActionReminders() {
@@ -53,6 +53,7 @@ export async function dismissReminder(reminder: Reminder) {
 }
 
 const kinds = {
+  incident: [ShieldAlert, "Abrir conversa"],
   entry: [Bell, "Abrir negociação"],
   review: [ContactRound, "Revisar vínculo"],
   task: [ClipboardCheck, "Abrir tarefa"],
@@ -63,7 +64,7 @@ const kinds = {
 } as const;
 
 export function orderedReminders(items: Reminder[]) {
-  const priority = (r: Reminder) => isArrival(r) ? 0 : isMentionReminder(r) ? 1 : 2;
+  const priority = (r: Reminder) => r.kind === "incident" ? -1 : isArrival(r) ? 0 : isMentionReminder(r) ? 1 : 2;
   return [...items].sort((a,b) => priority(a)-priority(b) ||
     (priority(a) === 2 ? 1 : -1) * (Date.parse(a.due)-Date.parse(b.due)));
 }

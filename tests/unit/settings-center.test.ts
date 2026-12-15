@@ -104,3 +104,9 @@ describe("Central de configurações", () => {
     ).toBe(true);
   });
 });
+it("preserva preferências anteriores e habilita alertas visuais do supervisor", () => {
+  const events = { ...defaultAlerts.events, task: { visible: false, sound: true, desktop: false } };
+  Reflect.deleteProperty(events, "incident");
+  const parsed = preferences.parse({ section: "alerts", value: { ...defaultAlerts, events } });
+  expect(parsed.value).toMatchObject({ events: { task: events.task, incident: { visible: true, sound: false, desktop: false } } });
+});

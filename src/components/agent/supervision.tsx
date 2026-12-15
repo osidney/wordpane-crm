@@ -48,6 +48,9 @@ const filters = [
   ["failed", "Falhas"],
   ["pending", "Aprovação"],
   ["human", "Equipe"],
+  ["sent", "Enviadas"],
+  ["observed", "Observação"],
+  ["rejected", "Descartadas"],
 ] as const;
 
 export function Supervision({
@@ -73,7 +76,7 @@ export function Supervision({
       i,
   );
   const queue = latest.filter((t) =>
-    ["failed", "pending", "human"].includes(t.state),
+    filters.some(([key]) => key === t.state && key !== "all"),
   );
   const [risk, setRisk] = useState("all");
   const [issues, setIssues] = useState<Record<string, string>>({});
@@ -148,8 +151,8 @@ export function Supervision({
         </div>
         <p className={muted + " mt-2"}>
           Última decisão por conversa entre as 100 mais recentes. Avaliar com IA
-          envia a mensagem e a sugestão ao modelo de avaliação e pode consumir
-          créditos.
+          envia a mensagem, a resposta disponível e o contexto da equipe ao
+          modelo de avaliação e pode consumir créditos.
         </p>
         <div className="my-4 flex flex-wrap gap-1 rounded-xl bg-subtle p-1">
           {filters.map(([key, label]) => (
@@ -220,8 +223,7 @@ export function Supervision({
               )}
             </div>
             <div role="status" className={muted}>
-              {progress ||
-                "As avaliações ficam disponíveis até sair desta aba."}
+              {progress || "Consulte o histórico na guia Supervisor."}
             </div>
           </div>
         )}
@@ -251,8 +253,8 @@ export function Supervision({
           >
             <p className="mb-3 text-sm">
               Até {auditLimit} decisões recentes do filtro atual. Cada avaliação
-              envia a mensagem e a sugestão ao modelo e pode consumir créditos.
-              Nenhum cliente receberá mensagens.
+              envia dados da conversa e da revisão ao modelo e pode consumir
+              créditos. Nenhum cliente receberá mensagens.
             </p>
             {candidates.map((t) => (
               <label

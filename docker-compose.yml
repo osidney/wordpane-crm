@@ -26,7 +26,7 @@ services:
     extends:
       file: docker-compose.crm-runtime.yml
       service: app
-    image: ${WORDPANE_CRM_IMAGE:-ghcr.io/osidney/wordpane-crm:${WORDPANE_CRM_VERSION:-${VOCERO_CRM_VERSION:-1.9.0}}}
+    image: ${WORDPANE_CRM_IMAGE:-ghcr.io/osidney/wordpane-crm:${WORDPANE_CRM_VERSION:-${VOCERO_CRM_VERSION:-1.10.0}}}
     pull_policy: ${WORDPANE_PULL_POLICY:-missing}
     build:
       context: .

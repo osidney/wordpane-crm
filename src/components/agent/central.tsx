@@ -3,6 +3,7 @@ import { useState, useEffect } from "react";
 import {
   Bot,
   FlaskConical,
+  ShieldCheck,
   Network,
   Plus,
   Briefcase,
@@ -17,6 +18,7 @@ import {
   Power,
   ArrowRight,
 } from "lucide-react";
+import { Supervisor } from "./supervisor";
 import { PageHeader } from "@/components/ui/page-header";
 import { Button } from "@/components/ui/button";
 import { CrmDialog } from "@/components/ui/crm-dialog";
@@ -64,6 +66,7 @@ const tabs = [
   ["Canais e regras", Network],
   ["Transferências", Users],
   ["Laboratório", FlaskConical],
+  ["Supervisor", ShieldCheck],
   ["Resultados", ChartColumn],
   ["Histórico", History],
   ["Perfil geral", SlidersHorizontal],
@@ -454,19 +457,22 @@ export function Central({ lab = false }: { lab?: boolean }) {
           }
         />
         <nav className="flex flex-wrap gap-1 rounded-2xl border bg-card p-1.5">
-          {tabs.map(([label, Icon], i) => (
-            <Button
-              key={label}
-              variant="ghost"
-              size="sm"
-              aria-pressed={page === i}
-              className={page === i ? "bg-brand-tint text-brand-text" : ""}
-              onClick={() => go(i)}
-            >
-              <Icon size={15} />
-              {label}
-            </Button>
-          ))}
+          {tabs.map(([label, Icon], index) => {
+            const i = index === 4 ? 8 : index > 4 ? index - 1 : index;
+            return (
+              <Button
+                key={label}
+                variant="ghost"
+                size="sm"
+                aria-pressed={page === i}
+                className={page === i ? "bg-brand-tint text-brand-text" : ""}
+                onClick={() => go(i)}
+              >
+                <Icon size={15} />
+                {label}
+              </Button>
+            );
+          })}
         </nav>
         {status && (
           <div role="status" className="rounded-xl border bg-card p-3">
@@ -1094,6 +1100,7 @@ export function Central({ lab = false }: { lab?: boolean }) {
         {page === 3 && labPage === 4 && (
           <Learning team={team} revision={data.revision} change={change} />
         )}
+        {page === 8 && <Supervisor team={data.config} options={options} />}
         {page === 4 && <Supervision data={data} team={team} edit={setAgent} />}
         {page === 4 && <Opportunities />}
         {page === 4 && (

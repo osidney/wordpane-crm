@@ -1,5 +1,11 @@
 # Histórico do WordPane CRM
 
+## 1.10.0
+
+- Supervisor de IA com auditoria por agente e canal, limites diários estimados e histórico de pareceres.
+- Alertas de risco alto, pausa opcional e resolução registrada. Revisão das recomendações no Laboratório.
+- Relatórios diários e semanais no fuso da empresa. Migrações 0156 e 0157. [Guia do Supervisor](specs/158-agent-supervisor/spec.md).
+
 ## 1.9.0
 
 - Laboratório com cinco guias, jornadas de múltiplos agentes e histórico cifrado de comparações A/B.
