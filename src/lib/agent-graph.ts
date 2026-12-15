@@ -1,3 +1,5 @@
+import { documentSchema, type AgentDocument } from "./agent-document";
+import { directIssue, directSchema, type Direct } from "./agent-direct";
 import { z } from "zod";
 import type { Agent, Scene } from "./agent-team";
 
@@ -11,6 +13,7 @@ export const branchTools = [
   "billing",
   "booking",
   "voice",
+  "attachPdf",
 ] as const;
 const actions = new Set<string>(branchTools);
 
@@ -52,6 +55,8 @@ const nodeSchema = z.discriminatedUnion("type", [
       .max(branchTools.length)
       .refine((items) => new Set(items).size === items.length)
       .optional(),
+    document: documentSchema.optional(),
+    direct: directSchema.optional(),
     waitMinutes: z.int().min(1).max(43200).optional(),
     followup: z.string().trim().min(1).max(500).optional(),
   }),
@@ -63,11 +68,18 @@ export const graphSchema = z.strictObject({
 });
 export type Graph = z.infer<typeof graphSchema>;
 export type GraphNode = Graph["nodes"][number];
+export type BlockTrace = {
+  ms: number;
+  failure?: string;
+};
 export type GraphRun = {
+  trace?: BlockTrace[];
   ruleId: string;
   path: string[];
   agent: string;
   allowTools?: string[];
+  document?: AgentDocument;
+  direct?: Direct;
   waitMinutes?: number;
   followup?: string;
 };
@@ -111,7 +123,7 @@ function validValue(node: Condition) {
   }
 }
 
-type Profile = { id: string; permissions?: readonly string[] };
+type Profile = { id: string; permissions?: readonly string[]; policy?: Agent["policy"] };
 export function graphErrors(
   graph: Graph,
   agents: readonly Profile[],
@@ -153,6 +165,17 @@ export function graphErrors(
         errors.add(
           prefix + "Selecione um agente existente ou a equipe humana.",
         );
+      if (n.document) {
+        if (!profile?.permissions?.includes("attachPdf") ||
+          (n.allowTools && !n.allowTools.includes("attachPdf")))
+          errors.add(prefix + "Autorize o PDF no perfil e nas ferramentas do bloco.");
+        if (n.waitMinutes || (n.direct && n.direct.action !== "none"))
+          errors.add(prefix + "Use o PDF com uma resposta simples, sem ações adicionais ou espera.");
+      }
+      if (n.direct) {
+        const issue = directIssue(n.direct, profile, n.allowTools, n.waitMinutes);
+        if (issue) errors.add(prefix + issue);
+      }
       if (n.waitMinutes && n.allowTools && !n.allowTools.includes("followup"))
         errors.add(
           prefix + "Permita o follow-up neste destino para usar a espera.",
@@ -214,14 +237,25 @@ export function walkGraph(
   scene: Scene,
 ): Omit<GraphRun, "ruleId"> {
   const path: string[] = [];
+  const trace: BlockTrace[] = [];
+  const elapsed = (start: number) =>
+    Math.max(0, Math.round((performance.now() - start) * 1000) / 1000);
+  function stop(failure: string) {
+    const last = trace.at(-1);
+    if (last) last.failure = failure;
+    return { agent: "human", path, trace };
+  }
   let current = graph.entry;
   while (path.length < 20 && !path.includes(current)) {
+    const start = performance.now();
     const n = graph.nodes.find((b) => b.id === current);
-    if (!n) break;
+    if (!n) return stop("Saída sem bloco de destino.");
     path.push(n.id);
     if (n.type === "target") {
       const { agent, waitMinutes, followup } = n;
-      const result: Omit<GraphRun, "ruleId"> = { agent, path };
+      const result: Omit<GraphRun, "ruleId"> = { agent, path, trace };
+      if (n.document && agent !== "human") result.document = n.document;
+      if (n.direct && agent !== "human") result.direct = n.direct;
       if (n.allowTools && agent !== "human")
         result.allowTools = [...n.allowTools];
       if (
@@ -231,10 +265,15 @@ export function walkGraph(
         (!n.allowTools || n.allowTools.includes("followup"))
       )
         Object.assign(result, { waitMinutes, followup });
+      trace.push({ ms: elapsed(start) });
       return result;
     }
-    if (!validValue(n)) break;
+    if (!validValue(n)) {
+      trace.push({ ms: elapsed(start) });
+      return stop("Condição inválida.");
+    }
     current = passes(n, scene) ? n.yes : n.no;
+    trace.push({ ms: elapsed(start) });
   }
-  return { agent: "human", path };
+  return stop(path.includes(current) ? "Ciclo no fluxo." : "Limite de blocos atingido.");
 }

@@ -22,7 +22,7 @@ export const GET = withAuth(async (s, req: Request) => {
     pg = getSql();
   const [counts, rows] = await Promise.all([
     pg`select state,count(*)::int n from agent_wait where organization_id=${org} group by state`,
-    pg`select w.turn_id id,w.conversation_id,w.revision,w.due_at,w.followup,w.reason,w.updated_at,t.label,p.name,u.name actor,t.result->'steps' steps
+    pg`select w.turn_id id,w.conversation_id,w.revision,w.due_at,w.followup,w.reason,w.updated_at,t.label,p.name,u.name actor,t.result->'steps' steps,t.result->'graphRun'->'trace' trace
  from agent_wait w join agent_turn t on t.organization_id=w.organization_id and t.id=w.turn_id
  join conversation c on c.organization_id=w.organization_id and c.id=w.conversation_id
  join contact p on p.organization_id=c.organization_id and p.id=c.contact_id

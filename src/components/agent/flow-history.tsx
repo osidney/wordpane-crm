@@ -1,25 +1,195 @@
 "use client";
 import { useState, useEffect } from "react";
 import { Clock3, RefreshCw, Route, ArrowUpRight } from "lucide-react";
+import type { BlockTrace } from "@/lib/agent-graph";
 import { Button } from "@/components/ui/button";
 import { box, muted, row, stamp } from "./team-ui";
 
-export function PathSteps({ steps }: { steps?: string[] }) {
+type Turn = {
+  id: string;
+  conversation_id: string;
+  state: string;
+  phase?: string;
+  reviewed_at?: string;
+  recoverable?: boolean;
+};
+type Replay = { trace?: BlockTrace[]; steps: string[]; changed: boolean };
+const timing = new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 2 });
+
+export function PathSteps({
+  steps,
+  trace,
+  turn,
+  onReview,
+}: {
+  steps?: string[];
+  trace?: BlockTrace[];
+  turn?: Turn;
+  onReview?: () => void;
+}) {
+  const [preview, show] = useState<Replay>();
+  const [index, select] = useState(0);
+  const [error, notice] = useState("");
+  const [busy, wait] = useState(false);
   if (!steps?.length) return null;
+  async function submit(op: "preview" | "review") {
+    wait(true);
+    notice("");
+    show(undefined);
+    try {
+      const response = await fetch("/api/agent/flow-review", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          id: turn?.id,
+          op,
+          ...(op === "preview" ? { index } : {}),
+        }),
+      });
+      const body = await response.json();
+      if (!response.ok)
+        notice(body.error?.message || "Confira o fluxo e tente novamente.");
+      else if (op === "preview") show(body);
+      else onReview?.();
+    } catch {
+      notice("Falha na consulta. Atualize a página para conferir o estado.");
+    } finally {
+      wait(false);
+    }
+  }
   return (
-    <div className="my-2 rounded-xl bg-subtle p-3 text-sm">
+    <div className="my-2 min-w-0 rounded-xl bg-subtle p-3 text-sm">
       <strong className="inline-flex items-center gap-2">
         <Route size={16} />
         Caminho percorrido
       </strong>
       <ol className="mt-2 grid gap-2">
-        {steps.map((s, i) => (
-          <li key={i} className="flex items-start gap-2">
-            <span className={stamp}>{i + 1}</span>
-            <span className="min-w-0 [overflow-wrap:anywhere]">{s}</span>
-          </li>
-        ))}
+        {steps.map((s, i) => {
+          const block = trace?.[i];
+          const failed = i === steps.length - 1 && turn?.state === "failed";
+          const failure =
+            block?.failure ||
+            (failed
+              ? turn.phase === "sending"
+                ? "Falha no envio. Confira a conversa."
+                : turn.phase === "applying"
+                  ? "Falha ao aplicar ações."
+                  : "Falha no processamento."
+              : "");
+          return (
+            <li key={i} className="flex items-start gap-2">
+              <span className={stamp}>{i + 1}</span>
+              <div className="min-w-0 flex-1 [overflow-wrap:anywhere]">
+                {s}
+                {failure && (
+                  <p className="text-xs font-medium text-destructive">
+                    {failure}
+                  </p>
+                )}
+              </div>
+              {block && (
+                <span className={muted + " shrink-0 tabular-nums"}>
+                  {block.ms < 0.01 ? "< 0,01" : timing.format(block.ms)} ms
+                </span>
+              )}
+            </li>
+          );
+        })}
       </ol>
+      {trace?.length ? (
+        <p className={muted + " mt-2"}>
+          Tempo de decisão por bloco, sem incluir aprovação ou envio.
+        </p>
+      ) : null}
+      {turn && (
+        <div className="mt-3 grid min-w-0 gap-2 border-t pt-3">
+          <label className="grid min-w-0 gap-1 text-xs font-medium">
+            Simular a partir do bloco
+            <select
+              className="min-w-0 w-full rounded-lg border bg-card px-2 py-2 text-sm"
+              value={index}
+              disabled={busy}
+              onChange={(e) => {
+                select(Number(e.target.value));
+                show(undefined);
+                notice("");
+              }}
+            >
+              {steps.map((step, i) => (
+                <option key={i} value={i}>
+                  {i + 1} · {step}
+                </option>
+              ))}
+            </select>
+          </label>
+          <p className={muted}>
+            Usa a mensagem e versão originais com os dados atuais do contato e
+            horário atual. Sem chamar IA, executar ações ou enviar mensagens.
+          </p>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            disabled={busy}
+            onClick={() => submit("preview")}
+          >
+            <RefreshCw size={14} /> Reavaliar caminho
+          </Button>
+          {preview && (
+            <div aria-live="polite" className="rounded-xl bg-card p-2">
+              <strong className="text-xs">
+                {preview.changed
+                  ? "Caminho diferente do original"
+                  : "Mesmo caminho da execução"}
+              </strong>
+              <PathSteps steps={preview.steps} trace={preview.trace} />
+            </div>
+          )}
+          {turn.recoverable && (
+            <>
+              <p className={muted}>
+                A sequência falhou antes da primeira ação. Você pode devolvê-la
+                uma vez para aprovação manual na conversa.
+              </p>
+              <Button
+                type="button"
+                size="sm"
+                disabled={busy}
+                onClick={() => submit("review")}
+              >
+                Devolver à revisão
+              </Button>
+            </>
+          )}
+          {turn.state === "failed" && !turn.recoverable && (
+            <p className={muted}>
+              Reexecução bloqueada por segurança. Confira a conversa antes de
+              intervir.
+            </p>
+          )}
+          {turn.reviewed_at && (
+            <p className={muted}>
+              Devolvida à revisão em {stampDate(turn.reviewed_at)}
+            </p>
+          )}
+          {(turn.reviewed_at || turn.state === "failed") && (
+            <a
+              href={
+                "/inbox?conversation=" +
+                encodeURIComponent(turn.conversation_id)
+              }
+              className="text-xs font-semibold text-brand-text"
+            >
+              Abrir conversa ↗
+            </a>
+          )}
+          {error && (
+            <p role="alert" className="text-xs text-destructive">
+              {error}
+            </p>
+          )}
+        </div>
+      )}
     </div>
   );
 }
@@ -43,6 +213,7 @@ type Item = {
   conversation_id: string;
   actor?: string;
   steps?: string[];
+  trace?: BlockTrace[];
 };
 type Page = { counts: Partial<Record<Status, number>>; rows: Item[] };
 const api = "/api/agent/waits";
@@ -182,7 +353,7 @@ export function FlowHistory() {
               <summary className="cursor-pointer text-xs font-semibold text-brand-text">
                 Ver caminho
               </summary>
-              <PathSteps steps={t.steps} />
+              <PathSteps steps={t.steps} trace={t.trace} />
             </details>
           ) : null}
           <div className="flex flex-wrap items-center justify-end gap-2">

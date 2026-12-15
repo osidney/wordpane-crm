@@ -32,7 +32,7 @@ export async function save(
     const [row] =
       await tx`select max(revision) rev from agent_team_version where organization_id=${org}`;
     if (Number(row?.rev) !== revision) return false;
-    await tx`insert into agent_team_version(organization_id,actor,revision,config) values(${org},${actor},${revision + 1},${tx.json(config)})`;
+    await tx`insert into agent_team_version(organization_id,actor,revision,config) values(${org},${actor},${revision + 1},${JSON.stringify(config)}::text::jsonb)`;
     await tx`update agent_turn set state='cancelled',updated_at=now() where organization_id=${org} and state='pending'`;
     return true;
   });
@@ -53,8 +53,8 @@ export async function directory(org: string): Promise<Directory> {
     accounts(org),
     funnelDirectory(org),
     getSql()<
-      { id: string; name: string; funnel: string }[]
-    >`select id,name,funnel_id funnel from pipeline_stage where organization_id=${org} order by position`,
+      { id: string; name: string; funnel: string; kind: "open" | "won" | "lost" }[]
+    >`select id,name,funnel_id funnel,kind from pipeline_stage where organization_id=${org} order by position`,
     getSql()<
       { id: string; name: string }[]
     >`select m.id,u.name from member m join "user" u on u.id=m.user_id where m.organization_id=${org} order by u.name`,

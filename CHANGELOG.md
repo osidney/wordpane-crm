@@ -1,5 +1,13 @@
 # Histórico do WordPane CRM
 
+## 1.8.2
+
+- Respostas fixas e ações diretas configuráveis nos destinos do fluxo.
+- Anexos PDF com aprovação humana no WhatsApp.
+- Duração e falhas por bloco, reavaliação sem efeitos e devolução segura para revisão.
+- Correção da gravação de versões e decisões depois da leitura da ficha do contato.
+- [Guia de configuração e piloto isolado](specs/156-agent-actions/spec.md).
+
 ## 1.8.1
 
 - Ramificações em Canais e regras com condições encadeadas, validação e teste local.

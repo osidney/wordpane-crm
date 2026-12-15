@@ -1,3 +1,4 @@
+import { hasDirect } from "./agent-direct";
 import { z } from "zod";
 import {
   graphErrors,
@@ -24,6 +25,7 @@ export const tools = {
   discount: "Propor desconto",
   voice: "Responder por voz",
   images: "Analisar imagens recebidas",
+  attachPdf: "Sugerir PDF com aprovação humana",
   documents: "Ler PDF, DOCX e TXT recebidos",
 };
 export const modes = {
@@ -51,7 +53,7 @@ const agentSchema = z.object({
   model: short,
   instructions: z.string().max(6000),
   knowledge: z.string().max(12000),
-  permissions: z.array(toolKey).max(16),
+  permissions: z.array(toolKey).max(17),
   policy: z
     .object({
       photo: z
@@ -220,6 +222,7 @@ export function eligibleAgent(
   const rule = rules.find((r) => r.id === run.ruleId);
   if (
     !rule?.graph ||
+    (run.direct && rule.keywords && !matches(scene.text ?? "", rule.keywords)) ||
     run.agent !== agentId ||
     !targetAllowed(team, rules, scene, agentId)
   )
@@ -238,6 +241,11 @@ export function eligibleAgent(
   });
   return (
     next.agent === agentId &&
+    next.direct?.action === run.direct?.action &&
+    next.direct?.detail === run.direct?.detail &&
+    next.direct?.reply === run.direct?.reply &&
+    next.document?.id === run.document?.id &&
+    next.document?.name === run.document?.name &&
     JSON.stringify(next.allowTools) === JSON.stringify(run.allowTools) &&
     next.path.length === run.path.length &&
     next.path.every((id, i) => id === run.path[i])
@@ -281,14 +289,19 @@ export function route(team: Team, scene: Scene, intent = ""): Decision {
   const rules = eligible(team, scene).sort((a, b) => a.priority - b.priority);
   const first = rules.find((r) =>
     r.keywords
-      ? matches(scene.text, r.keywords) || intent === "rule:" + r.id
+      ? matches(scene.text, r.keywords) ||
+        (!hasDirect(r) && intent === "rule:" + r.id)
       : true,
   );
   if (first?.agent === "human" && !first.graph)
     return stop(
       "Transferência para a equipe por regra de prioridade " + first.priority,
     );
-  const current = rules.find((r) => r.agent === scene.previous);
+  const current = rules.find(
+    (r) =>
+      r.agent === scene.previous &&
+      (!hasDirect(r) || !r.keywords || matches(scene.text, r.keywords)),
+  );
   const rule = first?.keywords || first?.graph ? first : (current ?? first);
   if (!rule) return stop("Nenhuma regra disponível neste horário e etapa");
   const graphRun = rule.graph
@@ -357,7 +370,7 @@ export type Directory = {
   members?: Option[];
   channels: Option[];
   funnels: Option[];
-  stages: (Option & { funnel: string })[];
+  stages: (Option & { funnel: string; kind?: "open" | "won" | "lost" })[];
 };
 const stepSchema = z.strictObject({
   action: z.enum(["qualify", "task", "stage", "offer", "discount", "followup"]),
@@ -419,6 +432,7 @@ export function review(d: Decision, o: Output) {
   if (d.mode === "observe") return "observed";
   if (
     d.mode === "copilot" ||
+    d.graphRun?.document ||
     (o.plan &&
       (!allowedPlan(d.agent, o) ||
         o.plan.some((step) => !automatic(d.agent!, step)))) ||

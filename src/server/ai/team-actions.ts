@@ -240,9 +240,9 @@ export async function executePlan(
     // Claim the index before calling a service. An interrupted write requires human
     // reconciliation. Replaying the turn must never retry an uncertain step.
     const [locked] =
-      await pg`update agent_turn set actor=${s.userId},updated_at=now(),result=result||${pg.json({ started: i + 1 })}::jsonb
+      await pg`update agent_turn set actor=${s.userId},updated_at=now(),result=result||${JSON.stringify({ started: i + 1 })}::text::jsonb
  where organization_id=${org} and id=${turn} and conversation_id=${thread} and agent=${a.id} and state=${state}
- and result->'plan'=${pg.json(plan)}::jsonb
+ and result->'plan'=${JSON.stringify(plan)}::text::jsonb
  and coalesce((result->>'started')::int,0)=${i}
  and coalesce((result->>'completed')::int,0)=${i}
  returning id`;
@@ -257,14 +257,16 @@ export async function executePlan(
         ? { followupId: effect.followupId }
         : {};
     const [done] =
-      await pg`update agent_turn set updated_at=now(),result=result||${pg.json({ ...followup, completed: i + 1, executed: i + 1 === plan.length })}::jsonb where organization_id=${org} and id=${turn} and state=${state} and (result->>'started')::int=${i + 1} returning id`;
+      await pg`update agent_turn set updated_at=now(),result=result||${JSON.stringify({ ...followup, completed: i + 1, executed: i + 1 === plan.length })}::text::jsonb where organization_id=${org} and id=${turn} and state=${state} and (result->>'started')::int=${i + 1} returning id`;
     if (!done) throw Error("stale");
   }
 }
 
 export async function failureReason(org: string, id: string) {
   const [r] =
-    await getSql()`update agent_turn set state='failed',reason=case when result?'plan' then
+    await getSql()`update agent_turn set state='failed',
+ result=case when result?'graphRun' then result||jsonb_build_object('failurePhase',state,'failedAt',now()) else result end,
+ reason=case when result?'plan' then
  'Sequência com '||coalesce(result->>'completed','0')||' de '||jsonb_array_length(result->'plan')||' ações confirmadas. Confira o histórico antes de continuar.'
  else 'Falha no processamento. Revise a conversa.' end,updated_at=now()
  where organization_id=${org} and id=${id} and state in ('applying','thinking','sending') returning reason`;

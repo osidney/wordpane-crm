@@ -9,7 +9,9 @@ type Turn = {
   state: string;
   label: string;
   reason: string;
-  result?: Output;
+  result?: Output & {
+    graphRun?: { document?: import("@/lib/agent-document").AgentDocument };
+  };
 };
 type Info = { mode: keyof typeof modes; live: boolean; turn?: Turn };
 const path = "/api/inbox/agent-turn";
@@ -51,7 +53,8 @@ export function TurnPanel({
   whatsapp: boolean;
 }) {
   const turn = info.turn,
-    out = turn?.result;
+    out = turn?.result,
+    pdf = out?.graphRun?.document;
   const [reply, write] = useState(out?.reply ?? ""),
     [busy, wait] = useState(false),
     [msg, notice] = useState("");
@@ -65,11 +68,13 @@ export function TurnPanel({
       });
       notice(
         res.ok
-          ? op === "send"
-            ? "Resposta enviada."
-            : op === "apply"
-              ? "Ação revisada. A mensagem não foi enviada."
-              : "Sugestão descartada."
+          ? op === "sendDocument"
+            ? "PDF enviado com aprovação da equipe."
+            : op === "send"
+              ? "Resposta enviada."
+              : op === "apply"
+                ? "Ação revisada. A mensagem não foi enviada."
+                : "Sugestão descartada."
           : (await res.json()).error.message,
       );
     } catch {
@@ -145,6 +150,38 @@ export function TurnPanel({
                 )}
               </div>
             )}
+            {pdf && (
+              <div className="grid gap-2 rounded-xl border bg-card p-3">
+                <b>Documento para revisão</b>
+                {whatsapp ? (
+                  <>
+                    <a
+                      className="break-all text-brand-text underline"
+                      href={
+                        path +
+                        "?thread=" +
+                        encodeURIComponent(thread) +
+                        "&document=" +
+                        encodeURIComponent(turn!.id)
+                      }
+                    >
+                      Baixar {pdf.name}
+                    </a>
+                    <p>
+                      O texto abaixo será a legenda do PDF. Enviar o documento
+                      descarta outras ações e pausa a IA.
+                    </p>
+                    {reply.trim().length > 1024 && (
+                      <p role="alert">
+                        Reduza a legenda para até 1.024 caracteres.
+                      </p>
+                    )}
+                  </>
+                ) : (
+                  <p>O PDF só pode ser enviado pelo WhatsApp.</p>
+                )}
+              </div>
+            )}
             <textarea
               className="w-full rounded-xl border bg-background p-2"
               aria-label="Resposta sugerida"
@@ -168,6 +205,15 @@ export function TurnPanel({
               >
                 Enviar só resposta
               </Button>
+              {pdf && whatsapp && (
+                <Button
+                  size="sm"
+                  disabled={busy || reply.trim().length > 1024}
+                  onClick={() => act("sendDocument")}
+                >
+                  Aprovar e enviar PDF
+                </Button>
+              )}
             </div>
           </>
         )

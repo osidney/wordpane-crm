@@ -27,11 +27,15 @@ it.skipIf(!url)(
     const pg = postgres(url, { max: 4 });
     const db = globalThis as typeof globalThis & { __voceroSql?: typeof pg };
     db.__voceroSql = pg;
+    const pilot = process.env.AGENT_PILOT_ORG;
     const id = randomUUID(),
-      org = randomUUID(),
+      org = pilot || randomUUID(),
       actor = randomUUID();
+    let restart = false;
+    let created = false;
     try {
       await pg`insert into organization(id,name) values(${org},'Teste')`;
+      created = true;
       await pg`insert into "user"(id,name,email) values(${actor},'QA',${actor + "@example.invalid"})`;
       await pg`insert into member(id,organization_id,user_id,role) values(${id},${org},${actor},'owner')`;
       await pg`insert into agent_profile(id,organization_id,enabled) values(${id},${org},true)`;
@@ -105,6 +109,15 @@ it.skipIf(!url)(
       await pg`update agent_wait set due_at=now()-interval '1 minute',checked_at=now()-interval '2 minutes' where organization_id=${org} and turn_id=${t}`;
       await refreshWait("wrong", t);
       expect(await status(t)).toBe("waiting");
+      if (pilot) {
+        // Simula uma interrupção logo após a reserva. Só o piloto descartável
+        // transfere a fixture ao segundo processo de teste.
+        await pg`update agent_wait set checked_at=now() where organization_id=${org} and turn_id=${t}`;
+        await processTeamWaits();
+        expect(await status(t)).toBe("waiting");
+        restart = true;
+        return;
+      }
       await Promise.all([processTeamWaits(), processTeamWaits()]);
       expect(await status(t)).toBe("review");
       await scheduleWait(org, t, 60, "Revisar");
@@ -141,8 +154,10 @@ it.skipIf(!url)(
         await pg`select id from message where organization_id=${org} and direction='out'`,
       ).toHaveLength(0);
     } finally {
-      await pg`delete from organization where id=${org}`;
-      await pg`delete from "user" where id=${actor}`;
+      if (created && !restart) {
+        await pg`delete from organization where id=${org}`;
+        await pg`delete from "user" where id=${actor}`;
+      }
       delete db.__voceroSql;
       await pg.end();
     }

@@ -1,5 +1,5 @@
-import type { GraphRun } from "./agent-graph";
-import type { Team, Directory } from "./agent-team";
+import { walkGraph, type GraphRun } from "./agent-graph";
+import type { Team, Directory, Scene } from "./agent-team";
 
 const fields = {
   channel: "Conexão",
@@ -22,6 +22,7 @@ export function describePath(team: Team, run?: GraphRun, options?: Directory) {
       return node.agent === "human"
         ? "Equipe humana"
         : (team.agents.find((a) => a.id === node.agent)?.name ?? "Agente");
+    if (!run.path[i + 1]) return fields[node.field] + " · " + node.value;
     const lists = {
       funnel: options?.funnels,
       stage: options?.stages,
@@ -43,4 +44,24 @@ export function describePath(team: Team, run?: GraphRun, options?: Directory) {
       (node.yes === run.path[i + 1] ? "Sim" : "Não")
     );
   });
+}
+
+// Replay is a pure evaluation of a visited suffix. Never enter the live engine.
+export function replayPath(
+  team: Team,
+  original: GraphRun,
+  index: number,
+  scene: Scene,
+) {
+  const graph = team.rules.find((rule) => rule.id === original.ruleId)?.graph;
+  const entry = original.path[index];
+  if (!graph || !entry || !graph.nodes.some((n) => n.id === entry)) return null;
+  const next = walkGraph({ ...graph, entry }, scene);
+  return {
+    steps: describePath(team, { ...next, ruleId: original.ruleId }),
+    trace: next.trace,
+    changed:
+      next.path.length !== original.path.length - index ||
+      next.path.some((key, i) => key !== original.path[index + i]),
+  };
 }

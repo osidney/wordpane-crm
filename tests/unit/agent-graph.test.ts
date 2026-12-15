@@ -1,3 +1,4 @@
+import { replayPath } from "@/lib/agent-path";
 import { describe, expect, it } from "vitest";
 import {
   configSchema,
@@ -103,7 +104,7 @@ describe("Fluxos com ramificações", () => {
     const team = build(),
       d = route(configSchema.parse(JSON.parse(JSON.stringify(team))), scene);
     expect(d.agent?.id).toBe("B");
-    expect(d.graphRun).toEqual({
+    expect(d.graphRun).toMatchObject({
       ruleId: "R",
       path: ["priority", "topic", "sales"],
       agent: "B",
@@ -320,4 +321,34 @@ describe("Ações por destino", () => {
     Object.assign(team.rules[0]!.graph!.nodes[3]!, { allowTools });
     expect(configSchema.safeParse(team).success).toBe(false);
   });
+});
+
+it("mede cada decisão e reavalia somente o trecho escolhido sem alterar a trilha original", () => {
+  const team = build();
+  const run = route(team, scene).graphRun!;
+  const snapshot = structuredClone(run);
+  expect(run.trace).toHaveLength(3);
+  expect(run.trace?.every((t) => Number.isFinite(t.ms) && t.ms >= 0)).toBe(
+    true,
+  );
+  expect(
+    replayPath(team, run, 1, { ...scene, text: "Olá", leadPriority: "alta" }),
+  ).toMatchObject({
+    changed: true,
+    steps: ["Mensagem contém · preço, orçamento → Não", "A"],
+  });
+  expect(replayPath(team, run, 3, scene)).toBeNull();
+  expect(run).toEqual(snapshot);
+});
+
+it("localiza a condição inválida, a saída ausente e o ciclo sem expor o texto da conversa", () => {
+  const input = graph();
+  const head = input.nodes[0]!;
+  if (head.type !== "condition") throw Error();
+  head.no = head.id;
+  expect(walkGraph(input, scene).trace?.[0]?.failure).toMatch(/Ciclo/);
+  head.no = "inexistente";
+  expect(walkGraph(input, scene).trace?.[0]?.failure).toMatch(/Saída/);
+  head.value = "inaceitável";
+  expect(walkGraph(input, scene).trace?.[0]?.failure).toMatch(/inválida/);
 });

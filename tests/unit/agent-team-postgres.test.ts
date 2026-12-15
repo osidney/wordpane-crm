@@ -15,6 +15,8 @@ import {
   GET as waitList,
   POST as changeWait,
 } from "@/app/api/agent/waits/route";
+import { POST as reviewFlow } from "@/app/api/agent/flow-review/route";
+import { failureReason } from "@/server/ai/team-actions";
 import { refreshWait } from "@/server/ai/team-wait";
 import { GET as teamReport } from "@/app/api/agent/team/route";
 const session = vi.hoisted(() => ({
@@ -196,7 +198,7 @@ it.skipIf(!url)(
           "AGENDAR 123ABC 1",
         ),
       ).toBe("utc");
-      await pg`update agent_turn set state='sent',result=${pg.json({ challenge })},updated_at=now()-interval '20 minutes' where organization_id=${org} and id=${transfer}`;
+      await pg`update agent_turn set state='sent',result=${JSON.stringify({ challenge })}::text::jsonb,updated_at=now()-interval '20 minutes' where organization_id=${org} and id=${transfer}`;
       const mid = crypto.randomUUID();
       await pg`insert into message(id,organization_id,conversation_id,direction,text) values(${mid},${org},${id},'in','CONFIRMO 123ABC')`;
       const accept = () =>
@@ -218,6 +220,14 @@ it.skipIf(!url)(
             id: "test",
             field: "keywords",
             value: "olá",
+            yes: "a",
+            no: "city",
+          },
+          {
+            type: "condition",
+            id: "city",
+            field: "city",
+            value: "Porto Alegre",
             yes: "a",
             no: "h",
           },
@@ -270,6 +280,95 @@ it.skipIf(!url)(
         id: cancelled,
         actor: "QA",
       });
+      const revisit = (body: object) =>
+        reviewFlow(
+          new Request("http://localhost/api/agent/flow-review", {
+            method: "POST",
+            body: JSON.stringify(body),
+          }),
+        );
+      const calls = sent.mock.calls.length;
+      const modelCalls = reply.mock.calls.length;
+      const playback = { op: "preview", id: waiting, index: 1 };
+      session.role = "member";
+      expect((await revisit(playback)).status).toBe(403);
+      session.role = "owner";
+      session.organizationId = crypto.randomUUID();
+      expect((await revisit(playback)).status).toBe(403);
+      session.organizationId = org;
+      expect((await revisit({ ...playback, index: 2 })).status).toBe(409);
+      expect(await (await revisit(playback)).json()).toMatchObject({
+        steps: ["Lia"],
+        changed: false,
+        trace: [{ ms: expect.any(Number) }],
+      });
+      expect(reply).toHaveBeenCalledTimes(modelCalls);
+      expect(sent).toHaveBeenCalledTimes(calls);
+      expect((await read("done")).rows[0].trace).toHaveLength(2);
+
+      team.agents[0]!.policy = { sequence: true };
+      team.agents[0]!.permissions.push("qualify", "task");
+      const first = { action: "qualify", detail: "Teste" };
+      const plan = {
+        ...first,
+        plan: [first, { action: "task", detail: "Revisar" }],
+      };
+      async function fail(phase: "applying" | "sending", started = false) {
+        const turn = await dispatch("copilot", "pending");
+        await pg`update agent_turn set state=${phase},result=result||${JSON.stringify(started ? { ...plan, started: 1 } : plan)}::text::jsonb where organization_id=${org} and id=${turn}`;
+        await failureReason(org, turn);
+        return () => revisit({ op: "review", id: turn });
+      }
+      expect((await (await fail("sending"))()).status).toBe(409);
+      expect((await (await fail("applying", true))()).status).toBe(409);
+      const restore = await fail("applying");
+      expect(
+        (await Promise.all([restore(), restore()])).map((r) => r.status).sort(),
+      ).toEqual([200, 409]);
+      const [recovered] =
+        await pg`select state,result->>'reviewedBy' actor from agent_turn where organization_id=${org} and result?'reviewedAt'`;
+      expect(recovered).toMatchObject({ state: "pending", actor: user });
+      expect(sent).toHaveBeenCalledTimes(calls);
+
+      // O perfil já foi consultado pelo ramo de cidade. Repetir a gravação
+      // agora também exercita o cliente SQL depois de inicializar o Drizzle.
+      const beforeDirect = reply.mock.calls.length;
+      const graph = team.rules[0]!.graph!;
+      const target = graph.nodes.findIndex((node) => node.id === "a");
+      graph.nodes[target] = {
+        id: "a",
+        type: "target",
+        agent: "a",
+        direct: {
+          action: "task",
+          detail: "Preparar orçamento",
+          reply: "Vamos avaliar.",
+        },
+      };
+      const fixed = await dispatch("copilot", "pending");
+      const [task] =
+        await pg`select result from agent_turn where id=${fixed} and organization_id=${org}`;
+      expect(task?.result).toMatchObject({
+        action: "task",
+        detail: "Preparar orçamento",
+        reply: "Vamos avaliar.",
+      });
+      team.agents[0]!.permissions.push("attachPdf");
+      const document = { id: "b".repeat(64), name: "Proposta.pdf" };
+      graph.nodes[target] = {
+        id: "a",
+        type: "target",
+        agent: "a",
+        document,
+        direct: { action: "none", detail: "", reply: "Segue a proposta." },
+      };
+      const pdf = await dispatch("auto", "pending");
+      expect((await valid(org, pdf))?.r.result.graphRun.document).toEqual(
+        document,
+      );
+      expect(reply).toHaveBeenCalledTimes(beforeDirect);
+      expect(sent).toHaveBeenCalledTimes(calls);
+
       Object.assign(team, original);
       expect((await published(org, 4)).config.rules[0]?.graph).toBeUndefined();
       team.links[0] = { ...team.links[0]!, target: "human", members: [user] };

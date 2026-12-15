@@ -1,3 +1,4 @@
+import { directOutput, hasDirect } from "@/lib/agent-direct";
 import { restrictAgent } from "@/lib/agent-graph";
 import { graphInput } from "./team-graph-input";
 import { describePath } from "@/lib/agent-path";
@@ -67,7 +68,7 @@ export async function choose(
       .filter((l) => l.source === (s.previous || d.agent?.id))
       .map((l) => ["link:" + l.id, l.keywords]),
     ...team.rules
-      .filter((r) => r.keywords && (!r.channel || r.channel === s.channel))
+      .filter((r) => r.keywords && !hasDirect(r) && (!r.channel || r.channel === s.channel))
       .map((r) => ["rule:" + r.id, r.keywords]),
   ];
   if (
@@ -108,6 +109,7 @@ export async function generate(
 ) {
   const a = d.agent;
   if (!a) return null;
+  if (d.graphRun?.direct) return directOutput(a, d.graphRun.direct);
   const pg = getSql(),
     allow = a.permissions;
   const policy = a.policy;
@@ -404,7 +406,7 @@ export async function handleTeam(
       if (!agent)
         return void (await pg`update agent_turn set state='cancelled' where organization_id=${org} and id=${turn}`);
       const actor = await publisher(org, revision);
-      await pg`update agent_turn set agent=${agent.id},label=${agent.name},reason='Confirmação do cliente',actor=${actor.userId},result=${pg.json({ action: challenge.action })} where organization_id=${org} and id=${turn}`;
+      await pg`update agent_turn set agent=${agent.id},label=${agent.name},reason='Confirmação do cliente',actor=${actor.userId},result=${JSON.stringify({ action: challenge.action })}::text::jsonb where organization_id=${org} and id=${turn}`;
       if (!(await valid(org, turn)))
         return void (await pg`update agent_turn set state='cancelled' where organization_id=${org} and id=${turn}`);
       await confirm(actor, id, c.latest, prev!.id, challenge, text);
@@ -422,6 +424,7 @@ export async function handleTeam(
       },
       onUsage,
     );
+    const targetStart = performance.now();
     const graphMeta = d.graphRun
       ? {
           graphRun: d.graphRun,
@@ -430,7 +433,7 @@ export async function handleTeam(
         }
       : {};
     if (d.graphRun)
-      await pg`update agent_turn set result=${pg.json(graphMeta)},agent=${d.agent?.id ?? null},label=${d.agent?.name ?? null} where organization_id=${org} and id=${turn}`;
+      await pg`update agent_turn set result=${JSON.stringify(graphMeta)}::text::jsonb,agent=${d.agent?.id ?? null},label=${d.agent?.name ?? null} where organization_id=${org} and id=${turn}`;
     const a = d.agent;
     const p = a?.policy;
     let model = "";
@@ -495,11 +498,18 @@ export async function handleTeam(
     const price =
       usage.calls && p?.inputRate != null && p.outputRate != null
         ? (usage.input * p.inputRate + usage.output * p.outputRate) / 1000000
-        : result
+        : result && !d.graphRun?.direct
           ? (a?.cost ?? 0)
           : 0;
+    const target = d.graphRun?.trace?.at(-1);
+    if (target && !target.failure) {
+      // Duration covers the destination decision, before any approval or delivery.
+      target.ms += Math.round((performance.now() - targetStart) * 1000) / 1000;
+      if ((a && !result) || (!a && d.graphRun?.agent !== "human"))
+        target.failure = reason;
+    }
     const payload = { ...result, usage, model, ...graphMeta };
-    await pg`update agent_turn set agent=${a?.id ?? null},label=${a?.name ?? null},reason=${reason},result=${result || usage.calls || d.graphRun ? pg.json(payload) : null},cost=${price} where organization_id=${org} and id=${turn}`;
+    await pg`update agent_turn set agent=${a?.id ?? null},label=${a?.name ?? null},reason=${reason},result=${result || usage.calls || d.graphRun ? JSON.stringify(payload) : null}::text::jsonb,cost=${price} where organization_id=${org} and id=${turn}`;
     if (next === "sending" && p?.delay)
       await new Promise((resolve) => setTimeout(resolve, p.delay! * 1000));
     const member =
@@ -517,7 +527,7 @@ export async function handleTeam(
           if (!offer) state = "pending";
           else {
             result.reply = offer.reply;
-            await pg`update agent_turn set result=${pg.json({ ...payload, ...offer })} where organization_id=${org} and id=${turn}`;
+            await pg`update agent_turn set result=${JSON.stringify({ ...payload, ...offer })}::text::jsonb where organization_id=${org} and id=${turn}`;
           }
         } else {
           if (result.plan) {
@@ -538,7 +548,7 @@ export async function handleTeam(
               effect &&
               "followupId" in effect
             )
-              await pg`update agent_turn set result=result||${pg.json({ followupId: effect.followupId })}::jsonb where organization_id=${org} and id=${turn}`;
+              await pg`update agent_turn set result=result||${JSON.stringify({ followupId: effect.followupId })}::text::jsonb where organization_id=${org} and id=${turn}`;
           }
           await pg`update agent_turn set actor=${actor.userId},result=result||'{"executed":true}'::jsonb where organization_id=${org} and id=${turn}`;
           state =

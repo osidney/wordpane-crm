@@ -1,5 +1,7 @@
 "use client";
 
+import { directLabel, FlowDirect } from "./flow-direct";
+import { FlowDocument } from "./flow-document";
 import { useState } from "react";
 import { ArrowDown, Copy, GitBranch, Play, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -230,6 +232,12 @@ export function GraphEditor({
           {number(node)} · {node.type === "condition" ? "Condição" : "Destino"}
         </span>
         <strong>{describe(node)}</strong>
+        {node.type === "target" && node.direct && (
+          <span className="text-xs text-brand-text">{directLabel(node.direct.action)}</span>
+        )}
+        {node.type === "target" && node.document && (
+          <span className={muted}>PDF · Revisão humana</span>
+        )}
         {node.type === "target" && node.waitMinutes != null && (
           <span className={muted}>Retorno em {node.waitMinutes} min</span>
         )}
@@ -416,6 +424,11 @@ export function GraphEditor({
                         onClick={() => edit(id)}
                       >
                         {number(n)} · {describe(n)}
+                        {n.type === "target" && n.direct && (
+                          <span className="mt-1 block">
+                            {directLabel(n.direct.action)} · {n.direct.reply}
+                          </span>
+                        )}
                       </button>
                     )
                   );
@@ -497,6 +510,20 @@ export function GraphEditor({
                   }
                 />
                 {profile && (
+                  <FlowDirect
+                    profile={profile}
+                    allowed={allowed}
+                    value={current.direct}
+                    stages={known.stage.filter(
+                      (s) =>
+                        s.kind === "open" &&
+                        s.id !== rule.stage &&
+                        (!rule.funnel || s.funnel === rule.funnel),
+                    )}
+                    change={(direct) => update({ ...current, direct })}
+                  />
+                )}
+                {profile && (
                   <details
                     key={current.id + "-" + profile.id}
                     className="rounded-xl border bg-subtle p-3"
@@ -566,6 +593,14 @@ export function GraphEditor({
                       )}
                     </div>
                   </details>
+                )}
+                {profile && (available.includes("attachPdf") || current.document) && (
+                  <FlowDocument
+                    key={current.id + "-pdf-" + profile.id}
+                    value={current.document}
+                    allowed={available.includes("attachPdf") && (!allowed || allowed.includes("attachPdf"))}
+                    change={document => update({ ...current, document })}
+                  />
                 )}
                 {(canWait || current.waitMinutes != null) && (
                   <label className="flex items-center gap-2 text-sm">

@@ -50,6 +50,7 @@ import { AgentClient } from "./agent-client";
 import { Opportunities } from "./opportunities";
 import { Compare } from "./compare";
 import { FlowHistory, PathSteps } from "./flow-history";
+import type { BlockTrace } from "@/lib/agent-graph";
 import { describePath } from "@/lib/agent-path";
 import { FlowBuilder } from "./flow-builder";
 import { Journeys } from "./journeys";
@@ -90,6 +91,10 @@ type Data = {
   spend: Record<string, number>;
   turns: {
     steps?: string[];
+    trace?: BlockTrace[];
+    phase?: string;
+    reviewed_at?: string;
+    recoverable?: boolean;
     updated_at?: string;
     agent: string;
     plan?: Output["plan"];
@@ -128,6 +133,7 @@ type Data = {
   }[];
 };
 type Simulation = {
+  trace?: BlockTrace[];
   steps?: string[];
   name?: string;
   reason: string;
@@ -920,6 +926,7 @@ export function Central({ lab = false }: { lab?: boolean }) {
               </div>
               {!takeover && (
                 <PathSteps
+                  trace={decision.graphRun?.trace}
                   steps={describePath(
                     simulationTeam,
                     decision.graphRun,
@@ -938,7 +945,7 @@ export function Central({ lab = false }: { lab?: boolean }) {
                   <p className={muted}>
                     {r.reason} · {states[r.state]}
                   </p>
-                  <PathSteps steps={r.steps} />
+                  <PathSteps steps={r.steps} trace={r.trace} />
                   {!!r.usage?.calls && (
                     <span className={muted}>
                       {r.usage.input} tokens de entrada · {r.usage.output} de
@@ -1090,7 +1097,19 @@ export function Central({ lab = false }: { lab?: boolean }) {
                       <summary className="cursor-pointer text-xs font-semibold text-brand-text">
                         Ver caminho do fluxo
                       </summary>
-                      <PathSteps steps={t.steps} />
+                      <PathSteps
+                        steps={t.steps}
+                        trace={t.trace}
+                        turn={t}
+                        onReview={() => load((prev) => prev && ({
+                          ...prev,
+                          turns: prev.turns.map((item) => item.id === t.id
+                            ? { ...item, state: "pending", recoverable: false,
+                                reason: "Sequência devolvida para revisão.",
+                                reviewed_at: new Date().toISOString(), updated_at: undefined }
+                            : item),
+                        }))}
+                      />
                       {t.updated_at && (
                         <p className={muted}>
                           Última atualização ·{" "}

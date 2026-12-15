@@ -1,3 +1,4 @@
+import { checkDocuments } from "@/server/ai/team-document";
 import { describePath } from "@/lib/agent-path";
 import { monthlySpend } from "@/server/ai/team-budget";
 import { missingPrice } from "@/lib/agent-controls";
@@ -30,7 +31,12 @@ export const GET = withAuth(async (s, req: Request) => {
       published(org),
       directory(org),
       pg`select v.revision,v.created_at,coalesce(u.name,'Equipe') actor from agent_team_version v left join "user" u on u.id=v.actor where v.organization_id=${org} order by revision desc limit 50`,
-      pg`select id,conversation_id,label,mode,reason,state,revision,created_at,updated_at,agent,result->'steps' steps,result->'plan' plan,result->>'completed' completed,result->>'model' model,result->>'action' action,result->>'reply' reply,result->>'summary' summary,result->>'detail' detail from agent_turn where organization_id=${org} order by created_at desc limit 100`,
+      pg`select id,conversation_id,label,mode,reason,state,revision,created_at,updated_at,agent,result->'steps' steps,
+ result->'graphRun'->'trace' trace,result->>'failurePhase' phase,result->>'reviewedAt' reviewed_at,
+ (state='failed' and mode in ('auto','copilot') and result?'plan' and result?'graphRun'
+  and result->>'failurePhase' in ('thinking','applying')
+  and not (result ?| array['started','completed','executed','challenge','reviewedAt','followupId'])) recoverable,
+ result->'plan' plan,result->>'completed' completed,result->>'model' model,result->>'action' action,result->>'reply' reply,result->>'summary' summary,result->>'detail' detail from agent_turn where organization_id=${org} order by created_at desc limit 100`,
       pg`select t.agent,max(t.label) label,count(*)::int turns,count(distinct t.conversation_id)::int threads,
  count(*) filter(where t.state='sent')::int sent,count(*) filter(where t.state='human')::int human,
  count(*) filter(where t.state='pending')::int pending,count(*) filter(where (t.state='approved' or t.result->>'executed'='true') and (t.result->>'action'='qualify' or t.result->'plan' @> '[{"action":"qualify"}]'::jsonb))::int qualified,
@@ -107,6 +113,28 @@ export const POST = withAuth(async (s, req: Request) => {
             " antes de publicar.",
         );
     }
+    const moves = d.config.rules.flatMap((rule) =>
+      rule.enabled
+        ? rule.graph?.nodes.flatMap((node) =>
+            node.type === "target" && node.direct?.action === "stage"
+              ? [{ rule, id: node.direct.detail }]
+              : [],
+          ) ?? []
+        : [],
+    );
+    if (d.config.enabled && moves.length) {
+      const { stages } = await directory(org);
+      const open = new Map(stages.filter((s) => s.kind === "open").map((s) => [s.id, s.funnel]));
+      if (moves.some(({ rule, id }) =>
+        !open.has(id) ||
+        rule.stage === id ||
+        (rule.funnel && open.get(id) !== rule.funnel) ||
+        (rule.stage && open.get(rule.stage) !== open.get(id))
+      ))
+        return apiError(422, "stage", "Selecione uma etapa aberta de destino no mesmo funil da regra.");
+    }
+    const documentError = await checkDocuments(org, d.config);
+    if (documentError) return apiError(422, "document", documentError);
     if (!(await save(org, s.userId, d.revision, d.config)))
       return apiError(
         409,
@@ -177,7 +205,7 @@ export const POST = withAuth(async (s, req: Request) => {
     ? await choose(org, d.config, d.scene, onUsage)
     : route(d.config, d.scene);
   const result =
-    d.model && decision.agent
+    (d.model || decision.graphRun?.direct) && decision.agent
       ? await generate(
           org,
           decision,
@@ -187,7 +215,7 @@ export const POST = withAuth(async (s, req: Request) => {
           d.history,
         )
       : null;
-  const judge = result
+  const judge = result && d.model
     ? await chatJson(
         z.object({
           score: z.int().min(0).max(100),
@@ -222,6 +250,7 @@ export const POST = withAuth(async (s, req: Request) => {
     mode: decision.mode,
     reason: decision.reason,
     steps: describePath(d.config, decision.graphRun),
+    trace: decision.graphRun?.trace,
     name: decision.agent?.name,
     result,
     assessment: judge?.ok ? judge.data.assessment : null,
