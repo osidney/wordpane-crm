@@ -1,4 +1,5 @@
 "use client";
+import {SourceEvidence} from "@/components/agent/source-evidence";
 import { Sequence } from "./sequence";
 import { useEffect, useState } from "react";
 import { ConversationBilling } from "@/components/asaas/conversation-billing";
@@ -9,6 +10,7 @@ type Turn = {
   state: string;
   label: string;
   canLearn?: boolean;
+  evidence?: boolean;
   reason: string;
   result?: Output & {
     graphRun?: { document?: import("@/lib/agent-document").AgentDocument };
@@ -118,6 +120,7 @@ export function TurnPanel({
     <div className="mt-2 grid gap-2 text-xs">
       <b>{turn?.label || modes[info.mode]}</b>
       <p>{turn?.reason}</p>
+      {turn?.evidence && <SourceEvidence turn={turn.id} />}
       {turn?.canLearn &&
         ["human", "failed", "observed", "rejected", "sent"].includes(
           turn.state,

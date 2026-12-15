@@ -46,3 +46,11 @@
 - Exercitar a interrupção de uma sequência com resposta, mudança de etapa e atendimento humano. Conferir que o mesmo evento não cria duas sequências.
 - Conferir prévia de reativação e retirar consentimento antes do envio simulado. Confirmar exclusão. Conferir o intervalo de campanhas em outros canais.
 - Testar proposta com dois produtos, desconto excepcional, troca de preço e recusa da venda complementar sem envio.
+
+## 1.12.0 · Conhecimento
+
+1. Como proprietário, importe um PDF misto e revise a página digitalizada antes de publicar para o departamento de suporte.
+2. Pesquise uma paráfrase no perfil autorizado e em outro departamento. Desative a fonte e repita a busca após aquecer o índice. A prévia e o histórico devem respeitar a revogação.
+3. Em uma página de teste, altere um parágrafo e atualize. Confira diferenças, rejeição, aprovação e histórico. Simule falha e confira a preservação da versão ativa.
+4. No Laboratório, pergunte sobre o manual, abra o trecho citado e compare com a resposta. Repita com uma pergunta sem evidência. Verifique a indicação de revisão humana.
+5. Contraponha um preço antigo do manual ao preço atual do catálogo. Confirme que o antigo não é enviado. Altere o preço durante a revisão de uma sugestão e confirme o bloqueio.

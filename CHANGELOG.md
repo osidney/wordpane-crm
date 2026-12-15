@@ -1,5 +1,11 @@
 # Histórico do WordPane CRM
 
+## 1.12.0
+
+- Bases por organização, departamento e agente, com revisão das atualizações de páginas públicas.
+- Importação de PDFs digitalizados em português, busca por conceitos e consulta aos trechos usados na resposta.
+- Conferência de valores e prazos com o catálogo e as propostas vigentes. [Guia de uso e limites](specs/160-knowledge/spec.md).
+
 ## 1.11.0
 
 - Inteligência comercial com classificação revisável, objeções e histórico de fechamento por etapa.

@@ -44,7 +44,7 @@ const short = z.string().trim().max(180);
 export const toolKey = z.enum(
   Object.keys(tools) as [keyof typeof tools, ...(keyof typeof tools)[]],
 );
-const agentSchema = z.object({
+export const agentSchema = z.object({
   id,
   name: id,
   role: id,

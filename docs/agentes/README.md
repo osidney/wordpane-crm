@@ -1,6 +1,6 @@
 # Roteiro oficial dos agentes de IA e do Laboratório
 
-Revisão de 14 de dezembro de 2026 · Inteligência comercial local 1.11.0 · Piloto 1.8.2 · Referência inicial `f07f563f`
+Revisão de 14 de dezembro de 2026 · Conhecimento avançado local 1.12.0 · Piloto 1.8.2 · Referência inicial `f07f563f`
 
 Os números abaixo indicam onde cada frente deve ficar completa. Entregas antecipadas mantêm seu histórico. A numeração não muda quando outra frente avança em paralelo. Nenhum marco implica implantação nas contas dos clientes.
 
@@ -11,13 +11,13 @@ Os números abaixo indicam onde cada frente deve ficar completa. Entregas anteci
 | 1.9.0 | [Laboratório e aprendizado](qualidade.md) | 7 | 0 | 0 | 0 |
 | 1.10.0 | [Supervisor](qualidade.md) | 6 | 0 | 0 | 0 |
 | 1.11.0 | [Inteligência comercial](negocios.md) | 8 | 0 | 0 | 0 |
-| 1.12.0 | [Conhecimento](negocios.md) | 2 | 5 | 1 | 0 |
+| 1.12.0 | [Conhecimento](negocios.md) | 8 | 0 | 0 | 0 |
 | 1.13.0 | [Custos e retorno](negocios.md) | 2 | 3 | 1 | 0 |
-| Total | 51 itens | 39 | 9 | 2 | 1 |
+| Total | 51 itens | 45 | 4 | 1 | 1 |
 
 ## Ordem de execução
 
-1. **Homologar as versões de 1.9.0 a 1.11.0.** Conferir o [roteiro do Laboratório](qualidade.md) e usar o histórico por bloco para comparar cenários.
+1. **Homologar as versões de 1.9.0 a 1.12.0.** Conferir o [roteiro do Laboratório](qualidade.md) e usar o histórico por bloco para comparar cenários.
 2. **Manter a distribuição isolada.** A implantação técnica da 1.8.2 foi conferida em um piloto. A distribuição para clientes continua separada. Antes de ampliar, validar permissões, confirmações e entrega real com canal e contato de teste autorizados. Repetir o [guia de implantação](../../specs/156-agent-actions/spec.md) uma instalação por vez e interromper na primeira falha.
 3. **Evoluir por dependência.** LAB-03 a LAB-05 precisam do caminho registrado por FLX-08. LAB-06 e LAB-07 definem a aprovação das sugestões de SUP-02 a SUP-06. A área comercial pode preparar os critérios de classificação em paralelo, mas COM-05 e COM-06 dependem do cancelamento de esperas. Ao desenvolver cada frente, registrar consumo e origem dos dados para CON-07 e CUS-03. Concluir cada marco na ordem da tabela.
 
@@ -42,5 +42,6 @@ A cada mudança, atualizar a linha do ID original, o quadro acima e o registro d
 | 14/12/2026 | FLX-09 · 1.8.2 · `b74c3ea` | Piloto externo 1.3.12 → 1.8.2, versão e commit conferidos pela API pública, migrações 0150–0153, mídia gravável e fila de webhooks vazia. Demais instalações preservadas. Duas instalações descartáveis no servidor testaram atualização sequencial, reinício, reversão e reaplicação com perfil proprietário e WhatsApp simulado. | Teste de entrega em provedor real e distribuição geral fora do piloto. |
 | 14/12/2026 | 1.10.0 · SUP-01 a SUP-06 | [Implementação local](../../specs/158-agent-supervisor/spec.md) e testes com PostgreSQL descartável. | Validar qualidade com provedor autorizado e comportamento no piloto. |
 | 14/12/2026 | 1.11.0 · COM-01 a COM-08 | [Entrega local](../../specs/159-commercial/spec.md) e piloto PostgreSQL descartável. | Validar com canal de teste autorizado. |
+| 14/12/2026 | 1.12.0 · CON-01 a CON-08 | [Implementação local](../../specs/160-knowledge/spec.md) e testes de isolamento. | Conferir citações com modelo real e atualização de páginas externas. |
 
 Para gerar o painel local, execute `node scripts/agent-roadmap.mjs /tmp/roteiro-agentes.html` na raiz. O gerador confere os IDs, estados, totais e links do checklist. As tabelas em Markdown são a fonte de referência.

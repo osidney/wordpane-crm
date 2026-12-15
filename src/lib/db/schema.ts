@@ -2236,3 +2236,21 @@ export const agentOfferReview=pgTable("agent_offer_review",{
  approvedBy:text("approved_by").references(()=>user.id,{onDelete:"set null"}),
  proposalId:uuid("proposal_id")
 },t=>[primaryKey({columns:[t.organizationId,t.conversationId,t.id]})]);
+
+export const agentKnowledge = pgTable("agent_knowledge", {
+  organizationId: text("organization_id").notNull().references(() => organization.id, {onDelete:"cascade"}),
+  id: uuid("id").notNull().defaultRandom(),
+  revision: integer("revision").notNull().default(1),
+  version: integer("version").notNull().default(1),
+  scope: text("scope").notNull(),
+  target: text("target").notNull().default(""),
+  active: boolean("active").notNull().default(true),
+  frequency: integer("frequency").notNull().default(0),
+  nextCheck: timestamp("next_check",{withTimezone:true}),
+  content: jsonb("content").notNull().$type<AsaasEncryptedValue>(),
+}, t => [
+  primaryKey({ columns:[t.organizationId,t.id] }),
+  index("agent_knowledge_schedule").on(t.nextCheck).where(sql`active and frequency>0`),
+  check("agent_knowledge_scope_check",sql`${t.scope} in ('company','department','agent')`),
+  check("agent_knowledge_frequency_check",sql`${t.frequency} in (0,1,7,30)`),
+]);

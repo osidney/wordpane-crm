@@ -1,3 +1,4 @@
+import {authorizedHits} from "./current-sources";
 import { z } from "zod";
 import { getSql } from "@/lib/db";
 import { encryptSecret, decryptSecret } from "@/lib/crypto";
@@ -67,6 +68,10 @@ export async function auditTurn(
     const sources = r.audit_sources
       ? JSON.parse(decryptSecret(r.audit_sources))
       : null;
+    if (sources?.docs?.length) {
+      const current = (await published(org)).config.agents.find(x => x.enabled && x.id === r.agent);
+      sources.docs = current ? await authorizedHits(org,current,sources.docs) : [];
+    }
     const missing =
       !a ||
       (sent && !actual) ||

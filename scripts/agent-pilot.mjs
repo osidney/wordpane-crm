@@ -103,6 +103,7 @@ try {
   run(
     {},
     "tests/unit/agent-wait.test.ts",
+    "tests/unit/agent-knowledge.test.ts",
     "tests/unit/agent-team-postgres.test.ts",
     "tests/unit/supervisor-queue.test.ts",
     "tests/unit/agent-offers-postgres.test.ts",

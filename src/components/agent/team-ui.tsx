@@ -1,14 +1,9 @@
 "use client";
+import { SourcePreview, importDraft, type SourceDraft } from "./source-preview";
 import { Retrieval } from "./retrieval";
 import type { ReactNode } from "react";
 import { useState } from "react";
-import {
-  Bot,
-  Check,
-  GripVertical,
-  ArrowRight,
-  Trash2,
-} from "lucide-react";
+import { Bot, Check, GripVertical, ArrowRight, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { CrmDialog } from "@/components/ui/crm-dialog";
 import {
@@ -481,38 +476,23 @@ function Controls({
   const [status, report] = useState("");
   const [loading, wait] = useState(false);
   const docs = p.documents ?? [];
+  const [draft, reviewSource] = useState<SourceDraft>();
   async function importSource(source: string | File) {
-    const site = typeof source === "string";
-    const name = site ? source : source.name;
     wait(true);
     report("Lendo fonte…");
     try {
-      if (name.length > 160 || (!site && source.size > 5000000)) throw Error();
-      const kind = site ? "site" : name.split(".").pop()?.toLowerCase();
-      const res = await fetch(
-        "/api/agent/team/source?kind=" + encodeURIComponent(kind || ""),
-        { method: "POST", body: source },
-      );
-      if (!res.ok) throw Error();
-      const result = await res.json();
-      const next = [
-        ...docs.filter((d) => d.name !== name),
-        { name, body: result.body },
-      ];
-      if (next.length > 5) {
+      const result = await importDraft(source);
+      if (docs.length >= 5 && !docs.some((d) => d.name === result.name)) {
         report("Remova uma das cinco fontes antes de importar outra.");
         return;
       }
-      update({ documents: next });
-      setUrl("");
+      reviewSource(result);
+      report("");
+    } catch (error) {
       report(
-        result.truncated
-          ? "Importados os primeiros 30 mil caracteres."
-          : "Confira o texto antes de aplicar.",
-      );
-    } catch {
-      report(
-        "Confira o arquivo ou página pública. Use texto selecionável e um nome de até 160 caracteres.",
+        error instanceof Error
+          ? error.message
+          : "Não foi possível ler a fonte.",
       );
     } finally {
       wait(false);
@@ -818,11 +798,26 @@ function Controls({
           </Button>
         </div>
         <p className={muted}>
-          Até cinco fontes por agente. PDFs até a página 60. Revise os trechos
-          importados e remova dados privados. Reimporte o arquivo com o mesmo
-          nome para substituir o texto.
+          Até cinco fontes por agente. PDFs até a página 60, com até 12 páginas
+          digitalizadas por arquivo. Revise os trechos importados e remova dados
+          privados. Reimporte o arquivo com o mesmo nome para substituir o
+          texto.
         </p>
         <p role="status">{status}</p>
+        {draft && (
+          <SourcePreview
+            source={draft}
+            onCancel={() => reviewSource(undefined)}
+            onApply={(doc) => {
+              update({
+                documents: [...docs.filter((d) => d.name !== doc.name), doc],
+              });
+              reviewSource(undefined);
+              setUrl("");
+              report("Fonte aplicada ao rascunho.");
+            }}
+          />
+        )}
         {docs.map((d) => (
           <details className="min-w-0 rounded-xl border p-3" key={d.name}>
             <summary className="cursor-pointer break-all font-semibold">

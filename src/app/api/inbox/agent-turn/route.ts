@@ -34,7 +34,7 @@ export const GET = withAuth(async (s, req: Request) => {
   if (!c) return Response.json(null);
   const mode = config.channels[c.channel] ?? "human";
   const [row] =
-    await getSql()`select id,label,reason,state,result,agent from agent_turn where organization_id=${org} and conversation_id=${thread} and revision=${revision} and message_id=${c.latest} order by created_at desc limit 1`;
+    await getSql()`select id,label,reason,state,result,agent,audit_sources is not null evidence from agent_turn where organization_id=${org} and conversation_id=${thread} and revision=${revision} and message_id=${c.latest} order by created_at desc limit 1`;
   const download = new URL(req.url).searchParams.get("document");
   if (download !== null) {
     if (!canUseModule(s, "inbox", true)) return denied();
@@ -64,6 +64,7 @@ export const GET = withAuth(async (s, req: Request) => {
     live: c.live,
     turn: row && {
       ...row,
+      evidence: s.role==="owner" && row.evidence && row.state==="pending",
       canLearn: !!row.agent && canUseModule(s, "inbox", true),
       agent: undefined,
       result:

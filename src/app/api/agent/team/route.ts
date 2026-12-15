@@ -1,3 +1,4 @@
+import type {SourceHit} from "@/lib/agent-retrieval";
 import { checkCritical, criticalPassed } from "@/server/ai/team-critical";
 import { checkDocuments } from "@/server/ai/team-document";
 import { describePath } from "@/lib/agent-path";
@@ -207,6 +208,7 @@ export const POST = withAuth(async (s, req: Request) => {
         .slice(0, 4000),
     });
   }
+  let sources: SourceHit[] = [];
   let model = "";
   const { usage, onUsage } = meter();
   const decision = d.model
@@ -224,6 +226,7 @@ export const POST = withAuth(async (s, req: Request) => {
           (name) => {
             model = name;
           },
+          (hits) => { sources = hits; },
         )
       : null;
   const judge =
@@ -258,6 +261,7 @@ export const POST = withAuth(async (s, req: Request) => {
         : undefined,
     usage,
     model,
+    sources,
     modelLabel: decision.graphRun?.direct
       ? "Resposta fixa"
       : model || decision.agent?.model || "Padrão do perfil",
