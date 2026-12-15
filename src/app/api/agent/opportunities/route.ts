@@ -7,7 +7,8 @@ import { contactScope, conversationScope } from "@/server/access/scope";
 import { isGroupContact } from "@/server/inbox/queries";
 import { assess, keys, signals, type Signals } from "@/lib/agent-opportunities";
 
-export const GET = withAuth(async (s) => {
+export const GET = withAuth(async (s, req: Request) => {
+  const search = new URL(req.url).searchParams.get("q")?.trim().slice(0, 100);
   if (
     s.role !== "owner" ||
     !canUseModule(s, "pipeline") ||
@@ -30,7 +31,7 @@ export const GET = withAuth(async (s) => {
     sql` + `,
   );
   const rows = await getDb()
-    .select({ conversation: c.id, name: p.name, ...flags })
+    .select({ conversation: c.id, name: p.name, stage: st.name, ...flags })
     .from(l)
     .innerJoin(
       st,
@@ -55,16 +56,20 @@ export const GET = withAuth(async (s) => {
         not(isGroupContact),
         contactScope(s),
         conversationScope(s),
-        sql`(${score})>0`,
+        sql`${p.archivedAt} is null`,
+        search
+          ? sql`(strpos(lower(${p.name}),lower(${search}))>0 or strpos(${p.waIdentity},${search})>0)`
+          : sql`(${score})>0`,
       ),
     )
     .orderBy(desc(score), sql`${l.nextDue} asc nulls last`, l.id)
     .limit(20);
   return Response.json(
     {
-      items: rows.map(({ conversation, name, ...flags }) => ({
+      items: rows.map(({ conversation, name, stage, ...flags }) => ({
         conversation,
         name,
+        stage,
         ...assess(flags),
       })),
     },

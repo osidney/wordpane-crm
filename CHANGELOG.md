@@ -1,5 +1,12 @@
 # Histórico do WordPane CRM
 
+## 1.11.0
+
+- Inteligência comercial com classificação revisável, objeções e histórico de fechamento por etapa.
+- Recuperação por etapa e reativação de clientes com prévia, consentimento e intervalo entre campanhas.
+- Propostas com múltiplos produtos, aprovação de descontos e recomendações complementares.
+- Migrações 0158 a 0160, incluindo reparo das sequências de follow-up. [Guia](specs/159-commercial/spec.md).
+
 ## 1.10.0
 
 - Supervisor de IA com auditoria por agente e canal, limites diários estimados e histórico de pareceres.

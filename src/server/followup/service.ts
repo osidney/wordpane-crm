@@ -33,6 +33,7 @@ type Live = {
   consent: boolean | null; assignee_id: string | null; member_id: string; lead_id: string | null;
   anchor: string | null; direction: string | null; inbound: Date | null; inboundChanged: boolean;
   connectionChanged: boolean; stageChanged: boolean; moduleAvailable: boolean; ended: boolean;
+  stageRule?: boolean; supervisorPause?:boolean; contactPaused?:boolean;
   ownerChanged: boolean; leadStage: string | null; optedOut: boolean;
 };
 
@@ -46,7 +47,9 @@ async function context(s: SessionContext, conversation: string, run?: string) {
     select c.id,c.channel,c.contact_id,c.archived,c.handoff_at,c.ai_enabled,c.assignee_id,
       l.id lead_id,l.stage_id "leadStage",m.id member_id,c.last_inbound_at inbound,latest.id anchor,latest.direction,
       crm_contact_connection(ct.channel,ct.wa_identity) connection,
-      coalesce(p.allowed,false) consent,
+      coalesce(p.allowed,false) consent, f.stage_event_id is not null "stageRule", ct.ai_paused "contactPaused",
+      exists(select 1 from agent_incident i where i.organization_id=c.organization_id and i.conversation_id=c.id
+        and i.paused and i.resolved_at is null) "supervisorPause",
       exists (
         select 1 from message rejected where rejected.organization_id=c.organization_id and rejected.conversation_id=c.id
         and rejected.direction='in' and (p.changed_at is null or rejected.created_at >= p.changed_at at time zone 'UTC')
@@ -59,7 +62,7 @@ async function context(s: SessionContext, conversation: string, run?: string) {
       (f.id is not null and c.last_inbound_at is distinct from f.inbound_at) "inboundChanged",
       (f.id is not null and crm_contact_connection(ct.channel,ct.wa_identity) is distinct from f.connection_key) "connectionChanged",
       ((f.lead_stage_id is not null and f.lead_stage_id is distinct from l.stage_id)
-        or (f.stage_event_id is not null and (not coalesce(r.active,false) or l.stage_id is distinct from r.stage_id
+        or (f.stage_event_id is not null and (not coalesce(r.active,false) or r.starts_at>f.started_at or l.stage_id is distinct from r.stage_id
         or f.stage_event_id is distinct from (select e.id from lead_stage_event e where e.organization_id=l.organization_id
           and e.lead_id=l.id order by e.occurred_at desc,e.id desc limit 1)))) "stageChanged",
       (f.rule_id is not null and coalesce(l.next_owner,c.assignee_id) is distinct from f.owner_id) "ownerChanged"
@@ -94,7 +97,9 @@ export function followupGuard(live: Live | undefined, anchor: string | null, aut
   if (live.connectionChanged || live.ownerChanged) return "A conexão ou o responsável mudou.";
   if (live.inboundChanged) return "O cliente voltou a conversar.";
   if (live.anchor !== anchor) return "O histórico mudou desde o início deste retorno.";
-  if (automatic && (!live.consent || !live.ai_enabled || live.handoff_at || !live.enabled))
+  if (live.stageRule && (live.handoff_at || live.supervisorPause))
+    return "A recuperação foi interrompida por intervenção humana ou do Supervisor.";
+  if (automatic && (live.contactPaused || live.supervisorPause || !live.consent || !live.ai_enabled || live.handoff_at || !live.enabled))
     return "Confira a autorização do contato e o estado da IA e do atendimento humano.";
   return null;
 }
@@ -107,7 +112,7 @@ async function event(org: string, id: string, kind: string, detail?: string, mes
 async function state(run: Run, next: FollowupState, detail: string | null, draft: string | null = null) {
   const [changed] = await getSql()`update followup_run set state=${next},detail=${detail},draft=${draft},claimed_at=null
     where organization_id=${run.organization_id} and id=${run.id} and state=${run.state}
-      and claimed_at is not distinct from ${run.version}::timestamptz returning id`;
+      and claimed_at is not distinct from ${run.version}::text::timestamptz returning id`;
   if (changed) await event(run.organization_id,run.id,next,detail ?? undefined);
 }
 
@@ -119,7 +124,7 @@ async function advance(run: Run, anchor: string | null, message?: string) {
       step=${next ? run.step+1 : run.step}, anchor_id=${anchor}, draft=null, detail=null, claimed_at=null,
       due_at=case when ${!!next} then now()+${next?.hours ?? 0}*interval '1 hour' else due_at end
       where organization_id=${run.organization_id} and id=${run.id} and state=${run.state}
-        and claimed_at is not distinct from ${run.version}::timestamptz
+        and claimed_at is not distinct from ${run.version}::text::timestamptz
       returning id`;
     if (changed) await tx`insert into followup_event(organization_id,run_id,kind,message_id)
       values(${run.organization_id},${run.id},${message ? "sent" : "completed"},${message ?? null})`;
@@ -144,6 +149,15 @@ export function inFollowupHours(now: Date, settings: BusinessHours) {
   return scheduleWindows(now,settings).some(({start,end})=>start<=now && end>now);
 }
 
+async function channelBlocked(run:Run) {
+  if (!run.rule_id) return false;
+  const {published,context:agentContext}=await import("@/server/ai/team-store");
+  const {config}=await published(run.organization_id);
+  if (!config.enabled) return false;
+  const account=await agentContext(run.organization_id,run.conversation_id);
+  return !account?.live || config.channels[account.channel]!=="auto";
+}
+
 async function send(run: Run, actor: SessionContext, text: string, automatic: boolean) {
   let attempted = false;
   try {
@@ -158,6 +172,8 @@ async function send(run: Run, actor: SessionContext, text: string, automatic: bo
         const access=member.role==="owner" ? undefined : await readCrmAccess(actor.organizationId,actor.userId);
         const currentActor={...actor,role:member.role,access};
         if (!canUseModule(currentActor,"inbox",true)) throw new FollowupError("O responsável perdeu acesso à conversa.");
+        if (automatic && await channelBlocked(run))
+          throw new FollowupError("O canal não permite atendimento automático.");
         const current = await context(currentActor,run.conversation_id,run.id);
         const reason = followupGuard(current,await startedAnchor(run),automatic);
         if (reason || current?.direction !== "out")
@@ -208,11 +224,18 @@ export async function processFollowups() {
     from conversation c where c.organization_id=f.organization_id and c.id=f.conversation_id
       and f.state in ('pending','action','review','paused') and (
         c.archived or c.last_inbound_at is distinct from f.inbound_at
+        or (f.stage_event_id is not null and (
+          c.handoff_at is not null or exists(select 1 from agent_incident i where i.organization_id=c.organization_id
+            and i.conversation_id=c.id and i.paused and i.resolved_at is null)
+          or f.anchor_id is distinct from (select msg.id from message msg
+            where msg.organization_id=c.organization_id and msg.conversation_id=c.id
+            and msg.type not in ('revoked','system') and (msg.direction='in' or msg.status in ('pending','sent','delivered','read'))
+            order by msg.created_at desc,msg.id desc limit 1)))
         or exists(select 1 from lead l join pipeline_stage st on st.id=l.stage_id and st.organization_id=l.organization_id
           where l.organization_id=f.organization_id and l.id=f.lead_id and (st.kind<>'open' or l.removed_from_funnel_at is not null or (f.lead_stage_id is not null and f.lead_stage_id<>l.stage_id)))
         or (f.stage_event_id is not null and not exists(select 1 from followup_rule r join lead l
           on l.organization_id=r.organization_id and l.id=f.lead_id and l.stage_id=r.stage_id
-          where r.organization_id=f.organization_id and r.id=f.rule_id and r.active
+          where r.organization_id=f.organization_id and r.id=f.rule_id and r.active and r.starts_at<=f.started_at
             and f.stage_event_id=(select e.id from lead_stage_event e where e.organization_id=l.organization_id and e.lead_id=l.id
               order by e.occurred_at desc,e.id desc limit 1)))
       ) returning f.organization_id,f.id,f.detail`;
@@ -259,13 +282,17 @@ export async function processFollowups() {
     if (isAutomaticFollowup(step.mode)) {
       const hold = followupGuard(live,anchor,true);
       if (hold) { await state(run,"action",hold); continue; }
+      if (await channelBlocked(run)) {
+        await state(run,"action","O canal não permite atendimento automático.");
+        continue;
+      }
       const now=new Date(), settings=await getSettings(run.organization_id);
       if (!inFollowupHours(now,settings)) {
         const next=scheduleWindows(now,settings).find(({start})=>start>now);
         if (!next) {await state(run,"action","Configure o horário de atendimento na Agenda.");continue;}
         await sql`update followup_run set state='pending',claimed_at=null,due_at=${next.start}
           where organization_id=${run.organization_id} and id=${run.id} and state='processing'
-            and claimed_at=${run.version}::timestamptz`;
+            and claimed_at=${run.version}::text::timestamptz`;
         continue;
       }
     }
@@ -277,7 +304,7 @@ export async function processFollowups() {
     if (step.mode === "review") { await state(run,"review","Rascunho pronto para revisão.",draft); continue; }
     const [claimed] = await sql<Run[]>`update followup_run set state='sending',claimed_at=clock_timestamp(),draft=${draft}
       where organization_id=${run.organization_id} and id=${run.id} and state='processing'
-        and claimed_at=${run.version}::timestamptz returning *,claimed_at::text version`;
+        and claimed_at=${run.version}::text::timestamptz returning *,claimed_at::text version`;
     if (claimed) await send(claimed,actor,draft,true);
   }
 }
@@ -302,7 +329,7 @@ async function enrollRules() {
     left join lateral (select id,created_at from message where organization_id=c.organization_id and conversation_id=c.id
       and type not in ('revoked','system') and (direction='in' or status in ('pending','sent','delivered','read'))
       order by created_at desc,id desc limit 1) latest on true
-    where r.active and crm_contact_connection(ct.channel,ct.wa_identity) is not null
+    where r.active and ct.wa_identity not like '%@g.us' and crm_contact_connection(ct.channel,ct.wa_identity) is not null
       and not exists(select 1 from followup_run f where f.organization_id=r.organization_id and f.conversation_id=c.id
         and ((f.rule_id=r.id and f.stage_event_id=e.id) or f.state in ${sql(active)}))
     order by e.occurred_at,e.id limit 40 on conflict do nothing`;
@@ -317,7 +344,7 @@ export async function followupCommand(s: SessionContext, input: FollowupInput) {
       await sql`update followup_rule set active=false where organization_id=${org} and id=${input.rule}`;
     } else {
       const [rule] = await sql`insert into followup_rule(organization_id,stage_id,created_by,name,steps)
-        select ${org},id,${s.userId},${input.title},${JSON.stringify(input.steps)}::jsonb
+        select ${org},id,${s.userId},${input.title},${JSON.stringify(input.steps)}::text::jsonb
         from pipeline_stage where organization_id=${org} and id=${input.stage} and kind='open'
           and (${input.funnel ?? null}::text is null or funnel_id=${input.funnel ?? null})
         on conflict (organization_id,stage_id) do update set
@@ -350,7 +377,7 @@ export async function followupCommand(s: SessionContext, input: FollowupInput) {
     }
     const [job] = await sql`insert into followup_run(organization_id,conversation_id,lead_id,lead_stage_id,owner_id,title,steps,
       due_at,inbound_at,anchor_id,connection_key)
-      values(${org},${live.id},${live.lead_id},${live.leadStage},${ownerId},${input.title},${JSON.stringify(input.steps)}::jsonb,
+      values(${org},${live.id},${live.lead_id},${live.leadStage},${ownerId},${input.title},${JSON.stringify(input.steps)}::text::jsonb,
         now()+${input.steps[0]!.hours}*interval '1 hour',${live.inbound},${live.anchor},${live.connection})
       on conflict do nothing returning id`;
     if (!job) throw new FollowupError("A conversa já tem um follow-up em andamento. Abra os retornos para gerenciá-lo.");
@@ -372,8 +399,13 @@ export async function followupCommand(s: SessionContext, input: FollowupInput) {
   }
   if (input.op === "stop" && ["pending","review","action","paused","uncertain"].includes(run.state))
     return state(run,"stopped","Encerrado pela equipe.");
-  if (input.op === "complete" && ["action","review"].includes(run.state))
+  if (input.op === "complete" && ["action","review"].includes(run.state)) {
+    if (run.rule_id) {
+      const reason=followupGuard(live,await startedAnchor(run));
+      if (reason) return state(run,"stopped",reason);
+    }
     return advance(run,live.anchor);
+  }
   if (input.op === "send" && run.state==="review") {
     const [claimed] = await sql<Run[]>`update followup_run set state='sending',claimed_at=clock_timestamp()
       where organization_id=${org} and id=${run.id} and state='review' returning *,claimed_at::text version`;

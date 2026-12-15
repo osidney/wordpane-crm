@@ -105,6 +105,10 @@ try {
     "tests/unit/agent-wait.test.ts",
     "tests/unit/agent-team-postgres.test.ts",
     "tests/unit/supervisor-queue.test.ts",
+    "tests/unit/agent-offers-postgres.test.ts",
+    "tests/unit/agent-reactivation.test.ts",
+    "tests/unit/agent-sales.test.ts",
+    "tests/unit/recovery-postgres.test.ts",
   );
   const pilot = randomUUID();
   run({ AGENT_PILOT_ORG: pilot }, "tests/unit/agent-wait.test.ts");

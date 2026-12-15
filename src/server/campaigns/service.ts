@@ -106,6 +106,8 @@ export async function candidates(
   selection?: string[],
   lookup?: { search: string; page: number },
   sql: ReturnType<typeof getSql> | import("postgres").TransactionSql = getSql(),
+  rule?: Spec["reactivation"],
+  currentJob?: string,
 ) {
   const key = sender === "meta" ? "principal" : sender.slice(4);
   return sql<
@@ -120,15 +122,25 @@ export async function candidates(
     }[]
   >`
  select p.id,regexp_replace(coalesce(p.phone,''),'[^0-9]','','g') phone,p.name,c.id as conversation,l.id as lead,a.allowed,
- case when regexp_replace(coalesce(p.phone,''),'[^0-9]','','g') !~ '^[1-9][0-9]{7,14}$' then 'Telefone inválido' when a.allowed=false then 'Descadastrado' when a.allowed is null then 'Sem autorização' else '' end reason
+ case
+ ${rule ? sql`
+ when c.id is null or c.last_inbound_at is null then 'Sem histórico de atendimento'
+ when c.archived or c.handoff_at is not null or p.ai_paused or not c.ai_enabled or exists(select 1 from agent_incident i where i.organization_id=p.organization_id and i.conversation_id=c.id and i.paused and i.resolved_at is null) then 'Atendimento suspenso'
+ when greatest(c.last_message_at,c.last_inbound_at) > now()-${rule.idle}::int*interval '1 day' then 'Interação recente'
+ when exists(select 1 from wa_campaign_job j where j.organization_id=p.organization_id and j.id is distinct from ${currentJob??null}::uuid
+ and j.phone in (n.digits,alt.digits)
+ and (j.state='sending' or (j.state in ('sent','uncertain') and coalesce(j.sent,j.claimed,j.due)>now()-${rule.frequency}::int*interval '1 day'))) then 'Limite de frequência'
+ `:sql``}
+ when regexp_replace(coalesce(p.phone,''),'[^0-9]','','g') !~ '^[1-9][0-9]{7,14}$' then 'Telefone inválido' when a.allowed=false then 'Descadastrado' when a.allowed is null then 'Sem autorização' else '' end reason
  from contact p left join lateral(select cv.* from conversation cv where cv.organization_id=p.organization_id and cv.contact_id=p.id and not cv.is_test and cv.channel='whatsapp' order by cv.updated_at desc limit 1)c on true
  left join lateral(select o.id,o.stage_id,o.next_owner,s.funnel_id from lead o join pipeline_stage s on s.id=o.stage_id where o.organization_id=p.organization_id and o.contact_id=p.id and o.removed_from_funnel_at is null and (${f.funnel}='' or s.funnel_id=${f.funnel}) and (${f.stage}='' or s.id=${f.stage}) and (${f.owner}='' or coalesce(o.next_owner,c.assignee_id)=${f.owner}) order by o.updated_at desc limit 1)l on true
  cross join lateral (select regexp_replace(p.phone,'[^0-9]','','g') as digits) n
- left join lateral (select bool_and(w.allowed) allowed from wa_marketing_permission w
-   where w.organization_id=p.organization_id and w.phone in (n.digits,case
+ cross join lateral (select case
      when n.digits ~ '^55[1-9][0-9]9[6-9][0-9]{7}$' then left(n.digits,4)||right(n.digits,8)
      when n.digits ~ '^55[1-9][0-9][6-9][0-9]{7}$' then left(n.digits,4)||'9'||right(n.digits,8)
-     else n.digits end)) a on true
+     else n.digits end as digits) alt
+ left join lateral (select bool_and(w.allowed) allowed from wa_marketing_permission w
+   where w.organization_id=p.organization_id and w.phone in (n.digits,alt.digits)) a on true
  where p.organization_id=${org} and p.channel='whatsapp' and p.archived_at is null and coalesce(p.wa_identity,'') not like '%@g.us'
  ${selection === undefined ? sql`` : sql`and p.id=any(${selection}::text[])`}
  ${lookup?.search ? sql`and (strpos(lower(p.name),lower(${lookup.search}))>0 or strpos(regexp_replace(coalesce(p.phone,''),'[^0-9]','','g'),nullif(${lookup.search.replace(/\D/g, "")} ,''))>0)` : sql``}
@@ -140,11 +152,12 @@ export async function candidates(
  order by (c.id is null),p.name,p.id ${lookup ? sql`limit 26 offset ${lookup.page * 25}` : sql``}`;
 }
 export async function preview(org: string, s: Spec) {
+  if (s.reactivation && s.follow) throw new CampaignError("Reativações permitem apenas uma mensagem por contato.");
   const ref = await senderRef(org, s.sender);
   const messages = [s.first, ...(s.alternatives ?? []).map((v) => v.message)];
   if (s.follow) messages.push(s.follow);
   for (const message of messages) await validateContent(org, s.sender, message);
-  const list = await candidates(org, s.sender, s.filters, s.contactIds),
+  const list = await candidates(org, s.sender, s.filters, s.contactIds, undefined, getSql(), s.reactivation),
     seen = new Set<string>(),
     excluded: Record<string, number> = {};
   const booking = messages.some(

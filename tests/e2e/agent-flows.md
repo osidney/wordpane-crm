@@ -38,3 +38,11 @@
 3. Editar a resposta antes de enviar ao simulador. Conferir que o avaliador recebe sugestão e texto efetivo separados. Repetir o evento, interromper o processo e validar que o parecer e o alerta não se duplicam.
 4. Em duas sessões, conferir visibilidade e dispensar o alerta. O envio automático continua suspenso até resolução justificada. Confirmar que outras pausas não são removidas. Sugerir aprendizado e conferir um único registro na fila, sem publicação.
 5. Simular falha do avaliador e conferir recuo e reserva de gasto. Restaurar o backup local em banco descartável e verificar a retomada.
+
+## 1.11.0 · Comercial
+
+- No desktop e celular, abrir Comercial por teclado, pesquisar uma oportunidade, conferir temperatura e amostra, revisar uma objeção e abrir a conversa correta.
+- No ambiente isolado, confirmar a revisão concorrente, a separação de organizações, o erro histórico por etapa e a ausência da taxa sem amostra.
+- Exercitar a interrupção de uma sequência com resposta, mudança de etapa e atendimento humano. Conferir que o mesmo evento não cria duas sequências.
+- Conferir prévia de reativação e retirar consentimento antes do envio simulado. Confirmar exclusão. Conferir o intervalo de campanhas em outros canais.
+- Testar proposta com dois produtos, desconto excepcional, troca de preço e recusa da venda complementar sem envio.

@@ -37,6 +37,7 @@ export function assess(input: Signals) {
   };
 }
 export type Opportunity = ReturnType<typeof assess> & {
+  stage: string;
   conversation: string;
   name: string;
 };

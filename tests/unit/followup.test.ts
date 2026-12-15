@@ -24,6 +24,13 @@ describe("Follow-up",()=>{
     }
     expect(followupGuard({...conversation,optedOut:true},"out-1")).toMatch(/não permite/);
   });
+  it("interrompe a sequência por etapa se houver intervenção humana ou do Supervisor",()=>{
+    for(const intervention of [{handoff_at:new Date()},{supervisorPause:true}]){
+      expect(followupGuard({...conversation,stageRule:true,...intervention},"out-1")).toMatch(/intervenção/);
+    }
+    expect(followupGuard({...conversation,contactPaused:true},"out-1",true)).toBeTruthy();
+    expect(followupGuard({...conversation,stageRule:true,ended:true},"out-1")).toMatch(/etapa/);
+  });
   it("observes the configured split working hours and closed days",()=>{
     const hours={timezone:"America/Sao_Paulo",weeklyHours:{mon:[{start:"09:00",end:"12:00"},{start:"13:30",end:"18:00"}]}};
     expect(inFollowupHours(new Date("2026-12-07T12:00:00Z"),hours)).toBe(true);

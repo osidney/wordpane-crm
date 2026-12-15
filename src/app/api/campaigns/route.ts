@@ -180,9 +180,11 @@ export const POST = withAuth(async (s, req: Request) => {
       const message = variant === 1 ? a.spec.first : a.spec.alternatives?.[variant - 2]?.message;
       if (!message) throw new CampaignError("Escolha uma variação disponível.");
       await validateContent(org, a.spec.sender, message);
-      const r = (await candidates(org, a.spec.sender, emptySegment)).find(
+      const r = (await candidates(org, a.spec.sender, emptySegment, undefined, undefined, sql, a.spec.reactivation)).find(
         (r) => r.phone === a.phone,
       );
+      if (a.spec.reactivation && (!r?.allowed || r.reason))
+        throw new CampaignError("O telefone de teste precisa atender às regras de autorização e inatividade da reativação.");
       if (!r || r.allowed === false)
         throw new CampaignError(
           "Selecione um telefone de teste cadastrado nessa conexão e sem descadastro.",

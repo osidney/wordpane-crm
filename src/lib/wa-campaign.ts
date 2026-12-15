@@ -1,3 +1,4 @@
+import { reactivationRule } from "./agent-reactivation";
 import { cardValues } from "./wa-carousel";
 import { z } from "zod";
 import { interactiveSchema } from "./uazapi-interactive";
@@ -67,6 +68,7 @@ export const deliveryRules = z.object({
 });
 const quantity = z.number().int().min(1).max(2147483647);
 export const campaign = z.object({
+  reactivation: reactivationRule.optional(),
   deliveryRules: deliveryRules.optional(),
   startsAt: z.iso.datetime().optional(),
   cadence: cadence.optional(),

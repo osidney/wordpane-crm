@@ -75,6 +75,12 @@ describe("Worker de Follow-up",()=>{
     expect(mocks.send).toHaveBeenCalledOnce();
     expect(mocks.send.mock.calls[0]?.[0]).toMatchObject({text:message,aiGenerated:false,automated:true});
   });
+  it("não repete o envio ao consultar novamente uma execução já reservada",async()=>{
+    setup(false,"Retorno de teste");
+    await processFollowups();
+    await processFollowups();
+    expect(mocks.send).toHaveBeenCalledOnce();
+  });
   it("stops if a customer reply arrives while the model prepares a follow-up",async()=>{
     setup(true);
     await processFollowups();

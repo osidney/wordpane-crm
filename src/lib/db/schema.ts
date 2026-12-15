@@ -2201,3 +2201,38 @@ export const agentIncident = pgTable("agent_incident", {
   index("agent_incident_recent").on(t.organizationId,t.createdAt.desc()),
   check("agent_incident_risk_check", sql`${t.risk} in ('alto','médio','baixo')`),
 ]);
+
+export const agentSalesReview = pgTable("agent_sales_review", {
+  organizationId: text("organization_id").notNull().references(() => organization.id, {onDelete:"cascade"}),
+  leadId: text("lead_id").notNull().references(() => lead.id, {onDelete:"cascade"}),
+  conversationId: text("conversation_id").notNull().references(() => conversation.id, {onDelete:"cascade"}),
+  slot: text("slot").notNull(),
+  messageId: text("message_id").references(() => message.id, {onDelete:"cascade"}),
+  value: text("value").notNull(),
+  decision: text("decision").notNull(),
+  content: jsonb("content").notNull().$type<AsaasEncryptedValue>(),
+  reviewer: text("reviewer").references(() => user.id, {onDelete:"set null"}),
+  revision: integer("revision").notNull().default(1),
+  updatedAt: timestamp("updated_at",{withTimezone:true}).notNull().defaultNow(),
+}, t => [
+  primaryKey({columns:[t.organizationId,t.leadId,t.conversationId,t.slot]}),
+  check("agent_sales_review_decision_check",sql`${t.decision} in ('manual','accepted','rejected','draft')`),
+]);
+
+export const agentComplement = pgTable("agent_complement", {
+ organizationId:text("organization_id").notNull().references(()=>organization.id,{onDelete:"cascade"}),
+ baseId:uuid("base_id").notNull(),extraId:uuid("extra_id").notNull(),reason:text("reason").notNull()
+},t=>[primaryKey({columns:[t.organizationId,t.baseId,t.extraId]}),check("agent_complement_check",sql`${t.baseId}<>${t.extraId}`)]);
+export const agentDeclinedExtra=pgTable("agent_declined_extra",{
+ organizationId:text("organization_id").notNull().references(()=>organization.id,{onDelete:"cascade"}),
+ conversationId:text("conversation_id").notNull().references(()=>conversation.id,{onDelete:"cascade"}),
+ extraId:uuid("extra_id").notNull()
+},t=>[primaryKey({columns:[t.organizationId,t.conversationId,t.extraId]})]);
+export const agentOfferReview=pgTable("agent_offer_review",{
+ organizationId:text("organization_id").notNull().references(()=>organization.id,{onDelete:"cascade"}),
+ conversationId:text("conversation_id").notNull().references(()=>conversation.id,{onDelete:"cascade"}),
+ id:uuid("id").notNull(),fingerprint:text("fingerprint").notNull(),
+ createdAt:timestamp("created_at",{withTimezone:true}).notNull().defaultNow(),
+ approvedBy:text("approved_by").references(()=>user.id,{onDelete:"set null"}),
+ proposalId:uuid("proposal_id")
+},t=>[primaryKey({columns:[t.organizationId,t.conversationId,t.id]})]);

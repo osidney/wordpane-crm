@@ -1107,6 +1107,27 @@
       "when": 1797320000000,
       "tag": "0157_agent_incident",
       "breakpoints": true
+    },
+    {
+      "idx": 158,
+      "version": "7",
+      "when": 1797330000000,
+      "tag": "0158_agent_sales",
+      "breakpoints": true
+    },
+    {
+      "idx": 159,
+      "version": "7",
+      "when": 1797340000000,
+      "tag": "0159_agent_offers",
+      "breakpoints": true
+    },
+    {
+      "idx": 160,
+      "version": "7",
+      "when": 1797350000000,
+      "tag": "0160_recovery_steps",
+      "breakpoints": true
     }
   ]
 }

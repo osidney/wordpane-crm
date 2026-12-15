@@ -4,6 +4,7 @@ import {
   Bot,
   FlaskConical,
   ShieldCheck,
+  TrendingUp,
   Network,
   Plus,
   Briefcase,
@@ -18,6 +19,7 @@ import {
   Power,
   ArrowRight,
 } from "lucide-react";
+import { Commercial } from "./commercial";
 import { Supervisor } from "./supervisor";
 import { PageHeader } from "@/components/ui/page-header";
 import { Button } from "@/components/ui/button";
@@ -67,6 +69,7 @@ const tabs = [
   ["Transferências", Users],
   ["Laboratório", FlaskConical],
   ["Supervisor", ShieldCheck],
+  ["Comercial", TrendingUp],
   ["Resultados", ChartColumn],
   ["Histórico", History],
   ["Perfil geral", SlidersHorizontal],
@@ -458,7 +461,7 @@ export function Central({ lab = false }: { lab?: boolean }) {
         />
         <nav className="flex flex-wrap gap-1 rounded-2xl border bg-card p-1.5">
           {tabs.map(([label, Icon], index) => {
-            const i = index === 4 ? 8 : index > 4 ? index - 1 : index;
+            const i = [0, 1, 2, 3, 8, 9, 4, 5, 6][index]!;
             return (
               <Button
                 key={label}
@@ -1100,6 +1103,7 @@ export function Central({ lab = false }: { lab?: boolean }) {
         {page === 3 && labPage === 4 && (
           <Learning team={team} revision={data.revision} change={change} />
         )}
+        {page === 9 && <Commercial />}
         {page === 8 && <Supervisor team={data.config} options={options} />}
         {page === 4 && <Supervision data={data} team={team} edit={setAgent} />}
         {page === 4 && <Opportunities />}

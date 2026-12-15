@@ -491,6 +491,9 @@ export function Editor({
         </div>
         </EditorSection>
         <EditorSection id="campaign-audience" title="Público" icon={Users}>
+        {s.reactivation && <p className="rounded-xl bg-brand-tint p-3 text-sm text-brand-text">
+          Reativação · Inatividade mínima de {s.reactivation.idle} dia(s) e intervalo de {s.reactivation.frequency} dia(s) desde a última campanha. As regras valem até o momento do envio.
+        </p>}
         <div className="campaign-fields">
           <label>
             Destinatários da campanha
@@ -620,6 +623,7 @@ export function Editor({
         <label className="campaign-check">
           <input
             type="checkbox"
+            disabled={!!s.reactivation}
             checked={!!s.follow}
             onChange={(e) =>
               update({ follow: e.target.checked ? blank(s.sender) : null })

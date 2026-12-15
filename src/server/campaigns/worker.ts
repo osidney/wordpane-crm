@@ -11,7 +11,7 @@ import { SendError, sendText, sendUazInteractive, sendUazPoll, sendUazCampaignMe
 import { campaignAsset } from "./media";
 import { sendTemplate } from "@/server/whatsapp/templates";
 import { shareUrl } from "@/server/sales/shares";
-import { CampaignError, enabled, senderRef, validateContent } from "./service";
+import { candidates, CampaignError, enabled, senderRef, validateContent } from "./service";
 type Target = {
   org: string;
   conv: string;
@@ -167,6 +167,12 @@ export async function dispatch() {
     if (!slot) {
       await sql`update wa_campaign_job set state='pending' where id=${j.id} and state='sending'`;
       return true;
+    }
+    if (s.reactivation) {
+      const [fresh] = await candidates(j.organization_id, s.sender, s.filters, [j.contact_id], undefined, sql, s.reactivation, j.id);
+      if (j.step!==1 || !fresh?.allowed || fresh.reason || fresh.phone!==j.phone || fresh.conversation!==conv ||
+        !(await enabled(j.organization_id)) || (await senderRef(j.organization_id,s.sender))!==r.sender_ref)
+        throw new CampaignError(fresh?.reason || "O contato não atende mais às regras de reativação.");
     }
     attempted = true;
     const { messageId } = await sendPrepared(target, prepared);
