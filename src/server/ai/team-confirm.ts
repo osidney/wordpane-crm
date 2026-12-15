@@ -44,7 +44,7 @@ export async function prepare(
     if (!res.ok) return null;
     const { terms, ready, offerToken } = await res.json();
     if (
-      !ready ||
+      !ready || typeof offerToken !== "string" || !offerToken.trim() ||
       !terms ||
       !(
         terms.amountCents > 0 &&
@@ -109,7 +109,7 @@ export async function confirm(
   if (!value) throw Error("confirmation");
   const org = actor.organizationId;
   const [lock] =
-    await getSql()`update agent_turn t set result=result-'challenge' where t.organization_id=${org} and t.conversation_id=${thread} and t.id=${previous} and t.state='sent' and t.result->'challenge'->>'code'=${challenge.code} and t.updated_at>now()-interval '15 minutes' and exists(select 1 from message m where m.organization_id=t.organization_id and m.conversation_id=t.conversation_id and m.direction='in' and m.id=${id} and upper(trim(m.text))=${text.trim().toUpperCase()} and m.created_at>t.updated_at) and not exists(select 1 from message m where m.organization_id=t.organization_id and m.conversation_id=t.conversation_id and m.created_at>t.updated_at and m.id<>${id} and m.direction in ('out','in')) returning t.id`;
+    await getSql()`update agent_turn t set result=result-'challenge' where t.organization_id=${org} and t.conversation_id=${thread} and t.id=${previous} and t.state='sent' and t.result->'challenge'=${JSON.stringify(challenge)}::text::jsonb and t.sent_at>now()-interval '15 minutes' and exists(select 1 from message m where m.organization_id=t.organization_id and m.conversation_id=t.conversation_id and m.direction='in' and m.id=${id} and upper(trim(m.text))=${text.trim().toUpperCase()} and m.created_at>t.sent_at) and not exists(select 1 from message m where m.organization_id=t.organization_id and m.conversation_id=t.conversation_id and m.created_at>t.sent_at and m.id<>${id} and m.direction in ('out','in')) returning t.id`;
   if (!lock) throw Error("expired");
   if (challenge.action === "billing" && canUseModule(actor, "finance", true)) {
     const res = await authorizedBilling(org, {

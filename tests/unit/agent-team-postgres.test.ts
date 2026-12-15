@@ -1,6 +1,10 @@
 import * as supervisor from "@/app/api/agent/supervisor/route";
 import { auditTurn } from "@/server/ai/supervisor-audit";
 import { confirm, acceptance, type Challenge } from "@/server/ai/team-confirm";
+import { encryptSecret } from "@/lib/crypto";
+const book=vi.hoisted(()=>vi.fn());
+vi.mock("@/server/agenda/flag",()=>({agendaEnabled:()=>true}));
+vi.mock("@/server/agenda/service",()=>({createSessionBooking:book}));
 const billing = vi.hoisted(() =>
   vi.fn(async () => Response.json({ issued: true })),
 );
@@ -66,7 +70,8 @@ vi.mock("@/server/ai/voice-reply", () => ({ replyWithConfiguredVoice: sent }));
 vi.mock("@/lib/ai", () => ({ chatJson: reply }));
 vi.mock("@/server/events/bus", () => ({ publish: vi.fn() }));
 vi.mock("@/server/bot/catalog", () => ({ agentCatalog: async () => "" }));
-vi.mock("@/server/analytics/period", () => ({
+vi.mock("@/server/analytics/period", async (original) => ({
+  ...(await original<typeof import("@/server/analytics/period")>()),
   businessTimezone: async () => "America/Sao_Paulo",
 }));
 vi.mock("@/server/uazapi/settings", () => ({ uazEnabled: () => true }));
@@ -376,16 +381,25 @@ it.skipIf(!url)(
           "AGENDAR 123ABC 1",
         ),
       ).toBe("utc");
-      await pg`update agent_turn set state='sent',result=${JSON.stringify({ challenge })}::text::jsonb,updated_at=now()-interval '20 minutes' where organization_id=${org} and id=${transfer}`;
+      await pg`update agent_turn set state='sent',result=${JSON.stringify({ challenge })}::text::jsonb,sent_at=now()-interval '20 minutes' where organization_id=${org} and id=${transfer}`;
       const mid = crypto.randomUUID();
       await pg`insert into message(id,organization_id,conversation_id,direction,text) values(${mid},${org},${id},'in','CONFIRMO 123ABC')`;
       const accept = () =>
         confirm(session, id, mid, transfer, challenge, "CONFIRMO 123ABC");
       await expect(accept()).rejects.toThrow("expired");
-      await pg`update agent_turn set updated_at=(select created_at from message where organization_id=${org} and id=${mid})-interval '1 microsecond' where organization_id=${org} and id=${transfer}`;
+      await pg`update agent_turn set sent_at=(select created_at from message where organization_id=${org} and id=${mid})-interval '1 microsecond' where organization_id=${org} and id=${transfer}`;
+      await expect(confirm(session,id,mid,transfer,{...challenge,token:"alterado"},"CONFIRMO 123ABC")).rejects.toThrow("expired");
       await accept();
       await expect(accept()).rejects.toThrow("expired");
       expect(billing).toHaveBeenCalledOnce();
+      const meeting:Challenge={action:"booking",code:"ACE123",slots:["2027-01-12T12:00:00Z"]};
+      const msg=crypto.randomUUID();
+      await pg`update agent_turn set result=${JSON.stringify({challenge:meeting})}::text::jsonb,sent_at=clock_timestamp() where organization_id=${org} and id=${transfer}`;
+      await pg`insert into message(id,organization_id,conversation_id,direction,text) values(${msg},${org},${id},'in','AGENDAR ACE123 1')`;
+      const schedule=(input:Challenge)=>confirm(session,id,msg,transfer,input,"AGENDAR ACE123 1");
+      await expect(schedule({...meeting,slots:["2027-01-12T14:00:00Z"]})).rejects.toThrow("expired");
+      await Promise.allSettled([schedule(meeting),schedule(meeting)]);
+      expect(book).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({organizationId:org,conversationId:id,startUtc:meeting.slots![0],requireOffer:true}));
       const original = structuredClone(team);
       team.links = [];
       team.agents[0]!.permissions.push("followup");
@@ -530,6 +544,10 @@ it.skipIf(!url)(
         detail: "Preparar orçamento",
         reply: "Vamos avaliar.",
       });
+      expect((await valid(org,fixed))?.a).toBeTruthy();
+      const stale=encryptSecret(JSON.stringify({docs:[{id:"removed",version:1}]}));
+      await pg`update agent_turn set audit_sources=${JSON.stringify(stale)}::text::jsonb where organization_id=${org} and id=${fixed}`;
+      expect(await valid(org,fixed)).toBeNull();
       team.agents[0]!.permissions.push("attachPdf");
       const document = { id: "b".repeat(64), name: "Proposta.pdf" };
       graph.nodes[target] = {

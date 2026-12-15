@@ -293,7 +293,19 @@ export async function valid(org: string, id: string) {
       )
     : undefined;
   if (a && !eligibleAgent(config, { ...c, text }, a.id, graphRun)) return null;
-  return { r, c, a: a ? restrictAgent(a, graphRun) : undefined };
+  const current = a ? restrictAgent(a, graphRun) : undefined;
+  if (r.audit_sources) {
+    if (!current) return null;
+    const snapshot = JSON.parse(decryptSecret(r.audit_sources));
+    if (snapshot.docs?.length && (await authorizedHits(org,current,snapshot.docs)).length !== snapshot.docs.length) return null;
+    if (snapshot.catalog && snapshot.catalog !== (await commercialFacts(org,current,r.conversation_id)).slice(0,12000)) return null;
+    if (snapshot.knowledge && snapshot.knowledge !== "[]") {
+      if (!current.permissions.includes("knowledge")) return null;
+      const kb = await pg`select question,answer,content from kb_entry where organization_id=${org} order by updated_at desc limit 40`;
+      if (JSON.stringify(kb).slice(0,8000)!==snapshot.knowledge) return null;
+    }
+  }
+  return { r, c, a: current };
 }
 export async function deliver(org: string, id: string, reply: string) {
   const current = await valid(org, id);
@@ -305,8 +317,7 @@ export async function deliver(org: string, id: string, reply: string) {
     text: reply,
   };
   const snapshot = r.audit_sources ? JSON.parse(decryptSecret(r.audit_sources)) : null;
-  if (snapshot?.docs?.length && (await authorizedHits(org,a,snapshot.docs)).length !== snapshot.docs.length) throw Error("stale");
-  if (snapshot?.catalog && snapshot.catalog !== (await commercialFacts(org,a,input.conversationId)).slice(0,12000)) throw Error("stale");
+
   const trace = {
     turn: snapshot?.docs?.length ? id : undefined,
     agent: a.name.slice(0, 128),
@@ -368,7 +379,7 @@ export async function deliver(org: string, id: string, reply: string) {
   ) {
     await scheduleWait(org, id, run.waitMinutes, run.followup, reply);
   } else
-    await getSql()`update agent_turn set state='sent',result=result||jsonb_build_object('sentReply',${reply}::text),updated_at=now() where organization_id=${org} and id=${id}`;
+    await getSql()`update agent_turn set state='sent',sent_at=clock_timestamp(),result=result||jsonb_build_object('sentReply',${reply}::text),updated_at=now() where organization_id=${org} and id=${id}`;
   notify(org, r.conversation_id);
 }
 export async function handleTeam(
@@ -401,7 +412,7 @@ export async function handleTeam(
   if (mode === "human") return;
   try {
     const [prev, prior] =
-      await pg`select id,agent,result->'graphRun' graph_run,result->'challenge' challenge,result->>'summary' summary from agent_turn where organization_id=${org} and conversation_id=${id} and state in ('sent','approved') and revision=${revision} and created_at>coalesce(${c.teamAt ?? null}::timestamptz,'-infinity') order by created_at desc limit 2`;
+      await pg`select id,agent,audit_sources,result->'graphRun' graph_run,result->'challenge' challenge,result->>'summary' summary from agent_turn where organization_id=${org} and conversation_id=${id} and state in ('sent','approved') and revision=${revision} and created_at>coalesce(${c.teamAt ?? null}::timestamptz,'-infinity') order by created_at desc limit 2`;
     const graphInputs = e.messages.map((m) => m.id);
     const hasGraph = team.rules.some((rule) => rule.enabled && rule.graph);
     const notes = hasGraph
@@ -433,7 +444,7 @@ export async function handleTeam(
       if (!agent)
         return void (await pg`update agent_turn set state='cancelled' where organization_id=${org} and id=${turn}`);
       const actor = await publisher(org, revision);
-      await pg`update agent_turn set agent=${agent.id},label=${agent.name},reason='Confirmação do cliente',actor=${actor.userId},result=${JSON.stringify({ action: challenge.action })}::text::jsonb where organization_id=${org} and id=${turn}`;
+      await pg`update agent_turn set agent=${agent.id},label=${agent.name},audit_sources=${prev?.audit_sources ? JSON.stringify(prev.audit_sources) : null}::text::jsonb,reason='Confirmação do cliente',actor=${actor.userId},result=${JSON.stringify({ action: challenge.action })}::text::jsonb where organization_id=${org} and id=${turn}`;
       if (!(await valid(org, turn)))
         return void (await pg`update agent_turn set state='cancelled' where organization_id=${org} and id=${turn}`);
       await confirm(actor, id, c.latest, prev!.id, challenge, text);

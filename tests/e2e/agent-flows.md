@@ -62,3 +62,11 @@
 3. Verifique os avisos no CRM em 79%, 80% e 100% com duas leituras por pessoa. Dispensar um alerta deve afetar apenas quem o dispensou.
 4. Simule duas respostas de agentes diferentes ao mesmo contato antes de um ganho. Confira a atribuição única antes de filtrar, compare o extrato com o CSV e valide a ausência de retorno percentual com preço pendente.
 5. Em conta de teste, confira voz, transcrição, geração, supervisor e testes com as cobranças externas. Registre divergências antes de homologar.
+
+## Regressão da 1.13.1
+
+1. Cadastre produtos com preços e prazos distintos. Combine o preço de um com o prazo de outro e confira o encaminhamento para revisão.
+2. Altere a fonte entre sugestão e confirmação. Confira que a ação antiga não é executada.
+3. Em ambiente de teste, tente confirmar duas vezes a mesma reserva, depois altere o horário ou o identificador da cobrança. Confira que só a primeira confirmação válida produz efeito.
+4. Envie a sugestão depois do fechamento da venda. Confira em Resultados e Custos que o ganho não foi atribuído a esse envio.
+5. Interrompa uma operação simulada. Confira o bloqueio antes de uma hora e a conciliação única pelo proprietário depois desse prazo.

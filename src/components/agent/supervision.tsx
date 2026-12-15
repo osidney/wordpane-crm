@@ -24,6 +24,7 @@ type Report = {
     won: number;
     failed: number;
     cost: string;
+    unpriced?:number;
   }[];
   turns: {
     id: string;
@@ -456,7 +457,7 @@ export function Supervision({
             Ranking por ganhos
           </h2>
           <p className={muted + " mt-2"}>
-            Últimos 30 dias. Uma negociação pode ter passado por vários agentes.
+            Últimos 30 dias. Cada ganho é atribuído a um único agente.
           </p>
           {!ranking.length && (
             <p className="mt-3 text-sm">
@@ -476,7 +477,7 @@ export function Supervision({
               <div className="text-right">
                 <strong>{m.won} ganhos</strong>
                 <p className={muted}>
-                  {money(Number(m.cost) / m.threads)} por conversa
+                  {m.unpriced ? "Preço pendente" : m.threads ? money(Number(m.cost) / m.threads)+" por conversa" : "Sem conversas"}
                 </p>
               </div>
             </div>

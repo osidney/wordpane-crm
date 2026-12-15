@@ -147,7 +147,7 @@ export const POST = withAuth(async (s, req: Request) => {
           ? { expectedMetaPhoneNumberId: c.channel.slice(5) }
           : { expectedUazInstance: c.channel.split(":").slice(2).join(":") }),
       });
-      await pg`update agent_turn set state='sent',updated_at=now(),
+      await pg`update agent_turn set state='sent',sent_at=clock_timestamp(),updated_at=now(),
         result=result||${JSON.stringify({ documentMessageId: message.messageId, sentReply: reply ?? "" })}::text::jsonb
         where organization_id=${org} and id=${id} and state='sending'`;
       await pausarIaTrasEnvioDeLaBandeja(

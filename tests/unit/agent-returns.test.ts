@@ -1,3 +1,4 @@
+import { mergeOutcomes } from "@/server/ai/agent-outcomes";
 import { expect, it, vi } from "vitest";
 import postgres from "postgres";
 import { csvEntry, metrics, type Entry } from "@/lib/agent-returns";
@@ -37,6 +38,10 @@ it("não calcula retorno com custo incompleto ou valor ausente", () => {
     won: 1,
     unknown: 0,
   };
+  const totals = [s, { ...s, channel: "c2", pending: 1, won: 0, cents: 0 }];
+  expect(mergeOutcomes([{ agent: "a", cost: "99", won: 2 }], totals, []))
+    .toMatchObject([{ agent: "a", cost: "10", won: 1, unpriced: 1 }]);
+  expect(metrics(totals).perWin).toBeNull();
   expect(metrics([s]).roi).toBe(200);
   for (const change of [{ cost: 0 }, { unknown: 1 }, { pending: 1 }])
     expect(metrics([{ ...s, ...change }]).roi).toBeNull();
@@ -80,7 +85,7 @@ it.skipIf(!url)(
       await pg`insert into lead_stage_event(id,organization_id,lead_id,contact_id,to_stage_id,to_stage_name,to_stage_kind,occurred_at) values(${id},${org},${id},${id},${id},'Ganho','won',now() at time zone 'UTC')`;
       for (const n of [1, 2]) {
         await pg`insert into message(id,organization_id,conversation_id,direction,text) values(${id + n},${org},${id},'in','QA')`;
-        await pg`insert into agent_turn(organization_id,id,revision,conversation_id,message_id,agent,mode,stage,channel,reason,state,created_at) values(${org},${id + n},1,${id},${id + n},${"a" + n},'auto',${id},${"c" + n},'QA','sent',now()-${3 - n}::int*interval '1 minute')`;
+        await pg`insert into agent_turn(organization_id,id,revision,conversation_id,message_id,agent,mode,stage,channel,reason,state,sent_at) values(${org},${id + n},1,${id},${id + n},${"a" + n},'auto',${id},${"c" + n},'QA','sent',now()-${3 - n}::int*interval '1 minute')`;
         await pg`insert into agent_usage(organization_id,id,agent,channel,kind,provider,model,estimate,cost,state) values(${org},${id + n},${"a" + n},${"c" + n},'gen','qa','m',2,2,'done')`;
       }
       const report = await (await get("channel=c1")).json();
@@ -89,6 +94,8 @@ it.skipIf(!url)(
         { agent: "a1", won: 0 },
       ]);
       expect(report.entries).toHaveLength(1);
+      await pg`update agent_turn set sent_at=now()+interval '1 minute' where organization_id=${org} and id=${id+2}`;
+      expect((await (await get("")).json()).rows[0]).toMatchObject({agent:"a1",won:1});
       const csv = await (await get("channel=c2&csv=1")).text();
       expect(csv).toContain(id + 2);
       expect(csv).not.toContain(id + 1);
@@ -100,6 +107,9 @@ it.skipIf(!url)(
             body: JSON.stringify({ id: id + 2, value, confirmed: true }),
           }),
         );
+      await pg`update agent_usage set state='reserved' where organization_id=${org} and id=${id+2}`;
+      expect((await reconcile("0")).status).toBe(409);
+      await pg`update agent_usage set created_at=now()-interval '2 hours' where organization_id=${org} and id=${id+2}`;
       session.organizationId = crypto.randomUUID();
       expect((await reconcile("2")).status).toBe(409);
       session.organizationId = org;

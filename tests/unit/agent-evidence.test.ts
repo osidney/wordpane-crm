@@ -106,3 +106,24 @@ it("recupera o trecho no Laboratório e encaminha respostas sem respaldo para re
     "human",
   );
 });
+
+it("vincula preço e prazo ao mesmo produto, inclusive sem símbolo monetário", () => {
+  const facts =
+    "- Plano Básico · R$ 100,00 · entrega em 7 dias\n- Plano Pro · R$ 300,00 · entrega em 2 dias";
+  const blocked = (answer: string) =>
+    unsupported("Qual o preço do plano basico?", answer, [], facts);
+  for (const answer of [
+    "Custa R$ 300,00.",
+    "O Plano Básico tem entrega em 2 dias.",
+    "Custa 999 por mês.",
+    "Plano Pro por R$ 300",
+    "Custa US$ 300",
+  ])
+    expect(blocked(answer)).toBe(true);
+  for (const answer of [
+    "Custa R$ 100.",
+    "Plano Básico por R$ 100,00 em 7 dias.",
+  ])
+    expect(blocked(answer)).toBe(false);
+  expect(unsupported("Qual o preço?", "R$ 100", [], facts)).toBe(true);
+});

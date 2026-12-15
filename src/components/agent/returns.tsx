@@ -180,7 +180,9 @@ export function Returns() {
             impostos. Do valor ganho subtraímos o custo de IA do período e
             dividimos pelo mesmo custo. Sem custo positivo, com preço pendente
             ou ganho sem valor em reais, o percentual fica oculto. O histórico
-            anterior à versão 1.13 tem cobertura parcial.
+            anterior à versão 1.13 tem cobertura parcial. Para envios anteriores
+            à 1.13.1, usamos a última atualização registrada como aproximação do
+            horário de envio.
           </details>
           {!selected.length ? (
             <p className="rounded-xl border border-dashed p-4 text-sm">
@@ -247,9 +249,13 @@ export function Returns() {
                 <p className={muted}>
                   Execução {e.id} ·{" "}
                   {e.state === "reserved"
-                    ? "Reservada"
+                    ? e.stale
+                      ? "Revisão necessária"
+                      : "Reservada"
                     : e.state === "failed"
-                      ? "Falhou"
+                      ? e.reconciled_at
+                        ? "Encerrada após revisão"
+                        : "Falhou"
                       : "Concluída"}{" "}
                   · {e.model} · {e.input_tokens} tokens de entrada e{" "}
                   {e.output_tokens} de saída
@@ -259,8 +265,16 @@ export function Returns() {
                     Conciliada em {e.reconciled_at} · {e.reconciled_by}
                   </p>
                 )}
+                {e.stale && (
+                  <p className={muted}>
+                    Reserva em aberto há mais de uma hora. Confira a execução no
+                    provedor antes de conciliar. Informe zero somente se não
+                    houve cobrança. A ação encerra a reserva sem repetir a
+                    chamada.
+                  </p>
+                )}
                 {e.cost === null &&
-                  e.state !== "reserved" &&
+                  (e.state !== "reserved" || e.stale) &&
                   e.kind !== "legacy" && (
                     <Reconcile id={e.id} done={() => refresh((n) => n + 1)} />
                   )}

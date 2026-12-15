@@ -139,6 +139,7 @@ type Data = {
     qualified: number;
     failed: number;
     cost: string;
+    unpriced?: number;
     won: number;
     responses: number;
     inputs: string | null;
@@ -1140,8 +1141,7 @@ export function Central({ lab = false }: { lab?: boolean }) {
               </Button>
             </div>
             <p className={muted}>
-              Ganhos mostram negociações atendidas que estão na etapa ganha. O
-              custo usa as tarifas do perfil ou a estimativa por resposta. A
+              Cada venda é atribuída ao último envio confirmado nos 30 dias anteriores ao fechamento. Os valores vêm do extrato de custos. A
               satisfação considera as avaliações posteriores a cada interação,
               ponderadas por atendimento.
             </p>
@@ -1162,9 +1162,7 @@ export function Central({ lab = false }: { lab?: boolean }) {
                     Equipe: m.human,
                     Qualificações: m.qualified,
                     Ganhos: m.won,
-                    "Conversão assistida": m.threads
-                      ? Math.round((100 * m.won) / m.threads) + "%"
-                      : "—",
+                    "Preços pendentes": m.unpriced ?? 0,
                     "Conversas arquivadas": m.closed,
                     "Satisfação média": m.satisfaction ?? "—",
                     "Até o envio (s)": m.seconds ?? "—",
@@ -1173,7 +1171,7 @@ export function Central({ lab = false }: { lab?: boolean }) {
                     "Com agendamento": m.booked,
                     "Respostas geradas": m.responses,
                     Falhas: m.failed,
-                    "Custo estimado": "R$ " + m.cost,
+                    "Custo apurado": Number(m.cost).toLocaleString("pt-BR",{style:"currency",currency:"BRL",maximumFractionDigits:6}),
                   }).map(([k, v]) => (
                     <div className="rounded-xl bg-subtle p-3" key={k}>
                       <p className={muted}>{k}</p>

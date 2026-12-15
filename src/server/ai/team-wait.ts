@@ -22,7 +22,7 @@ export async function scheduleWait(
     throw Error("Espera inválida.");
   const pg = getSql();
   await pg`with delivered as (
- update agent_turn set state='sent',result=result||jsonb_build_object('sentReply',${sentReply ?? null}::text),updated_at=now()
+ update agent_turn set state='sent',sent_at=clock_timestamp(),result=result||jsonb_build_object('sentReply',${sentReply ?? null}::text),updated_at=now()
  where organization_id=${org} and id=${turn} and state='sending'
  returning *
  )

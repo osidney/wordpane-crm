@@ -9,6 +9,7 @@ export type Summary = {
   unknown: number;
 };
 export type Entry = {
+  stale?: boolean;
   reconciled_at: string | null;
   reconciled_by: string | null;
   agent: string;

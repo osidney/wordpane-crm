@@ -1,5 +1,12 @@
 # Histórico do WordPane CRM
 
+## 1.13.1
+
+- O agente confere preço e prazo para o mesmo produto e revalida as fontes antes das ações e confirmações.
+- Agendamentos e cobranças verificam a proposta enviada e a validade da confirmação.
+- Resultados e Custos usam a mesma atribuição de ganhos e o mesmo extrato para o período escolhido. O proprietário pode conciliar reservas interrompidas após uma hora.
+- Aplique a migração 0164 antes de iniciar o aplicativo. Para envios antigos, a última atualização é uma aproximação do horário de envio.
+
 ## 1.13.0
 
 - Nova aba Custos com orçamento por empresa, canal e agente, alertas por faixa e projeção mensal.

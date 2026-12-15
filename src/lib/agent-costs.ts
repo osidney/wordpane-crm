@@ -4,6 +4,7 @@ type Metric = {
   threads: number;
   won: number;
   cost: string | null;
+  unpriced?: number;
 };
 function amount(value: unknown) {
   const n = Number(value);
@@ -12,7 +13,7 @@ function amount(value: unknown) {
 export function agentCosts(metrics: Metric[], spend: Record<string, number>) {
   const rows = metrics
     .flatMap((m) => {
-      if (!m.agent) return [];
+      if (m.agent == null) return [];
       const cost = amount(m.cost);
       return [
         {
@@ -22,7 +23,8 @@ export function agentCosts(metrics: Metric[], spend: Record<string, number>) {
           won: m.won,
           cost,
           monthly: amount(spend[m.agent]),
-          perWin: m.won > 0 && cost > 0 ? cost / m.won : null,
+          unpriced: m.unpriced ?? 0,
+          perWin: !m.unpriced && m.won > 0 && cost > 0 ? cost / m.won : null,
         },
       ];
     })
@@ -48,7 +50,7 @@ export function agentCostCsv(rows: ReturnType<typeof agentCosts>["rows"]) {
   return (
     "\uFEFF" +
     [
-      "Agente;Conversas (30 dias);Ganhos assistidos (30 dias);Custo parcial em R$ (30 dias);Custo por ganho em R$ (30 dias);Custo parcial em R$ (mês atual)",
+      "Agente;Conversas (30 dias);Ganhos atribuídos (30 dias);Custo parcial em R$ (30 dias);Custo por ganho em R$ (30 dias);Saldo utilizado em R$ (mês atual);Preços pendentes (30 dias)",
       ...rows.map((r) =>
         [
           safeCell(r.label),
@@ -57,6 +59,7 @@ export function agentCostCsv(rows: ReturnType<typeof agentCosts>["rows"]) {
           decimal(r.cost),
           r.perWin === null ? "" : decimal(r.perWin),
           decimal(r.monthly),
+          r.unpriced,
         ].join(";"),
       ),
     ].join("\r\n")

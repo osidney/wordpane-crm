@@ -1,3 +1,5 @@
+import { outcomes, mergeOutcomes } from "@/server/ai/agent-outcomes";
+import { resolvePeriod } from "@/server/analytics/period";
 import type {SourceHit} from "@/lib/agent-retrieval";
 import { checkCritical, criticalPassed } from "@/server/ai/team-critical";
 import { checkDocuments } from "@/server/ai/team-document";
@@ -28,7 +30,10 @@ export const GET = withAuth(async (s, req: Request) => {
   const rev = Number(new URL(req.url).searchParams.get("version"));
   if (Number.isSafeInteger(rev) && rev > 0)
     return Response.json(await published(org, rev));
-  const [team, options, versions, turns, metrics, [profile], timezone, spend] =
+  const timezone=await businessTimezone(org);
+  const period=resolvePeriod({timezone});
+  const start=period.start.toISOString(),end=period.end.toISOString();
+  const [team, options, versions, turns, metrics, [profile], totals, spend] =
     await Promise.all([
       published(org),
       directory(org),
@@ -42,17 +47,16 @@ export const GET = withAuth(async (s, req: Request) => {
       pg`select t.agent,max(t.label) label,count(*)::int turns,count(distinct t.conversation_id)::int threads,
  count(*) filter(where t.state='sent')::int sent,count(*) filter(where t.state='human')::int human,
  count(*) filter(where t.state='pending')::int pending,count(*) filter(where (t.state='approved' or t.result->>'executed'='true') and (t.result->>'action'='qualify' or t.result->'plan' @> '[{"action":"qualify"}]'::jsonb))::int qualified,
- count(*) filter(where t.state='failed')::int failed,round(sum(t.cost),2) cost,
- count(distinct l.id) filter(where st.kind='won')::int won,
+ count(*) filter(where t.state='failed')::int failed,0 cost, 0 won,
  count(*) filter(where t.result->>'reply' is not null)::int responses,
  sum((t.result->'usage'->>'input')::bigint) inputs,sum((t.result->'usage'->>'output')::bigint) outputs,
  round(avg(extract(epoch from t.updated_at-t.created_at)) filter(where t.state='sent'),1) seconds,
  count(distinct c.id) filter(where c.archived)::int closed,
  round(avg(f.score),1) satisfaction,
  count(distinct t.conversation_id) filter(where exists(select 1 from booking b where b.organization_id=t.organization_id and b.conversation_id=t.conversation_id and b.kind='session' and b.status<>'cancelada' and b.created_at>=t.created_at))::int booked
- from agent_turn t join conversation c on c.id=t.conversation_id and c.organization_id=t.organization_id left join lateral (select score from support_feedback where organization_id=t.organization_id and conversation_id=c.id and closed_at>=t.created_at and score is not null order by closed_at limit 1) f on true left join lead l on l.contact_id=c.contact_id and l.organization_id=t.organization_id left join pipeline_stage st on st.id=l.stage_id and st.organization_id=t.organization_id where t.organization_id=${org} and t.created_at>now()-interval '30 days' group by t.agent`,
+ from agent_turn t join conversation c on c.id=t.conversation_id and c.organization_id=t.organization_id left join lateral (select score from support_feedback where organization_id=t.organization_id and conversation_id=c.id and closed_at>=t.created_at and score is not null order by closed_at limit 1) f on true where t.organization_id=${org} and t.created_at>=${start}::timestamptz and t.created_at<${end}::timestamptz group by t.agent`,
       pg`select enabled from agent_profile where organization_id=${org}`,
-      businessTimezone(org),
+      outcomes(org,start,end),
       monthlySpend(org),
     ]);
   return Response.json({
@@ -60,7 +64,7 @@ export const GET = withAuth(async (s, req: Request) => {
     options,
     versions,
     turns,
-    metrics,
+    metrics: mergeOutcomes(metrics,totals,team.config.agents),
     global: !!profile?.enabled,
     timezone,
     spend,

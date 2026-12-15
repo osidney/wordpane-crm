@@ -55,7 +55,7 @@ export function AgentCosts({
         {(
           [
             ["Últimos 30 dias", total],
-            ["Mês atual", month],
+            ["Mês atual com reservas", month],
           ] as const
         ).map(([label, value]) => (
           <div key={label} className="rounded-xl bg-subtle p-3">
@@ -65,16 +65,16 @@ export function AgentCosts({
         ))}
       </div>
       <p className={muted}>
-        <strong>Estimativa parcial.</strong> Os períodos se sobrepõem. Os
-        valores dependem das tarifas cadastradas e não incluem voz, transcrição
-        ou avaliações.
+        <strong>Estimativa parcial.</strong> Os últimos 30 dias incluem os
+        custos conhecidos no extrato. O saldo mensal inclui as reservas
+        pendentes.
       </p>
       <h3 className="mt-4 text-sm font-semibold">
-        Menor custo por ganho assistido · 30 dias
+        Menor custo por ganho atribuído · 30 dias
       </h3>
       <p className={muted}>
-        Uma venda pode ter participação de vários agentes. Só entram na
-        classificação perfis com ganhos e custo registrado.
+        Cada venda é atribuída ao último agente que respondeu nos 30 dias
+        anteriores ao fechamento. Preços pendentes suspendem a classificação.
       </p>
       {!rows.length && (
         <p className="mt-3 rounded-xl border border-dashed p-4 text-sm text-text-2">
@@ -112,9 +112,11 @@ export function AgentCosts({
                 }
               >
                 {r.perWin === null
-                  ? r.won
-                    ? "Sem estimativa"
-                    : "Sem ganhos"
+                  ? r.unpriced
+                    ? "Preço pendente"
+                    : r.won
+                      ? "Sem estimativa"
+                      : "Sem ganhos"
                   : money(r.perWin)}
               </div>
             </div>
