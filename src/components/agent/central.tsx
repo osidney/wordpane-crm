@@ -49,6 +49,8 @@ import {
 import { AgentClient } from "./agent-client";
 import { Opportunities } from "./opportunities";
 import { Compare } from "./compare";
+import { FlowHistory, PathSteps } from "./flow-history";
+import { describePath } from "@/lib/agent-path";
 import { FlowBuilder } from "./flow-builder";
 import { Journeys } from "./journeys";
 import { Supervision } from "./supervision";
@@ -87,6 +89,8 @@ type Data = {
   versions: Version[];
   spend: Record<string, number>;
   turns: {
+    steps?: string[];
+    updated_at?: string;
     agent: string;
     plan?: Output["plan"];
     completed?: string;
@@ -124,6 +128,7 @@ type Data = {
   }[];
 };
 type Simulation = {
+  steps?: string[];
   name?: string;
   reason: string;
   state: string;
@@ -913,6 +918,15 @@ export function Central({ lab = false }: { lab?: boolean }) {
                     : decision.reason}
                 </p>
               </div>
+              {!takeover && (
+                <PathSteps
+                  steps={describePath(
+                    simulationTeam,
+                    decision.graphRun,
+                    options,
+                  )}
+                />
+              )}
               {results.map((r, i) => (
                 <div className="grid gap-2 rounded-xl bg-subtle p-4" key={i}>
                   <b>
@@ -924,6 +938,7 @@ export function Central({ lab = false }: { lab?: boolean }) {
                   <p className={muted}>
                     {r.reason} · {states[r.state]}
                   </p>
+                  <PathSteps steps={r.steps} />
                   {!!r.usage?.calls && (
                     <span className={muted}>
                       {r.usage.input} tokens de entrada · {r.usage.output} de
@@ -1053,6 +1068,7 @@ export function Central({ lab = false }: { lab?: boolean }) {
             ))}
           </section>
         )}
+        {(page === 4 || page === 5) && <FlowHistory />}
         {(page === 4 || page === 5) && (
           <section className={box}>
             <h2 className="font-bold">Decisões recentes</h2>
@@ -1069,6 +1085,20 @@ export function Central({ lab = false }: { lab?: boolean }) {
                     {t.reason} · v{t.revision} ·{" "}
                     {new Date(t.created_at).toLocaleString("pt-BR")}
                   </p>
+                  {t.steps?.length ? (
+                    <details className="mt-2">
+                      <summary className="cursor-pointer text-xs font-semibold text-brand-text">
+                        Ver caminho do fluxo
+                      </summary>
+                      <PathSteps steps={t.steps} />
+                      {t.updated_at && (
+                        <p className={muted}>
+                          Última atualização ·{" "}
+                          {new Date(t.updated_at).toLocaleString("pt-BR")}
+                        </p>
+                      )}
+                    </details>
+                  ) : null}
                   {t.reply && (
                     <details className="mt-2">
                       <summary className="cursor-pointer text-xs font-semibold text-brand-text">

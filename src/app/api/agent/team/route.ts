@@ -1,3 +1,4 @@
+import { describePath } from "@/lib/agent-path";
 import { monthlySpend } from "@/server/ai/team-budget";
 import { missingPrice } from "@/lib/agent-controls";
 import { certificate, passed } from "@/server/ai/team-grade";
@@ -29,7 +30,7 @@ export const GET = withAuth(async (s, req: Request) => {
       published(org),
       directory(org),
       pg`select v.revision,v.created_at,coalesce(u.name,'Equipe') actor from agent_team_version v left join "user" u on u.id=v.actor where v.organization_id=${org} order by revision desc limit 50`,
-      pg`select id,conversation_id,label,mode,reason,state,revision,created_at,agent,result->'plan' plan,result->>'completed' completed,result->>'model' model,result->>'action' action,result->>'reply' reply,result->>'summary' summary,result->>'detail' detail from agent_turn where organization_id=${org} order by created_at desc limit 100`,
+      pg`select id,conversation_id,label,mode,reason,state,revision,created_at,updated_at,agent,result->'steps' steps,result->'plan' plan,result->>'completed' completed,result->>'model' model,result->>'action' action,result->>'reply' reply,result->>'summary' summary,result->>'detail' detail from agent_turn where organization_id=${org} order by created_at desc limit 100`,
       pg`select t.agent,max(t.label) label,count(*)::int turns,count(distinct t.conversation_id)::int threads,
  count(*) filter(where t.state='sent')::int sent,count(*) filter(where t.state='human')::int human,
  count(*) filter(where t.state='pending')::int pending,count(*) filter(where (t.state='approved' or t.result->>'executed'='true') and (t.result->>'action'='qualify' or t.result->'plan' @> '[{"action":"qualify"}]'::jsonb))::int qualified,
@@ -220,6 +221,7 @@ export const POST = withAuth(async (s, req: Request) => {
     score: judge?.ok ? judge.data.score : null,
     mode: decision.mode,
     reason: decision.reason,
+    steps: describePath(d.config, decision.graphRun),
     name: decision.agent?.name,
     result,
     assessment: judge?.ok ? judge.data.assessment : null,

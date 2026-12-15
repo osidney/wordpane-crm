@@ -1,3 +1,7 @@
+import { restrictAgent } from "@/lib/agent-graph";
+import { graphInput } from "./team-graph-input";
+import { describePath } from "@/lib/agent-path";
+import { scheduleWait } from "./team-wait";
 import { retrieveDocuments } from "@/lib/agent-retrieval";
 import { budgetStatus, splitReply } from "@/lib/agent-controls";
 import { monthlySpend } from "./team-budget";
@@ -15,7 +19,7 @@ import { z } from "zod";
 import { chatJson } from "@/lib/ai";
 import { getSql } from "@/lib/db";
 import {
-  eligible,
+  eligibleAgent,
   allowedPlan,
   outputSchema,
   route,
@@ -54,6 +58,7 @@ export async function choose(
     !team.enabled ||
     d.mode === "human" ||
     d.link ||
+    d.graphRun ||
     d.reason.includes("pediu")
   )
     return d;
@@ -234,7 +239,13 @@ export async function valid(org: string, id: string) {
   const c = await context(
     org,
     r.conversation_id,
-    config.rules.some((v) => !!v.city),
+    config.rules.some(
+      (v) =>
+        !!v.city ||
+        v.graph?.nodes.some(
+          (n) => n.type === "condition" && n.field === "city",
+        ),
+    ),
   );
   const a = config.agents.find((v) => v.id === r.agent && v.enabled);
   if (
@@ -248,9 +259,17 @@ export async function valid(org: string, id: string) {
     config.channels[c.channel] !== r.mode
   )
     return null;
-  if (a && !eligible(config, c).some((rule) => rule.agent === a.id))
-    return null;
-  return { r, c, a };
+  const graphRun = r.result?.graphRun;
+  const text = graphRun
+    ? await graphInput(
+        org,
+        r.conversation_id,
+        r.message_id,
+        r.result?.graphInputs,
+      )
+    : undefined;
+  if (a && !eligibleAgent(config, { ...c, text }, a.id, graphRun)) return null;
+  return { r, c, a: a ? restrictAgent(a, graphRun) : undefined };
 }
 export async function deliver(org: string, id: string, reply: string) {
   const current = await valid(org, id);
@@ -308,7 +327,19 @@ export async function deliver(org: string, id: string, reply: string) {
        and exists(select 1 from message m where m.id=${lastSent} and m.organization_id=f.organization_id
        and m.conversation_id=f.conversation_id and m.direction='out' and m.ai_generated)`;
   }
-  await getSql()`update agent_turn set state='sent',updated_at=now() where organization_id=${org} and id=${id}`;
+  const run = r.result?.graphRun;
+  if (
+    run?.waitMinutes &&
+    run.followup &&
+    r.mode === "auto" &&
+    (!r.actor || r.result.executed) &&
+    !r.result.challenge &&
+    !r.result.followupId &&
+    a.permissions.includes("followup")
+  ) {
+    await scheduleWait(org, id, run.waitMinutes, run.followup);
+  } else
+    await getSql()`update agent_turn set state='sent',updated_at=now() where organization_id=${org} and id=${id}`;
   notify(org, r.conversation_id);
 }
 export async function handleTeam(
@@ -323,7 +354,13 @@ export async function handleTeam(
   const c = await context(
     org,
     id,
-    team.rules.some((v) => !!v.city),
+    team.rules.some(
+      (v) =>
+        !!v.city ||
+        v.graph?.nodes.some(
+          (n) => n.type === "condition" && n.field === "city",
+        ),
+    ),
   );
   if (!c?.live || !e.messages.some((m) => m.id === c.latest)) return;
   const mode = team.channels[c.channel] ?? "human";
@@ -335,16 +372,18 @@ export async function handleTeam(
   if (mode === "human") return;
   try {
     const [prev, prior] =
-      await pg`select id,agent,result->'challenge' challenge,result->>'summary' summary from agent_turn where organization_id=${org} and conversation_id=${id} and state in ('sent','approved') and revision=${revision} and created_at>coalesce(${c.teamAt ?? null}::timestamptz,'-infinity') order by created_at desc limit 2`;
-    const notes =
-      await pg`select transcript from audio_note where organization_id=${org} and conversation_id=${id} and message_id=any(${pg.array(e.messages.map((m) => m.id))}::text[])`;
-    const text = [
-      ...e.messages.map((m) => m.text),
-      ...notes.map((n) => n.transcript),
-    ]
-      .filter(Boolean)
-      .join("\n")
-      .slice(-4000);
+      await pg`select id,agent,result->'graphRun' graph_run,result->'challenge' challenge,result->>'summary' summary from agent_turn where organization_id=${org} and conversation_id=${id} and state in ('sent','approved') and revision=${revision} and created_at>coalesce(${c.teamAt ?? null}::timestamptz,'-infinity') order by created_at desc limit 2`;
+    const graphInputs = e.messages.map((m) => m.id);
+    const hasGraph = team.rules.some((rule) => rule.enabled && rule.graph);
+    const notes = hasGraph
+      ? []
+      : await pg`select transcript from audio_note where organization_id=${org} and conversation_id=${id} and message_id=any(${pg.array(e.messages.map((m) => m.id))}::text[])`;
+    const text = hasGraph
+      ? await graphInput(org, id, c.latest, graphInputs)
+      : [...e.messages.map((m) => m.text), ...notes.map((n) => n.transcript)]
+          .filter(Boolean)
+          .join("\n")
+          .slice(-4000);
     const { usage, onUsage } = meter();
     const challenge: Challenge | undefined = prev?.challenge;
     if (
@@ -357,7 +396,9 @@ export async function handleTeam(
         (x) =>
           x.enabled &&
           x.id === prev?.agent &&
-          x.permissions.includes(challenge.action) &&
+          restrictAgent(x, prev?.graph_run).permissions.includes(
+            challenge.action,
+          ) &&
           x.policy?.automatic?.some((v) => v === challenge.action),
       );
       if (!agent)
@@ -381,6 +422,15 @@ export async function handleTeam(
       },
       onUsage,
     );
+    const graphMeta = d.graphRun
+      ? {
+          graphRun: d.graphRun,
+          graphInputs,
+          steps: describePath(team, d.graphRun),
+        }
+      : {};
+    if (d.graphRun)
+      await pg`update agent_turn set result=${pg.json(graphMeta)},agent=${d.agent?.id ?? null},label=${d.agent?.name ?? null} where organization_id=${org} and id=${turn}`;
     const a = d.agent;
     const p = a?.policy;
     let model = "";
@@ -448,8 +498,8 @@ export async function handleTeam(
         : result
           ? (a?.cost ?? 0)
           : 0;
-    const payload = { ...result, usage, model };
-    await pg`update agent_turn set agent=${a?.id ?? null},label=${a?.name ?? null},reason=${reason},result=${result || usage.calls ? pg.json(payload) : null},cost=${price} where organization_id=${org} and id=${turn}`;
+    const payload = { ...result, usage, model, ...graphMeta };
+    await pg`update agent_turn set agent=${a?.id ?? null},label=${a?.name ?? null},reason=${reason},result=${result || usage.calls || d.graphRun ? pg.json(payload) : null},cost=${price} where organization_id=${org} and id=${turn}`;
     if (next === "sending" && p?.delay)
       await new Promise((resolve) => setTimeout(resolve, p.delay! * 1000));
     const member =

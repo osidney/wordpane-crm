@@ -21,6 +21,7 @@ export async function register(): Promise<void> {
     (await import("./server/mailbox/worker")).startMailboxWorker();
     (await import("./server/feedback/worker")).startFeedbackWorker();
     (await import("./server/followup/worker")).startFollowups();
+    (await import("./server/ai/team-wait")).startTeamWaits();
     (await import("./server/shop-orders/worker")).startShopOrdersWorker();
 
     (await import("./server/registration-worker")).startRegistrationConfirmations();

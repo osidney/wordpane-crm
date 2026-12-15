@@ -11,6 +11,11 @@ import { configSchema } from "@/lib/agent-team";
 import { save, published, context } from "@/server/ai/team-store";
 import { handleTeam, valid } from "@/server/ai/team-engine";
 import type { EventoDespacho } from "@/server/brains/contract";
+import {
+  GET as waitList,
+  POST as changeWait,
+} from "@/app/api/agent/waits/route";
+import { refreshWait } from "@/server/ai/team-wait";
 import { GET as teamReport } from "@/app/api/agent/team/route";
 const session = vi.hoisted(() => ({
   organizationId: "",
@@ -18,6 +23,11 @@ const session = vi.hoisted(() => ({
   userId: "",
 }));
 vi.mock("@/lib/api", () => ({
+  parseBody: async (
+    req: Request,
+    schema: { parse: (v: unknown) => unknown },
+  ) => ({ ok: true, data: schema.parse(await req.json()) }),
+  apiError: (status: number) => new Response(null, { status }),
   withAuth:
     (handler: (s: typeof session, r: Request) => Promise<Response>) =>
     (req: Request) =>
@@ -197,6 +207,71 @@ it.skipIf(!url)(
       await expect(accept()).rejects.toThrow("expired");
       expect(billing).toHaveBeenCalledOnce();
       await pg`insert into member(id,organization_id,user_id,role) values(${user},${org},${user},'owner')`;
+      const original = structuredClone(team);
+      team.links = [];
+      team.agents[0]!.permissions.push("followup");
+      team.rules[0]!.graph = {
+        entry: "test",
+        nodes: [
+          {
+            type: "condition",
+            id: "test",
+            field: "keywords",
+            value: "olá",
+            yes: "a",
+            no: "h",
+          },
+          {
+            type: "target",
+            id: "a",
+            agent: "a",
+            waitMinutes: 10,
+            followup: "Revisar proposta",
+          },
+          { type: "target", id: "h", agent: "human" },
+        ],
+      };
+      const waiting = await dispatch("auto", "sent");
+      const url = "http://localhost/api/agent/waits";
+      const read = async (state: string) =>
+        (await waitList(new Request(url + "?state=" + state))).json();
+      const finish = async () =>
+        changeWait(
+          new Request(url, {
+            method: "POST",
+            body: JSON.stringify({ state: "done", id: waiting }),
+          }),
+        );
+      expect((await read("waiting")).rows[0]).toMatchObject({
+        id: waiting,
+        followup: "Revisar proposta",
+        steps: ["Mensagem contém · olá → Sim", "Lia"],
+      });
+      expect((await finish()).status).toBe(409);
+      await pg`update agent_wait set due_at=now()-interval '1 minute' where organization_id=${org} and turn_id=${waiting}`;
+      await refreshWait(org, waiting);
+      expect((await read("review")).rows).toHaveLength(1);
+      const status = (await Promise.all([finish(), finish()]))
+        .map((r) => r.status)
+        .sort();
+      expect(status).toEqual([200, 409]);
+      expect((await read("done")).rows[0]).toMatchObject({ actor: "QA" });
+      const cancelled = await dispatch("auto", "sent");
+      const cancel = () =>
+        changeWait(
+          new Request(url, {
+            method: "POST",
+            body: JSON.stringify({ state: "cancelled", id: cancelled }),
+          }),
+        );
+      expect((await cancel()).status).toBe(200);
+      expect((await cancel()).status).toBe(409);
+      expect((await read("cancelled")).rows[0]).toMatchObject({
+        id: cancelled,
+        actor: "QA",
+      });
+      Object.assign(team, original);
+      expect((await published(org, 4)).config.rules[0]?.graph).toBeUndefined();
       team.links[0] = { ...team.links[0]!, target: "human", members: [user] };
       await dispatch("auto", "human");
       const [assigned] =

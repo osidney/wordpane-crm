@@ -2100,3 +2100,23 @@ export const agentContactMemory = pgTable("agent_contact_memory", {
   approvedBy: text("approved_by").references(() => user.id, { onDelete: "set null" }),
   updatedAt: timestamp("updated_at").notNull().defaultNow(),
 }, t => [primaryKey({ columns: [t.organizationId, t.contactId] })]);
+
+// 153 — Espera persistente, única por turno. O vencimento apenas libera a revisão.
+export const agentWait = pgTable("agent_wait", {
+  organizationId: text("organization_id").notNull().references(() => organization.id, { onDelete: "cascade" }),
+  turnId: text("turn_id").notNull(),
+  conversationId: text("conversation_id").notNull().references(() => conversation.id, { onDelete: "cascade" }),
+  revision: integer("revision").notNull(),
+  dueAt: timestamp("due_at", { withTimezone: true }).notNull(),
+  followup: text("followup").notNull(),
+  state: text("state", {enum:["waiting","review","cancelled","done"]}).notNull().default("waiting"),
+  reason: text("reason").notNull().default("Aguardando o prazo"),
+  actor: text("actor").references(() => user.id, { onDelete: "set null" }),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  checkedAt: timestamp("checked_at", { withTimezone: true }).notNull().defaultNow(),
+}, t => [
+  primaryKey({ columns: [t.organizationId, t.turnId] }),
+  index("agent_wait_queue").on(t.checkedAt,t.dueAt).where(sql`${t.state} in ('waiting','review')`),
+  index("agent_wait_org").on(t.organizationId,t.state,t.dueAt),
+]);

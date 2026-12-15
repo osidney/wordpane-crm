@@ -1,25 +1,25 @@
 # Roteiro oficial dos agentes de IA e do Laboratório
 
-Revisão de 14 de dezembro de 2026 · Base local 1.8.0 · Referência inicial `f07f563f`
+Revisão de 14 de dezembro de 2026 · Base local 1.8.1 · Referência inicial `f07f563f`
 
 Os números abaixo indicam onde cada frente deve ficar completa. Entregas antecipadas mantêm seu histórico. A numeração não muda quando outra frente avança em paralelo. Nenhum marco implica implantação nas contas dos clientes.
 
 | Marco | Escopo e checklist | Implementado | Parcial | Pendente | Homologado |
 |---|---|---:|---:|---:|---:|
 | 1.7.0 | [Base preservada](fluxos.md) | 6 | 1 | 0 | 0 |
-| 1.8.x | [Construtor de fluxos](fluxos.md) | 3 | 4 | 2 | 0 |
+| 1.8.x | [Construtor de fluxos](fluxos.md) | 6 | 3 | 0 | 0 |
 | 1.9.0 | [Laboratório e aprendizado](qualidade.md) | 2 | 4 | 1 | 0 |
 | 1.10.0 | [Supervisor](qualidade.md) | 1 | 3 | 2 | 0 |
 | 1.11.0 | [Inteligência comercial](negocios.md) | 1 | 3 | 4 | 0 |
 | 1.12.0 | [Conhecimento](negocios.md) | 2 | 5 | 1 | 0 |
 | 1.13.0 | [Custos e retorno](negocios.md) | 2 | 3 | 1 | 0 |
-| Total | 51 itens | 17 | 23 | 11 | 0 |
+| Total | 51 itens | 20 | 22 | 9 | 0 |
 
 ## Ordem de execução
 
-1. **Agora, revisar o roteamento.** FLX-03 sinaliza cobertura por outra regra, empate, horário vazio, perfil indisponível e conexão humana. A revisão é informativa e não bloqueia publicação. Reproduzir os cenários em [testes de fluxos](../../tests/e2e/agent-flows.md).
-2. **Próxima entrega, desenhar e simular ramificações.** FLX-04 e FLX-05. O responsável pela interface mapeia as opções atuais e apresenta o [protótipo navegável](fluxo-ramificado.html), isolado do CRM e sem persistência. Em paralelo, o responsável pelo motor define o formato versionado, o caminho de migração e os testes. Integrar primeiro uma condição com duas saídas e um destino humano. Validar no Laboratório antes de ligar canais.
-3. **Programar e executar.** FLX-06 a FLX-08. Gravar o andamento antes de liberar esperas e ações com efeitos externos. Validar reinício, cancelamento e repetição de eventos. Testar permissões e confirmar operações sensíveis em ambiente isolado.
+1. **Agora, validar as ramificações no ambiente de teste.** FLX-01 a FLX-06. Conferir [configuração e limites](../../specs/155-agent-branches/spec.md) e repetir os [cenários de teste](../../tests/e2e/agent-flows.md). O [protótipo original](fluxo-ramificado.html) é apenas uma referência visual.
+2. **Completar ações por bloco.** FLX-07. Projetar seleção explícita de ações e anexos com permissões e confirmações por canal.
+3. **Aprofundar o histórico.** FLX-08. Medir início e fim por bloco, registrar erros e permitir repetir apenas ações comprovadamente seguras.
 4. **Homologar 1.8.x.** BAS-01 a BAS-07 e FLX-09. Repetir o fluxo completo em conta de teste. Só depois da aprovação de publicação atualizar uma instalação piloto, conferir versão e erros e avançar uma instalação por vez. Parar a fila se houver falha.
 5. **Evoluir por dependência.** LAB-03 a LAB-05 precisam do caminho registrado por FLX-08. LAB-06 e LAB-07 definem a aprovação das sugestões de SUP-02 a SUP-06. A área comercial pode preparar os critérios de classificação em paralelo, mas COM-05 e COM-06 dependem do cancelamento de esperas. Ao desenvolver cada frente, registrar consumo e origem dos dados para CON-07 e CUS-03. Concluir cada marco na ordem da tabela.
 
@@ -38,6 +38,7 @@ A cada mudança, atualizar a linha do ID original, o quadro acima e o registro d
 |---|---|---|---|
 | 14/12/2026 | Base 1.8.0 | Revisão de código, [fluxos](../../specs/154-agent-flows/spec.md) e [operação](../../specs/153-agent-operations/spec.md) | Registros de homologação por canal e instalação |
 | 14/12/2026 | FLX-03 | Local, Chrome em desktop e largura móvel. A exceção após a regra geral gerou aviso e a reordenação eliminou o aviso. Revisão publicada preservada. 13 testes específicos aprovados. | Homologação com as regras do piloto |
-| 14/12/2026 | FLX-04 | Protótipo isolado, quatro cenários em largura de 375 e 1280 pixels. | Avaliação visual e implementação no CRM |
+| 14/12/2026 | FLX-04 | Protótipo isolado, quatro cenários em largura de 375 e 1280 pixels. | Implementação local conferida na versão 1.8.1 |
+| 14/12/2026 | 1.8.1 · FLX-04 a FLX-09 | CRM local em 1440 e 390 px, com simulação. Prioridade alta encaminhou para humano e média para Lia. A espera de 60 min persistiu na reabertura do rascunho. Fila vazia conferida. Testes separados em PostgreSQL cobriram cancelamento concorrente e restauração. | Validar com provedores no piloto, inclusive o vencimento após reiniciar o serviço. |
 
 Para gerar o painel local, execute `node scripts/agent-roadmap.mjs /tmp/roteiro-agentes.html` na raiz. O gerador confere os IDs, estados, totais e links do checklist. As tabelas em Markdown são a fonte de referência.

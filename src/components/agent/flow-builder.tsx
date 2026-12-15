@@ -1,5 +1,7 @@
 "use client";
 
+import { graphErrors } from "@/lib/agent-graph";
+import { GraphEditor, initialGraph } from "./graph-editor";
 import { reviewFlow } from "@/lib/agent-flow-review";
 import { useMemo, useState } from "react";
 import {
@@ -43,6 +45,7 @@ export function FlowBuilder({
   change: (next: Team) => void;
   options: Directory;
 }) {
+  const [branching, openBranches] = useState(false);
   const [draft, edit] = useState<Rule>();
   const [drag, highlight] = useState<number>();
   const [announcement, announce] = useState("");
@@ -54,6 +57,7 @@ export function FlowBuilder({
   const existing = draft && rules.some((r) => r.id === draft.id);
   function close() {
     edit(undefined);
+    openBranches(false);
     confirmRemoval(false);
   }
   function patch(fields: Partial<Rule>) {
@@ -106,7 +110,9 @@ export function FlowBuilder({
       ? "Escolha uma prioridade inteira entre 1 e 999."
       : draft.from === draft.until
         ? "Escolha horários diferentes. Para o dia inteiro, use 00h até 24h."
-        : undefined);
+        : draft.graph
+          ? graphErrors(draft.graph, team.agents)[0]
+          : undefined);
   return (
     <section className={box} aria-label="Fluxo de atendimento">
       <div className={row}>
@@ -252,13 +258,17 @@ export function FlowBuilder({
                         : stamp + " p-2"
                     }
                   >
-                    {manual ? (
+                    {r.graph ? (
+                      <GitBranch size={15} className="shrink-0" />
+                    ) : manual ? (
                       <Headset size={15} className="shrink-0" />
                     ) : (
                       <Bot size={15} className="shrink-0" />
                     )}
                     <span className="[overflow-wrap:anywhere]">
-                      {title(destinations, r.agent)}
+                      {r.graph
+                        ? r.graph.nodes.length + " blocos"
+                        : title(destinations, r.agent)}
                       {!r.enabled ? " · Pausada" : paused ? " · Inativo" : ""}
                     </span>
                   </span>
@@ -346,6 +356,7 @@ export function FlowBuilder({
       </div>
       {draft && (
         <CrmDialog
+          wide={branching && !!draft.graph}
           icon={GitBranch}
           title={existing ? "Editar regra" : "Nova regra"}
           description="O canal precisa permitir IA para participar do fluxo."
@@ -403,107 +414,176 @@ export function FlowBuilder({
             )
           }
         >
-          <div className="grid gap-4">
-            <div className={grid}>
-              <Select
-                label="Destino"
-                value={draft.agent}
-                options={destinations}
-                set={(agent) => patch({ agent })}
-              />
-              <Field label="Prioridade da regra">
-                <input
-                  type="number"
-                  min={1}
-                  max={999}
-                  className={field}
-                  value={draft.priority || ""}
-                  onChange={(e) => patch({ priority: Number(e.target.value) })}
-                />
-              </Field>
-            </div>
-            <Field label="Intenções separadas por vírgula">
-              <input
-                className={field}
-                placeholder="Ex. preço, orçamento"
-                maxLength={500}
-                value={draft.keywords}
-                onChange={(e) => patch({ keywords: e.target.value })}
-              />
-            </Field>
-            <div className={grid}>
-              <Select
-                label="Conexão"
-                blank="Todas com IA"
-                value={draft.channel}
-                options={options.channels}
-                set={(channel) => patch({ channel })}
-              />
-              <Field label="Cidade do contato">
-                <input
-                  className={field}
-                  maxLength={180}
-                  placeholder="Todas as cidades"
-                  value={draft.city ?? ""}
-                  onChange={(e) => patch({ city: e.target.value })}
-                />
-              </Field>
-              <Select
-                label="Funil"
-                blank="Todos os funis"
-                value={draft.funnel}
-                options={options.funnels}
-                set={(funnel) => patch({ funnel, stage: "" })}
-              />
-              <Select
-                label="Etapa"
-                blank="Todas as etapas"
-                value={draft.stage}
-                options={options.stages.filter(
-                  (s) => !draft.funnel || s.funnel === draft.funnel,
-                )}
-                set={(stage) => patch({ stage })}
-              />
-              <Select
-                label="Prioridade da negociação"
-                blank="Qualquer prioridade"
-                options={priorities}
-                value={draft.leadPriority ?? ""}
-                set={(v) =>
-                  patch({
-                    leadPriority: (v || undefined) as Rule["leadPriority"],
-                  })
+          <div className="grid min-w-0 gap-4">
+            <div className="flex flex-wrap gap-1 rounded-xl bg-subtle p-1">
+              <button
+                type="button"
+                aria-pressed={!branching}
+                className={
+                  "rounded-lg px-3 py-2 text-xs font-semibold " +
+                  (!branching
+                    ? "bg-card text-brand-text shadow-sm"
+                    : "text-text-2")
                 }
-              />
-              <div className="grid grid-cols-2 gap-2">
-                {(["from", "until"] as const).map((k) => (
-                  <Select
-                    key={k}
-                    label={k === "from" ? "Das" : "Até"}
-                    value={String(draft[k])}
-                    options={Array.from({ length: 24 }, (_, i) => {
-                      const n = i + (k === "from" ? 0 : 1);
-                      return { id: String(n), name: hour(n) };
-                    })}
-                    set={(v) => patch({ [k]: Number(v) })}
-                  />
-                ))}
-              </div>
+                onClick={() => openBranches(false)}
+              >
+                Entrada
+              </button>
+              <button
+                type="button"
+                aria-pressed={branching}
+                className={
+                  "inline-flex items-center gap-1 rounded-lg px-3 py-2 text-xs font-semibold " +
+                  (branching
+                    ? "bg-card text-brand-text shadow-sm"
+                    : "text-text-2")
+                }
+                onClick={() => {
+                  if (!draft.graph)
+                    patch({
+                      graph: initialGraph(
+                        draft.agent === "human"
+                          ? (team.agents.find((a) => a.enabled)?.id ?? "human")
+                          : draft.agent,
+                      ),
+                    });
+                  openBranches(true);
+                }}
+              >
+                <GitBranch size={14} />
+                {draft.graph ? "Ramificações" : "Adicionar ramificações"}
+              </button>
             </div>
-            <p className={muted}>Campos vazios não restringem o atendimento.</p>
-            <label className="flex items-center gap-2 text-sm">
-              <input
-                type="checkbox"
-                checked={draft.enabled}
-                onChange={(e) => patch({ enabled: e.target.checked })}
+            {branching && draft.graph ? (
+              <GraphEditor
+                graph={draft.graph}
+                team={team}
+                options={options}
+                rule={draft}
+                change={(graph) => {
+                  patch({ graph });
+                  if (!graph) openBranches(false);
+                }}
               />
-              Regra ativa
-            </label>
-            {invalid && (
-              <p role="alert" className="text-sm text-destructive">
-                {invalid}
-              </p>
+            ) : (
+              <>
+                <div className={grid}>
+                  <Select
+                    label={draft.graph ? "Agente de entrada" : "Destino"}
+                    value={draft.agent}
+                    options={destinations}
+                    set={(agent) => patch({ agent })}
+                  />
+                  <Field label="Prioridade da regra">
+                    <input
+                      type="number"
+                      min={1}
+                      max={999}
+                      className={field}
+                      value={draft.priority || ""}
+                      onChange={(e) =>
+                        patch({ priority: Number(e.target.value) })
+                      }
+                    />
+                  </Field>
+                </div>
+                {draft.graph && (
+                  <p className={muted}>
+                    A disponibilidade do agente de entrada define quando esta
+                    regra pode atender. Escolha Equipe humana para usar somente
+                    os horários da regra. As ramificações determinam o destino
+                    final.
+                  </p>
+                )}
+                <Field label="Intenções separadas por vírgula">
+                  <input
+                    className={field}
+                    placeholder="Ex. preço, orçamento"
+                    maxLength={500}
+                    value={draft.keywords}
+                    onChange={(e) => patch({ keywords: e.target.value })}
+                  />
+                </Field>
+                <div className={grid}>
+                  <Select
+                    label="Conexão"
+                    blank="Todas com IA"
+                    value={draft.channel}
+                    options={options.channels}
+                    set={(channel) => patch({ channel })}
+                  />
+                  <Field label="Cidade do contato">
+                    <input
+                      className={field}
+                      maxLength={180}
+                      placeholder="Todas as cidades"
+                      value={draft.city ?? ""}
+                      onChange={(e) => patch({ city: e.target.value })}
+                    />
+                  </Field>
+                  <Select
+                    label="Funil"
+                    blank="Todos os funis"
+                    value={draft.funnel}
+                    options={options.funnels}
+                    set={(funnel) => patch({ funnel, stage: "" })}
+                  />
+                  <Select
+                    label="Etapa"
+                    blank="Todas as etapas"
+                    value={draft.stage}
+                    options={options.stages.filter(
+                      (s) => !draft.funnel || s.funnel === draft.funnel,
+                    )}
+                    set={(stage) => patch({ stage })}
+                  />
+                  <Select
+                    label="Prioridade da negociação"
+                    blank="Qualquer prioridade"
+                    options={priorities}
+                    value={draft.leadPriority ?? ""}
+                    set={(v) =>
+                      patch({
+                        leadPriority: (v || undefined) as Rule["leadPriority"],
+                      })
+                    }
+                  />
+                  <div className="grid grid-cols-2 gap-2">
+                    {(["from", "until"] as const).map((k) => (
+                      <Select
+                        key={k}
+                        label={k === "from" ? "Das" : "Até"}
+                        value={String(draft[k])}
+                        options={Array.from({ length: 24 }, (_, i) => {
+                          const n = i + (k === "from" ? 0 : 1);
+                          return { id: String(n), name: hour(n) };
+                        })}
+                        set={(v) => patch({ [k]: Number(v) })}
+                      />
+                    ))}
+                  </div>
+                </div>
+                <p className={muted}>
+                  Campos vazios não restringem o atendimento.
+                </p>
+                <label className="flex items-center gap-2 text-sm">
+                  <input
+                    type="checkbox"
+                    checked={draft.enabled}
+                    onChange={(e) => patch({ enabled: e.target.checked })}
+                  />
+                  Regra ativa
+                </label>
+              </>
             )}
+            {invalid &&
+              (!branching ||
+                !draft.graph ||
+                invalid !== graphErrors(draft.graph, team.agents)[0]) && (
+                <p role="alert" className="text-sm text-destructive">
+                  {invalid}
+                </p>
+              )}
           </div>
         </CrmDialog>
       )}

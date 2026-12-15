@@ -1,5 +1,12 @@
 # Histórico do WordPane CRM
 
+## 1.8.1
+
+- Ramificações em Canais e regras com condições encadeadas, validação e teste local.
+- Permissões de ferramentas por destino e caminho percorrido no Laboratório e no histórico.
+- Retornos persistentes para revisão da equipe. O vencimento não dispara mensagem. Requer a migração 0153.
+- [Guia de configuração e operação](specs/155-agent-branches/spec.md).
+
 ## 1.8.0
 
 - Fluxo de atendimento com ordem ajustável por arraste, teclado ou botões. Regras por prioridade comercial e encaminhamento direto para pessoas.

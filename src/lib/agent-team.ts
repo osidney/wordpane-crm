@@ -1,4 +1,13 @@
 import { z } from "zod";
+import {
+  graphErrors,
+  restrictAgent,
+  graphSchema,
+  normalize,
+  matches,
+  walkGraph,
+  type GraphRun,
+} from "./agent-graph";
 
 export const tools = {
   history: "Histórico da conversa",
@@ -97,6 +106,7 @@ const agentSchema = z.object({
   cost: z.number().min(0).max(1000),
 });
 const ruleSchema = z.object({
+  graph: graphSchema.optional(),
   id,
   agent: id,
   channel: short,
@@ -140,7 +150,17 @@ export const configSchema = z
           l.source !== l.target,
       )
     );
-  }, "Verifique as referências dos agentes.");
+  }, "Verifique as referências dos agentes.")
+  .superRefine((team, ctx) => {
+    team.rules.forEach((r, i) => {
+      if (!r.graph) return;
+      const errors = graphErrors(r.graph, team.agents);
+      if (team.rules.some((other, j) => j !== i && other.id === r.id))
+        errors.push("O identificador desta regra já está em uso.");
+      for (const message of errors)
+        ctx.addIssue({ code: "custom", path: ["rules", i, "graph"], message });
+    });
+  });
 export type Team = z.infer<typeof configSchema>;
 export type Agent = Team["agents"][number];
 export type Link = Team["links"][number];
@@ -164,20 +184,67 @@ export const sceneSchema = z.object({
   previous: short,
 });
 export type Scene = z.infer<typeof sceneSchema>;
-const normalize = (s: string) =>
-  s
-    .toLowerCase()
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .replace(/[^a-z0-9]+/g, " ")
-    .trim();
-function matches(s: string, keywords: string) {
-  return keywords
-    .split(",")
-    .map(normalize)
-    .some((k) => k && (" " + normalize(s) + " ").includes(" " + k + " "));
+export type Decision = {
+  mode: keyof typeof modes;
+  reason: string;
+  agent: Agent | undefined;
+  link: Link | undefined;
+  graphRun?: GraphRun;
+};
+type Context = Omit<Scene, "text" | "previous"> &
+  Partial<Pick<Scene, "text" | "previous">>;
+
+// A branch may authorize a profile without a standalone rule, but never
+// widens an existing profile's connection, stage, hours or calendar.
+function targetAllowed(team: Team, rules: Rule[], scene: Context, id: string) {
+  const target = team.agents.find((a) => a.id === id);
+  return (
+    !!target?.enabled &&
+    available(target, scene.date) &&
+    (!team.rules.some((r) => r.agent === id) ||
+      rules.some((r) => r.agent === id))
+  );
 }
-export function route(team: Team, scene: Scene, intent = "") {
+
+export function eligibleAgent(
+  team: Team,
+  scene: Context,
+  agentId: string,
+  run?: GraphRun,
+) {
+  if (!team.enabled || (team.channels[scene.channel] ?? "human") === "human")
+    return false;
+  const rules = eligible(team, scene);
+  if (!run)
+    return rules.some((r) => r.agent === agentId && r.agent !== "human");
+  const rule = rules.find((r) => r.id === run.ruleId);
+  if (
+    !rule?.graph ||
+    run.agent !== agentId ||
+    !targetAllowed(team, rules, scene, agentId)
+  )
+    return false;
+  if (
+    scene.text === undefined &&
+    rule.graph.nodes.some(
+      (n) => n.type === "condition" && n.field === "keywords",
+    )
+  )
+    return false;
+  const next = walkGraph(rule.graph, {
+    ...scene,
+    text: scene.text ?? "",
+    previous: scene.previous ?? "",
+  });
+  return (
+    next.agent === agentId &&
+    JSON.stringify(next.allowTools) === JSON.stringify(run.allowTools) &&
+    next.path.length === run.path.length &&
+    next.path.every((id, i) => id === run.path[i])
+  );
+}
+
+export function route(team: Team, scene: Scene, intent = ""): Decision {
   const mode = team.channels[scene.channel] ?? "human";
   const stop = (reason: string) => ({
     mode,
@@ -217,13 +284,29 @@ export function route(team: Team, scene: Scene, intent = "") {
       ? matches(scene.text, r.keywords) || intent === "rule:" + r.id
       : true,
   );
-  if (first?.agent === "human")
+  if (first?.agent === "human" && !first.graph)
     return stop(
       "Transferência para a equipe por regra de prioridade " + first.priority,
     );
   const current = rules.find((r) => r.agent === scene.previous);
-  const source = current?.agent ?? first?.agent;
-  if (!source) return stop("Nenhuma regra disponível neste horário e etapa");
+  const rule = first?.keywords || first?.graph ? first : (current ?? first);
+  if (!rule) return stop("Nenhuma regra disponível neste horário e etapa");
+  const graphRun = rule.graph
+    ? { ruleId: rule.id, ...walkGraph(rule.graph, scene) }
+    : undefined;
+  if (graphRun?.agent === "human")
+    return {
+      ...stop(
+        "Transferência para a equipe por regra de prioridade " + rule.priority,
+      ),
+      graphRun,
+    };
+  if (graphRun && !targetAllowed(team, rules, scene, graphRun.agent))
+    return {
+      ...stop("Destino indisponível nesta conexão, etapa ou horário"),
+      graphRun,
+    };
+  const source = current?.agent ?? graphRun?.agent ?? rule.agent;
   const link = team.links.find(
     (l) =>
       l.source === source &&
@@ -247,7 +330,19 @@ export function route(team: Team, scene: Scene, intent = "") {
         transfers[link.mode],
     };
   }
-  const rule = first?.keywords ? first : (current ?? first!);
+  if (graphRun)
+    return {
+      mode,
+      agent: restrictAgent(active(graphRun.agent)!, graphRun),
+      link: undefined,
+      graphRun,
+      reason:
+        "Prioridade " +
+        rule.priority +
+        " · Fluxo de " +
+        graphRun.path.length +
+        " blocos",
+    };
   return {
     mode,
     agent: active(rule.agent),
@@ -256,7 +351,7 @@ export function route(team: Team, scene: Scene, intent = "") {
       "Prioridade " + rule.priority + " · " + (rule.keywords || "Regra geral"),
   };
 }
-export type Decision = ReturnType<typeof route>;
+
 export type Option = { id: string; name: string };
 export type Directory = {
   members?: Option[];
