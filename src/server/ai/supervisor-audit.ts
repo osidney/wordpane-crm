@@ -106,7 +106,7 @@ export async function auditTurn(
           ),
         },
       ],
-      { organizationId: org, judge: true, timeoutMs: 10000 },
+      { organizationId: org, judge: true, usageContext:{kind:"supervision",agent:a,channel:r.channel,execution:"audit:"+turn}, timeoutMs: 10000 },
     );
     if (!response.ok) throw new AuditError("judge");
     const v = verdict.parse(response.data);

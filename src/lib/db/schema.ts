@@ -11,6 +11,7 @@ import {
   customType,
   index,
   integer,
+  numeric,
   jsonb,
   pgTable,
   primaryKey,
@@ -2254,3 +2255,47 @@ export const agentKnowledge = pgTable("agent_knowledge", {
   check("agent_knowledge_scope_check",sql`${t.scope} in ('company','department','agent')`),
   check("agent_knowledge_frequency_check",sql`${t.frequency} in (0,1,7,30)`),
 ]);
+
+export const agentUsage = pgTable("agent_usage", {
+  organizationId: text("organization_id").notNull().references(() => organization.id, {onDelete:"cascade"}),
+  id: text("id").notNull(),
+  agent: text("agent").notNull(),
+  channel: text("channel").notNull(),
+  kind: text("kind").notNull(),
+  provider: text("provider").notNull(),
+  model: text("model").notNull(),
+  estimate: numeric("estimate").notNull(),
+  cost: numeric("cost"),
+  reconciledBy: text("reconciled_by"),
+  reconciledAt: timestamp("reconciled_at",{withTimezone:true}),
+  inputTokens: integer("input_tokens").notNull().default(0),
+  outputTokens: integer("output_tokens").notNull().default(0),
+  state: text("state").notNull().default("reserved"),
+  createdAt: timestamp("created_at", {withTimezone:true}).notNull().defaultNow(),
+}, t => [
+  primaryKey({columns:[t.organizationId,t.id]}),
+  index("agent_usage_recent").on(t.organizationId,t.createdAt.desc()),
+  index("agent_usage_turn").on(t.organizationId,sql`substring(${t.id} from '^turn:(.+):[^:]+$')`).where(sql`${t.id} like 'turn:%'`),
+  check("agent_usage_state_check",sql`${t.state} in ('reserved','done','failed')`),
+  check("agent_usage_estimate_check",sql`${t.estimate} >= 0`),
+  check("agent_usage_cost_check",sql`${t.cost} >= 0`),
+  check("agent_usage_input_tokens_check",sql`${t.inputTokens} >= 0`),
+  check("agent_usage_output_tokens_check",sql`${t.outputTokens} >= 0`),
+]);
+
+export const agentFinance = pgTable("agent_finance", {
+  organizationId: text("organization_id").primaryKey().references(() => organization.id, {onDelete:"cascade"}),
+  revision: integer("revision").notNull().default(1),
+  settings: jsonb("settings").notNull(),
+  nextCheck: timestamp("next_check",{withTimezone:true}).notNull().defaultNow(),
+});
+export const agentFinanceNotice = pgTable("agent_finance_notice", {
+  organizationId: text("organization_id").notNull().references(() => organization.id, {onDelete:"cascade"}),
+  id: uuid("id").notNull().defaultRandom(),
+  period: text("period").notNull(),
+  scope: text("scope").notNull(),
+  label: text("label").notNull(),
+  threshold: integer("threshold").notNull(),
+  createdAt: timestamp("created_at",{withTimezone:true}).notNull().defaultNow(),
+  seenBy: text("seen_by").array().notNull().default(sql`'{}'`),
+},t=>[primaryKey({columns:[t.organizationId,t.id]}), unique().on(t.organizationId,t.period,t.scope,t.threshold)]);

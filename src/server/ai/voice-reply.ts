@@ -1,3 +1,4 @@
+import { measured } from "@/server/ai/meter";
 import { createHash } from "node:crypto";
 import { after } from "next/server";
 import { decryptSecret } from "@/lib/crypto";
@@ -9,7 +10,7 @@ import { SendError, sendMediaMessage, sendText } from "@/server/inbox/send";
 import { storedVoice, synthesizeVoice } from "./voice-provider";
 import type { CuerpoRespuesta } from "@/server/bot/respuesta";
 
-type Reply = CuerpoRespuesta & { voiceId?:string;speed?:number; organizationId: string; messageIds?: string[]; waitBeforeText?: () => Promise<void>; beforeSend: () => Promise<void> };
+type Reply = CuerpoRespuesta & { usageContext?: import("./meter").UsageContext; voiceId?:string;speed?:number; organizationId: string; messageIds?: string[]; waitBeforeText?: () => Promise<void>; beforeSend: () => Promise<void> };
 type Sent = { messageId: string; voiceMessageId?: string };
 
 const globalForVoice = globalThis as typeof globalThis & { voiceRepliesInFlight?: Map<string, Promise<Sent>> };
@@ -83,7 +84,7 @@ export async function replyWithConfiguredVoice(input: Reply): Promise<Sent> {
         await input.beforeSend();
         const stopRecording = iniciarGravacaoUazapi(organizationId, conversationId);
         try {
-          const file = await Promise.resolve().then(() => synthesizeVoice(decryptSecret(stored.key), {...stored.settings,voiceId:input.voiceId||stored.settings.voiceId,speed:input.speed}, plan.speech)).catch(() => null);
+          const file = await measured({org:organizationId,provider:"elevenlabs",model:stored.settings.model,kind:"voice",...input.usageContext},() => synthesizeVoice(decryptSecret(stored.key), {...stored.settings,voiceId:input.voiceId||stored.settings.voiceId,speed:input.speed}, plan.speech)).catch(() => null);
           if (file) {
             await input.beforeSend();
             try {

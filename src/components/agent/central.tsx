@@ -13,6 +13,7 @@ import {
   Users,
   Check,
   History,
+  Wallet,
   LibraryBig,
   ChartColumn,
   RefreshCw,
@@ -58,6 +59,8 @@ import { Learning } from "./learning";
 import { Compare } from "./compare";
 import type {SourceHit} from "@/lib/agent-retrieval";
 import {SourceEvidence} from "@/components/agent/source-evidence";
+import { Finance } from "./finance";
+import { Returns } from "./returns";
 import { Knowledge } from "./knowledge";
 import { FlowHistory, PathSteps } from "./flow-history";
 import type { BlockTrace } from "@/lib/agent-graph";
@@ -75,6 +78,7 @@ const tabs = [
   ["Supervisor", ShieldCheck],
   ["Comercial", TrendingUp],
   ["Conhecimento", LibraryBig],
+  ["Custos", Wallet],
   ["Resultados", ChartColumn],
   ["Histórico", History],
   ["Perfil geral", SlidersHorizontal],
@@ -235,6 +239,12 @@ export function Central({ lab = false }: { lab?: boolean }) {
   }
   useEffect(() => {
     void refresh().catch((e) => notice(e.message));
+    function openCosts() {
+      if (window.location.hash === "#custos") go(11);
+    }
+    openCosts();
+    window.addEventListener("hashchange",openCosts);
+    return () => window.removeEventListener("hashchange",openCosts);
   }, []);
   useEffect(() => {
     if (!draft) return;
@@ -467,7 +477,7 @@ export function Central({ lab = false }: { lab?: boolean }) {
         />
         <nav className="flex flex-wrap gap-1 rounded-2xl border bg-card p-1.5">
           {tabs.map(([label, Icon], index) => {
-            const i = [0, 1, 2, 3, 8, 9, 10, 4, 5, 6][index]!;
+            const i = [0, 1, 2, 3, 8, 9, 10, 11, 4, 5, 6][index]!;
             return (
               <Button
                 key={label}
@@ -1110,6 +1120,7 @@ export function Central({ lab = false }: { lab?: boolean }) {
         {page === 3 && labPage === 4 && (
           <Learning team={team} revision={data.revision} change={change} />
         )}
+        {page === 11 && <><Finance channels={options.channels} /><Returns /></>}
         {page === 10 && <Knowledge team={data.config} />}
         {page === 9 && <Commercial />}
         {page === 8 && <Supervisor team={data.config} options={options} />}

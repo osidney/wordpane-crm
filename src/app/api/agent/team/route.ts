@@ -211,8 +211,9 @@ export const POST = withAuth(async (s, req: Request) => {
   let sources: SourceHit[] = [];
   let model = "";
   const { usage, onUsage } = meter();
+  const execution = "lab:"+crypto.randomUUID();
   const decision = d.model
-    ? await choose(org, d.config, d.scene, onUsage)
+    ? await choose(org, d.config, d.scene, onUsage, execution)
     : route(d.config, d.scene);
   const result =
     (d.model || decision.graphRun?.direct) && decision.agent
@@ -227,6 +228,7 @@ export const POST = withAuth(async (s, req: Request) => {
             model = name;
           },
           (hits) => { sources = hits; },
+          d.scene.channel, execution,
         )
       : null;
   const judge =
@@ -251,7 +253,7 @@ export const POST = withAuth(async (s, req: Request) => {
               }),
             },
           ],
-          { organizationId: org, judge: true, onUsage, timeoutMs: 7000 },
+          { organizationId: org, judge: true, usageContext:{kind:"test_evaluation",channel:d.scene.channel,agent:decision.agent,execution}, onUsage, timeoutMs: 7000 },
         )
       : null;
   return Response.json({

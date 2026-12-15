@@ -1,3 +1,4 @@
+import { measured } from "@/server/ai/meter";
 import { z } from "zod";
 import { apiError, parseBody, withAuth } from "@/lib/api";
 import { canConfigure } from "@/lib/auth/roles";
@@ -43,7 +44,7 @@ export const POST = withAuth(async (s, req: Request) => {
     const key = await voiceKey(s.organizationId, input.apiKey);
     if (input.op === "models") return Response.json({ models: await availableVoiceModels(key) }, { headers: noStore });
     if (input.op === "voices") return Response.json(await availableVoices(key, input.query, input.cursor), { headers: noStore });
-    const audio = await synthesizeVoice(key, input, input.text);
+    const audio = await measured({org:s.organizationId,provider:"elevenlabs",model:input.model,kind:"voice_test"},()=>synthesizeVoice(key, input, input.text));
     return new Response(new Uint8Array(audio.data), { headers: { ...noStore, "Content-Type": "audio/ogg", "X-Content-Type-Options": "nosniff" } });
   } catch (err) {
     return apiError(502, "voice_provider", err instanceof VoiceProviderError ? err.message : "Não foi possível consultar a ElevenLabs.");

@@ -27,12 +27,12 @@ describe("transcrição para o agente", () => {
   });
 
   it("usa o provedor e o modelo de áudio configurados", async () => {
-    fixtures.sql.mockResolvedValueOnce([{ active: true, state: "done", provider: "openrouter", model: "openai/whisper-large-v3-turbo" }]);
+    fixtures.sql.mockResolvedValueOnce([{ active: true, state: "done", conversation_id: "thread", provider: "openrouter", model: "openai/whisper-large-v3-turbo" }]);
     fixtures.credential.mockResolvedValueOnce({ token: "simulada" });
     fixtures.transcribe.mockResolvedValueOnce("Quero confirmar.");
     const response = await agentAudioTranscript("org", "ma_audio");
     expect(await response.json()).toEqual({ transcript: "Quero confirmar." });
-    expect(fixtures.transcribe).toHaveBeenCalledWith("org", "ma_audio", "openrouter", "openai/whisper-large-v3-turbo", 25_000);
+    expect(fixtures.transcribe).toHaveBeenCalledWith("org", "ma_audio", "openrouter", "openai/whisper-large-v3-turbo", 25_000, "thread");
   });
 
   it("ignora a transcrição quando a conversa está com a IA pausada", async () => {

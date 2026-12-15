@@ -10,10 +10,10 @@ import { transcribeAudioAsset } from "@/server/ai/audio-notes";
 export async function agentAudioTranscript(org: string, mediaId: string) {
   const sql = getSql();
   const [audio] = await sql<{
-    id: string; active: boolean; transcript: string | null; state: string | null;
+    id: string; conversation_id:string; active: boolean; transcript: string | null; state: string | null;
     provider: AudioProvider | null; model: string | null;
   }[]>`
-    select m.id, (c.ai_enabled and c.handoff_at is null and not c.archived) as active,
+    select m.id,m.conversation_id, (c.ai_enabled and c.handoff_at is null and not c.archived) as active,
       n.transcript, n.state,
       coalesce(n.speech_provider, s.speech_provider) as provider,
       coalesce(n.speech_model, s.speech_model) as model
@@ -59,7 +59,7 @@ export async function agentAudioTranscript(org: string, mediaId: string) {
   if (!(await audioCredential(org, provider)))
     return apiError(422, "audio_key_unavailable", "A chave do provedor de transcrição está indisponível.");
   try {
-    return result(await transcribeAudioAsset(org, mediaId, provider, model, 25_000));
+    return result(await transcribeAudioAsset(org, mediaId, provider, model, 25_000,audio.conversation_id));
   } catch {
     return apiError(502, "audio_transcription_failed", "Não foi possível transcrever o áudio.");
   }

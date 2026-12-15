@@ -1,3 +1,4 @@
+import { measured } from "@/server/ai/meter";
 import { z } from "zod";
 import { apiError, parseBody, withAuth } from "@/lib/api";
 import { canUseModule } from "@/lib/auth/crm-access";
@@ -20,7 +21,7 @@ export const POST = withAuth(async (session, req: Request) => {
   try {
     const spoken = input.data.text.replace(/(?:https?:\/\/|www\.)\S+|[*_~`]/gi, " ").replace(/\s+/g, " ").trim();
     if (!spoken) return apiError(422, "missing_text", "Escreva o texto da abordagem.");
-    const audio = await synthesizeVoice(decryptSecret(voice.key), voice.settings, spoken);
+    const audio = await measured({org,provider:"elevenlabs",model:voice.settings.model,kind:"voice"},()=>synthesizeVoice(decryptSecret(voice.key), voice.settings, spoken));
     return new Response(new Uint8Array(audio.data), {
       headers: { "Content-Type": "audio/ogg", "Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff" },
     });

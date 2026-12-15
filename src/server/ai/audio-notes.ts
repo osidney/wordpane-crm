@@ -1,3 +1,4 @@
+import { measured } from "@/server/ai/meter";
 import { randomUUID } from "node:crypto";
 import { getSql } from "@/lib/db";
 import { apiRoot } from "@/lib/ai/presets";
@@ -64,12 +65,18 @@ function transcriptionBody(provider: AudioProvider, model: string, data: Buffer,
   return form;
 }
 
+async function audioChannel(org:string,conversation?:string){
+ if(!conversation)return undefined;
+ const {context}=await import("./team-store");
+ return (await context(org,conversation))?.channel;
+}
 export async function transcribeAudioAsset(
   org: string,
   mediaId: string,
   provider: AudioProvider,
   model: string,
   timeoutMs?: number,
+  conversation?:string,
 ): Promise<string> {
   const asset = await ensureAssetAvailable(org, mediaId);
   if (!asset || asset.kind !== "audio" || asset.fetchStatus !== "available")
@@ -82,9 +89,9 @@ export async function transcribeAudioAsset(
   if (stored.data.length > maxBytes) throw new ProcessingError("O áudio excede 25 MB.", true);
   const format = audioFormat(stored.asset.mimeType, stored.data);
   if (!format) throw new ProcessingError("Formato de áudio incompatível.", true);
-  const result = await requestAudioProvider(
+  const result = await measured({org,provider,model,kind:"transcription",channel:await audioChannel(org,conversation)},()=>requestAudioProvider(
     org, provider, "audio/transcriptions", transcriptionBody(provider, model, stored.data, format), timeoutMs,
-  );
+  ));
   const transcript = typeof result.text === "string" ? result.text.trim() : "";
   if (!transcript) throw new ProcessingError("Nenhuma fala identificada no áudio.", true);
   return transcript;
@@ -102,13 +109,13 @@ export async function processNextAudioNote() {
     id = job.message_id;
   try {
     const [msg] =
-      await sql`select media_asset_id from message where id=${id} and organization_id=${org} and direction='in' and type<>'revoked'`;
+      await sql`select media_asset_id,conversation_id from message where id=${id} and organization_id=${org} and direction='in' and type<>'revoked'`;
     if (!msg?.media_asset_id)
       throw new ProcessingError("Áudio indisponível.", true);
     let transcript = job.transcript as string | null;
     if (!transcript) {
       transcript = await transcribeAudioAsset(
-        org, msg.media_asset_id, job.speech_provider as AudioProvider, job.speech_model,
+        org, msg.media_asset_id, job.speech_provider as AudioProvider, job.speech_model, undefined,msg.conversation_id,
       );
       const saved =
         await sql`update audio_note set transcript=${transcript},attempts=0 where organization_id=${org} and message_id=${id} and lease=${lease} returning show_summary`;
@@ -119,7 +126,7 @@ export async function processNextAudioNote() {
     let summary: string | null = null;
     if (job.show_summary) {
       const provider = job.summary_provider as AudioProvider;
-      const result = await requestAudioProvider(org, provider, "chat/completions", {
+      const result = await measured({org,provider,model:job.summary_model,kind:"audio_summary",channel:await audioChannel(org,msg.conversation_id)},()=>requestAudioProvider(org, provider, "chat/completions", {
         model: job.summary_model,
         ...(provider === "openai" ? { max_completion_tokens: 1024 } : { temperature: 0, max_tokens: 300 }),
         messages: [
@@ -130,7 +137,7 @@ export async function processNextAudioNote() {
           },
           { role: "user", content: transcript },
         ],
-      });
+      }));
       summary = result.choices?.[0]?.message?.content;
       if (typeof summary !== "string" || !summary.trim())
         throw new ProcessingError("O modelo não retornou um resumo.");

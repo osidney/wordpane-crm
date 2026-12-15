@@ -1,3 +1,4 @@
+import { BudgetDenied, measured, type UsageContext } from "@/server/ai/meter";
 import type { z } from "zod";
 import { chatCompletionsUrl } from "@/lib/ai/presets";
 import {
@@ -50,6 +51,7 @@ export async function chatJson<T>(
   opts?: {
     model?: string;
     judge?: boolean;
+    usageContext?: UsageContext;
     fallbackModel?:string;
     onModel?:(name:string)=>void;
     temperature?:number;
@@ -83,6 +85,8 @@ export async function chatJson<T>(
     };
   }
 
+  const usage = opts?.usageContext ?? {kind: opts?.judge ? "evaluation" : "generation"};
+  const execution = usage.execution || "call:"+crypto.randomUUID();
   let lastDetail = "";
   let failure: AiFailure = { kind: "network" };
   for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
@@ -101,12 +105,19 @@ export async function chatJson<T>(
       const alternative=opts?.fallbackModel?.trim();
       const selected=attempt===MAX_ATTEMPTS&&alternative?alternative:model;
       opts?.onModel?.(selected)
-      const raw = await callProvider(
+      const policy = usage.agent?.policy;
+      const estimate = policy?.inputRate != null && policy.outputRate != null && selected===model ?
+        (attemptMessages.reduce((n,m)=>n+Math.ceil(m.content.length/3)+(m.image?1500:0),0)*policy.inputRate + 1024*policy.outputRate)/1e6 : 0;
+      const raw = await measured({
+        ...usage,execution,org:opts?.organizationId,
+        provider:new URL(provider.baseUrl).hostname,model:selected,
+        estimate,tokenRates:selected===model,
+      }, record => callProvider(
         provider,
         selected,
         attemptMessages,
-        opts?.timeoutMs,opts?.temperature,opts?.onUsage
-      );
+        opts?.timeoutMs,opts?.temperature,(i,o)=>{record(i,o);opts?.onUsage?.(i,o)}
+      ));
       const extracted = extractJson(raw);
       if (extracted === null) {
         failure = { kind: "format" };
@@ -123,6 +134,7 @@ export async function chatJson<T>(
       }
       return { ok: true, data: parsed.data, raw };
     } catch (err) {
+      if(err instanceof BudgetDenied) return {ok:false,error:"provider_error",failure:{kind:"credit"},detail:err.message};
       lastDetail = err instanceof Error ? err.message : String(err);
       if (err instanceof ProviderHttpError) failure = { kind: "http", status: err.status };
       else if (err instanceof Error && (err.name === "AbortError" || err.name === "TimeoutError")) failure = { kind: "timeout" };

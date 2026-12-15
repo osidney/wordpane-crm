@@ -83,6 +83,7 @@ export const newLogin = (accent: string): LoginTheme => ({
   })),
 });
 export const alertLabels = {
+  finance: "Orçamento de IA",
   incident: "Supervisor de IA",
   entry: "Novo lead",
   review: "Contato para revisar",
@@ -102,10 +103,11 @@ export const alertsSchema = z.object({
   events: z.preprocess(
     (v) =>
       v && typeof v === "object" && !Array.isArray(v)
-        ? { incident: { visible: true, sound: false, desktop: false }, ...v }
+        ? { finance: { visible: true, sound: false, desktop: false }, incident: { visible: true, sound: false, desktop: false }, ...v }
         : v,
     z.record(
       z.enum([
+        "finance",
         "incident",
         "entry",
         "review",

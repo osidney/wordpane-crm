@@ -57,6 +57,7 @@ export async function choose(
   team: Team,
   s: Scene,
   onUsage?: (i: number, o: number) => void,
+  execution?: string,
 ) {
   const d = route(team, s);
   if (
@@ -92,8 +93,9 @@ export async function choose(
       },
       { role: "user", content: s.text },
     ],
-    { organizationId: org, onUsage, timeoutMs: 7000 },
+    { organizationId: org, onUsage, timeoutMs: 7000, usageContext:{kind:execution?.startsWith("turn:")?"classification":"test_classification", execution,channel:s.channel,agent:d.agent} },
   );
+  if (!result.ok && result.failure?.kind==="credit") return {...d,agent:undefined,reason:result.detail};
   if (!result.ok) return d;
   return route(team, s, result.data.id);
 }
@@ -113,6 +115,7 @@ export async function generate(
   simulation?: string[],
   simulationModel?: (name: string) => void,
   onSources?: (hits:SourceHit[])=>void,
+  channel?:string, execution?:string,
 ) {
   const a = d.agent;
   if (!a) return null;
@@ -120,7 +123,8 @@ export async function generate(
   const pg = getSql(),
     allow = a.permissions;
   const policy = a.policy;
-  const docs = await searchSources(org,a,text);
+  const runId=thread?.turn?"turn:"+thread.turn:execution;
+  const docs = await searchSources(org,a,text,true,channel,runId);
   onSources?.(docs);
   const [kb, history, catalog, memory] = await Promise.all([
     allow.includes("knowledge")
@@ -209,6 +213,7 @@ export async function generate(
     ],
     {
       organizationId: org,
+      usageContext:{kind:thread?"generation":"test",channel,execution:runId,agent:a},
       onUsage,
       temperature: policy?.temperature,
       fallbackModel: policy?.fallbackModel,
@@ -313,6 +318,7 @@ export async function deliver(org: string, id: string, reply: string) {
     lastSent = (
       await replyWithConfiguredVoice({
         ...input,
+        usageContext:{agent:a,channel:r.channel,execution:"turn:"+id,kind:"voice"},
         voiceId: a.policy?.voiceId,
         speed: a.policy?.speed,
         trace,
@@ -444,6 +450,7 @@ export async function handleTeam(
         previous: prev?.agent ?? "",
       },
       onUsage,
+      "turn:"+turn,
     );
     const targetStart = performance.now();
     const graphMeta = d.graphRun
@@ -497,7 +504,7 @@ export async function handleTeam(
               },
               summary: prev?.summary,
             },
-            onUsage,
+            onUsage, undefined, undefined, undefined, c.channel,
           )
         : null;
     const next =

@@ -1,3 +1,4 @@
+import { measured } from "@/server/ai/meter";
 import { withAuth, apiError } from "@/lib/api";
 import { readPage } from "@/server/ai/source-page";
 import { pdfSource } from "@/server/ai/source-pdf";
@@ -24,7 +25,7 @@ export const POST = withAuth(async (s, req: Request) => {
     if (!size || size > 5000000) throw Error();
     const data = Buffer.from(await req.arrayBuffer());
     if (data.length !== size) throw Error();
-    const pdf = kind === "pdf" ? await pdfSource(data) : undefined;
+    const pdf = kind === "pdf" ? await measured({kind:"ocr",org:s.organizationId,provider:"local",model:"PDF/Tesseract"},()=>pdfSource(data)) : undefined;
     const text =
       pdf?.text ??
       (kind === "site"

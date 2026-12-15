@@ -1,5 +1,11 @@
 # Histórico do WordPane CRM
 
+## 1.13.0
+
+- Nova aba Custos com orçamento por empresa, canal e agente, alertas por faixa e projeção mensal.
+- Reserva antes das chamadas, extrato por execução, conciliação manual de valores pendentes e exportação CSV.
+- Retorno estimado sobre negociações ganhas com atribuição única. [Guia e limites](specs/161-agent-finance/spec.md).
+
 ## 1.12.0
 
 - Bases por organização, departamento e agente, com revisão das atualizações de páginas públicas.

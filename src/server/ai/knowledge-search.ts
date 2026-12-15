@@ -1,3 +1,4 @@
+import { measured } from "./meter";
 import { createHash } from "node:crypto";
 import type { Agent } from "@/lib/agent-team";
 import {
@@ -25,7 +26,7 @@ type CacheEntry = {
 };
 const cache = new Map<string, CacheEntry>();
 const capacity = 1_200_000;
-async function scopedIndex(org: string, agent: Agent) {
+async function scopedIndex(org: string, agent: Agent, channel?:string, execution?:string) {
   const shared =
     agent.enabled && agent.permissions.includes("knowledge")
       ? await visibleSources(org, agent)
@@ -52,7 +53,8 @@ async function scopedIndex(org: string, agent: Agent) {
   }
   const found = cache.get(key);
   if (found) return found.index;
-  const index = buildIndex(sources);
+  if (!sources.length) return buildIndex(sources);
+  const index = await measured({kind:"index",org,agent,channel,execution,provider:"local",model:"pt-BR"},async()=>buildIndex(sources));
   const size = sources.reduce((n, s) => n + s.body.length, 0);
   if (size && size <= capacity) {
     for (const [k, v] of cache) {
@@ -69,7 +71,8 @@ export async function searchSources(
   agent: Agent,
   text: string,
   semantic = true,
+  channel?:string, execution?:string,
 ): Promise<SourceHit[]> {
   if (!text.trim()) return [];
-  return ranked(await scopedIndex(org, agent), text, semantic);
+  return ranked(await scopedIndex(org, agent,channel,execution), text, semantic);
 }

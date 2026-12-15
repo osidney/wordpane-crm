@@ -54,3 +54,11 @@
 3. Em uma página de teste, altere um parágrafo e atualize. Confira diferenças, rejeição, aprovação e histórico. Simule falha e confira a preservação da versão ativa.
 4. No Laboratório, pergunte sobre o manual, abra o trecho citado e compare com a resposta. Repita com uma pergunta sem evidência. Verifique a indicação de revisão humana.
 5. Contraponha um preço antigo do manual ao preço atual do catálogo. Confirme que o antigo não é enviado. Altere o preço durante a revisão de uma sugestão e confirme o bloqueio.
+
+## 1.13.0 · Custos e retorno
+
+1. No CRM de teste, abra Custos como proprietário. Confira mês e fuso, ajuste limites e selecione faixas e destinatários. Confira a rejeição de uma edição desatualizada.
+2. Com limite de R$ 10, dispare duas reservas concorrentes de R$ 6. Confira uma aprovação e um bloqueio. Concilie a primeira e confira o novo saldo. Repita para conta e agente.
+3. Verifique os avisos no CRM em 79%, 80% e 100% com duas leituras por pessoa. Dispensar um alerta deve afetar apenas quem o dispensou.
+4. Simule duas respostas de agentes diferentes ao mesmo contato antes de um ganho. Confira a atribuição única antes de filtrar, compare o extrato com o CSV e valide a ausência de retorno percentual com preço pendente.
+5. Em conta de teste, confira voz, transcrição, geração, supervisor e testes com as cobranças externas. Registre divergências antes de homologar.
