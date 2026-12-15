@@ -1,7 +1,9 @@
 "use client";
 
-import { useState } from "react";
+import { reviewFlow } from "@/lib/agent-flow-review";
+import { useMemo, useState } from "react";
 import {
+  TriangleAlert,
   ArrowDown,
   ArrowRight,
   ArrowUp,
@@ -46,6 +48,8 @@ export function FlowBuilder({
   const [announcement, announce] = useState("");
   const [removing, confirmRemoval] = useState(false);
   const rules = [...team.rules].sort((a, b) => a.priority - b.priority);
+  const diagnostics = useMemo(() => reviewFlow(team), [team]);
+  const flagged = new Set(diagnostics.map((item) => item.ruleId)).size;
   const destinations = [...team.agents, human];
   const existing = draft && rules.some((r) => r.id === draft.id);
   function close() {
@@ -127,6 +131,28 @@ export function FlowBuilder({
         No primeiro contato, vale a primeira regra compatível. Arraste os blocos
         ou use as setas para redefinir as prioridades.
       </p>
+      {flagged > 0 && (
+        <div
+          role="status"
+          className="mb-4 flex items-start gap-2 rounded-xl border border-amber-500/30 bg-amber-500/10 p-3 text-sm"
+        >
+          <TriangleAlert
+            size={17}
+            className="mt-0.5 shrink-0 text-amber-700 dark:text-amber-400"
+          />
+          <div className="min-w-0">
+            <strong>
+              {flagged === 1
+                ? "1 regra para revisar"
+                : flagged + " regras para revisar"}
+            </strong>
+            <p className={muted}>
+              Confira os avisos nos blocos antes de publicar. A análise
+              considera a primeira mensagem do contato.
+            </p>
+          </div>
+        </div>
+      )}
       <p role="status" className="sr-only">
         {announcement}
       </p>
@@ -269,16 +295,33 @@ export function FlowBuilder({
                   </Button>
                 </div>
               </div>
-              {r.enabled &&
-                rules.some(
-                  (other, j) =>
-                    i !== j && other.priority === r.priority && other.enabled,
-                ) && (
-                  <p className={muted + " mt-2 border-t pt-2"}>
-                    Outra regra tem a mesma prioridade. Em caso de empate, vale
-                    a ordem exibida.
-                  </p>
-                )}
+              {diagnostics
+                .filter((item) => item.ruleId === r.id)
+                .map((issue) => (
+                  <div
+                    key={issue.message}
+                    className="mt-2 flex items-start gap-2 border-t pt-2 text-xs leading-5 [overflow-wrap:anywhere]"
+                  >
+                    <TriangleAlert
+                      size={14}
+                      aria-hidden="true"
+                      className={
+                        "mt-0.5 shrink-0 " +
+                        (issue.severity === "error"
+                          ? "text-destructive"
+                          : "text-amber-700 dark:text-amber-400")
+                      }
+                    />
+                    <span>
+                      <strong>
+                        {issue.severity === "error"
+                          ? "Regra sem efeito. "
+                          : "Atenção. "}
+                      </strong>
+                      {issue.message}
+                    </span>
+                  </div>
+                ))}
             </li>
           );
         })}

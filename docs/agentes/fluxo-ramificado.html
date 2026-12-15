@@ -1,0 +1,326 @@
+<!doctype html>
+<html lang="pt-BR">
+  <meta charset="utf-8" /><meta
+    name="viewport"
+    content="width=device-width,initial-scale=1"
+  /><title>WordPane • Fluxo de atendimento</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: 0;
+      color: #162e26;
+      background: #f4f8f6;
+      font:
+        14px/1.5 system-ui,
+        sans-serif;
+    }
+    main {
+      max-width: 1200px;
+      margin: auto;
+      padding: 3vw;
+    }
+    header,
+    .top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    h1,
+    h2,
+    p {
+      margin: 0;
+    }
+    h1 {
+      letter-spacing: -1px;
+      font-size: 28px;
+    }
+    h2 {
+      font-size: 16px;
+    }
+    p,
+    small {
+      color: #536961;
+    }
+    small {
+      font-weight: 600;
+    }
+    header {
+      margin: 15px 0 24px;
+    }
+    section,
+    aside,
+    .node {
+      border: 1px solid #d7e5de;
+      border-radius: 16px;
+      background: white;
+      min-width: 0;
+    }
+    .body {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 320px;
+      gap: 16px;
+      align-items: start;
+    }
+    section {
+      overflow: hidden;
+    }
+    .top,
+    aside {
+      padding: 20px;
+    }
+    .top {
+      border-bottom: 1px solid #d7e5de;
+    }
+    .canvas {
+      background:
+        radial-gradient(#d9e6de 1px, transparent 1px) 0 0/16px 16px,
+        #f9fcfa;
+      padding: 36px 12px;
+      text-align: center;
+    }
+    .node {
+      max-width: 260px;
+      margin: auto;
+      padding: 15px;
+      box-shadow: 0 3px 8px #143c2310;
+      position: relative;
+      overflow-wrap: anywhere;
+    }
+    .node b {
+      display: block;
+      font-size: 16px;
+    }
+    .line {
+      height: 36px;
+      width: 2px;
+      background: #008550;
+      margin: auto;
+    }
+    .branch {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+    }
+    .branch > div {
+      min-width: 0;
+    }
+    .bridge {
+      height: 23px;
+      border: 2px solid #acc7b9;
+      border-bottom: 0;
+      border-radius: 16px 16px 0 0;
+      width: calc(50% + 6px);
+      margin: auto;
+    }
+    .active {
+      border-color: #00854c;
+      box-shadow: 0 0 0 3px #00854c14;
+    }
+    .badge {
+      border-radius: 8px;
+      background: #e6f7ed;
+      color: #006639;
+      display: inline-block;
+      font-weight: 650;
+      font-size: 12px;
+      padding: 5px 10px;
+    }
+    .branch .line {
+      height: 18px;
+      background: #acc7b9;
+    }
+    .inactive {
+      background: #edf2ef;
+      color: #556560;
+    }
+    label {
+      display: block;
+      font-size: 13px;
+      font-weight: 600;
+      margin-top: 18px;
+    }
+    select,
+    button {
+      border-radius: 10px;
+      font: inherit;
+      padding: 10px 12px;
+      width: 100%;
+      margin-top: 6px;
+      background: white;
+      color: inherit;
+      border: 1px solid #c1d7cc;
+    }
+    button {
+      cursor: pointer;
+      margin-top: 20px;
+      background: #007d42;
+      color: white;
+      border: none;
+      font-weight: 650;
+    }
+    output {
+      display: block;
+      padding: 14px;
+      border-radius: 12px;
+      background: #ecf9f1;
+      margin-top: 16px;
+      color: #006337;
+    }
+    footer {
+      margin: 20px 0;
+      color: #536961;
+    }
+    @media (max-width: 820px) {
+      .body {
+        grid-template-columns: 1fr;
+      }
+      .canvas {
+        padding: 22px 10px;
+      }
+      .branch .node {
+        padding: 12px 5px;
+      }
+      .branch .node b {
+        font-size: 14px;
+      }
+    }
+    @media (prefers-color-scheme: dark) {
+      body {
+        background: #101917;
+        color: #edf8f4;
+      }
+      .canvas {
+        background: #142320;
+      }
+      aside,
+      .node,
+      select,
+      section {
+        background: #1c302b;
+        border-color: #38554b;
+      }
+      .active {
+        border-color: #33cf89;
+      }
+      p,
+      small,
+      footer {
+        color: #bed2ca;
+      }
+    }
+  </style>
+  <main>
+    <header>
+      <div>
+        <small>WORDPANE CRM　 /　 AGENTES DE IA</small>
+        <h1>Fluxo de atendimento</h1>
+        <p>Triagem comercial · WhatsApp</p>
+      </div>
+      <span class="badge">Protótipo local · 1.8.x</span>
+    </header>
+    <div class="body">
+      <section>
+        <div class="top">
+          <h2>Primeiro atendimento</h2>
+          <span class="badge">Simulação sem envio</span>
+        </div>
+        <div class="canvas">
+          <div class="node active">
+            <small>01　 ENTRADA</small><b>Mensagem recebida</b>
+            <p>WhatsApp Comercial</p>
+          </div>
+          <div class="line"></div>
+          <div class="node active">
+            <small>02　 CONDIÇÃO</small><b id="condition">Prioridade alta?</b>
+          </div>
+          <div class="line"></div>
+          <div class="bridge"></div>
+          <div class="branch">
+            <div>
+              <span class="badge">Sim</span>
+              <div class="line"></div>
+              <div class="node" id="yes">
+                <small>03　 DESTINO</small><b></b>
+              </div>
+            </div>
+            <div>
+              <span class="badge">Não</span>
+              <div class="line"></div>
+              <div class="node" id="no"><small>04　 DESTINO</small><b></b></div>
+            </div>
+          </div>
+        </div>
+      </section>
+      <aside>
+        <h2>Configurar e testar</h2>
+        <form>
+          <label
+            >Condição<select id="rule">
+              <option>Prioridade alta?</option>
+              <option>Pedido de orçamento?</option>
+              <option>Cliente pediu uma pessoa?</option>
+            </select></label
+          >
+          <label>Se sim<select id="a"></select></label
+          ><label>Se não<select id="b"></select></label>
+          <label
+            >Cenário de teste<select id="test">
+              <option>Lead com prioridade alta</option>
+              <option>Pedido de orçamento</option>
+              <option>Pedido de atendimento humano</option>
+              <option>Contato sem prioridade</option>
+            </select></label
+          >
+          <button>Simular caminho</button>
+        </form>
+        <output aria-live="polite"></output>
+      </aside>
+    </div>
+    <footer>
+      Exemplo com dados fictícios. Alterações ficam nesta página até recarregar.
+      Um pedido de atendimento humano sempre tem prioridade.
+    </footer>
+  </main>
+  <script>
+    const el = (id) => document.getElementById(id),
+      names = [
+        "Equipe humana",
+        "Lia · Triagem",
+        "Caio · Vendas",
+        "Nina · Suporte",
+      ];
+    for (const key of ["a", "b"])
+      names.forEach((n) => el(key).add(new Option(n, n)));
+    el("b").selectedIndex = 1;
+    function run(e) {
+      e?.preventDefault();
+      const i = el("rule").selectedIndex,
+        j = el("test").selectedIndex,
+        matched = i === j;
+      el("condition").textContent = el("rule").value;
+      for (const [idx, key] of ["yes", "no"].entries()) {
+        const on = j !== 2 && matched === (idx === 0);
+        el(key).querySelector("b").textContent = el(idx ? "b" : "a").value;
+        el(key).classList.toggle("active", on);
+        el(key).parentElement.firstElementChild.classList.toggle(
+          "inactive",
+          !on,
+        );
+      }
+      document.querySelector("output").textContent =
+        j === 2
+          ? "Cliente solicitou uma pessoa. Encaminhamento direto à equipe humana."
+          : "Mensagem → " +
+            (matched ? "Sim" : "Não") +
+            " → " +
+            el(matched ? "a" : "b").value;
+    }
+    document.querySelector("form").onsubmit = run;
+    document.querySelector("form").onchange = run;
+    run();
+  </script>
+</html>

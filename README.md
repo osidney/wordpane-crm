@@ -15,6 +15,8 @@ Use o [guia de teste local](docs/teste-local.md) para iniciar o CRM e o PostgreS
 
 Os detalhes das integrações e suas variáveis estão na [especificação da edição](specs/083-integracoes-wordpane/spec.md). As configurações de agenda e de atribuição de anúncios têm guias próprios. [Agenda](docs/agenda-conectores.md) · [Anúncios](docs/atribucion-capi.md)
 
+[Roteiro oficial dos agentes e critérios de homologação](docs/agentes/README.md)
+
 ## Instalação
 
 A aplicação usa Node.js, Next.js e PostgreSQL 16. A imagem Docker escuta na porta interna 3000, grava mídia em `/data` e aplica as migrações ao iniciar. O domínio definido em `APP_BASE_URL` é usado nas sessões e nos webhooks.
