@@ -108,6 +108,7 @@ try {
     "tests/unit/agent-returns.test.ts",
     "tests/unit/agent-knowledge.test.ts",
     "tests/unit/agent-team-postgres.test.ts",
+    "tests/unit/agent-team-sequence.test.ts",
     "tests/unit/supervisor-queue.test.ts",
     "tests/unit/agent-offers-postgres.test.ts",
     "tests/unit/agent-reactivation.test.ts",
