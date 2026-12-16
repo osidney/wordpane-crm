@@ -1,5 +1,11 @@
 # Histórico do WordPane CRM
 
+## 1.13.6
+
+- O funil de vendas ganhou cards mais compactos, com ajustes nos títulos de etapa, nomes, canais, valores, próximas ações e prazos.
+- Na Agenda, os horários continuam em destaque e os títulos dos compromissos ficaram mais leves na grade e menores na lista.
+- Atualize a imagem mantendo as configurações. Sem novas migrações em relação à 1.13.5.
+
 ## 1.13.5
 
 - Os cards do funil exibem a foto de perfil de quem responde pela próxima ação ou, na ausência dessa pessoa, pela conversa. Se a foto não carregar, o card exibe as iniciais.

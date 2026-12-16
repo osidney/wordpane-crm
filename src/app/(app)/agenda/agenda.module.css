@@ -197,8 +197,8 @@
   border-radius: .45rem;
   background: color-mix(in srgb, var(--kind) 10%, var(--bg));
   color: var(--text);
-  font-size: .84rem;
-  font-weight: 550;
+  font-size: .8125rem;
+  font-weight: 500;
   line-height: 1.35;
   overflow-wrap: anywhere;
 }
@@ -252,7 +252,7 @@
 .hour svg { color: var(--accent-text); }
 .status { background: var(--bg-subtle); border: 1px solid var(--border); border-radius: 1rem; font-size: .8rem; font-weight: 650; padding: .2rem .6rem; }
 .status[data-late] { background: var(--danger-tint); color: var(--danger-text); }
-.cardTitle { font-size: 1.08rem; font-weight: 700; line-height: 1.35; letter-spacing: -.015em; }
+.cardTitle { font-size: 1rem; font-weight: 700; line-height: 1.35; letter-spacing: -.015em; }
 .attributes span { padding: .2rem .5rem; border-radius: .4rem; font-size: .825rem; font-weight: 600; background: var(--bg-subtle); }
 .attributes span:first-child { background: color-mix(in srgb, var(--kind) 12%, var(--bg)); }
 .attributes svg { flex: none; }

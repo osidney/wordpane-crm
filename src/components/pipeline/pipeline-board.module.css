@@ -258,7 +258,7 @@
 .stageTitle h2 {
   min-width: 0;
   flex: 1;
-  font-size: 1.0625rem;
+  font-size: 1rem;
   font-weight: 650;
   line-height: 1.2;
   overflow-wrap: anywhere;
@@ -308,7 +308,7 @@
   grid-template-columns: minmax(0, 1fr);
   overflow-wrap: anywhere;
   gap: .8125rem;
-  padding: 1rem;
+  padding: .875rem;
   border: 1px solid var(--border);
   border-radius: .8125rem;
   background: var(--bg-raised);
@@ -328,8 +328,8 @@
 .leadTitle :is(button, strong) {
   display: block;
   color: var(--text);
-  font-size: 1rem;
-  font-weight: 650;
+  font-size: .9375rem;
+  font-weight: 600;
   line-height: 1.25;
   text-align: start;
 }
@@ -338,7 +338,7 @@
   display: block;
   margin-top: .1875rem;
   color: var(--text-2);
-  font-size: .8125rem;
+  font-size: .75rem;
 }
 .chatLink {
   display: inline-grid;
@@ -369,7 +369,7 @@
 .lead svg { flex: none; }
 .leadValue :is(button, strong) {
   font-weight: 650;
-  font-size: 1.125rem;
+  font-size: 1rem;
   line-height: 1.4;
   border-radius: .45rem;
 }
@@ -398,8 +398,8 @@
   line-height: 1.4;
 }
 .leadAction small { display: flex; font-size: .75rem; color: var(--text-2); font-weight: 500; }
-.leadAction p { font-size: .9375rem; margin-top: .25rem; font-weight: 600; }
-.leadAction time { display: block; margin-top: .25rem; font-size: .8125rem; color: var(--accent-text); font-weight: 550; }
+.leadAction p { font-size: .875rem; margin-top: .25rem; font-weight: 550; }
+.leadAction time { display: block; margin-top: .25rem; font-size: .75rem; color: var(--accent-text); font-weight: 550; }
 .lead[data-late="true"] .leadAction time { color: var(--danger-text); }
 .owner { font-size: .8125rem; font-weight: 500; }
 .owner b {
