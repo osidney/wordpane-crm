@@ -2,6 +2,7 @@ import { z } from "zod";
 import { hasDirect } from "./agent-direct";
 import {
   eligible,
+  repeatedSwitch,
   route,
   sceneSchema,
   type Scene,
@@ -175,7 +176,7 @@ function session(config: Team, scenario: Journey) {
       ? team.agents.find((a) => a.id === simulation.agent)
       : d.agent;
     const cycle =
-      !!agent && handled.at(-2) === agent.id && handled.at(-1) !== agent.id;
+      !!agent && repeatedSwitch(handled, agent.id);
     const limit = agent?.policy?.maxTurns;
     const exceeded = !!(agent && limit && (counts.get(agent.id) ?? 0) >= limit);
     const target =

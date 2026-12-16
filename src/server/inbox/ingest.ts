@@ -31,7 +31,6 @@ import {
 } from "@/server/attribution/referral";
 import { registrarAnuncioDeOrigen } from "@/server/attribution/store";
 import { onLeadActivity } from "@/server/inbox/lead-activity";
-import { despachoActivo } from "@/server/brains/config";
 import { despacharAlCerebro } from "@/server/dispatch/encolar";
 import { pausarIaPorRespuestaManual } from "@/server/inbox/pausa-manual";
 import { devolverALaIaSiToca } from "@/server/inbox/reactivacion";
@@ -697,9 +696,8 @@ export async function ingestInboundMessage(input: {
     }
   }
 
-  // 036 — Quien contesta es el cerebro conectado; sin él, una persona. El
-  // 025: `message.id` es lo que el despacho le debe al cerebro.
-  if (despachoActivo()) await despacharAlCerebro(conversation.id, organizationId, message.id);
+  // A fila aceita a equipe nativa mesmo sem um provedor externo.
+  await despacharAlCerebro(conversation.id, organizationId, message.id);
 }
 
 function toDate(timestamp: string): Date {

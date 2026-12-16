@@ -85,6 +85,8 @@ afterEach(() => vi.unstubAllEnvs());
 
 describe("el despacho respeta el interruptor", () => {
   it("encendido: se encola el turno y el cliente ve «escribiendo…»", async () => {
+    vi.stubEnv("BRAIN_DISPATCH_URL", "http://nea:8000/vocero/dispatch");
+    vi.stubEnv("BOT_API_KEY", LLAVE);
     cola.push([CONV_ABIERTA], [{ enabled: true }], [{ type: "text", text: "¿Cuánto cuesta la limpieza?" }]);
     await despacharAlCerebro("cv_1", "org_1", "msg_1");
     expect(encolarDespacho).toHaveBeenCalledWith({
@@ -96,6 +98,13 @@ describe("el despacho respeta el interruptor", () => {
     expect(mostrarEscribiendo).toHaveBeenCalledTimes(1);
   });
 
+  it("sem equipe nem despacho externo mantém a conversa na caixa de entrada", async () => {
+    cola.push([CONV_ABIERTA], [{enabled:true}]);
+    await despacharAlCerebro("cv_1", "org_1", "msg_1");
+    expect(encolarDespacho).not.toHaveBeenCalled();
+    expect(mostrarEscribiendo).not.toHaveBeenCalled();
+  });
+
   it("central ativa aguarda o roteamento sem sinalizar digitação",async()=>{
     teamConfig.mockResolvedValueOnce({config:{enabled:true}});
     cola.push([CONV_ABIERTA],[{enabled:true}],[{type:"text",text:"Olá"}]);
@@ -105,6 +114,8 @@ describe("el despacho respeta el interruptor", () => {
   });
 
   it("078 — un «Hola» espera la ventana larga", async () => {
+    vi.stubEnv("BRAIN_DISPATCH_URL", "http://nea:8000/vocero/dispatch");
+    vi.stubEnv("BOT_API_KEY", LLAVE);
     cola.push([CONV_ABIERTA], [{ enabled: true }], [{ type: "text", text: "Hola" }]);
     await despacharAlCerebro("cv_1", "org_1", "msg_1");
     expect(encolarDespacho).toHaveBeenCalledWith(expect.objectContaining({ ventanaMs: 8000 }));

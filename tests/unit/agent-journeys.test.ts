@@ -117,12 +117,13 @@ describe("Jornadas de atendimento", () => {
       target: "Lia",
       keywords: "voltar",
     });
-    expect(
-      runJourney(t, {
-        ...j,
-        turns: [...j.turns.slice(0, 2), { text: "Voltar", expected: "human" }],
-      })[2]?.reason,
-    ).toContain("circular");
+    const steps = runJourney(t, {
+      ...j,
+      turns: [...j.turns.slice(0, 2), { text: "Voltar", expected: "Lia" },
+        { text: "Proposta", expected: "human" }],
+    });
+    expect(steps[2]?.target).toBe("Lia");
+    expect(steps[3]?.reason).toContain("circular");
     t.agents[1]!.enabled = false;
     expect(runJourney(t, j)[1]?.warnings.join()).toContain("destino");
     t.agents[0]!.policy = { maxTurns: 1 };

@@ -6,6 +6,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
  */
 
 const h = vi.hoisted(() => ({
+  dispatch: vi.fn(),
   graphRequest: vi.fn(),
   uploadGraphMedia: vi.fn(),
   saveMediaFile: vi.fn(),
@@ -61,7 +62,7 @@ vi.mock("@/server/inbox/lead-activity", () => ({
 }));
 vi.mock("@/server/brains/config", () => ({ despachoActivo: () => false }));
 vi.mock("@/server/dispatch/encolar", () => ({
-  despacharAlCerebro: vi.fn(async () => {}),
+  despacharAlCerebro: h.dispatch,
 }));
 
 /**
@@ -136,6 +137,7 @@ const insertsDeMensajes = () =>
   h.inserts.filter((i) => i.table === schema.message).map((i) => i.values);
 
 beforeEach(() => {
+  h.dispatch.mockReset();
   h.graphRequest.mockReset();
   h.uploadGraphMedia.mockReset();
   h.saveMediaFile.mockReset();
@@ -241,6 +243,8 @@ describe("ingesta de WhatsApp con context", () => {
       webhookValue({ context: { from: "521", id: "wamid.FOTO" } }) as never
     );
 
+    // O despacho externo está desligado. A fila ainda deve avaliar a equipe nativa.
+    expect(h.dispatch).toHaveBeenCalledOnce();
     const [entrante] = insertsDeMensajes();
     expect(entrante).toMatchObject({
       waMessageId: "wamid.IN",

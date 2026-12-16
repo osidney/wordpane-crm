@@ -25,6 +25,8 @@ import { chatJson } from "@/lib/ai";
 import { getSql } from "@/lib/db";
 import {
   eligibleAgent,
+  eligible,
+  repeatedSwitch,
   allowedPlan,
   outputSchema,
   route,
@@ -65,15 +67,19 @@ export async function choose(
     d.mode === "human" ||
     d.link ||
     d.graphRun ||
-    d.reason.includes("pediu")
+    d.requestedHuman
   )
     return d;
+  const rules = eligible(team, s);
+  const agents = new Set(rules.map((r) => r.agent));
+  const source = agents.has(s.previous) ? s.previous : d.agent?.id;
   const choices = [
     ...team.links
-      .filter((l) => l.source === (s.previous || d.agent?.id))
+      .filter((l) => l.source === source &&
+        (l.target === "human" || agents.has(l.target)))
       .map((l) => ["link:" + l.id, l.keywords]),
-    ...team.rules
-      .filter((r) => r.keywords && !hasDirect(r) && (!r.channel || r.channel === s.channel))
+    ...rules
+      .filter((r) => r.keywords && !hasDirect(r))
       .map((r) => ["rule:" + r.id, r.keywords]),
   ];
   if (
@@ -97,7 +103,9 @@ export async function choose(
   );
   if (!result.ok && result.failure?.kind==="credit") return {...d,agent:undefined,reason:result.detail};
   if (!result.ok) return d;
-  return route(team, s, result.data.id);
+  const intent = result.data.id;
+  if (intent !== "human" && !choices.some(([id]) => id === intent)) return d;
+  return route(team, s, intent);
 }
 export async function generate(
   org: string,
@@ -109,6 +117,7 @@ export async function generate(
     ficha: unknown;
     onModel?: (name: string) => void;
     summary?: string;
+    previousName?: string;
     media?: { image?: string; body?: string } | null;
   },
   onUsage?: (i: number, o: number) => void,
@@ -209,6 +218,13 @@ export async function generate(
             ? (simulation ?? history.reverse())
             : undefined,
           resumo: allow.includes("history") ? thread?.summary : undefined,
+          transferencia: allow.includes("history") && d.routing?.from &&
+            d.routing.from !== a.id ? {
+              origem: thread?.previousName ?? d.routing.from,
+              destino: a.name,
+              motivo: d.reason,
+              resumoAnterior: thread?.summary,
+            } : undefined,
           ficha: allow.includes("ficha") ? thread?.ficha : undefined,
           mensagem: text,
         }),
@@ -428,8 +444,19 @@ export async function handleTeam(
   await pg`update agent_turn set state='cancelled',updated_at=now() where organization_id=${org} and conversation_id=${id} and state='pending' and id<>${turn} and created_at<(select created_at from agent_turn where organization_id=${org} and id=${turn})`;
   if (mode === "human") return;
   try {
-    const [prev, prior] =
-      await pg`select id,agent,audit_sources,result->'graphRun' graph_run,result->'challenge' challenge,result->>'summary' summary from agent_turn where organization_id=${org} and conversation_id=${id} and state in ('sent','approved') and revision=${revision} and created_at>coalesce(${c.teamAt ?? null}::timestamptz,'-infinity') order by created_at desc limit 2`;
+    // Só a preferência pelo perfil atravessa revisões. Nunca reutilize uma
+    // autorização, confirmação, resumo ou caminho de uma publicação anterior.
+    const recent = await pg`select id,agent,revision,audit_sources,
+      result->'graphRun' graph_run,result->'challenge' challenge,result->>'summary' summary,
+      created_at > now() - interval '30 minutes' as fresh
+      from agent_turn where organization_id=${org} and conversation_id=${id}
+      and channel=${c.channel} and state in ('sent','approved')
+      and created_at>coalesce(${c.teamAt ?? null}::timestamptz,'-infinity')
+      order by created_at desc,id desc limit 3`;
+    const last = recent[0];
+    const prev = last?.revision === revision ? last : undefined;
+    const previous = last?.agent && eligibleAgent(team, c, last.agent)
+      ? last.agent : "";
     const graphInputs = e.messages.map((m) => m.id);
     const hasGraph = team.rules.some((rule) => rule.enabled && rule.graph);
     const notes = hasGraph
@@ -475,7 +502,7 @@ export async function handleTeam(
       {
         ...c,
         text,
-        previous: prev?.agent ?? "",
+        previous,
       },
       onUsage,
       "turn:"+turn,
@@ -498,7 +525,10 @@ export async function handleTeam(
       p?.monthlyBudget &&
       budgetStatus(a, (await monthlySpend(org, a.id))[a.id] ?? 0) === "reached"
     );
-    const cycle = !!(a && prior?.agent === a.id && prev?.agent !== a.id);
+    const cycle = !!a && repeatedSwitch(
+      recent.filter((r) => r.fresh && r.revision === revision).map((r) => r.agent).reverse(),
+      a.id,
+    );
     const limited =
       p?.maxTurns && a
         ? (
@@ -531,6 +561,7 @@ export async function handleTeam(
                 model = name;
               },
               summary: prev?.summary,
+              previousName: team.agents.find((v) => v.id === d.routing?.from)?.name,
             },
             onUsage, undefined, undefined, undefined, c.channel,
           )
@@ -565,12 +596,20 @@ export async function handleTeam(
       if ((a && !result) || (!a && d.graphRun?.agent !== "human"))
         target.failure = reason;
     }
-    const payload = { ...result, usage, model, ...graphMeta };
+    const payload = {
+      ...result, usage, model, ...graphMeta,
+      routing: d.routing && {
+        ...d.routing,
+        previousTurn: prev?.agent === d.routing.from ? prev?.id : undefined,
+      },
+    };
     await pg`update agent_turn set agent=${a?.id ?? null},label=${a?.name ?? null},reason=${reason},result=${result || usage.calls || d.graphRun ? JSON.stringify(payload) : null}::text::jsonb,cost=${price} where organization_id=${org} and id=${turn}`;
     if (next === "sending" && p?.delay)
       await new Promise((resolve) => setTimeout(resolve, p.delay! * 1000));
-    const member =
-      next === "human" && mode === "auto"
+    // No Copiloto, indisponibilidade ou falha do modelo não é um pedido do cliente.
+    const handoff = next === "human" &&
+      (mode === "auto" || (mode === "copilot" && d.requestedHuman === true));
+    const member = handoff
         ? await pickMember(org, id, d.link?.members)
         : null;
     const fresh = await valid(org, turn);
@@ -618,7 +657,7 @@ export async function handleTeam(
     }
     await pg`update agent_turn set state=${state},updated_at=now() where organization_id=${org} and id=${turn}`;
     if (state === "sending" && result) await deliver(org, turn, result.reply);
-    if (state === "human" && mode === "auto") await pause(org, id, member);
+    if (state === "human" && handoff) await pause(org, id, member);
     notify(org, id);
   } catch {
     await failureReason(org, turn);

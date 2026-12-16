@@ -203,6 +203,14 @@ export type Decision = {
   agent: Agent | undefined;
   link: Link | undefined;
   graphRun?: GraphRun;
+  requestedHuman?: boolean;
+  routing?: {
+    from: string;
+    to: string;
+    via: "link" | "graph" | "rule" | "continuation";
+    id: string;
+    semantic: boolean;
+  };
 };
 type Context = Omit<Scene, "text" | "previous"> &
   Partial<Pick<Scene, "text" | "previous">>;
@@ -295,7 +303,11 @@ export function route(team: Team, scene: Scene, intent = ""): Decision {
         l.target === "human" &&
         matches(scene.text, l.keywords),
     );
-    return { ...stop("Cliente pediu atendimento humano"), link: human };
+    return {
+      ...stop("Cliente pediu atendimento humano"),
+      link: human,
+      requestedHuman: true,
+    };
   }
   const active = (id: string) =>
     team.agents.find((a) => a.id === id && a.enabled);
@@ -338,6 +350,7 @@ export function route(team: Team, scene: Scene, intent = ""): Decision {
       l.source === source &&
       (matches(scene.text, l.keywords) || intent === "link:" + l.id),
   );
+  const from = current?.agent ?? "";
   if (link) {
     if (link.target === "human")
       return { ...stop("Transferência para a equipe"), link };
@@ -347,6 +360,13 @@ export function route(team: Team, scene: Scene, intent = ""): Decision {
     return {
       mode,
       agent: target,
+      routing: {
+        from: source,
+        to: target.id,
+        via: "link",
+        id: link.id,
+        semantic: !matches(scene.text, link.keywords),
+      },
       link,
       reason:
         (active(source)?.name ?? "") +
@@ -356,8 +376,21 @@ export function route(team: Team, scene: Scene, intent = ""): Decision {
         transfers[link.mode],
     };
   }
+  const semantic =
+    !!rule.keywords &&
+    !matches(scene.text, rule.keywords) &&
+    intent === "rule:" + rule.id;
+  const to = graphRun?.agent ?? rule.agent;
+  const routing: Decision["routing"] = {
+    from,
+    to,
+    id: rule.id,
+    semantic,
+    via: graphRun ? "graph" : from === to ? "continuation" : "rule",
+  };
   if (graphRun)
     return {
+      routing,
       mode,
       agent: restrictAgent(active(graphRun.agent)!, graphRun),
       link: undefined,
@@ -372,9 +405,51 @@ export function route(team: Team, scene: Scene, intent = ""): Decision {
   return {
     mode,
     agent: active(rule.agent),
+    routing,
     link: undefined,
     reason:
-      "Prioridade " + rule.priority + " · " + (rule.keywords || "Regra geral"),
+      (from === to
+        ? "Continuidade · "
+        : from
+          ? "Troca de agente · "
+          : "Primeiro atendimento · ") +
+      "Prioridade " +
+      rule.priority +
+      " · " +
+      (semantic ? "Intenção · " : "") +
+      (rule.keywords || "Regra geral"),
+  };
+}
+
+// Uma volta pode ser legítima. Interrompa apenas a alternância A → B → A → B.
+export function repeatedSwitch(recent: string[], next: string) {
+  return (
+    recent.length >= 3 &&
+    !!next &&
+    recent.at(-1) !== next &&
+    recent.at(-2) === next &&
+    recent.at(-3) === recent.at(-1)
+  );
+}
+
+export function advanceSimulation(
+  scene: Scene,
+  history: string[],
+  agent: string,
+  name: string,
+  reply: string,
+  outcome: "sent" | "approved" | "cancelled" | "rejected",
+) {
+  const messages = [...history, "Cliente · " + scene.text];
+  if (outcome === "sent") messages.push(name + " · " + reply);
+  return {
+    scene: {
+      ...scene,
+      text: "",
+      previous:
+        outcome === "sent" || outcome === "approved" ? agent : scene.previous,
+    },
+    history: messages.slice(-16),
   };
 }
 

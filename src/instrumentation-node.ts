@@ -92,28 +92,27 @@ export async function encryptLegacySecrets(): Promise<void> {
  * pendiente o a medio reintentar cuando el contenedor se reinició esperaría a
  * que llegara OTRO mensaje para que alguien encendiera el worker.
  *
- * Solo con el despacho activo: una instancia sin cerebro no barre nada. Y lo
- * mal configurado se dice aquí una vez, además de en la tarjeta «Quién
- * responde»: es el log que alguien mira cuando el agente no contesta.
+ * A fila nativa também precisa recuperar turnos após uma reinicialização.
+ * Apenas o monitor de respostas externas depende do despacho externo.
  */
 export function resumeDispatch(): void {
   const config = leerConfigDespacho();
+  iniciarWorker();
+  void tanda();
   if (config.active) {
-    iniciarWorker();
     // 075: lo que el cerebro recibió y nunca contestó se relanza, y al final
     // pasa a una persona.
     iniciarRedDeSeguridad();
-    void tanda();
     console.log(`[boot] envio ao agente ativo → ${config.host}`);
     return;
   }
   if (config.problem === "url") {
     console.error(
-      "[boot] BRAIN_DISPATCH_URL deve ser uma URL HTTP ou HTTPS válida, sem usuário ou senha. O envio ao agente está desativado."
+      "[boot] BRAIN_DISPATCH_URL deve ser uma URL HTTP ou HTTPS válida, sem usuário ou senha. O envio ao agente externo está desativado."
     );
   } else if (config.problem === "sin_llave") {
     console.error(
-      "[boot] BRAIN_DISPATCH_URL está definida. Configure BOT_API_KEY com pelo menos 16 caracteres para ativar o envio ao agente."
+      "[boot] BRAIN_DISPATCH_URL está definida. Configure BOT_API_KEY com pelo menos 16 caracteres para ativar o envio ao agente externo."
     );
   }
 }

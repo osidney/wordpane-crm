@@ -12,7 +12,7 @@ import { z } from "zod";
 import { withAuth, parseBody, apiError } from "@/lib/api";
 import { getSql } from "@/lib/db";
 import { chatJson } from "@/lib/ai";
-import { configSchema, sceneSchema, route, review } from "@/lib/agent-team";
+import { configSchema, sceneSchema, route, review, repeatedSwitch } from "@/lib/agent-team";
 import { directory, published, save } from "@/server/ai/team-store";
 import { choose, generate, meter } from "@/server/ai/team-engine";
 import { businessTimezone } from "@/server/analytics/period";
@@ -84,6 +84,7 @@ const body = z.discriminatedUnion("op", [
     config: configSchema,
     model: z.boolean(),
     history: z.array(z.string().max(4100)).max(16).optional(),
+    recent: z.array(z.string().max(160)).max(3).optional(),
   }),
   z.object({
     op: z.literal("critical"),
@@ -220,6 +221,12 @@ export const POST = withAuth(async (s, req: Request) => {
   const decision = d.model
     ? await choose(org, d.config, d.scene, onUsage, execution)
     : route(d.config, d.scene);
+  if (decision.agent && repeatedSwitch(d.recent ?? [], decision.agent.id)) {
+    return Response.json({
+      usage, mode: decision.mode, reason: "Retorno circular evitado",
+      state: decision.mode === "observe" ? "observed" : "human",
+    });
+  }
   const result =
     (d.model || decision.graphRun?.direct) && decision.agent
       ? await generate(
@@ -286,10 +293,9 @@ export const POST = withAuth(async (s, req: Request) => {
     name: decision.agent?.name,
     result,
     assessment: judge?.ok ? judge.data.assessment : null,
-    state: result
-      ? review(decision, result)
-      : decision.agent && d.model
-        ? "failed"
-        : null,
+    state: !d.config.enabled || decision.mode === "human" ? "manual"
+      : !decision.agent ? (decision.mode === "observe" ? "observed" : "human")
+      : result ? (decision.mode === "observe" ? "observed" : review(decision, result))
+      : d.model ? "failed" : null,
   });
 });

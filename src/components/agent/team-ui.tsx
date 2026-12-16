@@ -378,7 +378,7 @@ export function Flow({
         </div>
       )}
       {!team.links.length && (
-        <p className={muted}>Nenhuma transferência configurada.</p>
+        <p className={muted}>Nenhuma transferência explícita configurada. As regras e os fluxos ainda podem trocar o agente durante a conversa.</p>
       )}
       {team.links.map((l) => (
         <div key={l.id} className="grid gap-3 border-t py-4">

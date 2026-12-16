@@ -27,6 +27,7 @@ import { PageHeader } from "@/components/ui/page-header";
 import { Button } from "@/components/ui/button";
 import { CrmDialog } from "@/components/ui/crm-dialog";
 import {
+  advanceSimulation,
   configSchema,
   route,
   modes,
@@ -212,6 +213,7 @@ export function Central({ lab = false }: { lab?: boolean }) {
     [draft, edit] = useState<Team>(),
     [agent, setAgent] = useState<Agent>(),
     [focus, pick] = useState(""),
+    [recent, setRecent] = useState<string[]>([]),
     [history, remember] = useState<string[]>([]),
     [certificates, certify] = useState<Record<string, string>>({}),
     [batch, fill] = useState(""),
@@ -280,6 +282,7 @@ export function Central({ lab = false }: { lab?: boolean }) {
       op: "simulate",
       scene: input,
       history: conversation,
+      recent: conversation.length ? recent : [],
       config,
       model: true,
     });
@@ -291,14 +294,30 @@ export function Central({ lab = false }: { lab?: boolean }) {
     return result;
   }
   function change(t: Team) {
+    setRecent([]);
     remember([]);
     prove(undefined);
     edit(t);
     notice("");
     show([]);
   }
+  function advance(r: Simulation, outcome: "sent" | "approved" | "cancelled" | "rejected") {
+    if (!r.agent || !r.result) return;
+    const next = advanceSimulation(scene, history, r.agent, r.name ?? "Agente", r.result.reply, outcome);
+    if (outcome === "sent" || outcome === "approved") {
+      const prior = recent.length || !scene.previous ? recent : [scene.previous];
+      setRecent([...prior, r.agent].slice(-3));
+    }
+    remember(next.history);
+    scenario(next.scene);
+    notice("Simulação · " + states[outcome]);
+    show([]);
+  }
   function test(s: Partial<Scene>) {
-    if (!("text" in s)) remember([]);
+    if (!("text" in s)) {
+      remember([]);
+      setRecent([]);
+    }
     scenario({ ...scene, ...s });
     show([]);
   }
@@ -898,6 +917,7 @@ export function Central({ lab = false }: { lab?: boolean }) {
                 Um atendente assumiu a conversa
               </label>
               <p className={muted}>
+                A simulação considera os turnos da conversa dentro de 30 minutos.
                 Revise nomes e dados pessoais antes do teste. Gerar respostas
                 utiliza o provedor configurado e pode consumir créditos.
               </p>
@@ -1029,23 +1049,35 @@ export function Central({ lab = false }: { lab?: boolean }) {
                     r.agent &&
                     i === 0 &&
                     !batch.trim() &&
-                    r.state !== "human" && (
-                      <Button
-                        variant="outline"
-                        onClick={() => {
-                          remember(
-                            [
-                              ...history,
-                              "Cliente · " + scene.text,
-                              (r.name ?? "Agente") + " · " + r.result!.reply,
-                            ].slice(-16),
-                          );
-                          scenario({ ...scene, previous: r.agent!, text: "" });
-                          show([]);
-                        }}
-                      >
-                        Continuar conversa
-                      </Button>
+                    (r.state === "pending" || r.state === "sending") && (
+                      <div className="grid gap-2">
+                        {r.state === "pending" && (
+                          <p className={muted}>
+                            Sugestão pendente. Enviar a resposta ou aprovar uma ação mantém o agente.
+                            Se o cliente escrever antes, a sugestão será cancelada.
+                          </p>
+                        )}
+                        <div className={row}>
+                          <Button variant="outline" onClick={() => advance(r, "sent")}>
+                            {r.state === "pending" ? "Simular aprovação e envio" : "Continuar conversa"}
+                          </Button>
+                          {r.state === "pending" && (
+                            <>
+                              {(r.result.plan || ["task", "followup", "stage", "qualify"].includes(r.result.action)) && (
+                                <Button variant="outline" onClick={() => advance(r, "approved")}>
+                                  Simular aprovação só da ação
+                                </Button>
+                              )}
+                              <Button variant="outline" onClick={() => advance(r, "rejected")}>
+                                Rejeitar sugestão
+                              </Button>
+                              <Button variant="outline" onClick={() => advance(r, "cancelled")}>
+                                Nova mensagem antes da aprovação
+                              </Button>
+                            </>
+                          )}
+                        </div>
+                      </div>
                     )}
                   {r.result && (
                     <>

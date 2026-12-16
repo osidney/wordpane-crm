@@ -1,3 +1,4 @@
+import { despachoActivo } from "@/server/brains/config";
 import { published } from "@/server/ai/team-store";
 import { and, eq } from "drizzle-orm";
 import { getDb, schema } from "@/lib/db";
@@ -7,13 +8,8 @@ import { mostrarEscribiendo } from "@/server/whatsapp/escribiendo";
 import { iniciarWorker, programarTanda } from "@/server/dispatch/worker";
 
 /**
- * 021 — El enganche de la ingesta: un mensaje entrante real ya está en la
- * bandeja y hay un cerebro configurado, así que su turno se ENCOLA.
- *
- * 036 — Desde que el CRM no trae agente, este es el único camino por el que
- * alguien contesta, y el interruptor de la pantalla Agente
- * (`agent_profile.enabled`) decide si se toma: apagado, la conversación
- * queda en la bandeja para una persona.
+ * A conversa, o perfil global e a equipe publicada determinam se o turno
+ * entra na fila. Sem equipe nativa, exige despacho externo ativo.
  *
  * Nunca lanza. Corre al final de la ingesta, dentro del `after()` del webhook:
  * una excepción aquí no puede costarle a ese payload los mensajes que vengan
@@ -55,6 +51,8 @@ export async function despacharAlCerebro(
       .where(eq(schema.agentProfile.organizationId, organizationId))
       .limit(1);
     if (!perfil?.enabled) return;
+    const native = (await published(organizationId)).config.enabled;
+    if (!native && !despachoActivo()) return;
 
     // 025 — El despacho anota qué entrante lo provoca: es lo que le debe al
     // cerebro, aunque después la conversación tenga una respuesta.
@@ -78,7 +76,7 @@ export async function despacharAlCerebro(
     });
     // Y el cliente ve «escribiendo…» desde ya: la espera no parece silencio.
     // Best-effort y sin esperar: el turno no depende de esto.
-    if (!(await published(organizationId)).config.enabled) void mostrarEscribiendo(organizationId, { id: conversationId, ...conv });
+    if (!native) void mostrarEscribiendo(organizationId, { id: conversationId, ...conv });
     iniciarWorker();
     // Que despierte justo cuando la ventana venza, no en su siguiente barrido.
     programarTanda(notBefore);

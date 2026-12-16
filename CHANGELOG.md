@@ -1,5 +1,14 @@
 # Histórico do WordPane CRM
 
+## 1.13.4
+
+- A equipe nativa recebe mensagens e recupera a fila após reinício mesmo sem agente externo. Confira os canais automáticos habilitados antes da atualização.
+- Pedidos de atendimento humano identificados pelo roteador pausam o Copiloto. A equipe pode retomar a IA pelas opções da conversa.
+- O roteamento filtra intenções pela disponibilidade, registra a origem e o destino e preserva a preferência por perfis elegíveis após publicação. Autorizações e resumos anteriores à revisão ficam de fora.
+- Uma volta ao agente anterior é permitida. A segunda alternância consecutiva em 30 minutos encaminha à equipe.
+- O laboratório diferencia envio, aprovação de ação, descarte e chegada de nova mensagem durante a revisão.
+- Faça backup e atualize a imagem mantendo as configurações. Sem migração adicional em relação à 1.13.3.
+
 ## 1.13.3
 
 - Os cards do Funil de vendas destacam conta e canal, valor, prioridade, próxima ação, prazo, responsável e sugestões da IA. A última mensagem da conversa é diferenciada da atividade da negociação.
