@@ -19,6 +19,8 @@ const msg = z.object({
   fromMe: z.boolean(),
   isGroup: z.boolean().optional(),
   wasSentByApi: z.boolean().optional(),
+  track_id: text,
+  track_source: text,
   messageType: text,
   text,
   referral:z.unknown().optional(),
@@ -133,6 +135,7 @@ export function inboundUaz(org: string, raw: unknown, key = PRIMARY_UAZ, groupsE
     status: providerStatus(m.status),
     timeMs: Math.trunc(m.messageTimestamp),
     deviceText: m.fromMe && m.wasSentByApi === false && ["conversation","extendedtext","text"].includes(normalized) && !!m.text?.trim() && m.text.trim() === label && !selected,
+    trackId: m.track_id, trackSource: m.track_source,
     apiEcho: m.fromMe && m.wasSentByApi === true,
     fromMe: m.fromMe,
     organizationId: org,
@@ -165,7 +168,7 @@ export function uazReceipts(org: string, hook: UazHook, key = PRIMARY_UAZ) {
   }));
 }
 
-function providerStatus(raw: string | null | undefined) {
+export function providerStatus(raw: string | null | undefined) {
   const statuses: Record<string, string> = {
     sent: "sent",
     delivered: "delivered",

@@ -248,6 +248,64 @@ describe.skipIf(process.env.UAZAPI_DATABASE_QA !== "1")(
           .from(schema.message)
           .where(eq(schema.message.organizationId, org)),
       ).toHaveLength(5);
+      // O provedor recebe o PDF, mas a resposta HTTP se perde.
+      const pdf = {
+        organizationId: org, conversationId: conv!.id,
+        file: { mimeType: "application/pdf", fileName: "proposta.pdf", data: Buffer.alloc(6.5 * 1024 * 1024) },
+      };
+      const lost = vi.fn(async (_url: unknown, _options?: RequestInit): Promise<Response> => {
+        throw new DOMException("Timeout", "TimeoutError");
+      });
+      vi.mocked(fetch).mockImplementationOnce(lost).mockResolvedValueOnce(Response.json({ messages: [] }));
+      await expect(sendMediaMessage(pdf)).rejects.toMatchObject({ messageId: expect.any(String), deliveryUnconfirmed: true });
+      expect(lost).toHaveBeenCalledTimes(1);
+      const documents = await getDb().select().from(schema.message).where(and(
+        eq(schema.message.organizationId, org), eq(schema.message.type, "document"),
+      ));
+      expect(documents).toMatchObject([{ status: "pending", waMessageId: null, error: expect.any(String) }]);
+      const localId = documents[0]!.id;
+      const readStatus = async (id: string) => (await getDb().select().from(schema.message)
+        .where(eq(schema.message.id, id)))[0];
+      const tracking = { track_source: "wordpane_crm", track_id: localId };
+      expect(JSON.parse(String(lost.mock.calls[0]![1]?.body))).toMatchObject(tracking);
+      const delivered = { ...tracking, fromMe: true, wasSentByApi: true, status: "Delivered", messageid: "PDF1" };
+      const update = () => webhook({ EventType: "messages_update", state: "Delivered", event: { MessageIDs: ["PDF1"] } });
+      const { bindMedia } = await import("@/server/uazapi/tracked-media");
+      await bindMedia(org, "outra", localId, "uaz:" + org + "~outra:PDF1", "read");
+      expect((await readStatus(localId))?.waMessageId).toBeNull();
+      vi.mocked(fetch).mockResolvedValueOnce(Response.json({ messages: [{ ...delivered, messageid: "OUTRO" }] }));
+      await update();
+      expect((await readStatus(localId))?.waMessageId).toBeNull();
+      vi.mocked(fetch).mockResolvedValueOnce(Response.json({ messages: [delivered] }));
+      await update();
+      await update();
+      expect(await readStatus(localId)).toMatchObject({ status: "delivered", error: null, waMessageId: "uaz:" + org + ":PDF1" });
+
+      // O eco identificado chega antes da resposta HTTP, que acaba se perdendo.
+      vi.mocked(fetch).mockImplementationOnce(async (_, options) => {
+        const body = JSON.parse(String(options?.body));
+        await webhook({ message: { ...input, ...delivered, messageType: "DocumentMessage",
+          track_id: body.track_id, messageid: "PDF2", status: "Read" } });
+        throw new DOMException("Timeout", "TimeoutError");
+      }).mockResolvedValueOnce(Response.json({ messages: [] }));
+      const early = await sendMediaMessage(pdf);
+      expect(await readStatus(early.messageId)).toMatchObject({ status: "read", error: null, waMessageId: "uaz:" + org + ":PDF2" });
+
+      // A consulta por rastreio recupera um envio sem eco ou resposta HTTP.
+      vi.mocked(fetch).mockImplementationOnce(lost).mockImplementationOnce(async (url, opts) => {
+        if (!String(url).endsWith("/message/find")) throw new Error("Esperava consulta");
+        const query = JSON.parse(String(opts?.body));
+        return Response.json({ messages: [{ ...delivered, messageid: "PDF3", track_id: query.track_id }] });
+      });
+      const recovered = await sendMediaMessage(pdf);
+      expect(await readStatus(recovered.messageId)).toMatchObject({ status: "delivered", error: null, waMessageId: "uaz:" + org + ":PDF3" });
+      expect(lost).toHaveBeenCalledTimes(2);
+      vi.mocked(fetch).mockResolvedValueOnce(Response.json({ status: "failed" }));
+      await expect(sendMediaMessage(pdf)).rejects.toMatchObject({ providerRejectionStatus: 422 });
+      const rejected = await getDb().select().from(schema.message).where(and(
+        eq(schema.message.organizationId, org), eq(schema.message.type, "document"), eq(schema.message.status, "failed"),
+      ));
+      expect(rejected).toHaveLength(1);
       const importedId = "ct_" + randomUUID();
       await getDb()
         .insert(schema.contact)

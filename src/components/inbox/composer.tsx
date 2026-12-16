@@ -46,7 +46,7 @@ import { ScheduledNotes } from "./scheduled-notes";
 import { ConversationBilling } from "@/components/asaas/conversation-billing";
 import { UazapiInteractive } from "./uazapi-interactive";
 import { TemplateSender } from "./template-sender";
-import { validarImagenAdjunta } from "@/lib/imagen-adjunta";
+import { validarAdjunto } from "@/lib/imagen-adjunta";
 import { EmojiPicker } from "./emoji-picker";
 import { insertAtSelection } from "@/lib/emojis";
 import { mentionBody, MentionPicker, type MentionPerson } from "@/components/mentions/picker";
@@ -102,7 +102,7 @@ export function Composer({
   /** 039: el mensaje al que se está respondiendo citando, si hay. */
   replyTo?: MessageDto | null;
   onReplyChange?: (m: MessageDto | null) => void;
-  /** 043 — El hilo: la zona donde se suelta una imagen es la conversación entera. */
+  /** 043 — El hilo: la zona donde se suelta un archivo es la conversación entera. */
   children?: ReactNode;
   /**
    * 050 — Guardar una nota interna (solo la ve el equipo). Con ella aparecen
@@ -377,20 +377,24 @@ export function Composer({
   }
 
   /**
-   * 042 — Una imagen del portapapeles (o, 043, soltada en el chat): se valida
+   * 042 — Un archivo del portapapeles o soltado en el chat: se valida
    * aquí y queda como adjunto. Nunca envía.
    */
-  function attachImage(files: File[], origen: "paste" | "drop") {
+  function attachFile(files: File[], origen: "paste" | "drop") {
     if (sending || mediaSending.current) return;
     if (!conversation.composer.media) {
-      setError(`Você pode colar ou arrastar imagens no WhatsApp; ${CHANNEL_LABEL[conversation.channel]} não aceita anexos.`);
+      setError(`O canal ${CHANNEL_LABEL[conversation.channel]} não aceita anexos.`);
       return;
     }
     if (!textoLibre) {
       setError("A janela de atendimento está fechada. Envie um modelo aprovado para retomar a conversa.");
       return;
     }
-    const result = validarImagenAdjunta(files, origen);
+    if (modo === "nota") {
+      setError("Selecione Responder para anexar um arquivo à conversa.");
+      return;
+    }
+    const result = validarAdjunto(files, origen);
     if (!result.ok) {
       setError(result.error);
       return;
@@ -410,16 +414,16 @@ export function Composer({
 
   /**
    * 043 — La conversación entera (el hilo, que llega como `children`, y el
-   * compositor) acepta una imagen soltada. Solo reacciona a arrastres de
+   * compositor) acepta imágenes y PDF. Solo reacciona a arrastres de
    * archivos: arrastrar texto o un enlace sigue como siempre.
    */
   const agendaAction=agenda && <ChatAgenda key={`agenda-${conversation.id}`} whatsapp={conversation.channel === "whatsapp"} allowAudio={conversation.channel === "whatsapp" && conversation.composer.media} uazapi={conversation.composer.uazapi} target={{conversationId:conversation.id}} contactId={conversation.contact.id} name={conversation.contact.name} onSent={onSent}/>;
   function withDropZone(content: ReactNode, conError = false) {
-    const acceptsDrop = conversation.composer.media && textoLibre && !sending;
+    const acceptsDrop = conversation.composer.media && textoLibre && !sending && modo !== "nota";
     return (
       <div
         role="region"
-        aria-label="Conversa: anexar imagem"
+        aria-label="Conversa: anexar imagem ou PDF"
         // 061 — El hilo con su compositor es una tarjeta en escritorio. El
         // fondo (con sus dibujos) es de la tarjeta: hilo y compositor van
         // transparentes encima, así los dibujos no se cortan entre los dos.
@@ -446,7 +450,7 @@ export function Composer({
           dragDepth.current = 0;
           setDragging(false);
           if (modalAbierto(e)) return;
-          attachImage(Array.from(e.dataTransfer.files), "drop");
+          attachFile(Array.from(e.dataTransfer.files), "drop");
         }}
       >
         {children}
@@ -463,7 +467,7 @@ export function Composer({
             className="pointer-events-none absolute inset-2 z-20 flex items-center justify-center rounded-xl border-2 border-dashed border-brand bg-brand-tint p-4"
           >
             <p className="rounded-md bg-background px-4 py-3 text-center text-sm font-semibold text-brand-ink shadow-sm">
-              Solte a imagem para anexá-la
+              Solte uma imagem ou um PDF para anexar
             </p>
           </div>
         )}
@@ -951,7 +955,7 @@ export function Composer({
               setError("Não foi possível ler a imagem da área de transferência. Copie-a novamente.");
               return;
             }
-            attachImage(files as File[], "paste");
+            attachFile(files as File[], "paste");
           }}
           onChange={(e) => {
             setText(e.target.value);

@@ -34,7 +34,7 @@ export async function applyUazReceipt(org: string, id: string, state?: string) {
         ),
       )
       .limit(1);
-    if (!m) return null;
+    if (!m) return "unmatched" as const;
     await tx.execute(
       sql`delete from uazapi_receipt where organization_id=${org} and message_id=${id}`,
     );
@@ -58,5 +58,6 @@ export async function applyUazReceipt(org: string, id: string, state?: string) {
       error,
     };
   });
+  if (result === "unmatched") return result;
   if (result) publish(org, { type: "message.status", data: result });
 }

@@ -51,7 +51,7 @@ import { forwardImage } from "@/server/inbox/forward-image";
 import { POST } from "@/app/api/conversations/[id]/messages/forward-image/route";
 import { UnauthorizedError } from "@/lib/auth/session";
 import { SendError } from "@/server/inbox/send";
-import { IMAGEN_ADJUNTA, validarImagenAdjunta } from "@/lib/imagen-adjunta";
+import { IMAGEN_ADJUNTA, PDF_MAX_BYTES, validarAdjunto } from "@/lib/imagen-adjunta";
 import { MEDIA_LIMITS } from "@/server/whatsapp/media";
 
 const input = {
@@ -227,21 +227,49 @@ describe("042 — la imagen que acepta el compositor", () => {
 
   it("acepta una imagen JPEG, PNG o WebP de hasta 5 MB", () => {
     for (const type of ["image/jpeg", "image/png", "image/webp"]) {
-      expect(validarImagenAdjunta([png(10, type)], "paste")).toMatchObject({ ok: true });
+      expect(validarAdjunto([png(10, type)], "paste")).toMatchObject({ ok: true });
     }
-    expect(validarImagenAdjunta([png(5 * 1024 * 1024)], "paste").ok).toBe(true);
+    expect(validarAdjunto([png(5 * 1024 * 1024)], "paste").ok).toBe(true);
   });
 
   it("rechaza varias, otro formato o más de 5 MB, con el verbo del gesto", () => {
-    expect(validarImagenAdjunta([png(), png()], "paste")).toEqual({
+    expect(validarAdjunto([png(), png()], "paste")).toEqual({
       ok: false,
       error: "Cole uma imagem por vez.",
     });
-    expect(validarImagenAdjunta([], "drop")).toEqual({ ok: false, error: "Arraste uma imagem por vez." });
-    expect(validarImagenAdjunta([png(10, "image/gif")], "paste")).toEqual({
+    expect(validarAdjunto([], "drop")).toEqual({ ok: false, error: "Arraste um arquivo por vez." });
+    expect(validarAdjunto([png(10, "image/gif")], "paste")).toEqual({
       ok: false,
       error: "Cole uma imagem JPEG, PNG ou WebP.",
     });
-    expect(validarImagenAdjunta([png(5 * 1024 * 1024 + 1)], "paste")).toMatchObject({ ok: false });
+    expect(validarAdjunto([png(5 * 1024 * 1024 + 1)], "paste")).toMatchObject({ ok: false });
+  });
+});
+
+describe("PDF arrastado para a conversa", () => {
+  it("preserva o PDF e continua aceitando imagens", () => {
+    const pdf = new File(["%PDF-1.7"], "Resumo.pdf", { type: "application/pdf" });
+    expect(validarAdjunto([pdf], "drop")).toEqual({ ok: true, file: pdf });
+    expect(validarAdjunto([pdf], "paste").ok).toBe(false);
+    expect(validarAdjunto([new File(["png"], "a.png", { type: "image/png" })], "drop").ok).toBe(true);
+  });
+
+  it.each(["", "application/octet-stream"])("normaliza o PDF com tipo genérico '%s'", async type => {
+    const pdf = new File(["%PDF-1.7"], "Orçamento.PDF", { type });
+    const result = validarAdjunto([pdf], "drop");
+    expect(result).toMatchObject({ ok: true, file: { type: "application/pdf", name: pdf.name } });
+    if (result.ok) expect(await result.file.text()).toBe(await pdf.text());
+  });
+
+  it("respeita o limite do servidor e recusa vazios, outros tipos e vários arquivos", () => {
+    const pdf = new File([], "a.pdf", { type: "application/pdf" });
+    const max = MEDIA_LIMITS.document.maxBytes;
+    expect(PDF_MAX_BYTES).toBe(max);
+    expect(validarAdjunto([pdf], "drop").ok).toBe(false);
+    expect(validarAdjunto([new File(["texto"], "a.pdf", { type: "text/html" })], "drop").ok).toBe(false);
+    expect(validarAdjunto([pdf, pdf], "drop").ok).toBe(false);
+    const sized = (size: number) => ({ type: pdf.type, name: pdf.name, size } as File);
+    expect(validarAdjunto([sized(max)], "drop").ok).toBe(true);
+    expect(validarAdjunto([sized(max + 1)], "drop").ok).toBe(false);
   });
 });

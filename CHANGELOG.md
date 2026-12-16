@@ -1,5 +1,11 @@
 # Histórico do WordPane CRM
 
+## 1.13.10
+
+- Arraste um PDF para a conversa, confira o anexo e acrescente uma legenda antes de enviar.
+- O CRM rastreia anexos enviados pela Uazapi e reconcilia recibos atrasados, inclusive quando a resposta inicial se perde. A espera por anexos passa de 25 para 90 segundos. Sem confirmação, o CRM consulta o envio original sem repetir a mensagem.
+- Atualize a imagem mantendo as configurações. Sem novas migrações em relação à 1.13.9. Para quem atualiza da 1.13.4, a inicialização aplica a migração 0165_lead_actions.
+
 ## 1.13.9
 
 - O menu, o funil e o painel da negociação compartilham uma conexão de atualizações por aba. Isso libera conexões do navegador para carregar o quadro e a Agenda ao usar duas abas.

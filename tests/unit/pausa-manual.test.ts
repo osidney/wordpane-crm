@@ -97,6 +97,19 @@ describe("068 · las rutas de la Bandeja pausan la IA tras enviar", () => {
     expect(m.pausar).toHaveBeenCalledWith("org_a", "cv_1", "user_a", "msg_1");
   });
 
+  it("PDF registrado sem confirmação retorna 202 e não simula sucesso do provedor", async () => {
+    m.sendMedia.mockRejectedValue(Object.assign(new SendError("meta_unavailable", "timeout"), {
+      deliveryUnconfirmed: true, messageId: "msg_pdf",
+    }));
+    const { POST } = await import("@/app/api/conversations/[id]/messages/media/route");
+    const form = new FormData();
+    form.set("file", new File(["%PDF"], "a.pdf", { type: "application/pdf" }));
+    const res = await POST(new Request("http://x/api", { method: "POST", body: form }), ctx);
+    expect(res.status).toBe(202);
+    expect(await res.json()).toEqual({ messageId: "msg_pdf", status: "pending" });
+    expect(m.pausar).not.toHaveBeenCalled();
+  });
+
   it("adjunto", async () => {
     m.sendMedia.mockResolvedValue({ messageId: "msg_1" });
     const { POST } = await import("@/app/api/conversations/[id]/messages/media/route");

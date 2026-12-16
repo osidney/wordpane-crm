@@ -1,3 +1,4 @@
+import { bindMedia, recoverMedia, markMediaIssue, TRACK_SOURCE } from "@/server/uazapi/tracked-media";
 import { feedbackOptions } from "@/lib/support-feedback";
 import { isUazGroup, uazKey, uazRecipient, messageScope, PRIMARY_UAZ } from "@/lib/uaz-account";
 import { groupMentionPayload, type GroupMention } from "@/lib/whatsapp-group-mentions";
@@ -84,6 +85,7 @@ export class SendError extends Error {
   /** 008: presente cuando el fallo ocurrió TRAS persistir el mensaje (failed). */
   buttonRejected?: boolean;
   providerRejectionStatus?: number;
+  deliveryUnconfirmed?: boolean;
   messageId?: string;
   /** 068: código numérico de Meta (`errors[0].code`) cuando el rechazo vino de Graph. */
   metaCode?: number | null;
@@ -743,12 +745,46 @@ export async function sendMediaMessage(input: ExpectedRecipient & {
       fileName: file.fileName ?? null,
       fileSize: file.data.byteLength,
       caption: ai?.spokenText ?? input.caption ?? null,
-      ...(ai ? { payload: { sendWritten: ai.sendWritten } } : {}),
+      payload: ai || target.uazapi ? {
+        ...(ai ? { sendWritten: ai.sendWritten } : {}),
+        ...(target.uazapi ? { uazAccount: target.uazapi.accountKey ?? PRIMARY_UAZ } : {}),
+      } : null,
       storagePath,
       fetchStatus: "available",
     })
     .returning();
   const asset = assetRows[0]!;
+
+  if (target.uazapi) {
+    if (ai) await checkSupervisor(input.organizationId, input.conversationId);
+    const org = input.organizationId;
+    const key = target.uazapi.accountKey ?? PRIMARY_UAZ;
+    const messageId = await persistOutbound({
+      organizationId: org, conversationId: input.conversationId, waMessageId: null,
+      type: kind, ...persistedVoice, status: "pending", mediaAssetId: assetId, media: asset, cita,
+    });
+    try {
+      const providerId = await callUaz(target, "/send/media", {
+        type: audio.voice ? "ptt" : kind, file: file.data.toString("base64"), mimetype: file.mimeType,
+        docName: file.fileName, text: input.caption, replyid: rawUazId(cita?.message.waMessageId),
+        track_source: TRACK_SOURCE, track_id: messageId,
+      });
+      await bindMedia(org, key, messageId, providerId, "sent");
+    } catch (cause) {
+      const error = cause instanceof SendError ? cause : new SendError("meta_unavailable", "Envio sem confirmação.");
+      const uncertain = !error.providerRejectionStatus;
+      if (uncertain) {
+        // Consultar o envio original, nunca disparar outra vez.
+        await recoverMedia(org, target.uazapi, messageId).catch(() => undefined);
+      }
+      const status = await markMediaIssue(org, messageId, uncertain, error.message);
+      if (status === "sent" || status === "delivered" || status === "read") return { messageId };
+      error.messageId = messageId;
+      error.deliveryUnconfirmed = status === "pending";
+      throw error;
+    }
+    return { messageId };
+  }
 
   try {
     const sendMetaMedia = async () => {
@@ -778,13 +814,7 @@ export async function sendMediaMessage(input: ExpectedRecipient & {
         )
       );
     };
-    if (ai && target.uazapi) await checkSupervisor(input.organizationId,input.conversationId);
-    const waMessageId = target.uazapi
-      ? await callUaz(target,"/send/media",{
-        type:audio.voice?"ptt":kind,file:file.data.toString("base64"),mimetype:file.mimeType,
-        docName:file.fileName,text:input.caption,replyid:rawUazId(cita?.message.waMessageId),
-      })
-      : await sendMetaMedia();
+    const waMessageId = await sendMetaMedia();
 
     const messageId = await persistOutbound({
       organizationId: input.organizationId,
@@ -792,7 +822,7 @@ export async function sendMediaMessage(input: ExpectedRecipient & {
       waMessageId,
       type: kind,
       ...persistedVoice,
-      status: target.uazapi ? "sent" : "pending",
+      status: "pending",
       mediaAssetId: assetId,
       media: asset,
       cita,
@@ -815,7 +845,6 @@ export async function sendMediaMessage(input: ExpectedRecipient & {
         "Não foi possível subir o anexo ao WhatsApp"
       );
     }
-    // El contenido NO se pierde: mensaje failed con el asset ya en disco.
     sendErr.messageId = await persistOutbound({
       organizationId: input.organizationId,
       conversationId: input.conversationId,

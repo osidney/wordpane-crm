@@ -1,3 +1,4 @@
+import { bindMedia, reconcileReceipts, TRACK_SOURCE } from "@/server/uazapi/tracked-media";
 import { acceptSync } from "@/server/uazapi/sync";
 import { PRIMARY_UAZ } from "@/lib/uaz-account";
 import { safeEqual } from "@/server/inbox/webhook";
@@ -48,13 +49,19 @@ export async function POST(
     return new Response(null, { status: 401 });
   const hook = event.data;
   if (hook.EventType === "messages_update") {
-    for (const receipt of uazReceipts(organizationId, hook, key))
-      await applyUazReceipt(organizationId, receipt.id, receipt.status);
+    const unmatched: string[] = [];
+    for (const receipt of uazReceipts(organizationId, hook, key)) {
+      if (await applyUazReceipt(organizationId, receipt.id, receipt.status) === "unmatched")
+        unmatched.push(receipt.id);
+    }
+    await reconcileReceipts(organizationId, access, unmatched);
   } else if (hook.EventType === "messages") {
     const m = inboundUaz(organizationId, hook.message, key, access.groupsEnabled, hook.chat?.wa_name || hook.chat?.name);
     if (m?.apiEcho) {
       // Sending creates the message. Echoes may confirm it before the send returns.
-      if (m.status)
+      if (m.trackSource === TRACK_SOURCE && m.trackId)
+        await bindMedia(organizationId, key, m.trackId, m.waMessageId, m.status);
+      else if (m.status)
         await applyUazReceipt(organizationId, m.waMessageId, m.status);
     } else if (!m || !(await acceptSync(organizationId,key,m,access.sync,access.syncSince,hook.chat?.wa_name || hook.chat?.name))) {
       return new Response(null, { status: 204 });

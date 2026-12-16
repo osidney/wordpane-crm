@@ -10,18 +10,30 @@ export const IMAGEN_ADJUNTA = {
   mimes: /^image\/(jpeg|png|webp)$/,
 } as const;
 
-export type OrigenImagen = "paste" | "drop";
+export const PDF_MAX_BYTES = 100 * 1024 * 1024;
 
-/** El archivo si sirve, o el motivo en palabras del operador. */
-export function validarImagenAdjunta(
+/** El portapapeles sigue siendo solo para imágenes. Soltar admite también PDF. */
+export function validarAdjunto(
   files: readonly File[],
-  origen: OrigenImagen
+  origen: "paste" | "drop"
 ): { ok: true; file: File } | { ok: false; error: string } {
-  const verbo = origen === "paste" ? "Cole" : "Arraste";
-  if (files.length !== 1) return { ok: false, error: `${verbo} uma imagem por vez.` };
+  const drop = origen === "drop";
+  if (files.length !== 1) {
+    return { ok: false, error: drop ? "Arraste um arquivo por vez." : "Cole uma imagem por vez." };
+  }
   const file = files[0]!;
+  // Alguns navegadores não identificam o tipo de arquivos arrastados do sistema.
+  const generic = !file.type || file.type === "application/octet-stream";
+  if (drop && (file.type === "application/pdf" || (generic && /\.pdf$/i.test(file.name)))) {
+    if (!file.size) return { ok: false, error: "O PDF está vazio." };
+    if (file.size > PDF_MAX_BYTES) return { ok: false, error: "O PDF passa do limite de 100 MB." };
+    return {
+      ok: true,
+      file: generic ? new File([file], file.name, { type: "application/pdf", lastModified: file.lastModified }) : file,
+    };
+  }
   if (!IMAGEN_ADJUNTA.mimes.test(file.type)) {
-    return { ok: false, error: `${verbo} uma imagem JPEG, PNG ou WebP.` };
+    return { ok: false, error: drop ? "Arraste um PDF ou uma imagem JPEG, PNG ou WebP." : "Cole uma imagem JPEG, PNG ou WebP." };
   }
   if (file.size > IMAGEN_ADJUNTA.maxBytes) {
     return { ok: false, error: "A imagem passa do limite de 5 MB do WhatsApp." };

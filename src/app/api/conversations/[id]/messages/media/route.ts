@@ -84,6 +84,10 @@ export const POST = withAuth(async (session, req: Request, ctx: Params) => {
       );
     }
     if (err instanceof SendError) {
+      if (err.deliveryUnconfirmed && err.messageId) {
+        // O anexo já está no histórico. Não deixá-lo pronto para um segundo envio.
+        return Response.json({ messageId: err.messageId, status: "pending" }, { status: 202 });
+      }
       return apiError(SEND_ERROR_STATUS[err.code], err.code, err.message);
     }
     throw err;

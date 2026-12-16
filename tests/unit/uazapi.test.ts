@@ -8,6 +8,30 @@ import { inboundUaz, uazReceipts, hookEnvelope } from "@/server/uazapi/webhook";
 
 afterEach(() => vi.unstubAllGlobals());
 describe("Contrato Uazapi", () => {
+  it("aguarda o ID do documento aos 65s, sem repetir a chamada", async () => {
+    vi.useFakeTimers();
+    const timeout = vi.spyOn(AbortSignal, "timeout").mockImplementation(ms => {
+      const controller = new AbortController();
+      setTimeout(() => controller.abort(), ms);
+      return controller.signal;
+    });
+    try {
+      const provider = vi.fn((_url, init: RequestInit) => new Promise<Response>((resolve, reject) => {
+        init.signal?.addEventListener("abort", () => reject(new Error("timeout")));
+        setTimeout(() => resolve(Response.json({ messageid: "PDF" })), 65000);
+      }));
+      vi.stubGlobal("fetch", provider);
+      const response = uazSend({ baseUrl: "https://mock.uazapi.com", token: "mock" },
+        "org", "/send/media", { type: "document", mimetype: "application/pdf" });
+      const check = expect(response).resolves.toBe("uaz:org:PDF");
+      await vi.advanceTimersByTimeAsync(65000);
+      await check;
+      expect(provider).toHaveBeenCalledTimes(1);
+    } finally {
+      timeout.mockRestore();
+      vi.useRealTimers();
+    }
+  });
   it("restringe a origem da credencial e desativa redirecionamentos", async () => {
     for (const url of [
       "http://free.uazapi.com",

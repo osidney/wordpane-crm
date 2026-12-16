@@ -825,6 +825,12 @@ export function MessageThread({
                     </p>
                   </details>
                 )}
+                {out && m.status === "pending" && m.error && (
+                  <p role="status" className="mt-1.5 flex items-start gap-1.5 rounded-md bg-warning-tint px-2 py-1.5 text-xs leading-snug text-warning-text">
+                    <Clock3 aria-hidden className="mt-px h-3.5 w-3.5 shrink-0" />
+                    <span><strong>Confirmação pendente.</strong> {m.error}</span>
+                  </p>
+                )}
                 {out && m.status === "failed" && (
                   // El triángulo solo decía "algo falló". El motivo lo manda
                   // Meta y lo guardábamos sin enseñarlo nunca.

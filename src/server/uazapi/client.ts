@@ -144,16 +144,17 @@ export async function uazSend(
   path: string,
   payload: object,
 ) {
-  const parsed = z
-    .object({ messageid: z.string().min(1), status: z.string().optional() })
-    .safeParse(await uazRequest(access, path, payload));
-  if (!parsed.success)
+  // Anexos incluem o upload em base64 e o processamento pelo provedor.
+  const media = path === "/send/media";
+  const response = await uazRequest(access, path, payload, undefined, media ? 90000 : undefined);
+  const parsed = z.object({ messageid: z.string().trim().min(1).optional(), status: z.string().optional() }).safeParse(response);
+  if (parsed.success && ["failed", "canceled"].includes(parsed.data.status?.toLowerCase() ?? ""))
+    throw new UazapiError(422, "A Uazapi informou que a mensagem falhou.");
+  if (!parsed.success || !parsed.data.messageid)
     throw new UazapiError(
       502,
       "A resposta não confirmou o ID da mensagem. Confira a conversa antes de repetir.",
     );
-  if (["failed", "canceled"].includes(parsed.data.status?.toLowerCase() ?? ""))
-    throw new UazapiError(422, "A Uazapi informou que a mensagem falhou.");
   return scopedUazId(org, parsed.data.messageid);
 }
 
