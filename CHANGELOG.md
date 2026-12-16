@@ -1,5 +1,10 @@
 # Histórico do WordPane CRM
 
+## 1.13.8
+
+- O botão Fechar e a tecla Escape permitem sair de Agendar mensagem e Criar reunião durante o carregamento da Agenda. A consulta é cancelada ao fechar.
+- Sem novas migrações em relação à 1.13.7.
+
 ## 1.13.7
 
 - O card de negociação permite agendar mensagens, acompanhar envios pendentes e criar reuniões do Google Meet pela conversa do cliente.

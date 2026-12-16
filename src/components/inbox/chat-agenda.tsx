@@ -30,9 +30,9 @@ type Target = { conversationId:string } | { accountId:string; thread:string; pro
 type Config = { timezone:string; connector:string };
 type Slot = { startUtc:string; dayIso:string; time:string };
 class RequestError extends Error { constructor(message:string, readonly code?:string){ super(message); } }
-async function request(url:string, data?:unknown) {
+async function request(url:string, data?:unknown, signal?:AbortSignal) {
   const response = await fetch(url, data instanceof FormData ? { method: "POST", body: data }
-    : data ? {method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify(data)} : {cache:"no-store"});
+    : data ? {method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify(data)} : {cache:"no-store",signal});
   const result = await response.json().catch(() => null);
   if (!response.ok || !result) throw new RequestError(result?.error?.message ?? "Não foi possível concluir.",result?.error?.code);
   return result;
@@ -103,15 +103,46 @@ export function ChatAgenda({shortcut,target,contactId,name,onSent,uazapi=false,w
   const [notice,setNotice] = useState(""), [error,setError] = useState("");
   const key = useRef("");
   const inviteKey = useRef("");
+  const [loading, setLoading] = useState(false);
+  const pendingLoad = useRef<AbortController | null>(null);
+  useEffect(() => () => pendingLoad.current?.abort(), []);
+
   const open = useCallback(async () => {
-    dialog.current?.showModal(); setDialogOpen(true); setError(""); setBusy(true);
+    pendingLoad.current?.abort();
+    const controller = new AbortController();
+    pendingLoad.current = controller;
+    const {signal} = controller;
+    const timeout = window.setTimeout(() => controller.abort(new DOMException("Timeout", "TimeoutError")), 20000);
+    dialog.current?.showModal();
+    setDialogOpen(true);
+    setLoading(true);
+    setError("");
+    setConfig(undefined);
+    setSlots([]);
+    setSlot("");
     try {
-      const {settings} = await request("/api/calendar/settings"); setConfig(settings);
+      const {settings} = await request("/api/calendar/settings", undefined, signal);
+      signal.throwIfAborted();
+      setConfig(settings);
       const now = new Intl.DateTimeFormat("sv-SE",{timeZone:settings.timezone}).format(new Date());
       setDate(previous=>previous || now);
-      if (shortcut?.mode !== "message" && settings.connector === "google") { const data = await request("/api/calendar/availability"); setSlots(data.slots); }
-    } catch(e){setError(e instanceof Error ? e.message : "Falha ao carregar a agenda.");}
-    finally {setBusy(false);}
+      if (shortcut?.mode !== "message" && settings.connector === "google") {
+        const data = await request("/api/calendar/availability", undefined, signal);
+        signal.throwIfAborted();
+        setSlots(data.slots);
+      }
+    } catch (e) {
+      if (!signal.aborted || signal.reason?.name === "TimeoutError") {
+        setError(signal.aborted ? "A agenda demorou para responder. Tente novamente."
+          : e instanceof Error ? e.message : "Falha ao carregar a agenda.");
+      }
+    } finally {
+      window.clearTimeout(timeout);
+      if (pendingLoad.current === controller) {
+        pendingLoad.current = null;
+        setLoading(false);
+      }
+    }
   }, [shortcut?.mode]);
   const conversationId = "conversationId" in target ? target.conversationId : null;
   const audioAvailable = allowAudio && !!conversationId;
@@ -129,7 +160,7 @@ export function ChatAgenda({shortcut,target,contactId,name,onSent,uazapi=false,w
     void open();
   }, [mounted, conversationId, sidebar, shortcut, open]);
   async function submit() {
-    if (busy || mode === "booking" || (mode === "message" && audioMode && !audio)) return;
+    if (busy || loading || mode === "booking" || (mode === "message" && audioMode && !audio)) return;
     setBusy(true);setError("");setNotice("");
     try {
       if (!key.current) key.current=crypto.randomUUID();
@@ -208,7 +239,11 @@ export function ChatAgenda({shortcut,target,contactId,name,onSent,uazapi=false,w
       size="agenda"
       closeDisabled={busy}
       onCancel={e => { if (busy) e.preventDefault(); }}
-      onClose={() => setDialogOpen(false)}
+      onClose={() => {
+        if (dialog.current?.open) return;
+        pendingLoad.current?.abort();
+        setDialogOpen(false);
+      }}
     >
       <div className="space-y-4 p-4 sm:p-5">
         {!meetingOnly && !shortcut && (
@@ -228,7 +263,9 @@ export function ChatAgenda({shortcut,target,contactId,name,onSent,uazapi=false,w
             }}
           />
         )}
-        {mode === "booking" && contactId && conversationId ? (
+        {loading ? <p role="status" className="text-sm text-text-3">Carregando agenda…</p>
+          : !config || (mode === "meet" && error && !slots.length && !booked) ? <Button type="button" variant="outline" onClick={() => void open()}>Tentar novamente</Button>
+          : mode === "booking" && contactId && conversationId ? (
           <ConversationBookingLinks
             contactId={contactId}
             conversationId={conversationId}
