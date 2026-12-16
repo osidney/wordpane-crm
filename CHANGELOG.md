@@ -1,5 +1,10 @@
 # Histórico do WordPane CRM
 
+## 1.13.9
+
+- O menu, o funil e o painel da negociação compartilham uma conexão de atualizações por aba. Isso libera conexões do navegador para carregar o quadro e a Agenda ao usar duas abas.
+- Sem novas migrações em relação à 1.13.8.
+
 ## 1.13.8
 
 - O botão Fechar e a tecla Escape permitem sair de Agendar mensagem e Criar reunião durante o carregamento da Agenda. A consulta é cancelada ao fechar.
