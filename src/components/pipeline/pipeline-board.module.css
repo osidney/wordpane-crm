@@ -403,6 +403,8 @@
 .lead[data-late="true"] .leadAction time { color: var(--danger-text); }
 .owner { font-size: .8125rem; font-weight: 500; }
 .owner b {
+  position: relative;
+  overflow: hidden;
   display: grid;
   place-items: center;
   width: 1.5625rem;

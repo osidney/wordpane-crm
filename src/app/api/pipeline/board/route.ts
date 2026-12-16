@@ -1,6 +1,7 @@
 import { funnelDirectory } from "@/server/funnels/settings";
 import { contactScope, conversationScope } from "@/server/access/scope";
-import { teamDirectory } from "@/server/team/directory";
+import { memberPhotos, teamDirectory } from "@/server/team/directory";
+import { cardOwnerId } from "@/lib/pipeline-owner";
 import { uazKey } from "@/lib/uaz-account";
 import { uazDirectory } from "@/server/uazapi/settings";
 import { and, asc, eq, isNull, sql } from "drizzle-orm";
@@ -62,7 +63,13 @@ export const GET = withAuth(async (session) => {
   const accounts = await uazDirectory(session.organizationId);
   const team=await teamDirectory(session.organizationId,session.userId);
   const names=new Map(team.members.map(m=>[m.id,m.name]));
+  const owners = new Set<string>();
+  for (const row of leads) {
+    const id = cardOwnerId({ nextOwner: row.lead.nextOwner, conversationOwner: row.conversationOwner });
+    if (id && names.has(id)) owners.add(id);
+  }
   return Response.json({
+    ownerPhotos: await memberPhotos(session.organizationId, owners),
     funnels:await funnelDirectory(session.organizationId),
     team,
     currency,

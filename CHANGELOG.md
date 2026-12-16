@@ -1,5 +1,10 @@
 # Histórico do WordPane CRM
 
+## 1.13.5
+
+- Os cards do funil exibem a foto de perfil de quem responde pela próxima ação ou, na ausência dessa pessoa, pela conversa. Se a foto não carregar, o card exibe as iniciais.
+- Faça backup e atualize a imagem mantendo as configurações. Sem migração adicional em relação à 1.13.4.
+
 ## 1.13.4
 
 - A equipe nativa recebe mensagens e recupera a fila após reinício mesmo sem agente externo. Confira os canais automáticos habilitados antes da atualização.

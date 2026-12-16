@@ -56,6 +56,8 @@ import type { LossReason, PriorityValue, StageDto } from "@/lib/types";
 import { formatMoneyCents, sumable } from "@/lib/money";
 import { matchesQuery } from "@/lib/search";
 import { cn, initials } from "@/lib/utils";
+import { cardOwner } from "@/lib/pipeline-owner";
+import { PhotoOverlay } from "@/components/avatar";
 import { CustomerAvatar } from "@/components/inbox/customer-avatar";
 import { CHANNEL_LABEL } from "@/lib/channels";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -80,6 +82,7 @@ export type BoardLead = {
   lastActivityAt: string | null;
   lastMessageAt?: string | null;
   conversationOwnerName?: string | null;
+  owner?: ReturnType<typeof cardOwner>;
   contact: { formName?: string; accountName?: string; channel: import("@/lib/channels").Channel; id: string; name: string; phone: string | null };
   conversationId: string | null;
   amountCents: number | null;
@@ -260,6 +263,7 @@ export function PipelineClient({initialLead=null,legal=false,followupRules=false
       funnels:{id:string;name:string}[];
       stages: StageDto[];
       leads: BoardLead[];
+      ownerPhotos?: Record<string, string>;
       team:TeamDirectory;
       currency?: string;
     };
@@ -274,7 +278,10 @@ export function PipelineClient({initialLead=null,legal=false,followupRules=false
     setTeam(data.team);
     if (data.currency) setCurrency(data.currency);
     setStages(data.stages);
-    setLeads(data.leads);
+    setLeads(data.leads.map(lead => ({
+      ...lead,
+      owner: cardOwner(lead, data.ownerPhotos),
+    })));
   }, []);
 
   useEffect(() => {
@@ -945,7 +952,7 @@ function LeadCard({
   );
 
   const reference = now ?? Date.now();
-  const owner = lead.nextOwner ? lead.nextOwnerName : lead.conversationOwnerName;
+  const owner = lead.owner;
   const activity = lead.lastMessageAt ?? lead.lastActivityAt;
   const heading = lead.contact.name;
   const amount = lead.amountCents === null ? null : formatMoneyCents(lead.amountCents, lead.currency ?? currency);
@@ -1014,9 +1021,15 @@ function LeadCard({
 
       {(owner || activity) && (
         <div className={styles.leadMeta}>
-          {owner && <span className={styles.owner} title={lead.nextOwner ? "Responsável pela próxima ação" : "Responsável pela conversa"}>
-            <b aria-hidden>{initials(owner)}</b>{owner}
-          </span>}
+          {owner && (
+            <span className={styles.owner} title={owner.title}>
+              <b aria-hidden>
+                {initials(owner.name)}
+                <PhotoOverlay src={owner.photo} />
+              </b>
+              {owner.name}
+            </span>
+          )}
           {activity && <time dateTime={activity} title={new Date(activity).toLocaleString("pt-BR")}>
             <History size={14} aria-hidden />
             {lead.lastMessageAt ? "Última interação" : "Última atividade"} · {cardActivity(activity, reference)}
