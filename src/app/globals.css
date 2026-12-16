@@ -604,7 +604,7 @@ header.crm-page-heading h1, header.crm-light-heading h1 {
   min-width: 0;
   max-width: 100%;
 }
-:is(.crm-page-heading,.crm-light-heading) .crm-band-actions :is(button,a) {
+:is(.crm-page-heading,.crm-light-heading) .crm-band-actions :is(button,a):not([role="switch"]) {
   max-width: 100%;
   height: auto;
   min-height: 2.15rem;
@@ -828,7 +828,7 @@ div.wp-workbar > nav > :is([aria-current="page"],[aria-pressed="true"]), nav.wp-
   line-height: 1.45;
   margin-top: .375rem;
 }
-.app-marco header:is(.crm-light-heading,.crm-page-heading):has(h1) .crm-band-actions :is(button,a) {
+.app-marco header:is(.crm-light-heading,.crm-page-heading):has(h1) .crm-band-actions :is(button,a):not([role="switch"]) {
   border-radius: .56rem;
   min-height: 2.375rem;
 }
@@ -856,4 +856,52 @@ div.wp-workbar > nav > :is([aria-current="page"],[aria-pressed="true"]), nav.wp-
   .crm-reply-tools { flex:1 1 auto; justify-content:space-between; }
   .crm-reply-tools .crm-chat-tool { flex:1 1 2.25rem; min-width:0; max-width:2.5rem; height:2.5rem; }
   .crm-reply-tools + button { width:2.25rem; justify-content:center; padding-inline:0; }
+}
+
+.agent-editor input[type="checkbox"] {
+  appearance: none;
+  width: 1.125rem;
+  height: 1.125rem;
+  flex: none;
+  border: 1px solid var(--border-strong);
+  border-radius: .35rem;
+  background: var(--bg-raised);
+  display: inline-grid;
+  place-content: center;
+  vertical-align: middle;
+  cursor: pointer;
+}
+.agent-editor input[type="checkbox"]:checked {
+  background: var(--accent);
+  border-color: var(--accent);
+}
+.agent-editor input[type="checkbox"]:checked::after {
+  content: "";
+  width: .35rem;
+  height: .65rem;
+  border: solid var(--accent-fg);
+  border-width: 0 2px 2px 0;
+  transform: translateY(-1px) rotate(45deg);
+}
+.agent-editor input[type="file"] {
+  max-width: 100%;
+  min-width: 0;
+  height: auto;
+  padding: .25rem;
+  font-size: .8125rem;
+}
+.agent-editor input::file-selector-button {
+  border: 1px solid var(--border);
+  border-radius: .5rem;
+  background: var(--bg-raised);
+  color: inherit;
+  margin-right: .625rem;
+  font: inherit;
+  font-weight: 600;
+  padding: .45rem .75rem;
+  cursor: pointer;
+}
+.agent-editor input:disabled { cursor: not-allowed; opacity: .6; }
+@media (forced-colors: active) {
+  .agent-editor input[type="checkbox"] { appearance: auto; }
 }

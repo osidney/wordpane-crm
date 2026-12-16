@@ -1,5 +1,6 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useDraftGuard } from "@/components/ui/use-draft-guard";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -103,6 +104,14 @@ export function ProposalEditor({
       : null,
     revision,
   );
+  const formRef = useRef<HTMLFormElement>(null);
+  const initialFields = useRef("");
+  const [draftFields, setFields] = useState("");
+  const readFields = (form: HTMLFormElement) => JSON.stringify(Array.from(new FormData(form).entries()));
+  useEffect(() => {
+    if (formRef.current) initialFields.current = readFields(formRef.current);
+  }, []);
+  const guard = useDraftGuard(JSON.stringify([customer, items, visible, draftFields]));
   const choose = (id: string) => {
     setCustomer(id);
     setNewContact(false);
@@ -140,6 +149,7 @@ export function ProposalEditor({
         initial ? "PATCH" : "POST",
         value,
       );
+      guard.saved();
       router.push("/propostas?id=" + saved.proposal.id);
       router.refresh();
     } catch (e) {
@@ -174,6 +184,7 @@ export function ProposalEditor({
     <main className={s.workspace}>
       <Link
         className={s.back}
+        onNavigate={e => { if (busy || !guard.mayLeave()) e.preventDefault(); }}
         href={initial ? "/propostas?id=" + initial.id : "/propostas"}
       >
         <ArrowLeft size={15} /> Propostas
@@ -184,6 +195,11 @@ export function ProposalEditor({
       />
       <form
         className={s.editor}
+        ref={formRef}
+        onChange={event => {
+          const next = readFields(event.currentTarget);
+          setFields(next === initialFields.current ? "" : next);
+        }}
         onSubmit={(e) => {
           e.preventDefault();
           void save(e.currentTarget);

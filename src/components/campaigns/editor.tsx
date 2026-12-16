@@ -1,4 +1,5 @@
 "use client";
+import { useDraftGuard } from "@/components/ui/use-draft-guard";
 import { MaskedInput } from "@/components/ui/masked-input";
 import { InteractiveFields,blankCard } from "@/components/inbox/interactive-fields";
 import { LinkedText } from "@/components/inbox/linked-text";
@@ -383,6 +384,7 @@ export function Editor({
     [notice, N] = useState(""),
     [confirmTest, setConfirmTest] = useState(false),
     [testError, setTestError] = useState("");
+  const guard = useDraftGuard(JSON.stringify([s,when,date]));
   const update = (v: Partial<Spec>) => {
     set({ ...s, ...v });
     setP(null);
@@ -406,6 +408,7 @@ export function Editor({
     if (s.deliveryRules && !deliveryRules.safeParse(s.deliveryRules).success) throw Error("Confira os limites e selecione pelo menos um dia com horário final posterior ao inicial.");
     if (!cadence.safeParse(s.cadence).success) throw Error("Informe de 1 a 10.000 mensagens por lote e de 1 a 10.080 minutos de pausa.");
     const r = await request<{ id: string; revision: string }>("", { op: "save", id, spec: s, revision });
+    guard.saved();
     setId(r.id);
     setRevision(r.revision);
     refresh();
@@ -451,7 +454,7 @@ export function Editor({
         icon={Megaphone}
         title={row ? "Editar campanha" : "Nova campanha"}
         description={row ? row.name : "Campanha de WhatsApp"}
-        actions={<Button type="button" variant="outline" size="sm" onClick={close}><ArrowLeft size={16} aria-hidden /> Voltar</Button>}
+        actions={<Button type="button" variant="outline" size="sm" onClick={() => { if (!busy && guard.mayLeave()) close(); }} disabled={busy}><ArrowLeft size={16} aria-hidden /> Voltar</Button>}
       />
       <fieldset disabled={busy} className="campaign-editor-layout">
         <div className="campaign-editor-fields campaign-panel">

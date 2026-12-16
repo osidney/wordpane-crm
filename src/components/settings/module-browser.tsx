@@ -19,7 +19,7 @@ export function ModuleBrowser({
       (tab === "Todos" || x.active === (tab === "Ativos")),
   );
   return (
-    <div className={s.page}>
+    <div className={s.page + " w-full"}>
       <div className={s.head}>
         <div className={s.tabs}>
           {["Todos", "Ativos", "Disponíveis"].map((n) => (

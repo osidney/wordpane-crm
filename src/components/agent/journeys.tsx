@@ -215,7 +215,7 @@ export function Journeys({
         <div className="mt-4 grid min-w-0 gap-4 border-t pt-4">
           <div className={row}>
             <p className={muted}>
-              Simule as regras gratuitamente ou teste as respostas com os
+              No canal de teste, a central é simulada como ligada. A jornada considera as regras, transferências e o histórico autorizado. Simule as regras gratuitamente ou teste as respostas com os
               modelos dos perfis. O histórico acompanha a transferência quando o
               agente tem permissão. Use dados fictícios. Nenhuma ação é
               executada e nenhuma mensagem é enviada ao cliente.
@@ -486,6 +486,10 @@ export function Journeys({
                   </span>
                 </div>
               </div>
+              <p className={muted}>
+                {results.filter(r => r.passed !== null).length} de {reached} etapas percorridas com destino esperado.
+                {" "}“Apenas observar” mostra a rota sem validar o destino.
+              </p>
               <ol className="divide-y">
                 {results.map((r, i) => (
                   <li key={i} className="flex min-w-0 items-start gap-3 py-3">

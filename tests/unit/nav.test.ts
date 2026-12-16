@@ -25,7 +25,7 @@ describe("barra lateral agrupada", () => {
     expect(labels(appNavGroups({ role: "member" }))).toEqual([
       ["Meu dia", "Caixa de entrada", "Pipeline", "Contatos"],
       ["Resultados"],
-      ["Agente", "Laboratório"],
+      ["Agente"],
     ]);
   });
 
@@ -37,7 +37,7 @@ describe("barra lateral agrupada", () => {
     expect(menuOrderEntries(groups)).toEqual([
       "/meu-dia", "/inbox", "/tarefas", "/agenda", "/pipeline", "/contacts", "/emails",
       "/prospeccao", "/propostas", "/campanhas", MENU_SEPARATOR, "/recorrencias", "/results",
-      MENU_SEPARATOR, "/onboarding", "/agent", "/lab",
+      MENU_SEPARATOR, "/onboarding", "/agent",
     ]);
   });
 
@@ -94,7 +94,7 @@ describe("barra lateral agrupada", () => {
     ]);
     expect(labels(reorderedWithin)).toEqual([
       ["Caixa de entrada", "Meu dia", "Pipeline", "Contatos"],
-      ["Laboratório", "Agente"],
+      ["Agente"],
       ["Resultados"],
     ]);
 
@@ -106,7 +106,7 @@ describe("barra lateral agrupada", () => {
     expect(labels(crossed)).toEqual([
       ["Resultados"],
       ["Caixa de entrada", "Meu dia", "Pipeline", "Contatos"],
-      ["Agente", "Laboratório"],
+      ["Agente"],
     ]);
   });
 
@@ -116,7 +116,7 @@ describe("barra lateral agrupada", () => {
     const custom = ["/meu-dia", "/contacts", MENU_SEPARATOR, "/pipeline", MENU_SEPARATOR, "/results"];
     const groups = orderNavGroups(defaults, [CUSTOM_MENU, ...custom]);
     expect(menuOrderEntries(groups)).toEqual([
-      ...custom, "/inbox", "/agent", "/lab",
+      ...custom, "/inbox", "/agent",
     ]);
   });
 
@@ -134,7 +134,7 @@ describe("barra lateral agrupada", () => {
     const groups = orderNavGroups(defaults, [CUSTOM_MENU, "/inbox", "/propostas", "/meu-dia"]);
     expect(groups).toHaveLength(1);
     expect(menuOrderEntries(groups)).toEqual([
-      "/inbox", "/meu-dia", "/pipeline", "/contacts", "/results", "/agent", "/lab",
+      "/inbox", "/meu-dia", "/pipeline", "/contacts", "/results", "/agent",
     ]);
   });
 });
@@ -239,7 +239,7 @@ describe("ajustes en tres secciones", () => {
       .flatMap((s) => s.links)
       .map((l) => l.href);
     expect(hrefs).not.toContain("/lab");
-    expect(appNavGroups({ role: "owner" }).flatMap((g) => g.items).map((i) => i.href)).toContain("/lab");
+    expect(appNavGroups({ role: "owner" }).flatMap((g) => g.items).map((i) => i.href)).not.toContain("/lab");
   });
 
   it("mostra a central de integrações para quem configura", () => {

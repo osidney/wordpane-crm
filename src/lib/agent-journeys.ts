@@ -267,7 +267,8 @@ export async function simulateJourney(
       throw Error(
         "Não foi possível gerar a resposta no passo " +
           (steps.length + 1) +
-          ". Confira o provedor e o modelo do agente.",
+          (result.modelLabel ? " (" + result.modelLabel + ")" : "") + ". " +
+          (result.state === "failed" ? result.reason : "Confira o perfil selecionado e o destino da regra."),
       );
     const step = run.step(turn, result);
     steps.push(step);

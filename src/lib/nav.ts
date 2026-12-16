@@ -4,7 +4,6 @@ import { Wheat, Utensils, Scale,
   ReceiptText,
   ChartColumn,
   CalendarCheck,
-  FlaskConical,
   Inbox, Instagram, Mail,
   Kanban, RotateCcw,
   ListChecks,
@@ -79,7 +78,6 @@ const defaultNav: readonly (readonly DefaultNavItem[])[] = [
   [
     { href: "/onboarding", label: "Guia de início", icon: ListChecks, configureOnly: true },
     { href: "/agent", label: "Agente", icon: Sparkles },
-    { href: "/lab", label: "Laboratório", icon: FlaskConical },
   ],
 ];
 

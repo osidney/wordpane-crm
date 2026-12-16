@@ -1296,6 +1296,7 @@ export function Central({ lab = false }: { lab?: boolean }) {
         {page === 5 && (
           <section className={box}>
             <h2 className="font-bold">Versões publicadas</h2>
+            {!data.versions.length && <p className={muted + " mt-3 rounded-xl border border-dashed p-4"}>Nenhuma versão publicada. As versões aparecerão aqui quando você publicar a equipe.</p>}
             {data.versions.map((v) => (
               <div key={v.revision} className={row + " mt-3 border-t pt-3"}>
                 Versão {v.revision} · {v.actor} ·{" "}

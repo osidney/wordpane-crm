@@ -169,8 +169,8 @@ export function Compare({
         Comparação A/B e testes de regressão
       </summary>
       <p className={muted + " mt-3"}>
-        Teste dois perfis com as mesmas mensagens, sem horários, regras de
-        distribuição ou ações reais. Cada caso começa sem histórico. Use dados
+        Teste dois perfis isolados com as mesmas mensagens, sem horários, regras de
+        distribuição ou ações reais. Cada caso começa sem histórico. Pedidos explícitos de atendimento humano são encaminhados pelas regras, sem gerar resposta ou nota. Use dados
         fictícios. Os resultados completos ficam salvos no histórico da empresa.
       </p>
       {team.agents.length < 2 ? (
@@ -337,7 +337,7 @@ export function Compare({
             )}
           </div>
           <p className={muted + " mt-2"} aria-live="polite">
-            {list.length} de {count} simulações concluídas. As respostas e
+            {list.length} de {count} casos processados · {list.filter(s => s.score != null).length} com nota. A avaliação automática é uma sugestão para revisão. As respostas e
             avaliações podem consumir créditos. Exporte os casos antes de sair
             para repetir o teste.
           </p>
@@ -398,6 +398,7 @@ export function Compare({
                             </p>
                           </>
                         )}
+                        {!sim.result && <p className={muted}>{sim.reason}</p>}
                         {sim.assessment && (
                           <p className="rounded-lg bg-subtle p-2 text-xs leading-5">
                             {sim.assessment}

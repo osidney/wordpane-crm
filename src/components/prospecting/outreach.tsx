@@ -438,7 +438,7 @@ function QueueItem({
             </strong>
             <p>
               {legacyUnknown
-                ? "Esta análise anterior terminou sem rascunho. O motivo técnico não foi registrado."
+                ? "Esta análise anterior terminou sem rascunho. O motivo técnico não foi registrado. Uma nova análise poderá identificar a falha."
                 : item.reason ||
                   "Confira a ficha e a configuração da abordagem."}
             </p>

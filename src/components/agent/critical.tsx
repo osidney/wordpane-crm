@@ -52,7 +52,7 @@ export function Critical({
     ? channel
     : (available[0]?.id ?? "");
   return (
-    <section className={box}>
+    <section className={box + " space-y-4"}>
       <div className={row}>
         <h2 className="font-bold">Cenários críticos</h2>
         <span className={stamp}>Teste de roteamento</span>
@@ -136,7 +136,8 @@ export function Critical({
           </Button>
         </div>
       ))}
-      <div className={row}>
+      {!team.enabled && <p className="rounded-xl border bg-subtle p-3 text-sm">Central desativada. Simulamos as regras como se estivesse ligada. Este teste não valida a conexão real nem gera aprovação para publicar.</p>}
+      <div className={row + " border-t pt-4"}>
         <Button
           disabled={busy || (!automatic.length && !items.length)}
           onClick={execute}
@@ -146,7 +147,7 @@ export function Critical({
         {report && (
           <span role="status" className={stamp}>
             {report.results.filter((r) => r.ok).length} de{" "}
-            {report.results.length} passaram
+            {report.results.length} {team.enabled ? "passaram" : "corresponderam na simulação"}
             {report.token
               ? " · Validade até " +
                 new Date(report.until).toLocaleString("pt-BR")
@@ -157,7 +158,7 @@ export function Critical({
       {report?.results.map((r, i) => (
         <div key={i} className="rounded-xl border p-3 break-words">
           <strong className={r.ok ? "text-brand-text" : "text-red-600"}>
-            {r.ok ? "Passou" : "Falhou"} · {account(r.channel)}
+            {r.ok ? (team.enabled ? "Passou" : "Simulação correspondente") : "Falhou"} · {account(r.channel)}
           </strong>
           <p>
             {r.builtin

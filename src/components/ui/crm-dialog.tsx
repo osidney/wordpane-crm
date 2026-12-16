@@ -29,6 +29,7 @@ export function CrmDialog({
   onClose,
   busy = false,
   compact = false,
+  stable = false,
   wide = false,
   closeLabel = "Fechar janela",
   children,
@@ -40,6 +41,7 @@ export function CrmDialog({
   onClose: () => void;
   busy?: boolean;
   compact?: boolean;
+  stable?: boolean;
   wide?: boolean;
   closeLabel?: string;
   children: ReactNode;
@@ -64,7 +66,7 @@ export function CrmDialog({
         if (!busy && event.target === event.currentTarget) onClose();
       }}
     >
-      <div className={styles.shell}>
+      <div className={cn(styles.shell, stable && styles.stable)}>
         <header className={cn(styles.header, "crm-brand-band crm-light-heading")}>
           <span className={cn(styles.icon, "crm-band-icon")} aria-hidden><Icon size={19} strokeWidth={1.8} /></span>
           <div className="min-w-0 flex-1">

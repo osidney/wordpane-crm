@@ -124,6 +124,7 @@ export function FinanceLedger({
           vínculo(s). Atualize para consultar novamente.
         </p>
       )}
+      <p className="text-xs text-text-2">Os totais consideram a busca, o tipo e o período. O filtro de situação altera apenas a lista.</p>
       <MetricGrid>
         {[
           { icon: ReceiptText, label: "Total cobrado", value: total("open", "overdue", "received", "confirmed"), tone: "total" },

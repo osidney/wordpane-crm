@@ -60,3 +60,35 @@ describe("Agenda diária", () => {
     expect(html).not.toContain("Tarefa pessoal");
   });
 });
+
+describe("Leitura da agenda", () => {
+  beforeEach(() => vi.mocked(agendaModuleKinds).mockResolvedValue(new Set()));
+
+  it.each(["dia", "semana", "mes", "ano"])("mantém a lista vazia acessível em %s", async (vista) => {
+    vi.mocked(agendaEntries).mockResolvedValue([]);
+    const html = renderToStaticMarkup(await Agenda({searchParams: Promise.resolve({vista, data: "2026-12-16"})}));
+    expect(html).toContain('href="#compromissos"');
+    expect(html).toContain('id="compromissos" tabindex="-1"');
+    expect(html).toContain("Nenhum compromisso neste período");
+    expect(html).toMatch(/aria-label="quarta-feira, 16 de dezembro[^"]*data selecionada · 0 compromissos/);
+  });
+
+  it.each(["dia", "semana", "mes", "ano"])("preserva os detalhes e as ações em um dia cheio na vista %s", async (vista) => {
+    const name = "Confirmar reunião " + "X".repeat(150);
+    vi.mocked(agendaEntries).mockResolvedValue(Array.from({ length: 32 }, (_, i) => ({
+      ...entry("2026-12-16", name, "task"), id: "t" + i, status: "Atrasada", description: "Revisar contrato",
+      conversation: "c-" + i, listName: "Comercial", time: i === 31 ? "" : "09:00",
+    })));
+    const html = renderToStaticMarkup(await Agenda({searchParams: Promise.resolve({vista, data: "2026-12-16"})}));
+    expect(html).toMatch(/data selecionada · 32 compromissos · Tarefas/);
+    expect(html).toContain("Sem horário");
+    expect(html).toContain("Lista · Comercial");
+    expect(html).toContain("Revisar contrato");
+    expect(html).toContain("Atrasada");
+    expect(html).toContain('href="/tarefas?tarefa=t31"');
+    expect(html).toContain('href="/inbox?conversation=c-31"');
+    expect(html.split('id="compromissos"')[1]?.split(name).length).toBe(33);
+    if (vista === "mes") expect(html).toContain("+30 compromissos");
+    if (vista === "semana") expect(html).toContain("+28 compromissos");
+  });
+});

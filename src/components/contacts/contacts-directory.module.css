@@ -47,7 +47,7 @@
 
 .page {
   display: grid;
-  align-content: start;
+  grid-template-rows: auto minmax(min-content, 1fr);
   gap: 1rem;
   height: 100%;
   overflow: auto;
@@ -55,6 +55,9 @@
   background: var(--wp-canvas);
 }
 .directory {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto minmax(10rem, 1fr) auto;
   container-type: inline-size;
   min-width: 0;
   border: 1px solid var(--border);
@@ -76,11 +79,12 @@
 }
 .search { position: relative; flex: 1 1 13rem; max-width: 25rem; }
 .search input { background: var(--bg); }
-.filters { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; }
+.filters { min-width: 0; display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; }
 .archiveFilter, .stageFilter { min-height: 2.25rem; border: 1px solid var(--border); border-radius: .65rem; padding: .35rem .6rem; background: var(--bg); color: var(--text-2); font-size: .8rem; }
 .archiveFilter { display: inline-flex; gap: .45rem; align-items: center; cursor: pointer; }
 .stageFilter { max-width: 100%; }
-.results { min-height: 7rem; max-height: 62vh; overflow-y: auto; }
+/* Keep filters and pagination visible regardless of the number of rows. */
+.results { min-height: 0; contain: size; overflow-y: auto; }
 .contactName { color: var(--text); text-align: start; font-weight: 680; overflow-wrap: anywhere; }
 .contactName:hover { color: var(--accent-text); text-decoration: underline; }
 .phone { font-size: .78rem; color: var(--text-2); font-variant-numeric: tabular-nums; }
@@ -92,7 +96,6 @@
 @container (max-width: 34rem) {
   .heading, .toolbar, .pagination { padding-inline: .75rem; }
   .search { flex-basis: 100%; max-width: none; }
-  .results { max-height: none; }
   .table td:last-child > .mobileLabel { display: none; }
   .actions { margin-inline-start: auto; }
 }

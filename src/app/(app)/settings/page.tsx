@@ -143,7 +143,7 @@ export default async function Overview() {
           <b>{pct}%</b>
         </div>
         <div className={s.grow}>
-          <small>CONFIGURAÇÃO INICIAL</small>
+          <small>CONFIGURAÇÃO DA EMPRESA</small>
           <h2>
             {pending.length === 0
               ? "Configuração concluída"
@@ -152,7 +152,7 @@ export default async function Overview() {
                 : "Faltam " + pending.length + " ajustes para concluir"}
           </h2>
           <p>
-            {done} de {steps.length} etapas concluídas pela sua equipe.
+            {done} de {steps.length} etapas concluídas. Esta lista verifica as configurações da empresa e da equipe. O Guia de início acompanha outro progresso.
           </p>
         </div>
         <a className={s.btn} href="#checklist">

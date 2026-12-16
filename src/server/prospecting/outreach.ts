@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import { chatJson } from "@/lib/ai";
 import { estadoIaDe, mensajeDeEstado } from "@/lib/ai/provider";
-import { qualificationFailure } from "./outreach-diagnostics";
+import { interruptedQualification, qualificationFailure } from "./outreach-diagnostics";
 import { getSql } from "@/lib/db";
 import { emptySegment, type Content, type Spec } from "@/lib/wa-campaign";
 import {
@@ -324,6 +324,7 @@ async function qualifyOne() {
     from(select q.id from prospect_outreach q join settings_module sm on sm.organization_id=q.organization_id and sm.module='prospecting'
       where q.state='pending' order by q.updated_at for update of q skip locked limit 1) pick where o.id=pick.id returning o.*`;
   if (!item) return;
+  let phase: "company" | "generation" | "saving" = "company";
   try {
     const [p] =
       await sql`select name,unit,city,state,category,website,profiles,evidence,status from prospect_company where organization_id=${item.organization_id} and id=${item.company_id}`;
@@ -339,6 +340,7 @@ async function qualifyOne() {
             : "",
       );
     if (p.website) facts.push("Site registrado: " + p.website);
+    phase = "generation";
     const answer = await chatJson(
       aiResponse,
       [
@@ -366,13 +368,14 @@ async function qualifyOne() {
     );
     if (!answer.ok)
       throw new OutreachError(qualificationFailure(answer.failure));
+    phase = "saving";
     const evidence = answer.data.sourceIndexes
       .filter((i) => i < facts.length)
       .map((i) => facts[i]);
     await sql`update prospect_outreach set summary=${answer.data.summary},fit=${evidence.length ? answer.data.fit : null},fit_reason=${answer.data.fitReason},draft=${answer.data.draft},evidence=${JSON.stringify(evidence)}::text::jsonb,state=${item.mode === "auto" && !evidence.length ? "blocked" : "ready"},reason=${item.mode === "auto" && !evidence.length ? "Revise a abordagem. A análise não indicou uma evidência da empresa." : ""},updated_at=now()
       where id=${item.id} and revision=${item.revision} and state='generating'`;
   } catch (error) {
-    await sql`update prospect_outreach set state='failed',reason=${error instanceof OutreachError ? error.message : "Não foi possível analisar a ficha."},updated_at=now() where id=${item.id} and revision=${item.revision} and state='generating'`;
+    await sql`update prospect_outreach set state='failed',reason=${error instanceof OutreachError ? error.message : interruptedQualification(phase)},updated_at=now() where id=${item.id} and revision=${item.revision} and state='generating'`;
   }
 }
 

@@ -25,7 +25,8 @@ export function checkCritical(org: string, revision: number, config: Team) {
   }));
   const results = [...defaults, ...(config.critical ?? [])].map(
     ({ scene, expected }, i) => {
-      const decision = route(config, scene);
+      // Exercise the routing branch even in a disabled draft. Never issue proof for it.
+      const decision = route({ ...config, enabled: true }, scene);
       const actual = decision.agent?.id ?? "human";
       const known =
         Object.hasOwn(config.channels, scene.channel) &&
@@ -36,7 +37,8 @@ export function checkCritical(org: string, revision: number, config: Team) {
         expected,
         actual,
         reason: decision.reason,
-        ok: known && actual === expected,
+        ok: known && actual === expected &&
+          (i >= defaults.length || decision.reason === "Cliente pediu atendimento humano"),
       };
     },
   );

@@ -43,7 +43,7 @@ export function ContactsClient({billing=false,initialContact=null,canExport=fals
   const [contacts, setContacts] = useState<ContactDto[]>([]);
   const [query, setQuery] = useState("");
   const [stage, setStage] = useState("all");
-  const [stages, setStages] = useState<string[]>([]);
+  const [stages, setStages] = useState<{id:string; label:string}[]>([]);
   const [showArchived, setShowArchived] = useState(false);
   const [editing, setEditing] = useState<ContactDto | null>(initialContact);
   const [creando, setCreando] = useState(false);
@@ -60,10 +60,11 @@ export function ContactsClient({billing=false,initialContact=null,canExport=fals
 
   useEffect(() => {
     void (async () => {
-      const res = await fetch("/api/pipeline/stages").catch(() => null);
+      const res = await fetch("/api/pipeline/stages?include=funnels").catch(() => null);
       if (!res?.ok) return;
-      const data = (await res.json()) as { stages: { name: string }[] };
-      setStages(data.stages.map((s) => s.name));
+      const data = (await res.json()) as { stages: { id:string; name:string; funnelId:string }[]; funnels:{id:string;name:string}[] };
+      const names = new Map(data.funnels.map(f => [f.id,f.name]));
+      setStages(data.stages.map(s => ({id:s.id,label:(names.get(s.funnelId) || "Funil " + s.funnelId) + " · " + s.name})));
     })();
   }, []);
 
@@ -82,7 +83,7 @@ export function ContactsClient({billing=false,initialContact=null,canExport=fals
     const timer = setTimeout(async () => {
       const params = new URLSearchParams({page:String(page)});
       if (query.trim()) params.set("q", query.trim());
-      if (stage !== "all") params.set("stage", stage);
+      if (stage !== "all") params.set("stageId", stage);
       if (showArchived) params.set("archived","true");
       try {
         const res = await fetch(`/api/contacts?${params}`, {signal: controller.signal});
@@ -164,8 +165,8 @@ export function ContactsClient({billing=false,initialContact=null,canExport=fals
               >
                 <option value="all">Todas as etapas</option>
                 {stages.map((s) => (
-                  <option key={s} value={s}>
-                    {s}
+                  <option key={s.id} value={s.id}>
+                    {s.label}
                   </option>
                 ))}
               </select>
@@ -182,7 +183,7 @@ export function ContactsClient({billing=false,initialContact=null,canExport=fals
                 description={
                   <>
                     Nenhum contato encontrado{query.trim() ? ` para “${query.trim()}”` : ""}
-                    {stage !== "all" ? ` na etapa “${stage}”` : ""}.
+                    {stage !== "all" ? ` na etapa “${stages.find(s => s.id === stage)?.label ?? stage}”` : ""}.
                   </>
                 }
               />

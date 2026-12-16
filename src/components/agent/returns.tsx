@@ -155,7 +155,7 @@ export function Returns() {
           <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-4">
             {[
               ["Valor ganho em reais", money(total.cents / 100)],
-              ["Custo registrado", money(total.cost)],
+              [total.pending ? "Custo parcial" : "Custo registrado", total.pending && !total.cost ? "Preço pendente" : money(total.cost)],
               ["Custo por ganho", money(total.perWin)],
               ["Retorno estimado", label(total.roi)],
             ].map(([title, value]) => (
@@ -207,7 +207,7 @@ export function Returns() {
                     <p className={muted}>
                       {r.pending ? r.pending + " pendentes" : "Custo"}
                     </p>
-                    {money(r.cost)}
+                    {r.pending && !r.cost ? "Preço pendente" : money(r.cost)}
                   </div>
                   <div>
                     <p className={muted}>Retorno</p>

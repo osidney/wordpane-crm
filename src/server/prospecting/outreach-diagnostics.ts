@@ -52,3 +52,11 @@ export function qualificationFailure(failure: AiFailure): string {
     }
   }
 }
+
+export function interruptedQualification(phase: "company" | "generation" | "saving") {
+  return {
+    company: "Falha ao ler a ficha da empresa. Verifique o cadastro e repita a análise.",
+    generation: "A geração do rascunho foi interrompida sem diagnóstico do provedor. Repita a análise.",
+    saving: "A análise retornou, mas houve erro ao preparar ou salvar o rascunho. Repita a análise.",
+  }[phase];
+}

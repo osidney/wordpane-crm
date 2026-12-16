@@ -40,6 +40,8 @@
   background: var(--accent-tint);
   color: var(--accent-text);
 }
+.stable { height: min(34rem, calc(100dvh - 1.5rem - 2px)); }
+.stable .body { flex: 1; }
 .body {
   min-height: 0;
   overflow: auto;

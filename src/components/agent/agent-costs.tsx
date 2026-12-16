@@ -60,7 +60,7 @@ export function AgentCosts({
         ).map(([label, value]) => (
           <div key={label} className="rounded-xl bg-subtle p-3">
             <p className={muted}>{label}</p>
-            <strong className="text-lg tabular-nums">{money(value)}</strong>
+            <strong className="text-lg tabular-nums">{!value && rows.some(r => r.unpriced) ? "Preço pendente" : money(value)}</strong>
           </div>
         ))}
       </div>
@@ -99,7 +99,7 @@ export function AgentCosts({
             <div className="flex justify-between gap-2 sm:block">
               <span className={muted}>Custo estimado</span>
               <div className="tabular-nums">
-                {r.cost ? money(r.cost) : "Sem custo registrado"}
+                {r.cost ? money(r.cost) : r.unpriced ? "Preço pendente" : "Sem custo registrado"}
               </div>
             </div>
             <div className="flex flex-wrap justify-between gap-2 sm:block sm:text-right">

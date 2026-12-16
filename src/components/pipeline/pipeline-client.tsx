@@ -474,6 +474,7 @@ export function PipelineClient({initialLead=null,legal=false,followupRules=false
           className={styles.heading}
           icon={Kanban}
           title="Pipeline"
+          description="Indicadores do funil selecionado. Os filtros abaixo alteram apenas o quadro."
           actions={
             <dl className={styles.indicators} aria-label="Indicadores do funil selecionado">
               <div><dt><Layers3 size={14} aria-hidden /> Em aberto</dt><dd>{open.length}</dd></div>

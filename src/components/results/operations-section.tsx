@@ -106,7 +106,7 @@ export function FinanceResults({ data, loading, error }: ReportProps<FinanceResu
   const [filter, setFilter] = useState("all");
   const entries = data?.records.filter((record) => filter === "all" || filter === record.state) ?? [];
   return <Section title="Financeiro" hint="Valores agrupados pela data de vencimento, com a situação atual da cobrança."
-    loading={loading} error={error} hasData={data !== undefined} empty={data === null}
+    loading={loading} error={error} hasData={data !== undefined && !(loading && data === null)} empty={data === null}
     emptyText="O relatório depende de acesso ao Financeiro e uma conta Asaas ativa."
     right={<Link className={dashboardLink} href="/recorrencias">Abrir Financeiro</Link>}>
     {data && <div className="space-y-4">

@@ -32,6 +32,7 @@ const UNACCENT_TO = "aaaaaeeeeiiiiooooouuuuncAAAAAEEEEIIIIOOOOOUUUUNC";
 export const GET = conSesion(async (session, req: Request) => {
   const url = new URL(req.url);
   const q = url.searchParams.get("q")?.trim();
+  const stageId = url.searchParams.get("stageId")?.trim();
   const stage = url.searchParams.get("stage")?.trim();
   const includeArchived = url.searchParams.get("archived") === "true";
 
@@ -66,7 +67,7 @@ export const GET = conSesion(async (session, req: Request) => {
   const hasConversation = sql<boolean>`exists(select 1 from ${schema.conversation} cv where cv.organization_id = ${c.organizationId} and cv.contact_id = ${c.id} and cv.is_test = false)`;
   const filter = scoped(c.organizationId, session.organizationId, search, contactScope(session),
     sql`(${c.channel} <> 'whatsapp' or ${c.waIdentity} not like '%@g.us')`,
-    includeArchived ? undefined : isNull(c.archivedAt), stage ? eq(st.name, stage) : undefined);
+    includeArchived ? undefined : isNull(c.archivedAt), stageId ? eq(st.id, stageId) : stage ? eq(st.name, stage) : undefined);
   const result = await db.transaction(async tx => {
     const total = paginated ? (await tx.select({n:count()}).from(c)
       .leftJoin(l,leadJoin).leftJoin(st,stageJoin).where(filter))[0]!.n : 0;

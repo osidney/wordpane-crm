@@ -1,4 +1,5 @@
 .header {
+  container-type: inline-size;
   position: relative;
   z-index: 1;
   flex-shrink: 0;
@@ -319,4 +320,13 @@
 
 .chatAlerts:empty {
   display: none;
+}
+
+.masthead h2 { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+@container (max-width: 335px) {
+  .masthead { gap: .35rem; }
+  .masthead h2 { font-size: 1rem; }
+}
+@container (max-width: 299px) {
+  .masthead .headingIcon { display: none; }
 }

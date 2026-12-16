@@ -188,6 +188,9 @@ export function AgentClient({managed=false}:{managed?:boolean}={}) {
           </div>
         }
       />
+      <p className="text-sm leading-6 text-text-2">
+        Este interruptor controla a IA geral do CRM, incluindo o Elo. A central multicanal tem ativação própria em Agentes e segue as regras publicadas de cada canal. Ligar a IA geral não publica o rascunho.
+      </p>
       {(switchError || switchDisabled) && (
         <div className="space-y-1.5 rounded-xl border bg-card px-3 py-2.5 text-sm">
           {(switchError || switchDisabled) && (
@@ -319,12 +322,13 @@ function RolSection({
                 <p className="text-sm font-medium">{h.etiqueta}</p>
                 <p className="text-xs text-muted-foreground">{h.descripcion}</p>
               </div>
-              <Switch
-                checked={h.fija ? true : encendida(h.clave)}
-                disabled={h.fija === true}
+              {h.fija ? (
+                <span className="shrink-0 rounded-full bg-brand-tint px-2 py-1 text-xs font-semibold text-brand-text">Sempre ativo</span>
+              ) : <Switch
+                checked={encendida(h.clave)}
                 label={h.etiqueta}
                 onCheckedChange={(on) => cambiar(h.clave, on)}
-              />
+              />}
             </li>
           ))}
         </ul>

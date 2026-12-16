@@ -1,5 +1,13 @@
 # Histórico do WordPane CRM
 
+## 1.13.2
+
+- Agenda com horários e títulos em destaque, contadores em telas estreitas, indicação de hoje e da seleção e atalho para a lista de compromissos.
+- Contatos ocupa a altura disponível e identifica as etapas pelo funil. Propostas e Campanhas confirmam o descarte ao voltar à lista.
+- Agentes e Laboratório distinguem simulação, aprovação e avaliação automática. Histórico, custos pendentes e falhas de geração têm informações mais precisas. O Laboratório continua em Agente.
+- Revisão de formulários, diagnóstico de prospecção, mídia do Instagram, indicadores, configurações e janelas da caixa de entrada e tarefas.
+- Atualize a imagem e mantenha as configurações de cada instalação. Faça backup antes de atualizar e execute as migrações pendentes até 0164 pelo inicializador padrão. Sem nova migração em relação à 1.13.1.
+
 ## 1.13.1
 
 - O agente confere preço e prazo para o mesmo produto e revalida as fontes antes das ações e confirmações.

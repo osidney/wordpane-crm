@@ -87,7 +87,7 @@ function Panel({numbers,instagram,comments,conversations,onStarted,close}:Props 
       setBusy(false);
     }
   }
-  return <CrmDialog compact title="Nova conversa" icon={MessageCirclePlus} onClose={close} busy={busy}
+  return <CrmDialog stable compact title="Nova conversa" icon={MessageCirclePlus} onClose={close} busy={busy}
     footer={!ig && <>
       <Button variant="outline" disabled={busy} onClick={close}>Cancelar</Button>
       <Button disabled={busy || !account || !match} onClick={()=>void openWhatsApp()}>

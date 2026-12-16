@@ -81,7 +81,7 @@ export function OnboardingClient({
           variant="featured"
           title="Guia de início"
           icon={ListChecks}
-          description={`Configure seu CRM em ${total} etapas.`}
+          description={`Conheça os recursos do CRM em ${total} etapas. A configuração da empresa e da equipe é acompanhada em Configurações → Visão geral.`}
         />
 
         <div className="flex flex-col gap-4 lg:flex-row lg:items-start">

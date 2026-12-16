@@ -60,3 +60,17 @@ it("permite desligar a central ou sair do automático sem aprovação", () => {
     criticalPassed("org", 1, { ...team, channels: { wa: "observe" } }),
   ).toBe(true);
 });
+
+it("simula o encaminhamento mesmo com a central desligada, sem aprovar publicação", () => {
+  const draft = { ...team, enabled: false };
+  const report = checkCritical("org", 1, draft);
+  expect(report.results[0]).toMatchObject({
+    builtin: true,
+    reason: "Cliente pediu atendimento humano",
+    actual: "human",
+    ok: true,
+  });
+  expect(draft.enabled).toBe(false);
+  expect(report.token).toBeUndefined();
+  expect(criticalPassed("org", 1, team, report.token)).toBe(false);
+});

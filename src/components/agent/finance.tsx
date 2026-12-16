@@ -109,19 +109,19 @@ export function Finance({ channels }: { channels: Option[] }) {
   const cards = [
     [
       "Custo apurado",
-      m.known ? brl(m.amount) : "—",
+      m.known ? brl(m.amount) : m.count ? "Aguardando preços" : "—",
       ReceiptText,
       m.known + " de " + m.count + " operações com preço",
     ],
     [
       "Reserva pendente",
-      brl(m.pending),
+      m.count > m.known && !m.pending ? "Sem estimativa" : brl(m.pending),
       Clock3,
       m.count - m.known + " operações sem valor final",
     ],
     [
       "Projeção mensal",
-      brl(m.projection),
+      m.count > m.known ? "Incompleta" : brl(m.projection),
       ChartNoAxesCombined,
       m.coverage === null
         ? "Sem consumo registrado"
@@ -155,6 +155,9 @@ export function Finance({ channels }: { channels: Option[] }) {
           <RefreshCw size={14} /> Atualizar
         </Button>
       </div>
+      {m.count > m.known && <p role="status" className="rounded-xl border border-amber-500/40 bg-amber-500/10 p-3 text-sm">
+        <strong>{m.count - m.known} de {m.count} operações com preço pendente.</strong> O total ainda pode mudar. Confira os valores no extrato antes de conciliar.
+      </p>}
       <div className="grid gap-3 md:grid-cols-3">
         {cards.map(([label, value, Icon, note]) => (
           <div key={label} className="min-w-0 rounded-xl border bg-subtle p-3">

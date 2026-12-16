@@ -95,6 +95,12 @@ export default async function ModulePage({
         )}
       </header>}
 
+      {!selected.active && selected.id === "followup" && (
+        <section className="space-y-2 rounded-2xl border bg-card p-5">
+          <h2 className="font-semibold">Follow-up desativado</h2>
+          <p className="text-sm text-text-2">Organize retornos comerciais em uma sequência de etapas. Após ativar o módulo, abra o construtor para definir os intervalos e revisar as mensagens antes de iniciar uma cadência.</p>
+        </section>
+      )}
       {selected.active && (
         <div className={cn(
           "min-w-0 space-y-4",

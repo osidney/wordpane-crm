@@ -127,3 +127,20 @@ it("vincula preço e prazo ao mesmo produto, inclusive sem símbolo monetário",
     expect(blocked(answer)).toBe(false);
   expect(unsupported("Qual o preço?", "R$ 100", [], facts)).toBe(true);
 });
+
+it("distingue formato, permissões e indisponibilidade sem expor a resposta bruta", async () => {
+  const { generate } = await import("@/server/ai/team-engine");
+  const decision = { agent: { ...a, permissions: [] } } as unknown as import("@/lib/agent-team").Decision;
+  const rejected = vi.fn();
+  const run = () => generate("org", decision, "Olá", undefined, undefined, [], undefined, undefined, "test", "lab:teste", rejected);
+  model.mockResolvedValueOnce({ ok: false, failure: { kind: "format" }, detail: "texto privado" });
+  expect(await run()).toBeNull();
+  expect(rejected).toHaveBeenLastCalledWith(expect.stringContaining("JSON"));
+  model.mockResolvedValueOnce({ ok: true, data: { reply: "Olá", action: "task", summary: "", detail: "Ligar" } });
+  expect(await run()).toBeNull();
+  expect(rejected).toHaveBeenLastCalledWith(expect.stringContaining("permissão"));
+  model.mockResolvedValueOnce({ ok: false, failure: { kind: "http", status: 429 } });
+  expect(await run()).toBeNull();
+  expect(rejected).toHaveBeenLastCalledWith(expect.stringContaining("429"));
+  expect(JSON.stringify(rejected.mock.calls)).not.toContain("texto privado");
+});

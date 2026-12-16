@@ -128,3 +128,13 @@ it.skipIf(!url)(
     }
   },
 );
+
+it("identifica agentes de rascunhos distintos e preserva o nome histórico", () => {
+  const sample = { channel: "test", cost: 0, won: 0, pending: 1, events: 1, cents: 0, unknown: 0 };
+  const merged = mergeOutcomes(
+    [{ agent: "old", label: "Lia" }],
+    ["old", "00112233-1", "8899aabb-2"].map(agent => ({ ...sample, agent })),
+    [],
+  );
+  expect(merged.map(m => m.label)).toEqual(["Lia", "Agente anterior · 00112233", "Agente anterior · 8899aabb"]);
+});

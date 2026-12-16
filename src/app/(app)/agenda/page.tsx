@@ -42,20 +42,6 @@ const views = {
   mes: { label: "Mês", icon: LayoutGrid },
   ano: { label: "Ano", icon: Layers },
 };
-const dots = {
-  message: styles.dotMessage,
-  meet: styles.dotMeet,
-  charge: styles.dotCharge,
-  action: styles.dotAction,
-  task: styles.dotTask,
-  proposal: styles.dotProposal,
-  project: styles.dotAction,
-  campaign: styles.dotCampaign,
-  email: styles.dotEmail,
-  prospect: styles.dotProspect,
-  gym: styles.dotMeet,
-  barber: styles.dotProspect, clinic: styles.dotEmail, petshop: styles.dotCampaign, legal: styles.dotProposal,
-};
 type Params = { vista?: string; data?: string; tipo?: string; lista?: string };
 
 export default async function Agenda({ searchParams }: { searchParams: Promise<Params> }) {
@@ -108,26 +94,30 @@ export default async function Agenda({ searchParams }: { searchParams: Promise<P
   function cell(date: string, mini: boolean, activeMonth: string) {
     const items = byDay.get(date) ?? [];
     const kinds = [...new Set(items.map(event => event.kind))];
-    const limit = view === "semana" ? 5 : 3;
+    const limit = view === "semana" ? 4 : 2;
     const extra = items.length - limit;
 
     const stayInView = view === "semana";
 
-    return <Link key={date} aria-label={longDayLabel(date) + " · " + items.length + (items.length === 1 ? " compromisso" : " compromissos")}
+    return <Link key={date} aria-description={!mini && items.length ? items.slice(0, limit).map(item => [item.time, item.name].filter(Boolean).join(" ")).join(" · ") : undefined}
+      aria-label={[longDayLabel(date), date === today && "hoje", date === day && "data selecionada",
+        items.length + (items.length === 1 ? " compromisso" : " compromissos"), ...kinds.map(kind => types[kind].label)].filter(Boolean).join(" · ")}
       href={href(stayInView ? view : "dia", date)} scroll={stayInView ? false : undefined} aria-current={date === day ? "date" : undefined}
       className={mini ? styles.mini : styles.cell}
       data-outside={date.slice(0, 7) !== activeMonth || undefined}>
       <span className={styles.cellDate}>
         <span className={styles.dateNumber} data-today={date === today || undefined}>{Number(date.slice(8))}</span>
-        {!mini && items.length > 0 && <span className={styles.cellCount} aria-hidden>{items.length}</span>}
+        {items.length > 0 && <span className={styles.cellCount} aria-hidden>{items.length > 99 ? "99+" : items.length}</span>}
       </span>
-      {items.length > 0 && <span className={styles.cellDots} aria-hidden>{kinds.map(kind =>
-        <i key={kind} className={dots[kind]} />)}</span>}
       {!mini && <span className={styles.cellEvents}>
-        {items.slice(0, limit).map(event => <span key={event.kind + event.id} className={styles.event} data-kind={event.kind}
-          title={[event.time, event.name, event.listName].filter(Boolean).join(" · ")}>
-          {event.time && <time>{event.time}</time>}<span>{event.name}</span>
-        </span>)}
+        {items.slice(0, limit).map(event => {
+          const Icon = types[event.kind].icon;
+          return <span key={event.kind + event.id} className={styles.event} data-kind={event.kind}
+            title={[event.time, types[event.kind].label, event.name, event.listName, event.status].filter(Boolean).join(" · ")}>
+            <span className={styles.eventMeta}><Icon size={14} aria-hidden />{event.time || "No dia"}</span>
+            <span className={styles.eventName}>{event.name}</span>
+          </span>;
+        })}
         {extra > 0 && <span className={styles.more}>+{extra} {extra === 1 ? "compromisso" : "compromissos"}</span>}
       </span>}
     </Link>;
@@ -179,20 +169,22 @@ export default async function Agenda({ searchParams }: { searchParams: Promise<P
           </nav>
           {showTasks && (filter === "all" || filter === "task") &&
             <ListFilter lists={lists} value={listFilter || ""} view={view} day={day}/>}
+          <div className={styles.legend}>
+            <span>Hoje</span><span>Data selecionada</span>
+            <a href="#compromissos">Ver compromissos <ChevronRight size={15} aria-hidden /></a>
+          </div>
           {view === "dia" ? <nav aria-label="Dias da semana" className={styles.dayStrip}>
             {datesOf(calendarRange).map((date, i) => {
               const items = byDay.get(date) ?? [];
               const kinds = [...new Set(items.map(item => item.kind))].sort();
               const count = items.length === 1 ? "1 compromisso" : items.length + " compromissos";
-              const label = [longDayLabel(date), date === today && "hoje", count, ...kinds.map(kind => types[kind].label)].filter(Boolean).join(" · ");
+              const label = [longDayLabel(date), date === today && "hoje", date === day && "data selecionada", count, ...kinds.map(kind => types[kind].label)].filter(Boolean).join(" · ");
               return <Link key={date} href={href("dia", date)} scroll={false}
                 aria-current={date === day ? "date" : undefined} aria-label={label} title={label}
                 className={styles.stripDay}>
                 <span className={styles.stripWeekday}>{weekdayShortNames()[i]}</span>
-                <strong className={styles.stripNumber}>{Number(date.slice(8))}</strong>
-                <span className={styles.stripDots} aria-hidden="true">{kinds.map(kind =>
-                  <i key={kind} className={dots[kind]} />)}
-                </span>
+                <strong className={styles.stripNumber} data-today={date === today || undefined}>{Number(date.slice(8))}</strong>
+                <span className={styles.cellCount} aria-hidden>{items.length > 99 ? "99+" : items.length || "–"}</span>
               </Link>;
             })}
           </nav> : view === "ano" ? <div className={styles.year}>
@@ -201,7 +193,7 @@ export default async function Agenda({ searchParams }: { searchParams: Promise<P
               const days = monthWeeks(first).flat();
               const total = days.reduce((count, date) => date.startsWith(activeMonth) ? count + (byDay.get(date)?.length ?? 0) : count, 0);
               return <section key={activeMonth} className={styles.monthCard} data-selected={activeMonth === month || undefined}>
-                <Link href={href("mes", first)} className={styles.monthTitle}>
+                <Link href={href("mes", first)} className={styles.monthTitle} aria-current={activeMonth === month ? "true" : undefined}>
                   <strong>{new Intl.DateTimeFormat("pt-BR", { month: "long", timeZone: "UTC" }).format(new Date(first + "T12:00Z"))}</strong>
                   <span>{total} {total === 1 ? "compromisso" : "compromissos"}<ChevronRight size={14} aria-hidden /></span>
                 </Link>

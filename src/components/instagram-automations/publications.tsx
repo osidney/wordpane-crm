@@ -1,5 +1,6 @@
 "use client";
 
+import { mediaRequest } from "@/lib/instagram-media-request";
 import { Instagram } from "@/components/channel-icons";
 import Link from "next/link";
 import { useEffect, useState } from "react";
@@ -30,8 +31,7 @@ export function InstagramMediaLibrary({ selected, story, connected, children }: 
   useEffect(() => {
     if (!selected || story || !connected || hasFullPreview) return;
     const controller = new AbortController();
-    void fetch(instagramAutomationEndpoint + "?" + new URLSearchParams({ post: selected }), { signal: controller.signal })
-      .then(response => response.ok ? response.json() : null)
+    void mediaRequest<{ post?: InstagramPostOption }>(instagramAutomationEndpoint + "?" + new URLSearchParams({ post: selected }), controller.signal)
       .then((data: { post?: InstagramPostOption } | null) => {
         if (!controller.signal.aborted && data?.post) setPreview(data.post);
       })
@@ -42,10 +42,9 @@ export function InstagramMediaLibrary({ selected, story, connected, children }: 
   async function request(signal?: AbortSignal, cursor?: string) {
     const query = new URLSearchParams({ tipo: scope });
     if (cursor) query.set("cursor", cursor);
-    const response = await fetch(instagramAutomationEndpoint + "?" + query, { signal, cache: "no-store" });
-    const body = await response.json();
-    if (!response.ok) throw new Error(body.error?.message || "Não foi possível carregar a mídia.");
-    return body as Page;
+    const body = await mediaRequest<Page>(instagramAutomationEndpoint + "?" + query, signal);
+    if (!Array.isArray(body?.posts)) throw new Error("Resposta de mídia inválida. Tente novamente.");
+    return body;
   }
 
   useEffect(() => {
@@ -96,8 +95,10 @@ export function InstagramMediaLibrary({ selected, story, connected, children }: 
           </Link>
         </li>)}
       </ul> : <p className="p-4 text-sm text-muted-foreground">{!connected ? "Conecte uma conta para ver as publicações."
-        : notice || (page ? story ? "Nenhum Story ativo." : "Nenhuma publicação disponível." : "Carregando mídia…")}</p>}
-      {notice && page && <p role="alert" className="border-t p-3 text-sm text-destructive">{notice}</p>}
+        : !notice && (page ? story ? "Nenhum Story ativo." : "Nenhuma publicação disponível." : "Carregando mídia…")}</p>}
+      {notice && connected && <div role="alert" className="grid gap-2 border-t p-3 text-sm text-destructive">{notice}
+        <Button type="button" variant="outline" size="sm" onClick={() => setRevision(v => v + 1)}>Tentar novamente</Button>
+      </div>}
       {page?.next && <div className="border-t p-3"><Button type="button" size="sm" variant="outline" disabled={busy} onClick={async () => {
         const cursor = page.next;
         if (!cursor) return;

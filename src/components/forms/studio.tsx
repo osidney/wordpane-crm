@@ -1,4 +1,5 @@
 "use client";
+import { AnswerDetails } from "./answer-details";
 import { useRef, useState, useEffect, type ReactNode } from "react";
 import {
   PanelsTopLeft,
@@ -431,7 +432,7 @@ export function Studio({
         [
           [Globe, "Publicados", group.filter((a) => a.live).length],
           [Eye, "Visualizações", views],
-          [Send, "Respostas", total],
+          [Send, "Respostas dos formulários visuais", total],
           [
             TrendingUp,
             "Conversão",
@@ -1269,7 +1270,7 @@ type Answer = {
   at: string;
   name: string;
   lead: string | null;
-  details: Record<string, string>;
+  details: Record<string, unknown>;
 };
 function Answers({ id, results }: { id?: string; results?: boolean }) {
   const [page, turn] = useState(0),
@@ -1298,6 +1299,7 @@ function Answers({ id, results }: { id?: string; results?: boolean }) {
         {results ? "Negociações por resposta" : "Respostas recebidas"}
       </h3>
       <div className="wf-pad wf-stack">
+        {!id && <p className="text-sm text-text-2">Inclui formulários visuais e integrações. Os indicadores superiores contam apenas os formulários visuais.</p>}
         {results && data && (
           <div className="wf-row">
             <strong>{data.totals.linked} negociações vinculadas</strong>
@@ -1324,13 +1326,7 @@ function Answers({ id, results }: { id?: string; results?: boolean }) {
                       {new Date(r.at).toLocaleString("pt-BR")} ·{" "}
                       {r.lead ? "Vinculada" : "Sem vínculo"}
                     </summary>
-                    {Object.entries(r.details)
-                      .filter(([k, v]) => v && k !== "kind" && k !== "email")
-                      .map(([k, v]) => (
-                        <p key={k}>
-                          <b>{k}</b> · {String(v)}
-                        </p>
-                      ))}
+                    <AnswerDetails value={r.details} />
                   </details>
                 ))}
         <div className="wf-row">

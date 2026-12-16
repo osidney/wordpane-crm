@@ -121,3 +121,12 @@ mismo evento: **nunca** crea uno duplicado en el calendario del dueño.
 - Com uma reunião agendada e uma mensagem futura, abra seus detalhes na agenda.
 - Abra **Cancelar reunião**, confira o nome do compromisso e escolha **Manter reunião**. A agenda deve continuar com o mesmo compromisso.
 - Abra **Cancelar envio** e simule uma falha na gravação. A janela deve exibir o erro e continuar aberta para nova tentativa. Feche com Escape e confira se a mensagem permanece agendada.
+
+### Grade e detalhes dos compromissos
+
+Use somente dados locais, com uma data vazia e outra contendo 32 itens, títulos longos, textos sem espaços, reunião, tarefa atrasada e item sem horário.
+
+1. Em 1440, 760, 390 e 320 px, abrir Mês, Semana, Dia e Ano. A página não deve rolar horizontalmente. Comparar a data selecionada com Hoje em datas distintas e coincidentes. Conferir contagens e nomes acessíveis de cada dia.
+2. No desktop, verificar a prévia de duas entradas no mês e quatro na semana com o restante indicado. Em janela estreita, conferir os números na grade. Abrir o dia completo e verificar todos os títulos, descrições e ações sem cortes.
+3. Com Tab e Enter, usar Ver compromissos. O foco deve ir para a lista. Testar o próximo link e expandir os meses no ano. Conferir foco visível, inclusive em tema escuro e alto contraste.
+4. Filtrar por tarefa e lista. Alternar a visualização, avançar e voltar mantendo a seleção. Conferir o estado vazio quando não houver registros. Não confirmar cancelamentos ou acessar serviços externos.

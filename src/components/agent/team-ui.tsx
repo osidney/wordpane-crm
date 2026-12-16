@@ -2,7 +2,7 @@
 import { SourcePreview, importDraft, type SourceDraft } from "./source-preview";
 import { Retrieval } from "./retrieval";
 import type { ReactNode } from "react";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Bot, Check, GripVertical, ArrowRight, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { CrmDialog } from "@/components/ui/crm-dialog";
@@ -127,6 +127,7 @@ export function Editor({
 }) {
   const [a, set] = useState(initial);
   const [tab, select] = useState(0);
+  const panel = useRef<HTMLDivElement>(null);
   function input(
     key: "name" | "role" | "model" | "instructions" | "tone" | "knowledge",
     title: string,
@@ -173,7 +174,7 @@ export function Editor({
         </>
       }
     >
-      <div className="grid gap-4">
+      <div className="agent-editor flex h-[min(38rem,calc(100dvh-15rem))] min-h-52 flex-col gap-4">
         <nav className="flex flex-wrap gap-1 rounded-xl bg-subtle p-1">
           {[
             "Perfil",
@@ -191,12 +192,13 @@ export function Editor({
               }
               key={label}
               aria-pressed={tab === i}
-              onClick={() => select(i)}
+              onClick={() => { if (panel.current) panel.current.scrollTop = 0; select(i); }}
             >
               {label}
             </button>
           ))}
         </nav>
+        <div ref={panel} className="grid min-h-0 auto-rows-max content-start gap-4 overflow-y-auto overscroll-contain p-1">
         {tab === 0 && (
           <>
             <div className={grid}>
@@ -246,6 +248,7 @@ export function Editor({
         )}
         {tab === 4 && <Permissions agent={a} set={set} />}
         <Controls tab={tab} a={a} set={set} options={options} />
+        </div>
       </div>
     </CrmDialog>
   );

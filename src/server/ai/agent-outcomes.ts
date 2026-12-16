@@ -31,14 +31,14 @@ export function mergeOutcomes(
   agents: { id: string; name: string }[],
 ) {
   const rows = new Map(
-    metrics.map((m) => [m.agent, { ...m, cost: 0, won: 0, unpriced: 0 }]),
+    metrics.map((m) => [m.agent, { ...m, label: m.label || agents.find(a => a.id === m.agent)?.name || (m.agent ? "Agente anterior · " + String(m.agent).slice(0, 8) : "Sistema"), cost: 0, won: 0, unpriced: 0 }]),
   );
   for (const t of totals) {
     const row = rows.get(t.agent) ?? {
       agent: t.agent,
       label:
         agents.find((a) => a.id === t.agent)?.name ||
-        (t.agent ? "Agente anterior" : "Sistema"),
+        (t.agent && t.agent !== "system" ? "Agente anterior · " + t.agent.slice(0, 8) : "Sistema"),
       cost: 0,
       won: 0,
       unpriced: 0,

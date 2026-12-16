@@ -392,6 +392,7 @@ button.progress:hover { color:var(--accent-text); background:var(--bg-subtle); }
   overflow: auto;
   overscroll-behavior: contain;
 }
+.dialog:has(.form:not([data-editor])) { height: min(46rem, 90dvh); }
 .dialog[data-detail="true"] { width: min(55rem, calc(100vw - 1.5rem)); }
 .dialog::backdrop {
   background: var(--overlay);
