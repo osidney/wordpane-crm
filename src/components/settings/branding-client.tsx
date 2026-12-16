@@ -154,7 +154,7 @@ export function BrandingClient({
                     </select>
                   </label>
                 </div>
-                <p className={styles.hint} id="brand-currency-info">O pipeline soma as negociações na moeda da empresa. Valores em outras moedas aparecem nos cartões.</p>
+                <p className={styles.hint} id="brand-currency-info">O funil de vendas soma as negociações na moeda da empresa. Valores em outras moedas aparecem nos cartões.</p>
                 <label className={styles.field}>
                   Descrição do CRM no navegador
                   <Input id="brand-description" maxLength={BRANDING_DESCRIPTION_MAX_LENGTH}

@@ -415,7 +415,7 @@ function ContactLink({features,thread,onSave}:{features:MailboxFeatures;thread:s
     <label className={styles.field}>Buscar cliente<input placeholder="Nome ou telefone" value={query} onChange={e=>setQuery(e.target.value)}/></label>
     <label className={styles.field}>Contato<select value={contact} required onChange={e=>setContact(e.target.value)}><option value="">Selecione um contato</option>
       {contacts.map(c=><option key={c.id} value={c.id}>{c.name}{c.phone?" · "+c.phone:""}</option>)}</select></label>
-    {features.pipeline&&<label className={styles.field}>Funil e etapa da negociação<select value={stage} onChange={e=>setStage(e.target.value)}>
+    {features.pipeline&&<label className={styles.field}>Funil de vendas e etapa da negociação<select value={stage} onChange={e=>setStage(e.target.value)}>
       <option value="">Vincular apenas ao contato</option>{options.funnels.map(f=><optgroup key={f.id} label={f.name}>{options.stages.filter(s=>s.kind==="open"&&s.funnelId===f.id).map(s=><option key={s.id} value={s.id}>{s.name}</option>)}</optgroup>)}
     </select></label>}
     {error&&<p role="alert">{error}</p>}<Button type="submit" disabled={!contact} className="justify-self-start"><Check size={15}/> {stage?"Vincular negociação":"Vincular contato"}</Button>

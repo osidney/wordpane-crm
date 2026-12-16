@@ -27,6 +27,7 @@ export const GET = withAuth(async (session) => {
     .select({
       lead: schema.lead,
       contact: schema.contact,
+      lastMessageAt: schema.conversation.lastMessageAt,
       conversationOwner:schema.conversation.assigneeId,
       conversationId: schema.conversation.id,
       aiSuggestion: sql<boolean>`exists (
@@ -47,6 +48,7 @@ export const GET = withAuth(async (session) => {
       and(
         eq(schema.conversation.contactId, schema.contact.id),
         eq(schema.conversation.organizationId,schema.lead.organizationId),
+        conversationScope(session),
         eq(schema.conversation.isTest, false)
       )
     )
@@ -78,6 +80,8 @@ export const GET = withAuth(async (session) => {
       reminderMinutes:r.lead.reminderMinutes,nextDue:r.lead.nextDue?.toISOString()??null,nextVersion:r.lead.nextVersion,conversationOwner:r.conversationOwner,
       stageId: r.lead.stageId,
       position: r.lead.position,
+      lastMessageAt: r.lastMessageAt?.toISOString() ?? null,
+      conversationOwnerName: names.get(r.conversationOwner ?? "") ?? null,
       lastActivityAt: r.lead.lastActivityAt?.toISOString() ?? null,
       amountCents: r.lead.amountCents,
       currency: r.lead.currency,

@@ -33,6 +33,12 @@ import {
   Clock3,
   Flame,
   GripVertical,
+  History,
+  Flag,
+  Plus,
+  Inbox,
+  MessagesSquare,
+  FileText,
   Kanban,
   Layers3,
   MessageSquareText,
@@ -49,18 +55,19 @@ import {
 import type { LossReason, PriorityValue, StageDto } from "@/lib/types";
 import { formatMoneyCents, sumable } from "@/lib/money";
 import { matchesQuery } from "@/lib/search";
-import { cn } from "@/lib/utils";
+import { cn, initials } from "@/lib/utils";
 import { CustomerAvatar } from "@/components/inbox/customer-avatar";
 import { CHANNEL_LABEL } from "@/lib/channels";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { PageHeader } from "@/components/ui/page-header";
-import { formatTime } from "@/components/inbox/helpers";
+import { AvatarChannel } from "@/components/inbox/avatar-channel";
+import { cardActivity, cardDeadline } from "./card-time";
 import { StageManager } from "./stage-manager";
 import { LossReasonDialog } from "./loss-reason-dialog";
 import { RenameFunnel } from "./rename-funnel";
 import { AmountDialog } from "./amount-dialog";
-import { PriorityBadge } from "./priority-picker";
+import { PRIORITY_LABELS } from "@/server/leads/priority";
 import { LeadDrawer } from "./lead-drawer";
 import styles from "./pipeline-board.module.css";
 
@@ -71,6 +78,8 @@ export type BoardLead = {
   stageId: string;
   position: number;
   lastActivityAt: string | null;
+  lastMessageAt?: string | null;
+  conversationOwnerName?: string | null;
   contact: { formName?: string; accountName?: string; channel: import("@/lib/channels").Channel; id: string; name: string; phone: string | null };
   conversationId: string | null;
   amountCents: number | null;
@@ -150,7 +159,7 @@ function PipelineActions({ followupRules, manage }: { followupRules: boolean; ma
   }, [open]);
 
   return (
-    <div ref={group} role="group" aria-label="Ações do pipeline" className={styles.actions}
+    <div ref={group} role="group" aria-label="Ações do funil de vendas" className={styles.actions}
       onBlur={event => {
         if (!event.currentTarget.contains(event.relatedTarget)) setOpen(false);
       }}
@@ -469,14 +478,14 @@ export function PipelineClient({initialLead=null,legal=false,followupRules=false
 
   return (
     <div className={styles.workspace}>
-      <section aria-label="Controles do pipeline" className={styles.masthead}>
+      <section aria-label="Controles do funil de vendas" className={styles.masthead}>
         <PageHeader
           className={styles.heading}
           icon={Kanban}
-          title="Pipeline"
-          description="Indicadores do funil selecionado. Os filtros abaixo alteram apenas o quadro."
+          title="Funil de vendas"
+          description="Indicadores do funil de vendas selecionado. Os filtros abaixo alteram apenas o quadro."
           actions={
-            <dl className={styles.indicators} aria-label="Indicadores do funil selecionado">
+            <dl className={styles.indicators} aria-label="Indicadores do funil de vendas selecionado">
               <div><dt><Layers3 size={14} aria-hidden /> Em aberto</dt><dd>{open.length}</dd></div>
               <div data-late={late.length > 0}>
                 <dt><Clock3 size={14} aria-hidden /> Ações atrasadas</dt><dd>{late.length}</dd>
@@ -486,11 +495,11 @@ export function PipelineClient({initialLead=null,legal=false,followupRules=false
           }
         />
 
-        <div role="region" aria-label="Filtros do pipeline" className={styles.filters}>
+        <div role="region" aria-label="Filtros do funil de vendas" className={styles.filters}>
         <div className={styles.filterFields}>
         <div className={styles.funnelControl}>
         <label className="flex min-w-0 items-center gap-2 text-xs font-semibold text-text-2">
-          <span>Funil</span>
+          <span>Funil de vendas</span>
           <span className={styles.funnelSelect}>
             <span aria-hidden="true" className="min-w-0 break-words">
               {selectedFunnel?.name ?? "Carregando…"}
@@ -700,7 +709,7 @@ export function PipelineClient({initialLead=null,legal=false,followupRules=false
         <LeadDrawer
           legal={legal}
           key={abierto.id}
-          team={team} onChanged={refetch} lead={abierto} destinations={allStages.filter(s=>s.kind==="open" && s.funnelId!==activeFunnel).map(s=>({id:s.id,name:(funnels.find(f=>f.id===s.funnelId)?.name??"Funil")+" · "+s.name}))}
+          team={team} onChanged={refetch} lead={abierto} destinations={allStages.filter(s=>s.kind==="open" && s.funnelId!==activeFunnel).map(s=>({id:s.id,name:(funnels.find(f=>f.id===s.funnelId)?.name??"Funil de vendas")+" · "+s.name}))}
           stages={stages}
           funnelName={funnels.find((f) => f.id === activeFunnel)?.name ?? "Funil de vendas"}
           currency={currency}
@@ -798,6 +807,9 @@ function StageColumn({
   });
   const { totalCents, sinMonto, otraMoneda } = totalesDeEtapa(leads, currency);
   const hasTotal = leads.length > sinMonto + otraMoneda;
+  const stageName = stage.name.trim().toLowerCase();
+  const OpenStageIcon = stageName.startsWith("proposta") ? FileText
+    : stageName.startsWith("em conversa") ? MessagesSquare : Inbox;
 
   return (
     <section
@@ -812,17 +824,17 @@ function StageColumn({
       <header className={styles.stageHeader}>
         <div className={styles.stageTitle}>
           {stage.emoji ? <span aria-hidden>{stage.emoji}</span> : <>
-          {stage.kind === "won" && <Trophy size={15} className="text-success-text" aria-hidden />}
-          {stage.kind === "lost" && <XCircle size={15} className="text-text-3" aria-hidden />}
-          {stage.kind === "open" && <span className={styles.stageMarker} aria-hidden />}
+          {stage.kind === "won" && <Trophy size={19} className="text-success-text" aria-hidden />}
+          {stage.kind === "lost" && <XCircle size={19} className="text-text-3" aria-hidden />}
+          {stage.kind === "open" && <OpenStageIcon size={19} aria-hidden />}
           </>}
           <h2>{stage.name}</h2>
           <span className={styles.stageCount} aria-label={`${leads.length} negociações`}>{leads.length}</span>
         </div>
         {leads.length > 0 && (
           <div className={styles.stageTotal}>
-            <span>{hasTotal ? (sinMonto > 0 ? `${sinMonto} sem valor` : "Total da etapa") : "Sem valor informado"}</span>
-            {hasTotal && <strong>{formatMoneyCents(totalCents, currency)}</strong>}
+            {hasTotal ? <span>{formatMoneyCents(totalCents, currency)}{sinMonto > 0 && " · " + sinMonto + " sem valor"}</span>
+              : <span>Sem valor informado</span>}
             {otraMoneda > 0 && <small>{otraMoneda} em outra moeda, fora do total</small>}
           </div>
         )}
@@ -905,7 +917,7 @@ function DraggableLead({
             className={styles.dragHandle}
             onClick={(event) => event.stopPropagation()}
           >
-            <GripVertical size={16} aria-hidden />
+            <GripVertical size={18} aria-hidden />
           </button>
         }
       />
@@ -932,6 +944,9 @@ function LeadCard({
     lead.nextDue && Date.parse(lead.nextDue) < (now ?? Date.now())
   );
 
+  const reference = now ?? Date.now();
+  const owner = lead.nextOwner ? lead.nextOwnerName : lead.conversationOwnerName;
+  const activity = lead.lastMessageAt ?? lead.lastActivityAt;
   const heading = lead.contact.name;
   const amount = lead.amountCents === null ? null : formatMoneyCents(lead.amountCents, lead.currency ?? currency);
   const origin = lead.conversationId ? [
@@ -943,7 +958,9 @@ function LeadCard({
   return (
     <article className={styles.lead} data-late={isLate} data-overlay={overlay}>
       <div className={styles.leadIdentity}>
-        <CustomerAvatar name={heading} seed={lead.contact.id} channel={lead.contact.channel} size="sm" />
+        <AvatarChannel channel={lead.conversationId ? lead.contact.channel : undefined}>
+          <CustomerAvatar name={heading} seed={lead.contact.id} channel={lead.contact.channel} size="md" />
+        </AvatarChannel>
         <div className={styles.leadTitle}>
           {overlay ? <strong>{heading}</strong> : (
             <button type="button" aria-label={`Abrir negociação de ${heading}`} title={heading}>{heading}</button>
@@ -959,13 +976,13 @@ function LeadCard({
               title="Abrir conversa"
               aria-label="Abrir conversa"
               className={styles.chatLink}
-            ><MessageSquareText size={16} aria-hidden /></Link>
+            ><MessageSquareText size={18} aria-hidden /></Link>
           )}
           {handle}
         </div>
       </div>
 
-      <div className={styles.leadValue}>
+      {(amount || onEditAmount || lead.priority) && <div className={styles.leadValue}>
         {!overlay && onEditAmount ? (
           <button
             type="button"
@@ -977,37 +994,36 @@ function LeadCard({
             }}
             data-empty={!amount}
           >
-            {amount ?? "+ Valor"}{amount && <ArrowUpRight size={13} aria-hidden />}
+            {amount ? <>{amount}<ArrowUpRight size={15} aria-hidden /></> : <><Plus size={15} aria-hidden /> Adicionar valor</>}
           </button>
         ) : amount && <strong>{amount}</strong>}
-        {lead.priority && <PriorityBadge value={lead.priority} />}
-      </div>
+        {lead.priority && <span className={styles.priority} data-priority={lead.priority}>
+          <Flag size={12} aria-hidden />{PRIORITY_LABELS[lead.priority]}
+        </span>}
+      </div>}
 
       {lead.nextAction && (
         <div className={styles.leadAction}>
-          <CalendarClock size={16} aria-hidden />
-          <div>
-            <p title={lead.nextAction}>{lead.nextAction}</p>
-            {(lead.nextDue || lead.nextOwnerName) && <small>
-              {isLate && <strong>Atrasada · </strong>}
-              {lead.nextDue && <time dateTime={lead.nextDue}>{new Date(lead.nextDue).toLocaleString("pt-BR", {
-                dateStyle: "short", timeStyle: "short",
-              })}</time>}
-              {lead.nextDue && lead.nextOwnerName && " · "}
-              {lead.nextOwnerName}
-            </small>}
-          </div>
+          <small><CalendarClock size={15} aria-hidden /> Próxima ação</small>
+          <p>{lead.nextAction}</p>
+          {lead.nextDue && <time dateTime={lead.nextDue} title={new Date(lead.nextDue).toLocaleString("pt-BR")}>
+            {isLate && "Atrasada · "}{cardDeadline(lead.nextDue, reference)}
+          </time>}
         </div>
       )}
 
-      {(lead.aiSuggestion || lead.lastActivityAt) && (
+      {(owner || activity) && (
         <div className={styles.leadMeta}>
-          {lead.aiSuggestion && <span className={styles.aiLabel}><Sparkles size={12} aria-hidden /> Sugestão da IA</span>}
-          {lead.lastActivityAt && (
-            <time title="Última atividade" dateTime={lead.lastActivityAt}>{formatTime(lead.lastActivityAt)}</time>
-          )}
+          {owner && <span className={styles.owner} title={lead.nextOwner ? "Responsável pela próxima ação" : "Responsável pela conversa"}>
+            <b aria-hidden>{initials(owner)}</b>{owner}
+          </span>}
+          {activity && <time dateTime={activity} title={new Date(activity).toLocaleString("pt-BR")}>
+            <History size={14} aria-hidden />
+            {lead.lastMessageAt ? "Última interação" : "Última atividade"} · {cardActivity(activity, reference)}
+          </time>}
         </div>
       )}
+      {lead.aiSuggestion && <span className={styles.aiLabel}><Sparkles size={14} aria-hidden /> Sugestão da IA</span>}
     </article>
   );
 }

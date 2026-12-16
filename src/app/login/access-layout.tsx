@@ -18,7 +18,7 @@ export default async function AccessLayout({ children, brand }: { children: Reac
   const calendar = agendaEnabled();
   const features = [
     { icon: MessagesSquare, title: "Atendimento multicanal", description: "Reúna WhatsApp e redes sociais com notas internas e transcrição de áudio." },
-    { icon: Radar, title: "Prospecção e Pipeline", description: "Encontre empresas, complete fichas e acompanhe oportunidades por funil." },
+    { icon: Radar, title: "Prospecção e Funis de vendas", description: "Encontre empresas, complete fichas e acompanhe oportunidades por funil." },
     { icon: Mail, title: "Caixa de e-mail", description: "Gerencie contas e transforme mensagens em tarefas ou negociações." },
     { icon: Megaphone, title: "Campanhas de WhatsApp", description: "Programe envios por horário e compare variações de mensagem." },
     { icon: finance ? ReceiptText : FileText, title: finance ? "Propostas e financeiro" : "Propostas comerciais",

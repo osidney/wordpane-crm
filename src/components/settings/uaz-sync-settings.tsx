@@ -229,7 +229,7 @@ export function UazSyncSettings({
                   </label>
                 ))}
                 <label className="grid min-w-0 gap-1">
-                  Funil e etapa inicial
+                  Funil de vendas e etapa inicial
                   <select
                     className={field}
                     value={draft.stageId ?? ""}

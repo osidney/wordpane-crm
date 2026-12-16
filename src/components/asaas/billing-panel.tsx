@@ -155,7 +155,7 @@ export function BillingPanel({
             description={[data.lead.name, data.lead.phone].filter(Boolean).join(" · ")}
             actions={
               <Link className={buttonVariants({ variant: "outline", size: "sm" })} href="/pipeline">
-                <ArrowLeft size={15} aria-hidden /> Voltar ao pipeline
+                <ArrowLeft size={15} aria-hidden /> Voltar ao funil de vendas
               </Link>
             }
           />

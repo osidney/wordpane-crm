@@ -275,7 +275,7 @@ export async function InstagramAutomationWorkspace({ actor, search }: {
           </div>
           <dl className="grid gap-2 px-4 pb-4 pt-2 text-sm">
             <div><dt className="text-xs text-text-2">Palavras-chave</dt><dd className="mt-0.5 break-words font-medium">{rule.settings.keywords.join(", ")}</dd></div>
-            <div><dt className="text-xs text-text-2">Funil e etapa</dt><dd className="mt-0.5 break-words">{stage ? <>{stage.funnel} · <StageBadge name={stage.name} color={stage.color} /></> : "Etapa indisponível"}</dd></div>
+            <div><dt className="text-xs text-text-2">Funil de vendas e etapa</dt><dd className="mt-0.5 break-words">{stage ? <>{stage.funnel} · <StageBadge name={stage.name} color={stage.color} /></> : "Etapa indisponível"}</dd></div>
           </dl>
           <div className="flex flex-wrap items-start gap-2 border-t border-border/70 px-4 py-3">
             {current && <Link href={base + "?regra=" + rule.id} className={buttonVariants({ variant: "outline", size: "sm" })}>

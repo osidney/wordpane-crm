@@ -46,7 +46,7 @@ export function FilterFields({
   return (
     <div className="campaign-fields campaign-audience-filters">
       <label>
-        Funil
+        Funil de vendas
         <select
           value={value.funnel}
           onChange={(e) => update({ funnel: e.target.value, stage: "" })}

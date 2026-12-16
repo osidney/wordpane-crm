@@ -144,7 +144,7 @@ export function StageManager({
   return (
     <CrmDialog
       title="Gerenciar etapas"
-      description="Organize as etapas deste funil."
+      description="Organize as etapas deste funil de vendas."
       icon={Columns3}
       onClose={onClose}
       busy={adding || saving}
@@ -240,7 +240,7 @@ export function StageManager({
 
       {error && <p role="alert" className="mt-3 text-sm text-danger-text">{error}</p>}
       <Link href="/settings/funnels" className="mt-4 inline-flex items-center gap-2 text-sm text-brand-text hover:underline">
-        <Settings2 size={16} aria-hidden /> Configurar funis e conversões
+        <Settings2 size={16} aria-hidden /> Configurar funis de vendas e conversões
       </Link>
     </CrmDialog>
   );

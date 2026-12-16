@@ -1,5 +1,12 @@
 # Histórico do WordPane CRM
 
+## 1.13.3
+
+- Os cards do Funil de vendas destacam conta e canal, valor, prioridade, próxima ação, prazo, responsável e sugestões da IA. A última mensagem da conversa é diferenciada da atividade da negociação.
+- O menu agora usa “Funis de vendas” e “Agentes de IA”. Os links existentes continuam funcionando.
+- O Financeiro separa cobranças canceladas e estornadas nos selos e filtros conforme o status recebido do Asaas.
+- Faça backup e atualize a imagem mantendo as configurações de cada instalação. Sem novas migrações em relação à 1.13.2.
+
 ## 1.13.2
 
 - Agenda com horários e títulos em destaque, contadores em telas estreitas, indicação de hoje e da seleção e atalho para a lista de compromissos.

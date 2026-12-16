@@ -1096,7 +1096,7 @@ export function Studio({
                             change({ schedule: e.target.checked })
                           }
                         />{" "}
-                        Criar próxima ação no pipeline
+                        Criar próxima ação no funil de vendas
                       </label>
                       <label>
                         Prazo em minutos

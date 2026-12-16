@@ -120,7 +120,7 @@ export async function saveFormSubmission(
     organizationId: org, contactId, at: now, stageId: hook.entryStage ?? undefined,
   }, tx) : null;
   const offer = existing ?? created;
-  if (!offer) throw new FormError(409, "O pipeline precisa de uma etapa aberta.");
+  if (!offer) throw new FormError(409, "O funil de vendas precisa de uma etapa aberta.");
   const due = new Date(now.getTime() + hook.minutes * 60000);
   const title = data.service
     ? (created ? "Primeiro contato · " : "Novo pedido · ") + data.service.slice(0, 170)

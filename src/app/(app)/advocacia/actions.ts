@@ -80,7 +80,7 @@ export async function editLegal(idValue:string,op:string,_:ActionFeedback,form:F
       case "access": input={op,member:limited(200).parse(data.member),mode:z.enum(["grant","revoke","responsible"]).parse(data.mode)};break;
       case "links": {
         const lead=optional(200).parse(data.lead), proposal=z.union([id,z.literal("")]).default("").parse(data.proposal);
-        if (!canUseModule(actor,"pipeline") || !canUseModule(actor,"proposals")) throw new LegalError("Você precisa de acesso ao Pipeline e às Propostas.");
+        if (!canUseModule(actor,"pipeline") || !canUseModule(actor,"proposals")) throw new LegalError("Você precisa de acesso ao funil de vendas e às Propostas.");
         input={op,lead,proposal};break;
       }
       case "reminder":

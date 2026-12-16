@@ -784,8 +784,8 @@ export function Central({ lab = false }: { lab?: boolean }) {
                   set={(previous) => test({ previous })}
                 />
                 <Select
-                  label="Funil"
-                  blank="Sem funil"
+                  label="Funil de vendas"
+                  blank="Sem funil de vendas"
                   options={options.funnels}
                   value={scene.funnel}
                   set={(funnel) => test({ funnel, stage: "" })}

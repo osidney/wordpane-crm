@@ -75,7 +75,7 @@ export const newLogin = (accent: string): LoginTheme => ({
   footer: "",
   features: [0, 1, 2].map((n) => ({
     icon: glyphs[n]!,
-    title: ["Atendimento multicanal", "Pipeline de vendas", "Agenda e tarefas"][
+    title: ["Atendimento multicanal", "Funil de vendas", "Agenda e tarefas"][
       n
     ]!,
     description: "",

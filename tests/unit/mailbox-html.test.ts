@@ -1,3 +1,4 @@
+import PostalMime from "postal-mime";
 import { describe, expect, it } from "vitest";
 import { renderMailHtml } from "@/server/mailbox/html";
 
@@ -27,5 +28,30 @@ describe("visualização de e-mails em HTML", () => {
       + '<p style="background-image:url(https://mail.example/a);color:#222">Rodapé</p>';
     const {html} = renderMailHtml(body,[],false);
     expect(html).toBe('<a>Olá</a><span></span><p style="color:#222">Rodapé</p>');
+  });
+});
+
+describe("origem MIME e visualização", () => {
+  it("não inventa HTML para mensagens de texto simples", async () => {
+    const mail = await PostalMime.parse("Content-Type: text/plain; charset=utf-8\r\n\r\nOlá");
+    expect(mail.html).toBeFalsy();
+    expect(mail.text?.trim()).toBe("Olá");
+  });
+
+  it("separa as duas versões e preserva apenas estilos permitidos", async () => {
+    const mail = await PostalMime.parse([
+      "MIME-Version: 1.0",
+      'Content-Type: multipart/alternative; boundary="crm"',
+      "", "--crm", "Content-Type: text/plain", "", "Alternativa",
+      "--crm", "Content-Type: text/html", "",
+      '<style>.banner{color:red}</style><p class="banner" style="font-weight:bold">Oferta</p>',
+      "--crm--", "",
+    ].join("\r\n"));
+    expect(mail.text?.trim()).toBe("Alternativa");
+    expect(mail.html).toContain(".banner");
+    const { html } = renderMailHtml(mail.html!, [], false);
+    expect(html).toContain('style="font-weight:bold"');
+    expect(html).toContain("Oferta");
+    expect(html).not.toContain("banner");
   });
 });

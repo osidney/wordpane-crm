@@ -235,8 +235,8 @@ export function LoginEditor({
                       {symbols.map((Symbol, j) => (
                         <button
                           key={j}
-                          aria-label={glyphs[j]}
-                          title={glyphs[j]}
+                          aria-label={glyphs[j] === "Pipeline" ? "Funis de vendas" : glyphs[j]}
+                          title={glyphs[j] === "Pipeline" ? "Funis de vendas" : glyphs[j]}
                           aria-pressed={glyphs[j] === f.icon}
                           onClick={() => update({ icon: glyphs[j] })}
                         >

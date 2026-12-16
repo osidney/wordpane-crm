@@ -158,7 +158,7 @@ export async function moverEtapaPorElCerebro(input: {
   ]);
   const lead = leadRows[0];
   if (!lead) {
-    return { ok: false, status: 404, code: "sin_lead", message: "Este contato não tem uma oferta no pipeline" };
+    return { ok: false, status: 404, code: "sin_lead", message: "Este contato não tem uma oferta no funil de vendas" };
   }
 
   const funnel=stages.find(s=>s.id===lead.stageId)?.funnelId;

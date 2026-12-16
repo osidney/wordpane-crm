@@ -528,7 +528,7 @@ export function ProfileDialog({
                         value={stage}
                         onChange={(e) => setStage(e.target.value)}
                       >
-                        <option value="">{funnels[0] ? "Padrão · " + funnels[0].name : "Funil padrão"}</option>
+                        <option value="">{funnels[0] ? "Padrão · " + funnels[0].name : "Funil de vendas padrão"}</option>
                         {funnels.map(funnel => {
                           const options = stages.filter(option => (option.funnelId ?? "principal") === funnel.id);
                           return options.length > 0 && (
@@ -567,7 +567,7 @@ export function ProfileDialog({
               </div>
               {!contact && !stages.length && (
                 <p className="text-sm text-warning-text">
-                  Crie uma etapa aberta no pipeline para cadastrar o contato.
+                  Crie uma etapa aberta no funil de vendas para cadastrar o contato.
                 </p>
               )}
             </div>

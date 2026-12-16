@@ -169,9 +169,9 @@ export function InstagramAutomationBuilder({ base, rule, stages, connection }: {
           help="Opcional. Só será publicada após o envio do Direct." placeholder="Enviei os detalhes no Direct!" />
         <p className="text-xs text-muted-foreground">Quando quiser definir um texto alternativo, use <code>{"{{usuario|por aqui}}"}</code>.</p>
       </Section>
-      <Section title="Funil e continuação" icon={<GitBranch size={17} aria-hidden />}>
+      <Section title="Funil de vendas e continuação" icon={<GitBranch size={17} aria-hidden />}>
         <div className="grid gap-3 sm:grid-cols-2">
-          <label className="grid gap-1.5 text-sm font-medium">Funil<select required className={selectClass} value={funnel} onChange={event => {setFunnel(event.target.value);setEntry("");}}><option value="">Selecione</option>{funnels.map(([id, name]) => <option key={id} value={id}>{name}</option>)}</select></label>
+          <label className="grid gap-1.5 text-sm font-medium">Funil de vendas<select required className={selectClass} value={funnel} onChange={event => {setFunnel(event.target.value);setEntry("");}}><option value="">Selecione</option>{funnels.map(([id, name]) => <option key={id} value={id}>{name}</option>)}</select></label>
           <label className="grid gap-1.5 text-sm font-medium">Etapa ao comentar<select required className={selectClass} value={entry} onChange={event => setEntry(event.target.value)}><option value="">Selecione</option>{matchingStages.map(stage => <option key={stage.id} value={stage.id}>{stage.name}</option>)}</select></label>
         </div>
         <label className="grid gap-1.5 text-sm font-medium">Mover negociações existentes a partir de<select name="from" className={selectClass} defaultValue={saved?.fromStageId ?? ""}>

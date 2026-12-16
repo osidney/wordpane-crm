@@ -23,9 +23,9 @@ const labels = (groups: { items: { label: string }[] }[]) =>
 describe("barra lateral agrupada", () => {
   it("mostra o menu padrão com os módulos opcionais desativados", () => {
     expect(labels(appNavGroups({ role: "member" }))).toEqual([
-      ["Meu dia", "Caixa de entrada", "Pipeline", "Contatos"],
+      ["Meu dia", "Caixa de entrada", "Funis de vendas", "Contatos"],
       ["Resultados"],
-      ["Agente"],
+      ["Agentes de IA"],
     ]);
   });
 
@@ -47,7 +47,7 @@ describe("barra lateral agrupada", () => {
       "Meu dia",
       "Caixa de entrada",
       "Agenda",
-      "Pipeline",
+      "Funis de vendas",
       "Contatos",
     ]);
     expect(trabajo!.items[2]!.href).toBe("/agenda");
@@ -93,8 +93,8 @@ describe("barra lateral agrupada", () => {
       "/results",
     ]);
     expect(labels(reorderedWithin)).toEqual([
-      ["Caixa de entrada", "Meu dia", "Pipeline", "Contatos"],
-      ["Agente"],
+      ["Caixa de entrada", "Meu dia", "Funis de vendas", "Contatos"],
+      ["Agentes de IA"],
       ["Resultados"],
     ]);
 
@@ -105,8 +105,8 @@ describe("barra lateral agrupada", () => {
     ]);
     expect(labels(crossed)).toEqual([
       ["Resultados"],
-      ["Caixa de entrada", "Meu dia", "Pipeline", "Contatos"],
-      ["Agente"],
+      ["Caixa de entrada", "Meu dia", "Funis de vendas", "Contatos"],
+      ["Agentes de IA"],
     ]);
   });
 
@@ -171,7 +171,7 @@ describe("ajustes en tres secciones", () => {
     expect(links(settingsSections({ modules: true }))).toEqual({
       Canais: ["WhatsApp oficial"],
       Agente: ["IA"],
-      Negócio: ["Módulos", "Marca", "Aparência", "Modelos", "Respostas rápidas", "Equipe", "Funis e conversões"],
+      Negócio: ["Módulos", "Marca", "Aparência", "Modelos", "Respostas rápidas", "Equipe", "Funis de vendas e conversões"],
     });
     expect(links(settingsSections({ atribucion: true }))).toEqual({
       Canais: ["WhatsApp oficial"],

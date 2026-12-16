@@ -44,7 +44,7 @@ export function centerSections(options: MenuOptions) {
       title: "Comercial",
       links: admin
         ? [
-            ...entry("Funis e conversões", "funnels"),
+            ...entry("Funis de vendas e conversões", "funnels"),
             ...entry("Campos personalizados", "fields"),
             ...entry("Origens", "sources"),
             ...entry("Anúncios", "ads", !!options.atribucion),

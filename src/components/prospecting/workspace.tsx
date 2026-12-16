@@ -698,7 +698,7 @@ export function ProspectingWorkspace({
                         onClick={() => open(x.id, "funnel")}
                       >
                         <ListFilter size={15} />
-                        Adicionar ao funil
+                        Adicionar ao funil de vendas
                       </Button>
                     )}
                   </div>

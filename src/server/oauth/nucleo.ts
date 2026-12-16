@@ -14,7 +14,7 @@ export const OAUTH_SCOPES = ["read", "operate", "configure"] as const;
 export type OAuthScope = (typeof OAUTH_SCOPES)[number];
 
 export const PERMISOS_OAUTH: Record<OAuthScope, { titulo: string; detalle: string }> = {
-  read: { titulo: "Leer", detalle: "Ver contatos, conversas, pipeline, agendamentos e configurações." },
+  read: { titulo: "Leer", detalle: "Ver contatos, conversas, funis de vendas, agendamentos e configurações." },
   operate: { titulo: "Operar", detalle: "Criar e editar contatos, mover ofertas, registrar notas e criar agendamentos." },
   configure: {
     titulo: "Configurar o agente",

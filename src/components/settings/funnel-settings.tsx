@@ -49,7 +49,7 @@ export function FunnelSettings({ funnels, stages }: { funnels: FunnelView[]; sta
           if (input instanceof HTMLInputElement) input.value = "";
         }
       }
-      setFeedback({ text: creating ? "Funil criado." : "Configuração salva.", section: creating ? "new" : "rules" });
+      setFeedback({ text: creating ? "Funil de vendas criado." : "Configuração salva.", section: creating ? "new" : "rules" });
       router.refresh();
     } catch (error) {
       setFeedback({ text: error instanceof Error ? error.message : "Não foi possível salvar.", error: true, section: creating ? "new" : "rules" });
@@ -69,11 +69,11 @@ export function FunnelSettings({ funnels, stages }: { funnels: FunnelView[]; sta
         body: JSON.stringify({ id: funnel.id }),
       });
       const result = await response.json();
-      if (!response.ok) throw new Error(result.error?.message || "Não foi possível definir o funil principal.");
-      setFeedback({ text: "Funil principal atualizado.", section: "default" });
+      if (!response.ok) throw new Error(result.error?.message || "Não foi possível definir o funil de vendas principal.");
+      setFeedback({ text: "Funil de vendas principal atualizado.", section: "default" });
       router.refresh();
     } catch (error) {
-      setFeedback({ text: error instanceof Error ? error.message : "Não foi possível definir o funil principal.", error: true, section: "default" });
+      setFeedback({ text: error instanceof Error ? error.message : "Não foi possível definir o funil de vendas principal.", error: true, section: "default" });
     } finally {
       setBusy(false);
     }
@@ -81,17 +81,17 @@ export function FunnelSettings({ funnels, stages }: { funnels: FunnelView[]; sta
 
   return (
     <div className={styles.page}>
-      <PageHeader variant="featured" icon={Workflow} title="Funis e conversões"
-        description="Configure as etapas que registram conversões e conecte as plataformas de anúncios por funil." />
+      <PageHeader variant="featured" icon={Workflow} title="Funis de vendas e conversões"
+        description="Configure as etapas que registram conversões e conecte as plataformas de anúncios por funil de vendas." />
       <div className={styles.controls}>
         <section className={styles.panel}>
-          <CustomizationHeading icon={Kanban} title="Funil em edição" />
+          <CustomizationHeading icon={Kanban} title="Funil de vendas em edição" />
           <div className={styles.body}>
             <label className={styles.field}>
-              Configurar funil
+              Configurar funil de vendas
               <select value={funnel?.id ?? ""} disabled={busy || !funnel}
                 onChange={event => { select(event.target.value); setFeedback(undefined); }}>
-                {!funnel && <option value="">Nenhum funil cadastrado</option>}
+                {!funnel && <option value="">Nenhum funil de vendas cadastrado</option>}
                 {funnels.map(item => <option key={item.id} value={item.id}>{item.name}{item.is_default ? " · Padrão" : ""}</option>)}
               </select>
             </label>
@@ -99,24 +99,24 @@ export function FunnelSettings({ funnels, stages }: { funnels: FunnelView[]; sta
               <RenameFunnel key={funnel.id} funnel={funnel} onSaved={() => router.refresh()} />
               {funnel.is_default ? (
                 <span className="inline-flex items-center gap-1.5 rounded-md bg-brand-tint px-2 py-1 text-sm font-medium text-brand-text">
-                  <Star size={15} aria-hidden /> Funil padrão para novos contatos
+                  <Star size={15} aria-hidden /> Funil de vendas padrão para novos contatos
                 </span>
               ) : (
                 <Button type="button" variant="outline" size="sm" disabled={busy} onClick={()=>void makeDefault()}>
-                  <Star size={15} aria-hidden /> Definir como funil principal
+                  <Star size={15} aria-hidden /> Definir como funil de vendas principal
                 </Button>
               )}
             </div>}
-            <p className={styles.hint}>Novos contatos sem etapa indicada entram na primeira etapa aberta do funil principal.</p>
+            <p className={styles.hint}>Novos contatos sem etapa indicada entram na primeira etapa aberta do funil de vendas principal.</p>
             {feedback?.section === "default" && <Feedback text={feedback.text} error={feedback.error} />}
           </div>
         </section>
         <section className={styles.panel}>
-          <CustomizationHeading icon={Plus} title="Novo funil" />
+          <CustomizationHeading icon={Plus} title="Novo funil de vendas" />
           <div className={styles.body}>
             <form className={styles.inlineForm} onSubmit={event => void submit(event,true)}>
-              <label className={styles.field}>Nome do novo funil<input name="name" required maxLength={60} /></label>
-              <Button type="submit" disabled={busy}><Plus size={16} aria-hidden /> Criar funil</Button>
+              <label className={styles.field}>Nome do novo funil de vendas<input name="name" required maxLength={60} /></label>
+              <Button type="submit" disabled={busy}><Plus size={16} aria-hidden /> Criar funil de vendas</Button>
             </form>
             {feedback?.section === "new" && <Feedback text={feedback.text} error={feedback.error} />}
           </div>
@@ -128,7 +128,7 @@ export function FunnelSettings({ funnels, stages }: { funnels: FunnelView[]; sta
         <form key={funnel.id} className={styles.stack} onSubmit={event => void submit(event,false)}>
           <section className={styles.panel}>
             <CustomizationHeading icon={Target} title="Regras de conversão"
-              description="Defina quando o funil registra uma qualificação e uma compra." />
+              description="Defina quando o funil de vendas registra uma qualificação e uma compra." />
             <div className={styles.body}>
               <div className={styles.fields}>
                 <label className={styles.field}>Etapa de qualificação

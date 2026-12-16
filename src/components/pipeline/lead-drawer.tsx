@@ -166,7 +166,7 @@ export function LeadDrawer({
       });
       if (!response.ok) {
         const data = await response.json().catch(() => null);
-        throw new Error(data?.error?.message || "Não foi possível remover a negociação do funil.");
+        throw new Error(data?.error?.message || "Não foi possível remover a negociação do funil de vendas.");
       }
       setShowRemoval(false);
       onRemoved(lead.id);
@@ -176,7 +176,7 @@ export function LeadDrawer({
           ? "Falha de conexão. Tente novamente."
           : error instanceof Error
             ? error.message
-            : "Não foi possível remover a negociação do funil."
+            : "Não foi possível remover a negociação do funil de vendas."
       );
       setRemoving(false);
     }
@@ -450,9 +450,9 @@ export function LeadDrawer({
                 <section>
                   <div className={styles.cardHeading}>
                     <span className={styles.icon}><Layers3 size={17} aria-hidden /></span>
-                    <div><h4>Etapa do pipeline</h4><p>{funnelName}</p></div>
+                    <div><h4>Etapa do funil de vendas</h4><p>{funnelName}</p></div>
                   </div>
-                  <div className={styles.stages} role="group" aria-label="Etapas do funil">
+                  <div className={styles.stages} role="group" aria-label="Etapas do funil de vendas">
                     {stages.map((stage) => {
                       const selected = stage.id === lead.stageId;
                       return (
@@ -469,7 +469,7 @@ export function LeadDrawer({
                     <details className={styles.transfer}>
                       <summary className={styles.disclosure}>
                         <ArrowLeftRight size={16} aria-hidden />
-                        Transferir para outro funil
+                        Transferir para outro funil de vendas
                         <ChevronDown size={15} aria-hidden />
                       </summary>
                       <form className={styles.transferForm} onSubmit={async (event) => {
@@ -493,7 +493,7 @@ export function LeadDrawer({
                         }
                       }}>
                         <label>
-                          Funil e etapa de destino
+                          Funil de vendas e etapa de destino
                           <select required defaultValue="" name="to" disabled={transferring}>
                             <option value="">Escolher etapa</option>
                             {destinations.map((stage) => <option key={stage.id} value={stage.id}>{stage.name}</option>)}
@@ -733,7 +733,7 @@ export function LeadDrawer({
                   setShowRemoval(true);
                 }}
               >
-                <Trash2 size={15} aria-hidden /> Remover do funil
+                <Trash2 size={15} aria-hidden /> Remover do funil de vendas
               </Button>
             </div>
           </div>
@@ -759,7 +759,7 @@ export function LeadDrawer({
 
         {showRemoval && (
           <CrmDialog
-            title="Remover do funil?"
+            title="Remover do funil de vendas?"
             description={lead.contact.name}
             icon={Trash2}
             busy={removing}
@@ -776,7 +776,7 @@ export function LeadDrawer({
             }
           >
             <p className="text-sm leading-relaxed text-text-2">
-              A negociação será removida do pipeline e a próxima ação será encerrada.
+              A negociação será removida do funil de vendas e a próxima ação será encerrada.
               O contato, as conversas, o histórico e as cobranças continuam disponíveis.
             </p>
             {removalError && <p role="alert" className="mt-3 text-sm text-danger-text">{removalError}</p>}

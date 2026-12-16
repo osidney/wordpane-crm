@@ -222,7 +222,7 @@ export const POST = conSesion(async (session, req: Request) => {
       return apiError(
         422,
         "no_stage",
-        "Crie uma etapa aberta no pipeline para adicionar a oferta.",
+        "Crie uma etapa aberta no funil de vendas para adicionar a oferta.",
       );
     return apiError(
       500,

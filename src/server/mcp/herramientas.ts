@@ -119,7 +119,7 @@ const OPERATIVAS: Herramienta[] = [
     name: "create_contact",
     title: "Criar contato",
     description:
-      "Cadastre um contato e sua oferta no pipeline. Informe o telefone com código do país. O cadastro não envia mensagens.",
+      "Cadastre um contato e sua oferta no funil de vendas. Informe o telefone com código do país. O cadastro não envia mensagens.",
     scope: "operate",
     inputSchema: {
       type: "object",
@@ -260,7 +260,7 @@ const OPERATIVAS: Herramienta[] = [
   },
   {
     name: "list_pipeline_stages",
-    title: "Etapas do pipeline",
+    title: "Etapas do funil de vendas",
     description: "Etapas em ordem, com ID para move_lead e create_contact e tipo (kind: open, won ou lost).",
     scope: "read",
     inputSchema: { type: "object", properties: {}, additionalProperties: false },

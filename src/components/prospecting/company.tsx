@@ -349,7 +349,7 @@ export function CompanyDetail({
             }}
           >
             <BriefcaseBusiness aria-hidden size={19} />
-            Adicionar ao funil
+            Adicionar ao funil de vendas
           </button>
         )}
         {agenda && conversationLink && (

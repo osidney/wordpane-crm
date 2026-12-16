@@ -100,7 +100,7 @@ export function ConversationBilling({contactId, conversationId, onSent, details}
               <Button onClick={() => void open(true)}>
                 Criar negociação e continuar
               </Button>
-            </> : <p>Solicite a criação da negociação a alguém com acesso ao pipeline e ao financeiro.</p>}
+            </> : <p>Solicite a criação da negociação a alguém com acesso ao funil de vendas e ao financeiro.</p>}
           </div>
         ) : error ? (
           <p role="alert" className="px-4 py-3 text-sm text-danger-text">{error}</p>

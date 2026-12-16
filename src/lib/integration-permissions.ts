@@ -5,7 +5,7 @@ export type IntegrationLevel = (typeof integrationLevels)[number];
 export type IntegrationPermissions = Partial<Record<IntegrationModule, IntegrationLevel>>;
 
 export const integrationLabels: Record<IntegrationModule, string> = {
-  contacts: "Contatos", pipeline: "Pipeline", inbox: "Caixa de entrada", calendar: "Agenda", tasks: "Tarefas", prospecting: "Prospecção", proposals: "Propostas",
+  contacts: "Contatos", pipeline: "Funis de vendas", inbox: "Caixa de entrada", calendar: "Agenda", tasks: "Tarefas", prospecting: "Prospecção", proposals: "Propostas",
 };
 
 export function integrationScopes(permissions?: IntegrationPermissions): string[] {

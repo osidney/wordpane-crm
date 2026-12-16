@@ -522,7 +522,7 @@ export function FlowBuilder({
                     />
                   </Field>
                   <Select
-                    label="Funil"
+                    label="Funil de vendas"
                     blank="Todos os funis"
                     value={draft.funnel}
                     options={options.funnels}

@@ -30,7 +30,7 @@ const fields = {
   city: "Cidade",
   hour: "Hora local",
   channel: "Conexão",
-  funnel: "Funil",
+  funnel: "Funil de vendas",
   stage: "Etapa",
 };
 const priorities = entries({ alta: "Alta", media: "Média", baja: "Baixa" });

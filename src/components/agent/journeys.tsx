@@ -298,8 +298,8 @@ export function Journeys({
               </p>
               <div className={grid}>
                 <Select
-                  label="Funil da jornada"
-                  blank="Sem funil"
+                  label="Funil de vendas da jornada"
+                  blank="Sem funil de vendas"
                   options={options.funnels}
                   value={scenario.funnel}
                   set={(funnel) => edit({ funnel, stage: "" })}

@@ -50,7 +50,7 @@ export function ConversationPipeline({ leadId, current, stages, funnels, onSaved
   return (
     <div className="space-y-3">
       <label className="block text-xs">
-        Funil
+        Funil de vendas
         <select
           className={field}
           value={funnel}
@@ -83,7 +83,7 @@ export function ConversationPipeline({ leadId, current, stages, funnels, onSaved
       {changed && (
         <div className="flex flex-wrap gap-2">
           <Button size="sm" disabled={busy || !canSave} onClick={() => void save()}>
-            {transferring ? "Mudar de funil" : "Salvar etapa"}
+            {transferring ? "Mudar de funil de vendas" : "Salvar etapa"}
           </Button>
           <Button
             size="sm"

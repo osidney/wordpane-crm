@@ -93,7 +93,7 @@ export function SlaResults({ data, loading, error, channel, setChannel, funnels,
         </BusinessSection>
         {data.conversion && <BusinessSection title="Conversão por prazo de resposta" actions={funnels.length > 0 &&
           <label className="flex flex-wrap items-center gap-2 text-sm">
-            Funil
+            Funil de vendas
             <select value={funnel} onChange={event => { setPage(0); setFunnel(event.target.value); }}
               className="max-w-full rounded-lg border bg-card px-3 py-2">
               <option value="">Todos os funis</option>

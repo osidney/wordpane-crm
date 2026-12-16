@@ -63,7 +63,7 @@ export function FormsClient({team,hooks,stages}:{stages:{id:string;name:string;f
     <p className="mt-1 text-sm text-text-2">Receba oportunidades de sites, formulários e outros sistemas no funil e na etapa de entrada escolhidos.</p></header>
     <form onSubmit={create} className="space-y-4 rounded-xl border p-4">
       <label className="block text-sm">Nome da integração<input name="hook" className={control} required maxLength={100} placeholder="Ex.: Orçamentos do site"/></label>
-      <label className="block text-sm">Funil e etapa de entrada<select name="stage" className={control}><option value="">Principal · primeira etapa aberta</option>{stages.map(s=><option key={s.id} value={s.id}>{s.funnel} · {s.name}</option>)}</select></label>
+      <label className="block text-sm">Funil de vendas e etapa de entrada<select name="stage" className={control}><option value="">Principal · primeira etapa aberta</option>{stages.map(s=><option key={s.id} value={s.id}>{s.funnel} · {s.name}</option>)}</select></label>
       <div className="grid gap-3 sm:grid-cols-2"><label className="text-sm">Responsável<select className={control} name="owner" defaultValue={team.current} required>{team.members.map(m=><option value={m.id} key={m.id}>{m.name}</option>)}</select></label>
       <label className="text-sm">Prazo para primeiro contato (minutos)<input className={control} name="minutes" type="number" min={1} max={10080} defaultValue={60} required/></label></div>
       <details className="rounded-xl border p-3">

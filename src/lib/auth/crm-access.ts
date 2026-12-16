@@ -2,7 +2,7 @@ import { z } from "zod";
 import { isVerticalId, verticalCatalog, verticalIds } from "@/lib/verticals";
 
 export const modules = {
-  mailbox: "Caixa de e-mail", inbox: "Caixa de entrada", contacts: "Contatos", pipeline: "Pipeline", tasks: "Tarefas",
+  mailbox: "Caixa de e-mail", inbox: "Caixa de entrada", contacts: "Contatos", pipeline: "Funis de vendas", tasks: "Tarefas",
   agro: verticalCatalog.agro.name, projects: verticalCatalog.projects.name, agency: verticalCatalog.agency.name, aesthetics: verticalCatalog.aesthetics.name,
   barber: verticalCatalog.barber.name, petshop: verticalCatalog.petshop.name, clinic: verticalCatalog.clinic.name,
   legal: verticalCatalog.legal.name, food: verticalCatalog.food.name,

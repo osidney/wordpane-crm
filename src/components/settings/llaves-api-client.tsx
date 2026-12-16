@@ -242,7 +242,7 @@ export function ApiKeysClient({ origen }: { origen: string }) {
                   <input type="checkbox" checked={canSend} onChange={event => setCanSend(event.target.checked)} />
                   Permitir enviar mensagens pelo WhatsApp
                 </label>}
-                <p className="text-xs text-text-2">Criar um contato com oportunidade exige acesso de operação em Contatos e Pipeline.</p>
+                <p className="text-xs text-text-2">Criar um contato com oportunidade exige acesso de operação em Contatos e Funis de vendas.</p>
               </fieldset>
               <label className="flex items-center gap-3 text-sm">
                 Validade

@@ -60,7 +60,7 @@ const defaultNav: readonly (readonly DefaultNavItem[])[] = [
     { href: instagramWorkspaceHref, label: "Automações de Instagram", icon: Instagram, module: "instagramAutomations" },
     { href: "/tarefas", label: "Tarefas", icon: ListTodo, module: "tasks" },
     { href: "/agenda", label: "Agenda", icon: CalendarDays, module: "agenda" },
-    { href: "/pipeline", label: "Pipeline", icon: Kanban },
+    { href: "/pipeline", label: "Funis de vendas", icon: Kanban },
     { href: "/follow-up", label: "Follow-up", icon: RotateCcw, module:"followup" },
     { href: "/contacts", label: "Contatos", icon: Users },
     { href: "/emails", label: "Caixa de e-mail", icon: Mail, module: "mailbox" },
@@ -77,7 +77,7 @@ const defaultNav: readonly (readonly DefaultNavItem[])[] = [
   ],
   [
     { href: "/onboarding", label: "Guia de início", icon: ListChecks, configureOnly: true },
-    { href: "/agent", label: "Agente", icon: Sparkles },
+    { href: "/agent", label: "Agentes de IA", icon: Sparkles },
   ],
 ];
 
@@ -238,7 +238,7 @@ export function settingsSections({
   if (smtp) negocio.push({ href: "/settings/smtp", label: "E-mails do CRM" });
   if (modules) {
     negocio.unshift({href:"/settings/modules",label:"Módulos"});
-    negocio.push({href:"/settings/funnels",label:"Funis e conversões"});
+    negocio.push({href:"/settings/funnels",label:"Funis de vendas e conversões"});
   }
   if (atribucion) negocio.push({ href: "/settings/ads", label: "Anúncios" });
   // La central reúne conexiones, IA y acceso de aplicaciones externas.

@@ -120,7 +120,7 @@ export async function convertCompany(
     if (existing?.removedFromFunnelAt)
       throw new CompanyError(
         409,
-        "O contato possui uma negociação removida do pipeline.",
+        "O contato possui uma negociação removida do funil de vendas.",
       );
     if (existing && existing.stageId !== input.stageId)
       throw new CompanyError(

@@ -3,7 +3,8 @@ export const financeStates = {
   overdue: "Em atraso",
   received: "Recebida",
   confirmed: "A compensar",
-  cancelled: "Cancelada ou estornada",
+  cancelled: "Cancelada",
+  refunded: "Estornada",
   preparing: "Em preparação",
   failed: "Falhou",
   review: "Em análise",
@@ -28,7 +29,8 @@ export function financeState(
   today: string,
   creation = "ready",
 ): FinanceState {
-  if (status === "DELETED" || status === "REFUNDED") return "cancelled";
+  if (status === "REFUNDED") return "refunded";
+  if (status === "DELETED") return "cancelled";
   if (creation === "rejected") return "failed";
   if (creation !== "ready") return "preparing";
   if (

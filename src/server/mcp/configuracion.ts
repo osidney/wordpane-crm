@@ -340,8 +340,8 @@ export const HERRAMIENTAS_CONFIGURACION: Herramienta[] = [
   },
   {
     name: "create_pipeline_stage",
-    title: "Criar etapa do pipeline",
-    description: "Adicione uma etapa ao pipeline. Consulte list_pipeline_stages e use update_pipeline_stage com position para alterar a ordem.",
+    title: "Criar etapa do funil de vendas",
+    description: "Adicione uma etapa ao funil de vendas. Consulte list_pipeline_stages e use update_pipeline_stage com position para alterar a ordem.",
     scope: "configure",
     inputSchema: { type: "object", properties: { name: { type: "string", maxLength: 60 } }, required: ["name"], additionalProperties: false },
     annotations: alta,

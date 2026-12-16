@@ -75,7 +75,7 @@ export function DeleteConversationDialog({
             <span className="font-medium">Excluir também o contato e seu lead</span>
             <span className="mt-0.5 block text-xs text-text-3">
               {alsoContact
-                ? "As observações, a etapa do pipeline e os agendamentos anteriores também serão excluídos dos resultados."
+                ? "As observações, a etapa do funil de vendas e os agendamentos anteriores também serão excluídos dos resultados."
                 : "Se deixar desmarcado, o contato manterá as observações, a etapa e os agendamentos."}
             </span>
           </span>

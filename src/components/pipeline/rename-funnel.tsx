@@ -31,23 +31,23 @@ export function RenameFunnel({ funnel, onSaved, compact = false }: {
         body: JSON.stringify({ id: funnel.id, name: name.trim() }),
       });
       const data = await response.json();
-      if (!response.ok) throw new Error(data.error?.message || "Não foi possível renomear o funil.");
+      if (!response.ok) throw new Error(data.error?.message || "Não foi possível renomear o funil de vendas.");
       onSaved({ id: funnel.id, name: data.name });
       setName(null);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Falha ao renomear o funil.");
+      setError(err instanceof Error ? err.message : "Falha ao renomear o funil de vendas.");
     } finally {
       setBusy(false);
     }
   }
 
   return <>
-    <Button type="button" variant="outline" size="sm" title="Renomear funil" aria-label="Renomear funil"
+    <Button type="button" variant="outline" size="sm" title="Renomear funil de vendas" aria-label="Renomear funil de vendas"
       className={compact ? "h-9 w-9 shrink-0 p-0" : undefined}
       onClick={() => { setError(""); setName(funnel.name); }}>
-      <Pencil size={15} aria-hidden />{!compact && "Renomear funil"}
+      <Pencil size={15} aria-hidden />{!compact && "Renomear funil de vendas"}
     </Button>
-    {name !== null && <CrmDialog compact title="Renomear funil" icon={Pencil}
+    {name !== null && <CrmDialog compact title="Renomear funil de vendas" icon={Pencil}
       description="As etapas, negociações e automações serão mantidas."
       busy={busy} onClose={() => setName(null)}
       footer={<>
@@ -55,7 +55,7 @@ export function RenameFunnel({ funnel, onSaved, compact = false }: {
         <Button type="submit" form={formId} disabled={!valid || busy}>{busy ? "Salvando…" : "Salvar nome"}</Button>
       </>}>
       <form id={formId} onSubmit={save}>
-        <label className="grid gap-2 text-sm font-medium">Nome do funil
+        <label className="grid gap-2 text-sm font-medium">Nome do funil de vendas
           <Input required maxLength={60} value={name} data-dialog-autofocus disabled={busy}
             onChange={e => { setName(e.target.value); setError(""); }} />
         </label>

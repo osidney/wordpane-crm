@@ -30,7 +30,7 @@ const resolveBilling = billingRoute(async (s, req: Request, ctx: Context) => {
     .limit(1);
   if (!row || !await canReadContact(s, row.contactId)) return unavailable();
 
-  // A negociação removida mantém o histórico financeiro sem voltar ao pipeline.
+  // A negociação removida mantém o histórico financeiro sem voltar ao funil de vendas.
   if (!create || row.leadId) return Response.json({ ...row, canCreate });
   const created = await db.transaction(tx => createLeadForContact({
     organizationId: org, contactId: row.contactId, source: "dueno", actorUserId: s.userId,
@@ -38,7 +38,7 @@ const resolveBilling = billingRoute(async (s, req: Request, ctx: Context) => {
   if (created) publish(org, { type: "lead.created", data: {} });
   const lead = created ?? (await db.select({ id: l.id }).from(l)
     .where(and(eq(l.organizationId, org), eq(l.contactId, row.contactId))).limit(1))[0];
-  if (!lead) return apiError(422, "no_stage", "Crie uma etapa aberta no pipeline para continuar.");
+  if (!lead) return apiError(422, "no_stage", "Crie uma etapa aberta no funil de vendas para continuar.");
   return Response.json({ ...row, leadId: lead.id, canCreate });
 });
 

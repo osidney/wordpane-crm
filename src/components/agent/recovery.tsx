@@ -87,13 +87,13 @@ export function Recovery() {
         </Link>
       ) : !stage ? (
         <p className={muted}>
-          Crie uma etapa aberta no Pipeline para programar retornos.
+          Crie uma etapa aberta no funil de vendas para programar retornos.
         </p>
       ) : (
         <>
           <div className={grid}>
             <Select
-              label="Funil e etapa"
+              label="Funil de vendas e etapa"
               options={data.stages.map((s) => ({
                 id: s.id,
                 name: s.funnel + " · " + s.name,

@@ -28,7 +28,7 @@ Consulte a configuração e o conhecimento existentes com \`get_agent_config\` e
 - Se usar uma função predefinida, explique que \`load_role\` substitui as instruções, as ferramentas e as regras de encaminhamento. Aguarde a confirmação antes de aplicá-la.
 - Cadastre perguntas frequentes e blocos de conhecimento. Verifique o tamanho da base e elimine duplicações antes de inserir novos textos.
 - Em Configurações → IA, o responsável informa a chave e o modelo do provedor. Indique o link fornecido pelo CRM. Só use \`save_ai_key\` se o responsável fornecer a chave e solicitar que seja salva. Não reproduza a chave na resposta.
-- Em Configurações → Agenda, ajuste a disponibilidade e o acesso à reunião. Confira o resultado com \`check_availability\`, incluindo um dia fechado. Configure as etapas do pipeline e respostas rápidas conforme a rotina da equipe.
+- Em Configurações → Agenda, ajuste a disponibilidade e o acesso à reunião. Confira o resultado com \`check_availability\`, incluindo um dia fechado. Configure as etapas do funil de vendas e respostas rápidas conforme a rotina da equipe.
 
 ## Testar e ativar
 
