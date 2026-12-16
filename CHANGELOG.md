@@ -1,5 +1,11 @@
 # Histórico do WordPane CRM
 
+## 1.13.7
+
+- O card de negociação permite agendar mensagens, acompanhar envios pendentes e criar reuniões do Google Meet pela conversa do cliente.
+- Cada negociação aceita várias próximas ações, com prazos, responsáveis e lembretes individuais. O quadro destaca a mais próxima e a Agenda mostra todas.
+- A atualização requer a migração 0165_lead_actions. A ação existente continua disponível.
+
 ## 1.13.6
 
 - O funil de vendas ganhou cards mais compactos, com ajustes nos títulos de etapa, nomes, canais, valores, próximas ações e prazos.

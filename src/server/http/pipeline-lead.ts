@@ -173,6 +173,8 @@ export const DELETE = conSesion(async (session, req: Request, ctx: Params) => {
       nextAction: null, nextDue: null, nextOwner: null, reminderSeenVersion: null,
       nextVersion: sql`${lead.nextVersion} + 1`,
     }).where(scope);
+    const pending = schema.leadPendingAction;
+    await tx.delete(pending).where(scoped(pending.organizationId, org, eq(pending.leadId, id)));
     return tx.select({ id: conversation.id }).from(conversation)
       .where(scoped(conversation.organizationId, org, eq(conversation.contactId, offer.contactId), eq(conversation.isTest, false)));
   });

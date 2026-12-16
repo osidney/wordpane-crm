@@ -3,7 +3,7 @@ import { WhatsAppTextarea } from "@/components/ui/whatsapp-textarea";
 import panel from "@/components/customer-panel.module.css";
 import { chatTool } from "./chat-layout";
 import { createPortal } from "react-dom";
-import { useEffect,useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { ConversationDialog } from "./conversation-dialog";
 import { PopupChoice } from "./popup-choice";
 import { MessageCircle, Video, CalendarClock, Link2, Mic, MousePointerClick, GalleryHorizontalEnd } from "lucide-react";
@@ -80,11 +80,11 @@ function ConversationBookingLinks({ contactId, conversationId, googleReady, onSe
   </section>;
 }
 
-export function ChatAgenda({target,contactId,name,onSent,uazapi=false,whatsapp=false,allowAudio=false,meetingOnly=false,onBooked,sidebar=false}:{contactId?: string; meetingOnly?:boolean;sidebar?:boolean;onBooked?:(booking:{id:string;meetingLink?:string|null})=>void;target:Target;uazapi?:boolean;whatsapp?:boolean;allowAudio?:boolean;name:string;onSent:()=>void}) {
+export function ChatAgenda({shortcut,target,contactId,name,onSent,uazapi=false,whatsapp=false,allowAudio=false,meetingOnly=false,onBooked,sidebar=false}:{shortcut?:{mode:"meet"|"message";className?:string};contactId?: string; meetingOnly?:boolean;sidebar?:boolean;onBooked?:(booking:{id:string;meetingLink?:string|null})=>void;target:Target;uazapi?:boolean;whatsapp?:boolean;allowAudio?:boolean;name:string;onSent:()=>void}) {
   const [mounted,setMounted]=useState(false);
   useEffect(()=>setMounted(true),[]);
   const dialog = useRef<HTMLDialogElement>(null);
-  const [mode,setMode] = useState<"message"|"meet"|"booking">(meetingOnly?"meet":"message");
+  const [mode,setMode] = useState<"message"|"meet"|"booking">(shortcut?.mode ?? (meetingOnly?"meet":"message"));
   const [config,setConfig] = useState<Config>();
   const [slots,setSlots] = useState<Slot[]>([]);
   const [date,setDate] = useState(""), [time,setTime] = useState(""), [body,setBody] = useState("");
@@ -96,23 +96,23 @@ export function ChatAgenda({target,contactId,name,onSent,uazapi=false,whatsapp=f
   const [audio,setAudio]=useState<AudioDraft|null>(null);
   const [dialogOpen,setDialogOpen]=useState(false);
   const [title,setTitle]=useState(""), [host,setHost]=useState("");
-  const [customerReminders,setCustomerReminders]=useState(!meetingOnly);
+  const [customerReminders,setCustomerReminders]=useState(!meetingOnly && !shortcut);
   const [meetingLink,setMeetingLink]=useState("");
   const [slot,setSlot] = useState(""), [invite,setInvite] = useState("");
   const [booked,setBooked] = useState(false), [busy,setBusy] = useState(false);
   const [notice,setNotice] = useState(""), [error,setError] = useState("");
   const key = useRef("");
   const inviteKey = useRef("");
-  async function open() {
+  const open = useCallback(async () => {
     dialog.current?.showModal(); setDialogOpen(true); setError(""); setBusy(true);
     try {
       const {settings} = await request("/api/calendar/settings"); setConfig(settings);
       const now = new Intl.DateTimeFormat("sv-SE",{timeZone:settings.timezone}).format(new Date());
       setDate(previous=>previous || now);
-      if (settings.connector === "google") { const data = await request("/api/calendar/availability"); setSlots(data.slots); }
+      if (shortcut?.mode !== "message" && settings.connector === "google") { const data = await request("/api/calendar/availability"); setSlots(data.slots); }
     } catch(e){setError(e instanceof Error ? e.message : "Falha ao carregar a agenda.");}
     finally {setBusy(false);}
-  }
+  }, [shortcut?.mode]);
   const conversationId = "conversationId" in target ? target.conversationId : null;
   const audioAvailable = allowAudio && !!conversationId;
   const interactiveAvailable = uazapi && !!conversationId;
@@ -121,13 +121,13 @@ export function ChatAgenda({target,contactId,name,onSent,uazapi=false,whatsapp=f
   const audioMode = selectedFormat.key === "audio";
   const interactiveMode = selectedFormat.key === "buttons" || selectedFormat.key === "carousel" ? selectedFormat.key : null;
   useEffect(() => {
-    if (!mounted || !conversationId || sidebar) return;
+    if (!mounted || !conversationId || sidebar || shortcut) return;
     const location = new URL(window.location.href);
     if (location.searchParams.get("acao") !== "agendar" || location.searchParams.get("conversation") !== conversationId) return;
     location.searchParams.delete("acao");
     window.history.replaceState(window.history.state, "", location);
     void open();
-  }, [mounted, conversationId, sidebar]);
+  }, [mounted, conversationId, sidebar, shortcut, open]);
   async function submit() {
     if (busy || mode === "booking" || (mode === "message" && audioMode && !audio)) return;
     setBusy(true);setError("");setNotice("");
@@ -189,7 +189,12 @@ export function ChatAgenda({target,contactId,name,onSent,uazapi=false,whatsapp=f
   }
   const inputClass="mt-1 w-full rounded-lg border bg-background p-2 text-sm";
   return <>
-    {sidebar ? (
+    {shortcut ? (
+      <button type="button" aria-haspopup="dialog" className={shortcut.className} onClick={() => void open()}>
+        {shortcut.mode === "meet" ? <Video size={15} aria-hidden /> : <CalendarClock size={15} aria-hidden />}
+        {shortcut.mode === "meet" ? "Criar reunião" : "Agendar mensagem"}
+      </button>
+    ) : sidebar ? (
       <button type="button" className={panel.offerAction} title="Agenda da conversa" aria-haspopup="dialog" onClick={() => void open()}>
         <CalendarClock aria-hidden />
         Agendar
@@ -197,7 +202,7 @@ export function ChatAgenda({target,contactId,name,onSent,uazapi=false,whatsapp=f
     ) : <button type="button" title="Agenda da conversa" aria-label={meetingOnly?"Preparar reunião":"Agenda da conversa"} onClick={()=>void open()} className={meetingOnly ? "inline-flex items-center gap-1.5 rounded p-1.5 text-text-3 hover:bg-secondary hover:text-foreground" : chatTool}><CalendarClock size={18} strokeWidth={1.7}/>{meetingOnly && " Preparar reunião"}</button>}
     {mounted && createPortal(<ConversationDialog
       ref={dialog}
-      title="Agenda da conversa"
+      title={shortcut ? (mode === "meet" ? "Criar reunião" : "Agendar mensagem") : "Agenda da conversa"}
       subtitle={name}
       icon={CalendarClock}
       size="agenda"
@@ -206,7 +211,7 @@ export function ChatAgenda({target,contactId,name,onSent,uazapi=false,whatsapp=f
       onClose={() => setDialogOpen(false)}
     >
       <div className="space-y-4 p-4 sm:p-5">
-        {!meetingOnly && (
+        {!meetingOnly && !shortcut && (
           <PopupChoice
             label="Tipo de agendamento"
             disabled={busy}
@@ -264,10 +269,10 @@ export function ChatAgenda({target,contactId,name,onSent,uazapi=false,whatsapp=f
             </Button>
           </> : config?.connector !== "google" ? <Link className="text-brand-text underline" href="/settings/calendar">Configurar Google Calendar e Meet</Link> : booked ? <>
             {invite && <><p className="whitespace-pre-line break-words rounded-lg bg-muted p-3 text-sm">{invite}{"\n"}{meetingLink}</p>{!meetingOnly && <Button disabled={busy}>Enviar link na conversa</Button>}</>}
-            <Button type="button" variant="ghost" disabled={busy} onClick={()=>{setBooked(false);setInvite("");setTitle("");setMeetingLink("");setSlot("");key.current="";setNotice("");void open();}}>Outra reunião</Button>
+            <Button type="button" variant="ghost" disabled={busy} onClick={()=>{if (shortcut) setCustomerReminders(false);setBooked(false);setInvite("");setTitle("");setMeetingLink("");setSlot("");key.current="";setNotice("");void open();}}>Outra reunião</Button>
           </> : <><label className="block">Título da reunião<input className={inputClass} required maxLength={150} value={title} placeholder="Ex.: Apresentação da proposta" onChange={e=>setTitle(e.target.value)}/></label>
             <label className="block">Reunião com<input className={inputClass} maxLength={120} value={host} placeholder="Usar meu nome no CRM" onChange={e=>setHost(e.target.value)}/></label>
-            {meetingOnly && <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={customerReminders} onChange={e=>setCustomerReminders(e.target.checked)}/> Enviar ao cliente os lembretes configurados na agenda</label>}
+            {(meetingOnly || shortcut) && <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={customerReminders} onChange={e=>setCustomerReminders(e.target.checked)}/> Enviar ao cliente os lembretes configurados na agenda</label>}
             <label className="block">Horário disponível<select required value={slot} onChange={e=>setSlot(e.target.value)} className={inputClass}><option value="">Selecione um horário</option>{slots.map(s=><option key={s.startUtc} value={s.startUtc}>{s.dayIso.split("-").reverse().join("/")} · {s.time}</option>)}</select></label><Button disabled={busy || !slot || !title.trim()}>Gerar reunião</Button></>}
         </form>}
         {notice && <p role="status" className="mt-3 text-sm">{notice} <Link href="/agenda" className="underline">Ver agenda</Link></p>}

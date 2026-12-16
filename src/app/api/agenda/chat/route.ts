@@ -60,10 +60,10 @@ export const POST = withAuth(async (session, req:Request) => {
   const parsed = await parseBody(req,action);
   if (!parsed.ok) return parsed.response;
   const input = parsed.data, dest = input.target, org = session.organizationId;
-  if (input.action === "interactive") {
+  if ("conversationId" in dest) {
     if (!canUseModule(session, "inbox", true) || !canUseModule(session, "calendar", true))
-      return apiError(403, "permission", "Seu perfil não permite agendar mensagens interativas.");
-    if (!await canReadConversation(session, input.target.conversationId))
+      return apiError(403, "permission", "Seu perfil não permite agendar mensagens ou reuniões.");
+    if (!await canReadConversation(session, dest.conversationId))
       return apiError(404, "missing", "Conversa indisponível.");
   }
   let recipient: string, channel: string;

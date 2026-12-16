@@ -14,6 +14,7 @@ import {
   numeric,
   jsonb,
   pgTable,
+  pgView,
   primaryKey,
   text,
   timestamp,
@@ -290,6 +291,34 @@ export const lead = pgTable(
     index("lead_org_stage_idx").on(t.organizationId, t.stageId, t.position),
   ]
 );
+
+// The earliest action stays on lead for existing integrations.
+export const leadPendingAction = pgTable("lead_pending_action", {
+  id: text("id").primaryKey(),
+  organizationId: text("organization_id").notNull().references(() => organization.id, { onDelete: "cascade" }),
+  leadId: text("lead_id").notNull().references(() => lead.id, { onDelete: "cascade" }),
+  title: text("title").notNull(),
+  due: timestamp("due"),
+  owner: text("owner_id").references(() => member.id, { onDelete: "set null" }),
+  reminderMinutes: integer("reminder_minutes"),
+  seen: boolean("seen").notNull().default(false),
+}, t => [
+  index("pending_lead_due").on(t.organizationId, t.leadId, t.due),
+  index("pending_owner_due").on(t.organizationId, t.owner, t.due),
+]);
+
+export const leadOpenAction = pgView("lead_open_action", {
+  id: text("id").notNull(),
+  leadId: text("lead_id").notNull(),
+  organizationId: text("organization_id").notNull(),
+  contactId: text("contact_id").notNull(),
+  nextAction: text("next_action").notNull(),
+  nextDue: timestamp("next_due"),
+  nextOwner: text("next_owner"),
+  reminderMinutes: integer("reminder_minutes"),
+  nextVersion: integer("next_version").notNull(),
+  reminderSeenVersion: integer("reminder_seen_version"),
+}).existing();
 
 export const formAnswer = pgTable("form_answer",{
  id:text("id").primaryKey(),

@@ -75,6 +75,10 @@ import styles from "./pipeline-board.module.css";
 
 export type BoardLead = {
   aiSuggestion?: boolean;
+  canSchedule?: boolean;
+  allowAudio?: boolean;
+  uazapi?: boolean;
+  additionalActions?: {id:string; nextAction:string; nextDue:string|null; nextOwner:string|null; reminderMinutes:number|null}[];
   reminderMinutes:number|null; nextAction:string|null; nextDue:string|null; nextOwner:string|null; nextOwnerName:string|null; nextVersion:number; conversationOwner:string|null;
   id: string;
   stageId: string;
@@ -1011,7 +1015,7 @@ function LeadCard({
 
       {lead.nextAction && (
         <div className={styles.leadAction}>
-          <small><CalendarClock size={15} aria-hidden /> Próxima ação</small>
+          <small><CalendarClock size={15} aria-hidden /> {lead.additionalActions?.length ? "Próximas ações · " + (lead.additionalActions.length + 1) : "Próxima ação"}</small>
           <p>{lead.nextAction}</p>
           {lead.nextDue && <time dateTime={lead.nextDue} title={new Date(lead.nextDue).toLocaleString("pt-BR")}>
             {isLate && "Atrasada · "}{cardDeadline(lead.nextDue, reference)}

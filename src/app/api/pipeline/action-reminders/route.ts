@@ -23,8 +23,9 @@ function assignedMember(org: string, user: string) {
 
 export const GET = withAuth(async session => {
   const pg = getSql();
+  const lead = schema.leadOpenAction;
   const reminders = canUseModule(session, "pipeline") ? await getDb()
-    .select({ id: lead.id, version: lead.nextVersion, action: lead.nextAction, due: lead.nextDue, contact: contact.name })
+    .select({ id: lead.id, leadId: lead.leadId, version: lead.nextVersion, action: lead.nextAction, due: lead.nextDue, contact: contact.name })
     .from(lead).innerJoin(contact, and(eq(contact.id, lead.contactId), eq(contact.organizationId, lead.organizationId)))
     .where(scoped(lead.organizationId, session.organizationId,
       contactScope(session),
@@ -65,7 +66,7 @@ export const GET = withAuth(async session => {
 });
 
 export const PATCH = withAuth(async (session, request: Request) => {
-  const parsed = await parseBody(request, z.object({ kind:z.enum(["task","mention","crmMention","followup","entry","review","incident","finance"]).optional(), id: z.string(), version: z.number().int().nonnegative() }));
+  const parsed = await parseBody(request, z.object({ leadId:z.string().optional(), kind:z.enum(["task","mention","crmMention","followup","entry","review","incident","finance"]).optional(), id: z.string(), version: z.number().int().nonnegative() }));
   if (!parsed.ok) return parsed.response;
   const { id, version } = parsed.data;
   if (parsed.data.kind === "finance") {
@@ -132,7 +133,19 @@ export const PATCH = withAuth(async (session, request: Request) => {
     on conflict do nothing`;
     return new Response(null,{status:204});
   }
-  if (!canUseModule(session, "pipeline") || !await readableLead(session, id)) return new Response(null, { status: 404 });
+  const leadId = parsed.data.leadId ?? id;
+  if (!canUseModule(session, "pipeline") || !await readableLead(session, leadId)) return new Response(null, { status: 404 });
+  if (leadId !== id) {
+    const pending = schema.leadPendingAction;
+    await getDb().transaction(async tx => {
+      const [current] = await tx.select({id:lead.id}).from(lead)
+        .where(scoped(lead.organizationId, session.organizationId, eq(lead.id,leadId), eq(lead.nextVersion,version))).for("update");
+      if (current) await tx.update(pending).set({seen:true})
+        .where(scoped(pending.organizationId, session.organizationId, eq(pending.leadId,leadId),
+          eq(pending.id,id), eq(pending.owner,assignedMember(session.organizationId,session.userId))));
+    });
+    return new Response(null,{status:204});
+  }
   await getDb().update(lead).set({ reminderSeenVersion: version })
     .where(scoped(lead.organizationId, session.organizationId, eq(lead.id, id), eq(lead.nextVersion, version),
       eq(lead.nextOwner, assignedMember(session.organizationId, session.userId))));

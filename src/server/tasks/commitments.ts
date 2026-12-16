@@ -65,8 +65,9 @@ export async function personalCommitments(
   const visibility = (alias: string) => viewer ? nativeVisibility(sql, viewer, alias) : sql``;
   const agenda = agendaEnabled() && allows("calendar");
   const rows = await Promise.all([
-    allows("pipeline") ? sql`select l.id,'action' kind,l.next_action title,p.name detail,l.next_due at time zone 'UTC' due from lead l join contact p on p.organization_id=l.organization_id and p.id=l.contact_id
-      where l.organization_id=${org} and l.next_owner=${m.id} and l.next_action is not null and l.removed_from_funnel_at is null and ${dated(sql`(l.next_due at time zone 'UTC')`)} ${scope("lead", "l")}` : [],
+    allows("pipeline") ? sql`select a.id,l.id parent,'action' kind,a.next_action title,p.name detail,a.next_due at time zone 'UTC' due
+      from lead_open_action a join lead l on l.organization_id=a.organization_id and l.id=a.lead_id join contact p on p.organization_id=l.organization_id and p.id=l.contact_id
+      where l.organization_id=${org} and a.next_owner=${m.id} and ${dated(sql`(a.next_due at time zone 'UTC')`)} ${scope("lead", "l")}` : [],
     allows("inbox") ? sql`select v.id,'return' kind,'Retomar conversa' title,p.name detail,r.due at time zone 'UTC' due from conversation_return r
       join conversation v on v.organization_id=r.organization_id and v.id=r.conversation_id join contact p on p.organization_id=v.organization_id and p.id=v.contact_id
       where r.organization_id=${org} and r.user_id=${userId} and not v.is_test and ${dated(sql`(r.due at time zone 'UTC')`)} ${visibility("v")}` : [],
@@ -132,7 +133,7 @@ export async function personalCommitments(
           href = pathWith("/inbox", { conversation: r.id });
           break;
         default:
-          href = pathWith("/pipeline", { oferta: r.id });
+          href = pathWith("/pipeline", { oferta: r.parent ?? r.id });
       }
       return {
         id: r.id as string,

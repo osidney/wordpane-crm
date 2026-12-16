@@ -56,6 +56,8 @@ import { Textarea } from "@/components/ui/textarea";
 import { useMentionNote } from "@/components/mentions/use-note-focus";
 import { LeadAiSuggestion } from "./lead-ai-suggestion";
 import { LeadActivity } from "./lead-activity";
+import { ScheduledNotes } from "@/components/inbox/scheduled-notes";
+import { ChatAgenda } from "@/components/inbox/chat-agenda";
 import { NextAction } from "./next-action";
 import type { TeamDirectory } from "@/lib/work-queue";
 import { PriorityPicker } from "./priority-picker";
@@ -366,7 +368,7 @@ export function LeadDrawer({
                 </Link>
               ) : (
                 <p className="w-full text-xs text-text-3">
-                  Ainda não há conversa com este contato.
+                  É preciso ter uma conversa com este contato para agendar mensagens e reuniões aqui.
                 </p>
               )}
 
@@ -378,6 +380,18 @@ export function LeadDrawer({
                 <ContactRound size={14} aria-hidden />
                 Ver cadastro
               </button>
+              {lead.conversationId && lead.canSchedule && (["message", "meet"] as const).map(mode => (
+                <ChatAgenda
+                  key={lead.conversationId + mode}
+                  shortcut={{ mode, className: styles.identityButton }}
+                  target={{ conversationId: lead.conversationId! }}
+                  name={lead.contact.name}
+                  allowAudio={lead.allowAudio}
+                  uazapi={lead.uazapi}
+                  whatsapp={lead.contact.channel === "whatsapp"}
+                  onSent={() => void onChanged()}
+                />
+              ))}
             </div>
           </section>
 
@@ -428,11 +442,14 @@ export function LeadDrawer({
             {/* Aba Atendimento */}
             {activeTab === "atendimento" && (
               <>
+                {lead.conversationId && lead.canSchedule && (
+                  <ScheduledNotes query={"conversationId=" + encodeURIComponent(lead.conversationId)} />
+                )}
                 <details className={styles.nextAction} data-late={actionLate}>
                   <summary className={styles.disclosure}>
                     <span className={styles.icon}><CalendarClock size={17} aria-hidden /></span>
                     <span className={styles.actionLabel}>
-                      <strong>Próxima ação</strong>
+                      <strong>Próximas ações{lead.nextAction ? " · " + (1 + (lead.additionalActions?.length ?? 0)) : ""}</strong>
                       <span>{lead.nextAction || "Definir próxima ação"}</span>
                       {(lead.nextDue || lead.nextOwnerName) && (
                         <span className={styles.actionMeta}>
@@ -776,7 +793,7 @@ export function LeadDrawer({
             }
           >
             <p className="text-sm leading-relaxed text-text-2">
-              A negociação será removida do funil de vendas e a próxima ação será encerrada.
+              A negociação será removida do funil de vendas e todas as ações pendentes serão encerradas.
               O contato, as conversas, o histórico e as cobranças continuam disponíveis.
             </p>
             {removalError && <p role="alert" className="mt-3 text-sm text-danger-text">{removalError}</p>}

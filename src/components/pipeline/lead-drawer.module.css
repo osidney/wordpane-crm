@@ -103,7 +103,9 @@ details[open] > .disclosure > svg:last-child { transform: rotate(180deg); }
 .actionLabel { display: grid; min-width: 0; gap: .15rem; overflow-wrap: anywhere; }
 .actionLabel > :is(span, time) { color: var(--text-2); font-size: .75rem; font-weight: 500; }
 .nextAction form { padding: .85rem 0 0; margin-top: .75rem; border-top: 1px solid var(--border); border-bottom: 0; }
-.nextAction form h3 { display: none; }
+@media (min-width: 380px) {
+  .identityActions > .identityButton { flex: 1 1 calc(50% - .25rem); }
+}
 .valueCard button[aria-label="Editar valor"] { min-height: 2.7rem; padding-inline: .7rem; }
 .historyAnchor { scroll-margin-top: 3.2rem; margin-bottom: .65rem; border-radius: 1rem; }
 .history {

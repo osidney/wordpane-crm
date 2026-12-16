@@ -1,3 +1,7 @@
+import { capabilitiesFor } from "@/server/channels/capabilities";
+import { additionalActions } from "@/server/leads/pending-actions";
+import { agendaEnabled } from "@/server/agenda/flag";
+import { canUseModule } from "@/lib/auth/crm-access";
 import { funnelDirectory } from "@/server/funnels/settings";
 import { contactScope, conversationScope } from "@/server/access/scope";
 import { memberPhotos, teamDirectory } from "@/server/team/directory";
@@ -27,6 +31,7 @@ export const GET = withAuth(async (session) => {
   const leads = await db
     .select({
       lead: schema.lead,
+      additionalActions,
       contact: schema.contact,
       lastMessageAt: schema.conversation.lastMessageAt,
       conversationOwner:schema.conversation.assigneeId,
@@ -83,6 +88,10 @@ export const GET = withAuth(async (session) => {
     })),
     leads: leads.map((r) => ({
       id: r.lead.id,
+      additionalActions: r.additionalActions,
+      allowAudio: r.contact.channel === "whatsapp" && capabilitiesFor(r.contact.channel).outboundMedia,
+      uazapi: r.contact.channel === "whatsapp" && Boolean(accounts.get(uazKey(r.contact.waIdentity))?.active),
+      canSchedule: agendaEnabled() && canUseModule(session, "calendar", true) && canUseModule(session, "inbox", true),
       nextAction:r.lead.nextAction,nextOwner:r.lead.nextOwner,nextOwnerName:names.get(r.lead.nextOwner??"")??null,
       reminderMinutes:r.lead.reminderMinutes,nextDue:r.lead.nextDue?.toISOString()??null,nextVersion:r.lead.nextVersion,conversationOwner:r.conversationOwner,
       stageId: r.lead.stageId,

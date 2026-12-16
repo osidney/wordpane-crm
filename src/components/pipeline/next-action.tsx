@@ -15,25 +15,60 @@ function localInput(iso: string | null) {
 
 export type ActionLead = Pick<
   BoardLead,
-  "id" | "nextAction" | "nextDue" | "reminderMinutes" | "nextOwner" | "conversationOwner" | "nextVersion"
+  "id" | "additionalActions" | "nextAction" | "nextDue" | "reminderMinutes" | "nextOwner" | "conversationOwner" | "nextVersion"
 >;
 
-export function NextAction({
-  lead,
-  team,
-  onChanged,
-  onCancel,
-}: {
+type ActionProps = {
   lead: ActionLead;
   team: TeamDirectory;
   onChanged: (saved: boolean) => Promise<void>;
   onCancel?: () => void;
-}) {
+};
+
+export function NextAction(props: ActionProps) {
+  const {lead, team} = props;
+  const [busy, setBusy] = useState(false);
+  const [target, setTarget] = useState(lead.nextAction ? "current" : "new");
+  const actions = lead.nextAction ? [{...lead, id:"current"}, ...lead.additionalActions ?? []] : [];
+  const selected = actions.find(item => item.id === target);
+  const draft = {
+    ...lead, nextAction:selected?.nextAction ?? null, nextDue:selected?.nextDue ?? null,
+    nextOwner:selected?.nextOwner ?? null, reminderMinutes:selected ? selected.reminderMinutes : 15,
+  };
+  return <>
+    {actions.length > 0 && (
+      <div className="grid gap-2 border-b p-4">
+        {actions.map(item => (
+          <button key={item.id} type="button" disabled={busy} aria-pressed={target === item.id}
+            onClick={() => setTarget(item.id)}
+            className="min-w-0 rounded-lg border p-2 text-left text-sm hover:bg-subtle aria-pressed:border-brand aria-pressed:bg-brand-soft">
+            <span className="block break-words font-medium">{item.nextAction}</span>
+            <span className="text-xs text-text-3">
+              {item.nextDue ? new Date(item.nextDue).toLocaleString("pt-BR",{dateStyle:"short",timeStyle:"short"}) : "Sem prazo"}
+              {" · "}{team.members.find(m => m.id === item.nextOwner)?.name ?? "Sem responsável"}
+            </span>
+          </button>
+        ))}
+        <Button type="button" size="sm" variant="outline" disabled={busy || target === "new"} onClick={() => setTarget("new")}>
+          + Adicionar ação
+        </Button>
+      </div>
+    )}
+    <ActionForm key={target} {...props} lead={draft} target={target} busy={busy} setBusy={setBusy} />
+  </>;
+}
+
+function ActionForm({
+  target, busy, setBusy,
+  lead,
+  team,
+  onChanged,
+  onCancel,
+}: ActionProps & { target: string; busy: boolean; setBusy: (value:boolean) => void }) {
   const [title, setTitle] = useState(lead.nextAction ?? "");
   const [due, setDue] = useState(localInput(lead.nextDue));
   const [minutes, setMinutes] = useState(lead.reminderMinutes);
   const [owner, setOwner] = useState(lead.nextOwner ?? lead.conversationOwner ?? team.current);
-  const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const canSave = Boolean(title.trim() && due && owner);
   const inDialog = Boolean(onCancel);
@@ -47,7 +82,7 @@ export function NextAction({
       const response = await fetch(`/api/pipeline/leads/${lead.id}/next-action`, {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ version: lead.nextVersion, action }),
+        body: JSON.stringify({ version: lead.nextVersion, target, action }),
       });
       if (!response.ok) {
         setError((await response.json()).error.message);
@@ -76,7 +111,7 @@ export function NextAction({
       }}
     >
       <div className={inDialog ? "space-y-4 px-4 py-5 sm:px-5" : "space-y-3"}>
-        {!inDialog && <h3 className="kicker">Próxima ação</h3>}
+        <h3 className="kicker">{lead.nextAction ? "Editar ação" : "Nova ação"}</h3>
         <label className={label}>
           O que precisa ser feito?
           <Input

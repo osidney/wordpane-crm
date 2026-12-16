@@ -27,10 +27,10 @@ export async function agendaEntries(org:string,from:string,to:string,tz:string,f
       .from(c).leftJoin(conversation,and(eq(conversation.id,c.conversationId),eq(conversation.organizationId,c.organizationId)))
       .leftJoin(contact,and(eq(contact.id,conversation.contactId),eq(contact.organizationId,c.organizationId)))
       .where(scoped(c.organizationId,org,eq(c.createState,"ready"),sql`${c.paymentStatus} is distinct from 'DELETED'`,gte(c.dueDate,from),lte(c.dueDate,to))) : [],
-    (filter==="all" || filter==="action") && allows("pipeline") ? db.select({id:schema.lead.id,title:schema.lead.nextAction,due:schema.lead.nextDue,name:contact.name,owner:schema.user.name})
-      .from(schema.lead).innerJoin(contact,eq(contact.id,schema.lead.contactId))
-      .leftJoin(schema.member,eq(schema.member.id,schema.lead.nextOwner)).leftJoin(schema.user,eq(schema.user.id,schema.member.userId))
-      .where(scoped(schema.lead.organizationId,org,gte(schema.lead.nextDue,start),lt(schema.lead.nextDue,end),contactScope(viewer))) : [],
+    (filter==="all" || filter==="action") && allows("pipeline") ? db.select({id:schema.leadOpenAction.id,leadId:schema.leadOpenAction.leadId,title:schema.leadOpenAction.nextAction,due:schema.leadOpenAction.nextDue,name:contact.name,owner:schema.user.name})
+      .from(schema.leadOpenAction).innerJoin(contact,eq(contact.id,schema.leadOpenAction.contactId))
+      .leftJoin(schema.member,eq(schema.member.id,schema.leadOpenAction.nextOwner)).leftJoin(schema.user,eq(schema.user.id,schema.member.userId))
+      .where(scoped(schema.leadOpenAction.organizationId,org,gte(schema.leadOpenAction.nextDue,start),lt(schema.leadOpenAction.nextDue,end),contactScope(viewer))) : [],
     userId && allows("tasks") && (filter==="all" || filter==="task") ? pg<{
       id:string;title:string;description:string;due:Date|string;status:string;listId:string|null;listName:string|null
     }[]>`select t.id,t.title,left(t.description,500) description,t.due_at due,t.status,personal_list.id as "listId",personal_list.name as "listName"
@@ -50,7 +50,7 @@ export async function agendaEntries(org:string,from:string,to:string,tz:string,f
       return {id:t.id,kind:"task" as const,...when(due),name:t.title,description:t.description,listId:t.listId,listName:t.listName,
         status:t.status==="done"?"Concluída":due.getTime()<Date.now()?"Atrasada":"Pendente"};
     }),
-    ...actions.map(a=>({id:a.id,leadId:a.id,kind:"action" as const,...when(a.due!),name:a.name,description:a.title+" · "+(a.owner??"Sem responsável"),status:a.due!.getTime()<Date.now()?"Atrasada":"Pendente"})),
+    ...actions.map(a=>({id:a.id,leadId:a.leadId,kind:"action" as const,...when(a.due!),name:a.name,description:a.title+" · "+(a.owner??"Sem responsável"),status:a.due!.getTime()<Date.now()?"Atrasada":"Pendente"})),
     ...messages.map(m=>({id:m.id,kind:"message" as const,...when(m.due),name:m.recipient,description:[m.channel==="email"?"E-mail":isChannel(m.channel)?CHANNEL_LABEL[m.channel]:m.channel,m.interactive?.type==="buttons"?"Botões":m.interactive?.type==="carousel"?"Carrossel":null,m.body,m.detail].filter(Boolean).join(" · "),status:sentStatus[m.status]??m.status,conversation:m.conversationId,canCancel:m.status==="pending"})),
     ...meetings.map(({booking:m,name})=>({id:m.id,isTest:m.isTest,kind:"meet" as const,canCancel:m.status==="agendada",...when(m.scheduledAt),name:m.title || name || m.notes || "Reunião",description:[m.title && (name || m.notes),m.hostName && `Com: ${m.hostName}`,m.connector==="google"?"Google Meet":"Reunião",m.durationMinutes+" min",m.linkPending?"Link pendente":null,m.isTest?"Teste":null].filter(Boolean).join(" · "),status:m.attendance==="confirmed" && m.status==="agendada"?"Presença confirmada":bookingStatus[m.status],link:m.meetingLink,conversation:m.conversationId})),
     ...charges.map(c=>({id:c.id,kind:"charge" as const,day:c.due,time:"",name:c.name || "Cobrança",description:[(c.amount/100).toLocaleString("pt-BR",{style:"currency",currency:"BRL"}),c.description,c.delivery==="sent"?"Link enviado":"Envio pendente"].join(" · "),status:paidStatus[c.status??"PENDING"]??"Consultar cobrança",link:c.link,conversation:c.conversation})),
