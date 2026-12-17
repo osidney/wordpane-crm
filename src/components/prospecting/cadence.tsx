@@ -1,5 +1,6 @@
 "use client";
 import { CadenceRefusals } from "./cadence-refusals";
+import { BudgetHistory } from "./cadence-history";
 import { CadenceAction } from "./cadence-action";
 import { createPortal } from "react-dom";
 import { useState } from "react";
@@ -22,6 +23,7 @@ import {
   type Company,
 } from "./common";
 import s from "./prospecting.module.css";
+import c from "./cadence.module.css";
 
 const labels = {
   blocked: "Contato bloqueado",
@@ -47,7 +49,7 @@ export function CadencePanel({
     saved && (!data || saved.revision > data.revision) ? saved : data;
   const next = plan?.steps.find((step) => step.status === "planned");
   return (
-    <section className={s.companyFollowUp}>
+    <section className={`${s.companyFollowUp} ${c.panel}`}>
       <header>
         <CalendarClock size={18} aria-hidden />
         <h3>Cadência comercial</h3>
@@ -86,29 +88,36 @@ export function CadencePanel({
                 : "Organize retornos por WhatsApp, e-mail ou ligação sem enviar mensagens."}
             </p>
           )}
-          <CadenceAction
+          <div className={c.planActions}>
+            <CadenceAction
+              id={company.id}
+              plan={plan}
+              refresh={() => {
+                refresh((r) => r + 1);
+                setNotice(
+                  next?.channel === "call"
+                    ? "Discador solicitado. Revise o resultado da ligação."
+                    : "Ação na fila. Confira a entrega no canal.",
+                );
+              }}
+            />
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              onClick={() => {
+                setNotice("");
+                setOpen(true);
+              }}
+            >
+              {plan.steps.length ? "Revisar cadência" : "Planejar cadência"}
+            </Button>
+          </div>
+          <Notice message={notice} />
+          <BudgetHistory
             id={company.id}
-            plan={plan}
-            refresh={() => {
-              refresh((r) => r + 1);
-              setNotice(
-                next?.channel === "call"
-                  ? "Discador solicitado. Revise o resultado da ligação."
-                  : "Ação na fila. Confira a entrega no canal.",
-              );
-            }}
+            revision={version + revision + plan.revision}
           />
-          <Button
-            type="button"
-            size="sm"
-            variant="outline"
-            onClick={() => {
-              setNotice("");
-              setOpen(true);
-            }}
-          >
-            {plan.steps.length ? "Revisar cadência" : "Planejar cadência"}
-          </Button>
           <CadenceRefusals
             key={company.id}
             id={company.id}
@@ -119,7 +128,6 @@ export function CadencePanel({
               refresh((r) => r + 1);
             }}
           />
-          <Notice message={notice} />
           {open &&
             createPortal(
               <Editor
@@ -242,7 +250,11 @@ function Editor({
         </>
       }
     >
-      <form className={s.stack} id="prospect-cadence" onSubmit={submit}>
+      <form
+        className={`${s.stack} ${c.form}`}
+        id="prospect-cadence"
+        onSubmit={submit}
+      >
         <p className={s.meta}>
           Salvar o plano não dispara contatos. As etapas serão ordenadas pela
           data. Revise as permissões antes de qualquer contato.
@@ -345,7 +357,7 @@ function Editor({
             </fieldset>
           );
         })}
-        <div className="flex flex-wrap gap-2">
+        <div className={c.addSteps}>
           {Object.entries(channels).map(([channel, label]) => (
             <Button
               key={channel}

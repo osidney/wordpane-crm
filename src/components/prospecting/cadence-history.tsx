@@ -1,4 +1,6 @@
 "use client";
+import ui from "./cadence-panels.module.css";
+import { ChevronDown, Receipt, SlidersHorizontal } from "lucide-react";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { channels, type Channel } from "@/lib/prospect-cadence";
@@ -55,78 +57,84 @@ export function BudgetHistory({
   );
   return (
     <details
-      className="mt-3 border-t pt-3 text-sm"
-      onToggle={(e) => { if (e.target === e.currentTarget) setPage(e.currentTarget.open ? 1 : 0); }}
+      className={ui.panel}
+      onToggle={(e) => {
+        if (e.target === e.currentTarget) setPage(e.currentTarget.open ? 1 : 0);
+      }}
     >
-      <summary className="cursor-pointer font-semibold">
-        Tentativas e custos
+      <summary>
+        <Receipt size={16} aria-hidden />
+        Tentativas e custos <ChevronDown size={15} aria-hidden />
       </summary>
-      <Notice error message={error} />
-      {!data && !error && page > 0 && <p>Carregando tentativas…</p>}
-      {data && (
-        <div className="grid gap-3 pt-3">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <span>
-              {data.budget.ceiling === null
-                ? "Sem limite por plano"
-                : "Limite por plano · " + price(data.budget.ceiling)}
-            </span>
-            <Button
-              type="button"
-              size="sm"
-              variant="outline"
-              onClick={() => refresh((n) => n + 1)}
-            >
-              Atualizar
-            </Button>
-          </div>
-          {data.admin && (
-            <Costs
-              path={path}
-              budget={data.budget}
-              saved={() => refresh((n) => n + 1)}
-            />
-          )}
-          {!data.items.length && <p>Nenhuma tentativa registrada.</p>}
-          {data.items.map((e) => (
-            <div
-              key={e.id}
-              className="grid min-w-0 gap-1 rounded-xl border p-3"
-            >
-              <strong>
-                {channels[e.channel]} ·{" "}
-                {delivery[e.delivery] ?? "Sem registro de entrega"}
-              </strong>
-              <p className="text-xs">
-                {when(e.created_at)} · Estimativa · {price(e.estimated_cents)}
-              </p>
-              {(e.own || data.admin) && <AttemptReview id={e.id} />}
-            </div>
-          ))}
-          {(page > 1 || data.more) && (
-            <div className="flex justify-end gap-2">
+      <div className={ui.content}>
+        <Notice error message={error} />
+        {!data && !error && page > 0 && <p>Carregando tentativas…</p>}
+        {data && (
+          <>
+            <div className={ui.row}>
+              <span>
+                {data.budget.ceiling === null
+                  ? "Sem limite por plano"
+                  : "Limite por plano · " + price(data.budget.ceiling)}
+              </span>
               <Button
-                size="sm"
                 type="button"
-                variant="outline"
-                disabled={page <= 1}
-                onClick={() => setPage(page - 1)}
-              >
-                Anterior
-              </Button>
-              <Button
                 size="sm"
-                type="button"
                 variant="outline"
-                disabled={!data.more}
-                onClick={() => setPage(page + 1)}
+                onClick={() => refresh((n) => n + 1)}
               >
-                Próxima
+                Atualizar
               </Button>
             </div>
-          )}
-        </div>
-      )}
+            {data.admin && (
+              <Costs
+                path={path}
+                budget={data.budget}
+                saved={() => refresh((n) => n + 1)}
+              />
+            )}
+            {!data.items.length && <p>Nenhuma tentativa registrada.</p>}
+            {data.items.map((e) => (
+              <div key={e.id} className={ui.attempt}>
+                <div className={ui.row}>
+                  <strong>{channels[e.channel]}</strong>
+                  <span className={ui.status} data-state={e.delivery}>
+                    {delivery[e.delivery] ?? "Sem registro de entrega"}
+                  </span>
+                </div>
+                <p className={ui.meta}>
+                  {when(e.created_at)}
+                  <br />
+                  Estimativa · {price(e.estimated_cents)}
+                </p>
+                {(e.own || data.admin) && <AttemptReview id={e.id} />}
+              </div>
+            ))}
+            {(page > 1 || data.more) && (
+              <div className={ui.pages}>
+                <Button
+                  size="sm"
+                  type="button"
+                  variant="outline"
+                  disabled={page <= 1}
+                  onClick={() => setPage(page - 1)}
+                >
+                  Anterior
+                </Button>
+                <Button
+                  size="sm"
+                  type="button"
+                  variant="outline"
+                  disabled={!data.more}
+                  onClick={() => setPage(page + 1)}
+                >
+                  Próxima
+                </Button>
+              </div>
+            )}
+          </>
+        )}
+      </div>
     </details>
   );
 }
@@ -167,11 +175,13 @@ function Costs({
     }
   }
   return (
-    <details>
-      <summary className="cursor-pointer font-medium">
-        Configurar custos de todas as cadências
+    <details className={ui.settings}>
+      <summary>
+        <SlidersHorizontal size={15} aria-hidden />
+        Configurar custos de todas as cadências{" "}
+        <ChevronDown size={15} aria-hidden />
       </summary>
-      <form key={budget.revision} className="mt-2 grid gap-3" onSubmit={submit}>
+      <form key={budget.revision} className={ui.form} onSubmit={submit}>
         <p>
           Estimativa por tentativa em reais, inclusive ligação manual. Vale para
           toda a organização. Deixe a tarifa vazia se desconhecida ou informe
@@ -182,24 +192,26 @@ function Costs({
           limite, cada plano bloqueia tentativas sem preço ou acima do saldo. O
           custo final substitui a estimativa no cálculo.
         </p>
-        {Object.entries(labels).map(([key, label]) => {
-          const value = budget[key as keyof typeof labels];
-          return (
-            <Field label={label + " (R$)"} key={key}>
-              <input
-                name={key}
-                inputMode="decimal"
-                pattern="[0-9]{1,7}([.,][0-9]{1,2})?"
-                title="Use até duas casas decimais, sem separador de milhares."
-                defaultValue={
-                  value === null
-                    ? ""
-                    : (value / 100).toFixed(2).replace(".", ",")
-                }
-              />
-            </Field>
-          );
-        })}
+        <div className={ui.fields}>
+          {Object.entries(labels).map(([key, label]) => {
+            const value = budget[key as keyof typeof labels];
+            return (
+              <Field label={label + " (R$)"} key={key}>
+                <input
+                  name={key}
+                  inputMode="decimal"
+                  pattern="[0-9]{1,7}([.,][0-9]{1,2})?"
+                  title="Use até duas casas decimais, sem separador de milhares."
+                  defaultValue={
+                    value === null
+                      ? ""
+                      : (value / 100).toFixed(2).replace(".", ",")
+                  }
+                />
+              </Field>
+            );
+          })}
+        </div>
         <Notice error message={error} />
         <Notice message={notice} />
         <Button disabled={busy} type="submit" size="sm">

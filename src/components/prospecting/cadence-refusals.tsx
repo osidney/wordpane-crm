@@ -1,4 +1,6 @@
 "use client";
+import ui from "./cadence-panels.module.css";
+import { ChevronDown, ShieldCheck } from "lucide-react";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { channels } from "@/lib/prospect-cadence";
@@ -61,14 +63,15 @@ export function CadenceRefusals({
   }
   return (
     <details
-      className="rounded-xl border p-3 text-sm"
+      className={ui.panel}
       onToggle={(e) => toggle(e.currentTarget.open)}
     >
-      <summary className="cursor-pointer font-medium">
-        Recusas e novo consentimento
+      <summary>
+        <ShieldCheck size={16} aria-hidden />
+        Recusas e novo consentimento <ChevronDown size={15} aria-hidden />
       </summary>
-      <div className="mt-3 grid gap-3">
-        <p>
+      <div className={ui.content}>
+        <p className={ui.help}>
           Registre também recusas por ligação ou áudio. O bloqueio vale para
           todas as cadências com esse destino. As autorizações dos canais são
           independentes.
@@ -98,6 +101,11 @@ export function CadenceRefusals({
           ) : (
             <p>Cadastre um telefone ou e-mail para registrar recusas.</p>
           ))}
+        {target && (
+          <p className={ui.help}>
+            Destino · <strong>{target.destination}</strong>
+          </p>
+        )}
         {target?.since && (
           <p>
             Recusa registrada em {when(target.since)}. Apenas a administração
@@ -113,7 +121,9 @@ export function CadenceRefusals({
                   : "Origem e data da recusa"
               }
             >
-              <input
+              <textarea
+                rows={2}
+                placeholder="Inclua pelo menos 8 caracteres"
                 maxLength={320}
                 value={proof}
                 disabled={busy}

@@ -5,6 +5,9 @@ import { Metric, MetricGrid } from "@/components/ui/metric";
 import { useState } from "react";
 import {
   ArrowUpRight,
+  ChartNoAxesCombined,
+  CalendarClock,
+  AlarmClock,
   Banknote,
   BriefcaseBusiness,
   Building2,
@@ -362,38 +365,30 @@ function CadenceOverview({
     <section className={s.card} aria-label="Cadências por responsável">
       <header className={s.cardHead}>
         <div>
-          <h3>Cadências por responsável</h3>
+          <h3 className={s.metricTitle}>
+            <CalendarClock size={17} aria-hidden />
+            Cadências por responsável
+          </h3>
           <p>
             Planos atuais de todos os serviços ·{" "}
             {rows.reduce((n, r) => n + r.total, 0)} no total
           </p>
         </div>
       </header>
-      <div className="grid gap-3 px-4 pb-4">
-        <div
-          className={
-            rows.length > 1 ? "grid gap-3 xl:grid-cols-2" : "grid gap-3"
-          }
-        >
+      <div className={s.summaryBody}>
+        <div className={s.summaryGrid}>
           {rows.slice(0, limit).map((r) => (
-            <div
-              className="min-w-0 rounded-xl border bg-subtle p-4"
-              key={r.owner ?? "none"}
-            >
-              <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className={s.summaryItem} key={r.owner ?? "none"}>
+              <div className={s.identity}>
                 <strong className="break-words">{r.name}</strong>
                 {r.late > 0 && (
-                  <span className="rounded-md bg-amber-100 px-2 py-1 text-xs font-semibold text-amber-950">
+                  <span className={s.late}>
+                    <AlarmClock size={13} aria-hidden />
                     Em atraso · {r.late}
                   </span>
                 )}
               </div>
-              <dl
-                className={
-                  "mt-3 grid grid-cols-2 gap-3 text-sm sm:grid-cols-3" +
-                  (rows.length === 1 ? " lg:grid-cols-6" : "")
-                }
-              >
+              <dl className={s.figures}>
                 {Object.entries({
                   "Em aberto": r.open,
                   Respostas: r.answers,
@@ -430,33 +425,32 @@ function CadenceOverview({
 const brl = (cents: number) =>
   (cents / 100).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 function AttemptSummary({ rows }: { rows: AttemptMetric[] }) {
+  const total = rows.reduce((sum, r) => sum + r.attempts, 0);
   const [limit, more] = useState(6);
   return (
     <section className={s.card} aria-label="Desempenho por canal">
       <header className={s.cardHead}>
         <div>
-          <h3>Atendimentos por canal e especialista</h3>
+          <h3 className={s.metricTitle}>
+            <ChartNoAxesCombined size={17} aria-hidden />
+            Atendimentos por canal e especialista
+          </h3>
           <p>
-            Histórico da equipe · todos os serviços ·{" "}
-            {rows.reduce((sum, r) => sum + r.attempts, 0)} tentativas
+            Histórico da equipe · todos os serviços · {total}{" "}
+            {total === 1 ? "tentativa" : "tentativas"}
           </p>
         </div>
       </header>
-      <div className="grid gap-3 px-4 pb-4">
-        <div className="grid gap-3 xl:grid-cols-2">
+      <div className={s.summaryBody}>
+        <div className={s.summaryGrid}>
           {rows.slice(0, limit).map((row, index) => (
-            <article
-              key={index}
-              className="min-w-0 rounded-xl border bg-subtle p-4"
-            >
-              <header className="flex flex-wrap items-center justify-between gap-2">
+            <article key={index} className={s.summaryItem}>
+              <header className={s.identity}>
                 <strong className="break-words">{row.actor}</strong>
-                <span className="rounded-lg border px-2 text-sm">
-                  {channels[row.channel]}
-                </span>
+                <span className={s.channel}>{channels[row.channel]}</span>
               </header>
               <p className={s.note}>{row.agent}</p>
-              <dl className="my-3 grid grid-cols-2 gap-3 sm:grid-cols-3">
+              <dl className={s.figures}>
                 {Object.entries({
                   Tentativas: row.attempts,
                   Atendimentos: row.answered,
@@ -484,12 +478,12 @@ function AttemptSummary({ rows }: { rows: AttemptMetric[] }) {
                     .join(", ")}
                 </p>
               )}
-              <div className="mt-3 grid gap-1 border-t pt-3 text-sm">
+              <div className={s.costs}>
                 {row.attempts > row.pending && (
                   <strong>Custo confirmado · {brl(row.finalCents)}</strong>
                 )}
                 {row.pending > 0 && (
-                  <p className="font-semibold">
+                  <p className={s.pending}>
                     Custo pendente em {row.pending} de {row.attempts}
                   </p>
                 )}
@@ -509,7 +503,7 @@ function AttemptSummary({ rows }: { rows: AttemptMetric[] }) {
           </Button>
         )}
         <details className={s.note}>
-          <summary className="cursor-pointer">
+          <summary className={s.method}>
             Como os indicadores são calculados
           </summary>
           <p>

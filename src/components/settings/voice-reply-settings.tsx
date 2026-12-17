@@ -9,7 +9,7 @@ import { Label } from "@/components/ui/label";
 import { voiceDefaults, voiceModes, type VoiceSettings } from "@/lib/audio/voice-settings";
 
 const endpoint = "/api/settings/ai/voice";
-const selectStyles = "h-10 w-full rounded-xl border bg-background px-3 text-sm";
+const selectStyles = "h-10 w-full min-w-0 truncate rounded-xl border bg-background px-3 text-sm";
 type Choice = { id: string; name: string };
 type Operation = "models" | "voices" | "preview" | "save";
 
@@ -83,7 +83,7 @@ export function VoiceReplySettings() {
 
   const hasKey = connected || !!apiKey.trim();
   const validSelection = !!settings.model.trim() && !!settings.voiceId.trim();
-  return <Card id="voz" className="overflow-hidden">
+  return <Card id="voz" className="min-w-0 overflow-hidden [overflow-wrap:anywhere]">
     <CardHeader>
       <CardTitle className="flex items-center gap-2"><Volume2 size={19} className="text-brand-text" aria-hidden /> Voz da IA no WhatsApp</CardTitle>
       <CardDescription>Use a ElevenLabs para transformar as respostas da IA em mensagens de voz. Cada geração usa créditos do provedor.</CardDescription>
@@ -94,11 +94,11 @@ export function VoiceReplySettings() {
         <Input id="voice-key" value={apiKey} onChange={event => setApiKey(event.target.value)} type="password"
           autoComplete="new-password" placeholder={connected ? "Deixe em branco para manter a chave salva" : undefined} />
       </div>
-      <div className="grid gap-4 md:grid-cols-2">
+      <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,18rem),1fr))] gap-4">
         <div className="min-w-0 space-y-2">
           <Label htmlFor="voice-model">Modelo de voz</Label>
-          <div className="flex flex-wrap gap-2">
-            <Input className="min-w-32 flex-1" id="voice-model" value={settings.model} onChange={event => update({ model: event.target.value })} />
+          <div className="flex flex-wrap items-end justify-end gap-2">
+            <Input className="min-w-0 flex-1 basis-32" id="voice-model" value={settings.model} onChange={event => update({ model: event.target.value })} />
             <Button type="button" variant="outline" disabled={!hasKey || !!busy} onClick={() => void request("models")}><Search size={15} aria-hidden />Buscar modelos</Button>
           </div>
           {models && <select aria-label="Modelos disponíveis" className={selectStyles} value={models.some(item => item.id === settings.model) ? settings.model : ""}
@@ -109,12 +109,12 @@ export function VoiceReplySettings() {
         </div>
         <div className="min-w-0 space-y-2">
           <Label htmlFor="voice-id">Voz</Label>
-          <div className="flex flex-wrap gap-2">
-            <Input className="min-w-32 flex-1" id="voice-id" placeholder="ID da voz" value={settings.voiceId} onChange={event => update({ voiceId: event.target.value })} />
+          <div className="flex flex-wrap items-end justify-end gap-2">
+            <Input className="min-w-0 flex-1 basis-32" id="voice-id" placeholder="ID da voz" value={settings.voiceId} onChange={event => update({ voiceId: event.target.value })} />
             <Button type="button" variant="outline" disabled={!hasKey || !!busy} onClick={() => void request("voices")}><Search size={15} aria-hidden />Buscar vozes</Button>
           </div>
           {voices && <div className="space-y-2">
-            <div className="flex gap-2">
+            <div className="flex flex-wrap items-end justify-end gap-2 [&>input]:min-w-0 [&>input]:flex-1 [&>input]:basis-32">
               <Input aria-label="Nome da voz" value={search} onChange={event => setSearch(event.target.value)} placeholder="Buscar pelo nome" />
               <Button type="button" variant="outline" disabled={!!busy} onClick={() => void request("voices")}>Filtrar</Button>
             </div>
@@ -128,7 +128,7 @@ export function VoiceReplySettings() {
         </div>
       </div>
 
-      <div className="grid gap-4 rounded-2xl border bg-muted/30 p-4 md:grid-cols-2">
+      <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,max(15rem,40%)),1fr))] gap-4 rounded-2xl border bg-subtle p-4">
         <div className="space-y-2"><Label htmlFor="voice-mode">Quando enviar áudio</Label>
           <select id="voice-mode" className={selectStyles} value={settings.mode}
             onChange={event => update({ mode: event.target.value as VoiceSettings["mode"] })}>
@@ -153,7 +153,7 @@ export function VoiceReplySettings() {
           <p className="text-xs text-muted-foreground">Usa o nome da IA e o primeiro nome do contato, quando disponível.</p>
         </div>
         {settings.mode === "incoming" && settings.introduction !== "off" && <label className="flex items-start gap-2 self-center text-sm">
-          <input type="checkbox" className="mt-1" checked={settings.introduceOnText} onChange={event => update({ introduceOnText: event.target.checked })} />
+          <input type="checkbox" className="mt-0.5 h-4 w-4 shrink-0" checked={settings.introduceOnText} onChange={event => update({ introduceOnText: event.target.checked })} />
           Apresentar por voz mesmo se a primeira mensagem for por escrito
         </label>}
       </div>
@@ -169,7 +169,7 @@ export function VoiceReplySettings() {
         </div>
       </details>
 
-      <Button type="button" disabled={!hasKey || !validSelection || !!busy} onClick={() => void request("save")}>
+      <Button className="ml-auto flex h-auto min-h-9 max-w-full whitespace-normal max-sm:w-full" type="button" disabled={!hasKey || !validSelection || !!busy} onClick={() => void request("save")}>
         <AudioLines size={16} aria-hidden />{busy === "save" ? "Salvando…" : "Salvar configurações de voz"}
       </Button>
       {busy && busy !== "save" && busy !== "preview" && <p role="status" className="text-sm text-muted-foreground">Consultando a ElevenLabs…</p>}

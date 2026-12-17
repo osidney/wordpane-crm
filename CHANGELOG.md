@@ -1,5 +1,10 @@
 # Histórico do WordPane CRM
 
+## 1.29.2
+
+- Revisão responsiva da Prospecção, indicadores, cadências, histórico, recusas e chamadas. Os indicadores passam a acompanhar o espaço disponível no painel.
+- Sem novas migrações além das previstas na 1.29.1.
+
 ## 1.29.1
 
 - Prospecção interrompe cadências por resposta ou recusa do destino mesmo sem vínculo. Uma liberação administrativa exige evidência e preserva o histórico.

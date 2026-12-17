@@ -10,7 +10,7 @@ import { Input } from "@/components/ui/input";
 import styles from "./technical-settings.module.css";
 const url = "/api/settings/agent-calls";
 export function CallSettings() {
-  const [items, setItems] = useState<(Connector & {pilot?:Pilot})[]>();
+  const [items, setItems] = useState<(Connector & { pilot?: Pilot })[]>();
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   const [unlinked, show] = useState(false);
@@ -63,7 +63,7 @@ export function CallSettings() {
         description="Receba transcrições e resumos após as chamadas. A discagem de teste exige autorização separada."
       />
       <div className={styles.panelBody}>
-        <div className="grid min-w-0 gap-4 text-sm">
+        <div className="grid min-w-0 grid-cols-1 gap-3 text-sm [overflow-wrap:anywhere]">
           <p>
             Cadastre o agente, copie a URL gerada no webhook de transcrição
             pós-chamada do ElevenLabs e informe o segredo de assinatura para
@@ -81,12 +81,12 @@ export function CallSettings() {
             </summary>
             <p>
               Configure a coleta de dados do agente no ElevenLabs com os campos
-              de texto interesse, objecoes, pontos_de_atencao e proxima_acao. O
-              CRM exibe os campos recebidos.
+              de texto interesse, objecoes, pontos_de_atencao, proxima_acao e
+              transferencia. O CRM exibe os campos recebidos.
             </p>
           </details>
           <form
-            className="flex flex-wrap items-end gap-2"
+            className="flex min-w-0 flex-wrap items-end justify-end gap-3"
             onSubmit={(e) => {
               e.preventDefault();
               void save(
@@ -98,26 +98,37 @@ export function CallSettings() {
               );
             }}
           >
-            <label className="min-w-0 flex-1 basis-48">
+            <label className="grid min-w-0 flex-1 basis-48 grid-cols-1 gap-1.5 font-medium">
               Nome do agente
               <Input name="name" required maxLength={80} />
             </label>
-            <label className="min-w-0 flex-1 basis-48">
+            <label className="grid min-w-0 flex-1 basis-48 grid-cols-1 gap-1.5 font-medium">
               ID do agente ElevenLabs
               <Input name="agent" required maxLength={160} />
             </label>
-            <Button disabled={busy || !items}>Gerar URL</Button>
+            <Button className="max-sm:w-full" disabled={busy || !items}>
+              Gerar URL
+            </Button>
           </form>
           {items?.map((item) => (
             <div
               key={item.id}
-              className="grid min-w-0 gap-2 rounded-xl border p-3 [overflow-wrap:anywhere]"
+              className="grid min-w-0 grid-cols-1 gap-3 rounded-xl border bg-background p-3 sm:p-4"
             >
-              <strong>
-                {item.name} · {item.agent_id} ·{" "}
-                {item.enabled ? "Ativo" : "Desativado"}
-              </strong>
-              <label>
+              <div className="flex items-start gap-3 border-b pb-3">
+                <div className="min-w-0 flex-1">
+                  <strong className="block">{item.name}</strong>
+                  <span className="text-xs text-muted-foreground">
+                    {item.agent_id}
+                  </span>
+                </div>
+                <span
+                  className={`shrink-0 rounded-full px-2 py-1 text-xs font-semibold ${item.enabled ? "bg-accent text-brand-text" : "bg-subtle text-muted-foreground"}`}
+                >
+                  {item.enabled ? "Ativo" : "Desativado"}
+                </span>
+              </div>
+              <label className="grid min-w-0 grid-cols-1 gap-1.5 font-medium">
                 URL do webhook
                 <Input
                   readOnly
@@ -130,7 +141,7 @@ export function CallSettings() {
                 />
               </label>
               <form
-                className="flex flex-wrap items-end gap-2"
+                className="flex min-w-0 flex-wrap items-end justify-end gap-3"
                 onSubmit={(e) => {
                   e.preventDefault();
                   void save(
@@ -146,7 +157,7 @@ export function CallSettings() {
                   );
                 }}
               >
-                <label className="min-w-0 flex-1 basis-48">
+                <label className="grid min-w-0 flex-1 basis-48 grid-cols-1 gap-1.5 font-medium">
                   Segredo de assinatura
                   <Input
                     required={item.enabled || !item.configured}
@@ -160,42 +171,50 @@ export function CallSettings() {
                     }
                   />
                 </label>
-                <Button disabled={busy}>
-                  {item.enabled ? "Trocar segredo" : "Ativar"}
-                </Button>
-                {item.enabled && (
+                <div className="flex min-w-0 flex-wrap justify-end gap-2 max-sm:w-full max-sm:[&>button]:flex-auto">
+                  <Button disabled={busy}>
+                    {item.enabled ? "Trocar segredo" : "Ativar"}
+                  </Button>
+                  {item.enabled && (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      disabled={busy}
+                      onClick={() =>
+                        save({ op: "toggle", id: item.id, enabled: false })
+                      }
+                    >
+                      Desativar
+                    </Button>
+                  )}
                   <Button
                     type="button"
-                    variant="outline"
+                    className="text-destructive"
+                    variant="ghost"
                     disabled={busy}
-                    onClick={() =>
-                      save({ op: "toggle", id: item.id, enabled: false })
-                    }
-                  >
-                    Desativar
-                  </Button>
-                )}
-                <Button
-                  type="button"
-                  variant="ghost"
-                  disabled={busy}
-                  onClick={() => {
-                    if (
-                      confirm(
-                        "Remover a conexão e seu segredo? O histórico de ligações será mantido.",
+                    onClick={() => {
+                      if (
+                        confirm(
+                          "Remover a conexão e seu segredo? O histórico de ligações será mantido.",
+                        )
                       )
-                    )
-                      void save({ op: "remove", id: item.id });
-                  }}
-                >
-                  Remover
-                </Button>
+                        void save({ op: "remove", id: item.id });
+                    }}
+                  >
+                    Remover
+                  </Button>
+                </div>
               </form>
               {item.enabled && <PilotPanel id={item.id} pilot={item.pilot} />}
             </div>
           ))}
           {message && <p role="status">{message}</p>}
-          <details onToggle={(e) => show(e.currentTarget.open)}>
+          <details
+            className="min-w-0 rounded-xl border p-3 open:[&>summary]:mb-3"
+            onToggle={(e) => {
+              if (e.currentTarget === e.target) show(e.currentTarget.open);
+            }}
+          >
             <summary className="cursor-pointer font-medium">
               Consultar ligações sem conversa correspondente
             </summary>

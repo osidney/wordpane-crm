@@ -18,6 +18,7 @@ import type { QueuePage, QueueItem } from "@/server/prospecting/cadence-queue";
 import { Button } from "@/components/ui/button";
 import { api, useData, Field, Notice } from "./common";
 import s from "./prospecting.module.css";
+import c from "./cadence.module.css";
 const path = "/api/prospecting/cadence-queue";
 const icons = { call: Phone, email: Mail, whatsapp: MessageCircle };
 export function DailyQueue({
@@ -94,11 +95,16 @@ export function DailyQueue({
   }
   if (!active) return null;
   return (
-    <section className={s.panel} aria-label="Fila diária de cadências">
-      <div className="flex flex-wrap items-center justify-between gap-3">
+    <section
+      className={`${s.panel} ${c.queue}`}
+      aria-label="Fila diária de cadências"
+    >
+      <div className={c.queueHead}>
         <div>
           <h2 className="flex items-center gap-2 text-base font-semibold">
-            <CalendarClock aria-hidden size={18} />
+            <span className={c.icon}>
+              <CalendarClock aria-hidden size={18} />
+            </span>
             Fila diária de cadências{" "}
             {data && (
               <span className="rounded-lg bg-subtle px-2 text-sm">
@@ -162,14 +168,51 @@ export function DailyQueue({
       <Notice message={error} error />
       {!error && !data && <p role="status">Carregando cadências…</p>}
       {data && !data.total && (
-        <p className={s.meta}>Nenhuma etapa para os filtros selecionados.</p>
+        <p role="status" className={c.empty}>
+          Nenhuma etapa para os filtros selecionados.
+        </p>
       )}
       {data?.items.map((item) => {
         const Icon = icons[item.step.channel];
         return (
-          <article key={item.id} className={s.record}>
-            <div className="flex flex-wrap items-center justify-between gap-2">
+          <article key={item.id} className={`${s.record} ${c.item}`}>
+            <div className={c.summary}>
               <h3 className="min-w-0 font-semibold">{item.name}</h3>
+              <p className="text-sm">{item.step.action}</p>
+              <div className={c.metadata}>
+                <span className="inline-flex items-center gap-1">
+                  <Icon size={14} />
+                  {channels[item.step.channel]} · Etapa {item.position} de{" "}
+                  {item.total}
+                </span>
+                <time
+                  dateTime={item.step.due}
+                  className={
+                    "inline-flex items-center gap-1 " +
+                    (item.late && !item.reason
+                      ? "font-semibold text-danger"
+                      : "")
+                  }
+                >
+                  <Clock3 size={14} />
+                  {item.late && !item.reason ? "Atrasada · " : ""}
+                  {new Date(item.step.due).toLocaleString("pt-BR", {
+                    timeZone: data.timezone,
+                    dateStyle: "short",
+                    timeStyle: "short",
+                  })}
+                </time>
+                <span className="inline-flex items-center gap-1">
+                  <UserRound size={14} />
+                  {team.members.find((m) => m.id === item.owner)?.name ||
+                    "Sem responsável"}
+                </span>
+              </div>
+              {item.reason && (
+                <p className={c.stopped}>Interrompida · {item.reason}</p>
+              )}
+            </div>
+            <div className={c.controls}>
               <Button
                 size="sm"
                 variant="outline"
@@ -178,40 +221,8 @@ export function DailyQueue({
               >
                 Abrir ficha <ArrowUpRight size={14} />
               </Button>
-            </div>
-            <div className="flex flex-wrap gap-x-5 gap-y-2 text-sm">
-              <span className="inline-flex items-center gap-1">
-                <Icon size={14} />
-                {channels[item.step.channel]} · Etapa {item.position} de{" "}
-                {item.total}
-              </span>
-              <time
-                dateTime={item.step.due}
-                className={
-                  "inline-flex items-center gap-1 " +
-                  (item.late && !item.reason ? "font-semibold text-danger" : "")
-                }
-              >
-                <Clock3 size={14} />
-                {item.late && !item.reason ? "Atrasada · " : ""}
-                {new Date(item.step.due).toLocaleString("pt-BR", {
-                  timeZone: data.timezone,
-                  dateStyle: "short",
-                  timeStyle: "short",
-                })}
-              </time>
-              <span className="inline-flex items-center gap-1">
-                <UserRound size={14} />
-                {team.members.find((m) => m.id === item.owner)?.name ||
-                  "Sem responsável"}
-              </span>
-            </div>
-            <p className="my-1 text-sm">{item.step.action}</p>
-            {item.reason ? (
-              <p className={s.meta}>Interrompida · {item.reason}</p>
-            ) : (
-              (manage || item.owner === team.current) && (
-                <div className="flex flex-wrap justify-end gap-2">
+              {!item.reason && (manage || item.owner === team.current) && (
+                <>
                   <Button
                     size="sm"
                     variant="outline"
@@ -229,9 +240,9 @@ export function DailyQueue({
                     <Check size={14} />
                     Concluir
                   </Button>
-                </div>
-              )
-            )}
+                </>
+              )}
+            </div>
           </article>
         );
       })}

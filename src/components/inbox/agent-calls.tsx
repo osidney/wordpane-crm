@@ -4,6 +4,7 @@ import { TasksModuleContext } from "@/components/tasks/module-context";
 import { useContext, useEffect, useState } from "react";
 import { ListTodo, PhoneCall } from "lucide-react";
 import { Button, buttonVariants } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 import type { AgentCall } from "@/lib/agent-calls";
 
 function clock(sec: number) {
@@ -41,13 +42,20 @@ export function CallHistory({ thread }: { thread?: string }) {
   }, [thread, revision, page]);
   if (thread && page === 0 && calls?.length === 0 && !error) return null;
   return (
-    <section className="grid min-w-0 gap-2 break-words text-sm [overflow-wrap:anywhere]">
+    <section className="grid min-w-0 grid-cols-1 gap-2 text-sm [overflow-wrap:anywhere]">
       <div className="flex flex-wrap items-center gap-2">
-        <PhoneCall size={16} aria-hidden />
-        <strong>{thread ? "Ligações com IA" : "Ligações sem vínculo"}</strong>
+        <strong className="flex min-w-0 items-center gap-2">
+          <PhoneCall
+            size={16}
+            className="shrink-0 text-brand-text"
+            aria-hidden
+          />
+          {thread ? "Ligações com IA" : "Ligações sem vínculo"}
+        </strong>
         <Button
           size="sm"
           variant="outline"
+          className="ml-auto"
           onClick={() => reload((r) => r + 1)}
         >
           Atualizar
@@ -63,20 +71,26 @@ export function CallHistory({ thread }: { thread?: string }) {
         <>
           <p className="text-xs text-muted-foreground">Análise do ElevenLabs</p>
           {calls.map((c) => (
-            <details key={c.remoteId} className="min-w-0 rounded-xl border p-3">
-              <summary className="cursor-pointer font-medium">
-                {c.name} ·{" "}
-                {new Date(c.started * 1000).toLocaleString("pt-BR", {
-                  dateStyle: "short",
-                  timeStyle: "short",
-                })}
-                <span className="block text-xs">
+            <details
+              key={c.remoteId}
+              className="min-w-0 rounded-xl border bg-background p-3"
+            >
+              <summary className="cursor-pointer font-semibold marker:text-brand-text">
+                {c.name}
+                <span className="mt-1 block text-xs font-normal tabular-nums text-muted-foreground">
+                  {new Date(c.started * 1000).toLocaleString("pt-BR", {
+                    dateStyle: "short",
+                    timeStyle: "short",
+                  })}
+                  {" · "}
                   {c.direction}
                   {c.duration != null ? " · " + clock(c.duration) : ""}
-                  {c.number ? " · +" + c.number : ""}
+                  {c.number && (
+                    <span className="mt-0.5 block">+{c.number}</span>
+                  )}
                 </span>
                 {c.callback && (
-                  <span className="block text-xs font-semibold">
+                  <span className="mt-2 block rounded-lg bg-subtle px-2 py-1.5 text-xs font-medium">
                     {c.callback} ·{" "}
                     {c.taskCreated
                       ? "Tarefa criada"
@@ -84,7 +98,7 @@ export function CallHistory({ thread }: { thread?: string }) {
                   </span>
                 )}
               </summary>
-              <div className="mt-2 grid max-h-96 gap-3 overflow-auto whitespace-pre-wrap">
+              <div className="mt-3 grid max-h-[min(24rem,55dvh)] min-w-0 grid-cols-1 gap-3 overflow-y-auto whitespace-pre-wrap border-t pt-3">
                 {[
                   ["Resumo", c.summary || "Resumo indisponível."],
                   ["Interesse", c.interest],
@@ -100,13 +114,13 @@ export function CallHistory({ thread }: { thread?: string }) {
                   ) : null,
                 )}
                 {tasks && thread && (c.next.trim() || c.summary?.trim()) && (
-                  <div className="grid gap-1">
+                  <div className="grid min-w-0 grid-cols-1 gap-1">
                     <Link
                       prefetch={false}
-                      className={buttonVariants({
-                        size: "sm",
-                        variant: "outline",
-                      })}
+                      className={cn(
+                        buttonVariants({ size: "sm", variant: "outline" }),
+                        "h-auto min-h-8 whitespace-normal py-1 text-center",
+                      )}
                       href={
                         "/tarefas?" +
                         new URLSearchParams({
@@ -131,23 +145,18 @@ export function CallHistory({ thread }: { thread?: string }) {
                 <details>
                   <summary className="cursor-pointer font-semibold">
                     Transcrição ({c.lines.length})
-                    {c.callback && (
-                      <span className="block text-xs font-semibold">
-                        {c.callback} ·{" "}
-                        {c.taskCreated
-                          ? "Tarefa criada"
-                          : "Revisão manual necessária"}
-                      </span>
-                    )}
                   </summary>
                   {c.lines.length === 0 && <p>Sem falas registradas.</p>}
                   {c.lines.map((line, i) => (
-                    <p className="mt-2" key={i}>
-                      <strong>
-                        {line.speaker}{" "}
-                        {line.time != null ? clock(line.time) : ""}
+                    <p className="mt-2 rounded-lg bg-subtle p-2" key={i}>
+                      <strong className="mb-1 flex flex-wrap items-center justify-between gap-1 text-xs">
+                        {line.speaker}
+                        {line.time != null && (
+                          <span className="font-normal tabular-nums text-muted-foreground">
+                            {clock(line.time)}
+                          </span>
+                        )}
                       </strong>
-                      <br />
                       {line.text}
                     </p>
                   ))}

@@ -1,0 +1,215 @@
+.queue.queue,
+.panel.panel,
+.form.form {
+  display: grid;
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.75rem;
+  overflow-wrap: anywhere;
+}
+.queue {
+  container: queue / inline-size;
+}
+.queueHead,
+.metadata,
+.controls {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.55rem;
+}
+.queueHead {
+  justify-content: space-between;
+  padding-bottom: 0.8rem;
+  border-bottom: 1px solid var(--border);
+}
+.queueHead > div {
+  flex: 1 1 22rem;
+}
+.queueHead p {
+  margin-top: 0.3rem;
+}
+.queueHead button {
+  margin-inline-start: auto;
+}
+.icon {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 2rem;
+  aspect-ratio: 1;
+  color: var(--accent-text);
+  background: var(--accent-tint);
+  border-radius: 0.65rem;
+}
+.empty {
+  border: 1px dashed var(--border-strong);
+  color: var(--text-2);
+  border-radius: 0.85rem;
+  text-align: center;
+  padding: 1.5rem 0.8rem;
+  font-size: 0.875rem;
+}
+.item.item {
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 1rem;
+  align-items: center;
+  background: var(--bg-raised);
+  border-radius: 0.85rem;
+}
+.summary {
+  display: grid;
+  min-width: 0;
+  gap: 0.35rem;
+}
+.metadata {
+  font-size: 0.8rem;
+  color: var(--text-2);
+  gap: 0.4rem 1rem;
+}
+.metadata > * {
+  min-width: 0;
+}
+.metadata svg,
+.controls svg {
+  flex: none;
+}
+.metadata > :first-child,
+.stopped {
+  font-size: 0.775rem;
+  font-weight: 600;
+  padding: 0.25rem 0.5rem;
+  border-radius: 0.5rem;
+  color: var(--accent-text);
+  background: var(--accent-tint);
+}
+.stopped {
+  width: fit-content;
+  color: var(--text-2);
+  background: var(--bg-subtle);
+}
+.controls {
+  justify-content: flex-end;
+}
+.queue button,
+.panel > .planActions button,
+.form button {
+  border-radius: 0.6rem;
+  min-height: 2.25rem;
+  white-space: normal;
+  height: auto;
+  padding-block: 0.4rem;
+}
+@container queue (max-width: 46rem) {
+  .item.item {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.75rem;
+  }
+  .controls {
+    padding-top: 0.7rem;
+    border-top: 1px solid var(--border);
+  }
+}
+@container queue (max-width: 23rem) {
+  .item.item {
+    padding: 0.75rem;
+  }
+  .controls {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .controls > :first-child {
+    grid-column: 1/-1;
+  }
+  .controls button {
+    gap: 0.3rem;
+    padding-inline: 0.25rem;
+  }
+  .metadata {
+    display: grid;
+  }
+  .metadata > :first-child {
+    justify-self: start;
+  }
+}
+.panel.panel > dl {
+  margin: 0;
+}
+.planActions,
+.addSteps {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr));
+  align-items: stretch;
+  gap: 0.5rem;
+}
+.planActions > :not(button) {
+  grid-column: 1/-1;
+}
+.addSteps {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr));
+}
+.form > fieldset {
+  min-inline-size: 0;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.65rem;
+}
+.form > fieldset > legend {
+  color: var(--accent-text);
+  background: var(--accent-tint);
+  border-radius: 0.5rem;
+  font-size: 0.825rem;
+  font-weight: 600;
+  padding: 0.25rem 0.6rem;
+}
+.form > fieldset button {
+  justify-self: end;
+}
+.form :is(input, select, textarea) {
+  max-width: 100%;
+}
+.destination,
+.quote {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.3rem;
+  padding: 0.8rem;
+  font-size: 0.875rem;
+  border-radius: 0.75rem;
+  background: var(--bg-subtle);
+}
+.destination {
+  background: var(--accent-tint);
+}
+.quote p {
+  color: var(--text-2);
+  font-size: 0.825rem;
+}
+.confirm {
+  cursor: pointer;
+  display: flex;
+  align-items: flex-start;
+  gap: 0.55rem;
+  font-size: 0.875rem;
+}
+.confirm input {
+  flex: none;
+  width: 1rem;
+  height: 1rem;
+  margin-top: 0.15rem;
+  accent-color: var(--accent);
+}
+dialog:has(.form) > div > header p {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 24rem) {
+  dialog:has(.form) > div > footer {
+    gap: 0.45rem;
+  }
+  dialog:has(.form) > div > footer button {
+    padding-inline: 0.6rem;
+  }
+}

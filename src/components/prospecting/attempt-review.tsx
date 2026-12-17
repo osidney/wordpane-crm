@@ -1,4 +1,6 @@
 "use client";
+import ui from "./cadence-panels.module.css";
+import { ClipboardCheck } from "lucide-react";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { responses, objections, type ReviewData } from "@/lib/attempt-review";
@@ -15,6 +17,7 @@ export function AttemptReview({ id }: { id: string }) {
         aria-expanded={open}
         onClick={() => set(!open)}
       >
+        <ClipboardCheck size={15} aria-hidden />
         {open ? "Fechar revisão" : "Registrar resultado"}
       </Button>
       {open && <ReviewForm key={id} path={"/api/prospecting/attempts/" + id} />}
@@ -38,7 +41,7 @@ function ReviewForm({ path }: { path: string }) {
   return (
     <form
       key={current.revision}
-      className="grid gap-3 py-3"
+      className={ui.form}
       onSubmit={async (e) => {
         e.preventDefault();
         e.stopPropagation();
@@ -78,58 +81,63 @@ function ReviewForm({ path }: { path: string }) {
         }
       }}
     >
-      <Field label="Atendimento">
-        <select value={outcome} onChange={(e) => choose(e.target.value)}>
-          <option value="">Sem avaliação</option>
-          {Object.entries(responses).map(([k, v]) => (
-            <option key={k} value={k}>
-              {v}
-            </option>
-          ))}
-        </select>
-      </Field>
-      {outcome === "objection" && (
-        <Field label="Principal objeção">
-          <select
-            required
-            name="objection"
-            defaultValue={current.objection ?? ""}
-          >
-            <option value="">Selecione</option>
-            {Object.entries(objections).map(([k, v]) => (
+      <div className={ui.fields}>
+        <Field label="Atendimento">
+          <select value={outcome} onChange={(e) => choose(e.target.value)}>
+            <option value="">Sem avaliação</option>
+            {Object.entries(responses).map(([k, v]) => (
               <option key={k} value={k}>
                 {v}
               </option>
             ))}
           </select>
         </Field>
-      )}
-      <Field label="Especialista que participou">
-        <select name="agent" defaultValue={current.agent ?? ""}>
-          <option value="">Sem IA informada</option>
-          {current.agents.map((a) => (
-            <option key={a.id} value={a.id}>
-              {a.name}
-            </option>
-          ))}
-        </select>
-      </Field>
-      {current.admin && (
-        <Field label="Custo final conferido (R$)">
-          <input
-            name="cost"
-            inputMode="decimal"
-            pattern="[0-9]+([.,][0-9]{1,2})?"
-            placeholder="Pendente"
-            defaultValue={
-              current.finalCents == null
-                ? ""
-                : (current.finalCents / 100).toFixed(2).replace(".", ",")
-            }
-          />
+        {outcome === "objection" && (
+          <Field label="Principal objeção">
+            <select
+              required
+              name="objection"
+              defaultValue={current.objection ?? ""}
+            >
+              <option value="">Selecione</option>
+              {Object.entries(objections).map(([k, v]) => (
+                <option key={k} value={k}>
+                  {v}
+                </option>
+              ))}
+            </select>
+          </Field>
+        )}
+        <Field label="Especialista que participou">
+          <select
+            name="agent"
+            defaultValue={current.agent ?? ""}
+          >
+            <option value="">Sem IA informada</option>
+            {current.agents.map((a) => (
+              <option title={a.name} key={a.id} value={a.id}>
+                {a.name}
+              </option>
+            ))}
+          </select>
         </Field>
-      )}
-      <p className="text-xs">
+        {current.admin && (
+          <Field label="Custo final conferido (R$)">
+            <input
+              name="cost"
+              inputMode="decimal"
+              pattern="[0-9]+([.,][0-9]{1,2})?"
+              placeholder="Pendente"
+              defaultValue={
+                current.finalCents == null
+                  ? ""
+                  : (current.finalCents / 100).toFixed(2).replace(".", ",")
+              }
+            />
+          </Field>
+        )}
+      </div>
+      <p className={ui.help}>
         Registro interno para os indicadores. A permissão de contato é
         gerenciada separadamente.
       </p>

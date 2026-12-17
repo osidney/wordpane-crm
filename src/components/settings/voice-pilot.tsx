@@ -100,7 +100,7 @@ export function PilotPanel({ id, pilot }: { id: string; pilot?: Pilot }) {
     }
   }
   return (
-    <details className="rounded-xl border p-3">
+    <details className="min-w-0 rounded-xl border bg-subtle p-3 [overflow-wrap:anywhere]">
       <summary className="cursor-pointer font-semibold">
         Ligação de teste · {pilot ? "Twilio" : "Desabilitada"}
       </summary>
@@ -111,7 +111,7 @@ export function PilotPanel({ id, pilot }: { id: string; pilot?: Pilot }) {
           iniciada.
         </p>
       ) : (
-        <div className="mt-3 grid gap-3">
+        <div className="mt-3 grid min-w-0 grid-cols-1 gap-3">
           <p>
             Destino autorizado <strong>{pilot.destination}</strong>. O agente de
             voz e a transferência para uma pessoa seguem a configuração do
@@ -132,7 +132,7 @@ export function PilotPanel({ id, pilot }: { id: string; pilot?: Pilot }) {
           <label className="grid min-w-0 gap-1 font-semibold">
             Especialista responsável · equipe v{pilot.revision}
             <select
-              className="w-full min-w-0 rounded-xl border bg-transparent p-2"
+              className="h-10 w-full min-w-0 truncate rounded-xl border bg-background px-3 font-normal"
               disabled={busy || !!message}
               value={specialist}
               onChange={(e) => {
@@ -156,8 +156,9 @@ export function PilotPanel({ id, pilot }: { id: string; pilot?: Pilot }) {
               ? "O vínculo vale para esta tentativa. As instruções do CRM ficam no CRM."
               : "É preciso publicar a central com um especialista ativo, disponível hoje e autorizado a responder por voz."}
           </p>
-          <div>
+          <div className="flex justify-end">
             <Button
+              className="h-auto min-h-9 max-w-full whitespace-normal max-sm:w-full"
               type="button"
               variant="outline"
               disabled={!specialist || busy || !!message}
@@ -166,9 +167,16 @@ export function PilotPanel({ id, pilot }: { id: string; pilot?: Pilot }) {
               Verificar antes de ligar
             </Button>
           </div>
-          {error && <p role="alert">{error}</p>}
+          {error && (
+            <p role="alert" className="text-destructive">
+              {error}
+            </p>
+          )}
           {checks && (
-            <div role="status" className="grid gap-2 rounded-xl border p-3">
+            <div
+              role="status"
+              className="grid min-w-0 grid-cols-1 gap-2 rounded-xl border bg-background p-3"
+            >
               <strong>
                 {checks.ready
                   ? "Configuração verificada"
@@ -182,8 +190,20 @@ export function PilotPanel({ id, pilot }: { id: string; pilot?: Pilot }) {
                   ["transfer", "Transferência para final " + pilot.transferEnd],
                 ] as const
               ).map(([key, label]) => (
-                <p key={key}>
-                  {label} · {checks[key] ? "Confirmado" : "Não confirmado"}
+                <p
+                  key={key}
+                  className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 border-t pt-2"
+                >
+                  <span>{label}</span>
+                  <span
+                    className={
+                      checks[key]
+                        ? "text-xs font-semibold text-brand-text"
+                        : "text-xs font-semibold text-destructive"
+                    }
+                  >
+                    {checks[key] ? "Confirmado" : "Não confirmado"}
+                  </span>
                 </p>
               ))}
               {!checks.ready && (
@@ -204,7 +224,7 @@ export function PilotPanel({ id, pilot }: { id: string; pilot?: Pilot }) {
               checked={staff}
               disabled={!checks?.ready || busy || !!message}
               onChange={(e) => setStaff(e.target.checked)}
-              className="mt-1"
+              className="mt-0.5 h-4 w-4 shrink-0"
             />
             Confirmei a disponibilidade da equipe de teste e combinei um retorno
             se a transferência falhar. A verificação técnica não garante
@@ -216,13 +236,14 @@ export function PilotPanel({ id, pilot }: { id: string; pilot?: Pilot }) {
               checked={confirmed}
               disabled={!checks?.ready || busy || !!message}
               onChange={(e) => check(e.target.checked)}
-              className="mt-1"
+              className="mt-0.5 h-4 w-4 shrink-0"
             />
             Tenho autorização para ligar para este número de teste e aceito os
             custos da chamada e o processamento da transcrição.
           </label>
-          <div>
+          <div className="flex justify-end">
             <Button
+              className="h-auto min-h-9 max-w-full whitespace-normal max-sm:w-full"
               disabled={
                 !confirmed || !staff || !checks?.ready || busy || !!message
               }

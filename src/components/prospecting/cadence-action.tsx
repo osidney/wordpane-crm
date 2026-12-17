@@ -1,5 +1,5 @@
 "use client";
-import { BudgetHistory, price } from "./cadence-history";
+import { price } from "./cadence-history";
 import type { quote } from "@/server/prospecting/cadence-budget";
 import { useState } from "react";
 import { createPortal } from "react-dom";
@@ -13,6 +13,7 @@ import {
   type Channel,
 } from "@/lib/prospect-cadence";
 import s from "./prospecting.module.css";
+import c from "./cadence.module.css";
 
 type Info = {
   quote: Awaited<ReturnType<typeof quote>>;
@@ -23,23 +24,6 @@ type Info = {
   templates: { id: string; name: string; body: string }[];
 };
 export function CadenceAction({
-  id,
-  plan,
-  refresh,
-}: {
-  id: string;
-  plan: CadenceData;
-  refresh: () => void;
-}) {
-  const [attempt, reload] = useState(0);
-  return (
-    <>
-      <Action id={id} plan={plan} refresh={() => { reload(v => v + 1); refresh(); }} />
-      <BudgetHistory id={id} revision={plan.revision + attempt} />
-    </>
-  );
-}
-function Action({
   id,
   plan,
   refresh,
@@ -180,10 +164,13 @@ function Review({
       />
       {!data && !error && <p>Verificando permissões…</p>}
       {data && !stale && (
-        <form id="execute-step" onSubmit={submit} className={s.stack}>
-          <p className="break-words">
+        <form
+          id="execute-step"
+          onSubmit={submit}
+          className={`${s.stack} ${c.form}`}
+        >
+          <p className={c.destination}>
             <strong>{data.destination}</strong>
-            <br />
             {step.action}
           </p>
           {!call && (
@@ -254,7 +241,7 @@ function Review({
               : "Ao confirmar, a mensagem entra na fila agora e a etapa é concluída. Verifique a entrega em " +
                 (email ? "Caixa de e-mail." : "Campanhas.")}
           </p>
-          <div className="rounded-xl border p-3 text-sm">
+          <div className={c.quote}>
             <strong>
               Estimativa desta ação · {price(data.quote.estimate)}
             </strong>
@@ -270,7 +257,7 @@ function Review({
             </p>
             <Notice error message={data.quote.block} />
           </div>
-          <label className="flex items-start gap-2 text-sm">
+          <label className={c.confirm}>
             <input type="checkbox" required key={sender + template} />
             Confirmei o destino, a autorização, o horário e os possíveis custos
             do contato.

@@ -1,4 +1,6 @@
 .workspaceBar {
+  container: workspace / inline-size;
+  grid-template-columns: minmax(0, 1fr);
   overflow: hidden;
   border: 1px solid var(--border);
   border-radius: 1.15rem;
@@ -302,16 +304,6 @@
   .masthead > a {
     margin: 0;
   }
-  .workspaceBar > nav.navigation {
-    display: grid;
-    width: 100%;
-    grid-template-columns: repeat(2, 1fr);
-  }
-  .workspaceBar > nav.navigation > button {
-    justify-content: flex-start;
-    padding: 0.5rem;
-  }
-
   .filters > * {
     min-width: 0;
   }
@@ -380,4 +372,34 @@
 }
 @container (max-width:22rem) {
   .cardActions :is(button,a) {gap:.35rem;padding-inline:.4rem}
+}
+
+@container workspace (max-width: 46rem) {
+  .workspaceBar > nav.navigation {
+    display: grid;
+    width: 100%;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+  .workspaceBar > nav.navigation > button {
+    grid-column: span 2;
+    min-width: 0;
+    gap: .4rem;
+    padding-inline: .4rem;
+    overflow-wrap: anywhere;
+  }
+  .workspaceBar > nav.navigation > button:nth-child(n + 4) { grid-column: span 3; }
+  .workspaceBar > nav.navigation svg { flex: none; }
+}
+@container workspace (max-width: 30rem) {
+  .workspaceBar > nav.navigation > button { grid-column: span 3; justify-content: flex-start; }
+  .workspaceBar > nav.navigation > button:first-child { grid-column: 1/-1; }
+  .masthead {flex-wrap: wrap;}
+  .masthead > a {width: 100%; margin: 0;}
+}
+@container workspace (max-width: 17rem) {
+  .workspaceBar > nav.navigation { grid-template-columns: minmax(0,1fr); }
+  .workspaceBar > nav.navigation > button:nth-child(n) { grid-column: 1/-1; }
+}
+@container (max-width: 19rem) {
+  .cardActions { grid-template-columns: minmax(0,1fr); }
 }
