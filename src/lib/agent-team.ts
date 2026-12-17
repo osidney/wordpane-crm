@@ -56,6 +56,8 @@ export const agentSchema = z.object({
   permissions: z.array(toolKey).max(17),
   policy: z
     .object({
+      template: z.string().regex(/^[a-z]{2,32}$/),
+      hidePortrait: z.boolean(),
       photo: z
         .string()
         .max(45000)

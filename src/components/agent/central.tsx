@@ -21,6 +21,9 @@ import {
   Power,
   ArrowRight,
 } from "lucide-react";
+import { Library } from "./library";
+import { Portrait } from "./portrait";
+import { TemplateLab } from "./template-lab";
 import { Commercial } from "./commercial";
 import { Supervisor } from "./supervisor";
 import { PageHeader } from "@/components/ui/page-header";
@@ -205,6 +208,14 @@ function preset(name: string, role: string, instructions: string): Agent {
   };
 }
 export function Central({ lab = false }: { lab?: boolean }) {
+  const [view,setView] = useState(0);
+  const [create,showCreate] = useState(false);
+  const [testing, testAgent] = useState<string>();
+  function openScenarios(id:string){
+    testAgent(id);
+    setLabPage(5);
+    go(3);
+  }
   const [labPage, setLabPage] = useState(0);
   const [proof, prove] = useState<CriticalReport & { team: Team }>();
   const [power, setPower] = useState(false);
@@ -505,7 +516,7 @@ export function Central({ lab = false }: { lab?: boolean }) {
                 size="sm"
                 aria-pressed={page === i}
                 className={page === i ? "bg-brand-tint text-brand-text" : ""}
-                onClick={() => go(i)}
+                onClick={() => {go(i); if(i===0)setView(0);}}
               >
                 <Icon size={15} />
                 {label}
@@ -518,7 +529,42 @@ export function Central({ lab = false }: { lab?: boolean }) {
             {status}
           </div>
         )}
-        {page < 3 && (
+        {page===0 && (
+          <div className={row}>
+            <div className="flex min-w-0 flex-wrap gap-1 rounded-xl border bg-card p-1" role="group" aria-label="Organização dos agentes">
+              {(["Meus agentes", "Biblioteca de agentes", "Equipes prontas"] as const).map((label,index)=>{
+                const Icon=[Bot,LibraryBig,Users][index]!;
+                return <Button key={label} size="sm" aria-pressed={view===index} variant="ghost"
+                  className={view===index?"bg-brand-tint text-brand-text":""} onClick={()=>setView(index)}>
+                  <Icon size={15}/>{label}
+                </Button>
+              })}
+            </div>
+            <Button onClick={()=>showCreate(true)}><Plus size={16}/>Novo agente</Button>
+          </div>
+        )}
+        {create&&<CrmDialog title="Novo agente" description="Como você quer começar?" icon={Bot} onClose={()=>showCreate(false)}>
+          <div className="grid gap-3">
+            {([["Usar um modelo","Escolha um perfil com instruções e cenários de teste.",LibraryBig],
+              ["Usar uma equipe","Combine especialistas e revise as transferências.", Users],
+              ["Criar do zero","Defina o perfil e as permissões manualmente.",Plus]] as const).map(([title,detail,Icon],i)=>
+              <button key={title} className="flex items-center gap-3 rounded-xl border p-4 text-left hover:bg-brand-tint"
+                onClick={()=>{showCreate(false);setView((i+1)%3);if (i===2)setAgent(preset("","",""));}}>
+                <Icon className="shrink-0 text-brand-text" size={20}/>
+                <span className="flex-1"><strong>{title}</strong><span className={"block "+muted}>{detail}</span></span>
+                <ArrowRight size={15}/>
+              </button>)}
+          </div>
+        </CrmDialog>}
+        {page===0 && view!==0 && <Library key={view} teams={view===2} team={team} options={options}
+          apply={next=>{
+            const first=next.agents[team.agents.length]!;
+            change(next);
+            pick(first.id);
+            setView(0);
+            notice(next.agents.slice(team.agents.length).map(a=>a.name).join(", ")+" · Adicionado ao rascunho. Revise as regras e teste no Laboratório antes de publicar.");
+          }}/>}
+        {page < 3 && (page!==0 || view===0) && (
           <section className={"crm-brand-band rounded-2xl p-5 sm:p-6 " + row}>
             <div>
               <p className="mb-2 text-[10px] font-bold uppercase tracking-[.17em] crm-band-muted">
@@ -550,7 +596,7 @@ export function Central({ lab = false }: { lab?: boolean }) {
                   {data.global ? "Pausar toda a IA" : "Ligar IA geral"}
                 </Button>
               )}
-              {page === 0 && (
+              {page === 0 && view===0 && (
                 <Button
                   className="crm-band-button"
                   variant="outline"
@@ -571,7 +617,7 @@ export function Central({ lab = false }: { lab?: boolean }) {
             </div>
           </section>
         )}
-        {page === 0 && (
+        {page === 0 && view===0 && (
           <>
             <div className={row}>
               <h2 className="text-base font-bold">Equipe virtual</h2>
@@ -581,10 +627,9 @@ export function Central({ lab = false }: { lab?: boolean }) {
                     Usar equipe inicial
                   </Button>
                 )}
-                <Button onClick={() => setAgent(preset("", "", ""))}>
-                  <Plus size={16} />
-                  Novo agente
-                </Button>
+                {active?.policy?.template && <Button variant="outline" size="sm" onClick={()=>openScenarios(active.id)}>
+                  <FlaskConical size={15}/>Testar {active.name.slice(0,22)}
+                </Button>}
               </div>
             </div>
             {!team.agents.length && (
@@ -615,13 +660,8 @@ export function Central({ lab = false }: { lab?: boolean }) {
                   >
                     <div className={row}>
                       <div className="flex min-w-0 items-center gap-3">
-                        {a.policy?.photo ? (
-                          <span
-                            className="size-11 shrink-0 rounded-xl bg-cover"
-                            style={{
-                              backgroundImage: "url(" + a.policy.photo + ")",
-                            }}
-                          />
+                        {a.policy?.photo || (a.policy?.template && !a.policy.hidePortrait) ? (
+                          <Portrait policy={a.policy} className="size-12 rounded-xl" />
                         ) : (
                           <span
                             className={
@@ -646,13 +686,14 @@ export function Central({ lab = false }: { lab?: boolean }) {
                       </span>
                     </div>
                     <p className={muted + " line-clamp-3 flex-1 break-words"}>
-                      {a.instructions || a.tone}
+                      {a.policy?.goal || a.instructions || a.tone}
                     </p>
                     <div className="border-t pt-3">
                       <p className={muted}>Regra de atendimento</p>
                       <strong>
                         {r
                           ? [
+                              ...(r.channel==="test"?["Somente laboratório"]:[]),
                               options.funnels.find((f) => f.id === r.funnel)
                                 ?.name || "Todos os funis",
                               options.stages.find((s) => s.id === r.stage)
@@ -679,6 +720,7 @@ export function Central({ lab = false }: { lab?: boolean }) {
                           ? "permissão"
                           : "Permissões"}
                       </Button>
+                      {a.policy?.template && <Button variant="outline" onClick={()=>openScenarios(a.id)} aria-label={"Testar "+a.name+" no Laboratório"} title="Testar no Laboratório"><FlaskConical size={16}/></Button>}
                       <Button variant="outline" onClick={() => setAgent(a)}>
                         Editar
                       </Button>
@@ -752,7 +794,7 @@ export function Central({ lab = false }: { lab?: boolean }) {
                 </div>
               ))}
             </section>
-            <FlowBuilder team={team} options={options} change={change} />
+            <FlowBuilder team={team} options={{...options,channels:[{id:"test",name:"Somente laboratório"},...options.channels]}} change={change} />
           </>
         )}
         {page === 2 && <Flow team={team} set={change} options={options} />}
@@ -768,6 +810,7 @@ export function Central({ lab = false }: { lab?: boolean }) {
               "Comparação A/B",
               "Cenários críticos",
               "Aprendizado",
+              "Testes dos modelos",
             ].map((label, i) => (
               <Button
                 key={label}
@@ -781,6 +824,7 @@ export function Central({ lab = false }: { lab?: boolean }) {
             ))}
           </div>
         )}
+        {page===3 && labPage===5 && <TemplateLab key={testing} team={team} initialAgent={testing} options={options}/>}
         {page === 3 && labPage === 0 && (
           <div className={grid + " items-start"}>
             <section className={box + " grid gap-4"}>

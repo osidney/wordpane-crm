@@ -1,4 +1,5 @@
 "use client";
+import { Portrait } from "./portrait";
 import { SourcePreview, importDraft, type SourceDraft } from "./source-preview";
 import { Retrieval } from "./retrieval";
 import type { ReactNode } from "react";
@@ -618,19 +619,14 @@ function Controls({
               }}
             />
           </Field>
-          {p.photo && (
+          {(p.photo || (p.template && !p.hidePortrait)) && (
             <>
-              <span
-                className="size-12 rounded-xl bg-cover"
-                style={{ backgroundImage: "url(" + p.photo + ")" }}
-              />
-              <Button
-                variant="ghost"
-                onClick={() => update({ photo: undefined })}
-              >
-                Remover foto
-              </Button>
+              <Portrait policy={p} className="size-12 rounded-xl"/>
+              <Button variant="ghost" onClick={()=>update({photo:undefined,hidePortrait:true})}>Remover foto</Button>
             </>
+          )}
+          {p.template && (p.photo || p.hidePortrait) && (
+            <Button variant="outline" onClick={()=>update({photo:undefined,hidePortrait:false})}>Restaurar retrato</Button>
           )}
         </div>
         <p role="alert">{status}</p>

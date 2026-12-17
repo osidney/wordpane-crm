@@ -52,7 +52,7 @@ export function reviewFlow(team: Team): FlowIssue[] {
       );
     if (!hours.length)
       error("O intervalo está vazio. Ajuste o início ou o fim do atendimento.");
-    if (rule.channel && (team.channels[rule.channel] ?? "human") === "human")
+    if (rule.channel && rule.channel !== "test" && (team.channels[rule.channel] ?? "human") === "human")
       error(
         "A conexão atende somente com a equipe humana. O fluxo não é consultado nesse canal.",
       );

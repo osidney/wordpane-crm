@@ -1,5 +1,12 @@
 # Histórico do WordPane CRM
 
+## 1.14.0
+
+- A biblioteca em Agentes de IA reúne 20 perfis com retratos editáveis, exemplos de conversa, regras e permissões. Seis equipes trazem transferências prontas para revisar.
+- Personalize a empresa, conexão, funil, etapa e atendimento humano antes de adicionar ao rascunho. O canal inicial é Somente laboratório. O modo de atendimento das conexões existentes permanece igual.
+- O Laboratório oferece 83 cenários por especialidade. Testes com IA podem consumir créditos e não certificam a publicação nem executam ações reais.
+- Atualize a imagem sem migração. Modelos são opcionais e não alteram a equipe publicada. Para usá-los em atendimento, revise as regras, o canal e as permissões e publique a equipe.
+
 ## 1.13.11
 
 - A central de agentes permite oferecer horários, link individual ou ambos. O agente pode exigir antecedência maior, limitar o período e aceitar escolhas como “o segundo horário”. Cancelamento e reagendamento exigem permissão e confirmação.
