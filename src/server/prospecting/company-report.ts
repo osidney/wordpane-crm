@@ -1,3 +1,4 @@
+import {attemptMetrics} from "./attempt-review";
 import { getSql } from "@/lib/db";
 
 /** A primeira descoberta atribui os resultados comerciais mesmo se a empresa for retirada da busca depois. */
@@ -56,6 +57,7 @@ export async function companyReport(org: string) {
   const cadence = await cadenceReport(org);
   return {
     cadence,
+    attempts:await attemptMetrics(org),
     total: rows.find((r) => r.kind === "total"),
     bySearch: rows.filter((r) => r.kind === "search"),
     byService: rows.filter((r) => r.kind === "service"),

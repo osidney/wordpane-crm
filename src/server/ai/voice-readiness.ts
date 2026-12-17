@@ -55,6 +55,7 @@ const agentSchema = z.object({
     agent: z.object({
       prompt: z
         .object({
+          prompt: z.string().nullish(),
           built_in_tools: z
             .object({ transfer_to_number: z.unknown() })
             .nullish(),
@@ -71,6 +72,7 @@ export function inspectPilot(
   from: string,
   transfer: string,
   destination?: string,
+  expectedPrompt?: string,
 ) {
   const a = agentSchema.safeParse(agent);
   const p = z
@@ -100,7 +102,19 @@ export function inspectPilot(
     p.success &&
     p.data.phone_number !== transfer &&
     p.data.phone_number !== destination;
-  return { voice, line, transfer: valid, ready: voice && line && valid };
+  const profile =
+    !!expectedPrompt &&
+    voice &&
+    a.data.conversation_config.agent.prompt?.prompt
+      ?.trim()
+      .replace(/\r\n/g, "\n") === expectedPrompt;
+  return {
+    voice,
+    profile,
+    line,
+    transfer: valid,
+    ready: voice && line && valid && profile,
+  };
 }
 
 // Remote prompts, phone numbers and API responses must not enter diagnostic logs.
@@ -110,6 +124,7 @@ export async function inspectRemote(
   from: string,
   transfer: string,
   destination?: string,
+  expectedPrompt?: string,
 ) {
   if (!/^[\w-]{1,160}$/.test(agentId))
     return inspectPilot(null, null, agentId, from, transfer);
@@ -131,5 +146,24 @@ export async function inspectRemote(
     read("agents/" + agentId),
     read("phone-numbers/" + from),
   ]);
-  return inspectPilot(agent, phone, agentId, from, transfer, destination);
+  return inspectPilot(
+    agent,
+    phone,
+    agentId,
+    from,
+    transfer,
+    destination,
+    expectedPrompt,
+  );
+}
+
+export function pilotPrompt(profile: {
+  name: string;
+  role: string;
+  instructions: string;
+}) {
+  if (!profile.instructions?.trim()) return "";
+  return [profile.name.trim(), profile.role.trim(), profile.instructions.trim()]
+    .join("\n")
+    .replace(/\r\n/g, "\n");
 }

@@ -1,5 +1,13 @@
 # Histórico do WordPane CRM
 
+## 1.29.1
+
+- Prospecção interrompe cadências por resposta ou recusa do destino mesmo sem vínculo. Uma liberação administrativa exige evidência e preserva o histórico.
+- Histórico por tentativa, tarifa estimada, teto por plano, custo final informado pela administração e revisão do atendimento. Correção do impasse entre duas confirmações de e-mail concorrentes.
+- Resultados por vendedor, especialista informado e canal, com objeções, descadastros ativos e atribuição de vendas em 30 dias.
+- O piloto de voz confere instruções publicadas. Transferências com falha ou sem confirmação podem gerar tarefa interna sem rediscagem.
+- Aplique as migrações 0176 a 0178 antes de iniciar a versão. Confira o [roteiro comercial](specs/173-commercial-operations/spec.md) e o [piloto de voz](tests/e2e/voice-specialist.md). Instalações sem tarifas e sem teto mantêm o fluxo assistido.
+
 ## 1.29.0
 
 - Entrega local conjunta das frentes 1.26 a 1.29. Prospecção recebe fila diária, interrupções, revisão assistida de contatos e indicadores por responsável.

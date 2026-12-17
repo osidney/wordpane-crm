@@ -1,8 +1,9 @@
+import { published } from "./team-store";
 import { z } from "zod";
 import { getSql } from "@/lib/db";
 import { voiceKey } from "./voice-provider";
 
-import { inspectRemote, pilotDirectory } from "./voice-readiness";
+import { inspectRemote, pilotDirectory, pilotPrompt } from "./voice-readiness";
 
 export const pilotCheck = z
   .object({
@@ -80,6 +81,11 @@ export async function preflight(org: string, cmd: z.infer<typeof pilotCheck>) {
     !directory.specialists.some((a) => a.id === cmd.specialist)
   )
     return "stale";
+  const publishedTeam = await published(org);
+  const profile = publishedTeam.config.agents.find(
+    (a) => a.id === cmd.specialist,
+  );
+  if (!profile || publishedTeam.revision !== cmd.revision) return "stale";
   const key = await voiceKey(org).catch(() => null);
   if (!key) return "missing";
   const checks = await inspectRemote(
@@ -88,6 +94,7 @@ export async function preflight(org: string, cmd: z.infer<typeof pilotCheck>) {
     cfg.from,
     cfg.transfer,
     cfg.to,
+    pilotPrompt(profile),
   );
   return { checks, agentId: connector.agent_id as string, key };
 }

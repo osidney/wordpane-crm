@@ -60,7 +60,9 @@ export async function receiveCall(id: string, req: Request) {
     JSON.stringify({ ...call, name: connector.name }),
   );
   // Nunca inferir pelo nome, últimos dígitos ou um telefone citado pelo modelo.
-  await sql`insert into crm_agent_call(organization_id,remote_id,started_at,content,conversation_id)
+  await sql.begin(async (tx) => {
+    const [stored] =
+      await tx`insert into crm_agent_call(organization_id,remote_id,started_at,content,conversation_id)
 select h.organization_id,${call.remoteId},to_timestamp(${call.started}),${JSON.stringify(content)}::text::jsonb,
 (select case when count(*)=1 then min(c.id) end from contact p
  join conversation c on c.organization_id=p.organization_id and c.contact_id=p.id and not c.is_test
@@ -68,7 +70,27 @@ select h.organization_id,${call.remoteId},to_timestamp(${call.started}),${JSON.s
  and p.wa_identity not like '%@g.us'
  and regexp_replace(p.phone,'[^0-9]','','g')=${call.number})
 from crm_call_connector h where h.id=${id} and h.organization_id=${org} and h.enabled and h.secret=${JSON.stringify(connector.secret)}::text::jsonb
-on conflict (organization_id,remote_id) do nothing`;
+on conflict (organization_id,remote_id) do nothing returning conversation_id`;
+    // The insertion above reserves one follow-up per signed call, even on retries.
+    if (!stored?.conversation_id || !call.callback) return;
+    const [task] = await tx`with responsible as (
+    select m.id from conversation c join member m on m.organization_id=c.organization_id
+    where c.organization_id=${org} and c.id=${stored.conversation_id} and not c.is_test
+    and (m.role='owner' or (m.id=c.assignee_id
+      and (m.crm_policy is null or (m.crm_policy->'modules'->>'tasks'='operate' and m.crm_policy->'modules'->>'inbox' in ('operate','read')))
+      and crm_can_read_conversation(c,m.id,coalesce(m.crm_policy->>'scope','all'),coalesce((m.crm_policy->>'triage')::boolean,true))))
+    order by (m.id=c.assignee_id) desc nulls last,m.id limit 1)
+    insert into crm_task(organization_id,creator_id,assignee_id,title,description,due_at,reminder_minutes,links,request_id,request_hash)
+    select ${org},null,r.id,${call.callback},'Confira o histórico da ligação e a autorização do contato antes de retornar.',
+    now()+interval '30 minutes',10,${JSON.stringify([{ kind: "conversation", id: stored.conversation_id }])}::text::jsonb,gen_random_uuid(),'voice-review'
+    from responsible r where exists(select 1 from settings_module where organization_id=${org} and module='tasks') returning id`;
+    if (task) {
+      const linked = encryptSecret(
+        JSON.stringify({ ...call, name: connector.name, taskCreated: true }),
+      );
+      await tx`update crm_agent_call set content=${JSON.stringify(linked)}::text::jsonb where organization_id=${org} and remote_id=${call.remoteId}`;
+    }
+  });
   return 200;
 }
 

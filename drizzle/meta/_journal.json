@@ -1233,6 +1233,27 @@
       "when": 1797401000000,
       "tag": "0175_voice_specialist",
       "breakpoints": true
+    },
+    {
+      "idx": 176,
+      "version": "7",
+      "when": 1797402000000,
+      "tag": "0176_cadence_budget",
+      "breakpoints": true
+    },
+    {
+      "idx": 177,
+      "version": "7",
+      "when": 1797403000000,
+      "tag": "0177_cadence_refusals",
+      "breakpoints": true
+    },
+    {
+      "idx": 178,
+      "version": "7",
+      "when": 1797404000000,
+      "tag": "0178_attempt_review",
+      "breakpoints": true
     }
   ]
 }

@@ -1,4 +1,6 @@
 "use client";
+import { BudgetHistory, price } from "./cadence-history";
+import type { quote } from "@/server/prospecting/cadence-budget";
 import { useState } from "react";
 import { createPortal } from "react-dom";
 import { Send } from "lucide-react";
@@ -13,6 +15,7 @@ import {
 import s from "./prospecting.module.css";
 
 type Info = {
+  quote: Awaited<ReturnType<typeof quote>>;
   revision: number;
   channel: Channel;
   destination: string;
@@ -20,6 +23,23 @@ type Info = {
   templates: { id: string; name: string; body: string }[];
 };
 export function CadenceAction({
+  id,
+  plan,
+  refresh,
+}: {
+  id: string;
+  plan: CadenceData;
+  refresh: () => void;
+}) {
+  const [attempt, reload] = useState(0);
+  return (
+    <>
+      <Action id={id} plan={plan} refresh={() => { reload(v => v + 1); refresh(); }} />
+      <BudgetHistory id={id} revision={plan.revision + attempt} />
+    </>
+  );
+}
+function Action({
   id,
   plan,
   refresh,
@@ -82,13 +102,14 @@ function Review({
     data && (data.revision !== revision || data.channel !== step.channel);
   async function submit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    if (!data || stale || busy) return;
+    if (!data || stale || busy || data.quote.block) return;
     const form = new FormData(e.currentTarget);
     const command = {
       revision,
       destination: data.destination,
       channel: step.channel,
       confirmed: true,
+      budgetRevision: data.quote.revision,
     };
     setBusy(true);
     setMessage("");
@@ -138,7 +159,13 @@ function Review({
           <Button
             type="submit"
             form="execute-step"
-            disabled={busy || !data || !!stale || (!call && !sender)}
+            disabled={
+              busy ||
+              !data ||
+              !!data.quote.block ||
+              !!stale ||
+              (!call && !sender)
+            }
           >
             {call ? "Abrir discador" : "Confirmar envio"}
           </Button>
@@ -227,6 +254,22 @@ function Review({
               : "Ao confirmar, a mensagem entra na fila agora e a etapa é concluída. Verifique a entrega em " +
                 (email ? "Caixa de e-mail." : "Campanhas.")}
           </p>
+          <div className="rounded-xl border p-3 text-sm">
+            <strong>
+              Estimativa desta ação · {price(data.quote.estimate)}
+            </strong>
+            <p>
+              Plano · {price(data.quote.used)} em custos conhecidos
+              {data.quote.missing > 0
+                ? " + " + data.quote.missing + " sem preço"
+                : ""}{" "}
+              ·{" "}
+              {data.quote.ceiling === null
+                ? "Sem limite definido"
+                : "Limite " + price(data.quote.ceiling)}
+            </p>
+            <Notice error message={data.quote.block} />
+          </div>
           <label className="flex items-start gap-2 text-sm">
             <input type="checkbox" required key={sender + template} />
             Confirmei o destino, a autorização, o horário e os possíveis custos

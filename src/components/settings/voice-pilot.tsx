@@ -29,6 +29,7 @@ export function PilotPanel({ id, pilot }: { id: string; pilot?: Pilot }) {
   const [staff, setStaff] = useState(false);
   const [checks, setChecks] = useState<{
     voice: boolean;
+    profile: boolean;
     line: boolean;
     transfer: boolean;
     ready: boolean;
@@ -176,6 +177,7 @@ export function PilotPanel({ id, pilot }: { id: string; pilot?: Pilot }) {
               {(
                 [
                   ["voice", "Agente e voz"],
+                  ["profile", "Instruções do especialista publicado"],
                   ["line", "Origem Twilio"],
                   ["transfer", "Transferência para final " + pilot.transferEnd],
                 ] as const
@@ -186,9 +188,12 @@ export function PilotPanel({ id, pilot }: { id: string; pilot?: Pilot }) {
               ))}
               {!checks.ready && (
                 <p>
-                  Confira o acesso de leitura da chave e a regra de
-                  transferência Twilio por provedor, com um único telefone fixo
-                  autorizado e sem ramal.
+                  O texto de sistema no ElevenLabs deve conter, nesta ordem, o
+                  nome na primeira linha, a função na segunda e as instruções
+                  publicadas a partir da terceira, sem texto adicional. Confira
+                  o acesso de leitura da chave e a regra de transferência Twilio
+                  por provedor, com um único telefone fixo autorizado e sem
+                  ramal.
                 </p>
               )}
             </div>

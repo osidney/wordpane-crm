@@ -1,3 +1,4 @@
+import { quote } from "./cadence-budget";
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import type { TransactionSql } from "postgres";
@@ -27,6 +28,7 @@ const base = {
   revision: z.int().nonnegative(),
   destination: z.string().trim().min(1).max(320),
   confirmed: z.literal(true),
+  budgetRevision: z.int().nonnegative().default(0),
 };
 export const execution = z.discriminatedUnion("channel", [
   z.strictObject({ ...base, channel: z.literal("call") }),
@@ -65,6 +67,7 @@ export async function options(s: SessionContext, id: string) {
     .find((v) => v.status === "planned");
   if (!step) deny("Não há etapa pendente.");
   const source = {
+    quote: await quote(sql, org, id, step.channel),
     revision: row.cadence_revision,
     channel: step.channel,
     templates: [] as { id: string; name: string; body: string }[],
@@ -101,12 +104,14 @@ export async function claimStep(
   revision: number,
   destination: string,
   receipt: string,
+  budgetRevision = 0,
 ) {
+  // Mail threads already hold KEY SHARE via their prospect FK. Serialize claims without upgrading those locks.
   const org = s.organizationId;
   const [row] =
     await tx`select c.*,crm_cadence_stop(c) as stop,c.cadence_owner=m.id as assigned
  from prospect_company c join member m on m.organization_id=c.organization_id and m.user_id=${s.userId}
- where c.organization_id=${org} and c.id=${id} for update of c`;
+ where c.organization_id=${org} and c.id=${id} for no key update of c`;
   if (
     !row ||
     (!canConfigure(s.role) && !row.assigned) ||
@@ -134,11 +139,17 @@ export async function claimStep(
     waAllowed: wa?.allowed ?? null,
   })[channel];
   if (check.state === "blocked") deny(check.reason);
-  const [limit]=await tx`select count(*)::int as total from prospect_cadence_execution e join prospect_company p on p.id=e.company_id and p.organization_id=e.organization_id and p.cadence_started_at=e.started_at where e.company_id=${id} and e.organization_id=${org}`;
-  if(limit && limit.total>=12)deny("Limite de 12 ações atingido neste plano.");
+  const [limit] =
+    await tx`select count(*)::int as total from prospect_cadence_execution e join prospect_company p on p.id=e.company_id and p.organization_id=e.organization_id and p.cadence_started_at=e.started_at where e.company_id=${id} and e.organization_id=${org}`;
+  if (limit && limit.total >= 12)
+    deny("Limite de 12 ações atingido neste plano.");
+  const cost = await quote(tx, org, id, channel);
+  if (cost.revision !== budgetRevision)
+    deny("Tarifas alteradas. Reabra a revisão.");
+  if (cost.block) deny(cost.block);
   const [saved] =
-    await tx`insert into prospect_cadence_execution(id,organization_id,company_id,started_at,due,channel,actor)
- select ${receipt},organization_id,id,cadence_started_at,${next.due}::timestamptz,${channel},${s.userId} from prospect_company where id=${id} and organization_id=${org}
+    await tx`insert into prospect_cadence_execution(id,organization_id,company_id,started_at,due,channel,actor,estimated_cents)
+ select ${receipt},organization_id,id,cadence_started_at,${next.due}::timestamptz,${channel},${s.userId},${cost.estimate} from prospect_company where id=${id} and organization_id=${org}
  on conflict do nothing returning id`;
   if (!saved) deny("Esta etapa já foi encaminhada. Confira o histórico.");
   if (channel !== "call") {
@@ -166,6 +177,7 @@ export async function execute(s: SessionContext, id: string, input: Input) {
       input.revision,
       input.destination,
       receipt,
+      input.budgetRevision,
     );
   if (input.channel === "call") {
     await sql.begin(claim);

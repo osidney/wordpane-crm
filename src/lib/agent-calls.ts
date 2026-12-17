@@ -57,6 +57,8 @@ const dataSchema = z.object({
     transcript: z
       .array(
         z.object({
+          tool_calls: z.unknown().optional(),
+          tool_results: z.unknown().optional(),
           role: z.enum(["agent", "user"]),
           message: z.string().nullish(),
           time_in_call_secs: seconds.nullish(),
@@ -97,8 +99,22 @@ export function parseCall(raw: unknown, agent: string) {
       .safeParse(insights?.[key]);
     return item.success ? item.data.value : "";
   }
+  // A tool request alone is not proof that a human answered the phone.
+  const transfer = insight("transferencia").toLowerCase();
+  const attempts = data.transcript
+    .flatMap((t) => [t.tool_calls, t.tool_results])
+    .flatMap((rows) => (Array.isArray(rows) ? rows : []))
+    .filter((row) => row?.tool_name === "transfer_to_number");
+  const callback =
+    attempts.some((row) => row.is_error === true) ||
+    ["falha", "indisponivel", "indisponível", "sem_resposta"].includes(transfer)
+      ? "Verificar retorno após transferência sem atendimento"
+      : attempts.length && transfer !== "atendida"
+        ? "Conferir se a equipe recebeu a ligação"
+        : "";
   const direction = phone?.direction;
   return {
+    callback,
     remoteId: data.conversation_id,
     started: data.metadata?.start_time_unix_secs ?? event_timestamp,
     number: /^\+?[1-9]\d{7,14}$/.test(number)
@@ -132,6 +148,7 @@ export function parseCall(raw: unknown, agent: string) {
 
 export type AgentCall = NonNullable<ReturnType<typeof parseCall>> & {
   name: string;
+  taskCreated?: boolean;
 };
 export type Connector = {
   id: string;

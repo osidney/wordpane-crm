@@ -1,4 +1,6 @@
 "use client";
+import { channels } from "@/lib/prospect-cadence";
+import { objections, type AttemptMetric } from "@/lib/attempt-review";
 import { Metric, MetricGrid } from "@/components/ui/metric";
 import { useState } from "react";
 import {
@@ -34,6 +36,7 @@ type ReportRow = {
   costPerQualifiedUsd: number | null;
 };
 export type ReportData = {
+  attempts?: AttemptMetric[];
   cadence?: {
     owner: string | null;
     name: string;
@@ -288,6 +291,7 @@ export function ProspectReport({
           />
         ))}
       </MetricGrid>
+      {!!data.attempts?.length && <AttemptSummary rows={data.attempts} />}
       {!!data.cadence?.length && <CadenceOverview rows={data.cadence} />}
       <div className={s.sectionHead}>
         <h3>
@@ -418,6 +422,109 @@ function CadenceOverview({
           Atrasos estão incluídos em aberto. As vendas refletem a situação da
           empresa, independentemente da origem.
         </p>
+      </div>
+    </section>
+  );
+}
+
+const brl = (cents: number) =>
+  (cents / 100).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+function AttemptSummary({ rows }: { rows: AttemptMetric[] }) {
+  const [limit, more] = useState(6);
+  return (
+    <section className={s.card} aria-label="Desempenho por canal">
+      <header className={s.cardHead}>
+        <div>
+          <h3>Atendimentos por canal e especialista</h3>
+          <p>
+            Histórico da equipe · todos os serviços ·{" "}
+            {rows.reduce((sum, r) => sum + r.attempts, 0)} tentativas
+          </p>
+        </div>
+      </header>
+      <div className="grid gap-3 px-4 pb-4">
+        <div className="grid gap-3 xl:grid-cols-2">
+          {rows.slice(0, limit).map((row, index) => (
+            <article
+              key={index}
+              className="min-w-0 rounded-xl border bg-subtle p-4"
+            >
+              <header className="flex flex-wrap items-center justify-between gap-2">
+                <strong className="break-words">{row.actor}</strong>
+                <span className="rounded-lg border px-2 text-sm">
+                  {channels[row.channel]}
+                </span>
+              </header>
+              <p className={s.note}>{row.agent}</p>
+              <dl className="my-3 grid grid-cols-2 gap-3 sm:grid-cols-3">
+                {Object.entries({
+                  Tentativas: row.attempts,
+                  Atendimentos: row.answered,
+                  Objeções: row.objections,
+                  "Descadastros ativos": row.refusals,
+                  "Vendas atribuídas": row.sales,
+                  Conversão: row.answered
+                    ? (row.sales / row.answered).toLocaleString("pt-BR", {
+                        style: "percent",
+                        maximumFractionDigits: 1,
+                      })
+                    : "—",
+                }).map(([k, v]) => (
+                  <div key={k}>
+                    <dt className="text-xs">{k}</dt>
+                    <dd className="font-semibold tabular-nums">{v}</dd>
+                  </div>
+                ))}
+              </dl>
+              {row.categories.length > 0 && (
+                <p className={s.note}>
+                  Objeções ·{" "}
+                  {row.categories
+                    .map((k) => objections[k as keyof typeof objections])
+                    .join(", ")}
+                </p>
+              )}
+              <div className="mt-3 grid gap-1 border-t pt-3 text-sm">
+                {row.attempts > row.pending && (
+                  <strong>Custo confirmado · {brl(row.finalCents)}</strong>
+                )}
+                {row.pending > 0 && (
+                  <p className="font-semibold">
+                    Custo pendente em {row.pending} de {row.attempts}
+                  </p>
+                )}
+                {row.pending > row.unknown && (
+                  <p>
+                    Estimativa dos pendentes com tarifa · {brl(row.estimated)}
+                  </p>
+                )}
+                {row.unknown > 0 && <p>{row.unknown} sem estimativa</p>}
+              </div>
+            </article>
+          ))}
+        </div>
+        {limit < rows.length && (
+          <Button variant="outline" onClick={() => more(limit + 6)}>
+            Ver mais atendimentos
+          </Button>
+        )}
+        <details className={s.note}>
+          <summary className="cursor-pointer">
+            Como os indicadores são calculados
+          </summary>
+          <p>
+            O atendimento conta uma resposta confirmada pelo canal ou registrada
+            pela equipe. O especialista e a objeção são informados na revisão da
+            tentativa. Um descadastro ativo fica associado à última tentativa no
+            mesmo canal anterior à recusa.
+          </p>
+          <p>
+            Cada negociação conta uma vez, pelo último atendimento nos 30 dias
+            anteriores ao ganho registrado. Exigimos vínculo com a negociação na
+            tentativa. A conversão divide vendas atribuídas por atendimentos. A
+            atribuição é uma estimativa, sem comprovação de causalidade.
+          </p>
+        </details>
       </div>
     </section>
   );

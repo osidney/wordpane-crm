@@ -13,6 +13,7 @@ vi.mock("@/server/ai/team-store", () => ({
         {
           id: "lia",
           role: "Suporte",
+          instructions: "Teste",
           name: "Lia",
           enabled: true,
           permissions: ["voice"],
@@ -38,6 +39,7 @@ function remote(destination = target, provider = "twilio") {
       tts: { voice_id: "voice_1" },
       agent: {
         prompt: {
+          prompt: "Lia\nSuporte\nTeste",
           built_in_tools: {
             transfer_to_number: {
               type: "system",
@@ -69,8 +71,22 @@ function remote(destination = target, provider = "twilio") {
 it("exige voz, agente correto e destino Twilio permitido, sem aceitar outro provedor", async () => {
   const { inspectPilot } = await import("@/server/ai/voice-readiness");
   const verify = (a: unknown, p: unknown = origin) =>
-    inspectPilot(a, p, "agent_1", "phone_test", target);
+    inspectPilot(
+      a,
+      p,
+      "agent_1",
+      "phone_test",
+      target,
+      undefined,
+      "Lia\nSuporte\nTeste",
+    );
   expect(verify(remote()).ready).toBe(true);
+  const mismatch = remote();
+  mismatch.conversation_config.agent.prompt.prompt = "Outro";
+  expect(verify(mismatch)).toMatchObject({ profile: false, ready: false });
+  expect(
+    inspectPilot(remote(), origin, "agent_1", "phone_test", target).ready,
+  ).toBe(false);
   expect(verify(remote("+15550100104")).ready).toBe(false);
   expect(verify(remote(target, "sip_trunk")).ready).toBe(false);
   expect(verify({ ...remote(), agent_id: "outro" }).ready).toBe(false);

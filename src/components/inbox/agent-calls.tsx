@@ -75,6 +75,14 @@ export function CallHistory({ thread }: { thread?: string }) {
                   {c.duration != null ? " · " + clock(c.duration) : ""}
                   {c.number ? " · +" + c.number : ""}
                 </span>
+                {c.callback && (
+                  <span className="block text-xs font-semibold">
+                    {c.callback} ·{" "}
+                    {c.taskCreated
+                      ? "Tarefa criada"
+                      : "Revisão manual necessária"}
+                  </span>
+                )}
               </summary>
               <div className="mt-2 grid max-h-96 gap-3 overflow-auto whitespace-pre-wrap">
                 {[
@@ -109,7 +117,10 @@ export function CallHistory({ thread }: { thread?: string }) {
                         })
                       }
                     >
-                      <ListTodo size={15} aria-hidden /> Preparar tarefa
+                      <ListTodo size={15} aria-hidden />{" "}
+                      {c.taskCreated
+                        ? "Preparar outra tarefa"
+                        : "Preparar tarefa"}
                     </Link>
                     <span className="text-xs text-muted-foreground">
                       Revise o texto da IA, o responsável e o prazo antes de
@@ -120,6 +131,14 @@ export function CallHistory({ thread }: { thread?: string }) {
                 <details>
                   <summary className="cursor-pointer font-semibold">
                     Transcrição ({c.lines.length})
+                    {c.callback && (
+                      <span className="block text-xs font-semibold">
+                        {c.callback} ·{" "}
+                        {c.taskCreated
+                          ? "Tarefa criada"
+                          : "Revisão manual necessária"}
+                      </span>
+                    )}
                   </summary>
                   {c.lines.length === 0 && <p>Sem falas registradas.</p>}
                   {c.lines.map((line, i) => (

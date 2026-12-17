@@ -202,3 +202,102 @@ it("prepara só um rascunho limitado, sem incluir telefone nem transcrição", a
   expect(long!.title.length).toBeLessThanOrEqual(250);
   expect(long!.description.length).toBeLessThanOrEqual(16000);
 });
+
+it("prioriza erro técnico e não presume que o atendente recebeu a transferência", () => {
+  const event = (status: string, is_error?: boolean) =>
+    parseCall(
+      {
+        ...sample,
+        data: {
+          ...sample.data,
+          analysis: {
+            data_collection_results: { transferencia: { value: status } },
+          },
+          transcript: [
+            {
+              role: "agent",
+              tool_results: [{ tool_name: "transfer_to_number", is_error }],
+            },
+          ],
+        },
+      },
+      "agent_vendas",
+    )?.callback;
+  expect(event("atendida")).toBe("");
+  expect(event("atendida", true)).toContain("retorno");
+  expect(event("indisponivel")).toContain("retorno");
+  expect(event("")).toContain("Conferir");
+  expect(parseCall(sample, "agent_vendas")?.callback).toBe("");
+});
+
+it("revisa uma transferência com falha uma vez e exige vínculo único", async () => {
+  vi.resetModules();
+  const tx = vi
+    .fn()
+    .mockResolvedValueOnce([{ conversation_id: "thread" }])
+    .mockResolvedValueOnce([{ id: "task" }])
+    .mockResolvedValueOnce([])
+    .mockResolvedValueOnce([])
+    .mockResolvedValueOnce([{ conversation_id: null }]);
+  const db = Object.assign(
+    async () => [
+      {
+        organization_id: "a",
+        name: "Lia",
+        agent_id: "agent_vendas",
+        secret: "mock",
+      },
+    ],
+    {
+      begin: (run: (t: typeof tx) => Promise<void>) => run(tx),
+    },
+  );
+  vi.doMock("@/lib/db", () => ({ getSql: () => db }));
+  vi.doMock("@/lib/crypto", () => ({
+    decryptSecret: () => secret,
+    encryptSecret: () => "secret",
+  }));
+  try {
+    const { receiveCall } = await import("@/server/ai/agent-calls");
+    for (const conversation_id of ["conv_1", "conv_1", "conv_2"]) {
+      const body = JSON.stringify({
+        ...sample,
+        data: {
+          ...sample.data,
+          conversation_id,
+          analysis: {
+            data_collection_results: { transferencia: { value: "falha" } },
+          },
+        },
+      });
+      expect(
+        await receiveCall(
+          "8516baac-5954-4084-ba26-d5dd9fa316e5",
+          new Request("http://localhost", {
+            method: "POST",
+            body,
+            headers: {
+              "elevenlabs-signature": sign(
+                Buffer.from(body),
+                Math.floor(Date.now() / 1000),
+              ),
+            },
+          }),
+        ),
+      ).toBe(200);
+    }
+    expect(tx).toHaveBeenCalledTimes(5);
+    const tasks = tx.mock.calls.filter(([statement]) =>
+      statement.join("").includes("insert into crm_task"),
+    );
+    expect(tasks).toHaveLength(1);
+    expect(tasks[0]).toContain(
+      JSON.stringify([{ kind: "conversation", id: "thread" }]),
+    );
+    expect(JSON.stringify(tasks)).not.toContain("5551999991234");
+  } finally {
+    vi.doUnmock("@/lib/db");
+    vi.doUnmock("@/lib/crypto");
+    vi.resetModules();
+  }
+});

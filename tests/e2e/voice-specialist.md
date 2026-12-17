@@ -11,3 +11,13 @@ Execute `bash scripts/test-agent-calls.sh` com Docker local. O banco é descart�
 5. Exclusivamente com autorização de homologação real, verificar a voz, a possibilidade de interrupção pelo interlocutor, a transferência e o procedimento de retorno quando a equipe não atender. Registrar evidência sanitizada e conferir o especialista do último teste após recarregar a página. A API de configuração não comprova disponibilidade humana ou funcionamento ao vivo. A confirmação de retorno é manual.
 
 Referências do ElevenLabs — [agente](https://elevenlabs.io/docs/api-reference/agents/get), [número](https://elevenlabs.io/docs/api-reference/phone-numbers/get) e [transferência](https://elevenlabs.io/docs/eleven-agents/customization/tools/system-tools/transfer-to-human).
+
+## Correspondência e retorno
+
+O piloto compara o texto de sistema remoto com três partes publicadas, separadas por quebras de linha. Use o nome do especialista, a função e as instruções completas nessa ordem. Instruções vazias, trocas de especialista com texto diferente e divergências bloqueiam a discagem. A comparação não altera o ElevenLabs nem sincroniza outras propriedades do perfil.
+
+Para testar o retorno após uma tentativa de transferência, configure a coleta de dados de texto `transferencia` com valores `atendida`, `falha`, `indisponivel` ou `sem_resposta`. Um erro da ferramenta `transfer_to_number` prevalece sobre a análise. A tentativa da ferramenta sem confirmação também requer revisão. Sem sinal de transferência ou falha no evento, não se presume que houve uma tentativa.
+
+1. Envie ao simulador o mesmo evento assinado de falha duas vezes. Para um único vínculo, com Tarefas ativo, confira uma tarefa interna de revisão para o responsável elegível ou proprietário, com prazo de 30 minutos após o recebimento e lembrete dez minutos antes. A tarefa não deve incluir a transcrição nem o telefone.
+2. Repita com vínculo ambíguo, sem responsável habilitado ou sem o módulo. Confira a indicação de revisão manual no histórico, sem criação de tarefa. Confirme que outra empresa não acessa o evento.
+3. Com coleta `atendida` sem erro técnico, confira que não foi criada tarefa automática. Não interprete o dado extraído pelo modelo como comprovação de atendimento humano. Não há rediscagem. O retorno ao cliente exige revisão da autorização.

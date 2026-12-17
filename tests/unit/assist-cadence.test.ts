@@ -1,3 +1,4 @@
+import { changeBudget, history } from "@/server/prospecting/cadence-budget";
 import { it, expect, vi } from "vitest";
 import { randomUUID } from "node:crypto";
 import { getSql } from "@/lib/db";
@@ -78,10 +79,13 @@ it.runIf(url.hostname === "127.0.0.1" && url.pathname === "/qa_assist")(
         execute(s, id, cmd),
       ]);
       expect(results.filter((v) => v.status === "fulfilled")).toHaveLength(1);
+      const rejected = results.find((v) => v.status === "rejected");
+      expect(rejected?.reason.message).toMatch(/plano|etapa|destino/i);
       const rows =
         await sql`select id from crm_mail_message where mailbox_id=${box} and prospect_cadence and state='queued'`;
       expect(rows).toHaveLength(1);
       const mid = rows[0]!.id;
+      expect((await history(s, id, 1)).items[0]?.delivery).toBe("queued");
       expect(await canDispatchCadence(org, mid, "email", mail)).toBe(true);
       expect(await canDispatchCadence("other", mid, "email", mail)).toBe(false);
       await sql`update prospect_company set permissions='[]' where id=${id}`;
@@ -124,6 +128,13 @@ it.runIf(url.hostname === "127.0.0.1" && url.pathname === "/qa_assist")(
           call.destination,
         ),
       ).toBe(true);
+      const rates = { revision: 0, whatsapp: 5, call: 0, email: 3, ceiling: 10 };
+      await expect(changeBudget({...s,role:"member"},rates)).rejects.toThrow("administração");
+      await changeBudget(s,rates);
+      await expect(changeBudget(s,rates)).rejects.toThrow("mudaram");
+      expect(await canDispatchCadence(org,job!.campaign_id,"whatsapp",call.destination)).toBe(false);
+      await sql`update wa_campaign_job set state='sent' where campaign_id=${job!.campaign_id}`;
+      expect((await history(s,id,1)).items[0]?.delivery).toBe("sent");
       await sql`update wa_marketing_permission set allowed=false where organization_id=${org}`;
       expect(
         await canDispatchCadence(
@@ -139,3 +150,23 @@ it.runIf(url.hostname === "127.0.0.1" && url.pathname === "/qa_assist")(
     }
   },
 );
+
+import { checkAmount, budgetSchema } from "@/server/prospecting/cadence-budget";
+it("distingue preço desconhecido, tarifa zero, limites e reservas acumuladas", () => {
+  expect(checkAmount(null, 100, 1, null)).toBeNull();
+  expect(checkAmount(0, 0, 0, 0)).toBeNull();
+  expect(checkAmount(0, 0, 0, null)).toContain("tarifa");
+  expect(checkAmount(100, 90, 1, 10)).toContain("sem preço");
+  expect(checkAmount(100, 90, 0, 10)).toBeNull();
+  expect(checkAmount(100, 90, 0, 11)).toContain("limite");
+  for (const ceiling of [-1, 1.1, Infinity, "0"])
+    expect(
+      budgetSchema.safeParse({
+        revision: 0,
+        whatsapp: null,
+        email: 0,
+        call: 1,
+        ceiling,
+      }).success,
+    ).toBe(false);
+});

@@ -16,7 +16,12 @@ export async function canDispatchCadence(
  from prospect_cadence_execution e join prospect_company c on c.organization_id=e.organization_id and c.id=e.company_id and c.cadence_started_at=e.started_at
  join settings_module m on m.organization_id=c.organization_id and m.module='prospecting'
  join member a on a.organization_id=c.organization_id and a.user_id=e.actor
- where e.organization_id=${org} and e.id=${id}
+ left join prospect_cadence_budget b on b.organization_id=e.organization_id
+ where e.estimated_cents is not distinct from (case e.channel when 'email' then b.email when 'whatsapp' then b.whatsapp end)
+ and (b.ceiling is null or (select bool_and(coalesce(x.final_cents,x.estimated_cents) is not null)
+ and sum(coalesce(x.final_cents,x.estimated_cents))<=b.ceiling from prospect_cadence_execution x
+ where x.organization_id=e.organization_id and x.company_id=e.company_id and x.started_at=e.started_at))
+ and e.organization_id=${org} and e.id=${id}
  and (a.role in ('owner','admin') or a.id=c.cadence_owner)
  and (${channel}='email' or a.role='owner' or (a.crm_policy is null and a.role='admin') or a.crm_policy->'modules'->>'campaigns'='operate') and e.channel=${channel}
  and (a.role='owner' or a.crm_policy is null or a.crm_policy->'modules'->>'prospecting'='operate')

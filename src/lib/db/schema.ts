@@ -2378,3 +2378,19 @@ export const voicePilot = pgTable("crm_voice_pilot", {
   remoteId: text("remote_id"),
   createdAt: timestamp("created_at",{withTimezone:true}).notNull().defaultNow(),
 }, t=>[index("crm_voice_pilot_recent").on(t.connectorId,t.createdAt.desc())]);
+
+export const prospectCadenceRefusal = pgTable("prospect_cadence_refusal", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  organizationId: text("organization_id").notNull().references(() => organization.id, { onDelete: "cascade" }),
+  channel: text("channel").notNull(),
+  destination: text("destination").notNull(),
+  refusedAt: timestamp("refused_at", { withTimezone: true }).notNull().default(sql`clock_timestamp()`),
+  actor: text("actor"),
+  source: text("source").notNull(),
+  releasedAt: timestamp("released_at", { withTimezone: true }),
+  releasedBy: text("released_by"),
+  evidence: text("evidence"),
+}, t => [
+  index("cadence_refusal_lookup").on(t.organizationId, t.channel, t.destination, t.refusedAt.desc()),
+  check("prospect_cadence_refusal_channel_check", sql`${t.channel} in ('whatsapp','email','call')`),
+]);

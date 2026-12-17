@@ -33,13 +33,21 @@ Os indicadores são uma fotografia de todos os planos atuais, independente da se
 
 Seguir [ensaio local](../../tests/e2e/commercial-pilot.md). Manter o piloto desligado até homologação autorizada. Antes de reverter servidores de envio, pausar as filas e revisar itens pendentes marcados prospect_cadence, pois versões anteriores não revalidam esses itens. Preservar o histórico de tentativas.
 
-## Pendências para fechar o roteiro original
+## Revisão local 1.29.1
 
-Revisão local de 17/12/2026 sobre bc1d85a1. Esta lista atualiza o estado das propostas de 1.26 a 1.29 do roteiro 172.
+Este complemento substitui os limites descritos acima para bloqueios, custos e indicadores. Aplique 0176, 0177 e 0178 em sequência. As novas regras de recusa automática processam mensagens recebidas após a migração. Não há importação retroativa de recusas nem atribuição retroativa de vendas.
 
-- [ ] Recompilar a instância local e repetir o ensaio do roteiro após o ajuste de espaçamento em Resultados. O componente isolado foi medido com um e dois responsáveis em 390 e 1440 px. A versão informada pelo serviço não distingue os dois builds.
-- [ ] 1.26 — Verificar recusas fora dos vínculos reconhecidos. Resposta vinculada interrompe o plano, mas não equivale a uma revogação permanente.
-- [ ] 1.27 — Separar custo desconhecido de tarifa zero, verificar limites de custo antes do envio e conciliar entrega com a tentativa. Hoje o operador confirma os custos.
-- [ ] 1.28 — Tratar equipe indisponível e retorno sem depender de confirmação manual. Validar correspondência entre instruções do agente remoto e perfil do CRM.
-- [ ] 1.29 — Medir atendimento, objeções e descadastros por equipe, custos e conversão por agente e canal. Separar venda atribuída de venda apenas vinculada.
-- [ ] Homologar com destinatários autorizados. Registrar entrega, resposta, revogação, interrupção da fala, transferência com e sem equipe, transcrição, resumo e tarefa. Usar o formato de evidências do roteiro 172.
+| Frente | Como conferir | Regra |
+| --- | --- | --- |
+| 1.26 | Empresa → Cadência comercial → Recusas e novo consentimento | Resposta avulsa pelo mesmo número ou e-mail interrompe o plano. Comandos inequívocos isolados em texto bloqueiam o destino. Registrar voz e texto livre manualmente. Administração libera com evidência. Um plano anterior à liberação continua parado. |
+| 1.27 | Tentativas e custos → tarifas e limite | A tarifa é estimada por tentativa. O teto da organização vale por plano. Com teto configurado, uma tarifa desconhecida impede a confirmação. Uma tarifa zero explícita é válida. Uma tarifa alterada após a reserva impede o despacho. A confirmação do provedor de e-mail não comprova entrega. |
+| 1.28 | Configurações → piloto de voz | Validar número e instruções conforme o roteiro de voz. A confirmação humana de disponibilidade continua obrigatória. Evento assinado de falha ou transferência sem confirmação gera tarefa em 30 minutos com vínculo único, responsável elegível e módulo Tarefas ativo. Conferir a conversa quando o vínculo ou a tarefa estiverem indisponíveis. Nenhuma rediscagem automática. |
+| 1.29 | Tentativas e custos → Registrar resultado → Resultados | O autor responsável ou a administração informa atendimento, objeção e especialista. Somente a administração confirma o custo final em reais. As estimativas ficam separadas dos valores conferidos. |
+
+O relatório considera o histórico da equipe em todos os serviços. Conta atendimentos registrados ou respostas confirmadas pelo canal. O descadastro ativo fica associado à última tentativa elegível da empresa no mesmo canal. Para cada negociação com vínculo na tentativa, considera apenas o último atendimento nos 30 dias anteriores ao primeiro ganho elegível, excluindo eventos aproximados. A conversão usa atendimentos como denominador. O modelo não demonstra causalidade.
+
+### Antes de liberar
+
+- [ ] Atualizar o serviço local e repetir o ensaio visual na porta 3220 com um e vários responsáveis.
+- [ ] Comparar tarifas e valores conferidos com demonstrativos dos provedores.
+- [ ] Homologar WhatsApp, e-mail e voz com destinos autorizados. Incluir interrupção da fala, equipe disponível e indisponível, transcrição, resumo, retorno e recusa. Registrar evidências conforme o roteiro 172.

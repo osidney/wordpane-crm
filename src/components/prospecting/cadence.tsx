@@ -1,4 +1,5 @@
 "use client";
+import { CadenceRefusals } from "./cadence-refusals";
 import { CadenceAction } from "./cadence-action";
 import { createPortal } from "react-dom";
 import { useState } from "react";
@@ -71,10 +72,12 @@ export function CadencePanel({
                     "Reatribua o plano"}
                 </dd>
               </div>
-              <div>
-                <dt>{labels[plan.checks[next.channel].state]}</dt>
-                <dd>{plan.checks[next.channel].reason}</dd>
-              </div>
+              {!plan.stop && (
+                <div>
+                  <dt>{labels[plan.checks[next.channel].state]}</dt>
+                  <dd>{plan.checks[next.channel].reason}</dd>
+                </div>
+              )}
             </dl>
           ) : (
             <p className={s.meta}>
@@ -106,6 +109,16 @@ export function CadencePanel({
           >
             {plan.steps.length ? "Revisar cadência" : "Planejar cadência"}
           </Button>
+          <CadenceRefusals
+            key={company.id}
+            id={company.id}
+            version={version + revision}
+            changed={() => {
+              setSaved(undefined);
+              setNotice("");
+              refresh((r) => r + 1);
+            }}
+          />
           <Notice message={notice} />
           {open &&
             createPortal(
@@ -222,7 +235,7 @@ function Editor({
           <Button
             form="prospect-cadence"
             type="submit"
-            disabled={busy || !dirty}
+            disabled={busy || !dirty || (!!initial.stop && steps.length > 0)}
           >
             {busy ? "Salvando…" : "Salvar plano"}
           </Button>
@@ -240,7 +253,7 @@ function Editor({
             message={
               "Cadência interrompida · " +
               initial.stop +
-              ". Remova o plano para recomeçar após a revisão."
+              ". Resolva o bloqueio e revise as permissões antes de criar um novo plano."
             }
           />
         )}
@@ -290,9 +303,11 @@ function Editor({
                   />
                 </Field>
               </div>
-              <p role="status" className="text-xs">
-                <strong>{labels[check.state]}</strong> · {check.reason}
-              </p>
+              {!initial.stop && (
+                <p role="status" className="text-xs">
+                  <strong>{labels[check.state]}</strong> · {check.reason}
+                </p>
+              )}
               <Field label="Objetivo">
                 <input
                   required

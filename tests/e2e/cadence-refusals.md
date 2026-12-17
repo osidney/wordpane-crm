@@ -1,0 +1,9 @@
+# Recusas em cadências comerciais
+
+Usar a organização descartável de testes, sem envio por provedores externos. Aplicar 0177 no ambiente local e executar `tests/unit/cadence-refusals.test.ts` com PostgreSQL em 127.0.0.1, base `qa_prospect_cadence`.
+
+1. Com Prospecção habilitada, iniciar um plano e simular uma resposta recebida em outro registro do mesmo número de WhatsApp, inclusive com a variante do nono dígito. Repetir com remetente de e-mail coincidente, sem vincular a conversa. Conferir a situação “Resposta recebida”. Mensagens de teste e grupos não devem criar um bloqueio por destino.
+2. Simular o comando isolado “Não quero mais receber mensagens.” ou “SAIR!”. Conferir “Permissão revogada” nas cadências do mesmo destino, inclusive em fichas sem vínculo. A pergunta “Como sair?” interrompe o plano atual como resposta, sem registrar um descadastro. Os comandos automáticos usam texto recebido após a atualização, sem varrer históricos. O histórico de consentimento anterior continua valendo.
+3. Na ficha, abrir **Cadência comercial → Recusas e novo consentimento**. Registrar também recusas por voz ou texto livre, com data e origem. Confirmar o destino e verificar a interrupção. Outro vendedor não deve alterar o bloqueio.
+4. Como administrador, conferir nova autorização explícita do titular. Registrar a referência da evidência e a data sem colar material sensível. Recusar confirmações antigas se o destino ou a recusa mudarem. Os planos anteriores continuam interrompidos. Remover o plano anterior após revisão, conferir as permissões independentes do canal e criar um novo plano quando autorizado.
+5. Conferir que a reserva de uma tentativa anterior não autoriza novo despacho quando houver recusa antes do envio. Um contato já aceito pelo provedor não é desfeito. O registro de novo consentimento em cadências não revoga o veto independente das campanhas de WhatsApp.
