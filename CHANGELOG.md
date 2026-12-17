@@ -1,5 +1,10 @@
 # Histórico do WordPane CRM
 
+## 1.29.3
+
+- O adaptador de IA omite a temperatura no gpt-6-luna da OpenAI e respeita recusas explícitas desse parâmetro nas tentativas do mesmo modelo.
+- Uma falha de geração no atendimento automático registra o diagnóstico e mantém a IA disponível para a próxima mensagem. Pedidos de atendimento humano continuam com prioridade.
+
 ## 1.29.2
 
 - Revisão responsiva da Prospecção, indicadores, cadências, histórico, recusas e chamadas. Os indicadores passam a acompanhar o espaço disponível no painel.

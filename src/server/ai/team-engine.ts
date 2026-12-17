@@ -121,6 +121,7 @@ export async function generate(
   text: string,
   thread?: {
     turn?:string;
+    onProviderFailure?: () => void;
     business?:ReturnType<typeof import("@/lib/agent-business").businessSummary>;
     id: string;
     ficha: unknown;
@@ -271,6 +272,7 @@ export async function generate(
     },
   );
   if (!result.ok) {
+    thread?.onProviderFailure?.();
     const failure = result.failure;
     if (!failure) return reject("Falha na geração sem diagnóstico do provedor.");
     if (failure.kind === "http") return reject("O provedor respondeu com HTTP " + failure.status + ".");
@@ -610,6 +612,8 @@ export async function handleTeam(
     const business = a?.policy?.businessModules?.length && !cycle && !limited && !overBudget
       ? await import("./team-business").then(({businessContext})=>businessContext(org,revision,id,d)).catch(()=>{console.warn("[agentes] consulta setorial indisponível");return [];})
       : undefined;
+    let providerFailed = false;
+    let rejection: string | undefined;
     const result =
       a &&
       (mediaMessage ? !!media : !!text) &&
@@ -627,6 +631,7 @@ export async function handleTeam(
               business,
               ficha: c.ficha,
               stage: c.stage,
+              onProviderFailure: () => { providerFailed = true; },
               onModel: (name) => {
                 model = name;
               },
@@ -635,12 +640,15 @@ export async function handleTeam(
               previousSources: prev?.audit_sources,
               previousName: team.agents.find((v) => v.id === d.routing?.from)?.name,
             },
-            onUsage, undefined, undefined, undefined, c.channel,
+            onUsage, undefined, undefined, undefined, c.channel, undefined,
+            (reason) => { rejection = reason; },
           )
         : null;
     const next =
       mode === "observe"
         ? "observed"
+        : providerFailed && !d.requestedHuman && mode === "auto"
+          ? "failed"
         : !a || !result
           ? "human"
           : media && result.action !== "human"
@@ -653,7 +661,7 @@ export async function handleTeam(
         : limited
           ? "Limite de atendimentos em 24 horas atingido"
           : a && !result
-            ? "Sem resposta válida do modelo ou sem texto"
+            ? rejection ?? "Sem resposta válida do modelo ou sem texto"
             : d.reason;
     const price =
       usage.calls && p?.inputRate != null && p.outputRate != null

@@ -36,12 +36,20 @@ const RETRY_DELAY_MS = 500;
 
 /** El proveedor contestó con un código HTTP de error. */
 export class ProviderHttpError extends Error {
+  readonly rejectsTemperature: boolean = false;
   constructor(
     readonly status: number,
     body: string
   ) {
     super(`O provedor respondeu com o status ${status}: ${truncate(body)}`);
     this.name = "ProviderHttpError";
+    if (status === 400) {
+      try {
+        const error = JSON.parse(body)?.error;
+        this.rejectsTemperature = error?.param === "temperature" &&
+          ["unsupported_value", "unsupported_parameter"].includes(error.code);
+      } catch { /* Resposta HTTP sem JSON. */ }
+    }
   }
 }
 
@@ -87,6 +95,7 @@ export async function chatJson<T>(
 
   const usage = opts?.usageContext ?? {kind: opts?.judge ? "evaluation" : "generation"};
   const execution = usage.execution || "call:"+crypto.randomUUID();
+  const withoutTemperature = new Set<string>();
   let lastDetail = "";
   let failure: AiFailure = { kind: "network" };
   for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
@@ -101,9 +110,9 @@ export async function chatJson<T>(
                 "STRICT: a resposta anterior não corresponde ao esquema JSON. Responda somente com o objeto JSON solicitado.",
             },
           ];
+    const alternative = opts?.fallbackModel?.trim();
+    const selected = attempt === MAX_ATTEMPTS && alternative ? alternative : model;
     try {
-      const alternative=opts?.fallbackModel?.trim();
-      const selected=attempt===MAX_ATTEMPTS&&alternative?alternative:model;
       opts?.onModel?.(selected)
       const policy = usage.agent?.policy;
       const estimate = policy?.inputRate != null && policy.outputRate != null && selected===model ?
@@ -116,7 +125,9 @@ export async function chatJson<T>(
         provider,
         selected,
         attemptMessages,
-        opts?.timeoutMs,opts?.temperature,(i,o)=>{record(i,o);opts?.onUsage?.(i,o)}
+        opts?.timeoutMs,
+        withoutTemperature.has(selected) ? undefined : opts?.temperature,
+        (i,o)=>{record(i,o);opts?.onUsage?.(i,o)}
       ));
       const extracted = extractJson(raw);
       if (extracted === null) {
@@ -134,6 +145,10 @@ export async function chatJson<T>(
       }
       return { ok: true, data: parsed.data, raw };
     } catch (err) {
+      if (err instanceof ProviderHttpError && err.rejectsTemperature && opts?.temperature != null) {
+        // Omitir só no modelo recusado, dentro das tentativas já previstas.
+        withoutTemperature.add(selected);
+      }
       if(err instanceof BudgetDenied) return {ok:false,error:"provider_error",failure:{kind:"credit"},detail:err.message};
       lastDetail = err instanceof Error ? err.message : String(err);
       if (err instanceof ProviderHttpError) failure = { kind: "http", status: err.status };
@@ -202,7 +217,11 @@ async function callProvider(
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
-    const res = await fetch(chatCompletionsUrl(provider.baseUrl), {
+    const url = chatCompletionsUrl(provider.baseUrl);
+    if (new URL(url).hostname === "api.openai.com" && model === "gpt-6-luna") {
+      temperature = undefined;
+    }
+    const res = await fetch(url, {
       method: "POST",
       headers: {
         // El token jamás se loguea; solo viaja en este header.

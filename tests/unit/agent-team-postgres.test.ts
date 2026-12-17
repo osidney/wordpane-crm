@@ -80,7 +80,7 @@ const url = process.env.AGENT_TEST_DB;
 // Drizzle mantém o cliente em cache durante toda a suíte.
 let shared: ReturnType<typeof postgres> | undefined;
 afterAll(async () => { await shared?.end(); });
-it.skipIf(!url).each(["publicação, modos, concorrência e intervenção humana", "avanço automático"])(
+it.skipIf(!url).each(["publicação, modos, concorrência e intervenção humana", "avanço automático", "erro do provedor"])(
   "%s com PostgreSQL isolado",
   async (scenario) => {
     vi.clearAllMocks();
@@ -162,6 +162,15 @@ it.skipIf(!url).each(["publicação, modos, concorrência e intervenção humana
           await pg`select state from agent_turn where organization_id=${org} and id=${mid}`;
         expect(row?.state).toBe(expected);
         return mid;
+      }
+      if (scenario === "erro do provedor") {
+        reply.mockResolvedValueOnce({ok:false, failure:{kind:"http",status:400}} as unknown as Awaited<ReturnType<typeof reply>>);
+        const failed = await dispatch("auto", "failed");
+        const [row] = await pg`select ai_enabled,handoff_reason,handoff_at from conversation where id=${id}`;
+        expect(row).toMatchObject({ai_enabled:true,handoff_reason:null,handoff_at:null});
+        expect((await pg`select reason from agent_turn where id=${failed}`)[0]?.reason).toContain("HTTP 400");
+        expect(sent).not.toHaveBeenCalled();
+        return;
       }
       if (scenario === "avanço automático") {
         const next = crypto.randomUUID();

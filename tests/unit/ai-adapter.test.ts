@@ -86,6 +86,27 @@ describe("chatJson (reintentos y errores tipados)", () => {
     );
   }
 
+  it("omite temperatura no Luna da OpenAI sem alterar o modelo", async () => {
+    fila.current = { ...FILA_ORG, baseUrl: "https://api.openai.com/v1", model: "gpt-6-luna" };
+    const mock = vi.fn().mockResolvedValueOnce(providerResponse('{"action":"reply","text":"ok"}'));
+    vi.stubGlobal("fetch", mock);
+    const result = await chatJson(schema, [{ role: "user", content: "Oi" }], {organizationId:"org", temperature:0.3});
+    expect(result.ok).toBe(true);
+    expect(mock).toHaveBeenCalledOnce();
+    expect(JSON.parse(mock.mock.calls[0]![1].body)).toEqual({model:"gpt-6-luna",messages:[{role:"user",content:"Oi"}]});
+  });
+
+  it("retira o parâmetro recusado só do modelo afetado", async () => {
+    const err = JSON.stringify({error:{param:"temperature",code:"unsupported_value"}});
+    const mock = vi.fn().mockResolvedValueOnce(new Response(err,{status:400}))
+      .mockResolvedValueOnce(providerResponse("inválida"))
+      .mockResolvedValueOnce(providerResponse('{"action":"reply","text":"ok"}'));
+    vi.stubGlobal("fetch", mock);
+    const result = await chatJson(schema, [{role:"user",content:"Oi"}], {temperature:0.3,fallbackModel:"reserva"});
+    expect(result.ok).toBe(true);
+    expect(mock.mock.calls.map(c=>JSON.parse(c[1].body).temperature)).toEqual([0.3,undefined,0.3]);
+  });
+
   it("usa o modelo alternativo apenas na última tentativa e informa o modelo efetivo",async()=>{
     const mock=vi.fn().mockResolvedValueOnce(providerResponse("inválida")).mockResolvedValueOnce(providerResponse("inválida")).mockResolvedValueOnce(providerResponse('{"action":"reply","text":"ok"}'))
     vi.stubGlobal("fetch",mock)
