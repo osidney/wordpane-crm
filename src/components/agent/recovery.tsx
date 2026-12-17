@@ -14,7 +14,9 @@ import {
 } from "@/lib/followup";
 import { box, row, stamp, grid, muted, Field, field, Select } from "./team-ui";
 
+import type { RecoveryResult } from "@/server/followup/recovery-results";
 type Data = {
+  results: RecoveryResult[];
   enabled: boolean;
   stages: FollowupStage[];
   rules: FollowupRule[];
@@ -123,8 +125,13 @@ export function Recovery() {
               {notice}
             </p>
           )}
+          <Results
+            result={data.results?.find((r) => r.stage === stage.id)}
+            refresh={() => reload(epoch + 1)}
+            busy={busy}
+          />
           <Editor
-            key={stage.id + ":" + epoch}
+            key={stage.id + ":" + rule?.id}
             stage={stage}
             rule={rule}
             busy={busy}
@@ -317,5 +324,65 @@ function Editor({
         </Button>
       </div>
     </fieldset>
+  );
+}
+
+function Results({
+  result,
+  refresh,
+  busy,
+}: {
+  result?: RecoveryResult;
+  refresh: () => void;
+  busy: boolean;
+}) {
+  return (
+    <section className="space-y-2 rounded-xl border p-3">
+      <div className={row}>
+        <h3 className="text-sm font-semibold">
+          Retornos da etapa · últimos 30 dias
+        </h3>
+        <Button size="sm" disabled={busy} variant="outline" onClick={refresh}>
+          Atualizar resultados
+        </Button>
+      </div>
+      {!result ? (
+        <p className={muted}>Nenhum retorno iniciado nesta etapa no período.</p>
+      ) : (
+        <>
+          <dl className="grid grid-cols-2 gap-2 sm:grid-cols-4 xl:grid-cols-7">
+            {(
+              [
+                ["Iniciados", result.started],
+                ["Em curso", result.open],
+                ["A revisar", result.attention],
+                ["Interrompidos", result.stopped],
+                ["Com envio", result.sent],
+                ["Com resposta", result.replied],
+                ["Com ganho", result.won],
+              ] as const
+            ).map(([label, n]) => (
+              <div
+                key={label}
+                className={
+                  "rounded-lg p-2 " +
+                  (label === "Com ganho"
+                    ? "bg-brand-tint text-brand-text"
+                    : "bg-subtle")
+                }
+              >
+                <dt className="text-xs">{label}</dt>
+                <dd className="text-lg font-semibold tabular-nums">{n}</dd>
+              </div>
+            ))}
+          </dl>
+          <p className={muted}>
+            Inclui retornos individuais e sequências iniciadas nesta etapa. Cada
+            retorno conta uma vez por indicador. Respostas e ganhos após o envio
+            são associados ao retorno mais recente, sem comprovar causa.
+          </p>
+        </>
+      )}
+    </section>
   );
 }

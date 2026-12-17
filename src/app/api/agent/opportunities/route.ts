@@ -8,6 +8,13 @@ import { isGroupContact } from "@/server/inbox/queries";
 import { assess, keys, signals, type Signals } from "@/lib/agent-opportunities";
 
 export const GET = withAuth(async (s, req: Request) => {
+  const page = Math.min(
+    10000,
+    Math.max(
+      1,
+      Math.floor(Number(new URL(req.url).searchParams.get("page"))) || 1,
+    ),
+  );
   const search = new URL(req.url).searchParams.get("q")?.trim().slice(0, 100);
   if (
     s.role !== "owner" ||
@@ -62,16 +69,20 @@ export const GET = withAuth(async (s, req: Request) => {
           : sql`(${score})>0`,
       ),
     )
-    .orderBy(desc(score), sql`${l.nextDue} asc nulls last`, l.id)
-    .limit(20);
+    .orderBy(desc(score), sql`${l.nextDue} asc nulls last`, l.id, c.id)
+    .limit(21)
+    .offset((page - 1) * 20);
   return Response.json(
     {
-      items: rows.map(({ conversation, name, stage, ...flags }) => ({
-        conversation,
-        name,
-        stage,
-        ...assess(flags),
-      })),
+      more: rows.length > 20,
+      items: rows
+        .slice(0, 20)
+        .map(({ conversation, name, stage, ...flags }) => ({
+          conversation,
+          name,
+          stage,
+          ...assess(flags),
+        })),
     },
     { headers: { "Cache-Control": "private, no-store" } },
   );

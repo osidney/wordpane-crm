@@ -1,14 +1,37 @@
 import { readFileSync } from "node:fs";
 import { it, expect, vi } from "vitest";
 import postgres from "postgres";
-import { processFollowups, followupCommand } from "@/server/followup/service";
+import { recoveryResults } from "@/server/followup/recovery-results";
+import { save } from "@/server/ai/team-store";
+import { configSchema } from "@/lib/agent-team";
+import {
+  processFollowups,
+  followupCommand,
+  previewRecovery,
+} from "@/server/followup/service";
 
 const send = vi.hoisted(() => vi.fn());
 vi.mock("@/server/inbox/send", () => ({
   sendText: send,
   SendError: class extends Error {},
 }));
-vi.mock("@/lib/ai", () => ({ chatJson: send }));
+const chat = vi.hoisted(() => vi.fn());
+vi.mock("@/lib/ai", () => ({ chatJson: chat }));
+vi.mock("@/server/ai/settings", () => ({
+  vistaAjustesIa: async () => ({ activa: true }),
+}));
+vi.mock("@/server/uazapi/settings", () => ({ uazEnabled: () => true }));
+vi.mock("@/server/agenda/settings", () => ({
+  DEFAULT_TIMEZONE:"UTC", getSettings: async () => ({
+    timezone: "UTC",
+    weeklyHours: Object.fromEntries(
+      ["sun", "mon", "tue", "wed", "thu", "fri", "sat"].map((day) => [
+        day,
+        [{ start: "00:00", end: "23:59" }],
+      ]),
+    ),
+  }),
+}));
 const url = process.env.AGENT_TEST_DB;
 it.skipIf(!url)(
   "cria um retorno por evento e interrompe a sequência ao assumir a conversa",
@@ -66,7 +89,118 @@ it.skipIf(!url)(
       await processFollowups();
       expect(await runs()).toEqual([{ state: "stopped" }]);
       expect(send).not.toHaveBeenCalled();
+      const owner = { organizationId: org, userId: user, role: "owner" };
+      expect((await recoveryResults(owner))[0]).toMatchObject({
+        started: 1,
+        stopped: 1,
+        sent: 0,
+      });
+      expect(
+        await recoveryResults({
+          ...owner,
+          organizationId: crypto.randomUUID(),
+        }),
+      ).toHaveLength(0);
+      await pg`update conversation set handoff_at=null,ai_enabled=true where organization_id=${org}`;
+      await pg`insert into agent_profile(id,organization_id,enabled) values(${id},${org},true)`;
+      await pg`insert into meta_credentials(id,organization_id,waba_id,phone_number_id,token_cipher,token_iv,token_tag)
+         values(${id},${org},'demo',${id},'x','x','x')`;
+      const anchor = crypto.randomUUID();
+      await pg`insert into message(id,organization_id,conversation_id,direction,text,status,created_at)
+      values(${id},${org},${id},'in','Quero uma proposta','sent',now()-interval '4 hours'),
+      (${anchor},${org},${id},'out','Segue a proposta','sent',now()-interval '3 hours')`;
+      const team = configSchema.parse({
+        enabled: true,
+        agents: [
+          {
+            id: "lia",
+            enabled: true,
+            role: "Vendas",
+            name: "Lia",
+            model: "modelo-qa",
+            cost: 0,
+            instructions: "Ofereça ajuda",
+            tone: "Gentil",
+            knowledge: "",
+            permissions: ["history", "followup"],
+            policy: { automatic: ["followup"] },
+          },
+        ],
+        rules: [
+          {
+            id: "r",
+            agent: "lia",
+            enabled: true,
+            priority: 1,
+            from: 0,
+            until: 24,
+            channel: "",
+            stage: "",
+            funnel: "",
+            keywords: "",
+          },
+        ],
+        links: [],
+        channels: { ["meta:" + id]: "auto" },
+      });
+      await save(org, user, 0, team);
+      expect(await previewRecovery(owner, id)).toHaveProperty("blocked");
+      await followupCommand(owner, {
+        op: "permission",
+        conversation: id,
+        allowed: true,
+      });
+      const preview = await previewRecovery(owner, id);
+      if ("blocked" in preview) throw Error(preview.blocked);
+      expect(preview.name).toBe("Lia");
+      const schedule = () =>
+        followupCommand(owner, {
+          op: "create",
+          title: "Retomada",
+          conversation: id,
+          steps: [{ mode: "automatic", hours: 1 }],
+          recovery: { ...preview.approval, authorized: true },
+        });
+      const job = await schedule();
+      await expect(schedule()).rejects.toThrow(/andamento/);
+      await pg`update followup_run set due_at=now()-interval '1 hour' where id=${job!.followupId}`;
+      chat.mockResolvedValue({ ok: true, data: { draft: "Posso ajudar?" } });
+      send.mockImplementation(async ({ beforeSend }) => {
+        await beforeSend();
+        return { messageId: "teste" };
+      });
+      vi.useFakeTimers({ toFake: ["Date"] });
+      vi.setSystemTime(new Date("2026-12-07T13:00:00Z"));
+      await processFollowups();
+      expect(chat).toHaveBeenCalledWith(
+        expect.anything(),
+        expect.anything(),
+        expect.objectContaining({
+          model: "modelo-qa",
+          usageContext: expect.objectContaining({
+            agent: expect.objectContaining({ id: "lia" }),
+          }),
+        }),
+      );
+      expect(send).toHaveBeenCalledOnce();
+      expect((await recoveryResults(owner))[0]).toMatchObject({
+        started: 2,
+        stopped: 1,
+        sent: 1,
+        replied: 0,
+        won: 0,
+      });
+      await pg`insert into message(id,organization_id,conversation_id,direction,text) values(${crypto.randomUUID()},${org},${id},'in','Sim')`;
+      await pg`insert into lead_stage_event(id,organization_id,lead_id,contact_id,to_stage_id,to_stage_name,to_stage_kind,occurred_at)
+       values(${crypto.randomUUID()},${org},${id},${id},${id},'Ganho','won',now())`;
+      expect((await recoveryResults(owner))[0]).toMatchObject({
+        started: 2,
+        sent: 1,
+        replied: 1,
+        won: 1,
+      });
     } finally {
+      vi.useRealTimers();
       await pg`delete from organization where id=${org}`;
       await pg`delete from "user" where id=${user}`;
       delete db.__voceroSql;

@@ -1,8 +1,13 @@
 "use client";
 
+import { BusinessApproval } from "./business-approval";
+import type { AssistedRecord } from "@/lib/business-operation";
 import { ArrowUpRight, BriefcaseBusiness } from "lucide-react";
 import { useEffect, useState } from "react";
-import type { BusinessConversationGroup } from "@/lib/business-conversation";
+import {
+  businessDate,
+  type BusinessConversationGroup,
+} from "@/lib/business-conversation";
 import {
   isVerticalId,
   verticalCatalog,
@@ -68,7 +73,7 @@ export function businessShortcuts(
         return [];
       const source = new URL(record.href, "https://crm.invalid");
       const shortcut = operation(module, source);
-      return [{ record, shortcut }];
+      return [{ record: record as AssistedRecord, shortcut }];
     });
     return paths.length ? [{ module, paths }] : [];
   });
@@ -77,29 +82,37 @@ export function businessShortcuts(
 function Records({
   thread,
   consulted,
+  turn,
+  done,
 }: {
+  turn: string;
+  done: (message: string) => void;
   thread: string;
   consulted: string[];
 }) {
+  const [timezone, setTimezone] = useState("UTC");
   const [groups, setGroups] = useState<BusinessConversationGroup[] | null>();
   const [attempt, retry] = useState(0);
   useEffect(() => {
     const controller = new AbortController();
     void fetch(
-      "/api/conversations/" + encodeURIComponent(thread) + "/business-records",
+      "/api/inbox/agent-business?" + new URLSearchParams({ thread, turn }),
       { cache: "no-store", signal: controller.signal },
     )
       .then(async (response) => {
         if (!response.ok) throw Error();
         const data = await response.json();
         if (!Array.isArray(data.groups)) throw Error();
-        if (!controller.signal.aborted) setGroups(data.groups);
+        if (!controller.signal.aborted) {
+          setTimezone(data.timezone);
+          setGroups(data.groups);
+        }
       })
       .catch(() => {
         if (!controller.signal.aborted) setGroups(null);
       });
     return () => controller.abort();
-  }, [thread, attempt]);
+  }, [thread, turn, attempt]);
   if (groups === undefined) return <p role="status">Consultando registros…</p>;
   if (groups === null)
     return (
@@ -127,8 +140,8 @@ function Records({
   return (
     <>
       <p className="text-text-2">
-        Confira a ficha e confirme a operação no módulo. Os links abrem em outra
-        aba e não enviam mensagens.
+        Revise as operações autorizadas aqui. Os links abrem a ficha completa em
+        outra aba.
       </p>
       {available.map(({ module, paths }) => (
         <section key={module} className="grid min-w-0 gap-1">
@@ -149,6 +162,21 @@ function Records({
               </a>
               {record.status && (
                 <span className="text-text-2">{record.status}</span>
+              )}
+              {record.detail && <span>{record.detail}</span>}
+              {record.date && (
+                <span>
+                  {record.date.label} · {businessDate(record, timezone)}
+                </span>
+              )}
+              {record.operation && (
+                <BusinessApproval
+                  key={record.operation.token}
+                  turn={turn}
+                  thread={thread}
+                  option={record.operation}
+                  done={done}
+                />
               )}
               {shortcut && (
                 <a
@@ -171,7 +199,11 @@ function Records({
 export function BusinessShortcuts({
   thread,
   consulted,
+  turn,
+  done,
 }: {
+  turn: string;
+  done: (message: string) => void;
   thread: string;
   consulted: string[];
 }) {
@@ -187,7 +219,13 @@ export function BusinessShortcuts({
       </summary>
       {open && (
         <div className="mt-2 grid max-h-72 min-w-0 gap-2 overflow-y-auto">
-          <Records key={thread} thread={thread} consulted={consulted} />
+          <Records
+            turn={turn}
+            done={done}
+            key={turn}
+            thread={thread}
+            consulted={consulted}
+          />
         </div>
       )}
     </details>

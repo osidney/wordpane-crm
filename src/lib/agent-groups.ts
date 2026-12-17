@@ -38,6 +38,7 @@ export function duplicateGroup(
     if (a.policy) {
       a.policy.automatic = [];
       a.policy.businessModules = [];
+      a.policy.businessActions = [];
     }
   }
   // Uma cópia não herda canais reais ou destinatários externos.

@@ -191,6 +191,19 @@ const readers:Record<ConversationBusiness,Reader> = {agro,projects,legal,agency,
 export async function conversationBusinessRecords(actor:SessionContext,contact:string,requested?:readonly ConversationBusiness[]):Promise<BusinessConversationGroup[]> {
   const modules=(await conversationBusinessModules(actor)).filter(m=>!requested||requested.includes(m));
   const groups=await Promise.all(modules.map(async module=>({module,records:await readers[module](actor,contact)})));
+  // Com dois módulos consultados, preserve a conta da agência sem repetir os projetos.
+  if(requested?.includes("agency") && requested.includes("projects") && groups.some(group=>group.module==="projects")){
+    const agencyGroup=groups.find(group=>group.module==="agency");
+    if(agencyGroup){
+      const accounts=new Map<string,BusinessConversationRecord>();
+      for(const row of agencyGroup.records){
+        const account=new URL(row.href,"https://crm.invalid").searchParams.get("conta");
+        if(account) accounts.set(account,{id:account,title:row.status ? row.detail : row.title,detail:"Conta da agência",href:destination("agency",{conta:account})});
+      }
+      agencyGroup.records=[...accounts.values()];
+    }
+    return groups.filter(group=>group.records.length);
+  }
   const projectIds=new Set(groups.find(group=>group.module==="projects")?.records.map(row=>row.id));
   return groups.map(group=>group.module==="agency" ? {...group,records:group.records.filter(row=>!projectIds.has(row.id))} : group)
     .filter(group=>group.records.length);

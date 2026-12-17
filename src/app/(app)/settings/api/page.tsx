@@ -41,7 +41,11 @@ export default async function ApiSettingsPage({ searchParams }: { searchParams: 
           <span><Icon size={16} aria-hidden /></span><span>{label}</span>
       </Link>)}
     </nav>
-    {selected === "conexoes" ? <><IntegrationOverview session={session} /><section className={styles.panel}>
+    {selected === "conexoes" ? <><IntegrationOverview session={session} />
+    {session.role==="owner"&&<section className={styles.panel}>
+      <TechnicalHeading icon={Workflow} title="Fontes externas dos agentes" description="Consulte Google Sheets, Drive, WooCommerce, n8n, APIs e ERPs. Revise os dados e defina quem poderá usá-los." />
+      <div className={styles.panelBody}><Link className={buttonVariants({variant:"outline"})} href="/agent?aba=conhecimento">Gerenciar fontes</Link></div>
+    </section>}<section className={styles.panel}>
       <TechnicalHeading icon={Plug} title="Lojas integradas" description="Consulte os pedidos da loja nos detalhes das conversas."/>
       <div className={styles.panelBody}><Link className={buttonVariants({variant:"outline"})} href="/settings/modules/shop_orders">Gerenciar lojas</Link></div>
     </section></> : selected === "webhooks" ? <><section className={styles.panel}>

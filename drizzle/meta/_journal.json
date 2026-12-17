@@ -1177,6 +1177,13 @@
       "when": 1797393000000,
       "tag": "0167_agent_hooks",
       "breakpoints": true
+    },
+    {
+      "idx": 168,
+      "version": "7",
+      "when": 1797394000000,
+      "tag": "0168_agent_learning_lab",
+      "breakpoints": true
     }
   ]
 }

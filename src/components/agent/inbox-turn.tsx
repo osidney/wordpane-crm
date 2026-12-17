@@ -159,7 +159,7 @@ export function TurnPanel({
           <>
             <AgentBrief summary={out.summary} />
             {turn?.state === "pending" && info.live && !!out.consultedModules?.length && (
-              <BusinessShortcuts thread={thread} consulted={out.consultedModules} />
+              <BusinessShortcuts thread={thread} turn={turn.id} done={notice} consulted={out.consultedModules} />
             )}
             {out.action !== "none" && out.action !== "human" && (
               <div className="grid gap-1 rounded-xl border bg-card p-2">

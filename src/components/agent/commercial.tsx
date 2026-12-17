@@ -13,6 +13,7 @@ import {
   ChartColumn,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Plan, Pages } from "./opportunities";
 import type { Opportunity } from "@/lib/agent-opportunities";
 import {
   heatNames,
@@ -44,6 +45,8 @@ export function Commercial() {
   const [tab, go] = useState(0),
     [selected, open] = useState<Opportunity>(),
     [items, list] = useState<Opportunity[]>(),
+    [page, setPage] = useState(1),
+    [more, hasMore] = useState(false),
     [query, search] = useState(""),
     [seq, refresh] = useState(0),
     [error, warn] = useState("");
@@ -53,14 +56,23 @@ export function Commercial() {
     warn("");
     const timer = setTimeout(
       () =>
-        fetch("/api/agent/opportunities?q=" + encodeURIComponent(query), {
-          signal: c.signal,
-          cache: "no-store",
-        })
+        fetch(
+          "/api/agent/opportunities?q=" +
+            encodeURIComponent(query) +
+            "&page=" +
+            page,
+          {
+            signal: c.signal,
+            cache: "no-store",
+          },
+        )
           .then(async (r) => {
             if (!r.ok) throw Error();
             const d = await r.json();
-            if (!c.signal.aborted) list(d.items);
+            if (!c.signal.aborted) {
+              list(d.items);
+              hasMore(d.more);
+            }
           })
           .catch(() => {
             if (!c.signal.aborted) warn("Não foi possível consultar o funil.");
@@ -71,7 +83,7 @@ export function Commercial() {
       clearTimeout(timer);
       c.abort();
     };
-  }, [query, seq]);
+  }, [query, seq, page]);
   return (
     <div className="grid min-w-0 gap-4">
       <div
@@ -112,6 +124,9 @@ export function Commercial() {
             </h2>
             <span className={stamp}>{selected.stage}</span>
           </div>
+          <div className={box}>
+            <Plan item={selected} />
+          </div>
           <Insight conversation={selected.conversation} />
           <SalesOffers conversation={selected.conversation} />
         </div>
@@ -134,7 +149,7 @@ export function Commercial() {
           </div>
           <div className={row}>
             <p className={muted + " max-w-lg"}>
-              Até 20 negociações por urgência. Abra uma ficha para avaliar o
+              Negociações em ordem de urgência. Abra uma ficha para avaliar o
               interesse, revisar objeções e preparar uma proposta.
             </p>
             <label className="relative w-full sm:max-w-xs">
@@ -144,7 +159,10 @@ export function Commercial() {
                 aria-label="Buscar negociação"
                 placeholder="Buscar por nome ou telefone"
                 value={query}
-                onChange={(e) => search(e.target.value)}
+                onChange={(e) => {
+                  setPage(1);
+                  search(e.target.value);
+                }}
                 maxLength={100}
               />
             </label>
@@ -191,6 +209,7 @@ export function Commercial() {
               ))}
             </div>
           )}
+          {items && <Pages page={page} more={more} go={setPage} />}
         </section>
       )}
     </div>

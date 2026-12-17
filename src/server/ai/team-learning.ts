@@ -1,7 +1,8 @@
 import { createHash } from "node:crypto";
 import { getSql } from "@/lib/db";
 import { encryptSecret, decryptSecret } from "@/lib/crypto";
-import { redactLearning } from "@/lib/agent-learning";
+import type { Agent } from "@/lib/agent-team";
+import { redactLearning, learningIssue } from "@/lib/agent-learning";
 
 export async function collectLearning(
   org: string,
@@ -55,17 +56,25 @@ export async function listLearning(
 ) {
   const rows =
     await getSql()`select l.turn_id,l.agent,l.source,l.state,l.revision,l.created_at,l.content,l.trail,
+ (select r.content from agent_learning_run r where r.organization_id=l.organization_id and r.turn_id=l.turn_id order by r.created_at desc,r.id desc limit 1) as latest,
  (count(*) over(partition by l.agent,l.fingerprint))::int repeats
  from agent_learning l where l.organization_id=${org} and l.state=${state} and (${agent}='' or l.agent=${agent})
  order by repeats desc,l.agent,l.fingerprint,l.created_at desc,l.turn_id limit 11 offset ${offset}`;
-  return rows.map(({ content, trail, ...row }) => ({
+  return rows.map(({ content, trail, latest, ...row }) => ({
     ...row,
     ...JSON.parse(decryptSecret(content)),
+    run: latest ? JSON.parse(decryptSecret(latest)) : undefined,
     trail: trail.map(
       (event: { content: Parameters<typeof decryptSecret>[0] }) =>
         JSON.parse(decryptSecret(event.content)),
     ),
   }));
+}
+
+export function fingerprint(agent: Agent, text: string) {
+  return createHash("sha256")
+    .update(JSON.stringify([agent, text]))
+    .digest("hex");
 }
 
 export async function reviewLearning(
@@ -77,7 +86,19 @@ export async function reviewLearning(
   text: string,
   revision: number,
   userId: string,
+  proof?:
+    { id: string; agent: Agent } | { id: null; agent: Agent; manual: true },
 ) {
+  if (state === "approved") {
+    if (!proof || learningIssue(text)) return false;
+    const block = "Orientação revisada · " + text.trim();
+    if (
+      proof.agent.instructions.split("\n\n").includes(block) ||
+      [proof.agent.instructions, block].filter(Boolean).join("\n\n").length >
+        6000
+    )
+      return false;
+  }
   const pg = getSql();
   const content = encryptSecret(
     JSON.stringify({
@@ -85,6 +106,8 @@ export async function reviewLearning(
       reason: redactLearning(reason),
       text: state === "approved" ? redactLearning(text) : "",
       actor,
+      test: proof?.id,
+      manual: proof?.id === null,
       userId,
       at: new Date().toISOString(),
       revision,
@@ -93,6 +116,11 @@ export async function reviewLearning(
   const [row] =
     await pg`update agent_learning set state=${state},updated_at=now(),trail=trail||jsonb_build_array(${JSON.stringify({ content })}::text::jsonb)
  where organization_id=${org} and turn_id=${turn} and state=${state === "reverted" ? "approved" : "pending"}
+ and (${proof === undefined}::boolean or (agent=${proof?.agent.id ?? ""}
+ and ((${proof?.id === null}::boolean and not exists (select from agent_learning_run where organization_id=${org} and turn_id=${turn})) or ${proof?.id ?? null}::uuid=(select case when r.passed and r.revision=${revision}
+ and r.fingerprint=${proof ? fingerprint(proof.agent, text) : ""} and r.created_at>now()-interval '24 hours' then r.id end
+ from agent_learning_run r where r.organization_id=${org} and r.turn_id=${turn}
+ order by r.created_at desc,r.id desc limit 1))))
  and ${revision}=(select max(revision) from agent_team_version where organization_id=${org})
  returning turn_id`;
   return !!row;

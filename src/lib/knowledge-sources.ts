@@ -1,6 +1,8 @@
 import { z } from "zod";
 const key = { id: z.uuid(), revision: z.int().positive() };
 const content = z.strictObject({
+  connector: z.enum(["api","n8n","erp","woocommerce","sheets","drive"]).optional(),
+  receipt: z.string().max(24000).optional(),
   name: z.string().trim().min(1).max(160),
   body: z.string().trim().min(1).max(30000),
   url: z
@@ -41,7 +43,10 @@ export const command = z
     (v) =>
       !("url" in v) ||
       ((v.scope === "company" ? !v.target : !!v.target) &&
-        (!!v.url || !v.frequency)),
+        (!v.connector || !v.url) &&
+        (!v.receipt || !!v.connector) &&
+        (v.op !== "add" || !v.connector || !!v.receipt) &&
+        (!!v.connector || !!v.url || !v.frequency)),
   );
 export type Command = z.infer<typeof command>;
 export type Fields = z.infer<typeof content>;

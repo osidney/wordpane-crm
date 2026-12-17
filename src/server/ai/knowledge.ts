@@ -4,9 +4,12 @@ import { encryptSecret, decryptSecret } from "@/lib/crypto";
 import type { Agent } from "@/lib/agent-team";
 import type { Source, Command } from "@/lib/knowledge-sources";
 import { published } from "./team-store";
+import type { Connector } from "@/lib/agent-connectors";
+import { consult, openTicket, ConnectorError } from "./agent-connectors";
 import { readPage } from "./source-page";
 type Payload = Pick<Source, "name" | "body" | "url" | "pending" | "history"> & {
   fingerprint?: string;
+  external?: Connector;
 };
 function pack(data: Payload) {
   return JSON.stringify(encryptSecret(JSON.stringify(data)));
@@ -41,8 +44,16 @@ export async function listSources(org: string): Promise<Source[]> {
   const rows =
     await getSql()`select id,revision,version,scope,target,active,frequency,next_check as "nextCheck",content from agent_knowledge where organization_id=${org} order by id`;
   return rows.map(({ content, ...row }) => {
-    const { name, body, url, pending, history } = unpack(content);
-    return { ...row, name, body, url, pending, history } as Source;
+    const { name, body, url, pending, history, external } = unpack(content);
+    return {
+      ...row,
+      name,
+      body,
+      url,
+      pending,
+      history,
+      connector: external?.kind,
+    } as Source;
   });
 }
 export async function manageSource(org: string, d: Command) {
@@ -64,11 +75,17 @@ export async function manageSource(org: string, d: Command) {
     )
       return false;
   }
+  const cfg =
+    "receipt" in d && d.receipt ? openTicket(org, d.receipt) : undefined;
+  if (cfg === null || (cfg && "connector" in d && cfg.kind !== d.connector))
+    return false;
   if (d.op === "add") {
+    if (d.connector && !cfg) return false;
     const p: Payload = {
       name: d.name,
       body: d.body,
       url: d.url,
+      external: cfg,
       history: [],
       pending: null,
     };
@@ -97,10 +114,12 @@ export async function manageSource(org: string, d: Command) {
   const p = unpack(r.content);
   let { scope, target, frequency, active, version } = r;
   if (d.op === "check") {
-    if (!active || !p.url || p.pending) return false;
+    if (!active || (!p.url && !p.external) || p.pending) return false;
     let result = "Sem alterações";
     try {
-      const text = (await readPage(p.url)).trim();
+      const text = p.external
+        ? await consult(p.external)
+        : (await readPage(p.url)).trim();
       if (!text || text.includes("\0") || text.length > 30000) throw Error();
       const fingerprint = hash(text);
       if (text !== p.body && fingerprint !== p.fingerprint) {
@@ -108,8 +127,11 @@ export async function manageSource(org: string, d: Command) {
         result = "Aguardando revisão";
       }
       p.fingerprint = fingerprint;
-    } catch {
-      result = "Falha na leitura. Versão preservada.";
+    } catch (err) {
+      result =
+        err instanceof ConnectorError
+          ? err.message + " Versão preservada."
+          : "Falha na leitura. Versão preservada.";
     }
     log(p, version, result);
   } else if (d.op === "toggle") {
@@ -120,13 +142,18 @@ export async function manageSource(org: string, d: Command) {
     p.pending = null;
     log(p, version, "Alterações rejeitadas");
   } else if (d.op === "save") {
+    if (d.connector && !cfg && d.connector !== p.external?.kind) return false;
+    const detached = !!p.external && !d.connector;
     const changed =
+      !!cfg ||
+      detached ||
       p.body !== d.body ||
       p.name !== d.name ||
       p.url !== d.url ||
       scope !== d.scope ||
       target !== d.target;
-    if (p.url !== d.url) p.fingerprint = undefined;
+    if (p.url !== d.url || cfg || detached) p.fingerprint = undefined;
+    if (cfg || detached) p.external = cfg;
     if (changed) version++;
     Object.assign(p, { name: d.name, body: d.body, url: d.url, pending: null });
     scope = d.scope;

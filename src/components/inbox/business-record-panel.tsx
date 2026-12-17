@@ -4,17 +4,12 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { Wheat, BriefcaseBusiness, CalendarClock, ChevronRight, Dumbbell, PawPrint, Scale, Scissors, Sparkles, Stethoscope, Utensils } from "lucide-react";
 import { RecordStatus } from "@/components/ui/record-status";
-import { conversationBusinesses, type BusinessConversationGroup, type BusinessConversationRecord } from "@/lib/business-conversation";
+import { businessDate, conversationBusinesses, type BusinessConversationGroup, type BusinessConversationRecord } from "@/lib/business-conversation";
 
 const icons = {agro:Wheat,projects:BriefcaseBusiness,legal:Scale,agency:BriefcaseBusiness,aesthetics:Sparkles,barber:Scissors,clinic:Stethoscope,petshop:PawPrint,gym:Dumbbell,food:Utensils};
 
 function RecordLink({record,timezone}:{record:BusinessConversationRecord;timezone:string}) {
-  let day: string | undefined;
-  if(record.date) {
-    const value=new Date(record.date.dayOnly?record.date.value.slice(0,10)+"T00:00:00Z":record.date.value);
-    if(!Number.isNaN(value.getTime())) day=new Intl.DateTimeFormat("pt-BR",record.date.dayOnly
-      ? {dateStyle:"short",timeZone:"UTC"} : {dateStyle:"short",timeStyle:"short",timeZone:timezone}).format(value);
-  }
+  const day=businessDate(record,timezone);
   return <Link href={record.href} className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-start gap-2 rounded-lg border bg-card p-2.5 hover:border-brand-soft hover:bg-brand-tint focus-visible:outline-2 focus-visible:outline-brand">
     <div className="min-w-0 space-y-1.5">
       <p className="break-words text-sm font-semibold">{record.title}</p>

@@ -217,7 +217,7 @@ function preset(name: string, role: string, instructions: string): Agent {
     permissions: ["history"],
   };
 }
-export function Central({ lab = false }: { lab?: boolean }) {
+export function Central({ lab = false,knowledge=false }: { lab?: boolean; knowledge?:boolean }) {
   const [view,setView] = useState(0);
   const [create,showCreate] = useState(false);
   const [testing, testAgent] = useState<string>();
@@ -229,7 +229,7 @@ export function Central({ lab = false }: { lab?: boolean }) {
   const [labPage, setLabPage] = useState(0);
   const [proof, prove] = useState<CriticalReport & { team: Team }>();
   const [power, setPower] = useState(false);
-  const [page, go] = useState(lab ? 3 : 0),
+  const [page, go] = useState(lab ? 3 : knowledge ? 10 : 0),
     [data, load] = useState<Data>(),
     [draft, edit] = useState<Team>(),
     [removing, remove] = useState<Agent>(),

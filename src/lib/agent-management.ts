@@ -14,6 +14,7 @@ export function copyAgent(team: Team, agent: Agent): Agent {
   if (copy.policy) {
     copy.policy.automatic = [];
     delete copy.policy.businessModules;
+    delete copy.policy.businessActions;
   }
   return copy;
 }

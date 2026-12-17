@@ -33,9 +33,15 @@ export const stepsSchema = z.array(stepSchema).min(1).max(3);
 export type FollowupStep = z.infer<typeof stepSchema>;
 export const isAutomaticFollowup = (mode: FollowupStep["mode"]) => mode === "automatic" || mode === "message";
 export type FollowupState = keyof typeof followupStates;
+export const approvalSchema = z.object({
+  revision: z.int().positive(), agent:z.string().min(1).max(160), anchor:z.string().min(1).max(500),
+  stage:z.string().min(1).max(160), authorized:z.literal(true)
+});
+export type RecoveryApproval=z.infer<typeof approvalSchema>;
+export type RecoveryPreview={blocked:string}|{name:string;approval:Omit<RecoveryApproval,"authorized">};
 export const followupInput = z.discriminatedUnion("op", [
   z.object({ op: z.literal("create"), conversation: z.string().min(1).max(160),
-    title: z.string().trim().min(1).max(140), steps: stepsSchema, owner:z.string().min(1).max(160).optional() }),
+    title: z.string().trim().min(1).max(140), steps: stepsSchema, recovery: approvalSchema.optional(), owner:z.string().min(1).max(160).optional() }),
   z.object({ op: z.literal("rule"), stage: z.string().min(1).max(160), funnel: z.string().min(1).max(160).optional(), id: z.uuid().optional(),
     title: z.string().trim().min(1).max(140), steps: stepsSchema }),
   z.object({ op: z.literal("disable"), rule: z.uuid() }),

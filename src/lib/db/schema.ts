@@ -2187,6 +2187,20 @@ export const agentLearning = pgTable("agent_learning", {
   check("agent_learning_state_check", sql`${t.state} in ('pending','approved','rejected','reverted')`),
 ]);
 
+export const agentLearningRun = pgTable("agent_learning_run", {
+  id: uuid("id").primaryKey(),
+  organizationId: text("organization_id").notNull(),
+  turnId: text("turn_id").notNull(),
+  revision: integer("revision").notNull(),
+  fingerprint: text("fingerprint").notNull(),
+  passed: boolean("passed").notNull(),
+  content: jsonb("content").notNull().$type<AsaasEncryptedValue>(),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+}, t => [
+  foreignKey({ columns: [t.organizationId, t.turnId], foreignColumns: [agentLearning.organizationId, agentLearning.turnId] }).onDelete("cascade"),
+  index("agent_learning_run_latest").on(t.organizationId,t.turnId,t.createdAt.desc(),t.id.desc()),
+]);
+
 export const supervisorConfig = pgTable("supervisor_config", {
   organizationId: text("organization_id").primaryKey().references(() => organization.id, { onDelete: "cascade" }),
   revision: integer("revision").notNull(),

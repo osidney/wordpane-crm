@@ -118,14 +118,23 @@ export function Permissions({
       ))}
       <details className="rounded-xl border p-3 text-sm sm:col-span-2">
         <summary className="cursor-pointer font-semibold">Consultar módulos do negócio · {agent.policy?.businessModules?.length??0}</summary>
-        <p className="my-2 text-xs text-text-2">Autorize o envio ao provedor de IA de informações resumidas dos registros deste contato. Apenas leitura. Clínicas, Estéticas e Advocacia exigem o modo Copiloto e revisão humana.</p>
+        <p className="my-2 text-xs text-text-2">Autorize o envio ao provedor de IA de informações resumidas dos registros deste contato. A consulta não altera os registros. Habilite operações assistidas caso a equipe possa revisar e confirmar uma ação na conversa. Clínicas, Estéticas e Advocacia exigem o modo Copiloto e revisão humana.</p>
         <div className={grid}>{verticalIds.map(id=>{
           const selected=agent.policy?.businessModules??[];
           const checked=selected.includes(id),available=modules?.includes(id);
-          return <label key={id} className="flex items-center gap-2 rounded-lg border p-2 text-xs">
-            <input type="checkbox" checked={checked} disabled={!checked&&!available} onChange={()=>set({...agent,policy:{...agent.policy,businessModules:checked?selected.filter(v=>v!==id):[...selected,id]}})}/>
-            {verticalCatalog[id].name}{!available&&" · Inativo"}
-          </label>;
+          const operations=agent.policy?.businessActions??[];
+          const enabled=operations.includes(id);
+          const without=operations.filter(v=>v!==id);
+          return <div key={id} className="grid gap-2 rounded-lg border p-2 text-xs">
+            <label className="flex items-center gap-2 font-semibold">
+              <input type="checkbox" checked={checked} disabled={!checked&&!available} onChange={()=>set({...agent,policy:{...agent.policy,businessModules:checked?selected.filter(v=>v!==id):[...selected,id],businessActions:without}})}/>
+              {verticalCatalog[id].name}{!available&&" · Inativo"}
+            </label>
+            {checked && available && <label className="flex items-center gap-2 text-text-2">
+              <input type="checkbox" checked={enabled} onChange={()=>set({...agent,policy:{...agent.policy,businessActions:enabled?without:[...operations,id]}})}/>
+              Operações com confirmação em {verticalCatalog[id].name}
+            </label>}
+          </div>;
         })}</div>
       </details>
     </div>

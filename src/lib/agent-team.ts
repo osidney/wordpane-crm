@@ -58,6 +58,7 @@ export const agentSchema = z.object({
     .object({
       template: z.string().regex(/^[a-z]{2,32}$/),
       businessModules: z.array(z.enum(["agro","projects","agency","aesthetics","barber","petshop","legal","food","clinic"])).max(9),
+      businessActions: z.array(z.enum(["agro","projects","agency","aesthetics","barber","petshop","legal","food","clinic"])).max(9),
       hidePortrait: z.boolean(),
       photo: z
         .string()

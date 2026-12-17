@@ -17,3 +17,13 @@ export type BusinessConversationGroup = {
   module: ConversationBusiness;
   records: BusinessConversationRecord[];
 };
+
+export function businessDate(record:BusinessConversationRecord,timezone:string) {
+  let day: string | undefined;
+  if(record.date) {
+    const value=new Date(record.date.dayOnly?record.date.value.slice(0,10)+"T00:00:00Z":record.date.value);
+    if(!Number.isNaN(value.getTime())) day=new Intl.DateTimeFormat("pt-BR",record.date.dayOnly
+      ? {dateStyle:"short",timeZone:"UTC"} : {dateStyle:"short",timeStyle:"short",timeZone:timezone}).format(value);
+  }
+  return day;
+}

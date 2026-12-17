@@ -398,6 +398,7 @@ function inspect(t: Team, a: Agent, f: Facts, automatic: boolean) {
     );
   }
   const assigned = p?.businessModules ?? [];
+  const assisted = assigned.filter((m) => p?.businessActions?.includes(m));
   const unavailable = assigned.filter((m) => !f.modules.includes(m));
   const restricted = assigned.some((m) =>
     ["legal", "clinic", "aesthetics"].includes(m),
@@ -415,6 +416,10 @@ function inspect(t: Team, a: Agent, f: Facts, automatic: boolean) {
           ? "Indisponíveis para consulta — " +
             unavailable.map((m) => verticalCatalog[m].name).join(", ")
           : assigned.map((m) => verticalCatalog[m].name).join(", ") +
+            (assisted.length
+              ? ". Operações com confirmação da equipe em " +
+                assisted.map((m) => verticalCatalog[m].name).join(", ")
+              : ". Somente consulta") +
             (restricted
               ? ". Clínicas, Estéticas e Advocacia exigem Copiloto."
               : "."),

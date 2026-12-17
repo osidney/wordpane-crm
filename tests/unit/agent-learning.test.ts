@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import type { Team } from "@/lib/agent-team";
+import type { Agent, Team } from "@/lib/agent-team";
 import { learningDraft, redactLearning } from "@/lib/agent-learning";
 import {
   collectLearning,
@@ -69,6 +69,10 @@ describe("aprendizado supervisionado", () => {
         "Confira o catálogo",
         2,
         "u",
+        {
+          id: crypto.randomUUID(),
+          agent: { id: "ag", instructions: "" } as Agent,
+        },
       ),
     ).toBe(true);
     const trail = sql.mock.calls[4]![2];

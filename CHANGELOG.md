@@ -1,5 +1,13 @@
 # Histórico do WordPane CRM
 
+## 1.23.0
+
+- Agentes de IA ganha permissões independentes de consulta e operação assistida nos nove módulos. A equipe revisa e confirma uma operação pelo cartão da sugestão pendente na conversa.
+- As prioridades comerciais permitem programar um retorno pelo especialista da rota, com autorização individual, verificação de consentimento e interrupção por mudança de contexto. Recuperação exibe indicadores dos últimos 30 dias por etapa.
+- Em Conhecimento, conecte uma API JSON, ERP, n8n, WooCommerce, Google Sheets ou Drive. Revise uma prévia e escolha o escopo e a frequência. Os agentes consultam somente a última versão aprovada. Webhooks permitem alterar as assinaturas e enviar um teste assinado.
+- O aprendizado supervisionado compara respostas antes e depois, testa exemplos anteriores e impede aprovar regressões. Aprovação e reversão alteram o rascunho da equipe.
+- Para atualizar, faça backup, mantenha a chave de criptografia e aplique a migração 0168 antes do atendimento. Nenhum módulo ou envio é ativado na atualização. O painel de webhooks exige API_V1=on. Na reversão, preserve a tabela de testes, pause consultas agendadas de conectores e evite editar fontes, equipes e retomadas na versão anterior.
+
 ## 1.22.0
 
 - O funil destaca avanços confirmados por agentes, com origem, destino, horário e histórico recente. A IA recebe as próximas etapas e os requisitos do funil. Ganho e perda continuam sob controle humano.

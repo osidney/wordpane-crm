@@ -1,4 +1,6 @@
 "use client";
+import { ConnectorSource } from "./connector-source";
+import { connectors } from "@/lib/agent-connectors";
 import { useState, useEffect } from "react";
 import { Library, Plus, RefreshCw, History, FileText } from "lucide-react";
 import type { Team } from "@/lib/agent-team";
@@ -156,9 +158,10 @@ export function Knowledge({ team }: { team: Team }) {
                     : "Publicada"}
               </span>
             </div>
-            {s.url && (
+            {(s.connector || s.url) && (
               <p className={muted}>
-                {s.url} · {schedules[s.frequency]}{" "}
+                {s.connector ? connectors[s.connector] : s.url} ·{" "}
+                {schedules[s.frequency]}{" "}
                 {s.nextCheck ? "· Próxima consulta " + date(s.nextCheck) : ""}
               </p>
             )}
@@ -175,7 +178,7 @@ export function Knowledge({ team }: { team: Team }) {
                 ))}
               </details>
               <div className="flex flex-wrap justify-end gap-2">
-                {s.url && s.active && !s.pending && (
+                {(s.url || s.connector) && s.active && !s.pending && (
                   <Button
                     variant="outline"
                     size="sm"
@@ -239,7 +242,9 @@ function Editor({
   busy: boolean;
   send: (d: Command) => Promise<void>;
 }) {
+  const [connecting, connect] = useState(false);
   const [d, set] = useState<Fields>({
+    connector: s?.connector,
     name: s?.name ?? "",
     body: s?.pending ?? s?.body ?? "",
     url: s?.url ?? "",
@@ -303,7 +308,10 @@ function Editor({
           </Button>
           <Button
             disabled={
-              disabled || invalid || !command.safeParse(payload).success
+              disabled ||
+              connecting ||
+              invalid ||
+              !command.safeParse(payload).success
             }
             onClick={() => send(payload)}
           >
@@ -346,35 +354,84 @@ function Editor({
             configurações dos agentes.
           </p>
         )}
-        <Field label="Importar arquivo · PDF, DOCX ou TXT">
-          <input
-            type="file"
-            className={field}
-            accept=".pdf,.docx,.txt"
-            onChange={(e) => {
-              const f = e.target.files?.[0];
-              e.target.value = "";
-              if (f) void load(f);
-            }}
-          />
-        </Field>
-        <Field label="Página HTTPS pública, sem parâmetros (opcional)">
-          <input
-            type="url"
-            value={d.url}
-            placeholder="https://exemplo.com/ajuda"
-            className={field}
-            maxLength={160}
-            onChange={(e) =>
+        {connecting ? (
+          <ConnectorSource
+            cancel={() => connect(false)}
+            apply={(connector, receipt, body) => {
               set({
                 ...d,
-                url: e.target.value,
-                frequency: e.target.value ? d.frequency : 0,
-              })
-            }
+                name: d.name || connectors[connector],
+                receipt,
+                connector,
+                body,
+                url: "",
+              });
+              notify("");
+              connect(false);
+            }}
           />
-        </Field>
-        {d.url && (
+        ) : (
+          <div className={row}>
+            {d.connector && (
+              <strong>
+                {connectors[d.connector]} ·{" "}
+                {d.receipt ? "Prévia recebida" : "Conectada"}
+              </strong>
+            )}
+            <Button size="sm" variant="outline" onClick={() => connect(true)}>
+              {d.connector ? "Substituir conexão" : "Conectar fonte externa"}
+            </Button>
+            {d.connector && (
+              <Button
+                size="sm"
+                variant="ghost"
+                onClick={() =>
+                  set({
+                    ...d,
+                    connector: undefined,
+                    receipt: undefined,
+                    frequency: 0,
+                  })
+                }
+              >
+                Manter só o texto
+              </Button>
+            )}
+          </div>
+        )}
+        {!connecting && !d.connector && (
+          <>
+            <Field label="Importar arquivo · PDF, DOCX ou TXT">
+              <input
+                type="file"
+                className={field}
+                accept=".pdf,.docx,.txt"
+                onChange={(e) => {
+                  const f = e.target.files?.[0];
+                  e.target.value = "";
+                  if (f) void load(f);
+                }}
+              />
+            </Field>
+            <Field label="Página HTTPS pública, sem parâmetros (opcional)">
+              <input
+                type="url"
+                value={d.url}
+                placeholder="https://exemplo.com/ajuda"
+                className={field}
+                maxLength={160}
+                onChange={(e) =>
+                  set({
+                    ...d,
+                    url: e.target.value,
+                    frequency: e.target.value ? d.frequency : 0,
+                  })
+                }
+              />
+            </Field>
+          </>
+        )}
+        {!connecting && (d.url || d.connector) && (
           <>
             <div className={row}>
               <Select
@@ -385,9 +442,11 @@ function Editor({
                   set({ ...d, frequency: Number(v) as Fields["frequency"] })
                 }
               />
-              <Button variant="outline" onClick={() => load(d.url)}>
-                Importar página
-              </Button>
+              {d.url && (
+                <Button variant="outline" onClick={() => load(d.url)}>
+                  Importar página
+                </Button>
+              )}
             </div>
             <p className={muted}>
               A consulta mantém a versão publicada até sua aprovação. Pausar

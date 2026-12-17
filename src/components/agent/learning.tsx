@@ -9,6 +9,8 @@ import {
   learningIssue,
   type LearningRow,
   type LearningState,
+  type LearningRun,
+  type LearningStats,
 } from "@/lib/agent-learning";
 const states = {
   pending: "Para revisar",
@@ -30,7 +32,11 @@ export function Learning(props: Props) {
   const [page, go] = useState(0);
   const [seq, reload] = useState(0);
   const [message, status] = useState("");
-  const [data, set] = useState<{ rows: LearningRow[]; more: boolean }>();
+  const [data, set] = useState<{
+    rows: LearningRow[];
+    more: boolean;
+    stats: LearningStats;
+  }>();
   const [error, fail] = useState("");
   useEffect(() => {
     const ctrl = new AbortController();
@@ -60,7 +66,7 @@ export function Learning(props: Props) {
           </h3>
           <p className={muted}>
             Revise as correções e dúvidas da caixa de entrada. A aprovação
-            prepara um rascunho para teste.
+            atualiza o rascunho. Só a publicação da equipe altera o atendimento.
           </p>
         </div>
         <Button
@@ -95,6 +101,25 @@ export function Learning(props: Props) {
           }}
         />
       </div>
+      {data?.stats && (
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-2 mb-3">
+          {Object.entries(states).map(([key, label]) => (
+            <div key={key} className="rounded-xl border bg-card p-3">
+              <span className={muted}>{label}</span>
+              <b className="block text-lg">
+                {data.stats[key as LearningState]}
+              </b>
+            </div>
+          ))}
+          <p className={muted + " col-span-full"}>
+            Último teste de cada sugestão ·{" "}
+            {data.stats.tested
+              ? data.stats.passed + " de " + data.stats.tested + " passaram"
+              : "Nenhuma comparação realizada"}{" "}
+            · Todas as situações do filtro de agente
+          </p>
+        </div>
+      )}
       {message && (
         <p
           role="status"
@@ -116,6 +141,29 @@ export function Learning(props: Props) {
               key={item.turn_id}
               {...props}
               item={item}
+              tested={(run) =>
+                set((prev) => {
+                  if (!prev) return prev;
+                  const match = prev.rows.find(
+                    (r) => r.turn_id === item.turn_id,
+                  );
+                  if (!match) return prev;
+                  return {
+                    ...prev,
+                    rows: prev.rows.map((r) =>
+                      r === match ? { ...r, run } : r,
+                    ),
+                    stats: {
+                      ...prev.stats,
+                      tested: prev.stats.tested + Number(!match.run),
+                      passed:
+                        prev.stats.passed -
+                        Number(!!match.run?.passed) +
+                        Number(run.passed),
+                    },
+                  };
+                })
+              }
               done={(msg) => {
                 status(msg);
                 reload((n) => n + 1);
@@ -155,9 +203,16 @@ function Entry({
   revision,
   change,
   item: i,
+  tested,
   done,
-}: Props & { item: LearningRow; done: (msg: string) => void }) {
-  const [text, write] = useState("");
+}: Props & {
+  item: LearningRow;
+  tested: (r: LearningRun) => void;
+  done: (msg: string) => void;
+}) {
+  const [text, write] = useState(i.run?.text ?? "");
+  const [manual, setManual] = useState(false);
+  const [testing, runTest] = useState(false);
   const [reason, explain] = useState("");
   const [busy, wait] = useState(false);
   const [error, fail] = useState("");
@@ -172,6 +227,38 @@ function Entry({
     (!preview
       ? "Confira o agente, o limite de 6.000 caracteres e possíveis duplicações."
       : "");
+  const comparison = i.run;
+  const valid =
+    comparison?.passed &&
+    comparison.text === text.trim() &&
+    comparison.revision === revision;
+  async function test() {
+    wait(true);
+    runTest(true);
+    setManual(false);
+    fail("");
+    try {
+      const res = await fetch(url, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          op: "test",
+          id: i.turn_id,
+          agent,
+          text,
+          revision,
+        }),
+      });
+      const response = await res.json();
+      if (!res.ok) return fail(response.error.message);
+      tested(response.run);
+    } catch {
+      fail("Confira o histórico de testes antes de tentar novamente.");
+    } finally {
+      wait(false);
+      runTest(false);
+    }
+  }
   async function review(state: "approved" | "rejected" | "reverted") {
     const next =
       state === "approved"
@@ -191,6 +278,9 @@ function Entry({
         headers: { "content-type": "application/json" },
         body: JSON.stringify({
           op: "review",
+          ...(state === "approved"
+            ? { agent, run: manual ? undefined : comparison?.id, manual }
+            : {}),
           revision,
           id: i.turn_id,
           reason,
@@ -252,6 +342,12 @@ function Entry({
             </p>
             <p>{e.reason}</p>
             <p>{e.text}</p>
+            {e.manual && (
+              <p className={muted}>Revisão humana sem validação por IA.</p>
+            )}
+            {e.test && (
+              <p className={muted}>Revisão humana com teste de comparação.</p>
+            )}
           </div>
         ))}
         {i.state === "pending" && (
@@ -259,8 +355,12 @@ function Entry({
             <Field label="Orientação geral para o agente">
               <textarea
                 rows={3}
+                disabled={busy}
                 value={text}
-                onChange={(e) => write(e.target.value)}
+                onChange={(e) => {
+                  setManual(false);
+                  write(e.target.value);
+                }}
                 maxLength={2000}
                 className={field}
                 placeholder="Escreva a regra sem dados pessoais ou condições exclusivas do contato."
@@ -297,6 +397,72 @@ function Entry({
             )}
           </>
         )}
+        {i.state === "pending" && (
+          <section className="rounded-xl border bg-card p-3 grid gap-2">
+            <b>Comparar no Laboratório</b>
+            <p className={muted}>
+              O provedor recebe a pergunta acima e testa o perfil antes e depois
+              da orientação. Confira se há dados pessoais. Inclui até dois
+              exemplos recentes já aprovados e presentes no perfil. Consome
+              créditos de IA. Nenhuma mensagem será enviada ao cliente.
+            </p>
+            <Button
+              disabled={!!issue || busy || !agent || !i.question}
+              size="sm"
+              variant="outline"
+              onClick={test}
+            >
+              {testing
+                ? "Comparando…"
+                : comparison
+                  ? "Repetir comparação"
+                  : "Testar orientação"}
+            </Button>
+            {!i.question && (
+              <p className={muted}>Sem pergunta em texto para comparar.</p>
+            )}
+          </section>
+        )}
+        {comparison && (
+          <section aria-live="polite" className="grid gap-2">
+            <b>
+              {comparison.passed
+                ? "Passou na comparação"
+                : "Revise a orientação"}{" "}
+              · {comparison.cases.filter((c) => c.ok).length}/
+              {comparison.cases.length}
+            </b>
+            <p className={muted}>
+              Versão {comparison.revision} · {date(comparison.at)} · Mínimo de{" "}
+              {comparison.minimum}/100 sem queda nas notas. Avaliação simulada
+              por IA. Resultado válido por 24 horas para o mesmo perfil.
+            </p>
+            {i.state === "pending" && comparison.passed && !valid && (
+              <p className="text-danger-text">
+                O perfil ou a orientação mudou. Compare novamente antes de
+                aprovar.
+              </p>
+            )}
+            {comparison.cases.map((c, n) => (
+              <details key={n} open={!n} className="rounded-xl border p-3">
+                <summary className="font-medium cursor-pointer">
+                  {n ? "Regressão " + n : "Pergunta original"} · {c.beforeScore}{" "}
+                  → {c.afterScore} · {c.ok ? "Passou" : "Revisar"}
+                </summary>
+                <p className="my-2">{c.question}</p>
+                <div className={grid}>
+                  {[c.before, c.after].map((r, index) => (
+                    <div key={index} className="rounded-lg bg-subtle p-2">
+                      <b>{index ? "Depois" : "Antes"}</b>
+                      <p>{r || "Sem texto"}</p>
+                    </div>
+                  ))}
+                </div>
+                <p className={muted + " mt-2"}>{c.assessment}</p>
+              </details>
+            ))}
+          </section>
+        )}
         {i.state === "approved" && apply(approved) && (
           <Button
             size="sm"
@@ -314,6 +480,19 @@ function Entry({
         )}
         {(i.state === "pending" || i.state === "approved") && (
           <>
+            {i.state === "pending" && !comparison && (
+              <label className="flex items-start gap-2 text-sm">
+                <input
+                  className="mt-1 accent-brand"
+                  type="checkbox"
+                  disabled={busy || !!issue}
+                  checked={manual}
+                  onChange={(e) => setManual(e.target.checked)}
+                />
+                Revisei manualmente e quero preparar o rascunho sem validação
+                por IA. A decisão ficará registrada.
+              </label>
+            )}
             <Field label="Justificativa da decisão">
               <input
                 className={field}
@@ -336,7 +515,11 @@ function Entry({
                   <Button
                     size="sm"
                     disabled={
-                      busy || !!issue || !agent || reason.trim().length < 3
+                      busy ||
+                      !!issue ||
+                      !agent ||
+                      (!valid && !manual) ||
+                      reason.trim().length < 3
                     }
                     onClick={() => review("approved")}
                   >

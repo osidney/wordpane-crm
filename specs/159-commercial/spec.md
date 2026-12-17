@@ -27,3 +27,13 @@ Com o módulo de propostas ativo, adicione itens do catálogo e confira quantida
 ## Verificação
 
 Rodar `node scripts/agent-pilot.mjs` com Docker local e banco descartável. O piloto usa simulação de provedores e testa restauração de backup. Para homologação externa, usar uma instalação e um destinatário de teste autorizados.
+
+## Retomada individual pelo agente da rota
+
+As prioridades e a busca na ficha são paginadas em grupos de 20 conversas. Nas duas entradas, o proprietário pode planejar um retorno manual, um rascunho sujeito a revisão ou um envio único do especialista da rota. Consultar a prévia não gera uma mensagem. O proprietário confere o nome e a versão da equipe e autoriza explicitamente o envio. Alterar o prazo ou o modo limpa a autorização.
+
+O Follow-up precisa estar ativo e ter consentimento registrado do cliente. A última mensagem válida deve ser de saída. A prévia consulta a última entrada textual e a última participação da equipe para avaliar a rota publicada naquele canal e horário. Exige modo automático, acesso ao histórico e permissão de follow-up automático, sem transferência pendente de revisão. A operação usa o modelo e o contexto de custos do agente publicado. A IA pode recusar uma retomada sem contexto. As sequências do construtor preservam sua configuração independente.
+
+A criação grava a confirmação com identificador de agente, revisão, etapa e mensagem de referência dentro do passo da fila existente. O servidor verifica novamente a rota no agendamento, no processamento e antes do envio. Troca de especialista ou publicação de uma nova versão impede envio pelo perfil alterado. O operador acompanha, pausa ou interrompe a execução na fila do Follow-up. Não há reenvio automático em caso de confirmação incerta.
+
+Em Recuperação, os resultados agrupam as sequências e retornos individuais por etapa de origem e pela data de início nos últimos 30 dias. Cada execução conta uma vez para envio, resposta posterior e ganho posterior. A janela abre no primeiro envio registrado e termina no primeiro envio de outro retorno para a mesma conversa (respostas) ou negociação (ganhos). Eventos históricos aproximados não contam como ganho. O indicador mede associação temporal, sem inferir causa nem afirmar entrega ao aparelho.

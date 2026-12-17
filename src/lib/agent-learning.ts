@@ -13,8 +13,11 @@ export type LearningRow = {
   original: string;
   correction: string;
   reason: string;
+  run?: LearningRun;
   trail: {
     actor: string;
+    manual?: boolean;
+    test?: string;
     at: string;
     state: LearningState;
     reason: string;
@@ -85,4 +88,27 @@ export function learningIssue(text: string) {
   if (clean.includes("[oculto]") || redactLearning(clean) !== clean)
     return "Remova dados pessoais, links e trechos ocultos antes de aprovar.";
   return "";
+}
+
+export type LearningProbe = {
+  question: string;
+  before: string;
+  after: string;
+  beforeScore: number;
+  afterScore: number;
+  assessment: string;
+  ok: boolean;
+};
+export type LearningRun = {
+  id: string;
+  revision: number;
+  at: string;
+  cases: LearningProbe[];
+  passed: boolean;
+  minimum: number;
+  text: string;
+};
+export type LearningStats = Record<LearningState | "tested" | "passed", number>;
+export function learningPass(before: number, after: number, minimum: number) {
+  return after >= minimum && after >= before;
 }

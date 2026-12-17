@@ -1,4 +1,5 @@
 import * as supervisor from "@/app/api/agent/supervisor/route";
+import {runLearning,learningStats} from "@/server/ai/learning-lab";
 import { auditTurn } from "@/server/ai/supervisor-audit";
 import { confirm, acceptance, type Challenge } from "@/server/ai/team-confirm";
 import { encryptSecret } from "@/lib/crypto";
@@ -260,18 +261,28 @@ it.skipIf(!url).each(["publicação, modos, concorrência e intervenção humana
       expect((await listLearning(org, "pending", "", 0))[0]?.question).toBe(
         "Olá",
       );
-      expect(
-        await reviewLearning(
-          org,
-          tested,
-          "QA",
-          "approved",
-          "Motivo",
-          "Orientação",
-          n,
-          user,
-        ),
-      ).toBe(true);
+      const candidate = team.agents[0]!;
+      const sample = {reply:"Olá",summary:"",action:"none",detail:""};
+      const evaluate = async(afterScore:number) => {
+        reply.mockResolvedValueOnce({ok:true,data:sample})
+             .mockResolvedValueOnce({ok:true,data:sample})
+             .mockResolvedValueOnce({ok:true,data:{...sample,...{assessment:"Nota simulada",beforeScore:84,afterScore}}});
+        return runLearning(org,tested,candidate,"Orientação",n);
+      };
+      const regress = await evaluate(82);
+      expect(regress?.passed).toBe(false);
+      const approve = (run:string, text="Orientação", revision=n) =>
+        reviewLearning(org,tested,"QA","approved","Motivo",text,revision,user,{id:run,agent:candidate});
+      expect(await approve(regress!.id)).toBe(false);
+      expect(await reviewLearning(org,tested,"QA","approved","Motivo","Orientação",n,user,{id:null,agent:candidate,manual:true})).toBe(false);
+      const accepted = await evaluate(92);
+      expect(accepted?.passed).toBe(true);
+      expect(await approve(accepted!.id,"Outra orientação")).toBe(false);
+      expect(await approve(accepted!.id,"Orientação",n+1)).toBe(false);
+      expect(await learningStats(org,"a")).toMatchObject({pending:1,tested:1,passed:1});
+      expect((await listLearning(org,"pending","a",0))[0]?.run.id).toBe(accepted?.id);
+      expect(await approve(accepted!.id)).toBe(true);
+      expect(await approve(accepted!.id)).toBe(false);
       expect(
         await reviewLearning(
           org,
