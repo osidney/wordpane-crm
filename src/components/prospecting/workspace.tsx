@@ -35,6 +35,7 @@ import {
   type Outreach,
 } from "./common";
 import { CampaignAssignment, type SelectedCompany } from "./campaign-assignment";
+import { SpecialistDialog } from "./specialist-dialog";
 import { EnrichmentDialog } from "./enrichment-dialog";
 import { ProspectReport, type ReportData } from "./report";
 import { SearchPanel } from "./search";
@@ -109,6 +110,7 @@ export function ProspectingWorkspace({
   }, [tab, id]);
   const selectionLimit = campaigns ? 100 : 25;
   const [selected, setSelected] = useState<SelectedCompany[]>([]);
+  const [qualify, setQualify] = useState<SelectedCompany[] | null>(null);
   const [enrich, setEnrich] = useState<SelectedCompany[] | null>(null);
   const [batch, setBatch] = useState<SelectedCompany[] | null>(null);
   const [queueCompany, setQueueCompany] = useState<{
@@ -259,6 +261,7 @@ export function ProspectingWorkspace({
         )}
         {tab === "search" && apify.data && (
           <SearchPanel
+            team={team}
             data={apify.data}
             version={version}
             manage={manage}
@@ -516,9 +519,20 @@ export function ProspectingWorkspace({
                       Enriquecer seleção
                     </Button>
                   )}
+                  {manage && !removed && (
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      disabled={!selected.length || selected.length > 25}
+                      onClick={() => setQualify([...selected])}
+                    >
+                      <Sparkles size={14} aria-hidden />
+                      Qualificar com agente
+                    </Button>
+                  )}
                   {manage && selected.length > 25 && (
                     <span className={s.meta}>
-                      Selecione até 25 empresas por enriquecimento.
+                      Selecione até 25 empresas para enriquecer ou qualificar.
                     </span>
                   )}
                   {campaigns && (
@@ -775,6 +789,23 @@ export function ProspectingWorkspace({
             team={team}
             onRefresh={refresh}
             onOpen={open}
+          />
+        )}
+        {qualify && (
+          <SpecialistDialog
+            companies={qualify}
+            team={team}
+            service={service}
+            onClose={() => setQualify(null)}
+            onQueued={(skipped) => {
+              setSelected(qualify.filter(c => skipped.includes(c.id)));
+              refresh();
+            }}
+            onView={() => {
+              setQualify(null);
+              setQueueCompany(null);
+              setTab("outreach");
+            }}
           />
         )}
         {enrich && (

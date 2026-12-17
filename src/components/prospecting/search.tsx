@@ -35,6 +35,8 @@ import {
 } from "./common";
 import s from "./prospecting.module.css";
 import a from "./approach.module.css";
+import type { TeamDirectory } from "@/lib/work-queue";
+import type { SpecialistDirectory } from "./specialist-dialog";
 import v from "./search.module.css";
 function SourceIcon({ source }: { source: keyof typeof sources }) {
   if (source === "website") return <Globe size={18} aria-hidden />;
@@ -57,6 +59,7 @@ function SourceIcon({ source }: { source: keyof typeof sources }) {
 }
 
 export function SearchPanel({
+  team,
   data,
   manage,
   version = 0,
@@ -64,6 +67,7 @@ export function SearchPanel({
   onOpen,
 }: {
   data: Apify;
+  team: TeamDirectory;
   manage: boolean;
   version?: number;
   onChange: () => void;
@@ -72,6 +76,8 @@ export function SearchPanel({
   const [selected, setSelected] = useState<(keyof typeof sources)[]>(["maps"]);
   const [busy, setBusy] = useState(false);
   const [consented, setConsented] = useState(false);
+  const specialists = useData<SpecialistDirectory>(manage ? "/api/prospecting/specialists" : null);
+  const [specialist,setSpecialist] = useState("");
   const [mode, setMode] = useState<keyof typeof modes>("review");
   const [error, setError] = useState(""),
     [notice, setNotice] = useState("");
@@ -104,6 +110,9 @@ export function SearchPanel({
       sources: selected,
       limit: Number(f.get("limit")),
       mode,
+      ...(mode === "review" && specialist && {
+        specialist: { id:specialist, revision:specialists.data?.revision, ownerId:f.get("ownerId") },
+      }),
       cadence: f.get("cadence"),
       consent: f.get("consent") === "on",
       urls: String(f.get("urls") || "")
@@ -281,6 +290,24 @@ export function SearchPanel({
               ))}
             </select>
           </Field>
+          {mode === "review" && !!specialists.data?.agents.length && (
+            <>
+              <div className={s.grid}>
+                <Field label="Agente de qualificação">
+                  <select value={specialist} onChange={e=>setSpecialist(e.target.value)}>
+                    <option value="">Análise padrão</option>
+                    {specialists.data.agents.map(a=><option key={a.id} value={a.id}>{a.name} · {a.role}</option>)}
+                  </select>
+                </Field>
+                {specialist && <Field label="Vendedor para novas empresas">
+                  <select required name="ownerId" defaultValue={team.current}>
+                    {team.members.map(m=><option key={m.id} value={m.id}>{m.name}</option>)}
+                  </select>
+                </Field>}
+              </div>
+              {specialist && <p className={s.meta}>Novas abordagens usam o perfil publicado e consomem créditos de IA. Revise os rascunhos em Abordagens antes de enviar. Uma mudança de versão da equipe exige nova seleção.</p>}
+            </>
+          )}
           {mode === "auto" && (
             <p className={s.meta}>
               O envio depende da política do módulo, da permissão do contato e
@@ -408,6 +435,12 @@ export function SearchPanel({
                   {item.service}
                 </span>
               </div>
+              {item.specialistName && (
+                <p className={s.meta}>Qualificação por {item.specialistName} · Equipe v{item.specialistRevision}</p>
+              )}
+              {item.active && item.specialistName && specialists.data && specialists.data.revision !== item.specialistRevision && (
+                <Notice error message="A equipe mudou. Interrompa a recorrência e crie uma nova busca com o perfil atualizado." />
+              )}
               <p className={a.metadata}>
                 <Clock3 size={13} />
                 {when(item.createdAt)}

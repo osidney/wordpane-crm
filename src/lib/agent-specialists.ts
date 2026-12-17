@@ -872,6 +872,7 @@ const types: Record<
 export const slugFor = (name: string) =>
   name
     .normalize("NFD")
+    .replace(/\s+/g, "")
     .replace(/[\u0300-\u036f]/g, "")
     .toLowerCase();
 export const specialists: Profile[] = segments.flatMap((s) =>

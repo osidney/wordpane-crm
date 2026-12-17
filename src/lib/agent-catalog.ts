@@ -1,3 +1,4 @@
+import { commercialProfiles } from "./agent-commercial";
 import { slugFor, specialists } from "./agent-specialists";
 import type { Agent } from "./agent-team";
 
@@ -994,6 +995,6 @@ const profiles: Profile[] = [
   },
 ];
 
-export const templates: Template[] = [...profiles, ...specialists].map(
+export const templates: Template[] = [...profiles, ...specialists, ...commercialProfiles].map(
   template,
 );

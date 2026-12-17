@@ -4,15 +4,15 @@ import { matches } from "@/lib/agent-graph";
 import { agentSchema } from "@/lib/agent-team";
 
 describe("Biblioteca de agentes", () => {
-  it("tem cem perfis e identidades únicas em cinco áreas", () => {
-    expect(templates).toHaveLength(100);
+  it("tem perfis e identidades únicas em cinco áreas", () => {
+    expect(templates).toHaveLength(109);
     for (const values of [
       templates.map((t) => t.slug),
       templates.map((t) => t.agent.role),
       templates.map((t) => t.example.reply),
       templates.map((t) => t.agent.instructions),
     ])
-      expect(new Set(values).size).toBe(100);
+      expect(new Set(values).size).toBe(templates.length);
     expect(new Set(templates.map((t) => t.category))).toEqual(
       new Set([
         "Comercial",
@@ -30,6 +30,7 @@ describe("Biblioteca de agentes", () => {
     expect(
       a.name
         .normalize("NFD")
+        .replace(/\s+/g, "")
         .replace(/[\u0300-\u036f]/g, "")
         .toLowerCase(),
     ).toBe(t.slug);
@@ -75,6 +76,7 @@ describe("Biblioteca de agentes", () => {
       "rodrigo",
       "vanessa",
       "jonas",
+      "claracomercial",
     ]);
     expect(agentsWith("billing")).toEqual(["laura"]);
     expect(agentsWith("discount")).toEqual(["rafael"]);

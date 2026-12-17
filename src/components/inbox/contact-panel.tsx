@@ -1,4 +1,5 @@
 "use client";
+import { CallHistory } from "./agent-calls";
 import {ContactMemory} from "@/components/agent/contact-memory";
 import {useTeamTurn,TurnPanel} from "@/components/agent/inbox-turn";
 import {modes} from "@/lib/agent-team";
@@ -805,6 +806,7 @@ export function ContactPanel({
 
         </div>
         <div className={`${panel.body} ${styles.body}`} hidden={tab !== "Integrações"}>
+        {tab === "Integrações" && conversation.channel === "whatsapp" && <CallHistory key={conversation.id} thread={conversation.id}/>}
         {showBusinessRecords&&<BusinessRecordPanel key={conversation.id} conversationId={conversation.id} refreshKey={refreshKey}/>}
 
         {shopOrders&&<ShopOrderPanel key={conversation.id} conversationId={conversation.id} channel={conversation.channel} onDraft={onShopOrderDraft}/>}

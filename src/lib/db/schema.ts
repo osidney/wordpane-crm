@@ -2343,3 +2343,26 @@ export const agentFinanceNotice = pgTable("agent_finance_notice", {
   createdAt: timestamp("created_at",{withTimezone:true}).notNull().defaultNow(),
   seenBy: text("seen_by").array().notNull().default(sql`'{}'`),
 },t=>[primaryKey({columns:[t.organizationId,t.id]}), unique().on(t.organizationId,t.period,t.scope,t.threshold)]);
+
+export const callConnector = pgTable("crm_call_connector", {
+  organizationId: text("organization_id").notNull().references(() => organization.id, {onDelete:"cascade"}),
+  id: uuid("id").primaryKey().defaultRandom(),
+  agentId: text("agent_id").notNull(),
+  name: text("name").notNull(),
+  secret: jsonb("secret").$type<AsaasEncryptedValue>(),
+  enabled: boolean("enabled").notNull().default(false),
+}, t => [
+  unique().on(t.organizationId,t.agentId),
+  check("crm_call_connector_check", sql`not ${t.enabled} or ${t.secret} is not null`),
+]);
+
+export const agentCall = pgTable("crm_agent_call", {
+  organizationId: text("organization_id").notNull().references(() => organization.id, {onDelete:"cascade"}),
+  remoteId: text("remote_id").notNull(),
+  conversationId: text("conversation_id").references(() => conversation.id, {onDelete:"cascade"}),
+  startedAt: timestamp("started_at", {withTimezone:true}).notNull(),
+  content: jsonb("content").$type<AsaasEncryptedValue>().notNull(),
+}, t => [
+  primaryKey({columns:[t.organizationId,t.remoteId]}),
+  index("crm_agent_call_history").on(t.organizationId,t.conversationId,t.startedAt.desc(),t.remoteId),
+]);

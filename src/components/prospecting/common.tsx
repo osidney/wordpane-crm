@@ -34,6 +34,8 @@ export const companyStatuses = {
   discarded: "Descartada",
 };
 export type Search = {
+  specialistName?: string;
+  specialistRevision?: number;
   id: string;
   query: string;
   location: string;
@@ -149,6 +151,9 @@ export type Company = {
   services: string[];
 };
 export type Entry = {
+  specialistId?: string | null;
+  specialistName?: string | null;
+  specialistRevision?: number | null;
   campaignId?: string | null;
   fit: "high" | "medium" | "low" | null;
   fitReason: string | null;

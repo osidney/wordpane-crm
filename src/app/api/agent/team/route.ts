@@ -230,7 +230,7 @@ export const POST = withAuth(async (s, req: Request) => {
   const { usage, onUsage } = meter();
   const execution = "lab:"+crypto.randomUUID();
   const decision = d.model
-    ? await choose(org, d.config, d.scene, onUsage, execution)
+    ? await choose(org, d.config, d.scene, onUsage, execution, undefined, d.history)
     : route(d.config, d.scene);
   if (decision.agent && repeatedSwitch(d.recent ?? [], decision.agent.id)) {
     return Response.json({

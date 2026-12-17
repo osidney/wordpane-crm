@@ -1,3 +1,6 @@
+import { specialistFor } from "./specialist";
+import { OutreachError } from "./recipient";
+import { canConfigure } from "@/lib/auth/roles";
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import { getSql } from "@/lib/db";
@@ -78,6 +81,21 @@ async function insertSearch(
   const [existing] =
     await tx`select id from prospect_search where organization_id=${org} and request_id=${spec.requestId}::uuid`;
   if (existing) return String(existing.id);
+  let savedSpec: SearchSpec = spec;
+  if (spec.specialist) {
+    if (spec.mode !== "review")
+      throw new ProspectError(422, "A qualificação por especialista exige revisão humana.");
+    const [seller] = await tx`select id from member where id=${spec.specialist.ownerId} and organization_id=${org}`;
+    if (!seller) throw new ProspectError(422, "Escolha um vendedor da equipe.");
+    try {
+      const agent = await specialistFor(org, spec.specialist.id, spec.specialist.revision);
+      const specialist = { ...spec.specialist, name: agent.name };
+      savedSpec = { ...spec, specialist };
+    } catch (error) {
+      if (error instanceof OutreachError) throw new ProspectError(422, error.message);
+      throw error;
+    }
+  }
   if (spec.limit > conf.max_results)
     throw new ProspectError(
       422,
@@ -103,7 +121,7 @@ async function insertSearch(
   const id = randomUUID(),
     cadence = parentId ? "once" : spec.cadence;
   await tx`insert into prospect_search(id,organization_id,owner_id,request_id,parent_id,spec,cadence,enabled,next_at)
-    values(${id},${org},${owner},${spec.requestId},${parentId},${JSON.stringify(spec)}::text::jsonb,${cadence},${cadence !== "once"},
+    values(${id},${org},${owner},${spec.requestId},${parentId},${JSON.stringify(savedSpec)}::text::jsonb,${cadence},${cadence !== "once"},
     case ${cadence}::text when 'weekly' then now()+interval '7 days' when 'monthly' then now()+interval '1 month' end)`;
   for (const source of spec.sources) {
     const { actor } = buildActor(source, spec);
@@ -118,8 +136,10 @@ export async function createSearch(
 ) {
   return getSql().begin(async (tx) => {
     const [m] =
-      await tx`select id from member where organization_id=${org} and user_id=${user}`;
+      await tx`select id,role from member where organization_id=${org} and user_id=${user}`;
     if (!m) throw new ProspectError(403, "Selecione uma organização válida.");
+    if (spec.specialist && !canConfigure(m.role))
+      throw new ProspectError(403, "Somente administradores podem atribuir agentes a uma busca.");
     return insertSearch(tx, org, m.id, spec, null, spec.approvedChargeUsd);
   });
 }
@@ -182,6 +202,8 @@ export async function searchHistory(
       service: r.spec.service,
       sources: r.spec.sources,
       mode: r.spec.mode,
+      specialistName: r.spec.specialist?.name,
+      specialistRevision: r.spec.specialist?.revision,
       active: r.enabled,
       cadence: r.cadence,
       nextAt: r.next_at,

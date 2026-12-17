@@ -181,6 +181,11 @@ export type GroupSnapshot = z.infer<typeof librarySchema>;
 export const configSchema = z
   .object({
     enabled: z.boolean(),
+    coordinator: z.object({
+      enabled: z.boolean(),
+      threshold: z.int().min(1).max(100),
+      history: z.int().min(0).max(12),
+    }).optional(),
     agents: z.array(agentSchema).max(40),
     groups: z.array(groupSchema).max(40).optional(),
     library: z.array(librarySchema).max(40).optional(),
@@ -315,7 +320,7 @@ export function eligibleAgent(
   );
 }
 
-export function route(team: Team, scene: Scene, intent = ""): Decision {
+export function route(team: Team, scene: Scene, intent = "", contextual = false): Decision {
   const mode = team.channels[scene.channel] ?? "human";
   const stop = (reason: string) => ({
     mode,
@@ -381,7 +386,12 @@ export function route(team: Team, scene: Scene, intent = ""): Decision {
       r.agent === scene.previous &&
       (!hasDirect(r) || !r.keywords || matches(scene.text, r.keywords)),
   );
-  const rule = first?.keywords || first?.graph ? first : (current ?? first);
+  // Only the initial distribution can select a general specialist directly.
+  // A change of specialist must use the configured transfer path.
+  const specialist = contextual && !previousRule && team.coordinator?.enabled
+    ? rules.find(r => !r.graph && r.agent !== "human" && intent === "rule:" + r.id)
+    : undefined;
+  const rule = first?.keywords || first?.graph ? first : (current ?? specialist ?? first);
   if (!rule) return stop("Nenhuma regra disponível neste horário e etapa");
   const graphRun = rule.graph
     ? { ruleId: rule.id, ...walkGraph(rule.graph, scene) }

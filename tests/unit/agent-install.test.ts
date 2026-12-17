@@ -41,7 +41,7 @@ const test = (draft: Team) => ({
 });
 describe("Instalação local de modelos", () => {
   it("cria equipes independentes com nomes e vínculos próprios no rascunho", () => {
-    expect(packs).toHaveLength(30);
+    expect(packs).toHaveLength(31);
     const pack = packs[0]!;
     const selected = pack.slugs.map(get);
     const first = installTemplates(empty, selected, options, binding);
@@ -94,6 +94,36 @@ describe("Instalação local de modelos", () => {
       }
     }
   });
+  it("coordena desenvolvimento comercial sem liberar envios ou cobrança", () => {
+    const { slugs } = packs.find((p) => p.name === "Desenvolvimento comercial")!;
+    expect(slugs).toHaveLength(9);
+    const { draft, agents, links } = installTemplates(empty, slugs.map(get), options, binding);
+    expect(agents.filter((a) => a.permissions.includes("qualify")).map((a) => a.policy?.template))
+      .toEqual(["helenacomercial", "lucascomercial", "caiocomercial"]);
+    expect(agents.some((a) => a.permissions.includes("billing") || a.permissions.includes("discount"))).toBe(false);
+    expect(links.every((l) => l.mode === "review")).toBe(true);
+    expect(links.filter((l) => l.target === "human")).toHaveLength(9);
+    expect(draft.enabled).toBe(false);
+
+    const simulation = test(draft);
+    let previous = "";
+    for (const [text, template] of [
+      ["Olá!", "atlascomercial"],
+      ["Por que me chamou?", "lucascomercial"],
+      ["Tenho interesse", "caiocomercial"],
+      ["Quanto custa?", "marinacomercial"],
+      ["Gostaria de marcar reunião", "claracomercial"],
+    ] as const) {
+      const choice = route(simulation, { ...scene, text, previous });
+      expect(choice.agent?.policy?.template).toBe(template);
+      if (previous) expect(choice.link?.mode).toBe("review");
+      previous = choice.agent!.id;
+    }
+    const human = route(simulation, { ...scene, previous, text: "Quero um atendente para marcar reunião" });
+    expect(human.requestedHuman).toBe(true);
+    expect(human.link?.members).toEqual(["m"]);
+  });
+
   it("mantém o canal humano, rejeita vínculos inválidos e restringe o atendimento ao funil", () => {
     const source = {
       ...empty,

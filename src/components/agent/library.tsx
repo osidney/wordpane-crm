@@ -15,6 +15,7 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { CrmDialog } from "@/components/ui/crm-dialog";
+import { commercialTeam } from "@/lib/agent-commercial";
 import { type Template } from "@/lib/agent-catalog";
 import { useCatalogBrowser } from "./catalog-browser";
 import { tools, type Team, type Directory } from "@/lib/agent-team";
@@ -150,13 +151,18 @@ function Detail({ item }: { item: Template }) {
 function Profiles({ items }: { items: Template[] }) {
   return (
     <div className="flex -space-x-2">
-      {items.map((t) => (
+      {items.slice(0, 4).map((t) => (
         <Portrait
           key={t.slug}
           policy={t.agent.policy}
           className="size-12 rounded-full border-2 border-card"
         />
       ))}
+      {items.length > 4 && (
+        <span className="grid size-12 place-items-center rounded-full border-2 border-card bg-subtle text-sm font-semibold">
+          +{items.length - 4}
+        </span>
+      )}
     </div>
   );
 }
@@ -246,7 +252,9 @@ export function Library({
                 <h3 className="text-base font-bold">{p.name}</h3>
                 <p className="flex-1 text-text-2">{p.focus}</p>
                 <p className="rounded-xl bg-subtle p-3 text-xs font-medium leading-6">
-                  {items.map((t) => t.agent.name).join(" → ")}
+                  {items
+                    .map((t) => p.name === commercialTeam ? t.agent.name.split(" ")[0] : t.agent.name)
+                    .join(" → ")}
                 </p>
                 <div className={row + " border-t pt-3"}>
                   <Button
@@ -409,6 +417,17 @@ export function Library({
                 transferência depende da mensagem, das regras e da aprovação
                 configurada.
               </p>
+              {selection.title === commercialTeam && (
+                <div className="rounded-xl bg-brand-tint p-3 text-sm">
+                  <strong>Como usar com Prospecção</strong>
+                  <p className="mt-1">
+                    Depois de publicar a equipe e ativar a central, escolha
+                    Helena, Lucas ou Caio em Prospecção para preparar rascunhos
+                    com os dados das empresas. Instalar a equipe não inicia
+                    pesquisas, ligações ou envios.
+                  </p>
+                </div>
+              )}
               {selection.items.map((item, i) => (
                 <div key={item.slug}>
                   {i > 0 && (

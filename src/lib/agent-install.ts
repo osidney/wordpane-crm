@@ -1,3 +1,4 @@
+import { commercialProfiles, commercialTeam } from "./agent-commercial";
 import { segments, slugFor } from "./agent-specialists";
 import type { Template } from "./agent-catalog";
 import type { CatalogResources } from "./catalog-resources";
@@ -17,6 +18,12 @@ export const packs: { name: string; focus: string; slugs: string[] }[] = [
     focus:
       "Qualifique o interesse, apresente propostas e acompanhe o cliente até o pós-venda.",
     slugs: ["lia", "caio", "rafael", "laura", "mariana"],
+  },
+  {
+    name: commercialTeam,
+    focus:
+      "Pesquise empresas, confira dados, qualifique o interesse e prepare propostas, demonstrações e retornos com apoio da equipe humana.",
+    slugs: commercialProfiles.map(({ name }) => slugFor(name)),
   },
   {
     name: "Clínicas e consultórios",

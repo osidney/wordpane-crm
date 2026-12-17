@@ -212,6 +212,12 @@ describe("guardarraíl: ninguna ruta de webhook procesa por su cuenta", () => {
         expect(intake).toContain("getSql().begin(");
         expect(intake).toContain("insert into shop_digital_event");
         expect(intake).not.toMatch(/\bafter\(/);
+      } else if (f.includes("/webhooks/elevenlabs/")) {
+        expect(src, f).toContain("await receiveCall(");
+        const handler = readFileSync(join(process.cwd(), "src/server/ai/agent-calls.ts"), "utf8");
+        expect(handler).not.toMatch(/\bafter\(/);
+        expect(handler).toContain("await sql`insert into crm_agent_call");
+        expect(handler).toContain("validCallSignature(bytes");
       } else if (f.includes("/webhooks/uazapi/")) {
         expect(src, f).toMatch(/await ingestInboundMessage\(/);
         expect(src, f).toMatch(/await applyUazReceipt\(/);

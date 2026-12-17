@@ -24,6 +24,11 @@ export const searchSpec = z.object({
     .transform((a) => [...new Set(a)]),
   urls: z.array(z.url().max(700)).max(100).default([]),
   limit: z.number().int().min(1).max(100),
+  specialist: z.object({
+    id: z.string().trim().min(1).max(160),
+    revision: z.number().int().positive(),
+    ownerId: z.string().trim().min(1).max(160),
+  }).optional(),
   mode: z.enum(["task", "review", "auto"]).default("task"),
   cadence: z.enum(["once", "weekly", "monthly"]).default("once"),
   consent: z.literal(true),

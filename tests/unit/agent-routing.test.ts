@@ -74,7 +74,7 @@ vi.mock("@/lib/db", async (original) => ({
         if (sql.startsWith("update agent_turn set state='cancelled'"))
           return [];
         if (sql.startsWith("select id,agent,revision")) return recent;
-        if (sql.startsWith("select transcript")) return [];
+        if (sql.startsWith("select message_id,transcript from audio_note")) return [];
         if (sql.startsWith("select direction"))
           return [{ direction: "in", message: scene.text }];
         if (sql.startsWith("update agent_turn set agent=")) {

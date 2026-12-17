@@ -115,7 +115,9 @@ export function Portrait({
   policy: Agent["policy"];
   className: string;
 }) {
-  const index = portraits.indexOf(policy?.template ?? "");
+  // Especializações comerciais mantêm o rosto do agente de origem.
+  const face = (policy?.template ?? "").replace(/comercial$/, "");
+  const index = portraits.indexOf(face === "marina" ? "mariana" : face);
   if (!policy?.photo && (policy?.hidePortrait || index < 0)) return null;
   const sheet = Math.floor(index / 20);
   const i = index % 20;

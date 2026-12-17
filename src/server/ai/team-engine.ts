@@ -57,12 +57,15 @@ export function meter() {
     },
   };
 }
+import { coordinate, type LiveBatch } from "./coordinator";
 export async function choose(
   org: string,
   team: Team,
   s: Scene,
   onUsage?: (i: number, o: number) => void,
   execution?: string,
+  batch?: LiveBatch,
+  simulatedHistory?: string[],
 ) {
   const d = route(team, s);
   if (
@@ -73,6 +76,8 @@ export async function choose(
     d.requestedHuman
   )
     return d;
+  if (team.coordinator?.enabled)
+    return coordinate(org, team, s, d, onUsage, execution, batch, simulatedHistory);
   const rules = eligible(team, s);
   const agents = new Set(rules.map((r) => r.agent));
   const source = agents.has(s.previous) ? s.previous : d.agent?.id;
@@ -509,10 +514,10 @@ export async function handleTeam(
     }
     const notes = hasGraph
       ? []
-      : await pg`select transcript from audio_note where show_transcript and organization_id=${org} and conversation_id=${id} and message_id=any(${pg.array(e.messages.map((m) => m.id))}::text[])`;
+      : await pg`select message_id,transcript from audio_note where show_transcript and organization_id=${org} and conversation_id=${id} and message_id=any(${pg.array(e.messages.map((m) => m.id))}::text[])`;
     const text = hasGraph
       ? await graphInput(org, id, c.latest, graphInputs)
-      : [...e.messages.map((m) => m.text), ...notes.map((n) => n.transcript)]
+      : e.messages.flatMap(m => [m.text, notes.find(n=>n.message_id===m.id)?.transcript])
           .filter(Boolean)
           .join("\n")
           .slice(-4000);
@@ -565,6 +570,7 @@ export async function handleTeam(
       },
       onUsage,
       "turn:"+turn,
+      { conversation: id, ids: graphInputs, audio: !!audioIds.length },
     );
     const targetStart = performance.now();
     const graphMeta = d.graphRun

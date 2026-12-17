@@ -1,4 +1,5 @@
 "use client";
+import { Switch } from "@/components/ui/switch";
 import { useState, useEffect } from "react";
 import {
   Copy, Pause, Play, Trash2,
@@ -389,6 +390,7 @@ export function Central({ lab = false,knowledge=false }: { lab?: boolean; knowle
       </main>
     );
   const options = data.options;
+  const coordinator = team.coordinator ?? { enabled: false, threshold: 80, history: 6 };
   const active = team.agents.find((a) => a.id === focus) ?? team.agents[0];
   const agentChannels = options.channels.filter(
     (c) => team.channels[c.id] && team.channels[c.id] !== "human",
@@ -808,6 +810,28 @@ export function Central({ lab = false,knowledge=false }: { lab?: boolean; knowle
         )}
         {page === 1 && (
           <>
+            <section className={box}>
+              <div className={row}>
+                <h2 className="font-semibold">Coordenador de atendimento</h2>
+                <Switch label="Coordenação por intenção" checked={coordinator.enabled}
+                  onCheckedChange={enabled => change({...team, coordinator: {...coordinator, enabled}})} />
+              </div>
+              <p className={muted}>Use a IA para escolher o especialista pelo assunto, função e objetivo. Pedidos de atendimento humano, regras explícitas e fluxos têm prioridade.</p>
+              {coordinator.enabled && (
+                <div className="mt-4 space-y-3">
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    <Select label="Confiança mínima estimada" value={String(coordinator.threshold)}
+                      options={[60,70,75,80,85,90,95,100].map(n=>({id:String(n),name:n+"%"}))}
+                      set={n=>change({...team,coordinator:{...coordinator,threshold:Number(n)}})} />
+                    <Select label="Contexto da conversa" value={String(coordinator.history)}
+                      options={[0,2,4,6,8,10,12].map(n=>({id:String(n),name:n?"Até "+n+" mensagens anteriores":"Somente a mensagem atual"}))}
+                      set={n=>change({...team,coordinator:{...coordinator,history:Number(n)}})} />
+                  </div>
+                  <p className={muted}>Inclui áudios transcritos. O histórico respeita as permissões de todos os candidatos. A troca entre especialistas usa as transferências configuradas.</p>
+                  <p className={muted}>Em caso de dúvida ou falha da IA, a equipe assume no modo Automático. A classificação pode gerar custos. Teste no Laboratório antes de publicar.</p>
+                </div>
+              )}
+            </section>
             <section className={box}>
               <h2 className="font-semibold">Conexões</h2>
               <p className={muted}>

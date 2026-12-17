@@ -14,7 +14,7 @@ function portrait(template: string, photo?: string, hidePortrait = false) {
   );
 }
 
-it("associa cada modelo a um retrato distinto em folhas locais", () => {
+it("associa os modelos a retratos locais e mantém o rosto de cada especialização", () => {
   const images = templates.map(({ slug }) => {
     const html = portrait(slug);
     const path = html.match(/url\((\/agent-portraits(?:-\d+)?\.webp)\)/)?.[1];
@@ -23,6 +23,9 @@ it("associa cada modelo a um retrato distinto em folhas locais", () => {
     return html;
   });
   expect(new Set(images).size).toBe(100);
+  const commercial = templates.filter((t) => t.slug.endsWith("comercial"));
+  expect(new Set(commercial.map((t) => portrait(t.slug))).size).toBe(9);
+  expect(portrait("atlascomercial")).toBe(portrait("atlas"));
   expect(portrait("lia")).toContain("url(/agent-portraits.webp)");
   expect(portrait("atlas")).toContain("url(/agent-portraits-4.webp)");
 });

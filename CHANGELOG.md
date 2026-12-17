@@ -1,5 +1,12 @@
 # Histórico do WordPane CRM
 
+## 1.24.0
+
+- Coordenação opcional por intenção com contexto da conversa, transcrições, limite de confiança e revisão no Laboratório.
+- Equipe Desenvolvimento comercial com nove perfis e 36 cenários. A prospecção permite selecionar o especialista da busca ou qualificar até 25 empresas para revisão humana.
+- Conector de pós-chamada do ElevenLabs com assinatura, transcrição por participante e análise disponível na conversa vinculada. Migrações 0169 e 0170.
+- [Roteiro de revisão e limites](specs/171-agent-coordination/spec.md).
+
 ## 1.23.0
 
 - Agentes de IA ganha permissões independentes de consulta e operação assistida nos nove módulos. A equipe revisa e confirma uma operação pelo cartão da sugestão pendente na conversa.

@@ -77,6 +77,7 @@ export function QueuePanel({
 }) {
   const [filter, setFilter] = useState("");
   const [fitFilter, setFitFilter] = useState("");
+  const [specialist, setSpecialist] = useState("");
   const [mode, setMode] = useState("");
   const [page, setPage] = useState(1);
   const [saving, setSaving] = useState(false),
@@ -84,10 +85,14 @@ export function QueuePanel({
   const scoped = company
     ? data.items.filter((i) => i.companyId === company.id)
     : data.items;
+  const specialists = new Map(
+    scoped.filter(i => i.specialistId).map(i => [i.specialistId!, i.specialistName]),
+  );
   const items = scoped.filter(
     (i) =>
       (!filter || i.state === filter) &&
       (!fitFilter || (i.fit ?? "unrated") === fitFilter) &&
+      (!specialist || i.specialistId === specialist) &&
       (!mode || i.mode === mode),
   );
   const pageSize = 15;
@@ -133,6 +138,19 @@ export function QueuePanel({
                 ))}
               </select>
             </Field>
+            {specialists.size > 0 && (
+              <Field label="Agente de qualificação">
+                <select value={specialist} onChange={e => {
+                  setSpecialist(e.target.value);
+                  setPage(1);
+                }}>
+                  <option value="">Todos</option>
+                  {Array.from(specialists, ([id, name]) => (
+                    <option key={id} value={id}>{name}</option>
+                  ))}
+                </select>
+              </Field>
+            )}
             <Field label="Aderência comercial">
               <select
                 value={fitFilter}
@@ -259,7 +277,7 @@ export function QueuePanel({
         {!items.length && (!company || scoped.length > 0) && (
           <p className={a.empty}>
             <Inbox size={22} />
-            {filter || fitFilter || mode
+            {filter || fitFilter || mode || specialist
               ? "Nenhuma abordagem corresponde aos filtros selecionados."
               : "Nenhuma abordagem nesta fila."}
           </p>
@@ -381,6 +399,11 @@ function QueueItem({
           <div>
             <strong>{item.name}</strong>
             <p className={s.meta}>
+              {item.specialistName && (
+                <span className="font-semibold text-accent-ink">
+                  {item.specialistName} · Equipe v{item.specialistRevision} ·{" "}
+                </span>
+              )}
               {item.service} ·{" "}
               {modes[item.mode as keyof typeof modes] || item.mode} ·{" "}
               {when(item.updatedAt)}
@@ -695,7 +718,7 @@ function QueueItem({
                       <select
                         name="ownerId"
                         required
-                        defaultValue={team.current}
+                        defaultValue={item.ownerId || team.current}
                       >
                         {team.members.map((m) => (
                           <option key={m.id} value={m.id}>

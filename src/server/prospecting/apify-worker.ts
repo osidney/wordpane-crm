@@ -42,7 +42,7 @@ type Job = {
   secret: EncryptedValue;
   organization_id: string;
   owner_id: string | null;
-  spec: SearchSpec;
+  spec: SearchSpec & { specialist?: { name: string } };
   lease: string;
 };
 
@@ -219,7 +219,8 @@ export async function processApifyJob() {
         job.spec.service,
         job.spec.mode,
         job.search_id,
-        job.owner_id,
+        job.spec.specialist?.ownerId ?? job.owner_id,
+        job.spec.specialist,
       );
     await update(job, "completed", { found: companyIds.length, cost });
   } catch (e) {

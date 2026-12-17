@@ -1184,6 +1184,20 @@
       "when": 1797394000000,
       "tag": "0168_agent_learning_lab",
       "breakpoints": true
+    },
+    {
+      "idx": 169,
+      "version": "7",
+      "when": 1797395000000,
+      "tag": "0169_prospect_specialist",
+      "breakpoints": true
+    },
+    {
+      "idx": 170,
+      "version": "7",
+      "when": 1797396000000,
+      "tag": "0170_agent_calls",
+      "breakpoints": true
     }
   ]
 }

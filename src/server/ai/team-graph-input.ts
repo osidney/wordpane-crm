@@ -14,7 +14,7 @@ export async function graphInput(
  where m.organization_id=${org} and m.conversation_id=${conversation}
  and m.direction='in' and m.id=any(${pg.array(batch)}::text[])
  order by array_position(${pg.array(batch)}::text[],m.id)`;
-  return [...rows.map((r) => r.text), ...rows.map((r) => r.transcript)]
+  return rows.flatMap(r => [r.text, r.transcript])
     .filter(Boolean)
     .join("\n")
     .slice(-4000);
