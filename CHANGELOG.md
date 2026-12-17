@@ -1,5 +1,11 @@
 # Histórico do WordPane CRM
 
+## 1.14.1
+
+- Meus agentes ganhou ações de pausa, ativação, duplicação e remoção no próprio card. A cópia fica pausada, sem regras, transferências ou autorizações automáticas.
+- Ao remover, confira regras, transferências e cenários críticos e escolha se outro agente disponível deve assumir os vínculos. A alteração permanece no rascunho até a publicação da equipe.
+- Atualize a imagem sem migração. Modelos, versões anteriores, histórico de atendimentos e custos permanecem disponíveis.
+
 ## 1.14.0
 
 - A biblioteca em Agentes de IA reúne 20 perfis com retratos editáveis, exemplos de conversa, regras e permissões. Seis equipes trazem transferências prontas para revisar.

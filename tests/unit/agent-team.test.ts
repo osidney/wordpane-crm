@@ -1,3 +1,4 @@
+import {copyAgent, planRemoval} from "@/lib/agent-management";
 import { it, expect, describe } from "vitest";
 import {
   configSchema,
@@ -224,4 +225,64 @@ it("ignora destino humano se as condições não baterem", () => {
     "equipe por regra",
   );
   expect(route(t, { ...scene, channel: "other" }).agent).toBeUndefined();
+});
+
+describe("Gestão da equipe virtual", () => {
+  it("duplica com ID e nome próprios, sem autorizar ações automáticas", () => {
+    const team = build();
+    const a = team.agents[0]!;
+    a.policy = { automatic: ["booking"], template: "clara" };
+    const copy = copyAgent(team, a);
+    expect(copy.id).not.toBe(a.id);
+    expect(copy.enabled).toBe(false);
+    expect(copy.policy).toEqual({ automatic: [], template: "clara" });
+    expect(a.policy.automatic).toEqual(["booking"]);
+    team.agents.push(copy);
+    expect(copyAgent(team,a).name).not.toBe(copy.name);
+    expect(configSchema.safeParse(team).success).toBe(true);
+  });
+
+  it("transfere regras e testes sem criar autorreferência nem mudar a versão anterior", () => {
+    const team = build();
+    team.critical = [{scene:{...scene,previous:"A"},expected:"A"}];
+    team.links.push({...team.links[0]!,id:"H",target:"human",members:["A"]});
+    const before = structuredClone(team);
+    const { next } = planRemoval(team,"A","B");
+    expect(team).toEqual(before);
+    expect(next.rules.map(r=>r.agent)).toEqual(["B","B"]);
+    expect(next.links).toEqual([{...team.links[1],source:"B"}]);
+    expect(next.critical).toEqual([{scene:{...scene,previous:"B"},expected:"B"}]);
+    expect(configSchema.safeParse(next).success).toBe(true);
+  });
+
+  it("preserva o outro ramo e elimina ações no destino humano", () => {
+    const team = build();
+    team.critical = [{scene,expected:"A"}];
+    team.rules[1]!.graph = {entry:"decide",nodes:[
+      {id:"decide",type:"condition",field:"keywords",value:"teste",yes:"y",no:"n"},
+      {id:"y",type:"target",agent:"A",waitMinutes:10,followup:"Retomar"},
+      {id:"n",type:"target",agent:"B"}
+    ]};
+    team.agents[0]!.permissions.push("followup");
+    expect(planRemoval(team,"A","B").errors.length).toBeGreaterThan(0);
+    const { next,errors } = planRemoval(team,"A");
+    expect(errors).toEqual([]);
+    expect(next.rules).toHaveLength(1);
+    expect(next.rules[0]!.graph!.nodes.slice(1)).toEqual([
+      {id:"y",type:"target",agent:"human"},
+      {id:"n",type:"target",agent:"B"}
+    ]);
+    expect(next.links).toEqual([]);
+    expect(next.critical).toEqual([]);
+    expect(configSchema.safeParse(next).success).toBe(true);
+  });
+
+  it("impede substituto inválido, pausado ou igual e mantém os canais ao remover o último", () => {
+    const team = build();
+    team.agents[1]!.enabled = false;
+    for (const to of ["A","B","C"]) expect(()=>planRemoval(team,"A",to)).toThrow();
+    const { next } = planRemoval(planRemoval(team,"A").next,"B");
+    expect(next).toEqual({...team,agents:[],rules:[],links:[]});
+    expect(route(next,scene).agent).toBeUndefined();
+  });
 });

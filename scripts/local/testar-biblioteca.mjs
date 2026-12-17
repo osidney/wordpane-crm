@@ -184,7 +184,42 @@ try {
     sql(`select count(*) from message where organization_id='${org}'`),
     "0",
   );
+  const first = cards.first();
+  await click("Pausar", first);
+  await first.getByText("Pausado", { exact: true }).waitFor();
+  await click("Ativar", first);
+  await first.getByText("Disponível", { exact: true }).waitFor();
+  await click("Duplicar", first);
+  await count(7);
+  await cards.last().getByText("Pausado", { exact: true }).waitFor();
+  await click("Remover", cards.last());
+  await click("Cancelar", dialog);
+  await count(7);
+  await click("Remover", cards.last());
+  await click("Remover do rascunho", dialog);
+  await count(6);
+  await first.scrollIntoViewIfNeeded();
+  await shot("agentes");
+  await click("Remover", first);
+  await dialog.locator("select").selectOption({index: 1});
+  await dialog.locator("summary").first().click();
+  await shot("substituir");
+  await click("Remover do rascunho", dialog);
+  await count(5);
+  await click("Descartar");
+  await count(6);
   await page.setViewportSize({ width: 390, height: 844 });
+  await fit(first);
+  await click("Remover", first);
+  await fit(dialog);
+  await shot("remover-celular");
+  await click("Remover do rascunho", dialog);
+  await count(5);
+  await click("Descartar");
+  await count(6);
+  assert.deepEqual(JSON.parse(sql(
+    `select config::text from agent_team_version where organization_id='${org}' order by revision desc limit 1`,
+  )), cfg);
   await click("Biblioteca de agentes");
   await count(20);
   await fit(main);

@@ -19,3 +19,11 @@ O modo Automático de uma conexão real pode enviar respostas quando a equipe é
 ## Compatibilidade
 
 Não há migração de banco. A configuração de agentes aceita os campos opcionais de política `template` e `hidePortrait`. O teste usa a operação `simulate` com índice de cenário validado no servidor. O diagnóstico é restrito ao proprietário em `GET /api/agent/catalog-resources`. A resposta não inclui credenciais nem documentos.
+
+## Gestão individual · 1.14.1
+
+Em **Meus agentes**, pausar e reativar mantêm a configuração de roteamento. Duplicar cria um perfil pausado com ID independente e sem autorizações automáticas, regras ou transferências. O limite é de 40 perfis.
+
+A confirmação de remoção lista regras, transferências e cenários críticos afetados. Um agente disponível pode receber essas referências se os fluxos forem compatíveis com suas permissões. Transferências para si mesmo são removidas. Sem substituto, excluem-se as regras simples e vínculos afetados do rascunho. Nos fluxos condicionais, preservam-se os outros ramos e encaminham-se os destinos removidos à equipe humana sem executar ações.
+
+As mudanças só entram em vigor após publicar a equipe. A remoção não apaga a biblioteca, o histórico ou os registros financeiros e não reatribui conversas anteriores.

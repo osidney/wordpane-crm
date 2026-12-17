@@ -1,6 +1,7 @@
 "use client";
 import { useState, useEffect } from "react";
 import {
+  Copy, Pause, Play, Trash2,
   Bot,
   FlaskConical,
   ShieldCheck,
@@ -21,6 +22,8 @@ import {
   Power,
   ArrowRight,
 } from "lucide-react";
+import { copyAgent } from "@/lib/agent-management";
+import { RemoveAgent } from "./remove-agent";
 import { Library } from "./library";
 import { Portrait } from "./portrait";
 import { TemplateLab } from "./template-lab";
@@ -222,6 +225,7 @@ export function Central({ lab = false }: { lab?: boolean }) {
   const [page, go] = useState(lab ? 3 : 0),
     [data, load] = useState<Data>(),
     [draft, edit] = useState<Team>(),
+    [removing, remove] = useState<Agent>(),
     [agent, setAgent] = useState<Agent>(),
     [focus, pick] = useState(""),
     [recent, setRecent] = useState<string[]>([]),
@@ -543,6 +547,15 @@ export function Central({ lab = false }: { lab?: boolean }) {
             <Button onClick={()=>showCreate(true)}><Plus size={16}/>Novo agente</Button>
           </div>
         )}
+        {removing && <RemoveAgent team={team} agent={removing} close={() => remove(undefined)}
+          apply={(next, to) => {
+            change(next);
+            if (active?.id === removing.id) pick(to);
+            if (testing === removing.id) testAgent(undefined);
+            if (scene.previous === removing.id) scenario({ ...scene, previous: to });
+            remove(undefined);
+            notice("Agente removido do rascunho. Revise a equipe antes de publicar.");
+          }} />}
         {create&&<CrmDialog title="Novo agente" description="Como você quer começar?" icon={Bot} onClose={()=>showCreate(false)}>
           <div className="grid gap-3">
             {([["Usar um modelo","Escolha um perfil com instruções e cenários de teste.",LibraryBig],
@@ -723,6 +736,26 @@ export function Central({ lab = false }: { lab?: boolean }) {
                       {a.policy?.template && <Button variant="outline" onClick={()=>openScenarios(a.id)} aria-label={"Testar "+a.name+" no Laboratório"} title="Testar no Laboratório"><FlaskConical size={16}/></Button>}
                       <Button variant="outline" onClick={() => setAgent(a)}>
                         Editar
+                      </Button>
+                    </div>
+                    <div className="flex flex-wrap items-center justify-between gap-1 border-t pt-2">
+                      <Button variant="ghost" size="sm" className="px-2" disabled={busy}
+                        onClick={() => update({ ...a, enabled: !a.enabled })}>
+                        {a.enabled ? <Pause size={14}/> : <Play size={14}/>}
+                        {a.enabled ? "Pausar" : "Ativar"}
+                      </Button>
+                      <Button variant="ghost" size="sm" className="px-2"
+                        disabled={busy || team.agents.length >= 40}
+                        title={team.agents.length >= 40 ? "Limite de 40 agentes" : "Criar cópia pausada, sem regras ou transferências"}
+                        onClick={() => {
+                          update(copyAgent(team, a));
+                          notice("Cópia pausada no fim da lista. Configure as regras, transferências e ações automáticas antes de ativar.");
+                        }}>
+                        <Copy size={14}/>Duplicar
+                      </Button>
+                      <Button variant="ghost" size="sm" className="px-2 text-destructive hover:text-destructive"
+                        disabled={busy} onClick={() => remove(a)}>
+                        <Trash2 size={14}/>Remover
                       </Button>
                     </div>
                   </article>
