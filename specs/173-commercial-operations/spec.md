@@ -32,3 +32,14 @@ Os indicadores são uma fotografia de todos os planos atuais, independente da se
 ## Verificação e reversão
 
 Seguir [ensaio local](../../tests/e2e/commercial-pilot.md). Manter o piloto desligado até homologação autorizada. Antes de reverter servidores de envio, pausar as filas e revisar itens pendentes marcados prospect_cadence, pois versões anteriores não revalidam esses itens. Preservar o histórico de tentativas.
+
+## Pendências para fechar o roteiro original
+
+Revisão local de 17/12/2026 sobre bc1d85a1. Esta lista atualiza o estado das propostas de 1.26 a 1.29 do roteiro 172.
+
+- [ ] Recompilar a instância local e repetir o ensaio do roteiro após o ajuste de espaçamento em Resultados. O componente isolado foi medido com um e dois responsáveis em 390 e 1440 px. A versão informada pelo serviço não distingue os dois builds.
+- [ ] 1.26 — Verificar recusas fora dos vínculos reconhecidos. Resposta vinculada interrompe o plano, mas não equivale a uma revogação permanente.
+- [ ] 1.27 — Separar custo desconhecido de tarifa zero, verificar limites de custo antes do envio e conciliar entrega com a tentativa. Hoje o operador confirma os custos.
+- [ ] 1.28 — Tratar equipe indisponível e retorno sem depender de confirmação manual. Validar correspondência entre instruções do agente remoto e perfil do CRM.
+- [ ] 1.29 — Medir atendimento, objeções e descadastros por equipe, custos e conversão por agente e canal. Separar venda atribuída de venda apenas vinculada.
+- [ ] Homologar com destinatários autorizados. Registrar entrega, resposta, revogação, interrupção da fala, transferência com e sem equipe, transcrição, resumo e tarefa. Usar o formato de evidências do roteiro 172.
