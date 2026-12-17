@@ -38,7 +38,10 @@ export const GET = conSesion(async (session, req: Request) => {
   // 070 — Los fijados son de una persona del equipo. La sesión de la API v1
   // (trae `capabilities`) no es una persona: su lista no los lleva.
   if ("capabilities" in session) return Response.json({ conversations });
+  const care = url.searchParams.get("care")==="1"
+    ? await import("@/server/inbox/care").then(({inboxCare})=>inboxCare(session.organizationId,conversations)).catch(()=>{console.warn("[caixa] Identificação de agentes indisponível");return undefined;}) : undefined;
   return Response.json({
+    care,
     conversations: await withPins(conversations, session.organizationId, session.userId),
   });
 });

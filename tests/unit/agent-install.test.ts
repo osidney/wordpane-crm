@@ -40,6 +40,22 @@ const test = (draft: Team) => ({
   channels: { ...draft.channels, test: "auto" as const },
 });
 describe("Instalação local de modelos", () => {
+  it("cria equipes independentes com nomes e vínculos próprios no rascunho", () => {
+    expect(packs).toHaveLength(30);
+    const pack = packs[0]!;
+    const selected = pack.slugs.map(get);
+    const first = installTemplates(empty, selected, options, binding);
+    const second = installTemplates(first.draft, selected, options, binding);
+    const [a,b] = second.draft.groups!;
+    expect(a!.name).toBe(pack.name);
+    expect(b!.name).toBe(pack.name + " 2");
+    expect(b!.id).not.toBe(a!.id);
+    expect(b!.ruleIds).toEqual(second.rules.map(r=>r.id));
+    expect(b!.linkIds).toEqual(second.links.map(l=>l.id));
+    expect(b!.agents).toEqual(second.agents.map(v=>v.id));
+    expect(first.draft.groups).toHaveLength(1);
+    expect(() => installTemplates({...first.draft, groups: Array(40).fill(a)},selected,options,binding)).toThrow("40 equipes");
+  });
   it.each(packs)("instala e encaminha a equipe $name", ({ slugs }) => {
     const selection = slugs.map(get);
     const { draft, agents, issues } = installTemplates(
@@ -179,13 +195,15 @@ describe("Instalação local de modelos", () => {
     expect(checks.find((c) => c.label === "Financeiro")).toBeUndefined();
   });
   it("combina os vinte modelos avulsos no mesmo canal de teste", () => {
-    const draft = templates.reduce(
-      (old, t) => installTemplates(old, [t], options, binding).draft,
-      empty,
-    );
+    const draft = templates
+      .slice(0, 20)
+      .reduce(
+        (old, t) => installTemplates(old, [t], options, binding).draft,
+        empty,
+      );
     const simulation = test(draft);
     expect(draft.agents).toHaveLength(20);
-    for (const t of templates)
+    for (const t of templates.slice(0, 20))
       for (const text of t.keywords.split(",")) {
         expect(route(simulation, { ...scene, text }).agent?.name, text).toBe(
           t.agent.name,

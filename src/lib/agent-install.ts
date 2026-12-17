@@ -1,3 +1,4 @@
+import { segments, slugFor } from "./agent-specialists";
 import type { Template } from "./agent-catalog";
 import type { CatalogResources } from "./catalog-resources";
 import {
@@ -46,6 +47,46 @@ export const packs: { name: string; focus: string; slugs: string[] }[] = [
     focus: "Oriente pagamentos, identifique pendências e acompanhe renovações.",
     slugs: ["laura", "felipe", "beatriz"],
   },
+  ...segments.slice(0, -1).map(({ name, profiles }) => ({
+    name,
+    focus: profiles[0]![4] + " " + profiles.at(-1)![4],
+    slugs:
+      name === "Imobiliária"
+        ? ["sofia", "fernanda", "ricardo", "marcelo"]
+        : name === "Educação e matrículas"
+          ? ["fernando", "melissa", "aline"]
+          : name === "Construção e reformas"
+            ? ["carolina", "alberto", "jonas"]
+            : name === "Escritório contábil"
+              ? ["natalia", "sergio", "renata"]
+              : name === "Hotelaria e turismo"
+                ? ["aurora", "larissa", "benjamin"]
+                : name === "Restaurantes e delivery"
+                  ? ["olivia", "pedro", "matheus", "bella"]
+                  : [
+                      ...profiles.map(([n]) => slugFor(n)),
+                      ...(["Venda de veículos", "Energia solar"].includes(name)
+                        ? ["rafael"]
+                        : []),
+                    ],
+  })),
+  {
+    name: "Central de atendimento 24h",
+    focus:
+      "Direcione solicitações de recepção, suporte e reclamações conforme a disponibilidade da equipe.",
+    slugs: ["sofia", "atlas", "nina", "oliver"],
+  },
+  {
+    name: "Experiência do cliente",
+    focus: "Acompanhe o primeiro uso, satisfação e risco de cancelamento.",
+    slugs: ["esther", "lucas", "eva", "bruno"],
+  },
+  {
+    name: "Operação comercial completa",
+    focus:
+      "Da triagem ao pós-venda, com consultoria comercial e orientação financeira.",
+    slugs: ["atlas", "lia", "caio", "rafael", "laura", "mariana"],
+  },
 ];
 
 export type Bindings = {
@@ -72,7 +113,9 @@ export function assess(selection: Template[], resources: CatalogResources) {
     {
       label: "Provedor de IA",
       ready: resources.ai,
-      detail: resources.ai ? (resources.model || "Configurado") : "Configure em IA",
+      detail: resources.ai
+        ? resources.model || "Configurado"
+        : "Configure em IA",
     },
   ];
   if (needs("knowledge"))
@@ -176,6 +219,8 @@ export function installTemplates(
     new Set(selection.map((t) => t.slug)).size !== selection.length
   )
     throw Error("Confira os modelos selecionados.");
+  if (selection.length > 1 && (team.groups?.length ?? 0)>=40)
+    throw Error("O rascunho permite até 40 equipes.");
   const names = new Set(team.agents.map((a) => a.name.toLowerCase()));
   const agents = selection.map(({ agent, slug }): Agent => {
     let name = agent.name;
@@ -261,8 +306,33 @@ export function installTemplates(
       ),
     ];
   });
+  const pack = packs.find(
+    (p) =>
+      p.slugs.length === selection.length &&
+      p.slugs.every((slug, i) => slug === selection[i]?.slug),
+  );
+  const base = pack?.name ?? "Equipe personalizada";
+  let groupName = base;
+  const used = new Set(team.groups?.map((g) => g.name.toLowerCase()));
+  for (let n = 2; used.has(groupName.toLowerCase()); n++)
+    groupName = base + " " + n;
   const draft = {
     ...team,
+    ...(selection.length > 1
+      ? {
+          groups: [
+            ...(team.groups ?? []),
+            {
+              id: crypto.randomUUID(),
+              name: groupName,
+              goal: pack?.focus ?? "",
+              agents: agents.map((a) => a.id),
+              ruleIds: rules.map((r) => r.id),
+              linkIds: links.map((l) => l.id),
+            },
+          ],
+        }
+      : {}),
     agents: [...team.agents, ...agents],
     rules: ordered,
     links: [...team.links, ...links],

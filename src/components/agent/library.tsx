@@ -2,7 +2,6 @@
 
 import { useState } from "react";
 import {
-  Search,
   ListChecks,
   ArrowRight,
   MessageCircle,
@@ -16,15 +15,14 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { CrmDialog } from "@/components/ui/crm-dialog";
-import { templates, type Template } from "@/lib/agent-catalog";
-import { packs } from "@/lib/agent-install";
+import { type Template } from "@/lib/agent-catalog";
+import { useCatalogBrowser } from "./catalog-browser";
 import { tools, type Team, type Directory } from "@/lib/agent-team";
 import type { CatalogResources } from "@/lib/catalog-resources";
 import { Portrait } from "./portrait";
 import { InstallTemplate } from "./install-template";
 import { muted, row, stamp } from "./team-ui";
 
-const categories = Array.from(new Set(templates.map((item) => item.category)));
 const badges: Record<string, string> = {
   Comercial: "bg-brand-tint text-brand-text",
   Atendimento: "bg-sky-50 text-sky-800 dark:bg-sky-950 dark:text-sky-200",
@@ -34,13 +32,6 @@ const badges: Record<string, string> = {
     "bg-amber-50 text-amber-800 dark:bg-amber-950 dark:text-amber-200",
   Marketing: "bg-rose-50 text-rose-800 dark:bg-rose-950 dark:text-rose-200",
 };
-function normalize(value: string) {
-  return value
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .toLowerCase()
-    .trim();
-}
 type Selection = { items: Template[]; title: string };
 function Detail({ item }: { item: Template }) {
   return (
@@ -180,8 +171,7 @@ export function Library({
   options: Directory;
   apply: (value: Team) => void;
 }) {
-  const [query, search] = useState("");
-  const [category, filter] = useState("");
+  const browser = useCatalogBrowser(teams, team);
   const [selection, select] = useState<Selection>();
   const [install, configure] = useState<Selection>();
   const [loading, setLoading] = useState(false);
@@ -207,20 +197,6 @@ export function Library({
       setLoading(false);
     }
   }
-  const found = templates.filter(
-    (t) =>
-      (!category || t.category === category) &&
-      normalize(
-        [
-          t.agent.name,
-          t.agent.role,
-          t.category,
-          t.focus,
-          t.keywords,
-          ...t.skills,
-        ].join(" "),
-      ).includes(normalize(query)),
-  );
   const card =
     "flex min-w-0 flex-col rounded-2xl border bg-card transition-shadow hover:shadow-sm";
   const group = selection && selection.items.length > 1;
@@ -230,7 +206,7 @@ export function Library({
         <div>
           <h2 className="flex items-center gap-2 text-lg font-bold">
             {teams ? "Equipes prontas" : "Biblioteca de agentes"}{" "}
-            <span className={stamp}>{teams ? packs.length : found.length}</span>
+            <span className={stamp}>{browser.total}</span>
           </h2>
           <p className={muted}>
             {teams
@@ -238,55 +214,33 @@ export function Library({
               : "Escolha um especialista, personalize o atendimento e teste no Laboratório antes de publicar."}
           </p>
         </div>
-        {!teams && (
-          <label className="flex h-10 w-full items-center gap-2 rounded-xl border bg-card px-3 text-text-2 sm:w-80">
-            <Search size={17} />
-            <input
-              type="search"
-              className="min-w-0 flex-1 bg-transparent text-sm text-foreground"
-              aria-label="Buscar agente ou habilidade"
-              placeholder="Buscar agente ou habilidade"
-              value={query}
-              onChange={(e) => search(e.target.value)}
-            />
-          </label>
-        )}
       </div>
-      {!teams && (
-        <div
-          role="group"
-          aria-label="Filtrar por especialidade"
-          className="flex flex-wrap gap-1.5"
-        >
-          {["", ...categories].map((c) => (
-            <Button
-              key={c}
-              size="sm"
-              aria-pressed={c === category}
-              variant={c === category ? "default" : "outline"}
-              onClick={() => filter(c)}
-            >
-              {c || "Todos"}
-            </Button>
-          ))}
-        </div>
-      )}
+      {browser.toolbar}
       {error && !selection && (
         <p role="alert" className="text-destructive">
           {error}
         </p>
       )}
-      {teams ? (
-        <div className="grid gap-4 [grid-template-columns:repeat(auto-fill,minmax(min(100%,350px),1fr))]">
-          {packs.map((p) => {
-            const items = p.slugs.map((slug) =>
-              templates.find((t) => t.slug === slug)!,
-            );
+      {!browser.total ? (
+        <p role="status" className="rounded-xl border p-6 text-center">
+          Nenhum resultado. Revise os filtros acima.
+        </p>
+      ) : teams ? (
+        <div
+          className={
+            browser.list
+              ? "grid gap-3"
+              : "grid gap-4 [grid-template-columns:repeat(auto-fill,minmax(min(100%,350px),1fr))]"
+          }
+        >
+          {browser.groups.map((p) => {
+            const items = p.items;
             const value = { items, title: p.name };
             return (
               <article className={card + " gap-3 p-5"} key={p.name}>
                 <div className={row}>
                   <Profiles items={items} />
+                  {browser.favorite(p.name, p.name)}
                   <span className={stamp}>{items.length} agentes</span>
                 </div>
                 <h3 className="text-base font-bold">{p.name}</h3>
@@ -315,15 +269,26 @@ export function Library({
             );
           })}
         </div>
-      ) : found.length ? (
-        <div className="grid gap-4 [grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr))]">
-          {found.map((t) => {
+      ) : (
+        <div
+          className={
+            browser.list
+              ? "grid gap-3"
+              : "grid gap-4 [grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr))]"
+          }
+        >
+          {browser.agents.map((t) => {
             const value = { items: [t], title: t.agent.name };
             const count = team.agents.filter(
               (a) => a.policy?.template === t.slug,
             ).length;
             return (
-              <article key={t.slug} className={card}>
+              <article
+                key={t.slug}
+                className={
+                  card + (browser.list ? " md:flex-row md:items-center" : "")
+                }
+              >
                 <div className="flex flex-1 flex-col gap-3 p-4 sm:p-5">
                   <div className="flex items-center gap-3">
                     <Portrait
@@ -336,6 +301,7 @@ export function Library({
                         {t.agent.role}
                       </p>
                     </div>
+                    {browser.favorite(t.slug, t.agent.name)}
                   </div>
                   <p className="flex-1 leading-relaxed text-text-2">
                     {t.focus}
@@ -356,7 +322,13 @@ export function Library({
                     </span>
                   </div>
                 </div>
-                <div className={row + " border-t px-4 py-3"}>
+                <div
+                  className={
+                    row +
+                    " border-t px-4 py-3" +
+                    (browser.list ? " md:border-t-0" : "")
+                  }
+                >
                   <Button
                     size="sm"
                     variant="ghost"
@@ -380,20 +352,8 @@ export function Library({
             );
           })}
         </div>
-      ) : (
-        <div className="rounded-2xl border bg-card p-8 text-center">
-          <p className="mb-3 font-semibold">Nenhum agente encontrado</p>
-          <Button
-            variant="outline"
-            onClick={() => {
-              search("");
-              filter("");
-            }}
-          >
-            Limpar filtros
-          </Button>
-        </div>
       )}
+      {browser.pagination}
       {loading && (
         <p role="status" className={muted}>
           Consultando recursos da empresa…
@@ -492,7 +452,10 @@ export function Library({
           options={options}
           resources={resources}
           close={() => configure(undefined)}
-          apply={apply}
+          apply={(value) => {
+            browser.recent(teams ? install.title : install.items[0]!.slug);
+            apply(value);
+          }}
         />
       )}
     </section>

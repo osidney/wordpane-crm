@@ -98,8 +98,9 @@ export type MessageMediaDto = {
   payload: unknown;
 };
 
-export type AgentTrace = { turn?:string; agent:string; profile:string; model:string };
+export type AgentTrace = { agentId?:string; turn?:string; agent:string; profile:string; model:string };
 export type MessageDto = {
+  operatorId?: string;
   agentTrace?:AgentTrace|null;
   groupSenderName?: string | null;
   groupSenderIds?: string[] | null;

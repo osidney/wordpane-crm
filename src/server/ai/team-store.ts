@@ -61,6 +61,7 @@ export async function directory(org: string): Promise<Directory> {
   ]);
   return {
     members,
+    businessModules: await (await import("@/server/verticals/access")).enabledVerticals(org),
     channels: channels.map((a) => ({
       id: a.id,
       name: a.name + (a.allowed ? "" : " · indisponível"),

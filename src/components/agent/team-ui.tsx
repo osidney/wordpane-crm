@@ -1,4 +1,5 @@
 "use client";
+import {verticalCatalog,verticalIds} from "@/lib/verticals";
 import { Portrait } from "./portrait";
 import { SourcePreview, importDraft, type SourceDraft } from "./source-preview";
 import { Retrieval } from "./retrieval";
@@ -76,9 +77,11 @@ export function entries(record: Record<string, string>) {
   return Object.entries(record).map(([id, name]) => ({ id, name }));
 }
 export function Permissions({
+  modules,
   agent,
   set,
 }: {
+  modules?:Directory["businessModules"];
   agent: Agent;
   set: (a: Agent) => void;
 }) {
@@ -112,6 +115,18 @@ export function Permissions({
           {tools[key]}
         </label>
       ))}
+      <details className="rounded-xl border p-3 text-sm sm:col-span-2">
+        <summary className="cursor-pointer font-semibold">Consultar módulos do negócio · {agent.policy?.businessModules?.length??0}</summary>
+        <p className="my-2 text-xs text-text-2">Autorize o envio ao provedor de IA de informações resumidas dos registros deste contato. Apenas leitura. Clínicas, Estéticas e Advocacia exigem o modo Copiloto e revisão humana.</p>
+        <div className={grid}>{verticalIds.map(id=>{
+          const selected=agent.policy?.businessModules??[];
+          const checked=selected.includes(id),available=modules?.includes(id);
+          return <label key={id} className="flex items-center gap-2 rounded-lg border p-2 text-xs">
+            <input type="checkbox" checked={checked} disabled={!checked&&!available} onChange={()=>set({...agent,policy:{...agent.policy,businessModules:checked?selected.filter(v=>v!==id):[...selected,id]}})}/>
+            {verticalCatalog[id].name}{!available&&" · Inativo"}
+          </label>;
+        })}</div>
+      </details>
     </div>
   );
 }
@@ -247,7 +262,7 @@ export function Editor({
             Disponível para atendimento
           </label>
         )}
-        {tab === 4 && <Permissions agent={a} set={set} />}
+        {tab === 4 && <Permissions modules={options.businessModules} agent={a} set={set} />}
         <Controls tab={tab} a={a} set={set} options={options} />
         </div>
       </div>

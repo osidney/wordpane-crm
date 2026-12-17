@@ -4,15 +4,15 @@ import { matches } from "@/lib/agent-graph";
 import { agentSchema } from "@/lib/agent-team";
 
 describe("Biblioteca de agentes", () => {
-  it("tem vinte perfis e identidades únicas em cinco áreas", () => {
-    expect(templates).toHaveLength(20);
+  it("tem cem perfis e identidades únicas em cinco áreas", () => {
+    expect(templates).toHaveLength(100);
     for (const values of [
       templates.map((t) => t.slug),
       templates.map((t) => t.agent.role),
       templates.map((t) => t.example.reply),
       templates.map((t) => t.agent.instructions),
     ])
-      expect(new Set(values).size).toBe(20);
+      expect(new Set(values).size).toBe(100);
     expect(new Set(templates.map((t) => t.category))).toEqual(
       new Set([
         "Comercial",
@@ -27,7 +27,12 @@ describe("Biblioteca de agentes", () => {
   it.each(templates)("valida $slug sem ativar ações automáticas", (t) => {
     const a = agentSchema.parse(t.agent);
     expect(a).toEqual(t.agent);
-    expect(a.name.toLowerCase()).toBe(t.slug);
+    expect(
+      a.name
+        .normalize("NFD")
+        .replace(/[\u0300-\u036f]/g, "")
+        .toLowerCase(),
+    ).toBe(t.slug);
     expect(a.policy?.template).toBe(t.slug);
     expect(a.policy?.goal).toBe(t.focus);
     expect(a.policy?.greeting).not.toContain(a.name);
@@ -54,12 +59,23 @@ describe("Biblioteca de agentes", () => {
     expect(matches(t.scenarios[0]!.text, t.keywords)).toBe(true);
   });
 
-  it("limita agendamentos à secretária e separa cobrança de renegociação", () => {
+  it("limita agendamentos a especialistas e separa cobrança de renegociação", () => {
     const agentsWith = (key: "booking" | "billing" | "discount") =>
       templates
         .filter((t) => t.agent.permissions.includes(key))
         .map((t) => t.slug);
-    expect(agentsWith("booking")).toEqual(["clara"]);
+    expect(agentsWith("booking")).toEqual([
+      "clara",
+      "manuela",
+      "diego",
+      "ravi",
+      "vicente",
+      "amanda",
+      "marcelo",
+      "rodrigo",
+      "vanessa",
+      "jonas",
+    ]);
     expect(agentsWith("billing")).toEqual(["laura"]);
     expect(agentsWith("discount")).toEqual(["rafael"]);
     expect(

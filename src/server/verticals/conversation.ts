@@ -188,8 +188,8 @@ const agro: Reader = async (actor,contact) =>
 
 const readers:Record<ConversationBusiness,Reader> = {agro,projects,legal,agency,aesthetics,barber:schedule("barber"),clinic:schedule("clinic"),petshop,gym,food};
 
-export async function conversationBusinessRecords(actor:SessionContext,contact:string):Promise<BusinessConversationGroup[]> {
-  const modules=await conversationBusinessModules(actor);
+export async function conversationBusinessRecords(actor:SessionContext,contact:string,requested?:readonly ConversationBusiness[]):Promise<BusinessConversationGroup[]> {
+  const modules=(await conversationBusinessModules(actor)).filter(m=>!requested||requested.includes(m));
   const groups=await Promise.all(modules.map(async module=>({module,records:await readers[module](actor,contact)})));
   const projectIds=new Set(groups.find(group=>group.module==="projects")?.records.map(row=>row.id));
   return groups.map(group=>group.module==="agency" ? {...group,records:group.records.filter(row=>!projectIds.has(row.id))} : group)

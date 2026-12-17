@@ -1,8 +1,11 @@
+import { slugFor, specialists } from "./agent-specialists";
 import type { Agent } from "./agent-team";
 
 export type Template = {
   slug: string;
   category: string;
+  segment?: string;
+  module?: import("./verticals").VerticalId;
   focus: string;
   agent: Agent;
   keywords: string;
@@ -12,13 +15,15 @@ export type Template = {
   scenarios: { text: string; expected: string }[];
 };
 
-type Profile = {
+export type Profile = {
   name: string;
   category:
     "Comercial" | "Atendimento" | "Operações" | "Financeiro" | "Marketing";
   role: string;
   tone: string;
   greeting: string;
+  segment?: string;
+  module?: import("./verticals").VerticalId;
   focus: string;
   permissions: Agent["permissions"];
   keywords: string;
@@ -33,7 +38,7 @@ type Profile = {
 };
 
 function template(p: Profile): Template {
-  const slug = p.name.toLowerCase();
+  const slug = slugFor(p.name);
   const [customer, reply] = p.demo;
   const instructions = [
     p.focus,
@@ -53,6 +58,8 @@ function template(p: Profile): Template {
   return {
     slug,
     category: p.category,
+    segment: p.segment,
+    module: p.module,
     focus: p.focus,
     skills: p.skills,
     keywords: p.keywords,
@@ -987,4 +994,6 @@ const profiles: Profile[] = [
   },
 ];
 
-export const templates: Template[] = profiles.map(template);
+export const templates: Template[] = [...profiles, ...specialists].map(
+  template,
+);

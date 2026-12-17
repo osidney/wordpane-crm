@@ -1,4 +1,5 @@
 "use client";
+import {MessageAuthor} from "./care";
 
 import {SourceEvidence} from "@/components/agent/source-evidence";
 import { Ticket } from "lucide-react";
@@ -731,6 +732,7 @@ export function MessageThread({
                 )}
               >
                 {groupSender && !out && <span className="mb-1 block break-words text-xs font-semibold text-brand-ink">{groupSender}</span>}
+                {out && !emailSource && <MessageAuthor message={m}/>}
                 {senderLabels?.[m.id] && <span className="mb-0.5 block break-all text-[11px] text-text-3">{senderLabels[m.id]}</span>}
                 {m.replyTo && (
                   <QuoteBlock

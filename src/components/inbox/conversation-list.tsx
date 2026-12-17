@@ -1,4 +1,5 @@
 "use client";
+import {Attendant} from "./care";
 
 import { StageBadge } from "@/components/pipeline/stage-badge";
 import { useEffect, useId, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
@@ -7,7 +8,7 @@ import Link from "next/link";
 import { instagramWorkspaceHref } from "@/lib/instagram-automations";
 import { useSearchParams } from "next/navigation";
 import { NewConversation, type OutboundNumber } from "./new-conversation";
-import { ArrowRight, ChevronDown, Clock3, Inbox, MessageCircle, Megaphone, SlidersHorizontal, Search, Sparkles, UserRound, X } from "lucide-react";
+import { ArrowRight, ChevronDown, Clock3, Inbox, MessageCircle, Megaphone, SlidersHorizontal, Search, Sparkles, X } from "lucide-react";
 import type { ConversationDto } from "@/lib/types";
 import { etiquetaDeOrigen, titularDeOrigen } from "@/lib/anuncios";
 import { CHANNEL_LABEL, type Channel } from "@/lib/channels";
@@ -739,12 +740,7 @@ export function ConversationList({
                             {etiquetaVence(c.windowRemainingMs)}
                           </span>
                         )}
-                        {minutos === null && c.handoffAt && (
-                            <span aria-label="Atendimento humano" title="Atendimento humano" className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full border border-warning-soft bg-warning-tint px-1.5 py-px text-[10.5px] leading-4 text-warning-text">
-                              <UserRound className="h-3 w-3" strokeWidth={1.7} />
-                              Humano
-                            </span>
-                        )}
+                        <Attendant conversation={c}/>
                         {c.anuncio && (
                           <span
                             className="inline-flex min-w-0 items-center gap-1 rounded-full border border-info-soft bg-info-tint px-2 py-0.5 text-[11px] text-info-text"

@@ -24,6 +24,9 @@ import {
 } from "lucide-react";
 import { copyAgent } from "@/lib/agent-management";
 import { RemoveAgent } from "./remove-agent";
+import {usePages} from "./pages";
+import {Teams} from "./teams";
+import {TeamIntelligence} from "./team-intelligence";
 import { Library } from "./library";
 import { Portrait } from "./portrait";
 import { TemplateLab } from "./template-lab";
@@ -144,6 +147,8 @@ type Data = {
     human: number;
     pending: number;
     qualified: number;
+    proposals?: number;
+    received?: number;
     failed: number;
     cost: string;
     unpriced?: number;
@@ -240,6 +245,12 @@ export function Central({ lab = false }: { lab?: boolean }) {
     [results, show] = useState<Simulation[]>([]),
     [takeover, take] = useState(false);
   const team = draft ?? data?.config;
+  const [agentQuery,searchAgents]=useState("");
+  const filtered=(team?.agents??[]).filter(a=>(a.name+" "+a.role).toLowerCase().includes(agentQuery.trim().toLowerCase()));
+  const profiles=usePages(filtered,"Meus agentes");
+  const resultsPage=usePages(data?.metrics??[],"Resultados");
+  const historyPage=usePages(data?.turns??[],"Decisões recentes");
+  const versionsPage=usePages(data?.versions??[],"Versões publicadas");
   async function refresh() {
     const d = await request<Data>();
     load(d);
@@ -397,6 +408,10 @@ export function Central({ lab = false }: { lab?: boolean }) {
         ? team.agents.map((v) => (v.id === a.id ? a : v))
         : [...team.agents, a],
     });
+    if(!team.agents.some(v=>v.id===a.id)){
+      searchAgents("");
+      profiles.jump(team.agents.length);
+    }
     pick(a.id);
     setAgent(undefined);
   }
@@ -536,8 +551,8 @@ export function Central({ lab = false }: { lab?: boolean }) {
         {page===0 && (
           <div className={row}>
             <div className="flex min-w-0 flex-wrap gap-1 rounded-xl border bg-card p-1" role="group" aria-label="Organização dos agentes">
-              {(["Meus agentes", "Biblioteca de agentes", "Equipes prontas"] as const).map((label,index)=>{
-                const Icon=[Bot,LibraryBig,Users][index]!;
+              {(["Meus agentes", "Biblioteca de agentes", "Equipes prontas", "Minhas equipes", "Criador e análise"] as const).map((label,index)=>{
+                const Icon=[Bot,LibraryBig,Users,Network,ChartColumn][index]!;
                 return <Button key={label} size="sm" aria-pressed={view===index} variant="ghost"
                   className={view===index?"bg-brand-tint text-brand-text":""} onClick={()=>setView(index)}>
                   <Icon size={15}/>{label}
@@ -569,11 +584,13 @@ export function Central({ lab = false }: { lab?: boolean }) {
               </button>)}
           </div>
         </CrmDialog>}
-        {page===0 && view!==0 && <Library key={view} teams={view===2} team={team} options={options}
+        {page===0 && view===3 && <Teams team={team} options={options} change={change}/>}
+        {page===0 && view===4 && <TeamIntelligence team={team} options={options} change={change} metrics={data.metrics}/>}
+        {page===0 && (view===1||view===2) && <Library key={view} teams={view===2} team={team} options={options}
           apply={next=>{
             const first=next.agents[team.agents.length]!;
             change(next);
-            pick(first.id);
+            searchAgents(""); profiles.jump(team.agents.length); pick(first.id);
             setView(0);
             notice(next.agents.slice(team.agents.length).map(a=>a.name).join(", ")+" · Adicionado ao rascunho. Revise as regras e teste no Laboratório antes de publicar.");
           }}/>}
@@ -634,6 +651,7 @@ export function Central({ lab = false }: { lab?: boolean }) {
           <>
             <div className={row}>
               <h2 className="text-base font-bold">Equipe virtual</h2>
+              {(team.agents.length>6||!!agentQuery)&&<input type="search" aria-label="Pesquisar meus agentes" placeholder="Nome ou especialidade" className="min-w-0 rounded-xl border bg-card px-3 py-2 text-sm" value={agentQuery} onChange={e=>{searchAgents(e.target.value);profiles.jump(0)}}/>}
               <div className="flex flex-wrap gap-2">
                 {!team.agents.length && (
                   <Button variant="outline" onClick={starter}>
@@ -656,7 +674,8 @@ export function Central({ lab = false }: { lab?: boolean }) {
               </div>
             )}
             <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-              {team.agents.map((a, i) => {
+              {!filtered.length && !!team.agents.length && <p>Nenhum agente encontrado.</p>}
+              {profiles.items.map((a, i) => {
                 const Icon = [Bot, Briefcase, Headphones][i % 3]!;
                 const rules = team.rules.filter(
                     (r) => r.agent === a.id && r.enabled,
@@ -762,6 +781,7 @@ export function Central({ lab = false }: { lab?: boolean }) {
                 );
               })}
             </div>
+            {profiles.nav}
             {active && (
               <section className={box}>
                 <div className={row + " mb-4"}>
@@ -777,7 +797,7 @@ export function Central({ lab = false }: { lab?: boolean }) {
                     Base de conhecimento
                   </Button>
                 </div>
-                <Permissions agent={active} set={update} />
+                <Permissions modules={options.businessModules} agent={active} set={update} />
               </section>
             )}
           </>
@@ -1074,7 +1094,7 @@ export function Central({ lab = false }: { lab?: boolean }) {
                   Avaliar lote
                 </Button>
               </details>
-            </section>
+          </section>
             <section className={box + " grid gap-4"}>
               <div className={row}>
                 <h2 className="font-bold">Decisão do CRM</h2>
@@ -1260,7 +1280,7 @@ export function Central({ lab = false }: { lab?: boolean }) {
                 central.
               </p>
             )}
-            {data.metrics.map((m) => (
+            {resultsPage.items.map((m) => (
               <div className="mt-4 border-t pt-4" key={m.agent ?? "manual"}>
                 <strong>{m.label || "Equipe humana"}</strong>
                 <div className="mt-3 grid grid-cols-2 gap-2 md:grid-cols-4 xl:grid-cols-5">
@@ -1290,6 +1310,7 @@ export function Central({ lab = false }: { lab?: boolean }) {
                 </div>
               </div>
             ))}
+            {resultsPage.nav}
           </section>
         )}
         {(page === 4 || page === 5) && <FlowHistory />}
@@ -1299,7 +1320,7 @@ export function Central({ lab = false }: { lab?: boolean }) {
             {!data.turns.length && (
               <p className={muted}>Nenhuma decisão registrada.</p>
             )}
-            {data.turns.map((t) => (
+            {historyPage.items.map((t) => (
               <div className={row + " mt-3 border-t pt-3"} key={t.id}>
                 <div className="min-w-0 max-w-2xl break-words">
                   <strong>
@@ -1400,13 +1421,14 @@ export function Central({ lab = false }: { lab?: boolean }) {
                 </div>
               </div>
             ))}
+            {historyPage.nav}
           </section>
         )}
         {page === 5 && (
           <section className={box}>
             <h2 className="font-bold">Versões publicadas</h2>
             {!data.versions.length && <p className={muted + " mt-3 rounded-xl border border-dashed p-4"}>Nenhuma versão publicada. As versões aparecerão aqui quando você publicar a equipe.</p>}
-            {data.versions.map((v) => (
+            {versionsPage.items.map((v) => (
               <div key={v.revision} className={row + " mt-3 border-t pt-3"}>
                 Versão {v.revision} · {v.actor} ·{" "}
                 {new Date(v.created_at).toLocaleString("pt-BR")}
@@ -1427,6 +1449,7 @@ export function Central({ lab = false }: { lab?: boolean }) {
                 </Button>
               </div>
             ))}
+            {versionsPage.nav}
           </section>
         )}
         {agent && (

@@ -49,6 +49,11 @@ export const GET = withAuth(async (s, req: Request) => {
  count(*) filter(where t.state='sent')::int sent,count(*) filter(where t.state='human')::int human,
  count(*) filter(where t.state='pending')::int pending,count(*) filter(where (t.state='approved' or t.result->>'executed'='true') and (t.result->>'action'='qualify' or t.result->'plan' @> '[{"action":"qualify"}]'::jsonb))::int qualified,
  count(*) filter(where t.state='failed')::int failed,0 cost, 0 won,
+ count(*) filter(where t.state='sent' and t.agent is not null and nullif(t.result->'routing'->>'from','')<>t.agent and t.result->'routing'->>'to'=t.agent and t.result->'routing'->>'previousTurn' is not null)::int received,
+ sum(case when jsonb_typeof(t.result->'plan')='array' then
+   (select count(*) from jsonb_array_elements(t.result->'plan') with ordinality step(item,n)
+    where step.item->>'action' in ('offer','discount') and step.n<=coalesce((t.result->>'completed')::int,0))
+   when (t.state='approved' or t.result->>'executed'='true') and t.result->>'action' in ('offer','discount') then 1 else 0 end)::int proposals,
  count(*) filter(where t.result->>'reply' is not null)::int responses,
  sum((t.result->'usage'->>'input')::bigint) inputs,sum((t.result->'usage'->>'output')::bigint) outputs,
  round(avg(extract(epoch from t.updated_at-t.created_at)) filter(where t.state='sent'),1) seconds,

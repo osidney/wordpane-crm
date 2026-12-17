@@ -1,5 +1,16 @@
 # Histórico do WordPane CRM
 
+## 1.21.0
+
+Consolidação local do roteiro 1.15–1.21.
+
+- A caixa de entrada distingue responsável, autor das mensagens e atividade da IA. A identificação abre o histórico de respostas e transferências registradas.
+- A biblioteca passa a 100 agentes e 30 equipes. Inclui busca por segmento, filtros, favoritos, paginação, retratos e cenários de teste.
+- Minhas equipes permite criar, duplicar e combinar perfis, configurar regras e transferências e salvar modelos privados. A central publica as equipes em conjunto.
+- Permissões individuais para consulta de registros do contato em nove módulos de negócio. A leitura é opcional e não altera os registros. Clínicas, Estéticas e Advocacia exigem Copiloto.
+- Criador por descrição, coordenação com Atlas, simulação de rotas e indicadores dos integrantes. A geração por IA pode consumir créditos.
+- Atualize a imagem sem migração de banco. Mantenha a central como está até revisar o rascunho e as prioridades. Ao voltar a uma imagem antiga, evite republicar a equipe até restaurar uma versão compatível com grupos.
+
 ## 1.14.1
 
 - Meus agentes ganhou ações de pausa, ativação, duplicação e remoção no próprio card. A cópia fica pausada, sem regras, transferências ou autorizações automáticas.

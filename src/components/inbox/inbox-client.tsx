@@ -1,4 +1,6 @@
 "use client";
+import {CareContext,CareDetails} from "./care";
+import {emptyCare,type CareDirectory} from "@/lib/inbox-care";
 
 import { ArchiveAction } from "./archive-action";
 import { ConversationSoundButton } from "./conversation-sound-button";
@@ -94,6 +96,8 @@ export function InboxClient({
 }) {
   const mail = useEmailInbox(emailAccounts);
   const [email,setEmail] = useState<InboxEmail | null>(null);
+  const [info,setCare]=useState(emptyCare);
+  const members=useMemo(()=>Object.fromEntries(team.members.map(m=>[m.id,m])),[team]);
   const [conversations, setConversations] = useState<ConversationDto[] | null>(
     null
   );
@@ -151,9 +155,10 @@ export function InboxClient({
   const sendQueue = useRef<Promise<unknown>>(Promise.resolve());
 
   const refetchConversations = useCallback(async () => {
-    const res = await fetch("/api/conversations?include=adiadas").catch(() => null);
+    const res = await fetch("/api/conversations?include=adiadas&care=1").catch(() => null);
     if (!res?.ok) return;
-    const data = (await res.json()) as { conversations: ConversationDto[] };
+    const data = (await res.json()) as { conversations: ConversationDto[]; care?:CareDirectory };
+    setCare(data.care??emptyCare);
     setConversations(data.conversations);
     lastFetchRef.current = new Date().toISOString();
     // 064 — El menú y Ctrl+K toman la lista de aquí en vez de pedir otra.
@@ -629,6 +634,7 @@ export function InboxClient({
   return (
     // 061 · D3 — En escritorio, la lista, el hilo y el panel son tarjetas
     // separadas sobre el marco.
+    <CareContext.Provider value={{members,info}}>
     <div className="wp-inbox flex h-full lg:gap-[var(--hueco)]">
       {/* Móvil: una columna a la vez. La lista cede la pantalla completa al
           hilo en cuanto hay conversación elegida (patrón maestro-detalle). */}
@@ -678,6 +684,7 @@ export function InboxClient({
                 <ChevronLeft className="h-5 w-5" strokeWidth={1.8} />
               </button>
               <ConversationContactIdentity conversation={selected} />
+              <CareDetails key={selected.id} conversation={selected} messages={thread??[]} details={()=>togglePanel(true)}/>
               {!selected.group && <div className="chat-complete hidden xl:block">
                 <ArchiveAction key={selected.id} compact target={{conversationId:selected.id}}
                   archived={selected.archived} onDone={()=>{setSelectedId(null);void refetchConversations();}} />
@@ -871,5 +878,6 @@ export function InboxClient({
         )}
       </section>
     </div>
+    </CareContext.Provider>
   );
 }

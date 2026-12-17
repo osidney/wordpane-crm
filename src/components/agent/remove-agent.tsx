@@ -25,6 +25,7 @@ export function RemoveAgent({
   );
   const name = (id: string) =>
     team.agents.find((a) => a.id === id)?.name ?? "Equipe humana";
+  const memberships=team.groups?.filter(g=>g.agents.includes(agent.id))??[];
   const lost = team.links.length - next.links.length;
   return (
     <CrmDialog
@@ -52,8 +53,9 @@ export function RemoveAgent({
           Remover <strong>{agent.name}</strong> da equipe? O histórico, os
           resultados, os custos e os modelos serão preservados.
         </p>
+        {!!memberships.length&&<p>Equipes afetadas · {memberships.map(g=>g.name).join(", ")}. Sem substituto, equipes que ficarem sem integrantes sairão do rascunho.</p>}
         {choices.length > 0 &&
-          rulesAffected.length + linksAffected.length + tests.length > 0 && (
+          rulesAffected.length + linksAffected.length + tests.length + memberships.length > 0 && (
             <label className="grid min-w-0 gap-2 font-semibold">
               Transferir vínculos para
               <select

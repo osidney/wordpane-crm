@@ -126,13 +126,13 @@ it("distingue custo parcial, desconhecido e sem preço", () => {
   expect(labCost({ total: 1, pending: 0, amount: 0.002 })).toContain("0,002");
 });
 
-it("mantém cenários dos 20 perfis válidos após serialização da equipe", async () => {
+it("mantém cenários dos 100 perfis válidos após serialização da equipe", async () => {
   const { templates } = await vi.importActual<
     typeof import("@/lib/agent-catalog")
   >("@/lib/agent-catalog");
   const { scenarioExpectation } = await import("@/lib/template-lab");
   const { configSchema, sceneSchema } = await import("@/lib/agent-team");
-  expect(templates).toHaveLength(20);
+  expect(templates).toHaveLength(100);
   for (const t of templates) {
     expect(t.scenarios.length).toBeGreaterThan(0);
     for (const [index, s] of t.scenarios.entries()) {

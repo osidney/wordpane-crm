@@ -11,7 +11,10 @@ export function copyAgent(team: Team, agent: Agent): Agent {
   } while (team.agents.some((a) => a.name === copy.name));
   copy.id = crypto.randomUUID();
   copy.enabled = false;
-  if (copy.policy) copy.policy.automatic = [];
+  if (copy.policy) {
+    copy.policy.automatic = [];
+    delete copy.policy.businessModules;
+  }
   return copy;
 }
 
@@ -61,6 +64,19 @@ export function planRemoval(team: Team, id: string, to = "") {
     }))
     .filter((l) => l.source !== l.target);
   const next: Team = { ...team, agents, rules, links };
+  if (team.groups)
+    next.groups = team.groups
+      .map((group) => ({
+        ...group,
+        agents: [
+          ...new Set(
+            group.agents.map((a) => (a === id ? to : a)).filter(Boolean),
+          ),
+        ],
+        ruleIds: group.ruleIds.filter((key) => rules.some((r) => r.id === key)),
+        linkIds: group.linkIds.filter((key) => links.some((l) => l.id === key)),
+      }))
+      .filter((group) => group.agents.length);
   if (team.critical)
     next.critical = team.critical
       .filter((c) => to || !tests.includes(c))

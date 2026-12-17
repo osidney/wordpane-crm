@@ -100,15 +100,47 @@ try {
   await dialog.getByText("Criar do zero").click();
   await click("Cancelar", dialog);
   await click("Biblioteca de agentes");
-  await count(20);
+  await count(12);
   const faces = await cards
     .locator('[style*="agent-portraits"]')
     .evaluateAll((list) => list.map((node) => node.style.backgroundPosition));
-  assert.equal(new Set(faces).size, 20);
+  assert.equal(new Set(faces).size, 12);
+  await click("Próxima");
+  await count(12);
+  await click("Anterior");
+  await click("Favorito · Lia");
+  await page.getByLabel("Exibir", { exact: true }).selectOption("stars");
+  await count(1);
+  await click("Limpar filtros");
+  const perPage = page.getByLabel("Itens por página", { exact: true });
+  await perPage.selectOption("48");
+  const photos = new Set();
+  for (const countOnPage of [48, 48, 4]) {
+    await count(countOnPage);
+    const portraits = await cards
+      .locator('[style*="agent-portraits"]')
+      .evaluateAll((els) => els.map((el) => el.style.backgroundImage + el.style.backgroundPosition));
+    assert.equal(portraits.length, countOnPage);
+    portraits.forEach((key) => photos.add(key));
+    if (countOnPage === 48) await click("Próxima");
+  }
+  assert.equal(photos.size, 100);
+  await page
+    .getByLabel("Módulo de negócio", { exact: true })
+    .selectOption("agro");
+  await count(4);
+  await page.getByLabel("Visualização", { exact: true }).selectOption("list");
+  await cards.first().getByText("Augusto", { exact: true }).waitFor();
+  await fit(main);
+  await shot("agro-lista");
+  await click("Limpar filtros");
   await page.evaluate(async () => {
-    const i = new Image();
-    i.src = "/agent-portraits.webp";
-    await i.decode();
+    for (const suffix of ["", "-1", "-2", "-3", "-4"]) {
+      const i = new Image();
+      i.src = "/agent-portraits" + suffix + ".webp";
+      await i.decode();
+      if (Math.abs(i.width / i.height - 1.25) > 0.01) throw Error("Proporção da foto");
+    }
   });
   await fit(main);
   await shot("biblioteca");
@@ -147,8 +179,18 @@ try {
   await shot("laboratorio");
   await click("Agentes");
   await click("Equipes prontas");
-  await count(6);
+  await count(12);
   await shot("equipes");
+  await click("Próxima");
+  await count(12);
+  await click("Próxima");
+  await count(6);
+  await page
+    .getByRole("searchbox", { name: "Buscar equipe" })
+    .fill("barbearias");
+  await count(1);
+  await click("Limpar filtros");
+  await count(12);
   await click("Ver fluxo", cards.first());
   await dialog.locator("summary").first().click();
   await click("Usar equipe", dialog);
@@ -175,6 +217,15 @@ try {
   );
   assert.equal(cfg.enabled, false);
   assert.equal(cfg.agents.length, 6);
+  assert.equal(cfg.groups.length, 1);
+  assert.equal(cfg.groups[0].agents.length, 5);
+  assert.equal(cfg.groups[0].name, "Equipe comercial");
+  await click("Minhas equipes");
+  await page.getByText("Equipe comercial", { exact: true }).first().waitFor();
+  await fit(main);
+  await shot("minhas-equipes");
+  await click("Meus agentes");
+  await count(6);
   assert.ok(cfg.rules.every((r) => r.channel === "test"));
   assert.ok(
     cfg.agents.every((a) => a.policy.template && !a.policy.automatic.length),
@@ -201,7 +252,7 @@ try {
   await first.scrollIntoViewIfNeeded();
   await shot("agentes");
   await click("Remover", first);
-  await dialog.locator("select").selectOption({index: 1});
+  await dialog.locator("select").selectOption({ index: 1 });
   await dialog.locator("summary").first().click();
   await shot("substituir");
   await click("Remover do rascunho", dialog);
@@ -217,11 +268,17 @@ try {
   await count(5);
   await click("Descartar");
   await count(6);
-  assert.deepEqual(JSON.parse(sql(
-    `select config::text from agent_team_version where organization_id='${org}' order by revision desc limit 1`,
-  )), cfg);
+  assert.deepEqual(
+    JSON.parse(
+      sql(
+        `select config::text from agent_team_version where organization_id='${org}' order by revision desc limit 1`,
+      ),
+    ),
+    cfg,
+  );
   await click("Biblioteca de agentes");
-  await count(20);
+  await click("Limpar filtros");
+  await count(12);
   await fit(main);
   await cards.first().scrollIntoViewIfNeeded();
   await shot("celular");
@@ -237,11 +294,16 @@ try {
   await fit(main);
   assert.deepEqual(errors, []);
   console.log(
-    "Biblioteca validada em 1440 e 390 px, 20 retratos, 6 equipes, rascunho e leitura da versão isolada sem canais reais.",
+    "Biblioteca validada em 1440 e 390 px, paginação, favoritos, rascunho e leitura da versão isolada sem canais reais.",
   );
 } finally {
-  await browser?.close();
   sql(
     `delete from organization where id='${org}'; delete from "user" where id='${user}';`,
   );
+  await Promise.race([
+    browser?.close(),
+    new Promise((resolve) => setTimeout(resolve, 3000).unref()),
+  ]);
 }
+// Chrome pode manter o processo ativo após as verificações e a limpeza.
+process.exit(0);

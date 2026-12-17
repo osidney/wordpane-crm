@@ -43,8 +43,9 @@ export const GET = conSesion(async (session, req: Request, ctx: Params) => {
     messages.map((r) => r.message.id)
   );
   return Response.json({
-    messages: messages.map((r) =>
-      serializeMessage(
+    messages: messages.map((r) => ({
+      ...(!("capabilities" in session) && r.message.direction==="out" && r.message.feedbackOperatorId ? {operatorId:r.message.feedbackOperatorId}:{}),
+      ...serializeMessage(
         r.message,
         r.media,
         r.message.replyToWaMessageId
@@ -52,7 +53,7 @@ export const GET = conSesion(async (session, req: Request, ctx: Params) => {
           : null,
         reacciones.get(r.message.id) ?? []
       )
-    ),
+    })),
   });
 });
 

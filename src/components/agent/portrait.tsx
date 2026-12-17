@@ -22,6 +22,90 @@ const portraits = [
   "maya",
   "enzo",
   "alice",
+  // agent-portraits-1.webp
+  "cecilia",
+  "joana",
+  "julia",
+  "bianca",
+  "camila",
+  "leticia",
+  "valentina",
+  "manuela",
+  "luiza",
+  "antonella",
+  "mel",
+  "jade",
+  "catarina",
+  "elisa",
+  "olivia",
+  "bella",
+  "diana",
+  "amanda",
+  "gabriela",
+  "fernanda",
+  // agent-portraits-2.webp
+  "paula",
+  "patricia",
+  "melissa",
+  "aline",
+  "vanessa",
+  "nicole",
+  "lorena",
+  "carolina",
+  "milena",
+  "roberta",
+  "eliane",
+  "natalia",
+  "renata",
+  "larissa",
+  "aurora",
+  "yasmin",
+  "eva",
+  "liz",
+  "esther",
+  "augusto",
+  // agent-portraits-3.webp
+  "otavio",
+  "andre",
+  "vinicius",
+  "eduardo",
+  "renato",
+  "arthur",
+  "diego",
+  "gustavo",
+  "henrique",
+  "ravi",
+  "bento",
+  "leonardo",
+  "vicente",
+  "pedro",
+  "matheus",
+  "samuel",
+  "ricardo",
+  "marcelo",
+  "alexandre",
+  "rodrigo",
+  // agent-portraits-4.webp
+  "wagner",
+  "cesar",
+  "fernando",
+  "igor",
+  "murilo",
+  "vitor",
+  "alberto",
+  "jonas",
+  "alex",
+  "danilo",
+  "hugo",
+  "sergio",
+  "benjamin",
+  "atlas",
+  "icaro",
+  "max",
+  "noah",
+  "gael",
+  "oliver",
+  "tomas",
 ];
 
 export function Portrait({
@@ -31,8 +115,10 @@ export function Portrait({
   policy: Agent["policy"];
   className: string;
 }) {
-  const i = portraits.indexOf(policy?.template ?? "");
-  if (!policy?.photo && (policy?.hidePortrait || i < 0)) return null;
+  const index = portraits.indexOf(policy?.template ?? "");
+  if (!policy?.photo && (policy?.hidePortrait || index < 0)) return null;
+  const sheet = Math.floor(index / 20);
+  const i = index % 20;
   return (
     <span
       aria-hidden
@@ -41,7 +127,8 @@ export function Portrait({
         policy?.photo
           ? { backgroundImage: "url(" + policy.photo + ")" }
           : {
-              backgroundImage: "url(/agent-portraits.webp)",
+              backgroundImage:
+                "url(/agent-portraits" + (sheet ? "-" + sheet : "") + ".webp)",
               backgroundSize: "500% 400%",
               backgroundPosition:
                 (i % 5) * 25 + "% " + (Math.floor(i / 5) * 100) / 3 + "%",

@@ -57,6 +57,7 @@ export const agentSchema = z.object({
   policy: z
     .object({
       template: z.string().regex(/^[a-z]{2,32}$/),
+      businessModules: z.array(z.enum(["agro","projects","agency","aesthetics","barber","petshop","legal","food","clinic"])).max(9),
       hidePortrait: z.boolean(),
       photo: z
         .string()
@@ -137,6 +138,7 @@ const linkSchema = z.object({
   members: z.array(id).max(100).optional(),
   source: id,
   target: id,
+  targetGroup: id.optional(),
   keywords: id,
   mode: z.enum(["silent", "introduce", "review"]),
   stage: short,
@@ -153,10 +155,27 @@ export const sceneSchema = z.object({
   previous: short,
 });
 export type Scene = z.infer<typeof sceneSchema>;
+const identity = { id, name:id, goal:z.string().trim().max(600) };
+const groupSchema = z.object({
+  ...identity,
+  agents:z.array(id).min(1).max(40),
+  ruleIds:z.array(id).max(200),
+  linkIds:z.array(id).max(200),
+});
+const librarySchema = z.object({
+  ...identity,
+  agents:z.array(agentSchema).min(1).max(40),
+  rules:z.array(ruleSchema).max(200),
+  links:z.array(linkSchema).max(200),
+});
+export type Group = z.infer<typeof groupSchema>;
+export type GroupSnapshot = z.infer<typeof librarySchema>;
 export const configSchema = z
   .object({
     enabled: z.boolean(),
     agents: z.array(agentSchema).max(40),
+    groups: z.array(groupSchema).max(40).optional(),
+    library: z.array(librarySchema).max(40).optional(),
     channels: z.record(id, z.enum(["human", "observe", "copilot", "auto"])),
     rules: z.array(ruleSchema).max(200),
     links: z.array(linkSchema).max(200),
@@ -175,6 +194,11 @@ export const configSchema = z
   .refine((c) => {
     const ids = new Set(c.agents.map((a) => a.id));
     return (
+      (!c.groups || (new Set(c.groups.map(g=>g.id)).size===c.groups.length &&
+        c.groups.every(g=>new Set(g.agents).size===g.agents.length && g.agents.every(a=>ids.has(a))) &&
+        new Set(c.groups.flatMap(g=>g.ruleIds)).size===c.groups.flatMap(g=>g.ruleIds).length &&
+        new Set(c.groups.flatMap(g=>g.linkIds)).size===c.groups.flatMap(g=>g.linkIds).length)) &&
+      (!c.library || (new Set(c.library.map(g=>g.id)).size===c.library.length && JSON.stringify(c.library).length<=1500000)) &&
       !ids.has("human") &&
       ids.size === c.agents.length &&
       c.rules.every((r) => r.agent === "human" || ids.has(r.agent)) &&
@@ -293,6 +317,12 @@ export function route(team: Team, scene: Scene, intent = ""): Decision {
   });
   if (!team.enabled || mode === "human")
     return stop("Atendimento exclusivo da equipe");
+  // Um agente pode participar de duas equipes. Restringir as transferências
+  // gerenciadas à regra de origem, preservando os vínculos globais anteriores.
+  function inScope(link:Link, rule?:Rule) {
+    const owner=team.groups?.find(g=>g.linkIds.includes(link.id));
+    return !owner || (!!rule && owner.ruleIds.includes(rule.id));
+  }
   if (
     matches(
       scene.text,
@@ -309,7 +339,7 @@ export function route(team: Team, scene: Scene, intent = ""): Decision {
       );
     const human = team.links.find(
       (l) =>
-        l.source === source?.agent &&
+        inScope(l,source) && l.source === source?.agent &&
         l.target === "human" &&
         matches(scene.text, l.keywords),
     );
@@ -321,7 +351,13 @@ export function route(team: Team, scene: Scene, intent = ""): Decision {
   }
   const active = (id: string) =>
     team.agents.find((a) => a.id === id && a.enabled);
-  const rules = eligible(team, scene).sort((a, b) => a.priority - b.priority);
+  const candidates = eligible(team, scene).sort((a, b) => a.priority - b.priority);
+  // A continuidade de uma equipe não muda por uma palavra-chave de outra.
+  // Uma passagem explícita ainda pode alcançar uma regra elegível externa.
+  const previousRule = scene.previous && candidates.find(r=>r.agent===scene.previous);
+  const previousGroup = previousRule && team.groups?.find(g=>g.ruleIds.includes(previousRule.id));
+  const rules = previousGroup ? candidates.filter(r=>previousGroup.ruleIds.includes(r.id) ||
+    (r.agent==="human" && !r.graph && !team.groups?.some(g=>g.ruleIds.includes(r.id)))) : candidates;
   const first = rules.find((r) =>
     r.keywords
       ? matches(scene.text, r.keywords) ||
@@ -357,7 +393,7 @@ export function route(team: Team, scene: Scene, intent = ""): Decision {
   const source = current?.agent ?? graphRun?.agent ?? rule.agent;
   const link = team.links.find(
     (l) =>
-      l.source === source &&
+      inScope(l,current ?? rule) && l.source === source &&
       (matches(scene.text, l.keywords) || intent === "link:" + l.id),
   );
   const from = current?.agent ?? "";
@@ -365,7 +401,9 @@ export function route(team: Team, scene: Scene, intent = ""): Decision {
     if (link.target === "human")
       return { ...stop("Transferência para a equipe"), link };
     const target = active(link.target);
-    if (!target || !rules.some((r) => r.agent === link.target))
+    const targetGroup = team.groups?.find(g=>g.id===link.targetGroup);
+    if (!target || !(link.targetGroup ? candidates : rules).some((r) => r.agent === link.target &&
+        (!link.targetGroup || (targetGroup?.agents.includes(link.target) && targetGroup.ruleIds.includes(r.id)))))
       return stop("Destino indisponível nesta conexão, etapa ou horário");
     return {
       mode,
@@ -465,6 +503,7 @@ export function advanceSimulation(
 
 export type Option = { id: string; name: string };
 export type Directory = {
+  businessModules?: import("./verticals").VerticalId[];
   members?: Option[];
   channels: Option[];
   funnels: Option[];
