@@ -1,5 +1,11 @@
 # Histórico do WordPane CRM
 
+## 1.13.11
+
+- A central de agentes permite oferecer horários, link individual ou ambos. O agente pode exigir antecedência maior, limitar o período e aceitar escolhas como “o segundo horário”. Cancelamento e reagendamento exigem permissão e confirmação.
+- A Agenda consulta conflitos no Google Calendar conectado antes de oferecer e reservar horários. Se a consulta falhar, não confirma a reserva.
+- Atualize a imagem sem migração. Revise as permissões e os limites antes de publicar a equipe. Os canais mantêm o modo atual.
+
 ## 1.13.10
 
 - Arraste um PDF para a conversa, confira o anexo e acrescente uma legenda antes de enviar.

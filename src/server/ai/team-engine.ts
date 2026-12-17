@@ -202,6 +202,7 @@ export async function generate(
                 ].includes(t),
               )
               .join(","),
+          allow.includes("booking") ? "Para marcar reunião, pedir horários ou link de agenda, use booking. Nunca invente horários, links ou confirmações. Para cancelar ou reagendar use booking somente quando o cliente pedir expressamente essa alteração." : "",
           policy?.sequence && !d.link?.stage
             ? "Quando houver mais de uma ação necessária, adicione plan com 2 a 5 objetos {action,detail}. Repita a primeira ação e detalhe nos campos action e detail do JSON principal. Dentro de plan use somente ações permitidas entre qualify, task, followup, offer, discount e stage. Use uma vez cada ação, no máximo uma proposta (offer ou discount), stage sempre por último. Não combine followup com stage, pois o avanço cancela o retorno. Para task e followup use títulos de até 140 caracteres. Mantenha billing, booking e human isolados. Para ação única omita plan."
             : "Sugira apenas uma ação e não inclua plan.",
@@ -358,7 +359,7 @@ export async function deliver(org: string, id: string, reply: string) {
     profile: String(r.revision),
   };
   let lastSent: string | undefined;
-  if (a.permissions.includes("voice") && !r.result?.challenge)
+  if (a.permissions.includes("voice") && !r.result?.challenge && r.result?.action !== "booking")
     lastSent = (
       await replyWithConfiguredVoice({
         ...input,
@@ -375,7 +376,7 @@ export async function deliver(org: string, id: string, reply: string) {
     )?.messageId;
   else {
     const parts =
-      a.policy?.split && !r.result?.challenge ? splitReply(reply) : [reply];
+      a.policy?.split && !r.result?.challenge && r.result?.action !== "booking" ? splitReply(reply) : [reply];
     for (const [index, text] of parts.entries()) {
       if (index) {
         await new Promise((resolve) => setTimeout(resolve, 900));
@@ -491,7 +492,15 @@ export async function handleTeam(
       await pg`update agent_turn set agent=${agent.id},label=${agent.name},audit_sources=${prev?.audit_sources ? JSON.stringify(prev.audit_sources) : null}::text::jsonb,reason='Confirmação do cliente',actor=${actor.userId},result=${JSON.stringify({ action: challenge.action })}::text::jsonb where organization_id=${org} and id=${turn}`;
       if (!(await valid(org, turn)))
         return void (await pg`update agent_turn set state='cancelled' where organization_id=${org} and id=${turn}`);
-      await confirm(actor, id, c.latest, prev!.id, challenge, text);
+      const confirmation = await confirm(actor, id, c.latest, prev!.id, challenge, text);
+      if (confirmation) {
+        // A reserva pode avançar o funil. Revalidar o atendimento na etapa atual.
+        const after = await context(org, id);
+        if (!after?.live || after.latest !== c.latest || after.channel !== c.channel) throw Error("stale");
+        await pg`update agent_turn set stage=${after.stage},state='sending',result=result||jsonb_build_object('reply',${confirmation}::text,'executed',true),updated_at=now() where organization_id=${org} and id=${turn} and state='thinking'`;
+        await deliver(org, turn, confirmation);
+        return;
+      }
       await pg`update agent_turn set state='approved',updated_at=now() where organization_id=${org} and id=${turn}`;
       notify(org, id);
       return;
@@ -619,7 +628,7 @@ export async function handleTeam(
       if (!(await valid(org, turn))) state = "cancelled";
       else {
         if (result.action === "booking" || result.action === "billing") {
-          const offer = await prepare(actor, id, result.action, a);
+          const offer = await prepare(actor, id, result.action, a, text);
           if (!offer) state = "pending";
           else {
             result.reply = offer.reply;

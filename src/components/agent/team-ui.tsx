@@ -1016,6 +1016,48 @@ function Controls({
           </select>
         </label>
       ))}
+      {a.permissions.includes("booking") && (
+        <section className="col-span-full space-y-3 rounded-xl border bg-card p-4">
+          <h3 className="font-semibold">Agendamentos</h3>
+          <p className={muted}>A Agenda da empresa define expediente, duração, calendário, Meet e lembretes. O agente respeita sempre o prazo mais restritivo.</p>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <Field label="Como oferecer horários">
+              <select className={field} value={p.bookingMode ?? "text"}
+                onChange={e => update({ bookingMode: e.target.value as Policy["bookingMode"] })}>
+                <option value="text">Horários por mensagem</option>
+                <option value="link">Link individual</option>
+                <option value="both">Horários e link</option>
+                <option value="choice">Conforme o pedido do cliente</option>
+              </select>
+            </Field>
+            <Field label="Anfitrião da reunião">
+              <select className={field} value={p.bookingHost ?? ""} onChange={e => update({ bookingHost: e.target.value || undefined })}>
+                <option value="">Sem anfitrião fixo</option>
+                {options.members?.map(m => <option key={m.id} value={m.id}>{m.name}</option>)}
+              </select>
+            </Field>
+            {a.permissions.includes("stage") && auto.includes("stage") && (
+              <Field label="Etapa após a reserva">
+                <select className={field} value={p.bookingStage ?? ""} onChange={e => update({ bookingStage: e.target.value || undefined })}>
+                  <option value="">Avanço padrão da Agenda</option>
+                  {options.stages.filter(s => s.kind === "open" && p.destinations?.includes(s.id)).map(s =>
+                    <option key={s.id} value={s.id}>{s.funnel} · {s.name}</option>)}
+                </select>
+              </Field>
+            )}
+            {num("bookingNotice", "Antecedência mínima em horas", 0, 72, 1, "Da Agenda")}
+            {num("bookingDays", "Prazo máximo em dias", 1, 60, 1, "Da Agenda")}
+            {num("bookingCount", "Sugestões por mensagem", 1, 5, 1, "3")}
+          </div>
+          <p className={muted}>O link individual requer Google Agenda e negociação vinculada. Para atendimento sem intervenção, use a ação automática em um canal no modo Automático.</p>
+          {(["bookingReschedule","bookingCancel"] as const).map(key => (
+            <label key={key} className="flex items-center gap-2 text-sm">
+              <input type="checkbox" checked={!!p[key]} onChange={e => update({[key]:e.target.checked})}/>
+              {key === "bookingCancel" ? "Permitir cancelamento com código de confirmação" : "Permitir reagendamento com confirmação"}
+            </label>
+          ))}
+        </section>
+      )}
       {a.permissions.includes("followup") &&
         num("hours", "Retorno em horas · 1 a 168", 1, 168, 1, "24")}
       {a.permissions.includes("stage") && auto.includes("stage") && (

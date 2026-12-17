@@ -1,3 +1,4 @@
+import { agentCalendar, withinWindow, type BookingLimits } from "./agent-booking";
 import { and, asc, eq, gte, inArray } from "drizzle-orm";
 import { getDb, schema } from "@/lib/db";
 import { newId } from "@/lib/db/ids";
@@ -101,15 +102,19 @@ export async function createSessionBooking(input: {
   reminderEmail?: {accountId:string;thread:string;parent:string};
   bookingId?: string;
   emailRecipient?: string;
+  limits?: BookingLimits;
   requireOffer: boolean;
   now?: Date;
 }): Promise<BookingResult> {
   const db = getDb();
-  const settings = await getSettings(input.organizationId);
+  const settings = agentCalendar(await getSettings(input.organizationId), input.limits);
 
   if (Number.isNaN(Date.parse(input.startUtc))) {
     throw new BookingError("invalid", "Instante inválido");
   }
+
+  if (input.limits && !withinWindow(input.startUtc, settings, input.now ?? new Date()))
+    throw new BookingError("slot_taken", "O horário está fora do prazo permitido.");
 
   // Contexto de la conversación: contacto y si es del Laboratorio.
   let isTest = false;
@@ -162,13 +167,14 @@ export async function createSessionBooking(input: {
   // REGLA 2 (primera mitad): el hueco debe seguir libre AHORA.
   const slot = await findSlot(input.organizationId, input.startUtc, {
     now: input.now,
+    sandbox: isTest,
     settings,
   });
   if (!slot) {
     throw new BookingError(
       "slot_taken",
       "Esse horário já não está disponível",
-      await refreshOffer(input.organizationId, input.conversationId, {
+      await refreshOffer(input.organizationId, input.requireOffer ? input.conversationId : null, { settings, sandbox: isTest,
         now: input.now,
       })
     );
@@ -205,7 +211,7 @@ export async function createSessionBooking(input: {
         connector: settings.connector,
         isTest,
         title: input.title,
-        hostName: input.hostName,
+        hostName: input.hostName ?? input.limits?.hostName,
         creatorUserId: input.creatorUserId,
         customerReminders: input.customerReminders ?? true,
         reminderEmail: input.reminderEmail,
@@ -221,7 +227,7 @@ export async function createSessionBooking(input: {
       throw new BookingError(
         "slot_taken",
         "Este horário acabou de ser reservado",
-        await refreshOffer(input.organizationId, input.conversationId, {
+        await refreshOffer(input.organizationId, input.requireOffer ? input.conversationId : null, { settings, sandbox: isTest,
           now: input.now,
         })
       );
@@ -243,7 +249,8 @@ export async function createSessionBooking(input: {
   if (contactId) await advanceLeadStage(
     input.organizationId,
     contactId,
-    input.source === "ai" ? "bot" : "dueno"
+    input.source === "ai" ? "bot" : "dueno",
+    input.limits?.bookingStage
   ).catch((err) => {
     console.warn(`[agenda] avance de etapa falló: ${err}`);
   });
@@ -298,7 +305,17 @@ export async function createBlock(input: {
   }
 }
 
+type ExpectedBooking = { conversationId: string; start: string };
+function sameBooking(id: string, expected?: ExpectedBooking) {
+  const b = schema.booking;
+  return expected ? and(eq(b.id,id),eq(b.status,"agendada"),eq(b.kind,"session"),
+    eq(b.conversationId,expected.conversationId),eq(b.isTest,false),
+    eq(b.scheduledAt,new Date(expected.start)),gte(b.scheduledAt,new Date())) : eq(b.id,id);
+}
+
 export async function rescheduleBooking(input: {
+  expected?: ExpectedBooking;
+  limits?: BookingLimits;
   organizationId: string;
   bookingId: string;
   startUtc: string;
@@ -310,10 +327,14 @@ export async function rescheduleBooking(input: {
     throw new BookingError("invalid", "O agendamento foi cancelado");
   }
 
-  const settings = await getSettings(input.organizationId);
+  const settings = agentCalendar(await getSettings(input.organizationId), input.limits);
+  if (input.expected && (settings.slotMinutes !== booking.durationMinutes ||
+      !withinWindow(input.startUtc, settings, input.now ?? new Date())))
+    throw new BookingError("slot_taken", "Confira a nova data e a duração da reunião.");
   // excludeBookingId: la propia cita no debe bloquearse a sí misma.
   const slot = await findSlot(input.organizationId, input.startUtc, {
     excludeBookingId: booking.id,
+    sandbox: booking.isTest,
     now: input.now,
     settings,
   });
@@ -326,8 +347,9 @@ export async function rescheduleBooking(input: {
     const updated = await db
       .update(schema.booking)
       .set({ scheduledAt: new Date(slot.startUtc), attendance:null, updatedAt: new Date() })
-      .where(eq(schema.booking.id, booking.id))
+      .where(sameBooking(booking.id, input.expected))
       .returning();
+    if (!updated.length) throw new BookingError("invalid", "O agendamento mudou.");
     next = updated[0]!;
   } catch (err) {
     if (isUniqueViolation(err)) {
@@ -432,6 +454,7 @@ export async function rescheduleForConversation(input: {
 
 /** Idempotente: cancelar una cita ya cancelada no falla ni cambia nada. */
 export async function cancelBooking(input: {
+  expected?: ExpectedBooking;
   organizationId: string;
   bookingId: string;
 }): Promise<void> {
@@ -439,10 +462,11 @@ export async function cancelBooking(input: {
   const booking = await getOwnBooking(input.organizationId, input.bookingId);
   if (booking.status === "cancelada") return;
 
-  await db
+  const changed = await db
     .update(schema.booking)
     .set({ status: "cancelada", updatedAt: new Date(), calendarDeleteDue: !booking.isTest && booking.externalRef ? new Date(Date.now()+120_000) : null })
-    .where(eq(schema.booking.id, booking.id));
+    .where(sameBooking(booking.id, input.expected)).returning({ id: schema.booking.id });
+  if (!changed.length) throw new BookingError("invalid", "O agendamento mudou.");
 
   const settings = await getSettings(input.organizationId);
   await withConnector(booking, settings, async (conn, externalRef) => {
@@ -635,11 +659,11 @@ async function withConnector(
 async function refreshOffer(
   organizationId: string,
   conversationId: string | null | undefined,
-  opts: { now?: Date }
+  opts: { now?: Date; settings?: CalendarSettings; sandbox?: boolean }
 ): Promise<OfferedSlot[]> {
   let fresh: AvailableSlot[] = [];
   try {
-    fresh = (await computeAvailability(organizationId, { now: opts.now })).slice(
+    fresh = (await computeAvailability(organizationId, opts)).slice(
       0,
       FRESH_ALTERNATIVES
     );
@@ -710,7 +734,8 @@ async function getContactName(
 async function advanceLeadStage(
   organizationId: string,
   contactId: string,
-  source: "bot" | "dueno"
+  source: "bot" | "dueno",
+  destination?: string
 ): Promise<void> {
   const db = getDb();
   const leads = await db
@@ -740,7 +765,7 @@ async function advanceLeadStage(
 
   const currentIdx = stages.findIndex((s) => s.id === lead.stageId);
   if (currentIdx < 0) return;
-  const nextOpen = stages.find((s, i) => i > currentIdx && s.funnelId===stages[currentIdx]?.funnelId && s.kind === "open");
+  const nextOpen = stages.find((s, i) => i > currentIdx && (!destination || s.id === destination) && s.funnelId===stages[currentIdx]?.funnelId && s.kind === "open");
   if (!nextOpen) return; // ya está en la última etapa abierta (o en un ancla)
 
   await moveLeadToStage({

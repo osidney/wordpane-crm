@@ -99,6 +99,14 @@ export const agentSchema = z.object({
       documents: z
         .array(z.object({ name: id, body: z.string().min(1).max(30000) }))
         .max(5),
+      bookingMode: z.enum(["text", "link", "both", "choice"]),
+      bookingHost: id.optional(),
+      bookingStage: id.optional(),
+      bookingNotice: z.int().min(0).max(72),
+      bookingCount: z.int().min(1).max(5),
+      bookingDays: z.int().min(1).max(60),
+      bookingReschedule: z.boolean(),
+      bookingCancel: z.boolean(),
       chargeLimit: z.int().min(0).max(100000000),
       discountPercent: z.int().min(0).max(50),
       delay: z.int().min(0).max(10),

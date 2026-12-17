@@ -81,7 +81,7 @@ export async function GET(req: Request) {
 
   const db = getDb();
   const rows = await db
-    .select({ id: schema.conversation.id })
+    .select({ id: schema.conversation.id, isTest: schema.conversation.isTest })
     .from(schema.conversation)
     .where(
       scoped(
@@ -105,6 +105,7 @@ export async function GET(req: Request) {
     !date || (date >= hoy && date <= addDaysISO(hoy, settings.maxDaysAhead));
   const todos = dentro
     ? await computeAvailability(organizationId, {
+        sandbox: rows[0].isTest,
         settings,
         now,
         ...(date ? { fromISO: date, toISO: date } : {}),

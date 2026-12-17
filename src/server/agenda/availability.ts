@@ -18,10 +18,7 @@ import { getSettings, type CalendarSettings } from "@/server/agenda/settings";
  * 015 — Motor de disponibilidad:
  *   horario semanal del negocio − citas activas − bloqueos manuales.
  *
- * Limitación v1 documentada (Constitución VII): NO lee calendarios externos.
- * Es una decisión, no un olvido: meter al proveedor en este camino acoplaría su
- * latencia y sus caídas a la pantalla que más se usa. Los compromisos de fuera
- * se reflejan con bloqueos manuales.
+ * Google Calendar também bloqueia os eventos ocupados da conta conectada.
  */
 
 export type AvailableSlot = SlotUtc & { label: string };
@@ -78,6 +75,7 @@ export function filterFreeSlots(
 export async function computeAvailability(
   organizationId: string,
   opts?: {
+    sandbox?: boolean;
     fromISO?: string;
     toISO?: string;
     excludeBookingId?: string;
@@ -95,13 +93,25 @@ export async function computeAvailability(
   const candidates = buildCandidateSlots(settings, from, to);
   if (candidates.length === 0) return [];
 
-  const busy = await getBusyIntervals(organizationId, {
+  const range = {
     fromUtc: zonedWallClockToUtc(from, "00:00", tz) ?? new Date(0),
     toUtc:
       zonedWallClockToUtc(addDaysISO(to, 1), "00:00", tz) ??
       new Date(now.getTime() + 86_400_000 * 61),
     excludeBookingId: opts?.excludeBookingId,
-  });
+  };
+  const busy = await getBusyIntervals(organizationId, range);
+  if (!opts?.sandbox && settings.connector === "google") {
+    const { listGoogleBusy } = await import("./connectors/google");
+    const [own] = opts?.excludeBookingId ? await getDb().select({ ref: schema.booking.externalRef })
+      .from(schema.booking).where(scoped(schema.booking.organizationId, organizationId,
+        eq(schema.booking.id, opts.excludeBookingId))).limit(1) : [];
+    try {
+      busy.push(...await listGoogleBusy(organizationId, range.fromUtc, range.toUtc, tz, own?.ref));
+    } catch {
+      throw new Error("Não foi possível consultar o Google Agenda. Tente novamente antes de reservar.");
+    }
+  }
 
   return filterFreeSlots(candidates, busy, {
     now,
@@ -125,7 +135,7 @@ export async function computeAvailability(
 export async function findSlot(
   organizationId: string,
   whenISO: string,
-  opts?: { excludeBookingId?: string; now?: Date; settings?: CalendarSettings }
+  opts?: { sandbox?: boolean; excludeBookingId?: string; now?: Date; settings?: CalendarSettings }
 ): Promise<AvailableSlot | null> {
   const target = Date.parse(whenISO);
   if (Number.isNaN(target)) return null;
@@ -134,6 +144,7 @@ export async function findSlot(
   const dayInTz = todayInTz(new Date(target), settings.timezone);
 
   const slots = await computeAvailability(organizationId, {
+    sandbox: opts?.sandbox,
     fromISO: addDaysISO(dayInTz, -1),
     toISO: addDaysISO(dayInTz, 1),
     excludeBookingId: opts?.excludeBookingId,

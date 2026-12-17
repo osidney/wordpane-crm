@@ -1,3 +1,4 @@
+import { agentCalendar, shareLimits } from "@/server/agenda/agent-booking";
 import { randomUUID } from "node:crypto";
 import { addDaysISO, dayIsoInTz, todayInTz } from "@/lib/time/slots";
 import { getSql } from "@/lib/db";
@@ -63,7 +64,12 @@ async function bookingCalendar(
   error?: { message: string; status: number },
 ) {
   const today = todayInTz(now, settings.timezone);
-  const slots = await computeAvailability(share.organization_id, { settings, now });
+  const slots = await computeAvailability(share.organization_id, { settings, now }).catch(() => null);
+  if (!slots) return renderPublicBooking({
+    title: share.title, company: share.company, timezone: settings.timezone,
+    duration: settings.slotMinutes, today, lastDay: today, slots: [], query,
+    error: { message: "Agenda temporariamente indisponível. Tente novamente em alguns minutos.", status: 503 },
+  });
   return renderPublicBooking({
     title: share.title, company: share.company, timezone: settings.timezone,
     duration: settings.slotMinutes, today, lastDay: addDaysISO(today, settings.maxDaysAhead),
@@ -95,7 +101,7 @@ export async function GET(req: Request, ctx: Context) {
   const sql = getSql();
   const [b] =
     await sql`select meeting_link,status,extract(epoch from scheduled_at)*1000 as epoch from booking where organization_id=${r.organization_id} and id=${"shared-" + r.id}`;
-  const settings = await getSettings(r.organization_id);
+  const settings = agentCalendar(await getSettings(r.organization_id), shareLimits(r.details));
   if (b)
     return renderBookingStatus({ title: r.title, company: r.company }, {
       status: b.status,
@@ -124,7 +130,7 @@ export async function POST(req: Request, ctx: Context) {
     });
   } else {
     if (!agendaEnabled() || !r.conversation_id) return missing();
-    const settings = await getSettings(r.organization_id);
+    const settings = agentCalendar(await getSettings(r.organization_id), shareLimits(r.details));
     if (settings.connector !== "google") return missing();
 
     const query = new URL(req.url).searchParams;
@@ -147,7 +153,8 @@ export async function POST(req: Request, ctx: Context) {
         bookingId: "shared-" + r.id,
         organizationId: r.organization_id,
         conversationId: r.conversation_id,
-        source: "manual",
+        source: r.details?.startsWith("agent:") ? "ai" : "manual",
+        limits: shareLimits(r.details),
         title: r.title,
         startUtc: slot,
         requireOffer: false,

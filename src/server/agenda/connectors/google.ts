@@ -282,3 +282,12 @@ export const googleConnector: AgendaConnector<GoogleCreds> = {
 function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
+
+export async function listGoogleBusy(org: string, from: Date, to: Date, timezone: string, exclude?: string | null) {
+  const { getGoogleCredentials } = await import("./google-credentials");
+  const { googleBusy } = await import("../google-busy");
+  const creds = await getGoogleCredentials(org);
+  if (!creds || creds.status !== "connected") throw new ConnectorError("google", "Reconecte o Google Agenda.");
+  const signal = AbortSignal.timeout(12000);
+  return googleBusy(query => googleFetch(creds, eventsPath(creds, "?" + query), { signal }), from, to, timezone, exclude);
+}
