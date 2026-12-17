@@ -170,6 +170,9 @@ it.skipIf(!url).each(["publicação, modos, concorrência e intervenção humana
         expect(row).toMatchObject({ai_enabled:true,handoff_reason:null,handoff_at:null});
         expect((await pg`select reason from agent_turn where id=${failed}`)[0]?.reason).toContain("HTTP 400");
         expect(sent).not.toHaveBeenCalled();
+        const recovered = await dispatch("auto", "sent");
+        expect((await valid(org, recovered))?.r.result.sentReply).toBe("Olá!");
+        expect(sent).toHaveBeenCalledTimes(1);
         return;
       }
       if (scenario === "avanço automático") {
