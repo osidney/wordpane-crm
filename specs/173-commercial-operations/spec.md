@@ -51,3 +51,26 @@ O relatório considera o histórico da equipe em todos os serviços. Conta atend
 - [x] Versão local 1.29.2 na porta 3220, build 8d985d4. Em 17/12/2026, os roteiros testar-piloto-voz e testar-voz-agente passaram com dados fictícios. A fila e o menu foram medidos em 320, 390, 820, 1024 e 1440 px. O resumo de Resultados foi verificado no aplicativo com um responsável e em componente isolado com vários registros e nomes longos.
 - [ ] Comparar tarifas e valores conferidos com demonstrativos dos provedores.
 - [ ] Homologar WhatsApp, e-mail e voz com destinos autorizados. Incluir interrupção da fala, equipe disponível e indisponível, transcrição, resumo, retorno e recusa. Registrar evidências conforme o roteiro 172.
+
+## Telefonia com IA — melhorias adiadas em 17/12/2026
+
+**Planejamento futuro, sem data definida.** As versões abaixo indicam uma sequência sugerida. Confirmar a numeração ao retomar. Este registro não autoriza ativação, discagem ou publicação.
+
+Na versão local 1.29.2, a prospecção abre o discador do dispositivo. O piloto de IA usa um destino de teste autorizado e um agente configurado no ElevenLabs com número Twilio. O CRM verifica instruções e registra o retorno pós-chamada. A validação local usou simulações.
+
+### Sequência proposta
+
+- [ ] **1.30.0 — Central de telefonia.** Gerenciar números, conexões, permissões, diagnóstico e destino de transferência por empresa.
+- [ ] **1.31.0 — Agentes de voz.** Escolher voz e instruções no CRM, comparar com o agente remoto e sincronizar com revisão e possibilidade de reversão.
+- [ ] **1.32.0 — Ligação individual com IA.** Iniciar pela conversa, contato, funil ou prospecção. Revisar destino e agente, preservar o discador manual e vincular o resultado ao histórico.
+- [ ] **1.33.0 — Campanhas de voz.** Respeitar horários, limites de tentativas e orçamento. Permitir pausa e interromper contatos após recusa.
+- [ ] **1.34.0 — Chamadas recebidas.** Encaminhar ao especialista adequado, oferecer transferência humana e registrar retorno quando a equipe estiver indisponível.
+- [ ] **1.35.0 — Ações durante a chamada.** Consultar disponibilidade, confirmar agendamento, qualificar o lead e registrar mudanças de etapa com autoria e proteção contra duplicidade.
+- [ ] **1.36.0 — Painel ao vivo.** Mostrar chamadas, desempenho e conversão. Distinguir custos estimados, pendentes e conferidos.
+- [ ] **1.37.0 — Qualidade.** Revisar transcrições, resumos, objeções e sugestões de melhoria com aprovação humana antes de alterar agentes.
+
+### Como retomar
+
+1. Conferir o [roteiro do piloto](../../tests/e2e/voice-specialist.md) e as pendências de homologação acima. Validar em destinos autorizados a interrupção da fala, transferência com e sem equipe, retorno, transcrição, resumo e tarifas.
+2. Definir os controles de consentimento, identificação da IA, gravação autorizada, acesso e retenção, bloqueios por destino e limites de gastos antes de ampliar a discagem.
+3. Abrir a especificação da Central de telefonia com critérios de aceite e testes isolados. Manter o piloto desativado por padrão até liberação explícita.
