@@ -1,5 +1,13 @@
 # Histórico do WordPane CRM
 
+## 1.22.0
+
+- O funil destaca avanços confirmados por agentes, com origem, destino, horário e histórico recente. A IA recebe as próximas etapas e os requisitos do funil. Ganho e perda continuam sob controle humano.
+- Voz por agente no WhatsApp com prévia e limites da conta ElevenLabs. A equipe aguarda a transcrição de áudio e encaminha para atendimento humano quando não consegue interpretar o áudio.
+- Diagnóstico, metas e indicadores de participação dos agentes. As transferências podem incluir um resumo estruturado. As sugestões permitem abrir registros autorizados de módulos de negócio, revisar retornos e editar correções antes da aprovação.
+- As integrações podem assinar eventos de resposta do agente e de mudança de etapa. Nenhuma inscrição é adicionada automaticamente.
+- Antes de atualizar, faça backup e aplique as migrações 0166 e 0167 na ordem habitual. Confira o diagnóstico e valide as regras em Copiloto antes de liberar automações. A atualização preserva os modos de operação. Se voltar à imagem anterior, suspenda novas assinaturas desses dois eventos e evite salvar equipes com o editor antigo.
+
 ## 1.21.0
 
 Consolidação local do roteiro 1.15–1.21.

@@ -11,7 +11,7 @@ const billing = vi.hoisted(() =>
 vi.mock("@/server/ai/authorized-billing", () => ({
   authorizedBilling: billing,
 }));
-import { it, expect, vi } from "vitest";
+import { afterAll, it, expect, vi } from "vitest";
 import postgres from "postgres";
 import { configSchema } from "@/lib/agent-team";
 import { save, published, context } from "@/server/ai/team-store";
@@ -76,12 +76,16 @@ vi.mock("@/server/analytics/period", async (original) => ({
 }));
 vi.mock("@/server/uazapi/settings", () => ({ uazEnabled: () => true }));
 const url = process.env.AGENT_TEST_DB;
-it.skipIf(!url)(
-  "publicação, modos, concorrência e intervenção humana com PostgreSQL isolado",
-  async () => {
+// Drizzle mantém o cliente em cache durante toda a suíte.
+let shared: ReturnType<typeof postgres> | undefined;
+afterAll(async () => { await shared?.end(); });
+it.skipIf(!url).each(["publicação, modos, concorrência e intervenção humana", "avanço automático"])(
+  "%s com PostgreSQL isolado",
+  async (scenario) => {
+    vi.clearAllMocks();
     if (!url || new URL(url).hostname !== "127.0.0.1")
       throw Error("Use um banco local descartável");
-    const pg = postgres(url, { max: 1 });
+    const pg = shared ??= postgres(url, { max: 1 });
     const db = globalThis as typeof globalThis & { __voceroSql?: typeof pg };
     const org = crypto.randomUUID(),
       user = crypto.randomUUID(),
@@ -157,6 +161,26 @@ it.skipIf(!url)(
           await pg`select state from agent_turn where organization_id=${org} and id=${mid}`;
         expect(row?.state).toBe(expected);
         return mid;
+      }
+      if (scenario === "avanço automático") {
+        const next = crypto.randomUUID();
+        await pg`insert into member(id,organization_id,user_id,role) values(${user},${org},${user},'owner')`;
+        await pg`insert into sales_funnel(organization_id,id,name,is_default,ai_mode,ai_rules)
+          values(${org},'principal','Principal',true,'automatic',${JSON.stringify([{stageId:next,fields:["interesse"]}])}::text::jsonb)
+          on conflict (organization_id,id) do update set ai_mode='automatic',ai_rules=excluded.ai_rules`;
+        await pg`insert into pipeline_stage(id,organization_id,name,position) values
+          (${id},${org},'Novo',0),(${next},${org},'Qualificação',1)`;
+        await pg`insert into lead(id,organization_id,contact_id,stage_id,position) values(${id},${org},${id},${id},1)`;
+        await pg`update contact set ficha='{"interesse":"Conhecer o produto"}' where id=${id}`;
+        team.agents[0]!.permissions.push("stage","ficha");
+        team.agents[0]!.policy = {automatic:["stage"], destinations:[next]};
+        reply.mockResolvedValueOnce({ok:true,data:{reply:"Olá",summary:"Interesse confirmado",action:"stage",detail:next}});
+        await dispatch("auto", "approved");
+        const moves = await pg`select from_stage_id,to_stage_id,agent_snapshot from lead_stage_event where organization_id=${org}`;
+        expect(moves).toHaveLength(1);
+        expect(moves[0]).toMatchObject({from_stage_id:id,to_stage_id:next,agent_snapshot:{name:"Lia",id:"a"}});
+        expect(sent).not.toHaveBeenCalled();
+        return;
       }
       await dispatch("human", "manual");
       expect(reply).not.toHaveBeenCalled();
@@ -577,7 +601,7 @@ it.skipIf(!url)(
       await pg`delete from organization where id=${org}`;
       await pg`delete from "user" where id=${user}`;
       delete db.__voceroSql;
-      await pg.end();
+
     }
   },
 );

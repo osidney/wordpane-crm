@@ -76,3 +76,13 @@ export function learningDraft(
     ),
   };
 }
+
+export function learningIssue(text: string) {
+  const clean = text.trim();
+  if (!clean) return "Escreva a orientação antes de aprovar.";
+  if (/\r|\n/.test(clean) || clean.length > 2000)
+    return "Escreva uma única linha de até 2.000 caracteres.";
+  if (clean.includes("[oculto]") || redactLearning(clean) !== clean)
+    return "Remova dados pessoais, links e trechos ocultos antes de aprovar.";
+  return "";
+}

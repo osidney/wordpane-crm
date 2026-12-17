@@ -1,3 +1,5 @@
+import type { StageMove } from "@/lib/stage-agent";
+import { published } from "@/server/ai/team-store";
 import { capabilitiesFor } from "@/server/channels/capabilities";
 import { additionalActions } from "@/server/leads/pending-actions";
 import { agendaEnabled } from "@/server/agenda/flag";
@@ -36,6 +38,19 @@ export const GET = withAuth(async (session) => {
       lastMessageAt: schema.conversation.lastMessageAt,
       conversationOwner:schema.conversation.assigneeId,
       conversationId: schema.conversation.id,
+      moves: sql<StageMove[] | null>`case when ${schema.conversation.id} is not null then (
+        select jsonb_agg(jsonb_build_object(
+          'id', h.id, 'agent', h.agent_snapshot, 'from', h.from_stage_name, 'to', h.to_stage_name,
+          'stage', h.to_stage_id, 'at', h.occurred_at at time zone 'UTC', 'latest', h.n=1
+        ) order by h.n) filter (where h.source='bot' and h.from_stage_name is not null and not h.approximate)
+        from (
+          select id, source, agent_snapshot, from_stage_name, to_stage_name, to_stage_id, occurred_at,
+            approximate, row_number() over (order by occurred_at desc, created_at desc, id desc) n
+          from lead_stage_event
+          where organization_id=${schema.lead.organizationId} and lead_id=${schema.lead.id}
+          order by occurred_at desc, created_at desc, id desc limit 5
+        ) h
+      ) end`,
       aiSuggestion: sql<boolean>`exists (
         select 1 from funnel_ai_suggestion a
         join conversation suggestion_chat on suggestion_chat.id=a.conversation_id and suggestion_chat.organization_id=a.organization_id
@@ -73,7 +88,12 @@ export const GET = withAuth(async (session) => {
     const id = cardOwnerId({ nextOwner: row.lead.nextOwner, conversationOwner: row.conversationOwner });
     if (id && names.has(id)) owners.add(id);
   }
+  const actors = new Set(leads.flatMap(r => r.moves?.map(m => m.agent?.id).filter(Boolean) ?? []));
+  const photos = actors.size ? (await published(session.organizationId)).config.agents
+    .filter(a => actors.has(a.id) && a.policy?.photo && !a.policy.hidePortrait)
+    .map(a => [a.id, a.policy?.photo]) : [];
   return Response.json({
+    agentPhotos: Object.fromEntries(photos),
     ownerPhotos: await memberPhotos(session.organizationId, owners),
     funnels:await funnelDirectory(session.organizationId),
     team,
@@ -111,6 +131,7 @@ export const GET = withAuth(async (session) => {
         accountName: r.contact.channel === "whatsapp" ? accounts.get(uazKey(r.contact.waIdentity))?.name : undefined,
       },
       conversationId: r.conversationId,
+      moves: r.moves ?? [],
       aiSuggestion: r.aiSuggestion,
     })),
   });

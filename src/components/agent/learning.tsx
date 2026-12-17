@@ -6,6 +6,7 @@ import { box, field, grid, row, stamp, muted, Select, Field } from "./team-ui";
 import type { Team } from "@/lib/agent-team";
 import {
   learningDraft,
+  learningIssue,
   type LearningRow,
   type LearningState,
 } from "@/lib/agent-learning";
@@ -164,6 +165,13 @@ function Entry({
   const agent = team.agents.find((a) => a.id === i.agent);
   const apply = (value: string, remove = false) =>
     learningDraft(team, i.agent, value, remove);
+  const draft = text.trim() ? apply(text) : null;
+  const preview = draft?.agents.find((a) => a.id === i.agent)?.instructions;
+  const issue =
+    learningIssue(text) ||
+    (!preview
+      ? "Confira o agente, o limite de 6.000 caracteres e possíveis duplicações."
+      : "");
   async function review(state: "approved" | "rejected" | "reverted") {
     const next =
       state === "approved"
@@ -247,15 +255,47 @@ function Entry({
           </div>
         ))}
         {i.state === "pending" && (
-          <Field label="Orientação geral para o agente">
-            <input
-              value={text}
-              onChange={(e) => write(e.target.value)}
-              maxLength={2000}
-              className={field}
-              placeholder="Escreva a regra sem dados pessoais ou condições exclusivas do contato."
-            />
-          </Field>
+          <>
+            <Field label="Orientação geral para o agente">
+              <textarea
+                rows={3}
+                value={text}
+                onChange={(e) => write(e.target.value)}
+                maxLength={2000}
+                className={field}
+                placeholder="Escreva a regra sem dados pessoais ou condições exclusivas do contato."
+              />
+            </Field>
+            {i.correction && !text && (
+              <Button
+                disabled={busy}
+                variant="outline"
+                size="sm"
+                onClick={() => write(i.correction.replace(/\s+/g, " ").trim())}
+              >
+                Usar correção como ponto de partida
+              </Button>
+            )}
+            <p className={muted}>
+              Generalize a orientação para outras conversas. Confira nomes,
+              preços e promessas antes de aprovar.
+            </p>
+            {text && issue && (
+              <p role="alert" className="text-danger-text">
+                {issue}
+              </p>
+            )}
+            {!issue && preview && (
+              <details className="rounded-xl border bg-subtle p-3">
+                <summary className="cursor-pointer font-medium">
+                  Conferir instruções após aprovação · {preview.length}/6000
+                </summary>
+                <p className="mt-2 max-h-52 overflow-auto whitespace-pre-wrap text-xs leading-5">
+                  {preview}
+                </p>
+              </details>
+            )}
+          </>
         )}
         {i.state === "approved" && apply(approved) && (
           <Button
@@ -296,7 +336,7 @@ function Entry({
                   <Button
                     size="sm"
                     disabled={
-                      busy || !text.trim() || !agent || reason.trim().length < 3
+                      busy || !!issue || !agent || reason.trim().length < 3
                     }
                     onClick={() => review("approved")}
                   >

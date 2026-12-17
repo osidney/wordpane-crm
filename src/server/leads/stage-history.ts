@@ -32,6 +32,7 @@ export type MoveResult =
     };
 
 export type MoveInput = {
+  agentSnapshot?: import("@/lib/stage-agent").StageAgent;
   expectedStageId?: string;
   guard?: (tx: StageTransaction) => Promise<boolean>;
   afterMove?: (tx: StageTransaction) => Promise<void>;
@@ -149,6 +150,7 @@ export async function moveLeadToStage(input: MoveInput): Promise<MoveResult> {
         occurredAt,
         actorUserId: input.actorUserId ?? null,
         source: input.source,
+        agentSnapshot: input.source === "bot" ? input.agentSnapshot ?? null : null,
         approximate: false,
         lossReason: target.kind === "lost" ? input.lossReason ?? null : null,
         lossNote: target.kind === "lost" ? input.lossNote ?? null : null,

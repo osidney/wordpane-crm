@@ -10,7 +10,7 @@ export async function graphInput(
   const pg = getSql();
   const batch = ids?.length ? ids : [messageId];
   const rows = await pg`select m.text,n.transcript from message m
- left join audio_note n on n.message_id=m.id and n.organization_id=m.organization_id
+ left join audio_note n on n.show_transcript and n.message_id=m.id and n.organization_id=m.organization_id
  where m.organization_id=${org} and m.conversation_id=${conversation}
  and m.direction='in' and m.id=any(${pg.array(batch)}::text[])
  order by array_position(${pg.array(batch)}::text[],m.id)`;

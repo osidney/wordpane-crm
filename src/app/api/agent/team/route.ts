@@ -253,6 +253,7 @@ export const POST = withAuth(async (s, req: Request) => {
           (hits) => { sources = hits; },
           d.scene.channel, execution,
           (reason) => { rejection = reason; },
+          d.scene.stage,
         )
       : null;
   const judge =

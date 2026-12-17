@@ -1,4 +1,6 @@
 "use client";
+import { BusinessShortcuts } from "./business-shortcuts";
+import { AgentBrief } from "./brief";
 import {SourceEvidence} from "@/components/agent/source-evidence";
 import { Sequence } from "./sequence";
 import { useEffect, useState } from "react";
@@ -13,6 +15,7 @@ type Turn = {
   evidence?: boolean;
   reason: string;
   result?: Output & {
+    consultedModules?: string[];
     graphRun?: { document?: import("@/lib/agent-document").AgentDocument };
   };
 };
@@ -154,7 +157,10 @@ export function TurnPanel({
       ) : (
         out && (
           <>
-            <p>{out.summary}</p>
+            <AgentBrief summary={out.summary} />
+            {turn?.state === "pending" && info.live && !!out.consultedModules?.length && (
+              <BusinessShortcuts thread={thread} consulted={out.consultedModules} />
+            )}
             {out.action !== "none" && out.action !== "human" && (
               <div className="grid gap-1 rounded-xl border bg-card p-2">
                 {out.plan?.length ? (

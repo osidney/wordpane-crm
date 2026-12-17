@@ -1,4 +1,5 @@
 "use client";
+import { AgentVoice } from "./agent-voice";
 import {verticalCatalog,verticalIds} from "@/lib/verticals";
 import { Portrait } from "./portrait";
 import { SourcePreview, importDraft, type SourceDraft } from "./source-preview";
@@ -517,41 +518,6 @@ function Controls({
       wait(false);
     }
   }
-  async function preview() {
-    wait(true);
-    report("");
-    try {
-      const endpoint = "/api/settings/ai/voice";
-      const r = await fetch(endpoint);
-      if (!r.ok) throw Error();
-      const { settings } = await r.json();
-      const res = await fetch(endpoint, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          op: "preview",
-          voiceId: p.voiceId || settings.voiceId,
-          model: settings.model,
-          speed: p.speed,
-          text: p.greeting || "Olá, aqui é " + a.name + ". Como posso ajudar?",
-        }),
-      });
-      if (!res.ok) throw Error();
-      const src = URL.createObjectURL(await res.blob());
-      const audio = new Audio(src);
-      audio.onended = () => URL.revokeObjectURL(src);
-      try {
-        await audio.play();
-      } catch {
-        URL.revokeObjectURL(src);
-        throw Error();
-      }
-    } catch {
-      report("Confira a conexão da ElevenLabs, a voz e o acesso à prévia.");
-    } finally {
-      wait(false);
-    }
-  }
   function num(
     key: keyof Policy,
     label: string,
@@ -759,21 +725,12 @@ function Controls({
           a equipe. Informe custos no perfil para acompanhar o uso. Zero
           desativa o limite.
         </p>
-        <h3 className="font-semibold">Voz do agente</h3>
-        <div className={grid}>
-          {text("voiceId", "ID da voz ElevenLabs", "Voz da empresa")}
-          {num("speed", "Velocidade · 0,7 a 1,2", 0.7, 1.2, 0.05, "1")}
-        </div>
-        <div>
-          <Button variant="outline" disabled={loading} onClick={preview}>
-            Ouvir apresentação
-          </Button>
-        </div>
-        <p className={muted}>
-          A prévia consome créditos. O envio respeita o modo de áudio da empresa
-          e a permissão do agente.
-        </p>
-        <p role="status">{status}</p>
+        <AgentVoice agent={a} update={update}>
+          <div className={grid}>
+            {text("voiceId", "ID da voz ElevenLabs", "Voz da empresa")}
+            {num("speed", "Velocidade · 0,7 a 1,2", 0.7, 1.2, 0.05, "1")}
+          </div>
+        </AgentVoice>
       </>
     );
   if (tab === 2)
@@ -1052,7 +1009,7 @@ function Controls({
                 <select className={field} value={p.bookingStage ?? ""} onChange={e => update({ bookingStage: e.target.value || undefined })}>
                   <option value="">Avanço padrão da Agenda</option>
                   {options.stages.filter(s => s.kind === "open" && p.destinations?.includes(s.id)).map(s =>
-                    <option key={s.id} value={s.id}>{s.funnel} · {s.name}</option>)}
+                    <option key={s.id} value={s.id}>{options.funnels.find(f=>f.id===s.funnel)?.name} · {s.name}</option>)}
                 </select>
               </Field>
             )}
@@ -1073,8 +1030,11 @@ function Controls({
         num("hours", "Retorno em horas · 1 a 168", 1, 168, 1, "24")}
       {a.permissions.includes("stage") && auto.includes("stage") && (
         <>
-          <b>Etapas autorizadas para avanço automático</b>
-          {options.stages.map((s) => (
+          <div className="col-span-full">
+            <b>Etapas autorizadas para avanço automático</b>
+            <p className={muted}>Libere também o avanço nas regras de IA do funil. O agente só pode avançar para etapas abertas e com os critérios atendidos. Ganhos e perdas ficam com a equipe.</p>
+          </div>
+          {options.stages.filter(s=>s.kind==="open" || p.destinations?.includes(s.id)).map((s) => (
             <label key={s.id}>
               <input
                 type="checkbox"
@@ -1087,7 +1047,7 @@ function Controls({
                   })
                 }
               />{" "}
-              {options.funnels.find((f) => f.id === s.funnel)?.name} · {s.name}
+              {options.funnels.find((f) => f.id === s.funnel)?.name} · {s.name}{s.kind !== "open" && " · indisponível"}
             </label>
           ))}
         </>

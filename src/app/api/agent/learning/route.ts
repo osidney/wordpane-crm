@@ -8,7 +8,7 @@ import {
   listLearning,
   reviewLearning,
 } from "@/server/ai/team-learning";
-import { redactLearning } from "@/lib/agent-learning";
+import { learningIssue } from "@/lib/agent-learning";
 
 const denied = () => apiError(403, "forbidden", "Sem acesso ao aprendizado.");
 const stale = () =>
@@ -70,18 +70,8 @@ export const POST = withAuth(async (s, req: Request) => {
     if (!(await collectLearning(org, d.id, s.userId, d.reason))) return stale();
   } else {
     if (s.role !== "owner") return denied();
-    if (
-      d.state === "approved" &&
-      (!d.text ||
-        d.text.includes("[oculto]") ||
-        redactLearning(d.text) !== d.text ||
-        d.text.includes("\n"))
-    )
-      return apiError(
-        422,
-        "invalid",
-        "Escreva uma orientação em uma linha sem dados pessoais.",
-      );
+    const issue = d.state === "approved" ? learningIssue(d.text) : "";
+    if (issue) return apiError(422, "invalid", issue);
     const [reviewer] =
       await getSql()`select u.name from member m join "user" u on u.id=m.user_id where m.organization_id=${org} and m.user_id=${s.userId}`;
     if (!reviewer) return denied();

@@ -1,4 +1,5 @@
 "use client";
+import { AgentBrief } from "./brief";
 import { useState } from "react";
 import { BookOpenCheck, ChevronRight, Check, Trash2, Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -193,9 +194,7 @@ export function ContactMemory({
                 {data.suggestion && (
                   <div className="grid min-w-0 gap-2 rounded-xl border bg-subtle p-3">
                     <strong className="text-xs">Resumo sugerido pela IA</strong>
-                    <p className="whitespace-pre-wrap break-words">
-                      {data.suggestion}
-                    </p>
+                    <AgentBrief summary={data.suggestion} />
                     <div className="flex flex-wrap justify-end gap-2">
                       {combined.length > 2000 && (
                         <span className="text-xs">

@@ -41,3 +41,20 @@ export type Opportunity = ReturnType<typeof assess> & {
   conversation: string;
   name: string;
 };
+
+// Somente ações que param na revisão de uma pessoa.
+export function recoveryPlan(
+  conversation: string,
+  hours: number,
+  mode: string,
+) {
+  if (!conversation || !Number.isInteger(hours) || hours < 1 || hours > 720)
+    return null;
+  if (mode !== "manual" && mode !== "review") return null;
+  return {
+    op: "create" as const,
+    conversation,
+    title: "Retomada comercial",
+    steps: [{ hours, mode: mode as "manual" | "review" }],
+  };
+}

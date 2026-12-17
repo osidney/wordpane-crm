@@ -64,6 +64,11 @@ export const agentSchema = z.object({
         .max(45000)
         .regex(/^data:image\/jpeg;base64,[a-zA-Z0-9+/]+=*$/),
       memory: z.boolean(),
+      goals: z.object({
+        replies: z.int().min(0).max(1000000),
+        wins: z.int().min(0).max(1000000),
+        seconds: z.int().min(0).max(86400),
+      }),
       fallbackModel: short,
       split: z.boolean(),
       sequence: z.boolean(),
@@ -97,6 +102,8 @@ export const agentSchema = z.object({
         .max(8),
       destinations: z.array(id).max(100),
       hours: z.int().min(1).max(168),
+      voiceMode: z.enum(["off", "incoming"]),
+      voiceOutput: z.enum(["audio", "both"]),
       voiceId: z.string().regex(/^[\w-]{0,100}$/),
       speed: z.number().min(0.7).max(1.2),
       documents: z

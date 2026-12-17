@@ -189,3 +189,34 @@ describe("indicador de gravação da IA", () => {
     await vi.waitFor(() => expect(presenceStates()).toEqual(["recording", "paused"]));
   });
 });
+
+describe("voz de especialistas", () => {
+  it("mantém o nome e a voz do especialista, com cópia por escrito", async () => {
+    synthesizeVoice.mockResolvedValue({data:Buffer.from("audio")});
+    queue.push([contact]);
+    await replyWithConfiguredVoice({...input, specialistName:"Lia", voiceId:"lia-test", speed:0.8, voiceOutput:"both", beforeSend:async()=>{}});
+    expect(synthesizeVoice).toHaveBeenCalledWith("voice-fixture",expect.objectContaining({voiceId:"lia-test",speed:0.8}),expect.stringContaining("Sou Lia, assistente virtual"));
+    expect(sendMediaMessage).toHaveBeenCalledTimes(1);
+    expect(sendText).toHaveBeenCalledTimes(1);
+  });
+  it("modo só áudio recebido impede apresentação em texto mesmo na empresa sempre ativa", async () => {
+    storedVoice.mockResolvedValue({settings:{...voiceDefaults,mode:"always",introduceOnText:true},key:"test"});
+    sql.mockImplementation((parts: TemplateStringsArray) => parts.join("").includes("select p.name") ? Promise.resolve([{name:"Cliente",incoming:"text",spoke:false,agent:"Elo"}]) : Promise.resolve([]));
+    await replyWithConfiguredVoice({...input,voiceMode:"incoming",beforeSend:async()=>{}});
+    expect(synthesizeVoice).not.toHaveBeenCalled();
+    expect(sendText).toHaveBeenCalledTimes(1);
+  });
+  it.each(["empresa","agente"])("respeita voz desativada na configuração de %s",async (source)=>{
+    if (source==="empresa")storedVoice.mockResolvedValue({settings:voiceDefaults,key:"test"});
+    await replyWithConfiguredVoice({...input,voiceMode:source==="empresa"?"incoming":"off",beforeSend:async()=>{}});
+    expect(synthesizeVoice).not.toHaveBeenCalled();
+    expect(sendText).toHaveBeenCalledTimes(1);
+  });
+  it("não duplica a resposta após falha de entrega ambígua", async () => {
+    synthesizeVoice.mockResolvedValue({data:Buffer.from("audio")});
+    sendMediaMessage.mockRejectedValue(new Error("timeout"));
+    queue.push([contact]);
+    await expect(replyWithConfiguredVoice({...input,specialistName:"Lia",beforeSend:async()=>{}})).rejects.toThrow("timeout");
+    expect(sendText).not.toHaveBeenCalled();
+  });
+});

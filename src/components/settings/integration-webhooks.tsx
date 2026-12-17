@@ -57,7 +57,7 @@ export function IntegrationWebhooks() {
 
   return <div className={styles.twoColumns}>
     <section className={styles.panel}>
-      <TechnicalHeading icon={Send} title="Enviar eventos para outro sistema" description="Escolha quais alterações do CRM serão enviadas para um endereço HTTPS." />
+      <TechnicalHeading icon={Send} title="Enviar eventos para outro sistema" description="Conecte uma automação por HTTPS, como um fluxo do n8n. Os eventos da IA incluem identificadores e horários, sem o texto da conversa." />
       <div className={styles.panelBody + " space-y-4"}>
         <form className="grid gap-4" onSubmit={event=>{
       event.preventDefault(); void update("POST",{name,url,events});

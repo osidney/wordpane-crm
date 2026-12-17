@@ -1,4 +1,4 @@
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { eq, isNull } from "drizzle-orm";
 import { encryptSecret, decryptSecret } from "@/lib/crypto";
 import { getDb, getSql } from "@/lib/db";
@@ -12,6 +12,10 @@ import { isUazGroup } from "@/lib/uaz-account";
 import { canReadContact, canReadConversation } from "@/server/access/scope";
 import { canUseModule } from "@/lib/auth/crm-access";
 import type { SessionContext } from "@/lib/auth/session";
+
+export function memoryDigest(text:string) {
+  return createHash("sha256").update(text).digest("hex");
+}
 
 async function lookup(org: string, thread: string) {
   const [row] = await getDb()

@@ -10,7 +10,11 @@ import { SendError, sendMediaMessage, sendText } from "@/server/inbox/send";
 import { storedVoice, synthesizeVoice } from "./voice-provider";
 import type { CuerpoRespuesta } from "@/server/bot/respuesta";
 
-type Reply = CuerpoRespuesta & { usageContext?: import("./meter").UsageContext; voiceId?:string;speed?:number; organizationId: string; messageIds?: string[]; waitBeforeText?: () => Promise<void>; beforeSend: () => Promise<void> };
+type Reply = CuerpoRespuesta & {
+  specialistName?: string;
+  voiceMode?: "incoming" | "off";
+  voiceOutput?: "audio" | "both";
+  usageContext?: import("./meter").UsageContext; voiceId?:string;speed?:number; organizationId: string; messageIds?: string[]; waitBeforeText?: () => Promise<void>; beforeSend: () => Promise<void> };
 type Sent = { messageId: string; voiceMessageId?: string };
 
 const globalForVoice = globalThis as typeof globalThis & { voiceRepliesInFlight?: Map<string, Promise<Sent>> };
@@ -23,6 +27,7 @@ export async function replyWithConfiguredVoice(input: Reply): Promise<Sent> {
     await input.beforeSend();
     return sendText({ organizationId, conversationId, text, aiGenerated: true, agentTrace: input.trace, voiceReplyKey });
   };
+  if (input.voiceMode === "off") return sendWritten();
   const stored = await storedVoice(organizationId);
   if (!stored || stored.settings.mode === "off")
     return sendWritten();
@@ -75,9 +80,14 @@ export async function replyWithConfiguredVoice(input: Reply): Promise<Sent> {
       }
     }
     if (!recordedVoice) {
-      const agent = context.agent || "assistente virtual de " + (await getBranding(organizationId)).name;
+      const agent = input.specialistName || context.agent || "assistente virtual de " + (await getBranding(organizationId)).name;
       const plan = planSpokenReply({
-        settings: stored.settings, incomingAudio: context.incoming === "audio", spokeBefore: context.spoke,
+        settings: {
+          ...stored.settings,
+          ...(input.voiceMode === "incoming" ? { mode: "incoming", introduceOnText: false } as const : {}),
+          output: input.voiceOutput ?? stored.settings.output,
+        },
+        incomingAudio: context.incoming === "audio", spokeBefore: context.spoke,
         agent, name: context.name, text, speechText: input.speechText,
       });
       if (plan) {

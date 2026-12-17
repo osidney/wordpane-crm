@@ -130,9 +130,11 @@ export async function execute(
       organizationId: org,
       conversationId: thread,
       stage: detail,
+      agentSnapshot: { id: a.id, name: a.name, template: a.policy?.hidePortrait ? undefined : a.policy?.template },
     });
     if (result.ok) {
       publish(org, { type: "pipeline.updated", data: {} });
+      if (result.changed) publish(org, { type: "conversation.updated", data: { conversation: { id: thread } } });
       return;
     }
   }

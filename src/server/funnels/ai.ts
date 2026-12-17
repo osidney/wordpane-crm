@@ -82,8 +82,8 @@ export async function checkStageAutomation(tx: StageTransaction, input: {
   return !!row && missingFunnelFields(rule,row.ficha ?? {}).length === 0;
 }
 
-export async function recordAutomationReason(tx: StageTransaction, lead: string, rule: FunnelAiRule) {
+export async function recordAutomationReason(tx: StageTransaction, lead: string, rule: FunnelAiRule, agentName?: string) {
   const detail = rule.nextAction ? "\nPróxima ação sugerida: " + rule.nextAction : "";
   await tx.execute(sql`insert into lead_activity(id,lead_id,kind,body)
-    values(${randomUUID()},${lead},'note',${"Avanço automático pela IA. " + funnelAiReason(rule) + detail})`);
+    values(${randomUUID()},${lead},'note',${(agentName ? "Avanço automático por " + agentName + " (IA). " : "Avanço automático pela IA. ") + funnelAiReason(rule) + detail})`);
 }

@@ -82,6 +82,7 @@ export async function moverEtapaPorElCerebro(input: {
   organizationId: string;
   conversationId: string;
   stage: string;
+  agentSnapshot?: import("@/lib/stage-agent").StageAgent;
 }): Promise<ResultadoEtapa> {
   const db = getDb();
   const { organizationId } = input;
@@ -211,11 +212,12 @@ export async function moverEtapaPorElCerebro(input: {
     leadId: lead.id,
     toStageId: destino.id,
     source: "bot",
+    agentSnapshot: input.agentSnapshot,
     expectedStageId: lead.stageId,
     guard: async tx=>await checkStageAutomation(tx,checks) &&
       (!quote || await usableQuoteEvidence(tx,{...checks,evidenceId:quote.evidenceId,originalAssignee:conv.assignee ?? null})),
     afterMove: async tx=>{
-      await recordAutomationReason(tx,lead.id,rule);
+      await recordAutomationReason(tx,lead.id,rule,input.agentSnapshot?.name);
       if (quote) await recordQuoteExecution(tx,{
         ...checks,lead:lead.id,stage:destino.id,contact:conv.contactId,quote,draft,
       });

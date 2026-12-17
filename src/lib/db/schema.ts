@@ -417,6 +417,7 @@ export const leadStageEvent = pgTable(
     /** true = fecha SEMBRADA en la migración, no observada. Cuenta para los
      *  totales pero jamás para promedios de tiempo. */
     approximate: boolean("approximate").notNull().default(false),
+    agentSnapshot: jsonb("agent_snapshot").$type<import("@/lib/stage-agent").StageAgent>(),
     lossReason: text("loss_reason", {
       enum: [
         "precio",

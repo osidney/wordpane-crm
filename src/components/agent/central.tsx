@@ -26,6 +26,8 @@ import { copyAgent } from "@/lib/agent-management";
 import { RemoveAgent } from "./remove-agent";
 import {usePages} from "./pages";
 import {Teams} from "./teams";
+import { AgentRanking } from "./agent-ranking";
+import { Diagnostics } from "./diagnostics";
 import {TeamIntelligence} from "./team-intelligence";
 import { Library } from "./library";
 import { Portrait } from "./portrait";
@@ -551,8 +553,8 @@ export function Central({ lab = false }: { lab?: boolean }) {
         {page===0 && (
           <div className={row}>
             <div className="flex min-w-0 flex-wrap gap-1 rounded-xl border bg-card p-1" role="group" aria-label="Organização dos agentes">
-              {(["Meus agentes", "Biblioteca de agentes", "Equipes prontas", "Minhas equipes", "Criador e análise"] as const).map((label,index)=>{
-                const Icon=[Bot,LibraryBig,Users,Network,ChartColumn][index]!;
+              {(["Meus agentes", "Biblioteca de agentes", "Equipes prontas", "Minhas equipes", "Criador e análise", "Diagnóstico", "Metas"] as const).map((label,index)=>{
+                const Icon=[Bot,LibraryBig,Users,Network,ChartColumn,ShieldCheck,ChartColumn][index]!;
                 return <Button key={label} size="sm" aria-pressed={view===index} variant="ghost"
                   className={view===index?"bg-brand-tint text-brand-text":""} onClick={()=>setView(index)}>
                   <Icon size={15}/>{label}
@@ -585,6 +587,8 @@ export function Central({ lab = false }: { lab?: boolean }) {
           </div>
         </CrmDialog>}
         {page===0 && view===3 && <Teams team={team} options={options} change={change}/>}
+        {page===0 && view===6 && <AgentRanking team={team} change={change}/> }
+        {page===0 && view===5 && <Diagnostics agents={()=>setView(0)} team={team} draft={!!draft} revision={data.revision} go={go} edit={setAgent} library={()=>{go(0);setView(1)}} certificates={certificates} criticalToken={proof?.team === team && proof.until > Date.now() ? proof.token : undefined}/>}
         {page===0 && view===4 && <TeamIntelligence team={team} options={options} change={change} metrics={data.metrics}/>}
         {page===0 && (view===1||view===2) && <Library key={view} teams={view===2} team={team} options={options}
           apply={next=>{

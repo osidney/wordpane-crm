@@ -1,5 +1,7 @@
 "use client";
 
+import { AgentMoves, MoveBadge, LiveMoves, MovePhotos } from "./agent-moves";
+import { lastAgentMove, newAgentMoves, type StageMove } from "@/lib/stage-agent";
 import { useCallback, useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import type { TeamDirectory } from "@/lib/work-queue";
 import { followupBuilderHref } from "@/lib/followup";
@@ -74,6 +76,7 @@ import { LeadDrawer } from "./lead-drawer";
 import styles from "./pipeline-board.module.css";
 
 export type BoardLead = {
+  moves?: StageMove[];
   aiSuggestion?: boolean;
   canSchedule?: boolean;
   allowAudio?: boolean;
@@ -258,6 +261,14 @@ export function PipelineClient({initialLead=null,legal=false,followupRules=false
     useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates })
   );
 
+  const snapshot = useRef<BoardLead[]>([]);
+  const [photos, setPhotos] = useState<Record<string,string>>({});
+  const [live, setLive] = useState<string[]>([]);
+  useEffect(() => {
+    if (!live.length) return;
+    const timer = window.setTimeout(() => setLive([]), 8000);
+    return () => window.clearTimeout(timer);
+  }, [live]);
   const boardRequest = useRef(0);
   const refetch = useCallback(async () => {
     const request = ++boardRequest.current;
@@ -267,6 +278,7 @@ export function PipelineClient({initialLead=null,legal=false,followupRules=false
       funnels:{id:string;name:string}[];
       stages: StageDto[];
       leads: BoardLead[];
+      agentPhotos?: Record<string,string>;
       ownerPhotos?: Record<string, string>;
       team:TeamDirectory;
       currency?: string;
@@ -282,6 +294,10 @@ export function PipelineClient({initialLead=null,legal=false,followupRules=false
     setTeam(data.team);
     if (data.currency) setCurrency(data.currency);
     setStages(data.stages);
+    const moved = newAgentMoves(snapshot.current, data.leads);
+    if (moved.length) setLive(prev => [...prev, ...moved].slice(-50));
+    snapshot.current = data.leads;
+    setPhotos(data.agentPhotos ?? {});
     setLeads(data.leads.map(lead => ({
       ...lead,
       owner: cardOwner(lead, data.ownerPhotos),
@@ -656,6 +672,9 @@ export function PipelineClient({initialLead=null,legal=false,followupRules=false
         </div>
       </section>
 
+      <MovePhotos.Provider value={photos}>
+      <LiveMoves.Provider value={live}>
+      <AgentMoves leads={filteredCurrent} open={setAbiertoId} />
       {reorderError && (
         <p role="alert" className={styles.reorderError}>Não foi possível salvar a ordem. Arraste o cartão novamente para tentar de novo.</p>
       )}
@@ -705,6 +724,8 @@ export function PipelineClient({initialLead=null,legal=false,followupRules=false
           </DragOverlay>
         </DndContext>
       </div>
+      </LiveMoves.Provider>
+      </MovePhotos.Provider>
 
       {managing && (
         <StageManager
@@ -959,6 +980,7 @@ function LeadCard({
   const owner = lead.owner;
   const activity = lead.lastMessageAt ?? lead.lastActivityAt;
   const heading = lead.contact.name;
+  const move = lastAgentMove(lead);
   const amount = lead.amountCents === null ? null : formatMoneyCents(lead.amountCents, lead.currency ?? currency);
   const origin = lead.conversationId ? [
     CHANNEL_LABEL[lead.contact.channel],
@@ -993,6 +1015,7 @@ function LeadCard({
         </div>
       </div>
 
+      {move && <MoveBadge move={move} />}
       {(amount || onEditAmount || lead.priority) && <div className={styles.leadValue}>
         {!overlay && onEditAmount ? (
           <button
