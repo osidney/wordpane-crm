@@ -202,6 +202,7 @@ export async function searchHistory(
       service: r.spec.service,
       sources: r.spec.sources,
       mode: r.spec.mode,
+      enrichSites: r.spec.specialist?.enrichSites,
       specialistName: r.spec.specialist?.name,
       specialistRevision: r.spec.specialist?.revision,
       active: r.enabled,

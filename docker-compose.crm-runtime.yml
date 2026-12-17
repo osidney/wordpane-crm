@@ -3,6 +3,7 @@ services:
   app:
     restart: unless-stopped
     environment:
+      CRM_VOICE_PILOT: ${CRM_VOICE_PILOT:-}
       APP_BASE_URL: ${APP_BASE_URL}
       TRUST_PROXY_HOPS: ${TRUST_PROXY_HOPS:-1}
       WORDPANE_GOOGLE_CLIENT_ID: ${WORDPANE_GOOGLE_CLIENT_ID:-}

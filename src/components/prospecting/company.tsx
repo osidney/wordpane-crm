@@ -1,5 +1,6 @@
 "use client";
 
+import { CadencePanel } from "./cadence";
 import { WhatsApp } from "@/components/channel-icons";
 import { MaskedInput } from "@/components/ui/masked-input";
 import { InternalComments } from "@/components/mentions/comments";
@@ -918,6 +919,7 @@ export function CompanyDetail({
               Editar acompanhamento
             </Button>
           </section>
+          <CadencePanel key={company.id} company={company} team={team} version={version} />
           <details className={s.companySection}>
             <summary className={s.companyProfileSummary}>
               <span>

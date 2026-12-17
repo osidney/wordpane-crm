@@ -1,5 +1,12 @@
 # Histórico do WordPane CRM
 
+## 1.25.0
+
+- Prospecção oferece coleta opcional por sites antes da qualificação por especialista, com orçamento e revisão.
+- Cada empresa pode ter um plano comercial com responsável, até 12 etapas e indicação das permissões. Salvar não envia mensagens.
+- A ligação vinculada à conversa permite preparar uma tarefa com resumo editável. A discagem piloto pelo ElevenLabs com Twilio é opcional e fica desativada por padrão.
+- Migrações 0171 e 0172. Consulte o [roteiro de validação](specs/172-commercial-pilot/spec.md) antes de homologar.
+
 ## 1.24.0
 
 - Coordenação opcional por intenção com contexto da conversa, transcrições, limite de confiança e revisão no Laboratório.

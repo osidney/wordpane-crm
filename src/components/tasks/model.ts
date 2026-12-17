@@ -94,7 +94,7 @@ export type Commitment = {
   externalUrl?: string | null;
 };
 export type Scope = "mine" | "shared" | "delegated";
-export type DraftOrigin = { link: TaskLink; title: string };
+export type DraftOrigin = { link: TaskLink; title: string; description?: string };
 export function sameLink(a: TaskLink, b: TaskLink) {
   return a.id === b.id && a.kind === b.kind;
 }

@@ -1198,6 +1198,20 @@
       "when": 1797396000000,
       "tag": "0170_agent_calls",
       "breakpoints": true
+    },
+    {
+      "idx": 171,
+      "version": "7",
+      "when": 1797397000000,
+      "tag": "0171_prospect_cadence",
+      "breakpoints": true
+    },
+    {
+      "idx": 172,
+      "version": "7",
+      "when": 1797398000000,
+      "tag": "0172_voice_pilot",
+      "breakpoints": true
     }
   ]
 }

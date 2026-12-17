@@ -118,7 +118,7 @@ it.runIf(process.env.CALLS_TEST_PORT)(
     vi.stubEnv("APP_BASE_URL", "http://localhost:3000");
     const { getSql } = await import("@/lib/db");
     const { encryptSecret } = await import("@/lib/crypto");
-    const { receiveCall, recentCalls } =
+    const { receiveCall, recentCalls, callTaskDraft } =
       await import("@/server/ai/agent-calls");
     const sql = getSql();
     const id = "8516baac-5954-4084-ba26-d5dd9fa316e5";
@@ -157,6 +157,12 @@ insert into conversation values ('chat','a','p',false),('sandbox','a','p',true),
       expect(await recentCalls("a", "chat")).toMatchObject([
         { name: "Lia", summary: "Retornar amanhã." },
       ]);
+      expect(await callTaskDraft("a", "chat", "conv_1")).toMatchObject({
+        title: "Acompanhar ligação com o cliente",
+        description: expect.stringContaining("Retornar amanhã."),
+      });
+      expect(await callTaskDraft("b", "chat", "conv_1")).toBeNull();
+      expect(await callTaskDraft("a", "sandbox", "conv_1")).toBeNull();
       expect(await recentCalls("b", "chat")).toEqual([]);
       expect(await recentCalls("a", "sandbox")).toEqual([]);
       expect(
@@ -169,6 +175,7 @@ insert into conversation values ('chat','a','p',false),('sandbox','a','p',true),
           data: { ...sample.data, conversation_id: "conv_2" },
         }),
       ).toBe(200);
+      expect(await callTaskDraft("a", "chat", "conv_2")).toBeNull();
       expect(await recentCalls("a", null)).toMatchObject([
         { remoteId: "conv_2" },
       ]);
@@ -178,3 +185,20 @@ insert into conversation values ('chat','a','p',false),('sandbox','a','p',true),
     }
   },
 );
+
+it("prepara só um rascunho limitado, sem incluir telefone nem transcrição", async () => {
+  const { draftFromCall } = await import("@/server/ai/agent-calls");
+  const call = parseCall(sample, "agent_vendas")!;
+  const draft = draftFromCall({ ...call, next: " Enviar\n proposta " });
+  expect(draft?.title).toBe("Enviar proposta");
+  expect(draft?.description).toContain("Retornar amanhã.");
+  expect(draft?.description).not.toContain("Quanto custa?");
+  expect(draft?.description).not.toContain("5551999991234");
+  expect(draftFromCall({ next: "", summary: "  " })).toBeNull();
+  const long = draftFromCall({
+    next: "🚀".repeat(200),
+    summary: "a".repeat(20000),
+  });
+  expect(long!.title.length).toBeLessThanOrEqual(250);
+  expect(long!.description.length).toBeLessThanOrEqual(16000);
+});

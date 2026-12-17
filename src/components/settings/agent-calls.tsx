@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
+import { PilotPanel, type Pilot } from "./voice-pilot";
 import { PhoneCall } from "lucide-react";
 import type { Connector } from "@/lib/agent-calls";
 import { CallHistory } from "@/components/inbox/agent-calls";
@@ -9,7 +10,7 @@ import { Input } from "@/components/ui/input";
 import styles from "./technical-settings.module.css";
 const url = "/api/settings/agent-calls";
 export function CallSettings() {
-  const [items, setItems] = useState<Connector[]>();
+  const [items, setItems] = useState<(Connector & {pilot?:Pilot})[]>();
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   const [unlinked, show] = useState(false);
@@ -59,7 +60,7 @@ export function CallSettings() {
       <TechnicalHeading
         icon={PhoneCall}
         title="Ligações com IA · ElevenLabs"
-        description="Receba transcrições e resumos após as chamadas. Esta conexão não inicia ligações."
+        description="Receba transcrições e resumos após as chamadas. A discagem de teste exige autorização separada."
       />
       <div className={styles.panelBody}>
         <div className="grid min-w-0 gap-4 text-sm">
@@ -190,6 +191,7 @@ export function CallSettings() {
                   Remover
                 </Button>
               </form>
+              {item.enabled && <PilotPanel id={item.id} pilot={item.pilot} />}
             </div>
           ))}
           {message && <p role="status">{message}</p>}

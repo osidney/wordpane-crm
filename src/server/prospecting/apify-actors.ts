@@ -27,6 +27,7 @@ export const searchSpec = z.object({
   specialist: z.object({
     id: z.string().trim().min(1).max(160),
     revision: z.number().int().positive(),
+    enrichSites: z.boolean().optional(),
     ownerId: z.string().trim().min(1).max(160),
   }).optional(),
   mode: z.enum(["task", "review", "auto"]).default("task"),
@@ -207,12 +208,15 @@ export function buildActor(kind: Source, spec: SearchSpec) {
   }
 }
 export function invalidTarget(spec: SearchSpec) {
+  // Enrichment accepts only sites discovered by the other sources.
+  if (spec.specialist?.enrichSites && (!spec.sources.includes("website") ||
+      spec.sources.length < 2 || spec.mode !== "review")) return true;
   return spec.urls.some((raw) => {
     const url = web(raw);
     return (
       !url ||
       !spec.sources.some((s) =>
-        s === "website" ? !platform(url) : profileUrl(s, url),
+        s === "website" ? !spec.specialist?.enrichSites && !platform(url) : profileUrl(s, url),
       )
     );
   });

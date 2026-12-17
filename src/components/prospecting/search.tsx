@@ -94,7 +94,11 @@ export function SearchPanel({
   );
   const searches = filtered ? history.data?.items : data.searches.slice(0, 6);
   const hasMore = filtered ? history.data?.hasMore : data.searches.length > 6;
-  const cost = data.maxChargeUsd * selected.length;
+  const [enrich, setEnrich] = useState(false);
+  const enrichSites = !!specialist && mode === "review" && enrich;
+  const requested = enrichSites && !selected.includes("website")
+    ? [...selected, "website" as const] : selected;
+  const cost = data.maxChargeUsd * requested.length;
   const available = Math.max(0, data.monthlyBudgetUsd - data.reservedUsd);
   const overBudget = cost > available + 0.000001;
   async function submit(e: React.FormEvent<HTMLFormElement>) {
@@ -107,11 +111,11 @@ export function SearchPanel({
       query: String(f.get("query")).trim(),
       location: String(f.get("location")).trim(),
       service: String(f.get("service")).trim(),
-      sources: selected,
+      sources: requested,
       limit: Number(f.get("limit")),
       mode,
       ...(mode === "review" && specialist && {
-        specialist: { id:specialist, revision:specialists.data?.revision, ownerId:f.get("ownerId") },
+        specialist: { enrichSites, id:specialist, revision:specialists.data?.revision, ownerId:f.get("ownerId") },
       }),
       cadence: f.get("cadence"),
       consent: f.get("consent") === "on",
@@ -226,7 +230,8 @@ export function SearchPanel({
                   <button
                     type="button"
                     key={k}
-                    aria-pressed={selected.includes(k)}
+                    disabled={enrichSites && k === "website"}
+                    aria-pressed={requested.includes(k)}
                     onClick={() => {
                       setConsented(false);
                       setSelected((old) =>
@@ -238,7 +243,7 @@ export function SearchPanel({
                   >
                     <SourceIcon source={k} />
                     <span>{label}</span>
-                    {selected.includes(k) && (
+                    {requested.includes(k) && (
                       <Check className={v.check} size={14} aria-hidden />
                     )}
                   </button>
@@ -281,7 +286,7 @@ export function SearchPanel({
           <Field label="Como abordar as empresas encontradas?">
             <select
               value={mode}
-              onChange={(e) => setMode(e.target.value as keyof typeof modes)}
+              onChange={(e) => { setConsented(false); setEnrich(false); setMode(e.target.value as keyof typeof modes); }}
             >
               {Object.entries(modes).map(([k, v]) => (
                 <option key={k} value={k}>
@@ -294,7 +299,7 @@ export function SearchPanel({
             <>
               <div className={s.grid}>
                 <Field label="Agente de qualificação">
-                  <select value={specialist} onChange={e=>setSpecialist(e.target.value)}>
+                  <select value={specialist} onChange={e=>{setConsented(false);setEnrich(false);setSpecialist(e.target.value)}}>
                     <option value="">Análise padrão</option>
                     {specialists.data.agents.map(a=><option key={a.id} value={a.id}>{a.name} · {a.role}</option>)}
                   </select>
@@ -305,6 +310,14 @@ export function SearchPanel({
                   </select>
                 </Field>}
               </div>
+              {specialist && <label className="flex items-start gap-2 rounded-xl border p-3 text-sm">
+                <input type="checkbox" checked={enrich} className="mt-1"
+                  onChange={e=>{setConsented(false);setEnrich(e.target.checked)}} />
+                <span><strong className="block">Enriquecer pelos sites antes de qualificar</strong>
+                  <span className={s.meta}>Inclui a fonte Sites uma vez no orçamento. Consulta os sites identificados na busca, até o limite por fonte. Escolha ao menos uma outra fonte e remova URLs de sites manuais. Se faltar um site ou a coleta falhar, o agente usa os dados disponíveis.</span>
+                </span>
+              </label>}
+              {enrichSites && requested.length < 2 && <Notice error message="Selecione outra fonte além de Sites." />}
               {specialist && <p className={s.meta}>Novas abordagens usam o perfil publicado e consomem créditos de IA. Revise os rascunhos em Abordagens antes de enviar. Uma mudança de versão da equipe exige nova seleção.</p>}
             </>
           )}
@@ -349,7 +362,7 @@ export function SearchPanel({
               />
               <span>
                 Autorizo a pesquisa nas fontes selecionadas, com custo máximo de{" "}
-                <strong>{usd(data.maxChargeUsd * selected.length)}</strong> por
+                <strong>{usd(cost)}</strong> por
                 execução.
               </span>
             </label>
@@ -359,7 +372,7 @@ export function SearchPanel({
           <div>
             <Button
               disabled={
-                busy || !selected.length || !data.configured || overBudget
+                busy || !selected.length || (enrichSites && requested.length < 2) || !data.configured || overBudget
               }
             >
               <Search size={16} />
@@ -436,7 +449,7 @@ export function SearchPanel({
                 </span>
               </div>
               {item.specialistName && (
-                <p className={s.meta}>Qualificação por {item.specialistName} · Equipe v{item.specialistRevision}</p>
+                <p className={s.meta}>Qualificação por {item.specialistName} · Equipe v{item.specialistRevision}{item.enrichSites && " · Enriquecimento por sites antes da análise"}</p>
               )}
               {item.active && item.specialistName && specialists.data && specialists.data.revision !== item.specialistRevision && (
                 <Notice error message="A equipe mudou. Interrompa a recorrência e crie uma nova busca com o perfil atualizado." />

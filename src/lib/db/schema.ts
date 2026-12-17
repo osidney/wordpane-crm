@@ -2366,3 +2366,13 @@ export const agentCall = pgTable("crm_agent_call", {
   primaryKey({columns:[t.organizationId,t.remoteId]}),
   index("crm_agent_call_history").on(t.organizationId,t.conversationId,t.startedAt.desc(),t.remoteId),
 ]);
+
+export const voicePilot = pgTable("crm_voice_pilot", {
+  organizationId: text("organization_id").notNull().references(()=>organization.id,{onDelete:"cascade"}),
+  id: uuid("id").primaryKey(),
+  connectorId: uuid("connector_id").notNull().references(()=>callConnector.id,{onDelete:"cascade"}),
+  actor: text("actor").notNull(),
+  state: text("state").notNull(),
+  remoteId: text("remote_id"),
+  createdAt: timestamp("created_at",{withTimezone:true}).notNull().defaultNow(),
+}, t=>[index("crm_voice_pilot_recent").on(t.connectorId,t.createdAt.desc())]);

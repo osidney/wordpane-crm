@@ -6,6 +6,7 @@ import { scoped } from "@/lib/db/tenant";
 import { eq, isNotNull, sql } from "drizzle-orm";
 import { encryptSecret } from "@/lib/crypto";
 import { callPage } from "@/server/ai/agent-calls";
+import { pilotStatus } from "@/server/ai/voice-pilot";
 const denied = () =>
   apiError(403, "forbidden", "Acesso restrito ao proprietário.");
 const h = schema.callConnector;
@@ -26,9 +27,17 @@ export const GET = withAuth(async (s, req: Request) => {
     .from(h)
     .where(scoped(h.organizationId, org))
     .orderBy(h.name, h.id);
-  return Response.json(result, {
-    headers: { "Cache-Control": "private, no-store" },
-  });
+  return Response.json(
+    await Promise.all(
+      result.map(async (row) => ({
+        ...row,
+        pilot: row.enabled ? await pilotStatus(org, row.id) : null,
+      })),
+    ),
+    {
+      headers: { "Cache-Control": "private, no-store" },
+    },
+  );
 });
 
 export const POST = withAuth(async (s, req: Request) => {

@@ -58,7 +58,9 @@ async function seedWebsites(job: Job) {
     { id: string; website: string }[]
   >`select c.id,c.website from prospect_company c join prospect_discovery d
     on d.company_id=c.id and d.organization_id=c.organization_id where d.search_id=${job.search_id} and c.organization_id=${job.organization_id}
-    and d.removed_at is null and c.website is not null order by d.found_at,c.id`;
+    and d.removed_at is null and c.website is not null
+    and (not ${!!job.spec.specialist?.enrichSites} or c.status<>'discarded')
+    order by d.found_at,c.id`;
   const sites = new Map<string, (typeof rows)[number] | null>();
   for (const row of rows) {
     const host = siteHost(row.website);
@@ -117,13 +119,19 @@ export async function processApifyJob() {
             ...job.spec,
             urls: [
               ...new Set([
-                ...job.spec.urls,
+                ...(job.spec.specialist?.enrichSites ? [] : job.spec.urls),
                 ...linkedSites.map((s) => s.website),
               ]),
             ],
           }
         : job.spec;
       const { actor, input } = buildActor(job.source, spec);
+      if (job.source === "website" && job.spec.specialist?.enrichSites &&
+          actor !== "vdrmota~contact-info-scraper") {
+        // Never fall back to a paid web search when no domain could be linked.
+        await update(job, "completed", { cost: 0, found: 0 });
+        return true;
+      }
       const terms = await apifyRequest<{ data: { pricingInfos?: Pricing[] } }>(
         "acts/" + encodeURIComponent(actor),
         token,
@@ -210,7 +218,9 @@ export async function processApifyJob() {
       job.organization_id,
       job.search_id,
       job.spec.service,
-      enriched,
+      job.source === "website" && job.spec.specialist?.enrichSites
+        ? enriched.filter(company => !!company.matchedCompanyId)
+        : enriched,
     );
     for (const id of companyIds)
       await queueProspect(

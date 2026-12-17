@@ -9,6 +9,8 @@ import {
   queueSpecialists,
 } from "@/server/prospecting/specialist";
 import { queueProspect, qualifyOne } from "@/server/prospecting/outreach";
+import { processApifyJob } from "@/server/prospecting/apify-worker";
+import { encryptSecret } from "@/lib/crypto";
 import { createSearch } from "@/server/prospecting/apify";
 import { searchSpec } from "@/server/prospecting/apify-actors";
 
@@ -157,20 +159,31 @@ describe.runIf(enabled)("especialistas na fila isolada de prospecção", () => {
       expect(rows.find((x) => x.company_id === initial)?.fit).toBeNull();
       expect(rows.find((x) => x.company_id === ready)?.draft).toBe("Preservar");
       expect(rows.find((x) => x.company_id === auto)?.mode).toBe("auto");
-      await sql`insert into prospect_apify_config(organization_id,secret,max_charge_usd,max_results,monthly_budget_usd) values(${org},'{}',1,5,2)`;
+      await sql`insert into prospect_apify_config(organization_id,secret,max_charge_usd,max_results,monthly_budget_usd) values(${org},${JSON.stringify(encryptSecret("dummy-test-token"))}::text::jsonb,1,5,2)`;
       const spec = searchSpec.parse({
         requestId: randomUUID(),
         query: "Teste",
         service,
-        sources: ["maps"],
+        sources: ["maps", "website"],
         limit: 1,
         mode: "review",
         consent: true,
-        specialist: { id: agent.id, revision: 1, ownerId: seller },
+        specialist: {
+          id: agent.id,
+          revision: 1,
+          ownerId: seller,
+          enrichSites: true,
+        },
       });
       await expect(
         createSearch(org, user, { ...spec, mode: "auto" }),
       ).rejects.toThrow("revisão humana");
+      await expect(
+        createSearch(org, user, {
+          ...spec,
+          sources: ["maps", "website", "linkedin"],
+        }),
+      ).rejects.toThrow("orçamento");
       const searchId = await createSearch(org, user, spec);
       const [search] =
         await sql`select spec from prospect_search where id=${searchId}`;
@@ -190,6 +203,97 @@ describe.runIf(enabled)("especialistas na fila isolada de prospecção", () => {
         seller,
         search?.spec.specialist,
       );
+      await sql`update prospect_search_source set status='completed' where search_id=${searchId} and source='maps'`;
+      await qualifyOne();
+      expect(vi.mocked(chatJson)).toHaveBeenCalledTimes(2);
+      const [waiting] =
+        await sql`select state from prospect_outreach where company_id=${found}`;
+      expect(waiting?.state).toBe("pending");
+      const fetchMock = vi
+        .fn()
+        .mockRejectedValue(new Error("Consulta inesperada"));
+      vi.stubGlobal("fetch", fetchMock);
+      try {
+        await processApifyJob();
+        expect(fetchMock).not.toHaveBeenCalled();
+      } finally {
+        vi.unstubAllGlobals();
+      }
+      const [site] =
+        await sql`select status,cost_usd::float8 as cost from prospect_search_source where search_id=${searchId} and source='website'`;
+      expect(site).toMatchObject({ status: "completed", cost: 0 });
+      // Simulate another search where a domain became available.
+      await sql`update prospect_apify_config set monthly_budget_usd=4 where organization_id=${org}`;
+      const another = await createSearch(org, user, {
+        ...spec,
+        requestId: randomUUID(),
+        limit: 2,
+      });
+      const linked = randomUUID();
+      await sql`insert into prospect_company(id,organization_id,name,website) values(${linked},${org},'Empresa vinculada','https://vinculada.example.org/')`;
+      await sql`insert into prospect_discovery(organization_id,search_id,company_id,service) values(${org},${another},${linked},${service})`;
+      await queueProspect(
+        org,
+        linked,
+        service,
+        "review",
+        another,
+        seller,
+        search?.spec.specialist,
+      );
+      await sql`update prospect_search_source set status='completed' where search_id=${another} and source='maps'`;
+      const siteFetch = vi
+        .fn()
+        .mockResolvedValueOnce(
+          Response.json({
+            data: {
+              pricingInfos: [
+                {
+                  pricingModel: "PAY_PER_EVENT",
+                  startedAt: "2020-01-01T00:00:00Z",
+                },
+              ],
+            },
+          }),
+        )
+        .mockResolvedValueOnce(Response.json({ data: { id: "dummy-run" } }))
+        .mockResolvedValueOnce(
+          Response.json({
+            data: {
+              status: "SUCCEEDED",
+              defaultDatasetId: "dataset",
+              usageTotalUsd: 0.12,
+            },
+          }),
+        )
+        .mockResolvedValueOnce(
+          Response.json([
+            {
+              url: "https://vinculada.example.org/",
+              emails: ["info@example.org"],
+              description: "Loja virtual",
+            },
+            {
+              url: "https://estranha.example.org/",
+              emails: ["unrelated@example.org"],
+            },
+          ]),
+        );
+      vi.stubGlobal("fetch", siteFetch);
+      try {
+        await processApifyJob();
+        expect(JSON.parse(siteFetch.mock.calls[1]?.[1].body).startUrls).toEqual(
+          [{ url: "https://vinculada.example.org/" }],
+        );
+        await sql`update prospect_search_source set next_at=now() where search_id=${another} and source='website'`;
+        await processApifyJob();
+        expect(siteFetch).toHaveBeenCalledTimes(4);
+      } finally {
+        vi.unstubAllGlobals();
+      }
+      const updated =
+        await sql`select id,email from prospect_company where organization_id=${org} and email is not null`;
+      expect(updated).toEqual([{ id: linked, email: "info@example.org" }]);
       await sql`insert into agent_team_version(organization_id,revision,config) values(${org},2,${JSON.stringify(team)}::text::jsonb)`;
       await qualifyOne();
       expect(vi.mocked(chatJson)).toHaveBeenCalledTimes(2);

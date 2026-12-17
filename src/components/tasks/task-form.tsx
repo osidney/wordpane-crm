@@ -136,7 +136,7 @@ export function TaskForm({
   async function save(e: React.FormEvent) {
     e.preventDefault();
     if (busy || !title.trim()) return;
-    const descriptionText = (description?.text ?? task?.description ?? "").trim();
+    const descriptionText = (description?.text ?? task?.description ?? origin?.description ?? "").trim();
     if (descriptionText.length > 16000 || (description?.html?.length ?? 0) > 120000) {
       setError("Reduza o tamanho da descrição da tarefa antes de salvar.");
       return;
@@ -213,7 +213,7 @@ export function TaskForm({
           <TaskRichEditor
             label="Descrição"
             placeholder="O que precisa ser feito?"
-            initialText={task?.description}
+            initialText={task?.description ?? origin?.description}
             initialHtml={task?.descriptionHtml}
             onChange={setDescription}
           />

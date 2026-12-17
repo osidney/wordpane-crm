@@ -1,3 +1,5 @@
+import { callTaskDraft } from "@/server/ai/agent-calls";
+import { canReadConversation } from "@/server/access/scope";
 import { notFound, redirect } from "next/navigation";
 import { getSessionOrNull } from "@/lib/auth/session";
 import { canUseModule } from "@/lib/auth/crm-access";
@@ -13,6 +15,7 @@ import { linkKinds, type LinkKind } from "@/components/tasks/model";
 export const dynamic = "force-dynamic";
 type Query = {
   nova?: string;
+  ligacao?: string;
   tipo?: string;
   origem?: string;
   titulo?: string;
@@ -36,6 +39,14 @@ export default async function TasksPage({
   ]);
   const { tipo, origem, nova, tarefa, titulo } = params;
   if (typeof tarefa === "string" && tarefa) redirect("/tarefas/" + encodeURIComponent(tarefa));
+  let draft;
+  if (params.ligacao !== undefined) {
+    if (nova !== "1" || tipo !== "conversation" || typeof origem !== "string" ||
+        !origem || origem.length > 200 || typeof params.ligacao !== "string" ||
+        !canUseModule(session, "inbox") || !(await canReadConversation(session, origem))) notFound();
+    draft = await callTaskDraft(session.organizationId, origem, params.ligacao);
+    if (!draft) notFound();
+  }
   const origin =
     typeof tipo === "string" &&
     Object.hasOwn(linkKinds, tipo) &&
@@ -44,12 +55,12 @@ export default async function TasksPage({
     origem.length <= 6000
       ? {
           link: { kind: tipo as LinkKind, id: origem },
-          title: typeof titulo === "string" ? titulo.slice(0, 250) : "",
+          ...(draft ?? {title: typeof titulo === "string" ? titulo.slice(0, 250) : ""}),
         }
       : null;
   return (
     <TaskWorkspace
-      key={JSON.stringify([tarefa, nova, origin])}
+      key={JSON.stringify([tarefa, nova, origin?.link, origin?.title, params.ligacao])}
       team={team}
       canDelete={canUseModule(session, "tasks", true)}
       canBook={agendaEnabled()}

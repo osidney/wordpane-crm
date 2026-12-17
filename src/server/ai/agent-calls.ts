@@ -115,3 +115,53 @@ export async function callPage(
     { headers: { "Cache-Control": "private, no-store" } },
   );
 }
+
+// Só a referência viaja na URL. Releia os dados após a autorização da conversa.
+export async function callTaskDraft(
+  org: string,
+  thread: string,
+  remoteId: string,
+) {
+  if (!/^[\w-]{1,200}$/.test(remoteId)) return null;
+  const c = schema.agentCall;
+  const [row] = await getDb()
+    .select({ content: c.content })
+    .from(c)
+    .where(
+      scoped(
+        c.organizationId,
+        org,
+        eq(c.conversationId, thread),
+        eq(c.remoteId, remoteId),
+      ),
+    )
+    .limit(1);
+  if (!row) return null;
+  return draftFromCall(JSON.parse(decryptSecret(row.content)) as AgentCall);
+}
+
+export function draftFromCall(call: Pick<AgentCall, "next" | "summary">) {
+  const next = call.next.trim();
+  const summary = call.summary?.trim();
+  if (!next && !summary) return null;
+  function limit(s: string, n: number) {
+    return s.length <= n
+      ? s
+      : s.slice(0, n - 1).replace(/[\uD800-\uDBFF]$/, "") + "…";
+  }
+  return {
+    title: limit(
+      next.replace(/\s+/g, " ") || "Acompanhar ligação com o cliente",
+      250,
+    ),
+    description: limit(
+      [
+        next && "Próxima ação sugerida pela IA\n" + next,
+        summary && "Resumo da ligação gerado por IA\n" + summary,
+      ]
+        .filter(Boolean)
+        .join("\n\n"),
+      16000,
+    ),
+  };
+}

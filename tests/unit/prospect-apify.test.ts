@@ -23,6 +23,27 @@ const spec = searchSpec.parse({
 });
 afterEach(() => vi.unstubAllGlobals());
 describe("Coleta de oportunidades com Apify", () => {
+  it("limita o enriquecimento automático a sites das empresas descobertas", () => {
+    const job = searchSpec.parse({
+      ...spec,
+      mode: "review",
+      sources: ["maps", "website", "website"],
+      specialist: {
+        id: "sdr",
+        ownerId: "vendedor",
+        revision: 1,
+        enrichSites: true,
+      },
+    });
+    expect(job.sources).toEqual(["maps", "website"]);
+    expect(invalidTarget(job)).toBe(false);
+    expect(invalidTarget({ ...job, sources: ["maps"] })).toBe(true);
+    expect(invalidTarget({ ...job, sources: ["website"] })).toBe(true);
+    expect(invalidTarget({ ...job, urls: ["https://site.com.br/"] })).toBe(
+      true,
+    );
+    expect(invalidTarget({ ...job, mode: "auto" })).toBe(true);
+  });
   it("exige aceite e limita o volume por fonte", () => {
     expect(searchSpec.safeParse({ ...spec, consent: false }).success).toBe(
       false,

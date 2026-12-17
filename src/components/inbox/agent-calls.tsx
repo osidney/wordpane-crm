@@ -1,13 +1,16 @@
 "use client";
-import { useEffect, useState } from "react";
-import { PhoneCall } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import Link from "next/link";
+import { TasksModuleContext } from "@/components/tasks/module-context";
+import { useContext, useEffect, useState } from "react";
+import { ListTodo, PhoneCall } from "lucide-react";
+import { Button, buttonVariants } from "@/components/ui/button";
 import type { AgentCall } from "@/lib/agent-calls";
 
 function clock(sec: number) {
   return Math.floor(sec / 60) + ":" + String(sec % 60).padStart(2, "0");
 }
 export function CallHistory({ thread }: { thread?: string }) {
+  const tasks = useContext(TasksModuleContext);
   const [calls, setCalls] = useState<AgentCall[]>();
   const [error, setError] = useState(false);
   const [page, go] = useState(0);
@@ -87,6 +90,32 @@ export function CallHistory({ thread }: { thread?: string }) {
                       {value}
                     </p>
                   ) : null,
+                )}
+                {tasks && thread && (c.next.trim() || c.summary?.trim()) && (
+                  <div className="grid gap-1">
+                    <Link
+                      prefetch={false}
+                      className={buttonVariants({
+                        size: "sm",
+                        variant: "outline",
+                      })}
+                      href={
+                        "/tarefas?" +
+                        new URLSearchParams({
+                          nova: "1",
+                          tipo: "conversation",
+                          origem: thread,
+                          ligacao: c.remoteId,
+                        })
+                      }
+                    >
+                      <ListTodo size={15} aria-hidden /> Preparar tarefa
+                    </Link>
+                    <span className="text-xs text-muted-foreground">
+                      Revise o texto da IA, o responsável e o prazo antes de
+                      salvar.
+                    </span>
+                  </div>
                 )}
                 <details>
                   <summary className="cursor-pointer font-semibold">

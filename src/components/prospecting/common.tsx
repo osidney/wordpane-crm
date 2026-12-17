@@ -34,6 +34,7 @@ export const companyStatuses = {
   discarded: "Descartada",
 };
 export type Search = {
+  enrichSites?: boolean;
   specialistName?: string;
   specialistRevision?: number;
   id: string;

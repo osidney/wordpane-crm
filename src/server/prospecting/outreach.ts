@@ -327,7 +327,14 @@ export async function qualifyOne() {
   const [item] =
     await sql`update prospect_outreach o set state='generating',revision=revision+1,updated_at=now()
     from(select q.id from prospect_outreach q join settings_module sm on sm.organization_id=q.organization_id and sm.module='prospecting'
-      where q.state='pending' order by q.updated_at for update of q skip locked limit 1) pick where o.id=pick.id returning o.*`;
+      where q.state='pending'
+      and not exists (
+        select 1 from prospect_search s join prospect_search_source j on j.search_id=s.id
+        where s.organization_id=q.organization_id and s.id=q.search_id
+          and q.specialist_id is not null and s.spec #>> '{specialist,enrichSites}' = 'true'
+          and j.source='website' and j.status in ('queued','starting','running')
+      )
+      order by q.updated_at for update of q skip locked limit 1) pick where o.id=pick.id returning o.*`;
   if (!item) return;
   let phase: "company" | "generation" | "saving" = "company";
   try {

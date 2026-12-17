@@ -1,0 +1,7 @@
+# Ensaio local de prospecção e voz
+
+1. No ambiente de desenvolvimento com simulador, rode o script scripts/local/testar-piloto-voz.mjs com o caminho do arquivo de ambiente do Compose local como primeiro argumento. O script cria e remove uma organização fictícia. Confirme a recepção de webhook assinado e a ausência do botão de discagem real. Verifique o título e a descrição editáveis na tarefa vinculada, sem salvar. Revise as três etapas do plano em desktop e depois da recarga no celular.
+2. Na mesma ficha com dados sintéticos, abra a cadência em duas abas. Salve uma alteração na primeira e confirme o conflito na segunda. Teste também datas iguais, permissão revogada e responsável inválido. Nenhuma ação pode gerar contato externo.
+3. Em busca de empresas com especialista, compare o orçamento antes e depois de selecionar enriquecimento por sites. Verifique a renovação do aceite. Nos testes de fila use apenas Apify e IA simulados. Verifique retorno sem site, erro de coleta, vínculo de domínio e preservação da revisão.
+4. Execute bash scripts/test-agent-calls.sh para testar assinatura, isolamento, número de destino, repetição, intervalo, recusa, timeout e recebimento do evento em PostgreSQL descartável com rede de telefonia simulada. Não use credenciais reais.
+5. Para o piloto futuro, registre a aprovação do destinatário de teste e dos custos primeiro. Confira no provedor a configuração de voz, avisos, transferência e retenção. Após uma chamada autorizada, confira a chegada do resumo e a tarefa sugerida. Ao final, desabilite o piloto.
