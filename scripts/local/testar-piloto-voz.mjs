@@ -228,6 +228,35 @@ try {
   await fit(review);
   await shot("revisar-ligacao");
   await page.keyboard.press("Escape");
+  assert.equal(
+    sql(
+      `select count(*) from prospect_cadence_execution where organization_id='${org}'`,
+    ),
+    "0",
+  );
+  // Synthetic history only. No dialer, campaign or e-mail dispatch.
+  sql(`insert into prospect_cadence_execution(id,organization_id,company_id,started_at,due,channel,actor)
+    select gen_random_uuid(),organization_id,id,cadence_started_at,now(),'call','${user}'
+    from prospect_company where organization_id='${org}' and id='${company}'`);
+  await page.getByText("Tentativas e custos", { exact: true }).click();
+  await click("Registrar resultado");
+  await page
+    .getByLabel("Atendimento", { exact: true })
+    .selectOption("objection");
+  await page.getByLabel("Principal objeção").selectOption("price");
+  await page.getByLabel("Custo final conferido").fill("0,00");
+  await click("Salvar resultado");
+  await page.getByText("Resultado salvo.").waitFor();
+  await page.getByText("Recusas e novo consentimento", { exact: true }).click();
+  await page.getByLabel("Canal e destino").selectOption("call");
+  await page.setViewportSize({ width: 390, height: 844 });
+  await fit(
+    page.getByLabel("Canal e destino").locator("xpath=ancestor::details"),
+  );
+  await fit(
+    page.getByLabel("Principal objeção").locator("xpath=ancestor::details"),
+  );
+  await page.setViewportSize({ width: 1440, height: 1000 });
   sql(
     `update prospect_company set contact_id='${key}' where id='${company}' and organization_id='${org}';update conversation set last_inbound_at=now() where id='${key}' and organization_id='${org}';`,
   );
@@ -243,13 +272,22 @@ try {
   });
   await report.getByText("Respostas").waitFor();
   await fit(report);
+  const metrics = page.getByRole("region", { name: "Desempenho por canal" });
+  await metrics.getByText("Objeções · Preço").waitFor();
+  await metrics.getByText(/Custo confirmado/).waitFor();
+  for (const width of [1440, 390]) {
+    await page.setViewportSize({ width, height: width === 390 ? 844 : 1000 });
+    await fit(metrics);
+    await fit(report);
+    if (process.env.CATALOG_SCREENSHOTS)
+      await metrics.screenshot({
+        path:
+          process.env.CATALOG_SCREENSHOTS + "/atendimentos-" + width + ".png",
+      });
+  }
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await report.scrollIntoViewIfNeeded();
   await shot("situacao");
-  assert.equal(
-    sql(
-      `select count(*) from prospect_cadence_execution where organization_id='${org}'`,
-    ),
-    "0",
-  );
   assert.deepEqual(errors, []);
   console.log("Pós-chamada, tarefa, cadência e recarga OK");
 } finally {
