@@ -146,6 +146,15 @@ try {
   await page.getByText("Ligação de teste · Desabilitada").click();
   assert.equal(await button("Ligar para o número de teste").count(), 0);
   await shot("piloto-voz");
+  const pilot = page.getByText("Ligação de teste · Desabilitada").locator("..");
+  for (const width of [320, 390, 820]) {
+    await page.setViewportSize({ width, height: 740 });
+    await fit(pilot);
+    if (width === 390) {
+      await pilot.scrollIntoViewIfNeeded();
+      await shot("piloto-voz-mobile");
+    }
+  }
   for (const width of [1440, 390]) {
     await page.setViewportSize({ width, height: width === 390 ? 844 : 1000 });
     await page.goto(
@@ -202,9 +211,16 @@ try {
   const queue = page.getByRole("region", { name: "Fila diária de cadências" });
   await queue.getByLabel("Prazo e situação").selectOption("all");
   await queue.getByText("Avaliar retorno por WhatsApp").waitFor();
-  for (const width of [390, 1440]) {
+  const navigation = page.getByRole("navigation", {
+    name: "Áreas de prospecção",
+  });
+  for (const width of [320, 390, 820, 1024, 1440]) {
     await page.setViewportSize({ width, height: width === 390 ? 844 : 1000 });
+    await fit(navigation);
     await fit(queue);
+    for (const tab of await navigation.getByRole("button").all())
+      await fit(tab);
+    await navigation.scrollIntoViewIfNeeded();
     await shot("fila-" + width);
   }
   for (const [name, next] of [
@@ -225,7 +241,11 @@ try {
       .evaluate((el) => !el.checked && !el.validity.valid),
   );
   assert.ok(await button("Abrir discador", review).isVisible());
-  await fit(review);
+  for (const width of [320, 390, 820, 1440]) {
+    await page.setViewportSize({ width, height: width === 1440 ? 1000 : 690 });
+    await fit(review);
+    await fit(review.locator("form"));
+  }
   await shot("revisar-ligacao");
   await page.keyboard.press("Escape");
   assert.equal(
@@ -239,23 +259,36 @@ try {
     select gen_random_uuid(),organization_id,id,cadence_started_at,now(),'call','${user}'
     from prospect_company where organization_id='${org}' and id='${company}'`);
   await page.getByText("Tentativas e custos", { exact: true }).click();
+  const attempt = page.waitForResponse((r) =>
+    r.url().includes("/api/prospecting/attempts/"),
+  );
   await click("Registrar resultado");
+  assert.equal((await attempt).status(), 200);
+  await shot("abertura");
   await page
-    .getByLabel("Atendimento", { exact: true })
+    .getByRole("combobox", { name: "Atendimento", exact: true })
     .selectOption("objection");
   await page.getByLabel("Principal objeção").selectOption("price");
   await page.getByLabel("Custo final conferido").fill("0,00");
   await click("Salvar resultado");
   await page.getByText("Resultado salvo.").waitFor();
   await page.getByText("Recusas e novo consentimento", { exact: true }).click();
-  await page.getByLabel("Canal e destino").selectOption("call");
+  await page
+    .getByRole("combobox", { name: "Canal e destino", exact: true })
+    .selectOption("call");
+  await page.getByLabel("Principal objeção").scrollIntoViewIfNeeded();
+  await shot("revisao");
   await page.setViewportSize({ width: 390, height: 844 });
   await fit(
-    page.getByLabel("Canal e destino").locator("xpath=ancestor::details"),
+    page
+      .getByRole("combobox", { name: "Canal e destino", exact: true })
+      .locator("xpath=ancestor::details"),
   );
   await fit(
     page.getByLabel("Principal objeção").locator("xpath=ancestor::details"),
   );
+  await page.getByLabel("Principal objeção").scrollIntoViewIfNeeded();
+  await shot("revisao-mobile");
   await page.setViewportSize({ width: 1440, height: 1000 });
   sql(
     `update prospect_company set contact_id='${key}' where id='${company}' and organization_id='${org}';update conversation set last_inbound_at=now() where id='${key}' and organization_id='${org}';`,
@@ -275,7 +308,7 @@ try {
   const metrics = page.getByRole("region", { name: "Desempenho por canal" });
   await metrics.getByText("Objeções · Preço").waitFor();
   await metrics.getByText(/Custo confirmado/).waitFor();
-  for (const width of [1440, 390]) {
+  for (const width of [1440, 820, 390, 320]) {
     await page.setViewportSize({ width, height: width === 390 ? 844 : 1000 });
     await fit(metrics);
     await fit(report);

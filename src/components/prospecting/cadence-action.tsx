@@ -3,7 +3,8 @@ import { price } from "./cadence-history";
 import type { quote } from "@/server/prospecting/cadence-budget";
 import { useState } from "react";
 import { createPortal } from "react-dom";
-import { Send } from "lucide-react";
+import { formatPhone } from "@/lib/utils";
+import { Phone, Send } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { CrmDialog } from "@/components/ui/crm-dialog";
 import { api, useData, Field, Notice, when } from "./common";
@@ -129,10 +130,11 @@ function Review({
   }
   return (
     <CrmDialog
-      stable
+      stable={!call}
+      compact={call}
       title={"Revisar · " + channels[step.channel]}
       description={when(step.due)}
-      icon={Send}
+      icon={call ? Phone : Send}
       busy={busy}
       onClose={close}
       footer={
@@ -170,7 +172,11 @@ function Review({
           className={`${s.stack} ${c.form}`}
         >
           <p className={c.destination}>
-            <strong>{data.destination}</strong>
+            <strong>
+              {step.channel === "email"
+                ? data.destination
+                : formatPhone(data.destination)}
+            </strong>
             {step.action}
           </p>
           {!call && (
