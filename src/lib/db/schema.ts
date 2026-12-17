@@ -2371,6 +2371,8 @@ export const voicePilot = pgTable("crm_voice_pilot", {
   organizationId: text("organization_id").notNull().references(()=>organization.id,{onDelete:"cascade"}),
   id: uuid("id").primaryKey(),
   connectorId: uuid("connector_id").notNull().references(()=>callConnector.id,{onDelete:"cascade"}),
+  specialistId: text("specialist_id"),
+  specialistRevision: integer("specialist_revision"),
   actor: text("actor").notNull(),
   state: text("state").notNull(),
   remoteId: text("remote_id"),

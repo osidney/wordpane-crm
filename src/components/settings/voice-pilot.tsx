@@ -2,7 +2,16 @@
 import { useState, useRef } from "react";
 import { Button } from "@/components/ui/button";
 
-export type Pilot = { destination: string; state?: string; at?: string } | null;
+export type Pilot = {
+  destination: string;
+  transferEnd: string;
+  revision: number;
+  specialists: { id: string; name: string; role: string }[];
+  state?: string;
+  at?: string;
+  lastSpecialist?: string;
+  lastRevision?: number;
+} | null;
 const states: Record<string, string> = {
   pending: "Solicitação registrada. Confira o provedor antes de repetir.",
   unknown:
@@ -16,9 +25,51 @@ export function PilotPanel({ id, pilot }: { id: string; pilot?: Pilot }) {
   const [confirmed, check] = useState(false),
     [message, report] = useState(""),
     [busy, wait] = useState(false);
+  const [specialist, select] = useState("");
+  const [staff, setStaff] = useState(false);
+  const [checks, setChecks] = useState<{
+    voice: boolean;
+    line: boolean;
+    transfer: boolean;
+    ready: boolean;
+  }>();
+  const [error, setError] = useState("");
+  async function diagnose() {
+    if (!pilot || !specialist || busy) return;
+    wait(true);
+    check(false);
+    setStaff(false);
+    setChecks(undefined);
+    setError("");
+    try {
+      const r = await fetch("/api/settings/agent-calls/pilot?check=1", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id, specialist, revision: pilot.revision }),
+      });
+      const data = await r.json();
+      if (r.ok) setChecks(data);
+      else
+        setError(
+          data.error?.message || "Não foi possível verificar a conexão.",
+        );
+    } catch {
+      setError("Não foi possível consultar o diagnóstico.");
+    } finally {
+      wait(false);
+    }
+  }
   const lock = useRef(false);
   async function dial() {
-    if (!confirmed || !pilot || lock.current) return;
+    if (
+      !confirmed ||
+      !pilot ||
+      !specialist ||
+      !staff ||
+      !checks?.ready ||
+      lock.current
+    )
+      return;
     lock.current = true;
     wait(true);
     try {
@@ -27,6 +78,9 @@ export function PilotPanel({ id, pilot }: { id: string; pilot?: Pilot }) {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           id,
+          specialist,
+          revision: pilot.revision,
+          teamReady: true,
           attempt: crypto.randomUUID(),
           confirmed: true,
           destination: pilot.destination,
@@ -51,8 +105,9 @@ export function PilotPanel({ id, pilot }: { id: string; pilot?: Pilot }) {
       </summary>
       {!pilot ? (
         <p className="mt-2">
-          Para homologar, autorize esta conexão, o número de origem e um destino
-          de teste no servidor. Nenhuma chamada será iniciada.
+          Para homologar, autorize esta conexão, o número de origem, o destino
+          de teste e o telefone da equipe no servidor. Nenhuma chamada será
+          iniciada.
         </p>
       ) : (
         <div className="mt-3 grid gap-3">
@@ -64,15 +119,97 @@ export function PilotPanel({ id, pilot }: { id: string; pilot?: Pilot }) {
           {pilot.state && (
             <p>
               Último teste ·{" "}
+              {pilot.lastSpecialist && (
+                <>
+                  {pilot.lastSpecialist} · v{pilot.lastRevision} ·{" "}
+                </>
+              )}
               {pilot.at && new Date(pilot.at).toLocaleString("pt-BR")} ·{" "}
               {states[pilot.state]}
             </p>
           )}
+          <label className="grid min-w-0 gap-1 font-semibold">
+            Especialista responsável · equipe v{pilot.revision}
+            <select
+              className="w-full min-w-0 rounded-xl border bg-transparent p-2"
+              disabled={busy || !!message}
+              value={specialist}
+              onChange={(e) => {
+                select(e.target.value);
+                setChecks(undefined);
+                setStaff(false);
+                check(false);
+                setError("");
+              }}
+            >
+              <option value="">Selecione um especialista</option>
+              {pilot.specialists.map((a) => (
+                <option key={a.id} value={a.id}>
+                  {a.name} · {a.role}
+                </option>
+              ))}
+            </select>
+          </label>
+          <p>
+            {pilot.specialists.length
+              ? "O vínculo vale para esta tentativa. As instruções do CRM ficam no CRM."
+              : "É preciso publicar a central com um especialista ativo, disponível hoje e autorizado a responder por voz."}
+          </p>
+          <div>
+            <Button
+              type="button"
+              variant="outline"
+              disabled={!specialist || busy || !!message}
+              onClick={diagnose}
+            >
+              Verificar antes de ligar
+            </Button>
+          </div>
+          {error && <p role="alert">{error}</p>}
+          {checks && (
+            <div role="status" className="grid gap-2 rounded-xl border p-3">
+              <strong>
+                {checks.ready
+                  ? "Configuração verificada"
+                  : "Discagem bloqueada"}
+              </strong>
+              {(
+                [
+                  ["voice", "Agente e voz"],
+                  ["line", "Origem Twilio"],
+                  ["transfer", "Transferência para final " + pilot.transferEnd],
+                ] as const
+              ).map(([key, label]) => (
+                <p key={key}>
+                  {label} · {checks[key] ? "Confirmado" : "Não confirmado"}
+                </p>
+              ))}
+              {!checks.ready && (
+                <p>
+                  Confira o acesso de leitura da chave e a regra de
+                  transferência Twilio por provedor, com um único telefone fixo
+                  autorizado e sem ramal.
+                </p>
+              )}
+            </div>
+          )}
+          <label className="flex items-start gap-2">
+            <input
+              type="checkbox"
+              checked={staff}
+              disabled={!checks?.ready || busy || !!message}
+              onChange={(e) => setStaff(e.target.checked)}
+              className="mt-1"
+            />
+            Confirmei a disponibilidade da equipe de teste e combinei um retorno
+            se a transferência falhar. A verificação técnica não garante
+            atendimento.
+          </label>
           <label className="flex items-start gap-2">
             <input
               type="checkbox"
               checked={confirmed}
-              disabled={busy || !!message}
+              disabled={!checks?.ready || busy || !!message}
               onChange={(e) => check(e.target.checked)}
               className="mt-1"
             />
@@ -81,7 +218,9 @@ export function PilotPanel({ id, pilot }: { id: string; pilot?: Pilot }) {
           </label>
           <div>
             <Button
-              disabled={!confirmed || busy || !!message}
+              disabled={
+                !confirmed || !staff || !checks?.ready || busy || !!message
+              }
               type="button"
               onClick={dial}
             >

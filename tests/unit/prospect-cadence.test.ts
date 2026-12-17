@@ -1,3 +1,4 @@
+import { cadenceReport } from "@/server/prospecting/company-report";
 import { it, expect } from "vitest";
 import { randomUUID } from "node:crypto";
 import { cadenceChecks, cadenceSchema } from "@/lib/prospect-cadence";
@@ -87,6 +88,9 @@ it.runIf(
     await expect(
       cadencePlan(org, id, { ...update, owner: randomUUID() }),
     ).rejects.toThrow("responsável");
+    await expect(cadencePlan(org, id, update, randomUUID())).rejects.toThrow(
+      "responsável",
+    );
     const results = await Promise.allSettled([
       cadencePlan(org, id, update),
       cadencePlan(org, id, update),
@@ -96,6 +100,46 @@ it.runIf(
       ...update,
       revision: 1,
     });
+    await sql`insert into contact(id,organization_id,name,wa_identity) values(${id},${org},'Teste',${id})`;
+    await sql`insert into conversation(id,organization_id,contact_id,last_inbound_at) values(${id},${org},${id},now()-interval '1 day')`;
+    await sql`update prospect_company set contact_id=${id},phone='(11) 99999-1111' where id=${id}`;
+    await sql`insert into wa_marketing_permission(organization_id,phone,allowed,source) values(${other},'5511999991111',false,'teste')`;
+    expect((await cadencePlan(org, id)).stop).toBeNull();
+    expect((await cadenceReport(org))[0]).toMatchObject({
+      open: 1,
+      answers: 0,
+    });
+    await sql`update conversation set last_inbound_at=now() where id=${id}`;
+    expect((await cadencePlan(org, id)).stop).toBe("Resposta recebida");
+    await expect(
+      cadencePlan(org, id, { ...update, revision: 1 }),
+    ).rejects.toThrow("interrompida");
+    await sql`update conversation set is_test=true where id=${id}`;
+    expect((await cadencePlan(org, id)).stop).toBeNull();
+    await sql`insert into prospect_cadence_execution(id,organization_id,company_id,started_at,due,channel,actor) select id,organization_id,id,cadence_started_at,now(),'whatsapp',${user} from prospect_company where id=${id}`;
+    await sql`insert into wa_campaign(id,organization_id,name,spec) values(${id},${org},'Teste','{}')`;
+    await sql`insert into wa_campaign_job(id,organization_id,campaign_id,phone,name,step,due,replied,prospect_cadence) values(${id},${org},${id},'5511999991111','Teste',1,now(),now(),true)`;
+    expect((await cadencePlan(org,id)).stop).toBe("Resposta recebida");
+    await sql`delete from wa_campaign where id=${id}`;
+    expect((await cadencePlan(org,id)).stop).toBeNull();
+    await sql`insert into crm_mailbox(id,organization_id,email,name,credentials,history_days) values(${id},${org},'qa@example.test','QA','{}',1)`;
+    await sql`insert into crm_mail_thread(id,mailbox_id,subject,prospect_id) values(${id},${id},'Teste',${id})`;
+    await sql`insert into crm_mail_message(id,thread_id,mailbox_id,sender,subject,body,recipients) values(${id},${id},${id},'qa@example.test','QA','Teste','[]')`;
+    expect((await cadenceReport(org))[0]).toMatchObject({
+      open: 0,
+      answers: 1,
+    });
+    await sql`insert into wa_marketing_permission(organization_id,phone,allowed,source) values(${org},'5511999991111',false,'teste')`;
+    expect((await cadenceReport(org))[0]).toMatchObject({
+      answers: 0,
+      revoked: 1,
+    });
+    await sql`insert into sales_funnel(id,organization_id,name) values(${id},${org},'Teste')`;
+    await sql`insert into pipeline_stage(id,organization_id,name,position,kind,funnel_id) values(${id},${org},'Ganha',1,'won',${id})`;
+    await sql`insert into lead(id,organization_id,contact_id,stage_id) values(${id},${org},${id},${id})`;
+    await sql`update prospect_company set lead_id=${id} where id=${id}`;
+    expect((await cadenceReport(org))[0]).toMatchObject({wins:1,revoked:0});
+    expect(await cadenceReport(other)).toEqual([]);
     expect(
       await cadencePlan(org, id, { ...update, revision: 1, steps: [] }),
     ).toMatchObject({ owner: null, steps: [], revision: 2 });

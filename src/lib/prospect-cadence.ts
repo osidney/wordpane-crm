@@ -35,6 +35,7 @@ export type Check = {
 };
 export type CadenceData = Omit<Cadence, "owner"> & {
   owner: string | null;
+  stop: string | null;
   checks: Record<Channel, Check>;
 };
 export function cadenceChecks(input: {

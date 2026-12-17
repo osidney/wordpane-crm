@@ -2,9 +2,20 @@ import { z } from "zod";
 import { getSql } from "@/lib/db";
 import { voiceKey } from "./voice-provider";
 
-export const pilotCommand = z
+import { inspectRemote, pilotDirectory } from "./voice-readiness";
+
+export const pilotCheck = z
   .object({
     id: z.uuid(),
+    specialist: z.string().min(1).max(160),
+    revision: z.int().positive(),
+  })
+  .strict();
+
+export const pilotCommand = z
+  .object({
+    ...pilotCheck.shape,
+    teamReady: z.literal(true),
     attempt: z.uuid(),
     confirmed: z.literal(true),
     destination: z.string().regex(/^\+[1-9]\d{7,14}$/),
@@ -22,23 +33,63 @@ export function pilotConfig(id: string) {
       z.uuid(),
       z.string().regex(/^[\w-]{1,160}$/),
       pilotCommand.shape.destination,
+      pilotCommand.shape.destination,
     ])
     .safeParse(process.env.CRM_VOICE_PILOT?.split(","));
-  if (!settings.success || settings.data[0] !== id) return null;
-  return { from: settings.data[1], to: settings.data[2] };
+  if (
+    !settings.success ||
+    settings.data[0] !== id ||
+    settings.data[2] === settings.data[3]
+  )
+    return null;
+  return {
+    from: settings.data[1],
+    to: settings.data[2],
+    transfer: settings.data[3],
+  };
 }
 
 export async function pilotStatus(org: string, id: string) {
   const config = pilotConfig(id);
   if (!config) return null;
   const [last] =
-    await getSql()`select t.state,t.created_at,exists(select 1 from crm_agent_call c where c.organization_id=t.organization_id and c.remote_id=t.remote_id) received
+    await getSql()`select t.state,t.created_at,t.specialist_revision,
+ (select a->>'name' from agent_team_version v, lateral jsonb_array_elements(v.config->'agents') a
+ where v.organization_id=t.organization_id and v.revision=t.specialist_revision and a->>'id'=t.specialist_id limit 1) specialist_name,exists(select 1 from crm_agent_call c where c.organization_id=t.organization_id and c.remote_id=t.remote_id) received
  from crm_voice_pilot t where t.organization_id=${org} and t.connector_id=${id} order by t.created_at desc limit 1`;
   return {
     destination: config.to,
+    transferEnd: config.transfer.slice(-4),
+    ...(await pilotDirectory(org)),
     state: last?.received ? "received" : last?.state,
     at: last?.created_at,
+    lastSpecialist: last?.specialist_name,
+    lastRevision: last?.specialist_revision,
   };
+}
+
+export async function preflight(org: string, cmd: z.infer<typeof pilotCheck>) {
+  const cfg = pilotConfig(cmd.id);
+  if (!cfg) return "blocked";
+  const [connector] =
+    await getSql()`select agent_id from crm_call_connector where organization_id=${org} and id=${cmd.id} and enabled`;
+  if (!connector) return "blocked";
+  const directory = await pilotDirectory(org);
+  if (
+    cmd.revision !== directory.revision ||
+    !directory.specialists.some((a) => a.id === cmd.specialist)
+  )
+    return "stale";
+  const key = await voiceKey(org).catch(() => null);
+  if (!key) return "missing";
+  const checks = await inspectRemote(
+    key,
+    connector.agent_id,
+    cfg.from,
+    cfg.transfer,
+    cfg.to,
+  );
+  return { checks, agentId: connector.agent_id as string, key };
 }
 
 export async function requestPilot(
@@ -49,15 +100,21 @@ export async function requestPilot(
   const cfg = pilotConfig(cmd.id);
   if (!cfg || cfg.to !== cmd.destination) return "blocked";
   const sql = getSql();
-  const key = await voiceKey(org).catch(() => null);
-  if (!key) return "missing";
+  const verification = await preflight(org, cmd);
+  if (typeof verification === "string") return verification;
+  if (!verification.checks.ready) return "notready";
+  const { key } = verification;
   const agent = await sql.begin(async (tx) => {
+    await tx`select id from organization where id=${org} for update`;
+    const [version] =
+      await tx`select max(revision) as rev from agent_team_version where organization_id=${org}`;
+    if (version?.rev !== cmd.revision) return null;
     const [connector] =
       await tx`select agent_id from crm_call_connector where organization_id=${org} and id=${cmd.id} and enabled for update`;
-    if (!connector) return null;
+    if (!connector || connector.agent_id !== verification.agentId) return null;
     const [claim] =
-      await tx`insert into crm_voice_pilot(organization_id,id,connector_id,actor,state)
- select ${org},${cmd.attempt},${cmd.id},${user},'pending'
+      await tx`insert into crm_voice_pilot(organization_id,id,connector_id,actor,state,specialist_id,specialist_revision)
+ select ${org},${cmd.attempt},${cmd.id},${user},'pending',${cmd.specialist},${cmd.revision}
  where not exists(select 1 from crm_voice_pilot where organization_id=${org} and connector_id=${cmd.id} and created_at>now()-interval '5 minutes')
  on conflict do nothing returning id`;
     return claim ? String(connector.agent_id) : null;

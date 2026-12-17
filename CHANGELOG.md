@@ -1,5 +1,11 @@
 # Histórico do WordPane CRM
 
+## 1.29.0
+
+- Entrega local conjunta das frentes 1.26 a 1.29. Prospecção recebe fila diária, interrupções, revisão assistida de contatos e indicadores por responsável.
+- O piloto de voz verifica especialista, número e destino de transferência. A configuração antiga de três campos fica desabilitada. Não há ativação automática.
+- Migrações 0173 a 0175. Consulte [validação e reversão](specs/173-commercial-operations/spec.md) antes de qualquer atualização externa.
+
 ## 1.25.0
 
 - Prospecção oferece coleta opcional por sites antes da qualificação por especialista, com orçamento e revisão.

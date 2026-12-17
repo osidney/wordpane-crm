@@ -1,4 +1,5 @@
 "use client";
+import { CadenceAction } from "./cadence-action";
 import { createPortal } from "react-dom";
 import { useState } from "react";
 import { CalendarClock, Plus, Trash2 } from "lucide-react";
@@ -36,7 +37,8 @@ export function CadencePanel({
   version: number;
 }) {
   const path = "/api/prospecting/companies/" + company.id + "/cadence";
-  const { data, error } = useData<CadenceData>(path, version);
+  const [revision, refresh] = useState(0);
+  const { data, error } = useData<CadenceData>(path, version + revision);
   const [saved, setSaved] = useState<CadenceData>();
   const [open, setOpen] = useState(false);
   const [notice, setNotice] = useState("");
@@ -81,6 +83,18 @@ export function CadencePanel({
                 : "Organize retornos por WhatsApp, e-mail ou ligação sem enviar mensagens."}
             </p>
           )}
+          <CadenceAction
+            id={company.id}
+            plan={plan}
+            refresh={() => {
+              refresh((r) => r + 1);
+              setNotice(
+                next?.channel === "call"
+                  ? "Discador solicitado. Revise o resultado da ligação."
+                  : "Ação na fila. Confira a entrega no canal.",
+              );
+            }}
+          />
           <Button
             type="button"
             size="sm"
@@ -217,9 +231,19 @@ function Editor({
     >
       <form className={s.stack} id="prospect-cadence" onSubmit={submit}>
         <p className={s.meta}>
-          Planejamento interno, sem disparos ou ligações. As etapas serão
-          ordenadas pela data. Revise as permissões antes de qualquer contato.
+          Salvar o plano não dispara contatos. As etapas serão ordenadas pela
+          data. Revise as permissões antes de qualquer contato.
         </p>
+        {initial.stop && (
+          <Notice
+            error
+            message={
+              "Cadência interrompida · " +
+              initial.stop +
+              ". Remova o plano para recomeçar após a revisão."
+            }
+          />
+        )}
         <Field label="Responsável pelo plano">
           <select
             required

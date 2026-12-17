@@ -1,0 +1,135 @@
+import { z } from "zod";
+import { available } from "@/lib/agent-team";
+import { businessTimezone } from "@/server/analytics/period";
+import { published } from "./team-store";
+
+export async function pilotDirectory(org: string) {
+  const [{ config, revision }, timeZone] = await Promise.all([
+    published(org),
+    businessTimezone(org),
+  ]);
+  const date = new Intl.DateTimeFormat("sv-SE", { timeZone }).format(
+    new Date(),
+  );
+  const specialists = config.enabled
+    ? config.agents
+        .filter(
+          (a) =>
+            a.enabled && a.permissions.includes("voice") && available(a, date),
+        )
+        .map(({ id, name, role }) => ({ id, name, role }))
+    : [];
+  return { revision, specialists };
+}
+
+const tool = z.object({
+  type: z.literal("system"),
+  params: z.object({
+    system_tool_type: z.literal("transfer_to_number"),
+    transfers: z.array(z.unknown()).max(0).nullish(),
+    transfer_rules: z.array(
+      z.object({
+        condition: z.string().trim().min(1),
+        provider_configs: z.array(
+          z.object({ type: z.string(), config: z.unknown() }),
+        ),
+      }),
+    ),
+  }),
+});
+const handoff = z.object({
+  type: z.enum([
+    "twilio_warm_conference_transfer",
+    "twilio_cold_blind_transfer",
+  ]),
+  transfer_destination: z.object({
+    type: z.literal("phone"),
+    destination: z.string(),
+  }),
+  post_dial_digits: z.nullish(z.never()),
+});
+const agentSchema = z.object({
+  agent_id: z.string(),
+  conversation_config: z.object({
+    tts: z.object({ voice_id: z.string().trim().min(1) }),
+    agent: z.object({
+      prompt: z
+        .object({
+          built_in_tools: z
+            .object({ transfer_to_number: z.unknown() })
+            .nullish(),
+        })
+        .nullish(),
+    }),
+  }),
+});
+
+export function inspectPilot(
+  agent: unknown,
+  phone: unknown,
+  agentId: string,
+  from: string,
+  transfer: string,
+  destination?: string,
+) {
+  const a = agentSchema.safeParse(agent);
+  const p = z
+    .object({
+      phone_number_id: z.literal(from),
+      provider: z.literal("twilio"),
+      phone_number: z.string().regex(/^\+[1-9]\d{7,14}$/),
+    })
+    .safeParse(phone);
+  const voice = a.success && a.data.agent_id === agentId;
+  const result = tool.safeParse(
+    voice &&
+      a.data.conversation_config.agent.prompt?.built_in_tools
+        ?.transfer_to_number,
+  );
+  const rules = result.success
+    ? result.data.params.transfer_rules.flatMap((rule) =>
+        rule.provider_configs.filter((c) => c.type === "twilio"),
+      )
+    : [];
+  const target = handoff.safeParse(rules[0]?.config);
+  const valid =
+    rules.length === 1 &&
+    target.success &&
+    target.data.transfer_destination.destination === transfer;
+  const line =
+    p.success &&
+    p.data.phone_number !== transfer &&
+    p.data.phone_number !== destination;
+  return { voice, line, transfer: valid, ready: voice && line && valid };
+}
+
+// Remote prompts, phone numbers and API responses must not enter diagnostic logs.
+export async function inspectRemote(
+  key: string,
+  agentId: string,
+  from: string,
+  transfer: string,
+  destination?: string,
+) {
+  if (!/^[\w-]{1,160}$/.test(agentId))
+    return inspectPilot(null, null, agentId, from, transfer);
+  async function read(path: string) {
+    try {
+      const r = await fetch("https://api.elevenlabs.io/v1/convai/" + path, {
+        method: "GET",
+        cache: "no-store",
+        redirect: "error",
+        headers: { "xi-api-key": key },
+        signal: AbortSignal.timeout(6500),
+      });
+      return r.ok ? await r.json() : null;
+    } catch {
+      return null;
+    }
+  }
+  const [agent, phone] = await Promise.all([
+    read("agents/" + agentId),
+    read("phone-numbers/" + from),
+  ]);
+  return inspectPilot(agent, phone, agentId, from, transfer, destination);
+}

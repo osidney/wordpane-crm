@@ -197,6 +197,59 @@ try {
       assert.equal((await saved).status(), 200);
     }
   }
+  await page.goto(site + "/prospeccao");
+  await click("Cadências");
+  const queue = page.getByRole("region", { name: "Fila diária de cadências" });
+  await queue.getByLabel("Prazo e situação").selectOption("all");
+  await queue.getByText("Avaliar retorno por WhatsApp").waitFor();
+  for (const width of [390, 1440]) {
+    await page.setViewportSize({ width, height: width === 390 ? 844 : 1000 });
+    await fit(queue);
+    await shot("fila-" + width);
+  }
+  for (const [name, next] of [
+    ["Pular", "E-mail"],
+    ["Concluir", "Ligação"],
+  ]) {
+    page.once("dialog", (d) => d.accept());
+    await click(name, queue);
+    await queue.getByText("Avaliar retorno por " + next).waitFor();
+  }
+  await click("Abrir ficha", queue);
+  await click("Revisar próxima ação");
+  const review = page.getByRole("dialog").last();
+  await review.getByText("A ligação é manual.", { exact: false }).waitFor();
+  assert.ok(
+    await review
+      .locator("input[type=checkbox][required]")
+      .evaluate((el) => !el.checked && !el.validity.valid),
+  );
+  assert.ok(await button("Abrir discador", review).isVisible());
+  await fit(review);
+  await shot("revisar-ligacao");
+  await page.keyboard.press("Escape");
+  sql(
+    `update prospect_company set contact_id='${key}' where id='${company}' and organization_id='${org}';update conversation set last_inbound_at=now() where id='${key}' and organization_id='${org}';`,
+  );
+  await page.goto(site + "/prospeccao");
+  await click("Cadências");
+  await queue.getByLabel("Prazo e situação").selectOption("stopped");
+  await queue.getByText("Interrompida · Resposta recebida").waitFor();
+  assert.equal(await button("Concluir", queue).count(), 0);
+  await shot("interrompidas");
+  await click("Resultados");
+  const report = page.getByRole("region", {
+    name: "Cadências por responsável",
+  });
+  await report.getByText("Respostas").waitFor();
+  await fit(report);
+  await shot("situacao");
+  assert.equal(
+    sql(
+      `select count(*) from prospect_cadence_execution where organization_id='${org}'`,
+    ),
+    "0",
+  );
   assert.deepEqual(errors, []);
   console.log("Pós-chamada, tarefa, cadência e recarga OK");
 } finally {

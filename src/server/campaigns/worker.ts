@@ -1,3 +1,4 @@
+import {canDispatchCadence} from "@/server/prospecting/cadence-dispatch";
 import { whatsappNumbers } from "@/server/inbox/whatsapp-number";
 import { automaticRecipientProblem } from "@/server/prospecting/auto-permission";
 import { randomUUID } from "node:crypto";
@@ -174,6 +175,8 @@ export async function dispatch() {
         !(await enabled(j.organization_id)) || (await senderRef(j.organization_id,s.sender))!==r.sender_ref)
         throw new CampaignError(fresh?.reason || "O contato não atende mais às regras de reativação.");
     }
+    if (j.prospect_cadence && !(await canDispatchCadence(j.organization_id,j.campaign_id,"whatsapp",j.phone)))
+      throw new CampaignError("Cadência interrompida. Confira a ficha e as permissões.");
     attempted = true;
     const { messageId } = await sendPrepared(target, prepared);
     await sql.begin(async (tx) => {

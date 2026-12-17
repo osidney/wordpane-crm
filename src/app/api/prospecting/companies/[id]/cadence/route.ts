@@ -1,3 +1,4 @@
+import { canConfigure } from "@/lib/auth/roles";
 import { z } from "zod";
 import { cadencePlan } from "@/server/prospecting/cadence";
 import { parseBody } from "@/lib/api";
@@ -22,7 +23,12 @@ export const PATCH = companyRoute(
     const body = await parseBody(req, cadenceSchema);
     if (!body.ok) return body.response;
     return Response.json(
-      await cadencePlan(session.organizationId, id, body.data),
+      await cadencePlan(
+        session.organizationId,
+        id,
+        body.data,
+        canConfigure(session.role) ? undefined : session.userId,
+      ),
     );
   },
 );

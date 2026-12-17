@@ -3,6 +3,7 @@ import { initials as companyInitials, formatPhone } from "@/lib/utils";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import {
+  CalendarClock,
   Building2,
   History,
   SlidersHorizontal,
@@ -40,6 +41,7 @@ import { EnrichmentDialog } from "./enrichment-dialog";
 import { ProspectReport, type ReportData } from "./report";
 import { SearchPanel } from "./search";
 import { CompanyOrigins } from "./company-origins";
+import { DailyQueue } from "./cadence-queue";
 import { CompanyDetail } from "./company";
 import { QueuePanel, states } from "./outreach";
 import s from "./prospecting.module.css";
@@ -49,6 +51,7 @@ const tabs = [
   { key: "search", label: "Buscar empresas", icon: Search },
   { key: "companies", label: "Empresas", icon: Building2 },
   { key: "outreach", label: "Abordagens", icon: ListChecks },
+  { key: "cadences", label: "Cadências", icon: CalendarClock },
   { key: "report", label: "Resultados", icon: ChartNoAxesCombined },
 ] as const;
 type Tab = (typeof tabs)[number]["key"];
@@ -86,6 +89,7 @@ export function ProspectingWorkspace({
     [version, setVersion] = useState(0),
     [id, setId] = useState(initialCompany),
     [searchId, setSearchId] = useState("");
+  const [fromCadences, setFromCadences] = useState(false);
   const [removed, setRemoved] = useState(false);
   const [originNotice, setOriginNotice] = useState("");
   const [selectedSearchLabel, setSelectedSearchLabel] = useState("");
@@ -175,6 +179,7 @@ export function ProspectingWorkspace({
   const open = (companyId: string, action?: "human" | "ai" | "funnel") => {
     if (tab === "companies" && !id)
       listPosition.current = viewport.current?.scrollTop ?? 0;
+    setFromCadences(tab === "cadences");
     setInitialAction(action);
     setId(companyId);
     setTab("companies");
@@ -237,6 +242,7 @@ export function ProspectingWorkspace({
                 key={x.key}
                 aria-pressed={tab === x.key}
                 onClick={() => {
+                  setFromCadences(false);
                   setTab(x.key);
                   setQueueCompany(null);
                   setId("");
@@ -248,7 +254,8 @@ export function ProspectingWorkspace({
             ))}
           </nav>
         </div>
-        {current.error && (
+        <DailyQueue team={team} manage={manage} open={open} active={tab === "cadences"} />
+        {tab !== "cadences" && current.error && (
           <div className={s.actions}>
             <Notice message={current.error} error />
             <Button variant="outline" size="sm" onClick={refresh}>
@@ -256,7 +263,7 @@ export function ProspectingWorkspace({
             </Button>
           </div>
         )}
-        {!current.error && !current.data && (
+        {tab !== "cadences" && !current.error && !current.data && (
           <p className={s.meta}>Carregando…</p>
         )}
         {tab === "search" && apify.data && (
@@ -758,7 +765,10 @@ export function ProspectingWorkspace({
             autoEnabled={company.data.company.autoEnabled}
             company={company.data.company}
             team={team}
-            onClose={() => setId("")}
+            onClose={() => {
+              if (fromCadences) setTab("cadences");
+              setId("");
+            }}
             onRefresh={refresh}
             onEnrich={() =>
               setEnrich([{ id, name: company.data!.company.name }])

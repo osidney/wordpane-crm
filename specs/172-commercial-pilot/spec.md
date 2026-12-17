@@ -1,5 +1,7 @@
 # WordPane CRM · roteiro de validação comercial
 
+Para a evolução da 1.26 à 1.29 e a configuração atual de voz, consulte o [roteiro atualizado](../173-commercial-operations/spec.md).
+
 A 1.25.0 é uma entrega local. As versões seguintes são propostas de planejamento. Usar organizações e destinatários de homologação. Não aproveitar autorizações de teste para contatos comerciais.
 
 | Etapa | Entrega | Critério para avançar | Estado |

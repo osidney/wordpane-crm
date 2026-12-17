@@ -34,6 +34,18 @@ type ReportRow = {
   costPerQualifiedUsd: number | null;
 };
 export type ReportData = {
+  cadence?: {
+    owner: string | null;
+    name: string;
+    total: number;
+    open: number;
+    late: number;
+    done: number;
+    answers: number;
+    wins: number;
+    revoked: number;
+    discarded: number;
+  }[];
   total: ReportRow;
   bySearch: ReportRow[];
   byService: ReportRow[];
@@ -57,7 +69,12 @@ const searches = (n: number) => (n === 1 ? "1 busca" : n + " buscas");
 function ResultCard({ row, onOpen }: { row: ReportRow; onOpen: Open }) {
   const states = [
     { label: "Novas", value: row.fresh, status: "new" },
-    { label: "Qualificadas", tone: "qualified", value: row.qualified, status: "qualified" },
+    {
+      label: "Qualificadas",
+      tone: "qualified",
+      value: row.qualified,
+      status: "qualified",
+    },
     { label: "Descartadas", value: row.discarded, status: "discarded" },
   ] as const;
   return (
@@ -237,7 +254,12 @@ export function ProspectReport({
       <MetricGrid>
         {[
           { label: "Empresas na lista", value: total.listed, Icon: Building2 },
-          { label: "Qualificadas", tone: "qualified", value: total.qualified, Icon: Target },
+          {
+            label: "Qualificadas",
+            tone: "qualified",
+            value: total.qualified,
+            Icon: Target,
+          },
           {
             label: "Negociações geradas",
             tone: "converted",
@@ -251,10 +273,22 @@ export function ProspectReport({
             Icon: Banknote,
           },
         ].map(({ Icon, label, tone, value }) => (
-          <Metric key={label} label={label} icon={Icon} value={value}
-            tone={tone === "revenue" ? "amber" : tone === "qualified" ? "teal" : undefined} />
+          <Metric
+            key={label}
+            label={label}
+            icon={Icon}
+            value={value}
+            tone={
+              tone === "revenue"
+                ? "amber"
+                : tone === "qualified"
+                  ? "teal"
+                  : undefined
+            }
+          />
         ))}
       </MetricGrid>
+      {!!data.cadence?.length && <CadenceOverview rows={data.cadence} />}
       <div className={s.sectionHead}>
         <h3>
           {mode === "service"
@@ -310,6 +344,81 @@ export function ProspectReport({
           quando todas as fontes informam o valor.
         </p>
       )}
+    </section>
+  );
+}
+
+function CadenceOverview({
+  rows,
+}: {
+  rows: NonNullable<ReportData["cadence"]>;
+}) {
+  const [limit, show] = useState(6);
+  return (
+    <section className={s.card} aria-label="Cadências por responsável">
+      <header className={s.cardHead}>
+        <div>
+          <h3>Cadências por responsável</h3>
+          <p>
+            Planos atuais de todos os serviços ·{" "}
+            {rows.reduce((n, r) => n + r.total, 0)} no total
+          </p>
+        </div>
+      </header>
+      <div className="grid gap-3 px-4 pb-4">
+        <div
+          className={
+            rows.length > 1 ? "grid gap-3 xl:grid-cols-2" : "grid gap-3"
+          }
+        >
+          {rows.slice(0, limit).map((r) => (
+            <div
+              className="min-w-0 rounded-xl border bg-subtle p-4"
+              key={r.owner ?? "none"}
+            >
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <strong className="break-words">{r.name}</strong>
+                {r.late > 0 && (
+                  <span className="rounded-md bg-amber-100 px-2 py-1 text-xs font-semibold text-amber-950">
+                    Em atraso · {r.late}
+                  </span>
+                )}
+              </div>
+              <dl
+                className={
+                  "mt-3 grid grid-cols-2 gap-3 text-sm sm:grid-cols-3" +
+                  (rows.length === 1 ? " lg:grid-cols-6" : "")
+                }
+              >
+                {Object.entries({
+                  "Em aberto": r.open,
+                  Respostas: r.answers,
+                  Vendas: r.wins,
+                  Revogações: r.revoked,
+                  Descartes: r.discarded,
+                  Finalizados: r.done,
+                }).map(([label, n]) => (
+                  <div key={label}>
+                    <dt className="text-xs">{label}</dt>
+                    <dd className="text-base font-semibold tabular-nums">
+                      {n}
+                    </dd>
+                  </div>
+                ))}
+              </dl>
+            </div>
+          ))}
+        </div>
+        {rows.length > limit && (
+          <Button variant="outline" onClick={() => show(limit + 6)}>
+            Ver mais responsáveis
+          </Button>
+        )}
+        <p className={s.note}>
+          Atrasos estão incluídos em aberto. As vendas refletem a situação da
+          empresa, independentemente da origem.
+        </p>
+      </div>
     </section>
   );
 }

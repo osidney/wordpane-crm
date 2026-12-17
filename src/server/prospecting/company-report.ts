@@ -53,9 +53,42 @@ export async function companyReport(org: string) {
     from groups g left join membership m on m.kind=g.kind and m.key=g.key left join outcomes o on o.id=m.company_id
     group by g.kind,g.key,g."searchId",g.service,g.query,g.location,g.created_at,g.search_count,g.cost
     order by listed desc,g.created_at desc,g.key`;
+  const cadence = await cadenceReport(org);
   return {
+    cadence,
     total: rows.find((r) => r.kind === "total"),
     bySearch: rows.filter((r) => r.kind === "search"),
     byService: rows.filter((r) => r.kind === "service"),
   };
+}
+
+export async function cadenceReport(org: string) {
+  return getSql()<
+    {
+      owner: string | null;
+      name: string;
+      total: number;
+      open: number;
+      late: number;
+      done: number;
+      answers: number;
+      wins: number;
+      revoked: number;
+      discarded: number;
+    }[]
+  >`with plans as materialized (
+    select c.cadence_owner as owner,crm_cadence_stop(c) as reason,
+      (jsonb_path_query_first(c.cadence_steps,'$[*] ? (@.status == "planned")')->>'due')::timestamptz due
+    from prospect_company c where c.organization_id=${org} and c.cadence_started_at is not null)
+    select p.owner,coalesce(u.name,'Sem responsável') as name,count(*)::int total,
+    count(*) filter(where reason is null and due is not null)::int as open,
+    count(*) filter(where reason is null and due<now())::int late,
+    count(*) filter(where reason is null and due is null)::int done,
+    count(*) filter(where reason='Resposta recebida')::int answers,
+    count(*) filter(where reason='Venda concluída')::int wins,
+    count(*) filter(where reason='Permissão revogada')::int revoked,
+    count(*) filter(where reason='Empresa descartada')::int discarded
+    from plans p left join member m on m.id=p.owner and m.organization_id=${org}
+    left join "user" u on u.id=m.user_id
+    group by p.owner,u.name order by late desc,open desc,name,p.owner`;
 }

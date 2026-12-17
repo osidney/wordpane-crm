@@ -1,3 +1,5 @@
+import type {TransactionSql} from "postgres";
+import {canDispatchCadence} from "@/server/prospecting/cadence-dispatch";
 import { getSql } from "@/lib/db";
 import { decryptSecret, type EncryptedValue } from "@/lib/crypto";
 import type { ComposeMail, MailAttachment } from "@/lib/mailbox";
@@ -7,7 +9,7 @@ import type { SessionContext } from "@/lib/auth/session";
 import { mailboxScope } from "./access";
 import { MailboxError, sendMailboxMail, type Credentials } from "./transport";
 
-export async function saveMessage(session: SessionContext, input: ComposeMail) {
+export async function saveMessage(session: SessionContext, input: ComposeMail, registerCadence?: (tx: TransactionSql) => Promise<void>) {
   const pg = getSql();
   return pg.begin(async tx => {
     await tx`select pg_advisory_xact_lock(hashtextextended(${input.id},0))`;
@@ -48,11 +50,15 @@ export async function saveMessage(session: SessionContext, input: ComposeMail) {
       on conflict(id) do update set subject=excluded.subject,body=excluded.body,recipients=excluded.recipients,attachments=excluded.attachments,
         state=excluded.state,due_at=excluded.due_at,created_at=now()`;
     if (!parent && !refs.length) await tx`update crm_mail_thread set subject=${subject},updated_at=now() where id=${thread}`;
+    if(registerCadence){
+      await registerCadence(tx);
+      await tx`update crm_mail_message set prospect_cadence=true where id=${input.id}`;
+    }
     return { id: input.id,state };
   });
 }
 
-type Delivery = { id: string; thread_id: string; mailbox_id: string; internet_id: string; sender: string; name: string;
+type Delivery = { organization_id:string; prospect_cadence?:boolean; id: string; thread_id: string; mailbox_id: string; internet_id: string; sender: string; name: string;
   subject: string; body: string; refs: string[]; recipients: Pick<ComposeMail,"to"|"cc"|"bcc">;
   attachments: MailAttachment[]; credentials: EncryptedValue };
 export async function deliverMailboxMessage() {
@@ -68,11 +74,15 @@ export async function deliverMailboxMessage() {
         and (actor.role='owner' or ((actor.crm_policy is null or actor.crm_policy->'modules'->>'mailbox'='operate') and exists(
           select 1 from crm_mailbox_member g where g.mailbox_id=box.id and g.member_id=actor.id and g.can_send)))
       order by q.due_at limit 1 for update of q skip locked)
-    returning m.*,b.name,b.credentials`;
+    returning m.*,b.name,b.credentials,b.organization_id`;
   if (!mail) return;
   let state = "uncertain";
   let error: string | null = "O envio não pôde ser confirmado. Confira a pasta Enviados do provedor.";
   try {
+    if(mail.prospect_cadence && !(await canDispatchCadence(mail.organization_id,mail.id,"email",mail.recipients.to[0] ?? ""))){
+      await pg`update crm_mail_message set state='failed',error='Cadência interrompida. Confira a ficha e a autorização antes de continuar.' where id=${mail.id} and state='sending'`;
+      return;
+    }
     const credentials = JSON.parse(decryptSecret(mail.credentials)) as Credentials;
     const result = await sendMailboxMail(credentials.smtp,{
       ...mail.recipients, name:mail.name, from:mail.sender, subject:mail.subject, text:mail.body, refs:mail.refs,

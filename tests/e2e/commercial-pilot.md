@@ -5,3 +5,9 @@
 3. Em busca de empresas com especialista, compare o orçamento antes e depois de selecionar enriquecimento por sites. Verifique a renovação do aceite. Nos testes de fila use apenas Apify e IA simulados. Verifique retorno sem site, erro de coleta, vínculo de domínio e preservação da revisão.
 4. Execute bash scripts/test-agent-calls.sh para testar assinatura, isolamento, número de destino, repetição, intervalo, recusa, timeout e recebimento do evento em PostgreSQL descartável com rede de telefonia simulada. Não use credenciais reais.
 5. Para o piloto futuro, registre a aprovação do destinatário de teste e dos custos primeiro. Confira no provedor a configuração de voz, avisos, transferência e retenção. Após uma chamada autorizada, confira a chegada do resumo e a tarefa sugerida. Ao final, desabilite o piloto.
+
+## Fila comercial e indicadores na 1.29.0
+
+O roteiro de navegador também deve mostrar a mesma empresa em Cadências no celular e desktop. Pular WhatsApp e concluir e-mail pela fila não cria tentativa. Revisar a etapa manual de ligação exige consentimento. Fechar sem confirmar, simular recebimento vinculado e verificar Interrompidas e Resultados. O procedimento automatizado não deve tocar no discador.
+
+Para validar bancos descartáveis, aplicar as migrações até 0175. Rodar prospect-cadence.test.ts e prospect-cadence-queue.test.ts no banco local qa_prospect_cadence e os testes de execução assistida conforme o nome de banco isolado exigido em assist-cadence.test.ts. Não usar banco de clientes.

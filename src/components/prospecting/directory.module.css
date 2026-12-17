@@ -55,6 +55,7 @@
   gap: 0.5rem;
 }
 .navigation {
+  flex-wrap: wrap;
   padding: .45rem .85rem;
   background: var(--bg-subtle);
   border-top: 1px solid var(--border);
