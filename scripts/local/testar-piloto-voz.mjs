@@ -142,6 +142,28 @@ try {
     body,
   });
   assert.equal(webhook.status, 200);
+  for (const width of [1440, 390]) {
+    await page.setViewportSize({ width, height: width === 390 ? 844 : 970 });
+    await page.goto(site + "/inbox?conversation=" + key);
+    const sections = page.getByRole("group", { name: "Seções dos detalhes" });
+    const open = button("Mostrar detalhes");
+    await sections.or(open).first().waitFor();
+    if (width === 390 || !(await sections.isVisible())) await open.click();
+    await click("Integrações", sections);
+    const history = page
+      .getByText("Ligações com IA", { exact: true })
+      .locator("../..");
+    await history.locator("summary").first().click();
+    await history
+      .getByText("Cliente interessado em hospedagem", { exact: false })
+      .waitFor();
+    await history.getByText("Transcrição (1)", { exact: true }).click();
+    await history.getByText(/Qual é o valor/).waitFor();
+    await fit(history);
+    await history.scrollIntoViewIfNeeded();
+    await shot("historico-voz-" + width);
+  }
+  await page.setViewportSize({ width: 1440, height: 1000 });
   await page.goto(site + "/settings/api?aba=conexoes");
   await page.getByText("Ligação de teste · Desabilitada").click();
   assert.equal(await button("Ligar para o número de teste").count(), 0);

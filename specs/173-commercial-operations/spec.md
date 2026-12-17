@@ -48,6 +48,6 @@ O relatório considera o histórico da equipe em todos os serviços. Conta atend
 
 ### Antes de liberar
 
-- [ ] Atualizar o serviço local e repetir o ensaio visual na porta 3220 com um e vários responsáveis.
+- [x] Versão local 1.29.2 na porta 3220, build 8d985d4. Em 17/12/2026, os roteiros testar-piloto-voz e testar-voz-agente passaram com dados fictícios. A fila e o menu foram medidos em 320, 390, 820, 1024 e 1440 px. O resumo de Resultados foi verificado no aplicativo com um responsável e em componente isolado com vários registros e nomes longos.
 - [ ] Comparar tarifas e valores conferidos com demonstrativos dos provedores.
 - [ ] Homologar WhatsApp, e-mail e voz com destinos autorizados. Incluir interrupção da fala, equipe disponível e indisponível, transcrição, resumo, retorno e recusa. Registrar evidências conforme o roteiro 172.
