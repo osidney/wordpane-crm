@@ -1,4 +1,5 @@
 "use client";
+import { ChevronDown } from "lucide-react";
 import { useEffect, useState } from "react";
 import { UserCheck } from "lucide-react";
 import { CrmDialog } from "@/components/ui/crm-dialog";
@@ -73,8 +74,8 @@ export function ContactConsent({id,onDraft}:{id:string;onDraft?:(text:string)=>v
     return ()=>{live=false;};
   },[id,rev]);
   if(!row) return null;
-  return <details className="border-t border-line py-3 text-sm" onToggle={e=>{if(e.currentTarget.open)reload(n=>n+1);}}>
-    <summary className="cursor-pointer font-medium">Campanhas · {row.allowed===null?"Sem autorização":row.allowed?"Autorizado":"Descadastrado"}</summary>
+  return <details className="group/consent mt-3 border-t border-line pt-3 text-sm" onToggle={e=>{if(e.currentTarget.open)reload(n=>n+1);}}>
+    <summary className="flex cursor-pointer list-none items-center justify-between gap-2 text-xs font-medium">Campanhas <span className="flex items-center gap-1 rounded-md bg-subtle px-2 py-0.5">{row.allowed===null?"Sem autorização":row.allowed?"Autorizado":"Descadastrado"}<ChevronDown size={14} aria-hidden className="group-open/consent:rotate-180" /></span></summary>
     {row.allowed===null ? <div className="mt-2 grid gap-2">
       {onDraft && <Button type="button" variant="outline" onClick={()=>onDraft(campaignPrompt)}>Inserir pedido na resposta</Button>}
       <ConsentReview rows={[row]} onSaved={()=>reload(n=>n+1)}/>

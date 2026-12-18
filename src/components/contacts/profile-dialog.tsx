@@ -39,16 +39,18 @@ import { formatBirthDate, maskBirthDateInput, parseBirthDateInput } from "@/lib/
 import { normalizeLookupCode } from "@/lib/contact-lookup";
 import { LookupFeedback, useContactLookup } from "./contact-lookup";
 import { useModalDialog } from "@/components/ui/crm-dialog";
+import { RegistrationSummary, type RegistrationData } from "./registration-summary";
 import s from "./profile-dialog.module.css";
 
 type Props = {
+  showRegistration?: boolean;
   contact?: Pick<ContactDto,"id"|"name"|"phone"> & Partial<Pick<ContactDto,"notes"|"aiPaused">>;
   billing?: boolean;
   onClose: () => void;
   onSaved: (id: string) => void;
   onExisting?: (id: string) => void;
 };
-type Page = "identity" | "address" | "networks" | "people" | "attendance" | "crm";
+type Page = "received" | "identity" | "address" | "networks" | "people" | "attendance" | "crm";
 type Field =
   | "postalCode"
   | "address"
@@ -104,6 +106,7 @@ function Shortcut({ value, label }: { value: string; label: string }) {
 }
 
 export function ProfileDialog({
+  showRegistration,
   contact,
   billing,
   onClose,
@@ -112,7 +115,8 @@ export function ProfileDialog({
 }: Props) {
   const dialog = useModalDialog();
   const contactId = contact?.id;
-  const [page, setPage] = useState<Page>("identity");
+  const [receivedData, setReceivedData] = useState<RegistrationData | null>(null);
+  const [page, setPage] = useState<Page>(showRegistration ? "received" : "identity");
   const [profile, setProfile] = useState(emptyContactProfile);
   const [editedBirthday, setEditedBirthday] = useState<string | null>(null);
   const [birthdayInvalid, setBirthdayInvalid] = useState(false);
@@ -156,6 +160,7 @@ export function ProfileDialog({
               "Não foi possível carregar a ficha. Feche e abra o contato novamente.",
             );
           const data = await res.json();
+          if (showRegistration) setReceivedData(data);
           setProfile(data.profile);
           setEditedBirthday(null);
           setBirthdayInvalid(false);
@@ -193,7 +198,7 @@ export function ProfileDialog({
     }
     void load();
     return () => abort.abort();
-  }, [contactId]);
+  }, [contactId, showRegistration]);
   function field<K extends keyof ContactProfile>(
     key: K,
     value: ContactProfile[K],
@@ -273,6 +278,7 @@ export function ProfileDialog({
     }
   }
   const tabs = [
+    ...(showRegistration ? [{key: "received", label: "Dados enviados", Icon: ClipboardList}] : []),
     { key: "identity", label: "Cadastro", Icon: ContactRound },
     { key: "address", label: "Endereço", Icon: MapPin },
     { key: "networks", label: "Presença digital", Icon: Globe },
@@ -344,6 +350,8 @@ export function ProfileDialog({
         <div className={s.content}>
           {loading ? (
             <p role="status">Carregando ficha…</p>
+          ) : page === "received" ? (
+            receivedData && <RegistrationSummary data={receivedData} />
           ) : page === "identity" ? (
             <div className={s.section}>
               {contact && (
@@ -759,6 +767,10 @@ export function ProfileDialog({
           </div>
         )}
         <footer className={s.footer}>
+          {page === "received" ? <>
+            <Button type="button" variant="ghost" onClick={onClose}>Fechar</Button>
+            <Button type="button" onClick={() => setPage("identity")}>Editar contato</Button>
+          </> : <>
           <Button
             type="button"
             variant="ghost"
@@ -784,6 +796,7 @@ export function ProfileDialog({
                 ? "Consultando dados…"
                 : contact ? "Salvar alterações" : "Criar contato"}
           </Button>
+          </>}
         </footer>
       </div>
     </dialog>

@@ -330,3 +330,10 @@
 @container (max-width: 299px) {
   .masthead .headingIcon { display: none; }
 }
+
+@media (hover: hover) and (pointer: fine) {
+  .tabs { gap: .125rem; padding: .1875rem; }
+  .tab { min-height: 1.8rem; padding-block: .2rem; }
+  .chatRow { padding-block: max(.4rem, calc(var(--row-py) - 3px)); gap: .5rem; }
+  .chatContent { gap: .125rem; }
+}

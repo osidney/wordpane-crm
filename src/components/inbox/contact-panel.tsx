@@ -145,7 +145,7 @@ export function ContactPanel({
   const since = esperaInicio(conversation);
   const waiting = since && estaEsperando(conversation, now);
   const sla = conversation.sla && slaStatus(conversation.sla, now);
-  const [openingProfile, setOpeningProfile] = useState(false);
+  const [openingProfile, setOpeningProfile] = useState<"edit" | "received" | false>(false);
   const [confirmingDelete, setConfirmingDelete] = useState(false);
   const [resuming, setResuming] = useState(false);
   const [resumeError, setResumeError] = useState("");
@@ -374,12 +374,13 @@ export function ContactPanel({
               type="button"
               className={panel.offerAction}
               aria-haspopup="dialog"
-              onClick={() => setOpeningProfile(true)}
+              onClick={() => setOpeningProfile("edit")}
             >
               <Pencil aria-hidden />
               Editar contato
             </button>
             <RegistrationDetails
+              onView={() => setOpeningProfile("received")}
               key={contactId}
               refreshKey={registrationRev}
               id={contactId}
@@ -564,15 +565,7 @@ export function ContactPanel({
 
           {teamInfo && <ContactMemory key={conversation.id + ":" + contactId} thread={conversation.id} contact={contactId} />}
 
-          {visibility && (
-            <details className={styles.access}>
-              <summary className={`${panel.disclosure} ${styles.accessSummary}`}>
-                Permissões de visualização
-                <ChevronDown size={14} aria-hidden />
-              </summary>
-              <div className="mt-2">{visibility}</div>
-            </details>
-          )}
+          {visibility && <div className={styles.access}>{visibility}</div>}
           {anuncio && (
             <div className="mt-3">
               <AnuncioOrigen anuncio={anuncio} />
@@ -794,6 +787,7 @@ export function ContactPanel({
                     <CreateLinkedTask
                       className={panel.offerAction}
                       kind="lead"
+                      label="Criar tarefa da negociação"
                       id={leadId}
                       title={"Acompanhar " + conversation.contact.name}
                     />
@@ -894,6 +888,7 @@ export function ContactPanel({
 
       {openingProfile && (
         <ProfileDialog
+          showRegistration={openingProfile === "received"}
           contact={{
             id: contactId,
             name: conversation.contact.name,

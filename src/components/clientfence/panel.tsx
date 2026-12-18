@@ -391,7 +391,8 @@ export function FencePanel({
                   <section className={profile.section} aria-label="Vincular cliente">
                     <h3 className="text-sm font-semibold">Vincular cliente</h3>
                     <p className="text-xs text-text-2">O vínculo libera serviços, faturas e chamados neste painel.</p>
-                    <label className="grid gap-1 text-sm">
+                    <div className="grid min-w-0 items-end gap-2 sm:grid-cols-[minmax(0,1fr)_auto]">
+                    <label className="grid min-w-0 gap-1 text-sm">
                       Nome ou e-mail
                       <Input value={query} maxLength={120} onChange={event => setQuery(event.target.value)}
                         onKeyDown={event => {
@@ -401,12 +402,15 @@ export function FencePanel({
                           }
                         }} />
                     </label>
-                    <Button type="button" size="sm" variant="outline" disabled={busy || query.trim().length < 2} onClick={search}>Buscar cliente</Button>
+                    <Button type="button" variant="outline" disabled={busy || query.trim().length < 2} onClick={search}>Buscar cliente</Button>
+                    </div>
                     {matches?.map(match => (
-                      <div key={match.id} className="grid gap-1 border-t py-2 text-sm">
+                      <div key={match.id} className="flex flex-wrap items-center gap-3 rounded-xl border p-3 text-sm">
+                        <div className="min-w-0 flex-auto [overflow-wrap:anywhere]">
                         <strong className="break-words">{match.name} · #{match.id}</strong>
                         <p className="break-words text-xs text-text-2">{match.email}</p>
-                        <button type="button" className="justify-self-start text-xs font-medium text-brand-text underline" disabled={busy} onClick={() => bind(match.id)}>Confirmar vínculo</button>
+                        </div>
+                        <Button type="button" size="sm" variant="outline" disabled={busy} onClick={() => bind(match.id)}>Confirmar vínculo</Button>
                       </div>
                     ))}
                     {matches?.length === 0 && <p className="text-xs text-text-2">Nenhum cliente encontrado.</p>}

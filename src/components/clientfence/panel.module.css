@@ -24,3 +24,19 @@
 .records li + li {
   border-top: 1px solid var(--border);
 }
+
+.dialog .content {
+  align-content: start;
+  grid-template-columns: minmax(0, 1fr);
+}
+.content section[aria-label="Cadastro"] {
+  align-content: start;
+  min-width: 0;
+}
+.dialog:not(:has([role="tablist"])) {
+  width: min(38rem, calc(100vw - 2rem));
+}
+.dialog:not(:has([role="tablist"])) > div {
+  height: auto;
+  max-height: min(46rem, calc(100dvh - 2rem));
+}

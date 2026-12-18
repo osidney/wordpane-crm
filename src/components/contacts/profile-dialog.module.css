@@ -180,3 +180,9 @@
     padding: 0.5rem;
   }
 }
+
+.frame > .tabs:not([role="tablist"]) {
+  flex-wrap: wrap;
+  max-height: 25dvh;
+  overflow-y: auto;
+}

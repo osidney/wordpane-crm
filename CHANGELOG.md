@@ -1,5 +1,10 @@
 # Histórico do WordPane CRM
 
+## 1.29.4
+
+- A caixa de entrada abre os dados enviados na ficha do contato, separa a autorização de campanhas e identifica a tarefa vinculada à negociação.
+- As filas e os cartões ficam mais compactos no desktop. A área de clientes organiza busca, vínculo e solicitação de dados.
+
 ## 1.29.3
 
 - O adaptador de IA omite a temperatura no gpt-6-luna da OpenAI e respeita recusas explícitas desse parâmetro nas tentativas do mesmo modelo.

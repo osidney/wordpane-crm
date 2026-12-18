@@ -1,6 +1,6 @@
 {
   "name": "wordpane-crm",
-  "version": "1.29.3",
+  "version": "1.29.4",
   "description": "CRM WordPane para atendimento, gestão de ofertas e cobranças pelo WhatsApp.",
   "license": "MIT",
   "type": "module",
