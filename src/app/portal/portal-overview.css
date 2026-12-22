@@ -1,0 +1,381 @@
+.oh-root {
+  container-type: inline-size;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1.2rem;
+  font-size: 0.9rem;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+.oh-root :where(svg:not(.oh-waves)) {
+  width: 18px;
+  height: 18px;
+  flex: none;
+}
+.oh-root h1 {
+  font-size: 1.8rem;
+  font-weight: 740;
+  letter-spacing: -0.035em;
+}
+.oh-root p,
+.oh-root small,
+.oh-root time {
+  color: var(--portal-muted);
+}
+.oh-hero,
+.oh-cover {
+  isolation: isolate;
+  position: relative;
+  overflow: hidden;
+  padding: 1.7rem 1.9rem;
+  border-radius: 1.2rem;
+  background: linear-gradient(
+    110deg,
+    #0a332c 10%,
+    color-mix(in srgb, var(--portal-accent) 48%, #092824) 65%,
+    color-mix(in srgb, var(--portal-accent) 74%, #072724)
+  );
+  color: white;
+}
+.oh-waves {
+  position: absolute;
+  width: 66%;
+  height: 100%;
+  top: 0;
+  right: 0;
+  z-index: -1;
+  color: var(--portal-mix);
+  opacity: 0.82;
+}
+.oh-hero small,
+.oh-cover small {
+  text-transform: uppercase;
+  font-size: 0.66rem;
+  letter-spacing: 0.09em;
+  font-weight: 700;
+  color: #e0f6ed;
+}
+.oh-hero h1 {
+  font-size: clamp(1.7rem, 3.5cqw, 2.15rem);
+  margin: 0.55rem 0 0.25rem;
+  line-height: 1.2;
+}
+.oh-hero p {
+  color: #e4f4ed;
+  margin: 0 0 1.2rem;
+}
+.oh-root a:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.oh-actions,
+.oh-actions a,
+.oh-cap,
+.oh-cap h2,
+.oh-cap a,
+.oh-row,
+.oh-stats a,
+.oh-ok,
+.oh-training .portal-button {
+  display: flex;
+  gap: 0.6rem;
+  align-items: center;
+  min-width: 0;
+}
+.oh-actions,
+.oh-cap {
+  flex-wrap: wrap;
+}
+.oh-actions {
+  gap: 1.2rem;
+}
+.oh-actions a {
+  font-size: 0.84rem;
+  font-weight: 640;
+  min-height: 42px;
+}
+.oh-actions a:first-child {
+  color: #104432;
+  background: white;
+  border-radius: 10px;
+  padding: 0.5rem 0.95rem;
+}
+.oh-box,
+.oh-stats {
+  background: var(--portal-paper);
+  border: 1px solid var(--portal-line);
+  border-radius: 1rem;
+  min-width: 0;
+  box-shadow: 0 3px 9px #19362c03;
+}
+.oh-box > p {
+  padding: 1rem 1.3rem 1.5rem;
+}
+.oh-cap {
+  justify-content: space-between;
+  padding: 1.25rem 1.35rem 1rem;
+}
+.oh-cap h2 {
+  font-size: 1.1rem;
+  letter-spacing: -0.02em;
+  font-weight: 720;
+}
+.oh-cap svg,
+.oh-cap a,
+.oh-scope a,
+.oh-training b:last-child,
+.oh-ok svg {
+  color: var(--portal-accent-text);
+}
+.oh-cap a,
+.oh-scope a {
+  font-weight: 600;
+  font-size: 0.82rem;
+}
+.oh-stats,
+.oh-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+  gap: 1rem 0;
+}
+.oh-stats {
+  padding: 1.15rem 0;
+}
+.oh-stats a {
+  gap: 0.85rem;
+  padding: 0 1.3rem;
+  border-left: 1px solid var(--portal-line);
+}
+.oh-stats a:first-child {
+  border: none;
+}
+.oh-stats strong {
+  font-size: 1.4rem;
+  letter-spacing: -0.025em;
+  line-height: 1.25;
+}
+.oh-grid {
+  grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr);
+  gap: 1.2rem;
+}
+.oh-icon {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 43px;
+  height: 43px;
+  border-radius: 12px;
+  background: var(--portal-wash);
+  color: var(--portal-accent-text);
+}
+.oh-icon svg {
+  width: 21px;
+  height: 21px;
+}
+.oh-icon:is(
+  [data-kind="proposta"],
+  [data-kind="solicitacao"],
+  [data-kind="reuniao"]
+) {
+  background: #eaf2ff;
+  color: #255fc1;
+}
+.oh-icon[data-kind="fatura"] {
+  background: #fff3de;
+  color: #97560c;
+}
+.oh-icon:is(
+  [data-kind="contrato"],
+  [data-kind="curso"],
+  [data-kind="publicacao"]
+) {
+  background: #f1edff;
+  color: #7042bc;
+}
+.oh-row {
+  gap: 0.88rem;
+  margin: 0 1.35rem;
+  padding: 1.15rem 0;
+  border-top: 1px solid var(--portal-line);
+}
+.oh-root a.oh-row:hover {
+  background: var(--portal-wash);
+  text-decoration: none;
+}
+.oh-data {
+  display: grid;
+  gap: 0.15rem;
+  flex: 1;
+  min-width: 0;
+}
+.oh-data small,
+.oh-row time,
+.oh-scope,
+.oh-training small {
+  font-size: 0.81rem;
+}
+.oh-row time {
+  max-width: 35%;
+}
+.oh-history .oh-icon {
+  width: 32px;
+  height: 32px;
+  border-radius: 9px;
+}
+.oh-history svg {
+  width: 17px;
+  height: 17px;
+}
+.oh-history .oh-row {
+  padding: 0.75rem 0;
+}
+.oh-action {
+  border: 1px solid var(--portal-line);
+  background: var(--portal-paper);
+  border-radius: 10px;
+  padding: 0.55rem 0.8rem;
+  font-size: 0.78rem;
+  font-weight: 630;
+}
+.oh-training {
+  padding: 0 1.25rem 1.2rem;
+}
+.oh-training .portal-button {
+  width: 100%;
+  justify-content: center;
+  margin-top: 0.85rem;
+}
+.oh-training .oh-cap {
+  padding: 0.85rem 0 0.55rem;
+  font-size: 0.82rem;
+}
+.oh-cover {
+  padding: 1.15rem;
+  display: grid;
+  gap: 0.5rem;
+  align-content: center;
+  min-height: 113px;
+  border-radius: 12px;
+  background:
+    radial-gradient(ellipse at 75% 90%, #2a947f, transparent 55%),
+    linear-gradient(
+      110deg,
+      #133f3a,
+      color-mix(in srgb, var(--portal-accent) 55%, #092824)
+    );
+}
+.oh-cover strong {
+  font-size: 1.2rem;
+  line-height: 1.24;
+  max-width: 62%;
+}
+.oh-cover small {
+  font-size: 0.63rem;
+  max-width: 70%;
+}
+.oh-cover .oh-waves {
+  opacity: 0.35;
+}
+.oh-cover svg:last-child {
+  position: absolute;
+  right: 7%;
+  top: 17%;
+  width: 25%;
+  height: 65%;
+  transform: rotate(-12deg);
+  stroke-width: 1.25;
+  color: #d0ffe7;
+}
+.oh-root progress {
+  accent-color: var(--portal-accent);
+  max-width: 35%;
+  height: 7px;
+  border-radius: 50px;
+  overflow: hidden;
+}
+.oh-training progress {
+  display: block;
+  width: 100%;
+  max-width: none;
+  margin-bottom: 0.45rem;
+}
+.oh-root progress::-webkit-progress-bar {
+  background: var(--portal-mix);
+}
+.oh-root progress::-webkit-progress-value {
+  background: var(--portal-accent);
+}
+#historico {
+  scroll-margin-top: 6rem;
+}
+@container (max-width:840px) {
+  .oh-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .oh-stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .oh-stats a:nth-child(odd) {
+    border: none;
+  }
+}
+@container (max-width:560px) {
+  .oh-stats a {
+    padding: 0 0.55rem;
+    gap: 0.55rem;
+  }
+  .oh-stats strong {
+    font-size: 1.04rem;
+  }
+  .oh-stats small {
+    font-size: 0.72rem;
+  }
+  .oh-icon {
+    width: 34px;
+    height: 35px;
+  }
+  .oh-icon svg {
+    width: 17px;
+    height: 17px;
+  }
+  .oh-hero {
+    padding: 1.25rem;
+  }
+  .oh-waves {
+    opacity: 0.37;
+  }
+  .oh-actions {
+    gap: 0.75rem;
+  }
+  .oh-actions a {
+    font-size: 0.75rem;
+    gap: 0.4rem;
+  }
+  .oh-actions a:first-child {
+    padding: 0.5rem 0.65rem;
+  }
+  .oh-cap {
+    padding: 1rem;
+  }
+  .oh-cap h2 {
+    font-size: 1rem;
+  }
+  .oh-row {
+    margin: 0 1rem;
+    padding: 0.9rem 0;
+    gap: 0.55rem;
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+  .oh-row > :nth-child(n + 3) {
+    grid-column: 2;
+    justify-self: start;
+    max-width: 100%;
+  }
+  .oh-row progress {
+    width: 100%;
+  }
+  .oh-action {
+    min-height: 38px;
+  }
+}

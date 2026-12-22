@@ -27,6 +27,9 @@ import { ConversationAccess } from "@/components/team/conversation-access";
 import { Assignment } from "@/components/team/assignment";
 import {brandForAccount} from "@/components/channel-badge";
 import {isEmailPlatform} from "@/lib/zernio-inbox";
+import {PortalThread} from "./portal-thread";
+import {usePortalFeed} from "./portal-feed";
+import {portalItem} from "@/lib/portal-inbox";
 import {SocialThread,useSocialInbox} from "./social-thread";
 import { Thread } from "./zernio-inbox";
 import { useEmailInbox } from "./use-email-inbox";
@@ -300,6 +303,16 @@ export function InboxClient({
   useEffect(() => {
     if (conversationParam && messageParam) abrirMensaje({conversationId:conversationParam,messageId:messageParam});
   }, [conversationParam,messageParam,abrirMensaje]);
+  const portal=usePortalFeed();
+  const portalParam=searchParams.get("portal");
+  const openedPortal=useRef<string|null>(null);
+  useEffect(()=>{
+    if(!portalParam){openedPortal.current=null;return}
+    if(openedPortal.current===portalParam)return;
+    const item=portal.rows.find(r=>r.id===portalParam);
+    if(item){openedPortal.current=portalParam;setSelectedId(null);setEmail(portalItem(item))}
+  },[portalParam,portal.rows]);
+  const portalSelected=email?.portal && portal.rows.find(r=>r.id===email.id);
   const mailAccount = searchParams.get("emailAccount"), mailThread = searchParams.get("emailThread"), mailProof = searchParams.get("emailProof");
   useEffect(() => {
     const account = emailAccounts.find(a=>isEmailPlatform(a.platform)&&a.accountId===mailAccount);
@@ -702,7 +715,7 @@ export function InboxClient({
         )}
         <ConversationList showCommunity={showCommunity}
           conversations={conversations}
-          currentMember={team.current} emails={[...mail.rows,...social.rows]} socialNotice={social.notice} emailAccounts={emailAccounts} emailSelected={email?.key}
+          currentMember={team.current} emails={[...mail.rows,...social.rows,...portal.rows.map(portalItem)]} socialNotice={portal.error?"Falha ao atualizar o portal. Tentaremos novamente.":social.notice} portalMore={portal.more} emailAccounts={emailAccounts} emailSelected={email?.key}
           emailBoxes={mail.boxes} loadEmail={mail.load}
           onEmail={t=>{setSelectedId(null);setEmail(t)}}
           channels={channels}
@@ -722,7 +735,7 @@ export function InboxClient({
           !selected && !email && "max-md:hidden"
         )}
       >
-        {email?.social ? <SocialThread key={email.key} box={social} row={social.rows.find(t=>t.key===email.key)??email} back={()=>setEmail(null)}/> :
+        {email?.portal ? portalSelected?<PortalThread key={email.key} row={portalSelected} back={()=>{setEmail(null);if(portalParam)window.history.replaceState(null,"","/inbox")}}/>:<button onClick={()=>setEmail(null)}>Solicitação indisponível · Voltar</button> : email?.social ? <SocialThread key={email.key} box={social} row={social.rows.find(t=>t.key===email.key)??email} back={()=>setEmail(null)}/> :
         email && !isEmailPlatform(email.account.platform) ? <Thread key={email.key} channel={brandForAccount(email.account.platform)} accountId={email.account.accountId} thread={mail.rows.find(t=>t.key===email.key)??email} refreshList={mail.refresh} onBack={()=>setEmail(null)} /> :
         email ? <Thread assignment={<Assignment key={email.key} team={team} id={email.id} owner={(mail.rows.find(t=>t.key===email.key) ?? email).assigneeId}
           email={{accountId:email.account.accountId,proof:email.proof}} refresh={mail.refresh}/>} agenda={agenda} key={email.key} accountId={email.account.accountId} thread={mail.rows.find(t=>t.key===email.key) ?? email} onArchived={()=>{const current=mail.rows.find(t=>t.key===email.key) ?? email;mail.setArchived(current,!current.archived);setEmail(null); mail.refresh();}} onDeleted={canDelete ? at => { mail.remove(email, at); setEmail(null); mail.refresh(); } : undefined} refreshList={mail.refresh} onBack={()=>setEmail(null)} /> : selected ? (

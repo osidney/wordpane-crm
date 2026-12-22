@@ -14,10 +14,17 @@ export type Exam = {
   limit: number;
   revision?: string;
 };
+export type CertificateDesign = {
+  style: "classic" | "modern";
+  color: string;
+  heading: string;
+  issuer: string;
+};
 export type Course = {
   exam?: Exam;
   path?: string;
   prerequisite?: string;
+  design?: CertificateDesign;
   signature?: string;
   statement?: string;
   id: string;
@@ -48,6 +55,7 @@ export type Progress = {
   updatedAt: string;
 };
 export type Certificate = {
+  design?: CertificateDesign;
   signature?: string;
   statement?: string;
   id: string;

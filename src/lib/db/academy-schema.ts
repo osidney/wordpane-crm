@@ -71,6 +71,7 @@ export const academyCertificate = pgTable(
     ...fk(),
     title: text("title").notNull(),
     student: text("student").notNull(),
+    design: jsonb("design").$type<NonNullable<Course["design"]>>(),
     signature: text("signature").default("").notNull(),
     statement: text("statement").default("").notNull(),
     instructor: text("instructor").notNull(),

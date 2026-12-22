@@ -54,7 +54,7 @@ export async function saveSmtpSettings(org: string, input: SmtpInput) {
 
 export async function sendAccountEmail(input: {
   org: string; to: string; name: string; url: string;
-} & ({ kind: Exclude<MailKind | PortalMailKind, "loginCode" | "portalCode"> | "test" } | { kind: "loginCode" | "portalCode"; code: string })) {
+} & ({ kind: Exclude<MailKind | PortalMailKind, "loginCode" | "portalCode" | "portalPasswordCode"> | "test" } | { kind: "loginCode" | "portalCode" | "portalPasswordCode"; code: string })) {
   const settings = await smtpSettings(input.org);
   if (!settings?.enabled || (input.kind === "loginCode" && !settings.pinLoginEnabled)) return false;
   const branding = await getBranding(input.org);

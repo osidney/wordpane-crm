@@ -22,6 +22,15 @@ describe("E-mails de conta", () => {
     expect(mail.html).toContain("token=teste&amp;convite=1");
   });
 
+  it("identifica o código exclusivo para senha do portal sem links de acesso", () => {
+    const mail = renderAccountEmail({ ...inputs, kind: "portalPasswordCode", code: "003926" });
+    expect(mail.subject).toContain("nova senha do portal");
+    expect(mail.html).toContain("003926");
+    expect(mail.text).toContain("003926");
+    expect(mail.text).toContain("Segurança");
+    expect(mail.text).not.toContain(inputs.url);
+  });
+
   it("usa instruções distintas para acesso e redefinição", () => {
     const welcome = renderAccountEmail({ ...inputs, kind: "welcome", url: "https://crm.example/login" });
     const reset = renderAccountEmail({ ...inputs, kind: "reset" });

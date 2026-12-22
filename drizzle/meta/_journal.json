@@ -1471,6 +1471,41 @@
       "when": 1799100000015,
       "tag": "0209_academy_activity",
       "breakpoints": true
+    },
+    {
+      "idx": 210,
+      "version": "7",
+      "when": 1799100000016,
+      "tag": "0210_academy_certificate_design",
+      "breakpoints": true
+    },
+    {
+      "idx": 211,
+      "version": "7",
+      "when": 1799100000017,
+      "tag": "0211_portal_security",
+      "breakpoints": true
+    },
+    {
+      "idx": 212,
+      "version": "7",
+      "when": 1799100000018,
+      "tag": "0212_portal_avatar",
+      "breakpoints": true
+    },
+    {
+      "idx": 213,
+      "version": "7",
+      "when": 1799100000019,
+      "tag": "0213_portal_two_step",
+      "breakpoints": true
+    },
+    {
+      "idx": 214,
+      "version": "7",
+      "when": 1799100000020,
+      "tag": "0214_portal_inbox",
+      "breakpoints": true
     }
   ]
 }

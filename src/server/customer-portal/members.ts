@@ -46,7 +46,7 @@ export async function invitePortalMember(org: string, contactId: string, email: 
 export async function revokePortalMember(org: string, id: string, contactId?: string, colleagueOnly = false) {
   await getSql().begin(async tx => {
     const scope = contactId ? tx`and contact_id=${contactId}` : tx``;
-    const [member] = await tx`update customer_portal_member set active=false where organization_id=${org} and id=${id} and (not ${colleagueOnly} or role<>'manager') ${scope} returning id`;
+    const [member] = await tx`update customer_portal_member set active=false,password_hash=null,two_step=false where organization_id=${org} and id=${id} and (not ${colleagueOnly} or role<>'manager') ${scope} returning id`;
     if (!member) return;
     await tx`delete from customer_portal_session where organization_id=${org} and member_id=${id}`;
     await tx`delete from customer_portal_code where organization_id=${org} and member_id=${id}`;

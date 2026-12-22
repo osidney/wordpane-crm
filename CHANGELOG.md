@@ -1,5 +1,12 @@
 # Histórico do WordPane CRM
 
+## 2.23.0
+
+- Portal do cliente com visão geral, busca, agenda, pendências, orçamentos, perfil, sessões e verificação em duas etapas opcional.
+- Solicitações do portal na Caixa de entrada com atribuição, anexos, avisos, reabertura, sugestões de IA revisadas pela equipe e acompanhamento no Meu Dia e em Resultados.
+- Academy com certificados personalizáveis, trilhas reorganizadas e ajustes no player.
+- Faça backup e aplique as migrações 0210 a 0214. Consulte o [guia do portal](docs/portal-do-cliente.md).
+
 ## 2.22.0
 
 - Distribuição acumulada da Academy. Loja com identidade própria, planos de serviços, pacotes de cursos, cupons, contratos e assinaturas.

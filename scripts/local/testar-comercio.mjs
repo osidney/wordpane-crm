@@ -163,7 +163,7 @@ try {
   await choice.getByRole("button", { name: "Revisar contrato" }).waitFor();
   for (const width of [320, 390, 1280]) {
     await page.setViewportSize({ width, height: 820 });
-    assert.equal(await page.locator(".portal-picker").isVisible(), width < 790);
+    assert.equal(await page.locator(".client-bottom").isVisible(), width <= 800);
     await shot(page, "catalogo-" + width);
   }
   await choice.getByRole("button", { name: "Revisar contrato" }).click();
@@ -190,6 +190,11 @@ try {
   await go(crm, "/contratos");
   await crm.waitForLoadState("load");
   await crm.waitForTimeout(600);
+  const later = crm.getByRole("button", { name: "Continuar depois", exact: true });
+  if (await later.waitFor({ timeout: 5000 }).then(() => true, () => false)) {
+    await later.click();
+    await later.waitFor({ state: "hidden" });
+  }
   const card = crm
     .locator("article")
     .filter({ hasText: name })

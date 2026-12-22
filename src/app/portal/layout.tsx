@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
 import "./portal.css";
+import "./workspace.css";
 
 export const metadata: Metadata = {
   title: "Portal do cliente",

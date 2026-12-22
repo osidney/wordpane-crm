@@ -7,7 +7,14 @@ import {
   type SetStateAction,
 } from "react";
 import type { Course, Certificate, StudentData } from "@/lib/academy";
-import { GraduationCap, Route } from "lucide-react";
+import {
+  GraduationCap,
+  Route,
+  Award,
+  Check,
+  LockKeyhole,
+  ChevronDown,
+} from "lucide-react";
 
 export function AwardCode({ award }: { award: Certificate }) {
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -26,16 +33,18 @@ export function AwardCode({ award }: { award: Certificate }) {
   }, [href]);
   return (
     <>
-      {award.statement && <p>{award.statement}</p>}
-      {award.signature && <strong>{award.signature}</strong>}
       <a
         href={href}
-        className="grid justify-items-center gap-1 [overflow-wrap:anywhere]"
+        className="dp-qr"
         target="_blank"
         rel="noopener noreferrer"
       >
         <canvas ref={canvas} aria-hidden="true" />
-        <small>Validar registro · {award.id}</small>
+        <span>
+          Validar registro
+          <br />
+          {award.id}
+        </span>
       </a>
     </>
   );
@@ -60,7 +69,7 @@ export function LearningPaths({ data }: { data: StudentData }) {
   );
   return (
     <>
-      {Array.from(names).map((name) => {
+      {Array.from(names).map((name, index) => {
         const list = data.courses.filter(
           (c) =>
             (c.path || (c.prerequisite ? "Outros percursos" : "")) === name,
@@ -76,42 +85,102 @@ export function LearningPaths({ data }: { data: StudentData }) {
           }
           return n;
         }
+        const done = list.filter((c) => completed(data, c)).length;
         return (
-          <details key={name} className="ac-box">
-            <summary className="cursor-pointer font-semibold">
-              <Route className="inline" /> Trilha · {name} ·{" "}
-              {list.filter((c) => completed(data, c)).length}/{list.length}
+          <details key={name} open={index === 0} className="ac-path">
+            <summary>
+              <span className="ac-symbol">
+                <Route />
+              </span>
+              <span className="ac-path-name">
+                <small>Trilha de aprendizagem</small>
+                <strong>{name}</strong>
+              </span>
+              <span className="ac-path-progress">
+                {done} de {list.length}{" "}
+                {list.length === 1 ? "curso concluído" : "cursos concluídos"}
+                <progress
+                  value={done}
+                  max={list.length}
+                  aria-label={"Progresso de " + name}
+                />
+              </span>
+              <ChevronDown />
             </summary>
-            <ol className="mt-3 grid gap-2">
+            <ol>
               {list
                 .sort((a, b) => depth(a) - depth(b))
-                .map((c, i) => (
-                  <li key={c.id} className="ac-row">
-                    {c.accessible ? (
-                      <a
-                        className="underline"
-                        href={"/portal?guia=cursos&curso=" + c.id}
+                .map((c, i) => {
+                  const award = data.certificates.find(
+                    (a) => a.courseId === c.id,
+                  );
+                  const finished = completed(data, c);
+                  const studied = data.progress.some(
+                    (p) => p.courseId === c.id,
+                  );
+                  const step = c.prerequisite && byId.get(c.prerequisite);
+                  return (
+                    <li key={c.id}>
+                      <span
+                        className={"ac-step" + (finished ? " complete" : "")}
                       >
-                        {i + 1}. {c.title}
-                      </a>
-                    ) : (
-                      <strong>
-                        {i + 1}. {c.title}
-                      </strong>
-                    )}
-                    <small>
-                      {completed(data, c)
-                        ? "Concluído"
-                        : c.accessible
-                          ? "Disponível"
-                          : c.prerequisite
-                            ? "Requer acesso e conclusão de " +
-                              (byId.get(c.prerequisite)?.title ??
-                                "curso anterior")
-                            : "Requer matrícula"}
-                    </small>
-                  </li>
-                ))}
+                        {finished ? (
+                          <Check />
+                        ) : !c.accessible ? (
+                          <LockKeyhole />
+                        ) : (
+                          i + 1
+                        )}
+                      </span>
+                      <div className="ac-path-name">
+                        {c.accessible ? (
+                          <a href={"/portal?guia=cursos&curso=" + c.id}>
+                            {c.title}
+                          </a>
+                        ) : (
+                          <strong>{c.title}</strong>
+                        )}
+                        <small>
+                          {finished
+                            ? "Concluído"
+                            : !c.accessible
+                              ? step && !completed(data, step)
+                                ? "Pré-requisito · " + step.title
+                                : "Requer matrícula"
+                              : studied
+                                ? "Em andamento"
+                                : "Disponível"}{" "}
+                          · {c.lessonCount}{" "}
+                          {c.lessonCount === 1 ? "aula" : "aulas"} · {c.minutes}{" "}
+                          min
+                        </small>
+                      </div>
+                      {award ? (
+                        <a
+                          className="ac-open"
+                          href={
+                            "/portal?guia=cursos&vista=certificados&certificado=" +
+                            award.id
+                          }
+                        >
+                          <Award />
+                          Ver certificado
+                        </a>
+                      ) : c.accessible ? (
+                        <a
+                          className="ac-open"
+                          href={"/portal?guia=cursos&curso=" + c.id}
+                        >
+                          {finished
+                            ? "Rever curso"
+                            : studied
+                              ? "Continuar"
+                              : "Ver curso"}
+                        </a>
+                      ) : null}
+                    </li>
+                  );
+                })}
             </ol>
           </details>
         );

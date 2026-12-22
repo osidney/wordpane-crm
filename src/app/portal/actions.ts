@@ -11,7 +11,7 @@ import { z } from "zod";
 import { checkRateLimit, clientIp } from "@/lib/rate-limit";
 import { profileInput } from "@/lib/contact-profile";
 import { ContactProfileError, readContactProfile, writeContactProfile } from "@/server/contact-profile";
-import { emailInput, endPortalSession, issuePortalCode, portalOrganization, portalPermissions, portalSession, verifyPortalCode } from "@/server/customer-portal/access";
+import { emailInput, endPortalSession, issuePortalCode, portalOrganization, portalPermissions, portalSession, verifyPortalCode, verifyPortalPassword, resetPortalPassword, endOtherPortalSession } from "@/server/customer-portal/access";
 import { createRequest, messageBody, readAttachment, replyRequest } from "@/server/customer-portal/requests";
 import { invitePortalMember, revokePortalMember } from "@/server/customer-portal/members";
 
@@ -41,7 +41,27 @@ export async function verifyCode(_: PortalFormState, form: FormData): Promise<Po
   if (!result.success) return { error: "Digite os seis números do código." };
   const { email, code } = result.data;
   if (!await limit("verify", email, 15)) return { error: "Muitas tentativas. Solicite outro código em alguns minutos." };
-  if (!await verifyPortalCode(org, email, code)) return { error: "Código inválido ou expirado. Confira o e-mail ou solicite outro código." };
+  const password = form.get("password");
+  if (!await verifyPortalCode(org, email, code, typeof password==="string" ? password : undefined)) return { error: "Confira o código e sua validade. Se ativou a verificação em duas etapas, informe também a senha." };
+  return loginDestination(org, form);
+}
+
+export async function passwordLogin(_: PortalFormState, form: FormData): Promise<PortalFormState> {
+  const org = await portalOrganization();
+  if (!org) notFound();
+  const email = emailInput.safeParse(form.get("email"));
+  const password = z.string().min(1).max(128).safeParse(form.get("password"));
+  if (!email.success || !password.success) return { error: "Informe e-mail e senha." };
+  if (!await limit("password", email.data, 8)) return { error: "Muitas tentativas. Use o código de acesso ou tente mais tarde." };
+  if (!await verifyPortalPassword(org, email.data, password.data)) return { error: "Confira o e-mail e a senha. Se ativou duas etapas, use a opção de código e informe também sua senha." };
+  return loginDestination(org, form);
+}
+
+async function loginDestination(org: string, form: FormData): Promise<never> {
+  if (form.get("recover") === "yes") redirect("/portal?guia=cadastro&aba=seguranca");
+  const simple = z.enum(["pendencias", "agenda", "orcamentos"]).safeParse(form.get("tab"));
+  if (simple.success && simple.data==="orcamentos" && (await portalSession(org))?.role!=="manager") redirect("/portal");
+  if (simple.success) redirect("/portal?guia=" + simple.data);
   const checkin = String(form.get("checkin") ?? "");
   if (checkin.split(".").length===2 && checkin.split(".").every(part=>z.uuid().safeParse(part).success))
     redirect("/portal?guia=academia&checkin="+checkin);
@@ -183,4 +203,40 @@ export async function checkout(id:string, _:PortalFormState, form:FormData):Prom
   }
   revalidatePath("/portal");
   redirect(destination);
+}
+
+async function securityMember(){
+  const org=await portalOrganization();
+  const member=org && await portalSession(org);
+  if(!member)notFound();
+  return member;
+}
+
+export async function requestPasswordCode(): Promise<PortalFormState>{
+  const member=await securityMember();
+  if(!await limit("request",member.email,5))return {error:"Muitas solicitações. Aguarde alguns minutos."};
+  after(()=>issuePortalCode(member.org, member.email, member.id).catch(()=>console.warn("[portal] Falha ao enviar código de senha.")));
+  return {notice:"Confira o código no seu e-mail. Se não chegar, tente novamente em um minuto."};
+}
+
+export async function savePassword(_:PortalFormState,form:FormData):Promise<PortalFormState>{
+  const member=await securityMember();
+  const code=z.string().trim().regex(/^\d{6}$/).safeParse(form.get("code"));
+  const password=z.string().min(12).max(128).safeParse(form.get("password"));
+  if(!code.success)return {error:"Informe o código de seis dígitos."};
+  if(!password.success || password.data.trim().length<12)return {error:"Use entre 12 e 128 caracteres."};
+  if(password.data!==form.get("confirm"))return {error:"As senhas não coincidem."};
+  if(!await limit("verify",member.email,15))return {error:"Muitas tentativas. Aguarde alguns minutos."};
+  const current = form.get("currentPassword");
+  if(!await resetPortalPassword(member,code.data,password.data,form.get("twoStep")==="on",typeof current==="string" ? current : undefined))return {error:"Confira o código específico para a senha e, se ativou duas etapas, a senha atual."};
+  revalidatePath("/portal");
+  return {notice:"Senha salva. Encerramos as outras sessões."};
+}
+
+export async function revokeSession(id:string,_:PortalFormState,form:FormData):Promise<PortalFormState>{
+  const member=await securityMember();
+  if(!z.uuid().safeParse(id).success || form.get("confirm")!=="on")return {error:"Confirme o encerramento."};
+  const revoked=await endOtherPortalSession(member,id);
+  revalidatePath("/portal");
+  return revoked?{notice:"Sessão encerrada."}:{error:"Sessão indisponível."};
 }

@@ -1,4 +1,10 @@
-import { GraduationCap } from "lucide-react";
+import {AccountPanel, PortalAvatar} from "./account";
+import {SecurityPanel} from "./security-panel";
+import {BrandLogo} from "@/components/brand-mark";
+import {indexSummary} from "./portal-match";
+import {RequestRefresh} from "./request-refresh";
+import {openBudget} from "./budget";
+import { CalendarDays, Calculator, ListChecks, GraduationCap } from "lucide-react";
 import { academyEnabled } from "@/server/academy/access";
 import { Academy } from "./academy";
 import {hasSocial,PortalSocial} from "./social";
@@ -8,9 +14,10 @@ import { FileCheck2, ShoppingBag, Files, Scale } from "lucide-react";
 import { PortalLegal } from "./legal";
 import { legalPortal } from "@/server/legal/service";
 import { notFound } from "next/navigation";
-import { ArrowDownToLine, ArrowLeft, ArrowRight, ArrowUpRight, CalendarDays, KeyRound, CircleHelp, ClipboardList, ContactRound, FileText, Home, Dumbbell, BriefcaseBusiness, Sparkles, Scissors, PawPrint, Stethoscope, LogOut, MessageSquarePlus, Package, ReceiptText } from "lucide-react";
-import {sharedProgress} from "@/server/task-flows/store";
-import { Commerce, Fiscal, ServicesPreview } from "./commerce";
+import { ArrowDownToLine, ArrowLeft, ArrowRight, ArrowUpRight, KeyRound, CircleHelp, ClipboardList, ContactRound, FileText, Home, Dumbbell, BriefcaseBusiness, Sparkles, Scissors, PawPrint, Stethoscope, MessageSquarePlus, Package, ReceiptText } from "lucide-react";
+import { portalSummary } from "./portal-summary";
+import { PortalOverview } from "./portal-overview";
+import { Commerce, Fiscal } from "./commerce";
 import { PortalPicker } from "./picker";
 import { commerceEnabled, fiscalEnabled } from "@/server/commerce-access";
 import { listBills } from "@/server/commerce/billing";
@@ -23,9 +30,9 @@ import { portalWelcomeText, resolveAccentSet } from "@/lib/branding";
 import { readContactProfile } from "@/server/contact-profile";
 import { portalOrganization, portalPermissions, portalSession } from "@/server/customer-portal/access";
 import { portalMembers } from "@/server/customer-portal/members";
-import { linkedPortalCustomer, linkedRecords, portalFinance, portalNextMeeting, portalProposals } from "@/server/customer-portal/records";
+import { linkedPortalCustomer, linkedRecords, portalFinance, portalProposals } from "@/server/customer-portal/records";
 import { portalRequests, portalThread } from "@/server/customer-portal/requests";
-import { addReply, inviteColleague, leavePortal, openRequest, revokeColleague, savePortalProfile } from "./actions";
+import { addReply, inviteColleague, openRequest, revokeColleague, savePortalProfile } from "./actions";
 
 import { gymEnabled,gymPortalAccess } from "@/server/gym/service";
 import { PortalGym } from "./gym";
@@ -41,6 +48,9 @@ import { hasScheduleHistory } from "@/server/vertical-scheduling/service";
 
 const tabs = {
   inicio: { label: "Visão geral", icon: Home },
+  pendencias:{label:"Pendências",icon:ListChecks},
+  agenda:{label:"Agenda",icon:CalendarDays},
+  orcamentos:{label:"Orçamentos",icon:Calculator},
   cursos: { label: "Meus cursos", icon: GraduationCap },
   academia: { label: "Minha academia", icon: Dumbbell },
   publicacoes: { label: "Publicações", icon: Sparkles },
@@ -57,7 +67,7 @@ const tabs = {
   financeiro: { label: "Financeiro", icon: ReceiptText },
   notas: { label: "Notas fiscais", icon: Files },
   solicitacoes: { label: "Solicitações", icon: ClipboardList },
-  cadastro: { label: "Meu cadastro", icon: ContactRound },
+  cadastro: { label: "Minha conta", icon: ContactRound },
 } as const;
 type Tab = keyof typeof tabs;
 const statusLabels = { open: "Aberta", progress: "Em andamento", waiting: "Aguardando você", resolved: "Resolvida" };
@@ -95,7 +105,7 @@ function Brand({ name }: { name: string }) {
 }
 
 export default async function Portal({ searchParams }: {
-  searchParams: Promise<{ curso?: string; aula?: string; retorno?: string; guia?: string; contrato?: string; solicitacao?: string; pagina?: string; checkin?: string; profissional?: string; servico?: string; dia?: string; caso?: string }>;
+  searchParams: Promise<{ aba?:string; curso?: string; aula?: string; retorno?: string; guia?: string; contrato?: string; solicitacao?: string; pagina?: string; checkin?: string; profissional?: string; servico?: string; dia?: string; caso?: string }>;
 }) {
   const org = await portalOrganization();
   if (!org) notFound();
@@ -150,17 +160,18 @@ export default async function Portal({ searchParams }: {
   const [commerce,fiscal] = access.finance ? await Promise.all([commerceEnabled(org),fiscalEnabled(org)]) : [false,false];
   const cursos = await academyEnabled(org);
   const enabled = (Object.keys(tabs) as Tab[]).filter(tab =>
-    ({ cursos, academia: gym, publicacoes, agency, aesthetics: !!aesthetics, petshop: !!pets?.pets.length, barber, clinic, legal, inicio: true, solicitacoes: access.support, financeiro: access.finance, propostas: access.finance, servicos: !!linked || commerce, contratos: commerce, catalogo: commerce && access.manage, notas: fiscal, cadastro: true })[tab]);
+    ({ cursos, academia: gym, publicacoes, agency, aesthetics: !!aesthetics, petshop: !!pets?.pets.length, barber, clinic, legal, inicio: true, agenda:true, pendencias:true, orcamentos:access.manage, solicitacoes: access.support, financeiro: access.finance, propostas: access.finance, servicos: !!linked || commerce, contratos: commerce, catalogo: commerce && access.manage, notas: fiscal, cadastro: true })[tab]);
   const tab = query.guia ?? "inicio";
   if (!enabled.includes(tab as Tab)) notFound();
   const current = tab as Tab;
   const page = Math.max(1, Math.min(1000, parseInt(query.pagina ?? "1", 10) || 1));
   const CurrentIcon = tabs[current].icon;
   const [sales,bills] = await Promise.all([
-    commerce && ["inicio","servicos","contratos","catalogo"].includes(current) ? portalCommerce(member):null,
-    commerce && ["inicio","servicos","contratos","financeiro"].includes(current) ? listBills(org,member.contactId):[],
+    commerce && ["inicio","agenda","pendencias","servicos","contratos","catalogo"].includes(current) ? portalCommerce(member):null,
+    commerce && ["inicio","agenda","pendencias","servicos","contratos","financeiro"].includes(current) ? listBills(org,member.contactId):[],
   ]);
   const invoices = bills.map(bill => ({ ...bill, status: bill.providerStatus }));
+  const summary = ["inicio","pendencias","agenda"].includes(current) ? await portalSummary(member,sales,bills,cursos,publicacoes,{barber,clinic,aesthetics,pets}) : null;
   let content: ReactNode;
 
   if (current === "cursos") {
@@ -179,50 +190,24 @@ export default async function Portal({ searchParams }: {
     content = <PortalSchedule member={member} module={current} query={query} />;
   } else if (current === "academia") {
     content = <PortalGym member={member} code={query.checkin} />;
-  } else if (current === "inicio") {
-    const [requests, finance, proposals, meeting, checklists] = await Promise.all([
-      access.support ? portalRequests(org, member.contactId) : [],
-      access.finance ? portalFinance(member, false) : null,
-      access.finance ? portalProposals(member) : [],
-      access.support ? portalNextMeeting(member) : null,
-      access.support ? sharedProgress(org,member.contactId) : [],
-    ]);
-    const waiting = requests.filter(row => row.status === "waiting");
-    const due = [...(finance?.entries ?? []),...invoices].filter(row => payable.has(row.status));
-    const pending = proposals.filter(row => row.status === "published" && row.validity >= todayInBrazil());
-    const highlights = [
-      ...(sales ? [{tab:"contratos" as const,label:access.manage?"Contratos para revisar":"Contratos em análise",count:sales.contracts.filter(c=>c.state==="pending").length,icon: FileCheck2}]:[]),
-      ...(access.support ? [{ tab: "solicitacoes" as const, label: "Aguardam sua resposta", count: waiting.length, icon: ClipboardList }] : []),
-      ...(access.finance ? [
-        { tab: "financeiro" as const, label: "Faturas em aberto", count: due.length, icon: ReceiptText },
-        { tab: "propostas" as const, label: "Propostas para revisar", count: pending.length, icon: FileText },
-      ] : []),
-    ];
+  } else if (summary) {
+    content = <PortalOverview data={summary} name={member.name} mode={current} />;
+  } else if (current === "orcamentos") {
+    const requests = await portalRequests(org,member.contactId,true);
     content = <div className="portal-stack">
-      <section className="portal-overview-highlights" aria-labelledby="portal-pendencias">
-        <h2 id="portal-pendencias">Pendências da conta</h2>
-        <div className="portal-highlights">
-          {highlights.map(({ tab, label, count, icon: Icon }) => <Link key={tab} href={tabUrl(tab)} className="portal-highlight" data-kind={tab}>
-            <span className="portal-highlight-icon"><Icon size={20} aria-hidden /></span>
-            <span><strong>{count}</strong><small>{label}</small></span>
-            <ArrowUpRight size={16} aria-hidden />
-          </Link>)}
-        </div>
-      </section>
-      {checklists.length>0&&<Section title="Andamento dos projetos">{checklists.map((row,i)=><div key={i} className="portal-summary-row">
-        <span><strong>{row.label}</strong><small>{row.finished?"Concluído":"Em andamento"}{row.total>0?" · "+row.done+" de "+row.total+" etapas concluídas":""}</small></span>
-        {row.total>0&&<progress aria-label={row.label} value={row.done} max={row.total} style={{maxWidth:"34%",accentColor:"var(--portal-accent)"}}/>}
-      </div>)}</Section>}
-      {sales && <ServicesPreview sales={sales} canManage={access.manage} />}
-      <div className="portal-overview">
-        {access.support && <Section title="Solicitações recentes">
-          {requests.length ? requests.slice(0, 4).map(row => <Link key={row.id} className="portal-summary-row" href={requestUrl(row.id)}><CircleHelp aria-hidden /><span>{row.title}</span><span className="portal-badge">{statusLabels[row.status]}</span><ArrowRight aria-hidden /></Link>) : <Empty>Você ainda não abriu nenhuma solicitação.</Empty>}
-        </Section>}
-        <Section title={access.support ? "Próxima reunião" : "Dados da conta"}>
-          {access.support ? meeting ? <p className="portal-meeting"><CalendarDays size={21} aria-hidden /> {dateTime.format(new Date(meeting.date))}</p> : <Empty>Nenhuma reunião agendada.</Empty> : <p>{member.email}</p>}
-        </Section>
-      </div>
-    </div>;
+      <Section title="Meus pedidos de orçamento">
+        {requests.map(row=><Link key={row.id} href={requestUrl(row.id)} className="portal-summary-row"><Calculator/><span>{row.title.slice("Orçamento · ".length)}<small>{dateTime.format(new Date(row.updatedAt))}</small></span><span className="portal-badge">{statusLabels[row.status]}</span><ArrowRight/></Link>)}
+        {!requests.length&&<Empty>Nenhum orçamento solicitado. Descreva o que precisa para a equipe avaliar.</Empty>}
+      </Section>
+      <Section title="Solicitar orçamento">
+        <p className="portal-empty">Seu pedido abre uma solicitação com a equipe. Acompanhe a conversa aqui e consulte as condições comerciais em Propostas.</p>
+        <PortalForm action={openBudget} label="Solicitar orçamento">
+          <label>Serviço ou projeto<input name="title" required minLength={3} maxLength={120}/></label>
+          <label>Detalhes do pedido<textarea name="body" required rows={4} maxLength={6000} placeholder="Descreva o escopo, as quantidades e o prazo desejado."/></label>
+          <Attachment/>
+        </PortalForm>
+      </Section>
+    </div>
   } else if (current === "solicitacoes") {
     const id = query.solicitacao;
     if (id === "nova") {
@@ -240,6 +225,7 @@ export default async function Portal({ searchParams }: {
       content = <div className="portal-stack">
         <Link href={tabUrl("solicitacoes")} className="portal-inline"><ArrowLeft size={16} aria-hidden /> Voltar às solicitações</Link>
         <Section title={thread.request.title}>
+          <RequestRefresh/>
           <span className="portal-badge">{statusLabels[thread.request.status]}</span>
           <ol className="portal-thread">{thread.messages.map(message => <li key={message.id} data-author={message.author}>
             <div><strong>{message.author === "team" ? "Equipe de atendimento" : member.name}</strong><time>{dateTime.format(new Date(message.date))}</time></div>
@@ -279,6 +265,11 @@ export default async function Portal({ searchParams }: {
     const settled = entries.filter(row => paid.has(row.status));
     const others = entries.filter(row => !paid.has(row.status) && !payable.has(row.status));
     content = <div className="portal-stack">
+      <div className="client-totals">
+      <div><small>Em aberto</small><strong>{money.format(open.reduce((sum,r)=>sum+r.amount,0)/100)}</strong></div>
+      <div><small>Faturas em atraso</small><strong>{open.filter(r=>r.status==="OVERDUE").length}</strong></div>
+      <div><small>Próximo vencimento</small><strong>{[...open].reverse().find(r=>r.date>=todayInBrazil())?.date.split("-").reverse().join("/")??"Sem previsão"}</strong></div>
+      </div>
       <Section title="Faturas em aberto">{open.length ? open.map(invoiceRow) : <Empty>Nenhuma fatura em aberto.</Empty>}</Section>
       <Section title="Faturas pagas">{settled.length ? settled.map(invoiceRow) : <Empty>Nenhuma fatura paga registrada.</Empty>}</Section>
       {!!others.length && <Section title="Outras situações">{others.map(invoiceRow)}</Section>}
@@ -297,11 +288,14 @@ export default async function Portal({ searchParams }: {
     </div>;
   } else if (current === "propostas") {
     const proposals = await portalProposals(member);
-    content = <Section title="Propostas recebidas">{proposals.length ? proposals.map(row => <div className="portal-data-row" key={row.id}>
+    const accepted=proposals.filter(p=>p.status==="accepted").length;
+    const available=proposals.filter(p=>p.status==="published"&&p.validity>=todayInBrazil()).length;
+    content = <div className="portal-stack"><div className="client-totals"><div><small>Para revisar</small><strong>{available}</strong></div><div><small>Aceitas</small><strong>{accepted}</strong></div><div><small>Expiradas</small><strong>{proposals.length-accepted-available}</strong></div></div>
+    <Section title="Propostas recebidas">{proposals.length ? proposals.map(row => <div className="portal-data-row" key={row.id}>
       <div><strong>{row.title}</strong><small>Validade {formatDate(row.validity)}</small></div>
       <b>{money.format(row.amount / 100)}</b><span className="portal-badge">{row.status === "accepted" ? "Aceita" : row.validity < todayInBrazil() ? "Expirada" : "Disponível para aceite"}</span>
       {row.links && <div className="portal-actions"><a className="portal-inline" href={row.links.url}>Abrir proposta <ArrowUpRight size={15} aria-hidden /></a><a className="portal-inline" href={row.links.pdfUrl}><ArrowDownToLine size={15} aria-hidden /> PDF</a></div>}
-    </div>) : <Empty>Nenhuma proposta publicada para este cadastro.</Empty>}</Section>;
+    </div>) : <Empty>Nenhuma proposta publicada para este cadastro.</Empty>}</Section></div>;
   } else if (current === "notas") {
     content = <Fiscal selected={query.contrato} org={org} contactId={member.contactId} />;
   } else if ((current === "catalogo" || current === "contratos") && sales) {
@@ -315,10 +309,11 @@ export default async function Portal({ searchParams }: {
       <Pagination tab={current} page={page} pages={data?.pages ?? 0} />
     </Section>}</div>;
   } else {
-    const [details, colleagues] = access.manage ? await Promise.all([readContactProfile(org, member.contactId), portalMembers(org, member.contactId)]) : [null, []];
+    const [details, colleagues] = access.manage && query.aba!=="seguranca" ? await Promise.all([readContactProfile(org, member.contactId), query.aba==="canais"?[]:portalMembers(org, member.contactId)]) : [null, []];
     const labels = { email: "E-mail de contato e faturamento", postalCode: "CEP", address: "Logradouro", addressNumber: "Número", complement: "Complemento", province: "Bairro", city: "Cidade", state: "Estado / UF", country: "País" } as const;
-    content = <div className="portal-stack">
-      <Section title="Acesso ao portal"><div className="portal-data-row"><strong>{member.email}</strong><span className="portal-badge">{roleLabels[member.role]}</span></div></Section>
+    content = <AccountPanel member={member} aba={query.aba} details={details??undefined} security={<SecurityPanel member={member}/>}>
+    <div className="portal-stack">
+      {!access.manage&&<Section title="Acesso ao portal"><div className="portal-data-row"><strong>{member.email}</strong><span className="portal-badge">{roleLabels[member.role]}</span></div></Section>}
       {details && <Section title="Dados do cadastro">
         <PortalForm action={savePortalProfile} label="Salvar alterações">
           <input type="hidden" name="revision" value={details.revision} />
@@ -331,27 +326,23 @@ export default async function Portal({ searchParams }: {
           <div className="portal-form-grid"><label>E-mail<input type="email" name="email" required maxLength={254} /></label><label>Acesso<select name="role"><option value="support">Suporte</option><option value="finance">Financeiro</option></select></label></div>
         </PortalForm>
       </Section>}
-    </div>;
+    </div></AccountPanel>;
   }
 
   return <div className="portal-shell portal-workspace" style={style}>
-    <header className="portal-top"><div>
-      <Link href="/portal" className="portal-top-brand"><Brand name={brand.name} /><span>Portal do cliente</span></Link>
-      <form action={leavePortal}><button className="portal-exit"><LogOut size={17} aria-hidden /> Sair</button></form>
-    </div></header>
-    <div className="portal-layout">
-      <PortalPicker active={tabUrl(current)} options={enabled.map(key=>({label:tabs[key].label,url:tabUrl(key)}))}/>
-      <nav className="portal-nav" aria-label="Portal do cliente">
-        {enabled.map(key => {
-          const Icon = tabs[key].icon;
-          return <Link href={tabUrl(key)} key={key} aria-current={current === key ? "page" : undefined}><Icon size={18} aria-hidden /> {tabs[key].label}</Link>;
-        })}
-      </nav>
+    <div className="portal-layout client-layout">
+      <PortalPicker key={member.id+current} active={current} name={member.name} role={roleLabels[member.role]}
+        avatar={<PortalAvatar member={member}/>} logo={<BrandLogo branding={brand}/>} initial={summary?indexSummary(summary):undefined}
+        options={enabled.map(key=>{const Icon=tabs[key].icon;return {id:key,label:tabs[key].label,url:tabUrl(key),icon:<Icon aria-hidden size={18}/>,count:key==="pendencias"?summary?.pending.length:key==="propostas"?summary?.proposals:undefined}})}/>
       <main id="portal-content" className="portal-main">
-        {current !== "cursos" && <header className="portal-banner">
-          <div className="portal-banner-copy"><span className="portal-banner-icon"><CurrentIcon size={23} aria-hidden /></span><div><h1>{current === "inicio" ? `Olá, ${member.name}` : tabs[current].label}</h1>{current === "inicio" && <p>Acompanhe seu atendimento e os próximos passos com {brand.name}.</p>}</div></div>
+        {current !== "cursos" && !summary && <header className="portal-banner">
+          <div className="portal-banner-copy"><span className="portal-banner-icon"><CurrentIcon size={23} aria-hidden /></span><div><h1>{tabs[current].label}</h1>
+          {current==="cadastro"&&<p>Gerencie seus dados, canais e a segurança do acesso.</p>}</div></div>
           {current==="servicos" && commerce && access.manage && <Link href={tabUrl("catalogo")} className="portal-button"><ShoppingBag size={17}/>Contratar serviço</Link>}
-          {access.support && (current === "inicio" || (current === "solicitacoes" && query.solicitacao !== "nova")) &&
+          {current==="orcamentos"&&<Link href={tabUrl("propostas")} className="portal-inline">Ver propostas <ArrowRight size={16}/></Link>}
+          {current==="propostas"&&access.manage&&<Link href={tabUrl("orcamentos")} className="portal-inline">Pedir orçamento <ArrowRight size={16}/></Link>}
+          {current==="financeiro"&&fiscal&&<Link href={tabUrl("notas")} className="portal-inline"><Files size={16}/>Notas fiscais</Link>}
+          {access.support && current === "solicitacoes" && query.solicitacao !== "nova" &&
             <Link className="portal-button portal-banner-button" href={requestUrl("nova")}><MessageSquarePlus size={18} aria-hidden /> Nova solicitação</Link>}
         </header>}
         {content}

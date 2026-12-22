@@ -1,4 +1,4 @@
-import { ExamEditor } from "./exam-editor";
+import { CertificateEditor, ExamEditor } from "./exam-editor";
 import { LessonAssistant } from "./lesson-assistant";
 import { askCrm } from "@/components/ui/ask-crm";
 import { useState, useEffect, type RefObject } from "react";
@@ -356,8 +356,9 @@ export function Editor({
                 checked={c.certificate}
                 onChange={(e) => set({ ...c, certificate: e.target.checked })}
               />
-              Emitir ao concluir todas as aulas
+              Emitir ao concluir o curso{c.exam ? " e passar na prova" : ""}
             </label>
+            <CertificateEditor course={c} set={set} />
           </Panel>
         </div>
       </form>

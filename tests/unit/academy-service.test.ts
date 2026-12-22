@@ -38,6 +38,12 @@ const course = {
   instructor: "Ana",
   published: true,
   certificate: true,
+  design: {
+    style: "classic" as const,
+    color: "#174562",
+    heading: "Formação",
+    issuer: "Escola",
+  },
   lessons: [lesson],
   cover: "",
 };
@@ -60,6 +66,18 @@ const grant = {
 
 test("rejects unsafe video, ambiguous access, duplicate lessons, empty progress", () => {
   expect(adminSchema.safeParse({ action: "save", course }).success).toBe(true);
+  for (const patch of [
+    { color: "url(example)" },
+    { style: "unknown" },
+    { heading: "a".repeat(61) },
+  ]) {
+    expect(
+      adminSchema.safeParse({
+        action: "save",
+        course: { ...course, design: { ...course.design, ...patch } },
+      }).success,
+    ).toBe(false);
+  }
   for (const lessons of [
     [],
     [lesson, lesson],
@@ -120,6 +138,9 @@ test.runIf(process.env.ACADEMY_LOCAL_TEST === "1")(
           "CREATE TEMP TABLE",
         ),
       );
+      await pg.unsafe(
+        readFileSync("drizzle/0210_academy_certificate_design.sql", "utf8"),
+      );
       await updateAcademy("a", { action: "save", course });
       const saved = (await adminData("a")).courses[0]!;
       expect((await adminData("b")).courses).toHaveLength(0);
@@ -149,6 +170,7 @@ test.runIf(process.env.ACADEMY_LOCAL_TEST === "1")(
       });
       const data = await adminData("a");
       expect(data.certificates).toHaveLength(1);
+      expect(data.certificates[0]?.design).toEqual(course.design);
       expect(data.students[0]?.percent).toBe(100);
       await updateAcademy("a", { action: "revoke", id: data.grants[0]!.id });
       await updateAcademy("a", {
@@ -175,8 +197,15 @@ test.runIf(process.env.ACADEMY_LOCAL_TEST === "1")(
       expect((await studentData(member)).courses[0]?.accessible).toBe(false);
       await updateAcademy("a", {
         action: "save",
-        course: { ...saved, published: false },
+        course: {
+          ...saved,
+          design: { ...course.design, style: "modern" },
+          published: false,
+        },
       });
+      expect((await adminData("a")).certificates[0]?.design).toEqual(
+        course.design,
+      );
       expect((await studentData(member)).courses).toHaveLength(0);
       const exam = {
         questions: [
@@ -239,6 +268,9 @@ test.runIf(process.env.ACADEMY_LOCAL_TEST === "1")(
       expect(
         result.certificates.find((c) => c.courseId === first.id)?.signature,
       ).toBe("Coordenação");
+      expect(
+        result.certificates.find((c) => c.courseId === first.id)?.design,
+      ).toEqual(course.design);
       expect(result.exams?.[first.id]?.scores).toEqual([0, 100]);
       expect(result.courses.find((c) => c.id === next.id)?.accessible).toBe(
         true,

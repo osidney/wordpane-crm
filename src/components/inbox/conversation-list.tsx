@@ -1,5 +1,7 @@
 "use client";
 import {MessagesSquare} from "lucide-react";
+import {Headset} from "lucide-react";
+import {portalStates} from "@/lib/portal-inbox";
 import {isEmailPlatform} from "@/lib/zernio-inbox";
 import {interaction,waiting,labels,channelNames} from "@/lib/inbox-social";
 import {brandForAccount} from "@/components/channel-badge";
@@ -114,7 +116,7 @@ import type { InboxAccount, InboxEmail } from "@/lib/zernio-inbox";
 import { Mail } from "lucide-react";
 
 export function ConversationList({
-  currentMember, socialNotice, emails, emailAccounts, emailSelected, emailBoxes, loadEmail, onEmail,
+  currentMember, portalMore, socialNotice, emails, emailAccounts, emailSelected, emailBoxes, loadEmail, onEmail,
   conversations: conversationsProp,
   channels,
   showCommunity=false, instagramComments = false,
@@ -126,7 +128,7 @@ export function ConversationList({
 }: {
   currentMember: string;
   emails: InboxEmail[];
-  socialNotice?:string;
+  portalMore?:()=>void; socialNotice?:string;
   emailAccounts: InboxAccount[];
   emailSelected?: string;
   emailBoxes: Record<string,{next:string|null;error?:string}>;
@@ -218,9 +220,9 @@ export function ConversationList({
     return () => { controller.abort(); clearInterval(timer); window.removeEventListener("focus", refresh); };
   }, []);
   const params = useSearchParams();
-  const [inbox,setInbox]=useState<string>(()=>params.get("canal")==="instagram"&&channels.includes("instagram")?"instagram":"all");
+  const [inbox,setInbox]=useState<string>(()=>params.get("canal")==="portal"?"portal":params.get("canal")==="instagram"&&channels.includes("instagram")?"instagram":"all");
   const [kind,setKind]=useState("all");
-  const kinds:Record<string,string>={all:"Todas as interações",message:"Mensagens",direct:"Directs",comments:"Comentários",mentions:"Menções",reviews:"Avaliações",email:"E-mails"};
+  const kinds:Record<string,string>={all:"Todas as interações",...(emails.some(e=>e.portal)?{portal:"Solicitações do portal"}:{}),message:"Mensagens",direct:"Directs",comments:"Comentários",mentions:"Menções",reviews:"Avaliações",email:"E-mails"};
   const showEmail = emailAccounts.some(a=>isEmailPlatform(a.platform));
   const accountChannel=(a:InboxAccount)=>isEmailPlatform(a.platform)?"email":a.platform;
   const choices=[...new Set<string>([...connected.channels,...emailAccounts.map(accountChannel),...emails.map(e=>accountChannel(e.account))])];
@@ -360,7 +362,7 @@ export function ConversationList({
   const activeMail = mailRows.filter(t=>!t.archived);
   const archivedMail = mailRows.filter(t=>t.archived);
   const awaitingSocial=activeMail.filter(waiting);
-  const shownMail = groupsOnly ? [] : archivedOnly ? archivedMail : activeMail.filter(t=>(filter==="esperando" && (slaFilter==="all"||slaFilter==="unassigned") && waiting(t))||filter==="all" || (filter==="unread" && t.unread));
+  const shownMail = groupsOnly ? [] : archivedOnly ? archivedMail : activeMail.filter(t=>(filter==="esperando" && (slaFilter==="all"||(slaFilter==="unassigned"&&(!t.portal||!t.assigneeId))) && waiting(t))||filter==="all" || (filter==="unread" && t.unread));
   const combined: (InboxEmail | ConversationDto)[] = [...visible,...shownMail];
   if(shownMail.length || visible.some(c=>c.group)) combined.sort((a,b)=>{
     const pin=(x:InboxEmail|ConversationDto)=>"pinnedAt" in x && x.pinnedAt ? 1 : 0;
@@ -551,7 +553,7 @@ export function ConversationList({
             </button>
           )}
           {!groupsOnly && <label className={styles.channel} data-active={inbox!=="all"} title={channelNames[inbox]??"Todos os canais"}>
-          {inbox==="email"?<Mail size={17}/>:badge?<ChannelBadge channel={badge} className="size-4"/>:<MessagesSquare size={17} strokeWidth={1.8} aria-hidden/>}<ChevronDown size={13} aria-hidden/>
+          {inbox==="portal"?<Headset size={17}/>:inbox==="email"?<Mail size={17}/>:badge?<ChannelBadge channel={badge} className="size-4"/>:<MessagesSquare size={17} strokeWidth={1.8} aria-hidden/>}<ChevronDown size={13} aria-hidden/>
           <select aria-label="Canais" value={inbox} onChange={e=>setInbox(e.target.value)} className="absolute inset-0 h-full w-full cursor-pointer opacity-0">
           <option value="all">Todos os canais</option>
           {choices.map(ch=><option key={ch} value={ch}>{channelNames[ch]??ch} · {inboxCount(ch as Channel)+scopedEmails.filter(r=>accountChannel(r.account)===ch).length}</option>)}
@@ -661,14 +663,14 @@ export function ConversationList({
               if ("account" in c) return <li key={c.key}><button
                 aria-current={emailSelected===c.key || undefined} onClick={()=>onEmail(c)}
                 className={cn(styles.row,"gap-3")} data-unread={c.unread||undefined}>
-                <AvatarChannel channel={interaction(c)==="email"?"email":c.social&&c.account.platform==="facebook"?"facebook":brandForAccount(c.account.platform)}>
+                <AvatarChannel channel={c.portal?"portal":interaction(c)==="email"?"email":c.social&&c.account.platform==="facebook"?"facebook":brandForAccount(c.account.platform)}>
                   <ContactAvatar name={c.name} seed={c.key} size="lg" src={c.picture} />
                 </AvatarChannel><span className="min-w-0 flex-1">
                 <span className="flex justify-between gap-2"><span className={cn("truncate text-sm",c.unread && "font-semibold")}>{c.name}</span>
                 {c.time && <time className="shrink-0 text-xs text-text-3">{formatTime(c.time)}</time>}</span>
                 {interaction(c)==="email"&&<span className="block truncate text-xs text-text-3">E-mail · {c.account.name}</span>}
                 {c.subject&&<span className="block truncate text-sm">{c.subject}</span>}<span className="block truncate text-xs text-text-2">{c.preview}</span>
-                {interaction(c)!=="email"&&<span className="mt-1 flex items-center gap-1 text-xs text-text-2"><span className="min-w-0 flex-1 truncate">{c.social?labels[c.social.section]:"Direct"} · {channelNames[c.account.platform]??c.account.platform}</span>{c.unread&&<span className="size-2 rounded-full bg-primary" aria-label="Não lida"/>}{waiting(c)&&c.time&&<span className="flex items-center gap-1"><Clock3 size={12}/>{minutosCompactos(Math.max(0,Math.floor((ahora-Date.parse(c.time))/60000)))}</span>}</span>}</span>
+                {interaction(c)!=="email"&&<span className="mt-1 flex items-center gap-1 text-xs text-text-2"><span className="min-w-0 flex-1 truncate">{c.portal?portalStates[c.portal.status]:c.social?labels[c.social.section]:"Direct"} · {channelNames[c.account.platform]??c.account.platform}</span>{c.unread&&<span className="size-2 rounded-full bg-primary" aria-label="Não lida"/>}{waiting(c)&&c.time&&<span className="flex items-center gap-1"><Clock3 size={12}/>{minutosCompactos(Math.max(0,Math.floor((ahora-Date.parse(c.time))/60000)))}</span>}</span>}</span>
               </button></li>;
 
               const unread = c.unreadCount > 0;
@@ -778,6 +780,7 @@ export function ConversationList({
             })}
           </ul>
         )}
+        {!groupsOnly && portalMore && (inbox==="all"||inbox==="portal")&&<button onClick={portalMore} className="w-full p-3 text-xs font-semibold text-brand-text">Carregar mais solicitações do portal</button>}
         {!groupsOnly && emailAccounts.filter(a=>inbox==="all"||accountChannel(a)===inbox).map(a=>{
           const box=emailBoxes[a.accountId];
           if (!box) return <p key={a.accountId} className="px-4 py-2 text-xs">Sincronizando conversas…</p>;

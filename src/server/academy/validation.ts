@@ -41,6 +41,14 @@ const course = z
     certificate: z.boolean(),
     path: z.string().trim().max(100).optional(),
     prerequisite: id.optional(),
+    design: z
+      .object({
+        style: z.enum(["classic", "modern"]),
+        color: z.string().regex(/^#[0-9a-f]{6}$/i),
+        heading: z.string().trim().max(60),
+        issuer: z.string().trim().max(80),
+      })
+      .optional(),
     signature: z.string().trim().max(100).optional(),
     statement: z.string().trim().max(300).optional(),
     exam: z

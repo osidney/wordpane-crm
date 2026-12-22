@@ -8,6 +8,14 @@
 6. No Portal → Meus cursos, o aluno pode retomar uma aula, fazer anotações privadas, consultar os materiais e ver certificados. O catálogo pode mostrar cursos publicados sem expor as aulas a quem ainda não recebeu acesso. A posição de reprodução depende dos eventos disponibilizados pelo provedor.
 7. A Agenda da equipe mostra o início e o término definidos nas regras de acesso. Meu Dia sinaliza períodos prestes a terminar. Resultados mostra atividade dos últimos 30 dias e certificados emitidos.
 
+## Trilhas e certificados
+
+No Editor de cursos, use **Trilha e avaliação** para definir o nome da trilha, o pré-requisito e a prova. Em **Certificado**, habilite a emissão, escolha Clássico ou Moderno e confira a prévia ao alterar a cor, a instituição, o título, a mensagem ou a identificação do responsável. A assinatura é textual.
+
+No portal, **Meus cursos** mostra o andamento por trilha e o acesso ao certificado de cada curso concluído. **Certificados** reúne os documentos emitidos. Abra um cartão para imprimir ou salvar em PDF e use o QR ou o link para validar o registro.
+
+A migração 0210 acrescenta o modelo à emissão. Alterar o modelo do curso preserva as emissões anteriores. Documentos sem modelo usam o estilo clássico. A logo e o nome padrão seguem a marca atual do CRM quando a instituição não foi preenchida.
+
 ## Verificação local
 
 Com o simulador de teste atualizado e sem outros usuários de teste temporários, execute `node scripts/local/testar-cursos.mjs --browser`. O teste cria registros temporários e limpa os dados ao final. Os vídeos são simulados. Verifique a política de incorporação, áudio, controles e retomada com um vídeo da sua própria conta antes de abrir o curso aos clientes.

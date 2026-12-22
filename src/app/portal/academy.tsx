@@ -32,6 +32,7 @@ import { academyVideo } from "@/lib/academy-video";
 import { LessonTutor } from "./lesson-tutor";
 import { CommerceShop, CommerceBrand } from "./commerce-school";
 import { ExamPanel, LearningPaths, AwardCode } from "./academy-exams";
+import { CertificatePaper } from "@/components/academy/certificate";
 import "./academy.css";
 
 type Course = StudentData["courses"][number];
@@ -111,35 +112,16 @@ function AwardSheet({ award, brand }: { award: Certificate; brand: string }) {
         </button>
         <button className="portal-button" onClick={() => window.print()}>
           <Printer />
-          Imprimir certificado
+          Imprimir ou salvar PDF
         </button>
       </div>
-      <article className="ac-sheet">
-        <img
-          width="60"
-          height="60"
-          src="/api/branding/app-icon?size=192"
-          alt=""
+      <div className="ac-sheet">
+        <CertificatePaper
+          award={award}
+          brand={brand}
+          code={<AwardCode award={award} />}
         />
-        <strong>{brand}</strong>
-        <h1>Certificado de conclusão</h1>
-        <p>Certificamos que</p>
-        <strong className="ac-sign">{award.student}</strong>
-        <p>concluiu o treinamento</p>
-        <h2>{award.title}</h2>
-        <p>
-          Carga horária de {award.minutes} minutos ·{" "}
-          {new Date(award.issuedAt).toLocaleDateString("pt-BR", {
-            dateStyle: "long",
-            timeZone: "America/Sao_Paulo",
-          })}
-        </p>
-        {award.instructor && (
-          <strong>Instrutor responsável · {award.instructor}</strong>
-        )}
-        <Award size={30} />
-        <AwardCode award={award} />
-      </article>
+      </div>
     </>
   );
 }
@@ -464,7 +446,7 @@ function Movie({
                 box.current?.scrollIntoView({ block: "center" }),
               );
             }}
-            title="Modo teatro"
+            title={theater ? "Modo normal" : "Modo teatro"}
           >
             <Monitor />
             <span>{theater ? "Modo normal" : "Modo teatro"}</span>
@@ -815,7 +797,9 @@ export function Academy({ brand }: { brand: string }) {
           {c.accessible && next ? (
             <>
               <span>
-                {count} de {c.lessonCount} aulas concluídas · {percent}%
+                {count} de {c.lessonCount}{" "}
+                {c.lessonCount === 1 ? "aula concluída" : "aulas concluídas"} ·{" "}
+                {percent}%
               </span>
               <progress aria-label="Progresso" value={percent} max={100} />
               <div className="ac-row">
@@ -908,7 +892,8 @@ export function Academy({ brand }: { brand: string }) {
           {c.accessible ? (
             <>
               <span>
-                {c.lessonCount} aulas · {percent}%
+                {c.lessonCount} {c.lessonCount === 1 ? "aula" : "aulas"} ·{" "}
+                {percent}%
               </span>
               <progress aria-label="Progresso" value={percent} max={100} />
             </>
@@ -929,7 +914,7 @@ export function Academy({ brand }: { brand: string }) {
             .toLowerCase()
             .includes(filter.trim().toLowerCase()),
         )
-      : accessible.filter((c) => c !== hero);
+      : accessible.filter((c) => c !== hero && !c.path && !c.prerequisite);
   return (
     <div className="academy ac-stack" tabIndex={-1}>
       {award ? (
@@ -955,7 +940,8 @@ export function Academy({ brand }: { brand: string }) {
               <strong>Instrutor · {course.instructor}</strong>
             )}
             <p>
-              {course.minutes} min · {course.lessonCount} aulas{" "}
+              {course.minutes} min · {course.lessonCount}{" "}
+              {course.lessonCount === 1 ? "aula" : "aulas"}{" "}
               {course.certificate && "· Com certificado"}
             </p>
           </div>
@@ -969,7 +955,9 @@ export function Academy({ brand }: { brand: string }) {
               <p>Olá, {data.name}! Continue aprendendo no seu ritmo.</p>
             </div>
             <span className="ac-pill">
-              {accessible.length} cursos · {certificates.length} certificados
+              {accessible.length} {accessible.length === 1 ? "curso" : "cursos"}{" "}
+              · {certificates.length}{" "}
+              {certificates.length === 1 ? "certificado" : "certificados"}
             </span>
           </div>
           <CommerceBrand />
@@ -984,17 +972,40 @@ export function Academy({ brand }: { brand: string }) {
           )}
           {tab === 2 ? (
             certificates.length ? (
-              certificates.map((a) => (
-                <button
-                  key={a.id}
-                  className="ac-box"
-                  onClick={() => go(undefined, undefined, "certificados", a)}
-                >
-                  <Award />
-                  {a.title} · Ver certificado
-                  <ArrowRight />
-                </button>
-              ))
+              <section className="ac-box">
+                <h2>Certificados emitidos</h2>
+                <div className="ac-awards">
+                  {certificates.map((a) => (
+                    <button
+                      key={a.id}
+                      className="ac-award-card"
+                      onClick={() =>
+                        go(undefined, undefined, "certificados", a)
+                      }
+                    >
+                      <span className="ac-award-emblem">
+                        <Award />
+                      </span>
+                      <span className="ac-award-body">
+                        <small>
+                          {courses.find((c) => c.id === a.courseId)?.path ||
+                            "Curso concluído"}
+                        </small>
+                        <strong>{a.title}</strong>
+                        <small>
+                          {a.minutes} min · Emitido em{" "}
+                          {new Date(a.issuedAt).toLocaleDateString("pt-BR", {
+                            timeZone: "America/Sao_Paulo",
+                          })}
+                        </small>
+                      </span>
+                      <span className="ac-open">
+                        Ver certificado <ArrowRight />
+                      </span>
+                    </button>
+                  ))}
+                </div>
+              </section>
             ) : (
               <p className="ac-box">
                 Conclua um curso com certificado para vê-lo aqui.
@@ -1015,7 +1026,7 @@ export function Academy({ brand }: { brand: string }) {
                 />
               ) : (
                 <div className="ac-row">
-                  {list.length > 0 && <h2>Seus treinamentos</h2>}
+                  {list.length > 0 && <h2>Cursos individuais</h2>}
                   <button onClick={() => go(undefined, undefined, "catalogo")}>
                     <BookOpen />
                     Ver catálogo
@@ -1024,24 +1035,13 @@ export function Academy({ brand }: { brand: string }) {
               )}
               {list.length ? (
                 <div className="ac-grid">{list.map(card)}</div>
-              ) : tab === 1 || !hero ? (
+              ) : tab === 1 || !accessible.length ? (
                 <p className="ac-box">
                   {tab === 1
                     ? "Nenhum curso encontrado."
                     : "Você ainda não tem treinamentos liberados."}
                 </p>
               ) : null}
-              {tab === 0 && certificates[0] && (
-                <button
-                  className="ac-box"
-                  onClick={() =>
-                    go(undefined, undefined, "certificados", certificates[0])
-                  }
-                >
-                  <Award /> Seu certificado de {certificates[0].title} está
-                  pronto <ArrowRight />
-                </button>
-              )}
             </>
           )}
         </>

@@ -382,7 +382,13 @@ insert into customer_portal_session(organization_id,member_id,digest,expires_at)
         await page.getByLabel("Posição no vídeo").waitFor();
         const video = page.locator(".ac-video");
         const normal = await video.boundingBox();
-        await page.getByText("Modo teatro", { exact: true }).click();
+        const theater = page.locator(".ac-bar .ac-mode");
+        await theater.hover();
+        assert.equal(
+          await theater.evaluate((el) => getComputedStyle(el).boxShadow),
+          "none",
+        );
+        await theater.click();
         assert(
           (await video.boundingBox()).width > normal.width,
           "teatro deve ampliar o vídeo",
@@ -411,6 +417,12 @@ insert into customer_portal_session(organization_id,member_id,digest,expires_at)
               title: examTitle,
               path: "Trilha " + id,
               signature: "Equipe de treinamento",
+              design: {
+                style: "modern",
+                color: "#154d44",
+                issuer: "Academia de testes",
+                heading: "Conclusão da formação",
+              },
               exam: {
                 questions: [
                   {
@@ -452,7 +464,8 @@ insert into customer_portal_session(organization_id,member_id,digest,expires_at)
         const track = page
           .locator("summary")
           .filter({ hasText: "Trilha " + id });
-        await track.click();
+        if (!(await track.evaluate((el) => el.parentElement.open)))
+          await track.click();
         await page
           .getByRole("link", { name: new RegExp(examTitle) })
           .first()
@@ -482,6 +495,26 @@ insert into customer_portal_session(organization_id,member_id,digest,expires_at)
         await page.waitForFunction(
           () => document.querySelector(".ac-sheet canvas")?.width === 132,
         );
+        await page.locator(".ac-sheet .modern").waitFor();
+        assert.equal(
+          await page.locator(".dp-brand").innerText(),
+          "Academia de testes",
+        );
+        const { PDFDocument } = await import("pdf-lib");
+        const pdf = await PDFDocument.load(
+          await page.pdf({ preferCSSPageSize: true, printBackground: true }),
+        );
+        assert.equal(pdf.getPageCount(), 1);
+        assert(pdf.getPage(0).getWidth() > pdf.getPage(0).getHeight());
+        for (const width of [320, 390, 1280]) {
+          await page.setViewportSize({ width, height: 800 });
+          assert(
+            await page.evaluate(
+              () => document.documentElement.scrollWidth <= innerWidth,
+            ),
+            "Certificado excedeu a tela em " + width,
+          );
+        }
         const validation = await fetch(site + dest, { redirect: "manual" });
         assert.equal(validation.status, 200);
         const html = await validation.text();
@@ -497,6 +530,20 @@ insert into customer_portal_session(organization_id,member_id,digest,expires_at)
         console.log(
           "Trilha, prova com reprovação e aprovação, QR e validação sem sessão OK",
         );
+        await page.goto(site + "/cursos?aba=editor");
+        await page.getByLabel("Selecionar curso").selectOption(testCourse.id);
+        await page.locator(".diploma.modern").waitFor();
+        await page
+          .getByRole("combobox", { name: "Estilo do certificado" })
+          .selectOption("classic");
+        await page
+          .getByLabel("Instituição", { exact: true })
+          .fill("Instituição de teste");
+        assert.equal(
+          await page.locator(".classic .dp-brand").innerText(),
+          "Instituição de teste",
+        );
+        console.log("Prévia personalizada e PDF em uma página horizontal OK");
         await admin({ action: "revoke", id: testGrant.id });
         sql(
           "delete from academy_course where organization_id=" +

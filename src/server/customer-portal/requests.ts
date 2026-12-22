@@ -7,12 +7,13 @@ export type RequestState = z.infer<typeof requestStates>;
 type RequestRow = { id: string; title: string; status: RequestState; updatedAt: Date; contactId: string; name: string; taskId: string | null };
 type MessageRow = { id: string; author: "customer" | "team"; body: string; attachmentName: string | null; date: Date };
 
-export async function portalRequests(org: string, contactId?: string) {
+export async function portalRequests(org: string, contactId?: string, budgetsOnly=false) {
   const sql = getSql();
   return sql<RequestRow[]>`
     select r.id,r.title,r.status,r.contact_id as "contactId",r.updated_at as "updatedAt",c.name,r.task_id as "taskId"
     from customer_portal_request r join contact c on c.organization_id=r.organization_id and c.id=r.contact_id
     where r.organization_id=${org} ${contactId ? sql`and r.contact_id=${contactId}` : sql``}
+    ${budgetsOnly ? sql`and r.title like 'Orçamento · %'` : sql``}
     order by r.updated_at desc,r.id limit 100`;
 }
 
@@ -66,8 +67,13 @@ export async function createRequest(member: PortalMember, title: string, body: s
 }
 
 export async function replyRequest(org: string, id: string, body: string, file: Attachment, actor:
-  { contactId: string; kind: "customer" } | { status: RequestState; kind: "team" }) {
+  { contactId: string; kind: "customer" } | { status: RequestState; kind: "team"; expected?:string }) {
   return getSql().begin(async tx => {
+    if(actor.kind==="team"&&actor.expected){
+      await tx`select id from customer_portal_request where organization_id=${org} and id=${id} for update`;
+      const [last]=await tx`select id from customer_portal_message where organization_id=${org} and request_id=${id} order by created_at desc,id desc limit 1`;
+      if(last?.id!==actor.expected)return null;
+    }
     const scope = actor.kind === "customer" ? tx`and contact_id=${actor.contactId}` : tx``;
     const status = actor.kind === "customer" ? tx`case when status in ('waiting','resolved') then 'open' else status end` : tx`${actor.status}`;
     const [row] = await tx<{ contactId: string }[]>`

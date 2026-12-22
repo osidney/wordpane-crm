@@ -16,7 +16,7 @@
   border-radius: 0.65rem;
   justify-content: center;
 }
-.academy button:hover:not(:disabled) {
+.academy button:not(.ac-bar button):hover:not(:disabled) {
   box-shadow: inset 0 0 0 2px var(--portal-mix);
 }
 .academy button:disabled {
@@ -137,7 +137,6 @@
   grid-template-columns: minmax(0, 2fr) minmax(280px, 1fr);
 }
 .ac-box,
-.ac-sheet,
 .ac-card {
   background: var(--portal-paper);
   border-radius: 1rem;
@@ -264,24 +263,6 @@
   margin-left: auto;
   white-space: nowrap;
 }
-.ac-sheet {
-  text-align: center;
-  justify-items: center;
-  gap: 1.15rem;
-  padding: clamp(1.5rem, 4vw, 4rem);
-  border: 6px double var(--portal-line);
-}
-.ac-sign {
-  font:
-    italic bold clamp(2rem, 4vw, 4rem) Georgia,
-    serif;
-  color: var(--portal-accent-text);
-}
-.ac-sheet h1 {
-  text-transform: uppercase;
-  letter-spacing: 0.1em;
-  font-size: 1rem;
-}
 .academy [role="status"]:empty {
   display: none;
 }
@@ -316,11 +297,11 @@
 .ac-bar select {
   width: auto;
   min-height: 40px;
-  border-radius: .6rem;
+  border-radius: 0.6rem;
   border: 1px solid #ffffff70;
   color: white;
   background: var(--portal-ink);
-  padding: 0 .3rem;
+  padding: 0 0.3rem;
   font: inherit;
 }
 .ac-bar .ac-advance {
@@ -329,13 +310,13 @@
   align-items: center;
   justify-content: space-between;
   width: 100%;
-  gap: .4rem;
+  gap: 0.4rem;
   border-top: 1px solid #ffffff40;
 }
 .ac-bar .ac-advance label {
   display: inline-flex;
   align-items: center;
-  gap: .5rem;
+  gap: 0.5rem;
   min-height: 40px;
   color: inherit;
 }
@@ -408,12 +389,17 @@ body:has(.ac-player.ac-full) {
     padding: 0.3rem;
     gap: 0.15rem;
   }
-  .ac-bar button, .ac-bar .ac-advance label {
+  .ac-bar button,
+  .ac-bar .ac-advance label {
     min-height: 44px;
     min-width: 44px;
   }
-  .ac-bar > input:first-child { height: 2rem; }
-  .ac-bar .ac-mode span, .ac-bar > svg, .ac-bar input[aria-label="Volume"] {
+  .ac-bar > input:first-child {
+    height: 2rem;
+  }
+  .ac-bar .ac-mode span,
+  .ac-bar > svg,
+  .ac-bar input[aria-label="Volume"] {
     display: none;
   }
 }
@@ -429,5 +415,195 @@ body:has(.ac-player.ac-full) {
   }
   .ac-sheet {
     break-inside: avoid;
+  }
+}
+.academy .ac-bar button {
+  padding: 0 0.55rem;
+  border-radius: 0.45rem;
+  box-shadow: none;
+}
+.academy .ac-bar button:hover:not(:disabled),
+.academy .ac-bar button[aria-pressed="true"] {
+  box-shadow: none;
+  background: #ffffff20;
+  color: white;
+  outline: none;
+}
+.academy .ac-bar button:focus-visible,
+.academy .ac-bar button:focus-visible:hover {
+  outline: 2px solid white;
+  outline-offset: 1px;
+}
+.ac-path,
+.academy button.ac-award-card {
+  border: 1px solid var(--portal-line);
+  background: var(--portal-paper);
+  border-radius: 1rem;
+  overflow: hidden;
+  min-width: 0;
+}
+.ac-path summary,
+.ac-path li,
+.academy button.ac-award-card {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.85rem;
+  padding: 1rem 1.25rem;
+}
+.ac-path summary {
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
+  cursor: pointer;
+  list-style: none;
+}
+.ac-path summary::-webkit-details-marker {
+  display: none;
+}
+.ac-path summary > svg {
+  width: 18px;
+  transition: transform 0.18s;
+}
+.ac-path[open] summary > svg {
+  transform: rotate(180deg);
+}
+.ac-path li {
+  border-top: 1px solid var(--portal-line);
+}
+.ac-path-name,
+.ac-award-body,
+.ac-path-progress {
+  display: grid;
+  gap: 0.2rem;
+  min-width: 0;
+}
+.ac-path-name a,
+.ac-path-name strong,
+.ac-award-body strong {
+  font-weight: 700;
+  color: var(--portal-ink);
+  line-height: 1.35;
+}
+.ac-path-name a:hover {
+  text-decoration: underline;
+}
+.ac-path summary strong {
+  font-size: 1.12rem;
+}
+.ac-path-progress {
+  font-size: 0.81rem;
+  font-weight: 650;
+  width: 12rem;
+  gap: 0.4rem;
+}
+.ac-symbol,
+.ac-step,
+.ac-award-emblem {
+  display: grid;
+  place-items: center;
+  width: 2.4rem;
+  height: 2.4rem;
+  background: var(--portal-wash);
+  color: var(--portal-accent-text);
+  border-radius: 0.8rem;
+}
+.ac-step {
+  border-radius: 50%;
+  font-size: 0.85rem;
+  font-weight: 700;
+  width: 2rem;
+  height: 2rem;
+  justify-self: center;
+  margin-inline: 0.2rem;
+}
+.ac-step.complete {
+  background: var(--portal-accent);
+  color: white;
+}
+.ac-open {
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  gap: 0.45rem;
+  color: var(--portal-accent-text);
+  font-weight: 650;
+  font-size: 0.84rem;
+}
+.ac-path .ac-open {
+  border: 1px solid var(--portal-line);
+  padding: 0.5rem 0.85rem;
+  border-radius: 2rem;
+  min-height: 40px;
+}
+.ac-path .ac-open:hover {
+  background: var(--portal-wash);
+}
+.ac-awards {
+  display: grid;
+  gap: 0.85rem;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 24rem), 1fr));
+}
+.academy button.ac-award-card {
+  text-align: left;
+  padding: 1.1rem;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 0.75rem 1rem;
+  background: linear-gradient(
+    110deg,
+    var(--portal-paper) 55%,
+    var(--portal-wash)
+  );
+}
+.ac-award-emblem {
+  height: 100%;
+  min-height: 5.2rem;
+  width: 4.3rem;
+  border-radius: 0.55rem;
+  grid-row: span 2;
+  background: linear-gradient(150deg, #19322d, var(--portal-accent-text));
+  color: #ffe7b3;
+  outline: 1px solid #ffe7b380;
+  outline-offset: -5px;
+}
+.academy .ac-award-emblem svg {
+  width: 32px;
+  height: 32px;
+}
+.ac-award-card .ac-open {
+  justify-self: start;
+}
+.ac-award-body strong {
+  font-size: 1.05rem;
+}
+.ac-award-body small,
+.ac-path-name small {
+  font-size: 0.82rem;
+}
+.academy {
+  container-type: inline-size;
+}
+@container (max-width:590px) {
+  .ac-path summary,
+  .ac-path li,
+  .academy button.ac-award-card {
+    padding: 0.8rem;
+    gap: 0.55rem;
+  }
+  .ac-path summary {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+  }
+  .ac-path-progress {
+    grid-row: 2;
+    grid-column: 2/-1;
+    width: 100%;
+  }
+  .ac-path li {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+  .ac-path .ac-open {
+    grid-column: 2;
+    justify-self: start;
+  }
+  .ac-award-emblem {
+    width: 3.1rem;
   }
 }

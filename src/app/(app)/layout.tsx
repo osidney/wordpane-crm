@@ -25,6 +25,9 @@ import { leerSesion } from "@/lib/auth/leer-sesion";
 import { aparienciaActual } from "@/server/apariencia";
 import { getBranding } from "@/server/branding";
 import { FirstAccess } from "@/components/onboarding/first-access";
+import { readCrmAccess as portalAccess } from "@/server/access/scope";
+import { PortalFeed } from "@/components/inbox/portal-feed";
+import {portalVisible} from "@/server/customer-portal/inbox";
 import { AppShell } from "@/components/app-shell";
 import { SessionKeepalive } from "@/components/session-keepalive";
 import { resolveCommit } from "@/lib/version";
@@ -105,7 +108,7 @@ export default async function AppLayout({
       <SessionKeepalive />
       {session.role==="owner" && <Assistant simulation={process.env.WORDPANE_LOCAL_SIMULATOR==="1"}/>}
       <FirstAccess key={session.organizationId + ":" + session.userId} name={authSession?.user.name ?? ""} company={branding.name} />
-      <FieldCatalog fields={fields.data} sources={sources.data}>{children}</FieldCatalog>
+      <FieldCatalog fields={fields.data} sources={sources.data}>{await portalVisible(session)?<PortalFeed key={session.organizationId+":"+session.userId} current={session.access?.memberId??(await portalAccess(session.organizationId,session.userId)).memberId}>{children}</PortalFeed>:children}</FieldCatalog>
     </AppShell>
   );
 }

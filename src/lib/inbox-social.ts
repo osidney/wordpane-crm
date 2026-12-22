@@ -1,6 +1,6 @@
 import { CHANNEL_LABEL } from "./channels";
 export const channelNames: Record<string, string> = {
-  ...CHANNEL_LABEL,
+  ...CHANNEL_LABEL, portal:"Portal do cliente",
   googlebusiness: "Google",
   facebook: "Facebook",
   linkedin: "LinkedIn",
@@ -41,10 +41,10 @@ export const labels = {
   reviews: "Avaliação",
 };
 export const interaction = (r: InboxEmail) =>
-  r.social?.section ??
+  r.portal?"portal":r.social?.section ??
   (isEmailPlatform(r.account.platform) ? "email" : "direct");
 export const waiting = (r: InboxEmail) =>
-  !!r.social &&
+  r.portal ? (!r.archived && ["open","progress"].includes(r.portal.status) && r.portal.author==="customer") : !!r.social &&
   !r.archived &&
   !r.social.item.reply &&
   !r.social.history.some((h) => h.mode !== "note" && h.state === "accepted");

@@ -1,3 +1,4 @@
+import {portalVisible,portalStats} from "@/server/customer-portal/inbox";
 import { showInstagramAutomations } from "@/server/instagram/automation-store";
 import { slaFor } from "@/server/sla/settings";
 import { trainingSummary } from "@/server/academy/integrations";
@@ -53,7 +54,16 @@ export default async function ResultsPage({searchParams}:{searchParams:Promise<{
   const food=canUseModule(session,"food") && await verticalActive(org,"food") ? await foodMetrics(org) : null;
   const followup=canUseModule(session,"inbox") && await followupEnabled(org) ? (await followupDetails(session)).totals : null;
   const training = await trainingSummary(session);
-  return <ResultsClient training={training && <BusinessSection title="Cursos e treinamentos · últimos 30 dias" actions={<Link href="/cursos?aba=resultados" className={buttonVariants({variant:"outline",size:"sm"})}>Ver cursos</Link>}>
+  const portal=await portalVisible(session)?await portalStats(org):null;
+  return <ResultsClient portal={portal&&<BusinessSection title="Portal do cliente · visão geral independente dos filtros"
+    actions={<Link href="/inbox?canal=portal" className={buttonVariants({variant:"outline",size:"sm"})}>Ver solicitações</Link>}>
+    <BusinessSummary>
+      <BusinessMetric label="Pendentes agora" value={portal.pending} icon={MessageSquareText}/>
+      <BusinessMetric label="Aguardando cliente agora" value={portal.waiting} icon={Send}/>
+      <BusinessMetric label="Criadas nos últimos 30 dias" value={portal.opened} icon={TrendingUp}/>
+      <BusinessMetric label="Dessas, já resolvidas" value={portal.resolved} icon={MessageSquareText}/>
+    </BusinessSummary>
+  </BusinessSection>} training={training && <BusinessSection title="Cursos e treinamentos · últimos 30 dias" actions={<Link href="/cursos?aba=resultados" className={buttonVariants({variant:"outline",size:"sm"})}>Ver cursos</Link>}>
     <BusinessSummary>
       <BusinessMetric label="Alunos com atividade" value={training.active} icon={TrendingUp}/>
       <BusinessMetric label="Certificados emitidos" value={training.awards} icon={Send}/>
@@ -65,7 +75,7 @@ export default async function ResultsPage({searchParams}:{searchParams:Promise<{
       <BusinessMetric label="Retornos com resposta" value={followup.replied} icon={MessageSquareText}/>
       <BusinessMetric label="Negociações com mudança de etapa" value={followup.advanced} icon={TrendingUp}/>
     </BusinessSummary>
-  </BusinessSection>} initialTab={tab === "instagram" ? "instagram" : tab === "sla" ? "sla" : tab === "feedback" ? "feedback" : tab === "legal" ? "legal" : "sales"} food={food&&<section className="space-y-4 rounded-2xl border bg-card p-5"><h2 className="text-lg font-bold">Cardápio e Pedidos · últimos 30 dias</h2><FoodMetrics metrics={food}/></section>}
+  </BusinessSection>} initialTab={tab==="support"?"support":tab === "instagram" ? "instagram" : tab === "sla" ? "sla" : tab === "feedback" ? "feedback" : tab === "legal" ? "legal" : "sales"} food={food&&<section className="space-y-4 rounded-2xl border bg-card p-5"><h2 className="text-lg font-bold">Cardápio e Pedidos · últimos 30 dias</h2><FoodMetrics metrics={food}/></section>}
     access={{instagram,sla,feedback,legal,pipeline, sales:legacyResultsAccess(session,"sales"),ads:legacyResultsAccess(session,"ads"),
       bot:legacyResultsAccess(session,"bot"),hygiene:legacyResultsAccess(session,"hygiene"),
       prospecting,proposals,campaigns,tasks,support:canUseModule(session,"inbox")||mailbox,

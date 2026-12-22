@@ -1,3 +1,7 @@
+import {
+  CertificatePaper,
+  defaultDesign,
+} from "@/components/academy/certificate";
 import { GraduationCap } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Panel, field, stack, row, muted } from "./shared";
@@ -67,29 +71,6 @@ export function ExamEditor({
           Libere também o curso anterior para os alunos. A conclusão exige todas
           as aulas e aprovação quando houver prova.
         </p>
-      )}
-      {c.certificate && (
-        <>
-          <label>
-            Mensagem do certificado
-            <textarea
-              className={field}
-              maxLength={300}
-              value={c.statement ?? ""}
-              onChange={(ev) => set({ ...c, statement: ev.target.value })}
-            />
-          </label>
-          <label>
-            Assinatura impressa
-            <input
-              className={field}
-              maxLength={100}
-              value={c.signature ?? ""}
-              placeholder="Nome e cargo"
-              onChange={(ev) => set({ ...c, signature: ev.target.value })}
-            />
-          </label>
-        </>
       )}
       <label className="flex items-center gap-2 font-semibold">
         <input
@@ -239,5 +220,106 @@ export function ExamEditor({
         </>
       )}
     </Panel>
+  );
+}
+
+export function CertificateEditor({
+  course: c,
+  set,
+}: {
+  course: Course;
+  set: (c: Course) => void;
+}) {
+  const design = c.design ?? defaultDesign;
+  const customize = (patch: Partial<typeof design>) =>
+    set({ ...c, design: { ...design, ...patch } });
+  return (
+    <>
+      {c.certificate && (
+        <>
+          <div className="border-t pt-4">
+            <h3 className="font-bold">Modelo do certificado</h3>
+            <p className={muted}>A personalização vale para novas emissões.</p>
+          </div>
+          <div className="flex flex-wrap items-end gap-3">
+            <label className="min-w-0 flex-1">
+              Estilo
+              <select
+                className={field}
+                aria-label="Estilo do certificado"
+                value={design.style}
+                onChange={(e) =>
+                  customize({
+                    style: e.target.value === "modern" ? "modern" : "classic",
+                  })
+                }
+              >
+                <option value="classic">Clássico</option>
+                <option value="modern">Moderno</option>
+              </select>
+            </label>
+            <label>
+              Cor de destaque
+              <input
+                type="color"
+                className="mt-1 block h-10 w-20 cursor-pointer rounded-lg border p-1"
+                value={design.color}
+                onChange={(e) => customize({ color: e.target.value })}
+              />
+            </label>
+          </div>
+          <label>
+            Instituição
+            <input
+              className={field}
+              maxLength={80}
+              placeholder="Usar a marca do CRM"
+              value={design.issuer}
+              onChange={(e) => customize({ issuer: e.target.value })}
+            />
+          </label>
+          <label>
+            Título do certificado
+            <input
+              className={field}
+              maxLength={60}
+              placeholder="Certificado de conclusão"
+              value={design.heading}
+              onChange={(e) => customize({ heading: e.target.value })}
+            />
+          </label>
+          <label>
+            Mensagem do certificado
+            <textarea
+              className={field}
+              maxLength={300}
+              value={c.statement ?? ""}
+              onChange={(ev) => set({ ...c, statement: ev.target.value })}
+            />
+          </label>
+          <label>
+            Assinatura impressa
+            <input
+              className={field}
+              maxLength={100}
+              value={c.signature ?? ""}
+              placeholder="Nome e cargo"
+              onChange={(ev) => set({ ...c, signature: ev.target.value })}
+            />
+          </label>
+          <CertificatePaper
+            brand="Sua marca"
+            award={{
+              ...c,
+              courseId: c.id,
+              student: "Nome do aluno",
+              title: c.title || "Título do curso",
+              issuedAt: new Date().toISOString(),
+              minutes: c.lessons.reduce((a, l) => a + l.minutes, 0),
+            }}
+          />
+        </>
+      )}
+    </>
   );
 }

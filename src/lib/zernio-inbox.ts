@@ -37,4 +37,4 @@ export const nativeZernioSettings: Record<string, string | undefined> = {
 export function isEmailPlatform(platform: string) {
   return ["imap", "google", "microsoft", "gmail", "outlook"].includes(platform.toLowerCase());
 }
-export type InboxEmail = ZernioThread & { social?:import("./inbox-social").Social; account: InboxAccount; key: string };
+export type InboxEmail = ZernioThread & { portal?:import("./portal-inbox").PortalRow; social?:import("./inbox-social").Social; account: InboxAccount; key: string };

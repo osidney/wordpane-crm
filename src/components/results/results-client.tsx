@@ -84,9 +84,9 @@ const sections = [
   { label: "Financeiro", icon: ReceiptText },
 ] as const;
 
-export function ResultsClient({access,funnels,currency,agenda,today,timezone,food,training,followup,initialTab="sales"}:{
+export function ResultsClient({access,funnels,currency,agenda,today,timezone,food,training,portal,followup,initialTab="sales"}:{
   initialTab?:Tab;
-  food?:ReactNode;training?:ReactNode;followup?:ReactNode; access:ResultsAccess;funnels:{id:string;name:string}[];currency:string;agenda:boolean;today:string;timezone:string;
+  food?:ReactNode;portal?:ReactNode;training?:ReactNode;followup?:ReactNode; access:ResultsAccess;funnels:{id:string;name:string}[];currency:string;agenda:boolean;today:string;timezone:string;
 }) {
   const available=tabs.filter(item=>access[item.key]);
   const groups = sections.map(section => ({
@@ -164,6 +164,7 @@ export function ResultsClient({access,funnels,currency,agenda,today,timezone,foo
       {tab==="prospecting"&&<ProspectingResultsSection {...prospecting}/>}
       {tab==="proposals"&&<ProposalResultsSection {...proposals}/>}
       {tab==="sla"&&<SlaResults {...sla} channel={channel} setChannel={setChannel} funnels={funnels} funnel={slaFunnel} setFunnel={setSlaFunnel}/>}
+      {tab==="support"&&!channel&&portal}
       {tab==="support"&&<SupportSection {...support} channel={channel} onChannelChange={setChannel}/>}
       {tab==="legal"&&<LegalResultsSection {...legal}/>}
       {tab==="feedback"&&<FeedbackResults {...feedback} filters={feedbackFilters} onFilters={setFeedbackFilters} onRefresh={()=>setFeedbackRefresh(n=>n+1)}/>}

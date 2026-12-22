@@ -1,0 +1,238 @@
+.avatar {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  border-radius: 50%;
+  background: var(--portal-wash);
+  color: var(--portal-accent-text);
+  font-weight: 700;
+  overflow: hidden;
+}
+.avatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.banner,
+.row,
+.edit,
+.chip,
+.icon,
+.nav a,
+.channel,
+.person,
+.heading {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.panel,
+.banner,
+.dialog {
+  background: var(--portal-paper);
+  border: 1px solid var(--portal-line);
+  border-radius: 17px;
+  padding: clamp(15px, 2vw, 24px);
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+.banner,
+.row {
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+.banner {
+  background: linear-gradient(
+    110deg,
+    var(--portal-paper) 40%,
+    var(--portal-wash)
+  );
+  gap: 16px;
+}
+.person {
+  min-width: 0;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+.person strong,
+.dialog h2 {
+  font-size: 1.22rem;
+  font-weight: 700;
+}
+.person p,
+.channel small,
+.dialog p,
+.dialog small,
+.panel p {
+  display: block;
+  color: var(--portal-muted);
+  font-size: 0.875rem;
+  line-height: 1.55;
+}
+.chip,
+.icon {
+  background: var(--portal-wash);
+  color: var(--portal-accent-text);
+  font-weight: 650;
+}
+.icon {
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+  justify-content: center;
+  flex: none;
+}
+.chip {
+  padding: 4px 10px;
+  border-radius: 50px;
+  font-size: 0.76rem;
+  width: fit-content;
+  gap: 5px;
+  margin-top: 5px;
+}
+.edit {
+  position: relative;
+  min-height: 40px;
+  justify-content: center;
+  background: var(--portal-paper);
+  border-radius: 10px;
+  border: 1px solid var(--portal-line);
+  padding: 8px 14px;
+  font-size: 0.88rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+.edit:hover,
+.nav a:hover {
+  color: var(--portal-accent-text);
+  background: var(--portal-wash);
+}
+.edit input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+.edit:focus-within {
+  outline: 2px solid var(--portal-accent);
+}
+.dialog {
+  color: var(--portal-ink);
+  width: min(440px, 94vw);
+  margin: auto;
+  max-height: 90dvh;
+}
+.dialog::backdrop {
+  background: #0a242389;
+  backdrop-filter: blur(3px);
+}
+.dialog p {
+  margin-top: 10px;
+}
+.form {
+  display: grid;
+  gap: 12px;
+  margin: 16px 0;
+  justify-items: center;
+}
+.form button,
+.dialog form:last-child button {
+  width: 100%;
+}
+.nav {
+  display: flex;
+  gap: 4px;
+  background: var(--portal-wash);
+  padding: 5px;
+  border-radius: 13px;
+}
+.nav a {
+  flex: 1;
+  justify-content: center;
+  padding: 10px 4px;
+  min-width: 0;
+  font-size: 0.89rem;
+  font-weight: 600;
+  color: var(--portal-muted);
+  text-align: center;
+  border-radius: 10px;
+}
+.nav a[aria-current] {
+  background: var(--portal-paper);
+  color: var(--portal-accent-text);
+  box-shadow: 0 2px 5px #1029230a;
+}
+.grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
+  gap: 18px;
+  align-items: start;
+}
+.grid > * {
+  min-width: 0;
+}
+.heading {
+  font-weight: 700;
+  font-size: 1.08rem;
+}
+.heading svg,
+.row a {
+  color: var(--portal-accent-text);
+}
+.row a {
+  font-size: 0.86rem;
+  font-weight: 600;
+}
+.channel {
+  padding: 15px 0;
+  border-top: 1px solid var(--portal-line);
+  margin-top: 14px;
+  flex-wrap: wrap;
+}
+.channel + .channel {
+  margin-top: 0;
+}
+.channel:last-child {
+  padding-bottom: 0;
+}
+.channel > div {
+  flex: 1;
+  min-width: min(100%, 112px);
+  overflow-wrap: anywhere;
+}
+.channel .chip {
+  margin: 0;
+}
+.reported {
+  color: var(--portal-muted);
+  background: var(--portal-page);
+}
+@media (max-width: 1100px) {
+  .grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 610px) {
+  .nav svg {
+    display: none;
+  }
+  .nav a {
+    font-size: 0.78rem;
+  }
+  .person {
+    gap: 10px;
+  }
+  .person > div {
+    flex: 1;
+    min-width: 125px;
+  }
+  .banner .avatar {
+    max-width: 62px;
+    max-height: 62px;
+  }
+  .banner .edit {
+    width: 100%;
+  }
+}

@@ -35,14 +35,14 @@ export async function removeAccess(id: string) {
 export async function answerRequest(id: string, _: PortalFormState, form: FormData): Promise<PortalFormState> {
   const staff = await portalStaff();
   if (!canUseModule(staff, "inbox", true) || !z.uuid().safeParse(id).success) notFound();
-  const data = z.object({ status: requestStates, body: z.string().trim().max(6000) }).safeParse(Object.fromEntries(form));
+  const data = z.object({ status: requestStates, expected:z.uuid().optional(), body: z.string().trim().max(6000) }).safeParse(Object.fromEntries(form));
   if (!data.success) return { error: "Confira a situação e o texto de até 6.000 caracteres." };
   let file;
   try { file = await readAttachment(form); }
   catch (error) { return { error: (error as Error).message }; }
   const org = staff.organizationId;
-  const contactId = await replyRequest(org, id, data.data.body, file, { kind: "team", status: data.data.status });
-  if (!contactId) notFound();
+  const contactId = await replyRequest(org, id, data.data.body, file, { kind: "team", expected:data.data.expected, status: data.data.status });
+  if (!contactId) return {error:"A conversa mudou. Confira as novas mensagens antes de responder."};
   after(async () => {
     const recipients = await getSql()<{ email: string }[]>`select email from customer_portal_member
       where organization_id=${org} and contact_id=${contactId} and active and role in ('manager','support') order by created_at limit 20`;

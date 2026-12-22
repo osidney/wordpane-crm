@@ -1,0 +1,229 @@
+.diploma-frame {
+  container-type: inline-size;
+  width: 100%;
+  min-width: 0;
+}
+.diploma {
+  --gold: #b08b47;
+  --darkseal: color-mix(in srgb, var(--seal) 72%, #101c24);
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  align-content: space-between;
+  gap: 2.2cqw;
+  min-height: 70cqw;
+  background: #fffefa;
+  color: #243133;
+  border: 1px solid #d8e0da;
+  padding: 5cqw 6cqw;
+  overflow-wrap: anywhere;
+  line-height: 1.4;
+  text-align: center;
+  font-size: clamp(10px, 1.65cqw, 20px);
+  box-shadow: 0 5px 18px #10261809;
+}
+.diploma:before,
+.diploma:after {
+  content: "";
+  position: absolute;
+  pointer-events: none;
+  z-index: -1;
+}
+.diploma:before {
+  inset: 1.35cqw;
+  border: 0.42cqw double var(--seal);
+}
+.diploma:after {
+  inset: 2.25cqw;
+  border: 1px solid var(--gold);
+  background: radial-gradient(
+    ellipse at top right,
+    color-mix(in srgb, var(--seal) 8%, transparent),
+    transparent 40%
+  );
+}
+.diploma.modern {
+  text-align: left;
+  background: white;
+  border-top: 1cqw solid var(--seal);
+}
+.diploma.modern:before {
+  inset: 0 0 auto auto;
+  width: 35%;
+  height: 40%;
+  background: var(--seal);
+  clip-path: polygon(0 0, 100% 0, 100% 100%);
+  border: 0;
+}
+.diploma.modern:after {
+  inset: auto auto 0 0;
+  width: 100%;
+  height: 0.8cqw;
+  background: linear-gradient(90deg, var(--gold) 25%, var(--seal) 25%);
+  border: 0;
+}
+.dp-head,
+.dp-foot,
+.dp-brand {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 2cqw;
+  text-align: left;
+  min-width: 0;
+}
+.dp-brand {
+  justify-content: start;
+  max-width: 70%;
+  font-weight: 700;
+  font-size: 1.24em;
+  line-height: 1.2;
+}
+.dp-brand span {
+  flex: none;
+  width: 5.5cqw;
+  height: 5.5cqw;
+  background: center/contain no-repeat url(/api/branding/app-icon?size=192);
+}
+.dp-medal {
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--darkseal);
+  color: #fff4ce;
+  border: 0.34cqw solid #fff;
+  outline: 1px solid var(--gold);
+  width: 8.5cqw;
+  height: 8.5cqw;
+  box-shadow: 0 0 0 0.65cqw #c5a56740;
+}
+.dp-medal svg {
+  width: 5cqw;
+  height: 5cqw;
+}
+.dp-title {
+  font-size: 1.18em;
+  font-weight: 700;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--darkseal);
+}
+.modern .dp-title {
+  max-width: 78%;
+  letter-spacing: 0.05em;
+}
+.dp-body {
+  display: grid;
+  gap: 1.2cqw;
+  grid-template-columns: minmax(0, 1fr);
+}
+.dp-name {
+  font:
+    italic 5.4cqw/1.12 Georgia,
+    serif;
+  color: var(--darkseal);
+}
+.modern .dp-name {
+  font-size: 5.1cqw;
+  font-family: inherit;
+  font-style: normal;
+  font-weight: 750;
+}
+.dp-course {
+  font-size: 1.65em;
+  line-height: 1.17;
+}
+.dp-note {
+  color: #47545a;
+  font-size: 0.91em;
+  white-space: pre-line;
+}
+.dp-sign {
+  max-width: 46%;
+  font-size: 0.85em;
+  display: grid;
+  gap: 0.6cqw;
+}
+.dp-sign strong {
+  padding-bottom: 0.7cqw;
+  border-bottom: 1px solid var(--gold);
+  font-size: 1.25em;
+}
+.diploma .dp-qr {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 1cqw;
+  max-width: 48%;
+  font-size: 0.8em;
+  color: #273b3b;
+  font-variant-numeric: tabular-nums;
+}
+.dp-qr span {
+  max-width: 21cqw;
+}
+.dp-qr canvas,
+.diploma .dp-qr svg {
+  width: 12cqw;
+  height: 12cqw;
+  flex: none;
+}
+@container (max-width:490px) {
+  .diploma {
+    padding: 7cqw;
+    gap: 4cqw;
+  }
+  .dp-name {
+    font-size: 6.5cqw;
+  }
+  .dp-foot {
+    align-items: end;
+  }
+  .diploma .dp-qr {
+    flex-direction: column;
+    align-items: end;
+    text-align: right;
+  }
+  .dp-qr span {
+    max-width: 35cqw;
+  }
+  .dp-qr canvas {
+    width: 21cqw;
+    height: 21cqw;
+  }
+}
+@media print {
+  body:has(.ac-sheet) {
+    page: training-award;
+  }
+  @page training-award {
+    size: A4 landscape;
+    margin: 9mm;
+  }
+  body:has(.ac-sheet)
+    :is(.portal-shell, .portal-layout, .portal-main, .academy, .ac-sheet) {
+    padding: 0 !important;
+    margin: 0 !important;
+    gap: 0 !important;
+    min-height: 0 !important;
+    max-width: none !important;
+    border: 0 !important;
+    display: block !important;
+    background: white !important;
+  }
+  body:has(.ac-sheet) .diploma {
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+    box-shadow: none;
+    break-inside: avoid;
+    min-height: 66cqw;
+    padding: 4cqw 6cqw;
+    gap: 1.2cqw;
+  }
+  body:has(.ac-sheet) .diploma.dense {
+    font-size: 1.32cqw;
+  }
+  .dense .dp-name {
+    font-size: 3.7cqw;
+  }
+}

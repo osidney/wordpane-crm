@@ -1,3 +1,6 @@
+import {portalRows,portalVisible} from "@/server/customer-portal/inbox";
+import {portalHref} from "@/lib/portal-inbox";
+import {Headset as PortalIcon} from "lucide-react";
 import {extraLabels} from "@/server/agenda/unified-types";
 import { DayShortcuts } from "@/components/my-day/shortcuts";
 import {CommunityDay} from "@/components/marketing/community-day";
@@ -80,6 +83,7 @@ export default async function MyDay({
   const canSeeTeam = !needsConversationFilter(s) &&
     (canConfigure(s.role) || s.access?.policy?.scope === "all");
   const teamView = canSeeTeam && escopo === "equipe";
+  const portalPending=!horizon&&await portalVisible(s)?await portalRows(s,30,null,true,teamView):[];
   const followups = canUseModule(s,"inbox") && await followupEnabled(org)
     ? await followupDetails(s,{mine:!teamView}) : null;
   const billing = asaasEnabled() && canUseModule(s, "finance");
@@ -517,6 +521,7 @@ export default async function MyDay({
         {!horizon && s.role==="owner" && <><MarketingDay org={org}/><CommunityDay/></>}
         {!horizon && <ManagementDay org={org} owner={s.role==="owner"} member={team.current} personal={showTasks} />}
         <aside className={styles.tracking} aria-label="Acompanhamento">
+          {!!portalPending.length&&<Section icon={PortalIcon} title="Pendências do portal" limit={3} rows={portalPending.map(r=>({id:r.id,title:r.title,detail:r.name+" · "+(r.assigneeId?"Em atendimento":"Sem responsável"),href:portalHref(r.id)}))}/>}
           {canUseModule(s, "inbox") && <Section
             id="conversas"
             empty="Nenhuma conversa aguardando atendimento."

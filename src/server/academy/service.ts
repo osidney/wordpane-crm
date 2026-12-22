@@ -57,6 +57,7 @@ function certificates(org: string, member?: string) {
       instructor: cert.instructor,
       minutes: cert.minutes,
       student: cert.student,
+      design: cert.design,
       signature: cert.signature,
       statement: cert.statement,
       issuedAt: cert.issuedAt,
@@ -70,7 +71,13 @@ function certificates(org: string, member?: string) {
       ),
     )
     .orderBy(desc(cert.issuedAt))
-    .then((rows) => rows.map((r) => ({ ...r, issuedAt: iso(r.issuedAt) })));
+    .then((rows) =>
+      rows.map((r) => ({
+        ...r,
+        design: r.design ?? undefined,
+        issuedAt: iso(r.issuedAt),
+      })),
+    );
 }
 export async function studentData(member: PortalMember): Promise<StudentData> {
   const db = getDb(),
@@ -194,6 +201,7 @@ export async function recordProgress(m: PortalMember, input: StudentAction) {
             instructor: course.instructor,
             minutes: minutes(course),
             student: m.name,
+            design: course.design,
             signature: course.signature,
             statement: course.statement,
           })
@@ -446,6 +454,7 @@ export async function submitExam(
           instructor: course.instructor,
           minutes: minutes(course),
           student: m.name,
+          design: course.design,
           signature: course.signature,
           statement: course.statement,
         })

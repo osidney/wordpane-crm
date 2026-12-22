@@ -8,7 +8,7 @@ export const mailTemplates = {
 } as const;
 
 export type MailKind = keyof typeof mailTemplates;
-export type PortalMailKind = "portalInvite" | "portalCode" | "portalUpdate" | "academyInvite" | "academyReminder" | "academyNews";
+export type PortalMailKind = "portalInvite" | "portalCode" | "portalPasswordCode" | "portalUpdate" | "academyInvite" | "academyReminder" | "academyNews";
 
 const escapeHtml = (value: string) => value
   .replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;")
@@ -55,6 +55,12 @@ export function renderAccountEmail({
       action: "Acessar o portal",
       note: "O código vale por 10 minutos e pode ser usado uma vez. Se você não pediu o código, ignore este e-mail.",
     },
+    portalPasswordCode: {
+      title: "Confirme a nova senha do portal",
+      body: `Digite este código na área Segurança do portal de ${brand} para definir sua senha. Nunca compartilhe este código.`,
+      action: "Acessar o portal",
+      note: "O código vale por 10 minutos. Se não reconhece a solicitação, ignore este e-mail e revise suas sessões ativas.",
+    },
     academyReminder: {
       title:"Continue seu treinamento",body:`Seu curso em ${brand} está disponível. Retome os estudos pelo portal.`,action:"Acessar curso",note:"Use o e-mail do seu cadastro.",
     },
@@ -85,7 +91,7 @@ export function renderAccountEmail({
   const { accent, fg, soft, tint, text: ink } = resolveAccentSet(branding.accent);
   const brandLabel = escapeHtml(brand);
   const actionUrl = escapeHtml(url);
-  const loginCode = (kind === "loginCode" || kind === "portalCode") ? (code ?? "") : null;
+  const loginCode = (kind === "loginCode" || kind === "portalCode" || kind === "portalPasswordCode") ? (code ?? "") : null;
   const text = [
     brand, content.title, greeting, content.body, loginCode ?? `${content.action} – ${url}`, content.note,
   ].join("\n\n");
