@@ -1,4 +1,5 @@
 "use client";
+import { askCrm } from "@/components/ui/ask-crm";
 import { ConnectorSource } from "./connector-source";
 import { connectors } from "@/lib/agent-connectors";
 import { useState, useEffect } from "react";
@@ -295,8 +296,8 @@ function Editor({
             <Button
               disabled={disabled}
               variant="ghost"
-              onClick={() => {
-                if (window.confirm("Excluir a fonte e o histórico?"))
+              onClick={async () => {
+                if ((await askCrm({title:"Excluir fonte?", message:"Excluir a fonte e o histórico?", confirmLabel:"Excluir fonte", tone:"danger"})))
                   void send({ op: "delete", id: s.id, revision: s.revision });
               }}
             >

@@ -1,6 +1,6 @@
 import type { Agent } from "@/lib/agent-team";
 
-// Ordem fixa da folha de retratos, independente da ordenação do catálogo.
+// Somente arquivos locais conhecidos podem ser escolhidos por template.
 const portraits = [
   "lia",
   "caio",
@@ -22,7 +22,6 @@ const portraits = [
   "maya",
   "enzo",
   "alice",
-  // agent-portraits-1.webp
   "cecilia",
   "joana",
   "julia",
@@ -43,7 +42,6 @@ const portraits = [
   "amanda",
   "gabriela",
   "fernanda",
-  // agent-portraits-2.webp
   "paula",
   "patricia",
   "melissa",
@@ -64,7 +62,6 @@ const portraits = [
   "liz",
   "esther",
   "augusto",
-  // agent-portraits-3.webp
   "otavio",
   "andre",
   "vinicius",
@@ -85,7 +82,6 @@ const portraits = [
   "marcelo",
   "alexandre",
   "rodrigo",
-  // agent-portraits-4.webp
   "wagner",
   "cesar",
   "fernando",
@@ -106,6 +102,15 @@ const portraits = [
   "gael",
   "oliver",
   "tomas",
+  "atlascomercial",
+  "sofiacomercial",
+  "gabrielcomercial",
+  "helenacomercial",
+  "lucascomercial",
+  "caiocomercial",
+  "marinacomercial",
+  "claracomercial",
+  "rafaelcomercial",
 ];
 
 export function Portrait({
@@ -115,27 +120,14 @@ export function Portrait({
   policy: Agent["policy"];
   className: string;
 }) {
-  // Especializações comerciais mantêm o rosto do agente de origem.
-  const face = (policy?.template ?? "").replace(/comercial$/, "");
-  const index = portraits.indexOf(face === "marina" ? "mariana" : face);
-  if (!policy?.photo && (policy?.hidePortrait || index < 0)) return null;
-  const sheet = Math.floor(index / 20);
-  const i = index % 20;
+  const face = policy?.template ?? "";
+  if (!policy?.photo && (policy?.hidePortrait || !portraits.includes(face))) return null;
+  const src = policy?.photo || "/agent-portraits/" + face + ".webp";
   return (
     <span
       aria-hidden
       className={"block shrink-0 bg-cover bg-center " + className}
-      style={
-        policy?.photo
-          ? { backgroundImage: "url(" + policy.photo + ")" }
-          : {
-              backgroundImage:
-                "url(/agent-portraits" + (sheet ? "-" + sheet : "") + ".webp)",
-              backgroundSize: "500% 400%",
-              backgroundPosition:
-                (i % 5) * 25 + "% " + (Math.floor(i / 5) * 100) / 3 + "%",
-            }
-      }
+      style={{ backgroundImage: "url(" + src + ")" }}
     />
   );
 }

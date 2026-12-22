@@ -256,6 +256,18 @@ export function PipelineClient({initialLead=null,legal=false,followupRules=false
   const selectedFunnel = funnels.find(f => f.id === activeFunnel);
   const stages=allStages.filter(s=>(s.funnelId??"principal")===activeFunnel);
 
+  const [phone, setPhone] = useState(false);
+  const [chosenStage, chooseStage] = useState("");
+  const [moveFailed, setMoveFailed] = useState(false);
+  const [moving, setMoving] = useState(false);
+  useEffect(() => {
+    const media = window.matchMedia("(max-width: 767px)");
+    const update = () => setPhone(media.matches);
+    update();
+    media.addEventListener("change", update);
+    return () => media.removeEventListener("change", update);
+  }, []);
+  const mobileStage = stages.find(stage => stage.id === chosenStage) ?? stages[0];
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 6 } }),
     useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates })
@@ -323,6 +335,9 @@ export function PipelineClient({initialLead=null,legal=false,followupRules=false
     const position = 1 + leads.reduce((lastPosition, lead) => (
       lead.stageId === overStage ? Math.max(lastPosition, lead.position) : lastPosition
     ), -1);
+    const original = leads.find(lead => lead.id === leadId);
+    setMoving(true);
+    setMoveFailed(false);
     // Optimista + persistencia
     setLeads((prev) =>
       prev.map((l) => (l.id === leadId ? { ...l, stageId: overStage, position } : l))
@@ -338,6 +353,12 @@ export function PipelineClient({initialLead=null,legal=false,followupRules=false
           : {}),
       }),
     }).catch(() => null);
+    setMoving(false);
+    if (!response?.ok) {
+      setMoveFailed(true);
+      if (original) setLeads(prev => prev.map(item => item.id === leadId && item.stageId === overStage
+        ? { ...item, stageId: original.stageId, position: original.position } : item));
+    } else if (phone) chooseStage(overStage);
     if (response?.ok && /proposta/i.test(stages.find(s => s.id === overStage)?.name ?? "")) setAbiertoId(leadId);
     void refetch();
   }
@@ -678,6 +699,15 @@ export function PipelineClient({initialLead=null,legal=false,followupRules=false
       {reorderError && (
         <p role="alert" className={styles.reorderError}>Não foi possível salvar a ordem. Arraste o cartão novamente para tentar de novo.</p>
       )}
+      {moveFailed && <p role="alert" className={styles.reorderError}>Não foi possível confirmar a mudança de etapa. Confira o quadro antes de tentar novamente.</p>}
+      {phone && mobileStage && <label className={styles.stagePicker}>
+        Etapa
+        <select aria-label="Etapa do funil" value={mobileStage.id} onChange={event => chooseStage(event.target.value)}>
+          {stages.map(stage => <option key={stage.id} value={stage.id}>
+            {stage.name} ({filteredCurrent.filter(lead => lead.stageId === stage.id).length})
+          </option>)}
+        </select>
+      </label>}
       <div className={styles.boardScroll} aria-label="Quadro de negociações">
         <DndContext
           sensors={sensors}
@@ -702,7 +732,7 @@ export function PipelineClient({initialLead=null,legal=false,followupRules=false
           onDragEnd={(e) => void onDragEnd(e)}
         >
           <div className={styles.board}>
-            {stages.map((stage) => (
+            {(phone && mobileStage ? [mobileStage] : stages).map((stage) => (
               <StageColumn
                 key={stage.id}
                 stage={stage}
@@ -710,7 +740,8 @@ export function PipelineClient({initialLead=null,legal=false,followupRules=false
                 now={now}
                 onEditAmount={setEditandoMonto}
                 onOpen={(l) => setAbiertoId(l.id)}
-                ordering={pendingOrder !== null}
+                ordering={pendingOrder !== null || (phone && moving)}
+                mobile={phone ? { stages, move: moverDesdeCajon } : undefined}
                 leads={filteredCurrent
                   .filter((l) => l.stageId === stage.id)
                   .sort((a, b) => a.position - b.position)}
@@ -816,6 +847,8 @@ function totalesDeEtapa(leads: BoardLead[], businessCurrency: string) {
   return { totalCents, sinMonto, otraMoneda };
 }
 
+type MobileBoard = { stages: StageDto[]; move: (leadId: string, stageId: string) => void };
+
 function StageColumn({
   stage,
   leads,
@@ -823,8 +856,9 @@ function StageColumn({
   now,
   onEditAmount,
   onOpen,
-  ordering,
+  ordering, mobile,
 }: {
+  mobile?: MobileBoard;
   stage: StageDto;
   leads: BoardLead[];
   currency: string;
@@ -873,7 +907,20 @@ function StageColumn({
       </header>
       <div className={styles.stageLeads}>
         <SortableContext items={leads.map(({ id }) => id)} strategy={verticalListSortingStrategy}>
-          {leads.map((lead, index) => (
+          {leads.map((lead, index) => mobile ? (
+            <div key={lead.id} data-lead-id={lead.id} onClick={() => onOpen(lead)}>
+              <LeadCard lead={lead} currency={currency} now={now} onEditAmount={onEditAmount}>
+              {mobile.stages.length > 1 && <select className={styles.moveStage}
+                aria-label={`Mover etapa de ${lead.contact.name}`} value="" disabled={ordering}
+                onClick={event => event.stopPropagation()}
+                onChange={event => mobile.move(lead.id, event.target.value)}>
+                <option disabled value="">Mover etapa</option>
+                {mobile.stages.filter(item => item.id !== stage.id).map(item =>
+                  <option key={item.id} value={item.id}>{item.name}</option>)}
+              </select>}
+              </LeadCard>
+            </div>
+          ) : (
             <DraggableLead
               key={lead.id}
               lead={lead}
@@ -963,8 +1010,9 @@ function LeadCard({
   now,
   overlay = false,
   onEditAmount,
-  handle,
+  handle, children,
 }: {
+  children?: ReactNode;
   lead: BoardLead;
   currency: string;
   now?: number;
@@ -1064,6 +1112,7 @@ function LeadCard({
         </div>
       )}
       {lead.aiSuggestion && <span className={styles.aiLabel}><Sparkles size={14} aria-hidden /> Sugestão da IA</span>}
+      {children}
     </article>
   );
 }

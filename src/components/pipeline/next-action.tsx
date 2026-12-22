@@ -1,5 +1,6 @@
 "use client";
 
+import { askCrm } from "@/components/ui/ask-crm";
 import { useState } from "react";
 import { Bell } from "lucide-react";
 import type { BoardLead } from "./pipeline-client";
@@ -86,7 +87,7 @@ function ActionForm({
       });
       if (!response.ok) {
         setError((await response.json()).error.message);
-        if (response.status === 409) window.alert("Outra pessoa alterou a oferta. Confira os dados atualizados.");
+        if (response.status === 409) (await askCrm({title:"Oferta atualizada", message:"Outra pessoa alterou a oferta. Confira os dados atualizados.", confirmLabel:"Entendi", tone:"info", cancelLabel: ""}));
       }
       if (response.ok) window.dispatchEvent(new Event("action-reminders-changed"));
       if (response.ok || response.status === 409) await onChanged(response.ok);

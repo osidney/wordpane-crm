@@ -1,4 +1,5 @@
 "use client";
+import { SectionPicker } from "@/components/ui/section-picker";
 
 import { WhatsApp } from "@/components/channel-icons";
 import { useCallback, useEffect, useId, useRef, useState, type FormEvent } from "react";
@@ -118,6 +119,12 @@ export function MailboxWorkspace({ features, initialThread, initialRecipient, in
     }
   },[thread]);
 
+  function changeFolder(id: string) {
+    setView(id);
+    setSelected([]);
+    setPage(1);
+    select("");
+  }
   function select(id:string) {
     if (reader.current) reader.current.scrollTop = 0;
     if (id && id === thread) {setOpening(n=>n+1);return;}
@@ -230,11 +237,16 @@ export function MailboxWorkspace({ features, initialThread, initialRecipient, in
         <label className={styles.field}>Conta de e-mail<select value={box} onChange={e=>{setBox(e.target.value);setSelected([]);setPage(1);select("");}}>
           <option value="">Todas as contas</option>{data.boxes.map(b=><option key={b.id} value={b.id}>{b.name}</option>)}</select>
         </label>
-        <div className={styles.folders}>
-        {folders.map(([id,label,Icon])=><button key={id} aria-current={view===id} onClick={()=>{setView(id);setSelected([]);setPage(1);select("");}}><Icon size={17} aria-hidden/>{label}
-          {data.counts && <span className={styles.folderCount}>{number.format(data.counts[id])}</span>}
-        </button>)}
-        </div>
+        <SectionPicker mobileOnly label="Pasta de e-mail" value={view} onChange={changeFolder}
+          options={folders.map(([value,label,icon]) => ({
+            value, icon, label: data.counts ? label + " (" + number.format(data.counts[value]) + ")" : label,
+          }))}>
+          <div className={styles.folders}>
+            {folders.map(([id,label,Icon])=><button key={id} aria-current={view===id} onClick={()=>changeFolder(id)}><Icon size={17} aria-hidden/>{label}
+              {data.counts && <span className={styles.folderCount}>{number.format(data.counts[id])}</span>}
+            </button>)}
+          </div>
+        </SectionPicker>
         {data.boxes.filter(b=>b.error&&(!box||b.id===box)).map(b=><p className="mt-3 text-xs" key={b.id}>{b.name} · {b.error}</p>)}
       </nav>
       <div className={styles.listing} role="region" aria-label="Lista de e-mails" tabIndex={0}>

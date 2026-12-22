@@ -23,7 +23,7 @@ export function PortalForm({ action, children, label }: {
   </form>;
 }
 
-export function PortalLogin({ requestId,checkin }: { requestId?: string;checkin?: string }) {
+export function PortalLogin({ requestId, checkin, tab, contract, course, lesson }: { course?: string; lesson?: string; requestId?: string; checkin?: string; tab?: string; contract?: string }) {
   const [request, issue, sending] = useActionState(requestCode, {});
   const [verification, verify, verifying] = useActionState(verifyCode, {});
   const [editing, setEditing] = useState(false);
@@ -33,6 +33,10 @@ export function PortalLogin({ requestId,checkin }: { requestId?: string;checkin?
     <form action={verify} className="portal-form">
       <input type="hidden" name="email" value={request.email} />
       <input type="hidden" name="checkin" value={checkin ?? ""} />
+      <input type="hidden" name="course" value={course ?? ""} />
+      <input type="hidden" name="lesson" value={lesson ?? ""} />
+      <input type="hidden" name="tab" value={tab ?? ""} />
+      <input type="hidden" name="contract" value={contract ?? ""} />
       <input type="hidden" name="requestId" value={requestId ?? ""} />
       <label>Código de acesso
         <span className="portal-input-icon"><KeyRound size={17} aria-hidden /><input name="code" inputMode="numeric" autoComplete="one-time-code" placeholder="000000" pattern="[0-9]{6}" maxLength={6} required /></span>

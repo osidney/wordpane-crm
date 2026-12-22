@@ -17,7 +17,11 @@ type Memory = {
 export function ContactMemory({
   thread,
   contact,
+  onSaved,
+  evidence,
 }: {
+  onSaved?: (text: string) => void;
+  evidence?: string;
   thread: string;
   contact: string;
 }) {
@@ -82,6 +86,7 @@ export function ContactMemory({
         return;
       }
       announce(erasing ? "Memória apagada." : "Memória aprovada.");
+      onSaved?.(erasing ? "" : draft.trim());
       close();
     } catch {
       report("Reabra a memória para confirmar se a alteração foi salva.");
@@ -102,7 +107,7 @@ export function ContactMemory({
           className="shrink-0 text-brand-text"
           aria-hidden
         />
-        Memória do contato
+        {onSaved ? "Revisar e corrigir memória" : "Memória do contato"}
         <ChevronRight className="ml-auto shrink-0" size={14} aria-hidden />
       </button>
       {status && (
@@ -191,6 +196,14 @@ export function ContactMemory({
                   </span>
                   <span>{draft.length}/2.000</span>
                 </div>
+                {evidence && (
+                  <div className="rounded-xl border bg-subtle p-3 text-xs">
+                    <strong>Sinais para conferir</strong>
+                    <p className="mt-2 whitespace-pre-line [overflow-wrap:anywhere]">
+                      {evidence}
+                    </p>
+                  </div>
+                )}
                 {data.suggestion && (
                   <div className="grid min-w-0 gap-2 rounded-xl border bg-subtle p-3">
                     <strong className="text-xs">Resumo sugerido pela IA</strong>

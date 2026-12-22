@@ -1,5 +1,6 @@
 "use client";
 
+import { askCrm } from "@/components/ui/ask-crm";
 import Link from "next/link";
 import { useState, useEffect } from "react";
 import { CalendarClock, Plus, Trash2, Save, ArrowRight } from "lucide-react";
@@ -294,11 +295,9 @@ function Editor({
         {rule?.active && (
           <Button
             variant="outline"
-            onClick={() => {
+            onClick={async () => {
               if (
-                window.confirm(
-                  "Desativar a sequência e interromper os retornos pendentes da etapa?",
-                )
+                (await askCrm({title:"Desativar sequência?", message:"Desativar a sequência e interromper os retornos pendentes da etapa?", confirmLabel:"Desativar sequência", tone:"warning"}))
               )
                 void save(true);
             }}

@@ -1,0 +1,7 @@
+.bar {
+  padding: 4px max(4px, env(safe-area-inset-right)) max(4px, env(safe-area-inset-bottom)) max(4px, env(safe-area-inset-left));
+}
+
+body:has(dialog[open], [aria-modal="true"]:not([hidden]), [data-thread="open"], textarea:focus, [contenteditable="true"]:focus, input:focus:not([type="checkbox"], [type="radio"], [type="button"], [type="submit"])) .bar {
+  display: none;
+}

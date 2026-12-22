@@ -16,7 +16,7 @@ import { ensureWebhookForOrg } from "@/server/zernio/conexiones";
 export const dynamic = "force-dynamic";
 const mediaId = z.string().regex(/^\d{1,40}$/u);
 const action = z.discriminatedUnion("action", [
-  z.object({ action: z.literal("save"), id: z.uuid().optional(), publish: z.boolean().optional(), rule: instagramRuleSchema, connection: z.string().max(300) }),
+  z.object({ action: z.literal("save"), expectedUpdatedAt: z.string().max(64).optional(), id: z.uuid().optional(), publish: z.boolean().optional(), rule: instagramRuleSchema, connection: z.string().max(300) }),
   z.object({ action: z.literal("toggle"), id: z.uuid(), enabled: z.boolean() }),
   z.object({ action: z.literal("reply"), id: z.uuid(), text: z.string().trim().min(1).refine(value => Buffer.byteLength(value) <= 1000) }),
   z.object({ action: z.literal("sync") }),
@@ -46,7 +46,16 @@ export const GET = withAuth(async (session, request: Request) => {
       if (!mediaId.safeParse(selected).success) return missing();
       return Response.json({ post: await getInstagramPublicationPreview(credentials, selected) }, { headers: { "Cache-Control": "no-store" } });
     }
-    return Response.json(await listInstagramMedia(credentials, scope === "stories", cursor ?? undefined), { headers: { "Cache-Control": "no-store" } });
+    const media = await listInstagramMedia(credentials, scope === "stories", cursor ?? undefined);
+    if (scope !== "stories" && media.posts.length && params.get("contagens")==="1") {
+      const counts = await getSql()<{post_id:string;total:number}[]>`
+        select post_id,count(*)::int total from instagram_automation_event
+        where organization_id=${session.organizationId} and connection_key=${instagramConnectionKey(credentials)}
+        and kind='comment' and comment_deleted_at is null and post_id=any(${media.posts.map(p=>p.id)}::text[]) group by post_id`;
+      const byPost = new Map(counts.map(c=>[c.post_id,c.total]));
+      return Response.json({...media,posts:media.posts.map(p=>({...p,commentCount:byPost.get(p.id)??0}))},{headers:{"Cache-Control":"no-store"}});
+    }
+    return Response.json(media, { headers: { "Cache-Control": "no-store" } });
   } catch {
     return apiError(502, "posts", "Não foi possível carregar as publicações. Confira o acesso da conta ou informe o ID da publicação.");
   }
@@ -89,7 +98,7 @@ export const POST = withAuth(async (session, request: Request) => {
   }
   if (data.action === "save") {
     if (data.connection !== connection) return offline();
-    if (!await validInstagramStages(org, data.rule)) return apiError(422, "pipeline", "Selecione etapas abertas do funil e uma etapa de resposta diferente da etapa de entrada.");
+    if (!await validInstagramStages(org, data.rule)) return apiError(422, "pipeline", "Confira as etapas abertas, o agente e os arquivos da sequência.");
     if (data.publish) {
       const failure = await sync();
       if (failure) return failure;
@@ -100,19 +109,20 @@ export const POST = withAuth(async (session, request: Request) => {
       ? await sql`update instagram_automation set name=${data.rule.name},post_id=${data.rule.postId},
           settings=${ruleSettings}::text::jsonb,active_since=${activeSince},updated_at=now()
           where organization_id=${org} and connection_key=${connection} and id=${data.id}::uuid
+          and (${data.expectedUpdatedAt??null}::text is null or updated_at::text=${data.expectedUpdatedAt??null}::text)
           and exists(select 1 from settings_module where organization_id=${org} and module='instagram_automations')
           returning id`
       : await sql`insert into instagram_automation (organization_id,connection_key,name,post_id,settings,active_since)
           select ${org},${connection},${data.rule.name},${data.rule.postId},${ruleSettings}::text::jsonb,${activeSince}
           where exists(select 1 from settings_module where organization_id=${org} and module='instagram_automations')
           returning id`;
-    return row ? Response.json({ id: row.id, active: !!data.publish }) : missing();
+    return row ? Response.json({ id: row.id, active: !!data.publish }) : data.expectedUpdatedAt ? apiError(409,"conflict","A regra foi alterada. Recarregue a página e confira as publicações antes de salvar.") : missing();
   }
   if (data.action === "toggle") {
     const [rule] = await sql<InstagramRule[]>`select id,settings from instagram_automation
       where id=${data.id}::uuid and organization_id=${org} and connection_key=${connection}`;
     if (!rule) return missing();
-    if (!await validInstagramStages(org, rule.settings)) return apiError(422, "pipeline", "Confira as etapas do funil antes de ativar.");
+    if (!await validInstagramStages(org, rule.settings)) return apiError(422, "pipeline", "Confira as etapas, o agente e os arquivos antes de ativar.");
     const failure = await sync();
     if (failure) return failure;
     const [updated] = await sql`update instagram_automation set active_since=coalesce(active_since,now()),updated_at=now()
@@ -206,7 +216,7 @@ export const POST = withAuth(async (session, request: Request) => {
   if (!comment) return apiError(409, "reply", "Este comentário já foi respondido ou está com uma resposta em andamento.");
   try {
     await replyToInstagramComment({ credentials, postId: comment.post_id, commentId: comment.external_id, private: false, text: data.text });
-    await sql`update instagram_automation_event set public_status='sent',public_reply_text=${data.text} where id=${data.id}::uuid and organization_id=${org}`;
+    await sql`update instagram_automation_event set public_status='sent',public_replied_at=now(),public_reply_origin='instagram',public_reply_text=${data.text} where id=${data.id}::uuid and organization_id=${org}`;
     return Response.json({ ok: true });
   } catch (error) {
     const status = (error as { status?: number } | null)?.status ?? 0;

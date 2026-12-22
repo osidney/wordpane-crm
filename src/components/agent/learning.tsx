@@ -210,7 +210,8 @@ function Entry({
   tested: (r: LearningRun) => void;
   done: (msg: string) => void;
 }) {
-  const [text, write] = useState(i.run?.text ?? "");
+  const commercial = i.turn_id.startsWith("revenue:");
+  const [text, write] = useState(i.run?.text ?? (commercial ? i.correction : ""));
   const [manual, setManual] = useState(false);
   const [testing, runTest] = useState(false);
   const [reason, explain] = useState("");
@@ -316,15 +317,15 @@ function Entry({
       </summary>
       <div className="mt-3 grid gap-3 break-words">
         <p className={muted}>
-          Caixa de entrada · {i.source === "correction" ? "Correção" : "Dúvida"}{" "}
+          {commercial ? "Inteligência · Hipótese comercial" : i.source === "correction" ? "Caixa de entrada · Correção" : "Caixa de entrada · Dúvida"}{" "}
           · Versão {i.revision} · {date(i.created_at)}
           <br />
           {i.reason}
         </p>
         <div className={grid}>
           {[
-            ["Resposta original", i.original],
-            ["Correção da equipe", i.correction],
+            [commercial ? "Conversões" : "Resposta original", i.original],
+            [commercial ? "Orientação proposta" : "Correção da equipe", i.correction],
           ].map(([title, value]) => (
             <div key={title} className="min-w-0 rounded-xl border bg-card p-3">
               <b>{title}</b>
@@ -480,7 +481,7 @@ function Entry({
         )}
         {(i.state === "pending" || i.state === "approved") && (
           <>
-            {i.state === "pending" && !comparison && (
+            {i.state === "pending" && !commercial && !comparison && (
               <label className="flex items-start gap-2 text-sm">
                 <input
                   className="mt-1 accent-brand"

@@ -1,3 +1,4 @@
+import { abrirAreaAgentes } from "./abrir-area-agentes.mjs";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
@@ -99,11 +100,11 @@ try {
   await click("Novo agente");
   await dialog.getByText("Criar do zero").click();
   await click("Cancelar", dialog);
-  await click("Biblioteca de agentes");
+  await abrirAreaAgentes(page, "Agentes", "Biblioteca de agentes");
   await count(12);
   const faces = await cards
     .locator('[style*="agent-portraits"]')
-    .evaluateAll((list) => list.map((node) => node.style.backgroundPosition));
+    .evaluateAll((list) => list.map((node) => node.style.backgroundImage));
   assert.equal(new Set(faces).size, 12);
   await click("Próxima");
   await count(12);
@@ -115,7 +116,7 @@ try {
   const perPage = page.getByLabel("Itens por página", { exact: true });
   await perPage.selectOption("48");
   const photos = new Set();
-  for (const countOnPage of [48, 48, 4]) {
+  for (const countOnPage of [48, 48, 13]) {
     await count(countOnPage);
     const portraits = await cards
       .locator('[style*="agent-portraits"]')
@@ -124,7 +125,7 @@ try {
     portraits.forEach((key) => photos.add(key));
     if (countOnPage === 48) await click("Próxima");
   }
-  assert.equal(photos.size, 100);
+  assert.equal(photos.size, 109);
   await page
     .getByLabel("Módulo de negócio", { exact: true })
     .selectOption("agro");
@@ -135,11 +136,11 @@ try {
   await shot("agro-lista");
   await click("Limpar filtros");
   await page.evaluate(async () => {
-    for (const suffix of ["", "-1", "-2", "-3", "-4"]) {
+    for (const slug of ["lia", "caio", "atlascomercial", "max"]) {
       const i = new Image();
-      i.src = "/agent-portraits" + suffix + ".webp";
+      i.src = "/agent-portraits/" + slug + ".webp";
       await i.decode();
-      if (Math.abs(i.width / i.height - 1.25) > 0.01) throw Error("Proporção da foto");
+      if (i.width !== i.height || i.width < 400) throw Error("Proporção da foto");
     }
   });
   await fit(main);
@@ -178,7 +179,7 @@ try {
   await count(7);
   await shot("laboratorio");
   await click("Agentes");
-  await click("Equipes prontas");
+  await abrirAreaAgentes(page, "Equipes", "Equipes prontas");
   await count(12);
   await shot("equipes");
   await click("Próxima");
@@ -220,11 +221,11 @@ try {
   assert.equal(cfg.groups.length, 1);
   assert.equal(cfg.groups[0].agents.length, 5);
   assert.equal(cfg.groups[0].name, "Equipe comercial");
-  await click("Minhas equipes");
+  await abrirAreaAgentes(page, "Equipes", "Minhas equipes");
   await page.getByText("Equipe comercial", { exact: true }).first().waitFor();
   await fit(main);
   await shot("minhas-equipes");
-  await click("Meus agentes");
+  await abrirAreaAgentes(page, "Agentes", "Meus agentes");
   await count(6);
   assert.ok(cfg.rules.every((r) => r.channel === "test"));
   assert.ok(
@@ -276,7 +277,7 @@ try {
     ),
     cfg,
   );
-  await click("Biblioteca de agentes");
+  await abrirAreaAgentes(page, "Agentes", "Biblioteca de agentes");
   await click("Limpar filtros");
   await count(12);
   await fit(main);
@@ -290,7 +291,7 @@ try {
   await fit(dialog);
   await click("Voltar", dialog);
   await click("Cancelar", dialog);
-  await click("Equipes prontas");
+  await abrirAreaAgentes(page, "Equipes", "Equipes prontas");
   await fit(main);
   assert.deepEqual(errors, []);
   console.log(

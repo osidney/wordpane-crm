@@ -1,4 +1,5 @@
 "use client";
+import { askCrm } from "@/components/ui/ask-crm";
 import { useEffect, useRef, useState } from "react";
 import {
   FlaskConical,
@@ -85,11 +86,9 @@ export function Compare({
     if (
       !valid ||
       controller.current ||
-      !window.confirm(
-        "Executar " +
+      !(await askCrm({title:"Executar simulações?", message:"Executar " +
           count +
-          " simulações com IA? As mensagens de teste serão enviadas ao provedor e a avaliação pode consumir créditos.",
-      )
+          " simulações com IA? As mensagens de teste serão enviadas ao provedor e a avaliação pode consumir créditos.", confirmLabel:"Executar simulações", tone:"success"}))
     )
       return;
     const job = new AbortController();
@@ -233,9 +232,7 @@ export function Compare({
                         );
                         if (
                           !controller.current &&
-                          window.confirm(
-                            "Substituir os casos atuais pelos do arquivo?",
-                          )
+                          (await askCrm({title:"Importar casos de teste?", message:"Substituir os casos atuais pelos do arquivo?", confirmLabel:"Substituir casos", tone:"warning"}))
                         ) {
                           update(input);
                           warn("");
@@ -416,15 +413,13 @@ export function Compare({
       {open && (
         <ComparisonHistory
           key={epoch}
-          restore={(item) => {
+          restore={async (item) => {
             if (busy || controller.current) {
               warn("Aguarde o fim da comparação.");
               return;
             }
             if (
-              !window.confirm(
-                "Substituir os casos atuais e usar os perfis disponíveis no rascunho?",
-              )
+              !(await askCrm({title:"Usar esta comparação?", message:"Substituir os casos atuais e usar os perfis disponíveis no rascunho?", confirmLabel:"Substituir casos", tone:"warning"}))
             )
               return;
             update(item.suite);

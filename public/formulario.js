@@ -12,6 +12,9 @@
     "utm_term",
     "utm_content",
     "gclid",
+    "gbraid",
+    "wbraid",
+    "fbc",
     "fbclid",
   ])
     if (source.searchParams.has(k))

@@ -6,6 +6,7 @@ const config = [
   {
     ignores: [
       "node_modules/**",
+      "apps/wordpane/build/**",
       ".next/**",
       ".local-test/**",
       "dist/**",

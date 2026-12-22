@@ -216,7 +216,8 @@ describe("guardarraíl: ninguna ruta de webhook procesa por su cuenta", () => {
         expect(src, f).toContain("await receiveCall(");
         const handler = readFileSync(join(process.cwd(), "src/server/ai/agent-calls.ts"), "utf8");
         expect(handler).not.toMatch(/\bafter\(/);
-        expect(handler).toContain("await sql`insert into crm_agent_call");
+        expect(handler).toContain("await sql.begin(async (tx)");
+        expect(handler).toContain("await tx`insert into crm_agent_call");
         expect(handler).toContain("validCallSignature(bytes");
       } else if (f.includes("/webhooks/uazapi/")) {
         expect(src, f).toMatch(/await ingestInboundMessage\(/);

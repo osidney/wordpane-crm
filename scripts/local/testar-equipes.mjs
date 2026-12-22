@@ -1,3 +1,4 @@
+import { abrirAreaAgentes } from "./abrir-area-agentes.mjs";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
@@ -108,7 +109,7 @@ try {
     await dialog.waitFor({ state: "hidden" });
   };
   await page.goto(site + "/agent");
-  await click("Minhas equipes");
+  await abrirAreaAgentes(page, "Equipes", "Minhas equipes");
   await create("Comercial", "Dora");
   await create("Recepção", "Bia", "Comercial");
   await click(
@@ -128,7 +129,7 @@ try {
   await click("Confirmar publicação", dialog);
   await page.getByText("Configuração publicada.", { exact: true }).waitFor();
   await page.reload();
-  await click("Laboratório");
+  await abrirAreaAgentes(page, "", "Laboratório");
   await page
     .getByRole("combobox", { name: "Conexão", exact: true })
     .selectOption("test");

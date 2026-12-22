@@ -1,0 +1,113 @@
+.page {
+  height: 100%;
+  overflow: auto;
+  padding: clamp(0.75rem, 2vw, 2rem);
+  container-type: inline-size;
+}
+.stack {
+  display: grid;
+  gap: 1rem;
+  max-width: 76rem;
+  margin: auto;
+  min-width: 0;
+}
+.panel {
+  border: 1px solid var(--border);
+  border-radius: 1rem;
+  background: var(--bg-raised);
+  min-width: 0;
+  overflow: hidden;
+}
+.page summary,
+.title {
+  padding: 1rem;
+  background: var(--bg-subtle);
+  font-weight: 650;
+  cursor: pointer;
+}
+.page summary svg,
+.title svg {
+  display: inline;
+  color: var(--accent-text);
+  margin-right: 0.5rem;
+}
+.body {
+  padding: 1rem;
+  display: grid;
+  gap: 0.8rem;
+}
+.columns,
+.stats {
+  display: grid;
+  gap: 0.8rem;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
+}
+.stats {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr));
+}
+.page label {
+  display: grid;
+  gap: 0.3rem;
+  font-size: 0.85rem;
+  min-width: 0;
+  font-weight: 550;
+}
+.page input:not([type="checkbox"]),
+.page select,
+.page textarea {
+  display: block;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  background: var(--bg);
+  border: 1px solid var(--border-strong);
+  padding: 0.65rem;
+  border-radius: 0.65rem;
+  font-size: 0.9rem;
+  font-weight: 400;
+}
+.page label:has([type="checkbox"]) {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.7rem;
+  justify-content: space-between;
+  overflow-wrap: anywhere;
+}
+.row > * {
+  min-width: 0;
+  max-width: 100%;
+}
+.page small,
+.hint {
+  color: var(--text-2);
+  font-size: 0.8rem;
+  line-height: 1.5;
+}
+.page form > .row:last-child {
+  justify-content: flex-end;
+}
+.page article + article {
+  border-top: 1px solid var(--border);
+}
+.page a {
+  font-weight: 600;
+  color: var(--accent-text);
+}
+.page article summary {
+  padding: 0.7rem;
+  border-radius: 0.6rem;
+  font-size: 0.84rem;
+}
+@container (max-width:32rem) {
+  .page input:not([type="checkbox"]),
+  .page select,
+  .page textarea {
+    font-size: 1rem;
+  }
+}

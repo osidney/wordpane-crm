@@ -1,5 +1,7 @@
+import { zernioAdsProvider } from "@/lib/marketing";
 import { createHmac, randomUUID, timingSafeEqual } from "node:crypto";
-import { and, eq } from "drizzle-orm";
+import { reviews } from "@/server/marketing/community-api";
+import { and, eq, ne } from "drizzle-orm";
 import { z } from "zod";
 import { getDb, schema } from "@/lib/db";
 import { mismoOrigen } from "@/server/oauth/puerta";
@@ -29,7 +31,7 @@ export function sameOriginWrite(request: Request) {
   );
 }
 
-export function listedAccounts(org: string) {
+export function listedAccounts(org: string, includeProfiles = false) {
   return getDb()
     .select({
       accountId: table.accountId,
@@ -37,7 +39,7 @@ export function listedAccounts(org: string) {
       platform: table.platform,
     })
     .from(table)
-    .where(eq(table.organizationId, org))
+    .where(and(eq(table.organizationId, org), includeProfiles ? undefined : ne(table.platform, "googlebusiness")))
     .orderBy(table.platform, table.displayName);
 }
 const matchAccount = (org: string, ref: string) =>
@@ -47,7 +49,7 @@ export async function accountAccess(org: string, ref: string) {
   const [row] = await getDb()
     .select()
     .from(table)
-    .where(matchAccount(org, ref))
+    .where(and(matchAccount(org, ref), ne(table.platform, "googlebusiness")))
     .limit(1);
   return (
     row && { mailbox: row.id, connectedAt: row.connectedAt, platform: row.platform, name: row.displayName, token: decryptSecret({
@@ -87,6 +89,8 @@ const conversations = z.object({
       participantPicture: z.string().nullish(),
       participantId: z.string().optional(),
       lastMessage: z.string().nullish(),
+      updatedTime: z.string().nullish(),
+      unreadCount: z.number().nullish(),
     }),
   ),
   pagination,
@@ -157,6 +161,8 @@ export async function listThreads(
       name: t.participantName || t.participantId || "Contato",
       picture: t.participantPicture?.startsWith("https://") ? t.participantPicture : null,
       preview: t.lastMessage ?? "",
+      time: t.updatedTime && Number.isFinite(Date.parse(t.updatedTime)) ? t.updatedTime : undefined,
+      unread: (t.unreadCount ?? 0) > 0,
     }));
   return { items, next: nextPage(page.pagination) };
 }
@@ -201,6 +207,8 @@ export async function saveAccount(
   token: string,
   account: InboxAccount,
 ) {
+  if (zernioAdsProvider(account.platform))
+    return apiError(422, "ads_account", "Conecte a conta de anúncios em Marketing → Contas conectadas.");
   if (Object.hasOwn(nativeZernioSettings, account.platform))
     return apiError(
       422,
@@ -208,7 +216,13 @@ export async function saveAccount(
       "Configure este canal na aba correspondente.",
     );
   // Uma conta conectada ao Zernio pode permitir apenas publicações.
-  if (isEmailPlatform(account.platform)) await listEmailThreads({...account, connectedAt: new Date()}, token);
+  if (account.platform === "googlebusiness") {
+    try {
+      await reviews(token, { id: account.accountId, platform: account.platform, label: account.name, profile: "" });
+    } catch {
+      return apiError(422, "google_business_reviews", "Não foi possível consultar as avaliações. Confira o acesso ao Perfil da Empresa no Google pelo Zernio e tente novamente.");
+    }
+  } else if (isEmailPlatform(account.platform)) await listEmailThreads({...account, connectedAt: new Date()}, token);
   else await listThreads(org, account.accountId, token);
   const { cipher, iv, tag } = encryptSecret(token);
   const values = {

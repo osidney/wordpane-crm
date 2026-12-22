@@ -39,7 +39,7 @@ export function DeleteConversationDialog({
   }
 
   return (
-    <CrmDialog
+    <CrmDialog confirmation="danger"
       title="Excluir conversa"
       icon={Trash2}
       onClose={onCancel}

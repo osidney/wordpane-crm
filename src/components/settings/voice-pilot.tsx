@@ -3,6 +3,7 @@ import { useState, useRef } from "react";
 import { Button } from "@/components/ui/button";
 
 export type Pilot = {
+  sip?: boolean;
   destination: string;
   transferEnd: string;
   revision: number;
@@ -102,7 +103,8 @@ export function PilotPanel({ id, pilot }: { id: string; pilot?: Pilot }) {
   return (
     <details className="min-w-0 rounded-xl border bg-subtle p-3 [overflow-wrap:anywhere]">
       <summary className="cursor-pointer font-semibold">
-        Ligação de teste · {pilot ? "Twilio" : "Desabilitada"}
+        Ligação de teste ·{" "}
+        {pilot ? (pilot.sip ? "Tronco SIP" : "Twilio") : "Desabilitada"}
       </summary>
       {!pilot ? (
         <p className="mt-2">
@@ -186,7 +188,7 @@ export function PilotPanel({ id, pilot }: { id: string; pilot?: Pilot }) {
                 [
                   ["voice", "Agente e voz"],
                   ["profile", "Instruções do especialista publicado"],
-                  ["line", "Origem Twilio"],
+                  ["line", pilot.sip ? "Origem SIP" : "Origem Twilio"],
                   ["transfer", "Transferência para final " + pilot.transferEnd],
                 ] as const
               ).map(([key, label]) => (
@@ -211,7 +213,8 @@ export function PilotPanel({ id, pilot }: { id: string; pilot?: Pilot }) {
                   O texto de sistema no ElevenLabs deve conter, nesta ordem, o
                   nome na primeira linha, a função na segunda e as instruções
                   publicadas a partir da terceira, sem texto adicional. Confira
-                  o acesso de leitura da chave e a regra de transferência Twilio
+                  o acesso de leitura da chave e a regra de transferência{" "}
+                  {pilot.sip ? "SIP" : "Twilio"}
                   por provedor, com um único telefone fixo autorizado e sem
                   ramal.
                 </p>

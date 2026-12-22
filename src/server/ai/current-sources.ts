@@ -1,3 +1,4 @@
+import { portalOffers } from "@/server/commerce/ai";
 import type { Agent } from "@/lib/agent-team";
 import type { SourceHit } from "@/lib/agent-retrieval";
 import { privateSourceId } from "./knowledge-search";
@@ -18,7 +19,7 @@ export async function authorizedHits(org: string, a: Agent, hits: SourceHit[]) {
 
 export async function commercialFacts(org: string, a: Agent, thread?: string) {
   if (!a.permissions.includes("catalog")) return "";
-  const catalog = await agentCatalog(org, true);
+  const catalog = [await agentCatalog(org, true),thread && a.permissions.includes("offer") ? await portalOffers(org,thread) : ""].filter(Boolean).join("\n");
   if (
     !thread ||
     !a.permissions.includes("offer") ||

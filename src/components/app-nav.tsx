@@ -1,6 +1,11 @@
 "use client";
 
-import { canUseModule, hasPermission, pageModule, type CrmAccess } from "@/lib/auth/crm-access";
+import { CircleHelp, MessageCircleQuestion } from "lucide-react";
+import { createPortal } from "react-dom";
+import { syncPwaBadge } from "@/lib/pwa-badge";
+import { PwaBottomNav } from "./pwa-bottom-nav";
+import { CrmHelp } from "@/components/help/crm-help";
+import { needsConversationFilter, canUseModule, hasPermission, pageModule, type CrmAccess } from "@/lib/auth/crm-access";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
@@ -79,6 +84,7 @@ export function navItemClass(active: boolean) {
 
 export function AppNav({
   branding,
+  userKey,
   userName,
   userPhoto,
   role,
@@ -86,7 +92,7 @@ export function AppNav({
   apariencia,
   commit,
   menuOrder = [],
-  proposals=false,
+  academy=false, marketing=false, commerce=false, fiscal=false, proposals=false,
   tasks=false,
   followup=false,
   instagramAutomations=false,
@@ -98,9 +104,12 @@ export function AppNav({
   recurring = false,
   agenda = false,
   open = false,
+  shortcutSlot,
+  onOpen,
   onClose,
 }: {
   branding: Branding;
+  userKey: string;
   userName: string;
   userPhoto?: string;
   role: string;
@@ -118,7 +127,7 @@ export function AppNav({
    * todavía debe ver la entrada igual.
    */
   menuOrder?: string[];
-  proposals?:boolean;
+  academy?:boolean; marketing?:boolean; commerce?:boolean; fiscal?:boolean; proposals?:boolean;
   tasks?:boolean;
   followup?:boolean;
   instagramAutomations?:boolean;
@@ -131,11 +140,18 @@ export function AppNav({
   agenda?: boolean;
   /** Solo aplica por debajo de `lg`: en escritorio el lateral es fijo. */
   open?: boolean;
+  shortcutSlot?: HTMLDivElement | null;
+  onOpen?: () => void;
   onClose?: () => void;
 }) {
   const pathname = usePathname();
   const router = useRouter();
-  const [unread, setUnread] = useState(0);
+  const [loadedUnread, setUnread] = useState<number>();
+  const unread = loadedUnread ?? 0;
+  const signedOut = useRef(false);
+  useEffect(() => {
+    if (!signedOut.current && loadedUnread !== undefined) void syncPwaBadge(loadedUnread);
+  }, [loadedUnread]);
   // 045 — Chats con algo sin leer: es lo que WhatsApp cuenta en la pestaña.
   const [chats, setChats] = useState(0);
   const sonido = useSonidoActivado();
@@ -193,6 +209,7 @@ export function AppNav({
     const alMensaje = (e: MessageEvent) => {
       const datos = e.data as { tipo?: string; url?: unknown } | null;
       const url = datos?.tipo === "abrir" ? urlDeAvisoSegura(datos.url) : null;
+      if (url) e.ports?.[0]?.postMessage("ok");
       if (url) abrirConversacionDeAviso(url, (u) => router.push(u));
     };
     sw.addEventListener("message", alMensaje);
@@ -248,7 +265,7 @@ export function AppNav({
   // solo se pinta.
   const [editingMenu,setEditingMenu] = useState(false);
   const user = { role, access };
-  const defaults = appNavGroups({ ...Object.fromEntries(verticals.map(id => [id, true])), mailbox, agenda, role, recurring, forms, campaigns, gym, prospecting, tasks, followup, instagramAutomations, proposals, delegated: !!access?.policy })
+  const defaults = appNavGroups({ intelligence: role==="owner", ...Object.fromEntries(verticals.map(id => [id, true])), mailbox, agenda, role, recurring, forms, campaigns, gym, prospecting, tasks, followup, instagramAutomations, academy, marketing, commerce, fiscal, proposals, delegated: !!access?.policy })
     .map(group => ({ ...group, items: group.items.filter(item => {
       const section = pageModule(item.href);
       return !section || !access?.policy && !access?.confidential && !access?.connectionLimited || canUseModule(user, section);
@@ -260,6 +277,9 @@ export function AppNav({
       : undefined;
 
   const items = defaults.flatMap(group => group.items);
+  const showSettings = canUseModule(user, "settings") && !needsConversationFilter(user);
+  const helpItems = items.filter(item => item.href !== "/onboarding" || showSettings);
+  if (showSettings && settingsItem?.href === "/settings") helpItems.push(settingsItem);
   const groups = orderNavGroups(defaults, menuOrder);
   function renderItem(item: NavItem) {
     const active = isNavActive(pathname, item.href);
@@ -289,6 +309,8 @@ export function AppNav({
     // 051 — Los borradores no se quedan en una computadora compartida.
     limpiarBorradores();
     await signOut();
+    signedOut.current = true;
+    void syncPwaBadge(0, true);
     router.push("/login");
     router.refresh();
   };
@@ -325,6 +347,11 @@ export function AppNav({
 
   return (
     <>
+    {shortcutSlot && onOpen && !open && createPortal(
+      <PwaBottomNav groups={groups} pathname={pathname} unread={unread} onOpen={onOpen} />,
+      shortcutSlot,
+    )}
+    <CrmHelp items={helpItems} userKey={userKey} aiEnabled={canUseModule(user, "agent", true)} />
     {editingMenu && <MenuOrganizer items={items} defaults={defaults} groups={groups} onClose={()=>setEditingMenu(false)} />}
     <Riel
       organize={()=>setEditingMenu(true)}
@@ -389,6 +416,10 @@ export function AppNav({
             {group.items.map(renderItem)}
           </div>
         ))}
+        <button type="button" className={navItemClass(false)} onClick={() => {
+          onClose?.();
+          window.dispatchEvent(new Event("wp:help"));
+        }}><CircleHelp size={19} aria-hidden />Central de ajuda</button>
         {settingsItem && renderItem(settingsItem)}
       </nav>
       <div className="relative mt-2 flex shrink-0 items-center gap-2 border-t pt-2 pb-[env(safe-area-inset-bottom)]">
@@ -499,6 +530,17 @@ function Riel({
         ))}
       </div>
       <div className={cn("flex flex-col items-center border-t border-white/15 pt-2", compact && "gap-2")}>
+        {role==="owner" && <button type="button" className={cn("wp-nav-link", compact && "justify-center")}
+          aria-label="Perguntar ao CRM" aria-keyshortcuts="Alt+I" title="Perguntar ao CRM (Alt+I)"
+          onClick={()=>window.dispatchEvent(new Event("wp:intelligence"))}>
+          <MessageCircleQuestion size={19} aria-hidden />{!compact&&<span>Perguntar ao CRM</span>}
+        </button>}
+        <button type="button" className={cn("wp-nav-link", compact && "justify-center")}
+          aria-label="Central de ajuda" title="Central de ajuda"
+          onClick={() => window.dispatchEvent(new Event("wp:help"))}>
+          <CircleHelp size={19} strokeWidth={1.8} aria-hidden />
+          {!compact && <span>Central de ajuda</span>}
+        </button>
         {settingsItem && boton(settingsItem)}
         <div className={cn("flex w-full flex-col items-center", compact && "gap-2")}>
         {compact ? (

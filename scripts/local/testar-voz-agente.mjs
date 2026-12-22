@@ -1,3 +1,4 @@
+import { abrirAreaAgentes } from "./abrir-area-agentes.mjs";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
@@ -146,7 +147,7 @@ try {
     return route.abort();
   });
   await page.goto(site + "/agent");
-  await click("Biblioteca de agentes");
+  await abrirAreaAgentes(page, "Agentes", "Biblioteca de agentes");
   await count(12);
   const search = page.getByRole("searchbox", {
     name: "Buscar agente ou habilidade",

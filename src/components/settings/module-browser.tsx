@@ -20,7 +20,7 @@ export function ModuleBrowser({
   );
   return (
     <div className={s.page + " w-full"}>
-      <div className={s.head}>
+      <div className={s.head + " " + s.moduleFilters}>
         <div className={s.tabs}>
           {["Todos", "Ativos", "Disponíveis"].map((n) => (
             <button key={n} aria-pressed={tab === n} onClick={() => choose(n)}>

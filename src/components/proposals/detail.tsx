@@ -333,7 +333,7 @@ export function ProposalDetail({
         </aside>
       </div>
       {confirmRemoval && (
-        <CrmDialog title="Excluir proposta?" description={p.title} icon={Trash2} busy={busy}
+        <CrmDialog confirmation="danger" title="Excluir proposta?" description={p.title} icon={Trash2} busy={busy}
           onClose={() => setConfirmRemoval(false)}
           footer={<>
             <Button variant="outline" disabled={busy} onClick={() => setConfirmRemoval(false)}>Cancelar</Button>

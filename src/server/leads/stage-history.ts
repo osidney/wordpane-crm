@@ -337,3 +337,40 @@ export async function relocateDetachedStageReferences(org: string, stageId: stri
   await db.update(schema.lead).set({ stageId: dest.id })
     .where(scoped(schema.lead.organizationId, org, eq(schema.lead.stageId, stageId), isNotNull(schema.lead.removedFromFunnelAt)));
 }
+
+// A decisão do gestor, o recibo da proposta e o evento do funil precisam
+// compartilhar a transação externa, inclusive quando ela falha após o avanço.
+export async function advanceManagedProposal(
+  tx: import("postgres").TransactionSql,
+  org: string,
+  proposalId: string,
+  leadId: string,
+  target: string,
+  agent: import("@/lib/stage-agent").StageAgent,
+) {
+  const [entry] = await tx`
+    select l.contact_id,s.id as origin,s.name as old_name,t.name as new_name
+    from crm_proposal p
+    join contact c on c.organization_id=p.organization_id and c.id=p.contact_id and c.archived_at is null
+    join lead l on l.organization_id=c.organization_id and l.contact_id=c.id and l.removed_from_funnel_at is null
+    join pipeline_stage s on s.id=l.stage_id and s.organization_id=l.organization_id
+    join sales_funnel f on f.organization_id=s.organization_id and f.id=s.funnel_id and f.ai_mode='automatic'
+    join pipeline_stage t on t.id=f.ai_accepted_stage and t.organization_id=f.organization_id and t.funnel_id=f.id
+    where p.organization_id=${org} and p.id=${proposalId} and p.status='accepted'
+    and p.accepted_at>=l.created_at
+    and exists(select from settings_module m where m.organization_id=p.organization_id and m.module='proposals')
+    and not exists(select from lead other where other.organization_id=l.organization_id and other.contact_id=l.contact_id and other.removed_from_funnel_at is null and other.id<>l.id)
+    and l.id=${leadId} and t.id=${target} and s.kind='open' and t.kind='open' and t.position>s.position
+    and not exists(select from conversation v where v.organization_id=c.organization_id and v.contact_id=c.id and (v.is_test or v.crm_confidential))
+    for update of l for share of p,c,s,t,f`;
+  if (!entry) return false;
+  const [receipt] = await tx`insert into funnel_proposal_stage_receipt(organization_id,proposal_id)
+    values(${org},${proposalId}) on conflict do nothing returning proposal_id`;
+  if (!receipt) return false;
+  await tx`update lead set stage_id=${target},updated_at=now() where organization_id=${org} and id=${leadId}`;
+  await tx`insert into lead_stage_event(id,organization_id,lead_id,contact_id,from_stage_id,from_stage_name,to_stage_id,to_stage_name,to_stage_kind,occurred_at,source,agent_snapshot,approximate)
+    values(${newId("leadStageEvent")},${org},${leadId},${entry.contact_id},${entry.origin},${entry.old_name},${target},${entry.new_name},'open',now(),'bot',${JSON.stringify(agent)}::text::jsonb,false)`;
+  await tx`insert into lead_activity(id,lead_id,kind,body)
+    values(gen_random_uuid(),${leadId},'note','Etapa atualizada pelo gestor após aceite da proposta pelo cliente.')`;
+  return true;
+}

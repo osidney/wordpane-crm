@@ -1,3 +1,6 @@
+import { randomUUID } from "node:crypto";
+import { shareUrl } from "@/server/sales/shares";
+import { isUazGroup } from "@/lib/uaz-account";
 import { isDeepStrictEqual } from "node:util";
 import { canUseModule } from "@/lib/auth/crm-access";
 import { interactiveSchema } from "@/lib/uazapi-interactive";
@@ -25,6 +28,7 @@ import { emailHistory } from "@/server/zernio/mail";
 const ref = z.string().min(1).max(2048);
 const target = z.union([z.object({conversationId:ref}), z.object({accountId:ref,thread:ref,parent:ref,proof:z.string().length(64)})]);
 const action = z.discriminatedUnion("action", [
+  z.object({action:z.literal("group-link"),target:z.object({conversationId:ref}),title:z.string().trim().min(1).max(150)}),
   z.object({action:z.literal("interactive"), target:z.object({conversationId:ref}), id:z.uuid(), date:z.iso.date(),
     time:z.string().regex(/^\d{2}:\d{2}$/), interactive:interactiveSchema}),
   z.object({action:z.literal("message"), target, id:z.uuid(), date:z.string(), time:z.string(), body:z.string().trim().min(1).max(10000)}),
@@ -66,11 +70,14 @@ export const POST = withAuth(async (session, req:Request) => {
     if (!await canReadConversation(session, dest.conversationId))
       return apiError(404, "missing", "Conversa indisponível.");
   }
+  let group=false;
   let recipient: string, channel: string;
   if ("conversationId" in dest) {
     const row = await getConversation(org,dest.conversationId);
     if (!row) return apiError(404,"missing","Conversa não encontrada.");
     channel = row.conversation.channel;
+    group=channel==="whatsapp" && isUazGroup(row.contact.waIdentity);
+    if(group && (row.conversation.isTest || input.action==="interactive"))return apiError(409,"group","Formato indisponível neste grupo.");
     recipient = row.contact.name || row.contact.phone || "Contato";
     if (input.action === "message" && !textFits(row.conversation.channel,input.body))
       return apiError(422,"length",textLimitMessage(row.conversation.channel));
@@ -85,13 +92,20 @@ export const POST = withAuth(async (session, req:Request) => {
     channel = "email";
   }
   const settings = await getSettings(org);
+  if(input.action==="group-link"){
+    if(!group || settings.connector!=="google" || !await getGoogleCredentials(org))return apiError(409,"setup","Confira o grupo e a conexão com o Google Agenda.");
+    const id=randomUUID();
+    await getSql()`insert into group_booking_share(id,organization_id,conversation_id,title,expires_at)
+    values(${id},${org},${input.target.conversationId},${input.title},now()+interval '30 days')`;
+    return Response.json({url:shareUrl(id)},{headers:{"Cache-Control":"no-store"}});
+  }
   if (input.action === "meet") {
     if (settings.connector !== "google" || !await getGoogleCredentials(org)) return apiError(409,"setup","Vincule o Google Calendar em Configurações → Agenda e selecione Google Meet.");
     try {
       const title = input.title || "Reunião com "+recipient;
       const [user] = await getDb().select({name:schema.user.name}).from(schema.user).where(eq(schema.user.id,session.userId)).limit(1);
       const hostName = input.hostName || user?.name || "Equipe de atendimento";
-      const booking = await createSessionBooking({organizationId:org,creatorUserId:session.userId,customerReminders:input.customerReminders, startUtc:input.startUtc,title,hostName,
+      const booking = await createSessionBooking({organizationId:org,creatorUserId:session.userId,customerReminders:group?false:input.customerReminders, startUtc:input.startUtc,title,hostName,
         conversationId:"conversationId" in dest ? dest.conversationId : undefined,
         reminderEmail:"thread" in dest ? {accountId:dest.accountId,thread:dest.thread,parent:dest.parent} : undefined,
         emailRecipient:"thread" in dest ? recipient : undefined, notes:"thread" in dest ? recipient : undefined,
@@ -114,6 +128,13 @@ export const POST = withAuth(async (session, req:Request) => {
       : existing.mailbox === dest.accountId && existing.thread === dest.thread && existing.parent === dest.parent);
   const conflict = () => apiError(409,"conflict","O identificador já foi usado em outro agendamento.");
   let delivery: { expectedUazInstance: string; expectedPhone: string } | undefined;
+  if(group && input.action==="message" && "conversationId" in dest){
+    try{
+      const sendTarget=await prepareSend(dest.conversationId,org,false,"group-message");
+      if(!sendTarget.uazapi?.instanceId || !isUazGroup(sendTarget.recipient))return apiError(409,"group","Confira a conexão do grupo.");
+      delivery={expectedUazInstance:sendTarget.uazapi.instanceId,expectedPhone:sendTarget.recipient};
+    }catch(e){if(e instanceof SendError)return apiError(409,e.code,e.message);throw e;}
+  }
   if (input.action === "interactive") {
     const [existing] = await db.select().from(jobs).where(match);
     if (existing) return hasSameContent(existing) ? Response.json({id:input.id},{status:201}) : conflict();

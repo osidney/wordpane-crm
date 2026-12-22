@@ -184,7 +184,11 @@ export function ProposalEditor({
     <main className={s.workspace}>
       <Link
         className={s.back}
-        onNavigate={e => { if (busy || !guard.mayLeave()) e.preventDefault(); }}
+        onNavigate={async e => {
+          if (!busy && !guard.dirty) return;
+          e.preventDefault();
+          if (!busy && await guard.mayLeave()) router.push(initial ? "/propostas?id=" + initial.id : "/propostas");
+        }}
         href={initial ? "/propostas?id=" + initial.id : "/propostas"}
       >
         <ArrowLeft size={15} /> Propostas

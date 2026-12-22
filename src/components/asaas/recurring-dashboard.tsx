@@ -877,7 +877,7 @@ export function RecurringDashboard({
           </>
         )}
         {ending && (
-          <CrmDialog title="Encerrar assinatura?" description={ending.description || ending.name} icon={CircleOff}
+          <CrmDialog confirmation="danger" title="Encerrar assinatura?" description={ending.description || ending.name} icon={CircleOff}
             busy={endingBusy} onClose={() => setEnding(null)}
             footer={<>
               <Button variant="outline" disabled={endingBusy} onClick={() => setEnding(null)}>Voltar</Button>

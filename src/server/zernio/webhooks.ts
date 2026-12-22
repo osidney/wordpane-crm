@@ -193,6 +193,14 @@ export function webhookHealth(
  * de TODAS las cuentas de la llave, y la llave de una agencia ve las de sus
  * clientes.
  */
+export function zernioWebhookName(name: string): string {
+  if (name.length <= 50) return name;
+  // Keep the tenant recognizable. Hash the full name so domains sharing a
+  // long prefix still resolve to different hooks after a URL rotation.
+  const suffix = createHash("sha256").update(name).digest("hex").slice(0, 16);
+  return name.slice(0, 33).replace(/[.:-]+$/, "") + "-" + suffix;
+}
+
 export async function ensureZernioWebhook(input: {
   token: string;
   segment: string;
@@ -206,16 +214,21 @@ export async function ensureZernioWebhook(input: {
   comments?: boolean;
 }): Promise<{ created: boolean; id: string }> {
   const existentes = await fetchZernioWebhooks(input.token);
+  const name = zernioWebhookName(input.name);
+  const aliases = new Set([name, input.name, input.previousName]);
   const previo =
     existentes.find((w) => pointsHere(w, input.segment) && w.isActive !== false) ??
     existentes.find((w) => pointsHere(w, input.segment)) ??
-    existentes.find((w) => w.name === input.name) ??
-    existentes.find((w) => input.previousName && w.name === input.previousName);
+    existentes.find((w) => {
+      if (!w.name || !aliases.has(w.name) || !w.url) return false;
+      try { return new URL(w.url).origin === new URL(input.url).origin; }
+      catch { return false; }
+    });
 
   const url =
     previo?.url && input.acceptableUrls.includes(previo.url) ? previo.url : input.url;
   const body = {
-    name: previo?.name && previo.name !== input.previousName ? previo.name : input.name,
+    name: previo?.name && previo.name.length <= 50 && previo.name !== input.previousName ? previo.name : name,
     url,
     // 072: también las reacciones del cliente (D9).
     events: [...new Set([...(previo?.events ?? []), ZERNIO_MESSAGE_EVENT, ZERNIO_REACTION_EVENT,

@@ -29,6 +29,7 @@ export type ResultadoMensajeDto = {
   conversationId: string;
   contactId: string;
   contactName: string;
+  group?: boolean;
   channel: Channel;
   direction: "in" | "out";
   /** El texto del mensaje o, si no tiene, el pie de su foto. */
@@ -62,6 +63,7 @@ export async function buscarMensajes(
       conversationId: schema.message.conversationId,
       contactId: schema.contact.id,
       contactName: schema.contact.name,
+      group: sql<boolean>`${isGroupContact}`,
       channel: schema.conversation.channel,
       direction: schema.message.direction,
       text: schema.message.text,
@@ -100,6 +102,7 @@ export async function buscarMensajes(
     conversationId: r.conversationId,
     contactId: r.contactId,
     contactName: r.contactName,
+    ...(r.group ? { group: true } : {}),
     channel: r.channel as Channel,
     direction: r.direction as "in" | "out",
     texto: textoQueCoincide(r.text, r.caption, q),

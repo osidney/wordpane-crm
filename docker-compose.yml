@@ -26,7 +26,7 @@ services:
     extends:
       file: docker-compose.crm-runtime.yml
       service: app
-    image: ${WORDPANE_CRM_IMAGE:-ghcr.io/osidney/wordpane-crm:${WORDPANE_CRM_VERSION:-${VOCERO_CRM_VERSION:-1.29.4}}}
+    image: ${WORDPANE_CRM_IMAGE:-ghcr.io/osidney/wordpane-crm:${WORDPANE_CRM_VERSION:-${VOCERO_CRM_VERSION:-2.16.0}}}
     pull_policy: ${WORDPANE_PULL_POLICY:-missing}
     build:
       context: .
@@ -38,7 +38,7 @@ services:
   # con la que Nea le contesta al CRM. Sin dominio público: el CRM le habla
   # por la red interna.
   nea:
-    image: wordpane-nea:2.0.2-br.7
+    image: wordpane-nea:2.7.0-br.7
     build: ./docker/nea
     pull_policy: build
     restart: unless-stopped

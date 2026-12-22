@@ -264,6 +264,16 @@ export async function mostrarAvisoSistema(a: {
   try {
     const registro = await navigator.serviceWorker?.getRegistration();
     if (registro) {
+      // O push pode chegar antes do evento da página. Atualize o conteúdo
+      // sempre, mas evite repetir o alerta sonoro na troca do aviso genérico.
+      try {
+        const ativos = await registro.getNotifications({ tag: a.tag });
+        if (ativos.some((n) => n.tag === a.tag && n.data?.pushAt > Date.now() - 5000)) {
+          opciones.renotify = false;
+        }
+      } catch {
+        // Alguns navegadores permitem exibir avisos sem listar os existentes.
+      }
       await registro.showNotification(a.titulo, opciones);
       return;
     }

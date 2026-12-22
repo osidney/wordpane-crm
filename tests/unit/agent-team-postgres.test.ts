@@ -1,3 +1,4 @@
+import { addDaysISO, todayInTz } from "@/lib/time/slots";
 import * as supervisor from "@/app/api/agent/supervisor/route";
 import {runLearning,learningStats} from "@/server/ai/learning-lab";
 import { auditTurn } from "@/server/ai/supervisor-audit";
@@ -80,7 +81,7 @@ const url = process.env.AGENT_TEST_DB;
 // Drizzle mantém o cliente em cache durante toda a suíte.
 let shared: ReturnType<typeof postgres> | undefined;
 afterAll(async () => { await shared?.end(); });
-it.skipIf(!url).each(["publicação, modos, concorrência e intervenção humana", "avanço automático", "erro do provedor"])(
+it.skipIf(!url).each(["publicação, modos, concorrência e intervenção humana", "avanço automático", "erro do provedor", "menção em agendamento", "reserva direta"])(
   "%s com PostgreSQL isolado",
   async (scenario) => {
     vi.clearAllMocks();
@@ -140,18 +141,19 @@ it.skipIf(!url).each(["publicação, modos, concorrência e intervenção humana
       async function dispatch(
         mode: "human" | "auto" | "observe" | "copilot",
         expected: string,
+        text = "Olá",
       ) {
         const mid = crypto.randomUUID();
         team.channels[c!.channel] = mode;
         expect(await save(org, user, n, team)).toBe(true);
         expect(await save(org, user, n, team)).toBe(false);
         n++;
-        await pg`insert into message(id,organization_id,conversation_id,direction,text) values(${mid},${org},${id},'in','Olá')`;
+        await pg`insert into message(id,organization_id,conversation_id,direction,text) values(${mid},${org},${id},'in',${text})`;
         const e = {
           organization: { id: org },
           conversation: { id },
           dispatchId: mid,
-          messages: [{ id: mid, text: "olá" }],
+          messages: [{ id: mid, text, type: "text" }],
         } as EventoDespacho;
         const version = await published(org);
         await Promise.all([
@@ -162,6 +164,31 @@ it.skipIf(!url).each(["publicação, modos, concorrência e intervenção humana
           await pg`select state from agent_turn where organization_id=${org} and id=${mid}`;
         expect(row?.state).toBe(expected);
         return mid;
+      }
+      if (scenario === "reserva direta") {
+        await pg`insert into member(id,organization_id,user_id,role) values(${user},${org},${user},'owner')`;
+        const hours = Object.fromEntries(["mon","tue","wed","thu","fri","sat","sun"].map(d => [d,[{start:"09:00",end:"18:00"}]]));
+        await pg`insert into calendar_settings(id,organization_id,weekly_hours,timezone,min_notice_hours)
+          values(${id},${org},${JSON.stringify(hours)}::text::jsonb,'America/Sao_Paulo',24)`;
+        const day = addDaysISO(todayInTz(new Date(), "America/Sao_Paulo"), 3).split("-").reverse().join("/");
+        team.agents[0]!.permissions.push("booking");
+        team.agents[0]!.policy = { automatic: ["booking"], bookingNotice: 48 };
+        book.mockResolvedValueOnce({ label: day, meetingLink: "https://meet.example.invalid/test" });
+        const turn = await dispatch("auto", "sent", "Agende uma reunião para " + day + " às 14h");
+        expect(book).toHaveBeenCalledTimes(1);
+        expect(sent).toHaveBeenCalledTimes(1);
+        expect((await valid(org, turn))?.r.result.sentReply).toContain("Reunião confirmada");
+        return;
+      }
+      if (scenario === "menção em agendamento") {
+        team.links.push({ id: "h", source: "a", target: "human", stage: "", mode: "review", keywords: "atendente humano" });
+        await dispatch("auto", "sent", "Quero agendar uma reunião com um atendente humano");
+        expect(sent).toHaveBeenCalledTimes(1);
+        expect((await pg`select ai_enabled from conversation where id=${id}`)[0]?.ai_enabled).toBe(true);
+        await dispatch("auto", "human", "Quero um atendente humano agora");
+        expect(sent).toHaveBeenCalledTimes(1);
+        expect((await pg`select ai_enabled from conversation where id=${id}`)[0]?.ai_enabled).toBe(false);
+        return;
       }
       if (scenario === "erro do provedor") {
         reply.mockResolvedValueOnce({ok:false, failure:{kind:"http",status:400}} as unknown as Awaited<ReturnType<typeof reply>>);

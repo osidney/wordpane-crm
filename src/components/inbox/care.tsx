@@ -1,6 +1,6 @@
 "use client";
 import { createContext, useContext, useState } from "react";
-import { Users } from "lucide-react";
+import { CirclePause, CirclePlay, Users } from "lucide-react";
 import { CrmDialog } from "@/components/ui/crm-dialog";
 import { Button } from "@/components/ui/button";
 import { Portrait } from "@/components/agent/portrait";
@@ -22,9 +22,11 @@ export const CareContext = createContext({
 function Badge({
   person: p,
   compact = false,
+  inList = false,
 }: {
   person: Person;
   compact?: boolean;
+  inList?: boolean;
 }) {
   const label = p.name + " · " + p.kind;
   return (
@@ -53,14 +55,16 @@ function Badge({
         className={
           compact
             ? "sr-only 2xl:not-sr-only 2xl:max-w-36 2xl:truncate"
-            : "truncate"
+            : inList ? "truncate max-md:whitespace-normal max-md:[overflow-wrap:anywhere]" : "truncate"
         }
       >
         {p.name}
-        {p.name === "Sem responsável" && p.kind === "Responsável"
-          ? ""
-          : " · " + p.kind}
+        {!(p.name === "Sem responsável" && p.kind === "Responsável") && (
+          <span className={inList && p.kind === "Responsável" ? "hidden md:inline" : inList ? "whitespace-nowrap" : undefined}> · {p.kind}</span>
+        )}
       </span>
+      {inList && p.kind === "IA pausada" && <CirclePause aria-hidden size={14} className="shrink-0 md:hidden" />}
+      {inList && p.kind === "IA atendendo" && <CirclePlay aria-hidden size={14} className="shrink-0 text-brand-text md:hidden" />}
     </span>
   );
 }
@@ -70,7 +74,7 @@ export function Attendant({
   conversation: ConversationDto;
 }) {
   const { members, info } = useContext(CareContext);
-  return <Badge person={attendant(c, members[c.assigneeId ?? ""], info)} />;
+  return <Badge inList person={attendant(c, members[c.assigneeId ?? ""], info)} />;
 }
 export function MessageAuthor({ message }: { message: MessageDto }) {
   const { members, info } = useContext(CareContext);

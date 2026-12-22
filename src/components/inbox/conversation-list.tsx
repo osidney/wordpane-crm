@@ -1,14 +1,16 @@
 "use client";
+import {MessagesSquare} from "lucide-react";
+import {isEmailPlatform} from "@/lib/zernio-inbox";
+import {interaction,waiting,labels,channelNames} from "@/lib/inbox-social";
+import {brandForAccount} from "@/components/channel-badge";
 import {Attendant} from "./care";
 
 import { StageBadge } from "@/components/pipeline/stage-badge";
-import { useEffect, useId, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
+import { useContext, useEffect, useId, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import styles from "./conversation-list.module.css";
-import Link from "next/link";
-import { instagramWorkspaceHref } from "@/lib/instagram-automations";
 import { useSearchParams } from "next/navigation";
 import { NewConversation, type OutboundNumber } from "./new-conversation";
-import { ArrowRight, ChevronDown, Clock3, Inbox, MessageCircle, Megaphone, SlidersHorizontal, Search, Sparkles, X } from "lucide-react";
+import { ChevronDown, Clock3, Inbox, Megaphone, SlidersHorizontal, Search, Sparkles, X } from "lucide-react";
 import type { ConversationDto } from "@/lib/types";
 import { etiquetaDeOrigen, titularDeOrigen } from "@/lib/anuncios";
 import { CHANNEL_LABEL, type Channel } from "@/lib/channels";
@@ -41,7 +43,8 @@ import {
 } from "@/lib/esperando";
 import { slaLabels, slaStatus, type SlaStatus } from "@/lib/sla";
 import { useReloj } from "@/components/esperando/estado";
-import { COLOR_NIVEL } from "@/components/esperando/aviso-esperando";
+import { useMobileLayout } from "@/components/ui/use-mobile-layout";
+import { COLOR_NIVEL, WaitingSlotContext } from "@/components/esperando/aviso-esperando";
 
 /* Puntos de etapa: los tokens del tema, no hex copiados del tema claro —
    así siguen al acento white-label y se recalculan en oscuro. */
@@ -111,10 +114,10 @@ import type { InboxAccount, InboxEmail } from "@/lib/zernio-inbox";
 import { Mail } from "lucide-react";
 
 export function ConversationList({
-  currentMember, emails, emailAccounts, emailSelected, emailBoxes, loadEmail, onEmail,
+  currentMember, socialNotice, emails, emailAccounts, emailSelected, emailBoxes, loadEmail, onEmail,
   conversations: conversationsProp,
   channels,
-  instagramComments = false,
+  showCommunity=false, instagramComments = false,
   selectedId,
   onSelect, onStarted,
   onSeeded,
@@ -123,13 +126,14 @@ export function ConversationList({
 }: {
   currentMember: string;
   emails: InboxEmail[];
+  socialNotice?:string;
   emailAccounts: InboxAccount[];
   emailSelected?: string;
   emailBoxes: Record<string,{next:string|null;error?:string}>;
   loadEmail:(a:InboxAccount,cursor?:string)=>void;
   onEmail:(t:InboxEmail)=>void;
   conversations: ConversationDto[] | null;
-  instagramComments?: boolean;
+  showCommunity?:boolean; instagramComments?: boolean;
   /** Canales encendidos en esta instancia (ADR-001). */
   channels: readonly Channel[];
   selectedId: string | null;
@@ -141,6 +145,8 @@ export function ConversationList({
   /** 079 — Abrir un mensaje encontrado por el buscador. Sin él, no se busca en mensajes. */
   onOpenMessage?: (r: { conversationId: string; messageId: string }) => void;
 }) {
+  const mobile = useMobileLayout();
+  const setWaitingSlot = useContext(WaitingSlotContext);
   const [ownership,setOwnership]=useState("all");
   const matchesOwner=(id?:string|null)=>ownership==="all" || (ownership==="mine" ? id===currentMember : !id);
   const [query, setQuery] = useState("");
@@ -153,8 +159,7 @@ export function ConversationList({
   const selectedGroup = selectedConversation?.group;
   useEffect(() => {
     if (!selectedId || selectedGroup === undefined) return;
-    if (selectedGroup) setFilter("groups");
-    else setFilter(current => current === "groups" ? "all" : current);
+    if (!selectedGroup) setFilter(current => current === "groups" ? "all" : current);
   }, [selectedId, selectedGroup]);
   const previousSelection = useRef<{ id: string | null; archived?: boolean }>({ id: null });
   useEffect(() => {
@@ -171,14 +176,18 @@ export function ConversationList({
   const [soloAnuncios, setSoloAnuncios] = useState(false);
   const [menuFiltros, setMenuFiltros] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
+  function fecharFiltros() {
+    setMenuFiltros(false);
+    menuRef.current?.querySelector<HTMLButtonElement>("button")?.focus();
+  }
   // El menú se cierra al hacer clic fuera o con Escape.
   useEffect(() => {
     if (!menuFiltros) return;
     const fuera = (e: MouseEvent) => {
-      if (!menuRef.current?.contains(e.target as Node)) setMenuFiltros(false);
+      if (!document.querySelector("dialog[open]")&&!menuRef.current?.contains(e.target as Node)) setMenuFiltros(false);
     };
     const escape = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setMenuFiltros(false);
+      if (e.key === "Escape"&&!document.querySelector("dialog[open]")) fecharFiltros();
     };
     document.addEventListener("mousedown", fuera);
     document.addEventListener("keydown", escape);
@@ -209,11 +218,13 @@ export function ConversationList({
     return () => { controller.abort(); clearInterval(timer); window.removeEventListener("focus", refresh); };
   }, []);
   const params = useSearchParams();
-  const [selectedInbox, setInbox] = useState<Channel | "all" | "email">(() =>
-    params.get("canal") === "instagram" && channels.includes("instagram") ? "instagram" : "all");
-  const showEmail = emailAccounts.some(a => connected.mailboxes.includes(a.accountId));
-  const inbox = selectedInbox === "email" ? (showEmail ? "email" : "all")
-    : selectedInbox !== "all" && connected.channels.includes(selectedInbox) ? selectedInbox : "all";
+  const [inbox,setInbox]=useState<string>(()=>params.get("canal")==="instagram"&&channels.includes("instagram")?"instagram":"all");
+  const [kind,setKind]=useState("all");
+  const kinds:Record<string,string>={all:"Todas as interações",message:"Mensagens",direct:"Directs",comments:"Comentários",mentions:"Menções",reviews:"Avaliações",email:"E-mails"};
+  const showEmail = emailAccounts.some(a=>isEmailPlatform(a.platform));
+  const accountChannel=(a:InboxAccount)=>isEmailPlatform(a.platform)?"email":a.platform;
+  const choices=[...new Set<string>([...connected.channels,...emailAccounts.map(accountChannel),...emails.map(e=>accountChannel(e.account))])];
+  const badge=inbox==="facebook"?"facebook":brandForAccount(inbox);
   const inputRef = useRef<HTMLInputElement>(null);
   // 077 — El cintillo y el aviso abren «Esperando» con `?vista=esperando` o,
   // si la Bandeja ya está abierta, con un evento. Se quitan los filtros: lo
@@ -228,7 +239,7 @@ export function ConversationList({
       setStage("all");
       setSoloPorVencer(false);
       setSoloAnuncios(false);
-      setInbox("all");
+      setInbox("all");setKind("all");
       if (inputRef.current) inputRef.current.value = "";
       setQuery("");
     };
@@ -288,28 +299,27 @@ export function ConversationList({
   const inStatus = (conversation: ConversationDto) => filter === "postponed"
     ? Boolean(conversation.postponedUntil)
     : !conversation.postponedUntil && Boolean(conversation.archived) === archivedOnly;
-  const individual = allConversations.filter(conversation => !conversation.group);
   const groups = allConversations.filter(conversation =>
-    conversation.group && matchesQuery(query, { text: [conversation.contact.name], phone: null })
+    conversation.group && !conversation.archived && !conversation.postponedUntil && matchesQuery(query, { text: [conversation.contact.name], phone: null })
   ).sort((a, b) => (Date.parse(b.lastMessageAt ?? "") || 0) - (Date.parse(a.lastMessageAt ?? "") || 0));
-  const conversations = individual.filter(inStatus);
+  const conversations = allConversations.filter(inStatus);
   const scopedEmails = groupsOnly || filter === "postponed" ? [] : emails.filter((email) => Boolean(email.archived) === archivedOnly);
 
   // Solo NOMBRE y TELÉFONO, como cualquier filtro de contactos. Antes también
   // miraba el preview, y como el agente nombra al dueño en sus propios
   // mensajes, buscar ese nombre devolvía media bandeja. Encima era una
   // búsqueda de mensajes a medias: solo el último de cada hilo, no el historial.
-  const searched = individual.filter(
+  const searched = allConversations.filter(
     (c) =>
       matchesQuery(query, {
         text: [c.contact.name],
-        phone: c.contact.phone,
+        phone: c.group ? null : c.contact.phone,
       }) && (stage === "all" || c.stageName === stage)
   );
   // La bandeja elegida es el filtro de AFUERA: "Todas" y "No leídas" cuentan
   // dentro de ella, no sobre la suma de los dos canales.
   const inInbox =
-    inbox === "all" ? searched : searched.filter((c) => c.channel === inbox);
+    searched.filter(c=>(inbox==="all"||c.channel===inbox)&&(kind==="all"||kind===(c.channel==="whatsapp"?"message":"direct")));
   const inboxCount = (ch: Channel) =>
     searched.filter((c) => c.channel === ch && inStatus(c)).length;
   // 018: las que abrió un anuncio (o una publicación con botón de WhatsApp).
@@ -339,50 +349,56 @@ export function ConversationList({
   const slaAvailable = conversationsProp?.some(chat => chat.sla !== undefined);
   const waitingForDisplay = !slaAvailable || slaFilter === "all" ? esperando : esperando.filter(chat =>
     chat.sla && (slaFilter === "unassigned" ? !chat.assigneeId : slaStatus(chat.sla, ahora) === slaFilter));
-  const visible = groupsOnly ? groups : archivedOnly ? fijadosPrimero(archived) :
+  const visible = groupsOnly ? fijadosPrimero(groups) : archivedOnly ? fijadosPrimero(archived) :
     filter === "postponed" ? postponed :
     filter === "esperando"
       ? waitingForDisplay
       : fijadosPrimero(filter === "unread" ? active.filter((c) => c.unreadCount > 0) : active);
-  const mailRows = (inbox==="all" || inbox==="email") && stage==="all" && !soloPorVencer && !soloAnuncios
-    ? emails.filter(t=>matchesOwner(t.assigneeId) && matchesQuery(query,{text:[t.name,t.subject ?? "",t.account.name],phone:null})) : [];
+  const mailRows = stage==="all" && !soloPorVencer && !soloAnuncios
+    ? emails.filter(t=>(kind==="all"||interaction(t)===kind)&&(inbox==="all"||inbox===accountChannel(t.account))&&matchesOwner(t.assigneeId) && matchesQuery(query,{text:[t.name,t.subject ?? "",t.preview,t.account.name,t.social?.caption??""],phone:null})) : [];
+  const unreadComments = emails.filter(t=>t.social?.section==="comments"&&t.unread&&!t.archived&&(inbox==="all"||inbox===accountChannel(t.account))).length;
   const activeMail = mailRows.filter(t=>!t.archived);
   const archivedMail = mailRows.filter(t=>t.archived);
-  const shownMail = groupsOnly ? [] : archivedOnly ? archivedMail : activeMail.filter(t=>filter==="all" || (filter==="unread" && t.unread));
+  const awaitingSocial=activeMail.filter(waiting);
+  const shownMail = groupsOnly ? [] : archivedOnly ? archivedMail : activeMail.filter(t=>(filter==="esperando" && (slaFilter==="all"||slaFilter==="unassigned") && waiting(t))||filter==="all" || (filter==="unread" && t.unread));
   const combined: (InboxEmail | ConversationDto)[] = [...visible,...shownMail];
-  if(shownMail.length) combined.sort((a,b)=>{
+  if(shownMail.length || visible.some(c=>c.group)) combined.sort((a,b)=>{
     const pin=(x:InboxEmail|ConversationDto)=>"pinnedAt" in x && x.pinnedAt ? 1 : 0;
     const time=(x:InboxEmail|ConversationDto)=>Date.parse(("account" in x ? x.time : x.lastMessageAt) ?? "") || 0;
-    return pin(b)-pin(a) || time(b)-time(a);
+    if(pin(a)&&pin(b))return 0;
+    return filter==="esperando"?("account" in a ? ("account" in b ? time(a)-time(b) : 1) : "account" in b ? -1 : 0):pin(b)-pin(a) || time(b)-time(a);
   });
   visibleRef.current = visible.map((c) => c.id);
   const pestanas: { id: typeof filter; label: string; count: number }[] = [
     { id: "all", label: "Todas", count: active.length + activeMail.length },
     { id: "unread", label: "Não lidas", count: unreadCount + activeMail.filter(t=>t.unread).length },
-    { id: "esperando", label: "Aguardando", count: esperando.length },
+    { id: "esperando", label: "Aguardando", count: esperando.length+awaitingSocial.length },
     { id: "postponed", label: "Adiadas", count: postponed.length },
     { id: "archived", label: "Fechadas", count: archived.length + archivedMail.length },
     { id: "groups", label: "Grupos", count: groups.length },
   ];
+  const primary=pestanas.slice(0,3);
+  const queue=pestanas.slice(3).find(t=>t.id===filter);
   function navigateTabs(event: ReactKeyboardEvent<HTMLButtonElement>, index: number) {
     if (event.altKey || event.ctrlKey || event.metaKey) return;
     let next: number;
     switch (event.key) {
-      case "ArrowLeft": next = (index - 1 + pestanas.length) % pestanas.length; break;
-      case "ArrowRight": next = (index + 1) % pestanas.length; break;
+      case "ArrowLeft": next = (index - 1 + primary.length) % primary.length; break;
+      case "ArrowRight": next = (index + 1) % primary.length; break;
       case "Home": next = 0; break;
-      case "End": next = pestanas.length - 1; break;
+      case "End": next = primary.length - 1; break;
       default: return;
     }
-    const tab = pestanas[next];
+    const tab = primary[next];
     if (!tab) return;
     event.preventDefault();
     setFilter(tab.id);
     document.getElementById(tabsId + "-" + tab.id)?.focus();
   }
 
-  const nFiltros = Number(ownership!=="all") + (stage !== "all" ? 1 : 0) + (soloPorVencer ? 1 : 0) + (soloAnuncios ? 1 : 0);
+  const nFiltros = Number(kind!=="all")+Number(inbox!=="all")+Number(!!queue)+Number(ownership!=="all") + (stage !== "all" ? 1 : 0) + (soloPorVencer ? 1 : 0) + (soloAnuncios ? 1 : 0);
   function limpiarFiltros() {
+    setKind("all");setInbox("all");if(queue)setFilter("all");
     setOwnership("all");
     setStage("all");
     setSoloPorVencer(false);
@@ -390,7 +406,7 @@ export function ConversationList({
   }
   // Con un solo canal encendido no hay bandejas que distinguir: ni marca en
   // los renglones ni filtro. La pantalla queda exactamente como antes de 014.
-  const enMensajes = onOpenMessage !== undefined && buscaEnMensajes(query);
+  const enMensajes = (groupsOnly || (inbox==="all" && kind==="all")) && onOpenMessage !== undefined && buscaEnMensajes(query);
 
   // Etapas presentes en la bandeja, en el orden en que llegan del pipeline.
   const stages: string[] = [];
@@ -405,16 +421,16 @@ export function ConversationList({
   }
 
   return (
-    <section aria-labelledby="inbox-list-title" className="flex h-full min-h-0 flex-col bg-background lg:tarjeta lg:overflow-hidden">
+    <section aria-labelledby="inbox-list-title" className={cn(styles.list, "flex h-full min-h-0 flex-col bg-background lg:tarjeta lg:overflow-hidden")}>
       <header className={styles.header}>
         <div className={styles.masthead}>
           <span aria-hidden className={styles.headingIcon}><Inbox size={18} strokeWidth={1.8} /></span>
           <h2 id="inbox-list-title" className="min-w-0 text-lg font-bold leading-tight tracking-tight sm:text-xl">Caixa de entrada</h2>
-          <span className={styles.total}>{groupsOnly ? groups.length : conversations.length + scopedEmails.length}</span>
-          {!groupsOnly && <div className="ml-auto flex shrink-0 items-center gap-1">
+          <span className={styles.total}>{combined.length}</span>
+          <div className={cn(styles.actions, "ml-auto flex shrink-0 items-center gap-1")}>
           {onStarted && <NewConversation comments={instagramComments} numbers={connected.channels.includes("whatsapp") ? connected.numbers ?? [] : []} instagram={connected.channels.includes("instagram")}
             conversations={conversationsProp ?? []} onStarted={onStarted} />}
-          <div ref={menuRef} className="relative shrink-0">
+          <div ref={menuRef} className="shrink-0 md:relative">
             <button
               type="button"
               onClick={() => setMenuFiltros((v) => !v)}
@@ -428,7 +444,7 @@ export function ConversationList({
               )}
             >
               <SlidersHorizontal className="h-3.5 w-3.5" strokeWidth={1.9} />
-              {nFiltros > 0 && `· ${nFiltros}`}
+              {nFiltros>0&&<span className="size-1.5 rounded-full bg-primary"/>}
             </button>
             {menuFiltros && (
               <div
@@ -437,14 +453,23 @@ export function ConversationList({
                 className="absolute right-0 top-full z-30 mt-1 max-h-[calc(100dvh-7rem)] w-[min(280px,calc(100vw-2rem))] space-y-3 overflow-auto overscroll-contain rounded-xl border border-border-strong bg-popover p-3 text-popover-foreground shadow-xl"
               >
                 <div className="flex items-center justify-between gap-2 border-b border-border pb-2">
-                  <span className="text-sm font-semibold">Filtros</span>
-                  <Button variant="outline" size="icon" className="size-7" aria-label="Fechar filtros" onClick={() => {
-                    setMenuFiltros(false);
-                    menuRef.current?.querySelector<HTMLButtonElement>("button")?.focus();
-                  }}>
+                  <span className="text-sm font-semibold">Filtros de conversas</span>
+                  <Button variant="outline" size="icon" className="size-7" aria-label="Fechar filtros" onClick={fecharFiltros}>
                     <X size={14} aria-hidden />
                   </Button>
                 </div>
+                <label className="block text-xs">Fila
+                  <select className="mt-1 w-full rounded-md border bg-background p-2" value={queue?.id??"all"} onChange={e=>{setFilter(e.target.value as typeof filter);if(e.target.value==="groups"){setKind("all");setInbox("all");setStage("all");setOwnership("all");setSoloAnuncios(false);setSoloPorVencer(false)}}}>
+                    <option value="all">Abertas</option>{pestanas.slice(3).map(t=><option key={t.id} value={t.id}>{t.label} · {t.count}</option>)}
+                  </select></label>
+                {!groupsOnly&&<label className="block text-xs">Tipo de interação
+                  <select className="mt-1 w-full rounded-md border bg-background p-2" value={kind} onChange={e=>{setKind(e.target.value);if(Object.hasOwn(labels,e.target.value)){setOwnership("all");setStage("all");setSoloPorVencer(false);setSoloAnuncios(false);setSlaFilter("all");if(filter==="postponed")setFilter("all");if(inbox==="email"||inbox==="whatsapp")setInbox("all")}}}>
+                  {Object.entries(kinds).filter(([v])=>v==="email"?showEmail:!Object.hasOwn(labels,v)||showCommunity).map(([v,l])=><option key={v} value={v}>{l}{v==="comments"&&unreadComments?" · "+unreadComments+" não "+(unreadComments===1?"lido":"lidos"):""}</option>)}
+                  </select></label>}
+                {!groupsOnly&&<label className="block text-xs">Canal
+                  <select className="mt-1 w-full rounded-md border bg-background p-2" value={inbox} onChange={e=>setInbox(e.target.value)}>
+                    <option value="all">Todos os canais</option>{choices.map(c=><option key={c} value={c}>{channelNames[c]??c}</option>)}
+                  </select></label>}
                 <label className="block text-xs">Responsável
                   <select value={ownership} onChange={e=>setOwnership(e.target.value)} className="mt-1 w-full rounded-md border bg-background p-2">
                     <option value="all">Toda a equipe</option><option value="mine">Minhas</option><option value="none">Sem responsável</option>
@@ -496,31 +521,21 @@ export function ConversationList({
                     <span className="font-mono text-[11px] text-text-3">{deAnuncios.length}</span>
                   </label>
                 )}
-                {nFiltros > 0 && (
-                  <button
-                    type="button"
-                    onClick={limpiarFiltros}
-                    className="block w-full text-right text-[12.5px] font-semibold text-brand-ink hover:underline"
-                  >
-                    Limpar filtros
-                  </button>
-                )}
+                <div className="flex items-center justify-between gap-2 border-t border-border pt-3">
+                  <Button size="sm" variant="outline" disabled={!nFiltros} onClick={limpiarFiltros}>
+                    Limpar
+                  </Button>
+                  <Button size="sm" onClick={fecharFiltros}>Ver conversas</Button>
+                </div>
               </div>
             )}
-          </div></div>}
+          </div></div>
         </div>
-        {!groupsOnly && inbox === "instagram" && instagramComments && <div className="mb-2 flex items-center justify-between gap-2 px-1 text-sm">
-          <span className="font-semibold">Direct</span>
-          <Link href={instagramWorkspaceHref + "?guia=comentarios"}
-            className="inline-flex items-center gap-1.5 rounded-md px-2 py-1.5 text-xs font-medium text-primary hover:bg-primary/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
-            <MessageCircle size={14} aria-hidden /> Comentários <ArrowRight size={13} aria-hidden />
-          </Link>
-        </div>}
         <div className={styles.search}>
           <Search className="h-4 w-4 shrink-0 text-text-3" strokeWidth={1.7} />
           <input
             ref={inputRef}
-            placeholder={groupsOnly ? "Buscar grupos ou mensagens…" : onOpenMessage ? "Buscar conversas ou mensagens…" : "Buscar por nome ou telefone…"}
+            placeholder={mobile ? (groupsOnly ? "Buscar grupos" : "Buscar conversas") : groupsOnly ? "Buscar grupos ou mensagens…" : onOpenMessage ? "Buscar conversas ou mensagens…" : "Buscar por nome ou telefone…"}
             aria-label="Buscar conversa"
             defaultValue=""
             onChange={(e) => setQuery(e.target.value)}
@@ -535,26 +550,18 @@ export function ConversationList({
               <X className="h-3.5 w-3.5" strokeWidth={2} />
             </button>
           )}
-          {!groupsOnly && (connected.channels.length > 0 || showEmail) && (
-            <label className={styles.channel} data-active={inbox !== "all"}
-              title={inbox === "all" ? "Todos os canais" : inbox === "email" ? "E-mails" : CHANNEL_LABEL[inbox]}>
-              {inbox === "all" ? <MessageCircle size={16} aria-hidden /> : inbox === "email" ? <Mail size={16} aria-hidden /> :
-                <ChannelBadge channel={inbox} className="size-4" />}
-              <ChevronDown size={13} aria-hidden />
-              <select aria-label="Canais" value={inbox} onChange={event => setInbox(event.target.value as typeof selectedInbox)}
-                className="absolute inset-0 h-full w-full cursor-pointer opacity-0">
-                <option value="all">Todos os canais</option>
-                {connected.channels.map(ch => <option key={ch} value={ch}>{CHANNEL_LABEL[ch]} · {inboxCount(ch)}</option>)}
-                {showEmail && <option value="email">E-mails · {scopedEmails.length}</option>}
-              </select>
-            </label>
-          )}
+          {!groupsOnly && <label className={styles.channel} data-active={inbox!=="all"} title={channelNames[inbox]??"Todos os canais"}>
+          {inbox==="email"?<Mail size={17}/>:badge?<ChannelBadge channel={badge} className="size-4"/>:<MessagesSquare size={17} strokeWidth={1.8} aria-hidden/>}<ChevronDown size={13} aria-hidden/>
+          <select aria-label="Canais" value={inbox} onChange={e=>setInbox(e.target.value)} className="absolute inset-0 h-full w-full cursor-pointer opacity-0">
+          <option value="all">Todos os canais</option>
+          {choices.map(ch=><option key={ch} value={ch}>{channelNames[ch]??ch} · {inboxCount(ch as Channel)+scopedEmails.filter(r=>accountChannel(r.account)===ch).length}</option>)}
+          </select></label>}
         </div>
       </header>
 
       <div className={styles.filterBar}>
         <div role="tablist" aria-label="Conversas exibidas" className={styles.tabs}>
-          {pestanas.map((tab, index) => (
+          {primary.map((tab, index) => (
             <button
               key={tab.id}
               id={tabsId + "-" + tab.id}
@@ -562,7 +569,7 @@ export function ConversationList({
               role="tab"
               aria-selected={filter === tab.id}
               aria-controls={tabsId + "-panel"}
-              tabIndex={filter === tab.id ? 0 : -1}
+              tabIndex={(filter === tab.id || (queue && index===0)) ? 0 : -1}
               onClick={() => setFilter(tab.id)}
               onKeyDown={(event) => navigateTabs(event, index)}
               className={styles.tab}
@@ -598,8 +605,11 @@ export function ConversationList({
           </div>
         )}
 
-        {!groupsOnly && nFiltros > 0 && (
+        {nFiltros > 0 && (
           <div className="mt-2 flex flex-wrap gap-1.5">
+            {queue&&<FiltroPuesto texto={queue.label} onQuitar={()=>setFilter("all")}/>}
+            {kind!=="all"&&<FiltroPuesto texto={kinds[kind]??kind} onQuitar={()=>setKind("all")}/>}
+            {inbox!=="all"&&<FiltroPuesto texto={channelNames[inbox]??inbox} onQuitar={()=>setInbox("all")}/>}
             {ownership!=="all" && <FiltroPuesto texto={ownership==="mine"?"Minhas":"Sem responsável"} onQuitar={()=>setOwnership("all")}/>}
             {stage !== "all" && (
               <FiltroPuesto texto={`Etapa: ${stage}`} onQuitar={() => setStage("all")} />
@@ -614,29 +624,32 @@ export function ConversationList({
         )}
       </div>
 
+      <div id="mobile-waiting-slot" ref={setWaitingSlot} className="shrink-0 md:hidden empty:hidden" />
+
       <div
         id={tabsId + "-panel"}
         role="tabpanel"
-        aria-labelledby={tabsId + "-" + filter}
+        aria-label={queue?.label} aria-labelledby={queue?undefined:tabsId + "-" + filter}
         tabIndex={0}
         className={styles.tabPanel}
       >
         {/* 079 — Desde 3 letras, los mensajes van en su propia sección, debajo:
             nunca filtran la lista de chats. */}
         {enMensajes && <TituloSeccion>{groupsOnly ? "Grupos" : "Conversas"}</TituloSeccion>}
+        {socialNotice&&<p role="status" className="px-3 py-2 text-xs text-text-2">{socialNotice}</p>}
         {loading ? (
           <p className="p-6 text-center text-xs text-text-3">Carregando…</p>
-        ) : !groupsOnly && !archivedOnly && individual.length === 0 && !emailAccounts.length ? (
+        ) : !groupsOnly && !archivedOnly && allConversations.length === 0 && !emailAccounts.length && !emails.length && !showCommunity ? (
           <InboxEmptyState onSeeded={onSeeded} channels={channels} />
         ) : combined.length === 0 ? (
           <p className="p-6 text-center text-xs text-text-3">
             {/* 028: un canal en el que nadie ha escrito no es una búsqueda fallida. */}
-            {groupsOnly ? (query ? "Nenhum grupo encontrado." : "Nenhum grupo por enquanto.") : inbox !== "all" &&
+            {groupsOnly ? (query ? "Nenhum grupo encontrado." : "Nenhum grupo por enquanto. Confira se as conversas em grupo estão habilitadas na conexão do WhatsApp Uazapi. Os grupos aparecem ao receber novas mensagens.") : kind==="comments"?"Nenhum comentário encontrado para estes filtros.": inbox !== "all" &&
             !query &&
             filter === "all" &&
             nFiltros === 0 &&
             !conversations.some((c) => c.channel === inbox)
-              ? `Ninguém enviou mensagens por ${inbox==="email"?"e-mail":CHANNEL_LABEL[inbox]} ainda.`
+              ? `Ninguém enviou mensagens por ${inbox==="email"?"e-mail":channelNames[inbox]??inbox} ainda.`
               : filter === "esperando"
                 ? "Ninguém está aguardando atendimento humano."
                 : filter === "postponed" ? "Nenhuma conversa adiada para este filtro."
@@ -647,14 +660,15 @@ export function ConversationList({
             {combined.map((c) => {
               if ("account" in c) return <li key={c.key}><button
                 aria-current={emailSelected===c.key || undefined} onClick={()=>onEmail(c)}
-                className={styles.row}>
-                <AvatarChannel channel="email">
+                className={cn(styles.row,"gap-3")} data-unread={c.unread||undefined}>
+                <AvatarChannel channel={interaction(c)==="email"?"email":c.social&&c.account.platform==="facebook"?"facebook":brandForAccount(c.account.platform)}>
                   <ContactAvatar name={c.name} seed={c.key} size="lg" src={c.picture} />
                 </AvatarChannel><span className="min-w-0 flex-1">
                 <span className="flex justify-between gap-2"><span className={cn("truncate text-sm",c.unread && "font-semibold")}>{c.name}</span>
                 {c.time && <time className="shrink-0 text-xs text-text-3">{formatTime(c.time)}</time>}</span>
-                <span className="block truncate text-xs text-text-3">E-mail · {c.account.name}</span>
-                <span className="block truncate text-sm">{c.subject}</span><span className="block truncate text-xs text-text-2">{c.preview}</span></span>
+                {interaction(c)==="email"&&<span className="block truncate text-xs text-text-3">E-mail · {c.account.name}</span>}
+                {c.subject&&<span className="block truncate text-sm">{c.subject}</span>}<span className="block truncate text-xs text-text-2">{c.preview}</span>
+                {interaction(c)!=="email"&&<span className="mt-1 flex items-center gap-1 text-xs text-text-2"><span className="min-w-0 flex-1 truncate">{c.social?labels[c.social.section]:"Direct"} · {channelNames[c.account.platform]??c.account.platform}</span>{c.unread&&<span className="size-2 rounded-full bg-primary" aria-label="Não lida"/>}{waiting(c)&&c.time&&<span className="flex items-center gap-1"><Clock3 size={12}/>{minutosCompactos(Math.max(0,Math.floor((ahora-Date.parse(c.time))/60000)))}</span>}</span>}</span>
               </button></li>;
 
               const unread = c.unreadCount > 0;
@@ -675,10 +689,10 @@ export function ConversationList({
                       <AvatarChannel channel={c.channel} windowOpen={c.windowOpen}>
                         <CustomerAvatar name={c.contact.name} channel={c.channel} seed={c.contact.id} size="lg" />
                       </AvatarChannel>
-                      {!c.group && c.pinnedAt && <span className={styles.pinMark}><PinMark pinned /></span>}
+                      {c.pinnedAt && <span className={styles.pinMark}><PinMark pinned /></span>}
                     </span>
                     <span className={styles.chatContent}>
-                      <span className={styles.chatTitle}>
+                      <span className={styles.chatTitle} data-group={c.group || undefined}>
                         <span className={styles.chatName} title={c.contact.name}>{c.contact.name}</span>
                         {c.group && <span className="rounded-md bg-primary/10 px-1.5 py-0.5 text-xs text-primary">Grupo</span>}
                         {c.lastMessageAt && <time dateTime={c.lastMessageAt}>{formatTime(c.lastMessageAt)}</time>}
@@ -723,7 +737,7 @@ export function ConversationList({
                           )}
                         </span>
                       )}
-                      {!c.group && c.postponedUntil && (
+                      {c.postponedUntil && (
                         <span className={styles.postponed}>
                           <Clock3 size={12} className="shrink-0" aria-hidden />
                           Retomar em {new Date(c.postponedUntil).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" })}
@@ -743,7 +757,7 @@ export function ConversationList({
                         <Attendant conversation={c}/>
                         {c.anuncio && (
                           <span
-                            className="inline-flex min-w-0 items-center gap-1 rounded-full border border-info-soft bg-info-tint px-2 py-0.5 text-[11px] text-info-text"
+                            className="hidden md:inline-flex min-w-0 items-center gap-1 rounded-full border border-info-soft bg-info-tint px-2 py-0.5 text-[11px] text-info-text"
                             title={titularDeOrigen(c.anuncio.headline, c.anuncio.sourceType)}
                           >
                             <Megaphone className="h-3 w-3 shrink-0" strokeWidth={1.7} />
@@ -756,7 +770,7 @@ export function ConversationList({
                       </span>
                     </span>
                   </button>
-                  {!c.group && onTogglePin && (
+                  {onTogglePin && (
                     <PinRowButton pinned={Boolean(c.pinnedAt)} onToggle={() => onTogglePin(c)} />
                   )}
                 </li>
@@ -764,16 +778,16 @@ export function ConversationList({
             })}
           </ul>
         )}
-        {!groupsOnly && (inbox==="all" || inbox==="email") && emailAccounts.map(a=>{
+        {!groupsOnly && emailAccounts.filter(a=>inbox==="all"||accountChannel(a)===inbox).map(a=>{
           const box=emailBoxes[a.accountId];
-          if (!box) return <p key={a.accountId} className="px-4 py-2 text-xs">Sincronizando e-mails…</p>;
+          if (!box) return <p key={a.accountId} className="px-4 py-2 text-xs">Sincronizando conversas…</p>;
           if (!box.error && !box.next) return null;
           return <div key={a.accountId} className="px-4 py-2 text-xs">{box.error && <p role="alert">{box.error}</p>}
             <button onClick={()=>loadEmail(a,box.error ? undefined : box.next ?? undefined)} className="text-brand-ink">
-            {box.error ? "Tentar novamente" : "Carregar e-mails anteriores"} · {a.name}</button></div>;
+            {box.error ? "Tentar novamente" : "Carregar conversas anteriores"} · {a.name}</button></div>;
         })}
         {enMensajes && (
-          <ResultadosMensajes scope={groupsOnly ? "groups" : "individual"} query={query} onOpen={onOpenMessage!} />
+          <ResultadosMensajes scope={groupsOnly ? "groups" : "all"} query={query} onOpen={onOpenMessage!} />
         )}
       </div>
     </section>

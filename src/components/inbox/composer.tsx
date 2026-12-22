@@ -62,7 +62,7 @@ import {
   type RespuestaRapida,
 } from "@/lib/respuestas-rapidas";
 
-const editorFrame = "relative mx-2 mb-2 mt-2 rounded-2xl border px-2.5 pb-2 pt-1 shadow-sm sm:mx-3.5 sm:mb-3.5";
+const editorFrame = "crm-mobile-editor relative mx-2 mb-2 mt-2 rounded-2xl border px-2.5 pb-2 pt-1 shadow-sm sm:mx-3.5 sm:mb-3.5";
 const editorInput = "block min-h-11 max-h-[120px] w-full resize-none bg-transparent px-1 text-sm leading-relaxed outline-none placeholder:text-text-3";
 const editorFooter = "flex items-center justify-between gap-1";
 const editorAction = "ml-auto inline-flex h-9 shrink-0 items-center gap-2 rounded-lg bg-primary px-3 text-sm font-semibold text-primary-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 disabled:opacity-40";
@@ -417,7 +417,7 @@ export function Composer({
    * compositor) acepta imágenes y PDF. Solo reacciona a arrastres de
    * archivos: arrastrar texto o un enlace sigue como siempre.
    */
-  const agendaAction=agenda && <ChatAgenda key={`agenda-${conversation.id}`} whatsapp={conversation.channel === "whatsapp"} allowAudio={conversation.channel === "whatsapp" && conversation.composer.media} uazapi={conversation.composer.uazapi} target={{conversationId:conversation.id}} contactId={conversation.contact.id} name={conversation.contact.name} onSent={onSent}/>;
+  const agendaAction=agenda && <ChatAgenda key={`agenda-${conversation.id}`} group={conversation.group} whatsapp={conversation.channel === "whatsapp"} allowAudio={conversation.channel === "whatsapp" && conversation.composer.media} uazapi={conversation.composer.uazapi} target={{conversationId:conversation.id}} contactId={conversation.contact.id} name={conversation.contact.name} onSent={onSent}/>;
   function withDropZone(content: ReactNode, conError = false) {
     const acceptsDrop = conversation.composer.media && textoLibre && !sending && modo !== "nota";
     return (

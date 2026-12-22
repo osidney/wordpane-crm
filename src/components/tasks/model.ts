@@ -25,6 +25,20 @@ export type ResolvedLink = TaskLink & {
 };
 export type TaskList = { id: string; name: string };
 export type Task = {
+  priority?: 0|1|2|3;
+  pinned?: boolean;
+  favorite?: boolean;
+  tags?: {name:string;color:string}[];
+  startAt?: string|null;
+  estimateMinutes?: number|null;
+  dependencyIds?: string[];
+  reminders?: number[];
+  blocked?: boolean;
+  spentSeconds?: number;
+  timerStartedAt?: string|null;
+  timerLimit?: number|null;
+  attachmentCount?: number;
+  commentCount?: number;
   parentId?: string | null;
   parentTitle?: string | null;
   listId?: string | null;
@@ -48,6 +62,7 @@ export type Task = {
   revision: number;
 };
 export type TaskDetail = {
+  events?: {changes:string[];authorId:string|null;at:string}[];
   parent?: {id: string; title: string; canManage: boolean} | null;
   task: Task;
   recurrence?: TaskRecurrence & { nextCreate: string; active: boolean; revision: number; canManage: boolean } | null;

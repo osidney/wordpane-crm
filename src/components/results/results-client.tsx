@@ -1,5 +1,8 @@
 "use client";
 
+import { Instagram } from "@/components/channel-icons";
+import { InstagramSection, type InstagramReport } from "./instagram-section";
+import { GroupedNavigation } from "@/components/ui/grouped-navigation";
 import {
   Bot, CalendarDays, ChartNoAxesCombined, ClipboardCheck, FileText, Filter,
   Headset, Timer, ListChecks, Megaphone, Radar, ReceiptText, Star, Scale,
@@ -55,28 +58,42 @@ function useReport<T>(url:string|null):Block<NonNullable<T>> {
 }
 
 const tabs=[
-  {id:"sales",label:"Vendas",icon:ChartNoAxesCombined,key:"pipeline"},
-  {id:"prospecting",label:"Prospecção",icon:Radar,key:"prospecting"},
-  {id:"proposals",label:"Propostas",icon:FileText,key:"proposals"},
-  {id:"support",label:"Atendimento",icon:Headset,key:"support"},
-  {id:"sla",label:"SLA e Resposta",icon:Timer,key:"sla"},
-  {id:"legal",label:"Advocacia",icon:Scale,key:"legal"},
-  {id:"feedback",label:"Avaliações",icon:Star,key:"feedback"},
-  {id:"finance",label:"Financeiro",icon:ReceiptText,key:"finance"},
-  {id:"campaigns",label:"Campanhas",icon:Megaphone,key:"campaigns"},
-  {id:"calendar",label:"Agenda",icon:CalendarDays,key:"calendar"},
-  {id:"tasks",label:"Tarefas",icon:ClipboardCheck,key:"tasks"},
-  {id:"ads",label:"Origem e anúncios",icon:Filter,key:"ads"},
-  {id:"bot",label:"Agente",icon:Bot,key:"bot"},
-  {id:"hygiene",label:"Pendências",icon:ListChecks,key:"hygiene"},
+  {id:"sales",group:"Comercial",label:"Vendas",icon:ChartNoAxesCombined,key:"pipeline"},
+  {id:"prospecting",group:"Comercial",label:"Prospecção",icon:Radar,key:"prospecting"},
+  {id:"proposals",group:"Comercial",label:"Propostas",icon:FileText,key:"proposals"},
+  {id:"support",group:"Atendimento",label:"Atendimento",icon:Headset,key:"support"},
+  {id:"sla",group:"Atendimento",label:"SLA e Resposta",icon:Timer,key:"sla"},
+  {id:"legal",group:"Operações",label:"Advocacia",icon:Scale,key:"legal"},
+  {id:"feedback",group:"Atendimento",label:"Avaliações",icon:Star,key:"feedback"},
+  {id:"finance",group:"Financeiro",label:"Financeiro",icon:ReceiptText,key:"finance"},
+  {id:"instagram",group:"Marketing",label:"Instagram",icon:Instagram,key:"instagram"},
+  {id:"campaigns",group:"Marketing",label:"Campanhas",icon:Megaphone,key:"campaigns"},
+  {id:"calendar",group:"Operações",label:"Agenda",icon:CalendarDays,key:"calendar"},
+  {id:"tasks",group:"Operações",label:"Tarefas",icon:ClipboardCheck,key:"tasks"},
+  {id:"ads",group:"Marketing",label:"Origem e anúncios",icon:Filter,key:"ads"},
+  {id:"bot",group:"Atendimento",label:"Agente",icon:Bot,key:"bot"},
+  {id:"hygiene",group:"Operações",label:"Pendências",icon:ListChecks,key:"hygiene"},
 ] as const;
 type Tab=(typeof tabs)[number]["id"];
 
-export function ResultsClient({access,funnels,currency,agenda,today,timezone,food,followup,initialTab="sales"}:{
+const sections = [
+  { label: "Comercial", icon: ChartNoAxesCombined },
+  { label: "Atendimento", icon: Headset },
+  { label: "Marketing", icon: Megaphone },
+  { label: "Operações", icon: ClipboardCheck },
+  { label: "Financeiro", icon: ReceiptText },
+] as const;
+
+export function ResultsClient({access,funnels,currency,agenda,today,timezone,food,training,followup,initialTab="sales"}:{
   initialTab?:Tab;
-  food?:ReactNode;followup?:ReactNode; access:ResultsAccess;funnels:{id:string;name:string}[];currency:string;agenda:boolean;today:string;timezone:string;
+  food?:ReactNode;training?:ReactNode;followup?:ReactNode; access:ResultsAccess;funnels:{id:string;name:string}[];currency:string;agenda:boolean;today:string;timezone:string;
 }) {
   const available=tabs.filter(item=>access[item.key]);
+  const groups = sections.map(section => ({
+    ...section,
+    items: available.filter(item => item.group === section.label)
+      .map(({id, label, icon}) => ({value: id, label, icon})),
+  })).filter(group => group.items.length > 0);
   const [current,setTab]=useState<Tab>(initialTab);
   const tab=available.some(item=>item.id===current)?current:available[0]?.id;
   const [range,setRange]=useState<Range>(()=>defaultRange(today));
@@ -105,6 +122,10 @@ export function ResultsClient({access,funnels,currency,agenda,today,timezone,foo
   if (slaFunnel) slaQuery.set("funil", slaFunnel);
   const sla = useReport<Awaited<ReturnType<typeof slaReport>>>(tab === "sla" ? url("sla", slaQuery) : null);
   const support=useReport<Awaited<ReturnType<typeof supportBlock>>>(tab==="support"?url("support",channelQuery):null);
+  const [account,setAccount]=useState("");
+  const instagramQuery=new URLSearchParams(query);
+  if(account) instagramQuery.set("account",account);
+  const instagram=useReport<InstagramReport>(tab==="instagram"?url("instagram",instagramQuery):null);
   const campaigns=useReport<Awaited<ReturnType<typeof campaignsResultsBlock>>>(tab==="campaigns"?url("campaigns"):null);
   const finance=useReport<Awaited<ReturnType<typeof resultsFinance>>>(tab==="finance"?url("finance"):null);
   const calendar=useReport<Awaited<ReturnType<typeof resultsAgenda>>>(tab==="calendar"?url("calendar"):null);
@@ -121,13 +142,7 @@ export function ResultsClient({access,funnels,currency,agenda,today,timezone,foo
               <RangePicker value={range} onChange={setRange} today={today} timezone={timezone}/>
             </div>
           )}
-          <nav aria-label="Áreas de resultados" className={styles.tabs}>
-            {available.map(({id,label,icon:Icon})=>(
-              <button key={id} type="button" aria-pressed={tab===id} onClick={()=>setTab(id)}>
-                <Icon size={16} aria-hidden />{label}
-              </button>
-            ))}
-          </nav>
+          <GroupedNavigation<Tab> label="Seções de Resultados" value={tab} onChange={setTab} groups={groups} />
         </section>
       ) : <p className="rounded-2xl border bg-card p-5 text-sm text-text-2">Nenhum relatório disponível com as permissões atuais.</p>}
       {tab==="sales"&&<>
@@ -152,11 +167,13 @@ export function ResultsClient({access,funnels,currency,agenda,today,timezone,foo
       {tab==="support"&&<SupportSection {...support} channel={channel} onChannelChange={setChannel}/>}
       {tab==="legal"&&<LegalResultsSection {...legal}/>}
       {tab==="feedback"&&<FeedbackResults {...feedback} filters={feedbackFilters} onFilters={setFeedbackFilters} onRefresh={()=>setFeedbackRefresh(n=>n+1)}/>}
+      {tab==="instagram"&&<InstagramSection {...instagram} account={account} onAccount={setAccount}/>}
       {tab==="campaigns"&&<CampaignsResultsSection {...campaigns}/>}
       {tab==="finance"&&<FinanceResults {...finance}/>}
       {tab==="calendar"&&<AgendaResults {...calendar}/>}
       {tab==="tasks"&&<TasksResults {...tasks}/>}
       {tab==="sales" && followup}
+      {tab==="sales" && training}
       {food}
     </div>
   </main>;

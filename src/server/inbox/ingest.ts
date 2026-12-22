@@ -674,6 +674,17 @@ export async function ingestInboundMessage(input: {
   // 074: las partes de un grupo que no son la última, y lo que el cerebro no
   // sabe leer, se quedan en la bandeja sin abrir un turno.
   if (group || input.despertar === false) return;
+  // Somente a primeira inserção de uma mensagem recebida chega aqui.
+  if (process.env.PWA_PUSH === "on") {
+    void import("@/server/push/web")
+      .then(({ notifyInbox }) => notifyInbox(organizationId, conversation.id))
+      .catch(() => console.warn("[pwa-push] Falha ao processar notificações."));
+  }
+  if (process.env.NATIVE_PUSH === "on") {
+    void import("@/server/push/native")
+      .then(({ notifyInbox }) => notifyInbox(organizationId, conversation.id))
+      .catch(() => console.warn("[push] Falha ao processar notificações."));
+  }
   if (input.beforeDispatch && await input.beforeDispatch(conversation.id)) return;
 
   // A resposta à confirmação já foi tratada pelo fluxo do chamado.

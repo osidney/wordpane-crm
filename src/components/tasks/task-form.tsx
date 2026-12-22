@@ -1,9 +1,10 @@
 "use client";
+import { initialPlanning, PlanningEditor } from "./productivity";
 import { useEffect, useId, useRef, useState } from "react";
 import type { TeamDirectory } from "@/lib/work-queue";
 import { zonedWallClockToUtc } from "@/lib/time/slots";
 import { recurrenceOptions } from "@/lib/time/task-recurrence";
-import { CalendarClock, ListTodo, Repeat2, Trash2 } from "lucide-react";
+import { CalendarClock, ListTodo, Repeat2, UsersRound, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { TaskListPicker } from "./task-list-picker";
 import { TaskRichEditor, type TaskEditorValue } from "./task-rich-editor";
@@ -46,7 +47,9 @@ export function TaskForm({
   setWorking: (b: boolean) => void;
 }) {
   const task = detail?.task, series = detail?.recurrence;
-  const initialFrequency = series ? recurrenceOptions.find(option =>
+  const [planning,setPlanning]=useState(()=>initialPlanning(task,timezone));
+  const [weekdays,setWeekdays]=useState(series?.weekdays??[]);
+  const initialFrequency = series?.weekdays?.length?"weekdays":series ? recurrenceOptions.find(option =>
     option.frequency === series.frequency && option.interval === series.interval)?.value ?? "custom" : "";
   const [frequency, setFrequency] = useState<string>(initialFrequency);
   const [interval, setIntervalDays] = useState(series?.interval ?? 7);
@@ -90,7 +93,7 @@ export function TaskForm({
   const [stale, setStale] = useState(false);
   const choices = ["", "0", "5", "15", "30", "60", "1440"];
   const [custom, setCustom] = useState(!choices.includes(reminder));
-  const needsDue = custom || reminder !== "" || (!series && !!frequency);
+  const needsDue = planning.reminders.length>0 || custom || reminder !== "" || (!series && !!frequency);
   const dueHint = useId();
   useEffect(() => {
     if (!origin) return;
@@ -116,7 +119,7 @@ export function TaskForm({
               );
               if (draft?.id === hit.id && typeof draft.text === "string") {
                 const initialText = draft.text.slice(0, 16000);
-                setDescription((v) => v || initialText);
+                setDescription((v) => v || {text:initialText,html:null});
                 sessionStorage.removeItem(draftKey);
               }
             } catch {
@@ -153,7 +156,10 @@ export function TaskForm({
       return;
     }
     const option = recurrenceOptions.find(item => item.value === frequency);
-    const recurrence = option ? { frequency: option.frequency, interval: option.interval, leadDays } :
+    const start=planning.start?zonedWallClockToUtc(planning.start.slice(0,10),planning.start.slice(11,16),timezone):null;
+    if(planning.start&&(!start||stamp&&start>stamp)){setError("Confira o início e o prazo da tarefa.");return;}
+    if(frequency==="weekdays"&&!weekdays.length){setError("Escolha os dias da semana.");return;}
+    const recurrence = frequency==="weekdays"?{weekdays,frequency:"days" as const,interval:1,leadDays}:option ? { frequency: option.frequency, interval: option.interval, leadDays } :
       { frequency: "days" as const, interval, leadDays };
     setBusy(true);
     setWorking(true);
@@ -165,6 +171,9 @@ export function TaskForm({
         task ? "PATCH" : "POST",
         {
           title: title.trim(),
+          priority:planning.priority,favorite:planning.favorite,pinned:planning.pinned,estimateMinutes:planning.estimateMinutes,tags:planning.tags,
+          startAt:start?.toISOString()??null,reminders:planning.reminders,
+          ...(JSON.stringify(task?.dependencyIds??[])!==JSON.stringify(planning.dependencyIds)?{dependencyIds:planning.dependencyIds}:{}),
           ...(listId !== (task?.listId || "") ? { listId: listId || null } : {}),
           description: descriptionText,
           ...(description ? { descriptionHtml: description.html } : {}),
@@ -307,8 +316,9 @@ export function TaskForm({
               />
             </label>
           )}
+          <PlanningEditor task={task} data={planning} set={setPlanning}/>
           {!task?.parentId && (!series || series.canManage) && <details className={s.participants} open={series ? changeSeries || undefined : !!frequency || undefined}>
-            <summary><Repeat2 size={15} aria-hidden className="mr-1 inline"/> Recorrência{series ? (series.active ? " ativa" : " pausada") : ""}</summary>
+            <summary><Repeat2 size={16} aria-hidden/> Recorrência{series ? (series.active ? " ativa" : " pausada") : ""}</summary>
             {series && <div>
               {series.active && <small>Próxima criação em {dateTime(series.nextCreate, timezone)}.</small>}
               <label><input type="checkbox" checked={changeSeries} onChange={e => setChangeSeries(e.target.checked)}/> Editar série</label>
@@ -319,6 +329,7 @@ export function TaskForm({
                   <select value={frequency} onChange={e => setFrequency(e.target.value)} required={!!series}>
                     {!series && <option value="">Não repetir</option>}
                     {recurrenceOptions.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}
+                    <option value="weekdays">Dias da semana</option>
                     <option value="custom">A cada quantos dias</option>
                   </select>
                 </label>
@@ -326,6 +337,7 @@ export function TaskForm({
                   <input type="number" required min={0} max={365} value={leadDays} onChange={e => setLeadDays(e.target.valueAsNumber)}/>
                 </label>}
               </div>
+              {frequency==="weekdays"&&<div className="flex flex-wrap gap-3">{["Dom","Seg","Ter","Qua","Qui","Sex","Sáb"].map((label,i)=><label key={label}><input type="checkbox" checked={weekdays.includes(i)} onChange={e=>setWeekdays(e.target.checked?[...weekdays,i].sort():weekdays.filter(x=>x!==i))}/>{label}</label>)}</div>}
               {frequency === "custom" && <label>Intervalo em dias
                 <input type="number" required min={1} max={365} value={interval} onChange={e => setIntervalDays(e.target.valueAsNumber)}/>
               </label>}
@@ -337,7 +349,7 @@ export function TaskForm({
           </details>}
           <details className={s.participants}>
             <summary>
-              Compartilhar com a equipe
+              <UsersRound size={16} aria-hidden /> Compartilhar com a equipe
               {people.filter((p) => p !== assignee).length > 0 &&
                 " (" + people.filter((p) => p !== assignee).length + ")"}
             </summary>

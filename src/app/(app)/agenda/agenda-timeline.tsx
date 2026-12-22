@@ -1,3 +1,5 @@
+import {extraTypes} from "./extra-types";
+import {failed,late as overdue,human} from "@/lib/agenda-unified";
 import Link from "next/link";
 import { Clock, Scale, Dumbbell, Scissors, Stethoscope, PawPrint, CalendarCheck, CheckSquare2, CalendarDays, ChevronDown, ChevronRight, FileText, ListChecks, Mail, Megaphone, Radar, MessageSquare, Receipt, Video } from "lucide-react";
 import type { AgendaEntry } from "@/server/agenda/events";
@@ -6,6 +8,7 @@ import styles from "./agenda.module.css";
 import { CancelMeeting, CancelSend } from "./cancel";
 
 const kinds = {
+  ...extraTypes,
   project: { label: "Projetos", icon: ListChecks },
   legal: { label: "Advocacia", icon: Scale },
   barber: { label: "Barbearia", icon: Scissors },
@@ -32,7 +35,7 @@ function period(entry: AgendaEntry) {
 }
 function Row({ entry: e }: { entry: AgendaEntry }) {
   const { label, icon: Icon } = kinds[e.kind];
-  const late = ["Atrasada", "Vencida", "Falha no envio"].includes(e.status);
+  const late = failed(e)||overdue(e)||["Atrasada", "Vencida", "Falha no envio"].includes(e.status);
   return <li id={e.kind + "-" + e.id} className={styles.timelineRow} data-kind={e.kind}>
     <div className={styles.cardMeta}>
       <span className={styles.hour}><Clock size={16} aria-hidden />{e.time || "Sem horário"}</span>
@@ -41,6 +44,10 @@ function Row({ entry: e }: { entry: AgendaEntry }) {
     <h4 className={styles.cardTitle}>{e.name}</h4>
     <div className={styles.attributes}>
       <span><Icon size={15} aria-hidden />{label}</span>
+      {e.agent&&<span>{e.avatar&&/^(?:data:image\/(?:png|jpeg|webp);base64,|\/agent-portraits\/)[a-zA-Z0-9_+./=-]+$/.test(e.avatar)&&<span aria-hidden className="size-6 rounded-full bg-cover bg-center" style={{backgroundImage:"url("+e.avatar+")"}}/>}Agente · {e.agent}</span>}
+      {e.owner&&<span>{e.owner}</span>}
+      {e.automatic&&<span>Automática</span>}
+      {human(e)&&<span>Requer atenção</span>}
       {e.listName && <span>Lista · {e.listName}</span>}
     </div>
     {e.description && <p className={styles.description}>{e.description}</p>}
@@ -56,6 +63,7 @@ function Row({ entry: e }: { entry: AgendaEntry }) {
   </li>;
 }
 const titles = {
+  programacao:"Programação",
   semana: "Compromissos da semana",
   mes: "Compromissos do mês",
   ano: "Compromissos do ano",
@@ -87,7 +95,7 @@ function TimelineGroups({ entries, day, byDate }: { entries: AgendaEntry[]; day:
 }
 
 export function AgendaTimeline({ entries, day, view, dayHref }: {
-  entries: AgendaEntry[]; day: string; view: "dia" | "semana" | "mes" | "ano"; dayHref?: string;
+  entries: AgendaEntry[]; day: string; view: "dia" | "semana" | "mes" | "ano" | "programacao"; dayHref?: string;
 }) {
   const months = view === "ano" ? groupEntries(entries, entry => entry.day.slice(0, 7)) : null;
   const selectedMonth = day.slice(0, 7);

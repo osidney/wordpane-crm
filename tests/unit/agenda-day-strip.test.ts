@@ -11,7 +11,7 @@ vi.mock("@/server/tasks/access", () => ({ tasksEnabled: async () => true }));
 vi.mock("@/server/tasks/lists", () => ({ myTaskLists: async () => [{ id: "vendas", name: "Vendas" }] }));
 vi.mock("@/server/agenda/events", () => ({ agendaEntries: vi.fn() }));
 vi.mock("@/server/agenda/module-events", () => ({ agendaModuleKinds: vi.fn() }));
-vi.mock("@/app/(app)/agenda/list-filter", () => ({ ListFilter: () => null }));
+vi.mock("next/navigation", () => ({ useRouter: () => ({push: vi.fn()}) }));
 vi.mock("@/app/(app)/agenda/cancel", () => ({ RefreshAgenda: () => null, CancelMeeting: () => null, CancelSend: () => null }));
 
 const entry = (day: string, name: string, kind: AgendaEntry["kind"], listId?: string): AgendaEntry =>
@@ -33,6 +33,10 @@ describe("Agenda diária", () => {
     expect(html).toMatch(/aria-label="segunda-feira, 30 de novembro[^"]*1 compromisso · Tarefas"/);
     expect(html).toMatch(/aria-label="quarta-feira, 2 de dezembro[^"]*1 compromisso · Reuniões"/);
     expect(html).toContain('aria-label="Tudo" aria-description="2 compromissos no período"');
+    expect(html).toContain('aria-label="Tipo de compromisso"');
+    expect(html).toContain('Tudo (2)');
+    expect(html).toContain('Tarefas (2)');
+    expect(html).not.toContain('value="proposal"');
     expect(html).toContain("Planejar retorno");
     expect(html).not.toContain("Apresentação");
   });
@@ -91,4 +95,21 @@ describe("Leitura da agenda", () => {
     if (vista === "mes") expect(html).toContain("+30 compromissos");
     if (vista === "semana") expect(html).toContain("+28 compromissos");
   });
+});
+
+describe("Programação integrada",()=>{
+ it("filtra pelo canal secundário, mantém origem e atravessa o ano",async()=>{
+ vi.mocked(agendaModuleKinds).mockResolvedValue(new Set());
+ vi.mocked(agendaEntries).mockResolvedValue([{...entry("2026-12-31","Natal","social"),status:"Agendada",automatic:true,recordHref:"/marketing?post=post-1",recordLabel:"Ver publicação",channels:["Instagram","Facebook"]},entry("2026-12-31","Reunião de equipe","meet")]);
+ const html=renderToStaticMarkup(await Agenda({searchParams:Promise.resolve({vista:"programacao",data:"2026-12-31",canal:"Facebook"})}));
+ expect(vi.mocked(agendaEntries).mock.calls.at(-1)?.slice(1,3)).toEqual(["2026-12-31","2027-01-06"]);
+ expect(html).toContain("Natal");expect(html).toContain("/marketing?post=post-1");expect(html).not.toContain("Reunião de equipe");
+ expect(html).toContain("canal=Facebook");
+ });
+ it("preserva trinta dias para contratos e não mistura outros tipos",async()=>{
+ vi.mocked(agendaEntries).mockResolvedValue([entry("2026-12-02","Plano ativo","contract"),entry("2026-12-03","Outro compromisso","meet")]);
+ const html=renderToStaticMarkup(await Agenda({searchParams:Promise.resolve({vista:"programacao",data:"2026-12-01",prazo:"30",tipo:"contract"})}));
+ expect(vi.mocked(agendaEntries).mock.calls.at(-1)?.[2]).toBe("2026-12-30");
+ expect(html).toContain("Plano ativo");expect(html).not.toContain("Outro compromisso");
+ });
 });

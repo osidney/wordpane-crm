@@ -1,0 +1,173 @@
+.summary {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+  gap: 0.9rem;
+  width: 100%;
+  padding: 1rem;
+  background: var(--portal-page);
+  border-radius: 0.8rem;
+  align-items: center;
+}
+.extra {
+  width: 100%;
+}
+.extra summary {
+  cursor: pointer;
+  font-weight: 650;
+  color: var(--portal-accent-text);
+  padding-block: 0.3rem;
+}
+.extra[open] > * + * {
+  margin-top: 0.7rem;
+}
+.layout {
+  container-type: inline-size;
+}
+.grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(19.5rem, 35%);
+  gap: 1rem;
+  align-items: start;
+}
+.paper,
+.sign {
+  min-width: 0;
+  background: var(--portal-paper);
+  border: 1px solid var(--portal-line);
+  border-radius: 1rem;
+  box-shadow: 0 6px 22px #10292308;
+  overflow-wrap: anywhere;
+}
+.paper header,
+.sign h2,
+.foot,
+.link {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+}
+.grid svg {
+  flex: none;
+  color: var(--portal-accent-text);
+}
+.paper header {
+  flex-wrap: wrap;
+  justify-content: space-between;
+  padding: 1rem 1.2rem;
+  border-bottom: 1px solid var(--portal-line);
+}
+.paper h2,
+.sign h2 {
+  font-weight: 730;
+  font-size: 1.04rem;
+  line-height: 1.35;
+}
+.link {
+  color: var(--portal-accent-text);
+  font-size: 0.87rem;
+  font-weight: 650;
+  min-height: 2.2rem;
+}
+.link:hover {
+  text-decoration: underline;
+}
+.document {
+  white-space: pre-wrap;
+  line-height: 1.75;
+  font-size: 0.97rem;
+  padding: clamp(1rem, 3cqw, 2.1rem);
+}
+.document p + p {
+  margin-top: 0.95rem;
+}
+.document p:first-child {
+  font-size: 0.78rem;
+  color: var(--portal-muted);
+  font-variant-numeric: tabular-nums;
+}
+.sign {
+  padding: 1.15rem;
+  scroll-margin-top: 1rem;
+  border-top: 3px solid var(--portal-accent);
+}
+.note,
+.foot {
+  color: var(--portal-muted);
+  font-size: 0.88rem;
+  line-height: 1.55;
+  margin-top: 0.65rem;
+}
+.foot {
+  align-items: flex-start;
+  font-size: 0.78rem;
+  margin-top: 1rem;
+  border-top: 1px solid var(--portal-line);
+  padding-top: 0.9rem;
+}
+.foot svg {
+  margin-top: 0.2rem;
+}
+.sign form button {
+  width: 100%;
+  min-height: 2.9rem;
+  white-space: normal;
+  line-height: 1.35;
+}
+.sign form label:has(input[type="checkbox"]) {
+  font-weight: 500;
+  line-height: 1.48;
+}
+.sign form input[name="signerName"] {
+  font-size: 1rem;
+}
+.preview {
+  background: var(--portal-wash);
+  padding: 1rem 0.85rem 0.6rem;
+  border-radius: 0.65rem;
+  text-align: center;
+  color: var(--portal-accent-text);
+}
+.preview span {
+  font:
+    italic 1.45rem/1.4 Georgia,
+    serif;
+  display: block;
+  border-bottom: 1px solid var(--portal-line);
+  padding-bottom: 0.4rem;
+}
+.preview small {
+  display: block;
+  color: var(--portal-muted);
+  margin-top: 0.35rem;
+}
+.sign .preview {
+  margin-block: 0.3rem;
+}
+.checksum {
+  font-size: 0.75rem;
+  color: var(--portal-muted);
+  padding: 1rem 1.25rem;
+  border-top: 1px solid var(--portal-line);
+}
+.checksum code {
+  font-size: 0.72rem;
+  display: block;
+  margin-top: 0.45rem;
+  user-select: all;
+}
+@container (max-width:46rem) {
+  .grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .sign {
+    padding: 1rem;
+  }
+}
+@media (min-height: 760px) {
+  @container (min-width:46.1rem) {
+    .sign {
+      position: sticky;
+      top: 1rem;
+    }
+  }
+}

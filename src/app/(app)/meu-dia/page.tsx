@@ -1,16 +1,22 @@
+import {extraLabels} from "@/server/agenda/unified-types";
+import { DayShortcuts } from "@/components/my-day/shortcuts";
+import {CommunityDay} from "@/components/marketing/community-day";
+import { MarketingDay } from "@/components/marketing-day";
+import {ManagementDay} from "@/components/management/day";
 import { slaLabels, slaStatus } from "@/lib/sla";
 import { canUseModule, needsConversationFilter } from "@/lib/auth/crm-access";
 import { contactScope, conversationScope, nativeVisibility, taskVisibility } from "@/server/access/scope";
 import { tasksEnabled } from "@/server/tasks/access";
 import styles from "@/components/my-day/day.module.css";
+import { trainingSummary } from "@/server/academy/integrations";
 import Link from "next/link";
 import { PageHeader } from "@/components/ui/page-header";
 import {
-  AlarmClock,
+  Sparkles, Target,
   Cake,
   Dumbbell,
   ArrowLeft,
-  CalendarDays, CalendarPlus, ListTodo, ReceiptText, UserRound, Users, Video,
+  CalendarDays, ListTodo, ReceiptText, UserRound, Users, Video,
   ArrowRight,
   BriefcaseBusiness,
   CalendarClock,
@@ -308,6 +314,7 @@ export default async function MyDay({
       href: "/inbox?conversation=" + encodeURIComponent(wait.id), at: Date.parse(wait.desde) });
   }
   const commercialKinds = {
+    ...extraLabels,
     proposal: "Proposta",
     campaign: "Campanha",
     email: "E-mail agendado",
@@ -320,21 +327,21 @@ export default async function MyDay({
     href: "/propostas?id=" + encodeURIComponent(row.id),
   }));
   const commercialEvents = [...commercial.events].sort((a, b) => a.day.localeCompare(b.day));
-  for (const { id, kind, name, description, recordHref, day, time, status } of commercialEvents) {
+  for (const { id, kind, name, description, recordHref, day, time, status,automatic,failed,attention:needsReview } of commercialEvents) {
     if (!(kind in commercialKinds) || !recordHref) continue;
     if (kind === "campaign" && status !== "Programada") continue;
     if (kind === "proposal") {
       proposalRows.push({ id, title: name, detail: "Aguardando aceite · Vence em " + dayLabel(day), href: recordHref });
     }
-    const overdue = (kind === "prospect" && status === "Atrasada") || (kind === "project" && status === "Vencida");
-    if (kind === "prospect" && plannedProspects.has(recordHref + "|" + day + "|" + time)) continue;
-    if (overdue) attention.push({
-      id: kind + ":" + id, priority: 2, title: name, detail: kind==="project"?"Prazo de projeto vencido":"Retorno de prospecção em atraso",
+    const overdue = !!failed || (kind === "prospect" && status === "Atrasada") || (kind === "project" && status === "Vencida");
+    if ((kind === "prospect"||kind==="outreach") && plannedProspects.has(recordHref + "|" + day + "|" + time)) continue;
+    if (overdue||needsReview) attention.push({
+      id: kind + ":" + id, priority: 2, title: name, detail: kind in extraLabels?status:kind==="project"?"Prazo de projeto vencido":"Retorno de prospecção em atraso",
       href: recordHref, at: zonedWallClockToUtc(day, time, timezone)?.getTime() ?? now.getTime(),
     });
     if (day > lastDay || (horizon && day < firstDay)) continue;
     planning.push({ id, kind: commercialKinds[kind as keyof typeof commercialKinds], title: name,
-      detail: description, href: recordHref, day, time, overdue });
+      detail:kind in extraLabels?[status,automatic?"Automática":null,description].filter(Boolean).join(" · "):description, href: recordHref, day, time, overdue });
   }
   attention.sort((a, b) => a.priority - b.priority ||
     (a.priority === 1 ? b.at - a.at : a.at - b.at) || a.title.localeCompare(b.title, "pt-BR"));
@@ -441,13 +448,10 @@ export default async function MyDay({
                 : new Intl.DateTimeFormat("pt-BR", { dateStyle: "full", timeZone: timezone }).format(now)}</span>
             </p>
           </div>
-          {agenda && (
-            <Link className={styles.agendaLink} aria-label="Abrir agenda"
-              href={"/agenda?vista=dia&data=" + (horizon ? tomorrow : today)}>
-              <CalendarPlus size={17} aria-hidden /><span><span>Abrir </span>agenda</span>
-            </Link>
-          )}
+          <DayShortcuts tasks={showTasks} owner={s.role === "owner"}
+            agenda={agenda ? "/agenda?vista=dia&data=" + (horizon ? tomorrow : today) : null} />
         </header>
+        <div id="first-access-reminder" className="mt-3 flex flex-wrap gap-2 empty:hidden" />
         <section className={styles.overview} aria-label="Período e resumo">
           <div className={styles.overviewHeader}>
             <PeriodNav horizon={horizon} team={teamView} />
@@ -458,6 +462,16 @@ export default async function MyDay({
               </nav>
             )}
           </div>
+          <section className={styles.direction} aria-label="Prioridade">
+            <div>
+              <h2><Sparkles size={17} />{horizon ? "Direção do período" : "Direção do dia"}</h2>
+              <strong>{attention.length > 1 ? attention.length + " prioridades para revisar" : focusTitle}</strong>
+              <p>{[attention.length > 1 ? "Comece por " + focusTitle : null, focusDetail].filter(Boolean).join(" · ")}</p>
+            </div>
+            <Link href={s.role === "owner" && !horizon ? "/inteligencia" : focusHref ?? "#planejamento"}>
+              {s.role === "owner" && !horizon ? "Revisar plano" : focusHref ? "Abrir prioridade" : "Ver agenda"} <ArrowRight size={16}/>
+            </Link>
+          </section>
           <nav aria-label="Resumo do período" className={styles.metrics}>
             {indicators.map(({ id, label, value, icon: Icon }) => {
               const content = (
@@ -476,25 +490,21 @@ export default async function MyDay({
             })}
           </nav>
         </section>
-        <section className={styles.alert} data-urgent={Boolean(focusAlert || priority?.overdue)} aria-label="Prioridade">
-          <span><AlarmClock size={17} aria-hidden /><strong>Prioridade</strong></span>
-          <div><b>{focusTitle}</b>{focusDetail && <small>{focusDetail}</small>}</div>
-          {focusHref && <Link href={focusHref}>
-            {focusHref.startsWith("/inbox?") ? "Atender" : "Abrir"} <ArrowRight size={17} aria-hidden />
-          </Link>}
-        </section>
         <div className={styles.dashboard}>
-          <DayList id="planejamento" title="Planejamento" empty="Nenhum compromisso previsto para este período.">
+          <DayList id="planejamento" title={teamView ? "Agenda da equipe" : "Minha agenda"} notice={agenda && <div className="flex flex-wrap gap-3"><Link className={styles.more} href={"/agenda?vista=programacao&data="+firstDay}>Programação</Link><Link className={styles.more} href={"/agenda?vista=dia&data=" + firstDay}>Abrir agenda <ArrowRight size={15}/></Link></div>} empty="Nenhum compromisso previsto para este período.">
             {planningRows({ items: sortedPlanning, today, agenda })}
           </DayList>
-          <DayList id="atencao" title="Requer sua atenção" empty="Nenhuma pendência urgente no momento.">
+          <DayList id="atencao" title="Prioridades" icon={<Target size={19}/>} notice={s.role === "owner" && <Link className={styles.more} href="/inteligencia?area=radar"><Sparkles size={16}/>Ver radar de oportunidades</Link>} empty="Nenhuma pendência urgente no momento.">
             {attention.map((row, index) => {
               const wait = waitingDetails.get(row.id);
               return (
                 <li key={row.id}>
                   <Link href={row.href} className={styles.row}>
                     <DayAvatar name={row.title} index={index} />
-                    <span className={styles.copy}><b>{row.title}</b><small>{wait?.subtitle ?? row.detail}</small></span>
+                    <span className={styles.copy}>
+                      <span className={styles.reason}>{wait ? row.detail.split(" há ")[0] : row.detail}</span>
+                      <b>{row.title}</b>{wait && <small>{wait.subtitle}</small>}
+                    </span>
                     {wait && <span className={styles.late} title={row.detail}>{wait.duration}</span>}
                     <ChevronRight size={15} aria-hidden />
                   </Link>
@@ -503,6 +513,9 @@ export default async function MyDay({
             })}
           </DayList>
         </div>
+        {!horizon && <CourseDeadlines session={s}/>}
+        {!horizon && s.role==="owner" && <><MarketingDay org={org}/><CommunityDay/></>}
+        {!horizon && <ManagementDay org={org} owner={s.role==="owner"} member={team.current} personal={showTasks} />}
         <aside className={styles.tracking} aria-label="Acompanhamento">
           {canUseModule(s, "inbox") && <Section
             id="conversas"
@@ -584,4 +597,12 @@ export default async function MyDay({
       </div>
     </main>
   );
+}
+
+async function CourseDeadlines({session}:{session:Parameters<typeof trainingSummary>[0]}){
+  const summary=await trainingSummary(session);
+  if(!summary?.ending)return null;
+  return <Link className="block rounded-2xl border bg-card p-4 text-sm font-semibold text-brand-text" href="/cursos?aba=acessos">
+    Cursos · {summary.ending} {summary.ending===1?"período de acesso termina":"períodos de acesso terminam"} nas próximas 24 horas · Ver matrículas
+  </Link>;
 }

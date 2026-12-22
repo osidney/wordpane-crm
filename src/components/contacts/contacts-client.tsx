@@ -14,7 +14,7 @@ import {
   MessageSquareText,
   Mail,
   ClipboardList,
-  Search,
+  Search, SlidersHorizontal,
   Send,
   Upload,
   UserPlus,
@@ -38,12 +38,13 @@ import { ImportContactsDialog } from "./import-contacts-dialog";
 import { NewContactDialog } from "./new-contact-dialog";
 import { StartConversation } from "./start-conversation";
 
-export function ContactsClient({billing=false,initialContact=null,canExport=false,food=false}:{food?:boolean;billing?:boolean;initialContact?:ContactDto|null;canExport?:boolean}) {
+export function ContactsClient({intelligence=false,billing=false,initialContact=null,canExport=false,food=false}:{intelligence?:boolean;food?:boolean;billing?:boolean;initialContact?:ContactDto|null;canExport?:boolean}) {
   const router = useRouter();
   const [contacts, setContacts] = useState<ContactDto[]>([]);
   const [query, setQuery] = useState("");
   const [stage, setStage] = useState("all");
   const [stages, setStages] = useState<{id:string; label:string}[]>([]);
+  const [filtersOpen, setFiltersOpen] = useState(false);
   const [showArchived, setShowArchived] = useState(false);
   const [editing, setEditing] = useState<ContactDto | null>(initialContact);
   const [creando, setCreando] = useState(false);
@@ -134,6 +135,10 @@ export function ContactsClient({billing=false,initialContact=null,canExport=fals
         />
       <section aria-label="Diretório de contatos" className={styles.directory}>
         <div className={styles.toolbar}>
+          <h2 className={styles.directoryTitle}>
+            Lista de contatos
+            {!loading && !failed && <span className="wp-count">{pagination.total.toLocaleString("pt-BR")}</span>}
+          </h2>
           <div className={styles.search}>
             <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
             <Input
@@ -146,7 +151,12 @@ export function ContactsClient({billing=false,initialContact=null,canExport=fals
               className="w-full pl-8"
             />
           </div>
-          <div className={styles.filters}>
+          <button type="button" aria-label="Filtros de contatos" aria-controls="contact-filters"
+            aria-expanded={filtersOpen} className={styles.toggle} onClick={()=>setFiltersOpen(!filtersOpen)}>
+            <SlidersHorizontal size={16} aria-hidden />
+            {(showArchived || stage !== "all") && <span className="wp-count">{Number(showArchived)+Number(stage!=="all")}</span>}
+          </button>
+          <div id="contact-filters" data-expanded={filtersOpen} className={styles.filters}>
             <label className={styles.archiveFilter}>
               <input
                 type="checkbox"
@@ -225,7 +235,7 @@ export function ContactsClient({billing=false,initialContact=null,canExport=fals
                                 <BotOff aria-hidden size={12} className="mr-1" /> Sem agente
                               </Badge>
                             )}
-                            {c.source?.source === "capturada" && <Badge variant="secondary">{SOURCE_LABELS[c.source.value]}</Badge>}
+                            {c.source?.source === "capturada" && SOURCE_LABELS[c.source.value] && <Badge variant="secondary">{SOURCE_LABELS[c.source.value]}</Badge>}
                           </div>
                         </div>
                       </div>
@@ -308,7 +318,7 @@ export function ContactsClient({billing=false,initialContact=null,canExport=fals
         {!failed && pagination.total > 0 && (
           <nav aria-label="Paginação de contatos" className={styles.pagination}>
             <span className="text-muted-foreground">{(pagination.page - 1) * pagination.pageSize + 1}–{Math.min(pagination.page * pagination.pageSize, pagination.total)} de {pagination.total} {pagination.total === 1 ? "contato" : "contatos"}</span>
-            <div className="flex items-center gap-2">
+            <div className={pagination.pages === 1 ? "hidden md:flex items-center gap-2" : "flex flex-wrap items-center gap-2"}>
               <Button variant="outline" size="sm" disabled={loading || pagination.page <= 1} onClick={() => setPage(pagination.page - 1)}>Anterior</Button>
               <span>Página {pagination.page} de {pagination.pages}</span>
               <Button variant="outline" size="sm" disabled={loading || pagination.page >= pagination.pages} onClick={() => setPage(pagination.page + 1)}>Próxima</Button>
@@ -319,6 +329,7 @@ export function ContactsClient({billing=false,initialContact=null,canExport=fals
       </section>
       {editing && (
         <ProfileDialog
+          intelligence={intelligence}
           billing={billing}
           contact={editing}
           onClose={() => setEditing(null)}

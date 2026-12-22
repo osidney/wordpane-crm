@@ -139,7 +139,10 @@ it("oferece somente horários disponíveis para a conversa", async () => {
     .mockResolvedValueOnce([
       { label: "Terça, 15h", startUtc: "2026-12-15T18:00:00Z" },
     ]);
-  expect(await prepare(owner, "thread", "booking", agent)).toBeNull();
+  expect(await prepare(owner, "thread", "booking", agent)).toMatchObject({
+    challenge: undefined,
+    reply: expect.stringContaining("Não encontrei horários livres"),
+  });
   expect((await prepare(owner, "thread", "booking", agent))?.reply).toContain(
     "Terça, 15h",
   );

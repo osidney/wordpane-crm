@@ -45,7 +45,7 @@ it("exibe nome, retrato, etapas e horário, sem inventar um agente para registro
   const html = render(h(MoveBadge, { move }));
   for (const token of [
     "Lia",
-    "agent-portraits.webp",
+    "agent-portraits/lia.webp",
     "Novo → Qualificação",
     move.at,
   ])

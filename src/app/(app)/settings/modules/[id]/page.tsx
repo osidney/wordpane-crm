@@ -50,6 +50,7 @@ export default async function ModulePage({
   const company=id==="proposals"?(await readPreference(s.organizationId,"company")).data:null
   const info=company?.section==="company"?company.value:null
   const suggested=info?{companyName:info.legal||info.trade,cnpj:info.document.replace(/[^A-Za-z0-9]/g,"").length===14?info.document:"",address:[info.address,info.city,info.state,info.zip].filter(Boolean).join(", "),email:info.email,phone:info.phone}:null
+  if(id==="marketing" && s.role!=="owner") notFound();
   const selected = (await modulesFor(s.organizationId)).find((m) => m.id === id);
   if (!selected) notFound();
   if (selected.id === "instagram_automations" && selected.active && canManageInstagramAutomations(s)) {
@@ -123,6 +124,20 @@ export default async function ModulePage({
             {canUseModule(s,"inbox") && mayManageRules(s) && <Link href={followupBuilderHref} className={buttonVariants()}>Abrir construtor <ArrowRight size={16}/></Link>}
             <form action={deactivateModule.bind(null,"followup")}><Button variant="outline">Desativar módulo</Button></form>
           </section>
+          ) : selected.id === "marketing" ? (
+            <section className="space-y-3 rounded-2xl border bg-card p-5">
+              <Link href="/marketing?section=accounts" className={buttonVariants()}>Conectar contas de anúncios</Link>
+              <p className="text-sm text-text-2">Desativar interrompe análises e sincronizações, revoga os links compartilhados e remove as credenciais locais. Os relatórios são preservados.</p>
+              <form action={deactivateModule.bind(null,"marketing")}><Button variant="outline">Desativar módulo</Button></form>
+            </section>
+          ) : selected.id === "commerce" || selected.id === "fiscal" ? (
+            <section className="space-y-4 rounded-2xl border bg-card p-5">
+              <div className="flex flex-wrap gap-2">{selected.id==="commerce" ? <>
+              <Link href="/servicos" className={buttonVariants()}>Serviços e planos</Link>
+              <Link href="/contratos" className={buttonVariants({variant:"outline"})}>Contratos</Link></>:<Link className={buttonVariants()} href="/notas-fiscais">Configurar notas fiscais</Link>}</div>
+              <p className="text-sm text-text-2">Desativar preserva o histórico. Assinaturas no provedor continuam em vigor e precisam ser administradas separadamente.</p>
+              <form action={deactivateModule.bind(null,selected.id)}><Button variant="outline">Desativar módulo</Button></form>
+            </section>
           ) : selected.id === "tasks" || selected.id === "proposals" ? (
             <section className="space-y-3 rounded-2xl border bg-card p-5">
               <Link href={selected.id === "tasks" ? "/tarefas" : "/propostas"} className={buttonVariants()}>Abrir {selected.id === "tasks" ? "tarefas" : "propostas"} <ArrowRight size={16} /></Link>
@@ -178,6 +193,13 @@ export default async function ModulePage({
               <Link href="/academias?guia=catalog" className={buttonVariants()}>Abrir Academias <ArrowRight size={16} aria-hidden /></Link>
               <form action={deactivateModule.bind(null,"gym")}><Button variant="outline">Desativar módulo</Button></form>
             </section>
+          ) : selected.id === "academy" ? (
+            <div className="flex flex-wrap items-center gap-3">
+              <p className="w-full">Para os alunos acessarem as aulas, ative também o Portal do cliente e convide os participantes. Desativar os cursos preserva as aulas e o progresso.</p>
+              <Link className={buttonVariants()} href="/cursos">Gerenciar cursos</Link>
+              <Link className={buttonVariants({variant:"outline"})} href="/settings/modules/customer_portal">Configurar portal</Link>
+              <form action={deactivateModule.bind(null,"academy")}><Button variant="outline">Desativar módulo</Button></form>
+            </div>
           ) : selected.id === "customer_portal" ? (
             <section className="space-y-4 rounded-2xl border bg-card p-5">
               <div>

@@ -1,0 +1,98 @@
+.nav {
+  container-type: inline-size;
+  width: 100%;
+  min-width: 0;
+  flex: none;
+  color: var(--text);
+}
+.nav button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: .5rem;
+  min-height: 2.375rem;
+  padding: .35rem .75rem;
+  font-size: .8125rem;
+  font-weight: 650;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+  border-radius: .65rem;
+  cursor: pointer;
+}
+.nav svg { flex: none; }
+.nav button:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.bar {
+  display: flex;
+  padding: .3125rem;
+  border-radius: .94rem;
+  gap: .2rem;
+  background: var(--bg-panel);
+}
+.group { position: relative; flex: 1 1 0; display: flex; min-width: 0; }
+.trigger { width: 100%; color: var(--text-2); }
+.trigger[aria-current] {
+  color: var(--accent-text);
+  background: var(--bg-raised);
+  box-shadow: var(--wp-tab-shadow);
+}
+.nav button:hover, .nav button[aria-expanded="true"], .item[aria-current] {
+  background: var(--accent-tint);
+  color: var(--accent-text);
+}
+.trigger[aria-expanded="true"] svg:last-child { transform: rotate(180deg); }
+.dropdown, .sheet, .nav .compact {
+  background: var(--bg-raised);
+  border: 1px solid var(--border);
+}
+.dropdown {
+  position: absolute;
+  top: calc(100% + .65rem);
+  left: 0;
+  width: 16.25rem;
+  z-index: 20;
+  padding: .44rem;
+  border-radius: 1rem;
+  box-shadow: 0 12px 34px #0f382522;
+}
+.dropdown[data-end="true"] { left: auto; right: 0; }
+.nav .item, .nav .compact { width: 100%; text-align: left; justify-content: flex-start; gap: .75rem; min-height: 2.75rem; }
+.item svg, .nav .compact { color: var(--accent-text); }
+.check { margin-left: auto; }
+.nav .compact { display: none; min-height: 2.875rem; }
+.sheet {
+  margin: auto auto 0;
+  width: 100%;
+  max-width: 100%;
+  max-height: 90dvh;
+  padding: 0;
+  color: var(--text);
+  border-radius: 1.25rem 1.25rem 0 0;
+  overscroll-behavior: contain;
+}
+.sheet::backdrop { background: #0e2c2860; }
+.header {
+  position: sticky;
+  top: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background: var(--bg-raised);
+  font-size: 1.0625rem;
+  font-weight: 650;
+  padding: .6rem .75rem .45rem 1.25rem;
+}
+.header button { min-height: 2.75rem; width: 2.75rem; }
+.list { padding: 0 .75rem calc(1rem + env(safe-area-inset-bottom)); }
+.title { margin: .9rem .75rem .25rem; font-size: .75rem; font-weight: 650; color: var(--text-2); }
+@container (max-width: 65rem) {
+  .nav .trigger { padding-inline: .35rem; font-size: .75rem; gap: .35rem; }
+}
+/* Five groups fit alongside the action button on smaller desktops. */
+@container (44rem < width <= 52rem) {
+  .bar:has(> :nth-child(6)) { display: none; }
+  .bar:has(> :nth-child(6)) + .compact { display: flex; }
+}
+@container (max-width: 44rem) {
+  .bar { display: none; }
+  .nav .compact { display: flex; }
+}

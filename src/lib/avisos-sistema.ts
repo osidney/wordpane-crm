@@ -49,11 +49,11 @@ export function urlDeConversacion(conversationId: string): string {
 }
 
 /**
- * Solo se navega a rutas de la Bandeja de la propia app: un `data.url`
+ * Solo se navega a rutas de avisos de la propia app: un `data.url`
  * manipulado no puede sacar al operador a otro sitio.
  */
 export function urlDeAvisoSegura(url: unknown): string | null {
-  return typeof url === "string" && /^\/inbox(\?(conversation=[\w%-]+(&vista=esperando)?|vista=esperando))?$/.test(url) ? url : null;
+  return typeof url === "string" && /^\/(?:(?:agenda|tarefas|pipeline)|inbox(\?(conversation=[\w%-]+(&vista=esperando)?|vista=esperando))?)$/.test(url) ? url : null;
 }
 
 /** D6 — 1 s, 2 s, 4 s… hasta 30 s. */

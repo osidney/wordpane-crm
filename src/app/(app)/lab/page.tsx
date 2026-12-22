@@ -4,8 +4,8 @@ import { LabClient } from "@/components/lab/lab-client";
 
 export const dynamic = "force-dynamic";
 
-export default async function LabPage() {
+export default async function LabPage({searchParams}:{searchParams:Promise<{aba?:string}>}) {
   const session=await requireSession();
-  if(session.role==="owner")return <Central lab/>;
+  if(session.role==="owner")return <Central lab learning={(await searchParams).aba==="aprendizado"}/>;
   return <LabClient />;
 }

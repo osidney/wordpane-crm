@@ -167,3 +167,13 @@ export function startAudioNotes() {
   setInterval(() => void tick(), 5000).unref();
   void tick();
 }
+/** Transcrição avulsa sem gravar o áudio em conversas ou na biblioteca. */
+export async function taskTranscript(org:string,mime:string,bytes:Buffer){
+ const {audioSettingsView}=await import("./audio-credentials");
+ const settings=await audioSettingsView(org);
+ const format=audioFormat(mime,bytes);
+ const {speechProvider:provider,speechModel:model}=settings;
+ if(!settings.transcript||!format||!settings.credentials[provider])return null;
+ const result=await measured({org,provider,model,kind:"transcription",channel:"tasks"},()=>requestAudioProvider(org,provider,"audio/transcriptions",transcriptionBody(provider,model,bytes,format)));
+ return typeof result.text==="string"?result.text.trim():null;
+}

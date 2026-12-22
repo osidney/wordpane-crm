@@ -1,6 +1,6 @@
 "use client";
 import { Metric, MetricGrid } from "@/components/ui/metric";
-import { useEffect, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import Link from "next/link";
 import {
   ArrowUpRight,
@@ -12,6 +12,7 @@ import {
   Clock3,
   ReceiptText,
   Search,
+  SlidersHorizontal,
 } from "lucide-react";
 import { financeStates, withinDuePeriod } from "@/lib/finance-ledger";
 import type { financeLedger } from "@/server/asaas/finance";
@@ -43,6 +44,9 @@ export function FinanceLedger({
     [period, setPeriod] = useState(initialFilters?.period ?? "all"),
     [through, setThrough] = useState(initialFilters?.through),
     [page, setPage] = useState(0);
+  const [showFilters, setShowFilters] = useState(false);
+  const filterId = useId();
+  const activeFilters = [kind, status, period].filter(value => value !== "all").length;
   useEffect(() => {
     const controller = new AbortController();
     setError("");
@@ -160,50 +164,57 @@ export function FinanceLedger({
                 }}
               />
             </label>
-            <select
-              aria-label="Tipo de cobrança"
-              value={kind}
-              onChange={(e) => {
-                setKind(e.target.value);
-                setPage(0);
-              }}
-            >
-              <option value="all">Todos os tipos</option>
-              <option>Avulsa</option>
-              <option>Recorrente</option>
-            </select>
-            <select
-              aria-label="Situação da cobrança"
-              value={status}
-              onChange={(e) => {
-                setStatus(e.target.value);
-                setPage(0);
-              }}
-            >
-              <option value="all">Todas as situações</option>
-              <option value="pendentes">Em aberto ou em atraso</option>
-              {Object.entries(financeStates).map(([v, t]) => (
-                <option key={v} value={v}>
-                  {t}
-                </option>
-              ))}
-            </select>
-            <select
-              aria-label="Período de vencimento"
-              value={period}
-              onChange={(e) => {
-                setPeriod(e.target.value);
-                setPage(0);
-              }}
-            >
-              <option value="all">Todos os vencimentos</option>
-              <option value="today">Vencem hoje</option>
-              {[7, 15, 30].map((n) => (
-                <option key={n} value={n}>
-                  Próximos {n} dias
-                </option>
-              ))}
-            </select>
+            <Button type="button" variant="outline" size="sm" className={styles.filterToggle}
+              aria-expanded={showFilters} aria-controls={filterId} onClick={() => setShowFilters(open => !open)}>
+              <SlidersHorizontal size={15} aria-hidden />
+              Filtros{activeFilters > 0 && ` (${activeFilters})`}
+            </Button>
+            <div className={styles.filterOptions} id={filterId} data-open={showFilters}>
+              <select
+                aria-label="Tipo de cobrança"
+                value={kind}
+                onChange={(e) => {
+                  setKind(e.target.value);
+                  setPage(0);
+                }}
+              >
+                <option value="all">Todos os tipos</option>
+                <option>Avulsa</option>
+                <option>Recorrente</option>
+              </select>
+              <select
+                aria-label="Situação da cobrança"
+                value={status}
+                onChange={(e) => {
+                  setStatus(e.target.value);
+                  setPage(0);
+                }}
+              >
+                <option value="all">Todas as situações</option>
+                <option value="pendentes">Em aberto ou em atraso</option>
+                {Object.entries(financeStates).map(([v, t]) => (
+                  <option key={v} value={v}>
+                    {t}
+                  </option>
+                ))}
+              </select>
+              <select
+                aria-label="Período de vencimento"
+                value={period}
+                onChange={(e) => {
+                  setPeriod(e.target.value);
+                  setPage(0);
+                }}
+              >
+                <option value="all">Todos os vencimentos</option>
+                <option value="today">Vencem hoje</option>
+                {[7, 15, 30].map((n) => (
+                  <option key={n} value={n}>
+                    Próximos {n} dias
+                  </option>
+                ))}
+              </select>
+            </div>
           </div>
         </header>
         {through && (

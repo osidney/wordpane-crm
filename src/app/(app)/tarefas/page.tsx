@@ -1,3 +1,5 @@
+import { getSql } from "@/lib/db";
+import { prefs, emptyPrefs } from "@/lib/task-workspace";
 import { callTaskDraft } from "@/server/ai/agent-calls";
 import { canReadConversation } from "@/server/access/scope";
 import { notFound, redirect } from "next/navigation";
@@ -37,13 +39,25 @@ export default async function TasksPage({
     getSettings(session.organizationId),
     teamDirectory(session.organizationId, session.userId),
   ]);
+  const [stored] =
+    await getSql()`select settings,revision from crm_task_workspace where organization_id=${session.organizationId} and member_id=${team.current}`;
+  const parsed = prefs.safeParse(stored?.settings);
   const { tipo, origem, nova, tarefa, titulo } = params;
-  if (typeof tarefa === "string" && tarefa) redirect("/tarefas/" + encodeURIComponent(tarefa));
+  if (typeof tarefa === "string" && tarefa)
+    redirect("/tarefas/" + encodeURIComponent(tarefa));
   let draft;
   if (params.ligacao !== undefined) {
-    if (nova !== "1" || tipo !== "conversation" || typeof origem !== "string" ||
-        !origem || origem.length > 200 || typeof params.ligacao !== "string" ||
-        !canUseModule(session, "inbox") || !(await canReadConversation(session, origem))) notFound();
+    if (
+      nova !== "1" ||
+      tipo !== "conversation" ||
+      typeof origem !== "string" ||
+      !origem ||
+      origem.length > 200 ||
+      typeof params.ligacao !== "string" ||
+      !canUseModule(session, "inbox") ||
+      !(await canReadConversation(session, origem))
+    )
+      notFound();
     draft = await callTaskDraft(session.organizationId, origem, params.ligacao);
     if (!draft) notFound();
   }
@@ -55,13 +69,24 @@ export default async function TasksPage({
     origem.length <= 6000
       ? {
           link: { kind: tipo as LinkKind, id: origem },
-          ...(draft ?? {title: typeof titulo === "string" ? titulo.slice(0, 250) : ""}),
+          ...(draft ?? {
+            title: typeof titulo === "string" ? titulo.slice(0, 250) : "",
+          }),
         }
       : null;
   return (
     <TaskWorkspace
-      key={JSON.stringify([tarefa, nova, origin?.link, origin?.title, params.ligacao])}
+      key={JSON.stringify([
+        tarefa,
+        nova,
+        origin?.link,
+        origin?.title,
+        params.ligacao,
+      ])}
       team={team}
+      initialPrefs={parsed.success ? parsed.data : emptyPrefs}
+      initialRevision={stored?.revision ?? 0}
+      canAI={canUseModule(session, "agent")}
       canDelete={canUseModule(session, "tasks", true)}
       canBook={agendaEnabled()}
       canCharge={asaasEnabled() && canConfigure(session.role)}

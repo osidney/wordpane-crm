@@ -2,6 +2,7 @@
 
 import { addDaysISO } from "@/lib/time/slots";
 import { cn } from "@/lib/utils";
+import styles from "./results.module.css";
 
 export type Range = { from: string; to: string };
 
@@ -29,7 +30,7 @@ export function RangePicker({
 
   return (
     <div className="flex min-w-0 max-w-full flex-wrap items-center gap-2">
-      <div className="flex flex-wrap gap-1" role="group" aria-label="Período">
+      <div className="grid w-full grid-cols-3 gap-1 sm:flex sm:w-auto sm:flex-wrap" role="group" aria-label="Período">
         {atajos.map((a) => (
           <button
             key={a.label}
@@ -37,7 +38,7 @@ export function RangePicker({
             aria-pressed={activo?.label === a.label}
             onClick={() => onChange(a.range)}
             className={cn(
-              "rounded-md border px-2.5 py-1 text-xs font-medium transition-colors",
+              "min-h-9 rounded-lg border px-1.5 py-1 text-xs sm:px-2.5 font-medium transition-colors",
               "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
               activo?.label === a.label
                 ? "border-brand bg-brand-tint text-brand-text"
@@ -48,7 +49,8 @@ export function RangePicker({
           </button>
         ))}
       </div>
-      <div className="flex min-w-0 max-w-full items-center gap-1.5 text-xs text-text-3">
+      <div className={cn(styles.dateFields, "flex min-w-0 max-w-full items-center gap-1.5 text-xs text-text-3")}>
+        <span aria-hidden className={styles.dateLabel}>De</span>
         <input
           type="date"
           value={value.from}
@@ -57,7 +59,8 @@ export function RangePicker({
           className="h-8 min-w-0 rounded-md border border-input bg-background px-2 text-xs text-foreground"
           aria-label="De"
         />
-        <span aria-hidden>a</span>
+        <span aria-hidden className={styles.dateSeparator}>a</span>
+        <span aria-hidden className={styles.dateLabel}>Até</span>
         <input
           type="date"
           value={value.to}

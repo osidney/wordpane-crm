@@ -454,7 +454,7 @@ export function Editor({
         icon={Megaphone}
         title={row ? "Editar campanha" : "Nova campanha"}
         description={row ? row.name : "Campanha de WhatsApp"}
-        actions={<Button type="button" variant="outline" size="sm" onClick={() => { if (!busy && guard.mayLeave()) close(); }} disabled={busy}><ArrowLeft size={16} aria-hidden /> Voltar</Button>}
+        actions={<Button type="button" variant="outline" size="sm" onClick={async () => { if (!busy && (await guard.mayLeave())) close(); }} disabled={busy}><ArrowLeft size={16} aria-hidden /> Voltar</Button>}
       />
       <fieldset disabled={busy} className="campaign-editor-layout">
         <div className="campaign-editor-fields campaign-panel">

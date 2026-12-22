@@ -1,3 +1,6 @@
+import { tasks as pushTaskReminders } from "@/server/push/reminders";
+const notified = vi.hoisted(()=>vi.fn());
+vi.mock("@/server/push/web",()=>({notifyEvent:notified,pushConfig:()=>undefined}));
 import { randomUUID } from "node:crypto";
 import { beforeAll, afterAll, describe, it, expect, vi } from "vitest";
 import { getSql } from "@/lib/db";
@@ -49,6 +52,42 @@ describe.runIf(enabled)(
       for (const id of [org, other])
         await getSql()`delete from organization where id=${id}`;
       for (const id of users) await getSql()`delete from "user" where id=${id}`;
+    });
+    it("separa alertas da tarefa e revalida o acesso antes do push",async()=>{
+      const pg=getSql();
+      await pg`insert into settings_module(organization_id,module) values(${org},'tasks') on conflict do nothing`;
+      const task=await createTask(ctx(0),{title:"Lembrar",dueAt:new Date(Date.now()+60000).toISOString(),reminderMinutes:5,reminders:[5,2],coassigneeIds:[members[1]!]});
+      await pushTaskReminders(org);
+      expect(notified).toHaveBeenCalledTimes(2);
+      expect(new Set(notified.mock.calls.map(c=>c[2])).size).toBe(2);
+      const viewer=(i:number)=>({...ctx(i),role:"member"});
+      const check=notified.mock.calls[0]![3];
+      expect(await check(viewer(0))).toBe(true);
+      expect(await check(viewer(1))).toBe(true);
+      expect(await check(viewer(2))).toBe(false);
+      await pg`update crm_task set reminder_seen_at=now() where id=${task.id}`;
+      expect(await check(viewer(0))).toBe(false);
+      expect(await check(viewer(1))).toBe(true);
+      await deleteTask({...ctx(0),role:"member"},task.id,task.revision);
+    });
+    it("aplica planejamento, dependências e sessões de foco por organização",async()=>{
+      const a=await createTask(ctx(0),{title:"Preparar",priority:3,tags:[{name:"Venda",color:"#112233"}],estimateMinutes:15,dueAt:"2030-01-02T12:00:00Z",reminders:[5,15,5]});
+      expect(a).toMatchObject({priority:3,reminders:[15,5],tags:[{name:"Venda",color:"#112233"}]});
+      await expect(createTask(ctx(4),{title:"Outra",dependencyIds:[a.id]})).rejects.toMatchObject({status:422});
+      await expect(patchTask(ctx(0),a.id,{revision:1,startAt:"2030-02-01T00:00:00Z"})).rejects.toMatchObject({status:422});
+      const b=await createTask(ctx(0),{title:"Enviar",dependencyIds:[a.id]});
+      expect(b.blocked).toBe(true);
+      await expect(patchTask(ctx(0),a.id,{revision:1,dependencyIds:[b.id]})).rejects.toMatchObject({status:409});
+      await expect(patchTask(ctx(0),b.id,{revision:1,status:"done"})).rejects.toMatchObject({status:409});
+      await patchTask(ctx(0),a.id,{revision:1,status:"done"});
+      const timer=await patchTask(ctx(0),b.id,{revision:1,timer:"pomodoro"});
+      expect(timer.timerLimit).toBe(1500);
+      await getSql()`update crm_task set timer_started_at=now()-interval '1 hour' where id=${b.id}`;
+      const stop=await patchTask(ctx(0),b.id,{revision:timer.revision,timer:"stop"});
+      expect(stop).toMatchObject({spentSeconds:1500,timerStartedAt:null,blocked:false});
+      expect((await taskDetails(ctx(0),b.id)).events[0]?.changes).toContain("spent_seconds");
+      await deleteTask({...ctx(0),role:"member"},b.id,stop.revision);
+      await deleteTask({...ctx(0),role:"member"},a.id,2);
     });
     it("pagina comentários e notifica apenas participantes da tarefa mencionados", async () => {
       const task = await createTask(ctx(0), {title:"Discussão da proposta",participantIds:[members[2]!]});

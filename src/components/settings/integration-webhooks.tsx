@@ -1,5 +1,6 @@
 "use client";
 
+import { askCrm } from "@/components/ui/ask-crm";
 import { Radio, RefreshCw, Send, Webhook } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { TechnicalHeading } from "./technical-heading";
@@ -228,11 +229,9 @@ export function IntegrationWebhooks() {
                       size="sm"
                       variant="outline"
                       disabled={busy}
-                      onClick={() => {
+                      onClick={async () => {
                         if (
-                          window.confirm(
-                            "Enviar o evento integration.test ao destino externo? Uma automação conectada poderá ser executada.",
-                          )
+                          (await askCrm({title:"Testar webhook?", message:"Enviar o evento integration.test ao destino externo? Uma automação conectada poderá ser executada.", confirmLabel:"Enviar teste", tone:"success"}))
                         )
                           void update("PATCH", { action: "test", id: hook.id });
                       }}

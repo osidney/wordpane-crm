@@ -1,4 +1,5 @@
 "use client";
+import {MarketingOrigin} from "@/components/marketing-origin"
 import {ContactFields} from "@/components/settings/record-fields"
 import { MaskedInput } from "@/components/ui/masked-input";
 import { useEffect, useId, useState, type ReactNode } from "react";
@@ -29,6 +30,7 @@ import {
 } from "@/lib/contact-profile";
 import type { ContactDto, SourceValue, StageDto } from "@/lib/types";
 import { CreateLinkedTask } from "@/components/tasks/create-linked-task";
+import { CustomerAvatar } from "@/components/inbox/customer-avatar";
 import { ProspectContactLinks } from "@/components/prospecting/contact-links";
 import { FencePanel } from "@/components/clientfence/panel";
 import { useProposalsEnabled } from "@/components/proposals/module-context";
@@ -38,13 +40,17 @@ import { CONTACT_ATTENDANCE_TITLE, ContactAttendanceFields } from "@/components/
 import { formatBirthDate, maskBirthDateInput, parseBirthDateInput } from "@/lib/birthday";
 import { normalizeLookupCode } from "@/lib/contact-lookup";
 import { LookupFeedback, useContactLookup } from "./contact-lookup";
+import { useMobileDialog } from "../ui/use-mobile-dialog";
+import { SectionPicker } from "../ui/section-picker";
 import { useModalDialog } from "@/components/ui/crm-dialog";
 import { RegistrationSummary, type RegistrationData } from "./registration-summary";
 import s from "./profile-dialog.module.css";
+import { ProfileIntelligence } from "@/components/intelligence/customer";
 
 type Props = {
+  intelligence?: boolean;
   showRegistration?: boolean;
-  contact?: Pick<ContactDto,"id"|"name"|"phone"> & Partial<Pick<ContactDto,"notes"|"aiPaused">>;
+  contact?: Pick<ContactDto,"id"|"name"|"phone"> & Partial<Pick<ContactDto,"notes"|"aiPaused"|"channel">>;
   billing?: boolean;
   onClose: () => void;
   onSaved: (id: string) => void;
@@ -106,6 +112,7 @@ function Shortcut({ value, label }: { value: string; label: string }) {
 }
 
 export function ProfileDialog({
+  intelligence,
   showRegistration,
   contact,
   billing,
@@ -114,6 +121,7 @@ export function ProfileDialog({
   onExisting,
 }: Props) {
   const dialog = useModalDialog();
+  useMobileDialog(dialog);
   const contactId = contact?.id;
   const [receivedData, setReceivedData] = useState<RegistrationData | null>(null);
   const [page, setPage] = useState<Page>(showRegistration ? "received" : "identity");
@@ -313,9 +321,9 @@ export function ProfileDialog({
     >
       <div className={s.frame}>
         <header className={`${s.hero} crm-brand-band crm-light-heading`}>
-          <span className={`${s.avatar} crm-band-icon`} aria-hidden>
+          {contact?.channel==="instagram" ? <CustomerAvatar seed={contact.id} name={contact.name} channel="instagram" size="lg" /> : <span className={`${s.avatar} crm-band-icon`} aria-hidden>
             {profile.kind === "company" ? <Building2 /> : <ContactRound />}
-          </span>
+          </span>}
           <div className="min-w-0 flex-1">
             <small className="crm-band-muted">{contact ? "Ficha do contato" : "Contatos"}</small>
             <h2 id="contact-profile-title">
@@ -334,6 +342,8 @@ export function ProfileDialog({
             <X size={16} />
           </Button>
         </header>
+        <SectionPicker<Page> mobileOnly label="Seção da ficha" value={page} onChange={setPage}
+          options={tabs.map(({key,label,Icon})=>({value:key as Page,label,icon:Icon}))}>
         <nav className={s.tabs} aria-label="Seções da ficha">
           {tabs.map(({ key, label, Icon }) => (
             <button
@@ -347,13 +357,15 @@ export function ProfileDialog({
             </button>
           ))}
         </nav>
-        <div className={s.content}>
+        </SectionPicker>
+        <div key={page} className={s.content}>
           {loading ? (
             <p role="status">Carregando ficha…</p>
           ) : page === "received" ? (
             receivedData && <RegistrationSummary data={receivedData} />
           ) : page === "identity" ? (
             <div className={s.section}>
+              {contact && <MarketingOrigin key={contact.id} id={contact.id}/>}
               {contact && (
                 <FencePanel
                   key={contact.id}
@@ -739,6 +751,7 @@ export function ProfileDialog({
                   />
                 </div>
                 <ProspectContactLinks contactId={contact.id} />
+                {intelligence && <ProfileIntelligence key={contact.id} id={contact.id} />}
 
                 <label className="flex items-center gap-2 text-sm">
                   <input

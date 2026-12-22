@@ -1,3 +1,4 @@
+import { uazEnabled } from "@/server/uazapi/settings";
 import { agentCalendar, shareLimits } from "@/server/agenda/agent-booking";
 import { randomUUID } from "node:crypto";
 import { addDaysISO, dayIsoInTz, todayInTz } from "@/lib/time/slots";
@@ -15,7 +16,7 @@ type SalesShare = {
   id: string;
   organization_id: string;
   conversation_id: string | null;
-  lead_id: string;
+  lead_id: string | null;
   kind: "proposal" | "booking";
   title: string;
   company: string;
@@ -52,7 +53,13 @@ async function lookup(ctx: Context) {
   if (!id) return null;
   const [r] =
     await getSql()<SalesShare[]>`select s.*,o.name company from sales_share s join organization o on o.id=s.organization_id where s.id=${id} and s.expires_at>now()`;
-  return r;
+  if(r)return r;
+  const [group]=await getSql()<SalesShare[]>`select s.id,s.organization_id,s.conversation_id,null::text lead_id,'booking' kind,s.title,o.name company,'group' details,null::integer cents
+    from group_booking_share s join organization o on o.id=s.organization_id
+    join conversation c on c.id=s.conversation_id and c.organization_id=s.organization_id and not c.is_test
+    join contact p on p.id=c.contact_id and p.organization_id=s.organization_id and p.channel='whatsapp' and p.wa_identity ~ '@g[.]us$'
+    where s.id=${id} and s.expires_at>now() and crm_uaz_group_visible(p.organization_id,p.channel,p.wa_identity,${uazEnabled()})`;
+  return group;
 }
 const missing = () => renderBookingStatus({ title: "Agendamento online" });
 
@@ -153,6 +160,7 @@ export async function POST(req: Request, ctx: Context) {
         bookingId: "shared-" + r.id,
         organizationId: r.organization_id,
         conversationId: r.conversation_id,
+        customerReminders:r.lead_id ? undefined : false,
         source: r.details?.startsWith("agent:") ? "ai" : "manual",
         limits: shareLimits(r.details),
         title: r.title,

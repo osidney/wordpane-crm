@@ -1,3 +1,4 @@
+import { Assistant } from "@/components/intelligence/assistant";
 import {FieldCatalog} from "@/components/settings/record-fields"
 import {readPreference} from "@/server/settings/center"
 import { formsActive } from "@/server/forms/studio";
@@ -6,6 +7,9 @@ import { enabledVerticals } from "@/server/verticals/access";
 import { gymEnabled } from "@/server/gym/service";
 import { mailboxEnabled } from "@/server/mailbox/access";
 import { readMenuOrder } from "@/server/menu-order";
+import { academyEnabled } from "@/server/academy/access";
+import { marketingEnabled } from "@/server/marketing/access";
+import { commerceAdmin,commerceEnabled,fiscalEnabled } from "@/server/commerce-access";
 import { proposalsEnabled } from "@/server/proposals/access";
 import { showInstagramAutomations } from "@/server/instagram/automation-store";
 import { followupEnabled } from "@/server/followup/access";
@@ -20,6 +24,7 @@ import { getSessionOrNull } from "@/lib/auth/session";
 import { leerSesion } from "@/lib/auth/leer-sesion";
 import { aparienciaActual } from "@/server/apariencia";
 import { getBranding } from "@/server/branding";
+import { FirstAccess } from "@/components/onboarding/first-access";
 import { AppShell } from "@/components/app-shell";
 import { SessionKeepalive } from "@/components/session-keepalive";
 import { resolveCommit } from "@/lib/version";
@@ -61,6 +66,7 @@ export default async function AppLayout({
 
   return (
     <AppShell
+      userKey={session.organizationId + ":" + session.userId}
       initialAlerts={alerts.data}
       menuOrder={await readMenuOrder(session)}
       branding={branding}
@@ -77,6 +83,10 @@ export default async function AppLayout({
       // prop, igual que los canales de la Bandeja. El nav es un componente de
       // cliente: no puede —ni debe— leer variables de entorno.
       mailbox={canUseModule(session, "mailbox") && await mailboxEnabled(session.organizationId)}
+      academy={canUseModule(session,"settings",true) && !needsConversationFilter(session) && await academyEnabled(session.organizationId)}
+      marketing={session.role==="owner" && await marketingEnabled(session.organizationId)}
+      commerce={commerceAdmin(session) && await commerceEnabled(session.organizationId)}
+      fiscal={commerceAdmin(session) && await fiscalEnabled(session.organizationId)}
       proposals={await proposalsEnabled(session.organizationId)}
       verticals={await enabledVerticals(session.organizationId)}
       gym={canUseModule(session,"gym") && await gymEnabled(session.organizationId)}
@@ -93,6 +103,8 @@ export default async function AppLayout({
     >
       {/* 073 — La sesión la renueva el navegador: ver `leerSesion`. */}
       <SessionKeepalive />
+      {session.role==="owner" && <Assistant simulation={process.env.WORDPANE_LOCAL_SIMULATOR==="1"}/>}
+      <FirstAccess key={session.organizationId + ":" + session.userId} name={authSession?.user.name ?? ""} company={branding.name} />
       <FieldCatalog fields={fields.data} sources={sources.data}>{children}</FieldCatalog>
     </AppShell>
   );

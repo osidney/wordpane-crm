@@ -125,7 +125,7 @@
   .filterFields .filterSelect, .filterFields .selectInput { width: 100%; }
 }
 @container (max-width: 26rem) {
-  .funnelControl, .filterFields .search { grid-column: 1 / -1; max-width: none; }
+  .funnelControl, .filterFields .filterSelect, .filterFields .search { grid-column: 1 / -1; max-width: none; }
   .filterFields .funnelSelect { flex: 1; justify-content: space-between; }
 }
 .funnelControl {
@@ -482,3 +482,39 @@
 }
 
 .stage:focus-within { border-color: var(--accent-soft); }
+
+@media (max-width: 767px) {
+  .stagePicker {
+    display: flex; align-items: center; gap: .75rem; font-size: .85rem; font-weight: 600;
+    background: var(--bg); border: 1px solid var(--border); border-radius: .85rem;
+    padding: .4rem .6rem .4rem .85rem; position: sticky; top: 0; z-index: 2;
+  }
+  .stagePicker select, .moveStage {
+    min-width: 0; width: 100%; min-height: 2.625rem; padding: .4rem .65rem;
+    border: 1px solid var(--border); border-radius: .65rem; background: var(--bg);
+    color: var(--text); font-size: 1rem; text-overflow: ellipsis;
+  }
+  .lead { cursor: pointer; }
+  .moveStage { color: var(--accent-text); font-weight: 600; margin-top: .25rem; }
+  .stage { flex: 1 0 100%; max-width: none; }
+  .boardScroll { flex: none; overflow: visible; min-height: 0; }
+  .board { height: auto; }
+  .stageLeads { overflow: visible; }
+  .leadTitle, .stageTitle h2 { min-width: 0; overflow-wrap: anywhere; }
+  .leadTitle button, .leadTitle span { overflow-wrap: anywhere; white-space: normal; }
+}
+
+@container (max-width: 23rem) {
+  .heading .indicators { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: .375rem; }
+  .heading .indicators > div {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: .35rem;
+    padding: .55rem;
+  }
+  .heading .indicators > div:last-child { grid-column: 1 / -1; }
+  .heading .indicators dt { font-size: .75rem; }
+  .heading .indicators dd { margin-left: auto; }
+}

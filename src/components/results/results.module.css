@@ -18,26 +18,35 @@
 }
 .controls {
   min-width: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: .65rem;
+}
+.range {
+  min-width: 0;
+  padding: .75rem .9rem;
   border: 1px solid var(--border);
   border-radius: 1.15rem;
-  overflow: hidden;
   background: var(--bg);
   box-shadow: var(--crm-surface-shadow);
 }
-.range { min-width: 0; padding: .75rem .9rem; border-bottom: 1px solid var(--border); }
-.tabs,
+.dateLabel { display: none; }
+@container (max-width: 24rem) {
+  .range .dateFields {
+    display: grid;
+    width: 100%;
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: .375rem .75rem;
+  }
+  .dateFields input { width: 100%; min-height: 2.5rem; }
+  .dateLabel { display: inline; font-weight: 600; }
+  .dateSeparator { display: none; }
+}
 .filters {
   display: flex;
   flex-wrap: wrap;
   gap: 0.45rem;
 }
-.tabs {
-  align-items: center;
-  padding: .55rem .7rem;
-  background: var(--bg-subtle);
-}
-.tabs a,
-.tabs button,
 .filters button {
   display: inline-flex;
   align-items: center;
@@ -48,23 +57,12 @@
   font-weight: 600;
   transition: background-color 150ms ease, color 150ms ease;
 }
-.tabs button:hover,
 .filters button:hover {
   background: var(--bg-hover);
-}
-.externalTab {
-  margin-left: auto;
-  border: 1px solid var(--border);
-  color: var(--text-2);
-}
-.externalTab:hover {
-  background: var(--bg-hover);
-  color: var(--text);
 }
 .filters button {
   border: 1px solid var(--border);
 }
-.tabs button[aria-pressed="true"],
 .filters button[aria-pressed="true"] {
   background: var(--accent-tint);
   color: var(--accent-text);
@@ -80,23 +78,9 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
-  .tabs {
-    flex-wrap: nowrap;
-    overflow-x: auto;
-    scroll-snap-type: x proximity;
-  }
-  .tabs button {
-    flex: 0 0 auto;
-    scroll-snap-align: start;
-  }
-  .tabs a,
-  .tabs button,
   .filters button {
     font-size: 0.8rem;
     padding: 0.4rem 0.6rem;
-  }
-  .externalTab {
-    margin-left: 0;
   }
 }
 

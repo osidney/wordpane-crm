@@ -27,3 +27,9 @@ drizzle/meta/*
 *.tsbuildinfo
 scratch
 scripts/local
+
+# Native clients have separate toolchains.
+apps/wordpane
+
+.mcp.json
+.claude

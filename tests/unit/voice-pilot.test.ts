@@ -215,9 +215,67 @@ it.runIf(process.env.CALLS_TEST_PORT)(
       expect(
         await requestPilot("a", "u", { ...cmd, attempt: randomUUID() }),
       ).toBe("rejected");
+      await pg`update crm_voice_pilot set created_at=now()-interval '6 minutes'`;
+      vi.stubEnv("CRM_VOICE_PILOT_SIP_ORIGIN", origin.phone_number);
+      const agent = remote(target, "sip_trunk");
+      agent.conversation_config.agent.prompt.built_in_tools.transfer_to_number.params.transfer_rules[0]!.provider_configs[0]!.config.type =
+        "sip_cold_conference_transfer";
+      network.mockResolvedValueOnce(
+        Response.json({ success: true, conversation_id: "test_sip" }),
+      );
+      vi.stubGlobal("fetch", async (url: string, opts: RequestInit) => {
+        if (opts.method === "GET")
+          return Response.json(
+            url.includes("/agents/")
+              ? agent
+              : {
+                  ...origin,
+                  provider: "sip_trunk",
+                  outbound_trunk: { address: "sip.example.invalid" },
+                },
+          );
+        return network(url, opts);
+      });
+      expect(
+        await requestPilot("a", "u", { ...cmd, attempt: randomUUID() }),
+      ).toBe("accepted");
+      expect(network.mock.calls.at(-1)?.[0]).toBe(
+        "https://api.elevenlabs.io/v1/convai/sip-trunk/outbound-call",
+      );
+      expect(JSON.parse(network.mock.calls.at(-1)?.[1].body)).toEqual({
+        agent_id: "agent_1",
+        agent_phone_number_id: "phone_test",
+        to_number: cmd.destination,
+      });
     } finally {
       await pg.end();
       vi.doUnmock("@/lib/db");
     }
   },
 );
+it("exige origem SIP exata, tronco de saída e transferência SIP no piloto", async () => {
+  const { inspectPilot } = await import("@/server/ai/voice-readiness");
+  const a = remote(target, "sip_trunk");
+  a.conversation_config.agent.prompt.built_in_tools.transfer_to_number.params.transfer_rules[0]!.provider_configs[0]!.config.type =
+    "sip_cold_conference_transfer";
+  const phone = {
+    ...origin,
+    provider: "sip_trunk",
+    outbound_trunk: { address: "sip.example.invalid" },
+  };
+  const verify = (p: unknown) =>
+    inspectPilot(
+      a,
+      p,
+      "agent_1",
+      "phone_test",
+      target,
+      cmd.destination,
+      "Lia\nSuporte\nTeste",
+      origin.phone_number,
+    );
+  expect(verify(phone).ready).toBe(true);
+  expect(verify({ ...phone, outbound_trunk: null }).ready).toBe(false);
+  expect(verify({ ...phone, phone_number: cmd.destination }).ready).toBe(false);
+  expect(verify(origin).ready).toBe(false);
+});

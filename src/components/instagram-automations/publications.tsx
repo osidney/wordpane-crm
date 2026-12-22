@@ -3,18 +3,27 @@
 import { mediaRequest } from "@/lib/instagram-media-request";
 import { Instagram } from "@/components/channel-icons";
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { createContext, useContext, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { ArrowUpRight, Film, ImageIcon, RefreshCw } from "lucide-react";
+import { MessageCircle, ArrowUpRight, Film, ImageIcon, RefreshCw } from "lucide-react";
 import { instagramWorkspaceHref } from "@/lib/instagram-automations";
 import type { InstagramPostOption } from "@/server/instagram/send";
 import { Button, buttonVariants } from "@/components/ui/button";
 import type { FormEvent } from "react";
 import { instagramAction, instagramAutomationEndpoint } from "./actions";
 
-type Page = { posts: InstagramPostOption[]; next: string | null };
+type Page = { posts: (InstagramPostOption & {commentCount?:number})[]; next: string | null };
 type Selection = { id: string; story: boolean };
 
+const Media = createContext<InstagramPostOption[]>([]);
+export function PostLink({id}:{id:string}){
+  const post=useContext(Media).find(p=>p.id===id);
+  return <Link className="inline-flex min-w-0 max-w-full items-center gap-2 text-xs font-semibold text-brand-text hover:underline" href={instagramWorkspaceHref+"?guia=comentarios&post="+encodeURIComponent(id)}>
+    {/* eslint-disable-next-line @next/next/no-img-element */}
+    {post?.thumbnail?<img src={post.thumbnail} alt="" loading="lazy" referrerPolicy="no-referrer" className="size-8 shrink-0 rounded-lg object-cover"/>:<ImageIcon size={16}/>}
+    <span className="max-w-48 truncate">{post?.caption||"Ver publicação"}</span><ArrowUpRight size={14}/>
+  </Link>
+}
 export function InstagramMediaLibrary({ selected, story, connected, children }: {
   selected: string; story: boolean; connected: boolean; children: React.ReactNode;
 }) {
@@ -40,7 +49,7 @@ export function InstagramMediaLibrary({ selected, story, connected, children }: 
   }, [selected, story, connected, hasFullPreview]);
 
   async function request(signal?: AbortSignal, cursor?: string) {
-    const query = new URLSearchParams({ tipo: scope });
+    const query = new URLSearchParams({ tipo: scope, contagens:"1" });
     if (cursor) query.set("cursor", cursor);
     const body = await mediaRequest<Page>(instagramAutomationEndpoint + "?" + query, signal);
     if (!Array.isArray(body?.posts)) throw new Error("Resposta de mídia inválida. Tente novamente.");
@@ -67,8 +76,8 @@ export function InstagramMediaLibrary({ selected, story, connected, children }: 
 
   return <div className="grid min-w-0 items-start gap-4 lg:grid-cols-[minmax(260px,340px)_minmax(0,1fr)]">
     <aside className="min-w-0 overflow-hidden rounded-2xl border bg-card">
-      <header className="flex items-center justify-between gap-2 border-b bg-brand-tint px-4 py-3">
-        <h2 className="font-semibold">Mídia do Instagram</h2>
+      <header className="flex items-center justify-between gap-2 border-b bg-card px-4 py-3">
+        <h2 className="flex items-center gap-2 font-bold"><ImageIcon className="size-9 shrink-0 rounded-xl bg-brand-tint p-2 text-brand-text"/>Publicações</h2>
         <Button size="icon" variant="ghost" type="button" title="Atualizar mídia" aria-label="Atualizar mídia" disabled={!connected}
           onClick={() => { setData(undefined); setRevision(value => value + 1); }}><RefreshCw size={16} aria-hidden /></Button>
       </header>
@@ -78,7 +87,7 @@ export function InstagramMediaLibrary({ selected, story, connected, children }: 
       </nav>
       {!story && <Link href={href({ id: "", story: false })} aria-current={!selected ? "page" : undefined}
         className="block border-b px-4 py-3 text-sm font-medium text-primary hover:bg-primary/5">Todos os comentários</Link>}
-      {page?.posts.length ? <ul className="grid max-h-[28rem] grid-cols-2 gap-2.5 overflow-y-auto bg-muted/35 p-2.5 sm:grid-cols-3 lg:grid-cols-2">
+      {page?.posts.length ? <ul className="grid max-h-40 grid-cols-3 lg:max-h-[39rem] gap-2.5 overflow-y-auto bg-muted/35 p-2.5 sm:grid-cols-3 lg:grid-cols-2">
         {page.posts.map(post => <li key={post.id} className="min-w-0">
           <Link href={href({ id: post.id, story })} aria-current={selected === post.id ? "page" : undefined}
             className={`group block h-full rounded-xl border bg-card p-1.5 text-sm focus-visible:outline focus-visible:outline-primary ${selected === post.id ? "border-brand bg-brand-tint shadow-sm" : "border-transparent hover:border-border"}`}>
@@ -87,11 +96,13 @@ export function InstagramMediaLibrary({ selected, story, connected, children }: 
                 // eslint-disable-next-line @next/next/no-img-element
                 ? <img src={post.thumbnail} alt="" loading="lazy" referrerPolicy="no-referrer" className="absolute inset-0 size-full object-cover" />
                 : post.video || post.kind === "reel" ? <Film size={24} aria-hidden /> : <ImageIcon size={24} aria-hidden />}
+              {post.commentCount!==undefined && <span title="Comentários no CRM" className="absolute bottom-1.5 left-1.5 flex items-center gap-1 rounded-md bg-black/75 px-1.5 py-1 text-xs font-semibold text-white"><MessageCircle size={12}/>{post.commentCount}</span>}
               {post.thumbnail && (post.video || post.kind === "reel") && <span className="absolute bottom-1.5 right-1.5 grid size-6 place-items-center rounded-md bg-black/65 text-white">
                 <Film size={13} aria-label="Vídeo" />
               </span>}
             </div>
             <p className="mt-1.5 truncate px-0.5 text-xs font-medium" title={post.caption || undefined}>{post.caption || (post.kind === "reel" ? "Reel" : post.kind === "story" ? "Story" : "Publicação")}</p>
+            {post.publishedAt && Number.isFinite(Date.parse(post.publishedAt)) && <span className="text-xs text-muted-foreground">{new Date(post.publishedAt).toLocaleDateString("pt-BR",{day:"numeric",month:"short",timeZone:"America/Sao_Paulo"})}</span>}
           </Link>
         </li>)}
       </ul> : <p className="p-4 text-sm text-muted-foreground">{!connected ? "Conecte uma conta para ver as publicações."
@@ -128,7 +139,7 @@ export function InstagramMediaLibrary({ selected, story, connected, children }: 
           </a>}
         </div>
       </section>}
-      {children}
+      <Media.Provider value={page?.posts??[]}>{children}</Media.Provider>
     </div>
   </div>;
 }

@@ -1,0 +1,55 @@
+.day,
+.strip {
+  background: var(--bg-raised);
+  border: 1px solid var(--border);
+  border-radius: 1rem;
+  padding: 0.85rem 1rem;
+  margin-block: 0.75rem;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-size: 0.875rem;
+}
+.day summary,
+.strip,
+.more {
+  display: flex;
+  gap: 0.6rem;
+  align-items: center;
+  font-weight: 600;
+  color: var(--accent-text);
+  cursor: pointer;
+}
+.day summary::after {
+  content: "+";
+  margin-left: auto;
+}
+.day[open] summary::after {
+  content: "−";
+}
+.day summary::-webkit-details-marker {
+  display: none;
+}
+.day small,
+.strip small {
+  display: block;
+  color: var(--text-2);
+  font-weight: 400;
+  line-height: 1.5;
+  margin-top: 0.3rem;
+}
+.day p {
+  white-space: pre-line;
+  margin-top: 0.7rem;
+}
+.strip {
+  justify-content: space-between;
+  font-weight: 400;
+  color: var(--text);
+}
+.strip svg {
+  flex: none;
+  color: var(--accent-text);
+}
+.strip:hover {
+  background: var(--accent-tint);
+}

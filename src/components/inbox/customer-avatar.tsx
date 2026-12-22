@@ -11,14 +11,16 @@ export function CustomerAvatar({ name, seed, size, channel }: React.ComponentPro
     const controller = new AbortController();
     let timer: ReturnType<typeof setTimeout>;
     async function load() {
+      let delay = 600000;
       try {
         const res = await fetch("/api/contacts/" + encodeURIComponent(seed) + "/photo", { signal: controller.signal });
         if (res.ok) {
           const { url } = await res.json();
+          if (!url && channel==="instagram") delay=60000;
           if (!controller.signal.aborted) setPhoto({ id: seed, url });
         }
       } catch { /* Keep the current photo while the network recovers. */ }
-      if (!controller.signal.aborted) timer = setTimeout(load, 600000);
+      if (!controller.signal.aborted) timer = setTimeout(load, delay);
     }
     const observer = new IntersectionObserver(entries => {
       if (entries.some(e => e.isIntersecting)) { observer.disconnect(); void load(); }

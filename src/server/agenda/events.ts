@@ -1,3 +1,5 @@
+import {unifiedEvents} from "./unified";
+import type {Metadata,ExtraKind} from "./unified-types";
 import type { SessionContext } from "@/lib/auth/session";
 import { canUseModule, type CrmModule } from "@/lib/auth/crm-access";
 import { bookingScope, contactScope, scheduledChatScope, taskVisibility } from "@/server/access/scope";
@@ -10,7 +12,7 @@ import { addDaysISO, dayIsoInTz, timeInTz, zonedWallClockToUtc } from "@/lib/tim
 
 import { moduleEntries, type agendaModuleKinds } from "./module-events";
 
-export type AgendaEntry = {id:string;kind:"meet"|"message"|"charge"|"action"|"task"|"proposal"|"campaign"|"email"|"prospect"|"gym"|"barber"|"clinic"|"petshop"|"legal"|"project";recordHref?:string;recordLabel?:string;listId?:string|null;listName?:string|null;leadId?:string;isTest?:boolean;day:string;time:string;name:string;description:string;status:string;link?:string|null;conversation?:string|null;canCancel?:boolean};
+export type AgendaEntry = Metadata & {id:string;kind:ExtraKind|"meet"|"message"|"charge"|"action"|"task"|"proposal"|"campaign"|"email"|"prospect"|"gym"|"barber"|"clinic"|"petshop"|"legal"|"project";recordHref?:string;recordLabel?:string;listId?:string|null;listName?:string|null;leadId?:string;isTest?:boolean;day:string;time:string;name:string;description:string;status:string;link?:string|null;conversation?:string|null;canCancel?:boolean};
 const sentStatus:Record<string,string>={pending:"Agendada",sending:"Enviando",sent:"Enviada",failed:"Falha no envio",uncertain:"Verificar envio",cancelled:"Cancelada"};
 const paidStatus:Record<string,string>={PENDING:"Pendente",RECEIVED:"Recebida",CONFIRMED:"Confirmada",OVERDUE:"Vencida",REFUNDED:"Estornada",RECEIVED_IN_CASH:"Recebida em dinheiro",DELETED:"Excluída"};
 const bookingStatus={agendada:"Agendada",realizada:"Realizada",no_show:"Ausência",cancelada:"Cancelada"};
@@ -19,7 +21,7 @@ export async function agendaEntries(org:string,from:string,to:string,tz:string,f
   const pg=getSql();
   const db=getDb(), {scheduledChat:j,booking:b,asaasCharge:c,contact,conversation}=schema;
   const start=zonedWallClockToUtc(from,"00:00",tz)!, end=zonedWallClockToUtc(addDaysISO(to,1),"00:00",tz)!;
-  const [messages,meetings,charges,actions,tasks,extras]=await Promise.all([
+  const [messages,meetings,charges,actions,tasks,unified,extras]=await Promise.all([
     (filter==="all" || filter==="message") && allows("inbox") ? db.select().from(j).where(scoped(j.organizationId,org,gte(j.due,start),lt(j.due,end),scheduledChatScope(viewer))) : [],
     (filter==="all" || filter==="meet") && allows("calendar") ? db.select({booking:b,name:contact.name}).from(b).leftJoin(contact,and(eq(contact.id,b.contactId),eq(contact.organizationId,b.organizationId)))
       .where(scoped(b.organizationId,org,eq(b.kind,"session"),sql`${b.status} <> 'cancelada'`,gte(b.scheduledAt,start),lt(b.scheduledAt,end),meetingCreator === undefined ? undefined : eq(b.creatorUserId,meetingCreator),bookingScope(viewer))) : [],
@@ -32,28 +34,29 @@ export async function agendaEntries(org:string,from:string,to:string,tz:string,f
       .leftJoin(schema.member,eq(schema.member.id,schema.leadOpenAction.nextOwner)).leftJoin(schema.user,eq(schema.user.id,schema.member.userId))
       .where(scoped(schema.leadOpenAction.organizationId,org,gte(schema.leadOpenAction.nextDue,start),lt(schema.leadOpenAction.nextDue,end),contactScope(viewer))) : [],
     userId && allows("tasks") && (filter==="all" || filter==="task") ? pg<{
-      id:string;title:string;description:string;due:Date|string;status:string;listId:string|null;listName:string|null
-    }[]>`select t.id,t.title,left(t.description,500) description,t.due_at due,t.status,personal_list.id as "listId",personal_list.name as "listName"
+      id:string;title:string;description:string;due:Date|string;status:string;listId:string|null;listName:string|null;owner:string
+    }[]>`select t.id,t.title,(select u.name from member a join "user" u on u.id=a.user_id where a.id=t.assignee_id and a.organization_id=t.organization_id) as owner,left(t.description,500) description,t.due_at due,t.status,personal_list.id as "listId",personal_list.name as "listName"
       from crm_task t join member m on m.organization_id=t.organization_id
         and (m.id=t.assignee_id or t.coassignee_ids @> array[m.id])
       ${personalListJoin(pg,pg`m.id`)}
       join settings_module s on s.organization_id=t.organization_id and s.module='tasks'
       where t.organization_id=${org} and m.user_id=${userId}
       and t.due_at>=${start.toISOString()} and t.due_at<${end.toISOString()} ${taskVisibility(pg, viewer)}` : [],
+    viewer&&viewer.organizationId===org&&filter==="all"?unifiedEvents(viewer,start,end,tz,true):[],
     moduleEntries({org,from,to,start,end,timezone:tz,filter,viewer,kinds}),
   ]);
   const when=(d:Date)=>({day:dayIsoInTz(d,tz),time:timeInTz(d.toISOString(),tz)});
   const result:AgendaEntry[]=[
-    ...extras,
+    ...extras,...unified,
     ...tasks.map(t=>{
       const due = new Date(t.due);
-      return {id:t.id,kind:"task" as const,...when(due),name:t.title,description:t.description,listId:t.listId,listName:t.listName,
+      return {id:t.id,kind:"task" as const,...when(due),instant:due.getTime(),owner:t.owner,name:t.title,description:t.description,listId:t.listId,listName:t.listName,
         status:t.status==="done"?"Concluída":due.getTime()<Date.now()?"Atrasada":"Pendente"};
     }),
-    ...actions.map(a=>({id:a.id,leadId:a.leadId,kind:"action" as const,...when(a.due!),name:a.name,description:a.title+" · "+(a.owner??"Sem responsável"),status:a.due!.getTime()<Date.now()?"Atrasada":"Pendente"})),
-    ...messages.map(m=>({id:m.id,kind:"message" as const,...when(m.due),name:m.recipient,description:[m.channel==="email"?"E-mail":isChannel(m.channel)?CHANNEL_LABEL[m.channel]:m.channel,m.interactive?.type==="buttons"?"Botões":m.interactive?.type==="carousel"?"Carrossel":null,m.body,m.detail].filter(Boolean).join(" · "),status:sentStatus[m.status]??m.status,conversation:m.conversationId,canCancel:m.status==="pending"})),
-    ...meetings.map(({booking:m,name})=>({id:m.id,isTest:m.isTest,kind:"meet" as const,canCancel:m.status==="agendada",...when(m.scheduledAt),name:m.title || name || m.notes || "Reunião",description:[m.title && (name || m.notes),m.hostName && `Com: ${m.hostName}`,m.connector==="google"?"Google Meet":"Reunião",m.durationMinutes+" min",m.linkPending?"Link pendente":null,m.isTest?"Teste":null].filter(Boolean).join(" · "),status:m.attendance==="confirmed" && m.status==="agendada"?"Presença confirmada":bookingStatus[m.status],link:m.meetingLink,conversation:m.conversationId})),
-    ...charges.map(c=>({id:c.id,kind:"charge" as const,day:c.due,time:"",name:c.name || "Cobrança",description:[(c.amount/100).toLocaleString("pt-BR",{style:"currency",currency:"BRL"}),c.description,c.delivery==="sent"?"Link enviado":"Envio pendente"].join(" · "),status:paidStatus[c.status??"PENDING"]??"Consultar cobrança",link:c.link,conversation:c.conversation})),
+    ...actions.map(a=>({id:a.id,leadId:a.leadId,kind:"action" as const,...when(a.due!),owner:a.owner??undefined,customer:a.name,instant:a.due!.getTime(),name:a.name,description:a.title+" · "+(a.owner??"Sem responsável"),status:a.due!.getTime()<Date.now()?"Atrasada":"Pendente"})),
+    ...messages.map(m=>({id:m.id,kind:"message" as const,...when(m.due),automatic:true,instant:m.due.getTime(),channel:isChannel(m.channel)?CHANNEL_LABEL[m.channel]:m.channel,customer:m.recipient,name:m.recipient,description:[m.channel==="email"?"E-mail":isChannel(m.channel)?CHANNEL_LABEL[m.channel]:m.channel,m.interactive?.type==="buttons"?"Botões":m.interactive?.type==="carousel"?"Carrossel":null,m.body,m.detail].filter(Boolean).join(" · "),status:sentStatus[m.status]??m.status,conversation:m.conversationId,canCancel:m.status==="pending"})),
+    ...meetings.map(({booking:m,name})=>({id:m.id,isTest:m.isTest,kind:"meet" as const,canCancel:m.status==="agendada",...when(m.scheduledAt),instant:m.scheduledAt.getTime(),owner:m.hostName||undefined,customer:name||undefined,channel:m.connector==="google"?"Google Meet":undefined,name:m.title || name || m.notes || "Reunião",description:[m.title && (name || m.notes),m.hostName && `Com: ${m.hostName}`,m.connector==="google"?"Google Meet":"Reunião",m.durationMinutes+" min",m.linkPending?"Link pendente":null,m.isTest?"Teste":null].filter(Boolean).join(" · "),status:m.attendance==="confirmed" && m.status==="agendada"?"Presença confirmada":bookingStatus[m.status],link:m.meetingLink,conversation:m.conversationId})),
+    ...charges.map(c=>({id:c.id,kind:"charge" as const,day:c.due,customer:c.name??undefined,time:"",name:c.name || "Cobrança",description:[(c.amount/100).toLocaleString("pt-BR",{style:"currency",currency:"BRL"}),c.description,c.delivery==="sent"?"Link enviado":"Envio pendente"].join(" · "),status:paidStatus[c.status??"PENDING"]??"Consultar cobrança",link:c.link,conversation:c.conversation})),
   ];
   return result.sort((a,b)=>a.day.localeCompare(b.day)||a.time.localeCompare(b.time)||a.name.localeCompare(b.name));
 }

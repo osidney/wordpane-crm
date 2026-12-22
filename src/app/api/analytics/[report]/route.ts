@@ -1,3 +1,4 @@
+import { instagramReport } from "@/server/analytics/results-instagram";
 import { slaReport } from "@/server/sla/report";
 import { apiError, withAuth } from "@/lib/api";
 import { canUseModule } from "@/lib/auth/crm-access";
@@ -27,6 +28,7 @@ export const GET=withAuth(async(session,request:Request,ctx:Params)=>{
     const filters=[...new Set(url.searchParams.getAll("funil"))];
     if (filters.length>100 || filters.some(value=>!value || value.length>150)) return apiError(422,"funnel","Confira os funis selecionados.");
     const reports={
+      instagram:()=>instagramReport(session,period,url.searchParams.get("account")??""),
       "pipeline-insights":()=>pipelineInsights(session,period,filters),
       prospecting:()=>prospectingResults(session,period),
       proposals:()=>proposalResults(session,period),

@@ -1,5 +1,5 @@
 import { shareUrl } from "@/server/sales/shares";
-import { agentCalendar, chooseSlot, normalizeChoice, type BookingLimits } from "@/server/agenda/agent-booking";
+import { requestedMeeting, requestedSlot, agentCalendar, chooseSlot, normalizeChoice, type BookingLimits } from "@/server/agenda/agent-booking";
 import { labelInTz } from "@/lib/time/slots";
 import { cancelBooking, rescheduleBooking } from "@/server/agenda/service";
 import { randomBytes, randomUUID } from "node:crypto";
@@ -8,7 +8,7 @@ import { agendaEnabled } from "@/server/agenda/flag";
 import { getSettings } from "@/server/agenda/settings";
 import { computeAvailability } from "@/server/agenda/availability";
 import { replaceOffers } from "@/server/agenda/offers";
-import { createSessionBooking } from "@/server/agenda/service";
+import { BookingError, createSessionBooking } from "@/server/agenda/service";
 import type { Agent } from "@/lib/agent-team";
 import { getSql } from "@/lib/db";
 import { canUseModule } from "@/lib/auth/crm-access";
@@ -38,6 +38,55 @@ export function acceptance(challenge: Challenge, text: string) {
     ) ?? (challenge.timezone && challenge.slots ? chooseSlot(challenge.slots, challenge.timezone, text) : null)
   );
 }
+async function bookingLimits(actor: SessionContext, agent: Agent) {
+  const org = actor.organizationId;
+  const policy = agent.policy;
+  const limits: BookingLimits = { bookingNotice: policy?.bookingNotice, bookingDays: policy?.bookingDays };
+  if (policy?.bookingHost) {
+    const [host] = await getSql()`select u.name from member m join "user" u on u.id=m.user_id
+      where m.organization_id=${org} and m.id=${policy.bookingHost}`;
+    if (!host) return null;
+    limits.hostName = String(host.name).slice(0, 200);
+  }
+  if (policy?.bookingStage && agent.permissions.includes("stage") && policy.automatic?.includes("stage")
+      && policy.destinations?.includes(policy.bookingStage) && canUseModule(actor,"pipeline",true)) {
+    limits.bookingStage = policy.bookingStage;
+  }
+  return limits;
+}
+
+export async function reserveRequestedMeeting(
+  actor: SessionContext, thread: string, agent: Agent, text: string,
+  stillCurrent: () => Promise<boolean>,
+) {
+  if (!requestedMeeting(text) || !agent.permissions.includes("booking") ||
+      !agent.policy?.automatic?.includes("booking") || !agendaEnabled() ||
+      !canUseModule(actor, "calendar", true)) return null;
+  const limits = await bookingLimits(actor, agent);
+  if (!limits) return null;
+  const organizationId = actor.organizationId;
+  const settings = agentCalendar(await getSettings(organizationId), limits);
+  const now = new Date();
+  const slots = await computeAvailability(organizationId, { settings, now });
+  const startUtc = requestedSlot(slots.map(s => s.startUtc), settings.timezone, text, now);
+  if (!startUtc) return null;
+  if (!await stillCurrent()) throw Error("stale");
+  try {
+    // The customer selected this exact slot in the original inbound message.
+    // The service checks availability again and enforces the unique slot.
+    const result = await createSessionBooking({
+      organizationId, conversationId: thread, startUtc, source: "ai",
+      requireOffer: false, limits, notes: null,
+    });
+    return "Reunião confirmada no CRM para " + result.label + " (" + settings.timezone + ")" +
+      (result.meetingLink ? "\nLink da reunião: " + result.meetingLink :
+        result.linkPending ? "\nO link da reunião ainda está pendente." : "");
+  } catch (error) {
+    if (error instanceof BookingError && error.code === "slot_taken") return null;
+    throw error;
+  }
+}
+
 export async function prepare(
   actor: SessionContext,
   thread: string,
@@ -88,17 +137,8 @@ export async function prepare(
     agendaEnabled()
   ) {
     const policy = agent.policy;
-    const limits: BookingLimits = { bookingNotice: policy?.bookingNotice, bookingDays: policy?.bookingDays };
-    if (policy?.bookingHost) {
-      const [host] = await getSql()`select u.name from member m join "user" u on u.id=m.user_id
-        where m.organization_id=${org} and m.id=${policy.bookingHost}`;
-      if (!host) return null;
-      limits.hostName = String(host.name).slice(0, 200);
-    }
-    if (policy?.bookingStage && agent.permissions.includes("stage") && policy.automatic?.includes("stage")
-        && policy.destinations?.includes(policy.bookingStage) && canUseModule(actor,"pipeline",true)) {
-      limits.bookingStage = policy.bookingStage;
-    }
+    const limits = await bookingLimits(actor, agent);
+    if (!limits) return null;
     const settings = agentCalendar(await getSettings(org), limits);
     const timezone = settings.timezone;
     const intent = normalizeChoice(request);
@@ -121,7 +161,10 @@ export async function prepare(
       if (row.duration_minutes !== settings.slotMinutes) return null;
     }
     const available = await computeAvailability(org, { settings, now: new Date() });
-    if (!available.length) return null;
+    if (!available.length) return {
+      challenge: undefined,
+      reply: "Não encontrei horários livres dentro do período permitido pela agenda. Nenhuma alteração foi feita. Quer falar com a equipe sobre outras opções?",
+    };
     const mode = move ? "text" : policy?.bookingMode === "choice"
       ? /\blink\b/.test(intent) ? "link" : /\b(horarios|opcoes)\b/.test(intent) ? "text" : "both"
       : policy?.bookingMode ?? "text";

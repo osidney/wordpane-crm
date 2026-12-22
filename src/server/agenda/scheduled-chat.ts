@@ -1,3 +1,4 @@
+import { isUazGroup } from "@/lib/uaz-account";
 import { canUseModule } from "@/lib/auth/crm-access";
 import { canReadConversation, readCrmAccess } from "@/server/access/scope";
 import {dispatchMeetingReminders,syncCancelledMeetings} from "./meeting-reminders";
@@ -26,7 +27,7 @@ async function stillAuthorized(row: typeof jobs.$inferSelect) {
     from member m where m.organization_id=${row.organizationId} and m.user_id=${row.creatorUserId}`;
   return access?.allowed === true;
 }
-async function deliverScheduledContent(row: typeof jobs.$inferSelect) {
+async function requireScheduledOperator(row: typeof jobs.$inferSelect) {
   const { conversationId, organizationId, creatorUserId } = row;
   if (!conversationId || !creatorUserId) throw new ScheduledConnectionError("O responsável pelo agendamento não está mais disponível.");
   const [member] = await getSql()<{ role: string }[]>`
@@ -38,6 +39,10 @@ async function deliverScheduledContent(row: typeof jobs.$inferSelect) {
       !await canReadConversation(operator, conversationId))
     throw new ScheduledConnectionError("O responsável perdeu acesso à conversa ou à agenda.");
 
+  return {conversationId,organizationId,creatorUserId};
+}
+async function deliverScheduledContent(row: typeof jobs.$inferSelect) {
+  const {conversationId,organizationId,creatorUserId}=await requireScheduledOperator(row);
   if (row.interactive) {
     await sendUazInteractive(organizationId, conversationId, row.interactive, row.expectedUazInstance ?? undefined, row.expectedPhone ?? undefined);
   } else {
@@ -59,6 +64,7 @@ async function deliver(row: typeof jobs.$inferSelect) {
   if (!await stillAuthorized(row)) throw new ScheduledConnectionError("O responsável perdeu acesso a esta conexão.");
   if (row.audioDigest || row.interactive) return deliverScheduledContent(row);
   if (row.conversationId) {
+    if(row.expectedPhone && isUazGroup(row.expectedPhone))await requireScheduledOperator(row);
     const lastLine = row.body.lastIndexOf("\n");
     const link = row.id.startsWith("rec-") && lastLine > 0
       ? invoiceUrl(row.body.slice(lastLine + 1))

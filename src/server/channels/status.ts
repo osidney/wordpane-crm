@@ -109,7 +109,7 @@ function saludDe(conn: ZernioConnection, lectura: Lectura): ChannelStatus["healt
   };
 }
 
-export async function channelsStatus(organizationId: string): Promise<ChannelStatus[]> {
+export async function channelsStatus(organizationId: string, options?: { localOnly?: boolean }): Promise<ChannelStatus[]> {
   const encendidos = await enabledChannelsForOrg(organizationId);
   const [ultimos, wa, ig, fb, zernio, accounts] = await Promise.all([
     lastInboundByChannel(organizationId),
@@ -122,7 +122,7 @@ export async function channelsStatus(organizationId: string): Promise<ChannelSta
 
 
   // Una lectura por llave, no por canal: lo normal es que los tres compartan una.
-  const llaves = [...new Set(zernio.map((c) => c.token))];
+  const llaves = options?.localOnly ? [] : [...new Set(zernio.map((c) => c.token))];
   const lecturas = new Map<string, Lectura>(
     await Promise.all(llaves.map(async (t) => [t, await leerZernio(t)] as const))
   );

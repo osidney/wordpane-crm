@@ -21,6 +21,7 @@ export default async function ContactsPage({
       : null;
   return (
     <ContactsClient
+      intelligence={session.role === "owner"}
       key={selected?.id ?? "list"}
       initialContact={selected ? serializeContact(selected, null, null) : null}
       food={canUseModule(session,"food")&&await verticalActive(session.organizationId,"food")}

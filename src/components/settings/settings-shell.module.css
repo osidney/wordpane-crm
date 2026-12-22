@@ -305,6 +305,12 @@
   }
 }
 @media (max-width: 47.99rem) {
+  .search input {
+    font-size: 16px;
+  }
+  .search kbd {
+    display: none;
+  }
   .mobileToggle {
     display: flex;
   }

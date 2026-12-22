@@ -2394,3 +2394,20 @@ export const prospectCadenceRefusal = pgTable("prospect_cadence_refusal", {
   index("cadence_refusal_lookup").on(t.organizationId, t.channel, t.destination, t.refusedAt.desc()),
   check("prospect_cadence_refusal_channel_check", sql`${t.channel} in ('whatsapp','email','call')`),
 ]);
+
+export const onboardingProgress = pgTable("onboarding_progress", {
+  organizationId: text("organization_id").notNull().references(() => organization.id, { onDelete: "cascade" }),
+  userId: text("user_id").notNull().references(() => user.id, { onDelete: "cascade" }),
+  profile: text("profile").notNull().default(""),
+  status: text("status").notNull().default("new"),
+  completed: text("completed").array().notNull().default(sql`'{}'::text[]`),
+  visited: text("visited").array().notNull().default(sql`'{}'::text[]`),
+  total: integer("total").notNull().default(0),
+  lastStep: text("last_step"),
+  startedAt: timestamp("started_at"),
+  updatedAt: timestamp("updated_at").notNull().defaultNow(),
+  completedAt: timestamp("completed_at"),
+}, t => [primaryKey({columns:[t.organizationId,t.userId]})]);
+
+export { intelligenceGoal } from "./goal-schema";
+export * from "./academy-schema";

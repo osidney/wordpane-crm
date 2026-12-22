@@ -9,6 +9,11 @@ export function startTaskSeries() {
     if (running) return;
     running = true;
     try {
+      if (process.env.PWA_PUSH === "on") {
+        void import("@/server/push/reminders")
+          .then(({ pushReminders }) => pushReminders())
+          .catch(() => console.warn("[pwa] Falha na rotina de lembretes."));
+      }
       await generateTaskOccurrences();
     } catch (error) {
       const code = error instanceof Error && "code" in error ? error.code : undefined;

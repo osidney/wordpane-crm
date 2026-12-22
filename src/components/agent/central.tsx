@@ -1,4 +1,6 @@
 "use client";
+import { GroupedNavigation } from "@/components/ui/grouped-navigation";
+import { SectionPicker } from "@/components/ui/section-picker";
 import { Switch } from "@/components/ui/switch";
 import { useState, useEffect } from "react";
 import {
@@ -36,7 +38,8 @@ import { TemplateLab } from "./template-lab";
 import { Commercial } from "./commercial";
 import { Supervisor } from "./supervisor";
 import { PageHeader } from "@/components/ui/page-header";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
+import Link from "next/link";
 import { CrmDialog } from "@/components/ui/crm-dialog";
 import {
   advanceSimulation,
@@ -83,19 +86,44 @@ import { Journeys } from "./journeys";
 import { Supervision } from "./supervision";
 import { Sequence } from "./sequence";
 import { LabClient } from "../lab/lab-client";
-const tabs = [
-  ["Agentes", Bot],
-  ["Canais e regras", Network],
-  ["Transferências", Users],
-  ["Laboratório", FlaskConical],
-  ["Supervisor", ShieldCheck],
-  ["Comercial", TrendingUp],
-  ["Conhecimento", LibraryBig],
-  ["Custos", Wallet],
-  ["Resultados", ChartColumn],
-  ["Histórico", History],
-  ["Perfil geral", SlidersHorizontal],
-] as const;
+// Keep the page and team-view IDs shared by deep links and in-page actions.
+const agentNavigation = [
+  { label: "Agentes", icon: Bot, items: [
+    { value: "view-0", label: "Meus agentes", icon: Bot },
+    { value: "view-1", label: "Biblioteca de agentes", icon: LibraryBig },
+    { value: "10", label: "Conhecimento", icon: LibraryBig },
+    { value: "6", label: "Perfil geral", icon: SlidersHorizontal },
+  ] },
+  { label: "Equipes", icon: Users, items: [
+    { value: "view-3", label: "Minhas equipes", icon: Network },
+    { value: "view-2", label: "Equipes prontas", icon: Users },
+    { value: "view-4", label: "Criador e análise", icon: ChartColumn },
+  ] },
+  { label: "Atendimento", icon: Network, items: [
+    { value: "1", label: "Canais e regras", icon: Network },
+    { value: "2", label: "Transferências", icon: Users },
+    { value: "8", label: "Supervisor", icon: ShieldCheck },
+    { value: "9", label: "Comercial", icon: TrendingUp },
+  ] },
+  { label: "Laboratório", items: [
+    { value: "3", label: "Laboratório", icon: FlaskConical },
+  ] },
+  { label: "Desempenho", icon: ChartColumn, items: [
+    { value: "4", label: "Resultados", icon: ChartColumn },
+    { value: "view-6", label: "Metas", icon: ChartColumn },
+    { value: "11", label: "Custos", icon: Wallet },
+    { value: "view-5", label: "Diagnóstico", icon: ShieldCheck },
+    { value: "5", label: "Histórico", icon: History },
+  ] },
+];
+const labTools = [
+  "Simulador",
+  "Jornadas",
+  "Comparação A/B",
+  "Cenários críticos",
+  "Aprendizado",
+  "Testes dos modelos",
+].map((label, value) => ({ label, value, icon: FlaskConical }));
 const states: Record<string, string> = {
   failed: "Falha",
   observed: "Observação",
@@ -218,7 +246,7 @@ function preset(name: string, role: string, instructions: string): Agent {
     permissions: ["history"],
   };
 }
-export function Central({ lab = false,knowledge=false }: { lab?: boolean; knowledge?:boolean }) {
+export function Central({ lab = false,knowledge=false,learning=false }: { learning?:boolean; lab?: boolean; knowledge?:boolean }) {
   const [view,setView] = useState(0);
   const [create,showCreate] = useState(false);
   const [testing, testAgent] = useState<string>();
@@ -227,7 +255,7 @@ export function Central({ lab = false,knowledge=false }: { lab?: boolean; knowle
     setLabPage(5);
     go(3);
   }
-  const [labPage, setLabPage] = useState(0);
+  const [labPage, setLabPage] = useState(learning ? 4 : 0);
   const [proof, prove] = useState<CriticalReport & { team: Team }>();
   const [power, setPower] = useState(false);
   const [page, go] = useState(lab ? 3 : knowledge ? 10 : 0),
@@ -467,7 +495,7 @@ export function Central({ lab = false,knowledge=false }: { lab?: boolean; knowle
   }
   return (
     <main className="h-full overflow-y-auto bg-subtle">
-      <div className="mx-auto grid min-w-0 max-w-[94rem] gap-4 p-3 text-sm sm:p-5 xl:p-7">
+      <div className="mx-auto grid min-w-0 max-w-[94rem] grid-cols-1 gap-3 p-3 text-sm sm:grid-cols-none sm:gap-4 sm:p-5 xl:p-7">
         <PageHeader
           title={page === 3 ? "Laboratório de IA" : "Agentes de IA"}
           icon={page === 3 ? FlaskConical : Bot}
@@ -477,7 +505,12 @@ export function Central({ lab = false,knowledge=false }: { lab?: boolean; knowle
               : "Escolha quem atende, em quais canais e com quais permissões."
           }
           actions={
-            <div className="flex flex-wrap items-center gap-2">
+            <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
+              {!draft && page !== 3 && (
+                <Link href="/agent/gestao" className={buttonVariants({ variant: "outline", className: "w-full sm:w-auto" })}>
+                  <Network size={16} aria-hidden /> Gestão autônoma
+                </Link>
+              )}
               {draft ? (
                 <>
                   <Button
@@ -519,7 +552,7 @@ export function Central({ lab = false,knowledge=false }: { lab?: boolean; knowle
                   </Button>
                 </>
               ) : (
-                <Button onClick={() => go(page === 3 ? 7 : 3)}>
+                <Button className="w-full sm:w-auto" onClick={() => go(page === 3 ? 7 : 3)}>
                   <FlaskConical size={16} />
                   {page === 3
                     ? "Testes com personagens"
@@ -529,43 +562,34 @@ export function Central({ lab = false,knowledge=false }: { lab?: boolean; knowle
             </div>
           }
         />
-        <nav className="flex flex-wrap gap-1 rounded-2xl border bg-card p-1.5">
-          {tabs.map(([label, Icon], index) => {
-            const i = [0, 1, 2, 3, 8, 9, 10, 11, 4, 5, 6][index]!;
-            return (
-              <Button
-                key={label}
-                variant="ghost"
-                size="sm"
-                aria-pressed={page === i}
-                className={page === i ? "bg-brand-tint text-brand-text" : ""}
-                onClick={() => {go(i); if(i===0)setView(0);}}
-              >
-                <Icon size={15} />
-                {label}
-              </Button>
-            );
-          })}
-        </nav>
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="min-w-0 flex-[1_1_18rem]">
+            <GroupedNavigation
+              label="Área dos agentes"
+              groups={agentNavigation}
+              value={page === 0 ? "view-" + view : String(page)}
+              onChange={key => {
+                if (key.startsWith("view-")) {
+                  setView(Number(key.slice(5)));
+                  go(0);
+                } else {
+                  go(Number(key));
+                }
+              }}
+            />
+          </div>
+          {page === 0 && (
+            <Button className="w-full sm:w-auto" onClick={() => showCreate(true)}>
+              <Plus size={16} />Novo agente
+            </Button>
+          )}
+        </div>
         {status && (
           <div role="status" className="rounded-xl border bg-card p-3">
             {status}
           </div>
         )}
-        {page===0 && (
-          <div className={row}>
-            <div className="flex min-w-0 flex-wrap gap-1 rounded-xl border bg-card p-1" role="group" aria-label="Organização dos agentes">
-              {(["Meus agentes", "Biblioteca de agentes", "Equipes prontas", "Minhas equipes", "Criador e análise", "Diagnóstico", "Metas"] as const).map((label,index)=>{
-                const Icon=[Bot,LibraryBig,Users,Network,ChartColumn,ShieldCheck,ChartColumn][index]!;
-                return <Button key={label} size="sm" aria-pressed={view===index} variant="ghost"
-                  className={view===index?"bg-brand-tint text-brand-text":""} onClick={()=>setView(index)}>
-                  <Icon size={15}/>{label}
-                </Button>
-              })}
-            </div>
-            <Button onClick={()=>showCreate(true)}><Plus size={16}/>Novo agente</Button>
-          </div>
-        )}
+
         {removing && <RemoveAgent team={team} agent={removing} close={() => remove(undefined)}
           apply={(next, to) => {
             change(next);
@@ -601,14 +625,14 @@ export function Central({ lab = false,knowledge=false }: { lab?: boolean; knowle
             notice(next.agents.slice(team.agents.length).map(a=>a.name).join(", ")+" · Adicionado ao rascunho. Revise as regras e teste no Laboratório antes de publicar.");
           }}/>}
         {page < 3 && (page!==0 || view===0) && (
-          <section className={"crm-brand-band rounded-2xl p-5 sm:p-6 " + row}>
+          <section className={"crm-brand-band rounded-2xl p-3 sm:p-6 " + row}>
             <div>
               <p className="mb-2 text-[10px] font-bold uppercase tracking-[.17em] crm-band-muted">
                 {draft
                   ? "Rascunho · ainda não publicado"
                   : "Atendimento multicanal · versão " + data.revision}
               </p>
-              <h2 className="text-xl font-bold">
+              <h2 className="text-base font-bold sm:text-xl">
                 {team.agents.filter((a) => a.enabled).length} agentes
                 disponíveis · {agentChannels.length} conexões com IA
               </h2>
@@ -880,30 +904,25 @@ export function Central({ lab = false,knowledge=false }: { lab?: boolean; knowle
         )}
         {page === 2 && <Flow team={team} set={change} options={options} />}
         {page === 3 && (
-          <div
-            className="flex flex-wrap gap-1 rounded-xl bg-subtle p-1"
-            role="group"
-            aria-label="Ferramentas do laboratório"
-          >
-            {[
-              "Simulador",
-              "Jornadas",
-              "Comparação A/B",
-              "Cenários críticos",
-              "Aprendizado",
-              "Testes dos modelos",
-            ].map((label, i) => (
-              <Button
-                key={label}
-                size="sm"
-                variant={i === labPage ? "default" : "ghost"}
-                aria-pressed={labPage === i}
-                onClick={() => setLabPage(i)}
-              >
-                {label}
-              </Button>
-            ))}
-          </div>
+          <SectionPicker mobileOnly label="Ferramentas do laboratório" options={labTools} value={labPage} onChange={setLabPage}>
+            <div
+              className="flex flex-wrap gap-1 rounded-xl bg-subtle p-1"
+              role="group"
+              aria-label="Ferramentas do laboratório"
+            >
+              {labTools.map(({ label, value: i }) => (
+                <Button
+                  key={label}
+                  size="sm"
+                  variant={i === labPage ? "default" : "ghost"}
+                  aria-pressed={labPage === i}
+                  onClick={() => setLabPage(i)}
+                >
+                  {label}
+                </Button>
+              ))}
+            </div>
+          </SectionPicker>
         )}
         {page===3 && labPage===5 && <TemplateLab key={testing} team={team} initialAgent={testing} options={options}/>}
         {page === 3 && labPage === 0 && (

@@ -80,7 +80,7 @@ function ConversationBookingLinks({ contactId, conversationId, googleReady, onSe
   </section>;
 }
 
-export function ChatAgenda({shortcut,target,contactId,name,onSent,uazapi=false,whatsapp=false,allowAudio=false,meetingOnly=false,onBooked,sidebar=false}:{shortcut?:{mode:"meet"|"message";className?:string};contactId?: string; meetingOnly?:boolean;sidebar?:boolean;onBooked?:(booking:{id:string;meetingLink?:string|null})=>void;target:Target;uazapi?:boolean;whatsapp?:boolean;allowAudio?:boolean;name:string;onSent:()=>void}) {
+export function ChatAgenda({group=false,shortcut,target,contactId,name,onSent,uazapi=false,whatsapp=false,allowAudio=false,meetingOnly=false,onBooked,sidebar=false}:{group?:boolean;shortcut?:{mode:"meet"|"message";className?:string};contactId?: string; meetingOnly?:boolean;sidebar?:boolean;onBooked?:(booking:{id:string;meetingLink?:string|null})=>void;target:Target;uazapi?:boolean;whatsapp?:boolean;allowAudio?:boolean;name:string;onSent:()=>void}) {
   const [mounted,setMounted]=useState(false);
   useEffect(()=>setMounted(true),[]);
   const dialog = useRef<HTMLDialogElement>(null);
@@ -146,7 +146,7 @@ export function ChatAgenda({shortcut,target,contactId,name,onSent,uazapi=false,w
   }, [shortcut?.mode]);
   const conversationId = "conversationId" in target ? target.conversationId : null;
   const audioAvailable = allowAudio && !!conversationId;
-  const interactiveAvailable = uazapi && !!conversationId;
+  const interactiveAvailable = !group && uazapi && !!conversationId;
   const formats = messageFormats.filter(({ key }) => key === "text" || (key === "audio" ? audioAvailable : interactiveAvailable));
   const selectedFormat = formats.find(({ key }) => key === content) ?? messageFormats[0];
   const audioMode = selectedFormat.key === "audio";
@@ -204,7 +204,7 @@ export function ChatAgenda({shortcut,target,contactId,name,onSent,uazapi=false,w
         const text=invite+"\n"+meetingLink;
         if ("conversationId" in target) {
           const path="/api/conversations/"+encodeURIComponent(target.conversationId)+"/messages";
-          if (uazapi && meetingLink.startsWith("https://")) {
+          if (!group && uazapi && meetingLink.startsWith("https://")) {
             try {
               await request(path+"/interactive",{type:"buttons",text:invite,buttons:[{type:"URL",text:"Entrar no Google Meet",id:meetingLink}]});
             } catch (e) {
@@ -265,6 +265,7 @@ export function ChatAgenda({shortcut,target,contactId,name,onSent,uazapi=false,w
         )}
         {loading ? <p role="status" className="text-sm text-text-3">Carregando agenda…</p>
           : !config || (mode === "meet" && error && !slots.length && !booked) ? <Button type="button" variant="outline" onClick={() => void open()}>Tentar novamente</Button>
+          : mode==="booking" && group && conversationId ? <GroupBookingLink conversationId={conversationId} ready={config.connector==="google"} onSent={onSent}/>
           : mode === "booking" && contactId && conversationId ? (
           <ConversationBookingLinks
             contactId={contactId}
@@ -273,6 +274,7 @@ export function ChatAgenda({shortcut,target,contactId,name,onSent,uazapi=false,w
             onSent={onSent}
           />
         ) : <form className="space-y-4 rounded-xl border bg-card p-4 text-sm" onSubmit={e=>{e.preventDefault();e.stopPropagation();void submit();}}>
+          {group && <p className="font-medium">Destino do envio: grupo {name}</p>}
           {config && <p className="text-xs text-text-3">Fuso da agenda · {config.timezone}</p>}
           {mode==="message" ? <>
             <div className="grid grid-cols-2 gap-2"><label>Data<input required type="date" className={inputClass} value={date} onChange={e=>{setDate(e.target.value);key.current="";}}/></label><label>Horário<input required type="time" className={inputClass} value={time} onChange={e=>{setTime(e.target.value);key.current="";}}/></label></div>
@@ -317,4 +319,34 @@ export function ChatAgenda({shortcut,target,contactId,name,onSent,uazapi=false,w
       </div>
     </ConversationDialog>, document.body)}
   </>;
+}
+
+function GroupBookingLink({conversationId,ready,onSent}:{conversationId:string;ready:boolean;onSent:()=>void}){
+ const [title,setTitle]=useState("");
+ const [url,setUrl]=useState("");
+ const [busy,setBusy]=useState(false);
+ const [sent,setSent]=useState(false);
+ const [error,setError]=useState("");
+ async function act(){
+  if(busy || sent)return;
+  setBusy(true);setError("");
+  try{
+    if(!url){
+      const result=await request("/api/agenda/chat",{action:"group-link",target:{conversationId},title:title.trim()});
+      setUrl(result.url);
+    }else{
+      await request("/api/conversations/"+encodeURIComponent(conversationId)+"/messages",{text:title.trim()+"\nEscolha um horário para o grupo: "+url});
+      setSent(true);onSent();
+    }
+  }catch(e){setError(e instanceof Error?e.message:"Não foi possível concluir.");}
+  finally{setBusy(false);}
+ }
+ if(!ready)return <Link href="/settings/calendar">Configurar Google Calendar e Meet</Link>;
+ return <section className="grid gap-3 rounded-xl border p-4 text-sm">
+ <p>O grupo inteiro verá o link. A primeira reserva define o horário da reunião para todos. Válido por 30 dias.</p>
+ <label>Título da reunião<input value={title} disabled={busy||!!url} onChange={e=>setTitle(e.target.value)} maxLength={150} className="mt-1 w-full rounded-xl border bg-card p-2"/></label>
+ {url&&<input aria-label="Link da reunião do grupo" readOnly value={url} onFocus={e=>e.target.select()} className="min-w-0 rounded-xl border bg-card p-2"/>}
+ {error&&<p role="alert">{error}</p>}
+ <Button type="button" disabled={busy||sent||!title.trim()} onClick={act}>{busy?"Aguarde…":sent?"Link enviado":url?"Enviar link ao grupo":"Gerar link"}</Button>
+ </section>
 }

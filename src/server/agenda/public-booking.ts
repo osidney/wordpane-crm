@@ -6,6 +6,8 @@ const escape = (value: string) =>
   value.replace(/[&<>"']/g, (char) =>
     ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[char]!,
   );
+const zoneName = (timezone: string) =>
+  escape(timezone === "America/Sao_Paulo" ? "São Paulo" : timezone.split("/").at(-1)!.replaceAll("_", " "));
 const dateAtNoon = (day: string) => new Date(day + "T12:00:00Z");
 const calendarDate = (options: Intl.DateTimeFormatOptions) =>
   new Intl.DateTimeFormat("pt-BR", { ...options, timeZone: "UTC" });
@@ -30,7 +32,9 @@ function document({ title, company }: BookingPage, body: string, status = 200) {
 <html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>${escape(title)}</title><style>${publicBookingStyles}</style></head>
 <body><main class="layout">
-<header class="hero">${company ? `<p class="company">${escape(company)}</p>` : ""}<h1>${escape(title)}</h1></header>
+${company ? `<p class="company"><img src="/api/branding/app-icon?size=192" width="36" height="36" alt="">${escape(company)}</p>` : ""}
+<header class="hero"><svg aria-hidden="true" viewBox="0 0 24 24" width="46" height="46" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" fill="none"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M7 3v4m10-4v4M3 10h18M9 15l2 2 4-4"/></svg>
+<h1>${escape(title)}</h1></header>
 ${body}</main></body></html>`, {
     status,
     headers: {
@@ -38,7 +42,7 @@ ${body}</main></body></html>`, {
       "Cache-Control": "no-store",
       "Referrer-Policy": "strict-origin",
       "X-Robots-Tag": "noindex, nofollow",
-      "Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; frame-ancestors 'none'",
+      "Content-Security-Policy": "default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; form-action 'self'; frame-ancestors 'none'",
     },
   });
 }
@@ -83,8 +87,8 @@ export function renderPublicBooking(calendar: BookingCalendar) {
       ? `<a class="arrow" href="${location(target)}" aria-label="${label}">${symbol}</a>`
       : `<span class="arrow" aria-hidden="true">${symbol}</span>`;
   const dayHeader = (day: string) =>
-    `<a class="day" href="${location(week, day)}" aria-label="${escape(longDate.format(dateAtNoon(day)))}"${day === selectedDay ? ' aria-current="date"' : ""}>
-      <span>${weekday.format(dateAtNoon(day)).replace(".", "")}</span><strong>${Number(day.slice(-2))}</strong>
+    `<a class="day" href="${location(week, day)}" aria-label="${day === today ? "Hoje, " : ""}${escape(longDate.format(dateAtNoon(day)))}"${day === selectedDay ? ' aria-current="true"' : ""}>
+      <span>${day === today ? "Hoje" : weekday.format(dateAtNoon(day)).replace(".", "")}</span><strong>${Number(day.slice(-2))}</strong>
     </a>`;
   const periods = new Map<string, { time: string; slot: AvailableSlot }[]>();
   for (const slot of available) {
@@ -103,15 +107,15 @@ export function renderPublicBooking(calendar: BookingCalendar) {
     </div></div>`,
   ).join("");
   const selection = selectedSlot
-    ? `<section id="confirmar" class="card confirmation" aria-labelledby="confirmation-title">
+    ? `<section tabindex="-1" id="confirmar" class="card confirmation" aria-labelledby="confirmation-title">
       <div><h2 id="confirmation-title">Confirme seu horário</h2>
-      <p><strong>${escape(dayLabel)}</strong> · ${timeInTz(selectedSlot.startUtc, timezone)}–${timeInTz(selectedSlot.endUtc, timezone)}</p></div>
+      <p><strong>${escape(dayLabel)}</strong></p><p>${timeInTz(selectedSlot.startUtc, timezone)} – ${timeInTz(selectedSlot.endUtc, timezone)} · Fuso de ${zoneName(timezone)}</p></div>
       <form method="post"><input type="hidden" name="slot" value="${escape(selectedSlot.startUtc)}"><button class="primary">Reservar horário</button></form>
     </section>` : "";
   return document(calendar, `
-    <section id="agenda" class="card calendar" aria-labelledby="calendar-title">
+    <section tabindex="-1" id="agenda" class="card calendar" aria-labelledby="calendar-title">
       <div class="calendar-top">
-        <div><h2 id="calendar-title">Escolha seu horário</h2><p>${calendar.duration} min · ${escape(timezone)}</p></div>
+        <div><h2 id="calendar-title">Escolha o dia e o horário</h2><p>${calendar.duration} min · Fuso de ${zoneName(timezone)}</p></div>
         <nav class="week-nav" aria-label="Navegação por semana">
           ${nav("Semana anterior", "‹", addDaysISO(week, -7), week > firstWeek)}
           <strong>${escape(weekRange.formatRange(dateAtNoon(week), dateAtNoon(end)))}</strong>
@@ -125,7 +129,7 @@ export function renderPublicBooking(calendar: BookingCalendar) {
             <h3 id="available-date">${escape(dayLabel)}</h3>
             <div class="periods">${times}</div>
           </section>`
-        : `<p class="empty">${slots.length
+        : calendar.error?.status === 503 ? "" : `<p class="empty">${slots.length
             ? "Nenhum horário livre nesta semana. Navegue para outra semana."
             : "Nenhum horário disponível no momento. Fale com a equipe para combinar outro horário."}</p>`}
     </section>
@@ -144,7 +148,7 @@ export function renderBookingStatus(page: BookingPage, booking?: {
   }).format(booking.startsAt);
   return document(page, `<section class="card state">
     <div class="check" aria-hidden="true">✓</div><h2>Reunião confirmada</h2>
-    <p><strong>${escape(date)}</strong> · ${escape(booking.timezone)}</p>
+    <p><strong>${escape(date)}</strong> · Fuso de ${zoneName(booking.timezone)}</p>
     ${booking.meetingLink?.startsWith("https://")
       ? `<a class="primary" href="${escape(booking.meetingLink)}" rel="noreferrer">Entrar na reunião</a>`
       : "<p>O link da reunião aparecerá nesta página quando estiver disponível.</p>"}

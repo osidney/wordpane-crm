@@ -2,6 +2,7 @@ import { addMonths } from "./calendar";
 import { addDaysISO, dayIsoInTz, timeInTz, zonedWallClockToUtc } from "./slots";
 
 export type TaskRecurrence = {
+  weekdays?: number[];
   frequency: "days" | "months";
   interval: number;
   leadDays: number;
@@ -22,6 +23,11 @@ export function occurrenceDates(anchor: Date, index: number, rule: TaskRecurrenc
   const hour = timeInTz(anchor.toISOString(), timezone);
   const offset = index * rule.interval;
   let day = addDaysISO(anchorDay, rule.frequency === "days" ? offset : 0);
+  if (rule.weekdays?.length && index>0) {
+    const weekday=new Date(anchorDay).getUTCDay();
+    const offsets=Array.from({length:7},(_,i)=>i+1).filter(n=>rule.weekdays!.includes((n+weekday)%7));
+    day=addDaysISO(anchorDay,7*Math.floor((index-1)/offsets.length)+offsets[(index-1)%offsets.length]!);
+  }
   if (rule.frequency === "months") {
     const month = addMonths(anchorDay, offset);
     const last = addDaysISO(addMonths(month, 1), -1);

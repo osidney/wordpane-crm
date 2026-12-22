@@ -8,7 +8,7 @@ export const mailTemplates = {
 } as const;
 
 export type MailKind = keyof typeof mailTemplates;
-export type PortalMailKind = "portalInvite" | "portalCode" | "portalUpdate";
+export type PortalMailKind = "portalInvite" | "portalCode" | "portalUpdate" | "academyInvite";
 
 const escapeHtml = (value: string) => value
   .replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;")
@@ -54,6 +54,12 @@ export function renderAccountEmail({
       body: `Digite este código para acessar o portal de ${brand}.`,
       action: "Acessar o portal",
       note: "O código vale por 10 minutos e pode ser usado uma vez. Se você não pediu o código, ignore este e-mail.",
+    },
+    academyInvite: {
+      title: "Seu treinamento está disponível",
+      body: `A equipe de ${brand} liberou um treinamento para você no portal do cliente.`,
+      action: "Acessar curso",
+      note: "Entre com o endereço de e-mail que recebeu este convite.",
     },
     portalUpdate: {
       title: "Sua solicitação foi atualizada",

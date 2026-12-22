@@ -19,6 +19,7 @@ export function centerSections(options: MenuOptions) {
         ...entry("Empresa", "company", !!admin),
         ...entry("Marca", "branding"),
         ...entry("Aparência", "appearance"),
+        ...entry("Instalar CRM", "apps"),
       ],
     },
     { title: "Canais", links: channelLinks },
@@ -88,7 +89,7 @@ export function centerSections(options: MenuOptions) {
       title: "Integrações",
       links: options.api
         ? [
-            ...entry("Aplicativos", "api"),
+            ...entry("Aplicativos externos", "api"),
             ...entry("API e MCP", "api?aba=api"),
             ...entry("Webhooks", "api?aba=webhooks"),
             ...entry("Histórico de eventos", "api?aba=atividade"),
@@ -140,6 +141,7 @@ export function filterSettings(groups: SettingsSection[], q: string) {
   const aliases: Record<string, string> = {
     branding: "logo login marca portal cores",
     appearance: "tema fonte densidade",
+    apps: "instalar QR aparelhos dispositivos sessões celular Android iOS iPhone macOS Windows PWA",
     alerts: "som avisos grupos",
     company: "cnpj endereço",
     security: "sessões senha",

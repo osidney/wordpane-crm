@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { getSql } from "@/lib/db";
-import { getInstagramResults, instagramEventDate, instagramResultsQuery } from "@/server/instagram/automation-results";
+import { instagramOverview, getInstagramResults, instagramEventDate, instagramResultsQuery } from "@/server/instagram/automation-results";
 
 it("aceita datas textuais lidas do Postgres e parâmetros de busca repetidos", () => {
   expect(instagramEventDate("2026-12-10 14:35:20.123456+00")?.toISOString()).toBe("2026-12-10T14:35:20.123Z");
@@ -30,7 +30,7 @@ describe.skipIf(process.env.INSTAGRAM_AUTOMATIONS_DATABASE_QA !== "1")("Resultad
         (${org},'meta:qa','comment','c',${b}::uuid,'public-b','Bia','eu quero',now()-interval '2 days',now()-interval '2 days','recipient-b','completed'),
         (${org},'meta:qa','comment','d',null,'public-c','Caio','Comentário espontâneo',now()-interval '1 day',null,null,'observed'),
         (${org},'meta:qa','direct','cont',${b}::uuid,'recipient-a',null,'sim',now()-interval '1 hour',now()-interval '1 hour',null,'completed')`;
-    await sql`update instagram_automation_event set public_status='sent',public_reply_text='Obrigada, Bia',
+    await sql`update instagram_automation_event set public_status='sent',public_reply_origin='automation',public_reply_text='Obrigada, Bia',
       person_username='bia_qa',person_photo_url='https://scontent.cdninstagram.com/photo.jpg'
       where external_id='c' and organization_id=${org}`;
     await sql`update instagram_automation_event set funnel_result='moved' where external_id='cont' and organization_id=${org}`;
@@ -39,6 +39,14 @@ describe.skipIf(process.env.INSTAGRAM_AUTOMATIONS_DATABASE_QA !== "1")("Resultad
         (${randomUUID()},${org},${conversation},'in','Pode me mandar os valores?',now()-interval '3 days'),
         (${randomUUID()},${org},${conversation},'in','Tenho outra pergunta',now()-interval '1 hour'),
         (${randomUUID()},${org},${conversation},'out','Mensagem da equipe',now())`;
+  });
+
+  it("mantém os indicadores da listagem em sintonia com os resultados de 30 dias e isolados por empresa", async () => {
+    const overview = await instagramOverview(org);
+    expect(overview).toEqual({ matched: 3, contacted: 2, opportunities: 0 });
+    const result = await getInstagramResults(org, instagramResultsQuery("resultados", {}));
+    expect(result.totals).toMatchObject(overview!);
+    expect(await instagramOverview(randomUUID())).toEqual({ matched: 0, contacted: 0, opportunities: 0 });
   });
 
   afterAll(async () => {
@@ -72,5 +80,19 @@ describe.skipIf(process.env.INSTAGRAM_AUTOMATIONS_DATABASE_QA !== "1")("Resultad
     expect(replied.entries[0]).toMatchObject({ public_reply_text: "Obrigada, Bia", person_photo_url: "https://scontent.cdninstagram.com/photo.jpg" });
     const pending = await getInstagramResults(org, instagramResultsQuery("comentarios", { respostas: "pendentes" }));
     expect(pending.entries.map(entry => entry.person_name)).not.toContain("Bia");
+  });
+  it("mede dias sem atividade, pessoas distintas, origem e isolamento da fila",async()=>{
+    const result=await getInstagramResults(org,instagramResultsQuery("resultados",{periodo:"7"}));
+    expect(result.trend.reduce((n,v)=>n+v.matched,0)).toBe(3);
+    expect(result.trend.some(v=>v.matched===0)).toBe(true);
+    expect(result.trend.reduce((n,v)=>n+v.contacted,0)).toBe(3);
+    expect(result.totals?.contacted).toBe(2);
+    const queue=await getInstagramResults(org,instagramResultsQuery("comentarios",{respostas:"automacao"}));
+    expect(queue.comments).toMatchObject({total:4,pending:3,automatic:1,team:0});
+    expect(queue.entries).toHaveLength(1);
+    expect(queue.entries[0]?.public_reply_origin).toBe("automation");
+    const other=await getInstagramResults(randomUUID(),instagramResultsQuery("comentarios",{}));
+    expect(other.comments?.total).toBe(0);
+    expect(other.entries).toHaveLength(0);
   });
 });

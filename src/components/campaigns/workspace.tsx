@@ -5,7 +5,7 @@ import { Report } from "./report";
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import {
-  Pause, Play, Pencil,
+  Pause, Play, Pencil, ChartColumn,
   CalendarClock,
   CheckCheck,
   ChevronRight,
@@ -120,7 +120,7 @@ export function CampaignWorkspace({ initialId }: { initialId?: string }) {
           </header>
           {data && (
             <nav className="campaign-tabs" aria-label="Áreas de campanhas">
-              {["Campanhas", "Públicos", "Modelos", "Resultados"].map((t) => (
+              {([["Campanhas", Megaphone], ["Públicos", Users], ["Modelos", FileText], ["Resultados", ChartColumn]] as const).map(([t, Icon]) => (
                 <button
                   key={t}
                   aria-pressed={t === tab}
@@ -131,7 +131,7 @@ export function CampaignWorkspace({ initialId }: { initialId?: string }) {
                     N("");
                   }}
                 >
-                  {t}
+                  <Icon size={16} aria-hidden /> {t}
                 </button>
               ))}
             </nav>
@@ -181,7 +181,7 @@ export function CampaignWorkspace({ initialId }: { initialId?: string }) {
               ) : (
                 <section className="campaign-panel campaign-directory">
                   <div className="campaign-heading">
-                    <div><h2>Suas campanhas</h2><small aria-live="polite">{filtered.length} {filtered.length === 1 ? "campanha" : "campanhas"}</small></div>
+                    <h2 className="flex items-center gap-2">Suas campanhas <span className="wp-count" aria-live="polite">{filtered.length}</span></h2>
                     <div className="campaign-directory-filters">
                     <div className="campaign-search">
                       <Search size={15} aria-hidden />
@@ -211,10 +211,11 @@ export function CampaignWorkspace({ initialId }: { initialId?: string }) {
                           ? "Nenhuma campanha corresponde aos filtros"
                           : "Crie sua primeira campanha"}
                       </h3>
-                      <p>
-                        Selecione a conexão, escolha o público e revise a
-                        mensagem antes de enviar.
-                      </p>
+                      {cs.length ? (
+                        <Button variant="outline" onClick={() => { setSearch(""); F("all"); }}>Limpar filtros</Button>
+                      ) : (
+                        <p>Selecione a conexão, escolha o público e revise a mensagem antes de enviar.</p>
+                      )}
                     </div>
                   )}
                   <div className="campaign-directory-grid">
@@ -297,7 +298,7 @@ export function CampaignWorkspace({ initialId }: { initialId?: string }) {
                 <Report row={report} back={() => R(null)} />
               ) : (
                 <section className="campaign-panel">
-                  <h2>Desempenho das campanhas</h2>
+                  <h2><span className="campaign-editor-icon"><ChartColumn aria-hidden /></span>Desempenho das campanhas</h2>
                   <p>
                     Entregas e leituras aparecem quando a conexão confirma o
                     recebimento. Cada resposta é atribuída à campanha mais
@@ -315,7 +316,7 @@ export function CampaignWorkspace({ initialId }: { initialId?: string }) {
                       <article key={c.id} className="campaign-report">
                         <div>
                           <h3>{c.name}</h3>
-                          <small>{labels[c.state]}</small>
+                          <span className="campaign-pill">{labels[c.state]}</span>
                         </div>
                         <div className="flex flex-wrap gap-4">
                           {[
@@ -332,7 +333,7 @@ export function CampaignWorkspace({ initialId }: { initialId?: string }) {
                           ))}
                         </div>
                         <button
-                          className="text-brand-text"
+                          className="rounded-lg bg-brand-tint px-3 py-2 font-semibold text-brand-text"
                           onClick={() => R(c)}
                         >
                           Ver destinatários
@@ -345,8 +346,7 @@ export function CampaignWorkspace({ initialId }: { initialId?: string }) {
               <>
                 <section className="campaign-panel">
                   <div className="campaign-heading">
-                    <h2>Públicos salvos</h2>
-                    <Layers3 size={19} />
+                    <h2><span className="campaign-editor-icon"><Layers3 aria-hidden /></span>Públicos salvos <span className="wp-count">{data.segments.length}</span></h2>
                   </div>
                   {data.segments.map((f) => (
                     <button
@@ -386,7 +386,7 @@ export function CampaignWorkspace({ initialId }: { initialId?: string }) {
                   </Button>
                 </section>
                 <section className="campaign-panel">
-                  <h2>Permissão de contato</h2>
+                  <h2><span className="campaign-editor-icon"><Users aria-hidden /></span>Permissão de contato</h2>
                   <p>
                     Registre a origem da autorização para campanhas. O cliente
                     também pode responder SAIR pelo WhatsApp.
@@ -442,7 +442,7 @@ export function CampaignWorkspace({ initialId }: { initialId?: string }) {
             {tab === "Modelos" && (
               <section className="campaign-panel">
                 <div className="campaign-heading">
-                  <h2>Modelos Uazapi</h2>
+                  <h2><span className="campaign-editor-icon"><FileText aria-hidden /></span>Modelos Uazapi <span className="wp-count">{data.models.length}</span></h2>
                   <UazapiInteractive libraryOnly onSent={refresh}
                     catalogAccounts={data.connections.filter(connection=>connection.id.startsWith("uaz:"))
                       .map(connection=>({id:connection.id.slice(4),name:connection.name}))}/>
@@ -462,7 +462,7 @@ export function CampaignWorkspace({ initialId }: { initialId?: string }) {
                   </div>
                 ))}
                 <div className="campaign-heading border-t pt-4">
-                  <h2>Modelos oficiais de marketing</h2>
+                  <h2><span className="campaign-editor-icon"><FileText aria-hidden /></span>Modelos oficiais de marketing <span className="wp-count">{data.official.length}</span></h2>
                   {data.connections.some((c) => c.id === "meta") && (
                     <button
                       disabled={busy}

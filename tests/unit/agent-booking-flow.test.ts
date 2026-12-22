@@ -1,6 +1,8 @@
 import { it, expect, vi } from "vitest";
 import postgres from "postgres";
-import { prepare, confirm } from "@/server/ai/team-confirm";
+import { dayIsoInTz, timeInTz } from "@/lib/time/slots";
+import { requestedSlot } from "@/server/agenda/agent-booking";
+import { reserveRequestedMeeting, prepare, confirm } from "@/server/ai/team-confirm";
 import { agentSchema } from "@/lib/agent-team";
 import { GET, POST } from "@/app/api/public/sales/[token]/route";
 import { shareToken } from "@/server/sales/shares";
@@ -36,7 +38,7 @@ it.skipIf(!dbUrl)("liga mensagem, link assinado, reserva e confirmação única 
       values(${id},${org},${JSON.stringify(hours)}::text::jsonb,'google','America/Sao_Paulo',24)`;
     const agent=agentSchema.parse({id:"a",name:"Lia",enabled:true,role:"Agenda",tone:"",model:"",knowledge:"",instructions:"",cost:0,permissions:["booking"],policy:{bookingMode:"both",bookingNotice:48,bookingCount:3,automatic:["booking"]}});
     const offer=await prepare(actor,id,"booking",agent,"quero agendar");
-    const challenge=offer!.challenge;
+    const challenge=offer!.challenge!;
     const slots=challenge.slots!;
     expect(slots).toHaveLength(3);
     expect(Date.parse(slots[0]!)).toBeGreaterThanOrEqual(Date.now()+48*3600000-1000);
@@ -52,7 +54,7 @@ it.skipIf(!dbUrl)("liga mensagem, link assinado, reserva e confirmação única 
     provider.busy.mockResolvedValueOnce([{startUtc:slots[0]!,endUtc:slots[1]!}]);
     expect((await post(slots[0]!)).status).toBe(409);
     expect(provider.create).not.toHaveBeenCalled();
-    async function reply(challenge: NonNullable<Awaited<ReturnType<typeof prepare>>>["challenge"], text:string) {
+    async function reply(challenge: NonNullable<NonNullable<Awaited<ReturnType<typeof prepare>>>["challenge"]>, text:string) {
       const seed=crypto.randomUUID();
     const turn=crypto.randomUUID(), mid=crypto.randomUUID();
     await pg`insert into message(id,organization_id,conversation_id,direction,text) values(${seed},${org},${id},'in','agendar')`;
@@ -69,17 +71,40 @@ it.skipIf(!dbUrl)("liga mensagem, link assinado, reserva e confirmação única 
     expect(await prepare(actor,id,"booking",agent,"quero cancelar")).toBeNull();
     const edit={...agent,policy:{...agent.policy,bookingCancel:true,bookingReschedule:true}};
     const move=await prepare(actor,id,"booking",edit,"quero reagendar");
-    expect(move?.challenge.change?.kind).toBe("move");
-    expect(move?.challenge.change?.start).toBe(slots[1]);
-    await reply(move!.challenge,"1");
+    expect(move?.challenge?.change?.kind).toBe("move");
+    expect(move?.challenge?.change?.start).toBe(slots[1]);
+    await reply(move!.challenge!,"1");
     expect(provider.move).toHaveBeenCalledTimes(1);
     const cancel=await prepare(actor,id,"booking",edit,"quero cancelar");
-    expect(cancel?.challenge.change?.start).toBe(move!.challenge.slots![0]);
-    await reply(cancel!.challenge,"CANCELAR "+cancel!.challenge.code);
+    expect(cancel?.challenge?.change?.start).toBe(move!.challenge!.slots![0]);
+    await reply(cancel!.challenge!,"CANCELAR "+cancel!.challenge!.code);
     expect(provider.cancel).toHaveBeenCalledTimes(1);
     expect(await pg`select id from booking where organization_id=${org} and status='cancelada'`).toHaveLength(1);
+    const zone = "America/Sao_Paulo";
+    const slot = slots[0]!;
+    const date = dayIsoInTz(new Date(slot), zone).split("-").reverse().join("/");
+    const command = "Quero agendar uma reunião para " + date + " às " + timeInTz(slot, zone);
+    const direct = (text: string) => reserveRequestedMeeting(actor, id, agent, text, async () => true);
+    expect(await direct(command + "?")).toBeNull();
+    expect(await direct("Não " + command)).toBeNull();
+    expect(await direct("Marque uma reunião para amanhã às 10h")).toBeNull();
+    await expect(reserveRequestedMeeting(actor, id, agent, command, async () => false)).rejects.toThrow("stale");
+    provider.busy.mockResolvedValueOnce([{ startUtc:slot, endUtc: slots[1]! }]);
+    expect(await direct(command)).toBeNull();
+    expect(await direct(command)).toContain("Reunião confirmada");
+    expect(await direct(command)).toBeNull();
+    expect(await pg`select id from booking where organization_id=${org} and status='agendada'`).toHaveLength(1);
   } finally {
     await pg`delete from organization where id=${org}`;
     await pg.end(); delete db.__voceroSql;
   }
+});
+
+it("resolve o pedido pelo fuso da agenda sem escolher pelo cliente", () => {
+  const now = new Date("2026-12-18T01:00:00Z");
+  const slots = ["2026-12-18T17:00:00Z","2026-12-19T17:00:00Z"];
+  const resolve = (text: string) => requestedSlot(slots, "America/Sao_Paulo", text, now);
+  expect(resolve("Agende amanhã às 14h")).toBe(slots[0]);
+  expect(resolve("Marque uma reunião para 19/12 às 14:00")).toBe(slots[1]);
+  for (const text of ["Agende 18/12 às 14h?", "Agende 18/12 às 14h ou 15h", "Agende 18/12/2027 às 14h", "14h", "Exemplo: agende amanhã às 14h"]) expect(resolve(text)).toBeNull();
 });

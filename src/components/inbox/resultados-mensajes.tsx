@@ -22,6 +22,7 @@ type Resultado = {
   conversationId: string;
   contactId: string;
   contactName: string;
+  group?:boolean;
   channel: Channel;
   direction: "in" | "out";
   texto: string;
@@ -47,7 +48,7 @@ export function ResultadosMensajes({
   onOpen,
 }: {
   query: string;
-  scope: "groups" | "individual";
+  scope: "groups" | "individual" | "all";
   onOpen: (r: { conversationId: string; messageId: string }) => void;
 }) {
   const q = query.trim();
@@ -59,7 +60,8 @@ export function ResultadosMensajes({
     // Una respuesta vieja nunca pisa a la nueva: se aborta al teclear.
     const control = new AbortController();
     const timer = setTimeout(() => {
-      const params = new URLSearchParams({ q, scope });
+      const params = new URLSearchParams({ q });
+      if (scope !== "all") params.set("scope",scope);
       fetch(`/api/conversations/search-messages?${params}`, { signal: control.signal })
         .then(async (res) => {
           if (!res.ok) throw new Error(String(res.status));
@@ -104,6 +106,7 @@ export function ResultadosMensajes({
                   <span className="flex items-center justify-between gap-2">
                     <span className="flex min-w-0 items-center gap-1.5">
                       <span className="truncate text-sm font-semibold">{r.contactName}</span>
+                      {r.group && <span className="rounded-md bg-brand-tint px-1.5 py-0.5 text-xs text-brand-text">Grupo</span>}
                     </span>
                     <span className="shrink-0 font-mono text-[10.5px] tracking-[0.02em] text-text-3">
                       {formatTime(r.createdAt)}

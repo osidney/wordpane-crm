@@ -1,3 +1,4 @@
+import type { InstagramButtons } from "@/lib/instagram-automations";
 import { bindMedia, recoverMedia, markMediaIssue, TRACK_SOURCE } from "@/server/uazapi/tracked-media";
 import { feedbackOptions } from "@/lib/support-feedback";
 import { isUazGroup, uazKey, uazRecipient, messageScope, PRIMARY_UAZ } from "@/lib/uaz-account";
@@ -169,7 +170,7 @@ export async function prepareSend(
   organizationId: string,
   /** 024: quién escribe decide si puede usar la extensión humana. */
   aiGenerated: boolean = false,
-  schedulingWhatsApp = false
+  schedulingWhatsApp: boolean | "group-message" = false
 ): Promise<SendTarget> {
   const db = getDb();
   const rows = await db
@@ -327,7 +328,7 @@ export async function prepareSend(
 
   const key = uazKey(row.contact.waIdentity);
   const uazapi = await uazCredentials(organizationId, key);
-  if (isUazGroup(row.contact.waIdentity) && (!uazapi?.groupsEnabled || aiGenerated || schedulingWhatsApp)) {
+  if (isUazGroup(row.contact.waIdentity) && (!uazapi?.groupsEnabled || aiGenerated || schedulingWhatsApp === true)) {
     throw new SendError("not_connected", "Confira se as conversas em grupo estão ativas nesta conexão Uazapi. Grupos são atendidos pela equipe.");
   }
   if (!uazapi && key !== PRIMARY_UAZ) throw new SendError("not_connected", "Reconecte a conta Uazapi desta conversa.");
@@ -532,6 +533,7 @@ function assertExpectedRecipient(target: SendTarget, input: ExpectedRecipient) {
 
 /** Envía un mensaje de texto libre por WhatsApp. */
 export async function sendText(input: ExpectedRecipient & {
+  instagramButtons?: InstagramButtons;
   conversationId: string;
   organizationId: string;
   text: string;
@@ -653,7 +655,7 @@ export async function sendText(input: ExpectedRecipient & {
   const waMessageId = target.uazapi
     ? await enviarPorUazapi()
     : target.instagram
-    ? await callInstagramSend(target, text)
+    ? await callInstagramSend(target, text, input.instagramButtons)
     : target.messenger
       ? await callMessengerSend(target, text)
       : target.tiktok
@@ -1002,12 +1004,14 @@ export async function callGraphSend(
  */
 async function callInstagramSend(
   target: SendTarget,
-  text: string
+  text: string,
+  buttons?: InstagramButtons,
+  attachment?: import("@/server/instagram/send").InstagramAttachment
 ): Promise<string> {
   const creds = target.instagram!;
 
   const caps = capabilitiesFor("instagram");
-  if (!textFits("instagram", text)) {
+  if (!attachment && !textFits("instagram", text)) {
     throw new SendError(
       "meta_error",
       `${caps.label} não aceita mensagens maiores que ${caps.maxTextBytes} bytes. Encurte o texto`
@@ -1025,6 +1029,8 @@ async function callInstagramSend(
       recipient: target.recipient,
       threadRef: target.conversation.channelThreadRef,
       text,
+      ...(buttons?.length ? { buttons } : {}),
+      ...(attachment ? {attachment} : {}),
       humanAgentTag,
     });
     return res.platformMessageId;
@@ -1232,4 +1238,14 @@ export async function sendUazCampaignMedia(organizationId: string, conversationI
   const messageId = await persistOutbound({ organizationId, conversationId, waMessageId,
     type: asset.kind, text: caption || null, status: "sent", origin: "operator", mediaAssetId: asset.id, media: asset });
   return { messageId };
+}
+
+export async function sendInstagramAsset(org:string,conversationId:string,asset:typeof schema.mediaAsset.$inferSelect,url:string) {
+  if(asset.organizationId!==org || process.env.WORDPANE_LOCAL_SIMULATOR==="1")throw Error("Envio não permitido.");
+  const target=await prepareSend(conversationId,org,true);
+  if(!target.instagram||target.humanAgentTag)throw Error("Direct indisponível.");
+  const type=asset.kind==="document"?"file":asset.kind;
+  if(type!=="image"&&type!=="audio"&&type!=="video"&&type!=="file")throw Error("Arquivo incompatível.");
+  const waMessageId=await callInstagramSend(target,"",undefined,{type,url});
+  await persistOutbound({organizationId:org,conversationId,waMessageId,type:asset.kind,text:null,status:"sent",origin:"operator",mediaAssetId:asset.id,media:asset});
 }

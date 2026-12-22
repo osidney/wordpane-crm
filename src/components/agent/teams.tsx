@@ -800,7 +800,7 @@ function Builder({
         />
       )}
       {discard && (
-        <CrmDialog
+        <CrmDialog confirmation="warning"
           icon={Trash2}
           title="Descartar edição?"
           onClose={() => ask(false)}

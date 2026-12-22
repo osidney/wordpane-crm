@@ -7,7 +7,7 @@ import Link from "next/link";
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
 import { ShieldAlert, ArrowUpRight, Bell, ChevronRight, ChevronUp, ChevronDown, ClipboardCheck, ContactRound, Filter, Layers, AtSign, RotateCcw, X } from "lucide-react";
 
-type Reminder = { leadId?: string; name?: string; source?: string; funnel?: string; stage?: string; stageColor?: string | null;  kind?:"finance"|"incident"|"task"|"mention"|"crmMention"|"followup"|"entry"|"review"; href?:string; taskId?:string; id: string; version: number; contact: string; action: string; due: string };
+type Reminder = { taskReminder?:number; leadId?: string; name?: string; source?: string; funnel?: string; stage?: string; stageColor?: string | null;  kind?:"finance"|"incident"|"task"|"mention"|"crmMention"|"followup"|"entry"|"review"; href?:string; taskId?:string; id: string; version: number; contact: string; action: string; due: string };
 export const reminderHref = (item: Reminder) => item.href ?? (item.kind
   ? "/tarefas/" + encodeURIComponent(item.taskId ?? item.id)
   : "/pipeline?oferta=" + encodeURIComponent(item.leadId ?? item.id));
@@ -107,7 +107,7 @@ function ReminderCard({item, more, expand}: {item: Reminder; more: number; expan
 }
 
 import {playAlert} from "@/components/settings/alert-tone"
-const keyFor=(r:Reminder)=>[r.kind,r.id,r.version].join(":")
+const keyFor=(r:Reminder)=>[r.kind,r.id,r.version,r.taskReminder].join(":")
 export function ActionReminders({preferences=defaultAlerts}:{preferences?:Alerts}={}) {
   const all=useActionReminders()
   const known=useRef<Map<string,number>|null>(null)
@@ -150,7 +150,7 @@ export function ActionReminders({preferences=defaultAlerts}:{preferences?:Alerts
     <div className={s.panel} data-open={open}>
       {open && prefs.stacked && <div className={s.head}><Bell size={16}/><strong>Notificações ({items.length})</strong>
         <button type="button" className={s.more} aria-expanded onClick={()=>setExpanded(false)}>Recolher<ChevronDown size={15}/></button></div>}
-      {(open?items:items.slice(0,1)).map(item=><ReminderCard key={[item.kind,item.id,item.version].join(":")} item={item} more={open?0:items.length-1} expand={()=>setExpanded(true)}/>)}
+      {(open?items:items.slice(0,1)).map(item=><ReminderCard key={keyFor(item)} item={item} more={open?0:items.length-1} expand={()=>setExpanded(true)}/>)}
     </div>
   </aside>;
 }

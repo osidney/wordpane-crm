@@ -20,3 +20,9 @@ describe("calendário de tarefas recorrentes", () => {
     expect(dates.create.toISOString()).toBe("2026-03-07T14:30:00.000Z");
   });
 });
+
+it("pula os dias fora da seleção mantendo a hora local",()=>{
+  const rule={frequency:"days",interval:1,leadDays:0,weekdays:[1,3,5]} as const;
+  const actual=[1,2,3,4].map(i=>occurrenceDates(new Date("2026-01-02T12:00:00Z"),i,{...rule,weekdays:[...rule.weekdays]},"America/Sao_Paulo").due.toISOString().slice(0,10));
+  expect(actual).toEqual(["2026-01-05","2026-01-07","2026-01-09","2026-01-12"]);
+});

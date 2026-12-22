@@ -36,7 +36,12 @@ const buscadoresReales: Buscadores = {
   porPageId: getMessengerCredentialsByPageId,
   porCuentaZernio: async (evt) => {
     const canal = zernioTargetChannel(evt);
-    if (!canal) return null;
+    if (!canal) {
+      if (evt.event !== "comment.received") return null;
+      const { extraCommentConnection } = await import("@/server/zernio/comment-webhook");
+      const linked = await extraCommentConnection(evt);
+      return linked ? { organizationId: linked.organizationId } : null;
+    }
     const found = await findZernioConnection(canal, evt.account);
     return found ? { organizationId: found.connection.organizationId } : null;
   },

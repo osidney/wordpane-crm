@@ -1,3 +1,4 @@
+import { humanKeywords } from "./agent-handoff";
 import { commercialProfiles, commercialTeam } from "./agent-commercial";
 import { segments, slugFor } from "./agent-specialists";
 import type { Template } from "./agent-catalog";
@@ -106,8 +107,7 @@ export type Bindings = {
   beforeGeneral?: boolean;
   mode: Link["mode"];
 };
-export const humanKeywords =
-  "falar com humano,falar com uma pessoa,atendente humano,quero um atendente,falar com atendente,falar com um humano";
+export { humanKeywords };
 
 export function connected(options: Directory) {
   return options.channels.filter((c) => !c.name.endsWith(" · indisponível"));

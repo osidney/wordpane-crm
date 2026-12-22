@@ -331,3 +331,38 @@
   .cellCount { padding-inline: .1rem; }
   .stripNumber { font-size: 1rem; }
 }
+
+@media (max-width: 38rem) {
+  .hero :global(.crm-band-actions) {
+    width: 100%;
+    display: grid;
+    grid-template-columns: 1fr 1.35fr;
+  }
+  .hero .primaryManage { grid-column: 1 / -1; }
+  .hero .manage { padding-inline: .25rem; white-space: normal; text-align: center; }
+}
+
+@media (max-width: 767px) {
+  .typePicker { padding: 0 .65rem .6rem; }
+  .taskFilter { display: grid; grid-template-columns: auto minmax(0,1fr); font-size: .76rem; }
+  .taskFilter select { width: 100%; min-width: 0; min-height: 2.5rem; text-overflow: ellipsis; }
+  .period h2 { text-align: center; }
+}
+
+.mode {flex-wrap:wrap}
+.refine summary {padding:.85rem 1rem;font-size:.86rem;font-weight:600;color:var(--accent-text);cursor:pointer;border-top:1px solid var(--border)}
+.filters,.digest>div {display:grid;gap:.7rem;grid-template-columns:repeat(auto-fit,minmax(min(100%,155px),1fr));padding:1rem}
+.filters label {display:grid;gap:.35rem;font-size:.8rem;min-width:0}
+.filters select {min-width:0;width:100%;border:1px solid var(--border);border-radius:.7rem;background:var(--bg);padding:.55rem}
+.filters>div,.digest nav,.digest p {grid-column:1/-1;display:flex;gap:.75rem;align-items:center;flex-wrap:wrap;font-size:.83rem}
+.digest {border-top:1px solid var(--border);padding-bottom:1rem}
+.digest>div {grid-template-columns:repeat(6,minmax(0,1fr))}
+.digest>div a {background:var(--bg-subtle);border-radius:.9rem;font-size:.8rem;padding:.7rem;color:var(--text-2)}
+.digest strong {display:block;font-size:1.4rem;color:var(--accent-text)}
+.digest nav,.digest p {padding:0 1rem;overflow-wrap:anywhere;color:var(--accent-text)}
+.digest small {color:var(--text-2);font-size:.78rem}
+.digest nav a,.filters>div button[type=button],.filters>div a {padding:.48rem .8rem;border:1px solid var(--border);border-radius:2rem;font-weight:600}
+.digest nav {margin-top:.7rem}
+.timelineRow:target {outline:2px solid var(--accent-text);scroll-margin-top:5rem}
+@media(max-width:950px){.digest>div{grid-template-columns:repeat(3,1fr)}}
+@media(max-width:530px){.digest>div{grid-template-columns:repeat(2,1fr)}.mode a:first-child{flex-basis:100%}}

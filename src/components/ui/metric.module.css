@@ -1,8 +1,32 @@
+/* Faixa de indicadores compartilhada com os resumos dos módulos de negócio. */
 .grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr));
-  gap: var(--wp-gap);
+  display: flex;
+  flex-wrap: wrap;
+  min-width: 0;
+  border: 1px solid var(--border);
+  border-radius: var(--wp-panel-radius);
+  box-shadow: var(--wp-panel-shadow);
+  background: var(--border);
+  gap: 1px;
+  overflow: hidden;
 }
+.grid:empty { display: none; }
+.grid > * {
+  min-width: 0;
+  flex: 1 1 12rem;
+  background: var(--bg-raised);
+}
+.grid > li, .grid > li > a { display: grid; grid-template-columns: minmax(0,1fr); }
+.grid > li > a { height: auto; }
+.grid > li > a:focus-visible { outline-offset: -2px; }
+.grid > .metric, .grid > li > a > .metric {
+  border: none;
+  border-radius: 0;
+  background: var(--bg-raised);
+  padding: 1rem 1.25rem;
+}
+.grid > .metric, .grid > li > a > .metric { height: auto; }
+.grid > li > a:hover > .metric { background: var(--bg-hover); }
 .metric {
   display: flex;
   align-items: center;
@@ -13,8 +37,8 @@
   padding: 1.0625rem;
   container-type: inline-size;
 }
-.metric:nth-child(5n+2), li:nth-child(5n+2) > a > .metric:not([data-tone]) { --tone: var(--wp-violet); }
-.metric:nth-child(5n+3), li:nth-child(5n+3) > a > .metric:not([data-tone]) { --tone: var(--wp-blue); }
+.metric:nth-child(5n+2), li:nth-child(5n+2) > a > .metric:not([data-tone]) { --tone: var(--wp-blue); }
+.metric:nth-child(5n+3), li:nth-child(5n+3) > a > .metric:not([data-tone]) { --tone: var(--wp-violet); }
 .metric:nth-child(5n+4) { --tone: var(--wp-teal); }
 .metric:nth-child(5n) { --tone: var(--wp-amber); }
 .metric[data-tone="blue"] { --tone: var(--wp-blue); }
@@ -63,11 +87,10 @@ a:hover > .metric { border-color: var(--tone, var(--accent)); }
   .text { font-size: .765rem; }
 }
 @media (max-width: 560px) {
-  .grid { grid-template-columns: repeat(2,minmax(0,1fr)); gap: .55rem; }
-  .metric { padding: .75rem; gap: .5rem; flex-direction: column; align-items: start; }
-  .text strong { font-size: 1.25rem; }
-  .text { width: 100%; }
-  .grid > :last-child:nth-child(odd) { grid-column: 1/-1; }
+  .grid > * { flex-basis: calc(50% - .5px); }
+  .grid > .metric, .grid > li > a > .metric { padding: .625rem .5rem; }
+  .metric { gap: .5rem; padding: .625rem; }
+  .text strong { font-size: 1.1rem; margin-top: .2rem; }
 }
 @container (max-width: 10rem) {
   .icon { width: 1.75rem; height: 1.75rem; }

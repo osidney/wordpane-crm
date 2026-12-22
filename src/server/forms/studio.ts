@@ -72,6 +72,9 @@ export async function nativeSubmission(req: Request, d: Design) {
     "utm_content",
     "utm_term",
     "gclid",
+    "gbraid",
+    "wbraid","ttclid","msclkid","li_fat_id","twclid","epik","oppref",
+    "fbc",
     "fbclid",
     "page_url",
   ])

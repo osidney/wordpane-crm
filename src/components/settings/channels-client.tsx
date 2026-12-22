@@ -257,8 +257,7 @@ export function ChannelsClient({ central = false }: { central?: boolean }) {
           <summary className="cursor-pointer font-semibold">Webhook do Zernio</summary>
           <div className="py-3">
             <CardDescription>
-              O CRM registra o webhook no Zernio ao conectar o canal. Ele recebe o evento{" "}
-              <code>message.received</code> somente das contas conectadas. Se a entrega parar, você pode
+              O CRM registra o webhook no Zernio ao conectar o canal. Ele recebe mensagens, reações e, quando habilitados, comentários das contas conectadas. Se a entrega parar, você pode
               reparar a configuração aqui.
             </CardDescription>
           </div>
@@ -293,7 +292,7 @@ export function ChannelsClient({ central = false }: { central?: boolean }) {
                 </summary>
                 <div className="mt-3 space-y-2">
                   <p className="text-xs text-text-2">
-                    Em Zernio → Webhooks, cadastre esta URL para o evento <code>message.received</code> e
+                    Em Zernio → Webhooks, cadastre esta URL para <code>message.received</code>, <code>reaction.received</code> e <code>comment.received</code> e
                     selecione suas contas. O CRM lê o segredo de assinatura diretamente no Zernio.
                   </p>
                   <div className="flex gap-2">

@@ -1,0 +1,226 @@
+.wrap,
+.panel,
+.panel label,
+.cols,
+.tiles {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.65rem;
+  min-width: 0;
+}
+.panel {
+  margin: 0;
+  background: var(--bg-subtle);
+  border: 1px solid var(--border);
+  border-radius: 0.95rem;
+  padding: 0.875rem;
+}
+.panel label {
+  font-size: 0.82rem;
+  font-weight: 600;
+  gap: 0.35rem;
+}
+.panel label.line {
+  display: flex;
+  gap: 0.55rem;
+  align-items: center;
+}
+.panel :is(input:not([type="checkbox"]), textarea, select) {
+  width: 100%;
+  min-width: 0;
+  display: block;
+  background: var(--bg-raised);
+  font-weight: 400;
+}
+.panel input[hidden] {
+  display: none !important;
+}
+.panel button {
+  white-space: normal;
+  max-width: 100%;
+  height: auto;
+  min-height: 2rem;
+  justify-self: start;
+}
+.panel small,
+.status {
+  font-size: 0.78rem;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.status:empty {
+  display: none;
+}
+.status {
+  font-weight: 600;
+  color: var(--text);
+}
+.cols {
+  grid-template-columns: repeat(auto-fit, minmax(min(10rem, 100%), 1fr));
+}
+.tiles {
+  grid-template-columns: repeat(auto-fill, minmax(min(7rem, 100%), 1fr));
+}
+.tiles .tile > button:first-child {
+  display: grid;
+  gap: 0.35rem;
+  width: 100%;
+  text-align: left;
+  background: var(--bg-raised);
+  border: 1px solid var(--border);
+  border-radius: 0.65rem;
+  padding: 0.4rem;
+  font-size: 0.75rem;
+  overflow-wrap: anywhere;
+}
+.tiles img,
+.art {
+  width: 100%;
+  aspect-ratio: 1;
+  object-fit: cover;
+  border-radius: 0.55rem;
+}
+.tiles button:hover {
+  border-color: var(--accent);
+}
+.art {
+  max-width: 20rem;
+}
+.tiles img,
+.art {
+  height: auto;
+}
+
+.panel .art {
+  object-fit: contain;
+  aspect-ratio: auto;
+  max-height: 26rem;
+  justify-self: center;
+}
+.tile,
+.carousel {
+  min-width: 0;
+  display: grid;
+  gap: 0.4rem;
+  align-content: start;
+}
+.carousel {
+  padding: 0.75rem;
+  background: var(--bg-raised);
+  border: 1px solid var(--border);
+  border-radius: 0.8rem;
+}
+.carousel button img {
+  object-fit: cover;
+  width: 3.75rem;
+  height: 3.75rem;
+  border-radius: 0.5rem;
+}
+.gallery {
+  min-width: 0;
+}
+.gallery legend {
+  font-weight: 600;
+  font-size: 0.82rem;
+  margin-bottom: 0.4rem;
+}
+.styles {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(7rem, 100%), 1fr));
+  gap: 0.45rem;
+}
+.styles button {
+  width: 100%;
+  padding: 0.35rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  font-size: 0.76rem;
+  font-weight: 600;
+  line-height: 1.3;
+  background: var(--bg-raised);
+  border-radius: 0.65rem;
+  border: 1px solid var(--border);
+  align-items: center;
+}
+.styles button[aria-pressed="true"] {
+  background: var(--accent-tint);
+  border-color: var(--accent);
+  color: var(--accent-text);
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+.styles button:hover {
+  border-color: var(--accent);
+}
+.styles span {
+  width: 100%;
+  height: 3.2rem;
+  border-radius: 0.4rem;
+  background: linear-gradient(135deg, currentColor, #172832);
+  position: relative;
+  overflow: hidden;
+}
+.styles span:after {
+  content: "";
+  position: absolute;
+  top: 55%;
+  left: 10%;
+  width: 40%;
+  height: 0.2rem;
+  color: white;
+  background: currentColor;
+  box-shadow: 0 0.45rem currentColor;
+}
+.styles [data-style="tech"] {
+  background:
+    repeating-radial-gradient(
+      circle at 82% 50%,
+      transparent 0 4px,
+      currentColor 5px 6px
+    ),
+    #0b202d;
+}
+.styles [data-style="promo"] {
+  background:
+    radial-gradient(circle at 77% 53%, #ffd661 0 16%, transparent 17%),
+    linear-gradient(120deg, #812740, #ff685a);
+}
+.styles [data-style="minimal"] {
+  background: linear-gradient(120deg, #f6eee4 0 67%, currentColor 67%);
+}
+.styles [data-style="minimal"]:after {
+  color: #253137;
+}
+.styles [data-style="feature"] {
+  background: linear-gradient(
+    102deg,
+    #112a2a 52%,
+    currentColor 52% 55%,
+    #f5f5f5 55% 86%,
+    currentColor 86%
+  );
+}
+.styles [data-style="photo"] {
+  background:
+    linear-gradient(145deg, transparent 53%, #216560 54%),
+    linear-gradient(34deg, #22364b 40%, transparent 41%),
+    radial-gradient(circle at 60% 32%, #fce282 8%, #70accf 9%);
+}
+.styles [data-style="3d"] {
+  background:
+    radial-gradient(
+      circle at 68% 30%,
+      #f0e6ff,
+      #9879da 15%,
+      #4c328c 27%,
+      transparent 28%
+    ),
+    linear-gradient(105deg, #382c54, #bfaff6);
+}
+.styles [data-style="holiday"] {
+  background: repeating-conic-gradient(
+    from 0deg at 80% 35%,
+    #f39851 0 10deg,
+    #cd4837 10deg 21deg
+  );
+}

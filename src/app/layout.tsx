@@ -1,8 +1,8 @@
 import type { Metadata, Viewport } from "next";
 import localFont from "next/font/local";
-import { accentCssVariables, DEFAULT_BRANDING } from "@/lib/branding";
+import { accentCssVariables, DEFAULT_BRANDING, resolveAccentSet } from "@/lib/branding";
 import { faviconHref } from "@/lib/favicon";
-import { appIconHref, NAV_INK, shortAppName } from "@/lib/pwa";
+import { appIconHref, shortAppName } from "@/lib/pwa";
 import { RegistrarServiceWorker } from "@/components/pwa";
 import { atributosHtml, cssDePropio, cssDeTemas } from "@/lib/temas";
 import { aparienciaActual } from "@/server/apariencia";
@@ -106,7 +106,10 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 /** 048 — La barra de estado de la app instalada, del color de la barra lateral. */
-export const viewport: Viewport = { themeColor: NAV_INK };
+export async function generateViewport(): Promise<Viewport> {
+  const branding = await getBranding().catch(() => DEFAULT_BRANDING);
+  return { themeColor: resolveAccentSet(branding.accent).accent };
+}
 
 export default async function RootLayout({
   children,

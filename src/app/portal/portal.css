@@ -219,3 +219,73 @@
   .portal-banner-icon { width: 36px; height: 36px; }
   .portal-banner-icon svg { width: 18px; }
 }
+
+/* Área do cliente */
+.portal-picker { display: none; }
+.portal-workspace .portal-layout { grid-template-columns: 222px minmax(0, 1fr); gap: 1.25rem; }
+.portal-workspace .portal-nav { position: sticky; top: 1rem; max-height: calc(100dvh - 2rem); overflow-y: auto; }
+.portal-workspace .portal-nav a { font-size: .91rem; }
+.portal-workspace .portal-nav a[aria-current] { box-shadow: inset 3px 0 var(--portal-accent); }
+.portal-workspace .portal-banner {
+  background: transparent; color: var(--portal-ink); gap: .8rem; padding: .35rem 0;
+}
+.portal-workspace .portal-banner p { color: var(--portal-muted); margin-top: .35rem; font-size: .92rem; }
+.portal-workspace .portal-banner-icon { color: var(--portal-accent-text); background: var(--portal-wash); border-color: var(--portal-mix); }
+.portal-workspace .portal-banner-button { color: var(--portal-accent-fg); background: var(--portal-accent); }
+.portal-workspace .portal-banner-button:hover { background: var(--portal-hover); }
+.portal-workspace .portal-banner-button:focus-visible { outline-color: var(--portal-accent-text); }
+.portal-workspace .portal-highlights { grid-template-columns: repeat(auto-fit,minmax(min(100%, 140px),1fr)); }
+.portal-highlight[data-kind="contratos"] { --highlight-line:#b8d4f3; --highlight-bg:#e9f4ff; --highlight-ink:#205888; }
+.portal-workspace .portal-stack { grid-template-columns: minmax(0, 1fr); }
+.portal-workspace .portal-section { overflow-wrap: anywhere; }
+.portal-workspace .portal-section.portal-empty { padding: 1.25rem; }
+.portal-plans, .portal-contract dl { display: grid; gap: 1rem; grid-template-columns: repeat(auto-fit,minmax(min(100%,18rem),1fr)); }
+.portal-plan, .portal-contract { display: flex; flex-direction: column; gap: 1rem; align-items: flex-start; font-size: .93rem; }
+.portal-plan[data-featured] { border-color: var(--portal-accent); box-shadow: inset 0 3px var(--portal-accent); }
+.portal-plan > p, .portal-plan-terms p, .portal-guide, .portal-contract dt, .portal-plan-price span { color: var(--portal-muted); line-height: 1.55; }
+.portal-guide, .portal-document { padding: 1rem; background: var(--portal-wash); border-radius: .7rem; font-size: .92rem; }
+.portal-guide { border-inline-start: 3px solid var(--portal-accent); }
+.portal-product { display: flex; gap: .7rem; align-items: center; min-width: 0; }
+.portal-product .portal-highlight-icon { flex: none; }
+.portal-product h3 { line-height: 1.3; font-size: 1.15rem; font-weight: 750; }
+.portal-plan ul { display: grid; gap: .45rem; }
+.portal-plan li, .portal-dates > div { display: flex; align-items: baseline; gap: .5rem; }
+.portal-plan li svg, .portal-dates svg { flex: none; align-self: flex-start; margin-top: .17rem; color: var(--portal-accent-text); }
+.portal-plan-terms, .portal-plan > .portal-actions { margin-top: auto; width: 100%; border-top: 1px solid var(--portal-line); padding-top: .9rem; }
+.portal-plan-terms p { margin: .45rem 0; font-size: .85rem; }
+.portal-plan-price b { font-size: 1.35rem; font-weight: 750; font-variant-numeric: tabular-nums; }
+.portal-plan-price small { display: block; }
+.portal-plan .portal-button { width: 100%; }
+.portal-plan .portal-badge, .portal-contract .portal-badge { display: inline-flex; gap: .3rem; align-items: center; }
+.portal-badge:is([data-state="requested"],[data-state="pending"]) { background: #fdf0cc; color: #724312; }
+.portal-badge:is([data-state="cancelled"],[data-state="ended"]) { background: var(--portal-page); color: var(--portal-muted); }
+.portal-dates { display: grid; gap: .4rem; width: 100%; font-size: .87rem; }
+.portal-dates progress { flex: 1; min-width: 0; accent-color: var(--portal-accent); }
+.portal-contract dl { width: 100%; grid-template-columns: repeat(auto-fit,minmax(min(100%,10rem),1fr)); padding: .85rem; border-radius: .65rem; background: var(--portal-page); }
+.portal-contract dt { font-size: .83rem; }
+.portal-contract dd { font-weight: 700; margin: 0; }
+.portal-contract > .portal-actions { width: 100%; justify-content: space-between; }
+.portal-document { white-space: pre-wrap; overflow-y: auto; max-height: min(60dvh,36rem); line-height: 1.75; border: 1px solid var(--portal-line); background: var(--portal-page); }
+.portal-shell .portal-form .portal-check { display: flex; gap: .6rem; align-items: flex-start; cursor: pointer; }
+.portal-shell .portal-form .portal-check input[type="checkbox"] { width: 1.2rem; height: 1.2rem; min-height: 0; accent-color: var(--portal-accent); padding: 0; flex: none; appearance: auto; }
+.portal-shell .portal-form, .portal-shell .portal-form fieldset { grid-template-columns: minmax(0, 1fr); width: 100%; }
+.portal-workspace .portal-inline { min-height: 36px; }
+@media (max-width: 980px) {
+  .portal-workspace .portal-overview { grid-template-columns: minmax(0,1fr); }
+}
+@media (max-width: 790px) {
+  .portal-workspace .portal-layout { grid-template-columns: minmax(0,1fr); gap: .9rem; }
+  .portal-workspace .portal-nav { display: none; }
+  .portal-picker { display: flex; align-items: center; gap: .65rem; padding-inline: .9rem; border: 1px solid var(--portal-line); border-radius: .75rem; background: var(--portal-paper); color: var(--portal-accent-text); }
+  .portal-picker select { flex: 1; min-width: 0; min-height: 46px; background: transparent; font-size: 1rem; font-weight: 700; color: var(--portal-ink); }
+  .portal-workspace .portal-button { min-height: 44px; max-width: 100%; white-space: normal; }
+  .portal-shell .portal-form :is(input:not([type=hidden]),textarea,select) { font-size: 1rem; }
+  .portal-workspace .portal-banner { margin-bottom: .75rem; }
+}
+@media (max-width: 480px) {
+  .portal-workspace .portal-highlights { grid-template-columns: repeat(2,minmax(0,1fr)); gap: .5rem; }
+  .portal-highlight { padding: .7rem; display: flex; flex-direction: column; align-items: flex-start; gap: .5rem; }
+  .portal-highlight > svg { display: none; }
+  .portal-highlight-icon { width: 32px; height: 32px; }
+  .portal-workspace .portal-banner .portal-button { width: 100%; }
+}

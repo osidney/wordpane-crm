@@ -45,7 +45,7 @@ export function normalizeInstagramComments(rows: unknown, ownerId: string, owner
       parent_id: item.parentId ?? null, can_reply: item.canReply !== false,
       thread: replies.slice(0, 25).flatMap(row => {
         const content = (row.text ?? row.message ?? "").trim().slice(0, 1000);
-        return content ? [{ author: row.from?.name ?? row.from?.username ?? null, text: content, owner: isOwner(row.from) }] : [];
+        return content ? [{ id: row.id, at: row.timestamp ?? row.createdTime, author: row.from?.name ?? row.from?.username ?? null, text: content, owner: isOwner(row.from) }] : [];
       }),
     };
     const children = replies.flatMap(row => {
@@ -129,7 +129,7 @@ export async function maybeReplyToInstagramComment(credentials: InstagramCredent
   if (!claimed) return;
   try {
     await replyToInstagramComment({ credentials, postId: post, commentId: claimed.external_id, private: false, text: draft });
-    await sql`update instagram_automation_event set public_status='sent',public_reply_text=${draft}
+    await sql`update instagram_automation_event set public_status='sent',public_replied_at=now(),public_reply_origin='automation',public_reply_text=${draft}
       where id=${eventId}::uuid and organization_id=${org}`;
   } catch (error) {
     const status = (error as { status?: number } | null)?.status ?? 0;

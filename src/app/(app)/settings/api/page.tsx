@@ -1,3 +1,4 @@
+import {VoiceCenter} from "@/components/voice-center";
 import { CallSettings } from "@/components/settings/agent-calls";
 import { Activity, Code2, LayoutGrid, Plug, Workflow } from "lucide-react";
 import Link from "next/link";
@@ -43,7 +44,7 @@ export default async function ApiSettingsPage({ searchParams }: { searchParams: 
       </Link>)}
     </nav>
     {selected === "conexoes" ? <><IntegrationOverview session={session} />
-    {session.role==="owner"&&<CallSettings/>}
+    {session.role==="owner"&&<><CallSettings/><VoiceCenter/></>}
     {session.role==="owner"&&<section className={styles.panel}>
       <TechnicalHeading icon={Workflow} title="Fontes externas dos agentes" description="Consulte Google Sheets, Drive, WooCommerce, n8n, APIs e ERPs. Revise os dados e defina quem poderá usá-los." />
       <div className={styles.panelBody}><Link className={buttonVariants({variant:"outline"})} href="/agent?aba=conhecimento">Gerenciar fontes</Link></div>

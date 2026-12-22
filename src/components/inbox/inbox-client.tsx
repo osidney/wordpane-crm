@@ -25,6 +25,9 @@ import { useEvents } from "@/components/use-events";
 import type { TeamDirectory } from "@/lib/work-queue";
 import { ConversationAccess } from "@/components/team/conversation-access";
 import { Assignment } from "@/components/team/assignment";
+import {brandForAccount} from "@/components/channel-badge";
+import {isEmailPlatform} from "@/lib/zernio-inbox";
+import {SocialThread,useSocialInbox} from "./social-thread";
 import { Thread } from "./zernio-inbox";
 import { useEmailInbox } from "./use-email-inbox";
 import type { InboxAccount, InboxEmail } from "@/lib/zernio-inbox";
@@ -69,7 +72,7 @@ const isWideEnoughForPanel = () =>
 
 export function InboxClient({
   channels,
-  canDelete = false,
+  showCommunity=false, canDelete = false,
   canManageAccess = false,
   customerPortal = false,
   feedback = false,
@@ -83,7 +86,7 @@ export function InboxClient({
   channels: readonly Channel[];
   emailAccounts: InboxAccount[]; agenda?: boolean;
   /** 026 — Eliminar es irreversible: solo quien administra ve la opción. */
-  canDelete?: boolean;
+  showCommunity?:boolean; canDelete?: boolean;
   canManageAccess?: boolean;
   canOperateInbox?: boolean;
   instagramComments?: boolean;
@@ -95,6 +98,7 @@ export function InboxClient({
   showBusinessRecords?: boolean;
 }) {
   const mail = useEmailInbox(emailAccounts);
+  const social=useSocialInbox(showCommunity);
   const [email,setEmail] = useState<InboxEmail | null>(null);
   const [info,setCare]=useState(emptyCare);
   const members=useMemo(()=>Object.fromEntries(team.members.map(m=>[m.id,m])),[team]);
@@ -128,10 +132,6 @@ export function InboxClient({
   const [registrationRev, setRegistrationRev] = useState(0);
   const [detailRev, setDetailRev] = useState(0);
 
-  useEffect(() => {
-    if (!isWideEnoughForPanel()) return;
-    setPanelOpen(localStorage.getItem("vocero.panelOpen") !== "false");
-  }, []);
   const togglePanel = useCallback((open: boolean) => {
     setPanelOpen(open);
     // La preferencia es de escritorio: abrir el cajón en el teléfono no debe
@@ -140,6 +140,17 @@ export function InboxClient({
       localStorage.setItem("vocero.panelOpen", String(open));
     }
   }, []);
+  // A preferência do painel pertence ao desktop. Em telas estreitas a ficha é temporária.
+  useEffect(() => {
+    const wide = window.matchMedia(PANEL_MEDIA_QUERY);
+    const sync = () => setPanelOpen(wide.matches && localStorage.getItem("vocero.panelOpen") !== "false");
+    sync();
+    wide.addEventListener("change", sync);
+    return () => wide.removeEventListener("change", sync);
+  }, []);
+  useEffect(() => {
+    if (!isWideEnoughForPanel()) setPanelOpen(false);
+  }, [selectedId]);
   const selectedIdRef = useRef<string | null>(null);
   selectedIdRef.current = selectedId;
   // 045 — El aviso sonoro no suena por la conversación que ya estás mirando.
@@ -154,23 +165,36 @@ export function InboxClient({
   // simultáneos pueden llegar a Meta en desorden.
   const sendQueue = useRef<Promise<unknown>>(Promise.resolve());
 
+  const listVersion = useRef(0);
   const refetchConversations = useCallback(async () => {
+    const version = ++listVersion.current;
     const res = await fetch("/api/conversations?include=adiadas&care=1").catch(() => null);
     if (!res?.ok) return;
     const data = (await res.json()) as { conversations: ConversationDto[]; care?:CareDirectory };
+    if (version !== listVersion.current) return;
     setCare(data.care??emptyCare);
     setConversations(data.conversations);
     lastFetchRef.current = new Date().toISOString();
     // 064 — El menú y Ctrl+K toman la lista de aquí en vez de pedir otra.
-    publicarLista(data.conversations.filter((conversation) => conversation.group || !conversation.postponedUntil));
+    publicarLista(data.conversations.filter((conversation) => !conversation.postponedUntil));
   }, []);
   // 070 — Chats fijados (de cada usuario).
   const fijar = useFijar(conversations, setConversations, refetchConversations);
 
   // 064 — Los eventos en vivo recargan la lista juntos: una ráfaga de
   // mensajes es una petición, no una por evento, y nunca dos a la vez.
-  useEffect(()=>{const timer=setInterval(()=>void refetchConversations(),60000);return()=>clearInterval(timer);},[refetchConversations]);
   const refetchJunta = useMemo(() => unaALaVez(refetchConversations), [refetchConversations]);
+  useEffect(() => {
+    const update = () => {
+      if (document.visibilityState === "visible") void refetchJunta();
+    };
+    const timer = setInterval(() => void refetchJunta(), 60000);
+    document.addEventListener("visibilitychange", update);
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener("visibilitychange", update);
+    };
+  }, [refetchJunta]);
   useEffect(() => marcarBandejaMontada(), []);
 
   const refetchMessages = useCallback(async (conversationId: string) => {
@@ -278,7 +302,7 @@ export function InboxClient({
   }, [conversationParam,messageParam,abrirMensaje]);
   const mailAccount = searchParams.get("emailAccount"), mailThread = searchParams.get("emailThread"), mailProof = searchParams.get("emailProof");
   useEffect(() => {
-    const account = emailAccounts.find(a=>a.accountId===mailAccount);
+    const account = emailAccounts.find(a=>isEmailPlatform(a.platform)&&a.accountId===mailAccount);
     if (!account || !mailThread || !mailProof) return;
     setSelectedId(null);
     setEmail({account,id:mailThread,proof:mailProof,key:JSON.stringify([account.accountId,mailThread]),name:"Conversa de e-mail",preview:""});
@@ -429,6 +453,33 @@ export function InboxClient({
     },
   });
 
+  const inboxRoot = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const viewport = window.visualViewport;
+    const shell = inboxRoot.current?.closest<HTMLElement>(".app-marco");
+    if (!viewport || !shell || !selectedId || panelOpen) return;
+    const update = () => {
+      const phone = window.matchMedia("(max-width: 767px)").matches;
+      if (phone && viewport.scale === 1 && viewport.height < window.innerHeight - 60) {
+        shell.style.setProperty("--inbox-height", viewport.height + "px");
+        shell.style.setProperty("--inbox-top", viewport.offsetTop + "px");
+      } else reset();
+    };
+    function reset() {
+      shell?.style.removeProperty("--inbox-height");
+      shell?.style.removeProperty("--inbox-top");
+    }
+    update();
+    viewport.addEventListener("resize", update);
+    viewport.addEventListener("scroll", update);
+    window.addEventListener("resize", update);
+    return () => {
+      viewport.removeEventListener("resize", update);
+      viewport.removeEventListener("scroll", update);
+      window.removeEventListener("resize", update);
+      reset();
+    };
+  }, [selectedId, panelOpen]);
   const selected = conversations?.find((c) => c.id === selectedId) ?? null;
   const groupDirectory = useGroupParticipants(selected?.group ? selected.id : undefined, messages);
   const assignment = selected && <Assignment id={selected.id} owner={selected.assigneeId} team={team} fullWidth refresh={() => void refetchJunta()} />;
@@ -635,7 +686,7 @@ export function InboxClient({
     // 061 · D3 — En escritorio, la lista, el hilo y el panel son tarjetas
     // separadas sobre el marco.
     <CareContext.Provider value={{members,info}}>
-    <div className="wp-inbox flex h-full lg:gap-[var(--hueco)]">
+    <div ref={inboxRoot} data-thread={selected || email ? "open" : undefined} className="wp-inbox flex h-full lg:gap-[var(--hueco)]">
       {/* Móvil: una columna a la vez. La lista cede la pantalla completa al
           hilo en cuanto hay conversación elegida (patrón maestro-detalle). */}
       <section
@@ -649,9 +700,9 @@ export function InboxClient({
             {fijar.error}
           </p>
         )}
-        <ConversationList
+        <ConversationList showCommunity={showCommunity}
           conversations={conversations}
-          currentMember={team.current} emails={mail.rows} emailAccounts={emailAccounts} emailSelected={email?.key}
+          currentMember={team.current} emails={[...mail.rows,...social.rows]} socialNotice={social.notice} emailAccounts={emailAccounts} emailSelected={email?.key}
           emailBoxes={mail.boxes} loadEmail={mail.load}
           onEmail={t=>{setSelectedId(null);setEmail(t)}}
           channels={channels}
@@ -671,34 +722,40 @@ export function InboxClient({
           !selected && !email && "max-md:hidden"
         )}
       >
-        {email ? <Thread assignment={<Assignment key={email.key} team={team} id={email.id} owner={(mail.rows.find(t=>t.key===email.key) ?? email).assigneeId}
+        {email?.social ? <SocialThread key={email.key} box={social} row={social.rows.find(t=>t.key===email.key)??email} back={()=>setEmail(null)}/> :
+        email && !isEmailPlatform(email.account.platform) ? <Thread key={email.key} channel={brandForAccount(email.account.platform)} accountId={email.account.accountId} thread={mail.rows.find(t=>t.key===email.key)??email} refreshList={mail.refresh} onBack={()=>setEmail(null)} /> :
+        email ? <Thread assignment={<Assignment key={email.key} team={team} id={email.id} owner={(mail.rows.find(t=>t.key===email.key) ?? email).assigneeId}
           email={{accountId:email.account.accountId,proof:email.proof}} refresh={mail.refresh}/>} agenda={agenda} key={email.key} accountId={email.account.accountId} thread={mail.rows.find(t=>t.key===email.key) ?? email} onArchived={()=>{const current=mail.rows.find(t=>t.key===email.key) ?? email;mail.setArchived(current,!current.archived);setEmail(null); mail.refresh();}} onDeleted={canDelete ? at => { mail.remove(email, at); setEmail(null); mail.refresh(); } : undefined} refreshList={mail.refresh} onBack={()=>setEmail(null)} /> : selected ? (
           <>
             <header className={chatHeader}>
               {/* Volver a la lista: en móvil el hilo ocupa toda la pantalla. */}
               <button
-                onClick={() => setSelectedId(null)}
+                onClick={() => {
+                  const row = inboxRoot.current?.querySelector<HTMLElement>('[data-lista-chats] [aria-current="true"]');
+                  setSelectedId(null);
+                  requestAnimationFrame(() => row?.focus({preventScroll:true}));
+                }}
                 aria-label="Voltar para as conversas"
-                className="crm-band-button shrink-0 rounded-md p-1.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:hidden"
+                className="crm-band-button inline-flex size-10 items-center justify-center shrink-0 rounded-md p-1.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:hidden"
               >
                 <ChevronLeft className="h-5 w-5" strokeWidth={1.8} />
               </button>
               <ConversationContactIdentity conversation={selected} />
               <CareDetails key={selected.id} conversation={selected} messages={thread??[]} details={()=>togglePanel(true)}/>
-              {!selected.group && <div className="chat-complete hidden xl:block">
+              {canOperateInbox && <div className="chat-complete hidden xl:block">
                 <ArchiveAction key={selected.id} compact target={{conversationId:selected.id}}
                   archived={selected.archived} onDone={()=>{setSelectedId(null);void refetchConversations();}} />
               </div>}
               <ConversationSoundButton id={selected.id} />
-              {!selected.group && <PinHeaderButton
+              <PinHeaderButton
                 pinned={Boolean(selected.pinnedAt)}
                 onToggle={() => void fijar.toggle(selected)}
-              />}
+              />
               {!panelOpen && (
                 <button
                   onClick={() => togglePanel(true)}
                   aria-label="Mostrar detalhes"
-                  className="crm-band-button shrink-0 rounded-full border p-1.5 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  className="crm-band-button inline-flex items-center justify-center max-md:size-10 shrink-0 rounded-full border p-1.5 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 >
                   <PanelRight className="h-4 w-4" strokeWidth={1.7} />
                 </button>
@@ -712,7 +769,7 @@ export function InboxClient({
               // a él: el aviso «Imagen reenviada a…» no pasa a otra.
               key={selected.id}
               conversation={selected}
-              agenda={agenda && !selected.group}
+              agenda={agenda}
               copilotEnabled={canOperateInbox && !selected.group}
               onSend={sendText}
               groupDirectory={selected.group ? groupDirectory : undefined}
@@ -844,6 +901,9 @@ export function InboxClient({
               assignment={assignment}
               visibility={visibility}
               directory={groupDirectory}
+              agenda={agenda}
+              onRefresh={()=>void refetchJunta()}
+              onLeave={()=>{setSelectedId(null);void refetchConversations();}}
               onClose={() => togglePanel(false)}
               onNote={canOperateInbox ? () => {
                 setNoteRequest({ conversationId: selected.id });

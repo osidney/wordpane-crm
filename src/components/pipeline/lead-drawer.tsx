@@ -775,7 +775,7 @@ export function LeadDrawer({
         )}
 
         {showRemoval && (
-          <CrmDialog
+          <CrmDialog confirmation="danger"
             title="Remover do funil de vendas?"
             description={lead.contact.name}
             icon={Trash2}

@@ -4,6 +4,7 @@ import type { UsageInput } from "./team-budget";
 export type UsageContext = {
   kind: string;
   channel?: string;
+  channelLimit?: number;
   execution?: string;
   agent?: Agent;
 };
@@ -50,6 +51,7 @@ export async function measured<T>(
     channel: channel || "system",
     agent: agent?.id || "",
     limit: policy?.monthlyBudget,
+    channelLimit: options.channelLimit,
     estimate: local ? 0 : Math.max(options.estimate || 0, agent?.cost || 0),
   };
   if (!(await reserveUsage(usage).catch(() => false))) throw new BudgetDenied();

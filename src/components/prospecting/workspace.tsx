@@ -1,4 +1,5 @@
 "use client";
+import { SectionPicker } from "@/components/ui/section-picker";
 import { initials as companyInitials, formatPhone } from "@/lib/utils";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
@@ -210,6 +211,12 @@ export function ProspectingWorkspace({
         : tab === "outreach"
           ? outreach
           : report;
+  function changeArea(next: Tab) {
+    setFromCadences(false);
+    setTab(next);
+    setQueueCompany(null);
+    setId("");
+  }
   return (
     <div className={s.page} ref={viewport}>
       <div className={s.wrap}>
@@ -235,18 +242,19 @@ export function ProspectingWorkspace({
               </Link>
             )}
           </header>
+          <div className="md:hidden">
+            <SectionPicker<Tab> label="Área de prospecção" value={tab} onChange={changeArea}
+              options={tabs.map(({key, label, icon}) => ({value:key, label, icon}))}>
+              {null}
+            </SectionPicker>
+          </div>
           <nav className={v.navigation} aria-label="Áreas de prospecção">
             {tabs.map((x) => (
               <button
                 type="button"
                 key={x.key}
                 aria-pressed={tab === x.key}
-                onClick={() => {
-                  setFromCadences(false);
-                  setTab(x.key);
-                  setQueueCompany(null);
-                  setId("");
-                }}
+                onClick={() => changeArea(x.key)}
               >
                 <x.icon size={16} />
                 {x.label}

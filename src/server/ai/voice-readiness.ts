@@ -73,12 +73,19 @@ export function inspectPilot(
   transfer: string,
   destination?: string,
   expectedPrompt?: string,
+  sipOrigin?: string,
 ) {
   const a = agentSchema.safeParse(agent);
   const p = z
     .object({
       phone_number_id: z.literal(from),
-      provider: z.literal("twilio"),
+      provider: z.literal(sipOrigin ? "sip_trunk" : "twilio"),
+      ...(sipOrigin
+        ? {
+            outbound_trunk: z.object({ address: z.string().min(1) }),
+            supports_outbound: z.literal(true).optional(),
+          }
+        : {}),
       phone_number: z.string().regex(/^\+[1-9]\d{7,14}$/),
     })
     .safeParse(phone);
@@ -90,16 +97,28 @@ export function inspectPilot(
   );
   const rules = result.success
     ? result.data.params.transfer_rules.flatMap((rule) =>
-        rule.provider_configs.filter((c) => c.type === "twilio"),
+        rule.provider_configs.filter(
+          (c) => c.type === (sipOrigin ? "sip_trunk" : "twilio"),
+        ),
       )
     : [];
-  const target = handoff.safeParse(rules[0]?.config);
+  const target = (
+    sipOrigin
+      ? handoff.extend({
+          type: z.enum([
+            "sip_cold_conference_transfer",
+            "sip_cold_refer_transfer",
+          ]),
+        })
+      : handoff
+  ).safeParse(rules[0]?.config);
   const valid =
     rules.length === 1 &&
     target.success &&
     target.data.transfer_destination.destination === transfer;
   const line =
     p.success &&
+    (!sipOrigin || p.data.phone_number === sipOrigin) &&
     p.data.phone_number !== transfer &&
     p.data.phone_number !== destination;
   const profile =
@@ -125,9 +144,19 @@ export async function inspectRemote(
   transfer: string,
   destination?: string,
   expectedPrompt?: string,
+  sipOrigin?: string,
 ) {
   if (!/^[\w-]{1,160}$/.test(agentId))
-    return inspectPilot(null, null, agentId, from, transfer);
+    return inspectPilot(
+      null,
+      null,
+      agentId,
+      from,
+      transfer,
+      destination,
+      expectedPrompt,
+      sipOrigin,
+    );
   async function read(path: string) {
     try {
       const r = await fetch("https://api.elevenlabs.io/v1/convai/" + path, {
@@ -154,6 +183,7 @@ export async function inspectRemote(
     transfer,
     destination,
     expectedPrompt,
+    sipOrigin,
   );
 }
 

@@ -9,6 +9,16 @@ A referência da área interna é o Meu dia. Confira a tela com dados e sem regi
 - Agrupe os filtros antes dos registros. Mantenha o contador ao lado do título com `wp-count`. Reserve o lado direito para ações. Use `EmptyState` com uma ação que o usuário realmente possa executar.
 - Use `CrmDialog` para formulários modais. Preserve foco, tecla Escape, mensagens de validação e botões acessíveis no celular. Ações independentes continuam acessíveis sem depender de passar o mouse.
 
+## Editores e telas de configuração
+
+Use o editor de Automações de Instagram como referência para fluxos com várias etapas.
+
+- Mostre o nome, o estado e um resumo curto do alcance da configuração. Agrupe as ações de salvar e revisar no cabeçalho.
+- Separe as etapas por assunto em uma barra compacta. No celular, distribua os botões em linhas sem esconder opções. Mantenha o preenchimento ao trocar de etapa e abra a seção correspondente ao primeiro erro.
+- Use cartões com ícone da marca, título e ação contextual. Alinhe campos, títulos e textos de ajuda. Permita quebra de links e nomes extensos dentro dos cartões.
+- Quando houver simulação, mantenha a prévia ao lado da edição em telas largas e ofereça um atalho até ela no celular. Identifique dados de exemplo, diferencie respostas públicas de privadas e mostre quando a regra não seria acionada.
+- Separe o teste da ativação. Antes de iniciar envios reais, permita conferir a conta, os destinatários ou gatilhos e o destino.
+
 ## Indicadores
 
 Use `MetricGrid` e `Metric` de `@/components/ui/metric`. Para uma lista de negócios, `BusinessMetric` usa o mesmo componente. Use o valor formatado pelo módulo. Os filhos opcionais mostram a comparação ou o contexto da métrica.

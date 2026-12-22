@@ -89,7 +89,7 @@ export const POST = withAuth(async (session, req: Request) => {
       ? Response.json({ id }, { status: 201 })
       : apiError(409, "conflict", "O identificador já foi usado em outro agendamento.");
 
-    const target = await prepareSend(conversationId, org, false, true);
+    const target = await prepareSend(conversationId, org, false, "group-message");
     const scheduled = await db.transaction(async tx => {
       const [created] = await tx.insert(jobs).values({
         id, due, conversationId, organizationId: org, creatorUserId: session.userId,

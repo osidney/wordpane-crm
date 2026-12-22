@@ -3,6 +3,7 @@ import { cited, unsupported } from "@/lib/agent-evidence";
 import { authorizedHits, commercialFacts } from "@/server/ai/current-sources";
 import type { SourceHit } from "@/lib/agent-retrieval";
 import type { Agent } from "@/lib/agent-team";
+vi.mock("@/server/commerce/ai",()=>({portalOffers:async()=>""}));
 const db = vi.hoisted(() =>
   vi.fn(async () => [
     {
@@ -143,4 +144,15 @@ it("distingue formato, permissões e indisponibilidade sem expor a resposta brut
   expect(await run()).toBeNull();
   expect(rejected).toHaveBeenLastCalledWith(expect.stringContaining("429"));
   expect(JSON.stringify(rejected.mock.calls)).not.toContain("texto privado");
+});
+
+it("esclarece o agendamento sem transferir por menção e mantém impedimentos reais", async () => {
+  const { generate } = await import("@/server/ai/team-engine");
+  const decision = { agent: { ...a, permissions: [] } } as unknown as import("@/lib/agent-team").Decision;
+  const run = (detail: string) => {
+    model.mockResolvedValueOnce({ ok: true, data: { reply: "Vou transferir.", action: "human", summary: "", detail } });
+    return generate("org", decision, "Quero agendar com um atendente humano");
+  };
+  expect(await run("Encaminhar")).toMatchObject({ action: "none", reply: expect.stringContaining("agendar") });
+  expect(await run("Impedimento: conflito de reservas que exige intervenção")).toMatchObject({ action: "human" });
 });

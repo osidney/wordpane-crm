@@ -1,4 +1,5 @@
 "use client";
+import { askCrm } from "@/components/ui/ask-crm";
 import { useState, useEffect } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -47,18 +48,23 @@ export function usePreference(initial: Preference, revision: number) {
       e.preventDefault();
       e.returnValue = true;
     };
-    const leave = (e: MouseEvent) => {
+    let bypass: HTMLAnchorElement | null = null;
+    const leave = async (e: MouseEvent) => {
       const a = (e.target as Element)?.closest("a");
       if (
         a &&
         a.href !== location.href &&
         !e.ctrlKey &&
         !e.metaKey &&
-        a.target !== "_blank" &&
-        !confirm("Descartar as alterações não salvas?")
+        a.target !== "_blank" && a !== bypass
       ) {
         e.preventDefault();
         e.stopPropagation();
+        if (await askCrm({title:"Descartar alterações?",message:"Se sair desta página, você perderá as alterações não salvas.",tone:"warning",confirmLabel:"Descartar e sair",cancelLabel:"Continuar editando"}) && a.isConnected) {
+          bypass = a;
+          window.removeEventListener("beforeunload", warn);
+          try { a.click(); } finally { bypass = null; }
+        }
       }
     };
     window.addEventListener("beforeunload", warn);

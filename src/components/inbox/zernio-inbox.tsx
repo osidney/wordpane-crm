@@ -1,4 +1,5 @@
 "use client";
+import { chatSurface } from "./chat-layout";
 
 import { ArchiveAction } from "./archive-action";
 import { ScheduledNotes } from "./scheduled-notes";
@@ -125,7 +126,7 @@ export function Thread({
     proof: thread.proof,
   });
   if (history.length) query.set("cursor", history[history.length - 1]!);
-  const data = usePage<ZernioMessage>(query.toString(), revision, Boolean(thread.subject));
+  const data = usePage<ZernioMessage>(query.toString(), revision, Boolean(thread.subject || onBack));
   const params = useSearchParams();
   const targetMessage = params.get("emailAccount") === accountId && params.get("emailThread") === thread.id ? params.get("emailMessage") : null;
   useEffect(() => {
@@ -176,7 +177,7 @@ export function Thread({
       setSending(false);
     }
   }
-  if (assignment || thread.subject) return <EmailConversation accountId={accountId} thread={thread} items={data?.page?.items}
+  if (assignment || (thread.subject && !channel)) return <EmailConversation accountId={accountId} thread={thread} items={data?.page?.items}
     actions={<>{assignment}{onArchived && <ArchiveAction archived={thread.archived} target={{accountId,thread}} onDone={onArchived}/>}</>}
     notes={agenda && <ScheduledNotes query={new URLSearchParams({accountId,thread:thread.id,proof:thread.proof}).toString()}/>}
     agendaAction={agenda && parent && <ChatAgenda key={JSON.stringify([accountId,thread.id])} target={{accountId,thread:thread.id,proof:thread.proof,parent:parent.id}} name={thread.name} onSent={()=>{refresh(n=>n+1);refreshList();}}/>}
@@ -193,9 +194,10 @@ export function Thread({
     recipient={parent?.replyAddress || parent?.sender} draft={draft} sending={sending} error={data?.error} notice={missingTarget ? "A mensagem vinculada já não está disponível nesta conversa." : notice}
     onDraft={v=>{setDraft(v);setKey("");}} onSend={()=>void send()} onBack={onBack} onRefresh={()=>refresh(n=>n+1)}/>;
   return (
-    <section className="flex min-h-0 min-w-0 flex-1 flex-col gap-4 overflow-y-auto bg-background p-4" aria-label="Mensagens">
+    <section className="flex min-h-0 min-w-0 flex-1 flex-col gap-2" aria-label="Mensagens">
       <header className="crm-brand-band crm-band-actions flex flex-wrap items-center justify-between gap-2 rounded-xl px-3 py-2">
         <h2 className="flex min-w-0 items-center gap-3 font-bold">
+          {onBack && <button onClick={onBack} aria-label="Voltar à caixa de entrada"><ArrowLeft size={18}/></button>}
           <AvatarChannel channel={channel}>
             <ContactAvatar name={thread.name} seed={thread.id} src={thread.picture} />
           </AvatarChannel>
@@ -205,63 +207,67 @@ export function Thread({
           Atualizar
         </Button>
       </header>
-      {data?.error && <p role="alert">{data.error}</p>}
-      {!data && <p>Carregando mensagens…</p>}
-      <Paging
-        label="Mensagens anteriores"
-        next={data?.page?.next}
-        history={history}
-        setHistory={setHistory}
-      />
-      <div className="space-y-2" aria-live="polite">
-        {data?.page?.items.map((m) => (
-          <div
-            key={m.id}
-            className={
-              "w-fit max-w-[85%] rounded-xl px-3 py-2 text-sm " +
-              (m.outgoing
-                ? "ml-auto bg-primary text-primary-foreground"
-                : "bg-muted")
-            }
-          >
-            {m.sender && <p className="text-xs opacity-75">{m.sender}</p>}
-            <p className="whitespace-pre-wrap break-words">{m.text}</p>
-            <time dateTime={m.time} className="text-xs opacity-75">
-              {new Date(m.time).toLocaleString("pt-BR")}
-            </time>
+      <div className={chatSurface}>
+        <div className="min-h-0 flex-1 space-y-4 overflow-y-auto p-4">
+          {data?.error && <p role="alert">{data.error}</p>}
+          {!data && <p>Carregando mensagens…</p>}
+          <Paging
+            label="Mensagens anteriores"
+            next={data?.page?.next}
+            history={history}
+            setHistory={setHistory}
+          />
+          <div className="space-y-2" aria-live="polite">
+            {data?.page?.items.map((m) => (
+              <div
+                key={m.id}
+                className={
+                  "w-fit max-w-[85%] rounded-xl px-3 py-2 text-sm " +
+                  (m.outgoing
+                    ? "ml-auto bg-primary text-primary-foreground"
+                    : "bg-muted")
+                }
+              >
+                {m.sender && <p className="text-xs opacity-75">{m.sender}</p>}
+                <p className="whitespace-pre-wrap break-words">{m.text}</p>
+                <time dateTime={m.time} className="text-xs opacity-75">
+                  {new Date(m.time).toLocaleString("pt-BR")}
+                </time>
+              </div>
+            ))}
+            {data?.page?.items.length === 0 && <p>Sem mensagens disponíveis.</p>}
           </div>
-        ))}
-        {data?.page?.items.length === 0 && <p>Sem mensagens disponíveis.</p>}
-      </div>
-      <form
-        className="mt-auto space-y-2"
-        onSubmit={(e) => {
-          e.preventDefault();
-          void send();
-        }}
-      >
-        <label className="text-sm font-semibold" htmlFor="zernio-reply">
-          Resposta para {thread.name}
-        </label>
-        <Textarea
-          id="zernio-reply"
-          disabled={sending}
-          value={draft}
-          maxLength={10000}
-          onChange={(e) => {
-            setDraft(e.target.value);
-            setKey("");
+        </div>
+        <form
+          className="m-2 mt-0 shrink-0 space-y-2 rounded-xl border bg-card p-3"
+          onSubmit={(e) => {
+            e.preventDefault();
+            void send();
           }}
-        />
-        <Button disabled={!draft.trim() || sending || !data?.page}>
-          Enviar resposta
-        </Button>
-        {notice && (
-          <p role="alert" className="text-sm">
-            {notice}
-          </p>
-        )}
-      </form>
+        >
+          <label className="text-sm font-semibold" htmlFor="zernio-reply">
+            Resposta para {thread.name}
+          </label>
+          <Textarea
+            id="zernio-reply"
+            disabled={sending}
+            value={draft}
+            maxLength={10000}
+            onChange={(e) => {
+              setDraft(e.target.value);
+              setKey("");
+            }}
+          />
+          <Button disabled={!draft.trim() || sending || !data?.page}>
+            Enviar resposta
+          </Button>
+          {notice && (
+            <p role="alert" className="text-sm">
+              {notice}
+            </p>
+          )}
+        </form>
+      </div>
     </section>
   );
 }

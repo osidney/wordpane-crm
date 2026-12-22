@@ -523,3 +523,7 @@
   .companyProfileIdentity {align-items:flex-start}
   .companyProfileStatus {margin-left:3.65rem}
 }
+
+.companyProfileHeader .companyProfileTop { background:var(--bg); }
+.companyProfileHeader .companyContactCard { background:var(--bg-subtle); border-color:transparent; }
+.companyProfileHeader .companyContactCard:is(:hover,:focus-visible) { border-color:var(--accent); }

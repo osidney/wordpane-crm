@@ -37,7 +37,8 @@
   padding: clamp(.95rem, 2vw, 1.45rem);
   margin-bottom: 1.15rem;
   border: 1px solid var(--border);
-  background: var(--bg);
+  color: #fff;
+  background: repeating-radial-gradient(circle at 88% 30%, transparent 0 47px, #ffffff15 48px 49px),linear-gradient(130deg,#102923,color-mix(in srgb,var(--accent) 20%,#092824));
 }
 
 .hero h1 {
@@ -54,6 +55,8 @@
   line-height: 1.55;
 }
 
+.hero p { color: #e3efea; font-size:.92rem; }
+
 .heroIcon, .icon {
   flex-shrink: 0;
   display: inline-grid;
@@ -64,8 +67,8 @@
   width: 2.5rem;
   height: 2.5rem;
   border-radius: .75rem;
-  background: var(--accent-tint);
-  color: var(--accent-text);
+  background:#ffffff1a;
+  color: #fff;
 }
 
 .icon {
@@ -222,11 +225,19 @@
 
 @media (max-width: 760px) {
   .layout { grid-template-columns: minmax(0, 1fr); }
-  .aside { display: none; }
+  .aside { display: flex; flex-wrap:wrap; align-items:center; gap:.45rem; }
+  .aside h2,.aside p {margin:0;}
+  .aside p {width:100%;}
 }
 
 @media (max-width: 520px) {
-  .page { padding-top: 1.1rem; }
+  .page { padding:1.1rem .75rem calc(1.5rem + env(safe-area-inset-bottom)); }
+  .field input { font-size:1rem; min-height:2.8rem; }
+  .primary { width:100%; justify-content:center; padding-inline:.6rem; font-size:.9rem; }
+  .optional summary { gap:.4rem; font-size:.9rem; }
+  .optional summary small { font-size:.72rem; }
+  .optional summary > svg,.primary svg { flex:none; }
+  .typeChoice { padding-inline:.5rem; min-height:2.75rem; }
   .fields { grid-template-columns: minmax(0, 1fr); }
   .masthead { gap: .55rem; }
   .privateLabel { font-size: .72rem; }
@@ -236,3 +247,17 @@
   .formFooter { flex-direction: column; align-items: stretch; }
   .formFooter > span { text-align: center; }
 }
+
+.masthead > :first-child { min-width:0; }
+.privateLabel {padding:.35rem .55rem; background:var(--bg-raised); border-radius:1rem; border:1px solid var(--border);}
+.optional[open] > summary > svg {transform:rotate(180deg);}
+.consent {display:flex; gap:.7rem; align-items:flex-start; background:var(--bg-raised); border:1px solid var(--border); padding:1rem; border-radius:1rem; font-size:.9rem; line-height:1.5;}
+.consent input {accent-color:var(--accent); flex:none; width:1.15rem; height:1.15rem;}
+.page :is(button,summary,a):focus-visible {outline:2px solid var(--accent);outline-offset:3px;}
+.page :is(button,summary,input) {scroll-margin-block:1rem;}
+.page button {cursor:pointer;}
+.page .error { background:var(--bg-raised); border:1px solid currentColor; border-radius:.8rem; }
+.success {display:grid;justify-items:center; text-align:center; border:1px solid var(--border);background:var(--bg-raised);border-radius:1rem;padding:clamp(1.1rem,4vw,3rem);gap:.85rem;}
+.success > svg { color: var(--accent-text); width:3rem; height:3rem; padding:.65rem; background:var(--accent-tint); border-radius:50%; }
+.success p {color:var(--text-2);max-width:28rem;}
+.success a {background:var(--accent-tint);color:var(--accent-text);min-height:2.8rem;}

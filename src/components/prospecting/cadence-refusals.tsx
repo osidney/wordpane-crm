@@ -1,4 +1,5 @@
 "use client";
+import { askCrm } from "@/components/ui/ask-crm";
 import ui from "./cadence-panels.module.css";
 import { ChevronDown, ShieldCheck } from "lucide-react";
 import { useState } from "react";
@@ -28,13 +29,11 @@ export function CadenceRefusals({
     if (
       !target ||
       busy ||
-      !window.confirm(
-        (target.refusal
+      !(await askCrm({title:"Consentimento da cadência", message:(target.refusal
           ? "Registrar novo consentimento para "
           : "Bloquear cadências para ") +
           target.destination +
-          " em todas as fichas deste destino?",
-      )
+          " em todas as fichas deste destino?", confirmLabel:target.refusal?"Registrar consentimento":"Bloquear cadências", tone:target.refusal?"success":"warning"}))
     )
       return;
     wait(true);

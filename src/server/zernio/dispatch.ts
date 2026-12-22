@@ -1,3 +1,4 @@
+import { extraCommentConnection, ingestSocialComment } from "./comment-webhook";
 import { enabledChannelsForOrg } from "@/server/channels/enabled";
 import { processZernioEvent } from "@/server/instagram/ingest";
 import { processZernioMessengerEvent } from "@/server/messenger/ingest";
@@ -70,9 +71,15 @@ export async function isAuthenticZernioDelivery(
 ): Promise<boolean> {
   const evt = parseZernioEvent(rawBody);
   const channel = zernioTargetChannel(evt);
+  if (evt?.event === "comment.received" && !channel) {
+    const linked = await extraCommentConnection(evt);
+    if (!linked) return false;
+    const secrets = await webhookSecretsFromZernio(linked.token, webhookVerifyToken(), WEBHOOKS_RECHECK_MS);
+    return secrets.length > 0 && isValidZernioSignatureAny(rawBody, signature, secrets);
+  }
   if (!evt || !channel) return true;
   const found = await findZernioConnection(channel, evt.account);
-  if (!found) return true;
+  if (!found) return evt.event !== "comment.received";
 
   const stored = await storedZernioSecrets(found.connection.organizationId);
   if (stored.length > 0 && isValidZernioSignatureAny(rawBody, signature, stored)) {
@@ -95,7 +102,14 @@ export async function isAuthenticZernioDelivery(
  */
 export async function processZernioPayload(payload: unknown): Promise<void> {
   const channel = zernioTargetChannel(payload);
-  if (!channel) return; // otra plataforma conectada a la misma llave: no es nuestra
+  const evt = payload as ZernioEvent;
+  if (!channel) {
+    if (evt?.event === "comment.received") {
+      const linked = await extraCommentConnection(evt);
+      if (linked) await ingestSocialComment(payload, linked.organizationId, linked.token);
+    }
+    return;
+  }
 
   const found = await findZernioConnection(channel, (payload as ZernioEvent).account);
   if (!found || !(await enabledChannelsForOrg(found.connection.organizationId)).has(channel)) {
@@ -108,6 +122,13 @@ export async function processZernioPayload(payload: unknown): Promise<void> {
   // 023: una conexión guardada con el id del perfil se corrige aquí, ya con
   // la firma verificada, y el canal la encuentra por el id de la cuenta.
   await healZernioAccountRef(channel, (payload as ZernioEvent).account);
+
+  if (evt.event === "comment.received") {
+    if ((evt as {test?:boolean}).test || (evt as {truncated?:boolean}).truncated) return;
+    await ingestSocialComment(payload, found.connection.organizationId, found.connection.token);
+    if (channel === "instagram") await processZernioEvent(payload);
+    return;
+  }
 
   // 072: una reacción del cliente se pega al mensaje, no es uno nuevo. TikTok
   // no reacciona aquí (D4): se descarta.

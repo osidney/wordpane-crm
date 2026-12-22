@@ -1,5 +1,143 @@
 # Histórico do WordPane CRM
 
+## 2.16.0
+
+- Confirmações do CRM seguem o tema da instalação e identificam a ação antes de excluir registros ou descartar alterações.
+- A atualização aplica a migração 0206 automaticamente. A equipe decide quando ativar Cursos e treinamentos e liberar os acessos.
+
+- Novo módulo opcional Cursos e treinamentos com editor, matrículas individuais ou por serviço e acompanhamento no CRM.
+- O portal do cliente ganhou catálogo, aulas com vídeo em modo normal, teatro e tela cheia, anotações, materiais, tutor e certificados.
+- A Agenda mostra os períodos de acesso da equipe. Meu Dia mostra vencimentos e Resultados reúne atividade e certificações.
+
+## 2.15.0
+
+- Marketing ganhou metas, análise de tráfego pago, mapa de calor de leads, funil de vendas, simulação de verba e prévia de relatórios. O detalhamento por dispositivo e região aceita CSV com validação dos cliques.
+- Os relatórios agora permitem exportar campanhas em CSV e agendar o envio do link por e-mail ou WhatsApp.
+- A fila editorial permite editar pautas, abrir rascunhos e excluir itens sem apagar publicações da biblioteca.
+
+## 2.14.8
+
+- Corrigida a sobreposição de miniaturas e legendas nas visualizações Grade e Lista ao selecionar publicações para automações de Instagram.
+
+## 2.14.7
+
+- Agenda com Programação, filtros por categoria, cliente, agente, canal, responsável, situação e execução, além de prioridades e análise opcional de indicadores.
+- Publicações, pautas, atendimento, prospecção, contratos e prazos dos módulos integrados à Agenda e ao Meu Dia, sem reservar horários.
+- Resultados de automações do Instagram por conta em Resultados.
+
+## 2.13.4
+
+- Comentários do Instagram com indicadores, galeria com contagens, filtros por origem e acesso ao Direct vinculado.
+- Resultados com evolução diária, taxas por automação, atividade detalhada e sugestão de mensagem com IA sob demanda.
+- Atualize o aplicativo sem migração de banco de dados.
+
+## 2.13.3
+
+- Automações de Instagram com busca por nome e gatilho, filtro de situação, resumo de 30 dias, cartões horizontais e acesso aos resultados de cada regra.
+- Padronização de navegação, cabeçalhos, indicadores e cartões em áreas internas, incluindo Campanhas, Propostas, Contatos, Prospecção e Formulários.
+- Gestão autônoma usa o horário do navegador para exibir a última análise e o histórico sem conflito com o fuso do servidor.
+- Atualize a aplicação sem migração adicional. As regras e permissões existentes são preservadas.
+
+## 2.13.2
+
+- Automações do Instagram em quatro seções, com resumo, prévia da conversa, variações públicas, sugestão de Direct por IA e revisão antes da ativação.
+- Atualize a aplicação sem migração adicional. As regras existentes mantêm os gatilhos e a configuração de envio.
+
+## 2.13.1
+
+- Instagram · alinhamento dos campos e das mensagens de teste, quebra de links longos e correção das opções de participante. Sem migração adicional.
+
+## 2.13.0 — 2026-12-21
+
+- Automações do Instagram com seleção de até 500 publicações, regras para publicações futuras, filtros de mídia e reutilização da regra ao agendar conteúdo no Marketing.
+- Respostas públicas com variações e emojis, gatilhos, botões no Direct e sequências com espera, envio de materiais, movimentação de etapas e transferência para a equipe.
+- Biblioteca de divulgação e métricas de links, respostas e vendas atribuídas. Os anexos nativos dependem do suporte do canal. Consulte o [guia de automações](docs/instagram-post-automation.md).
+- Na atualização da 2.8.3, preserve o banco e a mídia, faça backup e aplique as migrações 0202 a 0204 antes da inicialização. Verifique a URL pública HTTPS para entrega dos arquivos e os webhooks da conta antes de ativar novas regras.
+
+## 2.8.1
+
+- Grupos em Todas e Não lidas, busca unificada e filtro dedicado.
+- Respostas manuais a comentários na caixa, fotos disponíveis e histórico com identificação das automações confirmadas.
+
+- Caixa de entrada com comentários persistidos por conta, recepção por webhook, paginação e reconsulta de divergências.
+- Recuperação de comentários já recebidos pelas automações do Instagram, avisos de novas interações e rascunhos com IA sob demanda.
+
+## 2.8.0
+
+- Estúdio Criativo com seleção de modelos por conexão, oito estilos, cinco formatos e referência visual da biblioteca da empresa.
+- Variações e montagem de carrosséis para revisão no editor de publicações.
+
+## 2.7.0
+
+- Estúdio de redes sociais com calendário, publicação multicanal, variações por conta, biblioteca, artes com IA e planejamento em lote.
+- Revisão no portal do cliente, fila editorial supervisionada ou automática com autorização do proprietário e atribuição de vendas por links rastreáveis.
+- Espaçamento do resumo de Marketing no Meu Dia.
+
+## 2.0.3
+
+- O Perfil da Empresa no Google é validado pelas avaliações no Zernio e aparece com acesso à reputação, separado das mensagens diretas e de Google Ads.
+
+## 2.0.2
+
+- Configurações do Zernio identifica contas de anúncios separadamente das caixas de mensagens. Google Ads usa o ícone oficial em Marketing e no painel de conexões.
+
+## 2.0.1
+
+- Meu Dia destaca a prioridade do período e reúne agenda, atalhos e pendências por escopo. Acesso rápido à Inteligência para proprietários.
+
+## 2.0.0
+
+- Inteligência reúne prioridades, oportunidades, memória de clientes, metas por agente, gestão autônoma e análise de receita para o proprietário.
+- Perguntar ao CRM oferece consulta por texto e voz e atalhos para revisar ações. A transcrição depende da configuração do provedor.
+- A migração 0196 registra metas por agente. Os novos gestores começam desativados. Veja [o roteiro de verificação](docs/inteligencia.md).
+
+## 1.70.0
+
+- Marketing reúne Redes sociais, Reputação, Comentários, Menções, Ligações e Conversões. A Caixa de entrada oferece atalhos e o Meu Dia pode mostrar avaliações pendentes.
+- Migrações 0192 a 0194 para publicações, preferências de acompanhamento e comprovantes de conversão. Ações externas têm controles independentes e ficam desligadas por padrão.
+- [Configuração e validação](docs/marketing-170.md).
+
+## 1.63.0
+
+- Marketing com nove redes via Zernio, tráfego do site (GA4), SEO (Search Console), biblioteca de criativos, retorno e auditoria de conversões. A migração 0191 preserva as contas diretas.
+- Consultores de marketing no painel. Alterações de campanhas por confirmação do proprietário ficam desativadas por padrão. Consulte o [guia de Marketing](docs/marketing.md).
+
+## 1.62.0
+
+- Módulo opcional Inteligência de Marketing com conexões de leitura Google Ads e Meta Ads, campanhas e criativos, indicadores comerciais, qualidade de leads, análise assistida, Meu Dia e ficha de contato.
+- PDF por período, arquivo mensal por moeda e links temporários revogáveis. A migração 0190 é aditiva. Configure os aplicativos OAuth conforme [o guia do módulo](docs/marketing.md) antes de conectar contas.
+- Mais identificadores de rastreamento preservados na captura de formulários.
+
+## 1.61.0
+
+- Gestão em Agentes de IA, com 15 áreas, simulação, fila de recomendações, políticas, histórico e orientação no Meu dia. Diagnóstico manual disponível com a gestão pausada.
+- Ciclos programados e por evento, limites por área, aprovações e execução interna opcional. Sínteses com IA dependem de agente publicado e orçamento.
+- Migração aditiva 0189. A atualização não habilita gestores nem libera mensagens, cobranças ou alterações de contratos. Consulte [o guia de gestão](docs/gestao.md).
+
+## 1.49.1
+
+- Alinhamento dos controles de planejamento, recorrência, compartilhamento e etiquetas na criação e edição de tarefas. Sem migração adicional.
+
+## 1.49.0
+
+- Portal do cliente com leitura do contrato, prévia da assinatura por nome completo e comprovante no PDF. O gestor do CRM pode copiar o link de assinatura de contratos pendentes.
+- Agenda compartilhada, cadastro e faturamento por link do WhatsApp seguem o visual do portal em desktop e celular.
+- A atualização da 1.48.0 preserva os aceites existentes, sem migração extra. Reabra a página para concluir assinaturas iniciadas na versão anterior. [Fluxo e validação](specs/176-portal-signature/spec.md).
+
+## 1.48.0
+
+- Tarefas em lista, Kanban, linha do tempo, calendário e matriz, com preferências por integrante e lista, pastas, filtros salvos e edição em lote.
+- Prioridades, etiquetas, dependências, recorrência por dias da semana, lembretes, estimativas, cronômetro, Pomodoro e relatório de carga.
+- Planejamento por texto, sugestões de IA, áudio, modelos de projeto, automações opcionais do CRM e progresso compartilhável no portal.
+- Atualização a partir da 1.38.0 requer backup e migrações 0186 a 0188 antes de atender requisições. As automações exigem ativação explícita. Consulte [Tarefas](docs/tarefas.md).
+
+## 1.38.0
+
+- A área do cliente reúne catálogo, serviços, contratos, solicitações, cobranças e notas fiscais. O gestor pode revisar preço, vigência e permanência antes de aceitar. O histórico preserva a versão aceita.
+- Serviços e contratos permite configurar planos, modelos, vínculos, aprovações e renovação com novo aceite. O CRM pode preparar tarefas, registrar o lead, gerar cobranças e acompanhar pagamentos.
+- Notas fiscais de serviço permite preparar NFS-e pelo Asaas ou Notaas. A emissão automática exige configuração específica.
+- Atualização requer backup e migrações até 0185. Habilite os módulos em Configurações após a atualização. Revise os [procedimentos comerciais](docs/servicos-e-contratos.md) e [fiscais](docs/notas-fiscais.md) antes de autorizar automações financeiras.
+
 ## 1.29.4
 
 - A caixa de entrada abre os dados enviados na ficha do contato, separa a autorização de campanhas e identifica a tarefa vinculada à negociação.

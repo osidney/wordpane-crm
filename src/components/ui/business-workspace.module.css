@@ -21,47 +21,6 @@
 
 .workspace > * { min-width: 0; }
 
-.navigation {
-  display: flex;
-  flex-wrap: wrap;
-  gap: .125rem;
-  padding: .25rem;
-  width: fit-content;
-  max-width: 100%;
-  border-radius: .875rem;
-  background: var(--bg-subtle);
-}
-
-.navigation > a {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: .5rem;
-  min-height: 2.25rem;
-  min-width: 0;
-  padding: .45rem .85rem;
-  border: 1px solid transparent;
-  border-radius: .625rem;
-  color: var(--text-2);
-  font-size: .875rem;
-  font-weight: 600;
-  text-align: center;
-  overflow-wrap: anywhere;
-  transition: color 160ms ease, background-color 160ms ease, border-color 160ms ease;
-}
-
-.navigation > a:hover {
-  color: var(--text);
-  background: var(--bg-raised);
-}
-
-.navigation > a[aria-current] {
-  border-color: var(--border);
-  color: var(--accent-text);
-  background: var(--bg-raised);
-  box-shadow: var(--wp-tab-shadow);
-}
-
 .workspace :is(a, button, summary, input, select, textarea):focus-visible {
   outline: 2px solid var(--accent-text);
   outline-offset: 2px;
@@ -72,6 +31,7 @@
   border: 1px solid var(--border);
   border-radius: 1rem;
   background: var(--bg-raised);
+  box-shadow: var(--wp-panel-shadow);
   scroll-margin-top: 1rem;
 }
 
@@ -88,9 +48,11 @@
   background: var(--business-heading);
 }
 
+.sectionHeading > *, .sectionHeading > form > * { min-width: 0; max-width: 100%; }
+
 .sectionHeading h2 {
   color: var(--text);
-  font-size: 1rem;
+  font-size: 1.0625rem;
   letter-spacing: -.028em;
   font-weight: 700;
   line-height: 1.3;
@@ -108,19 +70,17 @@
 .sectionContent > * { min-width: 0; }
 .sectionContent > ul:empty { display: none; }
 
+/* Somente linhas com link de largura completa, preservando listas de texto e tabelas. */
+.sectionContent > ul > li > a:only-child:is(:global(.flex), :global(.grid)) {
+  padding-inline: .75rem;
+  border-radius: .75rem;
+}
+.sectionContent > ul > li > a:only-child:is(:global(.flex), :global(.grid)):hover {
+  background: var(--bg-hover);
+}
 .sectionContent > ul > li > a:hover {
   color: var(--accent-text);
 }
-
-.summary {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
-  gap: var(--wp-gap);
-  list-style: none;
-}
-
-.summary > li { min-width: 0; }
-.summary > li a:focus-visible { outline-offset: -2px; }
 
 @media (min-width: 768px) {
   .workspace { gap: 1.25rem; padding: 1.75rem var(--wp-inset); }
@@ -129,11 +89,7 @@
 }
 
 @media (max-width: 560px) {
-  .navigation { width: 100%; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .navigation > a:last-child:nth-child(odd) { grid-column: 1 / -1; }
-  .sectionHeading { align-items: flex-start; }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .navigation > a { transition: none; }
+  .sectionHeading, .sectionContent { padding: .75rem; gap: .75rem; }
+  .sectionHeading > form { flex: 1 1 100%; }
+  .sectionHeading > form > input[type="search"] { flex: 1 1 8rem; }
 }

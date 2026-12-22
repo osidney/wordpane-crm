@@ -1,3 +1,4 @@
+import { businessTriggers, humanIntent } from "./agent-handoff";
 import { hasDirect } from "./agent-direct";
 import { z } from "zod";
 import {
@@ -162,7 +163,7 @@ export const sceneSchema = z.object({
   text: z.string().trim().min(1).max(4000),
   previous: short,
 });
-export type Scene = z.infer<typeof sceneSchema>;
+export type Scene = z.infer<typeof sceneSchema> & { instagramAgent?: string };
 const identity = { id, name:id, goal:z.string().trim().max(600) };
 const groupSchema = z.object({
   ...identity,
@@ -336,13 +337,13 @@ export function route(team: Team, scene: Scene, intent = "", contextual = false)
     const owner=team.groups?.find(g=>g.linkIds.includes(link.id));
     return !owner || (!!rule && owner.ruleIds.includes(rule.id));
   }
-  if (
-    matches(
-      scene.text,
-      "falar com humano,falar com uma pessoa,atendente humano,quero um atendente,falar com atendente,falar com um humano",
-    ) ||
-    intent === "human"
-  ) {
+  const request = humanIntent(scene.text);
+  const incidental = request === "mention" || request === "schedule";
+  const trigger = (target: string, keywords: string, semantic: boolean) =>
+    target === "human" && incidental
+      ? matches(scene.text, businessTriggers(keywords))
+      : matches(scene.text, keywords) || semantic;
+  if (request === "request" || (!incidental && intent === "human")) {
     const source = eligible(team, scene)
       .sort((x, y) => x.priority - y.priority)
       .find((r) =>
@@ -373,8 +374,7 @@ export function route(team: Team, scene: Scene, intent = "", contextual = false)
     (r.agent==="human" && !r.graph && !team.groups?.some(g=>g.ruleIds.includes(r.id)))) : candidates;
   const first = rules.find((r) =>
     r.keywords
-      ? matches(scene.text, r.keywords) ||
-        (!hasDirect(r) && intent === "rule:" + r.id)
+      ? trigger(r.agent, r.keywords, !hasDirect(r) && intent === "rule:" + r.id)
       : true,
   );
   if (first?.agent === "human" && !first.graph)
@@ -391,7 +391,10 @@ export function route(team: Team, scene: Scene, intent = "", contextual = false)
   const specialist = contextual && !previousRule && team.coordinator?.enabled
     ? rules.find(r => !r.graph && r.agent !== "human" && intent === "rule:" + r.id)
     : undefined;
-  const rule = first?.keywords || first?.graph ? first : (current ?? specialist ?? first);
+  const preferred = !scene.previous && scene.channel.startsWith("ig:") && scene.instagramAgent
+    ? rules.find(r=>!r.graph && !r.keywords && r.agent===scene.instagramAgent && r.agent!=="human")
+    : undefined;
+  const rule = first?.keywords || first?.graph ? first : (current ?? preferred ?? specialist ?? first);
   if (!rule) return stop("Nenhuma regra disponível neste horário e etapa");
   const graphRun = rule.graph
     ? { ruleId: rule.id, ...walkGraph(rule.graph, scene) }
@@ -412,7 +415,7 @@ export function route(team: Team, scene: Scene, intent = "", contextual = false)
   const link = team.links.find(
     (l) =>
       inScope(l,current ?? rule) && l.source === source &&
-      (matches(scene.text, l.keywords) || intent === "link:" + l.id),
+      trigger(l.target, l.keywords, intent === "link:" + l.id),
   );
   const from = current?.agent ?? "";
   if (link) {
@@ -582,11 +585,12 @@ export function allowedPlan(a: Agent, o: Output) {
     )
   );
 }
-export function review(d: Decision, o: Output) {
+export function review(d: Decision, o: Output, receivedMedia = false) {
   if (!d.agent || o.action === "human") return "human";
   if (d.mode === "observe") return "observed";
   if (
     d.mode === "copilot" ||
+    (receivedMedia && o.action !== "none") ||
     d.graphRun?.document ||
     (o.plan &&
       (!allowedPlan(d.agent, o) ||

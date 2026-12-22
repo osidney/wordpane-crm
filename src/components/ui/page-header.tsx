@@ -28,7 +28,7 @@ export function PageHeader({
         className
       )}
     >
-      <div className="flex min-w-0 items-center gap-3">
+      <div className="flex min-w-0 max-w-full items-center gap-3 [overflow-wrap:anywhere]">
         {Icon && (
           <span
             aria-hidden
@@ -42,7 +42,7 @@ export function PageHeader({
         )}
         <div className="min-w-0">
           <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
-            <h1 className="text-xl font-semibold tracking-tight text-foreground sm:text-2xl">{title}</h1>
+            <h1 className="min-w-0 text-xl font-bold tracking-tight text-foreground sm:text-2xl">{title}</h1>
             {businessModule && <BusinessModuleLabel />}
           </div>
           {description && (
@@ -51,7 +51,7 @@ export function PageHeader({
         </div>
       </div>
       {actions && (
-        <div className={cn("flex flex-wrap items-center gap-2", variant === "featured" && "crm-band-actions")}>{actions}</div>
+        <div className={cn("flex min-w-0 max-w-full flex-wrap items-center gap-2 sm:ml-auto sm:justify-end [&>*]:max-w-full [&>*]:min-w-0", variant === "featured" && "crm-band-actions")}>{actions}</div>
       )}
     </header>
   );

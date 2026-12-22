@@ -1,4 +1,5 @@
 "use client";
+import { askCrm } from "@/components/ui/ask-crm";
 import { CadenceRefusals } from "./cadence-refusals";
 import { BudgetHistory } from "./cadence-history";
 import { CadenceAction } from "./cadence-action";
@@ -175,10 +176,10 @@ function Editor({
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState("");
   const [dirty, setDirty] = useState(false);
-  function cancel() {
+  async function cancel() {
     if (
       !busy &&
-      (!dirty || window.confirm("Descartar alterações da cadência?"))
+      (!dirty || (await askCrm({title:"Descartar alterações?", message:"Descartar alterações da cadência?", confirmLabel:"Descartar alterações", tone:"warning"})))
     )
       close();
   }
@@ -204,7 +205,7 @@ function Editor({
   async function submit(event: React.FormEvent) {
     event.preventDefault();
     if (busy || !dirty) return;
-    if (!steps.length && !window.confirm("Remover o plano desta empresa?"))
+    if (!steps.length && !(await askCrm({title:"Remover plano?", message:"Remover o plano desta empresa?", confirmLabel:"Remover plano", tone:"danger"})))
       return;
     setBusy(true);
     setFailure("");

@@ -1,4 +1,5 @@
 "use client";
+import { askCrm } from "@/components/ui/ask-crm";
 import { useEffect, useState } from "react";
 import {
   ArrowUpRight,
@@ -63,14 +64,12 @@ export function DailyQueue({
   async function progress(item: QueueItem, status: "done" | "skipped") {
     if (
       busy ||
-      !window.confirm(
-        (status === "done" ? "Concluir" : "Pular") +
+      !(await askCrm({title:"Atualizar etapa?", message:(status === "done" ? "Concluir" : "Pular") +
           " a etapa " +
           item.position +
           " de " +
           item.name +
-          "? Nenhum contato será feito.",
-      )
+          "? Nenhum contato será feito.", confirmLabel:status==="done"?"Concluir etapa":"Pular etapa", tone:"success"}))
     )
       return;
     wait(true);

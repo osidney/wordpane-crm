@@ -36,12 +36,15 @@ export const GET = withAuth(async session => {
     )).orderBy(asc(lead.nextDue)).limit(10) : [];
   const enabled = canUseModule(session, "tasks") && await tasksEnabled(session.organizationId);
   const tasks = enabled ? await pg
-    `select t.id, t.revision version, t.title action, t.due_at due, case when t.parent_id is null then 'Tarefa' else 'Subtarefa' end contact, 'task' kind
+    `select t.id, t.revision version,
+       (select min(offset_minutes) from unnest(array_append(t.reminders,t.reminder_minutes)) offset_minutes where t.due_at-offset_minutes*interval '1 minute'<=now()) as "taskReminder",
+       t.title action, t.due_at due, case when t.parent_id is null then 'Tarefa' else 'Subtarefa' end contact, 'task' kind
      from crm_task t join member m on m.organization_id=t.organization_id
        and (m.id=t.assignee_id or t.coassignee_ids @> array[m.id])
      left join crm_task_coassignee_reminder seen on seen.task_id=t.id and seen.member_id=m.id
      where t.organization_id=${session.organizationId} and m.user_id=${session.userId} and t.status='open' ${taskVisibility(pg, session)}
-       and (case when m.id=t.assignee_id then t.reminder_seen_at is null else seen.task_id is null end) and t.due_at - t.reminder_minutes * interval '1 minute' <= now()
+       and exists(select from unnest(array_append(t.reminders,t.reminder_minutes)) r where t.due_at-r*interval '1 minute'<=now()
+      and t.due_at-r*interval '1 minute'>coalesce(case when m.id=t.assignee_id then t.reminder_seen_at else seen.seen_at end,'-infinity'::timestamptz))
      order by t.due_at limit 10` : [];
   const mentions = enabled ? await pg`select c.id, t.id as "taskId",1 as version,
     t.title as contact, coalesce(u.name,'Uma pessoa da equipe') || ' mencionou você' as action,
@@ -122,15 +125,15 @@ export const PATCH = withAuth(async (session, request: Request) => {
         and (m.id=t.assignee_id or t.coassignee_ids @> array[m.id])
       where t.organization_id=${session.organizationId} and m.user_id=${session.userId} and t.id=${id}
         and t.revision=${version} and t.status='open'
-        and t.due_at - t.reminder_minutes * interval '1 minute' <= now()
+        and exists(select from unnest(array_append(t.reminders,t.reminder_minutes)) r where t.due_at-r*interval '1 minute'<=now())
         ${taskVisibility(pg, session)} for update of t
     ), primary_seen as (
       update crm_task t set reminder_seen_at=now() from selected s
-      where t.organization_id=${session.organizationId} and t.id=s.id and s.primary_assignee and t.reminder_seen_at is null
+      where t.organization_id=${session.organizationId} and t.id=s.id and s.primary_assignee
     )
     insert into crm_task_coassignee_reminder (task_id,member_id)
     select id,member_id from selected where primary_assignee is not true
-    on conflict do nothing`;
+    on conflict(task_id,member_id) do update set seen_at=now()`;
     return new Response(null,{status:204});
   }
   const leadId = parsed.data.leadId ?? id;

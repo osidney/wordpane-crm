@@ -96,7 +96,7 @@ function BarraDeComandos({
   }, [access, role]);
 
   const resultados = useMemo<Resultado[]>(() => {
-    const pantallas = [...appNavGroups({ ...modules, role, delegated: !!access?.policy }).flatMap((g) => g.items), SETTINGS_ITEM]
+    const pantallas = [...appNavGroups({ ...modules, intelligence: role === "owner", role, delegated: !!access?.policy }).flatMap((g) => g.items), SETTINGS_ITEM]
       .filter(item => {
         const section = pageModule(item.href);
         return (!section || (!access?.policy && !access?.confidential && !access?.connectionLimited) || canUseModule({ access, role }, section)) &&

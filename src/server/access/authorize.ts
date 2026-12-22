@@ -11,7 +11,7 @@ const apiModules: Record<string, CrmModule> = {
   contacts: "contacts", "contact-lookup": "contacts", "contact-registration": "contacts", pipeline: "pipeline", "sales-tools": "pipeline",
   tasks: "tasks", bookings: "calendar", agenda: "calendar", calendar: "calendar",
   agro: "agro", proposals: "proposals", prospecting: "prospecting", campaigns: "campaigns", asaas: "finance", "billing-registration": "finance",
-  analytics: "results", agent: "agent", kb: "agent", lab: "lab", settings: "settings", onboarding: "settings", seed: "settings",
+  analytics: "results", intelligence: "agent", agent: "agent", kb: "agent", lab: "lab", settings: "settings", onboarding: "settings", seed: "settings",
 };
 
 async function bodyOf(req: Request) {
@@ -38,6 +38,7 @@ export async function authorizeCrmRequest(session: SessionContext, req: Request)
   const write = req.method !== "GET" && req.method !== "HEAD";
   const url = new URL(req.url);
 
+  if ((resource === "app" || resource === "pwa") && id === "push" && !part) return; // A própria rota autoriza a adesão e permite cancelar após perder acesso.
   if (resource === "events" || resource === "profile" || resource === "mentions") return; // Menções validam módulo e registro no próprio serviço.
   if (resource === "uazapi" && id === "catalog") return; // A rota verifica as permissões e a conexão.
   if (resource === "settings" && id === "uazapi" && !write && canUseModule(session,"inbox")) return;

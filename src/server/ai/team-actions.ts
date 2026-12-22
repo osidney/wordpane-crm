@@ -1,3 +1,4 @@
+import { tasksEnabled } from "@/server/tasks/access";
 import { proposalsEnabled } from "@/server/proposals/access";
 import { saveProposal } from "@/server/proposals/service";
 import { proposalInput } from "@/lib/proposals";
@@ -109,7 +110,7 @@ export async function execute(
       title: detail.trim().slice(0, 140) || "Retornar contato",
       steps: [{ mode: "review", hours: a.policy?.hours ?? 24 }],
     });
-  if (action === "task" && canUseModule(s, "tasks", true))
+  if (action === "task" && canUseModule(s, "tasks", true) && (await tasksEnabled(org)))
     return createTask(s, {
       title: detail.slice(0, 140) || "Retornar contato",
       links: [{ kind: "conversation", id: thread }],
@@ -186,6 +187,7 @@ async function preflight(
   plan: PlanStep[],
 ) {
   for (const { action, detail } of plan) {
+    if (action === "task" && !(await tasksEnabled(org))) throw Error("tasks");
     if (action === "followup" && !(await followupEnabled(org)))
       throw Error("followup");
     if (action === "offer" || action === "discount") {

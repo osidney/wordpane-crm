@@ -107,7 +107,7 @@ export function TeamPermissions() {
               setPolicy({ ...policy, triage: event.target.checked })} /> Acessar fila sem responsável</label>
             {(policy.scope !== "all" || !policy.triage) && <p className="text-xs text-text-2">Módulos com relatórios ou registros compartilhados de toda a empresa podem ficar indisponíveis para este perfil.</p>}
             <div className="grid gap-3 sm:grid-cols-2">
-              {moduleKeys.map(key => <label className="text-sm" key={key}>{modules[key]}
+              {moduleKeys.filter(key=>key!=="marketing").map(key => <label className="text-sm" key={key}>{modules[key]}
                 <select className={control} value={policy.modules[key] ?? "none"} onChange={event =>
                   setPolicy({ ...policy, modules: { ...policy.modules, [key]: event.target.value as "none" | "read" | "operate" } })}>
                   <option value="none">Sem acesso</option><option value="read">Somente visualizar</option><option value="operate">Pode operar</option>

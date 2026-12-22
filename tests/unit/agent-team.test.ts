@@ -286,3 +286,52 @@ describe("Gestão da equipe virtual", () => {
     expect(route(next,scene).agent).toBeUndefined();
   });
 });
+
+describe("Intenção de atendimento humano", () => {
+  const withTeam = () => {
+    const t = build();
+    t.links.push({ ...t.links[0]!, id: "H", target: "human", keywords: "atendente humano,falar com um humano,falar com uma pessoa,fraude" });
+    return t;
+  };
+  it.each([
+    "Não quero falar com um humano",
+    "Ela disse que queria falar com uma pessoa",
+    "Como funciona o atendimento humano?",
+    "Posso agendar com alguém da equipe?",
+    "Gostaria de falar com um humano amanhã",
+    "Se eu disser “quero um atendente”, o que acontece?",
+    "Já falei com o atendente humano ontem",
+  ])("mantém o atendimento em %s", (text) => {
+    for (const intent of ["", "human", "link:H"]) {
+      const d = route(withTeam(), { ...scene, text, previous: "A" }, intent);
+      expect(d.agent?.id).toBe("A");
+      expect(review(d, out)).toBe("sending");
+    }
+  });
+  it.each(["Quero um atendente", "Pode me passar para um humano?", "Prefiro falar com uma pessoa", "Quero agendar. Mas me transfira para um atendente agora"])("encaminha %s", text => {
+    expect(route(withTeam(), { ...scene, text }).requestedHuman).toBe(true);
+  });
+  it("mantém gatilhos independentes de risco", () => {
+    expect(route(withTeam(), { ...scene, text: "O atendente humano relatou fraude" }).link?.id).toBe("H");
+  });
+  it("envia texto sobre mídia em automático e mantém revisão de ações", () => {
+    const d = route(build(), scene);
+    expect(review(d, out, true)).toBe("sending");
+    expect(review(d, { ...out, action: "booking" }, true)).toBe("pending");
+    expect(review({ ...d, mode: "copilot" }, out, true)).toBe("pending");
+  });
+});
+
+it("a preferência de comentário respeita canal, disponibilidade, continuidade e pedidos humanos",()=>{
+ const team=build();
+ team.channels["ig:1"]="auto";
+ team.rules[1]!.keywords="";
+ const opening={...scene,channel:"ig:1",instagramAgent:"B"};
+ expect(route(team,opening).agent?.id).toBe("B");
+ expect(route(team,{...opening,previous:"A"}).agent?.id).toBe("A");
+ expect(route(team,{...opening,text:"Quero falar com um atendente"}).requestedHuman).toBe(true);
+ expect(route(team,{...opening,channel:"wa"}).agent?.id).toBe("A");
+ expect(route(team,{...opening,hour:21}).agent).toBeUndefined();
+ team.channels["ig:1"]="human";
+ expect(route(team,opening).agent).toBeUndefined();
+});

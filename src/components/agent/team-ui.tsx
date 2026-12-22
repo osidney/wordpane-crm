@@ -949,8 +949,9 @@ function Controls({
         Autorize cada ferramenta acima. Por padrão, a equipe precisa aprovar a
         ação. Na execução automática, o agente pode responder ao registrar a
         ação. Avanços de etapa registram apenas a ação. O follow-up fica para
-        revisão antes do envio. Imagens e documentos seguem para revisão e,
-        quando autorizados, são analisados pelo provedor de IA.
+        revisão antes do envio. Respostas simples podem sair sem aprovação,
+        inclusive sobre imagens e documentos autorizados para análise.
+        Ações baseadas nesses anexos continuam em revisão.
       </p>
       {(
         [
@@ -996,6 +997,9 @@ function Controls({
       {a.permissions.includes("booking") && (
         <section className="col-span-full space-y-3 rounded-xl border bg-card p-4">
           <h3 className="font-semibold">Agendamentos</h3>
+          <p className={muted}>{auto.includes("booking")
+            ? "Em canais automáticos, o agente pode reservar sem aprovação da equipe quando o cliente pedir uma data e hora livres por texto. Exemplo de pedido direto — Agende uma reunião para 25/08 às 14h. Se faltar uma escolha, o agente oferece horários ou o link da agenda."
+            : "Para reservar sem aprovação da equipe, selecione Automática em Agendar com confirmação e use o canal em modo Automático."}</p>
           <p className={muted}>A Agenda da empresa define expediente, duração, calendário, Meet e lembretes. O agente respeita sempre o prazo mais restritivo.</p>
           <div className="grid gap-3 sm:grid-cols-2">
             <Field label="Como oferecer horários">

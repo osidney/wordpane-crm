@@ -22,7 +22,7 @@ ENV NEXT_TELEMETRY_DISABLED=1
 # el entorno al arrancar, marcado como no verificado.
 ARG SOURCE_COMMIT=""
 ENV SOURCE_COMMIT=$SOURCE_COMMIT
-RUN pnpm build
+RUN NODE_OPTIONS=--max-old-space-size=4608 pnpm build
 # migrate.mjs autocontenido (drizzle-orm + postgres bundleados)
 RUN pnpm exec esbuild scripts/migrate.mjs --bundle --platform=node \
     --format=esm --outfile=migrate.bundle.mjs \

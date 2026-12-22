@@ -1,5 +1,14 @@
 "use client";
-import { useState } from "react";
+import {
+  ArrowRight,
+  ContactRound,
+  LockKeyhole,
+  MapPin,
+  ReceiptText,
+} from "lucide-react";
+import { BrandLogo, type BrandingMark } from "@/components/brand-mark";
+import s from "@/components/contacts/registration-form.module.css";
+import { useState, useEffect } from "react";
 import { billingDetails, type BillingDetails } from "@/lib/billing-profile";
 import { Input } from "@/components/ui/input";
 import { RegistrationSuccess } from "@/components/contacts/registration-success";
@@ -17,12 +26,58 @@ const fields: [keyof BillingDetails, string][] = [
   ["city", "Cidade"],
   ["state", "UF"],
 ];
+export function PublicBilling({ branding }: { branding: BrandingMark }) {
+  const [token, setToken] = useState<string | null>(null);
+  useEffect(() => {
+    const sync = () => setToken(window.location.hash.slice(1));
+    sync();
+    window.addEventListener("hashchange", sync);
+    return () => window.removeEventListener("hashchange", sync);
+  }, []);
+  return (
+    <main className={s.page}>
+      <div className={s.frame}>
+        <header className={s.masthead}>
+          <BrandLogo branding={branding} />
+          <span className={s.privateLabel}>
+            <LockKeyhole size={14} aria-hidden /> Link individual
+          </span>
+        </header>
+        <header className={s.hero}>
+          <span className={s.heroIcon}>
+            <ReceiptText size={20} aria-hidden />
+          </span>
+          <div>
+            <h1>Dados de faturamento</h1>
+            <p>
+              Informe os dados da pessoa ou empresa responsável pelo pagamento.
+            </p>
+          </div>
+        </header>
+        {token === null ? (
+          <p className={s.status} role="status">
+            Carregando cadastro…
+          </p>
+        ) : /^[a-zA-Z0-9_-]{32,1024}$/.test(token) ? (
+          <ProfileForm key={token} token={token} />
+        ) : (
+          <p className={s.status} role="alert">
+            Este link está indisponível. Solicite um novo link à equipe.
+          </p>
+        )}
+      </div>
+    </main>
+  );
+}
+
 export function ProfileForm({
+  token,
   contactId,
   initial,
   linkedPortal = false,
   onSaved,
 }: {
+  token?: string;
   linkedPortal?: boolean;
   onSaved?: () => void;
   contactId?: string;
@@ -37,10 +92,48 @@ export function ProfileForm({
   const url = contactId
     ? "/api/contacts/" + encodeURIComponent(contactId) + "/billing"
     : "/api/billing-registration";
+  function renderField([key, label]: (typeof fields)[number]) {
+    return (
+      <label key={key} className={contactId ? "text-sm" : s.field}>
+        {label}
+        <Input
+          mask={key === "cpfCnpj" ? "document" : undefined}
+          name={key}
+          inputMode={
+            !contactId && (key === "postalCode" || key === "cpfCnpj")
+              ? "numeric"
+              : undefined
+          }
+          autoComplete={
+            contactId
+              ? undefined
+              : {
+                  name: "name",
+                  email: "email",
+                  phone: "tel",
+                  postalCode: "postal-code",
+                  city: "address-level2",
+                  state: "address-level1",
+                  province: "address-level3",
+                  address: "address-line1",
+                  complement: "address-line2",
+                  addressNumber: "off",
+                  cpfCnpj: "off",
+                }[key]
+          }
+          type={key === "email" ? "email" : key === "phone" ? "tel" : "text"}
+          required={key !== "complement"}
+          maxLength={key === "state" ? 2 : 254}
+          value={values[key] ?? ""}
+          onChange={(e) => setValues({ ...values, [key]: e.target.value })}
+        />
+      </label>
+    );
+  }
   if (done && !contactId)
     return <RegistrationSuccess whatsappUrl={whatsappUrl} />;
   return (
-    <div className="space-y-4">
+    <div className={contactId ? "space-y-4" : s.layout}>
       {linkedPortal && contactId && (
         <Button
           disabled={busy}
@@ -56,7 +149,7 @@ export function ProfileForm({
                   method: "POST",
                   headers: { "Content-Type": "application/json" },
                   body: JSON.stringify({ action: "billing" }),
-                }
+                },
               );
               const d = await r.json();
               if (!r.ok) throw Error(d.error?.message);
@@ -68,13 +161,13 @@ export function ProfileForm({
                 return next;
               });
               setNotice(
-                "Confira os dados sugeridos, complete os campos em branco e salve o cadastro."
+                "Confira os dados sugeridos, complete os campos em branco e salve o cadastro.",
               );
             } catch (e) {
               setNotice(
                 e instanceof Error
                   ? e.message
-                  : "Falha ao consultar a área do cliente."
+                  : "Falha ao consultar a área do cliente.",
               );
             } finally {
               setBusy(false);
@@ -86,16 +179,21 @@ export function ProfileForm({
       )}
       <form
         method="post"
-        className="grid gap-3 sm:grid-cols-2"
+        className={contactId ? "grid gap-3 sm:grid-cols-2" : s.form}
+        aria-busy={busy}
         onSubmit={async (e) => {
           e.preventDefault();
           const result = billingDetails.safeParse(
-            Object.fromEntries(new FormData(e.currentTarget))
+            Object.fromEntries(new FormData(e.currentTarget)),
           );
           if (!result.success) {
             const field = fields.find(
-              ([k]) => k === result.error.issues[0]?.path[0]
+              ([k]) => k === result.error.issues[0]?.path[0],
             );
+            if (!contactId && field) {
+              const invalid = e.currentTarget.elements.namedItem(field[0]);
+              if (invalid instanceof HTMLInputElement) invalid.focus();
+            }
             setNotice("Confira o campo " + (field?.[1] ?? "informado") + ".");
             return;
           }
@@ -109,23 +207,31 @@ export function ProfileForm({
                 contactId
                   ? result.data
                   : {
-                      token: window.location.hash.slice(1),
+                      token,
                       profile: result.data,
-                    }
+                    },
               ),
             });
             if (!r.ok)
               throw new Error(
                 r.status === 410
                   ? "Este link expirou ou já foi utilizado. Peça um novo na conversa."
-                  : "Não foi possível salvar o cadastro."
+                  : "Não foi possível salvar o cadastro.",
               );
-            if (!contactId) setWhatsappUrl((await r.json()).whatsappUrl ?? null);
+            if (!contactId)
+              setWhatsappUrl((await r.json()).whatsappUrl ?? null);
             setDone(true);
             setLink("");
             setNotice("Cadastro salvo.");
             onSaved?.();
-            if (!contactId) history.replaceState(null, "", location.pathname);
+            if (!contactId) {
+              history.replaceState(
+                history.state,
+                "",
+                location.pathname + location.search,
+              );
+              window.scrollTo({ top: 0 });
+            }
           } catch (err) {
             setNotice(err instanceof Error ? err.message : "Falha ao salvar.");
           } finally {
@@ -133,25 +239,63 @@ export function ProfileForm({
           }
         }}
       >
-        {fields.map(([key, label]) => (
-          <label key={key} className="text-sm">
-            {label}
-            <Input mask={key === "cpfCnpj" ? "document" : undefined}
-              name={key}
-              type={
-                key === "email" ? "email" : key === "phone" ? "tel" : "text"
-              }
-              required={key !== "complement"}
-              maxLength={key === "state" ? 2 : 254}
-              value={values[key] ?? ""}
-              onChange={(e) => setValues({ ...values, [key]: e.target.value })}
-            />
-          </label>
-        ))}
-        <div className="sm:col-span-2">
-          <Button disabled={busy}>Salvar dados de faturamento</Button>
-        </div>
+        {contactId ? (
+          <>
+            {fields.map(renderField)}
+            <div className="sm:col-span-2">
+              <Button disabled={busy}>Salvar dados de faturamento</Button>
+            </div>
+          </>
+        ) : (
+          <>
+            <section className={s.section}>
+              <div className={s.sectionHeader}>
+                <span className={s.icon}>
+                  <ContactRound size={19} aria-hidden />
+                </span>
+                <h2>Identificação do pagador</h2>
+              </div>
+              <div className={s.fields}>
+                {fields.slice(0, 4).map(renderField)}
+              </div>
+            </section>
+            <section className={s.section}>
+              <div className={s.sectionHeader}>
+                <span className={s.icon}>
+                  <MapPin size={19} aria-hidden />
+                </span>
+                <h2>Endereço de cobrança</h2>
+              </div>
+              <div className={s.fields}>{fields.slice(4).map(renderField)}</div>
+            </section>
+            {notice && (
+              <p role="alert" className={s.error}>
+                {notice}
+              </p>
+            )}
+            <footer className={s.formFooter}>
+              <span>Confira os dados antes de enviar.</span>
+              <button type="submit" disabled={busy} className={s.primary}>
+                {busy ? "Salvando…" : "Salvar dados de faturamento"}
+                <ArrowRight size={16} aria-hidden />
+              </button>
+            </footer>
+          </>
+        )}
       </form>
+      {!contactId && (
+        <aside className={s.aside}>
+          <span className={s.icon}>
+            <LockKeyhole size={18} aria-hidden />
+          </span>
+          <h2>Antes de enviar</h2>
+          <p>Use o CPF ou CNPJ do pagador e o endereço correspondente.</p>
+          <p>
+            Este link é individual e vale por 24 horas. Após o envio, você pode
+            voltar à conversa.
+          </p>
+        </aside>
+      )}
       {contactId && (
         <Button
           variant="outline"
@@ -181,7 +325,7 @@ export function ProfileForm({
           onFocus={(e) => e.target.select()}
         />
       )}
-      {notice && (
+      {contactId && notice && (
         <p role="status" className="text-sm">
           {notice}
         </p>

@@ -20,6 +20,7 @@ import {
 } from "@/server/auth/on-signup";
 import { isPublicSignupAllowed, needsInstallation } from "@/server/auth/registration";
 import { emailLogin } from "@/server/auth/email-login";
+import { nativeLogin } from "@/server/auth/native-login";
 
 /**
  * Contexto interno del proceso: permite que el alta de cuentas de equipo
@@ -103,7 +104,7 @@ function createAuth() {
         });
       },
     },
-    plugins: [organization({ creatorRole: "owner" }), emailLogin()],
+    plugins: [organization({ creatorRole: "owner" }), emailLogin(), nativeLogin()],
     hooks: {
       before: createAuthMiddleware(async (ctx) => {
         // Rate limit por IP en login/registro (FR-062): 10 / 10 min → 429.

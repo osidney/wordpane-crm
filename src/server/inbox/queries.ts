@@ -143,7 +143,7 @@ export async function listConversations(
         organizationId,
         eq(schema.conversation.isTest, false),
         visibleUazGroup(),
-        sql`(${isGroupContact} or not exists(select 1 from conversation_return r where ${activeReturn}) or ${postponedUntil} is not null)`,
+        sql`(not exists(select 1 from conversation_return r where ${activeReturn}) or ${postponedUntil} is not null)`,
         since ? gt(schema.conversation.updatedAt, since) : undefined,
         conversationScope(viewer)
       )
@@ -180,7 +180,7 @@ export async function listConversations(
       stageColor: r.stage?.color ?? null,
       ...(sla ? { sla: wait } : {}),
       ...(r.instagramOrigin ? { instagramOrigin: r.instagramOrigin } : {}),
-      ...(r.postponedUntil && !isUazGroup(r.contact.waIdentity) ? { postponedUntil: new Date(Number(r.postponedUntil)).toISOString() } : {}),
+      ...(r.postponedUntil ? { postponedUntil: new Date(Number(r.postponedUntil)).toISOString() } : {}),
     };
   });
 }

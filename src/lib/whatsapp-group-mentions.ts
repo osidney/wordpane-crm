@@ -1,4 +1,4 @@
-export type GroupParticipant = { id: string; aliases: string[]; name: string | null };
+export type GroupParticipant = { contactId?: string; id: string; aliases: string[]; name: string | null };
 export type GroupMention = { id: string; label: string };
 
 export function participantAddress(value: unknown): string | null {

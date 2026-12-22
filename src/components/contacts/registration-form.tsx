@@ -2,7 +2,7 @@
 
 import { MaskedInput } from "@/components/ui/masked-input";
 import { useEffect, useState, type ReactNode } from "react";
-import { ArrowRight, CircleAlert, ContactRound, Globe, LoaderCircle, LockKeyhole, MapPin, Plus, Trash2, UsersRound } from "lucide-react";
+import { ArrowRight, ChevronDown, CircleAlert, ContactRound, Globe, LoaderCircle, LockKeyhole, MapPin, Plus, Trash2, UsersRound } from "lucide-react";
 import { BrandLogo, type BrandingMark } from "@/components/brand-mark";
 import { emptyContactProfile, socialLabels, type ContactProfile } from "@/lib/contact-profile";
 import { registrationLabels, type RegistrationField } from "@/lib/contact-registration";
@@ -91,7 +91,7 @@ function RegistrationFields({ token }: { token: string }) {
       const data = await response.json() as Info;
       setInfo(data);
       setKind(data.kind);
-    }).catch(failure => { if (!controller.signal.aborted) setError(failure.message); });
+    }).catch(failure => { if (!controller.signal.aborted) setError(failure instanceof TypeError ? "Não foi possível carregar o cadastro. Confira sua conexão e atualize a página." : failure.message); });
     return () => controller.abort();
   }, [token]);
 
@@ -120,6 +120,7 @@ function RegistrationFields({ token }: { token: string }) {
       const result = await response.json();
       if (!response.ok) throw Error(result.error?.message || "Não foi possível salvar.");
       setWhatsappUrl(result.whatsappUrl ?? null);
+      history.replaceState(history.state, "", location.pathname + location.search);
       setDone(true);
       window.scrollTo({ top: 0 });
     } catch (failure) {
@@ -167,11 +168,11 @@ function RegistrationFields({ token }: { token: string }) {
   const hasIdentity = !!info?.canChooseKind || identity.length > 0;
 
   return <>
-    <header className={`${s.hero} crm-page-heading`}>
-      <span className={`${s.heroIcon} crm-heading-icon`}><ContactRound size={20} aria-hidden /></span>
+    <header className={s.hero}>
+      <span className={s.heroIcon}><ContactRound size={20} aria-hidden /></span>
       <div>
         <h1>{done ? "Cadastro atualizado" : "Complete seu cadastro"}</h1>
-        <p className="crm-band-muted">{done ? "Obrigado por completar seu cadastro." : "Confira as informações para a equipe continuar seu atendimento."}</p>
+        <p>{done ? "Obrigado por completar seu cadastro." : "Confira as informações para a equipe continuar seu atendimento."}</p>
       </div>
     </header>
     {done ? <RegistrationSuccess whatsappUrl={whatsappUrl} /> : !info ? (
@@ -198,7 +199,7 @@ function RegistrationFields({ token }: { token: string }) {
             <div className={s.fields}>{address.map(field)}</div>
           </Section>}
           {socials && <details id="redes" className={s.optional}>
-            <summary><span className={s.icon}><Globe size={19} aria-hidden /></span><span>Site e redes sociais</span><small>Opcional</small></summary>
+            <summary><span className={s.icon}><Globe size={19} aria-hidden /></span><span>Site e redes sociais</span><small>Opcional</small><ChevronDown size={16} aria-hidden /></summary>
             <div className={s.fields}>
               {info.missing.includes("website") && field("website")}
               {info.socials.map(key => <div className={s.field} key={key}>
@@ -208,7 +209,7 @@ function RegistrationFields({ token }: { token: string }) {
             </div>
           </details>}
           {contacts && <details id="pessoas" className={s.optional}>
-            <summary><span className={s.icon}><UsersRound size={19} aria-hidden /></span><span>Contatos da empresa</span><small>Opcional</small></summary>
+            <summary><span className={s.icon}><UsersRound size={19} aria-hidden /></span><span>Contatos da empresa</span><small>Opcional</small><ChevronDown size={16} aria-hidden /></summary>
             {people.map(index => <fieldset key={index} className={s.person}>
               <legend>Pessoa de contato</legend>
               <div className={s.fields}>{([["name", "Nome"], ["role", "Cargo"], ["email", "E-mail"], ["phone", "Telefone"]] as const)
@@ -227,7 +228,7 @@ function RegistrationFields({ token }: { token: string }) {
             </button>
           </details>}
           {error && <p className={s.error} role="alert"><CircleAlert size={18} aria-hidden />{error}</p>}
-          {info.marketing && <label className="flex items-start gap-2 rounded-xl border p-4 text-sm">
+          {info.marketing && <label className={s.consent}>
             <input className="mt-1 accent-primary" type="checkbox" name="marketing"/>
             Quero receber novidades e ofertas desta empresa pelo WhatsApp. Posso responder SAIR a qualquer momento.
           </label>}

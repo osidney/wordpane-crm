@@ -94,7 +94,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ s
           </PortalForm>}
         </section>
       </> : <>
-        <section aria-label="Resumo das solicitações recentes" className="grid gap-3 sm:grid-cols-3">
+        <section aria-label="Resumo das solicitações recentes" className="grid grid-cols-2 gap-2 max-sm:[&>div:last-child]:col-span-2 sm:grid-cols-3 sm:gap-3">
           {summary.map(({ label, count, icon, tone }) => (
             <Metric key={label} label={label} icon={icon} value={count} tone={tone} />
           ))}

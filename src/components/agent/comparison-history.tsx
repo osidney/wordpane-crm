@@ -1,4 +1,5 @@
 "use client";
+import { askCrm } from "@/components/ui/ask-crm";
 import { useEffect, useState } from "react";
 import { History, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -55,9 +56,7 @@ export function ComparisonHistory({
   }, [offset, refresh]);
   async function remove(id: string) {
     if (
-      !window.confirm(
-        "Excluir esta comparação e suas respostas do histórico? Esta ação é permanente.",
-      )
+      !(await askCrm({title:"Excluir comparação?", message:"Excluir esta comparação e suas respostas do histórico? Esta ação é permanente.", confirmLabel:"Excluir comparação", tone:"danger"}))
     )
       return;
     wait(true);

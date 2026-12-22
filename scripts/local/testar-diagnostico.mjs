@@ -1,3 +1,4 @@
+import { abrirAreaAgentes } from "./abrir-area-agentes.mjs";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
@@ -139,7 +140,7 @@ try {
     const post = page.waitForResponse(
       (r) => r.url() === site + "/api/agent/diagnostics",
     );
-    await click("Diagnóstico");
+    await abrirAreaAgentes(page, "Desempenho", "Diagnóstico");
     const result = await post;
     assert.equal(result.status(), 200);
     assert.ok(!(await result.text()).includes("Teste sigiloso"));
@@ -158,7 +159,7 @@ try {
     const get = page.waitForResponse(
       (r) => r.url() === site + "/api/agent/ranking",
     );
-    await click("Metas");
+    await abrirAreaAgentes(page, "Desempenho", "Metas");
     const ranking = await get;
     assert.equal(ranking.status(), 200);
     assert.deepEqual((await ranking.json()).rows, []);

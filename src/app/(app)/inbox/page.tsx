@@ -7,11 +7,12 @@ import { verticalActive } from "@/server/verticals/access";
 import { canUseModule, hasPermission, hasConversationPolicy, needsConversationFilter } from "@/lib/auth/crm-access";
 import { allowedConnections } from "@/server/channels/connection-access";
 import { agendaEnabled } from "@/server/agenda/flag";
-import { isEmailPlatform } from "@/lib/zernio-inbox";
+
 import { teamDirectory } from "@/server/team/directory";
-import Link from "next/link";
+
 import { portalEnabled } from "@/server/customer-portal/access";
 import { extraInboxEnabled, listedAccounts } from "@/server/zernio/inbox-extra";
+import {marketingEnabled} from "@/server/marketing/access";
 import { InboxClient } from "@/components/inbox/inbox-client";
 import { canConfigure } from "@/lib/auth/roles";
 import { getSessionOrNull } from "@/lib/auth/session";
@@ -43,10 +44,7 @@ export default async function InboxPage() {
   const wordpaneTickets = !!session && canUseModule(session, "inbox", true) &&
     Boolean((await wordpaneClientAreaConfig(session.organizationId))?.enabled);
   const instagramComments = !!session && channels.includes("instagram") && await showInstagramAutomations(session);
-  const inbox = <InboxClient instagramComments={instagramComments} wordpaneTickets={wordpaneTickets} showBusinessRecords={showBusinessRecords} shopOrders={shopOrders} feedback={feedback} legal={legal} customerPortal={customerPortal} canOperateInbox={!!session && canUseModule(session, "inbox", true)} team={session ? await teamDirectory(session.organizationId,session.userId,true) : {members:[],current:""}} agenda={agendaEnabled()} emailAccounts={otherAccounts.filter(a=>isEmailPlatform(a.platform))} channels={channels} canDelete={canConfigure(session?.role) && !!session && canUseModule(session, "inbox", true)} canManageAccess={!!session && hasPermission(session, "managePermissions") && canUseModule(session, "inbox", true)} />;
-  if (!otherAccounts.some(a=>!isEmailPlatform(a.platform))) return inbox;
-  return <div className="flex h-full min-h-0 flex-col">
-    <div className="border-b px-4 py-2 text-sm"><Link className="text-primary" href="/inbox/zernio">Conversas de outras redes · Zernio</Link></div>
-    <div className="min-h-0 flex-1">{inbox}</div>
-  </div>;
+  const showCommunity = session?.role==="owner" && canUseModule(session,"inbox",true) && canUseModule(session,"marketing",true) && !needsConversationFilter(session) && await marketingEnabled(session.organizationId);
+  const inbox = <InboxClient showCommunity={showCommunity} instagramComments={instagramComments} wordpaneTickets={wordpaneTickets} showBusinessRecords={showBusinessRecords} shopOrders={shopOrders} feedback={feedback} legal={legal} customerPortal={customerPortal} canOperateInbox={!!session && canUseModule(session, "inbox", true)} team={session ? await teamDirectory(session.organizationId,session.userId,true) : {members:[],current:""}} agenda={agendaEnabled()} emailAccounts={otherAccounts} channels={channels} canDelete={canConfigure(session?.role) && !!session && canUseModule(session, "inbox", true)} canManageAccess={!!session && hasPermission(session, "managePermissions") && canUseModule(session, "inbox", true)} />;
+  return inbox;
 }

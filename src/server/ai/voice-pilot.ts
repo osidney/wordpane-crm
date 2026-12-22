@@ -43,7 +43,11 @@ export function pilotConfig(id: string) {
     settings.data[2] === settings.data[3]
   )
     return null;
+  const sipOrigin = process.env.CRM_VOICE_PILOT_SIP_ORIGIN;
+  if (sipOrigin && !pilotCommand.shape.destination.safeParse(sipOrigin).success)
+    return null;
   return {
+    sipOrigin,
     from: settings.data[1],
     to: settings.data[2],
     transfer: settings.data[3],
@@ -59,6 +63,7 @@ export async function pilotStatus(org: string, id: string) {
  where v.organization_id=t.organization_id and v.revision=t.specialist_revision and a->>'id'=t.specialist_id limit 1) specialist_name,exists(select 1 from crm_agent_call c where c.organization_id=t.organization_id and c.remote_id=t.remote_id) received
  from crm_voice_pilot t where t.organization_id=${org} and t.connector_id=${id} order by t.created_at desc limit 1`;
   return {
+    sip: !!config.sipOrigin,
     destination: config.to,
     transferEnd: config.transfer.slice(-4),
     ...(await pilotDirectory(org)),
@@ -95,6 +100,7 @@ export async function preflight(org: string, cmd: z.infer<typeof pilotCheck>) {
     cfg.transfer,
     cfg.to,
     pilotPrompt(profile),
+    cfg.sipOrigin,
   );
   return { checks, agentId: connector.agent_id as string, key };
 }
@@ -131,7 +137,9 @@ export async function requestPilot(
     remote: string | null = null;
   try {
     const r = await fetch(
-      "https://api.elevenlabs.io/v1/convai/twilio/outbound-call",
+      "https://api.elevenlabs.io/v1/convai/" +
+        (cfg.sipOrigin ? "sip-trunk" : "twilio") +
+        "/outbound-call",
       {
         method: "POST",
         redirect: "error",
@@ -141,7 +149,7 @@ export async function requestPilot(
           agent_id: agent,
           agent_phone_number_id: cfg.from,
           to_number: cfg.to,
-          call_recording_enabled: false,
+          ...(cfg.sipOrigin ? {} : { call_recording_enabled: false }),
         }),
       },
     );

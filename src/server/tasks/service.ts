@@ -24,6 +24,11 @@ const fields = (
   sql: ISql,
 ) => sql`t.id,t.parent_id as "parentId",t.title,t.description,t.description_html as "descriptionHtml",t.creator_id as "creatorId",t.assignee_id as "assigneeId",
   t.participant_ids as "participantIds",t.coassignee_ids as "coassigneeIds",t.series_id as "seriesId",t.due_at as "dueAt",t.reminder_minutes as "reminderMinutes",
+  t.priority,t.favorite,t.pinned,t.tags,t.start_at as "startAt",t.estimate_minutes as "estimateMinutes",t.dependency_ids as "dependencyIds",t.reminders,
+  t.spent_seconds as "spentSeconds", t.timer_started_at as "timerStartedAt", t.timer_limit as "timerLimit",
+  exists(select from crm_task pred where pred.organization_id=t.organization_id and pred.id=any(t.dependency_ids) and pred.status='open') as blocked,
+  (select count(*)::int from crm_task_comment where task_id=t.id) as "commentCount",
+  (select count(*)::int from crm_task_attachment where task_id=t.id) as "attachmentCount",
   t.status,t.links,t.revision,t.created_at as "createdAt",t.updated_at as "updatedAt",t.completed_at as "completedAt"`;
 async function memberId(sql: ISql, ctx: Context) {
   const [member] =
@@ -107,6 +112,35 @@ export async function listTasks(ctx: Context, scope: Scope = "mine", { includePa
  order by t.status='done',t.due_at asc nulls last,t.updated_at desc,t.id`;
   return { items, team };
 }
+function options(input:CreateInput|PatchInput,due:string|null,prior?:TaskRow){
+  const start=input.startAt===undefined ? prior?.startAt??null : input.startAt;
+  if(start&&due&&new Date(start)>new Date(due))throw new TaskError(422,"O início deve ser anterior ao prazo.");
+  if(input.reminders?.length&&!due)throw new TaskError(422,"Defina um prazo para os lembretes.");
+  const reminders=due?[...new Set(input.reminders??prior?.reminders??[])].sort((a,b)=>b-a):[];
+  return {
+    priority:input.priority??prior?.priority??0,
+    favorite:input.favorite??prior?.favorite??false,pinned:input.pinned??prior?.pinned??false,
+    tags:input.tags??prior?.tags??[],start:start?new Date(start).toISOString():null,
+    estimate:input.estimateMinutes===undefined?prior?.estimateMinutes??null:input.estimateMinutes,
+    deps:[...new Set(input.dependencyIds??prior?.dependencyIds??[])],reminders,
+  };
+}
+
+async function validateDependencies(tx:TransactionSql,ctx:Context,me:string,deps:string[],id?:string,parent?:string|null){
+ if(!deps.length)return;
+ const org=ctx.organizationId;
+ await tx`select pg_advisory_xact_lock(hashtextextended(${org},186))`;
+ const rows=await tx`select t.id from crm_task t where t.organization_id=${org} and t.id=any(${tx.array(deps)}::uuid[]) and ${visible(tx,me)} ${taskVisibility(tx,viewerOf(ctx))} for key share of t`;
+ if(rows.length!==deps.length)throw new TaskError(422,"Uma dependência não existe ou não está disponível.");
+ if(!id&&!parent)return;
+ const [cycle]=await tx`with recursive ancestry(id) as (
+ select unnest(${tx.array(deps)}::uuid[])
+ union
+ select child.id from ancestry a join crm_task t on t.id=a.id and t.organization_id=${org}
+ join crm_task child on child.organization_id=t.organization_id and (child.id=any(t.dependency_ids) or child.parent_id=t.id)
+ ) select 1 from ancestry where id=${id??null}::uuid or id=${parent??null}::uuid limit 1`;
+ if(cycle)throw new TaskError(409,"Esta escolha criaria uma dependência circular.");
+}
 export async function createTask(ctx: Context, input: CreateInput) {
   const links = uniqueLinks(input.links ?? []);
   if (links.length)
@@ -120,6 +154,7 @@ export async function createTask(ctx: Context, input: CreateInput) {
     const due = input.dueAt ? new Date(input.dueAt) : null,
       minutes = input.reminderMinutes ?? null;
     checkReminder(due, minutes);
+    const extra=options(input,due?.toISOString()??null);
     const requestId = input.requestId ?? randomUUID();
     const descriptionHtml = input.description ? sanitizeTaskRichText(input.descriptionHtml) : null;
     const hash = createHash("sha256")
@@ -136,6 +171,7 @@ export async function createTask(ctx: Context, input: CreateInput) {
           ...(input.listId ? [input.listId] : []),
           ...(descriptionHtml ? [{ descriptionHtml }] : []),
           ...(coassignees.length ? [{ coassignees }] : []),
+          ...([input.priority,input.startAt,input.estimateMinutes,input.tags,input.dependencyIds,input.pinned,input.favorite,input.reminders].some(x=>x!==undefined)?[extra]:[]),
           ...(input.recurrence ? [input.recurrence] : []),
         ]),
       )
@@ -151,6 +187,8 @@ export async function createTask(ctx: Context, input: CreateInput) {
         );
       return accessible(tx, ctx, me, existing.id);
     }
+    await tx`select set_config('crm.task_author',${me},true)`;
+    await validateDependencies(tx,ctx,me,extra.deps,undefined,input.parentId);
     if (input.parentId) {
       const parent = await accessible(tx, ctx, me, input.parentId, "update");
       if (parent.creatorId !== me && parent.assigneeId !== me && !parent.coassigneeIds.includes(me))
@@ -161,8 +199,8 @@ export async function createTask(ctx: Context, input: CreateInput) {
     await validateMembers(tx, ctx.organizationId, [assignee, ...coassignees, ...participants]);
     const [task] = await tx<
       TaskRow[]
-    >`insert into crm_task as t (organization_id,parent_id,creator_id,assignee_id,coassignee_ids,participant_ids,title,description,description_html,due_at,reminder_minutes,links,request_id,request_hash)
-    values(${ctx.organizationId},${input.parentId ?? null},${me},${assignee},${tx.array(coassignees)},${tx.array(participants)},${input.title},${input.description ?? ""},${descriptionHtml},${due?.toISOString() ?? null},${minutes},${JSON.stringify(links)}::text::jsonb,${requestId},${hash})
+    >`insert into crm_task as t (organization_id,parent_id,creator_id,assignee_id,coassignee_ids,participant_ids,title,description,description_html,due_at,reminder_minutes,links,request_id,request_hash,priority,tags,start_at,estimate_minutes,pinned,favorite,dependency_ids,reminders)
+    values(${ctx.organizationId},${input.parentId ?? null},${me},${assignee},${tx.array(coassignees)},${tx.array(participants)},${input.title},${input.description ?? ""},${descriptionHtml},${due?.toISOString() ?? null},${minutes},${JSON.stringify(links)}::text::jsonb,${requestId},${hash},${extra.priority},${JSON.stringify(extra.tags)}::text::jsonb,${extra.start},${extra.estimate},${extra.pinned},${extra.favorite},${tx.array(extra.deps)}::uuid[],${tx.array(extra.reminders)}::int[])
     returning ${fields(tx)}`;
     if (input.listId) await writeTaskList(tx, ctx.organizationId, me, task!.id, input.listId);
     if (input.recurrence && timezone)
@@ -226,7 +264,17 @@ export async function patchTask(ctx: Context, id: string, input: PatchInput) {
         ...(input.coassigneeIds ?? []),
       ]);
     const links = input.links ? uniqueLinks(input.links) : prior.links;
+    await tx`select set_config('crm.task_author',${me},true)`;
+    const extra=options(input,due,prior);
+    if(input.dependencyIds)await validateDependencies(tx,ctx,me,extra.deps,id,prior.parentId);
     const status = input.status ?? prior.status;
+    const starting=input.timer==="start"||input.timer==="pomodoro";
+    if(starting&&(status==="done"||prior.timerStartedAt))throw new TaskError(409,"Confira o cronômetro e a situação da tarefa.");
+    const stopping=!!prior.timerStartedAt&&(input.timer==="stop"||status==="done");
+    if(extra.deps.length&&(starting||status==="done"&&prior.status!=="done")){
+      const [pending]=await tx`select from crm_task where organization_id=${ctx.organizationId} and id=any(${tx.array(extra.deps)}::uuid[]) and status='open' limit 1`;
+      if(pending)throw new TaskError(409,"Conclua as tarefas das quais esta depende antes de prosseguir.");
+    }
     if (status === "done" && prior.status !== "done" && !prior.parentId) {
       const [open] = await tx`select 1 from crm_task where organization_id=${ctx.organizationId}
         and parent_id=${id} and status='open' limit 1`;
@@ -245,13 +293,18 @@ export async function patchTask(ctx: Context, id: string, input: PatchInput) {
     }
     const reset =
       due !== priorDue ||
-      minutes !== prior.reminderMinutes ||
+      minutes !== prior.reminderMinutes || JSON.stringify(extra.reminders)!==JSON.stringify(prior.reminders??[]) ||
       assignee !== prior.assigneeId ||
       status !== prior.status;
     const [task] = await tx<
       TaskRow[]
     >`update crm_task t set title=${input.title ?? prior.title},description=${description},description_html=${descriptionHtml},
     assignee_id=${assignee},coassignee_ids=${tx.array(coassignees)},participant_ids=${tx.array(participants)},due_at=${due},reminder_minutes=${minutes},status=${status},
+    priority=${extra.priority},tags=${JSON.stringify(extra.tags)}::text::jsonb,start_at=${extra.start},estimate_minutes=${extra.estimate},
+    pinned=${extra.pinned},favorite=${extra.favorite},dependency_ids=${tx.array(extra.deps)}::uuid[],reminders=${tx.array(extra.reminders)}::int[],
+    spent_seconds=spent_seconds+case when ${stopping} then greatest(0,least(timer_limit,floor(extract(epoch from now()-timer_started_at))::int)) else 0 end,
+    timer_started_at=case when ${starting} then now() when ${stopping} then null else timer_started_at end,
+    timer_limit=case when ${starting} then ${input.timer==="pomodoro"?1500:null}::int when ${stopping} then null else timer_limit end,
     completed_at=case when ${status}='done' then coalesce(completed_at,now()) end,
     reminder_seen_at=case when ${reset} then null else reminder_seen_at end,
     links=${JSON.stringify(links)}::text::jsonb,revision=revision+1,updated_at=now()
@@ -319,6 +372,10 @@ export async function deleteTask(ctx: SessionContext, id: string, revision: numb
         if (!remaining) throw new TaskError(409, "Pause a recorrência antes de excluir a última tarefa da série.");
       }
     }
+    const [linked]=await tx`select 1 from crm_task other where other.organization_id=${ctx.organizationId}
+      and other.id<>${id} and other.parent_id is distinct from ${id}
+      and other.dependency_ids && array(select id from crm_task where organization_id=${ctx.organizationId} and (id=${id} or parent_id=${id})) limit 1`;
+    if(linked)throw new TaskError(409,"Remova as dependências em outras tarefas antes de excluir.");
     await tx`delete from crm_task where id=${id} and organization_id=${ctx.organizationId}`;
   });
 }
@@ -334,10 +391,11 @@ export async function taskDetails(ctx: Context, id: string) {
       ...f,
       url: `/api/tasks/${id}/attachments/${f.id}`,
     }));
-    const [recurrence] = task.seriesId ? await tx`select frequency,interval_count as interval,lead_days as "leadDays",
+    const [recurrence] = task.seriesId ? await tx`select weekdays,frequency,interval_count as interval,lead_days as "leadDays",
       next_create as "nextCreate",(active and creator_id is not null) active,revision,creator_id=${me} as "canManage"
       from crm_task_series where organization_id=${ctx.organizationId} and id=${task.seriesId}` : [];
-    return { task, comments, hasOlderComments, attachments, recurrence: recurrence ?? null, parent: await parentForMember(tx, ctx.organizationId, task.parentId, me) };
+    const events=await tx`select changes,author_id as "authorId",at from crm_task_history where task_id=${id} order by id desc limit 100`;
+    return { events,task, comments, hasOlderComments, attachments, recurrence: recurrence ?? null, parent: await parentForMember(tx, ctx.organizationId, task.parentId, me) };
   });
   const resolvedLinks = detail.task.links.length
     ? await resolveTaskLinks(ctx.organizationId, detail.task.links, ctx.userId, viewerOf(ctx))

@@ -53,7 +53,7 @@ export function InstagramPublicReply({ id }: { id: string }) {
   const [suggesting, setSuggesting] = useState(false);
   const tooLong = new TextEncoder().encode(reply.trim()).length > 1000;
   if (sent) return <p role="status" className="text-sm font-medium text-primary">Resposta publicada.</p>;
-  if (!expanded) return <Button variant="outline" size="sm" className="self-start" type="button" onClick={() => setExpanded(true)}>
+  if (!expanded) return <Button variant="default" size="sm" className="self-start" type="button" onClick={() => setExpanded(true)}>
     <MessageCircle size={15} aria-hidden /> Responder
   </Button>;
   return <form className="grid w-full min-w-0 gap-3 rounded-xl border border-brand-soft bg-brand-tint p-3 sm:p-4" onSubmit={async event => {
@@ -154,7 +154,7 @@ export function InstagramCommentActions({ id, canDelete, canReset }: { id: strin
           }}><Trash2 size={14} aria-hidden /> Excluir do Instagram</Button>}
       </div>
     </details>
-    {confirmDelete && <CrmDialog compact title="Excluir comentário do Instagram"
+    {confirmDelete && <CrmDialog confirmation="danger" compact title="Excluir comentário do Instagram"
       description="O comentário será removido da publicação." icon={Trash2} busy={busy}
       onClose={() => { setConfirmDelete(false); setNotice(""); }}
       footer={<>

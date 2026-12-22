@@ -1,3 +1,4 @@
+import { linkedCommentAccounts, socialCommentsEnabled } from "./comment-webhook";
 import { instagramAutomationsEnabled } from "@/server/instagram/automation-store";
 import { randomBytes } from "node:crypto";
 import { eq } from "drizzle-orm";
@@ -293,6 +294,8 @@ export async function ensureWebhookForOrg(
     // Lo normal es una sola llave; si cada canal usa una cuenta de Zernio
     // distinta, cada llave lleva su webhook con sus cuentas.
     const comments = await instagramAutomationsEnabled(organizationId);
+    const social = await socialCommentsEnabled(organizationId);
+    const extras = social ? await linkedCommentAccounts(organizationId) : [];
     const porLlave = new Map<string, ZernioConnection[]>();
     for (const c of conns) porLlave.set(c.token, [...(porLlave.get(c.token) ?? []), c]);
 
@@ -301,6 +304,9 @@ export async function ensureWebhookForOrg(
     for (const [token, grupo] of porLlave) {
       const visibles = new Set((await fetchZernioAccounts(token)).map((a) => a._id));
       const accountIds = webhookAccountIds(conns, grupo, visibles);
+      for (const extra of extras) {
+        if (extra.token === token && visibles.has(extra.id)) accountIds.push(extra.id);
+      }
       const r = await ensureZernioWebhook({
         token,
         segment,
@@ -310,7 +316,7 @@ export async function ensureWebhookForOrg(
         acceptableUrls,
         accountIds,
         secret,
-        comments: comments && grupo.some(account => account.channel === "instagram"),
+        comments: social || (comments && grupo.some(account => account.channel === "instagram")),
       });
       created ||= r.created;
       for (const id of accountIds) cubiertas.add(id);

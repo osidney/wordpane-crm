@@ -1,3 +1,4 @@
+import {unifiedEvents} from "@/server/agenda/unified";
 import type { SessionContext } from "@/lib/auth/session";
 import { canUseModule } from "@/lib/auth/crm-access";
 import { getSql } from "@/lib/db";
@@ -28,7 +29,8 @@ export async function commercialDay(input: {
   const since = historyStart.toISOString();
   const kinds = await agendaModuleKinds(org, viewer);
 
-  const [events, accepted, chatFailures, mailFailures, campaignAlerts] = await Promise.all([
+  const [extra,events, accepted, chatFailures, mailFailures, campaignAlerts] = await Promise.all([
+    unifiedEvents(viewer,input.start,input.end,input.timezone,team,memberId),
     moduleEntries({ ...input, org, filter: "all", kinds, myDay: { team, memberId, proposalsThrough: input.proposalsThrough } }),
     billing && kinds.has("proposal") ? sql<{ id: string; title: string; name: string }[]>`
       select p.id,p.title,c.name
@@ -97,5 +99,5 @@ export async function commercialDay(input: {
       href: "/campanhas?campanha=" + encodeURIComponent(row.id), at: new Date(row.at).getTime(),
     })),
   ];
-  return { events, accepted, alerts };
+  return { events:[...events,...extra.filter(e=>e.kind!=="return"&&e.kind!=="birthday")], accepted, alerts };
 }

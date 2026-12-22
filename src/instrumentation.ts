@@ -35,6 +35,13 @@ export async function register(): Promise<void> {
     (await import("./server/campaigns/worker")).startCampaigns();
     (await import("./server/birthdays/worker")).startBirthdays();
     (await import("./server/tasks/recurrence-worker")).startTaskSeries();
+    (await import("./server/task-flows/worker")).startTaskFlows();
+    (await import("./server/marketing/connectors")).startMarketingSync();
+    (await import("./server/marketing/reports")).startMarketingReports();
+    (await import("./server/marketing/social-worker")).startSocialWorker();
+    (await import("./server/marketing/comment-worker")).startCommentSync();
+    (await import("./server/management/worker")).startManagement();
+    (await import("./server/commerce/automation")).startCommerce();
     const {startPortal}=await import("./server/clientfence/workflows");
     startPortal();
     const { startBillingReminders } = await import("./server/asaas/reminders");

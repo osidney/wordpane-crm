@@ -228,6 +228,8 @@
   min-height: 1.125rem;
 }
 
+.chatTitle[data-group] { grid-template-columns: minmax(0, 1fr) auto auto; }
+
 .chatTitle time {
   flex: none;
   color: var(--text-3);
@@ -337,3 +339,46 @@
   .chatRow { padding-block: max(.4rem, calc(var(--row-py) - 3px)); gap: .5rem; }
   .chatContent { gap: .125rem; }
 }
+
+@media (max-width: 767px) {
+  /* One scroll surface: filters move out of the way with the list, even in landscape. */
+  .list { overflow-y: auto; overscroll-behavior-y: contain; }
+  .list .tabPanel { flex: 1 0 auto; overflow: visible; }
+  .header { padding: .375rem .85rem 0; }
+  .masthead { padding: .25rem 0; }
+  .actions { position: relative; }
+  .actions > button { order: 1; width: 2.375rem; height: 2.375rem; }
+  .actions > div > button { min-width: 2.375rem; min-height: 2.375rem; justify-content: center; }
+  .actions > button > svg, .actions > div > button > svg { width: 1.125rem; height: 1.125rem; }
+  .search { margin-top: .375rem; min-height: 2.5rem; }
+  .search input { font-size: 1rem; }
+  .channel { align-self: stretch; }
+  .channel select { inset-block: -.42rem; height: calc(100% + .84rem); }
+  .filterBar { border: 0; }
+  .tabs { padding: .2rem; gap: .125rem; }
+  .tab { min-height: 2.25rem; }
+  .tab[aria-selected=true] .tabCount { background: var(--accent-tint); color: var(--accent-text); }
+  .rows { padding: .25rem; }
+  .rows > li:not(:first-child):not(:has([aria-current=true]))::before { inset-inline-start: 4.35rem; }
+  .chatRow { gap: .65rem; padding-block: var(--row-py); }
+  .chatRow .stage, .chatRow .account { display: none; }
+  .chatContent { grid-template-columns: minmax(0, 1fr) auto; gap: .2rem .35rem; }
+  .chatTitle, .previewLine, .postponed { grid-column: 1 / -1; }
+  .chatTitle time { font-size: .75rem; }
+  .chatName { font-size: .975rem; min-width: 0; }
+  .chatPreview { font-size: .875rem; line-height: 1.35; }
+  .chatAlerts { grid-column: 1; grid-row: 3; row-gap: .25rem; }
+  .chatMetadata:not(:has(.waitTime)) { display: none; }
+  .chatMetadata { grid-column: 2; grid-row: 3; align-self: start; }
+  .chatMetadata .waitTime {
+    background: color-mix(in srgb, currentColor 9%, var(--bg));
+    border-radius: .5rem;
+    padding: .1rem .4rem;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+}
+
+.channel { flex: none; justify-content: center; min-width: 3.1rem; min-height: 1.5rem; }
+.channel > svg { display: block; flex: none; }
+.channel select { appearance: none; padding: 0; min-width: 0; }

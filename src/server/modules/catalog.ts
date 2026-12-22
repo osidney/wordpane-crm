@@ -7,6 +7,9 @@ import { uazEnabled } from "@/server/uazapi/settings";
 
 export const catalog = {
   ...verticalCatalog,
+  marketing: { name: "Inteligência de Marketing", description: "Compare anúncios, tráfego do site, leads e vendas com análises de IA." },
+  commerce: { name: "Serviços e contratos", description: "Publique planos no portal, recolha aceites e acompanhe vigência, implantação e renovação." },
+  fiscal: { name: "Notas fiscais de serviço", description: "Configure o emissor e acompanhe as NFS-e pelo Asaas ou Notaas." },
   sla: { name: "SLA e Tempo de Resposta", description: "Defina prazos, acompanhe conversas aguardando e meça a agilidade no atendimento." },
   followup: {name:"Follow-up", description:"Organize retornos de atendimento e cadências por etapa do funil."},
   shop_orders: { name: "Lojas integradas", description: "Consulte pedidos, pagamentos e rastreio na conversa com o cliente." },
@@ -21,6 +24,7 @@ export const catalog = {
     description: "Horários de atendimento, reuniões, conectores e lembretes.",
   },
   gym: { name: "Academias", description: "Matrículas, planos, turmas, frequência e renovações." },
+  academy: {name:"Cursos e treinamentos",description:"Publique aulas no portal e libere cursos por aluno ou serviço contratado."},
   customer_portal: { name: "Portal do cliente", description: "Acesso dos clientes a solicitações, faturas, propostas e serviços." },
   clientfence: {
     name: WORDPANE_CLIENT_AREA,
@@ -51,7 +55,7 @@ export function availableModules() {
     followup:true,
     shop_orders:true,
     mailbox:true,
-    proposals:true,
+    marketing:true, commerce:true, fiscal:true, proposals:true,
     tasks:true,
     prospecting:true,
     campaigns:true,
@@ -62,7 +66,7 @@ export function availableModules() {
     instagram_automations: true,
     forms: true,
     clientfence: true,
-    customer_portal: true,
+    academy:true, customer_portal: true,
     gym: true,
     agro: true, projects: true, agency: true, aesthetics: true, barber: true, petshop: true, clinic: true, legal: true, food: true,
   };
@@ -91,13 +95,13 @@ export async function modulesFor(org: string) {
     followup:false,
     shop_orders:false,
     mailbox:false,
-    proposals:false,
+    marketing:false, commerce:false, fiscal:false, proposals:false,
     tasks:false,
     prospecting:false,
     campaigns:false,
     calendar: row.calendar || row.google || row.zoom || row.booked,
     clientfence: row.portal,
-    customer_portal: false,
+    academy:false, customer_portal: false,
     gym: false,
     agro: false, projects: false, agency: false, aesthetics: false, barber: false, petshop: false, clinic: false, legal: false, food: false,
     forms: row.hooks > 0 || row.native_forms > 0,
@@ -112,6 +116,7 @@ export async function modulesFor(org: string) {
     shop_orders:"Pedidos no atendimento",
     feedback:"Pesquisas, notas e acompanhamento",
     mailbox:"Contas individuais e compartilhadas",
+    marketing:"Mídia paga e tráfego orgânico · Proprietário", commerce:"Planos, contratos e renovação", fiscal:"Asaas e Notaas",
     proposals:"Catálogo, propostas e cobranças por aceite",
     tasks:"Planejamento e colaboração da equipe",
     prospecting:"Apify e abordagem comercial",
@@ -123,7 +128,7 @@ export async function modulesFor(org: string) {
     agro: "Propriedades rurais, catálogo e cotações", projects: "Projetos, etapas e tarefas", agency: "Projetos e entregas", aesthetics: "Procedimentos e sessões",
     barber: "Agenda e planos de cortes", petshop: "Reservas e atendimento de pets",
     clinic: "Agenda e recepção de pacientes", legal: "Atendimentos, casos e portal jurídico", food: "Loja pública, pagamentos e cozinha",
-    customer_portal: "Atendimento, convites e acesso externo",
+    academy:"Aulas, matrículas e certificados no portal", customer_portal: "Atendimento, convites e acesso externo",
     clientfence: row.portal_on
       ? "Integração habilitada"
       : row.portal

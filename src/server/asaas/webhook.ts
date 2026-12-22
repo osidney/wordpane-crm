@@ -2,7 +2,7 @@ import { createHash, timingSafeEqual } from "node:crypto";
 import { and, eq, isNull, or } from "drizzle-orm";
 import { z } from "zod";
 import { decryptSecret } from "@/lib/crypto";
-import { getDb } from "@/lib/db";
+import { getDb, getSql } from "@/lib/db";
 import { scoped } from "@/lib/db/tenant";
 import { asaasEnabled, connection } from "./access";
 import { charges } from "./schema";
@@ -60,6 +60,12 @@ export async function asaasWebhook(
     } catch { return new Response(null,{status:503}); }
   }
 
+  if(payment.subscription || payment.externalReference?.startsWith("crm-contract:")){
+    const [tracked]=await getSql()`update commerce_order set next_sync=now()
+      where organization_id=${org} and environment=${env.data} and state in ('ready','review')
+      and (provider_id=${payment.subscription||payment.id} or 'crm-contract:'||id=${payment.externalReference??""}) returning id`;
+    if(tracked||payment.externalReference?.startsWith("crm-contract:"))return Response.json({received:true});
+  }
   if(payment.subscription){
     try {
       if(event==="PAYMENT_CREATED")await sendInvoice(org,{environment:env.data,key:decryptSecret(config.apiKey)},payment.id,payment.subscription);

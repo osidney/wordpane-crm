@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { Metric } from "./metric";
 import type { LucideIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
+import metricStyles from "./metric.module.css";
 import styles from "./business-workspace.module.css";
 
 export function BusinessWorkspace({ children, className }: { children: ReactNode; className?: string }) {
@@ -13,7 +14,7 @@ export function BusinessWorkspace({ children, className }: { children: ReactNode
 }
 
 export function BusinessNavigation({ label, children }: { label: string; children: ReactNode }) {
-  return <nav className={styles.navigation} aria-label={label}>{children}</nav>;
+  return <nav className="wp-tabs" aria-label={label}>{children}</nav>;
 }
 
 export function BusinessSection({
@@ -39,7 +40,7 @@ export function BusinessSection({
 }
 
 export function BusinessSummary({ children, as: Tag = "div" }: { children: ReactNode; as?: "div" | "ul" }) {
-  return <Tag className={styles.summary} data-business-summary>{children}</Tag>;
+  return <Tag className={metricStyles.grid} data-business-summary>{children}</Tag>;
 }
 
 export function BusinessMetric({

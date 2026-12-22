@@ -76,7 +76,7 @@ export function OnboardingClient({
 
   return (
     <div className="h-full overflow-y-auto bg-subtle">
-      <div className="mx-auto max-w-[100rem] space-y-4 p-3 sm:p-5 xl:p-7">
+      <div className="mx-auto max-w-[100rem] space-y-3 p-3 sm:space-y-4 sm:p-5 xl:p-7">
         <PageHeader
           variant="featured"
           title="Guia de início"
@@ -84,9 +84,9 @@ export function OnboardingClient({
           description={`Conheça os recursos do CRM em ${total} etapas. A configuração da empresa e da equipe é acompanhada em Configurações → Visão geral.`}
         />
 
-        <div className="flex flex-col gap-4 lg:flex-row lg:items-start">
+        <div className="flex flex-col gap-3 sm:gap-4 lg:flex-row lg:items-start">
           <div className="contents lg:flex lg:w-[clamp(17rem,27%,23rem)] lg:shrink-0 lg:flex-col lg:gap-4">
-            <section aria-label="Progresso da configuração" className="crm-card order-1 rounded-2xl border border-brand-soft bg-card p-4 sm:p-5">
+            <section aria-label="Progresso da configuração" className="crm-card order-1 rounded-2xl border border-brand-soft bg-card p-3 sm:p-5">
               <div className="flex items-center gap-2 text-sm font-semibold">
                 <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-brand-tint text-brand-text"><ListChecks aria-hidden className="size-4" /></span> Progresso da configuração
               </div>
@@ -112,16 +112,16 @@ export function OnboardingClient({
               )}
             </section>
 
-            <section className="order-3 rounded-2xl border bg-card p-4 sm:p-5">
+            <section className="order-3 rounded-2xl border bg-card p-3 [overflow-wrap:anywhere] sm:p-5">
               {guide.enabled && guide.brainConnected ? (
                 <>
                   <h2 className="font-semibold">
                     {agentReady && agentName
-                      ? `${agentName} já está respondendo`
-                      : "Seu agente já está respondendo"}
+                      ? `${agentName} está ativado`
+                      : "Seu agente está ativado"}
                   </h2>
                   <p className="mt-1 text-sm text-muted-foreground">
-                    O agente está ativo e atende seus clientes. Você pode desativá-lo na página Agente.
+                    O atendimento depende das regras e dos canais conectados. Revise em Agentes de IA.
                   </p>
                   <Link href="/inbox" className={cn(buttonVariants({ size: "sm" }), "mt-3")}>
                     Abrir caixa de entrada <ArrowRight className="h-4 w-4" />
@@ -131,9 +131,9 @@ export function OnboardingClient({
                 <>
                   <h2 className="font-semibold">Tudo pronto! Ativar {agente}</h2>
                   <p className="mt-1 text-sm text-muted-foreground">
-                    O agente começará a responder aos clientes. Você pode desativá-lo na página Agente.
+                    As respostas dependem das regras e dos canais conectados. Revise em Agentes de IA.
                   </p>
-                  <Button className="mt-3" disabled={busy} onClick={() => void encender()}>
+                  <Button className="mt-3 h-auto max-w-full whitespace-normal" disabled={busy} onClick={() => void encender()}>
                     <Power className="h-4 w-4" />
                     {busy ? "Ativando…" : `Ativar ${agente}`}
                   </Button>
@@ -195,7 +195,7 @@ export function OnboardingClient({
                     key={step.key}
                     aria-current={isCurrent ? "step" : undefined}
                     className={cn(
-                      "flex gap-3 p-3.5 last:rounded-b-2xl sm:px-5 sm:py-4",
+                      "flex gap-2 p-3 last:rounded-b-2xl sm:gap-3 sm:px-5 sm:py-4",
                       isCurrent && "bg-brand-tint"
                     )}
                   >

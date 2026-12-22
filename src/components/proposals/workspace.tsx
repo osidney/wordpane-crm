@@ -83,7 +83,7 @@ function Catalog({ products }: { products: Product[] }) {
     <section className={s.panel}>
       <div className={s.panelHead}>
         <h2>
-          <Package size={18} /> Catálogo de produtos e serviços
+          <Package size={18} /> Catálogo de produtos e serviços <span className="wp-count">{products.length}</span>
         </h2>
         <button className={s.secondary} onClick={() => setEditing(empty)}>
           <Plus size={15} /> Novo item
@@ -176,7 +176,7 @@ function Catalog({ products }: { products: Product[] }) {
         </p>
       )}
       {removing && (
-        <CrmDialog title="Remover item do catálogo?" description={removing.name} icon={Trash2} busy={busy}
+        <CrmDialog confirmation="danger" title="Remover item do catálogo?" description={removing.name} icon={Trash2} busy={busy}
           onClose={() => setRemoving(null)}
           footer={<>
             <Button variant="outline" disabled={busy} onClick={() => setRemoving(null)}>Cancelar</Button>
@@ -261,80 +261,80 @@ export function ProposalWorkspace({
             <Metric label="Valor aceito" icon={CircleCheck} tone="teal"
               value={brl(list.filter(p => p.status === "accepted").reduce((v, p) => v + p.totalCents, 0))} />
           </MetricGrid>
-          <section className={s.panel}>
+          <section className={s.panel + " " + s.directory}>
             <div className={s.panelHead}>
               <h2>
                 {contactId ? "Propostas do contato" : "Todas as propostas"}
+                <span className="wp-count" aria-live="polite">{filtered.length}</span>
               </h2>
               {contactId && (
                 <Link className={s.secondary} href="/propostas">
                   Ver todos os contatos
                 </Link>
               )}
-            </div>
-            <div className={s.toolbar}>
-              <label className={s.search}>
-                <Search size={15} />
-                <input
-                  aria-label="Buscar propostas"
-                  placeholder="Buscar por título, cliente ou código"
-                  value={search}
-                  onChange={(e) => setSearch(e.target.value)}
-                />
-              </label>
-              {search && (
-                <button
-                  type="button"
-                  className={s.secondary}
-                  onClick={() => setSearch("")}
+              <div className={s.toolbar}>
+                <label className={s.search}>
+                  <Search size={15} />
+                  <input
+                    aria-label="Buscar propostas"
+                    placeholder="Buscar por título, cliente ou código"
+                    value={search}
+                    onChange={(e) => setSearch(e.target.value)}
+                  />
+                </label>
+                {search && (
+                  <button
+                    type="button"
+                    className={s.secondary}
+                    onClick={() => setSearch("")}
+                  >
+                    Limpar busca
+                  </button>
+                )}
+                <select
+                  aria-label="Filtrar por situação"
+                  value={status}
+                  onChange={(e) => setStatus(e.target.value)}
                 >
-                  Limpar busca
-                </button>
-              )}
-              <select
-                aria-label="Filtrar por situação"
-                value={status}
-                onChange={(e) => setStatus(e.target.value)}
-              >
-                <option value="">Todas as situações</option>
-                {Object.entries(statuses).map(([id, label]) => (
-                  <option key={id} value={id}>
-                    {label}
-                  </option>
-                ))}
-              </select>
+                  <option value="">Todas as situações</option>
+                  {Object.entries(statuses).map(([id, label]) => (
+                    <option key={id} value={id}>
+                      {label}
+                    </option>
+                  ))}
+                </select>
+              </div>
             </div>
-            <small aria-live="polite" className={s.resultCount}>
-              {filtered.length}{" "}
-              {filtered.length === 1 ? "proposta" : "propostas"}
-            </small>
             <div className={s.proposalGrid}>
               {filtered.map((p) => (
                 <Link href={"/propostas?id=" + p.id} className={s.proposalCard} key={p.id}>
                   <div className={s.proposalCardTop}>
                     <span className={s.proposalIcon}><FileText size={19} aria-hidden /></span>
-                    <Status status={p.status} expired={p.validUntil < today} />
-                  </div>
-                  <div className={s.proposalIdentity}>
-                    <strong>{p.title}</strong>
-                    <small><UserRound size={14} aria-hidden /> {p.customerName}</small>
+                    <div className={s.proposalIdentity}>
+                      <div className={s.proposalName}>
+                        <strong>{p.title}</strong>
+                        <Status status={p.status} expired={p.validUntil < today} />
+                      </div>
+                      <small><UserRound size={14} aria-hidden /> {p.customerName}</small>
+                    </div>
                   </div>
                   <dl className={s.proposalDates}>
                     <div><dt>Validade</dt><dd>{localDate(p.validUntil)}</dd></div>
                     <div><dt>Vencimento</dt><dd>{localDate(p.dueDate)}</dd></div>
                   </dl>
+                  <div className={s.proposalAmount}><small>Valor total</small><b>{brl(p.totalCents)}</b></div>
                   <div className={s.proposalCardFoot}>
-                    <b>{brl(p.totalCents)}</b>
                     <span>Abrir proposta <ArrowUpRight size={15} aria-hidden /></span>
                   </div>
                 </Link>
               ))}
             </div>
             {!filtered.length && (
-              <p className={s.empty}>
+              <p className={s.empty + " grid justify-items-center gap-3"}>
                 {list.length
                   ? "Nenhuma proposta corresponde ao filtro."
                   : "Nenhuma proposta cadastrada."}
+                {!!list.length && <button className={s.secondary} onClick={() => { setSearch(""); setStatus(""); }}>Limpar filtros</button>}
               </p>
             )}
           </section>

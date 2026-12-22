@@ -301,6 +301,24 @@
   }
 }
 @container (max-width:540px) {
+  .page {
+    gap: 12px;
+  }
+  .moduleFilters .tabs,
+  .moduleFilters label,
+  .head > .btn,
+  .hero > .btn {
+    width: 100%;
+  }
+  .moduleFilters .tabs button {
+    flex: 1 0 auto;
+    min-height: 36px;
+    padding-inline: 6px;
+  }
+  .head > .btn,
+  .hero > .btn {
+    min-height: 40px;
+  }
   .grid {
     grid-template-columns: minmax(0, 1fr);
   }

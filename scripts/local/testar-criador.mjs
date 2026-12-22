@@ -1,3 +1,4 @@
+import { abrirAreaAgentes } from "./abrir-area-agentes.mjs";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
@@ -176,7 +177,7 @@ try {
   for (const width of [1440, 390]) {
     await page.setViewportSize({ width, height: width === 390 ? 844 : 1000 });
     await page.goto(site + "/agent");
-    await click("Criador e análise");
+    await abrirAreaAgentes(page, "Equipes", "Criador e análise");
     const performance = page
       .getByRole("heading", { name: "Resultados dos integrantes" })
       .locator("xpath=ancestor::section[1]");

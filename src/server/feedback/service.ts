@@ -49,6 +49,7 @@ export async function closeForFeedback(session: SessionContext, conversationId: 
     await tx`update conversation set archived=true,updated_at=${closedAt}::text::timestamptz,feedback_closed_at=${closedAt}::text::timestamptz
       where id=${conversationId} and organization_id=${org}`;
 
+    if (isUazGroup(chat.wa_identity)) await tx`delete from conversation_return where organization_id=${org} and conversation_id=${conversationId}`;
     if (!requestFeedback) return {id:conversationId,feedback};
     if (!module) return {id:conversationId,feedback:"disabled" as const};
     if (chat.channel !== "whatsapp" || isUazGroup(chat.wa_identity) || !chat.connection_key || chat.is_test) return {id:conversationId,feedback:"unsupported" as const};

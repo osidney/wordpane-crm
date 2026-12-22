@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   listThreads,
+  saveAccount,
   listMessages,
   verifyThread,
 } from "@/server/zernio/inbox-extra";
@@ -21,6 +22,8 @@ describe("caixa unificada do Zernio", () => {
             platform: "nova-rede",
             participantName: "Maria",
             lastMessage: "Olá",
+            updatedTime: "2026-12-19T16:42:11Z",
+            unreadCount: 2,
           },
           { accountId: "outra", id: "privado" },
         ],
@@ -32,6 +35,8 @@ describe("caixa unificada do Zernio", () => {
     expect(page.items).toHaveLength(1);
     expect(page.next).toBe("segunda");
     const thread = page.items[0]!;
+    expect(thread.time).toBe("2026-12-19T16:42:11Z");
+    expect(thread.unread).toBe(true);
     expect(verifyThread("org", "a", thread.id, thread.proof)).toBe(true);
     expect(verifyThread("org2", "a", thread.id, thread.proof)).toBe(false);
     expect(verifyThread("org", "outra", thread.id, thread.proof)).toBe(false);
@@ -90,4 +95,15 @@ describe("caixa unificada do Zernio", () => {
       "Mensagem com anexo",
     ]);
   });
+});
+
+it("não valida uma autorização do Google Ads como caixa de mensagens", async () => {
+  const remote = vi.fn();
+  vi.stubGlobal("fetch", remote);
+  try {
+    const res = await saveAccount("org","teste",{accountId:"agency",name:"Ads",platform:"googleads"});
+    expect(res.status).toEqual(422);
+    expect((await res.json()).error.code).toBe("ads_account");
+    expect(remote).not.toHaveBeenCalled();
+  } finally { vi.unstubAllGlobals(); }
 });

@@ -1,4 +1,5 @@
 "use client";
+import { askCrm } from "@/components/ui/ask-crm";
 import { useEffect, useState } from "react";
 import { PilotPanel, type Pilot } from "./voice-pilot";
 import { PhoneCall } from "lucide-react";
@@ -192,11 +193,9 @@ export function CallSettings() {
                     className="text-destructive"
                     variant="ghost"
                     disabled={busy}
-                    onClick={() => {
+                    onClick={async () => {
                       if (
-                        confirm(
-                          "Remover a conexão e seu segredo? O histórico de ligações será mantido.",
-                        )
+                        (await askCrm({title:"Remover conexão?", message:"Remover a conexão e seu segredo? O histórico de ligações será mantido.", confirmLabel:"Remover conexão", tone:"danger"}))
                       )
                         void save({ op: "remove", id: item.id });
                     }}

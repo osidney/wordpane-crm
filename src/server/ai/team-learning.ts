@@ -90,7 +90,7 @@ export async function reviewLearning(
     { id: string; agent: Agent } | { id: null; agent: Agent; manual: true },
 ) {
   if (state === "approved") {
-    if (!proof || learningIssue(text)) return false;
+    if (!proof || (turn.startsWith("revenue:") && !proof.id) || learningIssue(text)) return false;
     const block = "Orientação revisada · " + text.trim();
     if (
       proof.agent.instructions.split("\n\n").includes(block) ||

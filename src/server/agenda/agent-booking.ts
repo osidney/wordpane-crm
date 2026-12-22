@@ -55,3 +55,25 @@ export function chooseSlot(slots: string[], zone: string, text: string) {
   });
   return matches.length === 1 ? matches[0]! : null;
 }
+
+// Only an affirmative, single booking command. Never infer consent from a
+// question, an ordinal, a model-generated date or an example in history.
+export function requestedMeeting(text: string) {
+  return /^(?:(?:oi|ola|por favor),? )?(?:(?:eu )?(?:quero|gostaria de|pode|vamos) )?(?:agende|marque|agendar|marcar|reserve|reservar)(?: (?:uma |a )?(?:reuniao|conversa|call|consulta|horario))?(?: (?:para|pra|no dia|dia))? (hoje|amanha|depois de amanha|\d{1,2}\/\d{1,2}(?:\/\d{4})?)(?:,)? (?:as )?([01]?\d|2[0-3])(?:h([0-5]\d)?|:([0-5]\d))(?:,? por favor)?$/.exec(normalizeChoice(text));
+}
+
+export function requestedSlot(slots: string[], zone: string, text: string, now: Date) {
+  const command = requestedMeeting(text);
+  if (!command) return null;
+  const date = command[1]!;
+  const relative = ["hoje", "amanha", "depois de amanha"].indexOf(date);
+  const [day, month, year] = date.split("/");
+  const time = command[2]!.padStart(2, "0") + ":" + (command[3] ?? command[4] ?? "00");
+  const possible = slots.filter(slot => {
+    if (timeInTz(slot, zone) !== time) return false;
+    const local = dayIsoInTz(new Date(slot), zone);
+    if (relative >= 0) return local === addDaysISO(todayInTz(now, zone), relative);
+    return local === [year ?? local.slice(0, 4), month!.padStart(2, "0"), day!.padStart(2, "0")].join("-");
+  });
+  return possible.length === 1 ? possible[0] : null;
+}

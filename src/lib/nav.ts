@@ -1,8 +1,8 @@
-import { Wheat, Utensils, Scale,
+import { GraduationCap, Package, ScrollText, FileCheck, Wheat, Utensils, Scale,
   BriefcaseBusiness, Scissors, PawPrint, Stethoscope, WandSparkles, ListTodo, Radar, Megaphone, CalendarDays, Dumbbell,
   FileSignature, PanelsTopLeft,
   ReceiptText,
-  ChartColumn,
+  ChartColumn, TrendingUp, BrainCircuit,
   CalendarCheck,
   Inbox, Instagram, Mail,
   Kanban, RotateCcw,
@@ -47,7 +47,7 @@ export const SETTINGS_ITEM: NavItem = {
   icon: Settings,
 };
 
-type AppNavModule = VerticalId | "gym" | "tasks" | "followup" | "instagramAutomations" | "agenda" | "mailbox" | "prospecting" | "proposals" | "forms" | "campaigns" | "recurring";
+type AppNavModule = "academy" | "intelligence" | "marketing" | "commerce" | "fiscal" | VerticalId | "gym" | "tasks" | "followup" | "instagramAutomations" | "agenda" | "mailbox" | "prospecting" | "proposals" | "forms" | "campaigns" | "recurring";
 type AppNavOptions = Partial<Record<AppNavModule, boolean>> & { role?: string | null; delegated?: boolean };
 type DefaultNavItem = NavItem & { module?: AppNavModule; configureOnly?: boolean; canDelegate?: boolean };
 
@@ -65,6 +65,8 @@ const defaultNav: readonly (readonly DefaultNavItem[])[] = [
     { href: "/contacts", label: "Contatos", icon: Users },
     { href: "/emails", label: "Caixa de e-mail", icon: Mail, module: "mailbox" },
     { href: "/prospeccao", label: "Prospecção", icon: Radar, module: "prospecting" },
+    { href: "/servicos", label: "Serviços e planos", icon: Package, module:"commerce",configureOnly:true },
+    { href: "/contratos", label: "Contratos", icon: ScrollText, module:"commerce",configureOnly:true },
     { href: "/propostas", label: "Propostas", icon: FileSignature, module: "proposals" },
     ...verticalIds.map(id => ({ href: verticalCatalog[id].path, label: verticalCatalog[id].name, icon: verticalIcons[id], module: id })),
     { href: "/academias", label: "Academias", icon: Dumbbell, module: "gym" },
@@ -73,10 +75,14 @@ const defaultNav: readonly (readonly DefaultNavItem[])[] = [
   ],
   [
     { href: "/recorrencias", label: "Financeiro", icon: ReceiptText, module: "recurring", configureOnly: true, canDelegate: true },
+    {href:"/notas-fiscais",label:"Notas fiscais",icon:FileCheck,module:"fiscal",configureOnly:true},
     { href: "/results", label: "Resultados", icon: ChartColumn },
+    { href: "/cursos", label:"Cursos e treinamentos", icon: GraduationCap, module:"academy", configureOnly:true },
+    { href: "/marketing", label: "Marketing", icon: TrendingUp, module: "marketing", configureOnly:true },
   ],
   [
     { href: "/onboarding", label: "Guia de início", icon: ListChecks, configureOnly: true },
+    { href: "/inteligencia", label: "Inteligência", icon: BrainCircuit, module: "intelligence", configureOnly:true },
     { href: "/agent", label: "Agentes de IA", icon: Sparkles },
   ],
 ];

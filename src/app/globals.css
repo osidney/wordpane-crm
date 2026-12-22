@@ -750,6 +750,7 @@ header.crm-page-heading svg.crm-heading-icon { padding: .6rem; }
   --wp-inset: clamp(1rem, 2.2vw, 2.125rem);
   --wp-content: 90.625rem;
   --wp-canvas: color-mix(in srgb, var(--bg-subtle) 45%, var(--bg));
+  --wp-panel-shadow: 0 2px 6px color-mix(in srgb, var(--text) 3%, transparent);
   --wp-tab-shadow: 0 1px 4px color-mix(in srgb, var(--text) 10%, transparent);
 }
 .wp-metric {
@@ -793,28 +794,39 @@ div.wp-workbar > header.crm-light-heading {
 div.wp-workbar > nav, nav.wp-tabs {
   display: flex;
   flex-wrap: wrap;
-  width: fit-content;
-  max-width: 100%;
+  width: 100%;
+  min-width: 0;
   margin: 0;
-  padding: .25rem;
-  gap: .125rem;
+  padding: .3125rem;
+  gap: .25rem;
   border: 0;
-  background: var(--bg-subtle);
-  border-radius: .69rem;
+  background: var(--bg-panel);
+  border-radius: .875rem;
 }
 div.wp-workbar > nav > :is(button,a), nav.wp-tabs > a {
   display: inline-flex;
+  flex: 1 1 8rem;
+  min-width: 0;
   justify-content: center;
   align-items: center;
   gap: .44rem;
-  min-height: 2.25rem;
-  padding: .5rem .875rem;
-  border-radius: .56rem;
+  min-height: 2.375rem;
+  height: auto;
+  padding: .45rem .625rem;
+  white-space: normal;
+  text-align: center;
+  overflow-wrap: anywhere;
+  border-radius: .625rem;
   color: var(--text-2);
-  font-size: .8125rem;
-  font-weight: 600;
+  font-size: .875rem;
+  font-weight: 650;
   border: 1px solid transparent;
   background: transparent;
+}
+div.wp-workbar > nav > :is(button,a) svg, nav.wp-tabs > a svg { flex-shrink: 0; }
+div.wp-workbar > nav > :is(button,a):focus-visible, nav.wp-tabs > a:focus-visible {
+  outline: 2px solid var(--accent-text);
+  outline-offset: -2px;
 }
 div.wp-workbar > nav > :is(button,a):hover, nav.wp-tabs > a:hover { background: var(--bg-hover); }
 div.wp-workbar > nav > :is([aria-current="page"],[aria-pressed="true"]), nav.wp-tabs > a[aria-current] {
@@ -833,8 +845,19 @@ div.wp-workbar > nav > :is([aria-current="page"],[aria-pressed="true"]), nav.wp-
   min-height: 2.375rem;
 }
 @media (max-width: 38rem) {
-  div.wp-workbar > nav, nav.wp-tabs { width: 100%; }
-  div.wp-workbar > nav > :is(button,a), nav.wp-tabs > a { flex: 1 1 auto; padding-inline: .5rem; }
+  div.wp-workbar > nav:has(> :nth-child(4):last-child), nav.wp-tabs {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  nav.wp-tabs > :last-child:nth-child(odd) { grid-column: 1 / -1; }
+  div.wp-workbar > nav > :is(button,a), nav.wp-tabs > a {
+    min-height: 2.5rem;
+    height: auto;
+    white-space: normal;
+    text-align: center;
+    justify-content: center;
+  }
+  div.wp-workbar > nav > :is(button,a), nav.wp-tabs > a { padding-inline: .5rem; font-size: .8125rem; }
 }
 @media (prefers-reduced-motion: reduce) {
   .app-marco :is(button, a, input, select, textarea) { transition-duration: 0s; }
@@ -904,4 +927,48 @@ div.wp-workbar > nav > :is([aria-current="page"],[aria-pressed="true"]), nav.wp-
 .agent-editor input:disabled { cursor: not-allowed; opacity: .6; }
 @media (forced-colors: active) {
   .agent-editor input[type="checkbox"] { appearance: auto; }
+}
+
+@media (max-width: 767px) {
+  .app-marco:has(.wp-inbox[data-thread="open"]) {
+    height: calc(var(--inbox-height, 100dvh) / var(--escala));
+    position: relative;
+    top: calc(var(--inbox-top, 0px) / var(--escala));
+  }
+  .app-marco[style*="--inbox-height"] .crm-mobile-bar { display: none; }
+  .wp-inbox .crm-mobile-editor { flex: none; margin-bottom: max(.45rem, env(safe-area-inset-bottom)); }
+  .wp-inbox .crm-mobile-editor textarea { font-size: 16px; max-height: min(8rem, 20dvh); }
+  .wp-inbox header.crm-brand-band { gap: .15rem; padding: .35rem; }
+}
+
+/* Shared mobile hierarchy for the authenticated workspace. */
+@media (max-width: 767px) {
+  .app-marco header:is(.crm-light-heading,.crm-page-heading):has(h1) {
+    gap: .65rem;
+    padding-block: .125rem;
+  }
+  .app-marco header:is(.crm-light-heading,.crm-page-heading) h1 {
+    font-size: clamp(1.25rem, 5vw, 1.375rem);
+    line-height: 1.2;
+    letter-spacing: -.025em;
+  }
+  .app-marco header:is(.crm-light-heading,.crm-page-heading):has(h1) :is(.crm-heading-icon,.crm-band-icon) {
+    width: 2.125rem;
+    height: 2.125rem;
+    border-radius: .625rem;
+  }
+  .app-marco header.crm-page-heading svg.crm-heading-icon { padding: .45rem; }
+  .app-marco header:is(.crm-light-heading,.crm-page-heading):has(h1) .crm-band-muted {
+    margin-top: .2rem;
+    font-size: .775rem;
+    line-height: 1.35;
+  }
+  .app-marco header:is(.crm-light-heading,.crm-page-heading):has(h1) .crm-band-actions {
+    flex-wrap: wrap;
+    gap: .45rem;
+  }
+  .app-marco header:is(.crm-light-heading,.crm-page-heading):has(h1) .crm-band-actions :is(button,a):not([role="switch"]) {
+    min-height: 2.5rem;
+    border-radius: .625rem;
+  }
 }

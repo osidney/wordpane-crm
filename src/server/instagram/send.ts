@@ -1,3 +1,5 @@
+import { instagramInteractive } from "./interactive";
+import type { InstagramButtons } from "@/lib/instagram-automations";
 import { getEnv } from "@/lib/env";
 import { zernioFetch } from "@/server/zernio";
 import { MetaApiError } from "@/lib/meta/client";
@@ -24,6 +26,7 @@ export function fitsInstagramText(text: string): boolean {
   return Buffer.byteLength(text, "utf8") <= IG_TEXT_MAX_BYTES;
 }
 
+export type InstagramAttachment = { type: "image" | "audio" | "video" | "file"; url: string };
 export type InstagramSendResult = { platformMessageId: string };
 
 /**
@@ -38,6 +41,8 @@ export async function sendInstagramText(input: {
   threadRef: string | null;
   text: string;
   /** Fuera de la ventana de 24 h Instagram solo admite HUMAN_AGENT. */
+  buttons?: InstagramButtons;
+  attachment?: InstagramAttachment;
   humanAgentTag?: boolean;
 }): Promise<InstagramSendResult> {
   return input.credentials.source === "zernio"
@@ -50,6 +55,8 @@ async function sendViaZernio(input: {
   recipient: string;
   threadRef: string | null;
   text: string;
+  buttons?: InstagramButtons;
+  attachment?: InstagramAttachment;
   humanAgentTag?: boolean;
 }): Promise<InstagramSendResult> {
   const { credentials, threadRef } = input;
@@ -61,7 +68,8 @@ async function sendViaZernio(input: {
   }
   const body: Record<string, unknown> = {
     accountId: credentials.accountRef,
-    message: input.text,
+    ...(input.attachment ? {attachmentUrl:input.attachment.url,attachmentType:input.attachment.type} :
+      {message:input.text,...instagramInteractive(input.text, input.buttons).zernio}),
   };
   if (input.humanAgentTag) {
     body.messagingType = "MESSAGE_TAG";
@@ -91,12 +99,15 @@ async function sendViaMeta(input: {
   credentials: InstagramCredentials;
   recipient: string;
   text: string;
+  buttons?: InstagramButtons;
+  attachment?: InstagramAttachment;
   humanAgentTag?: boolean;
 }): Promise<InstagramSendResult> {
   const { credentials } = input;
   const body: Record<string, unknown> = {
     recipient: { id: input.recipient },
-    message: { text: input.text },
+    message: input.attachment ? {attachment:{type:input.attachment.type,payload:{url:input.attachment.url}}}
+      : instagramInteractive(input.text, input.buttons).meta,
   };
   if (input.humanAgentTag) {
     body.messaging_type = "MESSAGE_TAG";
@@ -176,24 +187,24 @@ export function instagramGraphRequest(credentials: InstagramCredentials, path: s
 }
 
 export async function replyToInstagramComment(input: {
-  credentials: InstagramCredentials; postId: string; commentId: string; text: string; private: boolean;
+  credentials: InstagramCredentials; postId: string; commentId: string; text: string; private: boolean; buttons?: InstagramButtons;
 }) {
   const { credentials, postId, commentId, text } = input;
   if (credentials.source === "meta") {
     return input.private
       ? instagramGraphRequest(credentials, `/${encodeURIComponent(credentials.igUserId)}/messages`, {
-          recipient: { comment_id: commentId }, message: { text },
+          recipient: { comment_id: commentId }, message: instagramInteractive(text, input.buttons).meta,
         })
       : instagramGraphRequest(credentials, `/${encodeURIComponent(commentId)}/replies`, { message: text });
   }
   const path = `/inbox/comments/${encodeURIComponent(postId)}`;
   return zernioFetch(input.private ? path + `/${encodeURIComponent(commentId)}/private-reply` : path, {
     token: credentials.token, method: "POST", timeoutMs: 10_000,
-    body: { accountId: credentials.accountRef, message: text, ...(input.private ? {} : { commentId }) },
+    body: { accountId: credentials.accountRef, message: text, ...(input.private ? instagramInteractive(text, input.buttons).zernio : { commentId }) },
   });
 }
 
-export type InstagramPostOption = { id: string; caption: string; url: string | null; thumbnail: string | null; video: string | null; kind: "post" | "reel" | "story" };
+export type InstagramPostOption = { publishedAt?: string; id: string; caption: string; url: string | null; thumbnail: string | null; video: string | null; kind: "post" | "reel" | "story" };
 
 export function instagramAssetUrl(value: unknown, permalink = false) {
   if (typeof value !== "string" || value.length > 3000) return null;
@@ -228,8 +239,10 @@ export function normalizeInstagramMedia(response: ProviderPage, stories: boolean
     const url = instagramAssetUrl(row.permalink ?? row.platformPostUrl ?? row.url, true);
     const reel = ["REEL", "REELS"].includes(product) || !!url && /\/reels?\//.test(new URL(url).pathname);
     const video = mediaType === "VIDEO" || reel || firstMedia?.type === "video";
+    const date = row.timestamp ?? row.createdTime ?? row.publishedAt ?? row.createdAt;
     return [{
-      id, caption: typeof description === "string" ? description.slice(0, 500) : "",
+      ...(typeof date === "string" && Number.isFinite(Date.parse(date)) ? { publishedAt: new Date(date).toISOString() } : {}),
+      id, caption: typeof description === "string" ? description.slice(0, 5000) : "",
       url,
       thumbnail: instagramAssetUrl(row.thumbnail_url ?? row.thumbnailUrl ?? row.picture ?? firstMedia?.thumbnailUrl ?? (video ? null : media)),
       video: video ? instagramAssetUrl(media) : null,
@@ -254,7 +267,7 @@ export async function listInstagramMedia(credentials: InstagramCredentials, stor
 
 export async function getInstagramPublicationPreview(credentials: InstagramCredentials, id: string) {
   const post = credentials.source === "meta"
-    ? await instagramGraphRequest(credentials, `/${id}?fields=id,caption,media_type,media_product_type,media_url,thumbnail_url,permalink`)
+    ? await instagramGraphRequest(credentials, `/${id}?fields=id,caption,media_type,media_product_type,media_url,thumbnail_url,permalink,timestamp`)
     : (await readInstagramPostComments(credentials, id, undefined, 1)).post;
   return normalizeInstagramMedia({ data: post ? [post] : [] }, false)[0] ?? null;
 }

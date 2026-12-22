@@ -1,3 +1,4 @@
+import { abrirAreaAgentes } from "./abrir-area-agentes.mjs";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
@@ -215,7 +216,7 @@ try {
     attempts = 0;
     await page.setViewportSize({ width, height: width === 390 ? 844 : 1000 });
     await page.goto(site + "/agent");
-    await click("Laboratório");
+    await abrirAreaAgentes(page, "", "Laboratório");
     await click("Aprendizado");
     await page.locator("summary").filter({ hasText: question }).first().click();
     await click("Usar correção como ponto de partida");

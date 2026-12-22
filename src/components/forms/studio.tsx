@@ -1,4 +1,6 @@
 "use client";
+import { askCrm } from "@/components/ui/ask-crm";
+import { SectionPicker } from "../ui/section-picker";
 import { AnswerDetails } from "./answer-details";
 import { useRef, useState, useEffect, type ReactNode } from "react";
 import {
@@ -300,7 +302,7 @@ export function Studio({
       total > 0 && `Respostas que serão apagadas: ${total}.`,
       "Os contatos e as negociações permanecerão no CRM.",
     ].filter(Boolean).join("\n\n");
-    if (!confirm(warning)) return;
+    if (!(await askCrm({title:"Excluir formulário?", message:warning, confirmLabel:"Excluir formulário", tone:"danger"}))) return;
     wait(true);
     tell("");
     try {
@@ -444,7 +446,7 @@ export function Studio({
           ],
         ] as const
       ).map(([I, title, value]) => (
-        <div className="wf-card wf-row" key={title}>
+        <div className="wf-row" key={title}>
           <i>
             <I />
           </i>
@@ -457,6 +459,11 @@ export function Studio({
     </div>
   );
   const tabs = record ? editor : main;
+  function changeTab(index:number) {
+    go(index);
+    tell("");
+    turn(0);
+  }
   const status = (r: RecordForm) => (
     <span className={"wf-tag " + (r.live ? "on" : "")}>● {state(r)}</span>
   );
@@ -477,8 +484,8 @@ export function Studio({
             size="sm"
             className="wf-back justify-self-start"
             disabled={busy}
-            onClick={() => {
-              if (!dirty || confirm("Descartar alterações não salvas?")) {
+            onClick={async () => {
+              if (!dirty || (await askCrm({title:"Descartar alterações?", message:"Descartar alterações não salvas?", confirmLabel:"Descartar e voltar", tone:"warning"}))) {
                 open(undefined);
                 go(0);
                 tell("");
@@ -528,25 +535,17 @@ export function Studio({
             addNew
           )}
         </header>
-        <nav>
-          {tabs.map((t, n) => {
-            const I = glyphs[n + (record ? 5 : 0)]!;
-            return (
-              <button
-                className={tab === n ? "active" : ""}
-                key={t}
-                onClick={() => {
-                  go(n);
-                  tell("");
-                  turn(0);
-                }}
-              >
-                <I />
-                {t}
-              </button>
-            );
-          })}
-        </nav>
+        <SectionPicker<number> label={record ? "Seção do editor" : "Área de formulários"} value={tab}
+          options={tabs.map((label,value)=>({label,value,icon:glyphs[value+(record ? 5 : 0)]!}))}
+          onChange={changeTab}>
+          <nav aria-label={record ? "Editor de formulário" : "Formulários"}>
+            {tabs.map((t, n) => {
+              const I = glyphs[n + (record ? 5 : 0)]!;
+              return <button aria-pressed={tab === n} className={tab === n ? "active" : ""}
+                key={t} onClick={() => changeTab(n)}><I />{t}</button>;
+            })}
+          </nav>
+        </SectionPicker>
         {notice && (
           <div role="status" className="wf-note">
             {notice}
@@ -556,17 +555,18 @@ export function Studio({
           {!record && tab === 0 && (
             <>
               {metrics}
-              <section className="wf-card">
+              <section className="wf-directory" aria-label="Seus formulários">
                 <div className="wf-bar">
                   <h2 className="grow">
                     Seus formulários{" "}
-                    <span className="wf-tag on">{visible.length}</span>
+                    <span className="wp-count">{visible.length}</span>
                   </h2>
                   <label className="wf-row">
                     <Search />
                     <input
                       type="search"
                       value={q}
+                      aria-label="Buscar formulário"
                       placeholder="Buscar formulário"
                       onChange={(e) => {
                         search(e.target.value);
@@ -588,30 +588,22 @@ export function Studio({
                     ))}
                   </select>
                 </div>
-                <div className="wf-tr wf-th">
-                  {[
-                    "Formulário",
-                    "Situação",
-                    "Visualizações",
-                    "Respostas",
-                    "Conversão",
-                    "Ações",
-                  ].map((t) => (
-                    <span key={t}>{t}</span>
-                  ))}
-                </div>
                 {visible.slice(page * 10, page * 10 + 10).map((r) => (
-                  <div className="wf-tr" key={r.id}>
-                    <button className="bare" onClick={() => edit(r)}>
-                      <i>
-                        <FileText />
-                      </i>
-                      {r.draft.title}
-                    </button>
-                    <div>{status(r)}</div>
-                    <span data-label="Visualizações">{r.views}</span>
-                    <span data-label="Respostas">{r.total}</span>
-                    <span data-label="Conversão">{percent(r)}</span>
+                  <article className="wf-card wf-tr" key={r.id}>
+                    <div className="wf-identity">
+                      <button className="bare" onClick={() => edit(r)}>
+                        <i>
+                          <FileText />
+                        </i>
+                        {r.draft.title}
+                      </button>
+                      {status(r)}
+                    </div>
+                    <dl className="wf-stats">
+                      <div><dt><Eye /> Visualizações</dt><dd>{r.views}</dd></div>
+                      <div><dt><Send /> Respostas</dt><dd>{r.total}</dd></div>
+                      <div><dt><TrendingUp /> Conversão</dt><dd>{percent(r)}</dd></div>
+                    </dl>
                     <div className="wf-row">
                       {(
                         [
@@ -645,14 +637,14 @@ export function Studio({
                           aria-label={t + " " + r.draft.title}
                           onClick={click}
                         >
-                          <I />
+                          <I />{I === Pencil && "Editar"}
                         </button>
                       ))}
                     </div>
-                  </div>
+                  </article>
                 ))}
                 {!visible.length && (
-                  <div className="wf-pad">
+                  <div className="wf-card wf-pad">
                     {items.length ? (
                       "Nenhum formulário encontrado."
                     ) : (
@@ -1181,9 +1173,9 @@ export function Studio({
                       </div>
                     ))}
                     <button
-                      onClick={() => {
+                      onClick={async () => {
                         if (
-                          confirm("Interromper novos envios em todos os sites?")
+                          (await askCrm({title:"Interromper envios?", message:"Interromper novos envios em todos os sites?", confirmLabel:"Interromper envios", tone:"warning"}))
                         )
                           save("pause");
                       }}

@@ -1,4 +1,5 @@
 "use client";
+import { useMobileDialog } from "../ui/use-mobile-dialog";
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import {useRouter} from "next/navigation";
@@ -33,6 +34,7 @@ import type { TeamDirectory } from "@/lib/work-queue";
 import { useData } from "@/components/prospecting/common";
 import { TaskCharge } from "./task-charge";
 import { DeleteTaskDialog } from "./delete-task-dialog";
+import { Productivity } from "./productivity";
 import { TaskForm } from "./task-form";
 import {
   dateTime,
@@ -86,6 +88,7 @@ export function TaskDialog({
     [error, setError] = useState(""),
     [notice, setNotice] = useState(""),
     [comment, setComment] = useState<TaskEditorValue>({ text: "", html: null });
+  useMobileDialog(ref);
   const [fragment, setFragment] = useState<string | null>(null);
   const commentTooLong = comment.text.trim().length > 8000 || (comment.html?.length ?? 0) > 120000;
   const [mentions, setMentions] = useState<string[]>([]);
@@ -366,6 +369,7 @@ export function TaskDialog({
               </div>
             )}
           </dl>
+          <Productivity task={task} events={detail.events} timezone={timezone} name={name} busy={busy} run={canEdit?timer=>void mutate(()=>request(path,"PATCH",{revision:task.revision,timer})):undefined}/>
           {task.description && (
             <section className={s.section}>
               <h3><FileText size={16} aria-hidden /> Descrição</h3>

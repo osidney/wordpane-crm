@@ -1,5 +1,6 @@
 "use client";
 
+import { PushPreferences } from "./settings/pwa-push";
 import { UserRound } from "lucide-react";
 import { PageHeader } from "@/components/ui/page-header";
 import { ProfilePhoto } from "./profile-photo";
@@ -76,6 +77,10 @@ export function ProfileForm({ name, email, photo, custom }: { name: string; emai
           <div className="space-y-4">
             <ProfilePhoto name={name} src={photo} custom={custom} />
             <ProfileSection section="name" initial={name} />
+            <Card>
+              <CardHeader><CardTitle>Avisos em segundo plano</CardTitle></CardHeader>
+              <CardContent><PushPreferences /></CardContent>
+            </Card>
           </div>
           <div className="space-y-4">
             <ProfileSection section="email" initial={email} />

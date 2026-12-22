@@ -891,6 +891,7 @@ export function ContactPanel({
           showRegistration={openingProfile === "received"}
           contact={{
             id: contactId,
+            channel: conversation.channel,
             name: conversation.contact.name,
             phone: conversation.contact.phone,
             notes,

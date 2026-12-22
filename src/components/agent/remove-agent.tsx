@@ -28,7 +28,7 @@ export function RemoveAgent({
   const memberships=team.groups?.filter(g=>g.agents.includes(agent.id))??[];
   const lost = team.links.length - next.links.length;
   return (
-    <CrmDialog
+    <CrmDialog confirmation="danger"
       title="Remover agente"
       description="Equipe virtual"
       icon={Trash2}

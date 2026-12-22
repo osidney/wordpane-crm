@@ -1,4 +1,5 @@
 "use client";
+import { askCrm } from "@/components/ui/ask-crm";
 import { useState } from "react";
 import { Switch } from "@/components/ui/switch";
 import styles from "./uazapi.module.css";
@@ -91,11 +92,9 @@ export function UazSyncSettings({
     if (busy) return;
     if (
       pause &&
-      !window.confirm(
-        "Pausar a sincronização de " +
+      !(await askCrm({title:"Pausar sincronização?", message:"Pausar a sincronização de " +
           pause.name +
-          "? O histórico já salvo será mantido.",
-      )
+          "? O histórico já salvo será mantido.", confirmLabel:"Pausar sincronização", tone:"warning"}))
     )
       return;
     setBusy(true);
@@ -129,11 +128,9 @@ export function UazSyncSettings({
     if (
       action === "sync" &&
       (disableGroups || options?.policy.mode !== draft?.mode) &&
-      !window.confirm(
-        disableGroups
+      !(await askCrm({title:"Salvar sincronização?", message:disableGroups
           ? "Salvar o novo modo e desativar as conversas em grupo nesta conta? O histórico será mantido. Para voltar a receber grupos, escolha Completa e reative os grupos."
-          : "Alterar o modo de sincronização? As liberações anteriores serão removidas. O histórico existente será mantido.",
-      )
+          : "Alterar o modo de sincronização? As liberações anteriores serão removidas. O histórico existente será mantido.", confirmLabel:"Salvar sincronização", tone:"success"}))
     )
       return;
     setBusy(true);

@@ -1,7 +1,9 @@
 "use client";
+import { Video } from "lucide-react";
+import { askCrm } from "@/components/ui/ask-crm";
 import { useEffect, useState } from "react";
 
-export function useDraftGuard(snapshot: string) {
+export function useDraftGuard(snapshot: string, subject?: string) {
   const [saved, markSaved] = useState(snapshot);
   const dirty = saved !== snapshot;
   useEffect(() => {
@@ -14,7 +16,19 @@ export function useDraftGuard(snapshot: string) {
     return () => window.removeEventListener("beforeunload", warn);
   }, [dirty]);
   return {
-    mayLeave: () => !dirty || window.confirm("Há alterações não salvas. Descartar as alterações e voltar à lista?"),
+    dirty,
+    mayLeave: async () =>
+      !dirty ||
+      (await askCrm({
+        title: "Descartar alterações?",
+        message:
+          "Se voltar à lista agora, você perderá as alterações não salvas.",
+        confirmLabel: "Descartar e voltar",
+        tone: "warning",
+        cancelLabel: "Continuar editando",
+        subject,
+        subjectIcon: Video,
+      })),
     saved: () => markSaved(snapshot),
   };
 }

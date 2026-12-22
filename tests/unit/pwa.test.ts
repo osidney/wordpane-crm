@@ -40,7 +40,7 @@ describe("el manifest", () => {
       scope: "/",
       id: "/",
       lang: "pt-BR",
-      theme_color: NAV_INK,
+      theme_color: marca.accent,
       background_color: NAV_INK,
     });
   });

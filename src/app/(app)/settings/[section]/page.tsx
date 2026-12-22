@@ -4,11 +4,9 @@ import { avisoEsperandoDeCookie, ESPERANDO_COOKIE } from "@/lib/esperando";
 import { initialBudget } from "@/lib/settings-center";
 import { UsageBudget } from "@/components/settings/usage-budget";
 import Link from "next/link";
-import { headers } from "next/headers";
+import { PersonalSessions } from "@/components/settings/personal-sessions";
 import { notFound } from "next/navigation";
-import { revalidatePath } from "next/cache";
 import { getSessionOrNull } from "@/lib/auth/session";
-import { leerSesion } from "@/lib/auth/leer-sesion";
 import { canConfigure } from "@/lib/auth/roles";
 import { canUseModule, hasPermission } from "@/lib/auth/crm-access";
 import { getSql } from "@/lib/db";
@@ -38,16 +36,6 @@ const titles = {
   rules: "Regras automáticas",
   usage: "Consumo de IA",
 };
-async function revoke(form: FormData) {
-  "use server";
-  const user = await getSessionOrNull(),
-    current = await leerSesion(await headers());
-  const id = form.get("id");
-  if (!user || !current || typeof id !== "string" || current.session.id === id)
-    return;
-  await getSql()`delete from session where id=${id} and user_id=${user.userId} and active_organization_id=${user.organizationId}`;
-  revalidatePath("/settings/security");
-}
 export default async function Section({
   params,
 }: {
@@ -91,38 +79,7 @@ export default async function Section({
         </section>
       );
     }
-    if (section === "security") {
-      const current = await leerSesion(await headers());
-      if (!current) notFound();
-      const sessions =
-        await sql`select id,user_agent,updated_at from session where user_id=${user.userId} and (active_organization_id=${org} or id=${current.session.id}) and expires_at>now() order by updated_at desc`;
-      return (
-        <section className={s.box}>
-          <h2>Minhas sessões</h2>
-          {sessions.map((x) => (
-            <div className={s.row} key={x.id}>
-              <div className={s.grow}>
-                <b>{x.user_agent || "Dispositivo"}</b>
-                <small>
-                  {new Date(x.updated_at).toLocaleString("pt-BR", {
-                    timeZone: "America/Sao_Paulo",
-                  })}{" "}
-                  · Brasília
-                </small>
-              </div>
-              {x.id === current.session.id ? (
-                <span className={s.tag}>Sessão atual</span>
-              ) : (
-                <form action={revoke}>
-                  <input type="hidden" name="id" value={x.id} />
-                  <button className={s.btn}>Encerrar sessão</button>
-                </form>
-              )}
-            </div>
-          ))}
-        </section>
-      );
-    }
+    if (section === "security") return <PersonalSessions user={user} />;
     if (section === "data") {
       if (!canUseModule(user, "contacts")) notFound();
       return (

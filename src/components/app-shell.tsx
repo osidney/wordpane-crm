@@ -14,12 +14,15 @@ import type { VerticalId } from "@/lib/verticals";
 import { ProposalsModuleContext } from "@/components/proposals/module-context";
 import { FollowupModuleContext } from "@/components/followup/workspace";
 import { TasksModuleContext } from "@/components/tasks/module-context";
+import { InstallInvite } from "@/components/pwa";
+import { PwaUpdate } from "@/components/pwa-update";
 import { AppNav } from "@/components/app-nav";
 import { BrandLogo } from "@/components/brand-mark";
 import { cn } from "@/lib/utils";
 import { BandaSinConexion } from "@/components/banda-sin-conexion";
+import { MessageCircleQuestion } from "lucide-react";
 import { AtajosGlobales } from "@/components/atajos-globales";
-import { AvisoEsperando } from "@/components/esperando/aviso-esperando";
+import { AvisoEsperando, WaitingSlotContext } from "@/components/esperando/aviso-esperando";
 import type { AvisoEsperandoDto } from "@/lib/esperando";
 
 /**
@@ -36,6 +39,7 @@ import type { AvisoEsperandoDto } from "@/lib/esperando";
  */
 export function AppShell({
   branding,
+  userKey,
   userName,
   userPhoto,
   role,
@@ -44,7 +48,7 @@ export function AppShell({
   apariencia,
   commit,
   menuOrder = [],
-  proposals=false,
+  academy=false, marketing=false, commerce=false, fiscal=false, proposals=false,
   tasks=false,
   followup=false,
   instagramAutomations=false,
@@ -60,6 +64,7 @@ export function AppShell({
   children,
 }: {
   branding: Branding;
+  userKey: string;
   userName: string;
   userPhoto?: string;
   role: string;
@@ -70,7 +75,7 @@ export function AppShell({
   commit?: ResolvedCommit;
   /** 015 — ¿esta instancia tiene agenda? Lo decide el servidor. */
   menuOrder?: string[];
-  proposals?:boolean;
+  academy?:boolean; marketing?:boolean; commerce?:boolean; fiscal?:boolean; proposals?:boolean;
   tasks?:boolean;
   followup?:boolean;
   instagramAutomations?:boolean;
@@ -97,6 +102,9 @@ export function AppShell({
   esperando?: ({ userId: string } & AvisoEsperandoDto) | null;
   children: React.ReactNode;
 }) {
+  const [shortcutSlot, setShortcutSlot] = useState<HTMLDivElement | null>(null);
+  const [bellSlot, setBellSlot] = useState<HTMLDivElement | null>(null);
+  const [waitingSlot, setWaitingSlot] = useState<HTMLDivElement | null>(null);
   const [noticeStack, setNoticeStack] = useState<HTMLDivElement | null>(null);
   const pathname = usePathname();
   const esBandeja = pathname === "/inbox" || pathname.startsWith("/inbox/");
@@ -132,6 +140,7 @@ export function AppShell({
       )}
 
       <AppNav
+        userKey={userKey}
         branding={branding}
         commit={commit}
         userName={userName} userPhoto={userPhoto}
@@ -139,7 +148,7 @@ export function AppShell({
         access={access}
         apariencia={apariencia}
         menuOrder={menuOrder}
-        proposals={proposals}
+        academy={academy} marketing={marketing} commerce={commerce} fiscal={fiscal} proposals={proposals}
         tasks={tasks}
         followup={followup}
         instagramAutomations={instagramAutomations}
@@ -150,6 +159,8 @@ export function AppShell({
         forms={forms} campaigns={campaigns}
         recurring={recurring}
         agenda={agenda}
+        shortcutSlot={shortcutSlot}
+        onOpen={() => setNavOpen(true)}
         open={navOpen}
         onClose={() => setNavOpen(false)}
       />
@@ -165,8 +176,12 @@ export function AppShell({
             <Menu className="h-5 w-5" strokeWidth={1.8} />
           </button>
           <Link href="/meu-dia" aria-label={`${branding.name} · Meu dia`} className="inline-flex min-w-0 rounded-md"><BrandLogo branding={branding} /></Link>
+          <div className="ml-auto flex shrink-0 items-center gap-1">
+          {role==="owner"&&<button type="button" aria-label="Perguntar ao CRM" className="grid size-9 place-items-center rounded-xl text-brand-text" onClick={()=>window.dispatchEvent(new Event("wp:intelligence"))}><MessageCircleQuestion size={19}/></button>}
+          <div ref={setBellSlot} className="shrink-0 empty:hidden" /></div>
         </header>
 
+        {userKey && pathname === "/meu-dia" && <InstallInvite userKey={userKey} />}
         {aviso}
         <div className="pointer-events-none fixed bottom-4 has-[[data-left=true]]:left-4 has-[[data-left=true]]:right-auto right-4 z-50 grid grid-cols-1 max-h-[calc(100dvh-2rem)] w-[min(386px,calc(100vw-2rem))] gap-2 overflow-y-auto overscroll-contain rounded-2xl empty:hidden">
           <ActionReminders preferences={initialAlerts?.section==="alerts"?initialAlerts.value:undefined} />
@@ -177,11 +192,14 @@ export function AppShell({
           <AvisoEsperando
             userId={esperando.userId}
             noticeStack={noticeStack}
+            bellSlot={bellSlot}
+            waitingSlot={esBandeja ? waitingSlot : null}
             inicial={{ modo: esperando.modo, sonido: esperando.sonido }}
           />
         )}
         {/* 056 — El tiempo real caído se ve desde cualquier pantalla. */}
         <BandaSinConexion />
+        <PwaUpdate />
         {/* 055 — Ctrl+K y «?» desde cualquier pantalla. */}
         <AtajosGlobales access={access} role={role} modules={{ ...Object.fromEntries(verticals.map(id => [id, true])), agenda, forms, campaigns, gym, mailbox, proposals, prospecting, recurring, tasks }} />
 
@@ -193,8 +211,9 @@ export function AppShell({
             esBandeja ? "lg:bg-transparent" : "lg:tarjeta crm-card"
           )}
         >
-          {children}
+          <WaitingSlotContext.Provider value={setWaitingSlot}>{children}</WaitingSlotContext.Provider>
         </main>
+        <div ref={setShortcutSlot} className="shrink-0 empty:hidden lg:hidden" />
       </div>
     </div>
     </RemindersProvider></FollowupModuleContext.Provider></TasksModuleContext.Provider></ProposalsModuleContext.Provider>

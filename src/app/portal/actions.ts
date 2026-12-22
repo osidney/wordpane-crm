@@ -1,6 +1,9 @@
 "use server";
 
 import { headers } from "next/headers";
+import { commerceEnabled, fiscalEnabled } from "@/server/commerce-access";
+import { CommerceError } from "@/lib/commerce";
+import { requestPlan, acceptContract, portalCommerce } from "@/server/commerce/service";
 import { notFound, redirect } from "next/navigation";
 import { after } from "next/server";
 import { revalidatePath } from "next/cache";
@@ -43,7 +46,32 @@ export async function verifyCode(_: PortalFormState, form: FormData): Promise<Po
   if (checkin.split(".").length===2 && checkin.split(".").every(part=>z.uuid().safeParse(part).success))
     redirect("/portal?guia=academia&checkin="+checkin);
   const destination = z.uuid().safeParse(form.get("requestId"));
-  redirect(destination.success ? "/portal?guia=solicitacoes&solicitacao=" + destination.data : "/portal");
+  if (destination.success) redirect("/portal?guia=solicitacoes&solicitacao=" + destination.data);
+  if (form.get("tab") === "cursos") {
+    const { academyEnabled } = await import("@/server/academy/access");
+    if (!await academyEnabled(org)) redirect("/portal");
+    const params = new URLSearchParams({ guia: "cursos" });
+    const course = z.uuid().safeParse(form.get("course"));
+    const lesson = z.uuid().safeParse(form.get("lesson"));
+    if (course.success) params.set("curso", course.data);
+    if (course.success && lesson.success) params.set("aula", lesson.data);
+    redirect("/portal?" + params);
+  }
+  const tab = z.enum(["catalogo","servicos","contratos","financeiro","notas"]).safeParse(form.get("tab"));
+  if (tab.success) {
+    const member = await portalSession(org);
+    const allowed = member && portalPermissions(member.role);
+    if (!allowed?.finance || (tab.data === "catalogo" && !allowed.manage)) redirect("/portal");
+    if (tab.data === "notas" && !await fiscalEnabled(org)) redirect("/portal");
+    if (["catalogo","contratos"].includes(tab.data) && !await commerceEnabled(org)) redirect("/portal");
+    const params = new URLSearchParams({ guia: tab.data });
+    const contract = z.uuid().safeParse(form.get("contract"));
+    if (contract.success && ["servicos","contratos","notas"].includes(tab.data)) {
+      params.set("contrato",contract.data);
+    }
+    redirect("/portal?" + params);
+  }
+  redirect("/portal");
 }
 
 export async function leavePortal() {
@@ -122,4 +150,37 @@ export async function revokeColleague(id: string) {
   if (!z.uuid().safeParse(id).success) notFound();
   await revokePortalMember(member.org, id, member.contactId, true);
   revalidatePath("/portal");
+}
+
+export async function checkout(id:string, _:PortalFormState, form:FormData):Promise<PortalFormState> {
+  const member = await customer("manage");
+  if (!await commerceEnabled(member.org)) notFound();
+  if (!await limit("checkout",member.id,20)) return {error:"Muitas tentativas. Aguarde alguns minutos."};
+  const operation = form.get("operation");
+  let destination = "/portal?guia=contratos&contrato=";
+  try {
+    if(operation==="order"){
+      destination+=encodeURIComponent(await requestPlan(member,id));
+    } else if(operation==="accept"){
+      await acceptContract(member,id,String(form.get("hash")??""),{
+        signerName:form.get("signerName"),
+        terms:form.get("terms")==="on",
+        commitment:form.get("commitment")==="on",
+      });
+      destination+=encodeURIComponent(id);
+    } else if(operation==="change"){
+      const contract=(await portalCommerce(member)).contracts.find(c=>c.id===id && (c.state==="active"||c.state==="accepted"));
+      if(!contract)return {error:"Serviço indisponível."};
+      const kind=form.get("kind");
+      if(kind!=="upgrade" && kind!=="cancel")return {error:"Escolha o tipo de alteração."};
+      const reason=String(form.get("reason")??"").trim().slice(0,2000);
+      const title=(kind==="upgrade"?"Troca de plano":"Cancelamento")+" · "+contract.snapshot.name;
+      const key=await createRequest(member,title.slice(0,140),title+"\nContrato "+contract.id+"\n"+reason,null);
+      destination="/portal?guia=solicitacoes&solicitacao="+encodeURIComponent(key);
+    } else return {error:"Opção inválida."};
+  }catch(error){
+    return {error:error instanceof CommerceError ? error.message : "Não foi possível concluir. Consulte o histórico antes de tentar novamente."};
+  }
+  revalidatePath("/portal");
+  redirect(destination);
 }

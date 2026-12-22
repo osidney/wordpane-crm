@@ -285,7 +285,7 @@ function HistoryList({
   return (
     <aside aria-label="Histórico de avaliações" className="min-w-0 rounded-2xl border bg-card p-3">
       <h2 className="mb-3 flex items-center gap-2 px-1 text-base font-semibold"><History size={17} className="text-brand-text" aria-hidden/>Histórico</h2>
-      <div className="flex gap-2 overflow-x-auto pb-1 lg:max-h-[65vh] lg:flex-col lg:overflow-y-auto">
+      <div className="grid max-h-44 grid-cols-2 gap-2 overflow-y-auto pb-1 sm:grid-cols-3 lg:flex lg:max-h-[65vh] lg:flex-col">
       {runs.length === 0 && (
         <p className="text-xs text-muted-foreground">Nenhuma avaliação ainda.</p>
       )}
@@ -294,11 +294,11 @@ function HistoryList({
           key={run.id}
           aria-pressed={selectedRunId===run.id}
           onClick={() => onSelect(run.id)}
-          className={`min-w-36 shrink-0 rounded-xl border p-2.5 text-left lg:w-full transition-colors hover:bg-subtle ${
+          className={`min-w-0 shrink-0 rounded-xl lg:min-w-36 border p-2.5 text-left lg:w-full transition-colors hover:bg-subtle ${
             selectedRunId === run.id ? "border-brand-soft bg-brand-tint" : "border-border bg-card"
           }`}
         >
-          <div className="flex items-center justify-between">
+          <div className="flex flex-wrap items-center justify-between">
             <ScoreBadge run={run} />
             {run.delta !== null && run.delta !== 0 && (
               <span

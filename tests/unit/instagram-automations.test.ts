@@ -132,6 +132,16 @@ describe("Gatilhos de comentários do Instagram", () => {
     }
   });
 
+  it("preserva data, fim da legenda e continuação da galeria", () => {
+    const message = "a".repeat(600) + " lançamento";
+    const createdTime = "2026-09-17T13:00:00.000Z";
+    const [post] = normalizeInstagramMedia({ posts: [{ id: "33", createdTime, message, permalink: "https://www.instagram.com/reel/abc/" }] }, false);
+    expect(post).toMatchObject({ id: "33", publishedAt: createdTime, caption: message, kind: "reel" });
+    expect(instagramPageCursor({ pagination: { hasMore: true, nextCursor: "a+/=" } })).toBe("a+/=");
+    expect(instagramPageCursor({ pagination: { hasMore: false, nextCursor: "a+/=" } })).toBeNull();
+    expect(instagramPageCursor({ paging: { next: "page2", cursors: { after: "meta2" } } })).toBe("meta2");
+  });
+
   it("normaliza mídia, tópicos de comentários e contexto de Stories", () => {
     const posts = normalizeInstagramMedia({ data: [{ id: "10", media_product_type: "REELS", media_url: "https://cdn.example/clip.mp4", permalink: "https://www.instagram.com/reel/test/" }] }, false);
     expect(posts).toEqual([{ id: "10", caption: "", url: "https://www.instagram.com/reel/test/", thumbnail: null, video: "https://cdn.example/clip.mp4", kind: "reel" }]);
@@ -281,4 +291,82 @@ describe.skipIf(process.env.INSTAGRAM_AUTOMATIONS_DATABASE_QA !== "1")("Automaç
     expect(await sql`select text from instagram_story_reply where organization_id=${org} and external_id='story-reply-1'`).toEqual([{ text: "Oi!" }]);
   });
 
+  it("aplica uma única regra ao segundo post selecionado sem incluir outro post",async()=>{
+    const sql=getSql(), zernio=credentials("zernio");
+    const custom={...settings,postId:"712",postIds:["712","713"],keywords:["catálogo azul"],continuation:null};
+    await sql`insert into instagram_automation (organization_id,connection_key,post_id,name,settings,active_since)
+      values (${org},${instagramConnectionKey(zernio)},${custom.postId},${custom.name},${JSON.stringify(custom)}::text::jsonb,now()-interval '1 minute')`;
+    const comment={id:"multi-713",postId:"713",personId:"actor-multi",name:null,text:"catálogo azul",at:new Date(),eligible:true};
+    const count=requests.length;
+    await processInstagramComment(zernio,{...comment,id:"multi-715",postId:"715"});
+    expect(requests.length).toBe(count);
+    await processInstagramComment(zernio,comment);
+    expect(requests[count]?.url.pathname).toMatch(/comments\/713\/multi-713\/private-reply$/);
+    expect(requests.length).toBe(count+2);
+  });
+
+  it("espera a resposta antes dos botões, registra uma única opção humana e evita duplicatas", async () => {
+    const sql = getSql();
+    const zernio = credentials("zernio");
+    const custom: InstagramRuleSettings = { ...settings, postId: "6789", continuation: null, keywords: ["🔥"],
+      publicVariants: ["Confira o Direct 👋"], buttons: [{ type: "human", label: "Falar com a equipe" }] };
+    await sql`insert into instagram_automation (organization_id,connection_key,post_id,name,settings,active_since)
+      values (${org},${instagramConnectionKey(zernio)},${custom.postId},${custom.name},${JSON.stringify(custom)}::text::jsonb,now()-interval '1 minute')`;
+    const count = requests.length;
+    await processInstagramComment(zernio, { id: "hot", postId: "6789", personId: "actor-hot", name: null, text: "🔥", at: new Date(), eligible: true });
+    expect(requests[count]?.body).toEqual({ accountId:"ig-account", message:"Mensagem privada para você" });
+    expect(["Confira o Direct 👋", "Avisei por mensagem no Direct"]).toContain(requests[count+1]?.body.message);
+    const send = vi.fn(async () => true);
+    const handoff = vi.fn(async () => {});
+    const reply = { id: "choices", personId: "actor-hot", name: null, text: "Sim", at: new Date(Date.now() + 1000) };
+    expect(await continueInstagramAutomation(zernio, { ...reply, id: "declined", text: "Não, obrigado" }, send, handoff)).toBe(false);
+    await Promise.all([1,2].map(() => continueInstagramAutomation(zernio, reply, send, handoff)));
+    expect(send).toHaveBeenCalledExactlyOnceWith("Escolha uma opção abaixo.", custom.buttons);
+    expect(handoff).not.toHaveBeenCalled();
+    const choice = { ...reply, id: "customer-choice", text: "Falar com a equipe" };
+    expect(await continueInstagramAutomation(zernio, choice, send, handoff)).toBe(true);
+    expect(await continueInstagramAutomation(zernio, choice, send, handoff)).toBe(true);
+    expect(handoff).toHaveBeenCalledTimes(1);
+    await processInstagramComment(zernio, { id: "hot-human", postId: "6789", personId: "actor-human", name: null, text: "🔥", at: new Date(), eligible: true });
+    const ask = { ...reply, id: "direct-human", personId: "actor-human", text: "Quero falar com um atendente", at: new Date(Date.now() + 1000) };
+    expect(await continueInstagramAutomation(zernio, ask, send, handoff)).toBe(true);
+    expect(handoff).toHaveBeenCalledTimes(2);
+    expect(send).toHaveBeenCalledTimes(1);
+  });
+
+
+  it("reserva uma única sequência por comentário com espera, avanço e passagem para a equipe", async () => {
+    const sql = getSql(), c=credentials("zernio");
+    const custom: InstagramRuleSettings = {...settings,postId:"977",continuation:null,steps:[
+      {type:"wait",keywords:["sim"]},{type:"message",text:"Olá {{primeiro_nome}}"},
+      {type:"wait",keywords:["pronto"]},{type:"move",toStageId:advance},{type:"human"}
+    ]};
+    await sql`insert into instagram_automation (organization_id,connection_key,post_id,name,settings,active_since)
+      values (${org},${instagramConnectionKey(c)},${custom.postId},${custom.name},${JSON.stringify(custom)}::text::jsonb,now()-interval '1 minute')`;
+    await processInstagramComment(c,{id:"seq",postId:"977",personId:"seq-actor",name:"Ana",text:"eu quero",at:new Date(),eligible:true});
+    const send=vi.fn(async()=>true), handoff=vi.fn(async()=>{});
+    const answer=(id:string,text:string)=>continueInstagramAutomation(c,{id,text,personId:"seq-actor",name:"Ana",at:new Date(Date.now()+1000)},send,handoff);
+    expect(await answer("seq-no","outra")).toBe(true);
+    await Promise.all([answer("seq-y","sim"),answer("seq-y","sim")]);
+    expect(send).toHaveBeenCalledExactlyOnceWith("Olá Ana");
+    expect(await answer("seq-z","pronto")).toBe(true);
+    expect(handoff).toHaveBeenCalledTimes(1);
+    expect((await sql`select funnel_result from instagram_automation_event where organization_id=${org} and external_id='seq-z'`)[0]?.funnel_result).toBe("moved");
+    expect(await answer("seq-after","pronto")).toBe(false);
+  });
+
+  it("encerra a sequência quando a equipe intervém entre envios e não aciona a IA pausada", async () => {
+    const sql=getSql(), c=credentials("zernio"), conversation=randomUUID();
+    const custom:InstagramRuleSettings={...settings,postId:"985",continuation:null,steps:[
+      {type:"message",text:"Primeira"},{type:"message",text:"Segunda"},{type:"agent"}]};
+    await sql`insert into instagram_automation (organization_id,connection_key,post_id,name,settings,active_since)
+      values (${org},${instagramConnectionKey(c)},${custom.postId},${custom.name},${JSON.stringify(custom)}::text::jsonb,now()-interval '1 minute')`;
+    await processInstagramComment(c,{id:"pause",postId:"985",personId:"pause-actor",name:"Ana",text:"eu quero",at:new Date(),eligible:true});
+    await sql`insert into conversation (id,organization_id,contact_id,channel,ai_enabled) select ${conversation},${org},id,'instagram',true from contact where organization_id=${org} and wa_identity='ig:pause-actor'`;
+    const send=vi.fn(async()=>{await sql`update conversation set ai_enabled=false,handoff_at=now() where organization_id=${org} and id=${conversation}`});
+    const consumed=await continueInstagramAutomation(c,{id:"pause-a",text:"sim",personId:"pause-actor",name:"Ana",at:new Date(Date.now()+1000)},send,undefined,conversation);
+    expect(consumed).toBe(true);
+    expect(send).toHaveBeenCalledExactlyOnceWith("Primeira");
+    expect((await sql`select post_id from instagram_automation_event where organization_id=${org} and external_id='pause-a'`)[0]?.post_id).toBe("985");
+  });
 });

@@ -1,0 +1,492 @@
+.frame {
+  container-type: inline-size;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
+  gap: 0.8rem;
+  padding: clamp(0.65rem, 1.5vw, 1.1rem);
+  background: var(--bg);
+  font-size: 0.875rem;
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+.frame [data-over] {
+  outline: 2px dashed var(--accent);
+  outline-offset: -2px;
+}
+.frame [draggable="true"] {
+  cursor: grab;
+}
+.frame button:focus-visible,
+.switcher button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+.frame svg,
+.switcher svg {
+  flex: none;
+}
+.switcher,
+.tools,
+.tools > div,
+.tools label,
+.quick > div,
+.row,
+.meta,
+.meta span,
+.lane header {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-width: 0;
+}
+.switcher {
+  background: var(--bg-subtle);
+  padding: 0.3rem;
+  border-radius: 0.9rem;
+  gap: 0.25rem;
+}
+.switcher button,
+.tools button,
+.row button:not(.title),
+.lane header button,
+.track button:not(.title) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  min-height: 2.15rem;
+  min-width: 2.1rem;
+  border-radius: 0.65rem;
+  color: var(--text-2);
+  font-weight: 600;
+}
+.switcher button {
+  flex: 1;
+  white-space: nowrap;
+  padding: 0.45rem 0.7rem;
+  font-size: 0.84rem;
+}
+.switcher button[aria-pressed="true"] {
+  color: var(--accent-text);
+  background: var(--bg);
+  box-shadow: 0 1px 4px #052b161f;
+}
+.frame button:hover,
+.switcher button:hover,
+.title:hover {
+  color: var(--accent-text);
+  background: var(--bg-subtle);
+}
+.tools,
+.quick > div {
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+.tools > div,
+.tools label {
+  flex-wrap: wrap;
+}
+.tools label {
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+.frame select,
+.quick select,
+.quick input {
+  min-width: 0;
+  max-width: 100%;
+  padding: 0.47rem 0.7rem;
+  border: 1px solid var(--border);
+  border-radius: 0.7rem;
+  background: var(--bg);
+  font: inherit;
+  color: var(--text);
+}
+.tools strong:first-letter {
+  text-transform: uppercase;
+}
+.quick,
+.quick label {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.35rem;
+}
+.quick {
+  padding: 1rem;
+  gap: 0.85rem;
+  font-size: 0.86rem;
+}
+.quick input,
+.quick select {
+  width: 100%;
+}
+.quick [role="alert"],
+.frame [role="alert"] {
+  color: var(--danger-text);
+}
+.mobile {
+  display: none;
+}
+.note,
+.empty,
+.lane small,
+.card small,
+.meta,
+.timeline small {
+  font-size: 0.78rem;
+  color: var(--text-2);
+  line-height: 1.45;
+}
+.board,
+.matrix,
+.cards {
+  display: grid;
+  gap: 0.85rem;
+  align-items: stretch;
+  min-width: 0;
+}
+.board {
+  overflow-x: auto;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(17.3rem, 1fr);
+  padding-bottom: 0.4rem;
+  scroll-snap-type: x proximity;
+}
+.cards {
+  grid-template-columns: repeat(auto-fill, minmax(min(17rem, 100%), 1fr));
+}
+.matrix {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.lane {
+  scroll-snap-align: start;
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  min-width: 0;
+  padding: 0.7rem;
+  border-radius: 0.95rem;
+  border: 1px solid var(--border);
+  border-top: 3px solid var(--tone);
+  background: color-mix(in srgb, var(--tone) 4%, var(--bg));
+}
+.lane header {
+  min-height: 2rem;
+}
+.lane h3 {
+  font-size: 0.93rem;
+  font-weight: 650;
+  flex: 1;
+}
+.lane header b,
+.meta b {
+  font-size: 0.74rem;
+  font-weight: 600;
+  padding: 0.15rem 0.46rem;
+  border-radius: 0.5rem;
+  background: color-mix(in srgb, var(--tone) 12%, var(--bg));
+  color: var(--text);
+}
+.empty {
+  padding: 1rem;
+  border: 1px dashed var(--border);
+  border-radius: 0.85rem;
+  text-align: center;
+}
+.card {
+  min-width: 0;
+  border: 1px solid var(--border);
+  background: var(--bg);
+  box-shadow: 0 2px 4px #052b1605;
+  padding: 0.72rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  border-radius: 0.8rem;
+}
+.card:hover {
+  border-color: color-mix(in srgb, var(--accent) 42%, var(--border));
+}
+.row {
+  align-items: flex-start;
+  gap: 0.25rem;
+}
+.title {
+  font: inherit;
+  text-align: left;
+  font-weight: 650;
+  flex: 1;
+  min-width: 0;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+  white-space: normal;
+  padding: 0.35rem 0;
+}
+.row button:not(.title) {
+  min-width: 1.75rem;
+}
+.meta {
+  flex-wrap: wrap;
+  gap: 0.45rem;
+}
+.meta span {
+  gap: 0.32rem;
+}
+.meta b {
+  border-inline-start: 3px solid var(--tone);
+}
+.meta span[data-late="true"] {
+  color: var(--danger-text);
+  font-weight: 600;
+}
+.meta progress {
+  max-width: 6rem;
+  accent-color: var(--accent);
+  height: 0.55rem;
+}
+.card footer {
+  border-top: 1px solid var(--border);
+  padding-top: 0.55rem;
+  margin-top: auto;
+}
+.card footer span:first-child {
+  flex: 1;
+}
+.frame summary {
+  padding: 0.6rem 0;
+  cursor: pointer;
+  font-weight: 600;
+}
+.calendar {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 0.32rem;
+  text-align: center;
+}
+.calendar strong,
+.timeline > strong {
+  color: var(--text-2);
+  font-size: 0.8rem;
+}
+.calendar button {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.23rem;
+  padding: 0.5rem;
+  min-height: 5.7rem;
+  border-radius: 0.75rem;
+  background: var(--bg);
+  border: 1px solid var(--border);
+}
+.calendar button[data-out="true"] {
+  background: var(--bg-subtle);
+  color: var(--text-2);
+}
+.calendar button[aria-pressed="true"] {
+  border: 1px solid var(--accent);
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+.calendar b {
+  min-width: 1.65rem;
+  line-height: 1.65rem;
+  text-align: center;
+}
+.calendar button[data-today="true"] b {
+  background: var(--accent);
+  color: var(--accent-fg, white);
+  border-radius: 50%;
+}
+.calendar em {
+  position: absolute;
+  top: 0.69rem;
+  right: 0.65rem;
+  font-style: normal;
+  font-weight: 600;
+  font-size: 0.76rem;
+  color: var(--accent-text);
+}
+.calendar span {
+  font-size: 0.75rem;
+  font-weight: 550;
+  text-align: left;
+  background: color-mix(in srgb, var(--tone) 10%, var(--bg));
+  border-inline-start: 3px solid var(--tone);
+  border-radius: 0.33rem;
+  padding: 0.15rem 0.3rem;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  width: 100%;
+}
+.scroll {
+  overflow: auto;
+  border: 1px solid var(--border);
+  border-radius: 0.85rem;
+  max-height: 65vh;
+}
+.timeline {
+  display: grid;
+  grid-auto-rows: minmax(3.5rem, auto);
+  isolation: isolate;
+}
+.timeline > button,
+.timeline > strong,
+.track > div:first-child,
+.track > span {
+  background: var(--bg);
+  border-right: 1px solid var(--border);
+  border-bottom: 1px solid var(--border);
+}
+.timeline > button,
+.timeline > strong {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  display: grid;
+  align-content: center;
+  font-weight: 650;
+  text-align: center;
+  background: var(--bg-subtle);
+}
+.timeline > strong {
+  left: 0;
+  z-index: 4;
+  text-align: left;
+  padding-left: 0.9rem;
+}
+.timeline [data-today="true"] {
+  background: color-mix(in srgb, var(--accent) 12%, var(--bg));
+  color: var(--accent-text);
+}
+.track {
+  display: contents;
+}
+.track > div:first-child {
+  display: flex;
+  align-items: center;
+  position: sticky;
+  left: 0;
+  z-index: 2;
+  padding: 0.45rem 0.7rem;
+}
+.track .bar {
+  z-index: 1;
+  display: flex;
+  align-self: center;
+  align-items: stretch;
+  justify-content: space-between;
+  min-width: 0;
+  height: 2rem;
+  margin: 0.15rem;
+  border-radius: 0.52rem;
+  background: color-mix(in srgb, var(--tone) 18%, var(--bg));
+  border: 1px solid color-mix(in srgb, var(--tone) 48%, var(--border));
+  overflow: hidden;
+}
+.bar small {
+  margin: auto;
+  font-size: 0.73rem;
+  white-space: nowrap;
+  overflow: hidden;
+  color: var(--text);
+  font-weight: 600;
+}
+.frame .bar span[draggable="true"] {
+  min-width: 0.6rem;
+  background: var(--tone);
+  cursor: ew-resize;
+}
+.frame[data-dragging] .bar {
+  pointer-events: none;
+}
+@container (max-width:48rem) {
+  .calendar button {
+    min-height: 3.6rem;
+    padding: 0.25rem;
+    align-items: center;
+  }
+  .calendar span {
+    display: none;
+  }
+  .calendar em {
+    position: static;
+    line-height: 1;
+  }
+  .tools select,
+  .quick select,
+  .quick input {
+    font-size: 1rem;
+  }
+}
+@container (max-width:38rem) {
+  .board,
+  .matrix {
+    grid-auto-flow: row;
+    grid-template-columns: minmax(0, 1fr);
+    overflow: visible;
+  }
+  .mobile {
+    display: block;
+    width: 100%;
+  }
+  .board .lane[data-current="false"] {
+    display: none;
+  }
+  .lane {
+    padding: 0.55rem;
+  }
+  .calendar {
+    gap: 0.14rem;
+  }
+  .calendar button {
+    border-radius: 0.52rem;
+    padding: 0.2rem 0;
+    min-width: 0;
+  }
+  .calendar strong {
+    font-size: 0.7rem;
+  }
+  .timeline {
+    grid-template-columns: var(--mobile-range) !important;
+  }
+  .track > div:first-child {
+    padding: 0.35rem;
+  }
+  .title {
+    font-size: 0.84rem;
+  }
+  .tools > div,
+  .tools label {
+    width: 100%;
+    justify-content: space-between;
+  }
+  .tools select {
+    flex: 1;
+  }
+  .row button:not(.title),
+  .lane header button,
+  .tools button {
+    min-height: 2.5rem;
+    min-width: 2.25rem;
+  }
+}
+.taskName {
+  min-width: 0;
+  flex: 1;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+.taskName small {
+  color: var(--danger-text);
+}
+@container (max-width: 38rem) {
+  .tools[data-board-tools] label { flex: 1; }
+  .tools[data-board-tools] label span { display: none; }
+  .tools[data-board-tools] select { width: 100%; }
+}
+@container (min-width: 54rem) {
+  .board { grid-auto-columns: minmax(13rem,1fr); }
+}

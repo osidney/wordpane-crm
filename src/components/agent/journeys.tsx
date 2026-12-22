@@ -1,4 +1,5 @@
 "use client";
+import { askCrm } from "@/components/ui/ask-crm";
 import { useRef, useState, useEffect } from "react";
 import {
   Route,
@@ -77,9 +78,7 @@ export function Journeys({
     if (
       !j ||
       active.current ||
-      !window.confirm(
-        "A jornada pode consumir créditos de classificação, resposta e avaliação. Os modelos recebem os dados do cenário e o contexto autorizado do agente. Iniciar o teste?",
-      )
+      !(await askCrm({title:"Testar jornada com IA?", message:"A jornada pode consumir créditos de classificação, resposta e avaliação. Os modelos recebem os dados do cenário e o contexto autorizado do agente. Iniciar o teste?", confirmLabel:"Testar com IA", tone:"success"}))
     )
       return;
     const controller = new AbortController();

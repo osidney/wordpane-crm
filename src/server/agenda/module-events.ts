@@ -126,25 +126,25 @@ export async function moduleEntries(input: {
       status:new Date(c.at)>new Date()?"Programada":"Realizada",
       recordHref:"/academias?guia=classes&turma="+encodeURIComponent(c.id),recordLabel:"Abrir turma"})),
     ...proposals.map(p => ({
-      id: p.id, kind: "proposal" as const, day: p.day, time: "", name: p.title,
+      id: p.id, kind: "proposal" as const,customer:p.name, day: p.day, time: "", name: p.title,
       description: "Validade da proposta enviada · " + p.name,
       status: p.day < today ? "Vencida" : "Aguardando aceite",
       recordHref: "/propostas?id=" + encodeURIComponent(p.id), recordLabel: "Abrir proposta",
     })),
     ...campaigns.map(c => ({
-      id: c.id, kind: "campaign" as const, ...when(c.eventAt), name: c.name,
+      id: c.id, kind: "campaign" as const,automatic:true,channel:"WhatsApp", ...when(c.eventAt), name: c.name,
       description: c.started ? "Primeiro disparo registrado" : c.hasWindow ? "Início programado · sujeito à janela de envio" : "Início programado",
       status: c.state === "completed" ? "Concluída" : c.state === "paused" ? "Pausada" :
         c.state === "cancelled" ? "Cancelada" : c.started ? "Em envio" : "Programada",
       recordHref: "/campanhas?campanha=" + encodeURIComponent(c.id), recordLabel: "Abrir campanha",
     })),
     ...emails.map(m => ({
-      id: m.id, kind: "email" as const, ...when(m.at), name: m.subject,
+      id: m.id, kind: "email" as const,automatic:true,channel:"E-mail", ...when(m.at), name: m.subject,
       description: m.account, status: m.state === "sending" ? "Enviando" : "Agendado",
       recordHref: "/emails?" + new URLSearchParams({ thread: m.thread, message: m.id }), recordLabel: "Abrir e-mail",
     })),
     ...prospects.map(p => ({
-      id: p.id, kind: "prospect" as const, ...when(p.at), name: p.name,
+      id: p.id, kind: "prospect" as const,customer:p.name,owner:p.owner??undefined, ...when(p.at), name: p.name,
       description: p.action + (p.owner ? " · " + p.owner : ""),
       status: new Date(p.at).getTime() < Date.now() ? "Atrasada" : "Pendente",
       recordHref: "/prospeccao?empresa=" + encodeURIComponent(p.id), recordLabel: "Abrir empresa",

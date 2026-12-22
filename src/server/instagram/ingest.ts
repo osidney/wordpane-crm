@@ -71,6 +71,15 @@ export async function processZernioEvent(payload: unknown): Promise<void> {
     return;
   }
 
+  const sender=evt.message?.sender as {picture?:unknown;profilePictureUrl?:unknown;profilePic?:unknown};
+  const picture=sender.picture??sender.profilePictureUrl??sender.profilePic;
+  if(typeof igsid==="string" && evt.message?.id){
+    try{
+      const {saveCommentPictures,refreshDirectDirectory}=await import("@/server/marketing/comment-pictures");
+      refreshDirectDirectory(creds.organizationId,accountRef,creds.id);
+      if(picture)await saveCommentPictures(creds.organizationId,accountRef,[{participantId:igsid,participantPicture:picture}]);
+    }catch{ /* Falha de imagem não interrompe o Direct. */ }
+  }
   const text =
     typeof evt.message?.text === "string" && evt.message.text.length > 0
       ? evt.message.text
@@ -227,10 +236,14 @@ function instagramContinuation(credentials: InstagramCredentials, id: string, pe
   if ((!text && !story) || !Number.isFinite(at.getTime())) return undefined;
   return async (conversationId: string) => {
     const { sendText } = await import("@/server/inbox/send");
-    const send = (reply: string, aiGenerated = false) => sendText({
-      conversationId, organizationId: credentials.organizationId, text: reply, automated: true, aiGenerated,
+    const send = (reply: string, aiGenerated = false, instagramButtons?: import("@/lib/instagram-automations").InstagramButtons) => sendText({
+      conversationId, organizationId: credentials.organizationId, text: reply, automated: true, aiGenerated, ...(instagramButtons ? { instagramButtons } : {}),
     });
-    if (text && await continueInstagramAutomation(credentials, { id, personId, name, username, text, at }, reply => send(reply))) return true;
+    if (text && await continueInstagramAutomation(credentials, { id, personId, name, username, text, at },
+      (reply, buttons) => send(reply, false, buttons), async () => {
+        const { handoffInstagram } = await import("./automation-agent");
+        await handoffInstagram(credentials.organizationId, conversationId);
+      },conversationId)) return true;
     return story ? respondToInstagramStory(credentials, { id, story, conversationId, name, text, at }, reply => send(reply, true)) : false;
   };
 }

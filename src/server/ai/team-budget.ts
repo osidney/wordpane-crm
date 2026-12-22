@@ -11,6 +11,7 @@ export type UsageInput = {
   model: string;
   estimate: number;
   limit?: number;
+  channelLimit?: number;
 };
 
 export async function monthlySpend(org: string, agent?: string) {
@@ -35,7 +36,8 @@ export async function reserveUsage(u: UsageInput): Promise<boolean> {
     const [limits] =
       await tx`select (settings->>'reserve')::numeric fallback,(settings->>'company')::numeric company,(settings->'channels'->>${u.channel}::text)::numeric channel from agent_finance where organization_id=${u.org}`;
     const company = Number(limits?.company ?? 0),
-      channel = Number(limits?.channel ?? 0),
+      configured = Number(limits?.channel ?? 0),
+      channel = u.channelLimit ? Math.min(configured || Infinity, u.channelLimit) : configured,
       agent = u.limit ?? 0;
     const local =
       u.provider === "local" &&

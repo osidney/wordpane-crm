@@ -30,7 +30,7 @@ export function useEmailInbox(accounts: InboxAccount[]) {
       if(cursor) params.set("cursor",cursor);
       const res=await fetch("/api/zernio/inbox?"+params,{cache:"no-store"});
       const data=await res.json();
-      if(!res.ok) throw new Error(data.error?.message || "Falha ao sincronizar e-mails.");
+      if(!res.ok) throw new Error(data.error?.message || "Falha ao sincronizar conversas.");
       const page=data as InboxPage<ZernioThread> & { removed?: string[] };
       const fresh=page.items.map(t=>({...t,account,key:JSON.stringify([account.accountId,t.id])}));
       setBoxes(prev=>{
@@ -46,7 +46,7 @@ export function useEmailInbox(accounts: InboxAccount[]) {
         return {...prev,[account.accountId]:{rows:[...unique.values()],expanded:Boolean(cursor || old?.expanded),next:cursor || !old?.expanded ? page.next : old.next}};
       });
     } catch(e) {
-      setBoxes(prev=>({...prev,[account.accountId]:{rows:[],next:null,...prev[account.accountId],error:e instanceof Error?e.message:"Falha ao consultar e-mails."}}));
+      setBoxes(prev=>({...prev,[account.accountId]:{rows:[],next:null,...prev[account.accountId],error:e instanceof Error?e.message:"Falha ao consultar conversas."}}));
     } finally {busy.current.delete(account.accountId)}
   },[]);
   const refresh=useCallback(()=>{for(const a of accounts) void load(a)},[accounts,load]);

@@ -1,3 +1,5 @@
+import { canUseModule } from "@/lib/auth/crm-access";
+import { marketingEnabled } from "@/server/marketing/access";
 import { savedToken } from "@/server/zernio/saved-keys";
 import { z } from "zod";
 import { apiError, parseBody, withAuth } from "@/lib/api";
@@ -60,6 +62,9 @@ export const POST = withAuth(async (session, request: Request) => {
     if (input.action === "discover") return Response.json({ accounts });
     const account = accounts.find((a) => a.accountId === input.accountId);
     if (!account) return apiError(422, "unknown_account", "A conta não está disponível com esta chave.");
+    if (account.platform === "googlebusiness" && (session.role !== "owner" ||
+        !canUseModule(session, "marketing", true) || !(await marketingEnabled(session.organizationId))))
+      return apiError(403, "marketing_access", "A conexão do Perfil da Empresa no Google exige acesso de proprietário ao módulo Marketing.");
     return await saveAccount(session.organizationId, token, account);
   } catch (error) {
     return zernioError(error);

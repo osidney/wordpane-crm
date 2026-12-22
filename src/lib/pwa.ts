@@ -1,6 +1,6 @@
 import type { MetadataRoute } from "next";
 import { faviconCacheKey } from "./favicon";
-import type { Branding } from "./branding";
+import { resolveAccentSet, type Branding } from "./branding";
 
 /**
  * 048 — Vocero instalable en el celular (PWA), con la marca de la
@@ -71,7 +71,7 @@ export function buildManifest(
     scope: "/",
     display: "standalone",
     background_color: NAV_INK,
-    theme_color: NAV_INK,
+    theme_color: resolveAccentSet(branding.accent).accent,
     icons: [
       { src: appIconHref(branding, 192), sizes: "192x192", type: "image/png", purpose: "any" },
       { src: appIconHref(branding, 512), sizes: "512x512", type: "image/png", purpose: "any" },
