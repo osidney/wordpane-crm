@@ -1450,6 +1450,27 @@
       "when": 1799100000012,
       "tag": "0206_academy",
       "breakpoints": true
+    },
+    {
+      "idx": 207,
+      "version": "7",
+      "when": 1799100000013,
+      "tag": "0207_academy_commerce",
+      "breakpoints": true
+    },
+    {
+      "idx": 208,
+      "version": "7",
+      "when": 1799100000014,
+      "tag": "0208_academy_exams",
+      "breakpoints": true
+    },
+    {
+      "idx": 209,
+      "version": "7",
+      "when": 1799100000015,
+      "tag": "0209_academy_activity",
+      "breakpoints": true
     }
   ]
 }

@@ -309,9 +309,40 @@
   min-width: 0;
   accent-color: var(--portal-accent);
 }
-.ac-bar input:first-child {
+.ac-bar > input:first-child {
   width: 100%;
   height: 1.2rem;
+}
+.ac-bar select {
+  width: auto;
+  min-height: 40px;
+  border-radius: .6rem;
+  border: 1px solid #ffffff70;
+  color: white;
+  background: var(--portal-ink);
+  padding: 0 .3rem;
+  font: inherit;
+}
+.ac-bar .ac-advance {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  gap: .4rem;
+  border-top: 1px solid #ffffff40;
+}
+.ac-bar .ac-advance label {
+  display: inline-flex;
+  align-items: center;
+  gap: .5rem;
+  min-height: 40px;
+  color: inherit;
+}
+.ac-bar .ac-advance input {
+  width: 1rem;
+  height: 1rem;
+  padding: 0;
 }
 .ac-bar button {
   min-width: 36px;
@@ -377,8 +408,13 @@ body:has(.ac-player.ac-full) {
     padding: 0.3rem;
     gap: 0.15rem;
   }
-  .ac-bar input[aria-label="Volume"] {
-    width: 44px;
+  .ac-bar button, .ac-bar .ac-advance label {
+    min-height: 44px;
+    min-width: 44px;
+  }
+  .ac-bar > input:first-child { height: 2rem; }
+  .ac-bar .ac-mode span, .ac-bar > svg, .ac-bar input[aria-label="Volume"] {
+    display: none;
   }
 }
 @media print {

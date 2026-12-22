@@ -21,7 +21,6 @@ import {
   Grid2X2,
   LockKeyhole,
   Printer,
-  Sparkles,
 } from "lucide-react";
 import type {
   StudentData,
@@ -30,6 +29,9 @@ import type {
   Certificate,
 } from "@/lib/academy";
 import { academyVideo } from "@/lib/academy-video";
+import { LessonTutor } from "./lesson-tutor";
+import { CommerceShop, CommerceBrand } from "./commerce-school";
+import { ExamPanel, LearningPaths, AwardCode } from "./academy-exams";
 import "./academy.css";
 
 type Course = StudentData["courses"][number];
@@ -42,7 +44,12 @@ async function go(
 ) {
   if (
     document.querySelector(".ac-split[data-note-dirty=true]") &&
-    !(await askCrm({title:"Descartar anotações?", message:"Sair da aula e descartar as anotações não salvas?", confirmLabel:"Descartar e sair", tone:"warning"}))
+    !(await askCrm({
+      title: "Descartar anotações?",
+      message: "Sair da aula e descartar as anotações não salvas?",
+      confirmLabel: "Descartar e sair",
+      tone: "warning",
+    }))
   )
     return;
   const params = new URLSearchParams({ guia: "cursos", vista: tab });
@@ -131,70 +138,11 @@ function AwardSheet({ award, brand }: { award: Certificate; brand: string }) {
           <strong>Instrutor responsável · {award.instructor}</strong>
         )}
         <Award size={30} />
-        <small>Registro {award.id}</small>
+        <AwardCode award={award} />
       </article>
     </>
   );
 }
-function Tutor({ courseId, lessonId }: { courseId: string; lessonId: string }) {
-  const [answer, setAnswer] = useState(""),
-    [busy, setBusy] = useState(false),
-    [question, setQuestion] = useState("");
-  return (
-    <form
-      className="ac-box ac-tutor"
-      onSubmit={async (e) => {
-        e.preventDefault();
-        if (busy || !question.trim()) return;
-        setBusy(true);
-        setAnswer("");
-        try {
-          const res = await fetch("/portal/api/tutor", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-              courseId,
-              lessonId,
-              question: question.trim(),
-            }),
-          });
-          const data = await res.json();
-          setAnswer(
-            data.answer ||
-              (typeof data.error === "string"
-                ? data.error
-                : data.error?.message) ||
-              "Tutor indisponível no momento.",
-          );
-        } catch {
-          setAnswer("Não foi possível consultar o tutor.");
-        } finally {
-          setBusy(false);
-        }
-      }}
-    >
-      <h2>
-        <Sparkles /> Tutor de IA
-      </h2>
-      <label>
-        Tire dúvidas sobre esta aula
-        <textarea
-          rows={3}
-          maxLength={500}
-          value={question}
-          placeholder="Qual é sua dúvida?"
-          onChange={(e) => setQuestion(e.target.value)}
-        />
-      </label>
-      <small>Evite dados pessoais. Confira as respostas da IA.</small>
-      <button className="portal-button" disabled={busy || !question.trim()}>
-        {busy ? "Consultando…" : "Perguntar à IA"}
-      </button>
-      <p role="status">{answer}</p>
-    </form>
-  );
-}
-
 async function load(
   action?: StudentAction,
   signal?: AbortSignal,
@@ -223,12 +171,16 @@ function clock(seconds: number) {
   );
 }
 function Movie({
+  courseId,
+  onNext,
   lesson,
   start,
   persist,
 }: {
   lesson: Lesson;
+  onNext?: () => void;
   start: number;
+  courseId: string;
   persist: (seconds: number, force: boolean) => void;
 }) {
   const source = academyVideo(lesson.url);
@@ -245,6 +197,78 @@ function Movie({
     volume: 1,
     duration: 0,
   });
+  useEffect(() => {
+    const jump = (e: Event) => {
+      const d = (e as CustomEvent).detail;
+      if (d?.id !== lesson.id || !Number.isFinite(d.seconds)) return;
+      if (native.current) native.current.currentTime = d.seconds;
+      else adapter.current?.seek(d.seconds);
+    };
+    window.addEventListener("academy-seek", jump);
+    return () => window.removeEventListener("academy-seek", jump);
+  }, [lesson.id]);
+  const playhead = useRef(0);
+  playhead.current = state.seconds;
+  useEffect(() => {
+    if (!state.playing) return;
+    let prev = playhead.current,
+      last = performance.now();
+    const report = () => {
+      const now = performance.now(),
+        elapsed = (now - last) / 1000,
+        delta = playhead.current - prev;
+      last = now;
+      prev = playhead.current;
+      if (delta <= 0 || delta > elapsed * 3 || elapsed < 1 || elapsed > 35)
+        return;
+      void fetch("/portal/api/activity", {
+        method: "POST",
+        keepalive: true,
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          courseId,
+          lessonId: lesson.id,
+          seconds: Math.round(elapsed),
+        }),
+      }).catch(() => {});
+    };
+    const timer = setInterval(report, 20000);
+    return () => {
+      clearInterval(timer);
+      report();
+    };
+  }, [state.playing, courseId, lesson.id]);
+  const [rate, setRate] = useState(1);
+  const preference = "academy-next-" + courseId;
+  const [auto, setAuto] = useState(() => {
+    try {
+      return sessionStorage.getItem(preference) === "on";
+    } catch {
+      return false;
+    }
+  });
+  const [ended, setEnded] = useState(false);
+  const [countdown, remaining] = useState(0);
+  const nextRef = useRef(onNext);
+  useEffect(() => {
+    nextRef.current = onNext;
+  }, [onNext]);
+  useEffect(() => {
+    if (ended && auto && nextRef.current) remaining(5);
+    else remaining(0);
+  }, [ended, auto]);
+  useEffect(() => {
+    if (!countdown || !auto || !ended) return;
+    const timer = setTimeout(() => {
+      remaining(countdown - 1);
+      if (
+        countdown === 1 &&
+        !document.querySelector(".ac-split[data-note-dirty=true]")
+      )
+        nextRef.current?.();
+    }, 1000);
+    return () => clearTimeout(timer);
+  }, [countdown, auto, ended]);
   const full = nativeFull || fallback;
   useEffect(() => {
     const change = () =>
@@ -283,6 +307,7 @@ function Movie({
   function refresh() {
     const v = native.current;
     if (!v) return;
+    if (!v.paused) setEnded(false);
     setState({
       playing: !v.paused,
       seconds: v.currentTime,
@@ -309,7 +334,11 @@ function Movie({
       {source.kind === "video" ? (
         <video
           className="ac-video"
+          ref={native}
+          aria-label={lesson.title}
           controls
+          onEnded={() => setEnded(true)}
+          onRateChange={(e) => setRate(e.currentTarget.playbackRate)}
           playsInline
           preload="metadata"
           src={source.src}
@@ -339,6 +368,8 @@ function Movie({
               e.currentTarget,
               source.provider,
               (s) => {
+                if (s.ended) setEnded(true);
+                else if (s.playing) setEnded(false);
                 setState((prev) => ({ ...prev, ...s }));
                 if (!resumed && s.duration) {
                   resumed = true;
@@ -387,6 +418,22 @@ function Movie({
             <span>
               {clock(state.seconds)} / {clock(state.duration)}
             </span>
+            {source.kind === "video" && (
+              <select
+                aria-label="Velocidade de reprodução"
+                value={rate}
+                onChange={(e) => {
+                  if (native.current)
+                    native.current.playbackRate = Number(e.target.value);
+                }}
+              >
+                {[0.5, 0.75, 1, 1.25, 1.5, 1.75, 2].map((speed) => (
+                  <option key={speed} value={speed}>
+                    {speed.toLocaleString("pt-BR")}×
+                  </option>
+                ))}
+              </select>
+            )}
             <Volume2 size={16} />
             <input
               aria-label="Volume"
@@ -409,6 +456,7 @@ function Movie({
         {!full && (
           <button
             className="ac-mode"
+            aria-label={theater ? "Modo normal" : "Modo teatro"}
             aria-pressed={theater}
             onClick={() => {
               setTheater(!theater);
@@ -419,7 +467,7 @@ function Movie({
             title="Modo teatro"
           >
             <Monitor />
-            {theater ? "Modo normal" : "Modo teatro"}
+            <span>{theater ? "Modo normal" : "Modo teatro"}</span>
           </button>
         )}
         <button
@@ -430,6 +478,31 @@ function Movie({
         >
           {full ? <Minimize /> : <Maximize />}
         </button>
+        {onNext && (
+          <div className="ac-advance">
+            <label>
+              <input
+                type="checkbox"
+                checked={auto}
+                onChange={(e) => {
+                  const checked = e.target.checked;
+                  setAuto(checked);
+                  try {
+                    sessionStorage.setItem(preference, checked ? "on" : "off");
+                  } catch {}
+                }}
+              />{" "}
+              Avançar ao terminar
+            </label>
+            {countdown > 0 ? (
+              <button type="button" onClick={() => setEnded(false)}>
+                Cancelar avanço ({countdown}s)
+              </button>
+            ) : (
+              <small>Conclusão manual</small>
+            )}
+          </div>
+        )}
       </div>
     </div>
   );
@@ -535,7 +608,17 @@ function Player({
       </div>
       <div className="ac-split" data-note-dirty={dirty}>
         <div className="ac-stack">
-          <Movie lesson={lesson} start={row?.seconds ?? 0} persist={position} />
+          <Movie
+            onNext={
+              course.lessons[idx + 1]
+                ? () => go(course, course.lessons[idx + 1])
+                : undefined
+            }
+            courseId={course.id}
+            lesson={lesson}
+            start={row?.seconds ?? 0}
+            persist={position}
+          />
           <div className="ac-row">
             <h1>{lesson.title}</h1>
             {row?.done ? (
@@ -630,7 +713,18 @@ function Player({
         </div>
         <aside className="ac-stack">
           {outline}
-          <Tutor courseId={course.id} lessonId={lesson.id} />
+          <ExamPanel
+            course={course}
+            data={data}
+            update={update}
+            key={course.id}
+          />
+          <LessonTutor
+            key={lesson.id}
+            courseId={course.id}
+            lesson={lesson}
+            support={data.support}
+          />
         </aside>
       </div>
     </>
@@ -676,12 +770,17 @@ export function Academy({ brand }: { brand: string }) {
   const award = certificates.find((c) => c.id === params.get("certificado"));
   const sections = ["meus", "catalogo", "certificados"];
   const tab = Math.max(0, sections.indexOf(params.get("vista") ?? ""));
+  const exams = data.exams;
   function activity(c: Course) {
     const rows = progress.filter((p) => p.courseId === c.id);
     const done = new Set(rows.filter((p) => p.done).map((p) => p.lessonId));
     const count = c.lessons.filter((l) => done.has(l.id)).length;
+    const exam = exams?.[c.id];
+    const passed = exam?.scores.some((s) => s >= exam.minimum) ?? false;
     const percent = c.lessonCount
-      ? Math.floor((100 * count) / c.lessonCount)
+      ? Math.floor(
+          (100 * (count + Number(passed))) / (c.lessonCount + Number(!!exam)),
+        )
       : 0;
     const recent = rows.find((p) => !p.done && p.seconds > 0);
     const next =
@@ -724,9 +823,11 @@ export function Academy({ brand }: { brand: string }) {
                   <CirclePlay />
                   {percent === 100
                     ? "Rever curso"
-                    : count || latest
-                      ? "Continuar aula"
-                      : "Iniciar curso"}
+                    : count === c.lessonCount
+                      ? "Fazer prova"
+                      : count || latest
+                        ? "Continuar aula"
+                        : "Iniciar curso"}
                 </button>
                 {!detail && (
                   <button onClick={() => go(c)}>
@@ -871,6 +972,7 @@ export function Academy({ brand }: { brand: string }) {
               {accessible.length} cursos · {certificates.length} certificados
             </span>
           </div>
+          <CommerceBrand />
           {tabs(
             ["Meus cursos", "Catálogo", "Certificados"],
             [<GraduationCap key="c" />, <Grid2X2 key="g" />, <Award key="a" />],
@@ -901,6 +1003,8 @@ export function Academy({ brand }: { brand: string }) {
           ) : (
             <>
               {tab === 0 && hero && feature(hero)}
+              {tab === 0 && <LearningPaths data={data} />}
+              {tab === 1 && <CommerceShop />}
               {tab === 1 ? (
                 <input
                   type="search"

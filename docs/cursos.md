@@ -1,9 +1,9 @@
 # Cursos e treinamentos
 
 1. Em Configurações → Módulos, ative Portal do cliente e Cursos e treinamentos. Use uma conta de proprietário ou administrador com permissão para configurar o CRM e sem filtro de atendimento.
-2. Abra Cursos e treinamentos → Editor de cursos. Cadastre título, capa, instrutor, módulos e aulas. Ao habilitar o certificado, o aluno poderá imprimi-lo após marcar todas as aulas como concluídas. A conclusão é declarada pelo aluno.
+2. Abra Cursos e treinamentos → Editor de cursos. Cadastre título, capa, instrutor, módulos e aulas. Ao habilitar o certificado, o aluno poderá imprimi-lo após marcar todas as aulas como concluídas. A conclusão de cada aula é declarada pelo aluno. Se houver prova, o certificado também depende da aprovação.
 3. Cole o link HTTPS de cada vídeo. O YouTube aceita links de vídeo, youtu.be, Shorts e live. No Vimeo não listado, preserve o código privado do link. No Bunny Stream copie o endereço de reprodução ou incorporação com biblioteca e identificador do vídeo. Também são aceitos Cloudflare Stream e arquivos MP4 via HTTPS. A hospedagem do vídeo continua no provedor. Configure nele a permissão para incorporar no domínio do portal. Links temporários precisam ser renovados antes de expirar.
-4. Inclua na descrição da aula o conteúdo que servirá de referência para o tutor. O tutor consulta o provedor de IA da instalação sob demanda e pode gerar custos. Ele não transcreve o vídeo. Não coloque segredos no conteúdo.
+4. Em Transcrição e criação com IA, cole o texto da aula ou importe TXT, SRT ou VTT de até 60 mil caracteres. Para navegar no vídeo, use tempos como 02:15. Também pode enviar um áudio de até 20 MB ao provedor de transcrição habilitado. O texto retornado pode vir sem marcações de tempo. Não há download automático do vídeo. Revise a proposta de aula e exercícios antes de substituir título e descrição. O tutor usa o texto e a transcrição da aula autorizada e pode indicar um trecho, ler a resposta pelo navegador e abrir um formulário de suporte para o aluno enviar. Consultas e transcrições podem gerar custos. Evite informações sensíveis.
 5. Publique e abra Matrículas e acessos. A regra individual usa um participante ativo do portal. Os convites de boas-vindas são opcionais na criação de uma matrícula individual vigente. O WhatsApp requer permissão de envio e conversa individual recente. A regra por plano depende do módulo de serviços e do contrato ativo do cadastro vinculado. A vigência limita o acesso. Outra regra válida mantém o acesso mesmo quando uma delas é revogada.
 6. No Portal → Meus cursos, o aluno pode retomar uma aula, fazer anotações privadas, consultar os materiais e ver certificados. O catálogo pode mostrar cursos publicados sem expor as aulas a quem ainda não recebeu acesso. A posição de reprodução depende dos eventos disponibilizados pelo provedor.
 7. A Agenda da equipe mostra o início e o término definidos nas regras de acesso. Meu Dia sinaliza períodos prestes a terminar. Resultados mostra atividade dos últimos 30 dias e certificados emitidos.
@@ -12,18 +12,21 @@
 
 Com o simulador de teste atualizado e sem outros usuários de teste temporários, execute `node scripts/local/testar-cursos.mjs --browser`. O teste cria registros temporários e limpa os dados ao final. Os vídeos são simulados. Verifique a política de incorporação, áudio, controles e retomada com um vídeo da sua própria conta antes de abrir o curso aos clientes.
 
-## Cronograma original e situação na 2.16.0
+## Cronograma consolidado na versão local 2.22.0
 
-Os números da tabela identificam os marcos propostos. A única versão do módulo preparada para esta distribuição é a 2.16.0. Recursos antecipados não equivalem à conclusão das etapas.
+Os marcos abaixo descrevem funcionalidades acumuladas. A 2.16.0 foi distribuída separadamente. A atualização local inclui as migrações 0207, 0208 e 0209 e preserva matrículas e certificados anteriores.
 
-| Marco | Já disponível no código | Critérios restantes para validação |
+| Marco | Onde encontrar | Comportamento |
 | --- | --- | --- |
-| 2.16.0 · Estrutura | Catálogo, editor, módulos, aulas, materiais e player com modo teatro e tela cheia. | Conferir incorporação e retomada com vídeos reais de cada provedor e nos dispositivos dos alunos. |
-| 2.17.0 · Área do aluno | Portal, anotações, progresso, matrículas, vigência e revogação. | Recursos centrais antecipados. Conferir com alunos de teste o isolamento, o acesso por mais de uma regra e a expiração. |
-| 2.18.0 · Integrações | Acesso por serviço com contrato ativo, convite opcional, períodos na Agenda e vencimentos no Meu Dia. | Validar liberação por pagamento confirmado e estorno sem duplicar matrículas, link no serviço, lembretes por inatividade, aviso de novas aulas e tarefas de suporte. |
-| 2.19.0 · Avaliações | Certificado imprimível por conclusão declarada. | Implementar trilhas, pré-requisitos, provas com nota e tentativas, modelo de certificado personalizável e validação pública por código e QR. |
-| 2.20.0 · IA | Tutor textual com o conteúdo autorizado da aula. | Incorporar transcrições, referências a trechos, criação assistida de aulas e exercícios, voz e encaminhamento ao suporte. Verificar privacidade e custo. |
-| 2.21.0 · Análise | Painel de atividade, conclusão por curso, evolução de certificados e integração com Resultados. | Medir evasão, evolução de matrículas, tempo assistido quando disponível, notas, dúvidas e receita. Validar relatórios e recomendações com IA. |
-| 2.22.0 · Comercialização | O portal reutiliza a marca da instalação. | Implementar venda de cursos, assinaturas, pacotes, cupons, integração financeira e fiscal e personalização avançada da escola. Testar compra, renovação, cancelamento e reembolso em ambiente de teste. |
+| 2.17.0 | Portal → Meus cursos | O progresso, as anotações, a retomada e os acessos foram antecipados na 2.16.0. O player agora permite avanço opcional sem marcar conclusão automática e controle de velocidade em MP4. |
+| 2.18.0 | Cursos → Aprendizagem | Regras de e-mail e tarefa desligadas por padrão. As ofertas comerciais verificam contrato, pagamento e vigência. |
+| 2.19.0 | Editor de cursos | Organize trilhas e pré-requisitos, defina nota mínima, tentativas e textos do certificado. O QR contém o endereço público de validação. Quem obtiver o código poderá consultar aluno, título, carga horária, data e assinatura impressa. |
+| 2.20.0 | Editor e tutor da aula | Prepare conteúdo com IA, revise antes de salvar e ofereça ao aluno referências, leitura em voz alta e contato com suporte. |
+| 2.21.0 | Visão geral e Aprendizagem | Confira indicadores por curso e aula, matrículas, notas, dúvidas e receita, exporte o CSV e solicite análise de IA. |
+| 2.22.0 | Loja e marca | Configure identidade, pacotes de cursos, assinaturas e cupons pelo [guia de venda](commerce-academy.md). |
 
-Antes de anunciar cada marco, registrar testes dos acessos permitidos e negados, conferir as telas no celular e no desktop e separar simulação de homologação externa.
+### Limites e operação
+
+- O ciclo de acompanhamento roda a cada dez minutos fora do simulador. O primeiro lembrete exige matrícula individual há pelo menos três dias. A interrupção exige sete dias sem atualizar o progresso. A tarefa é destinada ao gestor que salvou a regra, após duas tentativas sem aprovação. O aviso de novas aulas considera matrícula individual ou atividade anterior. O CRM verifica o acesso atual antes de agir. Não há reenvio automático após falha.
+- A contagem de matrículas semanais considera regras individuais ainda cadastradas. As já existentes recebem a data da migração. O tempo assistido é estimado com o player em movimento. Inatividade não comprova desistência. As métricas não usam notas privadas nem armazenam o texto das perguntas.
+- A receita soma os valores confirmados de planos com oferta, incluindo outros serviços desses pacotes. Não é uma divisão da receita entre aulas. Para validar integrações, use contas de teste antes de abrir vendas ou ligar notificações.

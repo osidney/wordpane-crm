@@ -105,9 +105,20 @@ describe("Controles do player", () => {
           expect.stringContaining(seek),
           origin,
         );
+        const ended =
+          provider === "YouTube"
+            ? { event: "onStateChange", info: 0 }
+            : { event: "ended" };
+        w.dispatchEvent(
+          Object.assign(new Event("message"), { origin, source, data: ended }),
+        );
+        expect(onState).toHaveBeenLastCalledWith({
+          playing: false,
+          ended: true,
+        });
         player.destroy();
         emit(origin, source);
-        expect(onState).toHaveBeenCalledTimes(1);
+        expect(onState).toHaveBeenCalledTimes(2);
       } finally {
         player.destroy();
         vi.unstubAllGlobals();

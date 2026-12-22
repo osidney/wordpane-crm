@@ -2,6 +2,7 @@ import { apiError, parseBody } from "@/lib/api";
 import { mismoOrigen } from "@/server/oauth/puerta";
 import { academyEnabled } from "@/server/academy/access";
 import {
+  portalPermissions,
   portalOrganization,
   portalSession,
 } from "@/server/customer-portal/access";
@@ -22,9 +23,15 @@ async function handle(req: Request) {
     if (!(await recordProgress(member, parsed.data)))
       return apiError(403, "forbidden", "Aula indisponível.");
   }
-  return Response.json(await studentData(member), {
-    headers: { "Cache-Control": "private, no-store" },
-  });
+  return Response.json(
+    {
+      ...(await studentData(member)),
+      support: portalPermissions(member.role).support,
+    },
+    {
+      headers: { "Cache-Control": "private, no-store" },
+    },
+  );
 }
 export const GET = handle;
 export const POST = handle;

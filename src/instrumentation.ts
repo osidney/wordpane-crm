@@ -36,6 +36,7 @@ export async function register(): Promise<void> {
     (await import("./server/birthdays/worker")).startBirthdays();
     (await import("./server/tasks/recurrence-worker")).startTaskSeries();
     (await import("./server/task-flows/worker")).startTaskFlows();
+    (await import("./server/academy/worker")).startAcademyWorker();
     (await import("./server/marketing/connectors")).startMarketingSync();
     (await import("./server/marketing/reports")).startMarketingReports();
     (await import("./server/marketing/social-worker")).startSocialWorker();

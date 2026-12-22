@@ -1,3 +1,5 @@
+import { ExamEditor } from "./exam-editor";
+import { LessonAssistant } from "./lesson-assistant";
 import { askCrm } from "@/components/ui/ask-crm";
 import { useState, useEffect, type RefObject } from "react";
 import {
@@ -346,6 +348,7 @@ export function Editor({
               Configurar liberação
             </Button>
           </Panel>
+          <ExamEditor course={c} courses={data.courses} set={set} />
           <Panel title="Certificado" icon={Award}>
             <label className="flex items-center gap-2">
               <input
@@ -496,6 +499,7 @@ function LessonDialog({
             onChange={(e) => set({ ...l, description: e.target.value })}
           />
         </label>
+        <LessonAssistant lesson={l} set={set} />
         {l.materials.map((m, i) => (
           <div key={i} className={stack + " rounded-xl border p-3"}>
             <label>

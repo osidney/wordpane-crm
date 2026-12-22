@@ -1,6 +1,8 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import {
+  ShoppingBag,
+  ChartNoAxesCombined,
   GraduationCap,
   BookOpen,
   Users,
@@ -15,10 +17,14 @@ import { SectionPicker } from "@/components/ui/section-picker";
 import { Dashboard } from "./dashboard";
 import { Editor } from "./editor";
 import { Access } from "./access";
+import { CommerceAdmin } from "./commerce";
+import { Insights } from "./insights";
 const options = [
   { value: "resultados", label: "Visão geral", icon: LayoutDashboard },
   { value: "editor", label: "Editor de cursos", icon: BookOpen },
   { value: "acessos", label: "Matrículas e acessos", icon: Users },
+  { value: "loja", label: "Loja e marca", icon: ShoppingBag },
+  { value: "analise", label: "Aprendizagem", icon: ChartNoAxesCombined },
 ] as const;
 type Tab = (typeof options)[number]["value"];
 async function request(body?: AdminAction) {
@@ -181,7 +187,7 @@ export function Courses({
                 if (t !== tab) move(t);
               }}
             >
-              <div className="grid grid-cols-3 rounded-xl bg-subtle p-1">
+              <div className="grid grid-cols-2 lg:grid-cols-5 rounded-xl bg-subtle p-1">
                 {options.map(({ value, label, icon: Icon }) => (
                   <Button
                     key={value}
@@ -200,7 +206,11 @@ export function Courses({
                 ))}
               </div>
             </SectionPicker>
-            {tab === "resultados" ? (
+            {tab === "loja" ? (
+              <CommerceAdmin />
+            ) : tab === "analise" ? (
+              <Insights />
+            ) : tab === "resultados" ? (
               <Dashboard
                 data={data}
                 edit={(c) => move("editor", c)}

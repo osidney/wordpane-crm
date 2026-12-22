@@ -2,6 +2,7 @@
 // player's origin, and events from other frames cannot change lesson progress.
 type Playback = {
   playing?: boolean;
+  ended?: boolean;
   seconds?: number;
   duration?: number;
   volume?: number;
@@ -66,6 +67,8 @@ export function connectPlayer(
     if (name === "pause" || name === "ended") state.playing = false;
     const code = name === "onStateChange" ? info : info?.playerState;
     if ([0, 1, 2].includes(code)) state.playing = code === 1;
+    if (name === "ended" || (youtube && name === "onStateChange" && code === 0))
+      state.ended = true;
     const seconds = info?.seconds ?? info?.currentTime;
     const duration = name === "getDuration" ? info : info?.duration;
     const volume = name === "getVolume" ? info : info?.volume;

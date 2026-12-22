@@ -71,6 +71,8 @@ export const academyCertificate = pgTable(
     ...fk(),
     title: text("title").notNull(),
     student: text("student").notNull(),
+    signature: text("signature").default("").notNull(),
+    statement: text("statement").default("").notNull(),
     instructor: text("instructor").notNull(),
     minutes: integer("minutes").notNull(),
     issuedAt: date("issued_at").defaultNow().notNull(),

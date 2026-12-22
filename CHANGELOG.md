@@ -1,5 +1,15 @@
 # Histórico do WordPane CRM
 
+## 2.22.0
+
+- Distribuição acumulada da Academy. Loja com identidade própria, planos de serviços, pacotes de cursos, cupons, contratos e assinaturas.
+- Marco 2.21.0 · Indicadores de aprendizagem, relatório CSV e sugestões com IA.
+- Marco 2.20.0 · Tutor com transcrição, voz, referência a trechos e suporte. Criação assistida de aulas e questões.
+- Marco 2.19.0 · Trilhas, pré-requisitos, avaliações, limite de tentativas e certificado com QR.
+- Marco 2.18.0 · Acessos por pagamento, lembretes, avisos de aulas novas e tarefas de acompanhamento opcionais.
+- Marco 2.17.0 · Área do aluno com controles de vídeo e avanço opcional. Matrículas, progresso e permissões foram antecipados na 2.16.0.
+- Faça backup e aplique as migrações 0207 a 0209. Confira [Cursos e treinamentos](docs/cursos.md) antes de habilitar as automações.
+
 ## 2.16.0
 
 - Confirmações do CRM seguem o tema da instalação e identificam a ação antes de excluir registros ou descartar alterações.

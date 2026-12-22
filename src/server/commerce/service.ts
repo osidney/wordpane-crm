@@ -36,7 +36,10 @@ export async function portalCommerce(member: PortalMember) {
   if (member.role === "support" || !(await commerceEnabled(org)))
     return {
       plans: [] as Plan[],
-      contracts: [] as (Contract & { signerName: string | null })[],
+      contracts: [] as (Contract & {
+        hasCourses?: boolean;
+        signerName: string | null;
+      })[],
     };
   const sql = getSql();
   const [plans, contracts] = await Promise.all([
@@ -44,8 +47,11 @@ export async function portalCommerce(member: PortalMember) {
       Plan[]
     >`select id,data,published from commerce_plan where organization_id=${org} and published order by (data->>'featured')::boolean desc,data->>'name'`,
     sql<
-      (Contract & { evidence: EncryptedValue | null })[]
+      (Contract & { hasCourses: boolean; evidence: EncryptedValue | null })[]
     >`select evidence,id,plan_id,parent_id,is_renewal,external_id,state,starts_on::text,ends_on::text,minimum_until::text,created_at::text,accepted_at::text,body,body_hash,snapshot
+, exists(select 1 from settings_module s where s.organization_id=${org} and s.module='academy' and (
+ exists(select 1 from academy_package k where k.organization_id=s.organization_id and k.plan_id=commerce_contract.plan_id)
+ or exists(select 1 from academy_grant g where g.organization_id=s.organization_id and g.service_id=commerce_contract.plan_id))) as "hasCourses"
  from commerce_contract where organization_id=${org} and contact_id=${contactId} order by created_at desc`,
   ]);
   return {
@@ -201,6 +207,12 @@ export type IssueOptions = {
   approval?: string;
   price?: number;
   portal?: boolean;
+  academy?: {
+    titles: string[];
+    revision: string;
+    plan: PlanData;
+    coupon: string;
+  };
 };
 export async function issue(options: IssueOptions): Promise<string> {
   const {
@@ -259,11 +271,17 @@ export async function issue(options: IssueOptions): Promise<string> {
           snapshot,
           start,
           id,
-          parent
-            ? "Aditivo ao contrato " + parent
-            : external
-              ? "Pedido vinculado #" + external
-              : undefined,
+          options.academy
+            ? "Treinamentos incluídos: " +
+                options.academy.titles.join(" · ") +
+                (options.academy.coupon
+                  ? "\nCupom aplicado: " + options.academy.coupon
+                  : "")
+            : parent
+              ? "Aditivo ao contrato " + parent
+              : external
+                ? "Pedido vinculado #" + external
+                : undefined,
         );
   return sql.begin(async (tx) => {
     await actor(tx, actorId);
@@ -280,6 +298,26 @@ export async function issue(options: IssueOptions): Promise<string> {
       await tx`select id from commerce_plan where organization_id=${org} and id=${planId} and data=${JSON.stringify(plan.data)}::text::jsonb and (published or ${!portal}) for share`;
     if (!current)
       throw new CommerceError("O plano mudou. Confira as condições novamente.");
+    if (options.academy) {
+      const offer = options.academy;
+      const [valid] =
+        await tx`select 1 from academy_offer a join commerce_plan p on p.organization_id=a.organization_id and p.id=a.plan_id
+        where a.organization_id=${org} and a.plan_id=${planId} and a.enabled and a.revision=${offer.revision}
+        and p.data=${JSON.stringify(offer.plan)}::text::jsonb
+        and (${!offer.coupon} or (a.coupon=${offer.coupon} and (a.expires is null or a.expires>=${todayInBrazil()})))
+        and not exists(select 1 from academy_package ap join academy_course ac using(organization_id)
+          where ap.organization_id=a.organization_id and ap.plan_id=a.plan_id and ac.id=ap.course_id and ac.data->>'published'<>'true')
+        for share of a`;
+      if (!valid)
+        throw new CommerceError("Oferta alterada. Atualize o catálogo.");
+      const [prior] =
+        await tx`select id from commerce_contract where organization_id=${org} and contact_id=${contactId} and plan_id=${planId}
+        and (state in ('pending','requested','accepted') or (state='active' and ends_on>${todayInBrazil()}))`;
+      if (prior)
+        throw new CommerceError(
+          "Já existe uma contratação deste plano. Consulte seus contratos.",
+        );
+    }
     if (parent) {
       const [base] =
         await tx`select id from commerce_contract where organization_id=${org} and contact_id=${contactId} and id=${parent} and accepted_at is not null and state='active' for share`;

@@ -1,4 +1,5 @@
 export type Lesson = {
+  transcript?: string;
   id: string;
   module: string;
   title: string;
@@ -7,7 +8,18 @@ export type Lesson = {
   minutes: number;
   materials: { title: string; url: string }[];
 };
+export type Exam = {
+  questions: { text: string; options: string[]; correct: number }[];
+  minimum: number;
+  limit: number;
+  revision?: string;
+};
 export type Course = {
+  exam?: Exam;
+  path?: string;
+  prerequisite?: string;
+  signature?: string;
+  statement?: string;
   id: string;
   title: string;
   description: string;
@@ -36,6 +48,8 @@ export type Progress = {
   updatedAt: string;
 };
 export type Certificate = {
+  signature?: string;
+  statement?: string;
   id: string;
   courseId: string;
   title: string;
@@ -45,6 +59,17 @@ export type Certificate = {
   issuedAt: string;
 };
 export type StudentData = {
+  support?: boolean;
+  exams?: Record<
+    string,
+    {
+      questions: Omit<Exam["questions"][number], "correct">[];
+      minimum: number;
+      limit: number;
+      revision: string;
+      scores: number[];
+    }
+  >;
   courses: (Course & {
     accessible: boolean;
     lessonCount: number;

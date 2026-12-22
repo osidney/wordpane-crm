@@ -87,10 +87,23 @@ export async function transcribeAudioAsset(
   const stored = await leerAdjunto(org, asset);
   if (!stored?.data.length) throw new ProcessingError("Áudio indisponível.");
   if (stored.data.length > maxBytes) throw new ProcessingError("O áudio excede 25 MB.", true);
-  const format = audioFormat(stored.asset.mimeType, stored.data);
+  return transcribeAudioBytes(org, stored.data, stored.asset.mimeType, provider, model, timeoutMs, conversation);
+}
+
+export async function transcribeAudioBytes(
+  org: string,
+  data: Buffer,
+  mime: string | null,
+  provider: AudioProvider,
+  model: string,
+  timeoutMs?: number,
+  conversation?: string,
+): Promise<string> {
+  if (!data.length || data.length > 25 * 1024 * 1024) throw new ProcessingError("Tamanho do áudio incompatível.", true);
+  const format = audioFormat(mime, data);
   if (!format) throw new ProcessingError("Formato de áudio incompatível.", true);
   const result = await measured({org,provider,model,kind:"transcription",channel:await audioChannel(org,conversation)},()=>requestAudioProvider(
-    org, provider, "audio/transcriptions", transcriptionBody(provider, model, stored.data, format), timeoutMs,
+    org, provider, "audio/transcriptions", transcriptionBody(provider, model, data, format), timeoutMs,
   ));
   const transcript = typeof result.text === "string" ? result.text.trim() : "";
   if (!transcript) throw new ProcessingError("Nenhuma fala identificada no áudio.", true);

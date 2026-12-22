@@ -345,6 +345,11 @@ export function Commerce({
                 condições, acompanhar a vigência e acessar o contrato.
               </p>
             )}
+            {services && c.state === "active" && c.hasCourses && (
+              <Link className="portal-inline" href="/portal?guia=cursos">
+                Acessar treinamentos <ArrowRight size={16} />
+              </Link>
+            )}
             {services && d.description && <p>{d.description}</p>}
             <div className={s.summary}>
               <Price data={d} />

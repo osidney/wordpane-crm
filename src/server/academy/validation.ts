@@ -16,6 +16,7 @@ const link = z
 const uuid = z.uuid().toLowerCase();
 const id = z.union([uuid, z.literal("")]);
 const lesson = z.object({
+  transcript: z.string().max(60000).optional(),
   id: uuid,
   module: title,
   title,
@@ -38,6 +39,38 @@ const course = z
     instructor: z.string().max(160),
     published: z.boolean(),
     certificate: z.boolean(),
+    path: z.string().trim().max(100).optional(),
+    prerequisite: id.optional(),
+    signature: z.string().trim().max(100).optional(),
+    statement: z.string().trim().max(300).optional(),
+    exam: z
+      .object({
+        revision: uuid.optional(),
+        minimum: z.number().int().min(1).max(100),
+        limit: z.number().int().min(1).max(10),
+        questions: z
+          .array(
+            z
+              .object({
+                text: z.string().trim().min(1).max(500),
+                options: z
+                  .array(z.string().trim().min(1).max(250))
+                  .min(2)
+                  .max(6),
+                correct: z.number().int().min(0),
+              })
+              .refine(
+                (q) =>
+                  q.correct < q.options.length &&
+                  new Set(q.options.map((o) => o.toLowerCase())).size ===
+                    q.options.length,
+                "Escolha uma alternativa correta e não repita opções.",
+              ),
+          )
+          .min(1)
+          .max(30),
+      })
+      .optional(),
     lessons: z.array(lesson).max(200),
     updatedAt: time.or(z.literal("")),
   })

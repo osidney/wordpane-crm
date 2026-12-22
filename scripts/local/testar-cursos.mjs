@@ -33,7 +33,38 @@ const org = "(select id from organization)",
   hash = await hashPassword(password);
 const token = randomBytes(32).toString("base64url"),
   digest = createHash("sha256").update(token).digest("hex");
-const modules = ["customer_portal", "academy"].filter(
+const planId = randomUUID(),
+  plan = {
+    name: "Pacote de testes " + id,
+    description: "Monitoramento e suporte técnico para o seu site.",
+    category: "Infraestrutura",
+    benefits: "Backup diário\nCertificado SSL\nSuporte especializado",
+    icon: "",
+    price: 18900,
+    setup: 5000,
+    cycle: "monthly",
+    term: 12,
+    minimum: 6,
+    autoRenew: false,
+    featured: true,
+    cancellation: "Solicite a alteração pelo portal do cliente.",
+    adjustment: "Anual",
+    mode: "direct",
+    templateId: "",
+    fiscalCode: "",
+    fiscalDescription: "",
+    fiscalProvider: "asaas",
+    fiscalRule: "manual",
+    fiscalReview: true,
+    automatic: true,
+    createTask: false,
+    createLead: false,
+    welcome: true,
+    trialDays: 0,
+    discount: 0,
+  };
+
+const modules = ["customer_portal", "academy", "commerce"].filter(
   (m) =>
     sql("select count(*) from settings_module where module='" + m + "'") ===
     "0",
@@ -115,6 +146,54 @@ insert into customer_portal_session(organization_id,member_id,digest,expires_at)
     const progress = { action: "progress", courseId, lessonId };
     assert.equal(find(await student()).lessons.length, 0);
     await student({ ...progress, done: true }, 403);
+    sql(
+      "insert into commerce_plan(id,organization_id,data,published) values('" +
+        planId +
+        "'," +
+        org +
+        ",'" +
+        JSON.stringify(plan) +
+        "'::jsonb,true)",
+    );
+    await req("/api/academy/commerce", staff, {
+      action: "offer",
+      plan: planId,
+      courses: [courseId],
+      enabled: true,
+      revision: null,
+      coupon: "AULA10",
+      percent: 10,
+      expires: null,
+    });
+    const shop = "/portal/api/cursos/commerce",
+      cookie = "wordpane_customer_portal=" + token;
+    const offer = (await req(shop, cookie)).offers.find((o) => o.id === planId);
+    assert(offer?.titles.includes(course.title));
+    const buy = {
+      plan: planId,
+      revision: offer.revision,
+      price: offer.price,
+      coupon: "AULA10",
+    };
+    await req(shop, cookie, { ...buy, price: 1 }, 409);
+    const contract = await req(shop, cookie, buy);
+    assert.equal(
+      sql(
+        "select snapshot->>'price' from commerce_contract where organization_id=" +
+          org +
+          " and plan_id='" +
+          planId +
+          "' and id='" +
+          contract.id +
+          "'",
+      ),
+      "17010",
+    );
+    await req(shop, cookie, buy, 409);
+    assert.equal(find(await student()).accessible, false);
+    console.log(
+      "Oferta, cupom, contrato, bloqueio antes do pagamento e duplicidade OK",
+    );
     const grant = (
       await admin({
         action: "grant",
@@ -129,6 +208,21 @@ insert into customer_portal_session(organization_id,member_id,digest,expires_at)
       })
     ).grants.find((g) => g.courseId === courseId);
     assert(grant);
+    const activity = async (status) => {
+      const r = await fetch(site + "/portal/api/activity", {
+        method: "POST",
+        headers: { ...headers, cookie: "wordpane_customer_portal=" + token },
+        body: JSON.stringify({ courseId, lessonId, seconds: 15 }),
+      });
+      assert.equal(r.status, status, "Tempo de reprodução");
+    };
+    await activity(204);
+    const report = await req("/api/academy/insights", staff);
+    assert(
+      report.lessons.some((l) => l.course === course.title && l.seconds === 15),
+    );
+    assert.equal((await fetch(site + "/api/academy/insights")).status, 401);
+    console.log("Tempo de reprodução, relatórios e controle de acesso OK");
     for (const [path, marker] of [
       ["/agenda", course.title],
       ["/meu-dia", "Ver matrículas"],
@@ -182,6 +276,26 @@ insert into customer_portal_session(organization_id,member_id,digest,expires_at)
         const button = (name) =>
           page.getByRole("button", { name, exact: true });
         const popup = page.locator("dialog[open][data-tone]");
+        for (const [tab, heading] of [
+          ["analise", "Atividade por aula"],
+          ["loja", "Identidade da escola"],
+        ]) {
+          await page.goto(site + "/cursos?aba=" + tab);
+          await page
+            .getByRole("heading", { name: heading, exact: true })
+            .waitFor();
+          for (const width of [320, 390, 1280]) {
+            await page.setViewportSize({ width, height: 800 });
+            await page.waitForTimeout(200);
+            assert(
+              await page.evaluate(
+                () => document.documentElement.scrollWidth <= window.innerWidth,
+              ),
+              tab + " overflow " + width,
+            );
+          }
+        }
+        console.log("Aprendizagem e Loja e marca em 320, 390 e 1280 px OK");
         await page.goto(site + "/cursos?aba=editor");
         await page.getByLabel("Selecionar curso").selectOption(courseId);
         const lessonName = "Crie seu primeiro funil de vendas";
@@ -288,6 +402,109 @@ insert into customer_portal_session(organization_id,member_id,digest,expires_at)
         console.log(
           "Gestão e player na interface local OK, com iframe simulado",
         );
+        const examTitle = "Avaliação " + id;
+        const testCourse = (
+          await admin({
+            action: "save",
+            course: {
+              ...course,
+              title: examTitle,
+              path: "Trilha " + id,
+              signature: "Equipe de treinamento",
+              exam: {
+                questions: [
+                  {
+                    text: "Quanto é dois mais dois?",
+                    options: ["Três", "Quatro"],
+                    correct: 1,
+                  },
+                ],
+                minimum: 70,
+                limit: 2,
+              },
+            },
+          })
+        ).courses.find((c) => c.title === examTitle);
+        assert(testCourse?.exam?.revision);
+        const testGrant = (
+          await admin({
+            action: "grant",
+            grant: { ...grant, id: "", courseId: testCourse.id },
+          })
+        ).grants.find((g) => g.courseId === testCourse.id);
+        assert(testGrant);
+        const learner = await student();
+        assert(!learner.courses.find((c) => c.id === testCourse.id).exam);
+        assert(!("correct" in learner.exams[testCourse.id].questions[0]));
+        const tryExam = () =>
+          req(
+            "/portal/api/prova",
+            "wordpane_customer_portal=" + token,
+            {
+              courseId: testCourse.id,
+              revision: testCourse.exam.revision,
+              answers: [1],
+            },
+            409,
+          );
+        await tryExam();
+        await page.goto(site + "/portal?guia=cursos");
+        const track = page
+          .locator("summary")
+          .filter({ hasText: "Trilha " + id });
+        await track.click();
+        await page
+          .getByRole("link", { name: new RegExp(examTitle) })
+          .first()
+          .waitFor();
+        await page.goto(
+          site +
+            "/portal?guia=cursos&curso=" +
+            testCourse.id +
+            "&aula=" +
+            lessonId,
+        );
+        await button("Concluir aula").click();
+        await page.getByLabel("Três", { exact: true }).check();
+        await button("Enviar prova").click();
+        await page.getByText(/Ainda não aprovado/).waitFor();
+        assert.equal(await button("Ver certificado").count(), 0);
+        await page.getByLabel("Quatro", { exact: true }).check();
+        await button("Enviar prova").click();
+        await button("Ver certificado").click();
+        await page
+          .getByText("Equipe de treinamento", { exact: true })
+          .waitFor();
+        await tryExam();
+        const link = page.getByRole("link", { name: /Validar registro/ });
+        const dest = await link.getAttribute("href");
+        assert.match(dest, /^\/portal\/certificado\/[a-f0-9-]+$/);
+        await page.waitForFunction(
+          () => document.querySelector(".ac-sheet canvas")?.width === 132,
+        );
+        const validation = await fetch(site + dest, { redirect: "manual" });
+        assert.equal(validation.status, 200);
+        const html = await validation.text();
+        assert(html.includes("Certificado válido") && html.includes(examTitle));
+        assert.equal(
+          (
+            await fetch(site + "/portal/certificado/" + randomUUID(), {
+              redirect: "manual",
+            })
+          ).status,
+          404,
+        );
+        console.log(
+          "Trilha, prova com reprovação e aprovação, QR e validação sem sessão OK",
+        );
+        await admin({ action: "revoke", id: testGrant.id });
+        sql(
+          "delete from academy_course where organization_id=" +
+            org +
+            " and id='" +
+            testCourse.id +
+            "'",
+        );
       } finally {
         await browser.close();
       }
@@ -304,12 +521,27 @@ insert into customer_portal_session(organization_id,member_id,digest,expires_at)
     await admin({ action: "revoke", id: grant.id });
     assert.equal(find(await student()).accessible, false);
     await student({ ...progress, seconds: 50 }, 403);
+    await activity(403);
     console.log("Curso, matrícula, progresso, certificado e revogação OK");
   }
 } finally {
   if (seeded) {
+    if (!check)
+      sql(
+        "begin;delete from commerce_contract where organization_id=" +
+          org +
+          " and contact_id='" +
+          id +
+          "' and plan_id='" +
+          planId +
+          "'; delete from commerce_plan where organization_id=" +
+          org +
+          " and id='" +
+          planId +
+          "';commit;",
+      );
     sql(`begin;
-${check ? "" : "delete from academy_course where organization_id=" + org + " and data->>'title'='Curso " + id + "';"}
+${check ? "" : "delete from academy_course where organization_id=" + org + " and data->>'title' in ('Curso " + id + "','Avaliação " + id + "');"}
 delete from customer_portal_member where organization_id=${org} and id='${id}';
 delete from contact where organization_id=${org} and id='${id}';
 delete from session where user_id='${id}';
