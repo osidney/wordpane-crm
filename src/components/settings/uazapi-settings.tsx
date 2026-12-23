@@ -22,6 +22,7 @@ import { UazSyncSettings, SyncMode, modes } from "./uaz-sync-settings";
 import styles from "./uazapi.module.css";
 
 type Account = {
+  managed?: boolean;
   key: string;
   name: string;
   connected: boolean;
@@ -181,6 +182,7 @@ export function UazapiSettings() {
                   <Mark round />
                   <div className="min-w-0">
                     <h3>{a.name}</h3>
+                    {a.managed && <small className="block text-muted-foreground">Gerenciado pela WordPane</small>}
                     <span className={styles.status} data-online={a.connected}>
                       {a.connected ? "Conectada" : "Aguardando conexão"}
                     </span>
@@ -243,7 +245,9 @@ export function UazapiSettings() {
                           size={16}
                         />
                       </Button>
-                      <div
+                      {a.managed ? (
+                        <a href="https://cliente.wordpanecrm.com.br/whatsapp" target="_blank" rel="noopener noreferrer" className="text-sm font-medium text-primary hover:underline">Área de clientes ↗</a>
+                      ) : <div
                         className="relative"
                         onBlur={(e) => {
                           if (!e.currentTarget.contains(e.relatedTarget))
@@ -286,7 +290,7 @@ export function UazapiSettings() {
                             </button>
                           </div>
                         )}
-                      </div>
+                      </div>}
                     </div>
                   </>
                 )}

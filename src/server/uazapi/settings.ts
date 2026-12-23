@@ -21,7 +21,7 @@ export function uazEnabled() {
 const table = schema.uazapiCredentials;
 export async function listUazAccounts(org: string) {
   if (!uazEnabled()) return [];
-  return getDb().select({ key: table.accountKey, name: table.instanceName, connected: table.connected, groupsEnabled: table.groupsEnabled, mode: sql<SyncPolicy["mode"]>`coalesce(${table.syncPolicy}->>'mode','full')` })
+  return getDb().select({ key: table.accountKey, managed: sql<boolean>`${table.platformConnectionId} is not null`, name: table.instanceName, connected: table.connected, groupsEnabled: table.groupsEnabled, mode: sql<SyncPolicy["mode"]>`coalesce(${table.syncPolicy}->>'mode','full')` })
     .from(table).where(scoped(table.organizationId, org, eq(table.active, true))).orderBy(table.instanceName);
 }
 
@@ -58,7 +58,7 @@ export async function uazCredentials(org: string, key = PRIMARY_UAZ) {
 }
 
 // Some Uazapi servers serialize a missing webhook list as JSON null.
-const hookList = z.array(z.object({ id: z.string(), url: z.string() })).nullable();
+const hookList = z.array(z.object({ id: z.string(), url: z.string() }).passthrough()).nullable();
 async function setHook(access: UazapiAccess, org: string, key: string, remove = false, groupsEnabled = false) {
   const address = new URL(
     "/api/webhooks/uazapi/" + encodeURIComponent(org),
@@ -76,13 +76,17 @@ async function setHook(access: UazapiAccess, org: string, key: string, remove = 
     return;
   }
   const hook = hooks[0];
+  const events = ["messages", "messages_update", "connection"];
+  const excludeMessages = groupsEnabled ? [] : ["isGroupYes"];
+  const same = (a: unknown, b: string[]) => Array.isArray(a) && a.length === b.length && b.every(x=>a.includes(x));
+  if (hook?.enabled === true && same(hook.events,events) && same(hook.excludeMessages,excludeMessages)
+      && hook.addUrlEvents === false && hook.addUrlTypesMessages === false) return;
   await uazRequest(access, "/webhook", {
     action: hook ? "update" : "add",
     id: hook?.id,
     enabled: true,
     url,
-    events: ["messages", "messages_update", "connection"],
-    excludeMessages: groupsEnabled ? [] : ["isGroupYes"],
+    events, excludeMessages,
     addUrlEvents: false,
     addUrlTypesMessages: false,
   });
@@ -94,9 +98,12 @@ export async function configureUaz(
   token: string,
   mode?: SyncPolicy["mode"],
   expectedAccount?: string,
+  managed?: { connectionId: string; instanceId: string; issued: number },
 ) {
   const access = { baseUrl: uazapiOrigin(baseUrl), token };
   const live = await uazInstance(access);
+  if (managed && managed.instanceId !== live.id)
+    throw new UazapiError(409, "Instância diferente da contratada.");
   const enc = encryptSecret(token);
   // Keep an instance bound to one tenant and only rotate keys on that instance.
   const key = await getDb().transaction(async (tx) => {
@@ -117,15 +124,22 @@ export async function configureUaz(
       );
     const accounts = await tx.select().from(table).where(scoped(table.organizationId, org));
     const previous = accounts.find(a => a.baseUrl === access.baseUrl && a.instanceId === live.id);
+    if (managed) await claimManagedRequest(tx, org, managed.connectionId, managed.issued);
+    if (previous?.platformConnectionId && previous.platformConnectionId !== managed?.connectionId)
+      throw new UazapiError(409, "Gerencie esta conexão pela área de clientes.");
     if (expectedAccount && (!previous?.active || previous.accountKey !== expectedAccount))
       throw new UazapiError(409, "As credenciais não correspondem à conexão selecionada.");
     const accountKey = previous?.accountKey ?? (accounts.length ? randomUUID() : PRIMARY_UAZ);
     if (previous?.active && mode && mode !== "full" && (previous.syncPolicy?.mode ?? "full") !== mode)
       throw new UazapiError(409, "Conta já vinculada. Altere a sincronização no painel da conexão antes de atualizar o token.");
+    if (managed && accounts.some(a => a.platformConnectionId === managed.connectionId && a !== previous))
+      throw new UazapiError(409, "A conexão já pertence a outra instância.");
+    if (managed) await setHook(access, org, accountKey, false, previous?.groupsEnabled ?? false);
     const values = {
       ...(!previous?.active && mode && mode !== "full" ? {
         syncPolicy: { ...defaultSync, mode }, syncSince: new Date(), groupsEnabled: false,
       } : {}),
+      ...(managed ? { platformConnectionId: managed.connectionId } : {}),
       baseUrl: access.baseUrl,
       instanceId: live.id,
       instanceName: live.name,
@@ -133,7 +147,7 @@ export async function configureUaz(
       tokenIv: enc.iv,
       tokenTag: enc.tag,
       active: true,
-      connected: false,
+      connected: managed ? live.connected : false,
     };
     await tx
       .insert(table)
@@ -141,8 +155,10 @@ export async function configureUaz(
       .onConflictDoUpdate({ target: [table.organizationId, table.accountKey], set: values });
     return accountKey;
   });
-  await syncUazWebhook(org, key);
-  await updateUazConnection(org, live.connected, key);
+  if (!managed) {
+    await syncUazWebhook(org, key);
+    await updateUazConnection(org, live.connected, key);
+  }
   return { name: live.name, connected: live.connected };
 }
 
@@ -200,6 +216,8 @@ async function changeUazWebhook(
       if (change.remove) return;
       throw new UazapiError(404, "Conexão Uazapi indisponível.");
     }
+    if (change.remove && row.platformConnectionId)
+      throw new UazapiError(409, "Gerencie esta conexão pela área de clientes.");
     if (change.groupsEnabled && row.syncPolicy && row.syncPolicy.mode !== "full")
       throw new UazapiError(409, "Grupos disponíveis apenas na sincronização completa.");
     const groupsEnabled = change.groupsEnabled ?? row.groupsEnabled;
@@ -214,5 +232,22 @@ async function changeUazWebhook(
     } else if (change.groupsEnabled !== undefined) {
       await tx.update(table).set({ groupsEnabled }).where(filter);
     }
+  });
+}
+
+type SyncTx = Parameters<Parameters<ReturnType<typeof getDb>["transaction"]>[0]>[0];
+async function claimManagedRequest(tx: SyncTx, org: string, id: string, issued: number) {
+  const rows = await tx.execute(sql`insert into platform_whatsapp_sync(organization_id, connection_id, last_request)
+    values (${org}, ${id}, ${issued})
+    on conflict (organization_id, connection_id) do update set last_request=excluded.last_request
+    where platform_whatsapp_sync.last_request < excluded.last_request returning connection_id`);
+  if (!rows.length) throw new UazapiError(409, "Solicitação já processada.");
+}
+
+export async function suspendManaged(org: string, id: string, issued: number) {
+  await getDb().transaction(async tx => {
+    await claimManagedRequest(tx, org, id, issued);
+    await tx.update(table).set({ active: false, connected: false, tokenCipher: "", tokenIv: "", tokenTag: "" })
+      .where(scoped(table.organizationId, org, eq(table.platformConnectionId, id)));
   });
 }

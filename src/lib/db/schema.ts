@@ -1798,6 +1798,7 @@ export const messageReaction = pgTable(
 );
 
 export const uazapiCredentials = pgTable("uazapi_credentials", {
+  platformConnectionId: uuid("platform_connection_id"),
   organizationId: text("organization_id").notNull().references(() => organization.id, { onDelete: "cascade" }),
   accountKey: text("account_key").notNull().default("principal"),
   active: boolean("active").notNull().default(true),

@@ -1534,6 +1534,13 @@
       "when": 1799100000024,
       "tag": "0218_prospect_missions",
       "breakpoints": true
+    },
+    {
+      "idx": 219,
+      "version": "7",
+      "when": 1799100000025,
+      "tag": "0219_managed_whatsapp",
+      "breakpoints": true
     }
   ]
 }

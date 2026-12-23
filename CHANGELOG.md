@@ -1,5 +1,10 @@
 # Histórico do WordPane CRM
 
+## 3.13.1
+
+- Integra o WhatsApp da área de clientes ao CRM escolhido. Valida a instância, protege o canal gerenciado e mantém a seleção de conversas e grupos.
+- Atualize primeiro o CRM, preservando os volumes. A migração 0219 registra o vínculo e impede o reprocessamento de comandos. Atualize depois o painel e o worker. Para conexões anteriores, use Vincular ao CRM na área de clientes.
+
 ## 3.13.0
 
 Entrega local consolidada das sete etapas de autonomia. Atualize somente a aplicação com o banco PostgreSQL 16 e os volumes preservados. O inicializador aplica as migrações 0217 e 0218. Não há ativação automática de missões ou canais.
