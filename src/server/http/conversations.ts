@@ -1,3 +1,4 @@
+import {maxChanged,validChatId} from "@/lib/inbox-refresh";
 import { apiError } from "@/lib/api";
 import { estaEsperando, minutosDeEspera } from "@/lib/esperando";
 import { conSesion } from "@/server/http/compartido";
@@ -21,12 +22,15 @@ export const GET = conSesion(async (session, req: Request) => {
   const postponedFor = !("capabilities" in session) && !filter && url.searchParams.get("include") === "adiadas"
     ? session.userId
     : undefined;
+  const ids = !("capabilities" in session) ? url.searchParams.get("ids")?.split(",") : undefined;
+  if(ids && (ids.length>maxChanged || !ids.every(validChatId)))return apiError(422,"ids","Seleção de conversas inválida.");
   const todas = await listConversations(
     session.organizationId,
     since && !Number.isNaN(since.getTime()) ? since : undefined,
     ahora,
     postponedFor,
     session,
+    ids,
   );
   const conversations =
     filter !== "esperando"

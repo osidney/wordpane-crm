@@ -1,3 +1,4 @@
+import { PlatformLink } from "./platform-link";
 import { headers } from "next/headers";
 import { notFound } from "next/navigation";
 import { revalidatePath } from "next/cache";
@@ -37,10 +38,13 @@ export async function PersonalSessions({ user }: { user: SessionContext }) {
   const current = await leerSesion(await headers());
   if (!current || current.user.id !== user.userId) notFound();
   const sessions = await getSql()`select id,user_agent,updated_at from session where user_id=${user.userId} and (active_organization_id=${user.organizationId} or id=${current.session.id}) and expires_at>now() order by updated_at desc`;
+  const [link]=user.role==="owner" ? await getSql()`select p.origin,case when p.pairing_until>now() and left(p.pairing,1)='{' then p.pairing::jsonb - 'subject' end as pending from platform_access p join "user" u on p.owner=u.id and p.email=u.email
+    where p.org=${user.organizationId} and p.owner=${user.userId}` : [];
   return <section className={styles.panel}>
     <CustomizationHeading icon={ShieldCheck} title={"Minhas sessões · "+sessions.length} description="Acessos ativos da sua conta nesta instalação. Horário de Brasília." />
     <div className="p-4">
       <MySessionList items={sessions.map(row=>({id:row.id,device:deviceName(row.user_agent),at:new Date(row.updated_at).toISOString(),current:row.id===current.session.id}))} revoke={revoke}/>
     </div>
+    {user.role==="owner" && <PlatformLink blocked={Boolean(link)} pending={link?.pending} initial={link?.origin ?? null}/>}
   </section>;
 }

@@ -2412,3 +2412,17 @@ export const onboardingProgress = pgTable("onboarding_progress", {
 
 export { intelligenceGoal } from "./goal-schema";
 export * from "./academy-schema";
+
+// One explicit owner consent per managed CRM. Only digests of temporary codes.
+export const platformAccess = pgTable("platform_access", {
+  org: text("org").primaryKey().references(() => organization.id, { onDelete: "cascade" }),
+  owner: text("owner").notNull().references(() => user.id, { onDelete: "cascade" }),
+  email: text("email").notNull(),
+  subject: text("subject"),
+  pairing: text("pairing"),
+  pairingUntil: timestamp("pairing_until"),
+  ticket: text("ticket"),
+  ticketUntil: timestamp("ticket_until"),
+  origin: text("origin"),
+  linkedAt: timestamp("linked_at"),
+});

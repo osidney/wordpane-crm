@@ -54,13 +54,18 @@ function Badge({
       <span
         className={
           compact
-            ? "sr-only 2xl:not-sr-only 2xl:max-w-36 2xl:truncate"
+            ? "sr-only 2xl:not-sr-only 2xl:max-w-32 2xl:leading-4"
             : inList ? "truncate max-md:whitespace-normal max-md:[overflow-wrap:anywhere]" : "truncate"
         }
       >
-        {p.name}
+        {compact ? <span className="block truncate text-xs font-semibold text-text">{p.name}</span> : p.name}
         {!(p.name === "Sem responsável" && p.kind === "Responsável") && (
-          <span className={inList && p.kind === "Responsável" ? "hidden md:inline" : inList ? "whitespace-nowrap" : undefined}> · {p.kind}</span>
+          compact ? (
+            <span className="flex items-center gap-1">
+              <span aria-hidden className={"size-1.5 shrink-0 rounded-full " + (p.kind === "IA pausada" ? "bg-amber-500" : "bg-current")} />
+              <span className="truncate">{p.kind}</span>
+            </span>
+          ) : <span className={inList && p.kind === "Responsável" ? "hidden md:inline" : inList ? "whitespace-nowrap" : undefined}> · {p.kind}</span>
         )}
       </span>
       {inList && p.kind === "IA pausada" && <CirclePause aria-hidden size={14} className="shrink-0 md:hidden" />}
@@ -123,7 +128,7 @@ export function CareDetails({
   return (
     <>
       <button
-        className="flex shrink-0 items-center rounded-full border p-1 hover:bg-brand-tint"
+        className="flex shrink-0 items-center rounded-lg p-1 text-left hover:bg-brand-tint focus-visible:outline-2 focus-visible:outline-brand"
         aria-label={"Atendimento · " + p.name + " · " + p.kind}
         onClick={() => set(true)}
       >

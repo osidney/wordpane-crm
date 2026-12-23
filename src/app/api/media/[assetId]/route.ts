@@ -1,3 +1,4 @@
+import { thumbnail } from "@/server/whatsapp/thumbnail";
 import { eq } from "drizzle-orm";
 import { apiError, withAuth } from "@/lib/api";
 import { getDb, schema } from "@/lib/db";
@@ -51,6 +52,18 @@ export const GET = withAuth(async (session, _req: Request, ctx: Params) => {
       "gone",
       "O conteúdo expirou no WhatsApp antes de ser copiado."
     );
+  }
+
+  if (_req && new URL(_req.url).searchParams.get("preview")==="1" &&
+      asset.kind==="image" && /^image\/(png|jpeg|webp)(;|$)/i.test(asset.mimeType ?? "")) {
+    const source=asset;
+    const preview=await thumbnail(JSON.stringify([session.organizationId,assetId,source.storagePath]),
+      async()=> (await leerAdjunto(session.organizationId,source))?.data ?? null);
+    if (preview) return new Response(new Uint8Array(preview), {
+      headers:mediaResponseHeaders({mimeType:"image/webp",fileName:"miniatura.webp"},preview.length),
+    });
+    // Reuse the original URL and browser cache when reduction is not useful.
+    return new Response(null,{status:302,headers:{location:"/api/media/"+encodeURIComponent(assetId),"cache-control":"private, max-age=300"}});
   }
 
   // Si el archivo se perdió del volumen, `leerAdjunto` lo vuelve a bajar de Meta.

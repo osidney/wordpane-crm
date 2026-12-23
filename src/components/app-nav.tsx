@@ -1,4 +1,5 @@
 "use client";
+import {changedId,inboxRefresh,mergeRows} from "@/lib/inbox-refresh";
 
 import { workspaceMenu } from "@/lib/workspace-menu";
 import { FindButton, ModuleList, ModuleSearch } from "./workspace-menu";
@@ -26,7 +27,7 @@ import {
   alPublicarLista,
   bandejaMontada,
   esperarLista,
-  unaALaVez,
+
   type ConversacionDeLista,
 } from "@/lib/lista-compartida";
 import type { Branding } from "@/lib/branding";
@@ -163,7 +164,9 @@ export function AppNav({
   const [chats, setChats] = useState(0);
   const sonido = useSonidoActivado();
 
+  const latest=useRef<ConversacionDeLista[]|null>(null);
   const contar = useCallback((lista: ConversacionDeLista[]) => {
+    latest.current=lista;
     const abertas = lista.filter(c => c.group || !c.archived);
     setUnread(abertas.reduce((a, c) => a + c.unreadCount, 0));
     setChats(abertas.filter((c) => c.unreadCount > 0).length);
@@ -172,21 +175,19 @@ export function AppNav({
     publicarParaEsperando(abertas);
   }, []);
 
-  const pedirLista = useCallback(async () => {
-    const res = await fetch("/api/conversations").catch(() => null);
-    if (!res?.ok) return null;
-    const data = (await res.json()) as { conversations: ConversacionDeLista[] };
-    contar(data.conversations);
-    return data.conversations;
-  }, [contar]);
-
-  // 064 — Con la Bandeja abierta, el contador sale de la lista que ella ya
-  // trajo: el menú no pide otra. Fuera de la Bandeja pide la suya, y las
-  // recargas seguidas se juntan en una.
-  const pedirJunta = useMemo(() => unaALaVez(pedirLista), [pedirLista]);
+  const pedirLista=useMemo(()=>inboxRefresh(async requested=>{
+    if(bandejaMontada())return null;
+    const ids=latest.current ? requested : undefined;
+    const res=await fetch("/api/conversations"+(ids?"?ids="+ids.join(","):""),{signal:AbortSignal.timeout(20000)}).catch(()=>null);
+    if(!res?.ok || bandejaMontada())return null;
+    const data=await res.json() as {conversations:ConversacionDeLista[]};
+    const next=ids && latest.current ? mergeRows(latest.current,ids,data.conversations) : data.conversations;
+    if(!bandejaMontada())contar(next);
+    return next;
+  }),[contar]);
   const refetchUnread = useCallback(
-    () => (bandejaMontada() ? Promise.resolve(null) : pedirJunta()),
-    [pedirJunta]
+    (id?:string) => (bandejaMontada() ? Promise.resolve(null) : pedirLista(id)),
+    [pedirLista]
   );
 
   useEffect(() => alPublicarLista(contar), [contar]);
@@ -244,7 +245,7 @@ export function AppNav({
       // Con la Bandeja abierta, el nombre llega en la lista que ella publica.
       const lista = bandejaMontada()
         ? await esperarLista(8000, (l) => !avisar || l.some((c) => c.id === conversationId))
-        : await refetchUnread();
+        : await refetchUnread(conversationId);
       // El nombre sale de la Bandeja: una conversación del Laboratorio no está
       // en la lista y no avisa.
       const conv = avisar ? lista?.find((c) => c.id === conversationId) : undefined;
@@ -260,7 +261,7 @@ export function AppNav({
         });
       }
     },
-    onConversationUpdated: () => void refetchUnread(),
+    onConversationUpdated: ({conversation}) => void refetchUnread(changedId(conversation)),
     onAssignmentChanged: () => void refetchUnread(),
     // 077: tras un corte, lo que pasó mientras tanto (alguien contestó, otro
     // cliente escribió) cambia quién espera.

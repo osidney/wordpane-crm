@@ -6,7 +6,7 @@ import { conversationScope } from "@/server/access/scope";
 import type { SessionContext } from "@/lib/auth/session";
 import { isUazGroup, uazKey } from "@/lib/uaz-account";
 import { uazDirectory, uazEnabled } from "@/server/uazapi/settings";
-import { and, desc, eq, gt, sql } from "drizzle-orm";
+import { and, desc, eq, gt, inArray, sql } from "drizzle-orm";
 import { getDb, schema } from "@/lib/db";
 import { scoped } from "@/lib/db/tenant";
 import { isWindowOpen, replyWindow, windowRemainingMs } from "@/server/inbox/window";
@@ -61,6 +61,7 @@ export async function listConversations(
   ahora: Date = new Date(),
   includePostponedFor?: string,
   viewer?: SessionContext,
+  ids?: string[],
 ): Promise<ConversationDto[]> {
   const db = getDb();
   const sla = await slaFor(organizationId);
@@ -144,6 +145,7 @@ export async function listConversations(
         eq(schema.conversation.isTest, false),
         visibleUazGroup(),
         sql`(not exists(select 1 from conversation_return r where ${activeReturn}) or ${postponedUntil} is not null)`,
+        ids ? inArray(schema.conversation.id, ids) : undefined,
         since ? gt(schema.conversation.updatedAt, since) : undefined,
         conversationScope(viewer)
       )

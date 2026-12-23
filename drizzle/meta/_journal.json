@@ -1541,6 +1541,13 @@
       "when": 1799100000025,
       "tag": "0219_managed_whatsapp",
       "breakpoints": true
+    },
+    {
+      "idx": 220,
+      "version": "7",
+      "when": 1799100000026,
+      "tag": "0220_platform_access",
+      "breakpoints": true
     }
   ]
 }

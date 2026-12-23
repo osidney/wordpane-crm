@@ -1,3 +1,4 @@
+import { platformLogin } from "@/server/auth/platform-login";
 import { after } from "next/server";
 import { and, eq, like } from "drizzle-orm";
 import { invitationDelivery } from "@/server/mail/team-links";
@@ -80,9 +81,9 @@ function createAuth() {
         const url = new URL("/redefinir-senha", env.APP_BASE_URL);
         url.searchParams.set("token", token);
         if (invitation?.userId === user.id) {
-          url.searchParams.set("convite", "1");
+          if (!invitation.recovery) url.searchParams.set("convite", "1");
           invitation.delivered = await sendAccountEmail({
-            org: invitation.org, to: user.email, name: user.name, url: url.href, kind: "invitation",
+            org: invitation.org, to: user.email, name: user.name, url: url.href, kind: invitation.recovery ? "reset" : "invitation",
           }).catch(() => false);
           return;
         }
@@ -96,6 +97,11 @@ function createAuth() {
       onPasswordReset: async ({ user }) => {
         const db = getDb();
         await db.transaction(async tx => {
+          const owners=await tx.select({org:schema.member.organizationId}).from(schema.member)
+            .where(and(eq(schema.member.userId,user.id),eq(schema.member.role,"owner")));
+          for(const {org} of owners)await tx.insert(schema.platformAccess).values({org,owner:user.id,email:user.email})
+            .onConflictDoUpdate({target:schema.platformAccess.org,set:{subject:null,origin:null,linkedAt:null,
+              pairing:null,pairingUntil:null,ticket:null,ticketUntil:null}});
           await tx.update(schema.member)
             .set({ teamInvitationPending: false })
             .where(and(eq(schema.member.userId, user.id), eq(schema.member.teamInvitationPending, true)));
@@ -104,7 +110,7 @@ function createAuth() {
         });
       },
     },
-    plugins: [organization({ creatorRole: "owner" }), emailLogin(), nativeLogin()],
+    plugins: [organization({ creatorRole: "owner" }), emailLogin(), nativeLogin(), platformLogin()],
     hooks: {
       before: createAuthMiddleware(async (ctx) => {
         // Rate limit por IP en login/registro (FR-062): 10 / 10 min → 429.

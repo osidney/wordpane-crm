@@ -1,6 +1,6 @@
 import { AsyncLocalStorage } from "node:async_hooks";
 
-type InvitationDelivery = { org: string; userId: string; delivered: boolean };
+type InvitationDelivery = { org: string; userId: string; delivered: boolean; recovery?: boolean };
 
 const globalForMail = globalThis as typeof globalThis & {
   crmInvitationDelivery?: AsyncLocalStorage<InvitationDelivery>;

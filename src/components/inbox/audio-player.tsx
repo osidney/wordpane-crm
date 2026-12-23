@@ -94,7 +94,9 @@ export function formatoTiempo(segundos: number, total = false): string {
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
 }
 
-export function AudioPlayer({ src, className }: { src: string; className?: string }) {
+export function AudioPlayer({ src, className, onPlaying }: { src: string; className?: string; onPlaying?:(active:boolean)=>void }) {
+  const callback=useRef(onPlaying);
+  useEffect(()=>{callback.current=onPlaying;},[onPlaying]);
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const ondaRef = useRef<HTMLDivElement>(null);
   const raiz = useRef<HTMLDivElement>(null);
@@ -148,8 +150,8 @@ export function AudioPlayer({ src, className }: { src: string; className?: strin
             setDuracion(audio.duration);
           }
         });
-        audio.addEventListener("play", () => setReproduciendo(true));
-        audio.addEventListener("pause", () => setReproduciendo(false));
+        audio.addEventListener("play", () => {setReproduciendo(true);callback.current?.(true);});
+        audio.addEventListener("pause", () => {setReproduciendo(false);callback.current?.(false);});
         audio.addEventListener("ended", () => {
           setReproduciendo(false);
           audio.currentTime = 0;

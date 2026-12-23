@@ -1,4 +1,5 @@
 "use client";
+import { ImagePreview } from "./image-preview";
 import {MessageAuthor} from "./care";
 
 import {SourceEvidence} from "@/components/agent/source-evidence";
@@ -10,7 +11,8 @@ import { useMentionFocus, useMentionNote } from "@/components/mentions/use-note-
 
 import { useRouter } from "next/navigation";
 import { TasksModuleContext } from "@/components/tasks/module-context";
-import { useContext, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { defaultRangeExtractor, useVirtualizer, type Range } from "@tanstack/react-virtual";
+import { useContext, useCallback, useMemo, useEffect, useLayoutEffect, useRef, useState } from "react";
 import {
   AlertTriangle,
   Check,
@@ -89,7 +91,7 @@ type ContactPayload = {
 };
 
 /** 008 — Previsualización del adjunto de un mensaje, por tipo. */
-function MediaBlock({ media }: { media: MessageMediaDto }) {
+function MediaBlock({ media, onPlaying }: { media: MessageMediaDto; onPlaying:(active:boolean)=>void }) {
   const src = `/api/media/${media.assetId}`;
 
   if (media.kind === "location") {
@@ -167,26 +169,24 @@ function MediaBlock({ media }: { media: MessageMediaDto }) {
 
   if (media.kind === "image" || media.kind === "sticker") {
     return (
-      <a href={src} target="_blank" rel="noreferrer noopener" title="Ver imagem completa">
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img
-          src={src}
-          alt={media.caption ?? mediaLabel(media.kind)}
-          className="max-h-72 max-w-full rounded-md object-contain"
-          loading="lazy"
-        />
-      </a>
+      <ImagePreview
+        src={src}
+        preview={media.kind==="image" && /^image\/(png|jpeg|webp)(;|$)/i.test(media.mimeType ?? "") ? src+"?preview=1" : undefined}
+        alt={media.caption || mediaLabel(media.kind)}
+        className="max-h-72 max-w-full rounded-md object-contain"
+        allowTab
+      />
     );
   }
   if (media.kind === "video") {
     return (
-      <video controls preload="metadata" className="max-h-72 max-w-full rounded-md">
+      <video onPlay={()=>onPlaying(true)} onPause={()=>onPlaying(false)} controls preload="metadata" className="max-h-72 max-w-full rounded-md">
         <source src={src} type={media.mimeType ?? undefined} />
       </video>
     );
   }
   if (media.kind === "audio") {
-    return <AudioPlayer src={src} />;
+    return <AudioPlayer src={src} onPlaying={onPlaying} />;
   }
   // document
   return (
@@ -499,7 +499,7 @@ export function MessageThread({
 }) {
   const audioNotes=useAudioNotes(messages);
   const focusedNote=useMentionNote();
-  useMentionFocus(focusedNote,Boolean(notas?.some(note=>note.id===focusedNote)));
+
   const tasks = useContext(TasksModuleContext);
   const router = useRouter();
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -533,17 +533,49 @@ export function MessageThread({
     };
   };
 
+  const reparto=useMemo(()=>intercalarNotas<Intercalado>(messages,[
+    ...notas.map(n=>({clase:"nota" as const,...n})),
+    ...eventos.map(e=>({clase:"evento" as const,...e})),
+  ]),[messages,notas,eventos]);
+  const long=messages.length>80;
+  const [playing,setPlaying]=useState<string[]>([]);
+  const keepPlaying=useCallback((range:Range)=>{
+    const indexes=defaultRangeExtractor(range);
+    if(!playing.length)return indexes;
+    for(const id of playing){
+      const i=messages.findIndex(m=>m.id===id);
+      if(i>=0 && !indexes.includes(i))indexes.push(i);
+    }
+    return indexes.sort((a,b)=>a-b);
+  },[playing,messages]);
+  const windowed=useVirtualizer<HTMLDivElement,HTMLDivElement>({
+    enabled:long, count:messages.length, getScrollElement:()=>scrollRef.current,
+    getItemKey:useCallback((index:number)=>messages[index]!.id,[messages]),
+    estimateSize:()=>78, overscan:6, gap:3, rangeExtractor:keepPlaying,
+    useFlushSync:false, anchorTo:"end",
+  });
+  const visible=long?windowed.getVirtualItems():null;
+  const noteIndex=useMemo(()=>focusedNote ? reparto.antes.findIndex(group=>
+    group.some(item=>item.clase==="nota" && item.id===focusedNote)) : -1,[focusedNote,reparto]);
+  const noteMounted=!long || noteIndex<0 || Boolean(visible?.some(row=>row.index===noteIndex));
+  useMentionFocus(focusedNote,noteMounted && notas.some(note=>note.id===focusedNote));
+
   // 039: el clic en una cita lleva al original y lo resalta un momento.
   const irAlCitado = useCallback((id: string) => {
     const el = scrollRef.current?.querySelector<HTMLElement>(
       `[data-message-id="${CSS.escape(id)}"]`
     );
-    if (!el) return;
-    el.scrollIntoView({ block: "center", behavior: "smooth" });
+    if(!el && long){
+      const index=messages.findIndex(m=>m.id===id);
+      if(index<0)return;
+      pegadoAbajo.current=false;
+      windowed.scrollToIndex(index,{align:"center"});
+    } else if(el)el.scrollIntoView({block:"center",behavior:"smooth"});
+    else return;
     setResaltado(id);
     if (resaltadoTimer.current) clearTimeout(resaltadoTimer.current);
     resaltadoTimer.current = setTimeout(() => setResaltado(null), 1600);
-  }, []);
+  }, [long,messages,windowed]);
 
   useEffect(
     () => () => {
@@ -557,7 +589,7 @@ export function MessageThread({
   // mensaje nuevo, sí.
   const anclaRef = useRef<{ messageId: string; largo: number } | null>(null);
   const saltoHecho = useRef<number | null>(null);
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!irA || saltoHecho.current === irA.nonce) return;
     if (!messages.some((m) => m.id === irA.messageId)) return;
     saltoHecho.current = irA.nonce;
@@ -567,11 +599,27 @@ export function MessageThread({
     resaltadoTimer.current = setTimeout(() => setResaltado(null), 2500);
   }, [irA, messages]);
 
-  useEffect(() => {
+  const noteJump=useRef("");
+  useLayoutEffect(() => {
     const el = scrollRef.current;
     if (!el) return;
+    if(!focusedNote)noteJump.current="";
+    if(long && noteIndex>=0 && noteJump.current!==focusedNote){
+      noteJump.current=focusedNote;
+      pegadoAbajo.current=false;
+      windowed.scrollToIndex(noteIndex,{align:"center"});
+      return;
+    }
     const ancla = anclaRef.current;
     if (ancla && messages.length <= ancla.largo) {
+      if(long){
+        const index=messages.findIndex(m=>m.id===ancla.messageId);
+        if(index>=0){
+          pegadoAbajo.current=false;
+          windowed.scrollToIndex(index,{align:"center"});
+          return;
+        }
+      }
       const destino = el.querySelector<HTMLElement>(`[data-message-id="${CSS.escape(ancla.messageId)}"]`);
       if (destino) {
         el.scrollTop +=
@@ -584,11 +632,12 @@ export function MessageThread({
       }
     }
     anclaRef.current = null;
+    if(!pegadoAbajo.current)return;
     el.scrollTop = el.scrollHeight;
     pegadoAbajo.current = true;
     // Sin `resaltado`: el clic en una cita (039) también resalta, y no debe
     // devolver el hilo al fondo.
-  }, [messages.length, notas.length, eventos.length, notice, irA?.nonce]);
+  }, [messages, notas.length, eventos.length, notice, irA?.nonce, long, windowed, focusedNote, noteIndex]);
 
   // Sin esto, una conversación corta con una foto quedaba en el primer
   // mensaje: al bajar al final todavía cabía todo (scroll 0) y, cuando la foto
@@ -607,6 +656,7 @@ export function MessageThread({
   return (
     <div
       ref={scrollRef}
+      style={long?{overflowAnchor:"none"}:undefined}
       onScroll={(e) => {
         const el = e.currentTarget;
         pegadoAbajo.current = el.scrollHeight - el.scrollTop - el.clientHeight < 24;
@@ -663,10 +713,6 @@ export function MessageThread({
       {(() => {
         // 050 · 054 — Qué notas y eventos van antes de cada mensaje (y
         // cuáles al final), con la misma regla de hora.
-        const reparto = intercalarNotas<Intercalado>(messages, [
-          ...notas.map((n) => ({ clase: "nota" as const, ...n })),
-          ...eventos.map((e) => ({ clase: "evento" as const, ...e })),
-        ]);
         const pintar = (x: Intercalado) =>
           x.clase === "nota" ? (
             <NotaInterna key={`n-${x.id}`} nota={x} onBorrar={onBorrarNota} />
@@ -675,7 +721,11 @@ export function MessageThread({
           );
         return (
           <>
-      {messages.map((m, i) => {
+      <div className={long?"relative shrink-0":"contents"} style={long?{height:windowed.getTotalSize()}:undefined}>
+      {(visible ?? messages).map((_,position) => {
+        const row=visible?.[position];
+        const i=row?.index ?? position;
+        const m=messages[i]!;
         const prev = messages[i - 1];
         const newDay =
           !prev ||
@@ -695,7 +745,8 @@ export function MessageThread({
           puedeCitar || puedeReenviar || Boolean(textoCopiable) || Boolean(reaccion);
 
         return (
-          <div key={m.id}>
+          <div key={m.id} data-index={row?.index} ref={row?windowed.measureElement:undefined}
+            style={row?{position:"absolute",top:row.start,width:"100%",display:"flow-root"}:undefined}>
             {reparto.antes[i]!.map(pintar)}
             {newDay && (
               <div className="my-3 flex justify-center">
@@ -744,7 +795,8 @@ export function MessageThread({
                 )}
                 {m.type === "revoked" ? <span className="italic text-text-3">Mensagem apagada</span> : m.interactivePreview ? <InteractiveHistory preview={m.interactivePreview} /> : m.media ? (
                   <span className="block">
-                    <MediaBlock media={m.media} />
+                    <MediaBlock media={m.media} onPlaying={active=>setPlaying(prev=>
+                      active ? prev.includes(m.id)?prev:[...prev,m.id] : prev.filter(id=>id!==m.id))} />
                     {m.media.caption && (
                       <span className="mt-1 block whitespace-pre-wrap break-words">
                         <LinkedText text={displayGroupText(m.media.caption, groupNames)} whatsapp={whatsapp} />
@@ -916,6 +968,7 @@ export function MessageThread({
           </div>
         );
       })}
+      </div>
       {reparto.alFinal.map(pintar)}
           </>
         );

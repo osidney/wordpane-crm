@@ -1,4 +1,5 @@
 "use client";
+import { ImagePreview } from "./image-preview";
 import { ReplySignature } from "./reply-signature";
 import { WhatsAppFormatToolbar } from "@/components/ui/whatsapp-textarea";
 import { Button } from "@/components/ui/button";
@@ -837,8 +838,8 @@ export function Composer({
       {file && (
         <div className="mb-2.5 flex items-center gap-2.5 rounded-md border bg-subtle p-2.5">
           {filePreview ? (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img
+            <ImagePreview
+              allowTab={/^image\/(png|jpeg|gif|webp|avif)$/i.test(file.type)}
               src={filePreview}
               alt={file.name}
               className="h-14 w-14 rounded object-cover"

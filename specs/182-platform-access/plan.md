@@ -1,0 +1,1 @@
+Implantar a migração aditiva e o CRM antes do painel. Verificar proprietário, SMTP e vínculo em uma instalação piloto. Validar histórico e revogação antes das demais. Para reverter, retirar primeiro as ações do painel e depois o código do CRM, preservando a tabela.

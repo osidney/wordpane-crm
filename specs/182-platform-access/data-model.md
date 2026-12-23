@@ -1,0 +1,1 @@
+platform_access guarda no máximo um vínculo por organização. O proprietário, e-mail atual e identidade da plataforma limitam o acesso. Códigos e tickets são guardados apenas como resumos com validade. verification registra nonces por três minutos. O painel registra ações por instalação em audit_events sem senhas, códigos ou tickets.

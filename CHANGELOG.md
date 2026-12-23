@@ -1,5 +1,25 @@
 # Histórico do WordPane CRM
 
+## 3.15.0
+
+- Entrada automática pela área de clientes para titulares elegíveis. Vínculos com e-mails diferentes ou revogados exigem autorização em Segurança, sem troca de códigos. Atualize os CRMs antes do painel.
+
+## 3.14.1
+
+- A caixa de entrada gera prévias WebP para imagens, renderiza uma janela do histórico extenso e atualiza em lote apenas as conversas alteradas pelos eventos de mensagem.
+- Atualize o aplicativo preservando volumes. Sem novas migrações em relação à 3.14.0.
+
+## 3.14.0
+
+- Recuperação do acesso administrativo por instalação e entrada integrada opcional pela área de clientes. O proprietário autoriza ou revoga o vínculo em Configurações → Segurança.
+- Atualize o CRM primeiro, mantendo os volumes. A migração 0220 adiciona o vínculo por empresa. Atualize então o painel. Configure o SMTP do CRM para a recuperação por e-mail.
+
+## 3.13.2
+
+- A caixa de entrada reutiliza consultas às fotos dos contatos e pausa a renovação de fotos fora da tela. O cabeçalho separa o responsável da situação do atendimento.
+- Imagens na conversa e na prévia de envio podem ser ampliadas sem sair do CRM. A abertura em outra aba é opcional.
+- Atualize o aplicativo preservando os volumes. Sem migração de banco.
+
 ## 3.13.1
 
 - Integra o WhatsApp da área de clientes ao CRM escolhido. Valida a instância, protege o canal gerenciado e mantém a seleção de conversas e grupos.

@@ -1,4 +1,6 @@
 "use client";
+import {changedId,inboxRefresh,mergeRows,mergeCare} from "@/lib/inbox-refresh";
+import { InboxPhotos } from "./customer-avatar";
 import {CareContext,CareDetails} from "./care";
 import {emptyCare,type CareDirectory} from "@/lib/inbox-care";
 
@@ -47,7 +49,7 @@ import {
   setConversacionAbierta,
 } from "@/components/avisos-de-mensajes";
 import { citaDe, PEDIR_EN_TEXTO } from "./helpers";
-import { marcarBandejaMontada, publicarLista, unaALaVez } from "@/lib/lista-compartida";
+import { marcarBandejaMontada, publicarLista } from "@/lib/lista-compartida";
 import { ContactPanel } from "./contact-panel";
 
 /**
@@ -161,37 +163,38 @@ export function InboxClient({
     setConversacionAbierta(selectedId);
     return () => setConversacionAbierta(null);
   }, [selectedId]);
-  const lastFetchRef = useRef<string | null>(null);
+
   const tmpSeq = useRef(0);
   // Los envíos salen en fila: el compositor ya no espera, pero WhatsApp debe
   // recibir "hola" antes que el renglón siguiente. Sin esta cadena, dos POST
   // simultáneos pueden llegar a Meta en desorden.
   const sendQueue = useRef<Promise<unknown>>(Promise.resolve());
 
-  const listVersion = useRef(0);
-  const refetchConversations = useCallback(async () => {
-    const version = ++listVersion.current;
-    const res = await fetch("/api/conversations?include=adiadas&care=1").catch(() => null);
-    if (!res?.ok) return;
-    const data = (await res.json()) as { conversations: ConversationDto[]; care?:CareDirectory };
-    if (version !== listVersion.current) return;
-    setCare(data.care??emptyCare);
-    setConversations(data.conversations);
-    lastFetchRef.current = new Date().toISOString();
-    // 064 — El menú y Ctrl+K toman la lista de aquí en vez de pedir otra.
-    publicarLista(data.conversations.filter((conversation) => !conversation.postponedUntil));
-  }, []);
+  const listReady=useRef(false);
+  const refetchConversations=useMemo(()=>inboxRefresh(async requested=>{
+    const ids=listReady.current ? requested : undefined;
+    const query="/api/conversations?include=adiadas&care=1"+(ids?"&ids="+ids.join(","):"");
+    const res=await fetch(query,{signal:AbortSignal.timeout(20000)}).catch(()=>null);
+    if(!res?.ok){listReady.current=false;return;}
+    const data=await res.json() as {conversations:ConversationDto[];care?:CareDirectory};
+    setCare(prev=>ids ? mergeCare(prev,ids,data.care??emptyCare) : data.care??emptyCare);
+    setConversations(prev=>ids && prev ? mergeRows(prev,ids,data.conversations) : data.conversations);
+    listReady.current=true;
+  }),[]);
+  useEffect(()=>{
+    if(conversations) publicarLista(conversations.filter(c=>!c.postponedUntil));
+  },[conversations]);
   // 070 — Chats fijados (de cada usuario).
   const fijar = useFijar(conversations, setConversations, refetchConversations);
 
   // 064 — Los eventos en vivo recargan la lista juntos: una ráfaga de
   // mensajes es una petición, no una por evento, y nunca dos a la vez.
-  const refetchJunta = useMemo(() => unaALaVez(refetchConversations), [refetchConversations]);
+  const refetchJunta = refetchConversations;
   useEffect(() => {
     const update = () => {
       if (document.visibilityState === "visible") void refetchJunta();
     };
-    const timer = setInterval(() => void refetchJunta(), 60000);
+    const timer = setInterval(update, 60000);
     document.addEventListener("visibilitychange", update);
     return () => {
       clearInterval(timer);
@@ -340,7 +343,7 @@ export function InboxClient({
 
   function refreshChangedMessage({ conversationId }: { conversationId: string }) {
     if (selectedIdRef.current === conversationId) void refetchMessages(conversationId);
-    void refetchJunta();
+    void refetchJunta(conversationId);
   }
 
   useEvents({
@@ -386,9 +389,8 @@ export function InboxClient({
           body: JSON.stringify({ markRead: true }),
         });
       }
-      void refetchJunta();
-      // Un entrante nuevo puede crear/mover el lead: refresca el panel.
-      setDetailRev((v) => v + 1);
+      void refetchJunta(conversationId);
+      if(selectedIdRef.current===conversationId) setDetailRev((v) => v + 1);
     },
     // 072 — Una reacción nueva (del cliente o de alguien del equipo).
     onReactionUpdated: ({ conversationId, messageId, reactions }) => {
@@ -401,7 +403,7 @@ export function InboxClient({
     },
     // 074 — El cliente (o el negocio desde el teléfono) editó un mensaje.
     onMessageUpdated: ({ conversationId, messageId, text, caption, editedAt, originalText }) => {
-      void refetchJunta(); // la vista previa de la lista puede ser ese mensaje
+      void refetchJunta(conversationId); // la vista previa de la lista puede ser ese mensaje
       if (selectedIdRef.current !== conversationId) return;
       setMessages((prev) =>
         prev.map((m) =>
@@ -439,8 +441,10 @@ export function InboxClient({
         )
       );
     },
-    onConversationUpdated: () => {
-      void refetchJunta();
+    onConversationUpdated: ({conversation}) => {
+      const id=changedId(conversation);
+      void refetchJunta(id);
+      if(id && selectedIdRef.current!==id)return;
       // 054 — Cambió la etapa o la IA: el hilo pinta el evento en vivo.
       if (selectedIdRef.current) void refetchEventos(selectedIdRef.current);
       // El agente movió de etapa o cambió el handoff: refresca el panel en vivo.
@@ -616,7 +620,7 @@ export function InboxClient({
         if (recovery) setDraft(current=>current?.recovery===recovery ? null : current);
         await refetchMessages(conversationId);
         drop();
-        void refetchConversations();
+        void refetchConversations(conversationId);
         return null;
       };
 
@@ -671,7 +675,7 @@ export function InboxClient({
   return (
     // 061 · D3 — En escritorio, la lista, el hilo y el panel son tarjetas
     // separadas sobre el marco.
-    <CareContext.Provider value={{members,info}}>
+    <InboxPhotos><CareContext.Provider value={{members,info}}>
     <div ref={inboxRoot} data-thread={selected || email ? "open" : undefined} className="wp-inbox flex h-full lg:gap-[var(--hueco)]">
       {/* Móvil: una columna a la vez. La lista cede la pantalla completa al
           hilo en cuanto hay conversación elegida (patrón maestro-detalle). */}
@@ -771,7 +775,7 @@ export function InboxClient({
               onSent={() => {
                 if (selectedIdRef.current)
                   void refetchMessages(selectedIdRef.current);
-                void refetchConversations();
+                void refetchConversations(selected.id);
               }}
               onNota={async (texto, mentions) => {
                 const id = selected.id;
@@ -928,6 +932,6 @@ export function InboxClient({
         )}
       </section>
     </div>
-    </CareContext.Provider>
+    </CareContext.Provider></InboxPhotos>
   );
 }
