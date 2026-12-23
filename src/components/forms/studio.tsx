@@ -1,7 +1,10 @@
 "use client";
+import {PageControls} from "@/components/ui/page-controls";
+import {ChevronLeft as PageLeft, ChevronRight as PageRight} from "lucide-react";
 import { askCrm } from "@/components/ui/ask-crm";
 import { SectionPicker } from "../ui/section-picker";
 import { AnswerDetails } from "./answer-details";
+import { Metric, MetricGrid } from "@/components/ui/metric";
 import { useRef, useState, useEffect, type ReactNode } from "react";
 import {
   PanelsTopLeft,
@@ -429,7 +432,7 @@ export function Studio({
     total = group.reduce((n, r) => n + r.total, 0),
     views = group.reduce((n, r) => n + r.views, 0);
   const metrics = (
-    <div className="wf-metrics">
+    <MetricGrid>
       {(
         [
           [Globe, "Publicados", group.filter((a) => a.live).length],
@@ -446,17 +449,9 @@ export function Studio({
           ],
         ] as const
       ).map(([I, title, value]) => (
-        <div className="wf-row" key={title}>
-          <i>
-            <I />
-          </i>
-          <div>
-            <small>{title}</small>
-            <strong>{value.toLocaleString("pt-BR")}</strong>
-          </div>
-        </div>
+        <Metric key={title} icon={I} label={title} value={value.toLocaleString("pt-BR")} />
       ))}
-    </div>
+    </MetricGrid>
   );
   const tabs = record ? editor : main;
   function changeTab(index:number) {
@@ -497,8 +492,8 @@ export function Studio({
             Voltar aos formulários
           </Button>
         )}
-        <header className="wf-row">
-          <i>
+        <header className="wf-row crm-page-heading">
+          <i className="crm-heading-icon" aria-hidden>
             <PanelsTopLeft />
           </i>
           <div className="grow">
@@ -506,7 +501,7 @@ export function Studio({
             {record ? (
               status(record)
             ) : (
-              <p>
+              <p className="crm-band-muted">
                 Crie formulários para seus sites e acompanhe a entrada de leads
                 no CRM.
               </p>
@@ -538,7 +533,7 @@ export function Studio({
         <SectionPicker<number> label={record ? "Seção do editor" : "Área de formulários"} value={tab}
           options={tabs.map((label,value)=>({label,value,icon:glyphs[value+(record ? 5 : 0)]!}))}
           onChange={changeTab}>
-          <nav aria-label={record ? "Editor de formulário" : "Formulários"}>
+          <nav className="wp-section-tabs" aria-label={record ? "Editor de formulário" : "Formulários"}>
             {tabs.map((t, n) => {
               const I = glyphs[n + (record ? 5 : 0)]!;
               return <button aria-pressed={tab === n} className={tab === n ? "active" : ""}
@@ -660,16 +655,12 @@ export function Studio({
                 )}
                 {visible.length > 10 && (
                   <div className="wf-bar">
-                    <button disabled={!page} onClick={() => turn(page - 1)}>
-                      Anterior
-                    </button>
-                    {page + 1}
-                    <button
+                    <PageControls page={page + 1}
+                      previous={<button disabled={!page} onClick={() => turn(page - 1)}><PageLeft aria-hidden/><span>Anterior</span></button>}
+                      next={<button
                       disabled={(page + 1) * 10 >= visible.length}
                       onClick={() => turn(page + 1)}
-                    >
-                      Próxima
-                    </button>
+                    ><span>Próxima</span><PageRight aria-hidden/></button>} />
                   </div>
                 )}
               </section>
@@ -1322,13 +1313,9 @@ function Answers({ id, results }: { id?: string; results?: boolean }) {
                   </details>
                 ))}
         <div className="wf-row">
-          <button disabled={!page} onClick={() => turn(page - 1)}>
-            Anterior
-          </button>
-          {page + 1}
-          <button disabled={!data?.more} onClick={() => turn(page + 1)}>
-            Próxima
-          </button>
+          <PageControls page={page + 1}
+            previous={<button disabled={!page} onClick={() => turn(page - 1)}><PageLeft aria-hidden/><span>Anterior</span></button>}
+            next={<button disabled={!data?.more} onClick={() => turn(page + 1)}><span>Próxima</span><PageRight aria-hidden/></button>} />
         </div>
       </div>
     </section>

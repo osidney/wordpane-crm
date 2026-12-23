@@ -13,7 +13,7 @@
   overflow-wrap: anywhere;
 }
 .wf {
-  padding: clamp(14px, 2.4vw, 32px);
+  padding: var(--wp-inset) var(--wp-edge);
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: 20px;
@@ -126,7 +126,7 @@
   opacity: 0.55;
   cursor: default;
 }
-.wf button:not(:disabled, .wf-back):hover,
+.wf button:not(:disabled, .wf-back):where(:not(.wp-section-tabs > button)):hover,
 .wf button.active {
   background: var(--accent-tint);
   color: var(--accent-text);

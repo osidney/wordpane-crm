@@ -1,3 +1,4 @@
+import { diagnoseReviews } from "./reviews";
 import { goalFindings } from "./progress";
 import { sql } from "drizzle-orm";
 import type { Finding } from "@/lib/management";
@@ -148,6 +149,7 @@ export async function diagnose(
     ).map((x) => x.module),
   );
   const found = await chats(org, memberId);
+  found.push(...(await diagnoseReviews(pg, org, memberId, enabled)));
   const add = (
     manager: string,
     code: string,
@@ -248,19 +250,6 @@ export async function diagnose(
         1,
       );
   }
-  if (enabled.has("projects")) {
-    for (const row of await pg`select m.id,m.project_id,left(m.title,55) as name from project_milestone m join agency_project p on p.organization_id=m.organization_id and p.id=m.project_id where m.organization_id=${org} and p.state in ('active','planned') and not m.done and m.due_date<current_date order by m.due_date,m.id limit 6`)
-      add(
-        "projects",
-        "milestone",
-        row.id,
-        "Entrega de projeto em atraso · " + (row.name || row.id),
-        "Confirme os bloqueios do marco e alinhe o novo prazo com a equipe.",
-        "/projetos?projeto=" + encodeURIComponent(row.project_id),
-        2,
-        "task",
-      );
-  }
   if (enabled.has("prospecting")) {
     const [rule] =
       await pg`select settings->>'goal' goal,settings->'enabled'='true'::jsonb active from management_policy where organization_id=${org} and member_id=${memberId} and manager='prospecting'`;
@@ -334,18 +323,6 @@ export async function diagnose(
         1,
       );
   }
-  if (enabled.has("asaas")) {
-    for (const row of await pg`select a.id from asaas_charge a join conversation c on c.id=a.conversation_id and c.organization_id=a.organization_id where a.organization_id=${org} and not c.is_test and not c.crm_confidential and a.environment='production' and a.create_state='ready' and a.payment_status='OVERDUE' and a.payment_confirmed_at is null order by a.due_date,a.id limit 6`)
-      add(
-        "finance",
-        "overdue",
-        row.id,
-        "Conferir cobrança vencida",
-        "O CRM registra atraso. Concilie o pagamento no Financeiro antes de combinar qualquer retorno.",
-        "/recorrencias",
-        3,
-      );
-  }
   // Contatos de vendas concluídas sem nova interação e sem fila aberta.
   const dormant =
     await pg`select p.id,left(p.name,55) as name,max(c.last_message_at) as latest
@@ -364,63 +341,6 @@ export async function diagnose(
       "/contacts",
       1,
     );
-  if (enabled.has("commerce")) {
-    for (const row of await pg`select id,state,left(snapshot->>'name',55) as name from commerce_contract where organization_id=${org} and ends_on>current_date and ((state='pending' and created_at<now()-interval '2 days') or (state='active' and ends_on<=current_date+30)) order by ends_on,id limit 6`) {
-      const pending = row.state === "pending";
-      add(
-        "contracts",
-        pending ? "signature" : "expiry",
-        row.id,
-        pending
-          ? "Assinatura pendente há dois dias ou mais · " + row.name
-          : "Vigência próxima do fim · " + row.name,
-        pending
-          ? "Confira se o gestor recebeu o link de assinatura e esclareça eventuais dúvidas."
-          : "O contrato termina dentro de 30 dias. Revise a renovação antes de propor novas condições.",
-        "/contratos",
-        2,
-        "task",
-      );
-    }
-  }
-  if (enabled.has("customer_portal")) {
-    for (const row of await pg`select id,left(title,55) as name from customer_portal_request where organization_id=${org} and status='open' and task_id is null and created_at<now()-interval '1 day' order by created_at,id limit 6`)
-      add(
-        "success",
-        "request",
-        row.id,
-        "Solicitação aberta no portal · " + (row.name || row.id),
-        "Há mais de 24 horas sem tarefa vinculada. Verifique a solicitação e organize o atendimento.",
-        "/atendimento-portal?solicitacao=" + encodeURIComponent(row.id),
-        2,
-        "task",
-      );
-  }
-  if (enabled.has("calendar")) {
-    for (const row of await pg`select id,left(title,55) as name from booking where organization_id=${org} and not is_test and status='agendada' and scheduled_at+duration_minutes*interval '1 minute'<now() order by scheduled_at desc,id limit 6`)
-      add(
-        "agenda",
-        "attendance",
-        row.id,
-        "Conferir reunião com horário encerrado · " + (row.name || row.id),
-        "O horário previsto passou e a reunião ainda consta como agendada. Confirme a realização antes de definir o próximo passo.",
-        "/agenda",
-        1,
-      );
-  }
-  if (enabled.has("campaigns")) {
-    for (const row of await pg`select campaign_id,count(*)::int as total from wa_campaign_job where organization_id=${org} and state in ('failed','uncertain') and due>=now()-interval '7 days' group by campaign_id order by total desc,campaign_id limit 5`)
-      add(
-        "marketing",
-        "delivery",
-        row.campaign_id,
-        "Revisar entregas da campanha",
-        row.total +
-          " envio(s) com erro ou confirmação incerta nos últimos sete dias. Confira a entrega antes de repetir.",
-        "/campanhas",
-        2,
-      );
-  }
   for (const row of await pg`select i.turn_id,i.conversation_id from agent_incident i join conversation c on c.organization_id=i.organization_id and c.id=i.conversation_id where i.organization_id=${org} and not c.is_test and not c.crm_confidential and i.risk='alto' and i.resolved_at is null order by i.created_at,i.turn_id limit 6`)
     add(
       "quality",

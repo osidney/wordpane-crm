@@ -1,4 +1,5 @@
 "use client";
+import { Workflow } from "lucide-react";
 import { useRef } from "react";
 import type { Destination, Publication } from "@/server/marketing/social-api";
 import type { SocialResult, Entry } from "@/server/marketing/social-actions";
@@ -50,11 +51,13 @@ export function PostAutomation({
       });
   };
   return (
-    <section className="grid min-w-0 gap-3 rounded-xl border bg-background p-3">
-      <label className="flex items-center gap-2 font-semibold">
+    <section className="grid min-w-0 gap-3 border-t pt-5">
+      <label className="flex flex-wrap items-center gap-2 font-semibold">
+        <Workflow size={17} /> Automação de comentários
         <input
+          aria-label="Automatizar comentários no Instagram"
           type="checkbox"
-          className="!size-4 !min-h-4 !p-0 shrink-0 accent-primary"
+          className="ml-auto !size-4 !min-h-4 !p-0 shrink-0 accent-primary"
           checked={!!config}
           disabled={busy || (!available && !config)}
           onChange={(e) => {
@@ -78,14 +81,14 @@ export function PostAutomation({
             }
           }}
         />
-        Automatizar comentários no Instagram
+        {config ? "Ativa" : "Ativar"}
       </label>
       <small>
         {available
           ? "Após a confirmação do Instagram, a regra será vinculada a esta publicação em " +
             account?.name +
             "."
-          : "Habilite Automações de Instagram, selecione a conta conectada ao CRM via Zernio e confira as etapas abertas do funil."}
+          : "Habilite Automações do Instagram, selecione a conta conectada ao CRM via Zernio e confira as etapas abertas do funil."}
       </small>
       {available && config && context && (
         <>
@@ -209,11 +212,11 @@ export function AutomationSummary({
       : e.instagram_status === "check_edit"
         ? "Alteração sem confirmação. Automação suspensa. Confira a publicação antes de criar a regra manualmente."
         : e.instagram_status === "bound"
-          ? "Vinculada · gerencie em Automações de Instagram"
+          ? "Vinculada · gerencie em Redes sociais → Automações"
           : e.instagram_status === "replay"
             ? "Vinculada · verificando comentários"
             : e.instagram_status === "blocked"
-              ? "Confira se a regra continua ativa e sem alterações, a conta e o funil. Se a regra mudou, vincule a publicação manualmente em Automações de Instagram."
+              ? "Confira se a regra continua ativa e sem alterações, a conta e o funil. Se a regra mudou, vincule a publicação manualmente em Redes sociais → Automações."
               : e.instagram_status === "unconfirmed" ||
                   ["failed", "partial", "unknown", "published"].includes(
                     e.state,

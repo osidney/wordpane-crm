@@ -38,6 +38,22 @@ export type Profile = {
   policy?: Agent["policy"];
 };
 
+// Defaults for new profiles only. Existing teams keep their published policy.
+const methods: Partial<Record<string, NonNullable<Agent["policy"]>["specialty"]>> = {
+  "Pré-vendas · SDR": "sdr",
+  "Coordenação da equipe comercial": "manager",
+  "SDR e qualificação comercial": "sdr",
+  "Vendas consultivas e propostas": "closer",
+  "Consultoria comercial": "closer",
+  "Fechamento de vendas": "closer",
+  "Suporte técnico": "support",
+  "Pós-venda": "relationship",
+  "Sucesso do cliente": "success",
+  "Atendimento financeiro": "finance",
+  "Instagram e Direct": "social",
+  "Conversão de campanhas": "marketing",
+};
+
 function template(p: Profile): Template {
   const slug = slugFor(p.name);
   const [customer, reply] = p.demo;
@@ -86,6 +102,7 @@ function template(p: Profile): Template {
       permissions: ["history", ...p.permissions],
       policy: {
         template: slug,
+        ...(methods[p.role] ? {specialty: methods[p.role]} : {}),
         department: p.category,
         language: "Português do Brasil",
         greeting: p.greeting,

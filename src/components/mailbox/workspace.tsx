@@ -1,4 +1,6 @@
 "use client";
+import {PageControls} from "@/components/ui/page-controls";
+import {ChevronLeft as PageLeft, ChevronRight as PageRight} from "lucide-react";
 import { SectionPicker } from "@/components/ui/section-picker";
 
 import { WhatsApp } from "@/components/channel-icons";
@@ -294,8 +296,9 @@ export function MailboxWorkspace({ features, initialThread, initialRecipient, in
           </div>
         ))}
         {(page>1||data.threads.length>30) && <div className="flex justify-between gap-2 p-3">
-          <Button variant="outline" size="sm" disabled={busy||page===1} onClick={()=>{setSelected([]);setPage(n=>n-1);}}>Anterior</Button>
-          <Button variant="outline" size="sm" disabled={busy||data.threads.length<=30} onClick={()=>{setSelected([]);setPage(n=>n+1);}}>Próxima</Button>
+          <PageControls page={page}
+            previous={<Button variant="outline" size="sm" disabled={busy||page===1} onClick={()=>{setSelected([]);setPage(n=>n-1);}}><PageLeft aria-hidden/><span>Anterior</span></Button>}
+            next={<Button variant="outline" size="sm" disabled={busy||data.threads.length<=30} onClick={()=>{setSelected([]);setPage(n=>n+1);}}><span>Próxima</span><PageRight aria-hidden/></Button>} />
         </div>}
       </div>
       <div ref={reader} className={styles.reading} role="region" aria-label="Leitura da conversa" tabIndex={0}>

@@ -1,3 +1,4 @@
+import {reserveAutonomy,finishAutonomy} from "@/server/autonomy/gate";
 import { bindPostAutomation } from "./post-automation";
 import { getSql } from "@/lib/db";
 import { socialRoles } from "@/lib/social-workflow";
@@ -18,7 +19,14 @@ export async function runSocialJobs() {
   const [job] =
     await sql`update marketing_social_job set status='working',claimed_at=now() where organization_id=${org} and id=(select id from marketing_social_job where organization_id=${org} and simulation=${sim} and status='waiting' and run_at<=now() order by scheduled limit 1 for update skip locked) returning *`;
   if (!job) return;
+  let ticket:string|null=null;
+  const permission = async(action:string)=>{
+    const result=await reserveAutonomy({org,area:'marketing',action,agent:'editorial',channel:'social',reference:job!.id})
+    ticket=result.ticket
+    return result.allowed
+  }
   async function finish(status: string) {
+    await finishAutonomy(ticket,status==='sent'?'done':'review')
     await sql`update marketing_social_job set status=${status} where organization_id=${org} and id=${job!.id} and status='working'`;
   }
   const owner = async () =>
@@ -31,6 +39,7 @@ export async function runSocialJobs() {
     if (date.getTime() < Date.now() + 120000) return finish("expired");
     if (!(await owner()) || (automatic && !(await canPublishSocial(org))))
       return finish("blocked");
+    if (!(await permission("generate"))) return finish("blocked");
     const token = sim ? null : await savedToken(org, job.key_id);
     const accounts = sim
       ? localAccounts
@@ -62,8 +71,11 @@ export async function runSocialJobs() {
     const [draft] =
       await sql`with active as (update marketing_social_job set post_id=gen_random_uuid() where organization_id=${org} and id=${job.id} and status='working' and post_id is null returning post_id)
  insert into marketing_social_post(organization_id,id,simulation,owner_id,key_id,document) select ${org},post_id,${sim},${job.owner_id},${job.key_id},${JSON.stringify(post)}::text::jsonb from active returning id`;
-    if (!draft) return;
+    if (!draft) return finish("review");
+    await finishAutonomy(ticket,'done')
+    ticket=null
     if (!automatic) return finish("draft");
+    if (!(await permission("publish"))) return finish("draft")
     const result = await publishDraft(
       org,
       job.key_id,

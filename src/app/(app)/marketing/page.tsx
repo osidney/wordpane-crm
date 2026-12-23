@@ -1,6 +1,7 @@
 import { paidSetup } from "@/server/marketing/paid-query";
 import { isProvider } from "@/lib/marketing";
-import { notFound } from "next/navigation";
+import { legacySocialLink } from "@/lib/social-hub";
+import { notFound, redirect } from "next/navigation";
 import { marketingOwner, accountList } from "@/server/marketing/access";
 import { getBranding } from "@/server/branding";
 import { getMarketingReport } from "@/server/marketing/analytics";
@@ -15,8 +16,11 @@ export default async function MarketingPage({
   const s = await marketingOwner();
   if (!s) notFound();
   const org = s.organizationId;
-  const [q, accounts, brand] = await Promise.all([
-    searchParams,
+  const q = await searchParams;
+  const legacy = legacySocialLink(q);
+  if (legacy) redirect(legacy);
+  if (q.section === "organic" && !q.adsError) redirect("/redes-sociais?section=desempenho");
+  const [accounts, brand] = await Promise.all([
     accountList(org),
     getBranding(org),
   ]);

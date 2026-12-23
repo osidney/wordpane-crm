@@ -1,4 +1,6 @@
 "use client";
+import {PageControls} from "@/components/ui/page-controls";
+import {ChevronLeft as PageLeft, ChevronRight as PageRight} from "lucide-react";
 import { useRef, useState, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import {
@@ -513,20 +515,17 @@ export function IssueEditor({
               </Field>
               {external.pages > 1 && (
                 <div className={s.row}>
-                  <Button
+                  <PageControls page={d.externalPage || 1}
+                    previous={<Button
                     type="button"
                     disabled={busy || (d.externalPage || 1) <= 1}
                     onClick={() => lookup((d.externalPage || 1) - 1)}
-                  >
-                    Anterior
-                  </Button>
-                  <Button
+                  ><PageLeft aria-hidden/><span>Anterior</span></Button>}
+                    next={<Button
                     type="button"
                     disabled={busy || (d.externalPage || 1) >= external.pages}
                     onClick={() => lookup((d.externalPage || 1) + 1)}
-                  >
-                    Próxima
-                  </Button>
+                  ><span>Próxima</span><PageRight aria-hidden/></Button>} />
                 </div>
               )}
             </>

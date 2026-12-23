@@ -128,15 +128,14 @@ try {
     const menu = page.getByRole("navigation", { name: "Seções de Marketing" });
     const compact = menu.locator('button[aria-haspopup="dialog"]');
     const tab = async (key, label) => {
+      if (key === "accounts") { await button("Contas conectadas").first().click(); await wait(); return; }
       if (await compact.isVisible()) {
         await compact.click();
       } else {
         const group = {
-          traffic:"Anúncios",funnel:"Resultados",reports:"Resultados",campaigns: "Anúncios", creatives: "Anúncios",
+          traffic:"Anúncios",funnel:"Conversões",reports:"Conversões",campaigns: "Anúncios", creatives: "Anúncios",
           web: "Site e SEO", seo: "Site e SEO",
-          social: "Relacionamento", comments: "Relacionamento", mentions: "Relacionamento",
-          reviews: "Relacionamento", calls: "Relacionamento",
-          return: "Resultados", quality: "Resultados", conversions: "Resultados", ai: "Resultados",
+          return: "Conversões", quality: "Conversões", conversions: "Conversões",
         }[key];
         if (group) await menu.getByRole("button", { name: group, exact: true }).click();
       }
@@ -154,14 +153,14 @@ try {
           overflow: button.scrollWidth - button.clientWidth,
         })),
       );
-      assert.equal(items.length, (await compact.isVisible()) ? 1 : 6);
+      assert.equal(items.length, (await compact.isVisible()) ? 1 : 5);
       assert.equal(new Set(items.map((item) => item.height)).size, 1);
       assert(items.every((item) => item.overflow <= 1));
       assert.equal(new Set(items.map((item) => item.top)).size, 1);
       if (await compact.isVisible()) {
         await compact.click();
         await menu.getByRole("dialog").waitFor();
-        assert.equal(await menu.getByRole("dialog").getByRole("button").count(), 19);
+        assert.equal(await menu.getByRole("dialog").getByRole("button").count(), 13);
         await page.keyboard.press("Escape");
         await menu.getByRole("dialog").waitFor({ state: "hidden" });
       }
@@ -172,18 +171,13 @@ try {
         "Visão geral",
         "Campanhas",
         "Qualidade dos leads",
-        "Gestor de IA",
+        "Análises com IA",
         "Contas conectadas",
         "Criativos",
         "Retorno",
         "SEO",
         "Tráfego do site",
-        "Redes sociais",
-        "Reputação",
-        "Comentários",
-        "Menções",
-        "Ligações",
-        "Conversões","Tráfego pago","Funil e vendas","Relatórios",
+        "Eventos de conversão","Tráfego pago","Funil e vendas","Relatórios",
       ].entries()) {
         const k = [
           "overview",
@@ -195,11 +189,6 @@ try {
           "return",
           "seo",
           "web",
-          "social",
-          "reviews",
-          "comments",
-          "mentions",
-          "calls",
           "conversions","traffic","funnel","reports",
         ][i];
         await tab(k, label);
@@ -227,42 +216,6 @@ try {
           const download = page.waitForEvent("download");
           await button("Confirmar e baixar CSV").click();
           assert((await download).suggestedFilename().endsWith(".csv"));
-        }
-        if (k === "social") {
-          await page
-            .getByText("Nova publicação", { exact: true })
-            .first()
-            .waitFor();
-          if (width === 1280) {
-            await page
-              .getByText(/Empresa Exemplo/)
-              .first()
-              .click();
-            await page.locator("#wp-social-caption").fill(key);
-            await button("Salvar rascunho e revisar").first().click();
-            await button("Simular aprovação").first().click();
-            await page
-              .getByText(/Simulação concluída. Nenhuma publicação/)
-              .first()
-              .waitFor();
-            await wait();
-          }
-        }
-        if (["comments", "reviews", "mentions"].includes(k)) {
-          await button("Consultar chaves salvas").first().click();
-          await wait();
-          if (k === "comments") {
-            await page
-              .getByText(/Lançamento/)
-              .first()
-              .click();
-            await wait();
-          }
-        }
-        if (k === "calls") {
-          await button("Simular ligação").first().click();
-          await button("Confirmar simulação").first().click();
-          await wait();
         }
         if (k === "conversions") {
           if (width === 1280) {
@@ -306,7 +259,7 @@ try {
           await page.keyboard.press("Escape");
         }
       }
-      console.log("18 seções e detalhe de campanha verificados", width);
+      console.log("13 seções e detalhe de campanha verificados", width);
     }
     await page.setViewportSize({ width: 1280, height: 960 });
     await tab("overview", "Visão geral");
@@ -395,7 +348,7 @@ try {
     await button("Ver conversas").click();
     await filters.waitFor({ state: "hidden" });
     await go("/settings/api?aba=conexoes");
-    await button("Simular ligação").first().waitFor();
+    assert.equal(await button("Simular ligação").count(),0);
     await captured("settings");
     assert.deepEqual(errors, []);
     console.log("Meu dia OK");

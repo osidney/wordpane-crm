@@ -18,9 +18,8 @@ export function Metric({ label, value, icon: Icon, tone, children }: {
 }) {
   return (
     <div className={`wp-metric ${styles.metric}`} data-tone={tone}>
-      <span className={styles.icon}><Icon size={21} aria-hidden /></span>
       <div className={styles.text}>
-        <span>{label}</span>
+        <span className={styles.label}><Icon size={18} aria-hidden />{label}</span>
         <strong>{value}</strong>
         {children}
       </div>

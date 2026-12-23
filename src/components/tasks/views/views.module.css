@@ -73,7 +73,6 @@
   box-shadow: 0 1px 4px #052b161f;
 }
 .frame button:hover,
-.switcher button:hover,
 .title:hover {
   color: var(--accent-text);
   background: var(--bg-subtle);

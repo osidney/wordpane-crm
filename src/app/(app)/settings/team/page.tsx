@@ -1,26 +1,30 @@
-import Link from "next/link";
-import { Network, ShieldCheck, Users } from "lucide-react";
-import { PageHeader } from "@/components/ui/page-header";
-import styles from "@/components/settings/customization.module.css";
 import { getSessionOrNull } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/crm-access";
-import { buttonVariants } from "@/components/ui/button";
 import { TeamClient } from "@/components/settings/team-client";
+import { connectionAccessSettings } from "@/server/channels/connection-access";
+import styles from "@/components/settings/customization.module.css";
 
 export const dynamic = "force-dynamic";
 
 export default async function TeamSettingsPage() {
   const session = await getSessionOrNull();
-  return <div className={styles.page}>
-    <PageHeader variant="featured" icon={Users} title="Equipe" description="Gerencie membros, convites e os acessos ao CRM."
-      actions={session && hasPermission(session,"managePermissions") ? <>
-        <Link className={buttonVariants({ variant:"outline" })} href="/settings/team/permissions">
-          <ShieldCheck size={16} aria-hidden /> Permissões
-        </Link>
-        <Link className={buttonVariants({ variant:"outline" })} href="/settings/team/connections">
-          <Network size={16} aria-hidden /> Acesso às conexões
-        </Link>
-      </> : undefined} />
-    <TeamClient />
-  </div>;
+  const manage = !!session && hasPermission(session, "managePermissions");
+  const connections =
+    session && manage
+      ? await connectionAccessSettings(session.organizationId)
+          .then(({ accounts }) =>
+            accounts.map(({ name, channel, restricted, memberIds }) => ({
+              name,
+              channel,
+              restricted,
+              memberIds,
+            })),
+          )
+          .catch(() => undefined)
+      : undefined;
+  return (
+    <div className={styles.page}>
+      <TeamClient manage={manage} connections={connections} />
+    </div>
+  );
 }

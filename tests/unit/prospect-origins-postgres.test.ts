@@ -41,6 +41,15 @@ describe.runIf(isolated)("origens das empresas", () => {
   afterAll(async () => {
     await getSql()`delete from organization where id=${org}`;
   });
+  it("filtra retornos e qualificação sem recalcular a base a cada página", async () => {
+    await getSql()`update prospect_company set next_due=now(),status='qualified' where organization_id=${org} and id=${manual}`;
+    const due = await listCompanies(org, { page: 1, dueToday: true });
+    expect(due.items.map(x => x.id)).toEqual([manual]);
+    expect(due.metrics.reduce((sum, row) => sum + row.saved, 0)).toBe(2);
+    expect(due.metrics.reduce((sum, row) => sum + row.qualified, 0)).toBe(1);
+    expect((await listCompanies(org, { page: 2, status: "qualified" })).total).toBe(1);
+    expect((await listCompanies(org, { page: 1, dueToday: true, searchId: primary })).total).toBe(0);
+  });
   it("retira só da busca escolhida, preserva identidade e histórico, e permite restaurar", async () => {
     const page = (searchId?: string, removed = false) =>
       listCompanies(org, { page: 1, searchId, removed });

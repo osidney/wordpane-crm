@@ -13,7 +13,8 @@ import {
 } from "@/lib/time/calendar";
 import type { WeeklyHours } from "@/server/agenda/settings";
 import { cn } from "@/lib/utils";
-import { bookingTitle, bookingTone, hasDeliveryIssue, type Booking } from "./booking-look";
+import styles from "./bookings.module.css";
+import { statusLabel, bookingTitle, bookingTone, hasDeliveryIssue, type Booking } from "./booking-look";
 
 /**
  * 215 — La rejilla de horas de las vistas Día y Semana, como Google Calendar:
@@ -25,7 +26,7 @@ import { bookingTitle, bookingTone, hasDeliveryIssue, type Booking } from "./boo
  */
 
 /** Alto de una hora. Con 30 min = 24 px cabe una línea de texto legible. */
-const HOUR_PX = 48;
+const HOUR_PX = 60;
 const DAY_PX = HOUR_PX * 24;
 const MIN_EVENT_PX = 18;
 /** Sin horario ni citas, la rejilla abre a esta hora. */
@@ -121,7 +122,7 @@ export function TimeGrid({
               onClick={() => onOpenDay(day)}
               disabled={!multi}
               aria-label={`Ver ${h.weekday} ${h.day} na visualização diária`}
-              className="sticky top-0 z-30 flex flex-col items-center gap-0.5 border-b border-l bg-subtle py-3 transition-colors enabled:hover:bg-row-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand-soft"
+              className="sticky top-0 z-30 flex flex-col items-center gap-0.5 border-b border-l bg-subtle py-2 transition-colors enabled:hover:bg-row-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand-soft"
             >
               <span className={cn("kicker", isToday && "text-brand-text")}>{h.weekday}</span>
               <span
@@ -252,8 +253,8 @@ function EventBlock({
   const range = `${placed.continuesBefore ? "…" : start} – ${placed.continuesAfter ? "…" : end}`;
   // Una cita corta cabe en una línea: "Nombre, 10:00", como en Google. Si
   // además comparte el ancho, el nombre manda y la hora queda en el panel.
-  const compact = height < 36;
-  const showTime = !compact || cols === 1;
+  const compact = height < 43;
+  const showTime = !compact || (!narrow && cols === 1);
 
   return (
     <button
@@ -262,13 +263,16 @@ function EventBlock({
         e.stopPropagation();
         onSelect(b);
       }}
-      aria-label={`${title}, ${start} a ${end}`}
+      title={`${title} · ${range} · ${statusLabel(b)}`}
+      aria-label={`${title}, ${start} a ${end}, ${statusLabel(b)}`}
+      aria-pressed={selected}
+      data-roomy={height>=57 || undefined}
+      data-event={b.kind==="block"?"block":b.status}
       className={cn(
+        styles.event,
         "absolute z-10 overflow-hidden rounded-lg border text-left leading-tight shadow-sm transition-[box-shadow,filter] hover:brightness-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-soft",
         cols > 1 ? "px-1" : "px-1.5",
-        // En una línea, la hora que no cabe junto al nombre salta a una
-        // segunda línea que queda oculta: se ve entera o no se ve.
-        compact ? "flex flex-wrap content-start items-center gap-x-1 text-[11px]" : "py-1 text-[11.5px]",
+        compact ? "flex flex-nowrap items-center gap-x-1 text-[11px]" : "py-1 text-[11.5px]",
         bookingTone(b).box,
         selected && "ring-2 ring-brand ring-offset-1 ring-offset-background"
       )}
@@ -277,8 +281,6 @@ function EventBlock({
         height,
         left: `calc(${(col / cols) * 100}% + 2px)`,
         width: `calc(${100 / cols}% - 4px)`,
-        // La primera línea, centrada en el alto de la cita.
-        paddingTop: compact ? Math.max(1, (height - 14) / 2) : undefined,
       }}
     >
       <span className="flex min-w-0 max-w-full items-center gap-1 font-semibold">
@@ -288,7 +290,7 @@ function EventBlock({
         {hasDeliveryIssue(b) && (
           <AlertTriangle aria-label="Sem link da reunião" className="h-3 w-3 shrink-0" strokeWidth={2} />
         )}
-        <span className="truncate">
+        <span className={height>=57?"line-clamp-2 [overflow-wrap:anywhere]":"truncate"}>
           {b.isTest && "Teste · "}
           {title}
         </span>
@@ -299,7 +301,7 @@ function EventBlock({
             "font-mono text-[10.5px] opacity-80",
             // En una línea el nombre manda. En la semana del celular la hora
             // ni se intenta.
-            compact ? cn("shrink-0 whitespace-nowrap", narrow && "hidden sm:inline") : "mt-0.5 block truncate"
+            compact ? "order-first shrink-0 whitespace-nowrap" : "mt-0.5 block truncate"
           )}
         >
           {compact ? start : range}

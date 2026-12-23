@@ -1,4 +1,6 @@
 "use client";
+import {PageControls} from "@/components/ui/page-controls";
+import {ChevronLeft as PageLeft, ChevronRight as PageRight} from "lucide-react";
 import { StageBadge } from "@/components/pipeline/stage-badge";
 import { ProfileDialog } from "./profile-dialog";
 
@@ -319,9 +321,9 @@ export function ContactsClient({intelligence=false,billing=false,initialContact=
           <nav aria-label="Paginação de contatos" className={styles.pagination}>
             <span className="text-muted-foreground">{(pagination.page - 1) * pagination.pageSize + 1}–{Math.min(pagination.page * pagination.pageSize, pagination.total)} de {pagination.total} {pagination.total === 1 ? "contato" : "contatos"}</span>
             <div className={pagination.pages === 1 ? "hidden md:flex items-center gap-2" : "flex flex-wrap items-center gap-2"}>
-              <Button variant="outline" size="sm" disabled={loading || pagination.page <= 1} onClick={() => setPage(pagination.page - 1)}>Anterior</Button>
-              <span>Página {pagination.page} de {pagination.pages}</span>
-              <Button variant="outline" size="sm" disabled={loading || pagination.page >= pagination.pages} onClick={() => setPage(pagination.page + 1)}>Próxima</Button>
+              <PageControls page={pagination.page} pages={pagination.pages}
+                previous={<Button variant="outline" size="sm" disabled={loading || pagination.page <= 1} onClick={() => setPage(pagination.page - 1)}><PageLeft aria-hidden/><span>Anterior</span></Button>}
+                next={<Button variant="outline" size="sm" disabled={loading || pagination.page >= pagination.pages} onClick={() => setPage(pagination.page + 1)}><span>Próxima</span><PageRight aria-hidden/></Button>} />
             </div>
           </nav>
         )}

@@ -47,7 +47,7 @@ export default async function Section({
     !user ||
     !Object.hasOwn(titles, section) ||
     section === "budget" ||
-    section === "login" ||
+    section === "login" || section === "portal-login" ||
     (!canConfigure(user.role) && !["alerts", "security"].includes(section))
   )
     notFound();

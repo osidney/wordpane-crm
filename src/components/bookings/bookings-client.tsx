@@ -2,7 +2,8 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { ArrowLeft, CalendarDays } from "lucide-react";
+import styles from "./bookings.module.css";
+import { ArrowLeft, CalendarDays, Clock3 } from "lucide-react";
 import { PageHeader } from "@/components/ui/page-header";
 import { buttonVariants } from "@/components/ui/button";
 import { useEvents } from "@/components/use-events";
@@ -319,7 +320,7 @@ export function BookingsClient({
     <PageHeader
       icon={CalendarDays}
       title="Agendamentos"
-      className="rounded-2xl border bg-background px-3 py-2.5 sm:px-4"
+      description={<span className={styles.zone}><Clock3 size={14}/> Horário da empresa · {timezone}</span>}
       actions={
         <Link href="/agenda" className={buttonVariants({ variant: "outline", size: "sm" })}>
           <ArrowLeft size={15} aria-hidden /> Agenda geral
@@ -340,7 +341,7 @@ export function BookingsClient({
   const ready = loaded?.key === rangeKey;
 
   return (
-    <div className="flex h-full min-h-0 flex-col gap-3 bg-subtle p-2 sm:p-4">
+    <div className={styles.page}>
       {heading}
       <CalendarToolbar
         view={view}
@@ -358,11 +359,10 @@ export function BookingsClient({
 
       {/* En escritorio ancho el panel de la cita EMPUJA el calendario en vez
           de taparlo: la semana entera sigue a la vista con la cita marcada. */}
-      <div className="flex min-h-0 flex-1 gap-3">
+      <div className={styles.work}>
         <div className="flex min-w-0 flex-1 flex-col rounded-2xl border bg-background shadow-sm">
           <StatusBar
             counts={counts}
-            timezone={timezone}
             showCancelled={showCancelled}
             showTests={showTests}
             onShowCancelled={(next) => {
@@ -475,21 +475,19 @@ export function BookingsClient({
  */
 function StatusBar({
   counts,
-  timezone,
   showCancelled,
   showTests,
   onShowCancelled,
   onShowTests,
 }: {
   counts: { sessions: number; blocks: number; cancelled: number; tests: number; google: boolean };
-  timezone: string;
   showCancelled: boolean;
   showTests: boolean;
   onShowCancelled: (next: boolean) => void;
   onShowTests: (next: boolean) => void;
 }) {
   return (
-    <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 px-4 py-3 text-xs text-text-3 sm:px-6">
+    <div className={styles.summary}>
       <span>
         <strong className="font-semibold text-text-2">{counts.sessions}</strong>{" "}
         {counts.sessions === 1 ? "agendamento" : "agendamentos"}
@@ -501,11 +499,8 @@ function StatusBar({
           </>
         )}
       </span>
-      <span className="hidden xl:inline">
-        Horário da empresa ({timezone})
-        {counts.google && " · Alterações feitas no Google Agenda não são importadas"}
-      </span>
       <Legend />
+      {counts.google && <span className={styles.sync}>Alterações feitas no Google Agenda não são importadas.</span>}
       <div className="ml-auto flex flex-wrap items-center gap-x-4 gap-y-1.5">
         {(counts.tests > 0 || showTests) && (
           <div className="flex items-center gap-2">

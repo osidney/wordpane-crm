@@ -21,6 +21,7 @@ export const GET = withAuth(async (session) => {
     .select({
       id: schema.member.id,
       role: schema.member.role,
+      userId: schema.member.userId,
       invitationPending: schema.member.teamInvitationPending,
       createdAt: schema.member.createdAt,
       name: schema.user.name,
@@ -36,6 +37,7 @@ export const GET = withAuth(async (session) => {
     members: members.map((m) => ({
       id: m.id,
       role: m.role,
+      editable: m.userId !== session.userId && m.role !== "owner" && (session.role === "owner" || m.role !== "admin"),
       invitationPending: m.invitationPending,
       name: m.name,
       email: m.email,

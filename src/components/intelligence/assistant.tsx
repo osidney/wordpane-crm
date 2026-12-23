@@ -4,6 +4,7 @@ import Link from "next/link";
 import { Mic, Square, Sparkles, ArrowRight, Volume2 } from "lucide-react";
 import { CrmDialog } from "@/components/ui/crm-dialog";
 import { Button } from "@/components/ui/button";
+import { isGuideQuestion } from "@/lib/crm-help";
 import type { Answer } from "@/server/intelligence/ask";
 
 export function Assistant({ simulation }: { simulation: boolean }) {
@@ -99,7 +100,19 @@ function Ask({
       wait(false);
     }
   }
+  function openGuide(question: string) {
+    close();
+    requestAnimationFrame(() =>
+      window.dispatchEvent(
+        new CustomEvent("wp:help", { detail: { question } }),
+      ),
+    );
+  }
   async function ask(audio = false) {
+    if (!audio && isGuideQuestion(input)) {
+      openGuide(input);
+      return;
+    }
     const form = new FormData();
     if (audio && clip) form.set("audio", clip, "consulta");
     wait(true);
@@ -156,7 +169,7 @@ function Ask({
     <CrmDialog
       icon={Sparkles}
       title="Perguntar ao CRM"
-      description="Consulte a operação sem alterar registros."
+      description="Consulte seus dados ou encontre instruções para usar o CRM."
       onClose={close}
     >
       <form
@@ -166,6 +179,23 @@ function Ask({
           if (input.trim().length >= 2 && !busy && !live && !clip) void ask();
         }}
       >
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border bg-subtle p-3">
+          <div>
+            <strong>Como usar o CRM</strong>
+            <p className="text-xs text-text-2">
+              Guias e tours disponíveis sem consumir créditos.
+            </p>
+          </div>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            disabled={busy || live || !!clip}
+            onClick={() => openGuide(input)}
+          >
+            Buscar na ajuda
+          </Button>
+        </div>
         <textarea
           aria-label="Pergunta"
           data-dialog-autofocus
@@ -186,6 +216,8 @@ function Ask({
             "O que fazer hoje?",
             "Quais as metas?",
             "Agenda de amanhã",
+            "Como assinar respostas?",
+            "Como publicar no Instagram?",
           ].map((text) => (
             <Button
               key={text}
@@ -268,7 +300,11 @@ function Ask({
             type="submit"
             disabled={busy || live || !!clip || input.trim().length < 2}
           >
-            {busy ? "Aguarde…" : "Consultar"}
+            {busy
+              ? "Aguarde…"
+              : isGuideQuestion(input)
+                ? "Ver passo a passo"
+                : "Consultar"}
             <ArrowRight size={15} />
           </Button>
         </div>

@@ -382,3 +382,38 @@
 .channel { flex: none; justify-content: center; min-width: 3.1rem; min-height: 1.5rem; }
 .channel > svg { display: block; flex: none; }
 .channel select { appearance: none; padding: 0; min-width: 0; }
+
+.list .header .masthead .headingIcon { display:none; }
+.masthead h2 {letter-spacing:-.035em;font-weight:740;}
+.list .search { background:var(--bg-raised); border-radius:.625rem; min-height:2.5rem; }
+.list .search:focus-within { border-color:var(--ring); }
+.filterBar .tabs {
+  padding:0;
+  background:transparent;
+  border-radius:0;
+  border-bottom:1px solid var(--border);
+}
+.tabs .tab {
+  background:transparent;
+  border-bottom:3px solid transparent;
+  border-radius:0;
+  box-shadow:none;
+  min-height:2.65rem;
+}
+.tabs .tab[aria-selected=true] {border-bottom-color:currentColor;}
+.tabs .tab:not([aria-selected=true]) .tabCount {background:var(--bg-subtle)}
+
+/* A coluna é redimensionável. Reservar espaço para o contador e as duas ações. */
+.list .header .masthead h2 {font-size:clamp(1.0625rem,6.3cqi,1.5rem);line-height:1.22;letter-spacing:-.04em;color:var(--text)}
+.list .header {padding-top:.875rem;background:var(--bg-raised)}
+.list .search {min-height:2.625rem;background:var(--bg-raised);border-radius:.625rem;margin-top:.75rem}
+.list .search:focus-within {border-color:var(--accent)}
+.list .tabs .tab:hover {color:var(--accent-text);background:transparent}
+.list .row[aria-current=true] {box-shadow:inset 3px 0 var(--accent)}
+@media(min-width:768px) {
+  .list .chatName {font-size:.9375rem;letter-spacing:-.018em}
+  .list .chatPreview {font-size:.84375rem;line-height:1.4}
+  .list .chatContent {gap:.25rem}
+  .list .chatTitle time {font-size:.75rem}
+  .list .chatRow {padding-block:.75rem}
+}

@@ -1,3 +1,4 @@
+import {stopped, reserveAutonomy,finishAutonomy} from "@/server/autonomy/gate";
 import { published } from "@/server/ai/team-store";
 import { handleTeam } from "@/server/ai/team-engine";
 import { and, eq } from "drizzle-orm";
@@ -214,12 +215,23 @@ async function procesar(fila: FilaDespacho): Promise<void> {
   }
 
   const native = team.config.enabled && !conv.isTest;
+  if (native && await stopped(fila.organizationId,"service")) {
+    await descartarDespacho(fila,"Atendimento pausado na Central de autonomia")
+    return
+  }
   if (native) await handleTeam(evento, team.config, team.revision);
   if (!native && !config.active) {
     await descartarDespacho(fila, "Agente externo indisponível");
     return;
   }
+  const auth = !native && !conv.isTest ? await reserveAutonomy({org:fila.organizationId,area:"service",agent:"external",channel:"external",action:"reply",reference:fila.id}) : null
+  if(auth && !auth.allowed){
+    await pasarAHumano(fila.organizationId,fila.conversationId)
+    await descartarDespacho(fila,auth.reason)
+    return
+  }
   const resultado = native ? { ok: true as const } : config.active ? await entregar(evento, config) : null;
+  if(auth?.ticket)await finishAutonomy(auth.ticket,resultado?.ok?"done":"review")
   if (!resultado) return;
   // El lease pudo vencer mientras se esperaba al cerebro y otro pudo retomar
   // la fila: si ya no es nuestra, lo que hagamos aquí pisaría su trabajo.

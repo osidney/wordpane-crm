@@ -1,3 +1,4 @@
+import { marketingOwner } from "@/server/marketing/access";
 import { redirect } from "next/navigation";
 import { OnboardingClient } from "@/components/onboarding/onboarding-client";
 import { getSessionOrNull } from "@/lib/auth/session";
@@ -16,15 +17,16 @@ export default async function OnboardingPage() {
   const session = await getSessionOrNull();
   if (!session) redirect("/login");
   if (!canConfigure(session.role)) redirect("/inbox");
-  const [guide, [profile]] = await Promise.all([
+  const [guide, [profile], studio] = await Promise.all([
     guideStatus(session.organizationId),
     getDb()
       .select({ name: schema.agentProfile.name })
       .from(schema.agentProfile)
       .where(scoped(schema.agentProfile.organizationId, session.organizationId))
       .limit(1),
+    marketingOwner(),
   ]);
   return (
-    <OnboardingClient guide={guide} agentName={profile?.name?.trim() || null} />
+    <OnboardingClient studio={!!studio} guide={guide} agentName={profile?.name?.trim() || null} />
   );
 }

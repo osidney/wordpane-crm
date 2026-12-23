@@ -8,7 +8,7 @@ import { getSql } from "@/lib/db";
 import { deviceName } from "@/lib/app-installation";
 import { CustomizationHeading } from "./customization-heading";
 import { ShieldCheck } from "lucide-react";
-import { RevokeSession } from "./app-controls";
+import { MySessionList } from "./my-session-list";
 import styles from "./customization.module.css";
 
 async function revoke(id: string) {
@@ -38,17 +38,9 @@ export async function PersonalSessions({ user }: { user: SessionContext }) {
   if (!current || current.user.id !== user.userId) notFound();
   const sessions = await getSql()`select id,user_agent,updated_at from session where user_id=${user.userId} and (active_organization_id=${user.organizationId} or id=${current.session.id}) and expires_at>now() order by updated_at desc`;
   return <section className={styles.panel}>
-    <CustomizationHeading icon={ShieldCheck} title="Minhas sessões" description="Acessos ativos da sua conta nesta instalação. Horário de Brasília." />
-    <ul className="divide-y px-4">
-      {sessions.map(row => <li key={row.id} className="flex flex-wrap items-center justify-between gap-3 py-3 text-sm">
-        <div className="min-w-0">
-          <strong title={row.user_agent || undefined}>{deviceName(row.user_agent)}</strong>
-          <p className={styles.hint}>Atualizada em {new Date(row.updated_at).toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo" })}</p>
-        </div>
-        {row.id === current.session.id
-          ? <span className="rounded-lg bg-brand-tint px-2 py-1 text-xs font-semibold text-brand-text">Sessão atual</span>
-          : <RevokeSession id={row.id} revoke={revoke} />}
-      </li>)}
-    </ul>
+    <CustomizationHeading icon={ShieldCheck} title={"Minhas sessões · "+sessions.length} description="Acessos ativos da sua conta nesta instalação. Horário de Brasília." />
+    <div className="p-4">
+      <MySessionList items={sessions.map(row=>({id:row.id,device:deviceName(row.user_agent),at:new Date(row.updated_at).toISOString(),current:row.id===current.session.id}))} revoke={revoke}/>
+    </div>
   </section>;
 }

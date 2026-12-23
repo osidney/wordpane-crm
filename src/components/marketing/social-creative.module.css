@@ -224,3 +224,41 @@
     #cd4837 10deg 21deg
   );
 }
+
+.wrap .ai {
+  color: color-mix(in srgb, var(--text) 40%, #773fff);
+  background: color-mix(in srgb, var(--bg-raised) 89%, #9266ff);
+  border-color: color-mix(in srgb, var(--bg-raised) 80%, #9266ff);
+}
+.wrap .thumb,
+.wrap .importMedia {
+  height: 6.5rem;
+  width: 5.5rem;
+  border-radius: 0.7rem;
+  object-fit: cover;
+  background: var(--bg-subtle);
+}
+.wrap .importMedia {
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: 0.45rem;
+  cursor: pointer;
+  font-weight: 600;
+  border: 1px dashed var(--border-strong);
+  color: var(--text-2);
+}
+.wrap .importMedia:hover {
+  border-color: var(--accent);
+  color: var(--accent-text);
+}
+.tools {
+  display: grid;
+  gap: 0.4rem;
+  flex: 1 1 13rem;
+  min-width: 0;
+}
+.tools button {
+  font-size: 0.75rem;
+  padding: 0.4rem;
+}

@@ -1,3 +1,6 @@
+import { verifySend, verifyMissionActive } from "@/server/prospecting/mission";
+import { OutreachError } from "@/server/prospecting/recipient";
+import { finishAutonomy } from "@/server/autonomy/gate";
 import {canDispatchCadence} from "@/server/prospecting/cadence-dispatch";
 import { whatsappNumbers } from "@/server/inbox/whatsapp-number";
 import { automaticRecipientProblem } from "@/server/prospecting/auto-permission";
@@ -98,6 +101,7 @@ export async function dispatch() {
     update wa_campaign_job j set state='sending',claimed=now() from reserved r where j.id=r.id returning j.*`;
   if (!j) return false;
   let attempted = false;
+  let ticket: string | null = null;
   try {
     const [r] =
       await sql`select c.spec::text spec,c.sender_ref,c.name title,c.state,p.name,p.wa_identity,p.phone,p.archived_at,a.allowed from wa_campaign c left join contact p on p.id=${j.contact_id} and p.organization_id=c.organization_id left join lateral (select bool_and(w.allowed) allowed from wa_marketing_permission w where w.organization_id=c.organization_id and w.phone=any(${whatsappNumbers(j.phone)}::text[])) a on true where c.id=${j.campaign_id} and c.organization_id=${j.organization_id}`;
@@ -112,7 +116,7 @@ export async function dispatch() {
       await sql`update wa_campaign_job set state='pending' where id=${j.id}`;
       return true;
     }
-    const [prospect] = await sql`select o.mode, o.company_id, p.status, sm.module, cfg.enabled as auto_enabled, cfg.sender as auto_sender,
+    const [prospect] = await sql`select o.mode, o.id, o.specialist_id, o.specialist_revision, o.search_id, o.company_id, p.status, sm.module, cfg.enabled as auto_enabled, cfg.sender as auto_sender,
       cfg.template_id as auto_template, exists(select 1 from message m join conversation cv on cv.id=m.conversation_id
          where cv.organization_id=o.organization_id and cv.contact_id=${j.contact_id} and m.direction='in' and m.created_at>=o.updated_at) as answered
       from prospect_outreach o join prospect_company p on p.id=o.company_id and p.organization_id=o.organization_id
@@ -177,9 +181,14 @@ export async function dispatch() {
     }
     if (j.prospect_cadence && !(await canDispatchCadence(j.organization_id,j.campaign_id,"whatsapp",j.phone)))
       throw new CampaignError("Cadência interrompida. Confira a ficha e as permissões.");
+    if (prospect?.mode === "auto") {
+      await verifyMissionActive(j.organization_id, prospect.search_id);
+      ticket = await verifySend(j.organization_id, prospect.id, prospect.specialist_id, prospect.specialist_revision, true);
+    }
     attempted = true;
     const { messageId } = await sendPrepared(target, prepared);
     await sql.begin(async (tx) => {
+      if (ticket) await finishAutonomy(ticket, "done", tx);
       await tx`update wa_campaign_job set state='sent',message_id=${messageId},sent=now() where id=${j.id}`;
       await tx`insert into conversation_note(id,organization_id,conversation_id,texto) values(${randomUUID()},${j.organization_id},${conv},${"Campanha · " + r.title + (j.step === 2 ? " · Retorno" : "")})`;
       if (j.step === 1 && s.follow)
@@ -189,9 +198,10 @@ export async function dispatch() {
     const rejection = attempted && e instanceof SendError && e.providerRejectionStatus;
     const state = rejection ? "failed" : attempted ? "uncertain" : "skipped";
     const detail = rejection ? `Envio recusado pelo provedor (HTTP ${rejection}).`
-      : e instanceof CampaignError ? e.message
+      : e instanceof CampaignError || e instanceof OutreachError ? e.message
       : attempted ? "Envio sem confirmação. Confira a conversa." : "Não foi possível preparar o envio.";
     await sql`update wa_campaign_job set state=${state},detail=${detail},message_id=${rejection && e instanceof SendError ? e.messageId ?? null : null} where id=${j.id}`;
+    if (ticket) await finishAutonomy(ticket, state === "uncertain" ? "review" : "failed");
   }
   return true;
 }

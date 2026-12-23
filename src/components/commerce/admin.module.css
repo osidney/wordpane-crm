@@ -1,14 +1,14 @@
 .page {
   height: 100%;
   overflow-y: auto;
-  background: var(--bg);
+  background: var(--wp-canvas);
 }
 .body {
-  max-width: 92rem;
+  max-width: var(--wp-content);
   margin-inline: auto;
   display: grid;
   gap: 1rem;
-  padding: clamp(0.8rem, 2vw, 1.75rem);
+  padding: var(--wp-inset);
 }
 .body > *,
 .form > *,
@@ -30,7 +30,9 @@
   grid-template-columns: repeat(auto-fill, minmax(min(100%, 21rem), 1fr));
 }
 .card,
+.empty,
 .toolbar {
+  box-shadow: var(--wp-panel-shadow);
   border: 1px solid var(--border);
   background: var(--bg-raised);
   border-radius: 1rem;

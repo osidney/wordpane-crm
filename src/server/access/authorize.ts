@@ -41,6 +41,8 @@ export async function authorizeCrmRequest(session: SessionContext, req: Request)
   if ((resource === "app" || resource === "pwa") && id === "push" && !part) return; // A própria rota autoriza a adesão e permite cancelar após perder acesso.
   if (resource === "events" || resource === "profile" || resource === "mentions") return; // Menções validam módulo e registro no próprio serviço.
   if (resource === "uazapi" && id === "catalog") return; // A rota verifica as permissões e a conexão.
+  if (path === "/api/settings/reply-signature/templates" && req.method === "POST" && (await bodyOf(req)).personal === true)
+    return canUseModule(session, "inbox", true) ? undefined : denied();
   if (resource === "settings" && id === "uazapi" && !write && canUseModule(session,"inbox")) return;
   if (resource === "team-access" || (resource === "settings" && (id === "team-access" || id === "connection-access"))) {
     return hasPermission(session, "managePermissions") ? undefined : denied();

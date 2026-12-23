@@ -1,6 +1,8 @@
+import { commercialPersona, commercialTurns } from "./agent-expertise";
 import { z } from "zod";
 import { hasDirect } from "./agent-direct";
 import {
+  automatic,
   eligible,
   repeatedSwitch,
   route,
@@ -51,13 +53,14 @@ export const characters = [
       "Pode me ajudar com a proposta?",
     ],
   },
+  { name: commercialPersona, messages: [] },
   { name: "Personalizado", messages: [""] },
 ];
-export function script(index: number): Pick<Journey, "persona" | "turns"> {
+export function script(index: number, team?:Team): Pick<Journey, "persona" | "turns"> {
   const character = characters[index]!;
   return {
     persona: character.name,
-    turns: character.messages.map((text) => ({ text, expected: "" })),
+    turns: character.name===commercialPersona ? commercialTurns(team?.agents ?? []) : character.messages.map((text) => ({ text, expected: "" })),
   };
 }
 
@@ -201,6 +204,12 @@ function session(config: Team, scenario: Journey) {
       warnings.push("Confira o canal, o horário e a etapa do destino.");
     if (target === "human") ended = true;
     else {
+      const output = simulation?.result;
+      const move = output?.plan?.find(s => s.action === "stage") ?? (output?.action === "stage" ? output : undefined);
+      if (move && agent && simulation?.state === "sending" && automatic(agent, move)) {
+        context.stage = move.detail;
+        warnings.push("Etapa simulada para o próximo passo. A negociação real não foi alterada.");
+      }
       handled.push(target);
       counts.set(target, (counts.get(target) ?? 0) + 1);
     }

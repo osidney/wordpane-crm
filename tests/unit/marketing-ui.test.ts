@@ -84,8 +84,12 @@ describe("Marketing • navegação e escopo", () => {
   it("conserva a navegação compacta, os relatórios e o indicador de base incompleta", () => {
     const html = view();
     const nav = html.match(/<nav [^>]*aria-label="Seções de Marketing".*?<\/nav>/)?.[0] ?? "";
-    expect(nav.match(/aria-expanded="false"/g)).toHaveLength(5);
-    for (const title of ["Visão geral", "Anúncios", "Site e SEO", "Relacionamento", "Resultados", "Contas conectadas"]) {
+    expect(nav.match(/aria-expanded="false"/g)).toHaveLength(4);
+    expect(nav).not.toContain("Relacionamento");
+    expect(view("calls")).not.toContain("Ligações");
+    expect(html).toContain("Desempenho das redes");
+    expect(html).toContain("Contas conectadas");
+    for (const title of ["Visão geral", "Anúncios", "Site e SEO", "Conversões", "Análises com IA"]) {
       expect(nav).toContain(title);
     }
     expect(view("quality")).toContain('aria-label="Seções de Marketing: Qualidade dos leads"');

@@ -442,7 +442,7 @@ export default async function MyDay({
   return (
     <main className={styles.page}>
       <div className={styles.content}>
-        <header className={styles.hero}>
+        <header className={`${styles.hero} crm-page-heading`}>
           <div>
             <h1>{greeting + (firstName ? ", " + firstName : "") + "!"}</h1>
             <p className={styles.periodDate}>
@@ -466,7 +466,7 @@ export default async function MyDay({
               </nav>
             )}
           </div>
-          <section className={styles.direction} aria-label="Prioridade">
+          <section className={`${styles.direction} wp-advisor`} aria-label="Prioridade">
             <div>
               <h2><Sparkles size={17} />{horizon ? "Direção do período" : "Direção do dia"}</h2>
               <strong>{attention.length > 1 ? attention.length + " prioridades para revisar" : focusTitle}</strong>

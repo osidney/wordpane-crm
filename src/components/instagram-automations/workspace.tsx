@@ -1,3 +1,6 @@
+import {PageControls} from "@/components/ui/page-controls";
+import {ChevronLeft as PageLeft, ChevronRight as PageRight} from "lucide-react";
+import { SocialHeader, SocialNavigation } from "@/components/marketing/social-navigation";
 import {Insight,Period,RulePhoto,RulePhotos,Trend} from "./performance";
 import { Instagram } from "@/components/channel-icons";
 import { PageHeader } from "@/components/ui/page-header";
@@ -30,7 +33,8 @@ const statusName: Record<string, string> = {
   created: "Oportunidade criada", moved: "Etapa atualizada", already_there: "Já estava na etapa",
   stage_missing: "Etapa indisponível", stage_skipped: "Etapa preservada",
 };
-export async function InstagramAutomationWorkspace({ actor, search }: {
+export async function InstagramAutomationWorkspace({ actor, search, social = false }: {
+  social?: boolean;
   actor: SessionContext;
   search: Record<string, string | string[] | undefined>;
 }) {
@@ -40,11 +44,16 @@ export async function InstagramAutomationWorkspace({ actor, search }: {
   const [credentials, rules] = await Promise.all([getInstagramCredentialsByOrg(org), listInstagramRules(org)]);
   const connection = credentials?.status === "connected" ? instagramConnectionKey(credentials) : null;
   const editing = tab === "regras" && typeof search.regra === "string" && search.regra;
-  const heading = <PageHeader className="max-sm:[&_.crm-band-actions]:w-full max-sm:[&_.crm-band-actions>a]:w-full" icon={Instagram} title="Automações de Instagram"
-    description="Gerencie respostas, comentários e oportunidades geradas no funil."
-    actions={editing ? <Link href="/settings/modules/instagram_automations" className={buttonVariants({variant:"outline",size:"sm"})}>Gerenciar módulo</Link>
+  const actions = editing ? <Link href="/settings/modules/instagram_automations" className={buttonVariants({variant:"outline",size:"sm"})}>Gerenciar módulo</Link>
       : connection ? <Link href={base+"?regra=nova"} className={buttonVariants({className:"min-h-10"})}><Plus size={16} aria-hidden/>Nova automação</Link>
-      : <Link href="/settings/instagram" className={buttonVariants()}>Conectar Instagram</Link>}/>;
+      : <Link href="/settings/instagram" className={buttonVariants()}>Conectar Instagram</Link>;
+  const heading = social ? (
+    <SocialHeader title="Automações do Instagram" description="Gerencie respostas, comentários e oportunidades geradas no funil." actions={actions}>
+      <SocialNavigation value="automacoes" />
+    </SocialHeader>
+  ) : <PageHeader className="max-sm:[&_.crm-band-actions]:w-full max-sm:[&_.crm-band-actions>a]:w-full" icon={Instagram} title="Automações do Instagram"
+    description="Gerencie respostas, comentários e oportunidades geradas no funil."
+    actions={actions}/>;
   if (editing) {
     const rule = editing === "nova" ? undefined : rules.find(item => item.id === editing);
     if (editing !== "nova" && !rule) notFound();
@@ -255,15 +264,16 @@ export async function InstagramAutomationWorkspace({ actor, search }: {
             </div>
         </li>})}</ul>
         {(page > 1 || entries.length > pageSize) && <footer className="flex justify-end gap-2 border-t p-3">
-          {page > 1 && <Link href={href(page - 1)} className={buttonVariants({ variant: "outline", size: "sm" })}><ChevronLeft size={15} aria-hidden /> Anterior</Link>}
-          {entries.length > pageSize && <Link href={href(page + 1)} className={buttonVariants({ variant: "outline", size: "sm" })}>Próxima <ChevronRight size={15} aria-hidden /></Link>}
+          <PageControls page={page}
+            previous={page > 1 && <Link href={href(page - 1)} className={buttonVariants({ variant: "outline", size: "sm" })}><PageLeft aria-hidden/><span>Anterior</span></Link>}
+            next={entries.length > pageSize && <Link href={href(page + 1)} className={buttonVariants({ variant: "outline", size: "sm" })}><span>Próxima</span><PageRight aria-hidden/></Link>} />
         </footer>}
       </section>
   </>;
 
   return <div className="min-w-0 space-y-4">
     {heading}
-    <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 rounded-2xl border bg-card p-3 sm:flex sm:px-4">
+    <div className="wp-ig-account grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 rounded-2xl border bg-card p-3 sm:flex sm:px-4">
       <div className="flex min-w-0 flex-1 items-center gap-2.5">
         <span className="rounded-xl bg-brand-tint p-2.5 text-brand-text"><Instagram size={19} aria-hidden/></span>
         <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-sm [overflow-wrap:anywhere]"><strong>{credentials?.username ? "@" + credentials.username : "Conta de Instagram"}</strong>
@@ -274,7 +284,7 @@ export async function InstagramAutomationWorkspace({ actor, search }: {
       </Link>}
       <AccountMenu connected={!!connection}/>
     </div>
-    <nav aria-label="Automações de Instagram" className="grid grid-cols-3 gap-1 rounded-2xl bg-muted p-1">
+    <nav aria-label="Automações do Instagram" className="wp-section-tabs">
       {Object.entries(validTabs).map(([key,label])=>{
         const Icon=key==="regras"?Workflow:key==="comentarios"?MessagesSquare:ChartColumn;
         return <Link key={key} href={base+"?guia="+key} aria-current={key===tab?"page":undefined} className={cn("flex min-h-10 min-w-0 items-center justify-center gap-2 rounded-xl text-xs font-semibold sm:text-sm",key===tab?"bg-card text-brand-text shadow-sm":"text-muted-foreground hover:bg-card")}><Icon size={16} className="max-sm:hidden"/>{label}</Link>;

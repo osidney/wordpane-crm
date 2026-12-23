@@ -143,7 +143,7 @@ export function LabClient() {
   // el aviso va arriba y solo se apaga el botón de correr.
   if (!aiConfigured && brainConnected) {
     return (
-      <div className="mx-auto flex h-full max-w-[100rem] flex-col gap-3 overflow-y-auto p-3 sm:p-5 xl:p-7">
+      <div className="mx-auto flex h-full wp-module-body flex-col gap-3 overflow-y-auto">
         <Header running={false} launching={false} onLaunch={() => {}} disabled />
         <div className="rounded-2xl border border-brand-soft bg-brand-tint p-6 text-center sm:p-8">
           <Sparkles className="mx-auto mb-2 h-8 w-8 text-primary" />
@@ -168,7 +168,7 @@ export function LabClient() {
   const running = runs.some((r) => r.status === "running");
 
   return (
-    <div className="mx-auto flex h-full max-w-[100rem] flex-col gap-3 overflow-y-auto p-3 sm:p-5 xl:p-7">
+    <div className="mx-auto flex h-full wp-module-body flex-col gap-3 overflow-y-auto">
       <Header
         running={running}
         launching={launching}

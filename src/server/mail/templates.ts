@@ -10,6 +10,17 @@ export const mailTemplates = {
 export type MailKind = keyof typeof mailTemplates;
 export type PortalMailKind = "portalInvite" | "portalCode" | "portalPasswordCode" | "portalUpdate" | "academyInvite" | "academyReminder" | "academyNews";
 
+export const systemTemplates = {
+  ...mailTemplates,
+  portalInvite:"Convite para o portal",
+  portalCode:"Código do portal",
+  portalPasswordCode:"Nova senha do portal",
+  portalUpdate:"Atualização de solicitação",
+  academyInvite:"Curso liberado",
+  academyReminder:"Lembrete de treinamento",
+  academyNews:"Nova aula disponível",
+} satisfies Record<MailKind | PortalMailKind,string>;
+
 const escapeHtml = (value: string) => value
   .replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;")
   .replaceAll('"', "&quot;").replaceAll("'", "&#39;");
@@ -96,7 +107,8 @@ export function renderAccountEmail({
     brand, content.title, greeting, content.body, loginCode ?? `${content.action} – ${url}`, content.note,
   ].join("\n\n");
   // Outlook e leitores sem gradiente ainda recebem a cor sólida da faixa.
-  const band = "#102722";
+  const category = kind.startsWith("academy") ? "Cursos e treinamentos" : kind.startsWith("portal") ? "Portal do cliente" : "Acesso ao CRM";
+  const band = "#0b302b";
   const pattern = [
     "repeating-radial-gradient(circle at 90% 32%, transparent 0 23px, rgba(255,255,255,.12) 24px 25px, transparent 26px 49px)",
     `linear-gradient(120deg, ${band} 24%, ${accent}50 100%)`,
@@ -122,12 +134,13 @@ export function renderAccountEmail({
               <td style="padding-left:12px;color:#e1f3ea;font-size:14px;line-height:1.35;font-weight:bold">${brandLabel}</td>
             </tr>
           </table>
-          <h1 style="margin:16px 0 0;color:#ffffff;font-size:30px;font-weight:bold;letter-spacing:-.6px;line-height:1.15">${content.title}</h1>
+          <h1 style="margin:16px 0 0;color:#ffffff;font-size:26px;font-weight:bold;letter-spacing:-.6px;line-height:1.15">${content.title}</h1>
         </td></tr>
         <tr><td style="padding:24px;font-size:15px;line-height:1.55">
+          <p style="margin:0 0 14px;color:${ink};font-size:11px;font-weight:bold;letter-spacing:1px;text-transform:uppercase">${category}</p>
           <p style="margin:0 0 8px;font-weight:bold">${escapeHtml(greeting)}</p>
           <p style="margin:0 0 20px">${escapeHtml(content.body)}</p>
-          ${loginCode !== null ? `<p style="margin:0;font:bold 30px monospace;letter-spacing:.24em;color:${ink}">${escapeHtml(loginCode)}</p>` : `<table role="presentation" cellspacing="0" cellpadding="0">
+          ${loginCode !== null ? `<p style="margin:0;text-align:center;background:${tint};padding:16px 4px;border-radius:12px;font:bold 27px monospace;letter-spacing:.16em;color:${ink}">${escapeHtml(loginCode)}</p>` : `<table role="presentation" cellspacing="0" cellpadding="0">
             <tr><td bgcolor="${accent}" style="border-radius:10px;mso-padding-alt:12px 18px">
               <a href="${actionUrl}" style="display:inline-block;padding:12px 18px;mso-padding-alt:0;font-size:14px;font-weight:bold;color:${fg};text-decoration:none">${content.action}</a>
             </td></tr>

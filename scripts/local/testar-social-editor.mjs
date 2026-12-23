@@ -1,3 +1,4 @@
+import { escolherSecao } from "./escolher-rede-social.mjs";
 // Apenas para o seed local com um único integrante.
 import { execFileSync } from "node:child_process";
 const docker = (...args) =>
@@ -75,11 +76,8 @@ try {
   const tag = "qa-social-editor-" + Date.now();
   const btn = (name, root = page) =>
     root.getByRole("button", { name, exact: true }).first();
-  const nav = page.getByRole("navigation", { name: "Seções de redes sociais" });
   const choose = async (i) => {
-    if (await nav.locator("select").isVisible())
-      await nav.locator("select").selectOption(String(i));
-    else await nav.getByRole("button").nth(i).click();
+    await escolherSecao(page,["Criar conteúdo","Calendário","Biblioteca","Equipe editorial","Desempenho"][i]);
     await page.waitForTimeout(400);
   };
   const schedule = new Date(Date.now() + 86400000 * 3);
@@ -154,6 +152,7 @@ try {
     await page.getByLabel("Buscar legenda ou perfil").fill(tag);
     const card = page.locator("article").filter({ hasText: tag }).first();
     await btn("Cancelar agendamento", card).click();
+    await btn("Cancelar agendamento", dialog).click();
     await card.getByText("Cancelada", { exact: true }).first().waitFor();
     await btn("Duplicar", card).click();
     assert.equal(await page.locator("#wp-social-caption").inputValue(), tag);

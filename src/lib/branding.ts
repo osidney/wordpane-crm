@@ -1,3 +1,4 @@
+import { defaultPalette, paletteSchema, type Palette } from "./workspace-palette";
 import { PRODUCT_NAME } from "./brand";
 import { DEFAULT_CURRENCY, isCurrency, type Currency } from "@/lib/money";
 
@@ -37,6 +38,7 @@ export type BrandingFavicon = {
 };
 
 export type Branding = {
+  palette?: Palette | null;
   name: string;
   description: string;
   portalWelcome: string;
@@ -320,5 +322,59 @@ export function normalizeBranding(input: Partial<Branding> | null): Branding {
   const portalWelcome = typeof input?.portalWelcome === "string"
     ? input.portalWelcome.trim().slice(0, PORTAL_WELCOME_MAX_LENGTH)
     : DEFAULT_BRANDING.portalWelcome;
-  return { name, description, portalWelcome, accent, currency, favicon: image(input?.favicon), logo: image(input?.logo) };
+  const palette = paletteSchema.safeParse(input?.palette);
+  return { ...(palette.success ? {palette:palette.data} : {}), name, description, portalWelcome, accent, currency, favicon: image(input?.favicon), logo: image(input?.logo) };
+}
+
+// Calculate foregrounds independently from the active light/dark theme.
+export function paletteTokens(branding: Pick<Branding,"palette"|"accent">){
+  const p = paletteSchema.safeParse(branding.palette).data ?? defaultPalette;
+  function blend(a:string,b:string,portion:number){return rgbToHex(mix(hexToRgb(a),hexToRgb(b),portion))}
+  function readable(bg:string,desired?:string){
+    const base=hexToRgb(bg);
+    if(desired&&contrast(base,hexToRgb(desired))>=4.5)return desired;
+    return contrast(base,WHITE)>=4.5?"#ffffff":"#000000";
+  }
+  function tint(bg:string,fg:string,amount:number){
+    return readable(bg,blend(bg,fg,amount));
+  }
+  const brand=resolveAccentSet(branding.accent).accent;
+  const fg=readable(p.menu,p.text);
+  const selected=p.selection??blend(p.menu,brand,.60);
+  const light=readable(p.menu)==="#000000";
+  const hover=blend(p.menu,fg,.075);
+  let ai=p.advisor;
+  while(contrast(hexToRgb(ai),WHITE)<4.6)ai=blend(ai,"#000000",.04);
+  const result:Record<string,string>={
+    "--wp-side-bg":p.menu,"--wp-side-text":fg,
+    "--wp-side-icon":p.icon?readable(p.menu,p.icon):tint(p.menu,fg,.82),
+    "--wp-side-muted":tint(p.menu,fg,.71),
+    "--wp-side-selected":selected,
+    "--wp-side-selected-text":readable(selected),
+    "--wp-side-hover":contrast(hexToRgb(hover),hexToRgb(fg))>=4.5?hover:blend(p.menu,light?"#ffffff":"#000000",.12),
+    "--wp-side-line":blend(p.menu,fg,.19),
+    "--wp-side-light-logo":light?"block":"none","--wp-side-dark-logo":light?"none":"block",
+    "--wp-ai":ai,"--wp-ai-deep":blend(ai,"#001715",.60),
+    "--wp-advisor-bg":"radial-gradient(ellipse at 108% 134%,"+ai+",transparent 58%),linear-gradient(115deg,"+blend(ai,"#001715",.60)+","+blend(ai,"#001715",.10)+")"
+  };
+  for(const [key,bg] of [["in",p.incoming],["out",p.outgoing]] as const){
+    if(!bg)continue;
+    const prefix="--bubble-"+key;
+    const ink=readable(bg);
+    result[prefix]=bg;
+    result[prefix+"-text"]=ink;
+    result[prefix+"-muted"]=tint(bg,ink,.72);
+    result[prefix+"-border"]=blend(bg,ink,.16);
+    if(key==="in"){
+      result[prefix+"-link"]=readable(bg,brand);
+      result[prefix+"-line"]=blend(bg,ink,.24);
+      result[prefix+"-raised"]=blend(bg,ink==="#ffffff"?"#000000":"#ffffff",.12);
+    }
+  }
+  return result;
+}
+export function workspaceCss(brand:Pick<Branding,"palette"|"accent">){
+ const tokens=paletteTokens(brand);
+ const rules=(bubbles:boolean)=>Object.entries(tokens).filter(([key])=>key.startsWith("--bubble-")===bubbles).map(([key,value])=>key+":"+value+";").join("");
+ return ":root{"+rules(false)+"}:root:not([data-tema=alto-contraste]) .app-marco{"+rules(true)+"}";
 }

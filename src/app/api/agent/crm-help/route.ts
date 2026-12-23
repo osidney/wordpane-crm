@@ -7,7 +7,7 @@ import { topics } from "@/lib/crm-help";
 
 const question = z.object({
   question: z.string().trim().min(3).max(300),
-  paths: z.array(z.string().max(64)).min(1).max(32),
+  paths: z.array(z.string().max(64)).min(1).max(64),
 }).strict();
 
 export const POST = withAuth(async (session, req: Request) => {

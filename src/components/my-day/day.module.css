@@ -82,7 +82,7 @@
 .content {
   max-width: var(--wp-content);
   margin: auto;
-  padding: 1.75rem 2.125rem;
+  padding: var(--wp-inset);
 }
 .content :is(a,button,summary):focus-visible {
   outline: 2px solid var(--accent-text);
@@ -111,7 +111,7 @@
 .overviewHeader { margin: 1.5rem 0 .875rem; flex-wrap: wrap; }
 .periods { background: var(--bg-subtle); padding: .25rem; gap: .125rem; border-radius: .69rem; }
 .periods a { font-size: .78rem; padding: .56rem .94rem; color: var(--text-2); }
-.periods a:hover { background: var(--bg-hover); }
+.periods a:hover { color: var(--accent-text); }
 .periods a[aria-current] { color: var(--accent-text); background: var(--bg-raised); box-shadow: 0 1px 4px #133e2720, 0 0 0 1px #19352309; }
 .metrics { display: grid; grid-template-columns: repeat(auto-fit,minmax(10rem,1fr)); gap: .8125rem; }
 .metric, .row { --tone: #008653; }
@@ -155,7 +155,11 @@
 .rows li + li, .allRows li + li { border-top: 1px solid var(--border); }
 .row, .planned { gap: .8125rem; }
 .row { flex: 1; padding: .94rem 0; }
-.row:hover { background: var(--row-hover); }
+.row:is(:hover,:focus-visible) .copy b,
+.row:is(:hover,:focus-visible) > svg,
+.planned:hover .stamp { color:var(--accent-text); }
+.row:is(:hover,:focus-visible) .ico { background:var(--accent-tint);color:var(--accent-text) }
+.row:focus-visible,.stamp:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:.5rem}
 .row > svg { color: var(--text-3); margin-left: auto; }
 .stamp { flex: 0 0 2.8125rem; font-weight: 600; font-size: .8125rem; font-variant-numeric: tabular-nums; }
 .stamp small { display: block; color: var(--text-2); }
@@ -247,3 +251,10 @@
   .metrics .metric { flex:1 1 45%; flex-direction:row; align-items:center; }
   .metricText strong { position:static; margin-top:.25rem; }
 }
+
+.overviewHeader .periods:not(.scope) {padding:0; background:transparent; gap:.75rem; border-radius:0}
+.overviewHeader .periods:not(.scope) a {color:var(--text-2);border-radius:0;background:transparent;box-shadow:none;padding:.65rem .175rem;border-bottom:3px solid transparent;font-size:.8125rem;font-weight:620}
+.overviewHeader .periods:not(.scope) a[aria-current] {color:var(--accent-text);border-color:currentColor}
+.overviewHeader .periods:not(.scope) a:hover {color:var(--accent-text);background:transparent}
+.page .direction a {background:white;color:var(--wp-ai-deep);border-radius:.625rem;}
+.shortcuts > .ask {background:var(--wp-advisor-bg);color:white;border-color:transparent;}

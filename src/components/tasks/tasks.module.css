@@ -10,7 +10,7 @@
   gap: .9rem;
   max-width: var(--wp-content);
   margin: auto;
-  padding: clamp(1rem, 2.4vw, 2.4rem);
+  padding: var(--wp-inset);
 }
 .hero {
   padding: .85rem 1rem;
@@ -50,9 +50,10 @@
   align-content: center;
   gap: .25rem .7rem;
   padding: 1rem .875rem;
-  border: 1px solid var(--wp-metric-line);
+  border: 1px solid var(--border);
   border-radius: .94rem;
-  background: linear-gradient(115deg, color-mix(in srgb, var(--tone, var(--accent)) 7%, var(--bg)), var(--bg) 125%);
+  background: var(--bg-raised);
+  box-shadow: var(--wp-panel-shadow);
 }
 .viewCard[data-view="today"] { --tone: var(--wp-blue); }
 .viewCard[data-view="next"] { --tone: var(--wp-violet); }
@@ -60,7 +61,7 @@
 .viewCard[data-view="done"] { --tone: var(--wp-teal); }
 .viewCard[data-view="undated"] { --tone: var(--wp-amber); }
 .viewCard:hover { border-color: var(--tone, var(--accent)); }
-.scopes button:hover { background: var(--bg-subtle); }
+.scopes button:hover { color: var(--accent-text); }
 .viewIcon {
   grid-row: span 2;
   display: grid;
@@ -1041,4 +1042,72 @@ button.progress:hover { color:var(--accent-text); background:var(--bg-subtle); }
 @container (max-width: 20rem) {
   .tagEntry { grid-template-columns:minmax(0,1fr) 2.65rem; }
   .tagEntry button { grid-column:1/-1; }
+}
+
+.list .scopes {background:var(--bg-raised); gap:.75rem; border-block:1px solid var(--border)}
+.list .scopes button {border-radius:.625rem; min-height:2.375rem; font-weight:600;}
+.list .scopes button {border-radius:0;border:0;border-bottom:3px solid transparent;background:transparent;box-shadow:none}
+.list .scopes button[aria-pressed=true] {color:var(--accent-text);background:transparent;border-bottom-color:currentColor;box-shadow:none}
+@media(max-width: 640px){.list .scopes{gap:.25rem}}
+
+.split{display:grid;grid-template-columns:minmax(0,1fr);gap:1rem;align-items:start;min-width:0}
+.layout .views .viewCard .viewIcon{background:color-mix(in srgb,var(--tone,var(--accent)) 11%,var(--bg-raised));border-radius:.7rem}
+.listHead[data-compact]{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden;padding:0}
+.split .day{padding:0}
+.split .dayHeader{background:var(--bg-subtle);padding:.6rem 1.1rem;border-bottom:1px solid var(--border)}
+.dayHeader button{display:flex;gap:.55rem;align-items:center;font-size:.85rem;font-weight:650;width:100%}
+.split .dayHeader[data-late]{color:var(--danger-text);background:color-mix(in srgb,var(--danger-text) 4%,var(--bg-raised))}
+.split .family{padding-inline:1rem}
+.split .taskRow{min-height:4.45rem;gap:.65rem}
+.split .taskRow:hover .item strong{color:var(--accent-text)}
+.split .check,.play{border-radius:50%}
+.play{height:2.1rem;width:2.1rem;border:1px solid var(--border);color:var(--accent-text);display:grid;place-items:center;flex:none}
+.play:hover{background:var(--accent-tint)}
+.play:disabled{opacity:.5}
+.owner,.flag{flex:none}
+.flag{color:var(--text-3)}
+.flag[data-level="0"]{visibility:hidden}
+.flag[data-level="1"]{color:var(--wp-blue)}
+.flag[data-level="2"]{color:var(--wp-amber)}
+.flag[data-level="3"]{color:var(--danger-text)}
+.split .children .taskRow{min-height:3rem}
+.split .due{background:none;padding:0;font-weight:550}
+@container(min-width:61rem){
+  .split[data-list]:has(aside){grid-template-columns:minmax(0,1fr) clamp(17rem,22cqw,20rem)}
+}
+@container(min-width:54rem){
+  .split .tools:has(> :nth-child(4)){grid-template-columns:1.4fr 1fr 1.2fr 1fr}
+  .split .tools{gap:.6rem;padding:.85rem 1rem}
+  .split .tools .toolField,.split .tools .listPickerRow label{font-size:0;gap:0}
+  .split .tools input,.split .tools select{font-size:.83rem}
+  .split .list :global(.wp-section-tabs){width:auto;flex:1 1 auto;gap:.6rem;border-bottom:0}
+  .split .list :global(.wp-section-tabs) button{min-height:2.7rem;gap:.35rem}
+}
+@container(max-width:54rem){
+  .split .taskRow{flex-wrap:wrap;gap:.5rem}
+  .split .owner,.split .flag{display:none}
+  .split .item{flex-basis:calc(100% - 2.2rem)}
+  .split .due{order:1;margin-left:1.8rem;margin-right:auto}
+  .split :is(.play,.deleteRow){order:2;width:2.5rem;height:2.5rem}
+  .split .family{padding-inline:.65rem}
+}
+@container(min-width:61rem) and (max-width:72rem){
+  .split[data-list]:has(aside){grid-template-columns:minmax(0,1fr) 16rem}
+  .split[data-list] .taskRow{flex-wrap:wrap;gap:.45rem}
+  .split[data-list] .item{min-width:12rem}
+  .split[data-list] .progress{order:2}
+  .split[data-list] .tools:has(> :nth-child(4)){grid-template-columns:repeat(2,minmax(0,1fr))}
+  .split[data-list] .family{padding-inline:.7rem}
+  .split[data-list] .tools{padding:.75rem;gap:.4rem}
+  .split[data-list] .tools:has(> :nth-child(3):last-child){grid-template-columns:minmax(0,1.3fr) minmax(0,1fr) minmax(0,1.2fr)}
+}
+@container(min-width:72rem){
+  .split .viewBar{padding-block:.35rem}
+  .split .viewBar>div:first-child{width:auto;flex:1 1 30rem}
+  .split .viewBar>div:first-child>label{display:none}
+  .split .viewBar>div:first-child>div{display:block}
+  .split .viewBar :global(.wp-section-tabs){border-bottom:none;gap:.5rem}
+  .split .viewBar :global(.wp-section-tabs)>button{font-size:.77rem;padding-inline:.1rem;gap:.27rem}
+  .split .viewBar>div:last-child{gap:.3rem}
+  .split .viewBar>div:last-child>button{font-size:.75rem;padding-inline:.48rem}
 }

@@ -48,7 +48,7 @@ export function InstagramSection({
   const stats = data?.totals;
   return (
     <Section
-      title="Automações de Instagram"
+      title="Automações do Instagram"
       hint="Comentários do período selecionado e respostas recebidas até sete dias após o primeiro Direct."
       loading={loading}
       error={error}

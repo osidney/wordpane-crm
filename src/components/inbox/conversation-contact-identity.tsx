@@ -22,7 +22,7 @@ export function ConversationContactIdentity({
         <CustomerAvatar name={contact.name} channel={channel} seed={contact.id} size={inDetails ? "lg" : "md"} />
       </AvatarChannel>
       <div className="min-w-0">
-        <p className={nameClassName ?? "md:truncate max-md:line-clamp-2 max-md:[overflow-wrap:anywhere] text-[15px] font-bold leading-tight tracking-tight lg:text-lg lg:font-semibold"} title={contact.name}>
+        <p className={nameClassName ?? "[overflow-wrap:anywhere] text-[15px] font-bold leading-tight tracking-tight lg:text-lg lg:font-semibold"} title={contact.name}>
           {contact.name}
         </p>
         {conversation.instagramOrigin && <p className={cn("mt-1 truncate text-xs", inDetails ? phoneClassName : "crm-band-muted")} title={"Comentário no Instagram · " + conversation.instagramOrigin.rule}>
@@ -31,11 +31,9 @@ export function ConversationContactIdentity({
         {inDetails ? (
           group ? <p className={cn("mt-1 text-xs", phoneClassName)}>Grupo do WhatsApp{accountName ? " · " + accountName : ""}</p> : contact.phone && <p className={cn("mt-1 text-xs tabular-nums", phoneClassName)}>{formatPhone(contact.phone)}</p>
         ) : (
-          <p className="mt-1 truncate text-xs crm-band-muted max-md:sr-only">
-            {group && <span>Grupo do WhatsApp{accountName ? " · " : ""}</span>}
-            {!group && !contact.phone && !accountName && <span>{CHANNEL_LABEL[channel]}</span>}
-            {contact.phone && <span className="whitespace-nowrap tabular-nums">{formatPhone(contact.phone)}</span>}
-            {contact.phone && accountName && <span aria-hidden className="mx-1 opacity-70">·</span>}
+          <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs crm-band-muted [overflow-wrap:anywhere]">
+            {!group && contact.phone && <span className="tabular-nums">{formatPhone(contact.phone)}</span>}
+            <span className="font-semibold">{group ? "Grupo do WhatsApp" : CHANNEL_LABEL[channel]}</span>
             {accountName && <span title={accountName}>{accountName}</span>}
           </p>
         )}

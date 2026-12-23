@@ -39,7 +39,7 @@ function Row({ entry: e }: { entry: AgendaEntry }) {
   return <li id={e.kind + "-" + e.id} className={styles.timelineRow} data-kind={e.kind}>
     <div className={styles.cardMeta}>
       <span className={styles.hour}><Clock size={16} aria-hidden />{e.time || "Sem horário"}</span>
-      <span className={styles.status} data-late={late || undefined}>{e.status}</span>
+      <span className={styles.status} data-done={["Realizada", "Concluída", "Enviada", "Pago", "Paga"].includes(e.status)||undefined} data-late={late || undefined}>{e.status}</span>
     </div>
     <h4 className={styles.cardTitle}>{e.name}</h4>
     <div className={styles.attributes}>
@@ -88,6 +88,7 @@ function TimelineGroups({ entries, day, byDate }: { entries: AgendaEntry[]; day:
   return Array.from(groupEntries(entries, byDate ? entry => entry.day : period), ([key, items]) => (
     <div key={key} className={styles.timelineGroup} data-selected={byDate && key === day || undefined}>
       <h3 className={styles.groupTitle}><span>{byDate ? longDayLabel(key) : key}</span>
+        <small aria-label={countLabel(items.length)}>{items.length}</small>
         {byDate && key === day && <small>Data selecionada</small>}</h3>
       <ol className={styles.timelineRows}>{items.map(entry => <Row key={entry.kind + entry.id} entry={entry} />)}</ol>
     </div>

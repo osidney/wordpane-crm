@@ -26,25 +26,35 @@ async function resize(file: File, width: number) {
 }
 export function LoginEditor({
   brand,
+  portal = false,
+  defaults,
   initial,
   revision,
 }: {
   brand: Branding;
+  portal?: boolean;
+  defaults?: LoginTheme;
   initial: LoginTheme | null;
   revision: number;
 }) {
+  const section = portal ? "portal-login" : "login";
   const { draft, change, bar, busy } = usePreference(
-    { section: "login", value: initial },
+    { section, value: initial },
     revision,
   );
   const [mobile, toggle] = useState(false),
     [screen, view] = useState("Entrar"),
     [error, notice] = useState(""),
     [loading, wait] = useState(false);
-  if (draft.section !== "login") return null;
-  const t = draft.value ?? newLogin(brand.accent);
+  if (draft.section !== "login" && draft.section !== "portal-login")
+    return null;
+  const theme = draft.value ?? defaults ?? newLogin(brand.accent);
+  const t =
+    portal && theme.autoFeatures && defaults
+      ? { ...theme, features: defaults.features }
+      : theme;
   function patch(part: Partial<LoginTheme>) {
-    change({ section: "login", value: { ...t, ...part } });
+    change({ section, value: { ...t, ...part } });
   }
   function file(k: "photo" | "logo") {
     return (
@@ -84,9 +94,49 @@ export function LoginEditor({
       <div className={l.editor}>
         <fieldset className={s.stack} disabled={busy || loading}>
           <section className={s.box}>
-            <h2>Composição</h2>
+            <h2>{portal ? "Login do portal" : "Login do CRM"}</h2>
+            <p>
+              {portal
+                ? "As alterações valem apenas para o acesso dos clientes."
+                : "O painel lateral e a marca também aparecem no cadastro e na recuperação de senha da equipe."}
+            </p>
             <div className={s.stack}>
               <div className={s.grid}>
+                <label>
+                  Painel lateral
+                  <select
+                    value={t.panel ?? "Destaques"}
+                    onChange={(e) =>
+                      patch({ panel: e.target.value as LoginTheme["panel"] })
+                    }
+                  >
+                    {!portal && <option>Gráfico</option>}
+                    <option>Destaques</option>
+                    <option>Somente texto</option>
+                  </select>
+                </label>
+                <label>
+                  Tipografia
+                  <select
+                    value={t.font ?? "Padrão do CRM"}
+                    onChange={(e) =>
+                      patch({ font: e.target.value as LoginTheme["font"] })
+                    }
+                  >
+                    {[
+                      "Padrão do CRM",
+                      "Inter",
+                      "Manrope",
+                      "Urbanist",
+                      "DM Sans",
+                      "Archivo",
+                      "Atkinson",
+                      "IBM Plex Sans",
+                    ].map((x) => (
+                      <option key={x}>{x}</option>
+                    ))}
+                  </select>
+                </label>
                 <label>
                   Posição do formulário
                   <select
@@ -167,7 +217,32 @@ export function LoginEditor({
             <h2>Textos de acesso</h2>
             <div className={s.stack}>
               <label>
-                Título
+                Título do formulário
+                <input
+                  maxLength={72}
+                  placeholder={
+                    portal ? "Entre no seu portal" : "Boas-vindas de volta"
+                  }
+                  value={t.heading ?? ""}
+                  onChange={(e) => patch({ heading: e.target.value })}
+                />
+              </label>
+              <label>
+                Mensagem de boas-vindas
+                <textarea
+                  rows={2}
+                  maxLength={240}
+                  placeholder={
+                    portal
+                      ? "Informe o e-mail que recebeu o convite."
+                      : "Entre para continuar de onde parou."
+                  }
+                  value={t.welcome ?? ""}
+                  onChange={(e) => patch({ welcome: e.target.value })}
+                />
+              </label>
+              <label>
+                Título do painel lateral
                 <input
                   maxLength={160}
                   value={t.title}
@@ -175,8 +250,14 @@ export function LoginEditor({
                 />
               </label>
               <label>
-                Descrição
+                Descrição do painel lateral
                 <textarea
+                  placeholder={
+                    portal
+                      ? brand.portalWelcome ||
+                        "Acompanhe seus serviços, consulte documentos e fale com a equipe quando precisar."
+                      : undefined
+                  }
                   rows={3}
                   maxLength={300}
                   value={t.description}
@@ -191,108 +272,158 @@ export function LoginEditor({
                   onChange={(e) => patch({ footer: e.target.value })}
                 />
               </label>
+              {(["helpUrl", "privacyUrl", "termsUrl"] as const).map(
+                (field, i) => (
+                  <label key={field}>
+                    {
+                      [
+                        "Ajuda e suporte",
+                        "Política de privacidade",
+                        "Termos de uso",
+                      ][i]
+                    }{" "}
+                    · opcional
+                    <input
+                      type="url"
+                      maxLength={500}
+                      placeholder="https://"
+                      value={t[field] ?? ""}
+                      onChange={(e) => patch({ [field]: e.target.value })}
+                    />
+                  </label>
+                ),
+              )}
             </div>
           </section>
-          <section className={s.box}>
-            <h2>Funcionalidades em destaque</h2>
-            <p>
-              Exibidas em telas maiores. Abra um item para escolher seu ícone.
-            </p>
-            {t.features.map((f, i) => {
-              const Icon = symbols[glyphs.indexOf(f.icon)]!;
-              const update = (v: Partial<typeof f>) =>
-                patch({
-                  features: t.features.map((x, j) =>
-                    i === j ? { ...x, ...v } : x,
-                  ),
-                });
-              return (
-                <details key={i}>
-                  <summary>
-                    <Icon className="inline" size={16} />{" "}
-                    {f.title || "Novo destaque"} {f.enabled ? "" : "· oculto"}
-                  </summary>
-                  <div className={s.stack}>
-                    <label>
-                      Título
-                      <input
-                        value={f.title}
-                        maxLength={160}
-                        onChange={(e) => update({ title: e.target.value })}
-                      />
-                    </label>
-                    <label>
-                      Descrição
-                      <input
-                        value={f.description}
-                        maxLength={240}
-                        onChange={(e) =>
-                          update({ description: e.target.value })
-                        }
-                      />
-                    </label>
-                    <div className={l.picker}>
-                      {symbols.map((Symbol, j) => (
-                        <button
-                          key={j}
-                          aria-label={glyphs[j] === "Pipeline" ? "Funis de vendas" : glyphs[j]}
-                          title={glyphs[j] === "Pipeline" ? "Funis de vendas" : glyphs[j]}
-                          aria-pressed={glyphs[j] === f.icon}
-                          onClick={() => update({ icon: glyphs[j] })}
-                        >
-                          <Symbol size={18} />
-                        </button>
-                      ))}
-                    </div>
-                    <div className={s.row}>
-                      <label>
-                        <input
-                          type="checkbox"
-                          checked={f.enabled}
-                          onChange={(e) =>
-                            update({ enabled: e.target.checked })
-                          }
-                        />
-                        Exibir
-                      </label>
-                      <button
-                        className={s.btn}
-                        onClick={() =>
-                          patch({
-                            features: t.features.filter((_, j) => j !== i),
-                          })
-                        }
-                      >
-                        Remover
-                      </button>
-                    </div>
-                  </div>
-                </details>
-              );
-            })}
-            <button
-              className={s.btn}
-              disabled={t.features.length >= 8}
-              onClick={() =>
-                patch({
-                  features: [
-                    ...t.features,
-                    {
-                      title: "Novo destaque",
-                      description: "",
-                      icon: "Início",
-                      enabled: true,
-                    },
-                  ],
-                })
-              }
-            >
-              Adicionar destaque
-            </button>
-          </section>
+          {(t.panel ?? "Destaques") === "Destaques" && (
+            <section className={s.box}>
+              <h2>Funcionalidades em destaque</h2>
+              <p>
+                Exibidas em telas maiores. Abra um item para escolher seu ícone.
+              </p>
+              {portal && (
+                <label className={s.row}>
+                  <input
+                    type="checkbox"
+                    checked={!!t.autoFeatures}
+                    onChange={(e) => patch({ autoFeatures: e.target.checked })}
+                  />{" "}
+                  Acompanhar os módulos ativos automaticamente
+                </label>
+              )}
+              {(!portal || !t.autoFeatures) && (
+                <>
+                  {t.features.map((f, i) => {
+                    const Icon = symbols[glyphs.indexOf(f.icon)]!;
+                    const update = (v: Partial<typeof f>) =>
+                      patch({
+                        features: t.features.map((x, j) =>
+                          i === j ? { ...x, ...v } : x,
+                        ),
+                      });
+                    return (
+                      <details key={i}>
+                        <summary>
+                          <Icon className="inline" size={16} />{" "}
+                          {f.title || "Novo destaque"}{" "}
+                          {f.enabled ? "" : "· oculto"}
+                        </summary>
+                        <div className={s.stack}>
+                          <label>
+                            Título
+                            <input
+                              value={f.title}
+                              maxLength={160}
+                              onChange={(e) =>
+                                update({ title: e.target.value })
+                              }
+                            />
+                          </label>
+                          <label>
+                            Descrição
+                            <input
+                              value={f.description}
+                              maxLength={240}
+                              onChange={(e) =>
+                                update({ description: e.target.value })
+                              }
+                            />
+                          </label>
+                          <div className={l.picker}>
+                            {symbols.map((Symbol, j) => (
+                              <button
+                                key={j}
+                                aria-label={
+                                  glyphs[j] === "Pipeline"
+                                    ? "Funis de vendas"
+                                    : glyphs[j]
+                                }
+                                title={
+                                  glyphs[j] === "Pipeline"
+                                    ? "Funis de vendas"
+                                    : glyphs[j]
+                                }
+                                aria-pressed={glyphs[j] === f.icon}
+                                onClick={() => update({ icon: glyphs[j] })}
+                              >
+                                <Symbol size={18} />
+                              </button>
+                            ))}
+                          </div>
+                          <div className={s.row}>
+                            <label>
+                              <input
+                                type="checkbox"
+                                checked={f.enabled}
+                                onChange={(e) =>
+                                  update({ enabled: e.target.checked })
+                                }
+                              />
+                              Exibir
+                            </label>
+                            <button
+                              className={s.btn}
+                              onClick={() =>
+                                patch({
+                                  features: t.features.filter(
+                                    (_, j) => j !== i,
+                                  ),
+                                })
+                              }
+                            >
+                              Remover
+                            </button>
+                          </div>
+                        </div>
+                      </details>
+                    );
+                  })}
+                  <button
+                    className={s.btn}
+                    disabled={t.features.length >= 8}
+                    onClick={() =>
+                      patch({
+                        features: [
+                          ...t.features,
+                          {
+                            title: "Novo destaque",
+                            description: "",
+                            icon: "Início",
+                            enabled: true,
+                          },
+                        ],
+                      })
+                    }
+                  >
+                    Adicionar destaque
+                  </button>
+                </>
+              )}
+            </section>
+          )}
           <button
             className={s.btn}
-            onClick={() => change({ section: "login", value: null })}
+            onClick={() => change({ section, value: null })}
           >
             Restaurar tela original
           </button>
@@ -315,25 +446,50 @@ export function LoginEditor({
                   value={screen}
                   onChange={(e) => view(e.target.value)}
                 >
-                  {[
-                    "Entrar",
-                    "Criar conta",
-                    "Recuperar senha",
-                    "Redefinir senha",
-                  ].map((x) => (
+                  {(portal
+                    ? ["Entrar", "Entrar com senha", "Recuperar acesso"]
+                    : [
+                        "Entrar",
+                        "Criar conta",
+                        "Recuperar senha",
+                        "Redefinir senha",
+                      ]
+                  ).map((x) => (
                     <option key={x}>{x}</option>
                   ))}
                 </select>
               </label>
             </div>
             <div className={l.frame} data-mobile={mobile}>
-              <LoginSurface theme={t} brand={brand} preview>
+              <LoginSurface theme={t} brand={brand} preview portal={portal}>
                 <div className={l.sample}>
-                  <strong>{screen}</strong>
+                  <strong>
+                    {screen === "Entrar"
+                      ? t.heading ||
+                        (portal
+                          ? "Entre no seu portal"
+                          : "Boas-vindas de volta")
+                      : screen}
+                  </strong>
+                  {screen === "Entrar" && (
+                    <p>
+                      {t.welcome ||
+                        (portal
+                          ? "Informe o e-mail que recebeu o convite."
+                          : "Entre para continuar de onde parou.")}
+                    </p>
+                  )}
                   {screen === "Criar conta" && <span>Nome</span>}
                   {screen !== "Redefinir senha" && <span>E-mail</span>}
-                  {screen !== "Recuperar senha" && <span>Senha</span>}
-                  <b>{screen}</b>
+                  {screen !== "Recuperar senha" &&
+                    (!portal || screen === "Entrar com senha") && (
+                      <span>Senha</span>
+                    )}
+                  <b>
+                    {portal && screen !== "Entrar com senha"
+                      ? "Receber código"
+                      : screen}
+                  </b>
                 </div>
               </LoginSurface>
             </div>
@@ -342,9 +498,7 @@ export function LoginEditor({
                 Usar este tema
               </button>
             )}
-            {!draft.value && (
-              <p>Prévia do tema sugerido. Salve para aplicar esta versão.</p>
-            )}
+            {!draft.value && <p>Prévia do padrão de acesso.</p>}
           </div>
         </aside>
       </div>

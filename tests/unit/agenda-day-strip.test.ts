@@ -113,3 +113,18 @@ describe("Programação integrada",()=>{
  expect(html).toContain("Plano ativo");expect(html).not.toContain("Outro compromisso");
  });
 });
+
+it("seleciona no mês sem perder filtros e limita a lateral à data selecionada", async () => {
+  vi.mocked(agendaModuleKinds).mockResolvedValue(new Set());
+  vi.mocked(agendaEntries).mockResolvedValue(events);
+  const html = renderToStaticMarkup(await Agenda({searchParams:Promise.resolve({
+    vista:"mes",data:"2026-12-01",tipo:"task",lista:"vendas"
+  })}));
+  const panel = html.split('id="programacao-dia"')[1]?.split("</aside>")[0];
+  expect(panel).toContain("Planejar retorno");
+  expect(panel).not.toContain("Retornar contato");
+  expect(panel).not.toContain("Tarefa pessoal");
+  expect(html).toContain("vista=mes&amp;data=2026-12-02&amp;tipo=task&amp;lista=vendas");
+  expect(panel).toContain("vista=dia&amp;data=2026-12-01&amp;tipo=task&amp;lista=vendas");
+  expect(html).toContain("Compromissos do mês");
+});

@@ -7,7 +7,10 @@ import { Insights, Planner } from "./planner";
 import { Organize, SectionEditor, Bulk, filtered, arrange } from "./organize";
 import { defaults, levels, type Preferences } from "@/lib/task-workspace";
 import ux from "./productivity.module.css";
-import { CalendarPlus } from "lucide-react";
+import { Focus } from "./focus";
+import { ContactAvatar } from "../avatar";
+import r from "../routine.module.css";
+import { Flag,Play,Pause,CalendarPlus } from "lucide-react";
 import { useEffect, useState, useRef } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -57,7 +60,7 @@ import {
   taskAssignees,
   type Task,
 } from "./model";
-import { pendingTask, timeline, type Entry, type Family } from "./timeline";
+import { pendingTask, routineGroups, timeline, type Entry, type Family } from "./timeline";
 import s from "./tasks.module.css";
 
 const views = [
@@ -276,12 +279,15 @@ export function TaskWorkspace({
     view === "done" && e.task
       ? dayIsoInTz(new Date(e.task.completedAt || e.task.updatedAt), timezone)
       : e.day;
-  const groups = arrange(
+  const [fold, setFold] = useState(new Set<string>());
+  const routine = view==="all" && criteria.group==="date";
+  const arranged = arrange(
     timeline(rows, native.data?.items ?? [], view === "done", groupDay),
     criteria,
   );
+  const groups = routine ? routineGroups(arranged,today) : arranged;
   const previousScope = (next: Scope | "team") => {
-    setScope(next);
+    setScope(next);setFold(new Set());
     setCollapsed(new Set());
     setFilter("");
     setQuery("");
@@ -319,7 +325,7 @@ export function TaskWorkspace({
 
   const editable = (t: Task) =>
     canDelete && (manages(t) || manages(byId.get(t.parentId ?? "")));
-  async function patch(t: Task, fields: Partial<Task>) {
+  async function patch(t: Task, fields: Partial<Task> & {timer?:"start"|"stop"}) {
     if (!editable(t) || changing) return;
     setChanging(t.id);
     setError("");
@@ -335,6 +341,18 @@ export function TaskWorkspace({
       update();
     }
   }
+  const [focused,setFocused]=useState("");
+  const candidates=listed.flatMap(e=>e.task&&!e.done&&editable(e.task)?[e.task]:[]);
+  const focus=candidates.find(t=>t.id===focused)??candidates.find(t=>t.timerStartedAt)??candidates.find(t=>!t.blocked&&t.dueAt&&dayIsoInTz(new Date(t.dueAt),timezone)===today)??candidates.find(t=>!t.blocked);
+  function runTimer(t:Task){
+    setFocused(t.id);
+    void patch(t,{timer:t.timerStartedAt?"stop":"start"});
+  }
+  const daily=listed.filter(e=>e.task&&e.day===today);
+  const completed=daily.filter(e=>e.done).length;
+  const percent=daily.length?Math.round(100*completed/daily.length):0;
+  const schedule=useData<{items:{title:string;time?:string;status:string;href:string}[]}>(
+    mode==="list"&&scope==="mine"&&canBook?"/api/tasks/daily-agenda?day="+today:null,version);
   async function toggle(t: Task) {
     if (changing) return;
     setChanging(t.id);
@@ -410,6 +428,7 @@ export function TaskWorkspace({
             .replace(" de ", " ")
             .replace(".", "");
     const Icon = entryIcons[e.kind];
+    const owner=t&&team.members.find(m=>m.id===t.assigneeId);
     const text = (
       <>
         <strong className={e.done ? s.finished : undefined}>{e.title}</strong>
@@ -472,6 +491,8 @@ export function TaskWorkspace({
             <ArrowUpRight size={14} />
           </Link>
         )}
+        {owner&&<span title={owner.name} className={s.owner}><ContactAvatar size="sm" name={owner.name} seed={owner.id} src={owner.photo}/></span>}
+        {t&&<Flag size={16} data-level={t.priority??0} className={s.flag} aria-label={levels[t.priority??0]}/>}
         <span
           className={s.due}
           data-late={late(e)}
@@ -492,6 +513,7 @@ export function TaskWorkspace({
           )}
         </span>
         {family && progress(family)}
+        {t&&editable&&!e.done&&<button className={s.play} disabled={!!changing||(!t.timerStartedAt&&t.blocked)} onClick={()=>runTimer(t)} aria-label={(t.timerStartedAt?"Pausar":"Iniciar")+" cronômetro de "+t.title}>{t.timerStartedAt?<Pause size={15}/>:<Play size={15}/>}</button>}
         {t &&
           canDelete &&
           (t.creatorId === team.current || t.assigneeId === team.current) && (
@@ -553,7 +575,7 @@ export function TaskWorkspace({
               label: busy || failed ? label : label + " (" + m.get(id) + ")",
             }))}
             onChange={(id) => {
-              setView(id);
+              setView(id);setFold(new Set());
               setCollapsed(new Set());
               setFilter("");
             }}
@@ -566,7 +588,7 @@ export function TaskWorkspace({
                   data-view={id}
                   aria-pressed={view === id}
                   onClick={() => {
-                    setView(id);
+                    setView(id);setFold(new Set());
                     setCollapsed(new Set());
                     setFilter("");
                   }}
@@ -582,8 +604,9 @@ export function TaskWorkspace({
               ))}
             </nav>
           </SectionPicker>
+          <div className={s.split} data-list={mode==="list"||undefined}>
           <section className={s.list} aria-label="Lista de tarefas">
-            <div className={ux.bar}>
+            <div className={ux.bar+" "+s.viewBar}>
               <ViewPicker
                 value={mode}
                 onChange={(mode) => saveBoard({ mode })}
@@ -647,7 +670,7 @@ export function TaskWorkspace({
                 )}
               </div>
             </div>
-            <div className={s.listHead}>
+            <div className={s.listHead} data-compact={view!=="next"||undefined}>
               <div className={s.listHeading}>
                 <span className={s.listHeadingIcon}>
                   <ListChecks size={18} aria-hidden />
@@ -683,7 +706,7 @@ export function TaskWorkspace({
             <button
               type="button"
               className={s.toolsToggle}
-              aria-controls="task-search-tools task-scopes"
+              aria-controls="task-search-tools"
               aria-expanded={showTools}
               onClick={() => setShowTools(!showTools)}
             >
@@ -698,32 +721,6 @@ export function TaskWorkspace({
                 </span>
               )}
             </button>
-            <nav
-              id="task-scopes"
-              data-expanded={showTools}
-              aria-label="Responsabilidade"
-              className={s.scopes}
-            >
-              {scopes.map(({ id, label, icon: Icon }) => (
-                <button
-                  key={id}
-                  aria-pressed={scope === id}
-                  onClick={() => previousScope(id)}
-                >
-                  <Icon size={15} aria-hidden />
-                  <span className={s.longLabel}>{label}</span>
-                  <span className={s.shortLabel}>
-                    {id === "mine"
-                      ? "Minhas"
-                      : id === "shared"
-                        ? "Compartilhadas"
-                        : id === "team"
-                          ? "Equipe"
-                          : "Delegadas"}
-                  </span>
-                </button>
-              ))}
-            </nav>
             <div
               id="task-search-tools"
               data-expanded={showTools}
@@ -738,19 +735,24 @@ export function TaskWorkspace({
                     type="search"
                     value={query}
                     onChange={(e) => {
-                      setQuery(e.target.value);
+                      setQuery(e.target.value);setFold(new Set());
                       setCollapsed(new Set());
                     }}
                     placeholder="Buscar tarefa ou subtarefa"
                   />
                 </span>
               </label>
+              <label className={s.toolField}>Responsabilidade
+                <select aria-label="Responsabilidade" value={scope} onChange={e=>previousScope(e.target.value as typeof scope)}>
+                  {scopes.map(v=><option key={v.id} value={v.id}>{v.label}</option>)}
+                </select>
+              </label>
               <TaskListPicker
                 label="Filtrar por lista"
                 value={listId}
                 onChange={(id) => {
                   setCollapsed(new Set());
-                  setListId(id);
+                  setListId(id);setFold(new Set());
                   if (id) setFilter("");
                 }}
                 filter
@@ -867,7 +869,8 @@ export function TaskWorkspace({
             {mode === "list" &&
               [...groups].map(([day, items]) => (
                 <div className={s.day} key={day}>
-                  <header className={s.dayHeader}>
+                  <header className={s.dayHeader} data-late={day==="Atrasadas"||undefined}>
+                    {routine?<button aria-expanded={!fold.has(day)} onClick={()=>setFold(prev=>{const next=new Set(prev); if(next.has(day))next.delete(day);else next.add(day);return next})}>{fold.has(day)?<ChevronDown size={16}/>:<ChevronUp size={16}/>}{day}<span className="wp-count">{items.reduce((n,f)=>n+Number(!!f.root)+f.children.length,0)}</span></button>:<>
                     <CalendarDays size={17} aria-hidden />
                     <h3>
                       {criteria.group !== "date"
@@ -891,9 +894,9 @@ export function TaskWorkspace({
                               },
                             )
                           : "Sem prazo"}
-                    </h3>
+                    </h3></>}
                   </header>
-                  <ul>
+                  <ul hidden={routine&&fold.has(day)}>
                     {items.map((f) => (
                       <li className={s.family} key={f.key}>
                         {f.root ? (
@@ -928,6 +931,21 @@ export function TaskWorkspace({
                 </div>
               ))}
           </section>
+          {mode==="list"&&!busy&&!failed&&<aside className={r.rail}>
+            <div className={r.summary}>
+              <div className={r.line}><div><small>Progresso de hoje</small><strong>{completed} de {daily.length} {daily.length===1?"tarefa":"tarefas"}</strong>
+              <p>{daily.length?daily.length===completed?"Tudo concluído":(daily.length-completed)+" por concluir":"Sem tarefas para hoje"}</p></div>
+              <div className={r.ring} style={{"--progress":percent+"%"} as React.CSSProperties}>{percent}%</div></div>
+              <button className={r.link} onClick={()=>{setView("today");setFilter("task");setQuery("");setCriteria(defaults);setCollapsed(new Set())}}>Ver tarefas de hoje <ArrowUpRight size={15}/></button>
+            </div>
+            {focus&&<Focus task={focus} busy={!!changing} run={()=>runTimer(focus)}/>}
+            {canBook&&scope==="mine"&&<div className={r.box}><h3><CalendarDays size={18}/> Na agenda de hoje</h3>
+              {schedule.data?.items.map(e=><Link key={e.href} href={e.href} className={r.slot}><div className={r.stamp}>{e.time||"Dia todo"}<span>{e.status}</span></div><b>{e.title}</b></Link>)}
+              {schedule.error?<p>Não foi possível consultar a agenda.</p>:!schedule.data?<p>Consultando agenda…</p>:!schedule.data.items.length&&<p>Sem compromissos adicionais hoje.</p>}
+              <Link className={r.link} href="/agenda">Abrir agenda <ArrowUpRight size={15}/></Link>
+            </div>}
+          </aside>}
+          </div>
         </div>
       </div>
       {deleting && (

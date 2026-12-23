@@ -369,7 +369,6 @@ export function TaskDialog({
               </div>
             )}
           </dl>
-          <Productivity task={task} events={detail.events} timezone={timezone} name={name} busy={busy} run={canEdit?timer=>void mutate(()=>request(path,"PATCH",{revision:task.revision,timer})):undefined}/>
           {task.description && (
             <section className={s.section}>
               <h3><FileText size={16} aria-hidden /> Descrição</h3>
@@ -471,6 +470,7 @@ export function TaskDialog({
               </section>
             </div>
             <aside className={s.resources}>
+              <Productivity task={task} events={detail.events} timezone={timezone} name={name} busy={busy} run={canEdit?timer=>void mutate(()=>request(path,"PATCH",{revision:task.revision,timer})):undefined}/>
               <section className={s.section} aria-label="Organização da tarefa">
                 <h3><Folder size={16} aria-hidden /> Organização</h3>
                 <TaskListAssignment task={task} onUpdated={refresh} />

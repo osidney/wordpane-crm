@@ -47,6 +47,8 @@ export function AppShell({
   initialAlerts,
   apariencia,
   commit,
+  manualMenu,
+  menuFavorites,
   menuOrder = [],
   academy=false, marketing=false, commerce=false, fiscal=false, proposals=false,
   tasks=false,
@@ -74,6 +76,8 @@ export function AppShell({
   /** Commit resuelto en el servidor, con su procedencia (ver `resolveCommit`). */
   commit?: ResolvedCommit;
   /** 015 — ¿esta instancia tiene agenda? Lo decide el servidor. */
+  manualMenu?: boolean;
+  menuFavorites?: string[];
   menuOrder?: string[];
   academy?:boolean; marketing?:boolean; commerce?:boolean; fiscal?:boolean; proposals?:boolean;
   tasks?:boolean;
@@ -147,6 +151,8 @@ export function AppShell({
         role={role}
         access={access}
         apariencia={apariencia}
+        manualMenu={manualMenu}
+        menuFavorites={menuFavorites}
         menuOrder={menuOrder}
         academy={academy} marketing={marketing} commerce={commerce} fiscal={fiscal} proposals={proposals}
         tasks={tasks}
@@ -165,7 +171,7 @@ export function AppShell({
         onClose={() => setNavOpen(false)}
       />
 
-      <div className="flex min-w-0 flex-1 flex-col bg-background lg:gap-[var(--hueco)] lg:bg-transparent">
+      <div className="flex min-w-0 flex-1 flex-col bg-background lg:bg-transparent">
         <header className="crm-mobile-bar relative isolate z-10 flex h-12 shrink-0 items-center gap-2 border-b bg-background px-2.5 text-foreground lg:hidden">
           <button
             onClick={() => setNavOpen(true)}

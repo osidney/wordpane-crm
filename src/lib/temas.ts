@@ -50,7 +50,7 @@ function presetTokens(palette: NonNullable<Apariencia["propio"]>): Tema["tokens"
 export const TEMAS: Record<TemaId, Tema> = {
   menta: {
     nombre: "Menta",
-    descripcion: "Cartões brancos sobre um fundo verde suave.",
+    descripcion: "Cartões brancos sobre fundo neutro com detalhes verdes.",
     modo: "light",
     pareja: "noche",
     tokens: {},
@@ -387,7 +387,7 @@ export type Apariencia = z.infer<typeof aparienciaSchema>;
 
 export const APARIENCIA_POR_DEFECTO: Apariencia = {
   tema: "menta",
-  letra: "urbanist",
+  letra: "inter",
   tamano: "normal",
   densidad: "normal",
 };

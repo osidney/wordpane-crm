@@ -289,7 +289,7 @@ function lead(n: number) {
           ? n / 60 + " h"
           : n + " min") + " antes";
 }
-function clock(s: number) {
+export function clock(s: number) {
   return [Math.floor(s / 3600), Math.floor(s / 60) % 60, s % 60]
     .map((n) => String(n).padStart(2, "0"))
     .join(":");
@@ -321,31 +321,12 @@ export function Productivity({
   const spent =
     (task.spentSeconds ?? 0) + Math.min(elapsed, task.timerLimit ?? Infinity);
   return (
-    <section className={styles.box}>
-      <div className={styles.row}>
-        <strong>{labels[task.priority ?? 0]}</strong>
-        {task.favorite && "★ Favorita"} {task.pinned && "Fixada"}{" "}
-        {task.tags?.map((t, i) => (
-          <span key={i}>
-            <span style={{ background: t.color }} />
-            {t.name}
-          </span>
-        ))}
+    <section className={styles.timer} aria-label="Cronômetro da tarefa">
+      <div className={styles.timerHeading}>
+        <h3><Timer size={17} aria-hidden /> Cronômetro</h3>
+        <strong role="timer" aria-label="Tempo registrado" data-running={!!task.timerStartedAt}>{clock(spent)}</strong>
       </div>
-      {task.startAt && <p>Início · {dateTime(task.startAt, timezone)}</p>}
-      {!!task.reminders?.length && (
-        <p>Lembretes adicionais · {task.reminders.map(lead).join(", ")}</p>
-      )}
-      {!!task.dependencyIds?.length && (
-        <p>
-          {task.blocked
-            ? "Bloqueada por tarefa pendente"
-            : "Dependências concluídas"}
-        </p>
-      )}
       <div className={styles.row}>
-        <Timer size={16} />
-        <strong>{clock(spent)}</strong>
         {task.estimateMinutes && (
           <span>Estimado · {task.estimateMinutes} min</span>
         )}
@@ -383,6 +364,27 @@ export function Productivity({
             </>
           )}
         </div>
+      )}
+      <div className={styles.row}>
+        <strong>{labels[task.priority ?? 0]}</strong>
+        {task.favorite && "★ Favorita"} {task.pinned && "Fixada"}{" "}
+        {task.tags?.map((t, i) => (
+          <span key={i}>
+            <span style={{ background: t.color }} />
+            {t.name}
+          </span>
+        ))}
+      </div>
+      {task.startAt && <p>Início · {dateTime(task.startAt, timezone)}</p>}
+      {!!task.reminders?.length && (
+        <p>Lembretes adicionais · {task.reminders.map(lead).join(", ")}</p>
+      )}
+      {!!task.dependencyIds?.length && (
+        <p>
+          {task.blocked
+            ? "Bloqueada por tarefa pendente"
+            : "Dependências concluídas"}
+        </p>
       )}
       <details>
         <summary>

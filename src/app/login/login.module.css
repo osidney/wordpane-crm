@@ -201,3 +201,12 @@
   .features { grid-template-columns: minmax(0, 1fr); }
   .card { border: 0; padding: .5rem 0; box-shadow: none; background: transparent; }
 }
+
+.card[data-entry="crm"] {
+ width:100%;padding:0;box-shadow:none;border:0;background:none;
+}
+.area {
+ display:inline-block;margin-bottom:1rem;font-size:.76rem;letter-spacing:.12em;text-transform:uppercase;color:var(--accent-text);font-weight:720;
+}
+.card[data-entry="crm"] h1 {font-size:clamp(1.8rem,2.55vw,2.25rem);letter-spacing:-.044em}
+.card[data-entry="crm"] .submit {justify-content:center;gap:1rem}

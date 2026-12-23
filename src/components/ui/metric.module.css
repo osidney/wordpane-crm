@@ -1,41 +1,30 @@
-/* Faixa de indicadores compartilhada com os resumos dos módulos de negócio. */
+/* Indicadores estáticos e atalhos dos módulos de negócio compartilham a mesma altura. */
 .grid {
   display: flex;
   flex-wrap: wrap;
   min-width: 0;
-  border: 1px solid var(--border);
-  border-radius: var(--wp-panel-radius);
-  box-shadow: var(--wp-panel-shadow);
-  background: var(--border);
-  gap: 1px;
-  overflow: hidden;
+  gap: 1rem;
 }
 .grid:empty { display: none; }
 .grid > * {
   min-width: 0;
   flex: 1 1 12rem;
-  background: var(--bg-raised);
 }
 .grid > li, .grid > li > a { display: grid; grid-template-columns: minmax(0,1fr); }
 .grid > li > a { height: auto; }
 .grid > li > a:focus-visible { outline-offset: -2px; }
-.grid > .metric, .grid > li > a > .metric {
-  border: none;
-  border-radius: 0;
-  background: var(--bg-raised);
-  padding: 1rem 1.25rem;
-}
 .grid > .metric, .grid > li > a > .metric { height: auto; }
 .grid > li > a:hover > .metric { background: var(--bg-hover); }
 .metric {
-  display: flex;
-  align-items: center;
   min-width: 0;
   height: 100%;
   --tone: var(--accent);
-  gap: .875rem;
-  padding: 1.0625rem;
+  padding: 1.25rem;
   container-type: inline-size;
+  background: var(--bg-raised);
+  border: 1px solid var(--border);
+  border-radius: var(--wp-panel-radius);
+  box-shadow: var(--wp-panel-shadow);
 }
 .metric:nth-child(5n+2), li:nth-child(5n+2) > a > .metric:not([data-tone]) { --tone: var(--wp-blue); }
 .metric:nth-child(5n+3), li:nth-child(5n+3) > a > .metric:not([data-tone]) { --tone: var(--wp-violet); }
@@ -47,52 +36,39 @@
 .metric[data-tone="violet"] { --tone: var(--wp-violet); }
 .metric[data-tone="brand"] { --tone: var(--accent); }
 .metric[data-tone="danger"] { --tone: var(--danger-text); }
-.metric {
-  background: var(--wp-metric-bg);
-  border: 1px solid var(--wp-metric-line);
-  border-radius: .94rem;
-}
 a:hover > .metric { border-color: var(--tone, var(--accent)); }
-.icon {
-  display: grid;
-  place-items: center;
-  flex: none;
-  width: 2.625rem;
-  height: 2.625rem;
-  border-radius: .75rem;
-  background: var(--wp-icon-bg);
-  color: var(--wp-icon-fg);
-}
 .text {
   min-width: 0;
   font-size: .8125rem;
   font-weight: 550;
   color: var(--text-2);
-  line-height: 1.25;
+  line-height: 1.35;
   overflow-wrap: anywhere;
 }
+.label {
+  display: flex;
+  align-items: center;
+  gap: .56rem;
+  font-weight: 620;
+  color: var(--wp-icon-fg);
+}
+.label svg { flex: none; }
 .text strong {
   display: block;
-  margin-top: .31rem;
-  font-size: clamp(1.125rem, 10cqi, 1.75rem);
+  margin-top: .5rem;
+  font-size: clamp(1.25rem, 13cqi, 2.125rem);
   line-height: 1.12;
-  letter-spacing: -.035em;
-  font-weight: 700;
+  letter-spacing: -.047em;
+  font-weight: 730;
   font-variant-numeric: tabular-nums;
   color: var(--text);
 }
-@container (max-width: 14rem) {
-  .icon { width: 2rem; height: 2rem; border-radius: .6rem; }
-  .icon svg { width: 1.125rem; }
-  .text { font-size: .765rem; }
+@container (max-width: 12rem) {
+  .label { font-size: .75rem; gap: .375rem; }
+  .label svg { width: 1rem; height: 1rem; }
 }
 @media (max-width: 560px) {
-  .grid > * { flex-basis: calc(50% - .5px); }
-  .grid > .metric, .grid > li > a > .metric { padding: .625rem .5rem; }
-  .metric { gap: .5rem; padding: .625rem; }
-  .text strong { font-size: 1.1rem; margin-top: .2rem; }
-}
-@container (max-width: 10rem) {
-  .icon { width: 1.75rem; height: 1.75rem; }
-  .icon svg { width: 1rem; }
+  .grid { gap: .625rem; }
+  .grid > * { flex-basis: calc(50% - .3125rem); }
+  .metric { padding: .75rem .625rem; }
 }

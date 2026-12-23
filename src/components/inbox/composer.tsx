@@ -1,4 +1,5 @@
 "use client";
+import { ReplySignature } from "./reply-signature";
 import { WhatsAppFormatToolbar } from "@/components/ui/whatsapp-textarea";
 import { Button } from "@/components/ui/button";
 import { groupMentionPayload, groupMentionToken, mentionNumber, type GroupMention, type GroupParticipant } from "@/lib/whatsapp-group-mentions";
@@ -26,7 +27,6 @@ import {
   Mic,
   Paperclip,
   Send,
-  Signature,
   Type,
   X,
 } from "lucide-react";
@@ -77,7 +77,7 @@ export function Composer({
   conversation, agenda=false, copilotEnabled = false,
   onSend,
   groupDirectory,
-  onSignatureChange,
+  canSign,
   onSent,
   replyTo = null,
   onReplyChange,
@@ -98,7 +98,7 @@ export function Composer({
   onSend: (text: string, replyTo: MessageDto | null, mentions?: GroupMention[]) => Promise<string | null>;
   groupDirectory?: ReturnType<typeof useGroupParticipants>;
   onSent: () => void;
-  onSignatureChange?: (conversationId: string, enabled: boolean) => Promise<string | null>;
+  canSign?: boolean;
   /** 039: el mensaje al que se está respondiendo citando, si hay. */
   replyTo?: MessageDto | null;
   onReplyChange?: (m: MessageDto | null) => void;
@@ -115,7 +115,6 @@ export function Composer({
   const [text, setText] = useState(() => leerBorrador("responder", conversation.id));
   const [sending, setSending] = useState(false);
   const [savingSignature, setSavingSignature] = useState(false);
-  const signatureEnabled = conversation.messageSignatureEnabled === true;
   const [error, setError] = useState<string | null>(null);
   const [templates, setTemplates] = useState<TemplateDto[]>([]);
   const [file, setFile] = useState<File | null>(null);
@@ -486,20 +485,6 @@ export function Composer({
       return data?.error?.message ?? `Erro ${res.status}`;
     } catch {
       return "Não foi possível conectar ao servidor. Sua mensagem está aqui para você tentar novamente.";
-    }
-  }
-
-  async function toggleSignature() {
-    if (!onSignatureChange || savingSignature || sending) return;
-    setSavingSignature(true);
-    setError(null);
-    try {
-      const message = await onSignatureChange(conversation.id, !signatureEnabled);
-      if (message) setError(message);
-    } catch {
-      setError("Não foi possível alterar a assinatura desta conversa.");
-    } finally {
-      setSavingSignature(false);
     }
   }
 
@@ -1056,19 +1041,7 @@ export function Composer({
               <Type aria-hidden="true" size={17} />
             </button>
           )}
-          {onSignatureChange && (
-            <button
-              type="button"
-              className={cn(chatTool, signatureEnabled && "bg-brand-tint text-brand-ink")}
-              aria-label="Assinatura das respostas"
-              aria-pressed={signatureEnabled}
-              title={signatureEnabled ? "Desativar assinatura das respostas" : "Assinar respostas com seu nome"}
-              disabled={savingSignature || sending}
-              onClick={() => void toggleSignature()}
-            >
-              <Signature aria-hidden="true" size={17} />
-            </button>
-          )}
+          {canSign && <ReplySignature id={conversation.id} disabled={savingSignature || sending} onSaving={setSavingSignature}/>}
           {/* 028: solo lo que el canal puede mandar; en las redes, la caja sola.
               045: ubicación y contacto ya no se ofrecen (el servidor los sigue
               sabiendo enviar, para un cerebro conectado). */}

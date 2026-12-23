@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { pendingTask, timeline, type Entry } from "@/components/tasks/timeline";
+import { routineGroups, pendingTask, timeline, type Entry } from "@/components/tasks/timeline";
 import type { Task } from "@/components/tasks/model";
 
 function task(id: string, day: string, parentId?: string, done = false): Task {
@@ -45,4 +45,13 @@ describe("Lista de tarefas", () => {
     const days = timeline([row(child)], [child],false,dayOf);
     expect(days.get("")![0]!.key).toBe("Restrita");
   });
+});
+
+it("agrupa por prazo sem duplicar a família nem reexibir concluídas", () => {
+  const data = [...tasks, task("Preparar","2026-12-11"), task("Hoje","2026-12-14"),task("Depois","2026-12-19")];
+  const grouped = routineGroups(timeline(data.map(row).filter(pendingTask),data,false,dayOf),"2026-12-14");
+  expect([...grouped.keys()]).toEqual(["Atrasadas","Hoje","Próximos dias","Sem prazo"]);
+  expect(grouped.get("Atrasadas")?.map(f=>f.title)).toEqual(["Preparar","Cobrar"]);
+  expect(grouped.get("Atrasadas")?.[1]?.children.map(e=>e.key)).toEqual(["Boleto","Revisar"]);
+  expect(grouped.get("Próximos dias")?.map(f=>f.title)).toEqual(["Depois"]);
 });

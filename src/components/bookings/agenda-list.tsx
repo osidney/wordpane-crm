@@ -73,27 +73,27 @@ export function AgendaList({
                   type="button"
                   onClick={() => onSelect(b)}
                   className={cn(
-                    "flex w-full items-center gap-3 px-4 py-3.5 text-left transition-colors hover:bg-row-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand-soft",
+                    "flex w-full items-center gap-3 px-4 py-3.5 max-sm:flex-wrap max-sm:gap-2 max-sm:px-2 text-left transition-colors hover:bg-row-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand-soft",
                     b.id === selectedId && "bg-row-hover"
                   )}
                 >
-                  <span className="w-[6.5rem] shrink-0 font-mono text-[12px] text-text-2">
+                  <span className="w-[5.8rem] shrink-0 text-xs font-semibold tabular-nums text-brand-text">
                     {hhmm(startMin)} – {hhmm(endMin)}
                   </span>
                   <span aria-hidden className={cn("h-2.5 w-2.5 shrink-0 rounded-full", bookingTone(b).dot)} />
-                  <span className="min-w-0 flex-1">
+                  <span className="min-w-0 flex-1 max-sm:basis-32">
                     <span
                       className={cn(
-                        "flex items-center gap-1.5 truncate text-sm font-semibold",
+                        "flex items-center gap-1.5 whitespace-normal text-sm font-semibold",
                         b.status === "cancelada" && "text-text-3 line-through"
                       )}
                     >
-                      <span className="truncate">{bookingTitle(b)}</span>
+                      <span className="[overflow-wrap:anywhere]">{bookingTitle(b)}</span>
                       {b.source === "ai" && b.kind === "session" && (
                         <Sparkles aria-label="Agendado pela IA" className="h-3.5 w-3.5 shrink-0 text-brand-text" />
                       )}
                     </span>
-                    <span className="block truncate text-xs text-text-3">
+                    <span className="block whitespace-normal text-xs text-text-3">
                       {b.kind === "block"
                         ? `Bloqueio · ${b.durationMinutes} min`
                         : `${b.durationMinutes} min · ${b.source === "ai" ? "Agendado pela IA" : "Manual"}${b.isTest ? " · Teste" : ""}`}
@@ -105,7 +105,7 @@ export function AgendaList({
                   {b.meetingLink && b.status === "agendada" && (
                     <Video aria-label="Com link da reunião" className="hidden h-4 w-4 shrink-0 text-text-3 sm:block" />
                   )}
-                  <span className="hidden shrink-0 text-xs font-medium text-text-2 sm:block">
+                  <span className="shrink-0 rounded-full bg-subtle px-2 py-1 text-xs font-semibold text-text-2 max-sm:ml-auto">
                     {b.kind === "block" ? (b.status === "cancelada" ? "Bloqueio removido" : "Bloqueio") : STATUS_LABEL[b.status]}
                   </span>
                 </button>

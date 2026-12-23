@@ -1,5 +1,7 @@
 "use client";
-import { BriefcaseBusiness, ChevronLeft, ChevronRight, ContactRound, ExternalLink, ReceiptText, Ticket, X } from "lucide-react";
+import {PageControls} from "@/components/ui/page-controls";
+import {ChevronLeft as PageLeft, ChevronRight as PageRight} from "lucide-react";
+import { BriefcaseBusiness, ContactRound, ExternalLink, ReceiptText, Ticket, X } from "lucide-react";
 import panel from "@/components/customer-panel.module.css";
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import type { ContactProfile } from "@/lib/contact-profile";
@@ -169,13 +171,9 @@ function RecordList({ url, kind, onDraft }: {
       )}
       {result && result.pages > 1 && (
         <nav aria-label={"Páginas de " + label.toLowerCase()} className="flex items-center justify-between gap-1 text-xs">
-          <Button type="button" size="icon" variant="outline" aria-label="Página anterior" disabled={page <= 1} onClick={() => { setPage(page - 1); setRecordsSelection({}); }}>
-            <ChevronLeft size={16} />
-          </Button>
-          <span>{page} de {result.pages}</span>
-          <Button type="button" size="icon" variant="outline" aria-label="Próxima página" disabled={page >= result.pages} onClick={() => { setPage(page + 1); setRecordsSelection({}); }}>
-            <ChevronRight size={16} />
-          </Button>
+          <PageControls page={page} pages={result.pages}
+            previous={<Button type="button" size="icon" variant="outline" aria-label="Página anterior" disabled={page <= 1} onClick={() => { setPage(page - 1); setRecordsSelection({}); }}><PageLeft aria-hidden/><span>Anterior</span></Button>}
+            next={<Button type="button" size="icon" variant="outline" aria-label="Próxima página" disabled={page >= result.pages} onClick={() => { setPage(page + 1); setRecordsSelection({}); }}><span>Próxima</span><PageRight aria-hidden/></Button>} />
         </nav>
       )}
     </section>

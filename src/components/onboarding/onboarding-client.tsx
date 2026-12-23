@@ -4,7 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { WhatsApp } from "@/components/channel-icons";
-import { ArrowRight, ArrowUpRight, Bot, CalendarDays, Check, CircleCheck, Cpu, Inbox, ListChecks, Plug, Power } from "lucide-react";
+import { Settings2, Share2, Layers, ArrowRight, ArrowUpRight, Bot, CalendarDays, Check, CircleCheck, Cpu, Inbox, ListChecks, Plug, Power } from "lucide-react";
 import type { Guide, GuideStep } from "@/server/onboarding/guide";
 import { cn } from "@/lib/utils";
 import { Badge } from "@/components/ui/badge";
@@ -30,9 +30,11 @@ const stepIcons = {
  */
 export function OnboardingClient({
   guide,
+  studio = false,
   agentName,
 }: {
   guide: Guide;
+  studio?: boolean;
   agentName: string | null;
 }) {
   const router = useRouter();
@@ -40,6 +42,7 @@ export function OnboardingClient({
   const [error, setError] = useState("");
   const total = guide.steps.length;
   const done = guide.steps.filter((s) => s.done).length;
+  const percent = total ? Math.round(done / total * 100) : 0;
   // Los obligatorios primero: el opcional solo es «el que toca» cuando ya no
   // falta nada más.
   const current =
@@ -75,24 +78,26 @@ export function OnboardingClient({
   }
 
   return (
-    <div className="h-full overflow-y-auto bg-subtle">
-      <div className="mx-auto max-w-[100rem] space-y-3 p-3 sm:space-y-4 sm:p-5 xl:p-7">
+    <div className="h-full overflow-y-auto bg-[var(--wp-canvas)]">
+      <div className="mx-auto wp-module-body space-y-3 sm:space-y-4">
         <PageHeader
           variant="featured"
           title="Guia de início"
           icon={ListChecks}
-          description={`Conheça os recursos do CRM em ${total} etapas. A configuração da empresa e da equipe é acompanhada em Configurações → Visão geral.`}
+          description="Prepare o atendimento, conecte seus canais e configure os agentes de IA."
+          actions={<Link href="/settings" className={buttonVariants({ variant: "outline", size: "sm" })}><Settings2 size={16} />Configurações</Link>}
         />
 
         <div className="flex flex-col gap-3 sm:gap-4 lg:flex-row lg:items-start">
           <div className="contents lg:flex lg:w-[clamp(17rem,27%,23rem)] lg:shrink-0 lg:flex-col lg:gap-4">
-            <section aria-label="Progresso da configuração" className="crm-card order-1 rounded-2xl border border-brand-soft bg-card p-3 sm:p-5">
+            <section aria-label="Progresso do atendimento" className="crm-card order-1 rounded-2xl border border-brand-soft bg-card p-3 sm:p-5">
               <div className="flex items-center gap-2 text-sm font-semibold">
-                <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-brand-tint text-brand-text"><ListChecks aria-hidden className="size-4" /></span> Progresso da configuração
+                <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-brand-tint text-brand-text"><ListChecks aria-hidden className="size-4" /></span> Progresso do atendimento
               </div>
               <p className="mb-2 mt-3 flex items-baseline gap-2">
                 <strong className="text-2xl font-semibold leading-none tracking-tight tabular-nums">{done}</strong>
-                <span className="text-sm">de {total} concluídas</span>
+                <span className="text-sm">de {total} etapas</span>
+                <strong className="ml-auto text-lg text-brand-text">{percent}%</strong>
               </p>
               <div
                 role="progressbar"
@@ -102,7 +107,7 @@ export function OnboardingClient({
                 aria-valuenow={done}
                 className="h-2 overflow-hidden rounded-full bg-subtle"
               >
-                <div className="h-full rounded-full bg-primary" style={{ width: `${done / total * 100}%` }} />
+                <div className="h-full rounded-full bg-primary" style={{ width: `${percent}%` }} />
               </div>
               {guide.complete && (
                 <p className="mt-3 flex items-center gap-2 text-xs font-medium">
@@ -180,11 +185,17 @@ export function OnboardingClient({
                 </>
               )}
             </section>
+            <section className="crm-card order-4 grid gap-3 rounded-2xl border bg-card p-4 text-sm sm:p-5">
+              <h2 className="font-semibold">Explore o CRM</h2>
+              <Link className="flex items-center gap-2 text-brand-text" href="/settings"><Settings2 size={16}/>Empresa e equipe<ArrowRight className="ml-auto" size={15}/></Link>
+              <Link className="flex items-center gap-2 text-brand-text" href="/settings/modules"><Layers size={16}/>Módulos disponíveis<ArrowRight className="ml-auto" size={15}/></Link>
+              {studio && <Link className="flex items-center gap-2 text-brand-text" href="/redes-sociais"><Share2 size={16}/>Redes sociais<ArrowRight className="ml-auto" size={15}/></Link>}
+            </section>
           </div>
 
           <section className="order-2 min-w-0 flex-1 rounded-2xl border bg-card" aria-labelledby="guide-steps">
             <h2 id="guide-steps" className="border-b px-4 py-3 text-base font-semibold tracking-tight sm:px-5">
-              Etapas de configuração
+              Primeiros passos
             </h2>
             <ol className="divide-y">
               {guide.steps.map((step, index) => {
@@ -196,12 +207,12 @@ export function OnboardingClient({
                     aria-current={isCurrent ? "step" : undefined}
                     className={cn(
                       "flex gap-2 p-3 last:rounded-b-2xl sm:gap-3 sm:px-5 sm:py-4",
-                      isCurrent && "bg-brand-tint"
+                      isCurrent && "bg-brand-tint shadow-[inset_3px_0_var(--accent-text)]"
                     )}
                   >
                     <span aria-hidden className={cn(
                       "grid size-9 shrink-0 place-items-center rounded-lg",
-                      isCurrent ? "border border-brand-soft bg-background text-brand-text" : "bg-subtle text-text-2"
+                      step.done ? "bg-brand-tint text-brand-text" : isCurrent ? "border border-brand-soft bg-background text-brand-text" : "bg-subtle text-text-2"
                     )}>
                       <Icon className="h-5 w-5" strokeWidth={1.7} />
                     </span>

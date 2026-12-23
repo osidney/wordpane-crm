@@ -1,4 +1,6 @@
 "use client";
+import {PageControls} from "@/components/ui/page-controls";
+import {ChevronLeft as PageLeft, ChevronRight as PageRight} from "lucide-react";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
@@ -262,15 +264,15 @@ export function CommerceAdmin({
           </>
         }
       />
-      <div className={s.toolbar}>
-        <div className={s.tabs}>
+      <nav className="wp-section-tabs" aria-label={contracts ? "Seções de contratos" : "Seções de serviços"}>
           <button aria-pressed={!modelTab} onClick={() => switchView(false)}>
-            {primary}
+            {contracts ? <FileCheck2 size={16} /> : <Package size={16} />} {primary}
           </button>
           <button aria-pressed={modelTab} onClick={() => switchView(true)}>
-            Modelos de contrato
+            <FileText size={16} /> Modelos de contrato
           </button>
-        </div>
+      </nav>
+      <div className={s.toolbar}>
         <input
           type="search"
           value={query}
@@ -503,21 +505,17 @@ export function CommerceAdmin({
       )}
       {pages > 1 && (
         <div className={s.row}>
-          <Button
+          <PageControls page={current} pages={pages}
+            previous={<Button
             variant="outline"
             disabled={current === 1}
             onClick={() => go(current - 1)}
-          >
-            Anterior
-          </Button>
-          {current} de {pages}
-          <Button
+          ><PageLeft aria-hidden/><span>Anterior</span></Button>}
+            next={<Button
             variant="outline"
             disabled={current === pages}
             onClick={() => go(current + 1)}
-          >
-            Próxima
-          </Button>
+          ><span>Próxima</span><PageRight aria-hidden/></Button>} />
         </div>
       )}
       {mode && (

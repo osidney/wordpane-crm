@@ -1,4 +1,6 @@
 "use client";
+import { callCenterEnabled } from "@/lib/call-availability";
+import {PortalAccess} from "./portal-access";
 import { CallHistory } from "./agent-calls";
 import {ContactMemory} from "@/components/agent/contact-memory";
 import {useTeamTurn,TurnPanel} from "@/components/agent/inbox-turn";
@@ -140,6 +142,7 @@ export function ContactPanel({
   onDeleteConversation?: (alsoContact: boolean) => Promise<string | null>;
   onClose: () => void;
 }) {
+  const [portalRevision,refreshPortal]=useState(0);
   const [tab, setTab] = useState("Atendimento");
   const now = useReloj();
   const since = esperaInicio(conversation);
@@ -800,7 +803,10 @@ export function ContactPanel({
 
         </div>
         <div className={`${panel.body} ${styles.body}`} hidden={tab !== "Integrações"}>
-        {tab === "Integrações" && conversation.channel === "whatsapp" && <CallHistory key={conversation.id} thread={conversation.id}/>}
+        {customerPortal && tab === "Integrações" && conversation.channel==="whatsapp" && !conversation.group &&
+          <PortalAccess key={conversation.id+":"+contactId+":"+registrationRev+":"+portalRevision}
+            conversation={conversation} edit={()=>setOpeningProfile("edit")} onDraft={onInvoiceDraft}/>}
+        {callCenterEnabled && tab === "Integrações" && conversation.channel === "whatsapp" && <CallHistory key={conversation.id} thread={conversation.id}/>}
         {showBusinessRecords&&<BusinessRecordPanel key={conversation.id} conversationId={conversation.id} refreshKey={refreshKey}/>}
 
         {shopOrders&&<ShopOrderPanel key={conversation.id} conversationId={conversation.id} channel={conversation.channel} onDraft={onShopOrderDraft}/>}
@@ -900,6 +906,7 @@ export function ContactPanel({
           onClose={() => setOpeningProfile(false)}
           onSaved={() => {
             setOpeningProfile(false);
+            refreshPortal(x=>x+1);
             void refetch();
           }}
         />

@@ -114,6 +114,10 @@ export async function dashboard({ org }: Context): Promise<Dashboard> {
     feedback: r.feedback,
     note: r.note,
     date: new Date(r.changed_at).toISOString(),
+    taskId:
+      r.status === "done" && ["task", "followup"].includes(r.effect?.action)
+        ? r.effect.id
+        : undefined,
     canUndo: r.status === "done" && r.effect?.reversible === "yes",
   }));
   const scores: Record<string, number> = {},

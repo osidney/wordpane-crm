@@ -55,22 +55,8 @@ import {
   date,
 } from "./charts";
 import { Agent, Campaigns, Quality, Detail } from "./reports";
-import {
-  MessagesSquare,
-  AtSign,
-  Star,
-  PhoneCall,
-  CalendarRange,
-  Waypoints,
-} from "lucide-react";
+import { ChartSpline, Waypoints } from "lucide-react";
 import dynamic from "next/dynamic";
-const SocialStudio = dynamic(() =>
-  import("./social-studio").then((m) => m.SocialStudio),
-);
-const Community = dynamic(() => import("./community").then((m) => m.Community));
-const VoiceCenter = dynamic(() =>
-  import("@/components/voice-center").then((m) => m.VoiceCenter),
-);
 const ConversionCenter = dynamic(() =>
   import("./conversion-center").then((m) => m.ConversionCenter),
 );
@@ -100,35 +86,24 @@ const groups = [
     ],
   },
   {
-    label: "Relacionamento",
-    icon: MessagesSquare,
-    items: [
-      { value: "social", label: "Redes sociais", icon: CalendarRange },
-      { value: "comments", label: "Comentários", icon: MessagesSquare },
-      { value: "mentions", label: "Menções", icon: AtSign },
-      { value: "reviews", label: "Reputação", icon: Star },
-      { value: "calls", label: "Ligações", icon: PhoneCall },
-    ],
-  },
-  {
-    label: "Resultados",
+    label: "Conversões",
     icon: TrendingUp,
     items: [
       { value: "funnel", label: "Funil e vendas", icon: Workflow },
       { value: "reports", label: "Relatórios", icon: Files },
       { value: "return", label: "Retorno", icon: HandCoins },
       { value: "quality", label: "Qualidade dos leads", icon: UsersRound },
-      { value: "conversions", label: "Conversões", icon: Waypoints },
-      { value: "ai", label: "Gestor de IA", icon: Sparkles },
+      { value: "conversions", label: "Eventos de conversão", icon: Waypoints },
     ],
   },
   {
-    label: "Contas conectadas",
-    icon: Cable,
-    items: [{ value: "accounts", label: "Contas conectadas", icon: Cable }],
+    label: "Análises com IA",
+    icon: Sparkles,
+    items: [{ value: "ai", label: "Análises com IA", icon: Sparkles }],
   },
 ] as const;
-type Tab = (typeof groups)[number]["items"][number]["value"];
+type Tab =
+  "accounts" | "organic" | (typeof groups)[number]["items"][number]["value"];
 type Props = {
   setup?: PaidSetup;
   brandName?: string;
@@ -144,7 +119,12 @@ type Props = {
   section?: string;
 };
 function initial(p: Props): Tab {
-  if (p.adsError || (p.provider && !p.account && !p.section)) return "accounts";
+  if (
+    p.section === "accounts" ||
+    p.adsError ||
+    (p.provider && !p.account && !p.section)
+  )
+    return "accounts";
   for (const group of groups) {
     const match = group.items.find((item) => item.value === p.section);
     if (match) return match.value;
@@ -191,6 +171,10 @@ function Workspace(props: Props) {
     (a) => a.id === account && a.provider === provider,
   );
   function go(t: Tab, c: Campaign | null = null) {
+    if (t === "organic") {
+      router.push("/redes-sociais?section=desempenho&days=" + days);
+      return;
+    }
     open(c);
     setTab(t);
     page.current?.scrollTo({ top: 0 });
@@ -277,13 +261,6 @@ function Workspace(props: Props) {
     }
   }
   const [advisor, choose] = useState(advisors[0]!);
-  const standalone = [
-    "comments",
-    "reviews",
-    "mentions",
-    "calls",
-    "social",
-  ].includes(tab);
   const siteTab = tab === "web" || tab === "seo";
   const paid = {
     data,
@@ -310,7 +287,16 @@ function Workspace(props: Props) {
           description="Do investimento em anúncios à receita recebida."
           actions={
             <>
-              {!standalone && tab !== "accounts" && (
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => go("accounts")}
+                aria-pressed={tab === "accounts"}
+              >
+                <Cable size={15} />
+                Contas conectadas
+              </Button>
+              {tab !== "accounts" && (
                 <>
                   <label className={s.person}>
                     <CalendarDays size={16} />
@@ -369,11 +355,14 @@ function Workspace(props: Props) {
           onChange={go}
         />
         {pending && <p role="status">Atualizando período e contas…</p>}
-        {tab === "social" && <SocialStudio days={days} />}
-        {(tab === "reviews" || tab === "comments" || tab === "mentions") && (
-          <Community key={tab} section={tab} />
+        {tab === "overview" && (
+          <div className="flex flex-wrap justify-end gap-2">
+            <Button variant="outline" size="sm" onClick={() => go("organic")}>
+              <ChartSpline size={15} />
+              Desempenho das redes
+            </Button>
+          </div>
         )}
-        {tab === "calls" && <VoiceCenter />}
         {tab === "conversions" && (
           <ConversionCenter
             days={days}
@@ -389,7 +378,7 @@ function Workspace(props: Props) {
             days={days as 7 | 30 | 90}
           />
         )}
-        {!siteTab && !standalone && tab !== "accounts" && (
+        {!siteTab && tab !== "accounts" && (
           <>
             {(accounts.length > 1 || selection || provider) && (
               <div className={s.between}>

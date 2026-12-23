@@ -1,6 +1,8 @@
+import {PageControls} from "@/components/ui/page-controls";
+import {ChevronLeft as PageLeft, ChevronRight as PageRight} from "lucide-react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft, ArrowRight, CalendarClock, Clock3, MessageSquareText, RotateCcw, Settings2 } from "lucide-react";
+import { CalendarClock, Clock3, MessageSquareText, RotateCcw, Settings2 } from "lucide-react";
 import { getSessionOrNull } from "@/lib/auth/session";
 import { canUseModule } from "@/lib/auth/crm-access";
 import { followupEnabled } from "@/server/followup/access";
@@ -57,9 +59,9 @@ export default async function Page({searchParams}:{searchParams:Promise<{guia?:s
         {data.rows.length ? <FollowupList rows={data.rows.map(row=>({...row,due_at:new Date(row.due_at).toISOString()}))} timezone={data.timezone}/>
           : <p className="rounded-xl bg-subtle p-4 text-sm text-text-2">Nenhum retorno neste filtro. Para começar, abra uma conversa e escolha Follow-up.</p>}
         {(page>1 || data.more) && <nav aria-label="Paginação de retornos" className="mt-4 flex flex-wrap items-center justify-end gap-3">
-          {page>1 && <Link className={buttonVariants({size:"sm",variant:"outline"})} href={href({pagina:String(page-1)})}><ArrowLeft size={14}/> Anterior</Link>}
-          <span className="text-sm text-text-2">Página {page}</span>
-          {data.more && <Link className={buttonVariants({size:"sm",variant:"outline"})} href={href({pagina:String(page+1)})}>Próxima <ArrowRight size={14}/></Link>}
+          <PageControls page={page}
+            previous={page>1 && <Link className={buttonVariants({size:"sm",variant:"outline"})} href={href({pagina:String(page-1)})}><PageLeft aria-hidden/><span>Anterior</span></Link>}
+            next={data.more && <Link className={buttonVariants({size:"sm",variant:"outline"})} href={href({pagina:String(page+1)})}><span>Próxima</span><PageRight aria-hidden/></Link>} />
         </nav>}
       </BusinessSection>}
   </BusinessWorkspace>;

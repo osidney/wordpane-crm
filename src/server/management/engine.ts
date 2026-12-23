@@ -1,3 +1,4 @@
+import { reserveAutonomy, finishAutonomy } from "@/server/autonomy/gate";
 import { getSql } from "@/lib/db";
 import {
   type Policy,
@@ -5,6 +6,7 @@ import {
   type Effect,
   actions,
   managers,
+  needsTaskConsent,
 } from "@/lib/management";
 import { businessTimezone } from "@/server/analytics/period";
 import { published } from "@/server/ai/team-store";
@@ -25,6 +27,7 @@ export function permitted(p: Policy, f: Finding, automatic: boolean) {
   return (
     p.manager === f.manager &&
     p.enabled &&
+    !(f.action === "task" && needsTaskConsent(p)) &&
     p.level >= (automatic ? 3 : 2) &&
     f.action !== "review" &&
     p.allowed.some((a) => a === f.action)
@@ -40,7 +43,13 @@ export function notify(org: string, e?: Effect) {
     });
 }
 type Mode =
-  "approve" | "auto" | "undo" | "resolve" | "dismiss" | "positive" | "negative";
+  | "approve"
+  | "auto"
+  | "undo"
+  | "resolve"
+  | "dismiss"
+  | "positive"
+  | "negative";
 export async function decide(
   c: Context,
   id: string,
@@ -141,11 +150,31 @@ export async function decide(
       );
     const [used] =
       await tx`select count(*) n from management_log where organization_id=${org} and manager=${m} and executed and created_at>=date_trunc('day',now() at time zone ${tz}) at time zone ${tz}`;
-    if (Number(used?.n??p.limit) >= p.limit)
+    if (Number(used?.n ?? p.limit) >= p.limit)
       throw new RuleError("Limite diário do gestor atingido.");
+    const reservation =
+      mode === "auto"
+        ? await reserveAutonomy({
+            org,
+            area: "management",
+            action: match.action,
+            agent: p.agent,
+            channel: p.manager,
+            reference: id,
+            tx,
+          })
+        : null;
+    if (reservation && !reservation.allowed) {
+      const note = "Aguardando revisão · " + reservation.reason;
+      await tx`update management_item set note=${note},changed_at=now() where organization_id=${org} and id=${id}`;
+      await log(tx, c, m, note + " · " + f.title, id);
+      return;
+    }
     const effect = await tx
       .savepoint((t) => execute(t, org, member, match, id))
       .catch(() => null);
+    if (reservation?.ticket)
+      await finishAutonomy(reservation.ticket, effect ? "done" : "failed", tx);
     const note = effect
       ? (mode === "auto" ? "Automático" : "Aprovado") +
         " · " +

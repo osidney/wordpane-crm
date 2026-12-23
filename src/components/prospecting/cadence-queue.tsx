@@ -1,4 +1,6 @@
 "use client";
+import {PageControls} from "@/components/ui/page-controls";
+import {ChevronLeft as PageLeft, ChevronRight as PageRight} from "lucide-react";
 import { askCrm } from "@/components/ui/ask-crm";
 import { useEffect, useState } from "react";
 import {
@@ -253,23 +255,19 @@ export function DailyQueue({
           className="flex flex-wrap items-center justify-end gap-3 text-sm"
           aria-label="Paginação das cadências"
         >
-          <Button
+          <PageControls page={page} pages={last}
+            previous={<Button
             size="sm"
             variant="outline"
             disabled={busy || page <= 1}
             onClick={() => setPage(page - 1)}
-          >
-            Anterior
-          </Button>
-          {page} de {last}
-          <Button
+          ><PageLeft aria-hidden/><span>Anterior</span></Button>}
+            next={<Button
             size="sm"
             variant="outline"
             disabled={busy || page >= last}
             onClick={() => setPage(page + 1)}
-          >
-            Próxima
-          </Button>
+          ><span>Próxima</span><PageRight aria-hidden/></Button>} />
         </nav>
       )}
     </section>

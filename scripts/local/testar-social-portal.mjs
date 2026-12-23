@@ -1,3 +1,4 @@
+import { escolherSecao } from "./escolher-rede-social.mjs";
 // Apenas para o seed local com um único integrante.
 import { execFileSync } from "node:child_process";
 const docker = (...args) =>
@@ -101,11 +102,7 @@ try {
     insert into customer_portal_session(organization_id,member_id,digest,expires_at) select ${org},id,'${digest}',now()+interval '15 minutes' from m;
     insert into marketing_social_post(organization_id,id,simulation,owner_id,key_id,document) values(${org},'${post}',true,(select user_id from member),'local','${doc}');commit;`);
     await go("/marketing?section=social");
-    await page
-      .getByText("Aprovações e regras", { exact: true })
-      .filter({ visible: true })
-      .first()
-      .click();
+    await escolherSecao(page,"Aprovações");
     const btn = page.getByRole("button", { name: "Disponibilizar no portal" });
     await btn.waitFor();
     page.on("dialog", (d) => d.accept());
@@ -119,6 +116,7 @@ try {
         .filter({ has: page.locator('option[value="' + contact + '"]') })
         .selectOption(contact);
       await btn.click();
+      await page.getByRole("dialog").getByRole("button",{name:"Disponibilizar",exact:true}).click();
       await page
         .getByText(/Disponível no portal em/)
         .first()

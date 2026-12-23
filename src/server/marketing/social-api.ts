@@ -48,6 +48,7 @@ const mediaUrl = z
     }
   });
 export const publication = z.object({
+  story: z.boolean().optional(),
   instagramAutomation: z
     .object({
       accountId: ref,
@@ -193,6 +194,8 @@ export function buildPost(input: Publication, all: Destination[]) {
     const d = all.find((x) => x.id === id);
     if (!d) throw new SocialFailure("Selecione outra conta autorizada.");
     const platform = d.platform;
+    if (p.story && (platform !== "instagram" || extra.length || p.instagramAutomation))
+      throw new SocialFailure("Use apenas contas do Instagram, uma mídia e nenhuma automação de comentários para publicar um Story.");
     if (
       ["instagram", "tiktok", "youtube", "pinterest"].includes(platform) &&
       !p.media
@@ -216,8 +219,9 @@ export function buildPost(input: Publication, all: Destination[]) {
       );
     const customContent = p.captions?.[id];
     const boardId = p.boardIds?.[id];
-    const platformOptions =
-      platform === "tiktok"
+    const platformOptions = p.story
+      ? { contentType: "story" }
+      : platform === "tiktok"
         ? { draft: true }
         : platform === "youtube"
           ? { title: p.title }

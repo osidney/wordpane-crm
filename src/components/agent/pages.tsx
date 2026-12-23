@@ -1,3 +1,5 @@
+import {PageControls} from "@/components/ui/page-controls";
+import {ChevronLeft as PageLeft, ChevronRight as PageRight} from "lucide-react";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 export function usePages<T>(items: T[], label: string) {
@@ -36,22 +38,19 @@ export function usePages<T>(items: T[], label: string) {
               </option>
             ))}
           </select>
-          <Button
+          <PageControls page={Math.floor(start / size) + 1} pages={Math.ceil(total / size)}
+            previous={<Button
             size="sm"
             variant="outline"
             disabled={!start}
             onClick={() => move(start - size)}
-          >
-            Anterior
-          </Button>
-          <Button
+          ><PageLeft aria-hidden/><span>Anterior</span></Button>}
+            next={<Button
             size="sm"
             variant="outline"
             disabled={end >= total}
             onClick={() => move(end)}
-          >
-            Próxima
-          </Button>
+          ><span>Próxima</span><PageRight aria-hidden/></Button>} />
         </nav>
       ) : null,
   };

@@ -39,8 +39,18 @@ export async function ManagementDay({
       </Link>
     );
   }
-  const rows =
-    await sql<{finding:Finding}[]>`select finding from management_item where organization_id=${org} and status='open' order by (finding->>'severity')::int desc,created_at limit 3`;
+  const rows = await sql<
+    { finding: Finding }[]
+  >`select finding from management_item where organization_id=${org} and status='open' order by (finding->>'severity')::int desc,created_at limit 3`;
+  const pendingTasks =
+    !personal || !member
+      ? []
+      : await sql`select t.id,t.title,i.manager from management_item i
+    join crm_task t on t.organization_id=i.organization_id and t.id::text=i.effect->>'id'
+    join settings_module m on m.organization_id=t.organization_id and m.module='tasks'
+    where i.organization_id=${org} and i.status='done' and i.effect->>'action' in ('task','followup')
+    and t.status='open' and (t.creator_id=${member} or t.assignee_id=${member} or ${member}=any(t.coassignee_ids))
+    order by t.due_at,t.priority desc,t.id limit 3`;
   const [totals] =
     await sql`select count(*) filter(where created_at>=now()-interval '7 days') as week_total,count(*) as month_total from management_log where organization_id=${org} and executed and created_at>=now()-interval '30 days'`;
   return (
@@ -59,6 +69,24 @@ export async function ManagementDay({
           <span>
             <strong>{managers[f.manager]}</strong> · {f.title}
             <small>{f.detail}</small>
+          </span>
+          <ArrowRight size={16} />
+        </Link>
+      ))}
+      {pendingTasks.length > 0 && (
+        <p>
+          <strong>Tarefas criadas pelos gestores</strong>
+        </p>
+      )}
+      {pendingTasks.map((t) => (
+        <Link
+          key={t.id}
+          className={s.strip}
+          href={"/tarefas/" + encodeURIComponent(t.id)}
+        >
+          <span>
+            <strong>{managers[t.manager]}</strong> · {t.title}
+            <small>Abrir tarefa e acompanhar o prazo</small>
           </span>
           <ArrowRight size={16} />
         </Link>

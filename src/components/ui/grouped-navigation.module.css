@@ -23,21 +23,27 @@
 .nav button:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 .bar {
   display: flex;
-  padding: .3125rem;
-  border-radius: .94rem;
-  gap: .2rem;
-  background: var(--bg-panel);
+  align-items: stretch;
+  gap: clamp(.5rem, 2cqi, 1.75rem);
+  border-bottom: 1px solid var(--border);
 }
-.group { position: relative; flex: 1 1 0; display: flex; min-width: 0; }
-.trigger { width: 100%; color: var(--text-2); }
-.trigger[aria-current] {
-  color: var(--accent-text);
-  background: var(--bg-raised);
-  box-shadow: var(--wp-tab-shadow);
+.group { position: relative; flex: 0 1 auto; display: flex; min-width: 0; }
+.nav .trigger {
+  width: 100%;
+  color: var(--text-2);
+  padding: .5rem .1875rem;
+  min-height: 3.0625rem;
+  border-radius: 0;
+  border-bottom: 3px solid transparent;
+  font-weight: 620;
 }
 .nav button:hover, .nav button[aria-expanded="true"], .item[aria-current] {
-  background: var(--accent-tint);
+  background: transparent;
   color: var(--accent-text);
+}
+.nav .trigger[aria-current] {
+  color: var(--accent-text);
+  border-bottom-color: currentColor;
 }
 .trigger[aria-expanded="true"] svg:last-child { transform: rotate(180deg); }
 .dropdown, .sheet, .nav .compact {

@@ -1,6 +1,9 @@
+import {PageControls} from "@/components/ui/page-controls";
+import {ChevronLeft as PageLeft, ChevronRight as PageRight} from "lucide-react";
 import { notFound, redirect } from "next/navigation";
 import { randomUUID } from "node:crypto";
-import { FileCheck, Settings2, FilePlus2, ListChecks } from "lucide-react";
+import { FileStack, CircleAlert, FileCheck, Settings2, FilePlus2, ListChecks } from "lucide-react";
+import { Metric, MetricGrid } from "@/components/ui/metric";
 import { PageHeader } from "@/components/ui/page-header";
 import { Button } from "@/components/ui/button";
 import { getSessionOrNull } from "@/lib/auth/session";
@@ -92,23 +95,12 @@ export default async function Page({
             {feedback[params.ok]}
           </p>
         ) : null}
-        <div className={styles.stats}>
-          {[
-            ["total", "Notas no ambiente"],
-            ["review", "Para revisar"],
-            ["issued", "Autorizadas"],
-            ["errors", "Com pendências"],
-          ].map(([key, title]) => (
-            <div key={key} className={styles.panel}>
-              <div className="p-4">
-                <small>{title}</small>
-                <div className="text-2xl font-bold">
-                  {stats[0]?.[key!] ?? 0}
-                </div>
-              </div>
-            </div>
-          ))}
-        </div>
+        <MetricGrid>
+          <Metric icon={FileStack} tone="blue" label="Notas no ambiente" value={stats[0]?.total ?? 0} />
+          <Metric icon={ListChecks} tone="violet" label="Para revisar" value={stats[0]?.review ?? 0} />
+          <Metric icon={FileCheck} tone="brand" label="Autorizadas" value={stats[0]?.issued ?? 0} />
+          <Metric icon={CircleAlert} tone="amber" label="Com pendências" value={stats[0]?.errors ?? 0} />
+        </MetricGrid>
         <details className={styles.panel} open={!c}>
           <summary>
             <Settings2 size={18} />
@@ -512,8 +504,9 @@ export default async function Page({
           ))}
           <div className={styles.body}>
             <nav className={styles.row}>
-              {page > 1 && <a href={link(page - 1)}>Anterior</a>}
-              {rows.length > 20 && <a href={link(page + 1)}>Próxima</a>}
+              <PageControls page={page}
+                previous={page > 1 && <a href={link(page - 1)}><PageLeft aria-hidden/><span>Anterior</span></a>}
+                next={rows.length > 20 && <a href={link(page + 1)}><span>Próxima</span><PageRight aria-hidden/></a>} />
             </nav>
           </div>
         </section>

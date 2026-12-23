@@ -2,7 +2,8 @@
 import {useSearchParams} from "next/navigation"
 
 import { useState } from "react";
-import { MailCheck, Send, Server, MailOpen, Mail, KeyRound, UserRoundPlus, Hash } from "lucide-react";
+import gallery from "./mail-gallery.module.css";
+import { Monitor,Smartphone,GraduationCap,Ticket,BookOpen,Clock,ShieldCheck,MessageSquare,MailCheck, Send, Server, MailOpen, Mail, KeyRound, UserRoundPlus, Hash } from "lucide-react";
 import { TechnicalHeading } from "./technical-heading";
 import styles from "./technical-settings.module.css";
 import { Button } from "@/components/ui/button";
@@ -10,9 +11,9 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import type { SmtpInput, SmtpView } from "@/lib/smtp";
 
-type Preview = { id: "welcome" | "invitation" | "reset" | "loginCode"; label: string; subject: string; html: string };
+type Preview = { id: keyof typeof previewIcons; group:string; text:string; label: string; subject: string; html: string };
 
-const previewIcons = { welcome: Mail, invitation: UserRoundPlus, reset: KeyRound, loginCode: Hash };
+const previewIcons = { welcome: Mail, invitation: UserRoundPlus, reset: KeyRound, loginCode: Hash,portalInvite:Ticket,portalCode:Hash,portalPasswordCode:ShieldCheck,portalUpdate:MessageSquare,academyInvite:GraduationCap,academyReminder:Clock,academyNews:BookOpen };
 
 const defaults: SmtpView = {
   enabled: false, pinLoginEnabled: false, host: "", port: 587, security: "starttls", username: "",
@@ -22,6 +23,7 @@ const defaults: SmtpView = {
 export function SmtpClient({ initial, previews }: { initial: SmtpView | null; previews: Preview[] }) {
   const [form, setForm] = useState<SmtpView>(initial ?? defaults);
   const [password, setPassword] = useState("");
+  const [mode,display]=useState("Computador");
   const [selected, setSelected] = useState(previews[0]?.id);
   const [busy, setBusy] = useState<"save" | "send" | null>(null);
   const [saved, setSaved] = useState(!!initial?.enabled);
@@ -129,28 +131,32 @@ export function SmtpClient({ initial, previews }: { initial: SmtpView | null; pr
       </div>
     </form>:
     <section className={styles.panel}>
-      <TechnicalHeading icon={MailOpen} title="Modelos de e-mail" description="Confira como as mensagens de conta chegam aos destinatários." />
-      <div className={styles.panelBody + " space-y-4"}>
-      <div className="grid gap-2 rounded-xl border bg-subtle p-2 min-[400px]:grid-cols-2 xl:grid-cols-3" role="group" aria-label="Modelos de e-mail">
-        {previews.map(item => {
-          const Icon = previewIcons[item.id];
-          return (
-            <Button key={item.id} type="button" aria-pressed={selected === item.id}
-              className="h-auto min-h-11 justify-start whitespace-normal rounded-lg px-2.5 text-left text-xs leading-tight"
-              variant={selected === item.id ? "default" : "outline"} onClick={() => setSelected(item.id)}>
-              <Icon className="size-4 shrink-0" aria-hidden />
-              {item.label}
-            </Button>
-          );
-        })}
-      </div>
-      {preview && <div className="overflow-hidden rounded-xl border crm-card">
-        <dl className="grid gap-1 border-b bg-background px-4 py-3">
-          <dt className="text-xs text-text-3">Assunto</dt>
-          <dd className="break-words text-sm font-semibold">{preview.subject}</dd>
-        </dl>
-        <iframe title={preview.label} srcDoc={preview.html} sandbox="" className="block h-[36rem] w-full bg-white" />
-      </div>}
+      <TechnicalHeading icon={MailOpen} title="Modelos de e-mail" description="Veja as mensagens automáticas da equipe, do portal e dos cursos com a marca da empresa."/>
+      <div className={gallery.layout}>
+        <div className={gallery.menu}>
+          {["Equipe","Portal do cliente","Cursos"].map(group=><div key={group} role="group" aria-label={group}>
+            <h3>{group}</h3>
+            {previews.filter(item=>item.group===group).map(item=>{
+              const Icon=previewIcons[item.id];
+              return <button key={item.id} type="button" aria-pressed={selected===item.id} onClick={()=>setSelected(item.id)}>
+                <Icon size={16}/>{item.label}
+              </button>
+            })}
+          </div>)}
+        </div>
+        {preview&&<section className={gallery.preview}>
+          <header>
+            <div><small>Assunto</small><h3 aria-live="polite">{preview.subject}</h3></div>
+            <div role="group" aria-label="Formato da prévia" className={gallery.modes}>
+              {["Computador","Celular","Texto"].map((name,index)=>{
+                const Icon=[Monitor,Smartphone,Mail][index]!;
+                return <button key={name} title={name} aria-label={name} aria-pressed={mode===name} onClick={()=>display(name)}><Icon size={16}/></button>
+              })}
+            </div>
+          </header>
+          <p>Prévia com dados de exemplo. Nenhum e-mail será enviado.</p>
+          {mode==="Texto"?<pre>{preview.text}</pre>:<iframe key={preview.id} title={preview.label} sandbox="" srcDoc={preview.html} data-phone={mode==="Celular"||undefined}/>}
+        </section>}
       </div>
     </section>}
   </div>;

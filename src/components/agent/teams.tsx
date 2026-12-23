@@ -1,4 +1,6 @@
 "use client";
+import {PageControls} from "@/components/ui/page-controls";
+import {ChevronLeft as PageLeft, ChevronRight as PageRight} from "lucide-react";
 import { useState } from "react";
 import {
   Users,
@@ -231,21 +233,17 @@ export function Teams({ team, options, change }: Props) {
       </div>
       {last > 0 && (
         <div className={row}>
-          <Button
+          <PageControls page={index + 1} pages={last + 1}
+            previous={<Button
             variant="outline"
             disabled={!index}
             onClick={() => go(index - 1)}
-          >
-            Anterior
-          </Button>
-          {index + 1} de {last + 1}
-          <Button
+          ><PageLeft aria-hidden/><span>Anterior</span></Button>}
+            next={<Button
             variant="outline"
             disabled={index === last}
             onClick={() => go(index + 1)}
-          >
-            Próxima
-          </Button>
+          ><span>Próxima</span><PageRight aria-hidden/></Button>} />
         </div>
       )}
       {removing && (

@@ -1,7 +1,9 @@
 "use client";
 
+import {PageControls} from "@/components/ui/page-controls";
+import {ChevronLeft as PageLeft, ChevronRight as PageRight} from "lucide-react";
 import { useState } from "react";
-import { ChevronLeft, ChevronRight, ContactRound, Search, UserPlus } from "lucide-react";
+import { ChevronRight, ContactRound, Search, UserPlus } from "lucide-react";
 import { CrmDialog } from "@/components/ui/crm-dialog";
 import { useData } from "@/components/prospecting/common";
 import { formatPhone } from "@/lib/utils";
@@ -36,9 +38,9 @@ function ContactResults({ query, onSelect }: { query: string; onSelect: (id: str
       ))}
     </ul>
     {data.pagination.pages > 1 && <nav aria-label="Paginação de contatos" className={styles.pages}>
-      <button type="button" className={shared.iconBtn} aria-label="Página anterior" disabled={data.pagination.page <= 1} onClick={() => setPage(data.pagination.page - 1)}><ChevronLeft size={16}/></button>
-      <span>Página {data.pagination.page} de {data.pagination.pages}</span>
-      <button type="button" className={shared.iconBtn} aria-label="Próxima página" disabled={data.pagination.page >= data.pagination.pages} onClick={() => setPage(data.pagination.page + 1)}><ChevronRight size={16}/></button>
+      <PageControls page={data.pagination.page} pages={data.pagination.pages}
+        previous={<button type="button" className={shared.iconBtn} aria-label="Página anterior" disabled={data.pagination.page <= 1} onClick={() => setPage(data.pagination.page - 1)}><PageLeft aria-hidden/><span>Anterior</span></button>}
+        next={<button type="button" className={shared.iconBtn} aria-label="Próxima página" disabled={data.pagination.page >= data.pagination.pages} onClick={() => setPage(data.pagination.page + 1)}><span>Próxima</span><PageRight aria-hidden/></button>} />
     </nav>}
   </>;
 }

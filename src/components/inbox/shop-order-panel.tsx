@@ -1,7 +1,9 @@
 "use client";
 
+import {PageControls} from "@/components/ui/page-controls";
+import {ChevronLeft as PageLeft, ChevronRight as PageRight} from "lucide-react";
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { ChevronLeft, ChevronRight, Package, Search } from "lucide-react";
+import { Package, Search } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { CrmDialog } from "@/components/ui/crm-dialog";
 import { formFieldClass } from "@/components/ui/form-field";
@@ -152,7 +154,7 @@ function OrdersDialog({ conversationId, channel, onDraft, close }: {
           <div className="grid min-w-0 content-start rounded-xl border bg-card">
             <div className="flex items-center justify-between gap-2 border-b bg-subtle px-3 py-2.5">
               <h3 className="text-sm font-semibold">Pedidos encontrados</h3>
-              {(filters.page > 1 || data?.hasMore) && <span className="text-xs text-text-2">Página {filters.page}</span>}
+
             </div>
             <ul aria-label="Resultados dos pedidos" className="max-h-56 divide-y overflow-y-auto overscroll-contain md:max-h-[55vh]">
               {data?.orders.map(item => <li key={orderKey(item)}>
@@ -173,10 +175,11 @@ function OrdersDialog({ conversationId, channel, onDraft, close }: {
             {!data?.orders.length && <p className="p-3 text-sm text-text-2">{filters.query || filters.connection || filters.kind !== "all"
               ? "Nenhum pedido corresponde aos filtros." : "Nenhum pedido vinculado a este contato."}</p>}
             {(filters.page > 1 || data?.hasMore) && <div className="flex items-center justify-between gap-2 border-t p-2">
-              <Button type="button" variant="outline" size="sm" disabled={filters.page <= 1}
-                onClick={() => showResults({ ...filters, page: filters.page - 1 })}><ChevronLeft size={14} aria-hidden/> Anterior</Button>
-              <Button type="button" variant="outline" size="sm" disabled={!data?.hasMore}
-                onClick={() => showResults({ ...filters, page: filters.page + 1 })}>Próxima <ChevronRight size={14} aria-hidden/></Button>
+              <PageControls page={filters.page}
+                previous={<Button type="button" variant="outline" size="sm" disabled={filters.page <= 1}
+                onClick={() => showResults({ ...filters, page: filters.page - 1 })}><PageLeft aria-hidden/><span>Anterior</span></Button>}
+                next={<Button type="button" variant="outline" size="sm" disabled={!data?.hasMore}
+                onClick={() => showResults({ ...filters, page: filters.page + 1 })}><span>Próxima</span><PageRight aria-hidden/></Button>} />
             </div>}
           </div>
           {order && <div ref={details} className="min-w-0">

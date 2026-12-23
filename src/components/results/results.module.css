@@ -5,12 +5,12 @@
   background: var(--wp-canvas);
 }
 .content {
-  max-width: 100rem;
+  max-width: var(--wp-content);
   margin: auto;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: .85rem;
-  padding: clamp(1rem, 2.3vw, 2.5rem);
+  padding: var(--wp-inset);
 }
 .content > header > div {
   min-width: 0;
@@ -26,9 +26,9 @@
   min-width: 0;
   padding: .75rem .9rem;
   border: 1px solid var(--border);
-  border-radius: 1.15rem;
+  border-radius: var(--wp-panel-radius);
   background: var(--bg);
-  box-shadow: var(--crm-surface-shadow);
+  box-shadow: var(--wp-panel-shadow);
 }
 .dateLabel { display: none; }
 @container (max-width: 24rem) {

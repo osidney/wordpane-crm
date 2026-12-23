@@ -1,3 +1,4 @@
+import { callCenterEnabled } from "@/lib/call-availability";
 import { withAuth, apiError, parseBody } from "@/lib/api";
 import { mismoOrigen } from "@/server/oauth/puerta";
 import { callCommand } from "@/lib/agent-calls";
@@ -42,6 +43,7 @@ export const GET = withAuth(async (s, req: Request) => {
 
 export const POST = withAuth(async (s, req: Request) => {
   if (s.role !== "owner" || !mismoOrigen(req)) return denied();
+  if (!callCenterEnabled) return apiError(403,"disabled","Central de ligações desativada.");
   const parsed = await parseBody(req, callCommand);
   if (!parsed.ok) return parsed.response;
   const cmd = parsed.data,

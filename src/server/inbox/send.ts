@@ -9,6 +9,8 @@ import { uazCredentials } from "@/server/uazapi/settings";
 import { rawUazId, uazSend, UazapiError, type UazapiAccess } from "@/server/uazapi/client";
 import { interactivePayload, interactivePreview, type UazInteractive } from "@/lib/uazapi-interactive";
 import { and, eq } from "drizzle-orm";
+import {signatureInfo} from "./signatures";
+import {signatureText,effectiveModel} from "@/lib/reply-signature";
 import { getDb, getSql, schema } from "@/lib/db";
 import { newId } from "@/lib/db/ids";
 import { graphRequest, MetaApiError, normalizeRecipient } from "@/lib/meta/client";
@@ -561,15 +563,13 @@ export async function sendText(input: ExpectedRecipient & {
   const { credentials } = target;
   const canal = target.conversation.channel;
   let manualText = input.text;
-  if (input.signatureUserId && !input.aiGenerated && target.conversation.messageSignatureEnabled) {
-    const [operator] = await getDb().select({ name: schema.user.name })
-      .from(schema.user)
-      .innerJoin(schema.member, eq(schema.user.id, schema.member.userId))
-      .where(and(eq(schema.member.organizationId, input.organizationId), eq(schema.user.id, input.signatureUserId)))
-      .limit(1);
-    const name = operator?.name.replace(/\s+/gu, " ").trim();
-    if (!name) throw new SendError("meta_error", "Confira o nome do atendente no perfil antes de assinar a mensagem.");
-    manualText += "\n\n— " + name;
+  if (input.signatureUserId && !input.aiGenerated) {
+    const info = await signatureInfo(input.organizationId,input.signatureUserId,target.conversation.id);
+    if (!info) throw new SendError("meta_error", "Confira o acesso do atendente antes de enviar.");
+    const model = effectiveModel(info);
+    const signature = signatureText(model,info.name,info.company,info.templates);
+    if (model !== "off" && !signature) throw new SendError("meta_error", "Confira o nome do atendente no perfil antes de assinar a mensagem.");
+    if (signature) manualText += "\n\n" + signature;
     if (!textFits(canal, manualText)) {
       throw new SendError("text_too_long", textLimitMessage(canal) + " O limite também conta a assinatura.");
     }

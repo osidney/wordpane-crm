@@ -20,7 +20,7 @@ export const PUT = withAuth(async (session, request: Request) => {
   if (!body.ok) return body.response;
   const { preference: p, revision } = body.data;
   if (
-    (p.section === "login" && session.role !== "owner") ||
+    ((p.section === "login" || p.section === "portal-login") && session.role !== "owner") ||
     (p.section !== "alerts" && !canConfigure(session.role)) ||
     (p.section === "departments" &&
       !hasPermission(session, "managePermissions"))

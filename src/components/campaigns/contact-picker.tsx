@@ -1,4 +1,6 @@
 "use client";
+import {PageControls} from "@/components/ui/page-controls";
+import {ChevronLeft as PageLeft, ChevronRight as PageRight} from "lucide-react";
 import { useEffect, useState } from "react";
 import { ConsentReview } from "./consent-review";
 import { formatPhone } from "@/lib/utils";
@@ -128,21 +130,17 @@ export function ContactPicker({
       ))}
       {(page > 0 || data?.more) && (
         <div className="flex items-center gap-3">
-          <button
+          <PageControls page={page + 1}
+            previous={<button
             type="button"
             disabled={!page || !data}
             onClick={() => P(page - 1)}
-          >
-            Anterior
-          </button>
-          <span>Página {page + 1}</span>
-          <button
+          ><PageLeft aria-hidden/><span>Anterior</span></button>}
+            next={<button
             type="button"
             disabled={!data?.more}
             onClick={() => P(page + 1)}
-          >
-            Próxima
-          </button>
+          ><span>Próxima</span><PageRight aria-hidden/></button>} />
         </div>
       )}
     </section>

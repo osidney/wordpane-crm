@@ -1,4 +1,6 @@
 "use client";
+import {PageControls} from "../ui/page-controls";
+import {ChevronLeft,ChevronRight} from "lucide-react";
 import { askCrm } from "@/components/ui/ask-crm";
 import { useState } from "react";
 import { Switch } from "@/components/ui/switch";
@@ -319,27 +321,11 @@ export function UazSyncSettings({
             <>
               <span className="mr-auto text-xs text-text-2" aria-live="polite">
                 {directory.found}{" "}
-                {directory.found === 1 ? "resultado" : "resultados"} · Página{" "}
-                {directory.page} de {directory.pages}
+                {directory.found === 1 ? "resultado" : "resultados"}
               </span>
-              <Button
-                type="button"
-                size="sm"
-                variant="outline"
-                disabled={busy || directory.page <= 1}
-                onClick={() => void list(directory.page - 1, directory.query)}
-              >
-                Anterior
-              </Button>
-              <Button
-                type="button"
-                size="sm"
-                variant="outline"
-                disabled={busy || directory.page >= directory.pages}
-                onClick={() => void list(directory.page + 1, directory.query)}
-              >
-                Próxima
-              </Button>
+              <PageControls page={directory.page} pages={directory.pages}
+                previous={<Button type="button" variant="outline" disabled={busy || directory.page<=1} onClick={()=>void list(directory.page-1,directory.query)}><ChevronLeft aria-hidden/><span>Anterior</span></Button>}
+                next={<Button type="button" variant="outline" disabled={busy || directory.page>=directory.pages} onClick={()=>void list(directory.page+1,directory.query)}><span>Próxima</span><ChevronRight aria-hidden/></Button>}/>
             </>
           }
         >

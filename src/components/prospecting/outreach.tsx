@@ -1,5 +1,7 @@
 "use client";
 
+import {PageControls} from "@/components/ui/page-controls";
+import {ChevronLeft as PageLeft, ChevronRight as PageRight} from "lucide-react";
 import { WhatsAppTextarea } from "@/components/ui/whatsapp-textarea";
 import { ProspectingVoiceDraft } from "./voice-draft";
 import { useState } from "react";
@@ -295,25 +297,19 @@ export function QueuePanel({
         ))}
         {pages > 1 && (
           <nav aria-label="Páginas de abordagens" className={a.queuePages}>
-            <Button
+            <PageControls page={currentPage} pages={pages}
+              previous={<Button
               size="sm"
               variant="outline"
               disabled={currentPage === 1}
               onClick={() => setPage(currentPage - 1)}
-            >
-              Anterior
-            </Button>
-            <span>
-              Página {currentPage} de {pages}
-            </span>
-            <Button
+            ><PageLeft aria-hidden/><span>Anterior</span></Button>}
+              next={<Button
               size="sm"
               variant="outline"
               disabled={currentPage === pages}
               onClick={() => setPage(currentPage + 1)}
-            >
-              Próxima
-            </Button>
+            ><span>Próxima</span><PageRight aria-hidden/></Button>} />
           </nav>
         )}
       </div>

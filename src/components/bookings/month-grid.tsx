@@ -3,7 +3,8 @@
 import { useMemo } from "react";
 import { bookingSegments, hhmm, weekdayShortNames } from "@/lib/time/calendar";
 import { cn } from "@/lib/utils";
-import { bookingTitle, bookingTone, type Booking } from "./booking-look";
+import styles from "./bookings.module.css";
+import { statusLabel, bookingTitle, bookingTone, type Booking } from "./booking-look";
 
 /**
  * 215 — La vista de mes: de lunes a domingo, hasta tres citas por día y
@@ -95,12 +96,16 @@ export function MonthGrid({
               {items.slice(0, MAX_CHIPS).map(({ booking: b, startMin }) => (
                 <button
                   key={b.id}
+                  title={`${hhmm(startMin)} · ${bookingTitle(b)} · ${statusLabel(b)}`}
+                  data-event={b.kind==="block"?"block":b.status}
+                  aria-pressed={b.id===selectedId}
                   type="button"
                   onClick={(e) => {
                     e.stopPropagation();
                     onSelect(b);
                   }}
                   className={cn(
+                    styles.event,
                     "flex w-full min-w-0 items-center gap-1.5 rounded-md bg-subtle px-1.5 py-1 text-left text-[11.5px] hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-soft",
                     b.id === selectedId && "bg-accent",
                     b.status === "cancelada" && "text-text-3 line-through"

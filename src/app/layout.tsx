@@ -1,6 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import localFont from "next/font/local";
-import { accentCssVariables, DEFAULT_BRANDING, resolveAccentSet } from "@/lib/branding";
+import { workspaceCss, accentCssVariables, DEFAULT_BRANDING, resolveAccentSet } from "@/lib/branding";
 import { faviconHref } from "@/lib/favicon";
 import { appIconHref, shortAppName } from "@/lib/pwa";
 import { RegistrarServiceWorker } from "@/components/pwa";
@@ -10,18 +10,20 @@ import { getBranding } from "@/server/branding";
 import { enabledChannels } from "@/server/channels/enabled";
 import { productName } from "@/lib/channels";
 import "./globals.css";
+import "./experience-components.css";
 
 // Las voces de la marca, dentro del repo (`./fonts`, subconjunto latino de
 // Google Fonts, licencia OFL en `fonts/licencias/`). Antes next/font las
 // bajaba de Google en cada BUILD y un hipo de esa red tumbaba el build; así
 // el build no sale a internet y el runtime tampoco (soberanía). 061 — La
-// interfaz va en Urbanist (geométrica y ligera, como la referencia del diseño
+// interfaz va en Inter (como la referencia del diseño
 // de tarjetas); Archivo, la de vocerocrm.com, queda cargada para elegirla
 // (062). `--font-sans` se arma en globals.css a partir de estas.
 const urbanist = localFont({
   src: "./fonts/urbanist-latin-variable.woff2",
   weight: "100 900",
   variable: "--font-urbanist",
+  preload: false,
   display: "swap",
 });
 const archivo = localFont({
@@ -118,7 +120,7 @@ export default async function RootLayout({
   // 062 · D6 — La apariencia (tema, letra, tamaño y densidad) se resuelve en
   // el servidor: el primer pintado ya la trae, sin parpadeo.
   const { apariencia } = await aparienciaActual().catch(() => ({
-    apariencia: { tema: "menta", letra: "urbanist", tamano: "normal", densidad: "normal" } as const,
+    apariencia: { tema: "menta", letra: "inter", tamano: "normal", densidad: "normal" } as const,
   }));
   return (
     <html
@@ -131,7 +133,7 @@ export default async function RootLayout({
       <head>
         {/* Acento white-label inyectado en SSR: sin flash de tema */}
         <style
-          dangerouslySetInnerHTML={{ __html: accentCssVariables(branding.accent) }}
+          dangerouslySetInnerHTML={{ __html: accentCssVariables(branding.accent) + workspaceCss(branding) }}
         />
         {/* 062 — Los temas listos (todos, para cambiar en vivo) y el propio. */}
         <style

@@ -13,7 +13,7 @@ export async function tick(refresh = true) {
     const db = getSql();
     if (refresh) {
       const live =
-        await db`select distinct p.organization_id org from management_policy p join management_space s using(organization_id) where not s.paused and p.next_run is not null and p.settings->>'minutes'='0'`;
+        await db`select distinct p.organization_id org from management_policy p join management_space s using(organization_id) where not s.paused and not exists(select 1 from autonomy_control ac where ac.organization_id=p.organization_id and (ac.paused or ac.policies->'management'->>'mode'='off')) and p.next_run is not null and p.settings->>'minutes'='0'`;
       for (const [org, off] of listeners)
         if (!live.some((r) => r.org === org)) {
           off();
@@ -43,7 +43,7 @@ export async function tick(refresh = true) {
       await db`update management_policy set next_run=now() where organization_id=any(${orgs}::text[]) and settings->>'minutes'='0' and next_run is not null`;
     }
     const due =
-      await db`select p.organization_id org,p.member_id member from management_policy p join management_space s using(organization_id) join member m on m.organization_id=p.organization_id and m.id=p.member_id and m.role='owner' and not m.team_invitation_pending where not s.paused and next_run<=now() group by p.organization_id,p.member_id order by min(next_run) limit 10`;
+      await db`select p.organization_id org,p.member_id member from management_policy p join management_space s using(organization_id) join member m on m.organization_id=p.organization_id and m.id=p.member_id and m.role='owner' and not m.team_invitation_pending where not s.paused and not exists(select 1 from autonomy_control ac where ac.organization_id=p.organization_id and (ac.paused or ac.policies->'management'->>'mode'='off')) and next_run<=now() group by p.organization_id,p.member_id order by min(next_run) limit 10`;
     for (const { org, member } of due) {
       try {
         const areas =

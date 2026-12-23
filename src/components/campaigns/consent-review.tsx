@@ -1,4 +1,6 @@
 "use client";
+import {PageControls} from "@/components/ui/page-controls";
+import {ChevronLeft as PageLeft, ChevronRight as PageRight} from "lucide-react";
 import { ChevronDown } from "lucide-react";
 import { useEffect, useState } from "react";
 import { UserCheck } from "lucide-react";
@@ -52,9 +54,9 @@ export function ConsentReview({rows,onSaved}:{rows:Row[];onSaved:(added:number)=
             <span>{row.name}<small className="block text-text-2">{formatPhone(row.phone)}</small></span>
           </label>)}</div>
         {rows.length>20 && <div className="flex justify-between text-sm">
-          <button type="button" disabled={!page} onClick={()=>go(page-1)}>Anterior</button>
-          {page+1} de {Math.ceil(rows.length/20)}
-          <button type="button" disabled={(page+1)*20>=rows.length} onClick={()=>go(page+1)}>Próxima</button>
+          <PageControls page={page+1} pages={Math.ceil(rows.length/20)}
+            previous={<button type="button" disabled={!page} onClick={()=>go(page-1)}><PageLeft aria-hidden/><span>Anterior</span></button>}
+            next={<button type="button" disabled={(page+1)*20>=rows.length} onClick={()=>go(page+1)}><span>Próxima</span><PageRight aria-hidden/></button>} />
         </div>}
         <EvidenceFields value={evidence} change={change}/>
         {ids.length>500 && <p role="alert">Registre até 500 números por vez.</p>}

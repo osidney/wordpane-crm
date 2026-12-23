@@ -70,8 +70,8 @@ function ProfileSection({ section, initial }: { section: Section; initial?: stri
 
 export function ProfileForm({ name, email, photo, custom }: { name: string; email: string; photo: string; custom: boolean }) {
   return (
-    <div className="h-full overflow-auto p-4 md:p-6">
-      <div className="mx-auto w-full max-w-4xl space-y-4">
+    <div className="h-full overflow-auto bg-[var(--wp-canvas)]">
+      <div className="wp-module-body space-y-4">
         <PageHeader variant="featured" icon={UserRound} title="Meu perfil" description="Personalize sua identificação e gerencie os dados de acesso." />
         <div className="grid items-start gap-4 md:grid-cols-2">
           <div className="space-y-4">

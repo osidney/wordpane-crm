@@ -1,5 +1,8 @@
 "use client";
 
+import { workspaceMenu } from "@/lib/workspace-menu";
+import { FindButton, ModuleList, ModuleSearch } from "./workspace-menu";
+import side from "./workspace-menu.module.css";
 import { CircleHelp, MessageCircleQuestion } from "lucide-react";
 import { createPortal } from "react-dom";
 import { syncPwaBadge } from "@/lib/pwa-badge";
@@ -13,7 +16,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { AlertTriangle, Bell, BellOff, UserRound, LogOut, X } from "lucide-react";
 import { PhotoOverlay } from "@/components/avatar";
 import { MenuOrganizer } from "./menu-organizer";
-import { ChevronRight, ListOrdered, PanelLeftClose, PanelLeftOpen } from "lucide-react";
+import { ChevronRight, PanelLeftClose, PanelLeftOpen } from "lucide-react";
 import { BrandTile } from "@/components/brand-mark";
 import { BotonInstalar } from "@/components/pwa";
 import { BotonActivarAvisos } from "@/components/activar-avisos";
@@ -91,6 +94,8 @@ export function AppNav({
   access,
   apariencia,
   commit,
+  manualMenu,
+  menuFavorites,
   menuOrder = [],
   academy=false, marketing=false, commerce=false, fiscal=false, proposals=false,
   tasks=false,
@@ -126,6 +131,8 @@ export function AppNav({
    * deduce de los datos: una instancia con la agenda encendida pero sin citas
    * todavía debe ver la entrada igual.
    */
+  manualMenu?: boolean;
+  menuFavorites?: string[];
   menuOrder?: string[];
   academy?:boolean; marketing?:boolean; commerce?:boolean; fiscal?:boolean; proposals?:boolean;
   tasks?:boolean;
@@ -279,19 +286,33 @@ export function AppNav({
   const items = defaults.flatMap(group => group.items);
   const showSettings = canUseModule(user, "settings") && !needsConversationFilter(user);
   const helpItems = items.filter(item => item.href !== "/onboarding" || showSettings);
+  if (instagramAutomations && canUseModule(user, "inbox") && !helpItems.some(i=>i.href==="/automacoes-instagram")) helpItems.push({href:"/automacoes-instagram",label:"Automações do Instagram",icon:MessageCircleQuestion});
   if (showSettings && settingsItem?.href === "/settings") helpItems.push(settingsItem);
   const groups = orderNavGroups(defaults, menuOrder);
+  const menu = workspaceMenu(groups,menuFavorites,!!manualMenu);
+  const [searching,find] = useState(false);
+  useEffect(()=>{
+    const shortcut=(event:KeyboardEvent)=>{
+      if(!(event.ctrlKey||event.metaKey)||event.key.toLowerCase()!=="k"||event.defaultPrevented||
+        document.querySelector("dialog[open]")||(event.target instanceof HTMLElement&&event.target.closest("input,textarea,select,[contenteditable=true]"))) return;
+      event.preventDefault();
+      find(true);
+    };
+    window.addEventListener("keydown",shortcut);
+    return ()=>window.removeEventListener("keydown",shortcut);
+  },[]);
   function renderItem(item: NavItem) {
     const active = isNavActive(pathname, item.href);
     return (
       <Link
         key={item.href}
         href={item.href}
-        className={navItemClass(active)}
+        onClick={onClose}
+        className="wp-nav-link"
         aria-current={active ? "page" : undefined}
       >
         <item.icon
-          className={cn("h-5 w-5 shrink-0", active ? "text-brand-fg" : "text-text-3")}
+          className="h-5 w-5 shrink-0"
           strokeWidth={1.8}
           aria-hidden
         />
@@ -321,7 +342,7 @@ export function AppNav({
       aria-label={sonido ? "Som das mensagens ativado" : "Som das mensagens silenciado"}
       aria-pressed={sonido}
       title={sonido ? "Silenciar som de novas mensagens" : "Ativar som de novas mensagens"}
-      className={expanded ? "wp-nav-link text-left" : "rounded p-1 text-text-3 transition-colors hover:text-foreground"}
+      className={expanded ? "wp-nav-link text-left" : "rounded p-1 text-[var(--wp-side-icon)] transition-colors hover:text-[var(--wp-side-text)]"}
     >
       {sonido ? <Bell size={expanded ? 18 : 16} strokeWidth={1.7} /> : <BellOff size={expanded ? 18 : 16} strokeWidth={1.7} />}
       {expanded && <>
@@ -352,11 +373,14 @@ export function AppNav({
       shortcutSlot,
     )}
     <CrmHelp items={helpItems} userKey={userKey} aiEnabled={canUseModule(user, "agent", true)} />
-    {editingMenu && <MenuOrganizer items={items} defaults={defaults} groups={groups} onClose={()=>setEditingMenu(false)} />}
+    {editingMenu && <MenuOrganizer menu={menu} defaults={defaults} onClose={()=>setEditingMenu(false)} />}
+    {searching && <ModuleSearch layout={menu.layout} items={groups.flatMap(group=>group.items)} selected={menu.selected}
+      onClose={()=>find(false)} navigate={()=>{find(false);onClose?.()}}
+      organize={()=>{find(false);setEditingMenu(true)}} />}
     <Riel
-      organize={()=>setEditingMenu(true)}
+      menu={menu}
+      find={()=>find(true)}
       branding={branding}
-      groups={groups}
       pathname={pathname}
       unread={unread}
       userName={userName} userPhoto={userPhoto}
@@ -369,19 +393,9 @@ export function AppNav({
       onSalir={() => void salir()}
     />
     <aside
-      // Móvil: cajón que se desliza desde la izquierda (siempre montado, así
-      // la transición corre en ambos sentidos). Escritorio: columna fija.
-      // `visibility` va en la transición a propósito: al cerrar mantiene el
-      // cajón visible mientras se desliza y recién entonces lo oculta, que es
-      // lo que lo saca del orden de tabulación en móvil.
       className={cn(
-        // `text-foreground` explícito: sin él, el texto sin color propio (el
-        // nombre del usuario, el nombre white-label en BrandLogo) hereda el
-        // color YA CALCULADO en <body> con el tema de la página, no el de
-        // `.nav-dark` — y un texto oscuro sobre este fondo oscuro se pierde.
-        // 061 — Solo el teléfono: en escritorio el menú es el riel de iconos
-        // (abajo). Ya no lleva la barra azul marino: los neutros del tema.
-        "fixed inset-y-0 left-0 z-50 flex w-[min(18rem,calc(100vw-1.5rem))] shrink-0 flex-col overflow-hidden rounded-r-[var(--radio-tarjeta)] border-r bg-background p-3 text-foreground transition-[transform,visibility] duration-200 lg:hidden",
+        side.mobile,
+        "fixed inset-y-0 left-0 z-50 flex w-[min(18rem,calc(100vw-1.5rem))] shrink-0 flex-col overflow-hidden rounded-r-[var(--radio-tarjeta)] border-r p-3 transition-[transform,visibility] duration-200 lg:hidden",
         open ? "visible translate-x-0 shadow-pop" : "invisible -translate-x-full"
       )}
     >
@@ -400,36 +414,27 @@ export function AppNav({
         </button>
       </div>
 
-      {/* Grupos con encabezado pequeño, sin letras ni colapsables: se leen
-          de arriba abajo como una lista de lo que hay. Un grupo sin título
-          (Resultados) es una entrada suelta separada por el espacio. */}
-      <nav className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto overscroll-contain" aria-label="Seções">
-        {groups.map((group, i) => (
-          <div key={`${group.title ?? "sec"}-${i}`} className="flex flex-col gap-0.5">
-            {group.title ? (
-              <span className="mb-1 block px-2.5 text-xs font-semibold text-text-3" aria-hidden>
-                {group.title}
-              </span>
-            ) : (
-              i > 0 && <span role="separator" className="mx-2.5 mb-1 h-px bg-border" />
-            )}
-            {group.items.map(renderItem)}
-          </div>
-        ))}
-        <button type="button" className={navItemClass(false)} onClick={() => {
+      <FindButton open={()=>find(true)}/>
+      <nav className="wp-nav-scroll overscroll-contain" aria-label="Seções">
+        <ModuleList menu={menu} render={renderItem} pathname={pathname} unread={unread}/>
+        <hr className="my-2 border-[var(--wp-side-line)]"/>
+        {role==="owner" && <button type="button" className="wp-nav-link" onClick={()=>{onClose?.();window.dispatchEvent(new Event("wp:intelligence"))}}>
+          <MessageCircleQuestion size={19} aria-hidden/>Perguntar ao CRM
+        </button>}
+        <button type="button" className="wp-nav-link" onClick={() => {
           onClose?.();
           window.dispatchEvent(new Event("wp:help"));
         }}><CircleHelp size={19} aria-hidden />Central de ajuda</button>
         {settingsItem && renderItem(settingsItem)}
       </nav>
-      <div className="relative mt-2 flex shrink-0 items-center gap-2 border-t pt-2 pb-[env(safe-area-inset-bottom)]">
+      <footer className="relative mt-2 flex shrink-0 items-center gap-2 border-t pt-2 pb-[env(safe-area-inset-bottom)]">
         {open && <AccountMenu mobile userName={userName} userPhoto={userPhoto} role={role}
-          apariencia={apariencia} organize={() => setEditingMenu(true)} onSalir={() => void salir()}
+          apariencia={apariencia} onSalir={() => void salir()}
           version={versionTexto} versionTitulo={versionTitulo} onNavigate={onClose} />}
         <span className="shrink-0 [&>button]:grid [&>button]:size-11 [&>button]:place-items-center [&>button]:rounded-xl [&>button]:border">
           {campana(false)}
         </span>
-      </div>
+      </footer>
     </aside>
     </>
   );
@@ -441,9 +446,8 @@ export function AppNav({
  * campana, Ajustes y la cuenta. La activa va rellena con la tinta del tema.
  */
 function Riel({
-  organize,
   branding,
-  groups,
+  menu,find,
   pathname,
   unread,
   userName,
@@ -457,7 +461,8 @@ function Riel({
   onSalir,
 }: {
   branding: Branding;
-  groups: ReturnType<typeof appNavGroups>;
+  menu: ReturnType<typeof workspaceMenu>;
+  find:()=>void;
   pathname: string;
   unread: number;
   userName: string;
@@ -468,7 +473,6 @@ function Riel({
   campana: (expanded: boolean) => React.ReactNode;
   version: React.ReactNode;
   versionTitulo: string;
-  organize: () => void;
   onSalir: () => void;
 }) {
   const [compact, setCompact] = useState(false);
@@ -507,10 +511,10 @@ function Riel({
   return (
     <nav
       aria-label="Seções"
-      className="wp-nav hidden shrink-0 flex-col lg:flex"
+      className={cn("wp-nav hidden shrink-0 flex-col lg:flex",side.rail)}
       data-compact={compact}
     >
-      <div className={cn("nav-dark flex items-center gap-2 py-3", compact ? "flex-col" : "justify-between pl-2")}>
+      <div className={cn("flex items-center gap-2 py-3", compact ? "flex-col" : "justify-between pl-2")}>
         <Link href="/meu-dia" aria-label={`${branding.name} · Meu dia`} title="Meu dia" className="flex min-w-0 items-center rounded-lg">
           {compact ? <BrandTile branding={branding} className="size-10" /> : <BrandLogo branding={branding} />}
         </Link>
@@ -520,16 +524,17 @@ function Riel({
           {compact ? <PanelLeftOpen size={18}/> : <PanelLeftClose size={18}/>}
         </button>
       </div>
-      <div className="wp-nav-scroll nav-dark">
-        {groups.map((g, i) => (
-          <div key={`${g.title ?? "sec"}-${i}`}>
-            {!compact && (g.title || i === 0) ? <p>{g.title || "Espaço de trabalho"}</p>
-              : i > 0 && <hr className="my-2 border-white/15" />}
-            {g.items.map(boton)}
-          </div>
-        ))}
+      <FindButton open={find} compact={compact}/>
+      <div className="wp-nav-scroll">
+        {compact ? <>
+          {menu.pinned.map(boton)}
+          {menu.sections.map((section,i)=><div key={section.label+i}>
+            {(section.separated||(i===0&&menu.pinned.length>0))&&<hr className="my-2 border-[var(--wp-side-line)]"/>}
+            {section.items.map((item,index)=><div key={item.href}>{index>0&&section.dividers.includes(item.href)&&<hr className="my-2 border-[var(--wp-side-line)]"/>}{boton(item)}</div>)}
+          </div>)}
+        </> : <ModuleList menu={menu} render={boton} pathname={pathname} unread={unread}/>}
       </div>
-      <div className={cn("flex flex-col items-center border-t border-white/15 pt-2", compact && "gap-2")}>
+      <footer className={cn("flex flex-col items-center pt-2", compact && "gap-2")}>
         {role==="owner" && <button type="button" className={cn("wp-nav-link", compact && "justify-center")}
           aria-label="Perguntar ao CRM" aria-keyshortcuts="Alt+I" title="Perguntar ao CRM (Alt+I)"
           onClick={()=>window.dispatchEvent(new Event("wp:intelligence"))}>
@@ -542,22 +547,22 @@ function Riel({
           {!compact && <span>Central de ajuda</span>}
         </button>
         {settingsItem && boton(settingsItem)}
-        <div className={cn("flex w-full flex-col items-center", compact && "gap-2")}>
+        <div className={cn("wp-rail-account flex w-full flex-col items-center", compact && "gap-2")}>
         {compact ? (
           <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-white/10 text-white [&>button]:text-inherit">{campana(false)}</span>
         ) : campana(true)}
         <AccountMenu compact={compact} userName={userName} userPhoto={userPhoto} role={role}
-          apariencia={apariencia} organize={organize} onSalir={onSalir}
+          apariencia={apariencia} onSalir={onSalir}
           version={version} versionTitulo={versionTitulo} />
       </div>
-      </div>
+      </footer>
     </nav>
   );
 }
 
 function AccountMenu({
   mobile = false, compact = false, userName, userPhoto, role, apariencia,
-  organize, onSalir, version, versionTitulo, onNavigate,
+  onSalir, version, versionTitulo, onNavigate,
 }: {
   mobile?: boolean;
   compact?: boolean;
@@ -565,7 +570,6 @@ function AccountMenu({
   userPhoto?: string;
   role: string;
   apariencia: Apariencia;
-  organize: () => void;
   onSalir: () => void;
   version: React.ReactNode;
   versionTitulo: string;
@@ -596,7 +600,7 @@ function AccountMenu({
   }, [cuenta]);
 
   return (
-    <div ref={cuentaRef} className={cn(mobile ? "min-w-0 flex-1" : "relative", !mobile && !compact && "mt-1 w-full border-t border-white/15 pt-2")}>
+    <div ref={cuentaRef} className={cn(mobile ? "min-w-0 flex-1" : "relative", !mobile && !compact && "mt-1 w-full border-t border-[var(--wp-side-line)] pt-2")}>
       <button
         type="button"
         ref={accountButton}
@@ -607,7 +611,8 @@ function AccountMenu({
         title={userName}
         className={cn(
           "flex items-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-          mobile ? "w-full gap-2.5 rounded-xl border bg-subtle p-2 text-left aria-expanded:border-brand-soft aria-expanded:bg-brand-tint" :
+          side.account,
+          mobile ? "w-full gap-2.5 rounded-xl p-2 text-left" :
           compact ? "rounded-full" : "w-full gap-2.5 rounded-xl bg-white/[.06] p-2 text-left hover:bg-white/10 aria-expanded:bg-white/10"
         )}
       >
@@ -618,7 +623,7 @@ function AccountMenu({
         {!compact && <>
           <span className="min-w-0 flex-1">
             <span className="line-clamp-2 break-words text-[13px] font-semibold leading-4">{userName}</span>
-            <span className={cn("mt-0.5 block text-xs", mobile ? "text-text-2" : "text-white/70")}>{role === "owner" ? "Proprietário" : "Equipe"}</span>
+            <small className="mt-0.5 block text-xs">{role === "owner" ? "Proprietário" : role === "admin" ? "Administrador" : "Equipe"}</small>
           </span>
           <ChevronRight size={15} className={cn("shrink-0", mobile ? (cuenta ? "rotate-90" : "-rotate-90") : "text-white/70")} aria-hidden />
         </>}
@@ -646,7 +651,6 @@ function AccountMenu({
             Tema
             <ThemeToggle initial={apariencia} />
           </div>
-          <button onClick={() => { accountButton.current?.focus(); setCuenta(false); organize(); }} className={navItemClass(false)}><ListOrdered size={19}/>Organizar menu</button>
           <Link href="/perfil" className={navItemClass(pathname === "/perfil")} onClick={() => { setCuenta(false); onNavigate?.(); }}>
             <UserRound className="h-5 w-5" strokeWidth={1.8} /> Meu perfil
           </Link>

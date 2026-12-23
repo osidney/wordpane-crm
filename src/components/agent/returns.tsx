@@ -1,4 +1,6 @@
 "use client";
+import {PageControls} from "@/components/ui/page-controls";
+import {ChevronLeft as PageLeft, ChevronRight as PageRight} from "lucide-react";
 import { useEffect, useState } from "react";
 import { Download, ChartNoAxesCombined, ReceiptText } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -283,23 +285,19 @@ export function Returns() {
           </div>
           {(page > 1 || total.events > 20) && (
             <div className={row}>
-              <Button
+              <PageControls page={page}
+                previous={<Button
                 size="sm"
                 variant="outline"
                 disabled={page <= 1}
                 onClick={() => change({ ...filters, page: String(page - 1) })}
-              >
-                Anterior
-              </Button>
-              <span className={muted}>Página {page}</span>
-              <Button
+              ><PageLeft aria-hidden/><span>Anterior</span></Button>}
+                next={<Button
                 size="sm"
                 variant="outline"
                 disabled={page * 20 >= total.events}
                 onClick={() => change({ ...filters, page: String(page + 1) })}
-              >
-                Próxima
-              </Button>
+              ><span>Próxima</span><PageRight aria-hidden/></Button>} />
             </div>
           )}
         </>

@@ -1,4 +1,6 @@
 "use client";
+import {PageControls} from "@/components/ui/page-controls";
+import {ChevronLeft as PageLeft, ChevronRight as PageRight} from "lucide-react";
 import { useState, useEffect } from "react";
 import { PhoneCall, Headphones } from "lucide-react";
 import Link from "next/link";
@@ -381,23 +383,19 @@ export function VoiceCenter() {
           ))}
           {history && (history.more || page > 0) && (
             <div className="flex flex-wrap items-center gap-2">
-              <Button
+              <PageControls page={page + 1}
+                previous={<Button
                 size="sm"
                 variant="outline"
                 disabled={busy || !page}
                 onClick={() => run({ op: "history", page: page - 1 })}
-              >
-                Anterior
-              </Button>
-              {page + 1}
-              <Button
+              ><PageLeft aria-hidden/><span>Anterior</span></Button>}
+                next={<Button
                 size="sm"
                 variant="outline"
                 disabled={busy || !history.more}
                 onClick={() => run({ op: "history", page: page + 1 })}
-              >
-                Próxima
-              </Button>
+              ><span>Próxima</span><PageRight aria-hidden/></Button>} />
             </div>
           )}
           {busy && <p role="status">Aguarde…</p>}

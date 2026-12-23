@@ -154,3 +154,32 @@
   .bar .row > button { padding-inline: .2rem; min-height:2.6rem; font-size:.75rem; }
   .bar .row > button svg { display:none; }
 }
+
+.timer {
+  display:grid;
+  gap:.65rem;
+  padding:1rem;
+  min-width:0;
+  border:1px solid var(--border);
+  border-radius:var(--wp-panel-radius);
+  background:var(--bg-raised);
+  box-shadow:var(--wp-panel-shadow);
+  font-size:.8125rem;
+  overflow-wrap:anywhere;
+  color:var(--text-2);
+}
+.timerHeading, .timerHeading h3, .timer summary {
+  display:flex; align-items:center; flex-wrap:wrap; gap:.45rem;
+}
+.timerHeading {justify-content:space-between;color:var(--text)}
+.timerHeading h3 {font-size:.94rem;font-weight:680}
+.timerHeading svg {color:var(--accent-text)}
+.timerHeading strong {font-size:1.25rem;letter-spacing:-.035em;font-variant-numeric:tabular-nums}
+.timerHeading strong[data-running=true] {color:var(--accent-text)}
+.timer .row:empty {display:none}
+.timer .row button {flex:1 1 8rem;min-height:2.25rem;height:auto;white-space:normal;padding:.5rem;font-size:.75rem}
+.timer summary {cursor:pointer;font-weight:600;padding-block:.375rem}
+.timer summary::after {content:"+";margin-left:auto}
+.timer details[open] summary::after {content:"−"}
+.timer ol {max-height:12rem;overflow:auto}
+.timer li {padding-block:.45rem;border-top:1px solid var(--border)}

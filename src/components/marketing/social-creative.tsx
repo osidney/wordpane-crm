@@ -1,4 +1,6 @@
 "use client";
+import {PageControls} from "@/components/ui/page-controls";
+import {ChevronLeft as PageLeft, ChevronRight as PageRight} from "lucide-react";
 import {
   formats,
   styles,
@@ -13,6 +15,8 @@ import {
   Palette,
   Sparkles,
   Upload,
+  Plus,
+  WandSparkles,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { creativeAction } from "@/server/marketing/social-creative-actions";
@@ -41,6 +45,8 @@ type ResponseData = Awaited<ReturnType<typeof creativeAction>>;
 type Props = {
   keyId: string;
   accounts: string[];
+  media: string;
+  mediaType: "image" | "video";
   channels?: string[];
   onCaption: (text: string) => void;
   onMedia: (url: string, kind: "image" | "video") => void;
@@ -50,6 +56,8 @@ type Props = {
 
 export function SocialCreative({
   accounts,
+  media,
+  mediaType,
   channels = [],
   keyId,
   onCaption,
@@ -82,6 +90,7 @@ export function SocialCreative({
     [style, setStyle] = useState<NonNullable<StudioOptions["style"]>>("custom"),
     [choice, choose] = useState(""),
     [slides, sequence] = useState<SocialAsset[]>([]);
+  const imageSettings = useRef<HTMLHeadingElement>(null);
   const connection = config?.source === "crm" ? provider : config?.source;
   const models = imageModels.filter((m) => m.provider === connection);
   const selectedModel = models.find(
@@ -295,26 +304,87 @@ export function SocialCreative({
       aria-label="Ferramentas de criação"
       aria-busy={busy}
     >
+      <div className={s.between}>
+        <h3>Mídia</h3>
+        <Button
+          type="button"
+          size="sm"
+          variant="outline"
+          className={st.ai}
+          aria-expanded={tab === 1}
+          aria-label="Estúdio Criativo"
+          disabled={busy}
+          onClick={() => {
+            reset();
+            select(tab === 1 ? -1 : 1);
+            if (tab !== 1 && !config) void run({ action: "load", offset: 0 });
+          }}
+        >
+          <WandSparkles size={15} /> Criar arte com IA
+        </Button>
+      </div>
       <div className={s.row}>
-        {tabs.map(([name, Icon], i) => (
-          <Button
-            type="button"
-            key={name}
-            variant={tab === i ? "default" : "outline"}
-            size="sm"
-            aria-expanded={tab === i}
-            disabled={busy}
-            onClick={() => {
-              reset();
-              select(tab === i ? -1 : i);
-              if (tab !== i && (!config || i === 0))
-                void run({ action: "load", offset: 0 });
-            }}
-          >
-            <Icon size={15} />
-            {name}
-          </Button>
-        ))}
+        {(media.startsWith("https://") ||
+          (typeof window !== "undefined" &&
+            media.startsWith(
+              window.location.origin + "/api/marketing/social-assets?",
+            ))) &&
+          (mediaType === "video" ? (
+            <video className={st.thumb} muted preload="metadata" src={media} />
+          ) : (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img
+              className={st.thumb}
+              src={media}
+              alt="Imagem da publicação"
+              referrerPolicy="no-referrer"
+            />
+          ))}
+        <button
+          type="button"
+          className={st.importMedia}
+          disabled={busy}
+          onClick={() => file.current?.click()}
+        >
+          <Plus size={18} /> Importar
+        </button>
+        <input
+          type="file"
+          hidden
+          ref={file}
+          accept="image/jpeg,image/png,image/webp,video/mp4"
+          onChange={(e) => {
+            const f = e.target.files?.[0];
+            if (f) void upload(f);
+          }}
+        />
+
+        <div className={st.tools}>
+          <small>JPG, PNG, WebP ou MP4 · até 32 MB</small>
+          <div className={s.row}>
+            {tabs.map(([name, Icon], i) =>
+              i === 1 ? null : (
+                <Button
+                  type="button"
+                  key={name}
+                  variant={tab === i ? "default" : "outline"}
+                  size="sm"
+                  aria-expanded={tab === i}
+                  disabled={busy}
+                  onClick={() => {
+                    reset();
+                    select(tab === i ? -1 : i);
+                    if (tab !== i && (!config || i === 0))
+                      void run({ action: "load", offset: 0 });
+                  }}
+                >
+                  <Icon size={15} />
+                  {name}
+                </Button>
+              ),
+            )}
+          </div>
+        </div>
       </div>
       {tab >= 0 && config && (
         <fieldset className={st.panel} disabled={busy}>
@@ -328,16 +398,6 @@ export function SocialCreative({
                 >
                   <Upload size={14} /> Enviar arquivo
                 </Button>
-                <input
-                  type="file"
-                  hidden
-                  ref={file}
-                  accept="image/jpeg,image/png,image/webp,video/mp4"
-                  onChange={(e) => {
-                    const f = e.target.files?.[0];
-                    if (f) void upload(f);
-                  }}
-                />
               </div>
               <small>
                 JPG, PNG, WebP ou MP4 de até 32 MB. Arquivos enviados e artes
@@ -383,7 +443,8 @@ export function SocialCreative({
               )}
               {(offset > 0 || more) && (
                 <div className={s.row}>
-                  <Button
+                  <PageControls page={1 + offset / 12}
+                    previous={<Button
                     size="sm"
                     type="button"
                     variant="outline"
@@ -391,11 +452,8 @@ export function SocialCreative({
                     onClick={() =>
                       void run({ action: "load", offset: offset - 12 })
                     }
-                  >
-                    Anterior
-                  </Button>
-                  <span>Página {1 + offset / 12}</span>
-                  <Button
+                  ><PageLeft aria-hidden/><span>Anterior</span></Button>}
+                    next={<Button
                     type="button"
                     size="sm"
                     variant="outline"
@@ -403,9 +461,7 @@ export function SocialCreative({
                     onClick={() =>
                       void run({ action: "load", offset: offset + 12 })
                     }
-                  >
-                    Próxima
-                  </Button>
+                  ><span>Próxima</span><PageRight aria-hidden/></Button>} />
                 </div>
               )}
             </>
@@ -491,7 +547,7 @@ export function SocialCreative({
                   </select>
                 </label>
                 <label>
-                  Modelo de imagem
+                  Modelo de imagem desta arte
                   <select
                     value={choice}
                     onChange={(e) => choose(e.target.value)}
@@ -514,12 +570,36 @@ export function SocialCreative({
                   ? [
                       "Qualidade " + selectedModel.quality,
                       "Velocidade " + selectedModel.speed,
-                      selectedModel.cost,
+                      "Consulte o custo no provedor",
                     ].join(" · ")
                   : choice || config.imageModel
                     ? "Confira preço e disponibilidade no provedor."
                     : "Configure sua conexão em Marca e modelos ou use o modelo gráfico sem IA."}
               </small>
+              <div className={s.between}>
+                <small>
+                  {connection === "openai"
+                    ? "OpenAI"
+                    : connection === "openrouter"
+                      ? "OpenRouter"
+                      : "IA de imagens"}{" "}
+                  · A escolha desta arte não altera o padrão.
+                </small>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  onClick={() => {
+                    select(3);
+                    requestAnimationFrame(() => {
+                      imageSettings.current?.focus({ preventScroll: true });
+                      imageSettings.current?.scrollIntoView({ block: "start" });
+                    });
+                  }}
+                >
+                  <Palette size={14} /> Configurar IA de imagens
+                </Button>
+              </div>
               <fieldset className={st.gallery}>
                 <legend>Estilo visual</legend>
                 <div className={st.styles}>
@@ -810,6 +890,15 @@ export function SocialCreative({
                 160,
                 "Padrão do CRM · " + model,
               )}
+              <div>
+                <h3 tabIndex={-1} ref={imageSettings} className="scroll-mt-4">
+                  IA de imagens
+                </h3>
+                <p>
+                  Defina o modelo padrão para as artes desta conexão. A IA que
+                  escreve as legendas é configurada separadamente.
+                </p>
+              </div>
               <label>
                 Conexão para imagens
                 <select
@@ -819,6 +908,7 @@ export function SocialCreative({
                       source: e.target.value as SocialBrand["source"],
                       imageModel: "",
                     });
+                    choose("");
                     setToken("");
                     hasKey(false);
                     clearKey(false);
@@ -829,9 +919,21 @@ export function SocialCreative({
                   <option value="openrouter">OpenRouter · chave própria</option>
                 </select>
               </label>
+              {connection === "openai" && (
+                <small>
+                  Para peças finais, experimente GPT Image 2.6 Sunburst. Para
+                  testar variações, use Flare.
+                </small>
+              )}
+              {connection === "openrouter" && (
+                <small>
+                  Para artes com texto, experimente Nano Banana Pro. Para testar
+                  variações, use Nano Banana 2.
+                </small>
+              )}
               {models.length > 0 && (
                 <label>
-                  Modelos sugeridos
+                  Modelo de imagem padrão
                   <select
                     value={
                       models.some((m) => m.id === config.imageModel)
@@ -843,7 +945,7 @@ export function SocialCreative({
                     <option value="">Personalizado</option>
                     {models.map((m) => (
                       <option value={m.id} key={m.id}>
-                        {m.label}
+                        {m.label} · {m.quality}
                       </option>
                     ))}
                   </select>
@@ -851,7 +953,7 @@ export function SocialCreative({
               )}
               {field(
                 "imageModel",
-                "Modelo para geração de imagens",
+                "Identificador do modelo de imagem",
                 160,
                 "Informe o modelo habilitado no provedor",
               )}

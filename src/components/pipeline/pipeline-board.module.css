@@ -6,7 +6,7 @@
   min-height: 0;
   min-width: 0;
   overflow: auto;
-  padding: var(--wp-inset);
+  padding: var(--wp-inset) var(--wp-edge);
   background: var(--wp-canvas);
 }
 .masthead { flex: none; min-width: 0; display: grid; gap: 1rem; container-type: inline-size; }
@@ -518,3 +518,9 @@
   .heading .indicators dt { font-size: .75rem; }
   .heading .indicators dd { margin-left: auto; }
 }
+
+.masthead .indicators > div {border-radius: .875rem; box-shadow:var(--wp-panel-shadow); padding:.625rem .875rem}
+.masthead .indicators > div:first-child dt svg {color:var(--wp-blue)}
+.masthead .indicators > div:nth-child(2):not([data-late=true]) dt svg {color:var(--wp-amber)}
+.masthead .indicators dt {font-size:.78rem;font-weight:600;color:var(--text-2)}
+.masthead .indicators dd {letter-spacing:-.035em;font-weight:720;font-variant-numeric:tabular-nums}

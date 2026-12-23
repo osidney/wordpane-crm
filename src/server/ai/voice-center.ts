@@ -1,4 +1,5 @@
 "use server";
+import { callCenterEnabled } from "@/lib/call-availability";
 import { z } from "zod";
 import { getSessionOrNull } from "@/lib/auth/session";
 import { getSql } from "@/lib/db";
@@ -33,6 +34,7 @@ export async function voiceCenterAction(
     parsed = query.safeParse(input);
   if (!s || s.role !== "owner" || !parsed.success)
     return { error: "Acesso restrito ao proprietário." };
+  if (!callCenterEnabled) return {error: "Central de ligações desativada."};
   const org = s.organizationId,
     q = parsed.data;
   if (

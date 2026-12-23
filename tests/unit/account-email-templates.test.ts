@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { DEFAULT_BRANDING, resolveAccentSet } from "@/lib/branding";
-import { renderAccountEmail } from "@/server/mail/templates";
+import { renderAccountEmail, systemTemplates } from "@/server/mail/templates";
 
 describe("E-mails de conta", () => {
   const inputs = {
@@ -9,6 +9,16 @@ describe("E-mails de conta", () => {
     url: "https://crm.example/redefinir-senha?token=teste&convite=1",
     logoUrl: "cid:logo-crm",
   };
+
+  it.each(Object.keys(systemTemplates) as Array<keyof typeof systemTemplates>)("renderiza %s em HTML e texto", kind => {
+    const code = kind.endsWith("Code") ? "004812" : undefined;
+    const message = renderAccountEmail({ ...inputs, kind, code });
+    expect(message.html).toContain("<h1");
+    expect(message.html).toContain("CRM &amp; Equipe");
+    expect(message.html).not.toContain("<Mariana>");
+    expect(message.text).toContain(code ?? inputs.url);
+    if (code) expect(message.html).not.toContain("token=teste");
+  });
 
   it("inclui marca, cores, texto alternativo e escapa HTML no convite", () => {
     const mail = renderAccountEmail({ ...inputs, kind: "invitation" });

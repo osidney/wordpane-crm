@@ -1,4 +1,4 @@
-.workspace { background:var(--wp-canvas); display:flex; flex-direction:column; gap:1rem; padding:clamp(1rem,2vw,2rem); height:100%; min-height:0; }
+.workspace { background:var(--wp-canvas); display:flex; flex-direction:column; gap:1rem; padding:var(--wp-inset) var(--wp-edge); height:100%; min-height:0; }
 .hero { padding:.85rem 1rem; border:1px solid var(--border); border-radius:1.15rem; background:var(--bg); }
 .actions { display:flex; align-items:center; gap:.65rem; flex-wrap:wrap; }
 .layout {
@@ -45,7 +45,7 @@
   text-align: center;
 }
 .folders button[aria-current="true"] .folderCount { background: var(--bg-raised); }
-.folders button:hover { background: var(--bg-subtle); }
+.folders button:hover { color: var(--accent-text); }
 .folders button[aria-current="true"] {
   border-color: var(--accent-soft);
   background: var(--accent-tint);
@@ -56,7 +56,7 @@
 .listHeader {
   padding: .85rem .95rem;
   border-bottom: 1px solid var(--border);
-  background: linear-gradient(110deg, var(--accent-tint), var(--bg-raised) 85%);
+  background: var(--bg-raised);
 }
 .listHeader .field { font-weight: 650; }
 .searchBox {
@@ -319,3 +319,12 @@
     padding: .48rem;
   }
 }
+
+.workspace .layout > :is(.nav,.listing,.reading) {border-radius:var(--wp-panel-radius);box-shadow:var(--wp-panel-shadow)}
+.workspace .nav :is(a,button)[aria-current="true"] {color:var(--accent-text);background:var(--accent-tint);box-shadow:none}
+.workspace .nav > label {font-size:.8125rem;font-weight:620}
+.workspace .nav select,.workspace .listing input[type=search] {border-radius:.625rem;min-height:2.5rem;background:var(--bg-raised)}
+
+.workspace .layout {gap:var(--wp-gap)}
+.workspace .folders button[aria-current="false"] {color:var(--text-2);background:transparent}
+.workspace .folders button[aria-current="false"]:hover {color:var(--accent-text)}

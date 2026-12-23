@@ -1,3 +1,4 @@
+import { validateResearch } from "./mission";
 import { specialistFor } from "./specialist";
 import { OutreachError } from "./recipient";
 import { canConfigure } from "@/lib/auth/roles";
@@ -82,8 +83,16 @@ async function insertSearch(
     await tx`select id from prospect_search where organization_id=${org} and request_id=${spec.requestId}::uuid`;
   if (existing) return String(existing.id);
   let savedSpec: SearchSpec = spec;
+  if (parentId || spec.cadence !== "once" || spec.mode === "auto") {
+    try {
+      await validateResearch(org, owner, spec, parentId ?? spec.requestId, tx, !!parentId);
+    } catch (error) {
+      if (error instanceof OutreachError) throw new ProspectError(422, error.message);
+      throw error;
+    }
+  }
   if (spec.specialist) {
-    if (spec.mode !== "review")
+    if (spec.mode === "task")
       throw new ProspectError(422, "A qualificação por especialista exige revisão humana.");
     const [seller] = await tx`select id from member where id=${spec.specialist.ownerId} and organization_id=${org}`;
     if (!seller) throw new ProspectError(422, "Escolha um vendedor da equipe.");
@@ -165,11 +174,11 @@ export async function scheduleDueSearch() {
         p.id,
         Number(p.approved),
       );
-      await tx`update prospect_search set next_at=now()+case cadence when 'weekly' then interval '7 days' else interval '1 month' end where id=${p.id}`;
+      await tx`update prospect_search set recurrence_problem=null,next_at=now()+case cadence when 'weekly' then interval '7 days' else interval '1 month' end where id=${p.id}`;
     } catch (e) {
       if (!(e instanceof ProspectError)) throw e;
       // Pode ser retomada quando o orçamento ou o limite voltar a permitir.
-      await tx`update prospect_search set next_at=now()+interval '1 day' where id=${p.id}`;
+      await tx`update prospect_search set recurrence_problem=${e.message},next_at=now()+interval '1 day' where id=${p.id}`;
     }
   });
 }
@@ -186,7 +195,7 @@ export async function searchHistory(
       and exists(select 1 from prospect_search_source j where j.search_id=s.id)
       ${term ? sql`and strpos(lower(concat_ws(' ',s.spec->>'query',s.spec->>'location',s.spec->>'service')),lower(${term}))>0` : sql``}
       order by s.enabled desc,s.created_at desc,s.id desc limit ${size + 1} offset ${(page - 1) * size}
-    ) select s.id,s.spec,s.enabled,s.next_at,s.cadence,s.created_at,
+    ) select s.id,s.spec,s.enabled,s.recurrence_problem,s.next_at,s.cadence,s.created_at,
       (select count(*)::int from prospect_discovery d where d.search_id=s.id and d.organization_id=s.organization_id and d.removed_at is null) found,
       case when bool_and(j.status='queued') then 'queued' when bool_or(j.status in ('queued','starting','running')) then 'running'
         when bool_and(j.status='completed') then 'completed' when bool_and(j.status='failed') then 'failed' else 'partial' end status,
@@ -211,7 +220,7 @@ export async function searchHistory(
       createdAt: r.created_at,
       status: r.status,
       found: r.found,
-      error: r.error,
+      error: r.enabled && r.recurrence_problem ? "Recorrência adiada. " + r.recurrence_problem : r.error,
     })),
   };
 }

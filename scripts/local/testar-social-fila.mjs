@@ -1,3 +1,4 @@
+import { escolherSecao } from "./escolher-rede-social.mjs";
 // Apenas para o seed local com um único integrante.
 import { execFileSync } from "node:child_process";
 const docker = (...args) =>
@@ -75,11 +76,8 @@ try {
   const tag = "qa-social-editor-" + Date.now();
   const btn = (name, root = page) =>
     root.getByRole("button", { name, exact: true }).first();
-  const nav = page.getByRole("navigation", { name: "Seções de redes sociais" });
   const choose = async (i) => {
-    if (await nav.locator("select").isVisible())
-      await nav.locator("select").selectOption(String(i));
-    else await nav.getByRole("button").nth(i).click();
+    await escolherSecao(page,["Criar conteúdo","Calendário","Biblioteca","Equipe editorial","Desempenho"][i]);
     await page.waitForTimeout(400);
   };
   const schedule = new Date(Date.now() + 86400000 * 3);
@@ -95,6 +93,7 @@ try {
     await page.getByRole("checkbox", { name: /Empresa Exemplo/ }).check();
     await page.getByLabel(/Primeira publicação/).fill(localDate(schedule));
     await btn("Preparar pauta").click();
+    await page.getByRole("dialog").getByRole("button",{name:"Gerar rascunhos",exact:true}).click();
     await page.getByText(/Pauta programada/).waitFor();
     const check = () =>
       sql(
@@ -109,6 +108,7 @@ try {
     await page.waitForTimeout(500);
     await page.getByLabel("Autonomia").selectOption("auto");
     await btn("Autorizar automação").click();
+    await page.getByRole("dialog").getByRole("button",{name:"Autorizar envio",exact:true}).click();
     await page.waitForTimeout(950);
     await btn("Cancelar geração").click();
     await page.waitForTimeout(950);

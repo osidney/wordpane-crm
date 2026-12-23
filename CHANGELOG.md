@@ -1,5 +1,109 @@
 # Histórico do WordPane CRM
 
+## 3.13.0
+
+Entrega local consolidada das sete etapas de autonomia. Atualize somente a aplicação com o banco PostgreSQL 16 e os volumes preservados. O inicializador aplica as migrações 0217 e 0218. Não há ativação automática de missões ou canais.
+
+- **3.7.0** · Central de autonomia com orientação por área, objetivo, equipe e acesso ao diagnóstico.
+- **3.8.0** · Limites diários, horários, ações, especialistas e canais ou setores. Pausa central e revisão concorrente de configurações. Os orçamentos de IA permanecem no controle de custos existente.
+- **3.9.0** · Métodos e cenários de laboratório para 14 especialidades.
+- **3.10.0** · Missões recorrentes de prospecção vinculadas a um especialista e à versão da equipe. Verificação de evidências, consentimento, recusas, respostas e limites.
+- **3.11.0** · Jornada comercial de qualificação, proposta e reunião. Controle antes dos efeitos automáticos de atendimento, retornos e fila editorial.
+- **3.12.0** · Gestores acompanham pendências em dez áreas. Tarefas internas vinculadas à origem, com acompanhamento pelo Meu Dia e reversão quando disponível.
+- **3.13.0** · Histórico por área, indicadores de 24 horas, revisão de configuração, simulação sem envio e proteção contra reservas concorrentes.
+
+A central restringe os fluxos integrados. A opção Seguir o módulo conserva a operação anterior e seu histórico próprio. A pausa não cancela ações já iniciadas ou enviadas ao provedor. Uma ação por ferramenta e uma por resposta contam separadamente. As permissões de faturamento, publicação e atendimento continuam sob responsabilidade do módulo de origem.
+
+## 3.6.4
+
+- Meu dia com destaque na leitura das linhas e barra lateral recolhida com controles alinhados.
+- Buscar módulo reúne a organização pessoal de menus, submenus, favoritos e separadores.
+- Para atualizar, reconstrua a aplicação preservando o banco e os volumes. Sem nova migração.
+
+## 3.6.3
+
+- Agenda com programação lateral limitada ao calendário e linhas de compromissos responsivas por data.
+- Agendamentos com horários mais legíveis, seleção destacada, navegação e painel de ações compactos.
+- Para atualizar, reconstrua a aplicação preservando o banco e os volumes. Sem nova migração.
+
+## 3.6.2
+
+- Paginação compartilhada no CRM e no portal, com suporte a links, formulários e cursores.
+- Sessões em grupos de quatro na equipe e em Instalar CRM, com destaque para o acesso atual.
+- Configuração de horários responsiva e galeria dos 11 modelos de e-mail do CRM, portal e cursos.
+- Para atualizar, reconstrua a aplicação preservando o banco e os volumes. Sem nova migração.
+
+## 3.6.1
+
+- Tarefas com grupos por prazo, fotos, cronômetro, progresso e compromissos do dia.
+- Agenda mensal com seleção de data, filtros rápidos e programação lateral vinculada ao histórico do mês.
+- Portal com alternativa de senha alinhada ao formulário de acesso.
+- Para atualizar, reconstrua a aplicação preservando o banco e os volumes. Sem nova migração.
+
+## 3.6.0
+
+Entrega conjunta das etapas 3.2 a 3.6 no ambiente local.
+
+- Em Aparência, o proprietário pode pré-visualizar e definir as cores da empresa, menu lateral, destaques de IA e balões de conversa.
+- Marca permite configurar separadamente o login da equipe e o do portal do cliente.
+- Navegação com busca, favoritos individuais e grupos recolhíveis. Equipe com filtros, indicadores, cadastro em janela e gerenciamento de sessões pelo proprietário.
+- Convite do portal nos detalhes da conversa individual de WhatsApp, com verificação de cadastro, confirmação do perfil, registro da operação e aviso em rascunho. Requer módulo ativo, autorização e e-mail configurado.
+- Atualização do serviço app mantendo os volumes. As novas preferências usam os registros existentes da organização. Conferir logins, temas e convites com dados de teste antes de publicar.
+
+## 3.1.5
+
+- Simplifica Marketing em cinco seções e mantém os atalhos para contas e desempenho social.
+- Pausa a central de ligações e as novas configurações e pilotos de telefonia. Mantém os registros anteriores.
+- Organiza a Central de ajuda por assunto com busca, tours e guias numerados.
+- Permite criar, editar e remover assinaturas pessoais e da equipe com variáveis e prévia. Migração aditiva 0216_custom_reply_signatures.
+
+## 3.1.4
+
+- Restaura perfil e som no menu lateral e organiza o cabeçalho da conversa conforme o espaço disponível.
+- Amplia os guias, busca, diagnóstico de problemas e ligação com Perguntar ao CRM.
+- Assinaturas manuais com prévia, padrão da organização e preferência por atendente e conversa. A configuração antiga é respeitada enquanto não houver padrão explícito.
+- Atualização local do app com migração aditiva 0215_reply_signatures. Preservar os volumes e confirmar a migração na inicialização.
+
+## 3.1.3
+
+- Padroniza as 12 seções de Redes sociais com título fixo, navegação e cabeçalho contextual nessa ordem. Remove orientações repetidas no Estúdio e preserva as da Caixa de entrada.
+- Recompilar o serviço app. Sem migrações ou alteração de credenciais.
+
+## 3.1.2
+
+- Padroniza Configurações e o Guia de início. Identifica as automações do Instagram em Redes sociais no catálogo de módulos.
+- O Estúdio distingue o modelo de imagem da arte atual do padrão da conexão e oferece acesso direto à configuração.
+- Recompilar somente o app local. Sem migrações ou alteração de credenciais.
+
+## 3.1.1
+
+- Cabeçalho e navegação de Redes sociais alinhados em Automações e no Estúdio. Trocar de seção preserva a margem superior e evita recarregar a página inteira.
+- Recompilar o serviço app local. Sem migrações ou alteração de credenciais.
+
+## 3.1.0
+
+- Redes sociais centraliza o Estúdio, o calendário, a biblioteca, a equipe editorial, aprovações e a navegação de automações. Marketing mantém o acesso à análise orgânica.
+- Links anteriores do Marketing e da Agenda mantêm conexão e item de origem. Permissões e regras de publicação preservadas.
+- Recompilar o serviço app. Sem migrações ou alteração de credenciais.
+
+## 3.0.2
+
+- Abas sem fundo no hover, seleção sublinhada e margens compartilhadas nas áreas de trabalho.
+- Hierarquia da caixa de entrada, destaque exclusivo da pasta ativa no e-mail e cronômetro lateral nas tarefas.
+- Atualização local por recompilação do serviço app. Sem migrações.
+
+## 3.0.1
+
+- Padrão visual de Prospecção aplicado aos módulos de atendimento, vendas, operação, marketing, formação, gestão e inteligência. Abas compactas, indicadores compartilhados e destaque violeta para orientação da IA.
+- Corrige o contraste de botões em faixas escuras e mantém o fundo configurado nas conversas.
+- Sem migrações adicionais em relação à versão 3.0.0.
+
+## 3.0.0
+
+- Interface com fonte Inter, superfícies neutras, navegação compacta e componentes compartilhados. Preferências personalizadas de fonte e tema continuam disponíveis.
+- Prospecção com indicadores e empresas em grade ou lista. Estúdio de conteúdo com prévia de publicação e suporte a Story do Instagram com uma mídia.
+- Atualize o aplicativo após o backup habitual. Esta versão não exige migração adicional em relação à 2.23.0.
+
 ## 2.23.0
 
 - Portal do cliente com visão geral, busca, agenda, pendências, orçamentos, perfil, sessões e verificação em duas etapas opcional.

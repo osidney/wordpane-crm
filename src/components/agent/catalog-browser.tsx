@@ -1,4 +1,6 @@
 "use client";
+import {PageControls} from "@/components/ui/page-controls";
+import {ChevronLeft as PageLeft, ChevronRight as PageRight} from "lucide-react";
 import { useState, useEffect, useRef } from "react";
 import { Search, Star } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -294,15 +296,19 @@ export function useCatalogBrowser(teams: boolean, team: Team) {
         ))}
       </select>
       <div className="flex flex-wrap gap-1">
-        <Button
+        <PageControls
+          previous={<Button
           variant="outline"
           size="sm"
           disabled={page === 1}
           onClick={() => go(page - 1)}
-        >
-          Anterior
-        </Button>
-        {Array.from({ length: pages }, (_, i) => i + 1)
+        ><PageLeft aria-hidden/><span>Anterior</span></Button>}
+          next={<Button
+          variant="outline"
+          size="sm"
+          disabled={page === pages}
+          onClick={() => go(page + 1)}
+        ><span>Próxima</span><PageRight aria-hidden/></Button>}>{Array.from({ length: pages }, (_, i) => i + 1)
           .filter((n) => n === 1 || n === pages || Math.abs(n - page) <= 1)
           .map((n, i, arr) => (
             <span key={n} className="inline-flex items-center">
@@ -316,15 +322,7 @@ export function useCatalogBrowser(teams: boolean, team: Team) {
                 {n}
               </Button>
             </span>
-          ))}
-        <Button
-          variant="outline"
-          size="sm"
-          disabled={page === pages}
-          onClick={() => go(page + 1)}
-        >
-          Próxima
-        </Button>
+          ))}</PageControls>
       </div>
     </nav>
   );

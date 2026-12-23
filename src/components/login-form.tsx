@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { ArrowRight, Eye, EyeOff, Hash, KeyRound, LockKeyhole, Mail } from "lucide-react";
+import { ArrowRight, Eye, EyeOff, Hash, LockKeyhole, Mail } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { signIn } from "@/lib/auth/client";
@@ -11,8 +11,8 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import styles from "@/app/login/login.module.css";
 
-export default function LoginForm({ allowRegistration, codeLoginEnabled = false }: {
-  allowRegistration: boolean;
+export default function LoginForm({ heading,welcome,allowRegistration, codeLoginEnabled = false }: {
+  heading?:string; welcome?:string; allowRegistration: boolean;
   codeLoginEnabled?: boolean;
 }) {
   const router = useRouter();
@@ -99,14 +99,14 @@ export default function LoginForm({ allowRegistration, codeLoginEnabled = false 
   }
 
   return (
-    <section aria-labelledby="login-heading" className={styles.card}>
+    <section aria-labelledby="login-heading" className={styles.card} data-entry="crm">
       <header className={styles.cardHeader}>
-        <span className={styles.cardIcon}><KeyRound size={23} strokeWidth={1.8} aria-hidden /></span>
+        <span className={styles.area}>Área da equipe</span>
         <div>
-          <h1 id="login-heading">Acesse sua conta</h1>
-          <p>{method === "choose" ? "Informe seu e-mail e escolha como entrar no CRM."
+          <h1 id="login-heading">{heading || "Boas-vindas de volta"}</h1>
+          <p>{method!=="code" && welcome ? welcome : method === "choose" ? "Informe seu e-mail e escolha como entrar no CRM."
             : method === "code" ? "Use o código de seis dígitos para entrar."
-              : "Use seu e-mail e senha para entrar no CRM."}</p>
+              : "Entre para continuar de onde parou."}</p>
         </div>
       </header>
       <form onSubmit={onSubmit} aria-busy={loading} className={styles.form}>
@@ -130,7 +130,7 @@ export default function LoginForm({ allowRegistration, codeLoginEnabled = false 
           <div className={styles.fieldControl}>
             <LockKeyhole size={18} aria-hidden />
             <Input id="password" type={visiblePassword ? "text" : "password"} autoComplete="current-password"
-              required value={password} onChange={event => setPassword(event.target.value)}
+              placeholder="Digite sua senha" required value={password} onChange={event => setPassword(event.target.value)}
               className={styles.passwordInput} />
             <button type="button" className={styles.passwordToggle} aria-label={visiblePassword ? "Ocultar senha" : "Mostrar senha"}
               aria-controls="password" onClick={() => setVisiblePassword(value => !value)}>

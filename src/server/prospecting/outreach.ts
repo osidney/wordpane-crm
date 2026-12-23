@@ -1,3 +1,4 @@
+import { verifySend, verifyMissionActive, needsReview } from "./mission";
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import { agentCatalog } from "@/server/bot/catalog";
@@ -50,7 +51,7 @@ export async function queueProspect(
   specialist?: {id:string; name:string; revision:number},
 ) {
   const sql = getSql();
-  if (specialist && mode !== "review") throw new OutreachError("A qualificação por especialista exige revisão humana.");
+  if (specialist && mode === "task") throw new OutreachError("A qualificação por especialista exige revisão humana.");
   await sql`insert into prospect_outreach(id,organization_id,company_id,search_id,service,mode,state,owner_id,due,specialist_id,specialist_name,specialist_revision)
     select ${randomUUID()},p.organization_id,p.id,${searchId},${service},${mode},${mode === "task" ? "task" : "pending"},
     coalesce(p.owner_id,(select id from member where organization_id=${org} and id=${ownerId ?? null})),now(),
@@ -162,7 +163,7 @@ async function automateCompany(org: string, ownerId: string, edit: Automate) {
       from prospect_company where organization_id=${org} and id=${edit.companyId} and status<>'discarded'
       on conflict(organization_id,company_id) do nothing`;
     const [entry] =
-      await tx`select id,mode,state,service,owner_id,campaign_id from prospect_outreach
+      await tx`select id,mode,state,service,owner_id,campaign_id,specialist_id,specialist_revision,search_id from prospect_outreach
       where organization_id=${org} and company_id=${edit.companyId} for update`;
     if (
       !entry ||
@@ -181,6 +182,8 @@ async function automateCompany(org: string, ownerId: string, edit: Automate) {
         "Esta abordagem está indisponível para automação. Confira o histórico da empresa.",
       );
     await lockAutomaticPolicy(tx, org, policy.sender, policy.template_id);
+    await verifyMissionActive(org, entry.search_id, tx);
+    await verifySend(org, entry.id, entry.specialist_id, entry.specialist_revision, false, tx);
     await verifyAutomaticRecipient(tx, org, edit.companyId, policy.sender);
     if (
       entry.mode === "auto" &&
@@ -189,7 +192,7 @@ async function automateCompany(org: string, ownerId: string, edit: Automate) {
       (!edit.ownerId || edit.ownerId === entry.owner_id)
     )
       return;
-    await tx`update prospect_outreach set mode='auto',state='pending',specialist_id=null,specialist_name=null,specialist_revision=null,service=coalesce(${edit.service ?? null},service),
+    await tx`update prospect_outreach set mode='auto',state='pending',service=coalesce(${edit.service ?? null},service),
       owner_id=coalesce(${edit.ownerId ?? null},owner_id,${ownerId}),reason='',due=now(),updated_at=now(),revision=revision+1 where id=${entry.id}`;
   });
 }
@@ -206,7 +209,7 @@ async function scheduleApproach(
   const automatic = autoRevision !== undefined;
   const sql = getSql();
   const [row] =
-    await sql`select o.id,o.mode,o.state,o.revision,o.draft,o.service,p.name,p.contact_id,p.lead_id,p.phone
+    await sql`select o.id,o.specialist_id,o.specialist_revision,o.search_id,o.mode,o.state,o.revision,o.draft,o.service,p.name,p.contact_id,p.lead_id,p.phone
      from prospect_outreach o join prospect_company p on p.id=o.company_id and p.organization_id=o.organization_id
      where o.organization_id=${org} and o.company_id=${companyId} and o.campaign_id is null and p.status<>'discarded'`;
   if (
@@ -233,7 +236,11 @@ async function scheduleApproach(
     const [locked] =
       await tx`select id from prospect_outreach where id=${row.id} and revision=${row.revision} and campaign_id is null and state in ('ready','blocked') for update`;
     if (!locked) throw new OutreachError("A abordagem mudou. Atualize a fila.");
-    if (automatic) await lockAutomaticPolicy(tx, org, sender, templateId);
+    if (automatic) {
+      await lockAutomaticPolicy(tx, org, sender, templateId);
+      await verifyMissionActive(org,row.search_id,tx);
+      await verifySend(org, row.id, row.specialist_id, row.specialist_revision, false, tx);
+    }
     const recipient = automatic
       ? await verifyAutomaticRecipient(tx, org, companyId, sender)
       : await resolveProspectRecipient(tx, org, companyId, sender);
@@ -368,6 +375,10 @@ export async function qualifyOne() {
       facts[i] = facts[i]!.slice(0, remaining);
       remaining -= facts[i]!.length;
     }
+    if (item.mode === "auto") {
+      await verifyMissionActive(item.organization_id,item.search_id);
+      await verifySend(item.organization_id,item.id,item.specialist_id,item.specialist_revision,false,undefined,true);
+    }
     const specialist = item.specialist_id
       ? await specialistFor(item.organization_id, item.specialist_id, item.specialist_revision)
       : undefined;
@@ -416,8 +427,9 @@ export async function qualifyOne() {
     phase = "saving";
     const evidence = answer.data.sourceIndexes
       .filter((i) => i < facts.length)
-      .map((i) => facts[i]);
-    await sql`update prospect_outreach set summary=${answer.data.summary},fit=${evidence.length ? answer.data.fit : null},fit_reason=${answer.data.fitReason},draft=${answer.data.draft},evidence=${JSON.stringify(evidence)}::text::jsonb,state=${item.mode === "auto" && !evidence.length ? "blocked" : "ready"},reason=${item.mode === "auto" && !evidence.length ? "Revise a abordagem. A análise não indicou uma evidência da empresa." : ""},updated_at=now()
+      .map((i) => facts[i]!).filter(Boolean);
+    const review = item.mode === "auto" ? needsReview(evidence, answer.data.fit, !!specialist) : "";
+    await sql`update prospect_outreach set summary=${answer.data.summary},fit=${evidence.length ? answer.data.fit : null},fit_reason=${answer.data.fitReason},draft=${answer.data.draft},evidence=${JSON.stringify(evidence)}::text::jsonb,state=${review ? "blocked" : "ready"},reason=${review},updated_at=now()
       where id=${item.id} and revision=${item.revision} and state='generating'`;
   } catch (error) {
     await sql`update prospect_outreach set state='failed',reason=${error instanceof OutreachError ? error.message : interruptedQualification(phase)},updated_at=now() where id=${item.id} and revision=${item.revision} and state='generating'`;

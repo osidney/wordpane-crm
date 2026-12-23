@@ -1,4 +1,6 @@
 "use client";
+import {PageControls} from "@/components/ui/page-controls";
+import {ChevronLeft as PageLeft, ChevronRight as PageRight} from "lucide-react";
 import ui from "./cadence-panels.module.css";
 import { ChevronDown, Receipt, SlidersHorizontal } from "lucide-react";
 import { useState } from "react";
@@ -112,24 +114,21 @@ export function BudgetHistory({
             ))}
             {(page > 1 || data.more) && (
               <div className={ui.pages}>
-                <Button
+                <PageControls page={page}
+                  previous={<Button
                   size="sm"
                   type="button"
                   variant="outline"
                   disabled={page <= 1}
                   onClick={() => setPage(page - 1)}
-                >
-                  Anterior
-                </Button>
-                <Button
+                ><PageLeft aria-hidden/><span>Anterior</span></Button>}
+                  next={<Button
                   size="sm"
                   type="button"
                   variant="outline"
                   disabled={!data.more}
                   onClick={() => setPage(page + 1)}
-                >
-                  Próxima
-                </Button>
+                ><span>Próxima</span><PageRight aria-hidden/></Button>} />
               </div>
             )}
           </>

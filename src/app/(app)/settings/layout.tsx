@@ -4,7 +4,8 @@ import { extraInboxEnabled } from "@/server/zernio/inbox-extra";
 import { uazEnabled } from "@/server/uazapi/settings";
 import { getDb, schema } from "@/lib/db";
 import { scoped } from "@/lib/db/tenant";
-import { Settings2 } from "lucide-react";
+import Link from "next/link";
+import { ListChecks, Settings2 } from "lucide-react";
 import styles from "@/components/settings/settings-shell.module.css";
 import { SettingsNav } from "@/components/settings/settings-nav";
 import { canConfigure } from "@/lib/auth/roles";
@@ -56,6 +57,7 @@ export default async function SettingsLayout({ children }: Readonly<{ children: 
           <Settings2 size={19} aria-hidden />
         </span>
         <h2>Configurações</h2>
+        {configurador && <Link className={styles.guideLink} href="/onboarding"><ListChecks size={16} aria-hidden />Guia de início</Link>}
       </header>
       <div className={styles.layout}>
         <SettingsNav

@@ -1,3 +1,4 @@
+import { verifyReview } from "./reviews";
 import { PgDialect } from "drizzle-orm/pg-core";
 import { slaCycleStart } from "@/server/sla/response";
 import type { TransactionSql } from "postgres";
@@ -101,6 +102,7 @@ export async function execute(
  for share of l,p,s`;
       if (!won || item.code !== "new-win") throw stale();
     }
+    await verifyReview(tx, org, memberId, item);
     const links =
       action === "followup" || item.manager === "onboarding"
         ? [{ kind: "lead", id }]
@@ -116,7 +118,19 @@ export async function execute(
  now()+${item.severity === 3 ? 2 : item.severity === 2 ? 24 : 72}::int*interval '1 hour',${item.severity},gen_random_uuid(),md5(${runId}::text))
  returning id,revision`;
     if (!task) throw stale();
-    return { ...base, id: task.id, revision: String(task.revision), runId };
+    if (item.manager === "success" && item.code === "request") {
+      const [linked] =
+        await tx`update customer_portal_request set task_id=${task.id} where organization_id=${org} and id=${id} and task_id is null and status='open' returning id`;
+      if (!linked) throw stale();
+    }
+    return {
+      ...base,
+      source: id,
+      origin: item.href,
+      id: task.id,
+      revision: String(task.revision),
+      runId,
+    };
   }
   throw stale();
 }

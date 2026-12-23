@@ -627,33 +627,6 @@ export function InboxClient({
     [draft, recoveryParam, refetchMessages, refetchConversations]
   );
 
-  const changeSignature = useCallback(
-    (conversationId: string, enabled: boolean): Promise<string | null> => {
-      const run = async () => {
-        const res = await fetch(`/api/conversations/${encodeURIComponent(conversationId)}`, {
-          method: "PATCH",
-          headers: { "content-type": "application/json" },
-          body: JSON.stringify({ messageSignatureEnabled: enabled }),
-        }).catch(() => null);
-        if (!res?.ok) {
-          const data = await res?.json().catch(() => null);
-          return data?.error?.message ?? "Não foi possível alterar a assinatura desta conversa.";
-        }
-        const { conversation } = await res.json() as { conversation: ConversationDto | null };
-        if (!conversation) return "Conversa não encontrada.";
-        setConversations(current => current?.map(item => item.id === conversationId
-          ? { ...item, messageSignatureEnabled: conversation.messageSignatureEnabled }
-          : item) ?? null);
-        return null;
-      };
-
-      const queued = sendQueue.current.then(run, run);
-      sendQueue.current = queued.catch(() => null);
-      return queued;
-    },
-    [],
-  );
-
   const patchConversation = useCallback(
     async (patch: {
       aiEnabled?: boolean;
@@ -704,7 +677,7 @@ export function InboxClient({
           hilo en cuanto hay conversación elegida (patrón maestro-detalle). */}
       <section
         className={cn(
-          "w-full shrink-0 overflow-hidden md:w-[300px] md:border-r lg:w-[340px] lg:overflow-visible lg:border-r-0",
+          "w-full shrink-0 overflow-hidden md:w-[300px] md:border-r lg:w-[340px] xl:w-[365px] lg:overflow-visible lg:border-r-0",
           (selected || email) && "max-md:hidden"
         )}
       >
@@ -740,7 +713,8 @@ export function InboxClient({
         email ? <Thread assignment={<Assignment key={email.key} team={team} id={email.id} owner={(mail.rows.find(t=>t.key===email.key) ?? email).assigneeId}
           email={{accountId:email.account.accountId,proof:email.proof}} refresh={mail.refresh}/>} agenda={agenda} key={email.key} accountId={email.account.accountId} thread={mail.rows.find(t=>t.key===email.key) ?? email} onArchived={()=>{const current=mail.rows.find(t=>t.key===email.key) ?? email;mail.setArchived(current,!current.archived);setEmail(null); mail.refresh();}} onDeleted={canDelete ? at => { mail.remove(email, at); setEmail(null); mail.refresh(); } : undefined} refreshList={mail.refresh} onBack={()=>setEmail(null)} /> : selected ? (
           <>
-            <header className={chatHeader}>
+            <header className={chatHeader+" flex-wrap"}>
+              <div className="wp-contact-row flex min-w-0 flex-1 items-center gap-1">
               {/* Volver a la lista: en móvil el hilo ocupa toda la pantalla. */}
               <button
                 onClick={() => {
@@ -754,6 +728,8 @@ export function InboxClient({
                 <ChevronLeft className="h-5 w-5" strokeWidth={1.8} />
               </button>
               <ConversationContactIdentity conversation={selected} />
+              </div>
+              <div className="wp-contact-actions ml-auto flex min-w-0 flex-wrap items-center justify-end gap-1">
               <CareDetails key={selected.id} conversation={selected} messages={thread??[]} details={()=>togglePanel(true)}/>
               {canOperateInbox && <div className="chat-complete hidden xl:block">
                 <ArchiveAction key={selected.id} compact target={{conversationId:selected.id}}
@@ -773,6 +749,7 @@ export function InboxClient({
                   <PanelRight className="h-4 w-4" strokeWidth={1.7} />
                 </button>
               )}
+              </div>
             </header>
             <Composer
               // 028: uno por conversación. Sin la llave, el borrador, el adjunto
@@ -786,7 +763,7 @@ export function InboxClient({
               copilotEnabled={canOperateInbox && !selected.group}
               onSend={sendText}
               groupDirectory={selected.group ? groupDirectory : undefined}
-              onSignatureChange={canOperateInbox ? changeSignature : undefined}
+              canSign={canOperateInbox}
               replyTo={replyTo?.conversationId === selected.id ? replyTo : null}
               onReplyChange={setReplyTo}
               draft={draft?.conversationId === selected.id ? draft : null}

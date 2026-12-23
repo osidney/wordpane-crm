@@ -1,7 +1,9 @@
+import {PageControls} from "@/components/ui/page-controls";
+import {ChevronLeft as PageLeft, ChevronRight as PageRight} from "lucide-react";
 import { Metric } from "@/components/ui/metric";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft, ArrowRight, ArrowUpRight, CheckCircle2, ChevronLeft, ChevronRight, Clock3, Headset, Inbox, MessageSquareText, UserRoundPlus, UsersRound } from "lucide-react";
+import { ArrowLeft, ArrowRight, ArrowUpRight, CheckCircle2, Clock3, Headset, Inbox, MessageSquareText, UserRoundPlus, UsersRound } from "lucide-react";
 import { z } from "zod";
 import { formFieldClass } from "@/components/ui/form-field";
 import { getSql } from "@/lib/db";
@@ -138,10 +140,11 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ s
                 {contato ? "Este contato ainda não tem acesso ao portal." : "Nenhuma pessoa com acesso ao portal."}
               </p>}
               {access.pages > 1 && <nav aria-label="Páginas de pessoas com acesso" className="flex flex-wrap items-center justify-between gap-2 border-t bg-subtle px-4 py-3 sm:px-5">
-                <span className="text-xs text-text-2">Página {access.page} de {access.pages}</span>
+
                 <div className="flex flex-wrap gap-2">
-                  {access.page > 1 && <Link href={accessHref(access.page - 1)} className={quiet}><ChevronLeft size={15} aria-hidden /> Anterior</Link>}
-                  {access.page < access.pages && <Link href={accessHref(access.page + 1)} className={quiet}>Próxima <ChevronRight size={15} aria-hidden /></Link>}
+                  <PageControls page={access.page} pages={access.pages}
+                    previous={access.page > 1 && <Link href={accessHref(access.page - 1)} className={quiet}><PageLeft aria-hidden/><span>Anterior</span></Link>}
+                    next={access.page < access.pages && <Link href={accessHref(access.page + 1)} className={quiet}><span>Próxima</span><PageRight aria-hidden/></Link>} />
                 </div>
               </nav>}
             </section>}

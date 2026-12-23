@@ -1,3 +1,4 @@
+import { specialtyKeys } from "./agent-expertise";
 import { businessTriggers, humanIntent } from "./agent-handoff";
 import { hasDirect } from "./agent-direct";
 import { z } from "zod";
@@ -57,6 +58,7 @@ export const agentSchema = z.object({
   permissions: z.array(toolKey).max(17),
   policy: z
     .object({
+      specialty: z.enum(specialtyKeys),
       template: z.string().regex(/^[a-z]{2,32}$/),
       businessModules: z.array(z.enum(["agro","projects","agency","aesthetics","barber","petshop","legal","food","clinic"])).max(9),
       businessActions: z.array(z.enum(["agro","projects","agency","aesthetics","barber","petshop","legal","food","clinic"])).max(9),

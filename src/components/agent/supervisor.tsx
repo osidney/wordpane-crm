@@ -1,4 +1,6 @@
 "use client";
+import {PageControls} from "@/components/ui/page-controls";
+import {ChevronLeft as PageLeft, ChevronRight as PageRight} from "lucide-react";
 import { useState, useEffect } from "react";
 import {
   ArrowUpRight,
@@ -375,23 +377,19 @@ export function Supervisor({ team, options }: Props) {
           })}
           {(page > 0 || report.more) && (
             <div className={row}>
-              <Button
+              <PageControls page={page + 1}
+                previous={<Button
                 variant="outline"
                 size="sm"
                 disabled={!page}
                 onClick={() => go(page - 1)}
-              >
-                Anterior
-              </Button>
-              <span className={muted}>Página {page + 1}</span>
-              <Button
+              ><PageLeft aria-hidden/><span>Anterior</span></Button>}
+                next={<Button
                 size="sm"
                 variant="outline"
                 disabled={!report.more}
                 onClick={() => go(page + 1)}
-              >
-                Próxima
-              </Button>
+              ><span>Próxima</span><PageRight aria-hidden/></Button>} />
             </div>
           )}
         </section>

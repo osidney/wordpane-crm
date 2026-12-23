@@ -31,6 +31,13 @@ const image = z
   .string()
   .max(550000)
   .regex(/^(?:data:image\/(?:webp|png|jpeg);base64,[A-Za-z0-9+/]+=*)?$/);
+const publicLink = z.string().trim().max(500).refine((value) => {
+  if (!value) return true;
+  try {
+    const u = new URL(value);
+    return /^https:\/\//i.test(value) && !/[\s\\]/.test(value) && !value.includes("@") && !u.username && !u.password;
+  } catch { return false; }
+}, "Informe um endereço HTTPS válido, sem credenciais.").optional();
 export const loginSchema = z
   .object({
     layout: z.enum(["Direita", "Esquerda", "Centro"]),
@@ -44,6 +51,14 @@ export const loginSchema = z
     title: text.min(1),
     description: z.string().trim().max(300),
     footer: text,
+    heading: z.string().trim().max(72).optional(),
+    welcome: z.string().trim().max(240).optional(),
+    autoFeatures:z.boolean().optional(),
+    font:z.enum(["Padrão do CRM","Inter","Manrope","Urbanist","DM Sans","Archivo","Atkinson","IBM Plex Sans"]).optional(),
+    panel: z.enum(["Destaques","Gráfico","Somente texto"]).optional(),
+    helpUrl: publicLink,
+    privacyUrl: publicLink,
+    termsUrl: publicLink,
     features: z
       .array(
         z.object({
@@ -61,7 +76,8 @@ export const loginSchema = z
   );
 export type LoginTheme = z.infer<typeof loginSchema>;
 export const newLogin = (accent: string): LoginTheme => ({
-  layout: "Direita",
+  layout: "Esquerda",
+  panel: "Gráfico",
   background: "Automático",
   first: "#10342e",
   second: "#092824",
@@ -69,9 +85,9 @@ export const newLogin = (accent: string): LoginTheme => ({
   inherit: true,
   logo: "",
   photo: "",
-  title: "Do primeiro contato ao fechamento da venda.",
+  title: "Mais tempo para fechar bons negócios.",
   description:
-    "Atenda clientes, organize a rotina da equipe e acompanhe cada negociação no mesmo CRM.",
+    "Organize conversas, acompanhe oportunidades e planeje o próximo passo com sua equipe.",
   footer: "",
   features: [0, 1, 2].map((n) => ({
     icon: glyphs[n]!,
@@ -82,6 +98,15 @@ export const newLogin = (accent: string): LoginTheme => ({
     enabled: true,
   })),
 });
+export function newPortalLogin(accent:string, plans:boolean, invoices:boolean, courses:boolean):LoginTheme {
+  const features:LoginTheme["features"]=[
+    {title:plans?"Serviços e contratos":"Propostas e serviços",description:plans?"Planos, prazos e assinaturas":"Propostas e serviços vinculados",icon:"Propostas",enabled:true},
+    {title:"Financeiro",description:invoices?"Faturas e notas fiscais":"Faturas e pagamentos",icon:"Financeiro",enabled:true},
+  ];
+  if(courses)features.push({title:"Meus cursos",description:"Aulas, trilhas e certificados",icon:"Início",enabled:true});
+  features.push({title:"Atendimento",description:"Solicitações e respostas da equipe",icon:"Atendimento",enabled:true});
+  return {...newLogin(accent),autoFeatures:true,panel:"Destaques",layout:"Direita",title:"Tudo o que é seu, em um só lugar.",description:"",features};
+}
 export const alertLabels = {
   finance: "Orçamento de IA",
   incident: "Supervisor de IA",
@@ -244,6 +269,7 @@ export const initialBudget: Budget = {
   summaries: 0,
 };
 export const preferences = z.discriminatedUnion("section", [
+  z.object({ section: z.literal("portal-login"), value: loginSchema.nullable() }),
   z.object({ section: z.literal("login"), value: loginSchema.nullable() }),
   z.object({ section: z.literal("budget"), value: budgetSchema }),
   z.object({ section: z.literal("company"), value: companySchema }),
@@ -258,6 +284,7 @@ export const labels = {
   budget: "Orçamento de IA",
   company: "Empresa",
   login: "Tela de login",
+  "portal-login": "Acesso ao portal do cliente",
   alerts: "Notificações",
   fields: "Campos personalizados",
   sources: "Origens",

@@ -169,7 +169,7 @@ export function AgentClient({managed=false}:{managed?:boolean}={}) {
   const tools = HERRAMIENTAS.filter(h => !h.agenda || agendaEnabled);
   return (
     <main className="h-full overflow-y-auto bg-subtle">
-    <div className="mx-auto grid max-w-[100rem] gap-3 p-3 sm:p-5 xl:p-7">
+    <div className="mx-auto grid wp-module-body gap-3">
       <PageHeader
         title="Agente de IA"
         description={profile.name || role.etiqueta}

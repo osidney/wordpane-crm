@@ -6,18 +6,19 @@ import { TechnicalHero } from "@/components/settings/technical-heading";
 import styles from "@/components/settings/technical-settings.module.css";
 import { getBranding } from "@/server/branding";
 import { smtpSettings } from "@/server/mail/smtp";
-import { mailTemplates, renderAccountEmail, type MailKind } from "@/server/mail/templates";
+import { systemTemplates, renderAccountEmail } from "@/server/mail/templates";
 
 export default async function SmtpPage() {
   const session = await getSessionOrNull();
   if (session?.role !== "owner") notFound();
   const [branding, settings] = await Promise.all([getBranding(session.organizationId), smtpSettings(session.organizationId)]);
-  const previews = (Object.keys(mailTemplates) as MailKind[]).map(kind => ({
-    id: kind, label: mailTemplates[kind],
+  const previews = (Object.keys(systemTemplates) as (keyof typeof systemTemplates)[]).map(kind => ({
+    id: kind, label: systemTemplates[kind],
+    group: kind.startsWith("academy") ? "Cursos" : kind.startsWith("portal") ? "Portal do cliente" : "Equipe",
     ...renderAccountEmail({
-      kind, branding, name: "Mariana", url: "https://crm.example/" + (kind === "welcome" ? "login" : "redefinir-senha"),
+      kind, branding, name: "Mariana", url: "https://crm.example/" + (kind.startsWith("academy") ? "portal?guia=cursos" : kind.startsWith("portal") ? "portal" : kind==="welcome" ? "login" : "redefinir-senha"),
       logoUrl: "/api/branding/app-icon?size=192",
-      code: kind === "loginCode" ? "482916" : undefined,
+      code: kind.endsWith("Code") ? "482916" : undefined,
     }),
   }));
   const initial = settings ? {

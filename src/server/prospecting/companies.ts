@@ -224,6 +224,7 @@ export async function listCompanies(
     q?: string;
     status?: string;
     foundOn?: string;
+    dueToday?: boolean;
     missing?: "phone" | "email" | "website" | "instagram" | "whatsapp";
     searchId?: string;
     removed?: boolean;
@@ -233,10 +234,13 @@ export async function listCompanies(
 ) {
   const sql = getSql();
   const pageSize = 30;
-  const zone = query.foundOn ? (await getSettings(org)).timezone : null;
+  const zone = (await getSettings(org)).timezone;
+  const today = dayIsoInTz(new Date(), zone);
+  const dueToday = sql`c.next_due >= (${today}::date::timestamp at time zone ${zone})
+    and c.next_due < (${addDaysISO(today, 1)}::date::timestamp at time zone ${zone})`;
   const day =
-    query.foundOn === "today" && zone
-      ? dayIsoInTz(new Date(), zone)
+    query.foundOn === "today"
+      ? today
       : query.foundOn;
   const found =
     zone && day
@@ -253,7 +257,7 @@ export async function listCompanies(
   const where = sql`c.organization_id=${org}
     ${query.q ? sql`and concat_ws(' ',c.name,c.unit,c.city,c.email,c.category,c.cnpj,c.phone,c.whatsapp) ilike ${"%" + query.q.replace(/[\\%_]/g, "\\$&") + "%"}` : sql``}
     ${query.missing ? missing[query.missing] : sql``}
-    ${query.status ? sql`and c.status=${query.status}` : sql``}
+
     ${
       query.searchId || query.service || day || query.removed
         ? sql`and exists(select 1 from prospect_discovery d where d.organization_id=c.organization_id and d.company_id=c.id and ${query.removed ? sql`d.removed_at is not null` : sql`d.removed_at is null`} ${found}
@@ -261,8 +265,11 @@ export async function listCompanies(
       ${query.service ? sql`and lower(d.service)=lower(${query.service})` : sql``})`
         : sql`and (not exists(select 1 from prospect_discovery d where d.organization_id=c.organization_id and d.company_id=c.id) or exists(select 1 from prospect_discovery d where d.organization_id=c.organization_id and d.company_id=c.id and d.removed_at is null))`
     }`;
+  // Keep the KPI denominator stable when a metric is selected.
+  const focus = sql`${query.status ? sql`and c.status=${query.status}` : sql``}
+    ${query.dueToday ? sql`and ${dueToday}` : sql``}`;
   const [items, counts] = await Promise.all([
-    sql`select ${projection(sql)},
+    sql`select ${projection(sql)}, coalesce((${dueToday}),false) as "dueToday",
       coalesce((select jsonb_agg(jsonb_build_object(
         'searchId',d.search_id,'query',s.spec->>'query','location',s.spec->>'location',
         'service',d.service,'foundAt',d.found_at,'removedAt',d.removed_at)
@@ -271,12 +278,17 @@ export async function listCompanies(
         where d.organization_id=c.organization_id and d.company_id=c.id
         and ${query.removed ? sql`d.removed_at is not null` : sql`d.removed_at is null`}), '[]') origins,
       (select o.state from prospect_outreach o where o.organization_id=c.organization_id and o.company_id=c.id) as "outreachState"
-      from prospect_company c where ${where} order by c.updated_at desc,c.id limit ${pageSize} offset ${(query.page - 1) * pageSize}`,
-    sql`select count(*)::int total from prospect_company c where ${where}`,
+      from prospect_company c where ${where} ${focus} order by c.updated_at desc,c.id limit ${pageSize} offset ${(query.page - 1) * pageSize}`,
+    sql`select least(7, greatest(0, ${today}::date - (c.created_at at time zone ${zone})::date)) as age,
+      count(*)::int saved, count(*) filter (where true ${focus})::int total,
+      count(*) filter (where c.status='qualified')::int qualified,
+      count(*) filter (where ${dueToday})::int due
+      from prospect_company c where ${where} group by 1`,
   ]);
   return {
     items,
-    total: Number(counts[0]?.total ?? 0),
+    total: counts.reduce((sum, row) => sum + Number(row.total), 0),
+    metrics: counts.map(({ age, saved, qualified, due }) => ({ age, saved, qualified, due })),
     page: query.page,
     pageSize,
   };

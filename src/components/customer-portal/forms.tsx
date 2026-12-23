@@ -23,7 +23,7 @@ export function PortalForm({ action, children, label }: {
   </form>;
 }
 
-export function PortalLogin({ requestId, checkin, tab, contract, course, lesson }: { course?: string; lesson?: string; requestId?: string; checkin?: string; tab?: string; contract?: string }) {
+export function PortalLogin({ heading,welcome,requestId, checkin, tab, contract, course, lesson }: { heading?:string; welcome?:string; course?: string; lesson?: string; requestId?: string; checkin?: string; tab?: string; contract?: string }) {
   const [request, issue, sending] = useActionState(requestCode, {});
   const [verification, verify, verifying] = useActionState(verifyCode, {});
   const [editing, setEditing] = useState(false);
@@ -38,12 +38,12 @@ export function PortalLogin({ requestId, checkin, tab, contract, course, lesson 
       <input type="hidden" name="requestId" value={requestId ?? ""} />
   </>;
   if (mode === "password") return <>
-    <h2>Entrar com senha</h2>
+    <h1>Entrar com senha</h1>
     <p>Ativou a verificação em duas etapas? Escolha “Usar código” para entrar com código e senha.</p>
     <form className="portal-form" action={enter}>
       {destination}
-      <label>E-mail<input name="email" type="email" autoComplete="username" maxLength={254} required /></label>
-      <label>Senha<input name="password" type="password" autoComplete="current-password" maxLength={128} required /></label>
+      <label>E-mail<span className="portal-input-icon"><Mail size={17} aria-hidden /><input name="email" type="email" autoComplete="username" placeholder="voce@empresa.com.br" maxLength={254} required /></span></label>
+      <label>Senha<span className="portal-input-icon"><KeyRound size={17} aria-hidden /><input name="password" type="password" autoComplete="current-password" placeholder="Digite sua senha" maxLength={128} required /></span></label>
       <Feedback state={login} />
       <button className="portal-button" disabled={signing}>{signing ? "Verificando…" : "Entrar no portal"} <ArrowRight size={16} /></button>
     </form>
@@ -53,7 +53,7 @@ export function PortalLogin({ requestId, checkin, tab, contract, course, lesson 
     </div>
   </>;
   if (request.email && !editing) return <>
-    <h2>Confira seu e-mail</h2>
+    <h1>Confira seu e-mail</h1>
     <p>Código de acesso para <strong>{request.email}</strong></p>
     <form action={verify} className="portal-form">
       <input type="hidden" name="email" value={request.email} />
@@ -78,9 +78,9 @@ export function PortalLogin({ requestId, checkin, tab, contract, course, lesson 
     </div>
   </>;
   return <>
-    <h2>{mode === "recover" ? "Recuperar acesso" : "Acesse seu portal"}</h2>
+    <h1>{mode === "recover" ? "Recuperar acesso" : heading || "Entre no seu portal"}</h1>
     {mode === "recover" && <p>Entre com o código de acesso. Em Segurança, solicite um novo código para definir sua senha. Se ativou duas etapas e perdeu a senha, solicite ao gestor da empresa que verifique sua identidade, revogue o acesso e envie um novo convite.</p>}
-    <p>Use o endereço de e-mail que recebeu o convite da empresa.</p>
+    <p>{mode==="code"&&welcome ? welcome : "Informe o e-mail que recebeu o convite. Vamos enviar um código para você acessar sua conta."}</p>
     <form action={data => { setEditing(false); issue(data); }} className="portal-form">
       <label>E-mail
         <span className="portal-input-icon"><Mail size={17} aria-hidden /><input name="email" type="email" autoComplete="email" placeholder="voce@empresa.com.br" defaultValue={request.email} maxLength={254} required /></span>
@@ -88,8 +88,8 @@ export function PortalLogin({ requestId, checkin, tab, contract, course, lesson 
       <Feedback state={request} />
       <button className="portal-button" disabled={sending}>{sending ? "Enviando…" : "Receber código"} <ArrowRight size={16} aria-hidden /></button>
     </form>
-    <div className="portal-login-links">
-      <button className="portal-text-button" onClick={()=>setMode("password")}>Entrar com senha</button>
+    <div className="portal-login-links" data-alternative>
+      <span>ou</span><button className="portal-text-button" onClick={()=>setMode("password")}><KeyRound size={17} aria-hidden /> Entrar com senha</button>
     </div>
   </>;
 }

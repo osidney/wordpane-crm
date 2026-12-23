@@ -1,5 +1,7 @@
 "use client";
 
+import {PageControls} from "@/components/ui/page-controls";
+import {ChevronLeft as PageLeft, ChevronRight as PageRight} from "lucide-react";
 import { useEffect, useState } from "react";
 import { ArrowUpRight, ChevronRight, ExternalLink, LockKeyhole, Search, Send } from "lucide-react";
 import { ContactAvatar } from "@/components/avatar";
@@ -161,8 +163,9 @@ export function InstagramDirectory({ conversations, comments, busy, setBusy, ope
         </article>)}
       </div>
       {(more || offset > 0) && <div className="flex justify-between">
-        <Button size="sm" variant="outline" disabled={!offset || loading} onClick={() => setOffset(offset-10)}>Anterior</Button>
-        <Button size="sm" variant="outline" disabled={!more || loading} onClick={() => setOffset(offset+10)}>Próxima</Button>
+        <PageControls page={offset / 10 + 1}
+          previous={<Button size="sm" variant="outline" disabled={!offset || loading} onClick={() => setOffset(offset-10)}><PageLeft aria-hidden/><span>Anterior</span></Button>}
+          next={<Button size="sm" variant="outline" disabled={!more || loading} onClick={() => setOffset(offset+10)}><span>Próxima</span><PageRight aria-hidden/></Button>} />
       </div>}
     </>)}
     {loading && <p className="text-xs text-text-2" role="status">Consultando o Instagram…</p>}

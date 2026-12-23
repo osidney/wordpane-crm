@@ -62,7 +62,7 @@ export function ViewPicker({
       value={value}
       onChange={onChange}
     >
-      <div className={s.switcher} role="group" aria-label="Visualização">
+      <div className={`${s.switcher} wp-section-tabs`} role="group" aria-label="Visualização">
         {options.map((v) => (
           <button
             type="button"

@@ -1,6 +1,8 @@
 "use client";
+import {PageControls} from "@/components/ui/page-controls";
+import {ChevronLeft as PageLeft, ChevronRight as PageRight} from "lucide-react";
 import { SectionPicker } from "@/components/ui/section-picker";
-import { initials as companyInitials, formatPhone } from "@/lib/utils";
+import { formatPhone } from "@/lib/utils";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import {
@@ -16,7 +18,16 @@ import {
   ListChecks,
   Search,
   Settings2,
-  Radar,
+  Ellipsis,
+  LayoutGrid,
+  List,
+  Coffee,
+  Leaf,
+  Sun,
+  Triangle,
+  Hexagon,
+  Clock3,
+  Send,
   Phone,
   Mail,
   Globe,
@@ -26,9 +37,11 @@ import {
 } from "lucide-react";
 import type { TeamDirectory } from "@/lib/work-queue";
 import { Button, buttonVariants } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
+import { DirectoryMetrics, type MetricRow } from "./directory-metrics";
 import {
   companyStatuses,
+  when,
+  safeUrl,
   Field,
   Notice,
   useData,
@@ -36,7 +49,10 @@ import {
   type Company,
   type Outreach,
 } from "./common";
-import { CampaignAssignment, type SelectedCompany } from "./campaign-assignment";
+import {
+  CampaignAssignment,
+  type SelectedCompany,
+} from "./campaign-assignment";
 import { SpecialistDialog } from "./specialist-dialog";
 import { EnrichmentDialog } from "./enrichment-dialog";
 import { ProspectReport, type ReportData } from "./report";
@@ -56,7 +72,22 @@ const tabs = [
   { key: "report", label: "Resultados", icon: ChartNoAxesCombined },
 ] as const;
 type Tab = (typeof tabs)[number]["key"];
-type Page = { items: Company[]; total: number; page: number; pageSize: number };
+function companyMark(category: string | null) {
+  const name = (category || "").toLowerCase();
+  if (/caf|restaurante|padaria/.test(name)) return Coffee;
+  if (/agro|paisagi|jardim/.test(name)) return Leaf;
+  if (/energia|luz|ilumina/.test(name)) return Sun;
+  if (/clínic|saúde|médic|odont/.test(name)) return Activity;
+  if (/arquitet|engenharia|constru/.test(name)) return Triangle;
+  return Hexagon;
+}
+type Page = {
+  metrics: MetricRow[];
+  items: (Company & { dueToday?: boolean })[];
+  total: number;
+  page: number;
+  pageSize: number;
+};
 export function ProspectingWorkspace({
   manage,
   mailbox = false,
@@ -102,7 +133,19 @@ export function ProspectingWorkspace({
     [status, setStatus] = useState(""),
     [service, setService] = useState("");
   const [moreFilters, setMoreFilters] = useState(false);
-  const extraCount = [foundMode, missing, service].filter(Boolean).length;
+  const [list, setList] = useState(false);
+  const [selecting, setSelecting] = useState(false);
+  const [expanded, setExpanded] = useState("");
+  const [dueToday, setDueToday] = useState(false);
+  const extraCount = [
+    foundMode,
+    missing,
+    service,
+    status,
+    searchId,
+    removed,
+    dueToday,
+  ].filter(Boolean).length;
   const [initialAction, setInitialAction] = useState<
     "human" | "ai" | "funnel"
   >();
@@ -125,6 +168,7 @@ export function ProspectingWorkspace({
   } | null>(null);
   const apify = useData<Apify>("/api/prospecting/apify", version);
   const params = new URLSearchParams({ page: String(page) });
+  if (dueToday) params.set("dueToday", "true");
   if (q) params.set("q", q);
   if (status) params.set("status", status);
   if (searchId) params.set("searchId", searchId);
@@ -188,6 +232,7 @@ export function ProspectingWorkspace({
   const openSearch = (v: string, label = "") => {
     setSelected([]);
     setRemoved(false);
+    setDueToday(false);
     setSelectedSearchLabel(label);
     setOriginNotice("");
     listPosition.current = 0;
@@ -217,34 +262,57 @@ export function ProspectingWorkspace({
     setQueueCompany(null);
     setId("");
   }
+  const review = (x: Company) => {
+    setQueueCompany({ id: x.id, name: x.name, service: x.services[0] || "" });
+    setTab("outreach");
+    refresh();
+  };
+  const items = companies.data?.items;
+  const suggestion = !removed
+    ? (items?.find(
+        (x) => x.outreachState === "ready" && x.status !== "discarded",
+      ) ??
+      items?.find(
+        (x) => x.status === "qualified" && !x.outreachState && !x.leadId,
+      ) ??
+      items?.find((x) => x.status === "new" && !x.outreachState && !x.leadId))
+    : undefined;
+  const allowSelection = campaigns || manage;
+  const showSelection = selecting || selected.length > 0;
   return (
     <div className={s.page} ref={viewport}>
       <div className={s.wrap}>
-        <div className={`${v.workspaceBar} wp-workbar`}>
-          <header className={`${v.masthead} crm-brand-band crm-light-heading`}>
-            <span className={`${v.brandIcon} crm-band-icon`} aria-hidden>
-              <Radar size={20} />
-            </span>
+        <div className={v.workspaceBar}>
+          <header className={v.masthead}>
             <div>
               <h1>Prospecção</h1>
-              <p className="crm-band-muted">
-                Encontre empresas, qualifique oportunidades e acompanhe as
-                abordagens da equipe.
-              </p>
+              <p>Encontre empresas e acompanhe cada abordagem.</p>
             </div>
-            {manage && (
-              <Link
-                href="/settings/modules/prospecting"
-                className={buttonVariants({ size: "sm", variant: "outline", className: "crm-band-button" })}
-              >
-                <Settings2 size={15} />
-                Configurar módulo
-              </Link>
-            )}
+            <div className={s.actions}>
+              {manage && (
+                <Link
+                  href="/settings/modules/prospecting"
+                  className={buttonVariants({ variant: "outline" })}
+                >
+                  <Settings2 size={17} /> Configurar
+                </Link>
+              )}
+              <Button onClick={() => changeArea("search")}>
+                <Search size={18} /> Buscar empresas
+              </Button>
+            </div>
           </header>
           <div className="md:hidden">
-            <SectionPicker<Tab> label="Área de prospecção" value={tab} onChange={changeArea}
-              options={tabs.map(({key, label, icon}) => ({value:key, label, icon}))}>
+            <SectionPicker<Tab>
+              label="Área de prospecção"
+              value={tab}
+              onChange={changeArea}
+              options={tabs.map(({ key, label, icon }) => ({
+                value: key,
+                label,
+                icon,
+              }))}
+            >
               {null}
             </SectionPicker>
           </div>
@@ -262,7 +330,12 @@ export function ProspectingWorkspace({
             ))}
           </nav>
         </div>
-        <DailyQueue team={team} manage={manage} open={open} active={tab === "cadences"} />
+        <DailyQueue
+          team={team}
+          manage={manage}
+          open={open}
+          active={tab === "cadences"}
+        />
         {tab !== "cadences" && current.error && (
           <div className={s.actions}>
             <Notice message={current.error} error />
@@ -286,16 +359,110 @@ export function ProspectingWorkspace({
         )}
         {tab === "companies" && !id && (
           <section className={v.directory}>
+            <DirectoryMetrics
+              rows={companies.data?.metrics}
+              removed={removed}
+              focus={dueToday ? "due" : status || "saved"}
+              select={(metric) => {
+                setDueToday(metric === "due");
+                setStatus(metric === "qualified" ? "qualified" : "");
+                setPage(1);
+              }}
+              suggestion={suggestion?.name}
+              review={suggestion?.outreachState === "ready"}
+              onSuggest={() =>
+                !suggestion
+                  ? changeArea("search")
+                  : suggestion.outreachState === "ready"
+                    ? review(suggestion)
+                    : open(suggestion.id, "ai")
+              }
+            />
             <div className={v.directoryHeading}>
               <div className={v.titleRow}>
-                <Building2 size={18} aria-hidden />
-                <h2>{removed ? "Empresas retiradas" : "Empresas encontradas"}</h2>
+                <h2>{removed ? "Empresas retiradas" : "Empresas"}</h2>
                 {companies.data && (
                   <span className="wp-count">
                     {companies.data.total.toLocaleString("pt-BR")}
                   </span>
                 )}
               </div>
+              <label className={v.search}>
+                <Search size={17} />
+                <input
+                  type="search"
+                  aria-label="Buscar empresa"
+                  maxLength={180}
+                  value={q}
+                  onChange={(e) => {
+                    setPage(1);
+                    setQ(e.target.value);
+                  }}
+                  placeholder="Nome, segmento ou cidade"
+                />
+              </label>
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                aria-expanded={moreFilters}
+                aria-controls="prospect-extra-filters"
+                onClick={() => setMoreFilters(!moreFilters)}
+              >
+                <SlidersHorizontal size={15} aria-hidden />
+                Filtros
+                {extraCount > 0 && (
+                  <span className="wp-count">{extraCount}</span>
+                )}
+              </Button>
+              {allowSelection && (
+                <Button
+                  variant="outline"
+                  size="icon"
+                  aria-label="Selecionar empresas"
+                  title="Selecionar empresas"
+                  aria-pressed={showSelection}
+                  onClick={() => {
+                    setSelecting(!showSelection);
+                    setSelected([]);
+                  }}
+                >
+                  <ListChecks size={17} />
+                </Button>
+              )}
+              <div
+                className={v.listScope}
+                role="group"
+                aria-label="Visualização das empresas"
+              >
+                <button
+                  aria-label="Grade"
+                  title="Grade"
+                  aria-pressed={!list}
+                  onClick={() => setList(false)}
+                >
+                  <LayoutGrid size={17} />
+                </button>
+                <button
+                  aria-label="Lista"
+                  title="Lista"
+                  aria-pressed={list}
+                  onClick={() => setList(true)}
+                >
+                  <List size={17} />
+                </button>
+              </div>
+            </div>
+            {originNotice && (
+              <p role="status" className={s.meta}>
+                {originNotice}
+              </p>
+            )}
+            <div
+              className={v.directorySearch}
+              id="prospect-extra-filters"
+              hidden={!moreFilters}
+            >
               <div className={s.actions}>
                 <div
                   className={v.listScope}
@@ -321,35 +488,22 @@ export function ProspectingWorkspace({
                     </button>
                   ))}
                 </div>
-                <Button size="sm" variant="outline" onClick={() => setEnrich([])}>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={() => setEnrich([])}
+                >
                   <History size={15} aria-hidden />
                   Histórico de enriquecimento
                 </Button>
               </div>
-            </div>
-            {originNotice && (
-              <p role="status" className={s.meta}>
-                {originNotice}
-              </p>
-            )}
-            <div className={v.directorySearch}>
               <div className={v.filters}>
-                <Field label="Buscar empresa">
-                  <input
-                    type="search"
-                    value={q}
-                    onChange={(e) => {
-                      setPage(1);
-                      setQ(e.target.value);
-                    }}
-                    placeholder="Nome, segmento ou telefone"
-                  />
-                </Field>
                 <Field label="Qualificação">
                   <select
                     value={status}
                     onChange={(e) => {
                       setStatus(e.target.value);
+                      setDueToday(false);
                       setPage(1);
                     }}
                   >
@@ -387,13 +541,9 @@ export function ProspectingWorkspace({
                   </select>
                 </Field>
                 <div className={v.filterHeading}>
-                  <Button type="button" size="sm" variant="outline" aria-expanded={moreFilters}
-                    aria-controls="prospect-extra-filters" onClick={() => setMoreFilters(!moreFilters)}>
-                    <SlidersHorizontal size={15} aria-hidden />
-                    {moreFilters ? "Menos filtros" : "Mais filtros"}
-                    {extraCount > 0 && <span className="wp-count">{extraCount}</span>}
-                  </Button>
                   {(q ||
+                    dueToday ||
+                    removed ||
                     searchId ||
                     service ||
                     status ||
@@ -405,6 +555,8 @@ export function ProspectingWorkspace({
                       variant="ghost"
                       onClick={() => {
                         setQ("");
+                        setDueToday(false);
+                        setRemoved(false);
                         setService("");
                         setStatus("");
                         setSearchId("");
@@ -421,7 +573,7 @@ export function ProspectingWorkspace({
                   )}
                 </div>
               </div>
-              <div className={v.filters} id="prospect-extra-filters" hidden={!moreFilters}>
+              <div className={v.filters}>
                 <Field label="Data da descoberta">
                   <select
                     value={foundMode}
@@ -475,293 +627,376 @@ export function ProspectingWorkspace({
                 </Field>
               </div>
             </div>
-            {(!!companies.data?.items.length || selected.length > 0) && (
-              <div className={v.batch}>
-                {(campaigns || manage) && (
-                  <label className="flex items-center gap-2 text-sm">
-                    <input
-                      type="checkbox"
-                      disabled={!companies.data?.items.length}
-                      checked={
-                        !!companies.data?.items.length &&
-                        companies.data.items.every((c) =>
-                          selected.some((sel) => sel.id === c.id),
-                        )
-                      }
-                      onChange={(e) => {
-                        const checked = e.target.checked;
-                        const visible = companies.data?.items || [];
-                        const ids = new Set(visible.map((c) => c.id));
-                        setSelected((old) =>
-                          checked
-                            ? [
-                                ...old,
-                                ...visible.filter(
-                                  (c) => !old.some((sel) => sel.id === c.id),
-                                ),
-                              ].slice(0, selectionLimit)
-                            : old.filter((c) => !ids.has(c.id)),
-                        );
-                      }}
-                    />{" "}
-                    Selecionar esta página
-                  </label>
-                )}
-                <div className={s.actions}>
-                  {selected.length > 0 && (
-                    <>
-                      <span className={s.meta}>
-                        {selected.length} de {selectionLimit} selecionadas
-                      </span>
-                      <Button
-                        size="sm"
-                        variant="ghost"
-                        onClick={() => setSelected([])}
-                      >
-                        Limpar seleção
-                      </Button>
-                    </>
+            {showSelection &&
+              (!!companies.data?.items.length || selected.length > 0) && (
+                <div className={v.batch}>
+                  {(campaigns || manage) && (
+                    <label className="flex items-center gap-2 text-sm">
+                      <input
+                        type="checkbox"
+                        disabled={!companies.data?.items.length}
+                        checked={
+                          !!companies.data?.items.length &&
+                          companies.data.items.every((c) =>
+                            selected.some((sel) => sel.id === c.id),
+                          )
+                        }
+                        onChange={(e) => {
+                          const checked = e.target.checked;
+                          const visible = companies.data?.items || [];
+                          const ids = new Set(visible.map((c) => c.id));
+                          setSelected((old) =>
+                            checked
+                              ? [
+                                  ...old,
+                                  ...visible.filter(
+                                    (c) => !old.some((sel) => sel.id === c.id),
+                                  ),
+                                ].slice(0, selectionLimit)
+                              : old.filter((c) => !ids.has(c.id)),
+                          );
+                        }}
+                      />{" "}
+                      Selecionar esta página
+                    </label>
                   )}
-
-                  {manage && (
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      disabled={!selected.length || selected.length > 25}
-                      onClick={() => setEnrich([...selected])}
-                    >
-                      <Search size={14} aria-hidden />
-                      Enriquecer seleção
-                    </Button>
-                  )}
-                  {manage && !removed && (
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      disabled={!selected.length || selected.length > 25}
-                      onClick={() => setQualify([...selected])}
-                    >
-                      <Sparkles size={14} aria-hidden />
-                      Qualificar com agente
-                    </Button>
-                  )}
-                  {manage && selected.length > 25 && (
-                    <span className={s.meta}>
-                      Selecione até 25 empresas para enriquecer ou qualificar.
-                    </span>
-                  )}
-                  {campaigns && (
-                    <Button
-                      size="sm"
-                      disabled={!selected.length}
-                      onClick={() => setBatch([...selected])}
-                    >
-                      Adicionar à campanha
-                    </Button>
-                  )}
-                </div>
-              </div>
-            )}
-            <div className={v.cards}>
-              {companies.data?.items.map((x) => (
-                <article key={x.id} className={`${v.card} wp-metric`} data-status={x.status}>
-                  <div className={v.cardHead}>
-                    <div className={v.identity}>
-                      {(campaigns || manage) && (
-                        <input
-                          type="checkbox"
-                          aria-label={"Selecionar " + x.name}
-                          checked={selected.some((c) => c.id === x.id)}
-                          disabled={
-                            selected.length >= selectionLimit &&
-                            !selected.some((c) => c.id === x.id)
-                          }
-                          onChange={(e) => {
-                            const checked = e.target.checked;
-                            setSelected((old) =>
-                              checked
-                                ? [...old, { id: x.id, name: x.name }]
-                                : old.filter((c) => c.id !== x.id),
-                            );
-                          }}
-                        />
-                      )}
-                      <span aria-hidden="true" className={v.avatar}>
-                        {companyInitials(x.name)}
-                      </span>
-                      <div className={v.identityText}>
-                        <button
-                          className={v.companyName} title={x.name}
-                          onClick={() => open(x.id)}
+                  <div className={s.actions}>
+                    {selected.length > 0 && (
+                      <>
+                        <span className={s.meta}>
+                          {selected.length} de {selectionLimit} selecionadas
+                        </span>
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          onClick={() => setSelected([])}
                         >
-                          {x.name}
-                        </button>
-                        <div className={v.companyMeta}>
-                          <Badge
-                            variant={
-                              x.status === "qualified" ? "success" : "secondary"
-                            }
-                          >
-                            {companyStatuses[x.status]}
-                          </Badge>
-                          <span>
-                            {[x.category, x.unit].filter(Boolean).join(" · ")}
-                          </span>
-                        </div>
-                      </div>
-                    </div>
-                    <div className={v.cardTools}>
+                          Limpar seleção
+                        </Button>
+                      </>
+                    )}
+
+                    {manage && (
                       <Button
-                        variant="ghost"
                         size="sm"
-                        aria-label={"Abrir ficha de " + x.name}
-                        title="Abrir ficha"
-                        onClick={() => open(x.id)}
+                        variant="outline"
+                        disabled={!selected.length || selected.length > 25}
+                        onClick={() => setEnrich([...selected])}
                       >
-                        <span>Abrir ficha</span> <ArrowUpRight size={14} />
+                        <Search size={14} aria-hidden />
+                        Enriquecer seleção
                       </Button>
-                    </div>
-                  </div>
-                  <div className={v.channels}>
-                    {(x.city || x.state) && (
-                      <span>
-                        <MapPin />
-                        {[x.city, x.state].filter(Boolean).join(" · ")}
+                    )}
+                    {manage && !removed && (
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        disabled={!selected.length || selected.length > 25}
+                        onClick={() => setQualify([...selected])}
+                      >
+                        <Sparkles size={14} aria-hidden />
+                        Qualificar com agente
+                      </Button>
+                    )}
+                    {manage && selected.length > 25 && (
+                      <span className={s.meta}>
+                        Selecione até 25 empresas para enriquecer ou qualificar.
                       </span>
                     )}
-                    {x.phone && (
-                      <span>
-                        <Phone />
-                        {/^55\d{10,11}$/.test(x.phone.replace(/\D/g, "")) ? formatPhone(x.phone) : x.phone}
-                      </span>
-                    )}
-                    {x.whatsapp && (
-                      <span>
-                        <MessageCircle aria-hidden />
-                        WhatsApp · {x.whatsapp}
-                      </span>
-                    )}
-                    {x.email && (
-                      <span>
-                        <Mail />
-                        {x.email}
-                      </span>
-                    )}
-                    {x.website && (
-                      <span>
-                        <Globe />
-                        {x.website
-                          .replace(/^https?:\/\//i, "")
-                          .replace(/\/$/, "")}
-                      </span>
-                    )}
-                  </div>
-                  <CompanyOrigins
-                    company={x}
-                    searchId={searchId}
-                    onFilter={(sid, label) => {
-                      openSearch(sid, label);
-                      setRemoved(removed);
-                    }}
-                    onChanged={(message) => {
-                      setOriginNotice(message);
-                      setSelected((old) => old.filter((c) => c.id !== x.id));
-                      refresh();
-                    }}
-                  />
-                  <p className={v.activity} data-state={x.outreachState}>
-                    <Activity size={14} />
-                    {x.outreachState
-                      ? "Abordagem · " +
-                        (states[x.outreachState] || x.outreachState)
-                      : "Sem abordagem registrada"}
-                  </p>
-                  <div
-                    className={v.cardActions}
-                    role="group"
-                    aria-label={"Ações para " + x.name}
-                  >
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      onClick={() => open(x.id, "human")}
-                    >
-                      <MessageCircle size={15} />
-                      Contato humano
-                    </Button>
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      onClick={() => open(x.id, "ai")}
-                    >
-                      <Sparkles size={15} />
-                      Abordagem com IA
-                    </Button>
                     {campaigns && (
                       <Button
                         size="sm"
-                        variant="outline"
-                        onClick={() => setBatch([{ id: x.id, name: x.name }])}
+                        disabled={!selected.length}
+                        onClick={() => setBatch([...selected])}
                       >
-                        <Megaphone size={15} />
                         Adicionar à campanha
                       </Button>
                     )}
-                    {x.leadId ? (
-                      <Link
-                        className={buttonVariants({
-                          size: "sm",
-                          variant: "outline",
-                        })}
-                        href={
-                          "/pipeline?oferta=" + encodeURIComponent(x.leadId)
+                  </div>
+                </div>
+              )}
+            <div className={v.cards} data-list={list}>
+              {companies.data?.items.map((x) => {
+                const Mark = companyMark(x.category);
+                const reviewing = x.outreachState === "ready";
+                const canPrepare =
+                  !removed &&
+                  !x.outreachState &&
+                  x.status !== "discarded" &&
+                  !x.leadId &&
+                  !x.nextAction &&
+                  !x.nextDue;
+                const website = x.website && safeUrl(x.website);
+                return (
+                  <article key={x.id} className={v.card} data-status={x.status}>
+                    <div className={v.cardHead}>
+                      <div className={v.identity}>
+                        {showSelection && allowSelection && (
+                          <input
+                            type="checkbox"
+                            aria-label={"Selecionar " + x.name}
+                            checked={selected.some((c) => c.id === x.id)}
+                            disabled={
+                              selected.length >= selectionLimit &&
+                              !selected.some((c) => c.id === x.id)
+                            }
+                            onChange={(e) => {
+                              const checked = e.target.checked;
+                              setSelected((old) =>
+                                checked
+                                  ? [...old, { id: x.id, name: x.name }]
+                                  : old.filter((c) => c.id !== x.id),
+                              );
+                            }}
+                          />
+                        )}
+                        <span aria-hidden="true" className={v.avatar}>
+                          <Mark size={26} />
+                        </span>
+                        <div className={v.identityText}>
+                          <button
+                            className={v.companyName}
+                            title={x.name}
+                            onClick={() => open(x.id)}
+                          >
+                            {x.name}
+                          </button>
+                          <div className={v.companyMeta}>
+                            {" "}
+                            <span>
+                              {[x.category, x.unit].filter(Boolean).join(" · ")}
+                            </span>
+                          </div>
+                        </div>
+                      </div>
+                      <span className={v.chip}>
+                        {companyStatuses[x.status]}
+                      </span>
+                    </div>
+                    <div className={v.channels}>
+                      {(x.city || x.state) && (
+                        <span>
+                          <MapPin />
+                          {[x.city, x.state].filter(Boolean).join(", ")}
+                        </span>
+                      )}
+                      {x.phone && (
+                        <span>
+                          <Phone />
+                          {/^55\d{10,11}$/.test(x.phone.replace(/\D/g, ""))
+                            ? formatPhone(x.phone)
+                            : x.phone}
+                        </span>
+                      )}
+                      {x.whatsapp && (
+                        <span>
+                          <MessageCircle aria-hidden />
+                          WhatsApp · {x.whatsapp}
+                        </span>
+                      )}
+                      {x.email && (
+                        <span>
+                          <Mail />
+                          {x.email}
+                        </span>
+                      )}
+                      {website ? (
+                        <a
+                          href={website}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          title={website}
+                        >
+                          <Globe /> Site
+                        </a>
+                      ) : (
+                        x.website && (
+                          <span>
+                            <Globe />
+                            {x.website}
+                          </span>
+                        )
+                      )}
+                    </div>
+                    <div className={v.activity} data-state={x.outreachState}>
+                      <span>
+                        {reviewing ? (
+                          <Sparkles />
+                        ) : x.nextDue ? (
+                          <Clock3 />
+                        ) : (
+                          <Send />
+                        )}
+                        {reviewing
+                          ? "Revisar mensagem da IA"
+                          : x.nextAction ||
+                            (x.nextDue
+                              ? "Retomar contato"
+                              : x.outreachState
+                                ? "Abordagem · " +
+                                  (states[x.outreachState] || x.outreachState)
+                                : canPrepare
+                                  ? "Preparar primeira abordagem"
+                                  : x.leadId
+                                    ? "Negociação vinculada"
+                                    : "Consultar cadastro")}
+                        {x.nextDue && " · " + when(x.nextDue)}
+                      </span>
+                      <Button
+                        className={canPrepare || reviewing ? v.ai : ""}
+                        variant="outline"
+                        size="sm"
+                        onClick={() =>
+                          reviewing
+                            ? review(x)
+                            : open(x.id, canPrepare ? "ai" : undefined)
                         }
                       >
-                        <ListFilter size={15} />
-                        Abrir negociação
-                      </Link>
-                    ) : (
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        onClick={() => open(x.id, "funnel")}
-                      >
-                        <ListFilter size={15} />
-                        Adicionar ao funil de vendas
+                        {reviewing ? (
+                          <>
+                            Revisar <ArrowUpRight size={15} />
+                          </>
+                        ) : canPrepare ? (
+                          "Criar abordagem"
+                        ) : (
+                          "Ver ficha"
+                        )}
                       </Button>
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        aria-expanded={expanded === x.id}
+                        title="Mais ações e origens"
+                        aria-label={"Mais ações e origens de " + x.name}
+                        onClick={() =>
+                          setExpanded(expanded === x.id ? "" : x.id)
+                        }
+                      >
+                        <Ellipsis size={18} />
+                      </Button>
+                    </div>
+                    {expanded === x.id && (
+                      <div className={v.extra}>
+                        <CompanyOrigins
+                          company={x}
+                          searchId={searchId}
+                          onFilter={(sid, label) => {
+                            openSearch(sid, label);
+                            setRemoved(removed);
+                          }}
+                          onChanged={(message) => {
+                            setOriginNotice(message);
+                            setSelected((old) =>
+                              old.filter((c) => c.id !== x.id),
+                            );
+                            refresh();
+                          }}
+                        />
+                        <p className={v.activity} data-state={x.outreachState}>
+                          <Activity size={14} />
+                          {x.outreachState
+                            ? "Abordagem · " +
+                              (states[x.outreachState] || x.outreachState)
+                            : "Sem abordagem registrada"}
+                        </p>{" "}
+                        <div
+                          className={v.cardActions}
+                          role="group"
+                          aria-label={"Ações para " + x.name}
+                        >
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            onClick={() => open(x.id)}
+                          >
+                            <ArrowUpRight size={15} /> Abrir ficha
+                          </Button>
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            onClick={() => open(x.id, "human")}
+                          >
+                            <MessageCircle size={15} />
+                            Contato humano
+                          </Button>
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            onClick={() => open(x.id, "ai")}
+                          >
+                            <Sparkles size={15} />
+                            Abordagem com IA
+                          </Button>
+                          {campaigns && (
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              onClick={() =>
+                                setBatch([{ id: x.id, name: x.name }])
+                              }
+                            >
+                              <Megaphone size={15} />
+                              Adicionar à campanha
+                            </Button>
+                          )}
+                          {x.leadId ? (
+                            <Link
+                              className={buttonVariants({
+                                size: "sm",
+                                variant: "outline",
+                              })}
+                              href={
+                                "/pipeline?oferta=" +
+                                encodeURIComponent(x.leadId)
+                              }
+                            >
+                              <ListFilter size={15} />
+                              Abrir negociação
+                            </Link>
+                          ) : (
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              onClick={() => open(x.id, "funnel")}
+                            >
+                              <ListFilter size={15} />
+                              Adicionar ao funil de vendas
+                            </Button>
+                          )}
+                        </div>
+                      </div>
                     )}
-                  </div>
-                </article>
-              ))}
+                  </article>
+                );
+              })}
             </div>
             {companies.data && !companies.data.items.length && (
               <p className={s.empty}>
-                {q || status || searchId || extraCount ? "Nenhuma empresa para os filtros selecionados."
-                  : removed ? "Nenhuma empresa retirada de buscas." : "Nenhuma empresa encontrada. Use Buscar empresas para iniciar uma pesquisa."}
+                {q || status || searchId || extraCount
+                  ? "Nenhuma empresa para os filtros selecionados."
+                  : removed
+                    ? "Nenhuma empresa retirada de buscas."
+                    : "Nenhuma empresa encontrada. Use Buscar empresas para iniciar uma pesquisa."}
               </p>
             )}
             {companies.data &&
               companies.data.total > companies.data.pageSize && (
                 <nav aria-label="Paginação de empresas" className={s.actions}>
-                  <Button
+                  <PageControls page={page}
+                    previous={<Button
                     size="sm"
                     variant="outline"
                     disabled={page <= 1}
                     onClick={() => setPage((n) => n - 1)}
-                  >
-                    Anterior
-                  </Button>
-                  <span>Página {page}</span>
-                  <Button
+                  ><PageLeft aria-hidden/><span>Anterior</span></Button>}
+                    next={<Button
                     size="sm"
                     variant="outline"
                     disabled={
                       page * companies.data.pageSize >= companies.data.total
                     }
                     onClick={() => setPage((n) => n + 1)}
-                  >
-                    Próxima
-                  </Button>
+                  ><span>Próxima</span><PageRight aria-hidden/></Button>} />
                 </nav>
               )}
           </section>
@@ -816,7 +1051,7 @@ export function ProspectingWorkspace({
             service={service}
             onClose={() => setQualify(null)}
             onQueued={(skipped) => {
-              setSelected(qualify.filter(c => skipped.includes(c.id)));
+              setSelected(qualify.filter((c) => skipped.includes(c.id)));
               refresh();
             }}
             onView={() => {

@@ -1,4 +1,6 @@
 "use client";
+import {PageControls} from "@/components/ui/page-controls";
+import {ChevronLeft as PageLeft, ChevronRight as PageRight} from "lucide-react";
 import { useState, useEffect, useRef } from "react";
 import Link from "next/link";
 import { ContactMemory } from "@/components/agent/contact-memory";
@@ -390,22 +392,19 @@ function Directory({ open }: { open: (id: string) => void }) {
           </div>
           {(offset > 0 || data.more) && (
             <div className="flex flex-wrap gap-2">
-              <Button
+              <PageControls page={offset / 20 + 1}
+                previous={<Button
                 type="button"
                 variant="outline"
                 disabled={!offset}
                 onClick={() => page(offset - 20)}
-              >
-                Anterior
-              </Button>
-              <Button
+              ><PageLeft aria-hidden/><span>Anterior</span></Button>}
+                next={<Button
                 type="button"
                 variant="outline"
                 disabled={!data.more}
                 onClick={() => page(offset + 20)}
-              >
-                Próxima
-              </Button>
+              ><span>Próxima</span><PageRight aria-hidden/></Button>} />
             </div>
           )}
         </>

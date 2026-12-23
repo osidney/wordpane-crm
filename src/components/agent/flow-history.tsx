@@ -1,4 +1,6 @@
 "use client";
+import {PageControls} from "@/components/ui/page-controls";
+import {ChevronLeft as PageLeft, ChevronRight as PageRight} from "lucide-react";
 import { useState, useEffect } from "react";
 import { Clock3, RefreshCw, Route, ArrowUpRight } from "lucide-react";
 import type { BlockTrace } from "@/lib/agent-graph";
@@ -410,23 +412,19 @@ export function FlowHistory() {
       ))}
       {data && (data.counts[state] ?? 0) > 10 && (
         <div className={row + " mt-3"}>
-          <Button
+          <PageControls page={page + 1}
+            previous={<Button
             size="sm"
             variant="outline"
             disabled={page === 0 || busy}
             onClick={() => move(page - 1)}
-          >
-            Anterior
-          </Button>
-          Página {page + 1}
-          <Button
+          ><PageLeft aria-hidden/><span>Anterior</span></Button>}
+            next={<Button
             size="sm"
             variant="outline"
             disabled={busy || (page + 1) * 10 >= (data.counts[state] ?? 0)}
             onClick={() => move(page + 1)}
-          >
-            Próxima
-          </Button>
+          ><span>Próxima</span><PageRight aria-hidden/></Button>} />
         </div>
       )}
     </section>

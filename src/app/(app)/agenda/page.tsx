@@ -19,6 +19,7 @@ import { agendaEntries, type AgendaEntry } from "@/server/agenda/events";
 import { agendaModuleKinds } from "@/server/agenda/module-events";
 import { AgendaTimeline } from "./agenda-timeline";
 import { RefreshAgenda } from "./cancel";
+import r from "@/components/routine.module.css";
 import styles from "./agenda.module.css";
 
 export const dynamic = "force-dynamic";
@@ -107,7 +108,7 @@ export default async function Agenda({ searchParams }: { searchParams: Promise<P
     const limit = view === "semana" ? 4 : 2;
     const extra = items.length - limit;
 
-    const stayInView = view === "semana";
+    const stayInView = view === "semana" || view === "mes";
 
     return <Link key={date} aria-description={!mini && items.length ? items.slice(0, limit).map(item => [item.time, item.name].filter(Boolean).join(" ")).join(" · ") : undefined}
       aria-label={[longDayLabel(date), date === today && "hoje", date === day && "data selecionada",
@@ -119,6 +120,7 @@ export default async function Agenda({ searchParams }: { searchParams: Promise<P
         <span className={styles.dateNumber} data-today={date === today || undefined}>{Number(date.slice(8))}</span>
         {items.length > 0 && <span className={styles.cellCount} aria-hidden>{items.length > 99 ? "99+" : items.length}</span>}
       </span>
+      {!mini && view==="mes"&&<span className={styles.dots} aria-hidden>{kinds.slice(0,3).map(k=><i key={k} data-kind={k}/>)}</span>}
       {!mini && <span className={styles.cellEvents}>
         {items.slice(0, limit).map(event => {
           const Icon = types[event.kind].icon;
@@ -133,6 +135,8 @@ export default async function Agenda({ searchParams }: { searchParams: Promise<P
     </Link>;
   }
 
+  const selected = byDay.get(day) ?? [];
+  const times = selected.map(e=>e.time).filter(Boolean).sort();
   const weekdays = weekdayShortNames().map(d => <span key={d} className={styles.weekday}>{d}</span>);
   return <main className={styles.page}>
     <div className={styles.content} data-view={view}>
@@ -171,7 +175,13 @@ export default async function Agenda({ searchParams }: { searchParams: Promise<P
             <nav aria-label="Visualização da agenda" className={styles.mode}>{Object.entries(views).map(([key, { label, icon: Icon }]) =>
               <Link key={key} aria-current={key === view ? "page" : undefined} href={href(key)}><Icon size={15} aria-hidden />{label}</Link>)}</nav>
           </header>
-          <details className={styles.refine}><summary>Filtros · {types[filter as keyof typeof types].label} {Object.keys(selection).length>0&&" · "+Object.keys(selection).length+" aplicados"}</summary>
+          {view==="mes"&&<nav className={styles.quick} aria-label="Tipos de compromisso">
+            {visibleTypes.filter(([k])=>["all","meet","message","task","charge","social",filter].includes(k)).map(([k,{label,icon:Icon}])=>
+              <Link key={k} data-kind={k} aria-current={filter===k?"true":undefined} href={href(view,day,k)} scroll={false}>
+                <Icon size={15}/>{label}
+              </Link>)}
+          </nav>}
+          <details className={styles.refine} open={!!listFilter}><summary>Filtros · {types[filter as keyof typeof types].label} {Object.keys(selection).length>0&&" · "+Object.keys(selection).length+" aplicados"}</summary>
           <Filters events={events} selection={selection} base={href()} storageKey={"agenda:"+session.organizationId+":"+session.userId}/>
           <AgendaFilter value={filter} options={visibleTypes.map(([key,{label}])=>({
             value:key, label:label+" ("+counts[key as keyof typeof types]+")", href:href(view,day,key)
@@ -189,7 +199,7 @@ export default async function Agenda({ searchParams }: { searchParams: Promise<P
           {view==="programacao"?<Program ai={canUseModule(session,"agent")} entries={details} today={today} timezone={timezone} />:<>
           <div className={styles.legend}>
             <span>Hoje</span><span>Data selecionada</span>
-            <a href="#compromissos">Ver compromissos <ChevronRight size={15} aria-hidden /></a>
+            {view==="mes"&&<a href="#programacao-dia">Ver dia</a>}<a href="#compromissos">Ver compromissos <ChevronRight size={15} aria-hidden /></a>
           </div>
           {view === "dia" ? <nav aria-label="Dias da semana" className={styles.dayStrip}>
             {datesOf(calendarRange).map((date, i) => {
@@ -221,8 +231,28 @@ export default async function Agenda({ searchParams }: { searchParams: Promise<P
           </div> : <div className={styles.grid} data-week={view === "semana" || undefined}>{weekdays}{datesOf(calendarRange).map(d => cell(d, false, view === "semana" ? d.slice(0, 7) : month))}</div>}
           </>}
         </section>
-        <AgendaTimeline entries={details} day={day} view={view} dayHref={view !== "dia" ? href("dia") : undefined} />
+        {view==="mes"&&<aside id="programacao-dia" className={r.rail} aria-label="Programação do dia">
+          <div className={r.summary}>
+            <small>{today===day?"Hoje":"Dia selecionado"}</small>
+            <strong className="first-letter:uppercase">{new Intl.DateTimeFormat("pt-BR",{weekday:"short",day:"numeric",month:"long",timeZone:"UTC"}).format(new Date(day+"T12:00Z"))}</strong>
+            <p>{selected.length} {selected.length===1?"compromisso":"compromissos"}{times.length>1?" · "+times[0]+" às "+times.at(-1):""}</p>
+            <Link className={r.link} href={href("dia")}>Abrir dia completo <ChevronRight size={15}/></Link>
+          </div>
+          <div className={r.box}>
+            <h3><ListChecks size={18}/> Programação do dia</h3>
+            {!selected.length&&<p>Nenhum compromisso nesta data com os filtros atuais.</p>}
+            {selected.map(e=>{
+              const {label,icon:Icon}=types[e.kind];
+              return <a className={r.slot} data-kind={e.kind} key={e.kind+e.id} href={"#"+e.kind+"-"+encodeURIComponent(e.id)}>
+                <div className={r.stamp}>{e.time||"Dia todo"}<span><Icon size={13}/>{label}</span><ChevronRight size={15}/></div>
+                <b>{e.name}</b><small>{[e.status,e.owner].filter(Boolean).join(" · ")}</small>
+              </a>;
+            })}
+            {canUseModule(session,"calendar",true)&&<Link className={r.link} href={"/bookings?fecha="+day}><Video size={16}/> Agendar reunião</Link>}
+          </div>
+        </aside>}
       </div>
+      <AgendaTimeline entries={details} day={day} view={view} dayHref={view !== "dia" ? href("dia") : undefined} />
     </div>
   </main>;
 }

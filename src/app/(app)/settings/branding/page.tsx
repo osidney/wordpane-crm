@@ -1,3 +1,4 @@
+import {portalLoginDefaults} from "@/server/settings/portal-login"
 import {readPreference} from "@/server/settings/center"
 import { BrandingClient } from "@/components/settings/branding-client";
 import { FaviconCard } from "@/components/settings/favicon-card";
@@ -15,10 +16,13 @@ export default async function BrandingSettingsPage() {
   const session = await getSessionOrNull();
   const branding = await getBranding(session?.organizationId);
   const login=session?.role==="owner"?await readPreference(session.organizationId,"login"):null
+  const portal=session?.role==="owner"?await readPreference(session.organizationId,"portal-login"):null;
+  const defaults=portal&&session?await portalLoginDefaults(session.organizationId,branding.accent):undefined;
   const channels = [...enabledChannels()];
 
   return (
     <BrandingClient login={login?{brand:branding,revision:login.revision,initial:login.data?.section==="login"?login.data.value:null}:undefined}
+      portalLogin={portal?{brand:branding,revision:portal.revision,initial:portal.data?.section==="portal-login"?portal.data.value:null,portal:true,defaults}:undefined}
       favicon={branding.favicon}
       horizontalLogo={branding.logo}
       defaultTabDescription={productName(channels)}

@@ -17,7 +17,7 @@ afterEach(()=>{
   vi.useRealTimers();
 });
 
-function setup(replyDuringDraft=false, message?:string) {
+function setup(replyDuringDraft=false, message?:string, paused=false) {
   vi.useFakeTimers();
   vi.setSystemTime(new Date("2026-12-07T13:00:00Z"));
   const run={id:"run",organization_id:"org",conversation_id:"chat",owner_id:"member",
@@ -29,6 +29,7 @@ function setup(replyDuringDraft=false, message?:string) {
   let replied=false;
   mocks.sql.mockImplementation((strings:TemplateStringsArray|string[])=>{
     const query=strings.join("?");
+    if(query.includes("from autonomy_control"))return [{stopped:paused}];
     if (query.includes("set state='processing'")) {
       if (claimed) return [];
       claimed=true;
@@ -59,6 +60,13 @@ function setup(replyDuringDraft=false, message?:string) {
 }
 
 describe("Worker de Follow-up",()=>{
+  it("interrompe antes de gerar e enviar durante a pausa central",async()=>{
+    setup(false,undefined,true);
+    await processFollowups();
+    expect(mocks.chat).not.toHaveBeenCalled();
+    expect(mocks.send).not.toHaveBeenCalled();
+    expect(mocks.sql.mock.calls.some(c=>c.includes("Automação pausada na Central de autonomia. Revise o retorno."))).toBe(true);
+  });
   it("uses the generated draft and records a confirmed send",async()=>{
     const draft=setup();
     await processFollowups();

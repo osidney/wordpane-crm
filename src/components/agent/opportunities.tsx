@@ -1,4 +1,6 @@
 "use client";
+import {PageControls} from "@/components/ui/page-controls";
+import {ChevronLeft as PageLeft, ChevronRight as PageRight} from "lucide-react";
 import type { RecoveryPreview, FollowupInput } from "@/lib/followup";
 import { useState, useEffect } from "react";
 import { ArrowUpRight, ChevronDown, RefreshCw, Target } from "lucide-react";
@@ -129,23 +131,19 @@ export function Pages({
 }) {
   return page > 1 || more ? (
     <div className="flex flex-wrap items-center justify-end gap-2 border-t pt-3">
-      <Button
+      <PageControls page={page}
+        previous={<Button
         variant="outline"
         size="sm"
         disabled={busy || page === 1}
         onClick={() => go(page - 1)}
-      >
-        Anterior
-      </Button>
-      <span className={muted}>Página {page}</span>
-      <Button
+      ><PageLeft aria-hidden/><span>Anterior</span></Button>}
+        next={<Button
         variant="outline"
         size="sm"
         disabled={busy || !more || page >= 10000}
         onClick={() => go(page + 1)}
-      >
-        Próxima
-      </Button>
+      ><span>Próxima</span><PageRight aria-hidden/></Button>} />
     </div>
   ) : null;
 }

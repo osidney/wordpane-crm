@@ -1,17 +1,19 @@
 .page {
+  background: var(--wp-canvas);
   height: 100%;
   overflow: auto;
-  padding: clamp(0.75rem, 2vw, 2rem);
+  padding: var(--wp-inset) var(--wp-edge);
   container-type: inline-size;
 }
 .stack {
   display: grid;
   gap: 1rem;
-  max-width: 76rem;
+  max-width: var(--wp-content);
   margin: auto;
   min-width: 0;
 }
 .panel {
+  box-shadow: var(--wp-panel-shadow);
   border: 1px solid var(--border);
   border-radius: 1rem;
   background: var(--bg-raised);
@@ -36,14 +38,10 @@
   display: grid;
   gap: 0.8rem;
 }
-.columns,
-.stats {
+.columns {
   display: grid;
   gap: 0.8rem;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
-}
-.stats {
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr));
 }
 .page label {
   display: grid;

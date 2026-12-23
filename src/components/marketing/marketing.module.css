@@ -2,8 +2,9 @@
   height: 100%;
   overflow-y: auto;
   container-type: inline-size;
-  background: var(--bg-subtle);
+  background: var(--wp-canvas);
 }
+.socialFrame,
 .content,
 .stack,
 .card,
@@ -18,6 +19,7 @@
   gap: 1rem;
   align-content: start;
 }
+.socialFrame,
 .content,
 .form {
   font-size: 0.875rem;
@@ -26,9 +28,10 @@
   overflow-wrap: anywhere;
   font-variant-numeric: tabular-nums;
 }
+.socialFrame,
 .content {
-  max-width: 100rem;
-  padding: clamp(0.75rem, 2.45cqw, 2rem);
+  max-width: var(--wp-content);
+  padding: var(--wp-inset);
   margin: auto;
 }
 .content svg,
@@ -146,7 +149,7 @@
   border: 1px solid var(--border);
   border-radius: 1rem;
   padding: clamp(0.8rem, 1.55cqw, 1.25rem);
-  box-shadow: var(--crm-surface-shadow);
+  box-shadow: var(--wp-panel-shadow);
 }
 .note {
   background: var(--bg-subtle);
@@ -356,7 +359,7 @@
   overflow-wrap: anywhere;
 }
 .table tbody tr:hover {
-  background: var(--bg-subtle);
+  background: var(--wp-canvas);
 }
 .empty {
   padding: 1.6rem 0.88rem;
@@ -370,7 +373,7 @@
   border-radius: 0.7rem;
   object-fit: cover;
   flex: none;
-  background: var(--bg-subtle);
+  background: var(--wp-canvas);
 }
 @container (max-width:65rem) {
   .metrics {
@@ -438,6 +441,7 @@
   }
 }
 @container (max-width:33rem) {
+  .socialFrame,
   .content,
   .two,
   .half {
@@ -510,5 +514,16 @@
 }
 .specialists button:is(:hover, :focus-visible) {
   border-color: var(--accent);
-  background: var(--bg-subtle);
+  background: var(--wp-canvas);
 }
+
+.metrics .card:nth-child(5n+1) {--metric-tone:var(--wp-blue)}
+.metrics .card:nth-child(5n+2) {--metric-tone:var(--wp-violet)}
+.metrics .card:nth-child(5n+3) {--metric-tone:var(--wp-teal)}
+.metrics .card:nth-child(5n+4) {--metric-tone:var(--wp-amber)}
+.metrics .metricName, .metrics .ico {
+  color:color-mix(in srgb,var(--metric-tone,var(--accent-text)) 74%,var(--text));
+  font-weight:620;
+}
+.metrics .ico {background:transparent}
+.metrics .value {font-weight:720}

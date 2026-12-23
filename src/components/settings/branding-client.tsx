@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState, type ReactNode } from "react";
+import Link from "next/link"
 import {LoginEditor} from "./login-editor"
 import center from "./center.module.css"
 import { useRouter,useSearchParams } from "next/navigation";
@@ -44,11 +45,12 @@ function accentVars(s: AccentSet): React.CSSProperties {
 }
 
 export function BrandingClient({
-  login, favicon = null,
+  login, portalLogin, favicon = null,
   logo,
   horizontalLogo,
   defaultTabDescription,
 }: {
+  portalLogin?:React.ComponentProps<typeof LoginEditor>;
   login?:React.ComponentProps<typeof LoginEditor>;
   horizontalLogo?: Branding["logo"];
   logo: ReactNode;
@@ -62,10 +64,11 @@ export function BrandingClient({
    */
   favicon?: Branding["favicon"];
 }) {
-  const param=useSearchParams().get("aba")
-  const [tab,setTab]=useState(login&&param==="login"?"Tela de login":"Identidade")
-  const loginEnabled=Boolean(login)
-  useEffect(()=>{setTab(loginEnabled&&param==="login"?"Tela de login":"Identidade")},[param,loginEnabled])
+  const params=useSearchParams()
+  const param=params.get("guia")??params.get("aba")
+  const initialTab=login&&param==="login"?"Login do CRM":portalLogin&&param==="portal-login"?"Login do portal":"Identidade"
+  const [tab,setTab]=useState(initialTab)
+  useEffect(()=>{setTab(initialTab)},[initialTab])
   const router = useRouter();
   const mode = useResolvedTheme();
   const [name, setName] = useState("");
@@ -127,10 +130,11 @@ export function BrandingClient({
   return (
     <div className={styles.page}>
       <PageHeader variant="featured" icon={Palette} title="Marca do CRM"
-        description="Personalize a identidade da empresa no CRM e no Portal do cliente." />
-      <div className={center.tabs}>{["Identidade","Portal do cliente",...(login?["Tela de login"]:[])].map(x=><button key={x} aria-pressed={tab===x} onClick={()=>setTab(x)}>{x}</button>)}</div>
-      {login&&<div hidden={tab!=="Tela de login"}><LoginEditor {...login}/></div>}
-      <div className={styles.columns} style={tab==="Tela de login"?{display:"none"}:undefined}>
+        description="Personalize a identidade da empresa no CRM e no Portal do cliente." actions={<Link href="/settings/appearance?guia=cores" className={center.btn}><Palette size={16}/> Cores e menu lateral</Link>} />
+      <div className={center.tabs}>{["Identidade","Portal do cliente",...(login?["Login do CRM","Login do portal"]:[])].map(x=><button key={x} aria-pressed={tab===x} onClick={()=>setTab(x)}>{x}</button>)}</div>
+      {login&&<div hidden={tab!=="Login do CRM"}><LoginEditor {...login}/></div>}
+      {portalLogin&&<div hidden={tab!=="Login do portal"}><LoginEditor {...portalLogin}/></div>}
+      <div className={styles.columns} style={tab.startsWith("Login do")?{display:"none"}:undefined}>
         {!loaded ? <p role="status" className={styles.hint}>Carregando marca…</p> : (
           <form className={styles.stack} onSubmit={event => { event.preventDefault(); void save(); }}>
             <section className={styles.panel} style={tab!=="Identidade"?{display:"none"}:undefined}>

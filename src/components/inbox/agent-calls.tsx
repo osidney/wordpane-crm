@@ -1,4 +1,6 @@
 "use client";
+import {PageControls} from "@/components/ui/page-controls";
+import {ChevronLeft as PageLeft, ChevronRight as PageRight} from "lucide-react";
 import Link from "next/link";
 import { TasksModuleContext } from "@/components/tasks/module-context";
 import { useContext, useEffect, useState } from "react";
@@ -168,7 +170,8 @@ export function CallHistory({ thread }: { thread?: string }) {
       )}
       {(more || page > 0) && (
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <Button
+          <PageControls page={page + 1}
+            previous={<Button
             size="sm"
             variant="outline"
             disabled={page === 0}
@@ -176,11 +179,8 @@ export function CallHistory({ thread }: { thread?: string }) {
               setCalls(undefined);
               go((p) => p - 1);
             }}
-          >
-            Anterior
-          </Button>
-          <span>{page + 1}</span>
-          <Button
+          ><PageLeft aria-hidden/><span>Anterior</span></Button>}
+            next={<Button
             size="sm"
             variant="outline"
             disabled={!more}
@@ -188,9 +188,7 @@ export function CallHistory({ thread }: { thread?: string }) {
               setCalls(undefined);
               go((p) => p + 1);
             }}
-          >
-            Próxima
-          </Button>
+          ><span>Próxima</span><PageRight aria-hidden/></Button>} />
         </div>
       )}
     </section>

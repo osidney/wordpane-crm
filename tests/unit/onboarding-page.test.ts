@@ -7,6 +7,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const getSessionOrNull = vi.hoisted(() => vi.fn());
 const guideStatus = vi.hoisted(() => vi.fn());
+const marketingOwner = vi.hoisted(() => vi.fn());
+vi.mock("@/server/marketing/access", () => ({ marketingOwner }));
 const guideFirst = vi.hoisted(() => vi.fn());
 
 vi.mock("@/lib/auth/session", () => ({ getSessionOrNull }));
@@ -41,6 +43,7 @@ beforeEach(() => {
   getSessionOrNull.mockReset();
   guideStatus.mockReset();
   guideFirst.mockReset();
+  marketingOwner.mockReset().mockResolvedValue(null);
 });
 
 describe("quién configura", () => {
@@ -62,6 +65,14 @@ describe("/onboarding", () => {
     getSessionOrNull.mockResolvedValue(member);
     await expect(OnboardingPage()).rejects.toThrow("redirect:/inbox");
     expect(guideStatus).not.toHaveBeenCalled();
+  });
+
+  it.each([true, false])("atalho do Estúdio respeita o acesso a Redes sociais (%s)", async (allowed) => {
+    getSessionOrNull.mockResolvedValue(owner);
+    guideStatus.mockResolvedValue({ steps: [], complete: false, enabled: false });
+    marketingOwner.mockResolvedValue(allowed ? owner : null);
+    const page = await OnboardingPage();
+    expect(page.props.studio).toBe(allowed);
   });
 
   it("el propietario ve la guía resuelta en el servidor", async () => {

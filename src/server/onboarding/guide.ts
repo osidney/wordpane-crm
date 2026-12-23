@@ -66,17 +66,17 @@ export function guideFrom(status: OnboardingStatus): Guide {
       key: "agent",
       title: "Configure seu agente",
       description:
-        "Escolha um nome e informe o que sua empresa faz. Para ver um exemplo, carregue os dados de demonstração na caixa de entrada.",
+        "Defina o nome do agente, descreva sua empresa e indique como ele deve atender seus clientes.",
       done: ready(profile),
       href: "/agent",
-      cta: "Abrir agente",
+      cta: "Agentes de IA",
       hint: ready(profile) ? null : (profile?.nextAction ?? null),
     },
     {
       key: "ai",
       title: "Conecte seu provedor de IA",
       description:
-        "Escolha a conta que fornecerá os modelos de IA ao seu agente. Informe a chave e o modelo do OpenRouter ou de um provedor compatível com a API da OpenAI. A cobrança ocorre na sua conta do provedor.",
+        "Escolha o modelo de atendimento e informe a chave do provedor. O consumo é cobrado na conta conectada.",
       done: ready(ai),
       href: "/settings/ai",
       cta: "Conectar provedor",

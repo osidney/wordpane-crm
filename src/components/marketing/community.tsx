@@ -1,4 +1,6 @@
 "use client";
+import {PageControls} from "../ui/page-controls";
+import {ChevronsLeft as FirstPage,ChevronRight as MorePage} from "lucide-react";
 import { useState } from "react";
 import { MessageCircle, AtSign, Star, RefreshCw } from "lucide-react";
 import {
@@ -27,10 +29,11 @@ type Review = {
   op: Query["action"] | { kind: "task"; item: Entry };
 };
 const read = { kind: "read" } as const;
-export function Community({ section }: { section: Area }) {
-  return <Panel section={section} key={section} />;
+type CommunityProps = { section: Area; embedded?: boolean };
+export function Community({ section, embedded }: CommunityProps) {
+  return <Panel section={section} embedded={embedded} key={section} />;
 }
-function Panel({ section }: { section: Area }) {
+function Panel({ section, embedded }: CommunityProps) {
   const reviews = section === "reviews",
     comments = section === "comments";
   const [keys, setKeys] = useState<Pick[]>(),
@@ -181,17 +184,21 @@ function Panel({ section }: { section: Area }) {
   return (
     <div className={s.form}>
       <section className={s.card}>
-        <Head
-          title={areas[section]}
-          icon={reviews ? Star : comments ? MessageCircle : AtSign}
-        />
-        <p>
-          {reviews
-            ? "Acompanhe avaliações e o desempenho da unidade no Google."
-            : comments
-              ? "Consulte publicações comentadas e gerencie regras por palavra-chave."
-              : "Revise marcações recebidas nas contas conectadas, conforme a rede disponibilizar."}
-        </p>
+        {!embedded && (
+          <>
+            <Head
+              title={areas[section]}
+              icon={reviews ? Star : comments ? MessageCircle : AtSign}
+            />
+            <p>
+              {reviews
+                ? "Acompanhe avaliações e o desempenho da unidade no Google."
+                : comments
+                  ? "Consulte publicações comentadas e gerencie regras por palavra-chave."
+                  : "Revise marcações recebidas nas contas conectadas, conforme a rede disponibilizar."}
+            </p>
+          </>
+        )}
         <div className={s.row}>
           {keys && keys.length > 0 && (
             <label>
@@ -744,24 +751,8 @@ function Panel({ section }: { section: Area }) {
             </>
           )}
           <div className={s.row}>
-            {cursor && (
-              <Button
-                disabled={busy}
-                variant="outline"
-                onClick={() => load(key, id, post, "")}
-              >
-                Primeira página
-              </Button>
-            )}
-            {f.next && (
-              <Button
-                disabled={busy}
-                variant="outline"
-                onClick={() => load(key, id, post, f.next)}
-              >
-                Próxima página
-              </Button>
-            )}
+            <PageControls previous={cursor&&<Button disabled={busy} variant="outline" onClick={()=>load(key,id,post,"")}><FirstPage aria-hidden/><span>Primeira página</span></Button>}
+              next={f.next&&<Button disabled={busy} variant="outline" onClick={()=>load(key,id,post,f.next)}><span>Próxima</span><MorePage aria-hidden/></Button>}/>
           </div>
         </>
       )}

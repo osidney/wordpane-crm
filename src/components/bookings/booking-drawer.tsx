@@ -90,10 +90,10 @@ export function BookingDrawer({
         aria-label="Fechar agendamento"
         tabIndex={-1}
         onClick={onClose}
-        className="fixed inset-0 z-40 bg-overlay md:hidden"
+        className="fixed inset-0 z-40 bg-overlay lg:hidden"
       />
 
-      <aside
+      <aside data-booking-panel=""
         role="dialog"
         aria-label={`${isSession ? "Agendamento" : "Bloqueio"}: ${bookingTitle(b)}`}
         className="fixed inset-y-0 right-0 z-50 flex w-[min(400px,94vw)] flex-col border-l bg-popover shadow-pop lg:static lg:z-auto lg:w-[360px] lg:shrink-0 lg:overflow-hidden lg:rounded-2xl lg:border lg:shadow-sm"
@@ -115,22 +115,22 @@ export function BookingDrawer({
           </button>
         </header>
 
-        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
+        <div className="min-h-0 overflow-y-auto overscroll-contain">
           {/* Qué y cuándo */}
-          <section className="space-y-3 border-b p-4">
+          <section className="space-y-3 border-b bg-brand-tint p-4">
             <div className="flex items-start gap-3">
               <span aria-hidden className={cn("mt-1.5 h-3 w-3 shrink-0 rounded-full", tone.dot)} />
               <div className="min-w-0">
                 <p
                   className={cn(
-                    "text-[17px] font-bold leading-snug",
+                    "text-[19px] font-bold tracking-tight leading-snug",
                     b.status === "cancelada" && "text-text-3 line-through"
                   )}
                 >
                   {bookingTitle(b)}
                 </p>
                 {first && last && (
-                  <p className="mt-0.5 text-sm text-text-2 first-letter:uppercase">
+                  <p className="my-1 text-sm font-semibold text-text-2 first-letter:uppercase">
                     {longDayLabel(first.day)} · {hhmm(first.startMin)} – {hhmm(last.endMin)}
                     {last.day !== first.day && " do dia seguinte"}
                   </p>
@@ -250,7 +250,7 @@ export function BookingDrawer({
         </div>
 
         {active && (
-          <footer className="flex flex-wrap gap-2 border-t p-4">
+          <footer className="grid grid-cols-2 gap-2 p-4 [&>button:first-child]:col-span-2 [&>button:last-child]:col-span-2">
             <Button
               size="sm"
               variant={rescheduling ? "default" : "secondary"}

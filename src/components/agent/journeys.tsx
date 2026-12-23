@@ -1,4 +1,5 @@
 "use client";
+import { commercialPersona } from "@/lib/agent-expertise";
 import { askCrm } from "@/components/ui/ask-crm";
 import { useRef, useState, useEffect } from "react";
 import {
@@ -263,7 +264,7 @@ export function Journeys({
                   }))}
                   set={(value) => {
                     select(value);
-                    edit(script(Number(value)));
+                    edit(script(Number(value),team));
                   }}
                 />
                 <Field label="Personagem">
@@ -276,6 +277,9 @@ export function Journeys({
                 </Field>
               </div>
               <p className={muted}>
+                {scenario.persona===commercialPersona && <span className="mb-2 block text-brand-text">
+                  Revise os destinos de pré-vendas, fechamento e agenda. {scenario.turns.some(t=>!t.expected) ? "Há destinos sem especialista definido. Selecione um perfil para validar cada passo." : "Teste o fluxo antes de publicar."} A simulação não reserva horários nem altera negociações.
+                </span>}
                 Trocar o roteiro inicial substitui as mensagens e os destinos
                 esperados.
               </p>

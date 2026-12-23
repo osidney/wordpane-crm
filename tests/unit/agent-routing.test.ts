@@ -276,3 +276,23 @@ it.each(["sent", "approved", "cancelled", "rejected"] as const)(
     );
   },
 );
+
+const gate = vi.hoisted(() => vi.fn());
+vi.mock("@/server/autonomy/gate", () => ({ reserveAutonomy: gate, finishAutonomy: vi.fn() }));
+it.each([
+  ["pending", "pending"],
+  ["suggested", "observed"],
+  ["observed", "observed"],
+  ["blocked", "manual"],
+])("política central %s impede envio automático sem pausar a conversa", async (status, expected) => {
+  team.channels.wa = "auto";
+  row.mode = "auto";
+  gate.mockResolvedValueOnce({ allowed: false, reason: "Revisão", status, ticket: null });
+  await handleTeam(event, team, 2);
+  expect(gate).toHaveBeenCalledWith({
+    org: "org", channel: "wa", area: "service", agent: "Vendas", reference: "turn", action: "reply",
+  });
+  expect(row.state).toBe(expected);
+  expect(send).not.toHaveBeenCalled();
+  expect(paused).toBe(false);
+});

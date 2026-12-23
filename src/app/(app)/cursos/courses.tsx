@@ -118,9 +118,9 @@ export function Courses({
   return (
     <div
       ref={root}
-      className="h-full min-h-0 overflow-y-auto overscroll-contain"
+      className="h-full min-h-0 overflow-y-auto overscroll-contain bg-[var(--wp-canvas)]"
     >
-      <div className="mx-auto max-w-7xl space-y-5 p-3 text-sm [overflow-wrap:anywhere] md:p-6">
+      <div className="wp-module-body space-y-4 text-sm [overflow-wrap:anywhere]">
         <PageHeader
           icon={GraduationCap}
           title="Cursos e treinamentos"
@@ -187,14 +187,11 @@ export function Courses({
                 if (t !== tab) move(t);
               }}
             >
-              <div className="grid grid-cols-2 lg:grid-cols-5 rounded-xl bg-subtle p-1">
+              <div className="wp-section-tabs" role="group" aria-label="Áreas de cursos">
                 {options.map(({ value, label, icon: Icon }) => (
                   <Button
                     key={value}
                     variant="ghost"
-                    className={
-                      tab === value ? "bg-card text-brand-text shadow-sm" : ""
-                    }
                     aria-pressed={tab === value}
                     onClick={() => {
                       if (value !== tab) move(value);

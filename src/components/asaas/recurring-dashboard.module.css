@@ -5,9 +5,9 @@
   container-type: inline-size;
 }
 .content {
-  max-width: 100rem;
+  max-width: var(--wp-content);
   margin: 0 auto;
-  padding: clamp(.75rem, 2vw, 1.75rem);
+  padding: var(--wp-inset);
   display: grid;
   gap: .85rem;
 }

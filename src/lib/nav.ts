@@ -4,7 +4,7 @@ import { GraduationCap, Package, ScrollText, FileCheck, Wheat, Utensils, Scale,
   ReceiptText,
   ChartColumn, TrendingUp, BrainCircuit,
   CalendarCheck,
-  Inbox, Instagram, Mail,
+  Inbox, Share2, Mail,
   Kanban, RotateCcw,
   ListChecks,
   Settings,
@@ -13,6 +13,7 @@ import { GraduationCap, Package, ScrollText, FileCheck, Wheat, Utensils, Scale,
   type LucideIcon,
 } from "lucide-react";
 import { verticalCatalog, verticalIds, type VerticalId } from "@/lib/verticals";
+import { socialPath } from "./social-hub";
 import { instagramWorkspaceHref } from "@/lib/instagram-automations";
 import { canConfigure } from "@/lib/auth/roles";
 
@@ -37,6 +38,8 @@ export type NavItem = {
 export type NavGroup = {
   /** Encabezado pequeño; sin él, el grupo es una entrada suelta. */
   title?: string;
+  separated?: boolean;
+  dividers?: string[];
   items: NavItem[];
 };
 
@@ -57,7 +60,8 @@ const defaultNav: readonly (readonly DefaultNavItem[])[] = [
   [
     { href: "/meu-dia", label: "Meu dia", icon: CalendarCheck },
     { href: "/inbox", label: "Caixa de entrada", icon: Inbox, badge: true },
-    { href: instagramWorkspaceHref, label: "Automações de Instagram", icon: Instagram, module: "instagramAutomations" },
+    { href: socialPath, label: "Redes sociais", icon: Share2, module: "marketing" },
+    { href: instagramWorkspaceHref, label: "Redes sociais", icon: Share2, module: "instagramAutomations" },
     { href: "/tarefas", label: "Tarefas", icon: ListTodo, module: "tasks" },
     { href: "/agenda", label: "Agenda", icon: CalendarDays, module: "agenda" },
     { href: "/pipeline", label: "Funis de vendas", icon: Kanban },
@@ -92,7 +96,9 @@ export const MENU_HREFS = defaultNav.flatMap(group => group.map(item => item.hre
 export function appNavGroups(options: AppNavOptions): NavGroup[] {
   return defaultNav.map(group => ({
     items: group
-      .filter(({ module, configureOnly, canDelegate }) =>
+      .filter(({ href, module, configureOnly, canDelegate }) =>
+        (href !== socialPath || options.role === "owner") &&
+        (href !== instagramWorkspaceHref || !options.marketing || options.role !== "owner") &&
         (!module || options[module]) &&
         (!configureOnly || canConfigure(options.role) || (canDelegate && options.delegated)),
       )
@@ -103,6 +109,12 @@ export function appNavGroups(options: AppNavOptions): NavGroup[] {
 export const CUSTOM_MENU = "@menu-personalizado";
 export const MENU_SEPARATOR = "@separador";
 export const MAX_MENU_SEPARATORS = 24;
+export const MENU_GROUP="@grupo:";
+export const MAX_MENU_GROUPS=24;
+
+export function validGroupName(label:string){
+  return label.length<=36 && label===label.trim() && label.length>0 && !/[\p{Cc}\p{Cf}]/u.test(label);
+}
 
 export function menuOrderEntries(groups: NavGroup[]): string[] {
   return groups.flatMap(({ items }, index) => [
@@ -113,11 +125,37 @@ export function menuOrderEntries(groups: NavGroup[]): string[] {
 
 export function orderNavGroups(defaults: NavGroup[], menuOrder: string[]): NavGroup[] {
   if (menuOrder.length === 0) return defaults;
+  const social = defaults.flatMap(g=>g.items).find(i=>i.href===socialPath || i.href===instagramWorkspaceHref);
+  if (social) menuOrder = menuOrder.map(h => h===instagramWorkspaceHref || h===socialPath ? social.href : h);
   // Preserve a ordem personalizada e inclua a nova entrada ao lado de Campanhas.
   const campaignsIndex = menuOrder.indexOf("/campanhas");
   if (campaignsIndex >= 0 && !menuOrder.includes("/formularios")) {
     menuOrder = [...menuOrder];
     menuOrder.splice(campaignsIndex + 1, 0, "/formularios");
+  }
+  if(menuOrder[0]===CUSTOM_MENU && menuOrder[1]?.startsWith(MENU_GROUP)){
+    const remaining=new Map(defaults.flatMap(g=>g.items.map(item=>[item.href,item] as const)));
+    const result:NavGroup[]=[];
+    let current:NavGroup|undefined;
+    let divide=false;
+    for(const entry of menuOrder.slice(1)){
+      if(entry===MENU_SEPARATOR){divide=true;continue}
+      if(entry.startsWith(MENU_GROUP)){
+        current={title:entry.slice(MENU_GROUP.length),items:[],dividers:[],separated:divide};
+        result.push(current);
+        divide=false;
+        continue;
+      }
+      const item=remaining.get(entry);
+      if(item&&current){
+        if(divide)current.dividers!.push(entry);
+        current.items.push(item);
+        remaining.delete(entry);
+        divide=false;
+      }
+    }
+    if(remaining.size)result.push({items:[...remaining.values()]});
+    return result;
   }
   if (menuOrder[0] === CUSTOM_MENU) {
     const remaining = new Map(defaults.flatMap(({ items }) => items.map((item) => [item.href, item])));
@@ -260,6 +298,7 @@ export function settingsSections({
 
 /** Activa si la ruta es la entrada o cuelga de ella (`/inbox/cv_123`). */
 export function isNavActive(pathname: string, href: string): boolean {
+  if (href === socialPath && pathname === instagramWorkspaceHref) return true;
   return pathname === href || pathname.startsWith(`${href}/`);
 }
 

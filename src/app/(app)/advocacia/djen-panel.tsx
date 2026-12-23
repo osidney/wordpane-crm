@@ -1,5 +1,7 @@
 "use client";
 
+import {PageControls} from "@/components/ui/page-controls";
+import {ChevronLeft as PageLeft, ChevronRight as PageRight} from "lucide-react";
 import { useActionState, useState } from "react";
 import { ExternalLink, Search } from "lucide-react";
 import { ActionForm } from "@/components/automation/action-form";
@@ -77,10 +79,11 @@ export function DjenPanel({ today, caseId = null, initialProcess = "", caseProce
       </ul>}
       {result.filters && pages > 1 && <form action={submit} aria-label="Páginas do DJEN" className="flex flex-wrap items-center justify-between gap-2 border-t pt-3">
         {Object.entries(result.filters).filter(([key]) => key !== "page").map(([key, value]) => <input key={key} type="hidden" name={key} value={value} />)}
-        <span className="text-sm text-text-2">Página {current} de {pages}</span>
+
         <div className="flex gap-2">
-          <Button type="submit" variant="outline" name="page" value={current - 1} disabled={pending || current <= 1}>Anterior</Button>
-          <Button type="submit" variant="outline" name="page" value={current + 1} disabled={pending || current >= pages}>Próxima</Button>
+          <PageControls page={current} pages={pages}
+            previous={<Button type="submit" variant="outline" name="page" value={current - 1} disabled={pending || current <= 1}><PageLeft aria-hidden/><span>Anterior</span></Button>}
+            next={<Button type="submit" variant="outline" name="page" value={current + 1} disabled={pending || current >= pages}><span>Próxima</span><PageRight aria-hidden/></Button>} />
         </div>
       </form>}
     </>}

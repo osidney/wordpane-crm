@@ -61,3 +61,14 @@ export function timeline(rows: Entry[], accessible: Task[], history: boolean, da
   }
   return days;
 }
+
+/** Mantém as famílias na ordem cronológica, inclusive quando só há subtarefas visíveis. */
+export function routineGroups(groups: Map<string, Family[]>, today: string) {
+  const result = new Map<string, Family[]>();
+  for (const [date, families] of groups) {
+    const title = !date ? "Sem prazo" : date < today ? "Atrasadas" : date === today ? "Hoje" : "Próximos dias";
+    if (!result.has(title)) result.set(title, []);
+    result.get(title)!.push(...families);
+  }
+  return result;
+}

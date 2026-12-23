@@ -1,0 +1,165 @@
+/* Cabeçalhos de trabalho e navegação interna. Preservar as faixas dos diálogos e páginas públicas. */
+.app-marco header:is(.crm-light-heading,.crm-page-heading):has(h1) h1 {
+  font-size: clamp(1.65rem, 2.55vw, 2.0625rem);
+  line-height: 1.18;
+  letter-spacing: -.044em;
+  font-weight: 740;
+  overflow-wrap: anywhere;
+  color: var(--text);
+}
+.app-marco header:is(.crm-light-heading,.crm-page-heading):has(h1) .crm-band-muted {
+  font-size: .875rem;
+  margin-top: .3125rem;
+  color: var(--text-2);
+  line-height: 1.5;
+}
+.app-marco header:is(.crm-light-heading,.crm-page-heading):has(h1) :is(.crm-heading-icon,.crm-band-icon)[aria-hidden="true"] {
+  display: none;
+}
+.app-marco header:is(.crm-light-heading,.crm-page-heading):has(h1) .crm-band-actions :is(button,a):not([role="switch"]) {
+  min-height: 2.5rem;
+  border-radius: .625rem;
+  font-size: .8125rem;
+  font-weight: 620;
+}
+.app-marco .crm-panel-heading { background: var(--bg-raised); }
+.app-marco .crm-card { box-shadow: var(--wp-panel-shadow); }
+.app-marco :is(button,a).wp-metric[data-kind] {
+  --wp-metric-bg: var(--bg-raised);
+  --wp-metric-line: var(--border);
+}
+.app-marco :is(div.wp-workbar > nav,nav.wp-tabs,.wp-section-tabs) {
+  display: flex;
+  flex-wrap: wrap;
+  width: 100%;
+  min-width: 0;
+  align-items: stretch;
+  padding: 0;
+  gap: 0 clamp(.75rem, 2vw, 1.75rem);
+  border-radius: 0;
+  border: 0;
+  border-bottom: 1px solid var(--border);
+  background: transparent;
+}
+.app-marco :is(div.wp-workbar > nav,nav.wp-tabs,.wp-section-tabs) > :is(a,button) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: .56rem;
+  min-height: 3.0625rem;
+  height: auto;
+  max-width: 100%;
+  min-width: 0;
+  flex: 0 1 auto;
+  padding: .5rem .1875rem;
+  border-radius: 0;
+  border: 0;
+  border-bottom: 3px solid transparent;
+  background: transparent;
+  box-shadow: none;
+  font-size: .8125rem;
+  font-weight: 620;
+  color: var(--text-2);
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.app-marco :is(div.wp-workbar > nav,nav.wp-tabs,.wp-section-tabs) > :is(a,button):is(:hover,:focus-visible) {
+  background: transparent;
+  color: var(--accent-text);
+}
+.app-marco :is(div.wp-workbar > nav,nav.wp-tabs,.wp-section-tabs) > :is(a,button):is([aria-current="page"],[aria-pressed="true"]) {
+  background: transparent;
+  box-shadow: none;
+  color: var(--accent-text);
+  border-bottom-color: currentColor;
+}
+@media (max-width: 767px) {
+  .app-marco header:is(.crm-light-heading,.crm-page-heading):has(h1) h1 { font-size: 1.625rem; }
+  .app-marco header:is(.crm-light-heading,.crm-page-heading):has(h1) .crm-band-muted { font-size: .8125rem; }
+  .app-marco :is(div.wp-workbar > nav,nav.wp-tabs,.wp-section-tabs) { column-gap: .75rem; }
+  .app-marco :is(div.wp-workbar > nav,nav.wp-tabs,.wp-section-tabs) > :is(a,button) {
+    min-height: 2.75rem;
+    font-size: .75rem;
+    gap: .35rem;
+  }
+}
+
+/* Ritmo e cores das áreas de trabalho. A marca define ações e seleção. */
+.app-marco {
+  --wp-inset: clamp(.875rem,2.2vw,2.125rem);
+  --wp-gap: 1rem;
+  --wp-content: 100rem;
+  --wp-edge: max(var(--wp-inset), calc((100% - var(--wp-content)) / 2 + var(--wp-inset)));
+}
+.wp-module-body {
+  width: 100%;
+  min-width: 0;
+  max-width: var(--wp-content);
+  margin-inline: auto;
+  padding: var(--wp-inset);
+}
+.app-marco .wp-advisor {
+  --crm-band-pattern: none;
+  --crm-band-muted: #ffffff;
+  color: #fff;
+  background: var(--wp-advisor-bg);
+  border-radius: var(--wp-panel-radius);
+}
+.app-marco .wp-advisor :is(h2,p) {color:#ffffff}
+.app-marco .wp-advisor a:not([class]), .app-marco .wp-advisor .crm-band-button {
+  color: var(--wp-ai-deep);
+  background: white;
+  border-color: transparent;
+  border-radius: .625rem;
+  font-size: .8125rem;
+  min-height: 2.5rem;
+}
+.app-marco .wp-advisor .crm-band-button:hover {background:var(--accent-tint)}
+.app-marco .crm-brand-band:not(.crm-light-heading) .crm-band-button.bg-background:not(.wp-advisor *) {
+  background: transparent;
+}
+.app-marco .crm-brand-band:not(.crm-light-heading) .crm-band-button.bg-background:not(.wp-advisor *):hover {
+  background: #ffffff20;
+}
+.app-marco .wp-linked-metric {
+  --tone: var(--accent-text);
+  display: grid;
+  align-content:start;
+  gap:.375rem;
+  border:1px solid var(--border);
+  border-radius:var(--wp-panel-radius);
+  background:var(--bg-raised);
+  padding:1.125rem;
+  min-width:0;
+  box-shadow:var(--wp-panel-shadow);
+}
+.app-marco .wp-linked-metric[data-tone=blue] {--tone:var(--wp-blue)}
+.app-marco .wp-linked-metric[data-tone=amber] {--tone:var(--wp-amber)}
+.app-marco .wp-linked-metric[data-tone=violet] {--tone:var(--wp-violet)}
+.wp-linked-metric .wp-linked-label {
+  color: color-mix(in srgb,var(--tone) 75%,var(--text));
+  font-size:.8125rem;
+  font-weight:650;
+}
+.app-marco .wp-linked-metric:is(:focus-visible,:hover) { border-color: var(--tone); }
+.app-marco .wp-linked-metric strong {font-size:clamp(1.35rem,2vw,1.75rem)}
+/* Os módulos antigos não devem esticar as abas para preencher a linha. */
+.app-marco div.wp-workbar > nav:is([aria-label],.campaign-tabs) {
+  display:flex;
+  justify-content:flex-start;
+  gap:0 clamp(.75rem,2vw,1.75rem);
+  padding:0;
+}
+.app-marco .wp-section-tabs > :is(button,a):focus-visible,
+.app-marco .wp-linked-metric:focus-visible {
+  outline:2px solid var(--ring);
+  outline-offset:-2px;
+}
+.app-marco .wp-section-tabs > :is(button,a):hover {color:var(--accent-text)}
+.app-marco .wp-section-tabs > :is(button,a) svg {flex:none}
+.app-marco .wp-ig-account {box-shadow:var(--wp-panel-shadow)}
+@media (max-width: 640px) {
+  .app-marco { --wp-inset:.8rem; --wp-gap:.75rem; }
+  .app-marco .wp-advisor { padding:1rem; }
+  .app-marco .wp-linked-metric {padding:.875rem}
+}

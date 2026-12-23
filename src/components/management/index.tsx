@@ -33,6 +33,10 @@ import {
   Smile,
   BookOpen,
   Workflow,
+  GraduationCap,
+  Newspaper,
+  Package,
+  Megaphone,
   type LucideIcon,
 } from "lucide-react";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -44,6 +48,9 @@ import { usePages } from "@/components/agent/pages";
 import { manage } from "@/server/management/actions";
 import {
   managers,
+  taskOnly,
+  reviewAreas,
+  needsTaskConsent,
   levels,
   actions,
   type Policy,
@@ -63,6 +70,10 @@ const tabs = [
 ] as const;
 type Tab = (typeof tabs)[number]["value"];
 const icons: Record<string, LucideIcon> = {
+  editorial: Newspaper,
+  academy: GraduationCap,
+  ads: Megaphone,
+  services: Package,
   director: Network,
   sales: Target,
   support: LifeBuoy,
@@ -160,7 +171,17 @@ function Setup({
   error: string;
   busy: boolean;
 }) {
-  const [p, set] = useState(policy);
+  const [p, set] = useState<Policy>(() =>
+    taskOnly(policy.manager)
+      ? {
+          ...policy,
+          allowed:
+            !needsTaskConsent(policy) && policy.allowed.includes("task")
+              ? ["task"]
+              : [],
+        }
+      : policy,
+  );
   const patch = (data: Partial<Policy>) => set((old) => ({ ...old, ...data }));
   return (
     <CrmDialog
@@ -248,11 +269,9 @@ function Setup({
         </label>
         <fieldset className={s.checks} disabled={p.level < 2}>
           <legend>Ações permitidas</legend>
+          {reviewAreas[p.manager] && <small>{reviewAreas[p.manager]}</small>}
           {permissions
-            .filter(
-              (k) =>
-                !["goals", "onboarding"].includes(p.manager) || k === "task",
-            )
+            .filter((k) => !taskOnly(p.manager) || k === "task")
             .map((k) => (
               <label key={k}>
                 <input
@@ -260,6 +279,9 @@ function Setup({
                   checked={p.allowed.includes(k)}
                   onChange={(e) =>
                     patch({
+                      ...(k === "task"
+                        ? { internalReviews: e.target.checked }
+                        : {}),
                       allowed: e.target.checked
                         ? [...p.allowed, k]
                         : p.allowed.filter((v) => v !== k),
@@ -453,6 +475,7 @@ export function Management({
       i.action !== "review" &&
       p?.enabled &&
       p.level >= 2 &&
+      !(i.action === "task" && needsTaskConsent(p)) &&
       p.allowed.includes(i.action)
     );
   }
@@ -571,7 +594,10 @@ export function Management({
           value={tab}
           onChange={navigate}
         >
-          <nav className={s.nav} aria-label="Área de gestão">
+          <nav
+            className={`${s.nav} wp-section-tabs`}
+            aria-label="Área de gestão"
+          >
             {tabs.map(({ value, label, icon: Icon }) => (
               <Button
                 key={value}
@@ -714,6 +740,7 @@ export function Management({
                       {p.enabled ? levels[p.level] : "Inativo"}
                     </span>
                   </div>
+                  {reviewAreas[p.manager] && <p>{reviewAreas[p.manager]}</p>}
                   {p.manager === "goals" && (
                     <p>
                       Metas → Tarefas · Revise uma vez cada cota abaixo do ritmo
@@ -840,10 +867,21 @@ export function Management({
                 return (
                   <article key={i.id} className={s.card}>
                     <div className={s.between}>
-                      <small><LocalStamp date={i.date} /></small>
+                      <small>
+                        <LocalStamp date={i.date} />
+                      </small>
                       <span className={s.badge}>{states[i.status]}</span>
                     </div>
                     <FindingText item={i} />
+                    {i.taskId && (
+                      <Link
+                        className={s.link}
+                        href={"/tarefas/" + encodeURIComponent(i.taskId)}
+                      >
+                        Abrir tarefa criada{" "}
+                        <ArrowUpRight size={15} aria-hidden />
+                      </Link>
+                    )}
                     {i.note && <p>{i.note}</p>}
                     <div className={s.between}>
                       <div className={s.row}>
@@ -970,7 +1008,9 @@ export function Management({
                     <strong>{managers[h.manager] || "Gestão autônoma"}</strong>
                     <p>{h.label}</p>
                   </div>
-                  <small><LocalStamp date={h.date} /></small>
+                  <small>
+                    <LocalStamp date={h.date} />
+                  </small>
                 </article>
               ))
             ) : (

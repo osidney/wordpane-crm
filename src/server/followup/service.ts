@@ -1,3 +1,4 @@
+import {stopped as autonomyStopped, reserveAutonomy,finishAutonomy} from "@/server/autonomy/gate";
 import type { RecoveryApproval, RecoveryPreview } from "@/lib/followup";
 import { chooseSpecialist, type Specialist } from "./specialist";
 import { createHash } from "node:crypto";
@@ -24,6 +25,7 @@ export class FollowupError extends Error {
 }
 const active = ["pending", "processing", "sending", "action", "review", "paused", "uncertain"];
 type Run = {
+  connection_key?:string;
   id: string; organization_id: string; conversation_id: string; rule_id: string | null;
   owner_id: string | null; title: string; steps: (FollowupStep & {recovery?:RecoveryApproval})[]; step: number;
   state: FollowupState; draft: string | null; detail: string | null; due_at: string | Date;
@@ -179,7 +181,8 @@ async function channelBlocked(run:Run) {
   return !account?.live || config.channels[account.channel]!=="auto";
 }
 
-async function send(run: Run, actor: SessionContext, text: string, automatic: boolean) {
+async function send(run: Run, actor: SessionContext, text: string, automatic: boolean, agent="") {
+  let ticket:string|null=null;
   let attempted = false;
   try {
     const {messageId} = await sendText({
@@ -205,14 +208,21 @@ async function send(run: Run, actor: SessionContext, text: string, automatic: bo
           throw new FollowupError(reason ?? "O cliente está aguardando uma resposta.");
         if (automatic && !inFollowupHours(new Date(),await getSettings(actor.organizationId)))
           throw new FollowupError("O horário de envio automático terminou.");
+        if(automatic){
+          const decision=await reserveAutonomy({org:run.organization_id,area:"followup",agent,channel:run.connection_key||"",action:"send",reference:run.id+":"+run.step})
+          if(!decision.allowed)throw new FollowupError(decision.reason)
+          ticket=decision.ticket
+        }
         attempted = true;
       },
     });
     await advance(run,messageId,messageId);
+    await finishAutonomy(ticket,"done");
     if (!automatic) await pausarIaTrasEnvioDeLaBandeja(run.organization_id,run.conversation_id,actor.userId).catch(()=>{});
   } catch (error) {
     const note = error instanceof FollowupError || error instanceof SendError ? error.message : "Não foi possível concluir o envio.";
     const confirmedFailure = !attempted || (error instanceof SendError && !!error.providerRejectionStatus);
+    await finishAutonomy(ticket,confirmedFailure?"failed":"review");
     await state(run, confirmedFailure ? "action" : "uncertain",
       confirmedFailure ? note : "Confira o histórico antes de tentar outro envio.",text);
     if (!automatic) throw new FollowupError(confirmedFailure ? note : "Envio sem confirmação. Confira a conversa.");
@@ -337,6 +347,10 @@ export async function processFollowups() {
       if(!choice.ok){await state(run,"action",choice.reason);continue;}
       specialist=choice.specialist;
     }
+    if(isAutomaticFollowup(step.mode) && await autonomyStopped(run.organization_id,"followup")){
+      await state(run,"action","Automação pausada na Central de autonomia. Revise o retorno.")
+      continue
+    }
     const draft = step.mode === "message" ? step.message : await draftFollowup(run,specialist);
     const refreshed = await context(actor,run.conversation_id,run.id);
     const changed = followupGuard(refreshed,anchor);
@@ -346,7 +360,7 @@ export async function processFollowups() {
     const [claimed] = await sql<Run[]>`update followup_run set state='sending',claimed_at=clock_timestamp(),draft=${draft}
       where organization_id=${run.organization_id} and id=${run.id} and state='processing'
         and claimed_at=${run.version}::text::timestamptz returning *,claimed_at::text version`;
-    if (claimed) await send(claimed,actor,draft,true);
+    if (claimed) await send(claimed,actor,draft,true,specialist?.agent.id);
   }
 }
 

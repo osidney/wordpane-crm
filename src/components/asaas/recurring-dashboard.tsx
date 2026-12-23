@@ -1,4 +1,6 @@
 "use client";
+import {PageControls} from "@/components/ui/page-controls";
+import {ChevronLeft as PageLeft, ChevronRight as PageRight} from "lucide-react";
 import { Metric, MetricGrid } from "@/components/ui/metric";
 import {
   ArrowUpRight,
@@ -452,24 +454,21 @@ function InvoiceList({
                   </div>
                 );
               }))}
-      {offset > 0 && (
+      <PageControls page={offset / 20 + 1}
+        previous={offset > 0 && (
         <Button
           size="sm"
           variant="outline"
           onClick={() => setOffset(offset - 20)}
-        >
-          Anterior
-        </Button>
-      )}{" "}
-      {data?.hasMore && (
+        ><PageLeft aria-hidden/><span>Anterior</span></Button>
+      )}
+        next={data?.hasMore && (
         <Button
           size="sm"
           variant="outline"
           onClick={() => setOffset(offset + 20)}
-        >
-          Próxima
-        </Button>
-      )}
+        ><span>Próxima</span><PageRight aria-hidden/></Button>
+      )} />
     </div>
   );
 }
@@ -861,16 +860,12 @@ export function RecurringDashboard({
               ))}
               {rows.length > 20 && (
                 <div className="flex items-center justify-end gap-3 border-t p-3 text-sm">
-                  <Button disabled={!page} onClick={() => setPage(page - 1)}>
-                    Anterior
-                  </Button>
-                  {page + 1} de {Math.ceil(rows.length / 20)}
-                  <Button
+                  <PageControls page={page + 1} pages={Math.ceil(rows.length / 20)}
+                    previous={<Button disabled={!page} onClick={() => setPage(page - 1)}><PageLeft aria-hidden/><span>Anterior</span></Button>}
+                    next={<Button
                     disabled={(page + 1) * 20 >= rows.length}
                     onClick={() => setPage(page + 1)}
-                  >
-                    Próxima
-                  </Button>
+                  ><span>Próxima</span><PageRight aria-hidden/></Button>} />
                 </div>
               )}
             </section>

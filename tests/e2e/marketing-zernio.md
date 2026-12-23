@@ -11,3 +11,7 @@ Consulte [o guia de Marketing](../../docs/marketing.md) para os comandos e pré-
 7. Execute os testes de falha de permissão, troca de conta, confirmação expirada, divergência de campanha e retorno parcial da API em testes/unit/marketing-*.test.ts. Não habilite a gestão em uma conta real para esses testes.
 8. Confira os seis grupos em uma linha no desktop e as 15 seções em um painel rolável no celular. Feche com Escape e confira a devolução do foco. Simule uma publicação no LinkedIn, consulte comentários, menções e avaliações e simule uma ligação. Em Conversões, informe a referência da autorização e confirme que o botão permanece bloqueado até marcar o consentimento. Simule o envio e verifique o recibo depois de trocar de seção.
 9. Valide os atalhos na Caixa de entrada e em Configurações. Verifique que os rascunhos e comprovantes de teste foram removidos.
+
+### Navegação de Redes sociais
+
+No simulador local, executar `scripts/local/testar-central-social.mjs` em 1440, 390 e 320 px. Nas 12 seções, inclusive as de Mais, verificar título fixo Redes sociais, menu na mesma posição dentro da área principal e título e descrição da seção abaixo. Ao sair do Estúdio com legenda preenchida para Automações, cancelar o descarte deve manter a legenda. Não publicar.

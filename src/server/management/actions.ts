@@ -7,6 +7,8 @@ import {
   type Dashboard,
   command,
   levels,
+  taskOnly,
+  needsTaskConsent,
 } from "@/lib/management";
 import { dashboard, guard, RuleError, log } from "./store";
 import { scan, decide } from "./engine";
@@ -44,10 +46,14 @@ export async function manage(
         } else {
           const p = op.policy;
           if (
-            ["goals", "onboarding"].includes(p.manager) &&
+            taskOnly(p.manager) &&
             p.allowed.some((action) => action !== "task")
           )
             throw new RuleError("Esta área só permite criar tarefas internas.");
+          if (needsTaskConsent(p) && p.allowed.includes("task"))
+            throw new RuleError(
+              "Atualize a página e confirme a permissão de criar tarefas de revisão.",
+            );
           const [existing] =
             await tx`select settings from management_policy where organization_id=${org} and manager=${p.manager}`;
           if ((existing?.settings.revision ?? 0) !== p.revision)
@@ -65,7 +71,11 @@ export async function manage(
             throw new RuleError(
               "A orientação automática exige agente, nível Consultor ou superior e orçamento positivo.",
             );
-          const next = { ...p, revision: p.revision + 1 };
+          const next = {
+            ...p,
+            internalReviews: p.allowed.includes("task"),
+            revision: p.revision + 1,
+          };
           await tx`insert into management_policy(organization_id,manager,member_id,settings,next_run) values(${org},${p.manager},${who.id},${JSON.stringify(next)}::text::jsonb,case when ${p.enabled} then now() else null end)
  on conflict(organization_id,manager) do update set member_id=excluded.member_id,settings=excluded.settings,next_run=excluded.next_run`;
           await log(

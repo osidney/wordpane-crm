@@ -29,7 +29,7 @@
 .section {
   min-width: 0;
   border: 1px solid var(--border);
-  border-radius: 1rem;
+  border-radius: var(--wp-panel-radius);
   background: var(--bg-raised);
   box-shadow: var(--wp-panel-shadow);
   scroll-margin-top: 1rem;
@@ -52,8 +52,8 @@
 
 .sectionHeading h2 {
   color: var(--text);
-  font-size: 1.0625rem;
-  letter-spacing: -.028em;
+  font-size: 1.1875rem;
+  letter-spacing: -.038em;
   font-weight: 700;
   line-height: 1.3;
   overflow-wrap: anywhere;
@@ -83,7 +83,7 @@
 }
 
 @media (min-width: 768px) {
-  .workspace { gap: 1.25rem; padding: 1.75rem var(--wp-inset); }
+  .workspace { gap: 1.375rem; padding: var(--wp-inset); }
 
   .sectionHeading, .sectionContent { padding-inline: 1.25rem; }
 }
@@ -92,4 +92,18 @@
   .sectionHeading, .sectionContent { padding: .75rem; gap: .75rem; }
   .sectionHeading > form { flex: 1 1 100%; }
   .sectionHeading > form > input[type="search"] { flex: 1 1 8rem; }
+}
+
+.sectionHeading :is(input[type=search], select) {
+  min-height: 2.5rem;
+  border-radius: .625rem;
+  font-size:.8125rem;
+  max-width:100%;
+}
+.sectionHeading > form {min-width:0;max-width:100%}
+.sectionContent > p:only-child[class*="bg-subtle"] {
+  background:var(--bg-raised);
+  border:1px dashed var(--border-strong);
+  text-align:center;
+  padding:1.5rem 1rem;
 }

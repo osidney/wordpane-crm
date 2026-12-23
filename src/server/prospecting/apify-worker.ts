@@ -1,3 +1,6 @@
+import { researchAction, validateResearch, verifyMissionActive } from "./mission";
+import { OutreachError } from "./recipient";
+import { reserveAutonomy, finishAutonomy } from "@/server/autonomy/gate";
 import { randomUUID } from "node:crypto";
 import { getSql } from "@/lib/db";
 import { decryptSecret, type EncryptedValue } from "@/lib/crypto";
@@ -109,6 +112,7 @@ export async function processApifyJob() {
   const job = await leaseJob();
   if (!job) return false;
   let phase = job.status;
+  let ticket: string | null = null;
   try {
     const token = decryptSecret(job.secret);
     if (phase === "queued") {
@@ -132,6 +136,11 @@ export async function processApifyJob() {
         await update(job, "completed", { cost: 0, found: 0 });
         return true;
       }
+      const autonomous = job.spec.cadence !== "once" || job.spec.mode === "auto";
+      if (autonomous) {
+        await verifyMissionActive(job.organization_id, job.search_id);
+        await validateResearch(job.organization_id, job.owner_id, job.spec, job.id, undefined, true);
+      }
       const terms = await apifyRequest<{ data: { pricingInfos?: Pricing[] } }>(
         "acts/" + encodeURIComponent(actor),
         token,
@@ -145,9 +154,18 @@ export async function processApifyJob() {
         await update(job, "failed", { cost: 0, error: priceError });
         return true;
       }
+      if (autonomous) {
+        await verifyMissionActive(job.organization_id, job.search_id);
+        const result = await reserveAutonomy(researchAction(job.organization_id, job.spec, job.id));
+        if (!result.allowed) throw new OutreachError(result.reason);
+        ticket = result.ticket;
+      }
       const claimed =
         await getSql()`update prospect_search_source set status='starting',started_at=now(),actor=${actor} where id=${job.id} and lease=${job.lease} returning id`;
-      if (!claimed.length) return true;
+      if (!claimed.length) {
+        if (ticket) await finishAutonomy(ticket, "failed");
+        return true;
+      }
       phase = "starting";
       const run = await launchRun(
         actor,
@@ -159,6 +177,7 @@ export async function processApifyJob() {
       );
       if (!run.id) throw Error("Resposta incompleta.");
       await update(job, "running", { run: run.id });
+      if (ticket) await finishAutonomy(ticket, "done").catch(() => console.error("[prospecção] Falha ao encerrar registro de autonomia."));
       return true;
     }
     if (!job.actor_run_id) {
@@ -234,6 +253,11 @@ export async function processApifyJob() {
       );
     await update(job, "completed", { found: companyIds.length, cost });
   } catch (e) {
+    if (ticket) await finishAutonomy(ticket, phase === "starting" && !(e instanceof ApifyHttpError && e.status < 500) ? "review" : "failed");
+    if (e instanceof OutreachError && phase === "queued") {
+      await update(job, "failed", { cost: 0, error: e.message });
+      return true;
+    }
     // 4xx das validações de lançamento não geram uma execução. Redefinir o
     // custo aqui libera a reserva. Timeout ou resposta perdida exige consulta.
     if (

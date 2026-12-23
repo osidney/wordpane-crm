@@ -1,5 +1,7 @@
 "use client";
 
+import {PageControls} from "@/components/ui/page-controls";
+import {ChevronLeft as PageLeft, ChevronRight as PageRight} from "lucide-react";
 import { Metric, MetricGrid } from "@/components/ui/metric";
 import { useEffect, useState } from "react";
 import Link from "next/link";
@@ -129,9 +131,10 @@ export function Report({ row, back }: { row: CampaignRow; back: () => void }) {
             </article>;
           })}
           {(page > 0 || result.more) && <nav className="campaign-heading" aria-label="Paginação do histórico">
-            <small>Página {page + 1}</small><div className="flex gap-2">
-              <Button variant="outline" disabled={page === 0} onClick={() => setPage(p => p - 1)}>Anterior</Button>
-              <Button variant="outline" disabled={!result.more} onClick={() => setPage(p => p + 1)}>Próxima página</Button>
+            <div className="flex gap-2">
+              <PageControls page={page+1}
+                previous={<Button variant="outline" disabled={page === 0} onClick={() => setPage(p => p - 1)}><PageLeft aria-hidden/><span>Anterior</span></Button>}
+                next={<Button variant="outline" disabled={!result.more} onClick={() => setPage(p => p + 1)}><span>Próxima</span><PageRight aria-hidden/></Button>} />
             </div>
           </nav>}
         </>}

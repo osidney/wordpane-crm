@@ -1,3 +1,4 @@
+import { initial } from "@/lib/autonomy";
 import { ManagementDay } from "@/components/management/day";
 import { renderToStaticMarkup } from "react-dom/server";
 import { drizzle } from "drizzle-orm/postgres-js";
@@ -54,6 +55,14 @@ it("respeita níveis, feedback, objetivo e confirmação humana", () => {
   expect(rank(sample, { ...p, level: 4 }, 2)).toBeGreaterThan(
     rank(sample, { ...p, level: 3 }, 2),
   );
+});
+it("requer nova autorização antes de criar tarefas de áreas que eram apenas informativas",()=>{
+ for(const manager of ["finance","agenda","marketing"]){
+  const p={...defaults(manager),enabled:true,level:3,allowed:["task" as const]};
+  const f={...sample,manager};
+  expect(permitted(p,f,true)).toBe(false);
+  expect(permitted({...p,internalReviews:true},f,true)).toBe(true);
+ }
 });
 import type { Finding } from "@/lib/management";
 import { execFileSync } from "node:child_process";
@@ -175,11 +184,22 @@ it.runIf(process.env.MANAGEMENT_ENGINE_POSTGRES === "1")(
       const [item] = await db`select id from management_item`;
       await expect(decide(c, item!.id, "approve")).rejects.toThrow(/pausada/);
       await manage({ kind: "pause", paused: false });
+      if (!(await db`select to_regclass('autonomy_control') as name`)[0]!.name)
+        await db.unsafe(readFileSync("drizzle/0217_autonomy.sql","utf8"));
+      await db`insert into autonomy_control(organization_id,paused) values('org',true)`;
+      await scan(c,true);
+      expect(await db`select * from crm_task`).toHaveLength(0);
+      expect(await db`select * from management_item where status='open' and note like 'Aguardando revisão%'`).toHaveLength(2);
+      await db`update autonomy_control set paused=false,policies=${JSON.stringify({management:{...initial, mode:"manager",goal:"Teste",actions:["task"],channels:["sales"]}})}::text::jsonb`;
+      await db`update management_policy set next_run=now()`;
       await Promise.all([scan(c, true), scan(c, true)]);
       const d = await dashboard(c);
       expect(d.usage.sales?.count).toBe(1);
       const done = d.items.find((i) => i.status === "done")!;
       expect(done.canUndo).toBe(true);
+      expect(done.taskId).toBeTruthy();
+      expect(await db`select reference from autonomy_activity where status='done' and finished_at is not null`).toMatchObject([{reference:done.id}]);
+      expect(renderToStaticMarkup(await ManagementDay({org:"org",owner:true,member:"m",personal:true}))).toContain("/tarefas/"+done.taskId);
       expect(d.items.filter((i) => i.status === "open")).toHaveLength(1);
       expect(await db`select * from crm_task`).toHaveLength(1);
       await decide(c, done.id, "positive");

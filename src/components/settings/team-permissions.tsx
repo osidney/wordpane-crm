@@ -21,7 +21,7 @@ async function request(body?: unknown): Promise<unknown> {
   return data;
 }
 
-export function TeamPermissions() {
+export function TeamPermissions({initialMember}:{initialMember?:string}) {
   const [data, setData] = useState<Directory>();
   const [memberId, setMemberId] = useState("");
   const [policy, setPolicy] = useState<CrmPolicy | null>(null);
@@ -31,8 +31,16 @@ export function TeamPermissions() {
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   useEffect(() => {
-    void request().then(result => setData(result as Directory)).catch(failure => setError(failure.message));
-  }, []);
+    let active=true;
+    void request().then(result => {
+      if(!active)return;
+      const directory=result as Directory;
+      setData(directory);
+      const m=directory.members.find(m=>m.id===initialMember&&!m.current&&m.role!=="owner"&&(directory.owner||m.role!=="admin"));
+      setMemberId(m?.id??"");setPolicy(m?.policy??null);setGroups(m?.groups??[]);
+    }).catch(failure => {if(active)setError(failure.message)});
+    return ()=>{active=false};
+  }, [initialMember]);
   function choose(id: string) {
     const member = data?.members.find(m => m.id === id);
     setMemberId(id);

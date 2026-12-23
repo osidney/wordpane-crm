@@ -1,4 +1,6 @@
 "use client";
+import {PageControls} from "@/components/ui/page-controls";
+import {ChevronLeft as PageLeft, ChevronRight as PageRight} from "lucide-react";
 import { useRef, useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
@@ -10,8 +12,6 @@ import {
   Globe,
   Building2,
   BriefcaseBusiness,
-  ChevronLeft,
-  ChevronRight,
   Clock3,
   History,
   Search,
@@ -95,7 +95,7 @@ export function SearchPanel({
   const searches = filtered ? history.data?.items : data.searches.slice(0, 6);
   const hasMore = filtered ? history.data?.hasMore : data.searches.length > 6;
   const [enrich, setEnrich] = useState(false);
-  const enrichSites = !!specialist && mode === "review" && enrich;
+  const enrichSites = !!specialist && mode !== "task" && enrich;
   const requested = enrichSites && !selected.includes("website")
     ? [...selected, "website" as const] : selected;
   const cost = data.maxChargeUsd * requested.length;
@@ -114,7 +114,8 @@ export function SearchPanel({
       sources: requested,
       limit: Number(f.get("limit")),
       mode,
-      ...(mode === "review" && specialist && {
+      ...(mode !== "task" && specialist && {
+        ...(mode === "auto" && f.get("authorizeMission") === "on" && { authorizeMission:true }),
         specialist: { enrichSites, id:specialist, revision:specialists.data?.revision, ownerId:f.get("ownerId") },
       }),
       cadence: f.get("cadence"),
@@ -295,7 +296,7 @@ export function SearchPanel({
               ))}
             </select>
           </Field>
-          {mode === "review" && !!specialists.data?.agents.length && (
+          {mode !== "task" && !!specialists.data?.agents.length && (
             <>
               <div className={s.grid}>
                 <Field label="Agente de qualificação">
@@ -318,14 +319,24 @@ export function SearchPanel({
                 </span>
               </label>}
               {enrichSites && requested.length < 2 && <Notice error message="Selecione outra fonte além de Sites." />}
-              {specialist && <p className={s.meta}>Novas abordagens usam o perfil publicado e consomem créditos de IA. Revise os rascunhos em Abordagens antes de enviar. Uma mudança de versão da equipe exige nova seleção.</p>}
+              {specialist && <p className={s.meta}>Novas abordagens usam o perfil publicado e consomem créditos de IA. {mode === "review" && "Revise os rascunhos em Abordagens antes de enviar."} Uma mudança de versão da equipe exige nova seleção.</p>}
             </>
           )}
           {mode === "auto" && (
-            <p className={s.meta}>
-              O envio depende da política do módulo, da permissão do contato e
-              de uma conexão disponível.
-            </p>
+            <div className="grid gap-2 rounded-xl border border-brand-ink/20 bg-brand-ink/5 p-4 text-sm">
+              <strong>{specialist ? "Missão de prospecção" : "Abordagem automática"}</strong>
+              <p>O CRM pesquisa as fontes escolhidas a cada execução e analisa novas empresas. Cada fonte usa uma ação de pesquisa. {specialist && "Apenas empresas com alta aderência e evidências seguem para envio."}</p>
+              <p>A primeira abordagem exige autorização registrada para o WhatsApp, sem recusa, conversa anterior ou oportunidade aberta. Na API oficial, o modelo aprovado substitui o texto da IA.</p>
+              <p>Confira as empresas bloqueadas em Abordagens. Acompanhe as respostas na Caixa de entrada e interrompa a recorrência pelo histórico de buscas.</p>
+              {manage && <div className="flex flex-wrap gap-3">
+                <Link href="/settings/modules/prospecting" className={s.link}>Configurar envio</Link>
+                <Link href="/agent/autonomia?area=prospecting" className={s.link}>Revisar limites de autonomia</Link>
+              </div>}
+              {specialist && <label className="flex items-start gap-2 font-medium" key={specialist}>
+                <input type="checkbox" required name="authorizeMission" className="mt-1" />
+                Autorizo o especialista a qualificar e encaminhar abordagens sem aprovação individual nesta missão.
+              </label>}
+            </div>
           )}
           <div className={a.budget}>
             <h3>
@@ -376,7 +387,7 @@ export function SearchPanel({
               }
             >
               <Search size={16} />
-              {busy ? "Aguarde…" : "Iniciar busca"}
+              {busy ? "Aguarde…" : mode === "auto" && specialist ? "Iniciar missão" : "Iniciar busca"}
             </Button>
           </div>
         </div>
@@ -449,7 +460,7 @@ export function SearchPanel({
                 </span>
               </div>
               {item.specialistName && (
-                <p className={s.meta}>Qualificação por {item.specialistName} · Equipe v{item.specialistRevision}{item.enrichSites && " · Enriquecimento por sites antes da análise"}</p>
+                <p className={s.meta}>{item.mode === "auto" ? "Missão automática" : "Qualificação"} · {item.specialistName} · Equipe v{item.specialistRevision}{item.enrichSites && " · Enriquecimento por sites antes da análise"}</p>
               )}
               {item.active && item.specialistName && specialists.data && specialists.data.revision !== item.specialistRevision && (
                 <Notice error message="A equipe mudou. Interrompa a recorrência e crie uma nova busca com o perfil atualizado." />
@@ -501,27 +512,21 @@ export function SearchPanel({
           ))}
           {(page > 1 || hasMore) && (
             <nav className={v.pagination} aria-label="Páginas do histórico">
-              <Button
+              <PageControls page={page}
+                previous={<Button
                 type="button"
                 size="sm"
                 variant="outline"
                 disabled={page === 1}
                 onClick={() => setPage(page - 1)}
-              >
-                <ChevronLeft size={14} />
-                Anterior
-              </Button>
-              <span>Página {page}</span>
-              <Button
+              ><PageLeft aria-hidden/><span>Anterior</span></Button>}
+                next={<Button
                 type="button"
                 size="sm"
                 variant="outline"
                 disabled={!hasMore}
                 onClick={() => setPage(page + 1)}
-              >
-                Próxima
-                <ChevronRight size={14} />
-              </Button>
+              ><span>Próxima</span><PageRight aria-hidden/></Button>} />
             </nav>
           )}
         </div>

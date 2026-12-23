@@ -71,7 +71,7 @@ export default async function AppLayout({
     <AppShell
       userKey={session.organizationId + ":" + session.userId}
       initialAlerts={alerts.data}
-      menuOrder={await readMenuOrder(session)}
+      {...await readMenuOrder(session)}
       branding={branding}
       userPhoto={authSession ? profilePhoto(authSession.user.email, authSession.user.image) : undefined}
       userName={authSession?.user.name ?? "Usuário"}

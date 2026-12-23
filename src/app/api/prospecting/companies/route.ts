@@ -9,6 +9,7 @@ const query = z.object({
     .enum(["phone", "email", "website", "instagram", "whatsapp"])
     .optional(),
   q: z.string().trim().max(180).optional(),
+  dueToday: z.literal("true").transform(() => true).optional(),
   status: z.enum(["new", "qualified", "discarded"]).optional(),
   removed: z
     .enum(["true", "false"])

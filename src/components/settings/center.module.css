@@ -9,9 +9,9 @@
   grid-template-columns: minmax(0, 1fr);
 }
 .page h1 {
-  font-size: 27px;
-  font-weight: 750;
-  letter-spacing: -0.035em;
+  font-size: clamp(1.625rem, 2.55vw, 2.0625rem);
+  font-weight: 740;
+  letter-spacing: -.044em;
 }
 .page h2 {
   font-size: 17px;

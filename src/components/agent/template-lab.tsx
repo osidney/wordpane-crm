@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Clock3, FlaskConical, Play, Square } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { profileScenarios, specialties } from "@/lib/agent-expertise";
 import { templates } from "@/lib/agent-catalog";
 import {
   tools,
@@ -99,7 +100,7 @@ function Result({ report }: { report: Report }) {
 
 export function TemplateLab({ team, options, initialAgent }: Props) {
   const agents = team.agents.filter((a) =>
-    templates.some((t) => t.slug === a.policy?.template),
+    a.policy?.specialty || templates.some((t) => t.slug === a.policy?.template),
   );
   const [selected, select] = useState(initialAgent);
   const profile = agents.find((a) => a.id === selected) ?? agents[0];
@@ -117,18 +118,18 @@ export function TemplateLab({ team, options, initialAgent }: Props) {
     };
   }, [team, profile?.id]);
 
-  if (!template || !profile)
+  if (!profile)
     return (
       <section className={box}>
         <h3 className="font-semibold">Cenários dos modelos</h3>
         <p className={muted}>
-          Adicione um modelo da biblioteca à equipe para testar suas respostas
+          Escolha uma especialidade no perfil ou adicione um modelo da biblioteca à equipe para testar suas respostas
           aqui. Você pode usar o rascunho antes de publicar.
         </p>
       </section>
     );
 
-  const { scenarios } = template;
+  const scenarios = profileScenarios(profile, template?.scenarios);
   const related = options.channels.filter((c) =>
     team.rules.some((r) => r.agent === profile.id && r.channel === c.id),
   );
@@ -197,7 +198,7 @@ export function TemplateLab({ team, options, initialAgent }: Props) {
           <h3 className="mt-2 text-base font-bold">Cenários dos modelos</h3>
         </div>
         <div className="min-w-0 w-full sm:max-w-sm">
-          <Field label="Agente da biblioteca">
+          <Field label="Agente da equipe">
             <select
               className={field}
               value={profile.id}
@@ -220,9 +221,13 @@ export function TemplateLab({ team, options, initialAgent }: Props) {
             <strong>
               {profile.name} · {profile.role}
             </strong>
-            <p>{profile.policy?.goal || template.focus}</p>
+            <p>{profile.policy?.goal || template?.focus}</p>
           </div>
         </div>
+        {profile.policy?.specialty && <p className="text-sm">
+          <strong>{specialties[profile.policy.specialty].label} · </strong>
+          {specialties[profile.policy.specialty].method}
+        </p>}
         <p className={muted}>
           O teste usa uma cópia isolada do perfil, mesmo se estiver desativado.
           Não valida horários, roteamento, integrações ou canais

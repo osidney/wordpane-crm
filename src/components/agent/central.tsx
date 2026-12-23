@@ -300,6 +300,9 @@ export function Central({ lab = false,knowledge=false,learning=false }: { learni
   useEffect(() => {
     void refresh().catch((e) => notice(e.message));
     function openCosts() {
+      if (window.location.hash === "#diagnostico") {go(0);setView(5)}
+      if (window.location.hash === "#laboratorio") go(3);
+      if (window.location.hash === "#canais") go(1);
       if (window.location.hash === "#custos") go(11);
     }
     openCosts();
@@ -495,7 +498,7 @@ export function Central({ lab = false,knowledge=false,learning=false }: { learni
   }
   return (
     <main className="h-full overflow-y-auto bg-subtle">
-      <div className="mx-auto grid min-w-0 max-w-[94rem] grid-cols-1 gap-3 p-3 text-sm sm:grid-cols-none sm:gap-4 sm:p-5 xl:p-7">
+      <div className="mx-auto grid min-w-0 wp-module-body grid-cols-1 gap-3 text-sm sm:grid-cols-none sm:gap-4">
         <PageHeader
           title={page === 3 ? "Laboratório de IA" : "Agentes de IA"}
           icon={page === 3 ? FlaskConical : Bot}
@@ -506,6 +509,11 @@ export function Central({ lab = false,knowledge=false,learning=false }: { learni
           }
           actions={
             <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
+              {!draft && page !== 3 && (
+                <Link href="/agent/autonomia" className={buttonVariants({ variant:"outline",className:"w-full sm:w-auto" })}>
+                  <Network size={16} aria-hidden /> Central de autonomia
+                </Link>
+              )}
               {!draft && page !== 3 && (
                 <Link href="/agent/gestao" className={buttonVariants({ variant: "outline", className: "w-full sm:w-auto" })}>
                   <Network size={16} aria-hidden /> Gestão autônoma
@@ -625,7 +633,7 @@ export function Central({ lab = false,knowledge=false,learning=false }: { learni
             notice(next.agents.slice(team.agents.length).map(a=>a.name).join(", ")+" · Adicionado ao rascunho. Revise as regras e teste no Laboratório antes de publicar.");
           }}/>}
         {page < 3 && (page!==0 || view===0) && (
-          <section className={"crm-brand-band rounded-2xl p-3 sm:p-6 " + row}>
+          <section className={"crm-brand-band wp-advisor rounded-2xl p-3 sm:p-6 " + row}>
             <div>
               <p className="mb-2 text-[10px] font-bold uppercase tracking-[.17em] crm-band-muted">
                 {draft
@@ -688,7 +696,7 @@ export function Central({ lab = false,knowledge=false,learning=false }: { learni
                     Usar equipe inicial
                   </Button>
                 )}
-                {active?.policy?.template && <Button variant="outline" size="sm" onClick={()=>openScenarios(active.id)}>
+                {(active?.policy?.template || active?.policy?.specialty) && <Button variant="outline" size="sm" onClick={()=>openScenarios(active.id)}>
                   <FlaskConical size={15}/>Testar {active.name.slice(0,22)}
                 </Button>}
               </div>
@@ -782,7 +790,7 @@ export function Central({ lab = false,knowledge=false,learning=false }: { learni
                           ? "permissão"
                           : "Permissões"}
                       </Button>
-                      {a.policy?.template && <Button variant="outline" onClick={()=>openScenarios(a.id)} aria-label={"Testar "+a.name+" no Laboratório"} title="Testar no Laboratório"><FlaskConical size={16}/></Button>}
+                      {(a.policy?.template || a.policy?.specialty) && <Button variant="outline" onClick={()=>openScenarios(a.id)} aria-label={"Testar "+a.name+" no Laboratório"} title="Testar no Laboratório"><FlaskConical size={16}/></Button>}
                       <Button variant="outline" onClick={() => setAgent(a)}>
                         Editar
                       </Button>

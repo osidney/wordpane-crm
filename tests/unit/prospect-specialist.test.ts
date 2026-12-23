@@ -11,7 +11,14 @@ import {
 import { queueProspect, qualifyOne } from "@/server/prospecting/outreach";
 import { processApifyJob } from "@/server/prospecting/apify-worker";
 import { encryptSecret } from "@/lib/crypto";
-import { createSearch } from "@/server/prospecting/apify";
+import { initial } from "@/lib/autonomy";
+import { verifyMissionActive, verifySend } from "@/server/prospecting/mission";
+import { finishAutonomy } from "@/server/autonomy/gate";
+import {
+  createSearch,
+  scheduleDueSearch,
+  stopRecurring,
+} from "@/server/prospecting/apify";
 import { searchSpec } from "@/server/prospecting/apify-actors";
 
 vi.mock("@/lib/ai", () => ({ chatJson: vi.fn() }));
@@ -303,6 +310,95 @@ describe.runIf(enabled)("especialistas na fila isolada de prospecção", () => {
       expect(stale?.reason).toContain("equipe mudou");
     } finally {
       await sql`delete from organization where id in (${org},${foreign})`;
+      await sql`delete from "user" where id=${user}`;
+    }
+  });
+  it("mantém a missão e a versão nas recorrências, respeita pausa, cota e interrupção", async () => {
+    const sql = getSql();
+    const org = randomUUID(),
+      user = randomUUID(),
+      seller = randomUUID(),
+      company = randomUUID();
+    await sql`insert into organization(id,name,slug) values(${org},'Missão',${org})`;
+    try {
+      await sql`insert into "user"(id,name,email) values(${user},'QA',${user + "@example.org"})`;
+      await sql`insert into member(id,user_id,organization_id,role) values(${seller},${user},${org},'owner')`;
+      await sql`insert into settings_module(organization_id,module) values(${org},'prospecting')`;
+      await sql`insert into prospect_policy(organization_id,enabled) values(${org},true)`;
+      await sql`insert into agent_team_version(organization_id,revision,config) values(${org},1,${JSON.stringify(team)}::text::jsonb)`;
+      await sql`insert into prospect_apify_config(organization_id,secret) values(${org},${JSON.stringify(encryptSecret("dummy-test-token"))}::text::jsonb)`;
+      const policy = {
+        ...initial,
+        mode: "auto",
+        goal: "Prospectar clínicas",
+        agents: [agent.id],
+        actions: ["send", "research"],
+        limit: 1,
+      };
+      await sql`insert into autonomy_control(organization_id,policies) values(${org},${JSON.stringify({ prospecting: policy })}::text::jsonb)`;
+      const spec = searchSpec.parse({
+        requestId: randomUUID(),
+        query: "Clínicas",
+        location: "Recife",
+        service: "CRM",
+        sources: ["maps"],
+        limit: 1,
+        mode: "auto",
+        cadence: "weekly",
+        consent: true,
+        authorizeMission: true,
+        specialist: { id: agent.id, revision: 1, ownerId: seller },
+      });
+      const parent = await createSearch(org, user, spec);
+      await sql`update autonomy_control set paused=true where organization_id=${org}`;
+      await sql`update prospect_search set next_at=now() where id=${parent}`;
+      await scheduleDueSearch();
+      const [delayed] =
+        await sql`select recurrence_problem from prospect_search where id=${parent}`;
+      expect(delayed?.recurrence_problem).toContain("pausada");
+      const [log] =
+        await sql`select status from autonomy_activity where organization_id=${org}`;
+      expect(log?.status).toBe("blocked");
+      await sql`update autonomy_control set paused=false where organization_id=${org}`;
+      await sql`update prospect_search set next_at=now() where id=${parent}`;
+      await scheduleDueSearch();
+      const [child] =
+        await sql`select id,spec from prospect_search where parent_id=${parent}`;
+      expect(child?.spec.specialist).toMatchObject({
+        id: agent.id,
+        revision: 1,
+        name: agent.name,
+      });
+      await sql`insert into prospect_company(id,organization_id,name) values(${company},${org},'Clínica')`;
+      await sql`insert into prospect_discovery(organization_id,search_id,company_id,service) values(${org},${child!.id},${company},'CRM')`;
+      await queueProspect(
+        org,
+        company,
+        "CRM",
+        "auto",
+        child!.id,
+        seller,
+        child!.spec.specialist,
+      );
+      const [row] =
+        await sql`select id,specialist_id,specialist_revision,mode from prospect_outreach where organization_id=${org}`;
+      expect(row).toMatchObject({
+        specialist_id: agent.id,
+        specialist_revision: 1,
+        mode: "auto",
+      });
+      const ticket = await verifySend(org, row!.id, agent.id, 1, true);
+      expect(ticket).toBeTruthy();
+      await finishAutonomy(ticket, "done");
+      await expect(
+        verifySend(org, randomUUID(), agent.id, 1, true),
+      ).rejects.toThrow("Limite diário");
+      await stopRecurring(org, parent);
+      await expect(verifyMissionActive(org, child!.id)).rejects.toThrow(
+        "interrompida",
+      );
+    } finally {
+      await sql`delete from organization where id=${org}`;
       await sql`delete from "user" where id=${user}`;
     }
   });

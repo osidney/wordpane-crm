@@ -1,4 +1,6 @@
 "use client";
+import {PageControls} from "@/components/ui/page-controls";
+import {ChevronLeft as PageLeft, ChevronRight as PageRight} from "lucide-react";
 import { useEffect, useState } from "react";
 import { Waypoints, RefreshCw } from "lucide-react";
 import { CrmDialog } from "@/components/ui/crm-dialog";
@@ -180,21 +182,17 @@ export function ConversionCenter(scope: Scope) {
       ))}
       {(page > 0 || items.length > 10) && (
         <div className={s.between}>
-          <Button
+          <PageControls page={page + 1}
+            previous={<Button
             variant="outline"
             disabled={!page}
             onClick={() => go(page - 1)}
-          >
-            Anterior
-          </Button>
-          <span>Página {page + 1}</span>
-          <Button
+          ><PageLeft aria-hidden/><span>Anterior</span></Button>}
+            next={<Button
             variant="outline"
             disabled={(page + 1) * 10 >= items.length}
             onClick={() => go(page + 1)}
-          >
-            Próxima
-          </Button>
+          ><span>Próxima</span><PageRight aria-hidden/></Button>} />
         </div>
       )}
       {selected && (

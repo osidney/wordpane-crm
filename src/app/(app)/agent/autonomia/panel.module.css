@@ -1,0 +1,203 @@
+.page {
+  height: 100%;
+  overflow: auto;
+  background: var(--bg-subtle);
+  container-type: inline-size;
+  font-size: 0.875rem;
+  line-height: 1.5;
+}
+.content,
+.stack,
+.card {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  gap: 1rem;
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+.content {
+  max-width: 94rem;
+  margin: auto;
+  padding: clamp(0.75rem, 2.2cqw, 2rem);
+}
+.content a {
+  color: var(--accent-text);
+  font-weight: 600;
+}
+.content a:hover {
+  text-decoration: underline;
+}
+.content h2,
+.flex,
+.banner,
+.nav,
+.event,
+.row,
+.check {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.65rem;
+}
+.content h2 {
+  font-size: 1.05rem;
+  font-weight: 700;
+}
+.content p {
+  color: var(--text-2);
+  font-size: 0.82rem;
+}
+.nav {
+  border-bottom: 1px solid var(--border);
+  gap: 0 1rem;
+}
+.nav a {
+  padding: 0.65rem 0.25rem;
+  border-bottom: 3px solid transparent;
+  color: var(--text-2);
+}
+.nav a:hover,
+.nav a[aria-current] {
+  color: var(--accent-text);
+  text-decoration: none;
+}
+.nav a[aria-current] {
+  border-color: var(--accent);
+}
+.banner,
+.event {
+  justify-content: space-between;
+}
+.banner {
+  background: linear-gradient(
+    105deg,
+    #102e2d,
+    color-mix(in srgb, var(--accent) 70%, #082e26)
+  );
+  padding: 1.25rem 1.5rem;
+  color: white;
+  border-radius: 1rem;
+}
+.banner h2 {
+  font-size: 1.3rem;
+  margin: 0.25rem 0;
+}
+.banner small {
+  letter-spacing: 0.12em;
+  font-weight: bold;
+}
+.banner p {
+  color: white;
+  opacity: 0.92;
+}
+.banner a {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  background: white;
+  color: #124332;
+  padding: 0.65rem 1rem;
+  border-radius: 0.65rem;
+}
+.cols,
+.fields {
+  display: grid;
+  gap: 1rem;
+  grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr);
+  align-items: start;
+}
+.fields {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.5rem;
+}
+.card {
+  background: var(--bg);
+  border: 1px solid var(--border);
+  box-shadow: var(--crm-surface-shadow);
+  border-radius: 1rem;
+  padding: clamp(0.85rem, 1.7cqw, 1.4rem);
+}
+.card label:not(.check),
+.card legend {
+  display: grid;
+  gap: 0.38rem;
+  font-weight: 600;
+}
+.card legend {
+  margin-bottom: 0.5rem;
+}
+.card input:not([type="checkbox"]),
+.card select {
+  width: 100%;
+  min-width: 0;
+  border-radius: 0.65rem;
+  padding: 0.6rem;
+  background: var(--bg);
+  font-weight: 400;
+  border: 1px solid var(--border-strong);
+}
+.card fieldset {
+  min-width: 0;
+}
+.check {
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--border);
+  border-radius: 0.6rem;
+  cursor: pointer;
+}
+.check:has(:checked),
+.preview,
+.row span {
+  background: var(--accent-tint);
+  color: var(--accent-text);
+}
+.check input {
+  accent-color: var(--accent);
+  width: 1rem;
+  height: 1rem;
+}
+.preview {
+  padding: 1rem;
+  border-radius: 0.75rem;
+}
+.row,
+.event {
+  border-top: 1px solid var(--border);
+  padding-top: 0.8rem;
+}
+.row {
+  display: grid;
+  grid-template-columns: 2rem 1fr 1rem;
+}
+.row span {
+  border-radius: 50%;
+  text-align: center;
+  line-height: 2rem;
+}
+.row p {
+  font-weight: 400;
+}
+.num {
+  font-size: 1.55rem;
+}
+@container (max-width:800px) {
+  .cols {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .nav {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    font-size: 0.8rem;
+  }
+  .banner {
+    padding: 1rem;
+  }
+  .fields {
+    font-size: 0.75rem;
+  }
+  .card input:not([type="checkbox"]),
+  .card select {
+    font-size: 1rem;
+  }
+}

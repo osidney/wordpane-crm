@@ -1,4 +1,6 @@
 "use client";
+import {PageControls} from "@/components/ui/page-controls";
+import {ChevronLeft as PageLeft, ChevronRight as PageRight} from "lucide-react";
 import { useState, useEffect } from "react";
 import { GraduationCap, RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -175,23 +177,19 @@ export function Learning(props: Props) {
       )}
       {(page > 0 || data?.more) && (
         <div className={row + " mt-3"}>
-          <Button
+          <PageControls page={page + 1}
+            previous={<Button
             size="sm"
             variant="outline"
             disabled={!page}
             onClick={() => go(page - 1)}
-          >
-            Anterior
-          </Button>
-          <span className={muted}>Página {page + 1}</span>
-          <Button
+          ><PageLeft aria-hidden/><span>Anterior</span></Button>}
+            next={<Button
             size="sm"
             variant="outline"
             disabled={!data?.more}
             onClick={() => go(page + 1)}
-          >
-            Próxima
-          </Button>
+          ><span>Próxima</span><PageRight aria-hidden/></Button>} />
         </div>
       )}
     </section>

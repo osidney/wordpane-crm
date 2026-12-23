@@ -1,3 +1,4 @@
+import { callCenterEnabled } from "@/lib/call-availability";
 import { withAuth, parseBody, apiError } from "@/lib/api";
 import { mismoOrigen } from "@/server/oauth/puerta";
 import {
@@ -9,6 +10,7 @@ import {
 export const POST = withAuth(async (s, req: Request) => {
   if (s.role !== "owner" || !mismoOrigen(req))
     return apiError(403, "forbidden", "Acesso restrito ao proprietário.");
+  if (!callCenterEnabled) return apiError(403,"disabled","Central de ligações desativada.");
   const unavailable = () =>
     apiError(
       409,

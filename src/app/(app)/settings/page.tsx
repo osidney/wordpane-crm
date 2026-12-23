@@ -152,7 +152,7 @@ export default async function Overview() {
                 : "Faltam " + pending.length + " ajustes para concluir"}
           </h2>
           <p>
-            {done} de {steps.length} etapas concluídas. Esta lista verifica as configurações da empresa e da equipe. O Guia de início acompanha outro progresso.
+            {done} de {steps.length} etapas concluídas. Este progresso acompanha a empresa e a equipe. Para configurar o atendimento, abra o Guia de início.
           </p>
         </div>
         <a className={s.btn} href="#checklist">

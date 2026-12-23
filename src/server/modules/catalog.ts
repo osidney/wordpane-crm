@@ -7,7 +7,7 @@ import { uazEnabled } from "@/server/uazapi/settings";
 
 export const catalog = {
   ...verticalCatalog,
-  marketing: { name: "Inteligência de Marketing", description: "Compare anúncios, tráfego do site, leads e vendas com análises de IA." },
+  marketing: { name: "Inteligência de Marketing", description: "Crie e agende publicações em Redes sociais. Compare anúncios, tráfego, leads e vendas com IA." },
   commerce: { name: "Serviços e contratos", description: "Publique planos no portal, recolha aceites e acompanhe vigência, implantação e renovação." },
   fiscal: { name: "Notas fiscais de serviço", description: "Configure o emissor e acompanhe as NFS-e pelo Asaas ou Notaas." },
   sla: { name: "SLA e Tempo de Resposta", description: "Defina prazos, acompanhe conversas aguardando e meça a agilidade no atendimento." },
@@ -40,7 +40,7 @@ export const catalog = {
     name: "Cobranças (Asaas)",
     description: "Conta de cobrança, notificações e lembretes de pagamento.",
   },
-  instagram_automations: { name: "Automações de Instagram", description: "Transforme comentários e respostas no Direct em oportunidades no funil." },
+  instagram_automations: { name: "Redes sociais · Automações do Instagram", description: "Transforme comentários e respostas no Direct em oportunidades no funil." },
   zernio: { name: "Zernio", description: "Conecte Instagram, Messenger, TikTok e outras redes à caixa de entrada." },
   uazapi: {
     name: "Conexões Uazapi",

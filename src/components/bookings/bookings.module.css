@@ -1,0 +1,41 @@
+.page{height:100%;min-height:0;display:flex;flex-direction:column;gap:.9rem;background:var(--wp-canvas);padding:var(--wp-inset);max-width:var(--wp-content);margin-inline:auto;overflow:auto}
+.zone{display:flex;align-items:center;gap:.4rem;font-size:.82rem;overflow-wrap:anywhere}
+.page>header[aria-label]{gap:.65rem;border-radius:1rem;background:var(--bg-raised);box-shadow:var(--crm-surface-shadow)}
+.page [role=group][aria-label="Visualização"]{background:transparent;border:0;gap:.25rem;padding:0}
+.page [role=group][aria-label="Visualização"] button{color:var(--text-2);background:none;box-shadow:none;border-radius:0;min-height:2.35rem;font-weight:600;border-bottom:2px solid transparent}
+.page [role=group][aria-label="Visualização"] button:is(:hover,[aria-pressed=true]){color:var(--accent-text)}
+.page [role=group][aria-label="Visualização"] button[aria-pressed=true]{border-color:var(--accent)}
+.work{display:flex;gap:.9rem;flex:1;min-height:23rem}
+.work>[data-booking-panel]{overflow-wrap:anywhere;background:var(--bg-raised)}
+.work>[data-booking-panel] footer{flex-shrink:0}
+.work>[data-booking-panel] footer button{min-height:2.4rem;height:auto;white-space:normal}
+.work>[data-booking-panel] section a{font-weight:600;border-radius:.7rem}
+.summary{display:flex;align-items:center;flex-wrap:wrap;gap:.45rem .95rem;padding:.9rem 1rem;color:var(--text-2);font-size:.76rem}
+.summary>span:first-child{background:var(--accent-tint);color:var(--accent-text);font-weight:600;padding:.32rem .65rem;border-radius:.65rem}
+.summary>span:first-child strong{color:inherit}
+.sync{order:2;font-size:.73rem}
+.page .event{border-radius:.45rem;box-shadow:none;font-size:.77rem;font-variant-numeric:tabular-nums;line-height:1.22;border-inline-start:3px solid currentColor}
+.page .event[data-event=agendada]{color:var(--accent-text);background:var(--accent-tint)}
+.page .event[data-event=no_show]{color:var(--warning-text);background:var(--warning-tint)}
+.page .event[data-event=realizada]{color:var(--success-text);background:var(--success-tint)}
+.page .event[data-roomy]{display:flex;flex-direction:column;align-items:flex-start;padding-top:.36rem}
+.page .event[data-roomy]>span:last-child{max-width:100%;font:inherit;font-size:.7rem}
+.page .event[aria-pressed=true]{outline:2px solid var(--accent);outline-offset:0;box-shadow:none;z-index:11}
+.page .event[data-event=agendada][aria-pressed=true]{background:var(--accent);color:var(--accent-fg,var(--brand-fg,white))}
+.page .event:hover{box-shadow:inset 0 0 0 1px currentColor}
+@media(min-width:1024px){
+ .work>[data-booking-panel]{align-self:flex-start;max-height:100%;width:clamp(18rem,25vw,23rem)}
+}
+@media(max-width:680px){
+ .page{padding:.6rem;gap:.6rem}
+ .page>header[aria-label]{padding:.45rem;gap:.25rem}
+ .page [role=group][aria-label="Visualização"] button{padding-inline:.45rem;font-size:.78rem}
+ .page [aria-label="Controles dos agendamentos"] input{min-width:0;max-width:100%}
+ .summary{padding:.65rem .55rem;gap:.4rem}
+ .zone,.sync{font-size:.7rem}
+ .work{min-height:25rem}
+}
+@media(max-height:500px){
+ .work>[data-booking-panel]{overflow:auto}
+ .work>[data-booking-panel]>div{flex-shrink:0;overflow:visible}
+}

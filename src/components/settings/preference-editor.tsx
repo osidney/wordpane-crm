@@ -179,7 +179,7 @@ export function PreferenceEditor({
   const { draft, change, busy, bar } = usePreference(initial, revision);
   const [group, choose] = useState(0);
   const companyGroups = ["Cadastro", "Contato e endereço", "Preferências"];
-  if (draft.section === "budget" || draft.section === "login") return null;
+  if (draft.section === "budget" || draft.section === "login" || draft.section === "portal-login") return null;
   return (
     <>
       <fieldset disabled={busy} className={s.stack}>

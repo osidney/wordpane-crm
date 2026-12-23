@@ -1,3 +1,8 @@
+import {PageControls} from "@/components/ui/page-controls";
+import {ChevronLeft as PageLeft, ChevronRight as PageRight} from "lucide-react";
+import { LoginSurface } from "@/components/settings/login-surface";
+import { readPreference } from "@/server/settings/center";
+import { portalLoginDefaults } from "@/server/settings/portal-login";
 import {AccountPanel, PortalAvatar} from "./account";
 import {SecurityPanel} from "./security-panel";
 import {BrandLogo} from "@/components/brand-mark";
@@ -14,7 +19,7 @@ import { FileCheck2, ShoppingBag, Files, Scale } from "lucide-react";
 import { PortalLegal } from "./legal";
 import { legalPortal } from "@/server/legal/service";
 import { notFound } from "next/navigation";
-import { ArrowDownToLine, ArrowLeft, ArrowRight, ArrowUpRight, KeyRound, CircleHelp, ClipboardList, ContactRound, FileText, Home, Dumbbell, BriefcaseBusiness, Sparkles, Scissors, PawPrint, Stethoscope, MessageSquarePlus, Package, ReceiptText } from "lucide-react";
+import { ArrowDownToLine, ArrowLeft, ArrowRight, ArrowUpRight, CircleHelp, ClipboardList, ContactRound, FileText, Home, Dumbbell, BriefcaseBusiness, Sparkles, Scissors, PawPrint, Stethoscope, MessageSquarePlus, Package, ReceiptText } from "lucide-react";
 import { portalSummary } from "./portal-summary";
 import { PortalOverview } from "./portal-overview";
 import { Commerce, Fiscal } from "./commerce";
@@ -26,7 +31,7 @@ import { z } from "zod";
 import { PortalForm, PortalLogin } from "@/components/customer-portal/forms";
 import { getBranding } from "@/server/branding";
 import { todayInBrazil } from "@/server/asaas/types";
-import { portalWelcomeText, resolveAccentSet } from "@/lib/branding";
+import { resolveAccentSet } from "@/lib/branding";
 import { readContactProfile } from "@/server/contact-profile";
 import { portalOrganization, portalPermissions, portalSession } from "@/server/customer-portal/access";
 import { portalMembers } from "@/server/customer-portal/members";
@@ -96,14 +101,6 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
   return <section className="portal-section"><h2>{title}</h2>{children}</section>;
 }
 
-function Brand({ name }: { name: string }) {
-  return <span className="portal-brand">
-    {/* eslint-disable-next-line @next/next/no-img-element */}
-    <img src="/api/branding/app-icon?size=192" alt="" width={36} height={36} />
-    <strong>{name}</strong>
-  </span>;
-}
-
 export default async function Portal({ searchParams }: {
   searchParams: Promise<{ aba?:string; curso?: string; aula?: string; retorno?: string; guia?: string; contrato?: string; solicitacao?: string; pagina?: string; checkin?: string; profissional?: string; servico?: string; dia?: string; caso?: string }>;
 }) {
@@ -118,30 +115,12 @@ export default async function Portal({ searchParams }: {
   } as CSSProperties;
 
   if (!member) {
-    const [plans, invoices] = await Promise.all([commerceEnabled(org), fiscalEnabled(org)]);
-    return <main className="portal-shell portal-login" style={style}>
-    <header className="portal-login-brand"><Brand name={brand.name} /></header>
-    <section className="portal-login-form" aria-label="Acesso ao portal">
-      <div className="portal-login-card">
-        <span className="portal-login-key"><KeyRound size={23} aria-hidden /></span>
-        <PortalLogin requestId={query.solicitacao} checkin={query.checkin} tab={query.guia} contract={query.contrato} course={query.curso} lesson={query.aula} />
-      </div>
-    </section>
-    <section className="portal-login-intro" aria-labelledby="portal-login-title">
-      <div>
-        <h1 id="portal-login-title">Portal do cliente</h1>
-        <p>{portalWelcomeText(brand)}</p>
-        <ul className="portal-login-features">
-          <li><ClipboardList aria-hidden /><div><strong>Solicitações</strong><span>Abra pedidos de suporte e acompanhe as respostas.</span></div></li>
-          <li><ReceiptText aria-hidden /><div><strong>Financeiro</strong><span>{invoices ? "Acompanhe faturas, pagamentos e notas fiscais." : "Consulte cobranças e histórico de pagamentos."}</span></div></li>
-          {plans
-            ? <li><FileCheck2 aria-hidden /><div><strong>Serviços e contratos</strong><span>Conheça os planos, revise contratos e acompanhe sua vigência.</span></div></li>
-            : <li><FileText aria-hidden /><div><strong>Propostas e serviços</strong><span>Veja as propostas recebidas e os serviços vinculados à sua conta.</span></div></li>}
-
-        </ul>
-      </div>
-    </section>
-  </main>;
+    const {data}=await readPreference(org,"portal-login").catch(()=>({data:null}));
+    const stored=data?.section==="portal-login"?data.value:null;
+    const theme=stored&&!stored.autoFeatures?stored:await portalLoginDefaults(org,brand.accent).then(d=>stored?{...stored,features:d.features}:d);
+    return <main><LoginSurface theme={theme} brand={brand} portal>
+      <PortalLogin heading={theme.heading} welcome={theme.welcome} requestId={query.solicitacao} checkin={query.checkin} tab={query.guia} contract={query.contrato} course={query.curso} lesson={query.aula} />
+    </LoginSurface></main>;
   }
 
   const access = portalPermissions(member.role);
@@ -354,8 +333,8 @@ export default async function Portal({ searchParams }: {
 function Pagination({ tab, page, pages }: { tab: Tab; page: number; pages: number }) {
   if (pages <= 1) return null;
   return <nav className="portal-pagination" aria-label="Paginação">
-    {page > 1 && <Link href={`${tabUrl(tab)}&pagina=${page - 1}`}><ArrowLeft size={15} aria-hidden /> Anterior</Link>}
-    <span>{page} de {pages}</span>
-    {page < pages && <Link href={`${tabUrl(tab)}&pagina=${page + 1}`}>Próxima <ArrowRight size={15} aria-hidden /></Link>}
+    <PageControls page={page} pages={pages}
+      previous={page > 1 && <Link href={`${tabUrl(tab)}&pagina=${page - 1}`}><PageLeft aria-hidden/><span>Anterior</span></Link>}
+      next={page < pages && <Link href={`${tabUrl(tab)}&pagina=${page + 1}`}><span>Próxima</span><PageRight aria-hidden/></Link>} />
   </nav>;
 }

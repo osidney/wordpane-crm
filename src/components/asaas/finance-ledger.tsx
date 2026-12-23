@@ -1,4 +1,6 @@
 "use client";
+import {PageControls} from "@/components/ui/page-controls";
+import {ChevronLeft as PageLeft, ChevronRight as PageRight} from "lucide-react";
 import { Metric, MetricGrid } from "@/components/ui/metric";
 import { useEffect, useId, useState } from "react";
 import Link from "next/link";
@@ -256,18 +258,15 @@ export function FinanceLedger({
         )}
         <div className={styles.toolbar + " " + styles.ledgerPagination}>
           <small>
-            {rows.length} {rows.length === 1 ? "cobrança" : "cobranças"} · Página {current + 1} de {pages}
+            {rows.length} {rows.length === 1 ? "cobrança" : "cobranças"}
           </small>
           <div className={styles.filters}>
-            <button disabled={!current} onClick={() => setPage(current - 1)}>
-              Anterior
-            </button>
-            <button
+            <PageControls page={current+1} pages={pages}
+              previous={<button disabled={!current} onClick={() => setPage(current - 1)}><PageLeft aria-hidden/><span>Anterior</span></button>}
+              next={<button
               disabled={current + 1 >= pages}
               onClick={() => setPage(current + 1)}
-            >
-              Próxima
-            </button>
+            ><span>Próxima</span><PageRight aria-hidden/></button>} />
           </div>
         </div>
       </section>

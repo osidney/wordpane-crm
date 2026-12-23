@@ -641,3 +641,16 @@ it("respeita limites de carrossel por rede e rejeita mídias adicionais inválid
   ])
     expect(() => buildPost({ ...post, extras: invalid }, accounts)).toThrow();
 });
+
+it("envia Story exclusivamente ao Instagram, com uma mídia e sem regra de comentários", () => {
+  const story = { ...sample, accounts: ["abc"], story: true };
+  const schedule = new Date(Date.now() + 3600000).toISOString();
+  expect(buildPost({ ...story, schedule }, accounts)).toMatchObject({
+    scheduledFor: schedule,
+    platforms: [{ platform: "instagram", platformOptions: { contentType: "story" } }],
+  });
+  expect(buildPost({ ...story, story: false }, accounts).platforms[0]).not.toHaveProperty("platformOptions");
+  expect(() => buildPost({ ...story, accounts: sample.accounts }, accounts)).toThrow(/Story/);
+  expect(() => buildPost({ ...story, extras: [sample.media] }, accounts)).toThrow(/Story/);
+  expect(() => buildPost({ ...automated, ...story }, accounts)).toThrow(/Story/);
+});

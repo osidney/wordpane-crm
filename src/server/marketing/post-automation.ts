@@ -108,7 +108,7 @@ export async function validatePostAutomation(
       config.accountId
   )
     throw new SocialFailure(
-      "Selecione a conta de Instagram conectada ao CRM via Zernio e habilite Automações de Instagram.",
+      "Selecione a conta de Instagram conectada ao CRM via Zernio e habilite Automações do Instagram.",
     );
   if (config.ruleId) {
     const [current] = await reusable(

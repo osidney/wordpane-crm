@@ -17,7 +17,38 @@ export const managers: Record<string, string> = {
   knowledge: "Conhecimento",
   automation: "Automações",
   agenda: "Agenda",
+  editorial: "Redes sociais e fila editorial",
+  ads: "Mídia paga",
+  services: "Serviços e planos",
+  academy: "Cursos e treinamentos",
 };
+export const reviewAreas: Record<string, string> = {
+  agenda:
+    "Conferir a presença após uma reunião. A presença continua sendo registrada pela equipe.",
+  marketing: "Verificar falhas de campanha sem repetir os envios.",
+  finance:
+    "Conferir cobranças vencidas sem contatar clientes ou alterar pagamentos.",
+  editorial:
+    "Revisar pautas bloqueadas e publicações com erro sem publicar ou reenviar conteúdo.",
+  ads: "Investigar falhas de sincronização sem alterar anúncios ou orçamento.",
+  services: "Conferir pedidos de contratação sem aprovar ou ativar serviços.",
+  academy:
+    "Verificar acessos próximos do vencimento sem prorrogar a matrícula.",
+  projects: "Replanejar entregas atrasadas sem alterar o projeto.",
+  contracts: "Conferir assinaturas e renovações sem alterar o contrato.",
+  success:
+    "Vincular uma tarefa à solicitação pendente sem responder ao cliente.",
+};
+export const taskOnly = (key: string) =>
+  Object.hasOwn(reviewAreas, key) ||
+  ["goals", "onboarding", "prospecting"].includes(key);
+// Older policies could select task even though these areas only diagnosed.
+// Enabling internal actions here requires an explicit new selection.
+export function needsTaskConsent(p: Policy) {
+  return (
+    ["agenda", "marketing", "finance"].includes(p.manager) && !p.internalReviews
+  );
+}
 export const levels = [
   "Observador",
   "Consultor",
@@ -49,7 +80,8 @@ const manager = z.string().refine((v) => Object.hasOwn(managers, v));
 export const policy = z.object({
   manager,
   enabled: z.boolean(),
-  dailyBrief:z.boolean().optional(),
+  internalReviews: z.boolean().optional(),
+  dailyBrief: z.boolean().optional(),
   level: z.number().int().min(0).max(4),
   allowed: z
     .array(z.enum(["task", "priority", "stage", "assign", "followup"]))
@@ -94,6 +126,7 @@ export type Item = Finding & {
   date: string;
   feedback: number;
   canUndo: boolean;
+  taskId?: string;
   note: string;
 };
 export type Dashboard = {

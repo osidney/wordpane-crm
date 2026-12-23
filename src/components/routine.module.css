@@ -1,0 +1,24 @@
+.rail {display:grid;align-content:start;gap:1rem;min-width:0;overflow-wrap:anywhere}
+.box,.summary{border-radius:1rem;padding:1.15rem;background:var(--bg-raised);border:1px solid var(--border);box-shadow:var(--crm-surface-shadow);min-width:0}
+.summary{background:var(--wp-advisor-bg);color:white;position:relative;isolation:isolate;overflow:hidden;border:0}
+.summary::before{content:"";position:absolute;z-index:-1;width:31rem;height:15rem;border-radius:50%;box-shadow:0 0 0 16px #86ffd511,0 0 0 32px #86ffd512,0 0 0 48px #86ffd511,0 0 0 64px #86ffd511;transform:rotate(-37deg);top:-9rem;left:-14rem;pointer-events:none}
+.summary small{font-size:.66rem;font-weight:700;letter-spacing:.11em;text-transform:uppercase}
+.summary strong{display:block;font-size:1.4rem;margin:.4rem 0;font-weight:700;letter-spacing:-.04em}
+.rail p{font-size:.8rem;line-height:1.5}
+.box p{color:var(--text-2);margin:.85rem 0}
+.line,.box h3,.link,.stamp{display:flex;align-items:center;gap:.55rem}
+.line{justify-content:space-between;flex-wrap:wrap}
+.ring{border-radius:50%;width:4.35rem;height:4.35rem;display:grid;place-items:center;flex:none;position:relative;font-size:1.1rem;font-weight:700}
+.ring::before{position:absolute;inset:0;content:"";border-radius:50%;background:conic-gradient(#84ffcc var(--progress),#ffffff40 0);mask:radial-gradient(closest-side,transparent 83%,black 86%)}
+.link{border:1px solid var(--border);color:var(--accent-text);width:100%;margin-top:1rem;min-height:2.45rem;border-radius:.65rem;justify-content:center;font-weight:620;font-size:.83rem}
+.summary .link{background:white;color:#103a30;border:0}
+.link:hover{box-shadow:0 0 0 2px var(--accent)}
+.box h3{font-size:1rem;font-weight:660}
+.box h3 svg,.slot:hover{color:var(--accent-text)}
+.slot{display:block;padding:1rem 0;border-bottom:1px solid var(--border);font-size:.85rem}
+.slot:last-child{border:0;padding-bottom:0}
+.slot b{display:block;margin-top:.4rem;font-weight:630}
+.slot small{display:block;margin-top:.22rem;color:var(--text-2);font-size:.74rem}
+.stamp{font-weight:650;font-variant-numeric:tabular-nums;flex-wrap:wrap}
+.stamp span{border-radius:.45rem;padding:.25rem .48rem;background:color-mix(in srgb,var(--kind,var(--accent)) 13%,var(--bg-raised));font-size:.72rem;display:inline-flex;align-items:center;gap:.3rem}
+.stamp>svg{margin-left:auto}

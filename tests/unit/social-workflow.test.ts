@@ -103,6 +103,8 @@ it.runIf(process.env.MARKETING_SOCIAL_POSTGRES === "1")(
       await db.unsafe(
         "create table organization(id text primary key);insert into organization values ('alpha'),('beta');",
       );
+      await db.unsafe("create table calendar_settings(organization_id text,timezone text)");
+      await db.unsafe(readFileSync("drizzle/0217_autonomy.sql", "utf8"));
       await db.unsafe(readFileSync("drizzle/0192_social_studio.sql", "utf8"));
       await db.unsafe(
         readFileSync("drizzle/0197_social_workflows.sql", "utf8"),
@@ -160,6 +162,17 @@ it.runIf(process.env.MARKETING_SOCIAL_POSTGRES === "1")(
       expect(
         await db`select * from marketing_social_post where state='scheduled'`,
       ).toHaveLength(1);
+      await db`insert into autonomy_control (organization_id,policies)
+        values('alpha','{"marketing":{"mode":"auto","goal":"Revisar","actions":["generate"],"limit":5,"agents":[],"channels":[],"from":0,"until":24}}')`;
+      await manageSocial("local", {
+        kind:"plan",plan:{...plan,mode:"automatic",dates:[new Date(Date.now()+7200000).toISOString()]}
+      });
+      await db`update marketing_social_job set run_at=now() where status='waiting'`;
+      await runSocialJobs();
+      expect(await db`select action,status from autonomy_activity order by action`).toEqual([
+        {action:"generate",status:"done"},{action:"publish",status:"blocked"}
+      ]);
+      expect(await db`select * from marketing_social_post where state='scheduled'`).toHaveLength(1);
       expect(fake).not.toHaveBeenCalled();
     } finally {
       await db?.end();

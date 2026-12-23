@@ -1,5 +1,7 @@
 "use client";
 
+import hours from "./hours.module.css";
+import {Plus,X} from "lucide-react";
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import {
@@ -165,7 +167,7 @@ export function AgendaClient() {
   if (!settings) return <p className="text-sm text-text-3">Carregando…</p>;
 
   return (
-    <div className="max-w-2xl space-y-4">
+    <div className={hours.layout}>
       <Card>
         <CardHeader>
           <CardTitle>Horário de atendimento</CardTitle>
@@ -178,12 +180,12 @@ export function AgendaClient() {
             const intervals = settings.weeklyHours[day.key] ?? [];
             const open = intervals.length > 0;
             return (
-              <div key={day.key} className="flex flex-col gap-1.5 sm:flex-row sm:items-start sm:gap-3">
+              <div key={day.key} className={hours.day}>
                 <button
                   type="button"
-                  onClick={() => toggleDay(day.key)}
+                  aria-pressed={open} onClick={() => toggleDay(day.key)}
                   className={cn(
-                    "w-24 shrink-0 rounded-sm px-2 py-1 text-left text-sm font-medium transition-colors sm:mt-1",
+                    "rounded-lg px-2 text-left text-sm font-semibold transition-colors",
                     open
                       ? "bg-brand-tint text-brand-text"
                       : "text-text-3 hover:bg-accent"
@@ -191,47 +193,47 @@ export function AgendaClient() {
                 >
                   {day.label}
                 </button>
-                <div className="flex-1 space-y-1.5">
-                  {!open && <span className="text-sm text-text-3">Fechado</span>}
+                <div className={hours.slots}>
+                  {!open && <span className={hours.closed}>Fechado</span>}
                   {intervals.map((iv, i) => (
-                    <div key={i} className="flex items-center gap-2">
+                    <div key={i} className={hours.range}>
                       <Input
                         type="time"
-                        value={iv.start}
+                        aria-label={day.label+" · Início "+(i+1)} value={iv.start}
                         onChange={(e) =>
                           setIntervalAt(day.key, i, { start: e.target.value })
                         }
-                        className="min-w-0 flex-1 sm:w-36 sm:flex-none"
+                        className="min-w-0"
                       />
                       <span className="text-text-3">a</span>
                       <Input
                         type="time"
-                        value={iv.end}
+                        aria-label={day.label+" · Fim "+(i+1)} value={iv.end}
                         onChange={(e) =>
                           setIntervalAt(day.key, i, { end: e.target.value })
                         }
-                        className="min-w-0 flex-1 sm:w-36 sm:flex-none"
+                        className="min-w-0"
                       />
                       <button
                         type="button"
                         onClick={() => removeInterval(day.key, i)}
                         className="text-sm text-text-3 hover:text-foreground"
-                        aria-label="Remover intervalo"
+                        aria-label={"Remover intervalo "+(i+1)+" de "+day.label}
                       >
-                        ×
+                        <X size={15}/>
                       </button>
                     </div>
                   ))}
+                </div>
                   {open && (
                     <button
                       type="button"
                       onClick={() => addInterval(day.key)}
-                      className="text-xs text-brand-text hover:underline"
+                      className={hours.add} aria-label={"Adicionar intervalo em "+day.label}
                     >
-                      + intervalo
+                      <Plus size={15}/> Intervalo
                     </button>
                   )}
-                </div>
               </div>
             );
           })}
@@ -242,7 +244,7 @@ export function AgendaClient() {
         <CardHeader>
           <CardTitle>Regras de disponibilidade</CardTitle>
         </CardHeader>
-        <CardContent className="grid grid-cols-2 gap-4">
+        <CardContent className={hours.rules}>
           <div className="space-y-1.5">
             <Label htmlFor="slot">Duração do agendamento (min)</Label>
             <Input
@@ -287,7 +289,7 @@ export function AgendaClient() {
               onChange={(e) => patch({ maxDaysAhead: Number(e.target.value) })}
             />
           </div>
-          <div className="col-span-2 space-y-1.5">
+          <div className="col-span-full space-y-1.5">
             <Label htmlFor="tz">Fuso horário</Label>
             <Input
               id="tz"

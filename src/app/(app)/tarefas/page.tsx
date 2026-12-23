@@ -37,7 +37,7 @@ export default async function TasksPage({
   const [params, settings, team] = await Promise.all([
     searchParams,
     getSettings(session.organizationId),
-    teamDirectory(session.organizationId, session.userId),
+    teamDirectory(session.organizationId, session.userId, true),
   ]);
   const [stored] =
     await getSql()`select settings,revision from crm_task_workspace where organization_id=${session.organizationId} and member_id=${team.current}`;
@@ -88,7 +88,7 @@ export default async function TasksPage({
       initialRevision={stored?.revision ?? 0}
       canAI={canUseModule(session, "agent")}
       canDelete={canUseModule(session, "tasks", true)}
-      canBook={agendaEnabled()}
+      canBook={agendaEnabled() && canUseModule(session,"calendar")}
       canCharge={asaasEnabled() && canConfigure(session.role)}
       timezone={settings.timezone}
       initialNew={nova === "1"}

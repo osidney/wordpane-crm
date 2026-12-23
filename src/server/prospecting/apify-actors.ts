@@ -33,6 +33,7 @@ export const searchSpec = z.object({
   mode: z.enum(["task", "review", "auto"]).default("task"),
   cadence: z.enum(["once", "weekly", "monthly"]).default("once"),
   consent: z.literal(true),
+  authorizeMission: z.literal(true).optional(),
 });
 export type SearchSpec = z.infer<typeof searchSpec>;
 const domains: Record<string, string> = {
@@ -208,9 +209,10 @@ export function buildActor(kind: Source, spec: SearchSpec) {
   }
 }
 export function invalidTarget(spec: SearchSpec) {
+  if (spec.mode === "auto" && spec.specialist && !spec.authorizeMission) return true;
   // Enrichment accepts only sites discovered by the other sources.
   if (spec.specialist?.enrichSites && (!spec.sources.includes("website") ||
-      spec.sources.length < 2 || spec.mode !== "review")) return true;
+      spec.sources.length < 2 || spec.mode === "task")) return true;
   return spec.urls.some((raw) => {
     const url = web(raw);
     return (

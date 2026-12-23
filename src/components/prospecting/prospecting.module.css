@@ -5,9 +5,9 @@
 }
 .wrap {
   grid-template-columns:minmax(0,1fr);
-  max-width: 100rem;
+  max-width: var(--wp-content);
   margin: auto;
-  padding: clamp(.75rem, 2vw, 1.75rem);
+  padding: var(--wp-inset);
   display: grid;
   gap: .85rem;
 }

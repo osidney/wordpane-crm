@@ -1,3 +1,4 @@
+import { profileScenarios } from "./agent-expertise";
 import { type Agent, type Scene, type Team } from "./agent-team";
 import type { Template } from "./agent-catalog";
 
@@ -57,7 +58,7 @@ export function scenarioExpectation(
 ) {
   if (team.agents.length !== 1 || scene.channel !== "test") return;
   const slug = team.agents[0]?.policy?.template;
-  const scenario = catalog.find((t) => t.slug === slug)?.scenarios[index];
+  const scenario = profileScenarios(team.agents[0]!, catalog.find((t) => t.slug === slug)?.scenarios)[index];
   return scenario?.text === scene.text ? scenario.expected : undefined;
 }
 

@@ -51,7 +51,7 @@
   gap: 1rem;
   height: 100%;
   overflow: auto;
-  padding: clamp(.8rem, 2.2vw, 2rem);
+  padding: var(--wp-inset) var(--wp-edge);
   background: var(--wp-canvas);
 }
 .directory {
@@ -158,3 +158,9 @@
   .search { max-width: 21rem; }
   .stageFilter { max-width:15rem; text-overflow:ellipsis; }
 }
+
+.page .directory {border-radius:var(--wp-panel-radius);box-shadow:var(--wp-panel-shadow)}
+.directory .toolbar {gap:.65rem; background:var(--bg-raised)}
+.directory .toolbar :is(.stageFilter,.archiveFilter,.search input) {min-height:2.5rem;border-radius:.625rem;font-size:.8125rem}
+.directory .table th { font-weight:620; color:var(--text-2) }
+.pagination > div { max-width: 100%; min-width: 0; }

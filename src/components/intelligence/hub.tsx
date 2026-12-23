@@ -71,8 +71,8 @@ export function Intelligence() {
     ? params.get("area")!
     : "resumo";
   return (
-    <main className="h-full min-w-0 overflow-y-auto bg-background">
-      <div className="mx-auto grid max-w-[1660px] gap-4 p-3 [overflow-wrap:anywhere] sm:p-6 lg:p-8">
+    <main className="h-full min-w-0 overflow-y-auto bg-[var(--wp-canvas)]">
+      <div className="wp-module-body grid gap-4 [overflow-wrap:anywhere]">
         <PageHeader
           icon={BrainCircuit}
           title="Inteligência"
@@ -261,15 +261,15 @@ function Overview({
   return (
     <>
       <div className="grid min-w-0 gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        {stats.map(([name, value, detail, href]) => (
+        {stats.map(([name, value, detail, href], index) => (
           <Link
             key={name}
             href={href}
-            className={box + " hover:border-brand-text"}
+            className="wp-linked-metric" data-tone={["brand","amber","blue","violet"][index]}
           >
             <div className={row}>
-              <span className="text-sm font-medium text-text-2">{name}</span>
-              <ArrowUpRight size={15} className="text-brand-text" />
+              <span className="wp-linked-label">{name}</span>
+              <ArrowUpRight size={15} className="wp-linked-label" />
             </div>
             <strong className="my-1 block text-2xl tabular-nums tracking-tight">
               {value}
@@ -284,7 +284,7 @@ function Overview({
         sobrepor.
       </p>
       {!radar && (
-        <section className={box + " crm-brand-band grid gap-3"}>
+        <section className={box + " crm-brand-band wp-advisor grid gap-3"}>
           <div className={row}>
             <h2 className="flex items-center gap-2 font-semibold">
               <Sparkles size={18} />

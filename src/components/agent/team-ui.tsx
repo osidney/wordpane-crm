@@ -1,4 +1,5 @@
 "use client";
+import { specialties, specialtyKeys, type Specialty } from "@/lib/agent-expertise";
 import { AgentVoice } from "./agent-voice";
 import {verticalCatalog,verticalIds} from "@/lib/verticals";
 import { Portrait } from "./portrait";
@@ -201,7 +202,7 @@ export function Editor({
       }
     >
       <div className="agent-editor flex h-[min(38rem,calc(100dvh-15rem))] min-h-52 flex-col gap-4">
-        <nav className="flex flex-wrap gap-1 rounded-xl bg-subtle p-1">
+        <nav className="wp-section-tabs">
           {[
             "Perfil",
             "Inteligência e voz",
@@ -620,6 +621,16 @@ function Controls({
           )}
         </div>
         <p role="alert">{status}</p>
+        <div className="grid gap-2 rounded-xl border bg-subtle p-3">
+          <Field label="Especialidade e método de trabalho">
+            <select className={field} value={p.specialty ?? ""} onChange={e=>update({specialty:(e.target.value || undefined) as Specialty | undefined})}>
+              <option value="">Usar apenas o perfil configurado</option>
+              {specialtyKeys.map(key=><option key={key} value={key}>{specialties[key].label}</option>)}
+            </select>
+          </Field>
+          {p.specialty && <p className="text-sm">{specialties[p.specialty].method}</p>}
+          <p className={muted}>O método orienta as respostas sem liberar ações. Teste o perfil no Laboratório antes de publicar.</p>
+        </div>
         <div className={grid}>
           {text("department", "Departamento", "Comercial")}
           {text("language", "Idioma", "Português do Brasil")}

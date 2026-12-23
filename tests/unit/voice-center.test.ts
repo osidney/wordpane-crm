@@ -1,3 +1,5 @@
+const flag = vi.hoisted(() => ({ callCenterEnabled: true }));
+vi.mock("@/lib/call-availability", () => flag);
 import { afterEach, it, vi, expect } from "vitest";
 import { voiceCenterAction } from "@/server/ai/voice-center";
 const mocks = vi.hoisted(() => ({
@@ -56,4 +58,17 @@ it("verifica o escopo de cada ligação antes de decifrar", async () => {
   );
   expect(mocks.decrypt).toHaveBeenCalledTimes(1);
   expect(mocks.decrypt).toHaveBeenCalledWith("allowed");
+});
+it("bloqueia a central pausada antes de consultar provedores", async () => {
+  mocks.session.mockResolvedValue({ organizationId: "org", role: "owner" });
+  flag.callCenterEnabled = false;
+  try {
+    expect((await voiceCenterAction({ op: "start" })).error).toContain(
+      "desativada",
+    );
+    expect(mocks.keys).not.toHaveBeenCalled();
+    expect(mocks.sql).not.toHaveBeenCalled();
+  } finally {
+    flag.callCenterEnabled = true;
+  }
 });

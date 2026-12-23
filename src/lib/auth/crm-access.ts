@@ -81,6 +81,6 @@ export function pageModule(path: string): CrmModule | undefined {
   return ({
     emails: "mailbox", inbox: "inbox", "follow-up": "inbox", "automacoes-instagram": "inbox", contacts: "contacts", pipeline: "pipeline", tarefas: "tasks", agenda: "calendar", bookings: "calendar",
     academias: "gym", propostas: "proposals", prospeccao: "prospecting", formularios: "settings", campanhas: "campaigns", recorrencias: "finance",
-    cursos:"settings", inteligencia:"agent", marketing:"marketing", results: "results", agent: "agent", lab: "lab", settings: "settings", onboarding: "settings",
+    cursos:"settings", inteligencia:"agent", "redes-sociais":"marketing", marketing:"marketing", results: "results", agent: "agent", lab: "lab", settings: "settings", onboarding: "settings",
   } as Record<string, CrmModule>)[path.split("/")[1] ?? ""];
 }

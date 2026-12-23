@@ -1,5 +1,7 @@
 "use client";
 
+import {PageControls} from "@/components/ui/page-controls";
+import {ChevronLeft as PageLeft, ChevronRight as PageRight} from "lucide-react";
 import Link from "next/link";
 import { AlarmClock, Bot, CheckCircle2, Clock3, Timer, UserRound } from "lucide-react";
 import { useState } from "react";
@@ -80,9 +82,9 @@ export function SlaResults({ data, loading, error, channel, setChannel, funnels,
               ))}
             </ul>
             {last > 0 && <div className="flex flex-wrap items-center justify-end gap-2 text-sm">
-              <Button size="sm" variant="outline" onClick={() => setPage(current - 1)} disabled={current === 0}>Anterior</Button>
-              <span>Página {current + 1} de {last + 1}</span>
-              <Button size="sm" variant="outline" onClick={() => setPage(current + 1)} disabled={current >= last}>Próxima</Button>
+              <PageControls page={current + 1} pages={last + 1}
+                previous={<Button size="sm" variant="outline" onClick={() => setPage(current - 1)} disabled={current === 0}><PageLeft aria-hidden/><span>Anterior</span></Button>}
+                next={<Button size="sm" variant="outline" onClick={() => setPage(current + 1)} disabled={current >= last}><span>Próxima</span><PageRight aria-hidden/></Button>} />
             </div>}
           </div> : <p className="text-sm text-text-2">Nenhuma primeira resposta com atendente identificado neste período.</p>}
           <p className="mt-3 text-xs text-text-2">

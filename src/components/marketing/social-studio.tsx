@@ -1,4 +1,7 @@
 "use client";
+import {PageControls} from "@/components/ui/page-controls";
+import {ChevronLeft as PageLeft, ChevronRight as PageRight} from "lucide-react";
+import Link from "next/link";
 import { askCrm } from "@/components/ui/ask-crm";
 import { useRef, useEffect, useState } from "react";
 import {
@@ -6,8 +9,18 @@ import {
   Library,
   PencilLine,
   Sparkles,
-  Share2,
+  Save,
+  Smile,
+  Hash,
+  AtSign,
+  Bookmark,
+  Heart,
+  MessageCircle,
+  Send,
+  Ellipsis,
+  Settings2,
   ChartSpline,
+  Share2,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { CrmDialog } from "@/components/ui/crm-dialog";
@@ -27,13 +40,12 @@ import {
   SocialGovernance,
   SocialAttribution,
 } from "./social-governance";
-import {PostAutomation, AutomationSummary} from "./post-automation";
-import {PostConversions} from "./post-conversions";
+import { PostAutomation, AutomationSummary } from "./post-automation";
+import { PostConversions } from "./post-conversions";
 import { SocialCreative } from "./social-creative";
 import {
   ChevronLeft,
   ChevronRight,
-  ShieldCheck,
   Eye,
   GripVertical,
   CalendarClock,
@@ -43,13 +55,38 @@ import {
   ImageIcon,
 } from "lucide-react";
 import st from "./social-studio.module.css";
-const sections = [
-  ["Criar conteúdo", PencilLine],
-  ["Calendário", CalendarDays],
-  ["Biblioteca", Library],
-  ["Aprovações e regras", ShieldCheck],
-  ["Desempenho", ChartSpline],
-] as const;
+import { useRouter } from "next/navigation";
+import { SocialHeader, SocialNavigation } from "./social-navigation";
+import { SocialOverview, type AutomationSnapshot } from "./social-overview";
+import { socialLink, type SocialSection } from "@/lib/social-hub";
+import { instagramWorkspaceHref } from "@/lib/instagram-automations";
+import { Community } from "./community";
+const titles: Record<SocialSection, string> = {
+  "visao-geral": "Visão geral",
+  criar: "Estúdio de conteúdo",
+  calendario: "Calendário editorial",
+  biblioteca: "Biblioteca de publicações",
+  aprovacoes: "Aprovações",
+  equipe: "Equipe editorial",
+  desempenho: "Desempenho das redes",
+  contas: "Contas conectadas",
+  comentarios: "Comentários",
+  mencoes: "Menções",
+  avaliacoes: "Avaliações e reputação",
+};
+const descriptions: Record<SocialSection, string> = {
+  "visao-geral": "Acompanhe publicações, interações e oportunidades.",
+  criar: "Prepare a mídia e a legenda, escolha as redes e agende a publicação.",
+  calendario: "Confira as datas e reorganize suas publicações.",
+  biblioteca: "Encontre rascunhos, agendamentos e conteúdos publicados.",
+  aprovacoes: "Envie rascunhos para revisão no portal do cliente.",
+  equipe: "Planeje a criação de conteúdo e acompanhe a fila editorial.",
+  desempenho: "Compare o alcance das publicações e os resultados no funil.",
+  contas: "Confira os perfis disponíveis e as permissões de publicação.",
+  comentarios: "Consulte publicações comentadas e gerencie regras por palavra-chave.",
+  mencoes: "Revise as marcações disponíveis nas contas conectadas.",
+  avaliacoes: "Acompanhe avaliações e o desempenho da unidade no Google.",
+};
 const blank: Publication = {
   caption: "",
   type: "image",
@@ -116,7 +153,7 @@ function Logo({ platform }: { platform?: string }) {
     );
   return channel ? <ChannelBadge channel={channel} className="size-5" /> : null;
 }
-function Preview({
+export function SocialPreview({
   post,
   accounts,
   onReorder,
@@ -125,6 +162,7 @@ function Preview({
   post: Publication;
   accounts: NonNullable<SocialResult["accounts"]>;
 }) {
+  const story = !!post.story;
   const [id, choose] = useState("");
   const [pos, show] = useState(0);
   const profile = accounts.find(
@@ -170,90 +208,137 @@ function Preview({
           })}
         </select>
       )}
-      <div className={s.row}>
-        <Logo platform={profile?.platform} />
-        <strong>{profile?.name || "Selecione uma conta"}</strong>
+      <div className={s.between}>
+        <strong className={s.row}>
+          <Eye size={16} />{" "}
+          {profile
+            ? "Prévia · " + channels[profile.platform]
+            : "Prévia da publicação"}
+        </strong>
+        <small>
+          {story
+            ? "Story · 9:16"
+            : items.length > 1
+              ? "Carrossel"
+              : post.type === "video"
+                ? "Vídeo"
+                : "Feed"}
+        </small>
       </div>
-      {post.title && <strong>{post.title}</strong>}
-      {url ? (
-        <>
-          {post.type === "video" ? (
-            <video controls preload="none" src={url} />
-          ) : (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img
-              loading="lazy"
-              alt={"Mídia " + (index + 1)}
-              referrerPolicy="no-referrer"
-              src={url}
-            />
-          )}
-          {items.length > 1 && (
-            <div className={s.between}>
-              <Button
-                variant="outline"
-                size="sm"
-                aria-label="Imagem anterior"
-                disabled={!index}
-                onClick={() => show(index - 1)}
-              >
-                <ChevronLeft size={16} />
-              </Button>
-              <span aria-live="polite">
-                {index + 1} / {items.length}
-              </span>
-              <Button
-                variant="outline"
-                size="sm"
-                aria-label="Próxima imagem"
-                disabled={index === items.length - 1}
-                onClick={() => show(index + 1)}
-              >
-                <ChevronRight size={16} />
-              </Button>
-            </div>
-          )}
-          {onReorder &&
-            items.length > 1 &&
-            items.length === (post.extras?.length ?? 0) + 1 && (
-              <div className={s.row}>
+      <div className={st.post} data-story={story}>
+        <div className={s.between}>
+          <div className={s.row}>
+            <Logo platform={profile?.platform} />
+            <strong>{profile?.name || "Selecione uma conta"}</strong>
+          </div>
+          <Ellipsis size={16} aria-hidden />
+        </div>
+        {post.title && <strong>{post.title}</strong>}
+        {url ? (
+          <>
+            {post.type === "video" ? (
+              <video controls preload="none" src={url} />
+            ) : (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img
+                loading="lazy"
+                alt={"Mídia " + (index + 1)}
+                referrerPolicy="no-referrer"
+                src={url}
+              />
+            )}
+            {items.length > 1 && (
+              <div className={s.between}>
                 <Button
-                  size="sm"
                   variant="outline"
+                  size="sm"
+                  aria-label="Imagem anterior"
                   disabled={!index}
-                  onClick={() => move(index - 1)}
+                  onClick={() => show(index - 1)}
                 >
-                  Mover para antes
+                  <ChevronLeft size={16} />
                 </Button>
+                <span aria-live="polite">
+                  {index + 1} / {items.length}
+                </span>
                 <Button
-                  size="sm"
                   variant="outline"
+                  size="sm"
+                  aria-label="Próxima imagem"
                   disabled={index === items.length - 1}
-                  onClick={() => move(index + 1)}
+                  onClick={() => show(index + 1)}
                 >
-                  Mover para depois
+                  <ChevronRight size={16} />
                 </Button>
               </div>
             )}
-        </>
-      ) : (
-        <div className={st.placeholder}>
-          <ImageIcon size={28} />
-          Sem mídia
-        </div>
-      )}
-      <p className="whitespace-pre-wrap">
-        {caption || "Sua legenda aparecerá aqui."}
-      </p>
+            {onReorder &&
+              items.length > 1 &&
+              items.length === (post.extras?.length ?? 0) + 1 && (
+                <div className={s.row}>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    disabled={!index}
+                    onClick={() => move(index - 1)}
+                  >
+                    Mover para antes
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    disabled={index === items.length - 1}
+                    onClick={() => move(index + 1)}
+                  >
+                    Mover para depois
+                  </Button>
+                </div>
+              )}
+          </>
+        ) : (
+          <div className={st.placeholder}>
+            <ImageIcon size={28} />
+            Sua mídia aparecerá aqui
+          </div>
+        )}
+        {profile?.platform === "instagram" && !story && (
+          <div className={s.between} aria-hidden>
+            <div className={s.row}>
+              <Heart size={20} />
+              <MessageCircle size={20} />
+              <Send size={20} />
+            </div>
+            <Bookmark size={20} />
+          </div>
+        )}
+        {!story && (
+          <p className="whitespace-pre-wrap">
+            {profile && <strong>{profile.name} </strong>}
+            <span>{caption || "Sua legenda aparecerá aqui."}</span>
+          </p>
+        )}
+      </div>
       <small>
-        {caption.length} caracteres ·{" "}
+        {story ? "Legenda · " + caption : caption.length + " caracteres"} ·{" "}
         {post.schedule ? fmt(post.schedule) : "Sem agendamento"}
       </small>
     </div>
   );
 }
-export function SocialStudio({ days = 30 }: { days?: number }) {
-  const [section, tab] = useState(0);
+export function SocialStudio({
+  days = 30,
+  initial,
+  overview,
+}: {
+  days?: number;
+  initial: SocialSection;
+  overview?: AutomationSnapshot;
+}) {
+  const [allProfiles, expandProfiles] = useState(false);
+  const [emojis, showEmojis] = useState(false);
+  const captionField = useRef<HTMLTextAreaElement>(null);
+  const dateField = useRef<HTMLInputElement>(null);
+  const [section, tab] = useState<SocialSection>(initial);
   const [postId, focusPost] = useState<string>();
   const [jobId, focusJob] = useState<string>();
   const focus = useAgendaFocus<HTMLElement>(postId);
@@ -266,7 +351,9 @@ export function SocialStudio({ days = 30 }: { days?: number }) {
   const [state, statusFilter] = useState("");
   const [hover, over] = useState("");
   const region = useRef<HTMLDivElement>(null);
-  const scroll = () => region.current?.scrollIntoView({ block: "start" });
+  const router = useRouter();
+  const scroll = () =>
+    region.current?.closest(`.${s.page}`)?.scrollTo({ top: 0 });
   const updating = source?.state === "scheduled";
   const [model, set] = useState<SocialResult>({});
   const [key, select] = useState("");
@@ -301,9 +388,13 @@ export function SocialStudio({ days = 30 }: { days?: number }) {
       const requested = params.get("keyId");
       const first = requested
         ? base.keys?.find((item) => item.id === requested)?.id
-        : base.keys?.length === 1 ? base.keys[0]?.id : "";
+        : base.keys?.length === 1
+          ? base.keys[0]?.id
+          : "";
       const uuid = (ref: string | null) =>
-        ref && /^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(ref) ? ref.toLowerCase() : undefined;
+        ref && /^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(ref)
+          ? ref.toLowerCase()
+          : undefined;
       const post = uuid(params.get("post"));
       const job = uuid(params.get("job"));
       const loaded = first
@@ -313,21 +404,24 @@ export function SocialStudio({ days = 30 }: { days?: number }) {
         set({ ...base, ...loaded });
         select(first || "");
         if (requested && !first) {
-          warn(base.error || "A conexão indicada na Agenda não está disponível.");
+          warn(
+            base.error || "A conexão indicada na Agenda não está disponível.",
+          );
           return;
         }
         warn(loaded.error || base.error || "");
         if (!first || loaded.error) return;
         if (post) {
-          tab(2);
-          const index = loaded.entries?.findIndex((entry) => entry.id === post) ?? -1;
+          tab("biblioteca");
+          const index =
+            loaded.entries?.findIndex((entry) => entry.id === post) ?? -1;
           if (index < 0) warn("Publicação indisponível nesta conexão.");
           else {
             paginate(Math.floor(index / 10));
             focusPost(post);
           }
         } else if (job) {
-          tab(3);
+          tab("equipe");
           focusJob(job);
         }
       }
@@ -421,7 +515,12 @@ export function SocialStudio({ days = 30 }: { days?: number }) {
     searchFor("");
     statusFilter("");
   };
-  const go = (i: number) => {
+  const go = (i: SocialSection) => {
+    const url = new URL(socialLink(i, key), window.location.origin);
+    if (days !== 30) url.searchParams.set("days", String(days));
+    window.history.replaceState(null, "", url);
+    focusPost(undefined);
+    focusJob(undefined);
     tab(i);
     resetFilters();
     scroll();
@@ -457,10 +556,10 @@ export function SocialStudio({ days = 30 }: { days?: number }) {
           .join(" ")
           .toLowerCase()
           .includes(search.toLowerCase())) &&
-      (section !== 1 || (day ? date === day : dates.includes(date)))
+      (section !== "calendario" || (day ? date === day : dates.includes(date)))
     );
   });
-  if (section === 1)
+  if (section === "calendario")
     filtered.sort((a, b) => Date.parse(when(a)) - Date.parse(when(b)));
   const offset = Math.min(
     page,
@@ -479,9 +578,15 @@ export function SocialStudio({ days = 30 }: { days?: number }) {
   const changeDraft = async (entry?: Entry, duplicate = false) => {
     if (
       draft !== blank &&
-      !(await askCrm({title:"Descartar alterações?", message:"Descartar as alterações do editor?", confirmLabel:"Descartar alterações", tone:"warning"}))
+      !(await askCrm({
+        title: "Descartar alterações?",
+        message: "Descartar as alterações do editor?",
+        confirmLabel: "Descartar alterações",
+        tone: "warning",
+      }))
     )
       return;
+
     from(duplicate ? undefined : entry);
     edit(
       entry
@@ -494,20 +599,60 @@ export function SocialStudio({ days = 30 }: { days?: number }) {
     attach(false);
     warn("");
     notify("");
-    go(0);
+    go("criar");
   };
   const selected = accounts.filter((a) => draft.accounts.includes(a.id));
   const applyCarousel = ([media, ...extras]: string[]) => {
+    if (draft.story) {
+      warn("Volte ao Feed para montar um carrossel.");
+      scroll();
+      return;
+    }
     if (!media || extras.length > 9) return;
     edit((current) => ({ ...current, type: "image", media, extras }));
   };
+  const showStory = !!draft.story;
+  const allowStory =
+    selected.length > 0 &&
+    selected.every((a) => a.platform === "instagram") &&
+    !draft.extras?.length &&
+    !draft.instagramAutomation;
+  const disableSave =
+    busy ||
+    (showStory && (!allowStory || !draft.media.trim())) ||
+    (updating && (!canPublish || !draft.schedule)) ||
+    !draft.accounts.length ||
+    !draft.caption.trim();
+  const insert = (text: string) => {
+    const field = captionField.current;
+    if (!field || busy) return;
+    const start = field.selectionStart;
+    const value =
+      draft.caption.slice(0, start) +
+      text +
+      draft.caption.slice(field.selectionEnd);
+    if (value.length > 4000) return;
+    edit({ ...draft, caption: value });
+    showEmojis(false);
+    requestAnimationFrame(() => {
+      field.focus();
+      field.setSelectionRange(start + text.length, start + text.length);
+    });
+  };
   const saveDraft = async () => {
+    if (disableSave) return;
     if (
       updating &&
       (!draft.schedule ||
-        !(await askCrm({title:"Atualizar agendamento?", message:"Aplicar as alterações à publicação agendada para " +
+        !(await askCrm({
+          title: "Atualizar agendamento?",
+          message:
+            "Aplicar as alterações à publicação agendada para " +
             fmt(draft.schedule) +
-            "?", confirmLabel:"Aplicar alterações", tone:"success"})))
+            "?",
+          confirmLabel: "Aplicar alterações",
+          tone: "success",
+        })))
     )
       return;
     void act({
@@ -517,142 +662,249 @@ export function SocialStudio({ days = 30 }: { days?: number }) {
       ...(updating ? { confirmed: true as const } : {}),
     });
   };
+  const community =
+    section === "comentarios"
+      ? "comments"
+      : section === "mencoes"
+        ? "mentions"
+        : section === "avaliacoes"
+          ? "reviews"
+          : undefined;
   const statsDays = days === 7 || days === 90 ? days : 30;
   return (
     <div className={s.stack} ref={region} aria-busy={busy}>
-      <section className={s.card}>
-        <Head title="Redes sociais" icon={Share2} />
-        <div className={s.between}>
-          {keys.length > 0 ? (
-            <select
-              aria-label="Chave da Zernio"
-              value={key}
-              disabled={busy}
-              onChange={async (e) => {
-                const k = e.target.value;
-                if (
-                  draft !== blank &&
-                  !(await askCrm({title:"Trocar conexão?", message:"Descartar alterações e trocar de conexão?", confirmLabel:"Descartar e trocar", tone:"warning"}))
-                )
-                  return;
-                focusPost(undefined);
-                focusJob(undefined);
-                select(k);
-                from(undefined);
-                suggest("");
-                attach(false);
-                edit(blank);
-                set((prev) => ({
-                  ...prev,
-                  entries: [],
-                  accounts: [],
-                  instagram: null,
-                  stats: undefined,
-                }));
-                inspect("");
-                filter("");
-                paginate(0);
-                if (k) void act({ action: "load", key: k });
-              }}
-            >
-              <option value="">Escolher conexão</option>
-              {keys.map((k) => (
-                <option key={k.id} value={k.id}>
-                  {k.label}
-                </option>
-              ))}
-            </select>
-          ) : (
-            !busy && (
-              <p>
-                Conecte um perfil em Configurações → Zernio para consultar as
-                contas.
-              </p>
-            )
-          )}
-          <a href="/agenda?vista=programacao&categoria=marketing" className="inline-flex items-center gap-2 text-sm font-medium text-accent-text">
-            <CalendarDays size={16} /> Ver na Agenda
-          </a>
-          {key && (
-            <Button
-              size="sm"
-              variant="outline"
-              disabled={busy}
-              onClick={() => act({ action: "load", id: postId })}
-            >
-              Atualizar biblioteca
-            </Button>
-          )}
-        </div>
-        {demo && (
-          <p className={s.note}>
-            Simulador local · Contas e métricas fictícias. Nenhuma postagem
-            externa.
-          </p>
-        )}
-        {model.keys && !demo && (
-          <SocialSwitch
-            initial={!!canPublish}
-            onChange={(enabled) =>
-              set((prev) => ({ ...prev, canPublish: enabled }))
-            }
-          />
-        )}
-        {model.keys && !canPublish && (
-          <p>
-            Somente planejamento. O envio externo está desativado nesta
-            instalação.
-          </p>
-        )}
-        {busy && <p role="status">Carregando…</p>}
-        {status && <p role="status">{status}</p>}
-        {error && !review && !move && (
-          <p role="alert" className={s.note}>
-            {error}
-          </p>
-        )}
-      </section>
-
-      <nav className={st.menu} aria-label="Seções de redes sociais">
-        {sections.map(([name, Icon], i) => (
-          <button
-            type="button"
-            disabled={busy}
-            key={name}
-            aria-pressed={section === i}
-            onClick={() => go(i)}
-          >
-            <Icon size={16} />
-            {name}
-          </button>
-        ))}
-        <select
-          aria-label="Seção de redes sociais"
-          disabled={busy}
+      <SocialHeader
+        title={titles[section]}
+        description={descriptions[section]}
+        actions={
+          <>
+            {section === "visao-geral" && (
+              <Button onClick={() => go("criar")}>
+                <Plus size={16} />
+                Nova publicação
+              </Button>
+            )}
+            {section === "criar" && (
+              <div className={s.row}>
+                <Button
+                  variant="outline"
+                  disabled={disableSave}
+                  onClick={saveDraft}
+                >
+                  <Save size={16} />
+                  {updating ? "Atualizar agendamento" : "Salvar rascunho"}
+                </Button>
+                <Button
+                  disabled={busy}
+                  onClick={() => {
+                    dateField.current?.focus({ preventScroll: true });
+                    dateField.current?.scrollIntoView({ block: "center" });
+                    try {
+                      dateField.current?.showPicker?.();
+                    } catch {
+                      /* Campo editável sem seletor nativo. */
+                    }
+                  }}
+                >
+                  <CalendarClock size={16} /> Agendar post
+                </Button>
+              </div>
+            )}
+          </>
+        }
+      >
+        <SocialNavigation
           value={section}
-          onChange={(e) => go(Number(e.target.value))}
+          automations={!!overview}
+          change={async (next) => {
+            if (next !== "automacoes") {
+              go(next);
+              return;
+            }
+            if (
+              draft !== blank &&
+              !(await askCrm({
+                title: "Sair do Estúdio?",
+                message: "As alterações não salvas serão descartadas.",
+                confirmLabel: "Descartar e sair",
+                tone: "warning",
+              }))
+            )
+              return;
+            router.push(instagramWorkspaceHref);
+          }}
+        />
+      </SocialHeader>
+      {!community && (
+        <details
+          className={st.connections}
+          key={key || "empty"}
+          open={section === "contas" || (!key && !busy)}
         >
-          {sections.map(([name], i) => (
-            <option key={name} value={i}>
-              {name}
-            </option>
+          <summary>
+            <Settings2 size={15} /> Conexões e publicação{" "}
+            {key && "· " + (keys.find((k) => k.id === key)?.label || "Zernio")}
+          </summary>
+          <div className={s.between}>
+            {keys.length > 0 ? (
+              <select
+                aria-label="Chave da Zernio"
+                value={key}
+                disabled={busy}
+                onChange={async (e) => {
+                  const k = e.target.value;
+                  if (
+                    draft !== blank &&
+                    !(await askCrm({
+                      title: "Trocar conexão?",
+                      message: "Descartar alterações e trocar de conexão?",
+                      confirmLabel: "Descartar e trocar",
+                      tone: "warning",
+                    }))
+                  )
+                    return;
+                  focusPost(undefined);
+                  focusJob(undefined);
+                  select(k);
+                  window.history.replaceState(null, "", socialLink(section, k));
+                  from(undefined);
+                  suggest("");
+                  attach(false);
+                  edit(blank);
+                  set((prev) => ({
+                    ...prev,
+                    entries: [],
+                    accounts: [],
+                    instagram: null,
+                    stats: undefined,
+                  }));
+                  inspect("");
+                  filter("");
+                  paginate(0);
+                  if (k) void act({ action: "load", key: k });
+                }}
+              >
+                <option value="">Escolher conexão</option>
+                {keys.map((k) => (
+                  <option key={k.id} value={k.id}>
+                    {k.label}
+                  </option>
+                ))}
+              </select>
+            ) : (
+              !busy && (
+                <p>
+                  Conecte um perfil em Configurações → Zernio para consultar as
+                  contas.
+                </p>
+              )
+            )}
+            <a
+              href="/agenda?vista=programacao&categoria=marketing"
+              className="inline-flex items-center gap-2 text-sm font-medium text-accent-text"
+            >
+              <CalendarDays size={16} /> Ver na Agenda
+            </a>
+            {key && (
+              <Button
+                size="sm"
+                variant="outline"
+                disabled={busy}
+                onClick={() => act({ action: "load", id: postId })}
+              >
+                Atualizar biblioteca
+              </Button>
+            )}
+          </div>
+
+          {model.keys && !demo && (
+            <SocialSwitch
+              initial={!!canPublish}
+              onChange={(enabled) =>
+                set((prev) => ({ ...prev, canPublish: enabled }))
+              }
+            />
+          )}
+        </details>
+      )}
+      {demo && !community && (
+        <small>
+          Simulador local · Contas e métricas fictícias. Nenhuma postagem
+          externa.
+        </small>
+      )}
+      {model.keys && !community && !canPublish && (
+        <p>
+          Somente planejamento. O envio externo está desativado nesta
+          instalação.
+        </p>
+      )}
+      {busy && <p role="status">Carregando…</p>}
+      {status && <p role="status">{status}</p>}
+      {error && !review && !move && (
+        <p role="alert" className={s.note}>
+          {error}
+        </p>
+      )}
+      {section === "visao-geral" && !busy && (
+        <SocialOverview
+          entries={entries}
+          overview={overview}
+          connected={!!key && !error}
+          format={fmt}
+          account={name}
+          labels={labels}
+          go={go}
+          open={(entry) => {
+            go("biblioteca");
+            paginate(Math.floor(entries.indexOf(entry) / 10));
+            focusPost(entry.id);
+            const url = new URL(
+              socialLink("biblioteca", key),
+              window.location.origin,
+            );
+            url.searchParams.set("post", entry.id);
+            window.history.replaceState(null, "", url);
+          }}
+        />
+      )}
+      {community && <Community section={community} embedded />}
+      {section === "contas" && (
+        <section className={s.card}>
+          <div className={s.between}>
+            <h2>Perfis da conexão</h2>
+            <Link
+              className="font-semibold text-brand-text"
+              href="/settings/zernio"
+            >
+              Gerenciar no Zernio →
+            </Link>
+          </div>
+          {accounts.map((a) => (
+            <div className={s.row} key={a.id}>
+              <Logo platform={a.platform} />
+              {name(a.id)}
+            </div>
           ))}
-        </select>
-      </nav>
-      <div hidden={section !== 0}>
+          {!busy && !accounts.length && (
+            <p>Nenhum perfil disponível nesta conexão.</p>
+          )}
+        </section>
+      )}
+      <div hidden={section !== "criar"}>
         <div className={st.editor}>
           <section className={s.card}>
             <div className={s.between}>
-              <Head
-                title={
-                  source
-                    ? updating
-                      ? "Editar agendamento"
-                      : "Editar rascunho"
-                    : "Nova publicação"
-                }
-                icon={PencilLine}
-              />
+              <h2>
+                {source
+                  ? updating
+                    ? "Editar agendamento"
+                    : "Editar rascunho"
+                  : "Nova publicação"}
+              </h2>
+              <span className={st.badge}>
+                ● {source ? labels[source.state] : "Rascunho"}
+              </span>
               {source && (
                 <Button variant="ghost" size="sm" onClick={() => changeDraft()}>
                   Cancelar edição
@@ -660,345 +912,506 @@ export function SocialStudio({ days = 30 }: { days?: number }) {
               )}
             </div>
             <div className={s.form}>
-              <div className={s.row}>
-                {accounts.map((a) => (
-                  <Button
-                    key={a.id}
-                    disabled={
-                      busy || source?.state === "client_changes" || updating
+              <div className={s.between}>
+                <div className={s.row}>
+                  {accounts
+                    .filter(
+                      (a, i) =>
+                        allProfiles || draft.accounts.includes(a.id) || i < 3,
+                    )
+                    .map((a) => (
+                      <Button
+                        key={a.id}
+                        disabled={
+                          busy ||
+                          source?.state === "client_changes" ||
+                          updating ||
+                          (showStory && a.platform !== "instagram")
+                        }
+                        aria-pressed={draft.accounts.includes(a.id)}
+                        className={st.profile}
+                        size="sm"
+                        variant={
+                          draft.accounts.includes(a.id) ? "default" : "outline"
+                        }
+                        onClick={() =>
+                          edit({
+                            ...draft,
+                            story:
+                              showStory &&
+                              draft.accounts.length === 1 &&
+                              draft.accounts[0] === a.id
+                                ? undefined
+                                : draft.story,
+                            instagramAutomation:
+                              draft.instagramAutomation?.accountId === a.id
+                                ? undefined
+                                : draft.instagramAutomation,
+                            captions: Object.fromEntries(
+                              Object.entries(draft.captions || {}).filter(
+                                ([id]) => id !== a.id,
+                              ),
+                            ),
+                            boardIds: Object.fromEntries(
+                              Object.entries(draft.boardIds || {}).filter(
+                                ([id]) => id !== a.id,
+                              ),
+                            ),
+                            accounts: draft.accounts.includes(a.id)
+                              ? draft.accounts.filter((x) => x !== a.id)
+                              : [...draft.accounts, a.id],
+                          })
+                        }
+                      >
+                        <Logo platform={a.platform} />
+                        <span>
+                          {a.name}
+                          <small>{channels[a.platform] || a.platform}</small>
+                        </span>
+                      </Button>
+                    ))}
+                  {accounts.length > 3 &&
+                    (allProfiles ||
+                      accounts.length > draft.accounts.length) && (
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        aria-expanded={allProfiles}
+                        onClick={() => expandProfiles(!allProfiles)}
+                      >
+                        {allProfiles ? <X size={16} /> : <Plus size={16} />}{" "}
+                        {allProfiles ? "Recolher redes" : "Rede"}
+                      </Button>
+                    )}
+                  {!accounts.length && !busy && (
+                    <p>
+                      Selecione uma conexão com perfis habilitados para
+                      publicação.
+                    </p>
+                  )}
+                </div>
+                {(showStory ||
+                  selected.some((a) => a.platform === "instagram")) && (
+                  <div
+                    className={st.format}
+                    role="group"
+                    aria-label="Formato da publicação"
+                  >
+                    <button
+                      type="button"
+                      aria-pressed={!showStory}
+                      disabled={busy || updating}
+                      onClick={() => edit({ ...draft, story: undefined })}
+                    >
+                      Feed
+                    </button>
+                    <button
+                      type="button"
+                      aria-pressed={showStory}
+                      disabled={busy || updating || !allowStory}
+                      onClick={() => {
+                        attach(false);
+                        edit({ ...draft, story: true });
+                      }}
+                    >
+                      Story
+                    </button>
+                  </div>
+                )}
+              </div>
+              {showStory && (
+                <p role="status" className={s.note}>
+                  Story do Instagram · Use uma foto ou vídeo vertical (9:16). A
+                  legenda acompanha o envio e não é sobreposta à mídia.
+                </p>
+              )}
+              {!allowStory &&
+                selected.some((a) => a.platform === "instagram") && (
+                  <small>
+                    Para um Story, use somente Instagram, uma mídia e nenhuma
+                    automação de comentários.
+                  </small>
+                )}
+              <div className={st.partition}>
+                {!key && <h3>Mídia</h3>}
+                {!showStory && draft.media && draft.type === "image" && (
+                  <label className={s.row}>
+                    <input
+                      type="checkbox"
+                      checked={append}
+                      onChange={(e) => attach(e.target.checked)}
+                    />
+                    Anexar novas imagens ao carrossel
+                  </label>
+                )}
+                {key && (
+                  <SocialCreative
+                    key={key}
+                    keyId={key}
+                    media={draft.media}
+                    mediaType={draft.type}
+                    accounts={draft.accounts}
+                    channels={selected.map((account) => account.platform)}
+                    onCarousel={(urls) => {
+                      applyCarousel(urls);
+                      attach(false);
+                    }}
+                    onCaption={(caption) =>
+                      edit((current) => ({ ...current, caption }))
                     }
-                    aria-pressed={draft.accounts.includes(a.id)}
-                    className={st.profile}
-                    size="sm"
-                    variant={
-                      draft.accounts.includes(a.id) ? "default" : "outline"
-                    }
-                    onClick={() =>
+                    onMedia={(url, type) => {
+                      if (
+                        append &&
+                        type === "image" &&
+                        (draft.extras?.length || 0) >= 9
+                      ) {
+                        warn("O carrossel já tem dez imagens.");
+                        scroll();
+                        return;
+                      }
+                      edit((current) =>
+                        append &&
+                        type === "image" &&
+                        current.media &&
+                        current.type === "image"
+                          ? {
+                              ...current,
+                              extras: [...(current.extras || []), url],
+                            }
+                          : { ...current, media: url, type, extras: [] },
+                      );
+                    }}
+                    onRefresh={() => void act({ action: "load" })}
+                  />
+                )}
+                <div className={s.row}>
+                  <select
+                    disabled={busy}
+                    aria-label="Tipo de mídia"
+                    value={draft.type}
+                    onChange={(e) =>
                       edit({
                         ...draft,
-                        instagramAutomation: draft.instagramAutomation?.accountId===a.id ? undefined : draft.instagramAutomation,
-                        captions: Object.fromEntries(
-                          Object.entries(draft.captions || {}).filter(
-                            ([id]) => id !== a.id,
-                          ),
-                        ),
-                        boardIds: Object.fromEntries(
-                          Object.entries(draft.boardIds || {}).filter(
-                            ([id]) => id !== a.id,
-                          ),
-                        ),
-                        accounts: draft.accounts.includes(a.id)
-                          ? draft.accounts.filter((x) => x !== a.id)
-                          : [...draft.accounts, a.id],
+                        extras: [],
+                        type: e.target.value === "video" ? "video" : "image",
                       })
                     }
                   >
-                    <Logo platform={a.platform} />
-                    {name(a.id)}
-                  </Button>
-                ))}
-                {!accounts.length && !busy && (
-                  <p>
-                    Selecione uma conexão com perfis habilitados para
-                    publicação.
-                  </p>
-                )}
-              </div>
-              <label className="grid min-w-0 gap-1">
-                Legenda ou ideia
-                <textarea
-                  id="wp-social-caption"
-                  disabled={busy}
-                  rows={5}
-                  maxLength={4000}
-                  value={draft.caption}
-                  onChange={(e) => edit({ ...draft, caption: e.target.value })}
-                />
-              </label>
-              <div className={s.row}>
-                {!ai ? (
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    disabled={
-                      busy ||
-                      !draft.caption.trim() ||
-                      draft.caption.length > 1500
-                    }
-                    onClick={() => confirmAI(true)}
-                  >
-                    <Sparkles size={15} /> Reescrever legenda
-                  </Button>
-                ) : (
+                    <option value="image">Imagem</option>
+                    <option value="video">Vídeo</option>
+                  </select>
+                  <input
+                    disabled={busy}
+                    className="min-w-0 flex-auto"
+                    type="url"
+                    aria-label="URL pública da mídia"
+                    placeholder="https://… · mídia pública"
+                    value={draft.media}
+                    onChange={(e) => edit({ ...draft, media: e.target.value })}
+                  />
+                </div>
+
+                {!showStory && draft.type === "image" && (
                   <>
-                    <small>
-                      {demo
-                        ? "Gerar sugestão local?"
-                        : "Enviar o texto à IA da empresa? Pode haver custo."}
-                    </small>
-                    <Button
-                      size="sm"
-                      disabled={busy}
-                      onClick={() => {
-                        confirmAI(false);
-                        void act({
-                          action: "caption",
-                          brief: draft.caption,
-                          confirmed: true,
-                        });
-                      }}
-                    >
-                      Gerar sugestão
-                    </Button>
-                    <Button
-                      size="sm"
-                      variant="ghost"
-                      onClick={() => confirmAI(false)}
-                    >
-                      Cancelar
-                    </Button>
+                    {draft.extras?.map((url, i) => (
+                      <div key={i} className={s.row}>
+                        <input
+                          type="url"
+                          className="min-w-0 flex-auto"
+                          aria-label={"Imagem " + (i + 2)}
+                          value={url}
+                          disabled={busy}
+                          onChange={(e) =>
+                            edit({
+                              ...draft,
+                              extras: draft.extras?.map((v, j) =>
+                                j === i ? e.target.value : v,
+                              ),
+                            })
+                          }
+                        />
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          aria-label={"Remover imagem " + (i + 2)}
+                          onClick={() =>
+                            edit({
+                              ...draft,
+                              extras: draft.extras?.filter((_, j) => i !== j),
+                            })
+                          }
+                        >
+                          <X size={15} />
+                        </Button>
+                      </div>
+                    ))}
+                    {draft.media && (
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        disabled={busy || (draft.extras?.length ?? 0) >= 9}
+                        onClick={() =>
+                          edit({
+                            ...draft,
+                            extras: [...(draft.extras ?? []), ""],
+                          })
+                        }
+                      >
+                        <Plus size={15} />
+                        Adicionar imagem por URL
+                      </Button>
+                    )}
                   </>
                 )}
               </div>
-              {suggestion && (
-                <div className={s.note}>
-                  <p>{suggestion}</p>
+              <div className={st.partition}>
+                <div className={s.between}>
+                  <label htmlFor="wp-social-caption">
+                    <strong>Legenda</strong>
+                  </label>
                   <div className={s.row}>
-                    <Button
-                      size="sm"
-                      onClick={() => {
-                        edit({ ...draft, caption: suggestion });
-                        suggest("");
-                      }}
-                    >
-                      Usar legenda
-                    </Button>
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      onClick={() => suggest("")}
-                    >
-                      Descartar
-                    </Button>
+                    {!ai ? (
+                      <Button
+                        className={st.ai}
+                        variant="outline"
+                        size="sm"
+                        disabled={
+                          busy ||
+                          !draft.caption.trim() ||
+                          draft.caption.length > 1500
+                        }
+                        onClick={() => confirmAI(true)}
+                      >
+                        <Sparkles size={15} /> Reescrever com IA
+                      </Button>
+                    ) : (
+                      <>
+                        <small>
+                          {demo
+                            ? "Gerar sugestão local?"
+                            : "Enviar o texto à IA da empresa? Pode haver custo."}
+                        </small>
+                        <Button
+                          size="sm"
+                          disabled={busy}
+                          onClick={() => {
+                            confirmAI(false);
+                            void act({
+                              action: "caption",
+                              brief: draft.caption,
+                              confirmed: true,
+                            });
+                          }}
+                        >
+                          Gerar sugestão
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          onClick={() => confirmAI(false)}
+                        >
+                          Cancelar
+                        </Button>
+                      </>
+                    )}
                   </div>
                 </div>
-              )}
-
-              {source?.client_note && (
-                <div className={s.note}>
-                  <strong>Mensagem do cliente</strong>
-                  <p>{source.client_note}</p>
-                </div>
-              )}
-              {selected.some(
-                (a) => a.platform === "youtube" || a.platform === "pinterest",
-              ) && (
-                <label className={st.field}>
-                  Título para YouTube ou Pinterest
-                  <input
+                <div className={st.caption}>
+                  <textarea
+                    ref={captionField}
+                    id="wp-social-caption"
                     disabled={busy}
-                    value={draft.title || ""}
-                    maxLength={100}
-                    onChange={(e) => edit({ ...draft, title: e.target.value })}
+                    rows={5}
+                    maxLength={4000}
+                    placeholder="Escreva sua legenda ou uma ideia para a IA…"
+                    value={draft.caption}
+                    onChange={(e) =>
+                      edit({ ...draft, caption: e.target.value })
+                    }
                   />
-                </label>
-              )}
-              {selected
-                .filter((a) => a.platform === "pinterest")
-                .map((a) => (
-                  <label key={a.id} className={st.field}>
-                    ID da pasta (opcional) · {a.name}
+                  <div className={s.between}>
+                    <div className={s.row}>
+                      <button
+                        disabled={busy}
+                        type="button"
+                        aria-label="Emojis"
+                        aria-expanded={emojis}
+                        onClick={() => showEmojis(!emojis)}
+                      >
+                        <Smile size={17} />
+                      </button>
+                      <button
+                        disabled={busy}
+                        type="button"
+                        aria-label="Inserir hashtag"
+                        onClick={() => insert("#")}
+                      >
+                        <Hash size={17} />
+                      </button>
+                      <button
+                        disabled={busy}
+                        type="button"
+                        aria-label="Inserir menção"
+                        onClick={() => insert("@")}
+                      >
+                        <AtSign size={17} />
+                      </button>
+                    </div>
+                    <small>{draft.caption.length} caracteres</small>
+                  </div>
+                  {emojis && (
+                    <div className={s.row}>
+                      {[
+                        "😀",
+                        "❤️",
+                        "💡",
+                        "☕",
+                        "🔥",
+                        "🚀",
+                        "🎉",
+                        "👇",
+                        "👏",
+                        "😍",
+                        "✨",
+                        "✅",
+                      ].map((emoji) => (
+                        <button
+                          disabled={busy}
+                          key={emoji}
+                          type="button"
+                          onClick={() => insert(emoji)}
+                        >
+                          {emoji}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </div>
+                {suggestion && (
+                  <div className={s.note}>
+                    <p>{suggestion}</p>
+                    <div className={s.row}>
+                      <Button
+                        size="sm"
+                        onClick={() => {
+                          edit({ ...draft, caption: suggestion });
+                          suggest("");
+                        }}
+                      >
+                        Usar legenda
+                      </Button>
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => suggest("")}
+                      >
+                        Descartar
+                      </Button>
+                    </div>
+                  </div>
+                )}
+
+                {source?.client_note && (
+                  <div className={s.note}>
+                    <strong>Mensagem do cliente</strong>
+                    <p>{source.client_note}</p>
+                  </div>
+                )}
+                {selected.some(
+                  (a) => a.platform === "youtube" || a.platform === "pinterest",
+                ) && (
+                  <label className={st.field}>
+                    Título para YouTube ou Pinterest
                     <input
                       disabled={busy}
-                      value={draft.boardIds?.[a.id] || ""}
+                      value={draft.title || ""}
+                      maxLength={100}
                       onChange={(e) =>
-                        edit({
-                          ...draft,
-                          boardIds: {
-                            ...draft.boardIds,
-                            [a.id]: e.target.value,
-                          },
-                        })
+                        edit({ ...draft, title: e.target.value })
                       }
                     />
                   </label>
-                ))}
-              {selected.length > 0 && (
-                <details className={st.details}>
-                  <summary>Personalizar legendas por conta</summary>
-                  {selected.map((a) => (
+                )}
+                {selected
+                  .filter((a) => a.platform === "pinterest")
+                  .map((a) => (
                     <label key={a.id} className={st.field}>
-                      {name(a.id)}
-                      <textarea
+                      ID da pasta (opcional) · {a.name}
+                      <input
                         disabled={busy}
-                        maxLength={4000}
-                        rows={3}
-                        placeholder="Usar legenda principal"
-                        value={draft.captions?.[a.id] || ""}
+                        value={draft.boardIds?.[a.id] || ""}
                         onChange={(e) =>
                           edit({
                             ...draft,
-                            captions: Object.fromEntries(
-                              Object.entries({
-                                ...draft.captions,
-                                [a.id]: e.target.value,
-                              }).filter(([, v]) => v.length > 0),
-                            ),
+                            boardIds: {
+                              ...draft.boardIds,
+                              [a.id]: e.target.value,
+                            },
                           })
                         }
                       />
                     </label>
                   ))}
-                </details>
-              )}
-              {selected.some((a) =>
-                ["youtube", "tiktok"].includes(a.platform),
-              ) && (
-                <small>
-                  Use vídeo para YouTube e TikTok. No TikTok, finalize o
-                  rascunho no aplicativo.
-                </small>
-              )}
-              {selected.some((a) =>
-                ["googlebusiness", "pinterest"].includes(a.platform),
-              ) && (
-                <small>
-                  Google e Pinterest aceitam uma mídia por publicação neste
-                  editor.
-                </small>
-              )}
-              {draft.media && draft.type === "image" && (
-                <label className={s.row}>
-                  <input
-                    type="checkbox"
-                    checked={append}
-                    onChange={(e) => attach(e.target.checked)}
-                  />
-                  Anexar novas imagens ao carrossel
-                </label>
-              )}
-              {key && (
-                <SocialCreative
-                  key={key}
-                  keyId={key}
-                  accounts={draft.accounts}
-                  channels={selected.map((account) => account.platform)}
-                  onCarousel={(urls) => {
-                    applyCarousel(urls);
-                    attach(false);
-                  }}
-                  onCaption={(caption) =>
-                    edit((current) => ({ ...current, caption }))
-                  }
-                  onMedia={(url, type) => {
-                    if (
-                      append &&
-                      type === "image" &&
-                      (draft.extras?.length || 0) >= 9
-                    ) {
-                      warn("O carrossel já tem dez imagens.");
-                      scroll();
-                      return;
-                    }
-                    edit((current) =>
-                      append &&
-                      type === "image" &&
-                      current.media &&
-                      current.type === "image"
-                        ? {
-                            ...current,
-                            extras: [...(current.extras || []), url],
+                {selected.length > 0 && (
+                  <details className={st.details}>
+                    <summary>Personalizar legendas por conta</summary>
+                    {selected.map((a) => (
+                      <label key={a.id} className={st.field}>
+                        {name(a.id)}
+                        <textarea
+                          disabled={busy}
+                          maxLength={4000}
+                          rows={3}
+                          placeholder="Usar legenda principal"
+                          value={draft.captions?.[a.id] || ""}
+                          onChange={(e) =>
+                            edit({
+                              ...draft,
+                              captions: Object.fromEntries(
+                                Object.entries({
+                                  ...draft.captions,
+                                  [a.id]: e.target.value,
+                                }).filter(([, v]) => v.length > 0),
+                              ),
+                            })
                           }
-                        : { ...current, media: url, type, extras: [] },
-                    );
-                  }}
-                  onRefresh={() => void act({ action: "load" })}
-                />
-              )}
-              <div className={s.row}>
-                <select
-                  disabled={busy}
-                  aria-label="Tipo de mídia"
-                  value={draft.type}
-                  onChange={(e) =>
-                    edit({
-                      ...draft,
-                      extras: [],
-                      type: e.target.value === "video" ? "video" : "image",
-                    })
-                  }
-                >
-                  <option value="image">Imagem</option>
-                  <option value="video">Vídeo</option>
-                </select>
-                <input
-                  disabled={busy}
-                  className="min-w-0 flex-auto"
-                  type="url"
-                  aria-label="URL pública da mídia"
-                  placeholder="https://… · mídia pública"
-                  value={draft.media}
-                  onChange={(e) => edit({ ...draft, media: e.target.value })}
-                />
+                        />
+                      </label>
+                    ))}
+                  </details>
+                )}
+                {selected.some((a) =>
+                  ["youtube", "tiktok"].includes(a.platform),
+                ) && (
+                  <small>
+                    Use vídeo para YouTube e TikTok. No TikTok, finalize o
+                    rascunho no aplicativo.
+                  </small>
+                )}
+                {selected.some((a) =>
+                  ["googlebusiness", "pinterest"].includes(a.platform),
+                ) && (
+                  <small>
+                    Google e Pinterest aceitam uma mídia por publicação neste
+                    editor.
+                  </small>
+                )}
               </div>
-
-              {draft.type === "image" && (
-                <>
-                  {draft.extras?.map((url, i) => (
-                    <div key={i} className={s.row}>
-                      <input
-                        type="url"
-                        className="min-w-0 flex-auto"
-                        aria-label={"Imagem " + (i + 2)}
-                        value={url}
-                        disabled={busy}
-                        onChange={(e) =>
-                          edit({
-                            ...draft,
-                            extras: draft.extras?.map((v, j) =>
-                              j === i ? e.target.value : v,
-                            ),
-                          })
-                        }
-                      />
-                      <Button
-                        size="sm"
-                        variant="ghost"
-                        aria-label={"Remover imagem " + (i + 2)}
-                        onClick={() =>
-                          edit({
-                            ...draft,
-                            extras: draft.extras?.filter((_, j) => i !== j),
-                          })
-                        }
-                      >
-                        <X size={15} />
-                      </Button>
-                    </div>
-                  ))}
-                  {draft.media && (
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      disabled={busy || (draft.extras?.length ?? 0) >= 9}
-                      onClick={() =>
-                        edit({
-                          ...draft,
-                          extras: [...(draft.extras ?? []), ""],
-                        })
-                      }
-                    >
-                      <Plus size={15} />
-                      Adicionar imagem por URL
-                    </Button>
-                  )}
-                </>
+              {!showStory && (
+                <PostAutomation
+                  key={source?.id ?? key}
+                  draft={draft}
+                  selected={selected}
+                  context={model.instagram}
+                  busy={busy}
+                  onChange={edit}
+                />
               )}
-              <PostAutomation key={source?.id??key} draft={draft} selected={selected} context={model.instagram} busy={busy} onChange={edit}/>
               <label className="grid min-w-0 gap-1">
                 {updating ? "Agendar para" : "Agendar para (opcional)"}
                 <input
                   disabled={busy}
+                  ref={dateField}
                   type="datetime-local"
                   value={
                     draft.schedule ? localDate(new Date(draft.schedule)) : ""
@@ -1019,15 +1432,7 @@ export function SocialStudio({ days = 30 }: { days?: number }) {
                     : "Deixe vazio para publicar após aprovação."}
                 </small>
               </label>
-              <Button
-                disabled={
-                  busy ||
-                  (updating && (!canPublish || !draft.schedule)) ||
-                  !draft.accounts.length ||
-                  !draft.caption.trim()
-                }
-                onClick={saveDraft}
-              >
+              <Button disabled={disableSave} onClick={saveDraft}>
                 {updating
                   ? "Confirmar alterações no agendamento"
                   : "Salvar rascunho e revisar"}
@@ -1035,9 +1440,8 @@ export function SocialStudio({ days = 30 }: { days?: number }) {
             </div>
           </section>
 
-          <section className={s.card + " " + st.side}>
-            <Head title="Prévia" icon={Eye} />
-            <Preview
+          <section className={s.card + " " + st.side + " " + st.canvas}>
+            <SocialPreview
               post={draft}
               accounts={accounts}
               onReorder={busy ? undefined : applyCarousel}
@@ -1056,26 +1460,39 @@ export function SocialStudio({ days = 30 }: { days?: number }) {
         </div>
       </div>
 
-      {section === 3 &&
+      {(section === "aprovacoes" || section === "equipe") &&
         (key ? (
           <SocialGovernance
+            editorial={section === "equipe"}
             key={key}
             accounts={accounts}
             connection={key}
             jobId={jobId}
             libraryBusy={busy}
             openPost={async (id) => {
-              if(busy)return;
+              if (busy) return;
               wait(true);
               try {
-                const loaded=await socialAction({action:"load",key,id});
-                const entry=loaded.entries?.find(item=>item.id===id);
-                if(!entry){warn(loaded.error||"A publicação não está mais disponível. Atualize a fila.");scroll();return}
-                set(prev=>({...prev,...loaded}));
-                if(entry.state==="draft"||entry.state==="client_changes")changeDraft(entry);
+                const loaded = await socialAction({ action: "load", key, id });
+                const entry = loaded.entries?.find((item) => item.id === id);
+                if (!entry) {
+                  warn(
+                    loaded.error ||
+                      "A publicação não está mais disponível. Atualize a fila.",
+                  );
+                  scroll();
+                  return;
+                }
+                set((prev) => ({ ...prev, ...loaded }));
+                if (entry.state === "draft" || entry.state === "client_changes")
+                  changeDraft(entry);
                 else open(entry);
-              }catch{warn("Não foi possível abrir a publicação. Atualize a fila.");scroll()}
-              finally{wait(false)}
+              } catch {
+                warn("Não foi possível abrir a publicação. Atualize a fila.");
+                scroll();
+              } finally {
+                wait(false);
+              }
             }}
             entries={entries}
             onRefresh={() => void act({ action: "load" })}
@@ -1083,7 +1500,7 @@ export function SocialStudio({ days = 30 }: { days?: number }) {
         ) : (
           <p>Selecione uma conexão.</p>
         ))}
-      {section === 4 && (
+      {section === "desempenho" && (
         <div className={s.two}>
           <section className={s.card}>
             <Head title="Desempenho orgânico" icon={ChartSpline} />
@@ -1151,7 +1568,7 @@ export function SocialStudio({ days = 30 }: { days?: number }) {
           {key && <SocialAttribution key={key} connection={key} />}
         </div>
       )}
-      {(section === 1 || section === 2) && (
+      {(section === "calendario" || section === "biblioteca") && (
         <>
           <div className={st.summary}>
             {[
@@ -1174,10 +1591,10 @@ export function SocialStudio({ days = 30 }: { days?: number }) {
               </button>
             ))}
           </div>
-          <div className={section === 1 ? st.calendar : s.stack}>
-            {section === 1 && (
+          <div className={section === "calendario" ? st.calendar : s.stack}>
+            {section === "calendario" && (
               <section className={s.card + " " + st.side}>
-                <Head title="Calendário editorial" icon={CalendarDays} />
+                <Head title="Programação" icon={CalendarDays} />
                 <div className={s.between}>
                   <div className={s.row}>
                     <Button
@@ -1325,7 +1742,7 @@ export function SocialStudio({ days = 30 }: { days?: number }) {
                   }
                   icon={Library}
                 />
-                <Button size="sm" onClick={() => go(0)}>
+                <Button size="sm" onClick={() => go("criar")}>
                   <Plus size={16} />
                   Criar conteúdo
                 </Button>
@@ -1367,7 +1784,8 @@ export function SocialStudio({ days = 30 }: { days?: number }) {
                 </div>
               </div>
               <small>
-                {filtered.length} resultado(s) na biblioteca desta conexão (até 500 itens).
+                {filtered.length} resultado(s) na biblioteca desta conexão (até
+                500 itens).
               </small>
               {filtered.slice(offset * 10, offset * 10 + 10).map((e) => (
                 <article
@@ -1375,8 +1793,17 @@ export function SocialStudio({ days = 30 }: { days?: number }) {
                   className={s.note}
                   ref={e.id === postId ? focus : undefined}
                   tabIndex={e.id === postId ? -1 : undefined}
-                  style={e.id === postId ? { outline: "2px solid var(--accent-text)", outlineOffset: "-2px" } : undefined}
-                  draggable={!!(section === 1 && canMove(e) && !busy)}
+                  style={
+                    e.id === postId
+                      ? {
+                          outline: "2px solid var(--accent-text)",
+                          outlineOffset: "-2px",
+                        }
+                      : undefined
+                  }
+                  draggable={
+                    !!(section === "calendario" && canMove(e) && !busy)
+                  }
                   onDragStart={(ev) => {
                     ev.dataTransfer.effectAllowed = "move";
                     ev.dataTransfer.setData("application/x-social-entry", e.id);
@@ -1385,7 +1812,7 @@ export function SocialStudio({ days = 30 }: { days?: number }) {
                 >
                   <div className={s.between}>
                     <div className={s.row}>
-                      {section === 1 && canMove(e) && (
+                      {section === "calendario" && canMove(e) && (
                         <GripVertical className="cursor-grab" size={15} />
                       )}
                       <strong>{fmt(when(e))}</strong>
@@ -1397,8 +1824,44 @@ export function SocialStudio({ days = 30 }: { days?: number }) {
                   <p className="line-clamp-3 whitespace-pre-wrap">
                     {e.document.caption}
                   </p>
-                  <AutomationSummary entry={e} demo={demo}/>
-                  {e.document.instagramAutomation && !demo && e.instagram_status==="bound" && <PostConversions id={e.id}/>}
+                  <AutomationSummary entry={e} demo={demo} />
+                  {overview &&
+                    e.targets
+                      ?.filter(
+                        (t) =>
+                          t.instagramId && /^\d{1,40}$/.test(t.instagramId),
+                      )
+                      .map((t) => (
+                        <div key={t.accountId} className={s.row}>
+                          <a
+                            className="text-brand-text"
+                            href={
+                              instagramWorkspaceHref +
+                              "?guia=comentarios&post=" +
+                              t.instagramId
+                            }
+                          >
+                            Ver comentários
+                          </a>
+                          {e.instagram_status === "bound" && (
+                            <a
+                              className="text-brand-text"
+                              href={
+                                instagramWorkspaceHref +
+                                "?guia=resultados&post=" +
+                                t.instagramId
+                              }
+                            >
+                              Resultados da publicação
+                            </a>
+                          )}
+                        </div>
+                      ))}
+                  {e.document.instagramAutomation &&
+                    !demo &&
+                    e.instagram_status === "bound" && (
+                      <PostConversions id={e.id} />
+                    )}
                   {e.document.accounts.map((id) => {
                     const target = e.targets?.find((t) => t.accountId === id);
                     return (
@@ -1504,11 +1967,17 @@ export function SocialStudio({ days = 30 }: { days?: number }) {
                         disabled={busy || !canPublish}
                         onClick={async () => {
                           if (
-                            (await askCrm({title:"Cancelar agendamento?", message:"Cancelar o agendamento de " +
+                            await askCrm({
+                              title: "Cancelar agendamento?",
+                              message:
+                                "Cancelar o agendamento de " +
                                 fmt(when(e)) +
                                 " para " +
                                 e.document.accounts.map(name).join(", ") +
-                                "?", confirmLabel:"Cancelar agendamento", tone:"danger"}))
+                                "?",
+                              confirmLabel: "Cancelar agendamento",
+                              tone: "danger",
+                            })
                           )
                             void act({
                               action: "cancel",
@@ -1526,23 +1995,19 @@ export function SocialStudio({ days = 30 }: { days?: number }) {
               {!filtered.length && <p>Sem publicações para esta seleção.</p>}
               {filtered.length > 10 && (
                 <div className={s.between}>
-                  <Button
+                  <PageControls page={offset + 1} pages={Math.ceil(filtered.length / 10)}
+                    previous={<Button
                     variant="outline"
                     size="sm"
                     disabled={!offset}
                     onClick={() => paginate(offset - 1)}
-                  >
-                    Anterior
-                  </Button>
-                  {offset + 1} / {Math.ceil(filtered.length / 10)}
-                  <Button
+                  ><PageLeft aria-hidden/><span>Anterior</span></Button>}
+                    next={<Button
                     variant="outline"
                     size="sm"
                     disabled={(offset + 1) * 10 >= filtered.length}
                     onClick={() => paginate(offset + 1)}
-                  >
-                    Próxima
-                  </Button>
+                  ><span>Próxima</span><PageRight aria-hidden/></Button>} />
                 </div>
               )}
             </section>
@@ -1616,7 +2081,14 @@ export function SocialStudio({ days = 30 }: { days?: number }) {
                   disabled={busy}
                   variant="ghost"
                   onClick={async () => {
-                    if ((await askCrm({title:"Excluir rascunho?", message:"Excluir este rascunho?", confirmLabel:"Excluir rascunho", tone:"danger"})))
+                    if (
+                      await askCrm({
+                        title: "Excluir rascunho?",
+                        message: "Excluir este rascunho?",
+                        confirmLabel: "Excluir rascunho",
+                        tone: "danger",
+                      })
+                    )
                       void act({ action: "remove", id: review.id });
                   }}
                 >
@@ -1651,8 +2123,8 @@ export function SocialStudio({ days = 30 }: { days?: number }) {
             {review.client_note && (
               <p>Mensagem do cliente · {review.client_note}</p>
             )}
-            <AutomationSummary entry={review} demo={demo}/>
-            <Preview post={review.document} accounts={accounts} />
+            <AutomationSummary entry={review} demo={demo} />
+            <SocialPreview post={review.document} accounts={accounts} />
             {accounts.some(
               (a) =>
                 a.platform === "tiktok" &&
@@ -1674,7 +2146,7 @@ export function SocialStudio({ days = 30 }: { days?: number }) {
               </small>
             )}
             {review.state === "client_changes" && (
-              <p>Reenvie ao cliente pela seção Aprovações e regras.</p>
+              <p>Reenvie ao cliente pela seção Aprovações.</p>
             )}
             {error && <p role="alert">{error}</p>}
           </div>
