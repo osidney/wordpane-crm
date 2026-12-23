@@ -201,3 +201,60 @@ it("preserva dias e serviços da unidade ao preparar mudanças", async () => {
   });
   expect(services.body.serviceItems?.[0]).toEqual(original);
 });
+
+it("mantém o perfil de origem com dez contas e IDs de comentário iguais", async () => {
+  vi.stubEnv("WORDPANE_LOCAL_SIMULATOR", "0");
+  const accounts = Array.from({ length: 10 }, (_, n) => ({
+    _id: "ig" + n,
+    platform: "instagram",
+    username: "marca" + n,
+  }));
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (url: string) => {
+      const id = new URL(url).searchParams.get("accountId");
+      if (url.includes("/accounts?"))
+        return Response.json({
+          accounts: [
+            ...accounts,
+            {
+              _id: "desconectado",
+              platform: "instagram",
+              needsReconnection: true,
+            },
+          ],
+        });
+      return Response.json({
+        accountId: id,
+        comments: [
+          { id: "it", message: "oi", accountId: id },
+          { id: "oculto", isHidden: true },
+          { id: "outro", accountId: "outra-marca" },
+          {
+            id: "ok",
+            replies: [{ message: "Já respondido", from: { isOwner: true } }],
+          },
+        ],
+      });
+    }),
+  );
+  const list = await networks("teste", "comments");
+  expect(list).toHaveLength(10);
+  for (const a of list) {
+    const input = { ...reply, account: a.id, post: "post-" + a.id };
+    const f = await feed("teste", a, input);
+    expect(f.items.map((i) => i.id)).toEqual(["it", "ok"]);
+    expect(f.items[1]?.reply).toBe("Já respondido");
+    expect(mutation(input, a, f)).toMatchObject({
+      path: "/inbox/comments/post-" + a.id,
+      body: { accountId: a.id, commentId: "it" },
+    });
+    expect(() => mutation(input, { ...a, id: "outro" }, f)).toThrow();
+  }
+});
+it("preserva posts sem imagem e ignora contas de terceiros",async()=>{
+vi.stubEnv("WORDPANE_LOCAL_SIMULATOR","0")
+vi.stubGlobal("fetch",vi.fn(async()=>Response.json({data:[{id:"p",accountId:"my",content:"Post sem mídia",commentCount:2},{id:"outro",accountId:"privado"}]})))
+const result=await feed("teste",{...account,profile:""},{...q,action:{kind:"read"}})
+expect(result.posts).toEqual([{id:"p",label:"Post sem mídia · 2",count:2,picture:undefined}])
+})

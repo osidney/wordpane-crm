@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { Fragment,useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { Check, ChevronDown, X, type LucideIcon } from "lucide-react";
 import { useModalDialog } from "./crm-dialog";
 import s from "./grouped-navigation.module.css";
@@ -8,7 +8,7 @@ import s from "./grouped-navigation.module.css";
 export type NavigationGroup<T extends string> = {
   label: string;
   icon?: LucideIcon;
-  items: readonly { value: T; label: string; icon?: LucideIcon }[];
+  items: readonly { groupTitle?:string;value: T; label: string; icon?: LucideIcon }[];
 };
 
 function Sheet({ label, close, children }: {
@@ -74,14 +74,14 @@ export function GroupedNavigation<T extends string>({ label, groups, value, onCh
   }
 
   function items(group: NavigationGroup<T>) {
-    return group.items.map(({ value: key, label: title, icon: Icon }) => (
+    return group.items.map(({ value: key, label: title, icon: Icon,groupTitle }) => (<Fragment key={key}>{groupTitle&&<div className={s.title}>{groupTitle}</div>}
       <button type="button" key={key} className={s.item} aria-current={value === key ? "page" : undefined}
         onClick={() => { close(); onChange(key); }}>
         {Icon && <Icon size={17} aria-hidden />}
         {title}
         {value === key && <Check className={s.check} size={17} aria-hidden />}
       </button>
-    ));
+    </Fragment>));
   }
 
   if (!visible.length) return null;

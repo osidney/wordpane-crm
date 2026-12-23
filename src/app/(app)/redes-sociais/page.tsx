@@ -55,6 +55,7 @@ export default async function Page({
     <div className={s.page}>
       <div className={s.content}>
         <SocialStudio
+          preferenceKey={`social:${actor.organizationId}:${actor.userId}`}
           key={JSON.stringify([q.section, q.keyId, q.post, q.job])}
           initial={socialSection(q.section)}
           days={q.days === "7" ? 7 : q.days === "90" ? 90 : 30}

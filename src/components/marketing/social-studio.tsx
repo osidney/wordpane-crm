@@ -1,9 +1,12 @@
 "use client";
-import {PageControls} from "@/components/ui/page-controls";
-import {ChevronLeft as PageLeft, ChevronRight as PageRight} from "lucide-react";
+import { PageControls } from "@/components/ui/page-controls";
+import {
+  ChevronLeft as PageLeft,
+  ChevronRight as PageRight,
+} from "lucide-react";
 import Link from "next/link";
 import { askCrm } from "@/components/ui/ask-crm";
-import { useRef, useEffect, useState } from "react";
+import { useCallback, useRef, useEffect, useState } from "react";
 import {
   CalendarDays,
   Library,
@@ -18,7 +21,7 @@ import {
   MessageCircle,
   Send,
   Ellipsis,
-  Settings2,
+  RefreshCw,
   Share2,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -29,7 +32,7 @@ import {
   type Entry,
 } from "@/server/marketing/social-actions";
 import type { Publication } from "@/server/marketing/social-api";
-import {OrganicDashboard} from "./organic-dashboard";
+import { OrganicDashboard } from "./organic-dashboard";
 import { Head } from "./charts";
 import s from "./marketing.module.css";
 
@@ -59,7 +62,10 @@ import { SocialHeader, SocialNavigation } from "./social-navigation";
 import { SocialOverview, type AutomationSnapshot } from "./social-overview";
 import { socialLink, type SocialSection } from "@/lib/social-hub";
 import { instagramWorkspaceHref } from "@/lib/instagram-automations";
-import { Community } from "./community";
+import { SocialCommunity } from "./social-community";
+import { ProfilePicker } from "./social-scope";
+import { commentNetworks } from "@/lib/marketing-community";
+import c from "./social-scope.module.css";
 const titles: Record<SocialSection, string> = {
   "visao-geral": "Visão geral",
   criar: "Estúdio de conteúdo",
@@ -82,7 +88,8 @@ const descriptions: Record<SocialSection, string> = {
   equipe: "Planeje a criação de conteúdo e acompanhe a fila editorial.",
   desempenho: "Compare o alcance das publicações e os resultados no funil.",
   contas: "Confira os perfis disponíveis e as permissões de publicação.",
-  comentarios: "Consulte publicações comentadas e gerencie regras por palavra-chave.",
+  comentarios:
+    "Consulte publicações comentadas e gerencie regras por palavra-chave.",
   mencoes: "Revise as marcações disponíveis nas contas conectadas.",
   avaliacoes: "Acompanhe avaliações e o desempenho da unidade no Google.",
 };
@@ -325,10 +332,12 @@ export function SocialPreview({
   );
 }
 export function SocialStudio({
+  preferenceKey,
   days = 30,
   initial,
   overview,
 }: {
+  preferenceKey: string;
   days?: number;
   initial: SocialSection;
   overview?: AutomationSnapshot;
@@ -355,11 +364,25 @@ export function SocialStudio({
     region.current?.closest(`.${s.page}`)?.scrollTo({ top: 0 });
   const updating = source?.state === "scheduled";
   const [model, set] = useState<SocialResult>({});
+  const [profile, setProfile] = useState(""),
+    [unit, setUnit] = useState("");
+  const memory = useCallback(
+    (name: string, value?: string) => {
+      try {
+        const k = preferenceKey + ":" + name;
+        if (value !== undefined) localStorage.setItem(k, value);
+        return localStorage.getItem(k) || "";
+      } catch {
+        return "";
+      }
+    },
+    [preferenceKey],
+  );
   const [key, select] = useState("");
   const [busy, wait] = useState(true);
   const [error, warn] = useState("");
   const [status, notify] = useState("");
-  const [draft, edit] = useState(blank);
+  const [draftState, setDraftState] = useState(blank);
   const [review, open] = useState<Entry>();
   const [suggestion, suggest] = useState("");
   const [month, changeMonth] = useState(() =>
@@ -373,10 +396,41 @@ export function SocialStudio({
   const {
     demo,
     accounts = [],
-    entries = [],
+    entries: library = [],
     canPublish,
     keys = [],
   } = model;
+  const units = section === "avaliacoes";
+  const profiles = accounts.filter((a) =>
+    units
+      ? a.platform === "googlebusiness"
+      : section === "comentarios"
+        ? commentNetworks.includes(a.platform)
+        : section === "mencoes"
+          ? [...commentNetworks, "twitter"].includes(a.platform)
+          : true,
+  );
+  const current = units
+    ? (profiles.find((a) => a.id === unit) ?? profiles[0])
+    : profiles.find((a) => a.id === profile);
+  // Só uma publicação nova herda o perfil. Nunca redirecionar um rascunho em edição.
+  const initialTarget = accounts.find((a) => a.id === profile);
+  const draft =
+    draftState === blank && initialTarget
+      ? { ...blank, accounts: [initialTarget.id] }
+      : draftState;
+  function edit(value: Publication | ((previous: Publication) => Publication)) {
+    setDraftState((previous) =>
+      typeof value === "function"
+        ? value(previous === blank ? draft : previous)
+        : value,
+    );
+  }
+  const scoped = current ? [current] : profiles;
+  const entries =
+    current && !units
+      ? library.filter((e) => e.document.accounts.includes(current.id))
+      : library;
   useEffect(() => {
     let alive = true;
     setTimezone(Intl.DateTimeFormat().resolvedOptions().timeZone);
@@ -386,9 +440,8 @@ export function SocialStudio({
       const requested = params.get("keyId");
       const first = requested
         ? base.keys?.find((item) => item.id === requested)?.id
-        : base.keys?.length === 1
-          ? base.keys[0]?.id
-          : "";
+        : (base.keys?.find((k) => k.id === memory("connection"))?.id ??
+          base.keys?.[0]?.id);
       const uuid = (ref: string | null) =>
         ref && /^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(ref)
           ? ref.toLowerCase()
@@ -401,6 +454,10 @@ export function SocialStudio({
       if (alive) {
         set({ ...base, ...loaded });
         select(first || "");
+        if (first) {
+          if (!job && !post) setProfile(memory(first + ":profile"));
+          setUnit(memory(first + ":unit"));
+        }
         if (requested && !first) {
           warn(
             base.error || "A conexão indicada na Agenda não está disponível.",
@@ -434,7 +491,7 @@ export function SocialStudio({
     return () => {
       alive = false;
     };
-  }, []);
+  }, [memory]);
   async function act(input: Parameters<typeof socialAction>[0]) {
     if (busy) return;
     wait(true);
@@ -523,6 +580,46 @@ export function SocialStudio({
     resetFilters();
     scroll();
   };
+  async function choose(id: string, k: string) {
+    if (busy) return;
+    if (
+      k !== key &&
+      draftState !== blank &&
+      !(await askCrm({
+        title: "Trocar conexão?",
+        message: "Descartar alterações e trocar de conexão?",
+        confirmLabel: "Descartar e trocar",
+        tone: "warning",
+      }))
+    )
+      return;
+    resetFilters();
+    focusPost(undefined);
+    focusJob(undefined);
+    window.history.replaceState(null, "", socialLink(section, k));
+    memory("connection", k);
+    if (k !== key) {
+      select(k);
+      setProfile(memory(k + ":profile"));
+      setUnit(memory(k + ":unit"));
+      from(undefined);
+      suggest("");
+      attach(false);
+      edit(blank);
+      set((prev) => ({
+        ...prev,
+        entries: [],
+        accounts: [],
+        instagram: null,
+        stats: undefined,
+      }));
+      await act({ action: "load", key: k });
+      return;
+    }
+    memory(k + (units ? ":unit" : ":profile"), id);
+    if (units) setUnit(id);
+    else setProfile(id);
+  }
   const today = localDate(new Date()).slice(0, 10);
   const pivot = new Date(
     (day ||
@@ -575,7 +672,7 @@ export function SocialStudio({
   };
   const changeDraft = async (entry?: Entry, duplicate = false) => {
     if (
-      draft !== blank &&
+      draftState !== blank &&
       !(await askCrm({
         title: "Descartar alterações?",
         message: "Descartar as alterações do editor?",
@@ -672,6 +769,21 @@ export function SocialStudio({
   return (
     <div className={s.stack} ref={region} aria-busy={busy}>
       <SocialHeader
+        picker={
+          section !== "contas" && keys.length > 0 ? (
+            <ProfilePicker
+              key={section}
+              units={units}
+              profiles={profiles}
+              current={current}
+              disabled={busy}
+              choose={choose}
+              connections={keys}
+              connection={key}
+              manage={() => go("contas")}
+            />
+          ) : null
+        }
         title={titles[section]}
         description={descriptions[section]}
         actions={
@@ -720,7 +832,7 @@ export function SocialStudio({
               return;
             }
             if (
-              draft !== blank &&
+              draftState !== blank &&
               !(await askCrm({
                 title: "Sair do Estúdio?",
                 message: "As alterações não salvas serão descartadas.",
@@ -733,69 +845,22 @@ export function SocialStudio({
           }}
         />
       </SocialHeader>
-      {!community && (
-        <details
-          className={st.connections}
-          key={key || "empty"}
-          open={section === "contas" || (!key && !busy)}
-        >
-          <summary>
-            <Settings2 size={15} /> Conexões e publicação{" "}
-            {key && "· " + (keys.find((k) => k.id === key)?.label || "Zernio")}
-          </summary>
-          <div className={s.between}>
-            {keys.length > 0 ? (
+      {section === "contas" && (
+        <section className={c.box}>
+          <div className={s.row}>
+            {keys.length > 0 && (
               <select
-                aria-label="Chave da Zernio"
+                aria-label="Conexão"
                 value={key}
                 disabled={busy}
-                onChange={async (e) => {
-                  const k = e.target.value;
-                  if (
-                    draft !== blank &&
-                    !(await askCrm({
-                      title: "Trocar conexão?",
-                      message: "Descartar alterações e trocar de conexão?",
-                      confirmLabel: "Descartar e trocar",
-                      tone: "warning",
-                    }))
-                  )
-                    return;
-                  focusPost(undefined);
-                  focusJob(undefined);
-                  select(k);
-                  window.history.replaceState(null, "", socialLink(section, k));
-                  from(undefined);
-                  suggest("");
-                  attach(false);
-                  edit(blank);
-                  set((prev) => ({
-                    ...prev,
-                    entries: [],
-                    accounts: [],
-                    instagram: null,
-                    stats: undefined,
-                  }));
-
-                  filter("");
-                  paginate(0);
-                  if (k) void act({ action: "load", key: k });
-                }}
+                onChange={(e) => void choose("", e.target.value)}
               >
-                <option value="">Escolher conexão</option>
                 {keys.map((k) => (
                   <option key={k.id} value={k.id}>
                     {k.label}
                   </option>
                 ))}
               </select>
-            ) : (
-              !busy && (
-                <p>
-                  Conecte um perfil em Configurações → Zernio para consultar as
-                  contas.
-                </p>
-              )
             )}
             <a
               href="/agenda?vista=programacao&categoria=marketing"
@@ -810,7 +875,7 @@ export function SocialStudio({
                 disabled={busy}
                 onClick={() => act({ action: "load", id: postId })}
               >
-                Atualizar biblioteca
+                Atualizar contas
               </Button>
             )}
           </div>
@@ -823,7 +888,24 @@ export function SocialStudio({
               }
             />
           )}
-        </details>
+        </section>
+      )}
+      {!key && !busy && (
+        <Link href="/settings/zernio" className={s.note}>
+          Conectar uma conta em Configurações → Zernio
+        </Link>
+      )}
+      {key && ["calendario", "biblioteca"].includes(section) && (
+        <div className={s.row}>
+          <Button
+            variant="outline"
+            size="sm"
+            disabled={busy}
+            onClick={() => act({ action: "load", id: postId })}
+          >
+            <RefreshCw size={14} /> Atualizar biblioteca
+          </Button>
+        </div>
       )}
       {demo && !community && (
         <small>
@@ -831,7 +913,7 @@ export function SocialStudio({
           externa.
         </small>
       )}
-      {model.keys && !community && !canPublish && (
+      {model.keys && ["criar", "contas"].includes(section) && !canPublish && (
         <p>
           Somente planejamento. O envio externo está desativado nesta
           instalação.
@@ -866,7 +948,16 @@ export function SocialStudio({
           }}
         />
       )}
-      {community && <Community section={community} embedded />}
+      {community && key && (
+        <SocialCommunity
+          key={[key, community, current?.id].join(":")}
+          section={community}
+          connection={key}
+          profiles={scoped}
+          scope={preferenceKey}
+          demo={!!demo}
+        />
+      )}
       {section === "contas" && (
         <section className={s.card}>
           <div className={s.between}>
@@ -878,12 +969,56 @@ export function SocialStudio({
               Gerenciar no Zernio →
             </Link>
           </div>
-          {accounts.map((a) => (
-            <div className={s.row} key={a.id}>
-              <Logo platform={a.platform} />
-              {name(a.id)}
-            </div>
-          ))}
+          <div className={c.layout}>
+            {[false, true].map((google) => (
+              <div key={String(google)} className={c.stream}>
+                <div>
+                  <strong>
+                    {google ? "Unidades do Google" : "Redes sociais"}
+                  </strong>
+                </div>
+                {accounts
+                  .filter((a) => (a.platform === "googlebusiness") === google)
+                  .map((a) => (
+                    <div key={a.id} className={s.between}>
+                      <div className={c.row}>
+                        <Logo platform={a.platform} />
+                        <strong>{a.name}</strong>
+                        <small>{channels[a.platform]}</small>
+                      </div>
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => {
+                          if (google) {
+                            setUnit(a.id);
+                            memory(key + ":unit", a.id);
+                            go("avaliacoes");
+                          } else {
+                            setProfile(a.id);
+                            memory(key + ":profile", a.id);
+                            go(
+                              commentNetworks.includes(a.platform)
+                                ? "comentarios"
+                                : "desempenho",
+                            );
+                          }
+                        }}
+                      >
+                        {google
+                          ? "Ver avaliações"
+                          : commentNetworks.includes(a.platform)
+                            ? "Ver comentários"
+                            : "Ver desempenho"}
+                      </Button>
+                    </div>
+                  ))}
+                {!accounts.some(
+                  (a) => (a.platform === "googlebusiness") === google,
+                ) && <div>Nenhuma conta conectada.</div>}
+              </div>
+            ))}
+          </div>
           {!busy && !accounts.length && (
             <p>Nenhum perfil disponível nesta conexão.</p>
           )}
@@ -910,6 +1045,14 @@ export function SocialStudio({
               )}
             </div>
             <div className={s.form}>
+              {current &&
+                draftState !== blank &&
+                !draft.accounts.includes(current.id) && (
+                  <small>
+                    Os destinos deste rascunho foram preservados. Confira os
+                    perfis abaixo antes de enviar.
+                  </small>
+                )}
               <div className={s.between}>
                 <div className={s.row}>
                   {accounts
@@ -1462,7 +1605,8 @@ export function SocialStudio({
         (key ? (
           <SocialGovernance
             editorial={section === "equipe"}
-            key={key}
+            selectedProfile={current?.id}
+            key={key + section + current?.id}
             accounts={accounts}
             connection={key}
             jobId={jobId}
@@ -1498,7 +1642,15 @@ export function SocialStudio({
         ) : (
           <p>Selecione uma conexão.</p>
         ))}
-      {section === "desempenho" && key && <OrganicDashboard key={key} connection={key} accounts={accounts} initialDays={statsDays} demo={!!demo} />}
+      {section === "desempenho" && key && (
+        <OrganicDashboard
+          key={key + current?.id}
+          connection={key}
+          accounts={scoped}
+          initialDays={statsDays}
+          demo={!!demo}
+        />
+      )}
       {(section === "calendario" || section === "biblioteca") && (
         <>
           <div className={st.summary}>
@@ -1926,19 +2078,32 @@ export function SocialStudio({
               {!filtered.length && <p>Sem publicações para esta seleção.</p>}
               {filtered.length > 10 && (
                 <div className={s.between}>
-                  <PageControls page={offset + 1} pages={Math.ceil(filtered.length / 10)}
-                    previous={<Button
-                    variant="outline"
-                    size="sm"
-                    disabled={!offset}
-                    onClick={() => paginate(offset - 1)}
-                  ><PageLeft aria-hidden/><span>Anterior</span></Button>}
-                    next={<Button
-                    variant="outline"
-                    size="sm"
-                    disabled={(offset + 1) * 10 >= filtered.length}
-                    onClick={() => paginate(offset + 1)}
-                  ><span>Próxima</span><PageRight aria-hidden/></Button>} />
+                  <PageControls
+                    page={offset + 1}
+                    pages={Math.ceil(filtered.length / 10)}
+                    previous={
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        disabled={!offset}
+                        onClick={() => paginate(offset - 1)}
+                      >
+                        <PageLeft aria-hidden />
+                        <span>Anterior</span>
+                      </Button>
+                    }
+                    next={
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        disabled={(offset + 1) * 10 >= filtered.length}
+                        onClick={() => paginate(offset + 1)}
+                      >
+                        <span>Próxima</span>
+                        <PageRight aria-hidden />
+                      </Button>
+                    }
+                  />
                 </div>
               )}
             </section>

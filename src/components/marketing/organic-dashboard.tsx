@@ -25,7 +25,7 @@ import {
   socialAdvice,
 } from "@/server/marketing/social-governance";
 import { brasilSlot, series, segments } from "@/lib/organic-metrics";
-import { brandForAccount, ChannelBadge } from "@/components/channel-badge";
+import { combineReports, uniqueProfiles } from "@/lib/social-summary";
 import s from "./organic.module.css";
 type Days = 7 | 30 | 90;
 type Stats = NonNullable<SocialResult["stats"]>;
@@ -368,12 +368,14 @@ function Ranking({ data }: { data: Funnel }) {
   );
 }
 function Report({
+  group,
   connection,
   account,
   days,
   demo,
 }: {
   connection: string;
+  group: string;
   account: string;
   days: Days;
   demo: boolean;
@@ -387,17 +389,39 @@ function Report({
     [info, say] = useState("");
   useEffect(() => {
     let live = true;
-    socialAction({ action: "stats", key: connection, account, days })
-      .then((r) => {
-        if (live) {
-          load(r.stats);
-          if (!r.stats) error(r.error || "Métricas indisponíveis.");
+    const profiles: NonNullable<SocialResult["accounts"]> = JSON.parse(group);
+    const unique = uniqueProfiles(profiles);
+    async function read() {
+      const rows: Stats[] = [];
+      for (const a of unique) {
+        if (!live) return;
+        try {
+          const result = await socialAction({
+            action: "stats",
+            key: connection,
+            account: a.id,
+            days,
+          });
+          if (result.stats) rows.push(result.stats);
+          else if (profiles.length === 1)
+            error(result.error || "Métricas indisponíveis.");
+        } catch {
+          if (live) error("Não foi possível carregar todas as métricas.");
         }
-      })
-      .catch(() => {
-        if (live) error("Não foi possível carregar as métricas.");
-      });
-    attribution(connection, account, days)
+      }
+      if (!live) return;
+      load(profiles.length > 1 ? combineReports(rows) : rows[0]);
+      if (profiles.length > 1 && rows.length < unique.length)
+        error(
+          `Dados parciais · ${rows.length} de ${unique.length} perfis com métricas disponíveis.`,
+        );
+    }
+    void read();
+    attribution(
+      connection,
+      profiles.map((a) => a.id),
+      days,
+    )
       .then((v) => {
         if (live) save(v);
       })
@@ -407,7 +431,7 @@ function Report({
     return () => {
       live = false;
     };
-  }, [connection, account, days]);
+  }, [connection, group, days]);
   const sums = data?.rows.reduce(
     (a, r) => ({
       leads: a.leads + r.leads,
@@ -549,50 +573,60 @@ function Report({
           )}
         </article>
         {data && <Ranking data={data} />}
-        {stats && <Heat data={stats} />}
+        {stats && account && <Heat data={stats} />}
       </div>
-      <article>
-        <div className={s.row}>
-          <div>
-            <h3>Estratégia com Olivia e Lucas</h3>
-            <small>
-              Ideias de conteúdo, formatos e horários com base nos resultados.
-            </small>
+      {account ? (
+        <article>
+          <div className={s.row}>
+            <div>
+              <h3>Estratégia com Olivia e Lucas</h3>
+              <small>
+                Ideias de conteúdo, formatos e horários com base nos resultados.
+              </small>
+            </div>
+            <Button
+              disabled={busy || !stats || !data}
+              onClick={async () => {
+                if (
+                  !demo &&
+                  !(await askCrm({
+                    title: "Analisar desempenho?",
+                    message:
+                      "Enviar métricas, horários, resultados comerciais e trechos das legendas de até 10 publicações ao modelo de IA configurado? Pode haver custo.",
+                    confirmLabel: "Enviar à IA",
+                    tone: "success",
+                  }))
+                )
+                  return;
+                wait(true);
+                try {
+                  say(await socialAdvice(connection, account, days, true));
+                } catch {
+                  say("Não foi possível concluir a análise. Tente novamente.");
+                } finally {
+                  wait(false);
+                }
+              }}
+            >
+              <Sparkles size={16} />
+              {busy ? "Analisando…" : "Analisar com IA"}
+            </Button>
           </div>
-          <Button
-            disabled={busy || !stats || !data}
-            onClick={async () => {
-              if (
-                !demo &&
-                !(await askCrm({
-                  title: "Analisar desempenho?",
-                  message:
-                    "Enviar métricas, horários, resultados comerciais e trechos das legendas de até 10 publicações ao modelo de IA configurado? Pode haver custo.",
-                  confirmLabel: "Enviar à IA",
-                  tone: "success",
-                }))
-              )
-                return;
-              wait(true);
-              try {
-                say(await socialAdvice(connection, account, days, true));
-              } catch {
-                say("Não foi possível concluir a análise. Tente novamente.");
-              } finally {
-                wait(false);
-              }
-            }}
-          >
-            <Sparkles size={16} />
-            {busy ? "Analisando…" : "Analisar com IA"}
-          </Button>
-        </div>
-        {info && (
-          <p className="whitespace-pre-wrap" role="status">
-            {info}
+          {info && (
+            <p className="whitespace-pre-wrap" role="status">
+              {info}
+            </p>
+          )}
+        </article>
+      ) : (
+        <article>
+          <h3>Estratégia com Olivia e Lucas</h3>
+          <p>
+            Selecione um perfil para analisar horários e receber recomendações
+            específicas da IA.
           </p>
-        )}
-      </article>
+        </article>
+      )}
     </>
   );
 }
@@ -607,11 +641,9 @@ export function OrganicDashboard({
   initialDays: Days;
   demo: boolean;
 }) {
-  const [id, select] = useState(""),
-    [days, period] = useState(initialDays),
+  const [days, period] = useState(initialDays),
     [retry, refresh] = useState(0);
-  const account = accounts.find((a) => a.id === id) ?? accounts[0],
-    brand = brandForAccount(account?.platform ?? "");
+  const account = accounts[0];
   return (
     <div className={s.root}>
       <div className={s.row}>
@@ -620,18 +652,6 @@ export function OrganicDashboard({
           anteriores · Datas em UTC
         </small>
         <div className={s.filters}>
-          {brand && <ChannelBadge channel={brand} className="size-5" />}
-          <select
-            aria-label="Perfil para análise"
-            value={account?.id ?? ""}
-            onChange={(e) => select(e.target.value)}
-          >
-            {accounts.map((a) => (
-              <option key={a.id} value={a.id}>
-                {a.platform} · {a.name} · {a.id.slice(-6)}
-              </option>
-            ))}
-          </select>
           <CalendarDays size={16} />
           <select
             aria-label="Período de análise"
@@ -649,6 +669,12 @@ export function OrganicDashboard({
           </Button>
         </div>
       </div>
+      {accounts.length > 1 && (
+        <small>
+          Consolidado por rede e perfil · Engajamento ponderado por impressões.
+          Publicações multicanal contam uma vez no funil.
+        </small>
+      )}
       {account?.profile &&
         accounts.filter(
           (x) =>
@@ -662,7 +688,8 @@ export function OrganicDashboard({
       {account ? (
         <Report
           key={account.id + ":" + days + ":" + retry}
-          account={account.id}
+          group={JSON.stringify(accounts)}
+          account={accounts.length === 1 ? account.id : ""}
           days={days}
           connection={connection}
           demo={demo}

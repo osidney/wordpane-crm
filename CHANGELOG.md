@@ -1,5 +1,17 @@
 # Histórico do WordPane CRM
 
+## 3.16.1
+
+- Botões de gravação e envio mais compactos e alinhados às ferramentas da conversa, com área de toque maior no celular. Atualize o aplicativo preservando os volumes, sem migrações adicionais.
+
+## 3.16.0
+
+- Redes sociais ganha seleção de perfil por usuário e empresa, consulta automática da comunidade, aprovações por etapa, fila editorial e desempenho consolidado por conexão. Configuração de publicação em Contas conectadas. Atualize o aplicativo preservando volumes. Não há migração adicional.
+
+## 3.15.2
+
+- Caixa de entrada com novos botões de gravação e envio, indicador de áudio e prévia responsiva. A medição do microfone para ao concluir a gravação. Atualize o aplicativo preservando volumes, sem migrações adicionais.
+
 ## 3.15.1
 
 - Redes sociais ganhou gráficos comparativos, mapa de horários, classificação por leads e sugestões de IA por conta e período. Atualize o aplicativo preservando os volumes. Sem migrações adicionais.

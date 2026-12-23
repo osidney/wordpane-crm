@@ -56,12 +56,27 @@ const groups: NavigationGroup<Destination>[] = [
     label: "Mais",
     icon: Ellipsis,
     items: [
-      { value: "comentarios", label: "Comentários", icon: MessageCircle },
+      {
+        value: "comentarios",
+        groupTitle: "Comunidade",
+        label: "Comentários",
+        icon: MessageCircle,
+      },
       { value: "mencoes", label: "Menções", icon: AtSign },
       { value: "avaliacoes", label: "Avaliações e reputação", icon: Star },
-      { value: "aprovacoes", label: "Aprovações", icon: ShieldCheck },
+      {
+        value: "aprovacoes",
+        groupTitle: "Conteúdo",
+        label: "Aprovações",
+        icon: ShieldCheck,
+      },
       { value: "equipe", label: "Equipe editorial", icon: UsersRound },
-      { value: "desempenho", label: "Desempenho", icon: ChartSpline },
+      {
+        value: "desempenho",
+        groupTitle: "Gestão",
+        label: "Desempenho",
+        icon: ChartSpline,
+      },
       { value: "contas", label: "Contas conectadas", icon: Cable },
     ],
   },
@@ -98,19 +113,26 @@ export function SocialNavigation({
 
 export function SocialHeader({
   title,
+  picker,
   description,
   actions,
   children,
 }: {
   title: string;
+  picker?: ReactNode;
   description: string;
   actions: ReactNode;
   children: ReactNode;
 }) {
   return (
     <div className={st.sectionHeading}>
-      <div className={st.title}>
+      <div
+        className={
+          st.title + " flex flex-wrap items-center justify-between gap-3"
+        }
+      >
         <h1>Redes sociais</h1>
+        {picker}
       </div>
       <div className={st.headingNav}>{children}</div>
       <div className={st.sectionBar} data-social-section="">

@@ -42,6 +42,7 @@ export const schema = z.object({
   account: segment.optional(),
   post: segment.optional(),
   cursor: val.max(2000).optional(),
+  preview: z.boolean().optional(),
   confirmed: z.boolean().optional(),
   action,
 });
@@ -54,6 +55,7 @@ function array(v: unknown) {
   return z.array(obj).parse(v);
 }
 const str = (v: unknown) => (typeof v === "string" ? v : "");
+const optionalList = (v: unknown) => (Array.isArray(v) ? v.map(record) : []);
 const optional = (v: unknown) => url.safeParse(v).data;
 export function inboxCommentRepliesEnabled() {
   return (
@@ -148,7 +150,13 @@ export async function networks(token: string, area: Area) {
     });
     for (const a of array(d.accounts)) {
       const platform = str(a.platform);
-      if (!types.includes(platform) || a.isActive === false) continue;
+      if (
+        !types.includes(platform) ||
+        a.isActive === false ||
+        a.enabled === false ||
+        a.needsReconnection === true
+      )
+        continue;
       const id = segment.parse(a._id);
       result.push({
         platform,
@@ -302,9 +310,12 @@ export async function feed(token: string, a: Network, q: Query): Promise<Feed> {
       "/inbox/comments/" + encodeURIComponent(q.post),
       paging,
     );
+    if (d.accountId && d.accountId !== a.id) throw Error();
     return {
       items: array(d.comments)
-        .filter((i) => i.isHidden !== true)
+        .filter(
+          (i) => i.isHidden !== true && (!i.accountId || i.accountId === a.id),
+        )
         .map((i) => ({
           id: segment.parse(i.id),
           author:
@@ -314,6 +325,16 @@ export async function feed(token: string, a: Network, q: Query): Promise<Feed> {
           text: str(i.message),
           at: str(i.createdTime),
           picture: optional(record(i.from).picture),
+          reply:
+            str(record(i.reply).message) ||
+            str(
+              record(
+                optionalList(record(i.replies).data ?? i.replies).find(
+                  (r) => record(r.from).isOwner === true,
+                ),
+              ).message,
+            ) ||
+            undefined,
           url: optional(i.url),
           own: record(i.from).isOwner === true,
           blocked: i.canReply === false || record(i.from).isOwner === true,
@@ -333,6 +354,11 @@ export async function feed(token: string, a: Network, q: Query): Promise<Feed> {
     .filter((i) => i.accountId === a.id)
     .map((i) => ({
       id: segment.parse(i.id),
+      count: typeof i.commentCount === "number" ? i.commentCount : undefined,
+      picture:
+        optional(i.thumbnailUrl) ||
+        optional(record(optionalList(i.mediaItems)[0]).thumbnailUrl) ||
+        optional(record(optionalList(i.mediaItems)[0]).url),
       label:
         (str(i.content) || "Publicação sem legenda").slice(0, 140) +
         " · " +

@@ -235,10 +235,19 @@ export async function manageSocial(key: string, raw: z.input<typeof op>) {
     return "Confira o link, o tamanho da legenda e a conexão com a Zernio.";
   }
 }
-export async function attribution(key: string, account: string, days: number) {
+export async function attribution(
+  key: string,
+  account: string | string[],
+  days: number,
+) {
   if (
     ![7, 30, 90].includes(days) ||
-    !z.string().min(1).max(128).safeParse(account).success
+    !z
+      .union([
+        z.string().min(1).max(128),
+        z.array(z.string().min(1).max(128)).min(1).max(3000),
+      ])
+      .safeParse(account).success
   )
     throw Error("Filtro inválido");
   const actor = await marketingOwner();
@@ -255,7 +264,7 @@ export async function attribution(key: string, account: string, days: number) {
       sales: number;
       value: number;
     }[]
-  >`select p.id,left(p.document->>'caption',80) as caption,jsonb_array_length(p.document->'accounts')>1 as shared,count(l.id)::int leads,count(*) filter(where s.kind='open')::int as open,count(*) filter(where s.kind='won')::int sales,coalesce(sum(l.amount_cents) filter(where s.kind='won' and l.currency=${currency}),0)::float8/100 as value from marketing_social_post p left join lead l on l.organization_id=p.organization_id and l.ad_origin->>'utm_content'=p.id::text and l.ad_origin->>'utm_medium'='organic_social' and l.created_at >= (date_trunc('day',now() at time zone 'UTC') - (${days}::int-1)*interval '1 day') at time zone 'UTC' and l.created_at<=now() and l.removed_from_funnel_at is null and not exists(select from conversation cv where cv.organization_id=l.organization_id and cv.contact_id=l.contact_id and (cv.is_test or cv.crm_confidential)) left join pipeline_stage s on s.id=l.stage_id and s.organization_id=l.organization_id where p.organization_id=${org} and p.key_id=${key} and p.simulation=${demo()} and (p.document->'accounts') ? ${account} and p.state in ('published','partial') group by p.organization_id,p.id order by leads desc,sales desc,p.created_at desc limit 100`;
+  >`select p.id,left(p.document->>'caption',80) as caption,jsonb_array_length(p.document->'accounts')>1 as shared,count(l.id)::int leads,count(*) filter(where s.kind='open')::int as open,count(*) filter(where s.kind='won')::int sales,coalesce(sum(l.amount_cents) filter(where s.kind='won' and l.currency=${currency}),0)::float8/100 as value from marketing_social_post p left join lead l on l.organization_id=p.organization_id and l.ad_origin->>'utm_content'=p.id::text and l.ad_origin->>'utm_medium'='organic_social' and l.created_at >= (date_trunc('day',now() at time zone 'UTC') - (${days}::int-1)*interval '1 day') at time zone 'UTC' and l.created_at<=now() and l.removed_from_funnel_at is null and not exists(select from conversation cv where cv.organization_id=l.organization_id and cv.contact_id=l.contact_id and (cv.is_test or cv.crm_confidential)) left join pipeline_stage s on s.id=l.stage_id and s.organization_id=l.organization_id where p.organization_id=${org} and p.key_id=${key} and p.simulation=${demo()} and (p.document->'accounts') ?| array(select jsonb_array_elements_text(${JSON.stringify(Array.isArray(account) ? account : [account])}::text::jsonb)) and p.state in ('published','partial') group by p.organization_id,p.id order by leads desc,sales desc,p.created_at desc limit 100`;
   if (demo() && !rows.length) {
     const ratio = days / 30;
     return {
@@ -326,13 +335,11 @@ export async function socialAdvice(
           followers: stats.followers,
           previous: stats.previous?.totals,
           previousFollowers: stats.previous?.followers,
-          slots: stats.times
-            .slice(0, 6)
-            .map((t) => ({
-              ...brasilSlot(t),
-              averageInteractions: t.avg_engagement,
-              posts: t.post_count,
-            })),
+          slots: stats.times.slice(0, 6).map((t) => ({
+            ...brasilSlot(t),
+            averageInteractions: t.avg_engagement,
+            posts: t.post_count,
+          })),
           rows: data.rows
             .slice(0, 10)
             .map(({ leads, sales, value, caption, shared, open }, i) => ({

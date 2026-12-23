@@ -34,7 +34,7 @@ export type Business = {
 export type Feed = {
   items: Entry[];
   next?: string;
-  posts?: Pick[];
+  posts?: (Pick & {picture?:string;count?:number})[];
   rules?: Rule[];
   stats?: Pick[];
   business?: Business;

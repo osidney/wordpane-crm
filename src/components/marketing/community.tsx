@@ -1,6 +1,11 @@
 "use client";
-import {PageControls} from "../ui/page-controls";
-import {ChevronsLeft as FirstPage,ChevronRight as MorePage} from "lucide-react";
+import c from "./social-scope.module.css";
+import { SocialIcon } from "./social-scope";
+import { PageControls } from "../ui/page-controls";
+import {
+  ChevronsLeft as FirstPage,
+  ChevronRight as MorePage,
+} from "lucide-react";
 import { useState } from "react";
 import { MessageCircle, AtSign, Star, RefreshCw } from "lucide-react";
 import {
@@ -29,26 +34,42 @@ type Review = {
   op: Query["action"] | { kind: "task"; item: Entry };
 };
 const read = { kind: "read" } as const;
-type CommunityProps = { section: Area; embedded?: boolean };
-export function Community({ section, embedded }: CommunityProps) {
-  return <Panel section={section} embedded={embedded} key={section} />;
+type CommunityProps = {
+  section: Area;
+  embedded?: boolean;
+  source?: {
+    connection: string;
+    account: Network;
+    feed: Feed;
+    post?: string;
+    cursor?: string;
+    writes: boolean;
+    demo: boolean;
+    refresh: () => void;
+    view: "rules" | "item" | "business";
+  };
+};
+export function Community(props: CommunityProps) {
+  return <Panel {...props} key={props.section} />;
 }
-function Panel({ section, embedded }: CommunityProps) {
+function Panel({ section, embedded, source }: CommunityProps) {
   const reviews = section === "reviews",
     comments = section === "comments";
   const [keys, setKeys] = useState<Pick[]>(),
-    [key, setKey] = useState(""),
-    [accounts, setAccounts] = useState<Network[]>(),
-    [id, select] = useState("");
+    [key, setKey] = useState(source?.connection ?? ""),
+    [accounts, setAccounts] = useState<Network[] | undefined>(
+      source ? [source.account] : undefined,
+    ),
+    [id, select] = useState(source?.account.id ?? "");
   const a = accounts?.find((n) => n.id === id);
-  const [f, show] = useState<Feed>(),
+  const [f, show] = useState<Feed | undefined>(source?.feed),
     [busy, wait] = useState(false),
     [note, say] = useState(""),
     [error, fail] = useState(""),
-    [demo, simulate] = useState(false),
-    [writes, enable] = useState(false);
-  const [post, open] = useState(""),
-    [cursor, page] = useState(""),
+    [demo, simulate] = useState(!!source?.demo),
+    [writes, enable] = useState(!!source?.writes);
+  const [post, open] = useState(source?.post ?? ""),
+    [cursor, page] = useState(source?.cursor ?? ""),
     [filter, search] = useState(""),
     [state, pick] = useState("");
   const [review, check] = useState<Review>(),
@@ -172,6 +193,7 @@ function Panel({ section, embedded }: CommunityProps) {
         edit(op.id);
         compose(r.draft);
       } else if (op.kind === "monitor") show({ ...f!, monitor: op.active });
+      else if (source && !demo) source.refresh();
       else if (!demo) await load();
       say(r.note || "Confira o resultado na rede.");
     } catch {
@@ -183,85 +205,88 @@ function Panel({ section, embedded }: CommunityProps) {
   }
   return (
     <div className={s.form}>
-      <section className={s.card}>
-        {!embedded && (
-          <>
-            <Head
-              title={areas[section]}
-              icon={reviews ? Star : comments ? MessageCircle : AtSign}
-            />
+      {!source && (
+        <section className={s.card}>
+          {!embedded && (
+            <>
+              <Head
+                title={areas[section]}
+                icon={reviews ? Star : comments ? MessageCircle : AtSign}
+              />
+              <p>
+                {reviews
+                  ? "Acompanhe avaliações e o desempenho da unidade no Google."
+                  : comments
+                    ? "Consulte publicações comentadas e gerencie regras por palavra-chave."
+                    : "Revise marcações recebidas nas contas conectadas, conforme a rede disponibilizar."}
+              </p>
+            </>
+          )}
+          <div className={s.row}>
+            {keys && keys.length > 0 && (
+              <label>
+                Chave da empresa
+                <select
+                  className="block w-full"
+                  disabled={busy}
+                  value={key}
+                  onChange={(e) => load(e.target.value, "", "", "")}
+                >
+                  <option value="">Escolher chave</option>
+                  {keys.map((k) => (
+                    <option key={k.id} value={k.id}>
+                      {k.label}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
+            {accounts && accounts.length > 0 && (
+              <label>
+                {reviews ? "Unidade" : "Conta"}
+                <select
+                  className="block w-full"
+                  disabled={busy}
+                  value={id}
+                  onChange={(e) => load(key, e.target.value, "", "")}
+                >
+                  <option value="">Escolher conta</option>
+                  {accounts.map((n) => (
+                    <option key={n.id} value={n.id}>
+                      {n.label}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
+            <Button disabled={busy} onClick={() => load()} size="sm">
+              <RefreshCw size={14} />
+              {keys ? "Atualizar" : "Consultar chaves salvas"}
+            </Button>
+          </div>
+          {keys?.length === 0 && (
             <p>
-              {reviews
-                ? "Acompanhe avaliações e o desempenho da unidade no Google."
-                : comments
-                  ? "Consulte publicações comentadas e gerencie regras por palavra-chave."
-                  : "Revise marcações recebidas nas contas conectadas, conforme a rede disponibilizar."}
+              Configure uma chave da Zernio em Configurações e autorize o
+              acesso.
             </p>
-          </>
-        )}
-        <div className={s.row}>
-          {keys && keys.length > 0 && (
-            <label>
-              Chave da empresa
-              <select
-                className="block w-full"
-                disabled={busy}
-                value={key}
-                onChange={(e) => load(e.target.value, "", "", "")}
-              >
-                <option value="">Escolher chave</option>
-                {keys.map((k) => (
-                  <option key={k.id} value={k.id}>
-                    {k.label}
-                  </option>
-                ))}
-              </select>
-            </label>
           )}
-          {accounts && accounts.length > 0 && (
-            <label>
-              {reviews ? "Unidade" : "Conta"}
-              <select
-                className="block w-full"
-                disabled={busy}
-                value={id}
-                onChange={(e) => load(key, e.target.value, "", "")}
-              >
-                <option value="">Escolher conta</option>
-                {accounts.map((n) => (
-                  <option key={n.id} value={n.id}>
-                    {n.label}
-                  </option>
-                ))}
-              </select>
-            </label>
+          {accounts?.length === 0 && (
+            <p>
+              Nenhuma conta autorizada para esta seção. Confira as permissões na
+              Zernio.
+            </p>
           )}
-          <Button disabled={busy} onClick={() => load()} size="sm">
-            <RefreshCw size={14} />
-            {keys ? "Atualizar" : "Consultar chaves salvas"}
-          </Button>
-        </div>
-        {keys?.length === 0 && (
-          <p>
-            Configure uma chave da Zernio em Configurações e autorize o acesso.
-          </p>
-        )}
-        {accounts?.length === 0 && (
-          <p>
-            Nenhuma conta autorizada para esta seção. Confira as permissões na
-            Zernio.
-          </p>
-        )}
-        {demo && (
-          <strong>
-            Simulador local · Dados fictícios. Nenhum envio externo.
-          </strong>
-        )}
-        {a && !possible && (
-          <p>Modo de leitura. A publicação externa não está habilitada.</p>
-        )}
-      </section>
-      <div className="sticky top-0 z-10" aria-live="polite">
+          {demo && (
+            <strong>
+              Simulador local · Dados fictícios. Nenhum envio externo.
+            </strong>
+          )}
+          {a && !possible && (
+            <p>Modo de leitura. A publicação externa não está habilitada.</p>
+          )}
+        </section>
+      )}
+      <div className="sticky top-0 z-10 empty:hidden" aria-live="polite">
         {(busy || note || error) && (
           <div className={s.card}>{busy ? "Aguarde…" : error || note}</div>
         )}
@@ -269,7 +294,7 @@ function Panel({ section, embedded }: CommunityProps) {
       {a && f && (
         <>
           {f.warning && <p role="status">{f.warning}</p>}
-          {reviews && (
+          {reviews && source?.view !== "item" && (
             <section className={s.card}>
               <div className={s.between}>
                 <h3>{f.business?.name || a.label}</h3>
@@ -565,76 +590,135 @@ function Panel({ section, embedded }: CommunityProps) {
                   </details>
                 )}
               </section>
-              <section className={s.card}>
-                <h3>Publicações comentadas</h3>
-                {f.posts?.map((p) => (
-                  <Button
-                    key={p.id}
-                    className="!h-auto !justify-start text-left"
-                    disabled={busy}
-                    variant="outline"
-                    onClick={() => load(key, id, p.id, "")}
-                  >
-                    {p.label}
-                  </Button>
-                ))}
-                {!f.posts?.length && (
-                  <p>Nenhuma publicação comentada encontrada.</p>
-                )}
-              </section>
+              {!source && (
+                <section className={s.card}>
+                  <h3>Publicações comentadas</h3>
+                  {f.posts?.map((p) => (
+                    <Button
+                      key={p.id}
+                      className="!h-auto !justify-start text-left"
+                      disabled={busy}
+                      variant="outline"
+                      onClick={() => load(key, id, p.id, "")}
+                    >
+                      {p.label}
+                    </Button>
+                  ))}
+                  {!f.posts?.length && (
+                    <p>Nenhuma publicação comentada encontrada.</p>
+                  )}
+                </section>
+              )}
             </>
           )}
-          {(!comments || post) && (
+          {source?.view !== "business" && (!comments || post) && (
             <>
-              <div className={s.between}>
-                {post && (
-                  <Button
-                    variant="outline"
-                    disabled={busy}
-                    onClick={() => load(key, id, "", "")}
-                  >
-                    Voltar às publicações
-                  </Button>
-                )}
-                <input
-                  type="search"
-                  aria-label="Buscar nesta página"
-                  placeholder="Buscar nesta página"
-                  value={filter}
-                  onChange={(e) => search(e.target.value)}
-                />
-                <select
-                  aria-label="Filtrar sinais"
-                  value={state}
-                  onChange={(e) => pick(e.target.value)}
-                >
-                  <option value="">Todos os sinais</option>
-                  {["Atenção", "Oportunidade", "Positiva", "Revisar"].map(
-                    (x) => (
-                      <option key={x}>{x}</option>
-                    ),
+              {!source && (
+                <>
+                  <div className={s.between}>
+                    {post && (
+                      <Button
+                        variant="outline"
+                        disabled={busy}
+                        onClick={() => load(key, id, "", "")}
+                      >
+                        Voltar às publicações
+                      </Button>
+                    )}
+                    <input
+                      type="search"
+                      aria-label="Buscar nesta página"
+                      placeholder="Buscar nesta página"
+                      value={filter}
+                      onChange={(e) => search(e.target.value)}
+                    />
+                    <select
+                      aria-label="Filtrar sinais"
+                      value={state}
+                      onChange={(e) => pick(e.target.value)}
+                    >
+                      <option value="">Todos os sinais</option>
+                      {["Atenção", "Oportunidade", "Positiva", "Revisar"].map(
+                        (x) => (
+                          <option key={x}>{x}</option>
+                        ),
+                      )}
+                    </select>
+                  </div>
+                  <small>
+                    Sinais estimados por nota e palavras-chave nesta página.
+                    Confira o contexto antes de responder.
+                  </small>
+                  {!!urgent && (
+                    <p className={s.note} role="status">
+                      Atenção pendente · {urgent} sem resposta registrada
+                    </p>
                   )}
-                </select>
-              </div>
-              <small>
-                Sinais estimados por nota e palavras-chave nesta página. Confira
-                o contexto antes de responder.
-              </small>
-              {!!urgent && (
-                <p className={s.note} role="status">
-                  Atenção pendente · {urgent} sem resposta registrada
-                </p>
-              )}
-              {!items.length && (
-                <p className={s.card}>
-                  Nenhum registro encontrado nesta página.
-                </p>
+                  {!items.length && (
+                    <p className={s.card}>
+                      Nenhum registro encontrado nesta página.
+                    </p>
+                  )}
+                </>
               )}
               {items.map((i) => (
-                <article className={s.card} key={i.id}>
+                <article className={source ? c.interaction : s.card} key={i.id}>
+                  {source && (
+                    <div className={c.row}>
+                      {i.picture?.startsWith("https://") ? (
+                        <img
+                          loading="lazy"
+                          referrerPolicy="no-referrer"
+                          src={i.picture}
+                          alt=""
+                          className="size-10 rounded-full object-cover"
+                          onError={(e) => (e.currentTarget.hidden = true)}
+                        />
+                      ) : (
+                        <span className="grid size-10 place-items-center rounded-full bg-brand-tint font-semibold text-brand-text">
+                          {i.author.slice(0, 1).toUpperCase()}
+                        </span>
+                      )}
+                      <div className="min-w-0 flex-1">
+                        <strong>{i.author}</strong>
+                        {i.at && (
+                          <small className="block">
+                            {new Date(i.at).toLocaleString("pt-BR", {
+                              dateStyle: "short",
+                              timeStyle: "short",
+                            })}
+                          </small>
+                        )}
+                      </div>
+                      <span
+                        className={c.dot}
+                        data-state={
+                          i.reply ? "done" : i.blocked ? "blocked" : "open"
+                        }
+                      >
+                        {i.reply
+                          ? "Respondido"
+                          : i.blocked
+                            ? "Somente leitura"
+                            : "Pendente"}
+                      </span>
+                      {!!i.rating && (
+                        <span className="text-amber-500">
+                          {"★".repeat(Math.min(5, Math.max(0, i.rating)))}
+                        </span>
+                      )}
+                    </div>
+                  )}
                   <div className={s.between}>
                     <strong>
-                      {i.author}{" "}
+                      {source ? (
+                        <span className={c.row}>
+                          <SocialIcon network={a.platform} />
+                          {a.label}
+                        </span>
+                      ) : (
+                        i.author
+                      )}{" "}
                       {i.rating && i.rating > 0 ? " · " + i.rating + "/5" : ""}
                     </strong>
                     <span
@@ -646,7 +730,7 @@ function Panel({ section, embedded }: CommunityProps) {
                       {signal(i)}
                     </span>
                   </div>
-                  {i.at && (
+                  {!source && i.at && (
                     <small>{new Date(i.at).toLocaleString("pt-BR")}</small>
                   )}
                   <p className="whitespace-pre-wrap">
@@ -750,10 +834,36 @@ function Panel({ section, embedded }: CommunityProps) {
               ))}
             </>
           )}
-          <div className={s.row}>
-            <PageControls previous={cursor&&<Button disabled={busy} variant="outline" onClick={()=>load(key,id,post,"")}><FirstPage aria-hidden/><span>Primeira página</span></Button>}
-              next={f.next&&<Button disabled={busy} variant="outline" onClick={()=>load(key,id,post,f.next)}><span>Próxima</span><MorePage aria-hidden/></Button>}/>
-          </div>
+          {!source && (
+            <div className={s.row}>
+              <PageControls
+                previous={
+                  cursor && (
+                    <Button
+                      disabled={busy}
+                      variant="outline"
+                      onClick={() => load(key, id, post, "")}
+                    >
+                      <FirstPage aria-hidden />
+                      <span>Primeira página</span>
+                    </Button>
+                  )
+                }
+                next={
+                  f.next && (
+                    <Button
+                      disabled={busy}
+                      variant="outline"
+                      onClick={() => load(key, id, post, f.next)}
+                    >
+                      <span>Próxima</span>
+                      <MorePage aria-hidden />
+                    </Button>
+                  )
+                }
+              />
+            </div>
+          )}
         </>
       )}
       {review && (

@@ -27,7 +27,7 @@ import {
   MessageSquare,
   Mic,
   Paperclip,
-  Send,
+  SendHorizontal,
   Type,
   X,
 } from "lucide-react";
@@ -52,6 +52,7 @@ import { EmojiPicker } from "./emoji-picker";
 import { insertAtSelection } from "@/lib/emojis";
 import { mentionBody, MentionPicker, type MentionPerson } from "@/components/mentions/picker";
 import { NOTA_MAX } from "@/lib/notas";
+import actions from "./reply-actions.module.css";
 import { VoiceRecorder, type NotaGrabada } from "./voice-recorder";
 import { QuickReplyMenu } from "./quick-reply-menu";
 import { guardarBorrador, leerBorrador } from "@/lib/borradores";
@@ -1008,7 +1009,7 @@ export function Composer({
           }}
           className={editorInput}
         />
-        <div className={editorFooter}>
+        <div className={cn(editorFooter, actions.footer)}>
         <div role="group" aria-label="Ferramentas da resposta" className="crm-reply-tools flex min-w-0 flex-nowrap items-center gap-0 sm:gap-1">
           {groupDirectory && !file && <button type="button" className={chatTool} title="Mencionar participante" aria-label="Mencionar participante"
             onClick={() => {
@@ -1116,19 +1117,20 @@ export function Composer({
             disabled={sending}
             aria-label="Gravar mensagem de voz"
             title="Gravar mensagem de voz"
-            className={editorAction}
+            className={cn(actions.primary, actions.mic)}
           >
-            <Mic className="h-[18px] w-[18px]" strokeWidth={1.8} />
+            <Mic size={17} strokeWidth={1.85} aria-hidden />
           </button>
         ) : (
           <button
             onClick={() => void submit()}
             disabled={sending || savingSignature || !canSubmit}
             aria-label="Enviar"
-            className={editorAction}
+            title="Enviar"
+            className={actions.primary}
           >
-            <Send className="size-4" strokeWidth={1.8} />
-            <span className="max-sm:sr-only">{sending ? "Enviando…" : "Enviar"}</span>
+            <span>{sending ? "Enviando…" : "Enviar"}</span>
+            <SendHorizontal size={16} strokeWidth={1.85} aria-hidden />
           </button>
         )}
         </div>

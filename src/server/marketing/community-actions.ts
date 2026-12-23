@@ -1,4 +1,5 @@
 "use server";
+import { localAccounts } from "./social-publish";
 import { businessChange } from "./community-api";
 import { matchesInstagramKeyword } from "@/lib/instagram-automations";
 import {
@@ -34,12 +35,28 @@ type Response = {
   keys?: Pick[];
   accounts?: Network[];
   feed?: Feed;
+  previews?: { post: string; feed?: Feed }[];
   draft?: string;
   note?: string;
   error?: string;
 };
 const demo = () => process.env.WORDPANE_LOCAL_SIMULATOR === "1";
-function sample(section: Area, post?: string): Feed {
+function sample(section: Area, post?: string, account?: string): Feed {
+  const idx = localAccounts.findIndex((a) => a.id === account);
+  const names = ["Marina Costa", "André Silva", "Amanda Lima", "Paulo Ribeiro"];
+  const texts = [
+    "Quanto custa o novo plano?",
+    "O CRM integra as mensagens das redes sociais?",
+    "Adorei a nova agenda da equipe!",
+    "Posso agendar uma demonstração?",
+  ];
+  const titles = [
+    "Dos comentários para o Direct",
+    "Atendimento dentro do prazo",
+    "Seu funil em uma só tela",
+    "Agendamento de reuniões",
+  ];
+
   const item = {
     id: "item",
     at: "",
@@ -47,11 +64,22 @@ function sample(section: Area, post?: string): Feed {
     text: "Quanto custa o novo plano?",
     media: "media",
   };
+  if (idx >= 0) {
+    item.author = names[idx] ?? "Marina Costa";
+    item.text = texts[idx] ?? item.text;
+    item.at = new Date(Date.now() - (idx + 1) * 600000).toISOString();
+  }
   if (section === "reviews")
     return {
       items: [
         { ...item, text: "Houve demora no atendimento.", rating: 2 },
-        { ...item, id: "b", text: "Excelente atendimento!", rating: 5 },
+        {
+          ...item,
+          id: "b",
+          author: "André Silva",
+          text: "Excelente atendimento!",
+          rating: 5,
+        },
       ],
       stats: [
         { id: "Nota média", label: "3,5" },
@@ -69,7 +97,12 @@ function sample(section: Area, post?: string): Feed {
   if (section === "comments" && !post)
     return {
       items: [],
-      posts: [{ id: "post", label: "Lançamento · 1 comentário" }],
+      posts: [
+        {
+          id: "post",
+          label: (titles[idx] ?? "Lançamento") + " · 1 comentário",
+        },
+      ],
       rules: [
         {
           id: "r",
@@ -80,7 +113,11 @@ function sample(section: Area, post?: string): Feed {
         },
       ],
     };
-  return { items: [item] };
+  return {
+    items: [
+      idx === 2 ? { ...item, reply: "Obrigado pelo retorno, Amanda!" } : item,
+    ],
+  };
 }
 export async function communityAction(input: Query): Promise<Response> {
   const session = await marketingOwner(),
@@ -104,18 +141,24 @@ export async function communityAction(input: Query): Promise<Response> {
         writes,
         keys: keys.map(({ id, label }) => ({ id, label })),
       };
-    const key = keys.find((k) => k.id === q.key);
+    const key = keys.find(
+      (k) => k.id === q.key || (local && q.key === "local"),
+    );
     if (!key) throw Error();
-    const accounts = local
-      ? [
-          {
-            id: "demo",
-            label: "Loja de demonstração",
-            platform: q.section === "reviews" ? "googlebusiness" : "instagram",
-            profile: "demo",
-          },
-        ]
-      : await networks(key.token, q.section);
+    const accounts =
+      local && q.key === "local"
+        ? localAccounts.map((a) => ({ ...a, label: a.name, profile: a.id }))
+        : local
+          ? [
+              {
+                id: "demo",
+                label: "Loja de demonstração",
+                platform:
+                  q.section === "reviews" ? "googlebusiness" : "instagram",
+                profile: "demo",
+              },
+            ]
+          : await networks(key.token, q.section);
     if (!q.account) return { demo: local, writes, accounts };
     const a = accounts.find((x) => x.id === q.account);
     if (!a) throw Error();
@@ -131,12 +174,38 @@ export async function communityAction(input: Query): Promise<Response> {
           : "Monitoramento removido.",
       };
     }
-    const f = local ? sample(q.section, q.post) : await feed(key.token, a, q);
+    const f = local
+      ? sample(q.section, q.post, a.id)
+      : await feed(key.token, a, q);
     if (op.kind === "read") {
       if (q.section === "reviews")
         f.monitor = !!(
           await getSql()`select 1 from marketing_review_monitor where organization_id=${org} and account_id=${a.id}`
         )[0];
+      if (q.preview && q.section === "comments" && !q.post && f.posts) {
+        const previews = await Promise.all(
+          f.posts
+            .filter((p) => p.count !== 0)
+            .slice(0, 3)
+            .map(async (p) => {
+              try {
+                return {
+                  post: p.id,
+                  feed: local
+                    ? sample(q.section, p.id, a.id)
+                    : await feed(key.token, a, {
+                        ...q,
+                        post: p.id,
+                        cursor: undefined,
+                      }),
+                };
+              } catch {
+                return { post: p.id };
+              }
+            }),
+        );
+        return { demo: local, writes, feed: f, previews };
+      }
       return { demo: local, writes, feed: f };
     }
     if (!q.confirmed) throw Error();

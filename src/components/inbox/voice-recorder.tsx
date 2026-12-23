@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Check, Send, Square, Trash2 } from "lucide-react";
+import { AudioLines, Check, Headphones, SendHorizontal, Square, Trash2 } from "lucide-react";
+import actions from "./reply-actions.module.css";
 import { cn } from "@/lib/utils";
 import { AudioPlayer, formatoTiempo } from "./audio-player";
 
@@ -147,6 +148,8 @@ export function VoiceRecorder({
         if (e.data.size > 0) partes.current.push(e.data);
       };
       rec.onstop = () => {
+        cancelAnimationFrame(cuadro);
+        if (reloj) clearInterval(reloj);
         const dur = Math.max(1, Math.round((performance.now() - inicio.current) / 1000));
         const tipo = rec.mimeType || formato.mime;
         const archivo = new File(partes.current, `nota-de-voz.${formato.ext}`, { type: tipo });
@@ -221,41 +224,39 @@ export function VoiceRecorder({
     onCancel();
   }
 
+  const recording = fase === "grabando";
+  const ready = fase === "lista";
   return (
-    <div data-voice-recorder={fase}>
-      <div className="flex items-center gap-2 rounded-[23px] border border-border-strong bg-background py-1.5 pl-2 pr-1.5 shadow-sm">
+    <div data-voice-recorder={fase} className={actions.recorder}>
+      <div className={cn(actions.caption,recording && actions.active)} role="status">
+        {ready ? <Headphones size={17} aria-hidden /> : <AudioLines size={17} aria-hidden />}
+        {ready ? "Ouça antes de enviar" : recording ? "Gravando áudio" :
+          fase === "pidiendo" ? "Solicitando acesso ao microfone…" :
+          sendLabel ? "Preparando áudio…" : "Enviando áudio…"}
+      </div>
+      <div className={actions.record}>
         <button
           type="button"
           onClick={descartar}
           disabled={fase === "enviando"}
           aria-label="Descartar mensagem de voz"
           title="Descartar"
-          className="rounded p-1.5 text-text-3 transition-colors hover:bg-secondary hover:text-destructive disabled:opacity-40"
+          className={actions.trash}
         >
           <Trash2 className="h-[18px] w-[18px]" strokeWidth={1.7} />
         </button>
 
         {fase === "lista" || (fase === "enviando" && vista) ? (
-          <AudioPlayer src={vista!} className="w-auto flex-1" />
+          <AudioPlayer src={vista!} className={actions.preview} />
         ) : (
-          <div className="flex min-w-0 flex-1 items-center gap-2.5" role="status" aria-live="polite">
-            <span
-              className={cn(
-                "h-2.5 w-2.5 shrink-0 rounded-full bg-danger",
-                fase === "grabando" && "animate-pulse"
-              )}
-            />
-            <span className="w-10 shrink-0 font-mono text-[12.5px] tabular-nums text-foreground">
-              {formatoTiempo(segundos)}
-            </span>
-            <span className="sr-only">
-              {fase === "pidiendo" ? "Solicitando acesso ao microfone…" : "Gravando mensagem de voz"}
-            </span>
-            <div aria-hidden className="flex h-6 min-w-0 flex-1 items-center gap-px overflow-hidden">
+          <div className={cn(actions.live,recording && actions.active)}>
+            {recording && <span className="size-2 shrink-0 rounded-full bg-danger motion-safe:animate-pulse" />}
+            <span className="shrink-0 tabular-nums">{formatoTiempo(segundos).padStart(5,"0")}</span>
+            <div aria-hidden className="flex h-7 min-w-0 flex-1 items-center justify-evenly gap-px overflow-hidden">
               {niveles.map((n, i) => (
                 <span
                   key={i}
-                  className="min-w-0 flex-1 rounded-full bg-text-4"
+                  className="min-w-0 max-w-1 flex-1 rounded-full bg-current opacity-75"
                   style={{ height: `${Math.max(10, Math.round(n * 100))}%` }}
                 />
               ))}
@@ -266,7 +267,7 @@ export function VoiceRecorder({
                 onClick={() => recorder.current?.state === "recording" && recorder.current.stop()}
                 aria-label="Parar e ouvir"
                 title="Parar e ouvir antes de enviar"
-                className="rounded-full p-1.5 text-danger-text transition-colors hover:bg-danger-tint"
+                className={actions.stop}
               >
                 <Square className="h-4 w-4" fill="currentColor" strokeWidth={0} />
               </button>
@@ -279,13 +280,11 @@ export function VoiceRecorder({
           onClick={() => void enviar()}
           disabled={fase === "pidiendo" || fase === "enviando"}
           aria-label={sendLabel ?? "Enviar mensagem de voz"}
-          title={sendLabel}
-          className={cn(
-            "flex h-[32px] w-[32px] shrink-0 items-center justify-center rounded-full bg-brand text-brand-fg transition-[opacity,background-color] hover:bg-brand-hover",
-            (fase === "pidiendo" || fase === "enviando") && "opacity-40"
-          )}
+          title={sendLabel ?? "Enviar áudio"}
+          className={actions.primary}
         >
-          {sendLabel ? <Check size={16} aria-hidden /> : <Send className="h-4 w-4" strokeWidth={1.7} />}
+          <span>{sendLabel ?? "Enviar áudio"}</span>
+          {sendLabel ? <Check size={16} aria-hidden /> : <SendHorizontal size={16} strokeWidth={1.85} aria-hidden />}
         </button>
       </div>
       {error && (
