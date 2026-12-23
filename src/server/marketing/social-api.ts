@@ -194,8 +194,13 @@ export function buildPost(input: Publication, all: Destination[]) {
     const d = all.find((x) => x.id === id);
     if (!d) throw new SocialFailure("Selecione outra conta autorizada.");
     const platform = d.platform;
-    if (p.story && (platform !== "instagram" || extra.length || p.instagramAutomation))
-      throw new SocialFailure("Use apenas contas do Instagram, uma mídia e nenhuma automação de comentários para publicar um Story.");
+    if (
+      p.story &&
+      (platform !== "instagram" || extra.length || p.instagramAutomation)
+    )
+      throw new SocialFailure(
+        "Use apenas contas do Instagram, uma mídia e nenhuma automação de comentários para publicar um Story.",
+      );
     if (
       ["instagram", "tiktok", "youtube", "pinterest"].includes(platform) &&
       !p.media
@@ -374,7 +379,16 @@ export async function changePost(
     remote,
   );
 }
+const daily = z.object({
+  date: z.iso.date(),
+  impressions: z.number().nullish(),
+  views: z.number().nullish(),
+  clicks: z.number().nullish(),
+  engagement: z.number().nullish(),
+  followersGained: z.number().nullish(),
+});
 const dashboard = z.object({
+  daily: z.array(daily).nullish(),
   totals: z.object({
     impressions: z.number().nullish(),
     clicks: z.number().nullish(),
@@ -413,16 +427,81 @@ export async function organicStats(
     fromDate: day(days - 1),
     toDate: day(0),
   });
-  const data = dashboard.parse(
-    await request(token, "/analytics/dashboard?" + q),
-  );
-  const times = await request(token, "/analytics/best-time?accountId=" + d.id)
-    .then((v) =>
-      best
-        .parse(v)
-        .slots.sort((a, b) => b.avg_engagement - a.avg_engagement)
-        .slice(0, 3),
-    )
-    .catch(() => []);
-  return { ...data, times };
+  const read = async (start: number, end: number) => {
+    const params = new URLSearchParams(q);
+    params.set("fromDate", day(start));
+    params.set("toDate", day(end));
+    const result = dashboard.parse(
+      await request(token, "/analytics/dashboard?" + params),
+    );
+    return {
+      ...result,
+      daily: (result.daily ?? []).sort((a, b) => a.date.localeCompare(b.date)),
+    };
+  };
+  const data = await read(days - 1, 0);
+  const [times, previous] = await Promise.all([
+    request(token, "/analytics/best-time?accountId=" + d.id)
+      .then((v) =>
+        best.parse(v).slots.sort((a, b) => b.avg_engagement - a.avg_engagement),
+      )
+      .catch(() => []),
+    read(days * 2 - 1, days).catch(() => null),
+  ]);
+  return { ...data, times, previous };
+}
+
+export function sampleOrganic(days: number, account: string) {
+  const scale = account === "local-insta" ? 1 : 0.61;
+  function period(offset: number) {
+    const daily = Array.from({ length: days }, (_, i) => {
+      const n = i - days + 1 - offset;
+      const impressions = Math.round(
+        scale *
+          (1700 +
+            n * 4 +
+            470 * Math.sin(n * 0.8) +
+            260 * Math.cos(n * 0.43) +
+            (n === -6 ? 950 : 0)),
+      );
+      return {
+        date: new Date(Date.now() + n * 86400000).toISOString().slice(0, 10),
+        impressions,
+        views: Math.round(impressions * (0.7 + 0.13 * Math.cos(n))),
+        engagement: Math.round(
+          impressions * (0.06 + 0.012 * Math.sin(n * 0.3)),
+        ),
+        clicks: Math.round(impressions * (0.018 + 0.007 * Math.cos(n * 0.7))),
+        followersGained: Math.round(impressions / 250 + Math.sin(n) * 3),
+      };
+    });
+    const sum = (key: Exclude<keyof (typeof daily)[number], "date">) =>
+      daily.reduce((t, a) => t + a[key], 0);
+    return {
+      daily,
+      totals: {
+        impressions: sum("impressions"),
+        views: sum("views"),
+        clicks: sum("clicks"),
+        engagementRate: (sum("engagement") * 100) / sum("impressions"),
+      },
+      followers: {
+        current: Math.round(4360 * scale),
+        gained: sum("followersGained"),
+      },
+    };
+  }
+  const now = period(0),
+    previous = period(days);
+  previous.followers.current -= now.followers.gained;
+  return {
+    ...now,
+    previous,
+    times: Array.from({ length: 35 }, (_, i) => ({
+      day_of_week: i % 7,
+      hour: 11 + Math.floor(i / 7) * 3,
+      post_count: 1 + (i % 5),
+      avg_engagement: Math.round(scale * (30 + 20 * Math.cos(i * 1.4) + i)),
+    })).sort((a, b) => b.avg_engagement - a.avg_engagement),
+  };
 }

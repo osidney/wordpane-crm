@@ -220,15 +220,16 @@ it("exige acesso e não aciona rede ou IA no simulador", async () => {
     (await socialAction({ action: "caption", brief: "texto", confirmed: true }))
       .caption,
   ).toContain("texto");
-  expect(
-    (
-      await socialAction({
-        action: "stats",
-        key: "local",
-        account: "local-insta",
-      })
-    ).stats?.totals.clicks,
-  ).toBe(256);
+  const { stats } = await socialAction({
+    action: "stats",
+    key: "local",
+    account: "local-insta",
+  });
+  expect(stats?.daily).toHaveLength(30);
+  expect(stats?.totals.clicks).toBeGreaterThan(0);
+  expect(stats?.totals.clicks).toBe(
+    stats?.daily.reduce((sum, day) => sum + (day.clicks ?? 0), 0),
+  );
   org = "";
   expect((await socialAction({ action: "init" })).error).toBeTruthy();
   expect(fake).not.toHaveBeenCalled();

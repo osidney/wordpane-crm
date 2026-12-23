@@ -8,7 +8,6 @@ import {
   Clock3,
   ShieldCheck,
   Link2,
-  ChartSpline,
   type LucideIcon,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -19,8 +18,6 @@ import {
   governance,
   manageSocial,
   socialSwitch,
-  attribution,
-  socialAdvice,
 } from "@/server/marketing/social-governance";
 const panel =
   "grid min-w-0 content-start gap-3 rounded-2xl border bg-card p-4 text-sm [overflow-wrap:anywhere]";
@@ -783,78 +780,5 @@ export function SocialGovernance({
         </div>
       </section>
     </div>
-  );
-}
-export function SocialAttribution({ connection }: { connection: string }) {
-  const [data, set] = useState<Awaited<ReturnType<typeof attribution>>>(),
-    [info, say] = useState(""),
-    [busy, wait] = useState(false);
-  useEffect(() => {
-    let live = true;
-    set(undefined);
-    say("");
-    attribution(connection)
-      .then((v) => {
-        if (live) set(v);
-      })
-      .catch(() => {
-        if (live) say("Não foi possível carregar os resultados.");
-      });
-    return () => {
-      live = false;
-    };
-  }, [connection]);
-  return (
-    <section className={panel}>
-      <Heading icon={ChartSpline} text="Resultados no funil" />
-      <p>
-        Até 100 publicações recentes. Somente leads identificados pelos links
-        rastreáveis. O valor considera vendas ganhas na moeda da empresa.
-      </p>
-      {data && !data.rows.length && <p>Sem publicações concluídas.</p>}
-      {data?.rows.map((r, i) => (
-        <div key={r.id} className={row + " border-t pt-3"}>
-          <span>
-            {i + 1}. {r.caption}
-          </span>
-          <strong>
-            {r.leads} leads · {r.sales} vendas ·{" "}
-            {new Intl.NumberFormat("pt-BR", {
-              style: "currency",
-              currency: data.currency,
-            }).format(r.value)}
-          </strong>
-        </div>
-      ))}
-      <Button
-        variant="outline"
-        disabled={busy || !data?.rows.length}
-        onClick={async () => {
-          if (
-            !(await askCrm({
-              title: "Analisar métricas?",
-              message:
-                "Enviar as métricas à IA para análise? Pode haver custo.",
-              confirmLabel: "Enviar à IA",
-              tone: "success",
-            }))
-          )
-            return;
-          wait(true);
-          try {
-            say(await socialAdvice(connection));
-          } catch {
-            say("Tente novamente.");
-          } finally {
-            wait(false);
-          }
-        }}
-      >
-        Analisar com Olivia e Lucas
-      </Button>
-      <p role="status" className="whitespace-pre-wrap">
-        {info}
-      </p>
-    </section>
   );
 }

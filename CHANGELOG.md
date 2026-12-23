@@ -1,5 +1,9 @@
 # Histórico do WordPane CRM
 
+## 3.15.1
+
+- Redes sociais ganhou gráficos comparativos, mapa de horários, classificação por leads e sugestões de IA por conta e período. Atualize o aplicativo preservando os volumes. Sem migrações adicionais.
+
 ## 3.15.0
 
 - Entrada automática pela área de clientes para titulares elegíveis. Vínculos com e-mails diferentes ou revogados exigem autorização em Segurança, sem troca de códigos. Atualize os CRMs antes do painel.

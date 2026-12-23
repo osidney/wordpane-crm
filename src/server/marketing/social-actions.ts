@@ -13,6 +13,7 @@ import {
   type SocialTarget,
   publication,
   organicStats,
+  sampleOrganic,
   type Destination,
   type Publication,
 } from "./social-api";
@@ -60,6 +61,7 @@ export type SocialResult = {
   keys?: { id: string; label: string }[];
   entries?: Entry[];
   review?: string;
+  network?: string;
   stats?: Awaited<ReturnType<typeof organicStats>>;
 };
 export async function socialAction(
@@ -135,7 +137,7 @@ export async function socialAction(
     const list = async () =>
       await sql<
         Entry[]
-      >`select * from (select id,state,document,targets,to_jsonb(marketing_social_post)->>'instagram_status' as instagram_status,client_contact_id,client_note,created_at::text as created from marketing_social_post where organization_id=${org} and simulation=${demo} and key_id=${key} order by (id=${action === "load" ? id ?? null : null}::uuid) desc,created_at desc limit 500) as visible order by created::timestamptz desc`;
+      >`select * from (select id,state,document,targets,to_jsonb(marketing_social_post)->>'instagram_status' as instagram_status,client_contact_id,client_note,created_at::text as created from marketing_social_post where organization_id=${org} and simulation=${demo} and key_id=${key} order by (id=${action === "load" ? (id ?? null) : null}::uuid) desc,created_at desc limit 500) as visible order by created::timestamptz desc`;
     if (action === "remove" && id) {
       const removed =
         await sql`delete from marketing_social_post where organization_id=${org} and simulation=${demo} and id=${id} and key_id=${key} and state='draft' returning id`;
@@ -181,24 +183,9 @@ export async function socialAction(
       const d = accounts.find((a) => a.id === account);
       if (!d) return { error: "Conta indisponível." };
       return {
+        network: d.platform,
         stats: demo
-          ? {
-              totals: {
-                impressions: (days ?? 30) * 421,
-                clicks: 256,
-                views: 4570,
-                engagementRate: 4.8,
-              },
-              followers: { current: 2840, gained: 81 },
-              times: [
-                {
-                  day_of_week: 1,
-                  hour: 15,
-                  avg_engagement: 43,
-                  post_count: 10,
-                },
-              ],
-            }
+          ? sampleOrganic(days ?? 30, d.id)
           : await organicStats(token, d, days ?? 30),
       };
     }

@@ -19,7 +19,6 @@ import {
   Send,
   Ellipsis,
   Settings2,
-  ChartSpline,
   Share2,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -30,6 +29,7 @@ import {
   type Entry,
 } from "@/server/marketing/social-actions";
 import type { Publication } from "@/server/marketing/social-api";
+import {OrganicDashboard} from "./organic-dashboard";
 import { Head } from "./charts";
 import s from "./marketing.module.css";
 
@@ -38,7 +38,6 @@ import {
   SocialSwitch,
   useAgendaFocus,
   SocialGovernance,
-  SocialAttribution,
 } from "./social-governance";
 import { PostAutomation, AutomationSummary } from "./post-automation";
 import { PostConversions } from "./post-conversions";
@@ -68,7 +67,7 @@ const titles: Record<SocialSection, string> = {
   biblioteca: "Biblioteca de publicações",
   aprovacoes: "Aprovações",
   equipe: "Equipe editorial",
-  desempenho: "Desempenho das redes",
+  desempenho: "Desempenho orgânico",
   contas: "Contas conectadas",
   comentarios: "Comentários",
   mencoes: "Menções",
@@ -368,14 +367,13 @@ export function SocialStudio({
   );
   const [day, filter] = useState("");
   const [page, paginate] = useState(0);
-  const [statsAccount, inspect] = useState("");
+
   const [ai, confirmAI] = useState(false);
   const [timezone, setTimezone] = useState("…");
   const {
     demo,
     accounts = [],
     entries = [],
-    stats,
     canPublish,
     keys = [],
   } = model;
@@ -778,7 +776,7 @@ export function SocialStudio({
                     instagram: null,
                     stats: undefined,
                   }));
-                  inspect("");
+
                   filter("");
                   paginate(0);
                   if (k) void act({ action: "load", key: k });
@@ -1500,74 +1498,7 @@ export function SocialStudio({
         ) : (
           <p>Selecione uma conexão.</p>
         ))}
-      {section === "desempenho" && (
-        <div className={s.two}>
-          <section className={s.card}>
-            <Head title="Desempenho orgânico" icon={ChartSpline} />
-            <select
-              disabled={busy}
-              aria-label="Perfil para análise"
-              value={statsAccount}
-              onChange={(e) => {
-                inspect(e.target.value);
-                set({ ...model, stats: undefined });
-                if (e.target.value)
-                  void act({
-                    action: "stats",
-                    account: e.target.value,
-                    days: statsDays,
-                  });
-              }}
-            >
-              <option value="">Selecione uma conta</option>
-              {accounts.map((a) => (
-                <option value={a.id} key={a.id}>
-                  {name(a.id)}
-                </option>
-              ))}
-            </select>
-            {stats && (
-              <>
-                <small>Perfil nesta rede · Últimos {statsDays} dias</small>
-                {Object.entries({
-                  Impressões: stats.totals.impressions,
-                  Cliques: stats.totals.clicks,
-                  Visualizações: stats.totals.views,
-                  Engajamento:
-                    stats.totals.engagementRate == null
-                      ? null
-                      : stats.totals.engagementRate.toLocaleString("pt-BR") +
-                        "%",
-                  Seguidores: stats.followers.current,
-                  "Variação de seguidores": stats.followers.gained,
-                }).map(([k, v]) => (
-                  <div className={s.between} key={k}>
-                    {k}
-                    <strong>{v?.toLocaleString("pt-BR") ?? "—"}</strong>
-                  </div>
-                ))}
-                <strong>Melhores horários da conta · UTC</strong>
-                {stats.times.length ? (
-                  stats.times.map((t) => (
-                    <small key={t.day_of_week + "-" + t.hour}>
-                      {
-                        ["Seg", "Ter", "Qua", "Qui", "Sex", "Sáb", "Dom"][
-                          t.day_of_week
-                        ]
-                      }{" "}
-                      · {t.hour}h · {t.post_count} publicações
-                    </small>
-                  ))
-                ) : (
-                  <p>Sem histórico de horários disponível.</p>
-                )}
-              </>
-            )}
-          </section>
-
-          {key && <SocialAttribution key={key} connection={key} />}
-        </div>
-      )}
+      {section === "desempenho" && key && <OrganicDashboard key={key} connection={key} accounts={accounts} initialDays={statsDays} demo={!!demo} />}
       {(section === "calendario" || section === "biblioteca") && (
         <>
           <div className={st.summary}>
