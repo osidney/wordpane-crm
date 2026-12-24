@@ -42,7 +42,7 @@ export type RecoveryPreview={blocked:string}|{name:string;approval:Omit<Recovery
 export const followupInput = z.discriminatedUnion("op", [
   z.object({ op: z.literal("create"), conversation: z.string().min(1).max(160),
     title: z.string().trim().min(1).max(140), steps: stepsSchema, recovery: approvalSchema.optional(), owner:z.string().min(1).max(160).optional() }),
-  z.object({ op: z.literal("rule"), label:z.uuid().optional(), stage: z.string().min(1).max(160), funnel: z.string().min(1).max(160).optional(), id: z.uuid().optional(),
+  z.object({ op: z.literal("rule"), label:z.uuid().optional(), segment:z.uuid().optional(), stage: z.string().min(1).max(160), funnel: z.string().min(1).max(160).optional(), id: z.uuid().optional(),
     title: z.string().trim().min(1).max(140), steps: stepsSchema }),
   z.object({ op: z.literal("disable"), rule: z.uuid() }),
   z.object({ op: z.literal("permission"), conversation: z.string().min(1).max(160), allowed: z.boolean() }),

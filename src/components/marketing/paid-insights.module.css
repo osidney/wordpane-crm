@@ -1,0 +1,72 @@
+.kpis,
+.fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr));
+  gap: 0.8rem;
+}
+.fields {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr));
+}
+.fields label {
+  display: grid;
+  gap: 0.35rem;
+  font-weight: 600;
+  min-width: 0;
+}
+.fields :is(input, select) {
+  width: 100%;
+  font-weight: 400;
+  min-width: 0;
+}
+.kpis > div,
+.hint {
+  padding: 1rem;
+  border-radius: 0.9rem;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  overflow-wrap: anywhere;
+}
+.kpis strong {
+  display: block;
+  font-size: 1.4rem;
+  letter-spacing: -0.04em;
+  margin-top: 0.35rem;
+}
+.kpis > div:last-child,
+.hint {
+  background: var(--accent-tint);
+  color: var(--accent-text);
+}
+.scroll {
+  overflow: auto;
+  max-width: 100%;
+  border-radius: 0.8rem;
+  border: 1px solid var(--border);
+}
+.scroll table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: right;
+  font-size: 0.82rem;
+}
+.scroll :is(th, td) {
+  padding: 0.9rem 0.7rem;
+  white-space: nowrap;
+  border-bottom: 1px solid var(--border);
+}
+.scroll th {
+  background: var(--bg);
+  font-weight: 600;
+}
+.scroll :is(td, th):first-child {
+  text-align: left;
+  white-space: normal;
+  min-width: 11rem;
+  max-width: 20rem;
+}
+.scroll tr:last-child td {
+  border: none;
+}
+.scroll tr:hover td {
+  background: var(--accent-tint);
+}

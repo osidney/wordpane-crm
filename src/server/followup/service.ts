@@ -37,7 +37,7 @@ type Live = {
   consent: boolean | null; assignee_id: string | null; member_id: string; lead_id: string | null;
   anchor: string | null; anchorStatus?:string; removed?:boolean; direction: string | null; inbound: Date | null; inboundChanged: boolean;
   connectionChanged: boolean; stageChanged: boolean; moduleAvailable: boolean; ended: boolean;
-  stageRule?: boolean; supervisorPause?:boolean; contactPaused?:boolean;
+  audienceChanged?:boolean; stageRule?: boolean; supervisorPause?:boolean; contactPaused?:boolean;
   ownerChanged: boolean; leadStage: string | null; optedOut: boolean;
 };
 
@@ -51,6 +51,7 @@ async function context(s: SessionContext, conversation: string, run?: string) {
     select c.id,c.channel,c.contact_id,c.archived,c.handoff_at,c.ai_enabled,c.assignee_id,
       l.id lead_id,l.stage_id "leadStage",m.id member_id,c.last_inbound_at inbound,latest.id anchor,latest.direction,latest.status "anchorStatus",l.removed_from_funnel_at is not null removed,
       crm_contact_connection(ct.channel,ct.wa_identity) connection,
+      not crm_label_audience(c.organization_id,c.contact_id,r.label_id,r.segment_id) "audienceChanged",
       (coalesce(p.allowed,false) and (f.steps->0->'recovery' is null or p.changed_at<=f.started_at)) consent, f.stage_event_id is not null "stageRule", ct.ai_paused "contactPaused",
       exists(select 1 from agent_incident i where i.organization_id=c.organization_id and i.conversation_id=c.id
         and i.paused and i.resolved_at is null) "supervisorPause",
@@ -100,6 +101,7 @@ async function operator(org: string, ownerId: string | null): Promise<SessionCon
 export function followupGuard(live: Live | undefined, anchor: string | null, automatic = false) {
   if (!live?.moduleAvailable) return "O módulo ou a conversa está indisponível.";
   if (live.archived || live.ended || live.stageChanged) return "A conversa ou a etapa foi encerrada ou alterada.";
+  if (live.audienceChanged) return "Contato bloqueado por etiqueta ou fora do público selecionado.";
   if (live.optedOut) return "O contato não permite novos retornos.";
   if (live.connectionChanged || live.ownerChanged) return "A conexão ou o responsável mudou.";
   if (live.inboundChanged) return "O cliente voltou a conversar.";
@@ -257,10 +259,12 @@ export async function processFollowups() {
     where state='sending' and claimed_at<now()-interval '15 minutes'`;
   const stopped = await sql<Array<{organization_id:string;id:string;detail:string}>>`
     update followup_run f set state='stopped',detail=case when c.last_inbound_at is distinct from f.inbound_at
-      then 'O cliente voltou a conversar.' else 'A conversa ou a etapa foi encerrada ou alterada.' end, draft=null
+      then 'O cliente voltou a conversar.'
+      when not crm_label_audience(c.organization_id,c.contact_id,null,null) then 'Contato bloqueado por etiqueta.'
+      else 'A conversa ou a etapa foi encerrada ou alterada.' end, draft=null
     from conversation c where c.organization_id=f.organization_id and c.id=f.conversation_id
       and f.state in ('pending','action','review','paused') and (
-        c.archived or c.last_inbound_at is distinct from f.inbound_at
+        c.archived or not crm_label_audience(c.organization_id,c.contact_id,null,null) or c.last_inbound_at is distinct from f.inbound_at
         or ((f.stage_event_id is not null or f.steps->0->'recovery' is not null) and (
           (f.steps->0->'recovery' is not null and (
             not exists(select 1 from followup_permission p where p.organization_id=f.organization_id and p.contact_id=c.contact_id
@@ -277,7 +281,7 @@ export async function processFollowups() {
           where l.organization_id=f.organization_id and l.id=f.lead_id and (st.kind<>'open' or l.removed_from_funnel_at is not null or (f.lead_stage_id is not null and f.lead_stage_id<>l.stage_id)))
         or (f.stage_event_id is not null and not exists(select 1 from followup_rule r join lead l
           on l.organization_id=r.organization_id and l.id=f.lead_id and l.stage_id=r.stage_id
-          where r.organization_id=f.organization_id and r.id=f.rule_id and r.active and (r.label_id is null or exists(select 1 from crm_contact_label x join crm_label y on y.organization_id=x.organization_id and y.id=x.label_id and not y.archived where x.organization_id=r.organization_id and x.contact_id=l.contact_id and x.label_id=r.label_id)) and r.starts_at<=f.started_at
+          where r.organization_id=f.organization_id and r.id=f.rule_id and r.active and crm_label_audience(r.organization_id,l.contact_id,r.label_id,r.segment_id) and r.starts_at<=f.started_at
             and f.stage_event_id=(select e.id from lead_stage_event e where e.organization_id=l.organization_id and e.lead_id=l.id
               order by e.occurred_at desc,e.id desc limit 1)))
       ) returning f.organization_id,f.id,f.detail`;
@@ -384,7 +388,7 @@ async function enrollRules() {
     left join lateral (select id,created_at from message where organization_id=c.organization_id and conversation_id=c.id
       and type not in ('revoked','system') and (direction='in' or status in ('pending','sent','delivered','read'))
       order by created_at desc,id desc limit 1) latest on true
-    where r.active and (r.label_id is null or exists(select 1 from crm_contact_label x join crm_label y on y.organization_id=x.organization_id and y.id=x.label_id and not y.archived where x.organization_id=r.organization_id and x.contact_id=l.contact_id and x.label_id=r.label_id)) and ct.wa_identity not like '%@g.us' and crm_contact_connection(ct.channel,ct.wa_identity) is not null
+    where r.active and crm_label_audience(r.organization_id,l.contact_id,r.label_id,r.segment_id) and ct.wa_identity not like '%@g.us' and crm_contact_connection(ct.channel,ct.wa_identity) is not null
       and not exists(select 1 from followup_run f where f.organization_id=r.organization_id and f.conversation_id=c.id
         and ((f.rule_id=r.id and f.stage_event_id=e.id) or f.state in ${sql(active)}))
     order by e.occurred_at,e.id limit 40 on conflict do nothing`;
@@ -398,12 +402,14 @@ export async function followupCommand(s: SessionContext, input: FollowupInput) {
     if (input.op === "disable") {
       await sql`update followup_rule set active=false where organization_id=${org} and id=${input.rule}`;
     } else {
-      const [rule] = await sql`insert into followup_rule(organization_id,stage_id,created_by,name,steps,label_id)
-        select ${org},id,${s.userId},${input.title},${JSON.stringify(input.steps)}::text::jsonb,${input.label??null}::uuid
+      if (input.segment && (!canUseModule(s,"contacts") || !(await sql`select 1 from crm_label_segment where organization_id=${org} and id=${input.segment} and not archived`).length))
+        throw new FollowupError("Selecione um segmento disponível.",422);
+      const [rule] = await sql`insert into followup_rule(organization_id,stage_id,created_by,name,steps,label_id,segment_id)
+        select ${org},id,${s.userId},${input.title},${JSON.stringify(input.steps)}::text::jsonb,${input.label??null}::uuid,${input.segment??null}::uuid
         from pipeline_stage where organization_id=${org} and id=${input.stage} and kind='open'
           and (${input.funnel ?? null}::text is null or funnel_id=${input.funnel ?? null})
         on conflict (organization_id,stage_id) do update set
-          label_id=excluded.label_id,name=excluded.name,steps=excluded.steps,active=true,starts_at=now(),created_by=excluded.created_by
+          segment_id=excluded.segment_id,label_id=excluded.label_id,name=excluded.name,steps=excluded.steps,active=true,starts_at=now(),created_by=excluded.created_by
         where ${input.funnel ?? null}::text is null or followup_rule.id=${input.id ?? null}::uuid
         returning id`;
       if (!rule) throw new FollowupError("Confira a etapa do funil. Se ela já tiver uma cadência, abra a regra para editar.",409);
@@ -419,6 +425,7 @@ export async function followupCommand(s: SessionContext, input: FollowupInput) {
         do update set allowed=excluded.allowed,changed_at=now(),changed_by=excluded.changed_by`;
       return;
     }
+    if (live.audienceChanged) throw new FollowupError("Contato bloqueado por etiqueta ou fora do público selecionado.");
     if (live.optedOut) throw new FollowupError("O contato não permite novos retornos.");
     if (live.archived || live.ended) throw new FollowupError("Reabra a conversa ou a negociação para acompanhar.");
     if (input.steps.some(step=>isAutomaticFollowup(step.mode)) && (!live.consent || live.optedOut))
@@ -535,7 +542,7 @@ export async function followupRules(s: SessionContext) {
       join sales_funnel f on f.organization_id=st.organization_id and f.id=st.funnel_id
       where st.organization_id=${org} and st.kind='open' order by f.name,st.position`,
     sql<Array<{id:string;stage_id:string;name:string;steps:FollowupStep[];active:boolean}>>`
-      select r.id,r.stage_id,r.name,r.steps,r.active,r.label_id from followup_rule r where r.organization_id=${org} order by r.name`,
+      select r.id,r.stage_id,r.name,r.steps,r.active,r.label_id,r.segment_id from followup_rule r where r.organization_id=${org} order by r.name`,
   ]);
   return {stages,rules};
 }

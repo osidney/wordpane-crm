@@ -30,6 +30,7 @@ import { createLeadForContact } from "@/server/inbox/lead-activity";
 const UNACCENT_FROM = "áàäâãéèëêíìïîóòöôõúùüûñçÁÀÄÂÃÉÈËÊÍÌÏÎÓÒÖÔÕÚÙÜÛÑÇ";
 const UNACCENT_TO = "aaaaaeeeeiiiiooooouuuuncAAAAAEEEEIIIIOOOOOUUUUNC";
 
+import { acquisitions } from "@/server/marketing/analytics/acquisition";
 export const GET = conSesion(async (session, req: Request) => {
   const url = new URL(req.url);
   const q = url.searchParams.get("q")?.trim();
@@ -81,7 +82,9 @@ export const GET = conSesion(async (session, req: Request) => {
     return {rows, page, pages, total};
   }, {isolationLevel:"repeatable read", accessMode:"read only"});
   const accounts = await uazDirectory(session.organizationId);
+  const origins = await acquisitions(session,result.rows.map(r=>r.contact.id));
   const contacts = result.rows.map(({contact,stageName,stageColor,priority,removedAt,hasConversation}) => ({
+    acquisition: origins.get(contact.id),
     stageColor,
     hasConversation: Boolean(hasConversation),
     removedFromFunnel: Boolean(removedAt),

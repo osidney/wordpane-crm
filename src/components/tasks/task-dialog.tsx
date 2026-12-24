@@ -1,4 +1,5 @@
 "use client";
+import { RecordLabels } from "@/components/record-labels";
 import { useMobileDialog } from "../ui/use-mobile-dialog";
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
@@ -473,6 +474,7 @@ export function TaskDialog({
               <Productivity task={task} events={detail.events} timezone={timezone} name={name} busy={busy} run={canEdit?timer=>void mutate(()=>request(path,"PATCH",{revision:task.revision,timer})):undefined}/>
               <section className={s.section} aria-label="Organização da tarefa">
                 <h3><Folder size={16} aria-hidden /> Organização</h3>
+                <RecordLabels kind="task" key={"task-"+task.id} id={task.id} />
                 <TaskListAssignment task={task} onUpdated={refresh} />
               </section>
               <section className={s.section}>

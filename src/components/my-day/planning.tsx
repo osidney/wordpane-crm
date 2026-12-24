@@ -1,3 +1,4 @@
+import { RecordChips } from "@/components/record-labels";
 import styles from "./day.module.css";
 import Link from "next/link";
 import { dayHref } from "@/lib/my-day";
@@ -79,7 +80,9 @@ export function planningRows({
           : <span className={styles.stamp}>{stamp}</span>}
         <Link className={styles.row} href={r.href} data-tone={tone}>
           <span className={styles.ico}><Icon size={17} aria-hidden /></span>
-          <span className={styles.copy}><b>{r.title}</b><small>{r.kind}{r.detail && " · " + r.detail}</small></span>
+          <span className={styles.copy}><b>{r.title}</b><small>{r.kind}{r.detail && " · " + r.detail}</small>
+            {r.href.startsWith("/tarefas?tarefa=") ? <RecordChips kind="task" id={r.id}/> : r.href.startsWith("/pipeline?oferta=") ? <RecordChips kind="lead" id={r.id}/> : null}
+          </span>
           {r.overdue ? <span className={styles.late}>{r.kind === "Cobrança" ? "Vencida" : r.kind.includes("tarefa") ? "Atrasada" : "Em atraso"}</span>
             : <span className={styles.tag}>Agendado</span>}
           <ChevronRight size={15} aria-hidden />

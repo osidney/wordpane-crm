@@ -80,7 +80,7 @@ export async function readSubmission(req:Request, mapping: FormMapping) {
     throw new FormError(422,"Informe nome e e-mail ou telefone válidos. Confira também os campos opcionais e a URL da página.");
   const params=parsed.data.page ? new URL(parsed.data.page).searchParams : null;
   const origin:Record<string,string>={};
-  for(const field of ["gclid","gbraid","wbraid","ttclid","msclkid","li_fat_id","twclid","epik","oppref","fbclid","fbc","utm_source","utm_medium","utm_campaign","utm_content","utm_term"]){
+  for(const field of ["gclid","gbraid","wbraid","ttclid","msclkid","li_fat_id","twclid","epik","oppref","fbclid","fbc","utm_source","utm_medium","utm_campaign","utm_content","utm_term","ad_group_id","audience_name"]){
     const value=get("mapped"+field,field) || params?.get(field);
     if(value && value.length<=512) origin[field]=value;
   }

@@ -14,6 +14,8 @@ import { and, asc, eq, isNull, sql } from "drizzle-orm";
 import { withAuth } from "@/lib/api";
 import { getDb, schema } from "@/lib/db";
 import { scoped } from "@/lib/db/tenant";
+import {marketingEnabled} from "@/server/marketing/access";
+import { acquisitions } from "@/server/marketing/analytics/acquisition";
 import { getBranding } from "@/server/branding";
 import { boardLeadOrder } from "@/server/leads/board-order";
 
@@ -78,6 +80,8 @@ export const GET = withAuth(async (session) => {
 
   // La moneda del negocio viaja con el tablero: el cliente suma sus columnas y
   // necesita saber cuál es la única sumable, sin adivinarla ni pedirla aparte.
+  const canReviewJourney = session.role==="owner" && await marketingEnabled(session.organizationId);
+  const origins = await acquisitions(session, leads.map(r=>r.contact.id));
   const { currency } = await getBranding(session.organizationId);
 
   const accounts = await uazDirectory(session.organizationId);
@@ -107,6 +111,8 @@ export const GET = withAuth(async (session) => {
       kind: s.kind,
     })),
     leads: leads.map((r) => ({
+      acquisition: origins.get(r.contact.id),
+      canReviewJourney: session.role==="owner" && canReviewJourney,
       id: r.lead.id,
       additionalActions: r.additionalActions,
       allowAudio: r.contact.channel === "whatsapp" && capabilitiesFor(r.contact.channel).outboundMedia,

@@ -12,6 +12,7 @@ export type Daily = {
   day: string;
   campaign_id: string;
   campaign_name: string;
+  ad_group_id?:string; ad_group_name?:string; audience_name?:string;
   ad_id: string;
   ad_name: string;
   status: string;
@@ -348,12 +349,13 @@ export async function report(
         time_increment: "1",
         time_range: JSON.stringify({ since: from, until: to }),
         fields:
-          "date_start,campaign_id,campaign_name,ad_id,ad_name,impressions,clicks,spend",
+          "date_start,campaign_id,campaign_name,adset_id,adset_name,ad_id,ad_name,impressions,clicks,spend",
       },
       z.object({
         date_start: day,
         campaign_id: id,
         campaign_name: z.string(),
+        adset_id:id.optional(), adset_name:z.string().optional(),
         ad_id: id,
         ad_name: z.string(),
         impressions: num,
@@ -407,6 +409,7 @@ export async function report(
       day: r.date_start,
       campaign_id: r.campaign_id,
       campaign_name: r.campaign_name,
+      ...(r.adset_id && {ad_group_id:r.adset_id,ad_group_name:r.adset_name}),
       ad_id: r.ad_id,
       ad_name: r.ad_name,
       status: details.get(r.ad_id)?.status || "UNKNOWN",
@@ -437,9 +440,10 @@ export async function report(
     a.id,
     "SELECT " +
       fields +
-      ", ad_group_ad.ad.id, ad_group_ad.ad.name, ad_group_ad.ad.image_ad.image_url, ad_group_ad.ad.responsive_search_ad.headlines FROM ad_group_ad" +
+      ", ad_group.id, ad_group.name, ad_group_ad.ad.id, ad_group_ad.ad.name, ad_group_ad.ad.image_ad.image_url, ad_group_ad.ad.responsive_search_ad.headlines FROM ad_group_ad" +
       where,
     metric.extend({
+      adGroup:z.object({id,name:z.string().optional()}).optional(),
       adGroupAd: z.object({
         ad: z.object({
           id,
@@ -488,12 +492,14 @@ export async function report(
     }
     const prev = grouped.get(k + ":" + ad.id);
     if (prev) {
+      if(prev.ad_group_id!==r.adGroup?.id){delete prev.ad_group_id;delete prev.ad_group_name}
       prev.spend += base.spend;
       prev.impressions += base.impressions;
       prev.clicks += base.clicks;
     } else
       grouped.set(k + ":" + ad.id, {
         ...base,
+        ...(r.adGroup && {ad_group_id:r.adGroup.id,ad_group_name:r.adGroup.name}),
         ad_id: ad.id,
         ad_name:
           ad.name ||

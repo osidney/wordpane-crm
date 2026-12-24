@@ -1,5 +1,31 @@
 # Histórico do WordPane CRM
 
+## 4.7.0
+
+Entrega local cumulativa de Marketing, com quatro migrações (0230 a 0233). Faça backup antes da atualização. Consulte specs/189-paid-acquisition/quickstart.md.
+
+- 4.1 · Jornada do cliente em Marketing, negociação e origem do contato, com registros do atendimento e do financeiro.
+- 4.2 · Diagnóstico, links rastreáveis e eventos de conversão paginados sem o corte dos 250 leads.
+- 4.3 · Rentabilidade por conta, canal e campanha, conjuntos e públicos quando identificados.
+- 4.4 · Formulários de anúncios Meta e Google, TikTok via Make e páginas externas.
+- 4.5 · Automações de entrada por campanha, conjunto e anúncio com etiqueta, etapa, responsável e tarefa.
+- 4.6 · Especialista Enzo, análise de campanhas, comparação de responsáveis e simulação de verba.
+- 4.7 · Revisão de alterações, histórico e pausa automática opcional por limite de gasto. Escrita externa permanece desativada por padrão.
+
+## 4.0.0
+
+- Agentes de IA com Atlas, radar de pendências em 16 áreas, nove modelos de equipe e planejamento local ou pelo provedor de gestão.
+- Missões com simulação, revisão pelo proprietário, limites por ação, pausa e histórico. A autonomia começa desligada. Ações externas continuam nos módulos de origem.
+- Memória compartilhada com teste antes da aprovação, decisões em Meu Dia e vendas associadas em Resultados.
+- Aplicar as migrações 0228 e 0229 com a aplicação após backup. Guia em specs/188-ai-missions/quickstart.md.
+
+## 3.25.0
+
+- Central de etiquetas com painel, resultados, segmentos dinâmicos, fluxos e histórico. Etiquetas próprias para conversas, negociações, tarefas, projetos e empresas da prospecção.
+- Critérios automáticos, revisão assistida e classificação opcional por IA, validade, restrições por equipe, grupos exclusivos e mesclagem protegida.
+- Integração com Agenda, Meu Dia, campanhas, follow-ups e eventos comerciais. O guia das etapas 3.19 a 3.25 está em specs/187-labels/spec.md.
+- Faça backup e atualize o aplicativo com as migrações 0224 a 0227 em conjunto, preservando os volumes. A classificação por IA permanece desativada até a configuração de cada etiqueta.
+
 ## 3.18.0
 
 - Etiquetas de contatos, segmentos, regras de classificação e acompanhamento.

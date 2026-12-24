@@ -1,7 +1,11 @@
 "use client";
+import { AcquisitionBadge } from "@/components/acquisition-badge";
+import {acquisitionText} from "@/lib/acquisition";
+import {Megaphone as OriginIcon} from "lucide-react";
+import { useRecordLinks, RecordBadges } from "@/components/record-labels";
 
 import {createContext,useContext} from "react"
-const LabelContext=createContext<ReturnType<typeof useLabels>|null>(null)
+const LabelContext=createContext<(ReturnType<typeof useLabels> & {records:ReturnType<typeof useRecordLinks>})|null>(null)
 import {useLabels,LabelFilter,Chips} from "@/components/contact-labels"
 import { AgentMoves, MoveBadge, LiveMoves, MovePhotos } from "./agent-moves";
 import { lastAgentMove, newAgentMoves, type StageMove } from "@/lib/stage-agent";
@@ -79,6 +83,8 @@ import { LeadDrawer } from "./lead-drawer";
 import styles from "./pipeline-board.module.css";
 
 export type BoardLead = {
+  canReviewJourney?: boolean;
+  acquisition?: import("@/lib/acquisition").Acquisition;
   moves?: StageMove[];
   aiSuggestion?: boolean;
   canSchedule?: boolean;
@@ -213,6 +219,7 @@ export function PipelineClient({initialLead=null,legal=false,followupRules=false
   const [owner, setOwner] = useState("all");
   const [priorityFilter, setPriorityFilter] = useState<"all" | PriorityValue>("all");
   const tagData=useLabels(),[tag,setTag]=useState("");
+  const [originFilter,setOriginFilter]=useState("all");
   const [lateOnly,setLateOnly]=useState(false);
   const [now,setNow]=useState(Date.now);
   const searchInputRef = useRef<HTMLInputElement>(null);
@@ -235,6 +242,7 @@ export function PipelineClient({initialLead=null,legal=false,followupRules=false
   const [allStages, setStages] = useState<StageDto[]>([]);
   const [currency, setCurrency] = useState("BRL");
   const [leads, setLeads] = useState<BoardLead[]>([]);
+  const records = useRecordLinks("lead", leads.map(l=>l.id).sort());
   const [activeLead, setActiveLead] = useState<BoardLead | null>(null);
   const [pendingOrder, setPendingOrder] = useState<ColumnOrder | null>(null);
   const savingOrder = useRef(false);
@@ -472,7 +480,7 @@ export function PipelineClient({initialLead=null,legal=false,followupRules=false
   const value = totalesDeEtapa(open, currency);
   const openValue = open.length > value.sinMonto + value.otraMoneda ? formatMoneyCents(value.totalCents, currency) : "—";
 
-  const hasActiveFilters = !!tag ||
+  const hasActiveFilters = originFilter !== "all" || !!tag ||
     query.trim().length > 0 ||
     owner !== "all" ||
     priorityFilter !== "all" ||
@@ -482,12 +490,13 @@ export function PipelineClient({initialLead=null,legal=false,followupRules=false
     setQuery("");
     setOwner("all");
     setPriorityFilter("all");
-    setLateOnly(false);setTag("");
+    setLateOnly(false);setTag("");setOriginFilter("all");
   }
 
   const filteredCurrent = hasActiveFilters
     ? current.filter((lead) => {
-        if(tag&&!tagData.links[lead.contact.id]?.includes(tag))return false;
+        if (originFilter === "prospect" ? !lead.acquisition?.prospect : originFilter !== "all" && lead.acquisition?.kind !== originFilter) return false;
+        if(tag&&!tagData.links[lead.contact.id]?.includes(tag)&&!records?.links.get(lead.id)?.includes(tag))return false;
         if (
           query.trim() &&
           !matchesQuery(query, {
@@ -495,6 +504,7 @@ export function PipelineClient({initialLead=null,legal=false,followupRules=false
               lead.contact.name,
               lead.contact.accountName,
               lead.contact.formName,
+              acquisitionText(lead.acquisition),
             ],
             phone: lead.contact.phone,
           })
@@ -590,7 +600,7 @@ export function PipelineClient({initialLead=null,legal=false,followupRules=false
             ref={searchInputRef}
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Buscar por nome ou telefone…"
+            placeholder="Buscar nome, telefone ou campanha…"
             aria-label="Buscar por nome ou telefone"
             className="pl-8 pr-8 shadow-none"
           />
@@ -655,6 +665,18 @@ export function PipelineClient({initialLead=null,legal=false,followupRules=false
           />
         </div>
 
+        <div className={styles.filterSelect}>
+          <OriginIcon aria-hidden className="pointer-events-none absolute left-2.5 h-3.5 w-3.5 text-muted-foreground"/>
+          <select aria-label="Origem da negociação" value={originFilter} onChange={e=>setOriginFilter(e.target.value)} className={styles.selectInput}>
+            <option value="all">Todas as origens</option>
+            <option value="ad">Anúncio rastreado</option>
+            <option value="manual">Anúncio informado</option>
+            <option value="post">Publicação</option>
+            <option value="prospect">Prospecção vinculada</option>
+          </select>
+          <ChevronDown aria-hidden className="pointer-events-none absolute right-2 h-3.5 w-3.5 text-muted-foreground"/>
+        </div>
+
         <button
           type="button"
           aria-pressed={lateOnly}
@@ -714,7 +736,7 @@ export function PipelineClient({initialLead=null,legal=false,followupRules=false
         </select>
       </label>}
       <div className={styles.boardScroll} aria-label="Quadro de negociações">
-        <LabelContext.Provider value={tagData}><DndContext
+        <LabelContext.Provider value={{...tagData,records}}><DndContext
           sensors={sensors}
           collisionDetection={detectBoardCollision}
           accessibility={{
@@ -1068,6 +1090,8 @@ function LeadCard({
         </div>
       </div>
 
+      <AcquisitionBadge origin={lead.acquisition}/>
+      <RecordBadges kind="lead" id={lead.id} records={tagData?.records}/>
       {tagData&&<Chips data={tagData} id={lead.contact.id}/>}{move && <MoveBadge move={move} />}
       {(amount || onEditAmount || lead.priority) && <div className={styles.leadValue}>
         {!overlay && onEditAmount ? (

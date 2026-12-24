@@ -223,6 +223,7 @@ export async function listCompanies(
   query: {
     q?: string;
     status?: string;
+    segment?: string;
     foundOn?: string;
     dueToday?: boolean;
     missing?: "phone" | "email" | "website" | "instagram" | "whatsapp";
@@ -256,6 +257,7 @@ export async function listCompanies(
   };
   const where = sql`c.organization_id=${org}
     ${query.q ? sql`and concat_ws(' ',c.name,c.unit,c.city,c.email,c.category,c.cnpj,c.phone,c.whatsapp) ilike ${"%" + query.q.replace(/[\\%_]/g, "\\$&") + "%"}` : sql``}
+    ${query.segment?sql`and crm_in_label_segment(c.organization_id,c.contact_id,${query.segment}::uuid)`:sql``}
     ${query.missing ? missing[query.missing] : sql``}
 
     ${

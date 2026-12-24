@@ -1,7 +1,7 @@
 import { isManaged } from "@/server/ai/team-store";
 import { setTimeout as delay } from "node:timers/promises";
 import { responseCadenceDelay } from "@/lib/agent-response-cadence";
-import { and, eq } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import { getDb, schema } from "@/lib/db";
 import { apiError, parseBody } from "@/lib/api";
 import { requireBotKey, resolveInstanceOrg } from "@/server/bot/auth";
@@ -52,7 +52,7 @@ export async function POST(req: Request) {
   const db = getDb();
   const readConversation = () => db
     .select({
-      aiEnabled: schema.conversation.aiEnabled,
+      aiEnabled: sql<boolean>`${schema.conversation.aiEnabled} and not crm_labels_human(${schema.conversation.organizationId},${schema.conversation.id})`,
       handoffAt: schema.conversation.handoffAt,
       isTest: schema.conversation.isTest,
       lastInboundAt: schema.conversation.lastInboundAt,

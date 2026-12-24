@@ -1,4 +1,5 @@
 "use client";
+import css from "./catalog-layout.module.css";
 import {PageControls} from "@/components/ui/page-controls";
 import {ChevronLeft as PageLeft, ChevronRight as PageRight} from "lucide-react";
 import { useState, useEffect, useRef } from "react";
@@ -168,10 +169,10 @@ export function useCatalogBrowser(teams: boolean, team: Team) {
     <div
       ref={top}
       tabIndex={-1}
-      className="space-y-3 rounded-2xl border bg-card p-3 focus:outline-none"
+      className={css.toolbar+" grid min-w-0 grid-cols-1 gap-3 rounded-2xl border bg-card p-4 focus:outline-none"}
     >
-      <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-4">
-        <label className={field + " flex items-center gap-2 sm:col-span-2"}>
+      <div className={css.bar}>
+        <label className={field + " flex items-center gap-2"}>
           <Search size={16} />
           <input
             type="search"
@@ -211,7 +212,7 @@ export function useCatalogBrowser(teams: boolean, team: Team) {
           ))}
         </select>
       </div>
-      <div className="flex flex-wrap items-center gap-2">
+      <div className={css.bar}>
         <select
           className={field}
           aria-label="Exibir"
@@ -247,14 +248,14 @@ export function useCatalogBrowser(teams: boolean, team: Team) {
           <option value="">Cards</option>
           <option value="list">Lista</option>
         </select>
-        <Button variant="ghost" size="sm" onClick={() => update(defaults)}>
+        <Button variant="outline" onClick={() => update(defaults)}>
           Limpar filtros
         </Button>
       </div>
       <div
         role="group"
         aria-label="Filtrar por especialidade"
-        className="flex flex-wrap gap-1.5"
+        className="flex flex-wrap gap-1.5 border-t pt-3"
       >
         {["", ...categories].map((c) => (
           <Button
@@ -278,8 +279,9 @@ export function useCatalogBrowser(teams: boolean, team: Team) {
   const pagination = (
     <nav
       aria-label="Páginas da biblioteca"
-      className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border bg-card p-3 text-sm"
+      className={css.pager+" min-w-0 rounded-2xl border bg-card px-4 py-2 text-sm"}
     >
+      <div className={css.track}>
       <span aria-live="polite">
         {total ? start + 1 : 0}–{Math.min(start + f.n, total)} de {total}
       </span>
@@ -295,7 +297,7 @@ export function useCatalogBrowser(teams: boolean, team: Team) {
           </option>
         ))}
       </select>
-      <div className="flex flex-wrap gap-1">
+      <div className={css.numbers}>
         <PageControls
           previous={<Button
           variant="outline"
@@ -311,8 +313,8 @@ export function useCatalogBrowser(teams: boolean, team: Team) {
         ><span>Próxima</span><PageRight aria-hidden/></Button>}>{Array.from({ length: pages }, (_, i) => i + 1)
           .filter((n) => n === 1 || n === pages || Math.abs(n - page) <= 1)
           .map((n, i, arr) => (
-            <span key={n} className="inline-flex items-center">
-              {i > 0 && arr[i - 1] !== n - 1 ? "…" : null}
+            <span key={n} className={css.number}>
+              {i > 0 && arr[i - 1] !== n - 1 ? <span className={css.dots}>…</span> : null}
               <Button
                 aria-current={page === n ? "page" : undefined}
                 variant={page === n ? "default" : "outline"}
@@ -323,7 +325,7 @@ export function useCatalogBrowser(teams: boolean, team: Team) {
               </Button>
             </span>
           ))}</PageControls>
-      </div>
+      </div></div>
     </nav>
   );
   function favorite(id: string, title: string) {

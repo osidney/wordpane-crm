@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { Instagram } from "@/components/channel-icons";
 import { InstagramSection, type InstagramReport } from "./instagram-section";
 import { GroupedNavigation } from "@/components/ui/grouped-navigation";
@@ -84,7 +85,7 @@ const sections = [
   { label: "Financeiro", icon: ReceiptText },
 ] as const;
 
-export function ResultsClient({access,funnels,currency,agenda,today,timezone,food,training,portal,followup,initialTab="sales"}:{
+export function ResultsClient({missions,access,funnels,currency,agenda,today,timezone,food,training,portal,followup,initialTab="sales"}:{missions?:boolean;
   initialTab?:Tab;
   food?:ReactNode;portal?:ReactNode;training?:ReactNode;followup?:ReactNode; access:ResultsAccess;funnels:{id:string;name:string}[];currency:string;agenda:boolean;today:string;timezone:string;
 }) {
@@ -133,7 +134,7 @@ export function ResultsClient({access,funnels,currency,agenda,today,timezone,foo
 
   return <main className={styles.page}>
     <div className={styles.content}>
-      <PageHeader variant="featured" icon={ChartNoAxesCombined} title="Resultados"
+      <PageHeader variant="featured" icon={ChartNoAxesCombined} title="Resultados" actions={missions && <Link className="inline-flex items-center gap-2 text-sm font-semibold text-[var(--accent-text)]" href="/agent?aba=resultados"><Bot size={17}/>Resultados dos agentes</Link>}
         description="Acompanhe o desempenho do CRM e explore os registros de cada indicador." />
       {tab ? (
         <section className={styles.controls} aria-label="Controles dos resultados">

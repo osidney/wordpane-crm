@@ -176,6 +176,7 @@ export type FichaValue = string | number | boolean;
 export type FichaDto = Record<string, FichaValue>;
 
 export type ContactDto = {
+  acquisition?: import("@/lib/acquisition").Acquisition;
   channel?: string;
   removedFromFunnel?: boolean;
   accountName?: string;

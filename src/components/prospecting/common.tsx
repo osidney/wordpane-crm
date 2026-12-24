@@ -95,6 +95,7 @@ export type SearchOrigin = {
   removedAt: string | null;
 };
 export type Company = {
+  acquisition?: import("@/lib/acquisition").Acquisition;
   origins?: SearchOrigin[];
   whatsapp?: string | null;
   outreachState?: string | null;

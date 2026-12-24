@@ -1,4 +1,6 @@
 "use client";
+import { AcquisitionBadge } from "@/components/acquisition-badge";
+import {SegmentSelector} from "@/components/label-segments"
 import {Chips,LabelTools,useLabels} from "@/components/contact-labels"
 import {PageControls} from "@/components/ui/page-controls";
 import {ChevronLeft as PageLeft, ChevronRight as PageRight} from "lucide-react";
@@ -43,6 +45,8 @@ import { StartConversation } from "./start-conversation";
 
 export function ContactsClient({intelligence=false,billing=false,initialContact=null,canExport=false,food=false}:{intelligence?:boolean;food?:boolean;billing?:boolean;initialContact?:ContactDto|null;canExport?:boolean}) {
   const router = useRouter();
+  const [segment,setSegment]=useState("");
+  useEffect(()=>{setSegment(new URLSearchParams(location.search).get("segment")||"")},[])
   const labels=useLabels(),[checked,check]=useState<string[]>([]),[filterLabels,setFilterLabels]=useState<string[]>([])
   useEffect(()=>{const id=new URLSearchParams(location.search).get("etiqueta");if(id)setFilterLabels([id])},[])
   const [contacts, setContacts] = useState<ContactDto[]>([]);
@@ -88,6 +92,7 @@ export function ContactsClient({intelligence=false,billing=false,initialContact=
     setFailed(false);
     const timer = setTimeout(async () => {
       const params = new URLSearchParams({page:String(page)});
+      if(segment)params.set("segment",segment);
       filterLabels.forEach(id=>params.append("label",id));check([]);
       if (query.trim()) params.set("q", query.trim());
       if (stage !== "all") params.set("stageId", stage);
@@ -108,7 +113,7 @@ export function ContactsClient({intelligence=false,billing=false,initialContact=
       }
     }, 150);
     return () => {clearTimeout(timer); controller.abort();};
-  }, [page, query, stage, showArchived, reload, filterLabels]);
+  }, [page, query, stage, showArchived, reload, filterLabels, segment]);
 
   async function patch(id: string, body: Record<string, unknown>) {
     await fetch(`/api/contacts/${id}`, {
@@ -135,12 +140,12 @@ export function ContactsClient({intelligence=false,billing=false,initialContact=
                 <Upload className="h-4 w-4" strokeWidth={1.8} />
                 Importar
               </Button>
-              {canExport && <Link href={"/api/contacts/export?"+new URLSearchParams(filterLabels.map(id=>["label",id])).toString()} prefetch={false} download className="inline-flex items-center rounded-full border border-border px-3 py-1.5 text-xs font-medium hover:bg-accent">Exportar CSV</Link>}
+              {canExport && <Link href={"/api/contacts/export?"+new URLSearchParams([...filterLabels.map(id=>["label",id]),...(segment?[["segment",segment]]:[])]).toString()} prefetch={false} download className="inline-flex items-center rounded-full border border-border px-3 py-1.5 text-xs font-medium hover:bg-accent">Exportar CSV</Link>}
             </>
           }
         />
       <section aria-label="Diretório de contatos" className={styles.directory}>
-        <div><LabelTools d={labels} ids={checked} filter={filterLabels} select={v=>{setPage(1);setFilterLabels(v)}} clear={()=>{check([]);refetch()}}/>
+        <div><div className="px-4 pt-3"><SegmentSelector value={segment} onChange={id=>{setPage(1);setSegment(id)}}/></div><LabelTools d={labels} ids={checked} filter={filterLabels} select={v=>{setPage(1);setFilterLabels(v)}} clear={()=>{check([]);refetch()}}/>
         <div className={styles.toolbar}>
           <h2 className={styles.directoryTitle}>
             Lista de contatos
@@ -192,7 +197,7 @@ export function ContactsClient({intelligence=false,billing=false,initialContact=
         </div>
         </div><div ref={listRef} aria-busy={loading} className={styles.results}>
           {failed ? <p className="p-4 text-sm">Não foi possível carregar os contatos. <Button variant="ghost" onClick={refetch}>Tentar novamente</Button></p> : loading ? <p className="p-4 text-sm text-muted-foreground">Carregando contatos…</p> : contacts.length === 0 ? (
-            filterLabels.length || query.trim() || stage !== "all" ? (
+            segment || filterLabels.length || query.trim() || stage !== "all" ? (
               <EmptyState
                 icon={Search}
                 className="h-full"
@@ -242,7 +247,8 @@ export function ContactsClient({intelligence=false,billing=false,initialContact=
                                 <BotOff aria-hidden size={12} className="mr-1" /> Sem agente
                               </Badge>
                             )}
-                            {c.source?.source === "capturada" && SOURCE_LABELS[c.source.value] && <Badge variant="secondary">{SOURCE_LABELS[c.source.value]}</Badge>}
+                            <AcquisitionBadge origin={c.acquisition}/>
+                            {!(c.acquisition && c.source?.value==="anuncio") && c.source?.source === "capturada" && SOURCE_LABELS[c.source.value] && <Badge variant="secondary">{SOURCE_LABELS[c.source.value]}</Badge>}
                           </div>
                         </div>
                       </div>

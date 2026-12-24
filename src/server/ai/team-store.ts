@@ -73,7 +73,7 @@ export async function directory(org: string): Promise<Directory> {
 export async function context(org: string, id: string, cityNeeded = false) {
   const pg = getSql();
   const [row] =
-    await pg`select c.ai_enabled and not p.ai_paused and c.handoff_at is null and not c.archived and not c.is_test and p.archived_at is null and a.enabled
+    await pg`select c.ai_enabled and not crm_labels_human(c.organization_id,c.id) and not p.ai_paused and c.handoff_at is null and not c.archived and not c.is_test and p.archived_at is null and a.enabled
  and not exists(select 1 from agent_incident i where i.organization_id=c.organization_id and i.conversation_id=c.id and i.paused and i.resolved_at is null) live,
  c.last_team_out_at,c.channel,p.wa_identity,p.id contact,p.ficha,l.priority lead_priority,coalesce(s.id,'') stage,coalesce(s.funnel_id,'') funnel,
  (select m.id from message m where m.organization_id=c.organization_id and m.conversation_id=c.id and m.direction='in' order by m.created_at desc,m.id desc limit 1) latest

@@ -185,6 +185,8 @@ export async function dispatch() {
       await verifyMissionActive(j.organization_id, prospect.search_id);
       ticket = await verifySend(j.organization_id, prospect.id, prospect.specialist_id, prospect.specialist_revision, true);
     }
+    const [audience] = await sql`select crm_label_audience(${j.organization_id},${j.contact_id},${s.filters.label??null}::uuid,${s.filters.segment??null}::uuid) as eligible`;
+    if (!audience?.eligible) throw new CampaignError("Contato bloqueado por etiqueta ou fora do público selecionado.");
     attempted = true;
     const { messageId } = await sendPrepared(target, prepared);
     await sql.begin(async (tx) => {

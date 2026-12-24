@@ -1,3 +1,4 @@
+import { RecordChips } from "@/components/record-labels";
 import {extraTypes} from "./extra-types";
 import {failed,late as overdue,human} from "@/lib/agenda-unified";
 import Link from "next/link";
@@ -50,6 +51,7 @@ function Row({ entry: e }: { entry: AgendaEntry }) {
       {human(e)&&<span>Requer atenção</span>}
       {e.listName && <span>Lista · {e.listName}</span>}
     </div>
+    {e.kind==="task" ? <RecordChips kind="task" id={e.id}/> : e.leadId ? <RecordChips kind="lead" id={e.leadId}/> : e.conversation ? <RecordChips kind="conversation" id={e.conversation}/> : null}
     {e.description && <p className={styles.description}>{e.description}</p>}
     <div className={styles.actions}>
         {e.recordHref && <Link href={e.recordHref}>{e.recordLabel}</Link>}

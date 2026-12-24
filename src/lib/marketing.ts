@@ -60,6 +60,7 @@ export type Metrics = {
   proposals: number;
 };
 export type Ad = Metrics & {
+  groupId?:string; groupName?:string; audience?:string;
   id: string;
   name: string;
   status: string;
@@ -84,6 +85,7 @@ export type MarketingLead = {
   campaign: string;
   provider: Provider;
   ad: string;
+  adId?:string;
   qualified: boolean;
   sale: boolean;
   amount: number | null;
@@ -92,7 +94,9 @@ export type MarketingLead = {
   objection: string;
   nextAction: string;
 };
+export type PaidDimension=Metrics & {kind:"group"|"audience";name:string;campaign:string;provider:Provider;accountId:string;tracked:boolean}
 export type MarketingReport = {
+  dimensions?:PaidDimension[];
   heat?: number[];
   timeZone?:string;
   start: string;

@@ -130,6 +130,28 @@ async function read(
               account: r.account_id,
             }),
         );
+      if(!selected || selected.code==="investment"){
+        for(const r of await db`select a.provider,a.account_id,c.campaign_id,c.title,c.impressions,c.spend,a.currency
+ from marketing_account a join lateral (
+ select d.campaign_id,left(max(d.campaign_name),60) title,sum(d.impressions) impressions,round(sum(d.spend),2) spend
+ from marketing_daily d where d.organization_id=a.organization_id and d.provider=a.provider and d.account_id=a.account_id
+ and d.campaign_id<>'ungrouped' and d.day between (now() at time zone a.timezone)::date-7 and (now() at time zone a.timezone)::date-1
+ and (${id}::text is null or 'ads:'||a.provider||':'||a.account_id||':'||d.campaign_id=${id})
+ group by d.campaign_id having sum(d.spend)>0 and sum(d.impressions)>=1000 and sum(d.clicks)=0
+ ) c on true where a.organization_id=${org} and a.enabled and a.sync_error is null and a.synced_at>now()-interval '24 hours'
+ order by c.spend desc,a.provider,a.account_id,c.campaign_id limit 5 ${selected?db`for share of a`:db``}`)
+          add("investment","ads:"+r.provider+":"+r.account_id+":"+r.campaign_id,
+            "Investimento sem cliques · "+r.title,
+            r.currency+" "+r.spend+" e "+r.impressions+" impressões sem cliques nos últimos sete dias completos. Confira o objetivo, o criativo e a medição antes de ajustar a verba.",
+            "/marketing?"+new URLSearchParams({section:"especialista",provider:r.provider,account:r.account_id,currency:r.currency}))
+      }
+      if(!selected || selected.code==="guard"){
+        for(const r of await db`select id,left(campaign_name,60) title,provider,account_id,currency from marketing_paid_guard
+ where organization_id=${org} and state='review' and changed_at>=now()-interval '7 days' and (${id}::text is null or id::text=${id}) order by changed_at desc,id limit 5 ${lock}`)
+          add("guard",r.id,"Conferir pausa da campanha · "+r.title,
+          "A proteção requer verificação. Confira o histórico e o estado na plataforma antes de repetir a operação.",
+          "/marketing?"+new URLSearchParams({section:"especialista",provider:r.provider,account:r.account_id,currency:r.currency}),3)
+      }
       break;
     case "editorial": {
       const url = (keyId: string, kind: string, value: string) =>

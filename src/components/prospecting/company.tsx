@@ -1,4 +1,5 @@
 "use client";
+import { RecordLabels } from "@/components/record-labels";
 
 import {ContactLabels} from "@/components/contact-labels"
 import { CadencePanel } from "./cadence";
@@ -236,6 +237,7 @@ export function CompanyDetail({
           </div>
           <div className={s.companyProfileName}>
             <h2>{company.name}</h2>{company.contactId&&<ContactLabels key={company.contactId} id={company.contactId}/>}
+            <RecordLabels kind="prospect" key={"prospect-"+company.id} id={company.id} />
             <div className={s.companyProfileMeta}>
               {company.category && <span>{company.category}</span>}
               {whatsapp && whatsapp.replace(/\D/g, "") !== digits && (

@@ -1,3 +1,4 @@
+import { RecordLabels, RecordChips } from "@/components/record-labels";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { BriefcaseBusiness, CalendarClock, CheckCircle2, Clock3, FolderKanban, ArrowUpRight, ClipboardList, LayoutGrid, ListChecks, FileCheck2, Link2, Wrench, History, UserRound, Eye, Wallet, CircleCheck } from "lucide-react";
@@ -101,6 +102,7 @@ export default async function Page({searchParams}:{
             <div className="min-w-0">
               <h3 className="font-semibold">{row.title}</h3>
               <p className="break-words text-sm text-text-2">{row.account}</p>
+              <RecordChips kind="project" id={row.id}/>
             </div>
           </div>
           <p className="min-w-0 text-xs text-text-2">
@@ -178,6 +180,7 @@ export default async function Page({searchParams}:{
       })}
     </BusinessNavigation>
     {tab==="resumo" && <>
+      <RecordLabels kind="project" key={"project-"+project.id} id={project.id} />
       <BusinessSummary>
         <BusinessMetric label="Prazo" value={dateLabel(project.due)} icon={CalendarClock}/>
         <BusinessMetric label="Etapas concluídas" value={phaseCompleted+" de "+data.milestones.length} icon={FolderKanban}/>

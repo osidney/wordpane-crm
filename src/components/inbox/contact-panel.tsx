@@ -1,4 +1,5 @@
 "use client";
+import { RecordLabels } from "@/components/record-labels";
 import {ContactLabels} from "@/components/contact-labels"
 import { callCenterEnabled } from "@/lib/call-availability";
 import {PortalAccess} from "./portal-access";
@@ -66,6 +67,7 @@ import type {
   PriorityValue,
   StageDto,
 } from "@/lib/types";
+import { MarketingOrigin } from "@/components/marketing-origin";
 import { AnuncioOrigen } from "@/components/anuncio-origen";
 import panel from "@/components/customer-panel.module.css";
 import { ConversationContactIdentity } from "./conversation-contact-identity";
@@ -393,6 +395,7 @@ export function ContactPanel({
             />
             <ProspectContactLinks contactId={contactId} />
           </div>
+          <RecordLabels kind="conversation" key={"conversation-"+conversation.id} id={conversation.id} />
           <ContactLabels key={contactId} id={contactId}/>
           {conversation.channel === "whatsapp" && conversation.contact.phone &&
             <ContactConsent key={contactId} id={contactId} onDraft={onInvoiceDraft}/>}
@@ -571,6 +574,7 @@ export function ContactPanel({
           {teamInfo && <ContactMemory key={conversation.id + ":" + contactId} thread={conversation.id} contact={contactId} />}
 
           {visibility && <div className={styles.access}>{visibility}</div>}
+          <MarketingOrigin key={contactId} id={contactId}/>
           {anuncio && (
             <div className="mt-3">
               <AnuncioOrigen anuncio={anuncio} />

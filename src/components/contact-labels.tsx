@@ -1,5 +1,14 @@
 "use client";
 import { useEffect, useState } from "react";
+import {
+  LabelNav,
+  LabelDashboard,
+  PolicyEditor,
+  source,
+} from "./label-dashboard";
+import { LabelSegments } from "./label-segments";
+import { LabelWorkflows } from "./label-workflows";
+import { defaults } from "@/lib/contact-labels";
 import Link from "next/link";
 import {
   Tags,
@@ -361,7 +370,7 @@ export function ContactLabels({ id }: { id: string }) {
                       {h.added ? "+" : "−"} {h.name} ·{" "}
                       {h.author ||
                         events[h.actor.slice(5) as keyof typeof events] ||
-                        "Equipe"}
+                        source(h.actor)}
                       <br />
                       {new Date(h.created_at).toLocaleString("pt-BR")}
                     </p>
@@ -523,6 +532,7 @@ export function LabelTools({
   );
 }
 const blank = {
+  ...defaults,
   id: undefined as string | undefined,
   name: "",
   category: "Relacionamento",
@@ -531,6 +541,9 @@ const blank = {
 };
 export function LabelCenter() {
   const d = useLabels(true),
+    [tab, go] = useState(0),
+    [merge, choose] = useState(""),
+    [target, to] = useState(""),
     [editor, open] = useState<typeof blank>(),
     [creating, showRule] = useState(false),
     [group, filterGroup] = useState(""),
@@ -580,126 +593,204 @@ export function LabelCenter() {
         )}
       </header>
       {d.error && !editor && !creating && <p role="alert">{d.error}</p>}
-      <section className={card}>
-        <div className={line}>
-          <h2 className={section + " mr-auto"}>
-            <span className="rounded-xl bg-brand-tint p-2 text-brand-text">
-              <Tags size={18} />
-            </span>
-            Etiquetas{" "}
-            <small className="rounded-lg bg-muted px-2 py-1">
-              {d.labels.length}
-            </small>
-          </h2>
-          <label className="relative min-w-0 max-sm:w-full">
-            <Search
-              size={15}
-              className="absolute left-3 top-3 text-muted-foreground"
-            />
-            <input
-              className={control + " w-full pl-9"}
-              aria-label="Buscar etiquetas"
-              placeholder="Buscar etiquetas"
-              value={query}
-              onChange={(e) => search(e.target.value)}
-            />
-          </label>
-          <select
-            className={control + " max-w-full sm:max-w-48 max-sm:w-full"}
-            aria-label="Filtrar por grupo"
-            value={group}
-            onChange={(e) => filterGroup(e.target.value)}
-          >
-            <option value="">Todos os grupos</option>
-            {[
-              ...new Set(
-                d.labels.map((l) => l.category).concat(group ? [group] : []),
-              ),
-            ].map((g) => (
-              <option key={g}>{g}</option>
-            ))}
-          </select>
-        </div>
-        {!visible.length && (
-          <p className="rounded-xl border border-dashed p-6 text-center text-sm text-muted-foreground">
-            {query || group
-              ? "Nenhuma etiqueta corresponde aos filtros."
-              : "Comece com uma etiqueta como “Cliente VIP” ou “Prefere áudio”."}
-          </p>
-        )}
-        <div className="divide-y border-t">
-          {visible.map((l) => {
-            const n = d.rules.filter((r) => r.label_id === l.id).length;
-            return (
-              <div
-                key={l.id}
-                className="flex flex-wrap items-center gap-x-5 gap-y-2 py-4 last:pb-0"
-              >
-                <div className="min-w-0 flex-[1_1_12rem]">
-                  <LabelChip label={l} />
-                  <p className="mt-1 break-words text-xs text-muted-foreground">
-                    {l.category}
-                  </p>
-                </div>
-                <div className="flex flex-wrap items-center gap-4 text-sm">
-                  <Link
-                    className="font-semibold text-brand-text hover:underline"
-                    href={"/contacts?etiqueta=" + l.id}
-                  >
-                    {l.count} {l.count === 1 ? "contato" : "contatos"}
-                  </Link>
-                  {d.sales && <span>{l.won} com venda</span>}
+      <LabelNav tab={tab} go={go} admin={d.admin} />
+      {(tab === 0 || tab === 4) && (
+        <LabelDashboard d={d} results={tab === 4} go={go} />
+      )}
+      {tab === 3 && d.admin && <LabelSegments />}
+      {tab === 2 && d.admin && <LabelWorkflows />}
+      {tab === 1 && (
+        <section className={card}>
+          <div className={line}>
+            <h2 className={section + " mr-auto"}>
+              <span className="rounded-xl bg-brand-tint p-2 text-brand-text">
+                <Tags size={18} />
+              </span>
+              Etiquetas{" "}
+              <small className="rounded-lg bg-muted px-2 py-1">
+                {d.labels.length}
+              </small>
+            </h2>
+            <label className="relative min-w-0 max-sm:w-full">
+              <Search
+                size={15}
+                className="absolute left-3 top-3 text-muted-foreground"
+              />
+              <input
+                className={control + " w-full pl-9"}
+                aria-label="Buscar etiquetas"
+                placeholder="Buscar etiquetas"
+                value={query}
+                onChange={(e) => search(e.target.value)}
+              />
+            </label>
+            <select
+              className={control + " max-w-full sm:max-w-48 max-sm:w-full"}
+              aria-label="Filtrar por grupo"
+              value={group}
+              onChange={(e) => filterGroup(e.target.value)}
+            >
+              <option value="">Todos os grupos</option>
+              {[
+                ...new Set(
+                  d.labels.map((l) => l.category).concat(group ? [group] : []),
+                ),
+              ].map((g) => (
+                <option key={g}>{g}</option>
+              ))}
+            </select>
+          </div>
+          {!visible.length && (
+            <p className="rounded-xl border border-dashed p-6 text-center text-sm text-muted-foreground">
+              {query || group
+                ? "Nenhuma etiqueta corresponde aos filtros."
+                : "Comece com uma etiqueta como “Cliente VIP” ou “Prefere áudio”."}
+            </p>
+          )}
+          <div className="divide-y border-t">
+            {visible.map((l) => {
+              const n = d.rules.filter((r) => r.label_id === l.id).length;
+              return (
+                <div
+                  key={l.id}
+                  className="flex flex-wrap items-center gap-x-5 gap-y-2 py-4 last:pb-0"
+                >
+                  <div className="min-w-0 flex-[1_1_12rem]">
+                    <LabelChip label={l} />
+                    <p className="mt-1 break-words text-xs text-muted-foreground">
+                      {[
+                        l.category,
+                        l.dynamic_kind && "Dinâmica",
+                        l.ai_mode === "auto" && "IA autônoma",
+                        l.ai_mode === "assisted" && "IA assistida",
+                        l.block_campaigns && "Sem campanhas",
+                        l.human_only && "Humano",
+                        l.ttl_days ? l.ttl_days + " dias" : "",
+                        l.apply_team && "Equipe restrita",
+                      ]
+                        .filter(Boolean)
+                        .join(" · ")}
+                    </p>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-4 text-sm">
+                    <Link
+                      className="font-semibold text-brand-text hover:underline"
+                      href={"/contacts?etiqueta=" + l.id}
+                    >
+                      {l.count} {l.count === 1 ? "contato" : "contatos"}
+                    </Link>
+                    {d.sales && <span>{l.won} com venda</span>}
+                    {d.admin && (
+                      <span className="inline-flex items-center gap-1.5 text-muted-foreground">
+                        <Workflow size={15} />
+                        {n} {n === 1 ? "regra" : "regras"}
+                      </span>
+                    )}
+                  </div>
                   {d.admin && (
-                    <span className="inline-flex items-center gap-1.5 text-muted-foreground">
-                      <Workflow size={15} />
-                      {n} {n === 1 ? "regra" : "regras"}
-                    </span>
+                    <div className="ml-auto flex">
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        title="Criar regra"
+                        aria-label={"Criar regra para " + l.name}
+                        onClick={() => newRule(l.id)}
+                      >
+                        <Workflow size={16} />
+                        <Plus size={12} />
+                      </Button>
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        title="Editar"
+                        aria-label={"Editar " + l.name}
+                        onClick={() =>
+                          open({ ...blank, ...l, hex: l.hex ?? null })
+                        }
+                      >
+                        <Pencil size={15} />
+                      </Button>
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        title="Mesclar etiqueta"
+                        aria-label={"Mesclar " + l.name}
+                        disabled={d.labels.length < 2}
+                        onClick={() => {
+                          choose(l.id);
+                          to("");
+                        }}
+                      >
+                        <ArrowRight size={15} />
+                      </Button>
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        title="Arquivar"
+                        aria-label={"Arquivar " + l.name}
+                        onClick={() => ask({ op: "archive", id: l.id })}
+                      >
+                        <Archive size={15} />
+                      </Button>
+                    </div>
                   )}
                 </div>
-                {d.admin && (
-                  <div className="ml-auto flex">
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      title="Criar regra"
-                      aria-label={"Criar regra para " + l.name}
-                      onClick={() => newRule(l.id)}
-                    >
-                      <Workflow size={16} />
-                      <Plus size={12} />
-                    </Button>
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      title="Editar"
-                      aria-label={"Editar " + l.name}
-                      onClick={() => open({ ...l, hex: l.hex ?? null })}
-                    >
-                      <Pencil size={15} />
-                    </Button>
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      title="Arquivar"
-                      aria-label={"Arquivar " + l.name}
-                      onClick={() => ask({ op: "archive", id: l.id })}
-                    >
-                      <Archive size={15} />
-                    </Button>
-                  </div>
-                )}
-              </div>
-            );
-          })}
-        </div>
-        {d.sales && visible.length > 0 && (
-          <p className="border-t pt-3 text-xs text-muted-foreground">
-            “Com venda” inclui contatos com negociação ganha. Um contato pode
-            ter várias etiquetas.
-          </p>
-        )}
-      </section>
-      {d.admin && (
+              );
+            })}
+          </div>
+          {d.sales && visible.length > 0 && (
+            <p className="border-t pt-3 text-xs text-muted-foreground">
+              “Com venda” inclui contatos com negociação ganha. Um contato pode
+              ter várias etiquetas.
+            </p>
+          )}
+        </section>
+      )}
+      {merge && d.admin && (
+        <CrmDialog
+          title="Mesclar etiquetas"
+          icon={Tags}
+          onClose={() => choose("")}
+          footer={
+            <Button
+              disabled={!target || d.busy}
+              onClick={async () => {
+                if (await d.post({ op: "merge", id: merge, target }))
+                  choose("");
+              }}
+            >
+              Mesclar e arquivar origem
+            </Button>
+          }
+        >
+          <div className="grid gap-4 text-sm">
+            <p>
+              Transfira os vínculos de{" "}
+              <b>{d.labels.find((l) => l.id === merge)?.name}</b> para outra
+              etiqueta e arquive a original. O histórico será mantido. Use
+              apenas etiquetas simples sem regras, campanhas ou segmentos
+              vinculados.
+            </p>
+            <select
+              aria-label="Destino da mesclagem"
+              className={control}
+              value={target}
+              onChange={(e) => to(e.target.value)}
+            >
+              <option value="">Escolha o destino</option>
+              {d.labels
+                .filter((l) => l.id !== merge)
+                .map((l) => (
+                  <option value={l.id} key={l.id}>
+                    {l.name}
+                  </option>
+                ))}
+            </select>
+            {d.error && <p role="alert">{d.error}</p>}
+          </div>
+        </CrmDialog>
+      )}
+      {tab === 2 && d.admin && (
         <section className={card}>
           <div className={line}>
             <h2 className={section + " mr-auto"}>
@@ -913,7 +1004,10 @@ export function LabelCenter() {
                 !editor.category.trim()
               }
               onClick={async () => {
-                if (await d.post({ ...editor, op: "save" })) open(undefined);
+                if (await d.post({ ...editor, op: "save" })) {
+                  open(undefined);
+                  go(1);
+                }
               }}
             >
               <Save size={15} />
@@ -1000,6 +1094,11 @@ export function LabelCenter() {
                 </p>
               )}
             </fieldset>
+            <PolicyEditor
+              d={d}
+              v={editor}
+              update={(p) => open({ ...editor, ...p })}
+            />
             <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border p-4">
               <span className="text-sm text-muted-foreground">Prévia</span>
               <LabelChip

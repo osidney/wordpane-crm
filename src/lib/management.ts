@@ -30,7 +30,7 @@ export const reviewAreas: Record<string, string> = {
     "Conferir cobranças vencidas sem contatar clientes ou alterar pagamentos.",
   editorial:
     "Revisar pautas bloqueadas e publicações com erro sem publicar ou reenviar conteúdo.",
-  ads: "Investigar falhas de sincronização sem alterar anúncios ou orçamento.",
+  ads: "Conferir falhas de sincronização, proteções e campanhas sem cliques. Missões criam tarefas internas e preservam a verba.",
   services: "Conferir pedidos de contratação sem aprovar ou ativar serviços.",
   academy:
     "Verificar acessos próximos do vencimento sem prorrogar a matrícula.",

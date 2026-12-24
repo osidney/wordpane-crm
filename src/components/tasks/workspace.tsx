@@ -1,4 +1,5 @@
 "use client";
+import { RecordBadges, useRecordLinks } from "@/components/record-labels";
 
 import { SectionPicker } from "../ui/section-picker";
 import { TaskFlows } from "@/components/task-flows";
@@ -205,6 +206,7 @@ export function TaskWorkspace({
       .map((id) => names.get(id))
       .filter(Boolean)
       .join(", ") || "Sem responsável";
+  const records=useRecordLinks("task",(native.data?.items??[]).map(t=>t.id).sort());
   const entries: Entry[] = (native.data?.items || [])
     .filter(
       (t) =>
@@ -272,6 +274,7 @@ export function TaskWorkspace({
             e.detail,
             e.task?.parentTitle,
             ...(e.task?.tags ?? []).map((t) => t.name),
+            ...((e.task && records?.links.get(e.task.id))||[]).map(id=>records?.data.labels.find(l=>l.id===id)?.name),
           ].join(" "),
         ).includes(text)),
   );
@@ -432,6 +435,7 @@ export function TaskWorkspace({
     const text = (
       <>
         <strong className={e.done ? s.finished : undefined}>{e.title}</strong>
+        {t && <RecordBadges kind="task" id={t.id} records={records}/>}
         <small className={s.rowMeta}>
           {!t && <span>{commitmentNames[e.kind as Commitment["kind"]]}</span>}
           {t?.pinned && <span>Fixada</span>}

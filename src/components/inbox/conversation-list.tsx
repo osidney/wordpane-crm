@@ -1,4 +1,5 @@
 "use client";
+import { useRecordLinks, RecordBadges } from "@/components/record-labels";
 import {Chips,LabelFilter,useLabels} from "@/components/contact-labels"
 import {MessagesSquare} from "lucide-react";
 import {Headset} from "lucide-react";
@@ -200,6 +201,7 @@ export function ConversationList({
     };
   }, [menuFiltros]);
   const tagData=useLabels(),[tag,setTag]=useState("");
+  const records=useRecordLinks("conversation",(conversationsProp??[]).map(c=>c.id).sort());
   const [stage, setStage] = useState<string>("all");
   const [connected, setConnected] = useState<{channels: Channel[]; mailboxes: string[]; numbers?:OutboundNumber[]}>({channels: [], mailboxes: []});
   useEffect(() => {
@@ -333,7 +335,7 @@ export function ConversationList({
   // Lo del menú «Filtrar» se aplica antes de las pestañas: «Todas» y «No
   // leídas» cuentan dentro de lo filtrado.
   const filtrado = inInbox.filter(
-    (c) => (!tag||tagData.links[c.contact.id]?.includes(tag)) && matchesOwner(c.assigneeId) && (!soloPorVencer || porVencer(c)) && (!soloAnuncios || c.anuncio !== null)
+    (c) => (!tag||tagData.links[c.contact.id]?.includes(tag)||records?.links.get(c.id)?.includes(tag)) && matchesOwner(c.assigneeId) && (!soloPorVencer || porVencer(c)) && (!soloAnuncios || c.anuncio !== null)
   );
   const active = filtrado.filter((conversation) => !conversation.archived && !conversation.postponedUntil);
   const archived = filtrado.filter((conversation) => conversation.archived && !conversation.postponedUntil);
@@ -727,6 +729,7 @@ export function ConversationList({
                         )}
                         </span>)}
                       </span>
+                      <RecordBadges kind="conversation" id={c.id} records={records}/>
                       {(c.stageName || c.accountName || minutos !== null) && (
                         <span className={styles.chatMetadata}>
                           {c.stageName && (
@@ -770,7 +773,7 @@ export function ConversationList({
                           >
                             <Megaphone className="h-3 w-3 shrink-0" strokeWidth={1.7} />
                             <span className="truncate">
-                              {etiquetaDeOrigen(c.anuncio.sourceType)}
+                              {c.anuncio.sourceType==="ad" || c.anuncio.sourceType==="post" ? etiquetaDeOrigen(c.anuncio.sourceType) : "Referência"}
                               {c.anuncio.headline ? ` · ${c.anuncio.headline}` : ""}
                             </span>
                           </span>

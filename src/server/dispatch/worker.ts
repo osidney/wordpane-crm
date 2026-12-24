@@ -2,7 +2,7 @@ import {stopped, reserveAutonomy,finishAutonomy} from "@/server/autonomy/gate";
 import { published } from "@/server/ai/team-store";
 import { handleTeam } from "@/server/ai/team-engine";
 import { and, eq } from "drizzle-orm";
-import { getDb, schema } from "@/lib/db";
+import { getDb, getSql, schema } from "@/lib/db";
 import { leerConfigDespacho } from "@/server/brains/config";
 import {
   construirEvento,
@@ -191,6 +191,10 @@ async function procesar(fila: FilaDespacho): Promise<void> {
   // una (`despacharAlCerebro`), así que si hay un despacho suyo lo encoló el
   // Laboratorio. Su respuesta vuelve por `/api/bot/messages`, que la guarda
   // sin enviarla.
+  if (!conv.isTest && (await getSql()`select crm_labels_human(${fila.organizationId},${fila.conversationId}) as blocked`)[0]?.blocked) {
+    await descartarDespacho(fila, "Atendimento humano definido por etiqueta");
+    return;
+  }
   if (!conv.aiEnabled || conv.handoffAt) {
     await descartarDespacho(fila, "la IA se pausó antes de despachar");
     return;

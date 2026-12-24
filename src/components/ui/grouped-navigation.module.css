@@ -51,6 +51,8 @@
   border: 1px solid var(--border);
 }
 .dropdown {
+  max-height: min(64dvh, 32rem);
+  overflow-y:auto;
   position: absolute;
   top: calc(100% + .65rem);
   left: 0;

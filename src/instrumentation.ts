@@ -19,6 +19,7 @@ export async function register(): Promise<void> {
     resumeWebhooks();
     (await import("./server/api-v1/webhook-worker")).startIntegrationWebhooks();
     (await import("./server/mailbox/worker")).startMailboxWorker();
+    (await import("./server/label-worker")).startLabels();
     (await import("./server/feedback/worker")).startFeedbackWorker();
     (await import("./server/followup/worker")).startFollowups();
     (await import("./server/ai/team-wait")).startTeamWaits();
@@ -38,10 +39,13 @@ export async function register(): Promise<void> {
     (await import("./server/task-flows/worker")).startTaskFlows();
     (await import("./server/academy/worker")).startAcademyWorker();
     (await import("./server/marketing/connectors")).startMarketingSync();
+    (await import("./server/marketing/paid-rules-worker")).startPaidRules();
+    (await import("./server/marketing/paid-guard")).startPaidGuard();
     (await import("./server/marketing/reports")).startMarketingReports();
     (await import("./server/marketing/social-worker")).startSocialWorker();
     (await import("./server/marketing/comment-worker")).startCommentSync();
     (await import("./server/management/worker")).startManagement();
+    (await import("./server/ai/mission-worker")).startMissions();
     (await import("./server/commerce/automation")).startCommerce();
     const {startPortal}=await import("./server/clientfence/workflows");
     startPortal();

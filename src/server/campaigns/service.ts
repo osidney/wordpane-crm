@@ -142,7 +142,7 @@ export async function candidates(
  left join lateral (select bool_and(w.allowed) allowed from wa_marketing_permission w
    where w.organization_id=p.organization_id and w.phone in (n.digits,alt.digits)) a on true
  where p.organization_id=${org} and p.channel='whatsapp' and p.archived_at is null and coalesce(p.wa_identity,'') not like '%@g.us'
- ${f.label?sql`and exists(select 1 from crm_contact_label x join crm_label y on x.organization_id=y.organization_id and x.label_id=y.id where not y.archived and x.organization_id=p.organization_id and x.contact_id=p.id and x.label_id=${f.label})`:sql``}
+ and crm_label_audience(p.organization_id,p.id,${f.label??null}::uuid,${f.segment??null}::uuid)
  ${selection === undefined ? sql`` : sql`and p.id=any(${selection}::text[])`}
  ${lookup?.search ? sql`and (strpos(lower(p.name),lower(${lookup.search}))>0 or strpos(regexp_replace(coalesce(p.phone,''),'[^0-9]','','g'),nullif(${lookup.search.replace(/\D/g, "")} ,''))>0)` : sql``}
  and not exists(select 1 from conversation t where t.contact_id=p.id and t.is_test)

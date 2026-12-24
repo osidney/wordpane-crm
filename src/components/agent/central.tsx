@@ -4,7 +4,7 @@ import { SectionPicker } from "@/components/ui/section-picker";
 import { Switch } from "@/components/ui/switch";
 import { useState, useEffect } from "react";
 import {
-  Copy, Pause, Play, Trash2,
+  ArrowLeft, Copy, Pause, Play, Trash2,
   Bot,
   FlaskConical,
   ShieldCheck,
@@ -246,7 +246,7 @@ function preset(name: string, role: string, instructions: string): Agent {
     permissions: ["history"],
   };
 }
-export function Central({ lab = false,knowledge=false,learning=false }: { learning?:boolean; lab?: boolean; knowledge?:boolean }) {
+export function Central({ lab = false,knowledge=false,learning=false, onBack }: { onBack?:()=>void; learning?:boolean; lab?: boolean; knowledge?:boolean }) {
   const [view,setView] = useState(0);
   const [create,showCreate] = useState(false);
   const [testing, testAgent] = useState<string>();
@@ -382,7 +382,7 @@ export function Central({ lab = false,knowledge=false,learning=false }: { learni
     show([]);
   }
   const back = (
-    <div className="flex shrink-0 items-center gap-2 bg-subtle px-4 pt-3">
+    <div className="flex items-center">
       <Button
         variant="outline"
         onClick={() => {
@@ -392,19 +392,18 @@ export function Central({ lab = false,knowledge=false,learning=false }: { learni
             .catch(() => notice("Atualize a página para consultar o status."));
         }}
       >
-        ← Voltar à central
+        <ArrowLeft size={16} aria-hidden/> Voltar à central
       </Button>
     </div>
   );
   if (page === 6 || page === 7)
     return (
       <div className="flex h-full min-h-0 flex-col">
-        {back}
         <div className="min-h-0 flex-1">
           {page === 6 ? (
-            <AgentClient managed={data?.config.enabled} />
+            <AgentClient back={back} managed={data?.config.enabled} />
           ) : (
-            <LabClient />
+            <LabClient back={back} />
           )}
         </div>
       </div>
@@ -497,8 +496,9 @@ export function Central({ lab = false,knowledge=false,learning=false }: { learni
     });
   }
   return (
-    <main className="h-full overflow-y-auto bg-subtle">
-      <div className="mx-auto grid min-w-0 wp-module-body grid-cols-1 gap-3 text-sm sm:grid-cols-none sm:gap-4">
+    <main className="h-full overflow-y-auto bg-[var(--wp-canvas)]">
+      <div className="mx-auto grid min-w-0 wp-module-body grid-cols-1 gap-3 text-sm sm:gap-4">
+        {onBack && <div><Link href="/agent" onClick={onBack} className={buttonVariants({variant:"outline",size:"sm"})}><ArrowLeft size={15} aria-hidden/> Voltar às missões</Link></div>}
         <PageHeader
           title={page === 3 ? "Laboratório de IA" : "Agentes de IA"}
           icon={page === 3 ? FlaskConical : Bot}
@@ -586,7 +586,7 @@ export function Central({ lab = false,knowledge=false,learning=false }: { learni
               }}
             />
           </div>
-          {page === 0 && (
+          {page === 0 && view!==3 && (
             <Button className="w-full sm:w-auto" onClick={() => showCreate(true)}>
               <Plus size={16} />Novo agente
             </Button>
@@ -620,7 +620,7 @@ export function Central({ lab = false,knowledge=false,learning=false }: { learni
               </button>)}
           </div>
         </CrmDialog>}
-        {page===0 && view===3 && <Teams team={team} options={options} change={change}/>}
+        {page===0 && view===3 && <Teams newAgent={()=>showCreate(true)} team={team} options={options} change={change}/>}
         {page===0 && view===6 && <AgentRanking team={team} change={change}/> }
         {page===0 && view===5 && <Diagnostics agents={()=>setView(0)} team={team} draft={!!draft} revision={data.revision} go={go} edit={setAgent} library={()=>{go(0);setView(1)}} certificates={certificates} criticalToken={proof?.team === team && proof.until > Date.now() ? proof.token : undefined}/>}
         {page===0 && view===4 && <TeamIntelligence team={team} options={options} change={change} metrics={data.metrics}/>}

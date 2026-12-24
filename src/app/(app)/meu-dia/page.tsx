@@ -5,6 +5,7 @@ import {extraLabels} from "@/server/agenda/unified-types";
 import { DayShortcuts } from "@/components/my-day/shortcuts";
 import {CommunityDay} from "@/components/marketing/community-day";
 import { MarketingDay } from "@/components/marketing-day";
+import {MissionDay} from "@/components/agent/mission-day";
 import {ManagementDay} from "@/components/management/day";
 import { slaLabels, slaStatus } from "@/lib/sla";
 import { canUseModule, needsConversationFilter } from "@/lib/auth/crm-access";
@@ -519,6 +520,7 @@ export default async function MyDay({
         </div>
         {!horizon && <CourseDeadlines session={s}/>}
         {!horizon && s.role==="owner" && <><MarketingDay org={org}/><CommunityDay/></>}
+        {!horizon && s.role==="owner" && canUseModule(s,"agent") && <MissionDay org={org} member={team.current}/>}
         {!horizon && <ManagementDay org={org} owner={s.role==="owner"} member={team.current} personal={showTasks} />}
         <aside className={styles.tracking} aria-label="Acompanhamento">
           {!!portalPending.length&&<Section icon={PortalIcon} title="Pendências do portal" limit={3} rows={portalPending.map(r=>({id:r.id,title:r.title,detail:r.name+" · "+(r.assigneeId?"Em atendimento":"Sem responsável"),href:portalHref(r.id)}))}/>}

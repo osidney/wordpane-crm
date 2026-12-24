@@ -8,6 +8,7 @@ export const formFields = {
   complement: "Complemento", province: "Bairro", city: "Cidade", state: "Estado", country: "País",
   gclid: "GCLID", gbraid: "GBRAID", wbraid: "WBRAID", fbclid: "FBCLID", fbc: "FBC",
   ttclid:"TikTok Click ID",msclkid:"Microsoft Click ID",li_fat_id:"LinkedIn Click ID",twclid:"X Click ID",epik:"Pinterest Click ID",oppref:"Referência do anúncio",
+  ad_group_id: "ID do conjunto de anúncios", audience_name: "Público do anúncio",
   utm_source: "UTM origem", utm_medium: "UTM mídia", utm_campaign: "UTM campanha",
   utm_content: "UTM conteúdo", utm_term: "UTM termo",
 } as const;

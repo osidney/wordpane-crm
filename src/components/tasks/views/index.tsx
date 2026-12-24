@@ -1,4 +1,5 @@
 "use client";
+import { RecordChips } from "@/components/record-labels";
 import { useState, useRef, type CSSProperties, type DragEvent } from "react";
 import {
   CalendarDays,
@@ -272,6 +273,7 @@ export function TaskViews(props: Props) {
           {title(e)}
           {t && more(t)}
         </div>
+        {t && <RecordChips kind="task" id={t.id}/>}
         <div className={s.meta}>
           {t?.pinned && <Pin size={14} aria-label="Fixada" />}
           {t?.favorite && <Star size={14} aria-label="Favorita" />}

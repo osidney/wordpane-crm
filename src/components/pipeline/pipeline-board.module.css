@@ -73,7 +73,6 @@
 }
 @container (min-width: 51rem) {
   .funnelControl { max-width: 19rem; }
-  .filterFields { flex-wrap: nowrap; }
   .filterFields .search { min-width: 8rem; }
   .filterFields > button { flex-shrink: 0; }
 }

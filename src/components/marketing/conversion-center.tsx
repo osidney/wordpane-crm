@@ -1,6 +1,9 @@
 "use client";
-import {PageControls} from "@/components/ui/page-controls";
-import {ChevronLeft as PageLeft, ChevronRight as PageRight} from "lucide-react";
+import { PageControls } from "@/components/ui/page-controls";
+import {
+  ChevronLeft as PageLeft,
+  ChevronRight as PageRight,
+} from "lucide-react";
 import { useEffect, useState } from "react";
 import { Waypoints, RefreshCw } from "lucide-react";
 import { CrmDialog } from "@/components/ui/crm-dialog";
@@ -47,9 +50,10 @@ export function ConversionCenter(scope: Scope) {
   const { days, currency: code, provider, account } = scope;
   useEffect(() => {
     let active = true;
+    set(undefined);
     conversionAction(
       { days, currency: code, provider, account },
-      { op: "list" },
+      { op: "list", page, event: filter },
     )
       .then((r) => {
         if (active) set(r);
@@ -60,7 +64,7 @@ export function ConversionCenter(scope: Scope) {
     return () => {
       active = false;
     };
-  }, [days, code, provider, account]);
+  }, [days, code, provider, account, page, filter]);
   const items =
     result?.items?.filter((i) => !filter || i.event === filter) ?? [];
   async function run(row?: Candidate) {
@@ -92,7 +96,7 @@ export function ConversionCenter(scope: Scope) {
         warn(r.error || status[r.state ?? ""] || "Confira o histórico.");
         pick(undefined);
       }
-      set(await conversionAction(scope, { op: "list" }));
+      set(await conversionAction(scope, { op: "list", page, event: filter }));
     } catch {
       warn("Não foi possível concluir. Confira o histórico.");
       pick(undefined);
@@ -104,9 +108,8 @@ export function ConversionCenter(scope: Scope) {
     <section className={s.card}>
       <Head title="Conversões do CRM" icon={Waypoints} />
       <p>
-        Marcos dos 250 leads mais recentes com origem comprovada no período.
-        Cada envio exige uma revisão e uma referência da autorização de medição
-        do cliente.
+        Marcos de todos os leads atribuídos no período. Cada envio exige uma
+        revisão e uma referência da autorização de medição do cliente.
       </p>
       {result?.demo && (
         <strong>Simulador local · nenhum evento será enviado.</strong>
@@ -118,6 +121,7 @@ export function ConversionCenter(scope: Scope) {
       )}
       <div className={s.between}>
         <select
+          disabled={pending}
           aria-label="Tipo de conversão"
           value={filter}
           onChange={(e) => {
@@ -150,7 +154,7 @@ export function ConversionCenter(scope: Scope) {
               ? "Nenhum evento atribuído nesta seleção."
               : "")}
       </p>
-      {items.slice(page * 10, page * 10 + 10).map((i) => (
+      {items.map((i) => (
         <div key={i.id} className={s.line + " " + s.between}>
           <div>
             <h3>
@@ -180,19 +184,32 @@ export function ConversionCenter(scope: Scope) {
           )}
         </div>
       ))}
-      {(page > 0 || items.length > 10) && (
+      {(page > 0 || (result?.total ?? 0) > 10) && (
         <div className={s.between}>
-          <PageControls page={page + 1}
-            previous={<Button
-            variant="outline"
-            disabled={!page}
-            onClick={() => go(page - 1)}
-          ><PageLeft aria-hidden/><span>Anterior</span></Button>}
-            next={<Button
-            variant="outline"
-            disabled={(page + 1) * 10 >= items.length}
-            onClick={() => go(page + 1)}
-          ><span>Próxima</span><PageRight aria-hidden/></Button>} />
+          <PageControls
+            page={page + 1}
+            pages={Math.ceil((result?.total ?? 0) / 10)}
+            previous={
+              <Button
+                variant="outline"
+                disabled={pending || !page}
+                onClick={() => go(page - 1)}
+              >
+                <PageLeft aria-hidden />
+                <span>Anterior</span>
+              </Button>
+            }
+            next={
+              <Button
+                variant="outline"
+                disabled={pending || (page + 1) * 10 >= (result?.total ?? 0)}
+                onClick={() => go(page + 1)}
+              >
+                <span>Próxima</span>
+                <PageRight aria-hidden />
+              </Button>
+            }
+          />
         </div>
       )}
       {selected && (

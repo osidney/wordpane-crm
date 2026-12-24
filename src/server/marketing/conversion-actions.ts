@@ -12,7 +12,11 @@ import {
 } from "./conversions";
 
 const schema = z.discriminatedUnion("op", [
-  z.object({ op: z.literal("list") }),
+  z.object({
+    op: z.literal("list"),
+    page: z.number().int().min(0).default(0),
+    event: z.string().max(30).default(""),
+  }),
   z.object({ op: z.literal("review"), id: z.string().length(64) }),
   z.object({
     op: z.literal("approve"),
@@ -33,6 +37,7 @@ export async function conversionAction(
   params: unknown,
 ): Promise<{
   items?: Candidate[];
+  total?: number;
   demo?: boolean;
   enabled?: boolean;
   options?: Option[];
@@ -56,11 +61,13 @@ export async function conversionAction(
     const rows = await candidates(org, currency, days, provider, account);
     const demo = process.env.WORDPANE_LOCAL_SIMULATOR === "1";
     const enabled = demo || process.env.MARKETING_CONVERSION_WRITES === "1";
-    if (p.op === "list")
+    if (p.op === "list") {
+      const filtered = p.event ? rows.filter((r) => r.event === p.event) : rows;
       return {
         demo,
         enabled,
-        items: rows.map((r) => ({
+        total: filtered.length,
+        items: filtered.slice(10 * p.page, 10 * p.page + 10).map((r) => ({
           id: r.id,
           lead: r.lead,
           name: r.name,
@@ -75,6 +82,7 @@ export async function conversionAction(
           blocked: r.blocked,
         })),
       };
+    }
     const row = rows.find((r) => r.id === p.id);
     if (!row || !enabled || row.blocked || row.state)
       return { error: "Evento indisponível. Atualize o painel." };

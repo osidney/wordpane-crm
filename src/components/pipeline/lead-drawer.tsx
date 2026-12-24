@@ -1,4 +1,7 @@
 "use client";
+import {JourneyButton} from "@/components/marketing/journey-button";
+import { AcquisitionBadge } from "@/components/acquisition-badge";
+import { RecordLabels } from "@/components/record-labels";
 import { ContactLabels } from "@/components/contact-labels";
 import {LeadFields} from "@/components/settings/record-fields"
 
@@ -357,6 +360,7 @@ export function LeadDrawer({
               </div>
             </dl>
 
+            <RecordLabels kind="lead" key={"lead-"+lead.id} id={lead.id} />
             <ContactLabels key={contactId} id={contactId} />
             <div className={styles.identityActions}>
               {legal && <Link href={"/advocacia?guia=triagem&negociacao="+encodeURIComponent(lead.id)} className={styles.identityButton}>Abrir triagem jurídica</Link>}
@@ -544,6 +548,11 @@ export function LeadDrawer({
                   </div>
                 </section>
 
+                {lead.acquisition && <div className="grid justify-items-start gap-1">
+                  <AcquisitionBadge origin={lead.acquisition}/>
+                  <p className="text-xs text-muted-foreground">{lead.acquisition.evidence}</p>
+                </div>}
+                {lead.canReviewJourney && <JourneyButton contact={contactId}/>}
                 {anuncio && (
                   <div className={panel.block}>
                     <AnuncioOrigen anuncio={anuncio} />

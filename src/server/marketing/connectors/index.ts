@@ -203,8 +203,8 @@ export async function syncAccount(
         throw new ConnectorError("A conexão mudou durante a atualização.");
       await tx`delete from marketing_daily where organization_id=${org} and provider=${p} and account_id=${id} and day between ${claim.since}::date and ${claim.today}::date`;
       for (let offset = 0; offset < stats.length; offset += 2000) {
-        await tx`insert into marketing_daily(organization_id,provider,account_id,day,campaign_id,campaign_name,ad_id,ad_name,status,spend,impressions,clicks,creative_url,preview_url)
- select ${org},${p},${id},r.* from jsonb_to_recordset(${JSON.stringify(stats.slice(offset, offset + 2000))}::text::jsonb) r(day date,campaign_id text,campaign_name text,ad_id text,ad_name text,status text,spend numeric,impressions bigint,clicks bigint,creative_url text,preview_url text) where day between ${claim.since}::date and ${claim.today}::date`;
+        await tx`insert into marketing_daily(organization_id,provider,account_id,day,campaign_id,campaign_name,ad_id,ad_name,status,spend,impressions,clicks,creative_url,preview_url,ad_group_id,ad_group_name,audience_name)
+ select ${org},${p},${id},r.* from jsonb_to_recordset(${JSON.stringify(stats.slice(offset, offset + 2000))}::text::jsonb) r(day date,campaign_id text,campaign_name text,ad_id text,ad_name text,status text,spend numeric,impressions bigint,clicks bigint,creative_url text,preview_url text,ad_group_id text,ad_group_name text,audience_name text) where day between ${claim.since}::date and ${claim.today}::date`;
       }
       await tx`update marketing_account set synced_at=now(),sync_error=null where organization_id=${org} and provider=${p} and account_id=${id}`;
       await tx`update marketing_access set credentials=${JSON.stringify(next)}::text::jsonb,next_sync=now()+interval '1 hour' where organization_id=${org} and provider=${p} and account_id=${id}`;

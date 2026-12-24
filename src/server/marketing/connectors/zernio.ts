@@ -167,7 +167,7 @@ const campaign = z.object({
   currency: z.string().nullish(),
   status: z.string().nullish(),
   daily: z.array(metric),
-  adSets: z.array(z.object({ ads: z.array(ad) })),
+  adSets: z.array(z.object({ platformAdSetId:z.string().nullish(),name:z.string().nullish(),audienceName:z.string().nullish(), ads: z.array(ad) })),
 });
 const tree = z.object({
   campaigns: z.array(campaign),
@@ -241,6 +241,8 @@ function rows(
         const cr = item.creative;
         output.set(key, {
           ...total,
+          ...(set.platformAdSetId && (!prev || prev.ad_group_id===set.platformAdSetId) && {ad_group_id:set.platformAdSetId,ad_group_name:set.name||set.platformAdSetId}),
+          ...(set.audienceName && (!prev || prev.audience_name===set.audienceName) && {audience_name:set.audienceName}),
           ad_id: id,
           ad_name: item.name || "Anúncio " + id,
           status: item.status || total.status,

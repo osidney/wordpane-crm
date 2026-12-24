@@ -5,6 +5,7 @@ import type {
   Campaign,
   Ad,
   MarketingReport,
+  PaidDimension,
 } from "@/lib/marketing";
 
 export type MediaRow = {
@@ -13,6 +14,9 @@ export type MediaRow = {
   day: string;
   campaign_id: string;
   campaign_name: string;
+  ad_group_id?: string | null;
+  ad_group_name?: string | null;
+  audience_name?: string | null;
   ad_id: string;
   ad_name: string;
   status: string;
@@ -79,6 +83,7 @@ export function identify(
   origin: Deal["ad_origin"],
   ref: string | null,
 ) {
+  if (origin?.utm_medium?.toLowerCase() === "organic" && !ref) return null;
   // Never join on campaign names, contact names or a bare click identifier.
   const from = String(origin?.utm_source ?? "")
     .toLowerCase()
@@ -136,45 +141,11 @@ function safe(url: string | null) {
   }
 }
 
-export function buildReport(
-  rows: MediaRow[],
-  deals: Deal[],
-  start: string,
-  end: string,
-  currency: string,
-  provider?: Provider,
-  accountId?: string,
-) {
-  const totals = empty(),
-    previous = empty();
-  const series = new Map<string, Metrics & { date: string }>();
-  for (let d = start; d <= end; d = offset(d, 1))
-    series.set(d, { ...empty(), date: d });
-  const result: MarketingReport = {
-    start,
-    end,
-    currency,
-    totals,
-    previous,
-    campaigns: [],
-    leads: [],
-    daily: Array.from(series.values()),
-    alerts: [],
-    recommendations: [],
-    heat: Array(42).fill(0),
-    unattributed: 0,
-    unattributedSales: 0,
-  };
-  const coverage = new Map<string, Set<string>>();
+export function mediaIndex() {
   const campaigns = new Map<string, Campaign>(),
     ads = new Map<string, Ad>(),
-    links = new Map<string, Attribution | null>(),
-    visible = new Set<Campaign>();
-  const selected = (c: Campaign) =>
-    (!provider || c.provider === provider) &&
-    (!accountId || c.accountId === accountId);
-  // Rows newest first. A campaign can have unattributed creative traffic.
-  for (const r of rows) {
+    links = new Map<string, Attribution | null>();
+  function include(r: MediaRow) {
     const key = JSON.stringify([r.provider, r.account_id, r.campaign_id]);
     let c = campaigns.get(key);
     if (!c) {
@@ -199,6 +170,11 @@ export function buildReport(
           ...empty(),
           id: r.ad_id,
           name: r.ad_name,
+          ...(r.ad_group_id && {
+            groupId: r.ad_group_id,
+            groupName: r.ad_group_name || r.ad_group_id,
+          }),
+          ...(r.audience_name && { audience: r.audience_name }),
           status: r.status,
           creativeUrl: safe(r.creative_url),
           previewUrl: safe(r.preview_url),
@@ -207,6 +183,76 @@ export function buildReport(
         addKey(links, r.provider + ":ad:" + a.id, { campaign: c, ad: a });
       }
     }
+    return { c, a };
+  }
+  return { include, links };
+}
+
+export function buildReport(
+  rows: MediaRow[],
+  deals: Deal[],
+  start: string,
+  end: string,
+  currency: string,
+  provider?: Provider,
+  accountId?: string,
+  detailLimit = 250,
+) {
+  const totals = empty(),
+    previous = empty();
+  const series = new Map<string, Metrics & { date: string }>();
+  for (let d = start; d <= end; d = offset(d, 1))
+    series.set(d, { ...empty(), date: d });
+  const result: MarketingReport = {
+    start,
+    end,
+    currency,
+    totals,
+    previous,
+    campaigns: [],
+    leads: [],
+    daily: Array.from(series.values()),
+    alerts: [],
+    recommendations: [],
+    heat: Array(42).fill(0),
+    unattributed: 0,
+    unattributedSales: 0,
+  };
+  const dimensions = new Map<string, PaidDimension>();
+  function classify(
+    c: Campaign,
+    metrics: Partial<Metrics>,
+    group?: string | null,
+    title?: string | null,
+    audience?: string | null,
+  ) {
+    for (const kind of ["group", "audience"] as const) {
+      const id = kind === "group" ? group : audience;
+      if (typeof id !== "string" || !id.trim() || id.length > 150) continue;
+      const key = JSON.stringify([c.provider, c.accountId, c.id, kind, id]);
+      const item = dimensions.get(key) ?? {
+        ...empty(),
+        kind,
+        name: (kind === "group" && title) || id,
+        campaign: c.name,
+        provider: c.provider,
+        accountId: c.accountId,
+        tracked: false,
+      };
+      if (metrics.spend !== undefined) item.tracked = true;
+      add(item, metrics);
+      dimensions.set(key, item);
+    }
+  }
+  const coverage = new Map<string, Set<string>>();
+  const { include, links } = mediaIndex();
+  const visible = new Set<Campaign>();
+  const selected = (c: Campaign) =>
+    (!provider || c.provider === provider) &&
+    (!accountId || c.accountId === accountId);
+  // Rows newest first. A campaign can have unattributed creative traffic.
+  for (const r of rows) {
+    const { c, a } = include(r);
     if (!selected(c)) continue;
     const account = r.provider + ":" + r.account_id;
     if (!coverage.has(account)) coverage.set(account, new Set());
@@ -221,6 +267,7 @@ export function buildReport(
     add(totals, m);
     add(day, m);
     add(c, m);
+    classify(c, m, r.ad_group_id, r.ad_group_name, r.audience_name);
     if (a) {
       if (!c.ads.includes(a)) c.ads.push(a);
       add(a, m);
@@ -262,11 +309,18 @@ export function buildReport(
     add(totals, m);
     add(day, m);
     add(c, m);
+    classify(
+      c,
+      m,
+      ad?.groupId || d.ad_origin?.ad_group_id,
+      ad?.groupName,
+      ad?.audience || d.ad_origin?.audience_name,
+    );
     if (ad) {
       if (!c.ads.includes(ad)) c.ads.push(ad);
       add(ad, m);
     }
-    if (result.leads.length < 250)
+    if (result.leads.length < detailLimit)
       result.leads.push({
         id: d.id,
         contactId: d.contact_id,
@@ -277,6 +331,7 @@ export function buildReport(
         campaign: c.name,
         provider: c.provider,
         ad: ad?.name ?? "",
+        ...(ad && { adId: ad.id }),
         amount: d.amount,
         qualified: m.qualified === 1,
         sale: d.won,
@@ -297,6 +352,7 @@ export function buildReport(
     result.alerts.push(
       "Comparação indisponível. Nem todos os dias têm dados nos dois períodos.",
     );
+  if (dimensions.size) result.dimensions = Array.from(dimensions.values());
   result.campaigns = [...visible].sort((a, b) => b.spend - a.spend);
   if (!visible.size)
     result.alerts.push(
