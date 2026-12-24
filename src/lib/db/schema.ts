@@ -2426,3 +2426,9 @@ export const platformAccess = pgTable("platform_access", {
   origin: text("origin"),
   linkedAt: timestamp("linked_at"),
 });
+
+export const aiCenter = pgTable("ai_center", {
+  organizationId: text("organization_id").primaryKey().references(() => organization.id, {onDelete:"cascade"}),
+  revision: integer("revision").notNull().default(1),
+  settings: jsonb("settings").notNull(),
+});

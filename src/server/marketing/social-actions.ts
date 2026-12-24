@@ -117,7 +117,7 @@ export async function socialAction(
         ],
         {
           organizationId: org,
-          usageContext: { kind: "marketing_analysis", channel: "marketing" },
+          role:"social", usageContext: {kind:"marketing_analysis", channel: "marketing" },
           timeoutMs: 40000,
         },
       );

@@ -65,7 +65,7 @@ const BADGE_DE_ESTADO: Record<AiStatus, "success" | "warning" | "destructive"> =
   paused_invalid_token: "destructive",
 };
 
-export function AiClient({tab}:{tab?:string}={}) {
+export function AiClient({tab, onLegacyChange, onRemoved}:{tab?:string; onLegacyChange?: (model: string) => void; onRemoved?: (environmentModel: string) => void}={}) {
 const voice=tab==="voz", models=tab==="modelos"
   const [vista, setVista] = useState<Vista | null>(null);
   const [provider, setProvider] = useState<AiProviderId>("openrouter");
@@ -85,6 +85,7 @@ const voice=tab==="voz", models=tab==="modelos"
   }, []);
 
   useEffect(() => {
+    if (voice) return;
     void (async () => {
       const data = await cargar();
       if (!data) return;
@@ -109,7 +110,11 @@ const voice=tab==="voz", models=tab==="modelos"
         setModel(base.modelo);
       }
     })();
-  }, [cargar]);
+  }, [cargar, voice]);
+
+  useEffect(() => {
+    if (vista) onLegacyChange?.(vista.credencial?.estado === "active" ? vista.credencial.modelo : "");
+  }, [vista, onLegacyChange]);
 
   const preset = AI_PROVIDER_PRESETS[provider];
   const cred = vista?.credencial ?? null;
@@ -241,6 +246,7 @@ const voice=tab==="voz", models=tab==="modelos"
     }
     const data = (await res.json()) as Vista;
     setVista(data);
+    onRemoved?.(data.respaldoEntorno?.modelo ?? "");
     setToken("");
     setMensaje({
       kind: "info",
@@ -424,7 +430,7 @@ const voice=tab==="voz", models=tab==="modelos"
         </CardContent>
       </Card>
       </div>}
-      {(voice||models)&&<><AudioNoteSettings/><VoiceReplySettings /></>}
+      {(voice||models)&&<><VoiceReplySettings /><AudioNoteSettings/></>}
     </div>
   );
 }

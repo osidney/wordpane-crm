@@ -1,4 +1,5 @@
 "use client";
+import { ContactLabels } from "@/components/contact-labels";
 import {LeadFields} from "@/components/settings/record-fields"
 
 import { StageBadge, stageTint } from "@/components/pipeline/stage-badge";
@@ -356,6 +357,7 @@ export function LeadDrawer({
               </div>
             </dl>
 
+            <ContactLabels key={contactId} id={contactId} />
             <div className={styles.identityActions}>
               {legal && <Link href={"/advocacia?guia=triagem&negociacao="+encodeURIComponent(lead.id)} className={styles.identityButton}>Abrir triagem jurídica</Link>}
               {lead.conversationId ? (

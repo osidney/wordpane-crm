@@ -86,7 +86,7 @@ export async function suggestInstagramRule(input: unknown) {
         {
           organizationId: org,
           timeoutMs: 35000,
-          usageContext: { kind: "marketing_analysis", channel: "marketing" },
+          role:"social", usageContext: {kind:"marketing_analysis", channel: "marketing" },
         },
       );
   if (!result.ok)
@@ -110,7 +110,7 @@ export async function analyzeInstagramPerformance(period:number, rule:string) {
   const reply=await chatJson(z.object({analysis:z.string().min(1).max(520),message:z.string().min(1).max(300)}),[
   {role:"system",content:'Analise em português do Brasil o desempenho agregado de automações de Instagram. Não atribua causalidade, indique se a amostra for pequena. Retorne apenas JSON com analysis (recomendação breve) e message (exemplo curto de Direct inicial para estimular resposta). Não invente ofertas, identidades, links ou condições.'},
   {role:"user",content:JSON.stringify({dias:filters.days,comentarios:totals.matched,pessoasContatadas:totals.contacted,pessoasResponderam:totals.replied,oportunidades:totals.opportunities,porRegra:byRule.map(r=>({contatos:r.contacted,respostas:r.replied}))})}
-  ],{organizationId:org,timeoutMs:35000,usageContext:{kind:"marketing_analysis",channel:"marketing"}});
+  ],{organizationId:org,timeoutMs:35000,role:"social", usageContext: {kind:"marketing_analysis",channel:"marketing"}});
   if(!reply.ok)return {error:"Confira o provedor e o modelo de IA configurados e tente novamente."} as const;
   return {...reply.data,demo:false};
 }

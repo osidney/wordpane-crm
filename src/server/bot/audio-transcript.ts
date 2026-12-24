@@ -1,3 +1,4 @@
+import {assigned} from "@/server/ai/center";
 import { setTimeout as sleep } from "node:timers/promises";
 import { apiError } from "@/lib/api";
 import { apiRoot, OPENAI_BASE_URL } from "@/lib/ai/presets";
@@ -49,6 +50,8 @@ export async function agentAudioTranscript(org: string, mediaId: string) {
     return apiError(503, "transcript_unavailable", "A transcrição do áudio está indisponível no momento.");
 
   let { provider, model } = audio;
+  const route=await assigned(org,"audio");
+  if(route&&(route.vendor==="openai"||route.vendor==="openrouter")){provider=route.vendor;model=route.model}
   if (!provider || !model) {
     const agent = await resolveAiProvider(org);
     if (!agent.ok || apiRoot(agent.provider.baseUrl) !== OPENAI_BASE_URL)
@@ -56,7 +59,7 @@ export async function agentAudioTranscript(org: string, mediaId: string) {
     provider = "openai";
     model = audioDefaultModels.openai.speechModel;
   }
-  if (!(await audioCredential(org, provider)))
+  if (!route && !(await audioCredential(org, provider)))
     return apiError(422, "audio_key_unavailable", "A chave do provedor de transcrição está indisponível.");
   try {
     return result(await transcribeAudioAsset(org, mediaId, provider, model, 25_000,audio.conversation_id));

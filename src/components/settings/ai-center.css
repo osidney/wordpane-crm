@@ -1,0 +1,662 @@
+.wpai h1,
+.wpai h2,
+.wpai h3,
+.wpai p {
+  margin: 0;
+}
+.wpai h1 {
+  font-size: 32px;
+  letter-spacing: -1.4px;
+}
+.wpai h2 {
+  font-size: 20px;
+  letter-spacing: -0.65px;
+}
+.wpai h3 {
+  font-size: 16px;
+  letter-spacing: -0.4px;
+}
+.wpai p,
+.wpai small,
+.wpai .mut {
+  color: var(--mut);
+  font-size: 13px;
+}
+.wpai small {
+  display: block;
+  font-size: 12px;
+}
+.wpai button,
+.wpai input,
+.wpai select {
+  font: inherit;
+  color: inherit;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 0 14px;
+  height: 39px;
+  min-width: 0;
+}
+.wpai button,
+.wpai select {
+  cursor: pointer;
+}
+.wpai button,
+.wpai .row,
+.wpai nav,
+.wpai .pill,
+.wpai .mark,
+.wpai header,
+.wpai .between,
+.wpai .meta {
+  display: flex;
+  gap: 9px;
+  align-items: center;
+}
+.wpai button {
+  font-size: 13px;
+  font-weight: 600;
+  justify-content: center;
+  white-space: nowrap;
+}
+.wpai button:hover {
+  border-color: var(--g);
+  color: var(--g);
+}
+.wpai .primary {
+  background: var(--btn);
+  color: var(--ink);
+  border: none;
+}
+.wpai .primary:hover {
+  color: var(--ink);
+  filter: brightness(1.08);
+}
+.wpai .between,
+.wpai header {
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+.wpai .row {
+  flex-wrap: wrap;
+}
+.wpai .icon {
+  width: 39px;
+  padding: 0;
+}
+.wpai .crumb {
+  color: var(--mut);
+  font-size: 12px;
+  margin-bottom: 14px;
+}
+.wpai .crumb img {
+  width: 22px;
+}
+.wpai .crumb svg {
+  width: 14px;
+}
+.wpai nav {
+  border-bottom: 1px solid var(--line);
+  margin: 20px 0 24px;
+  overflow: auto;
+  gap: 22px;
+}
+.wpai nav button {
+  background: none;
+  border: 0;
+  border-radius: 0;
+  border-bottom: 3px solid transparent;
+  color: var(--mut);
+  padding: 0 5px 12px;
+  height: 46px;
+}
+.wpai nav button.on {
+  color: var(--g);
+  border-color: var(--g);
+}
+.wpai .banner {
+  background:
+    radial-gradient(ellipse at 90% 120%, #148661 0, transparent 56%),
+    linear-gradient(105deg, #0b302a, #0a4838);
+  border: 1px solid #24614e;
+  border-radius: 18px;
+  color: white;
+  position: relative;
+  overflow: hidden;
+  padding: 24px 28px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 20px;
+}
+.wpai .banner p {
+  color: #c5ded4;
+  margin: 5px 0 16px;
+}
+.wpai .banner h2 {
+  font-size: 23px;
+}
+.wpai .banner button {
+  background: #ffffff12;
+  border-color: #ffffff50;
+  color: white;
+  height: 34px;
+  font-size: 12px;
+}
+.wpai .over {
+  font-size: 10px;
+  color: #8ce7bc;
+  letter-spacing: 1.6px;
+  font-weight: 750;
+  text-transform: uppercase;
+  margin-bottom: 9px;
+}
+.wpai .art {
+  width: 37%;
+  height: 140px;
+  margin-right: 3%;
+  background: radial-gradient(#92f6c74a 0.9px, transparent 1px) 0 0/14px 14px;
+  mask-image: linear-gradient(
+    90deg,
+    transparent,
+    black 10%,
+    black 90%,
+    transparent
+  );
+}
+.wpai .section {
+  margin: 25px 0 14px;
+}
+.wpai .grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+}
+.wpai .card,
+.wpai article {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+}
+.wpai .card {
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 15px;
+  min-width: 0;
+}
+.wpai .card p {
+  min-height: 38px;
+}
+.wpai .mark {
+  width: 44px;
+  height: 44px;
+  background: white;
+  justify-content: center;
+  border-radius: 13px;
+  border: 1px solid #0001;
+  flex: none;
+}
+.wpai .mark img {
+  width: 67%;
+}
+.wpai .tiny {
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+}
+.wpai .pill {
+  width: fit-content;
+  font-weight: 570;
+  font-size: 11.5px;
+  padding: 5px 9px;
+  border-radius: 20px;
+  gap: 5px;
+  background: var(--sub);
+  color: var(--mut);
+}
+.wpai .green,
+.wpai .tile {
+  color: var(--g);
+  background: color-mix(in srgb, var(--g) 10%, transparent);
+}
+.wpai .pill svg {
+  width: 14px;
+  height: 14px;
+}
+.wpai .meta {
+  gap: 7px;
+  flex-wrap: wrap;
+  margin-top: auto;
+}
+.wpai .meta span {
+  font-size: 11.5px;
+  padding: 4px 8px;
+  background: var(--sub);
+  border-radius: 6px;
+  color: var(--mut);
+}
+.wpai .bottom {
+  padding-top: 13px;
+  border-top: 1px solid var(--line);
+  margin-top: 1px;
+}
+.wpai .bottom button {
+  height: 33px;
+  font-size: 12px;
+  padding: 0 12px;
+}
+.wpai .bottom small {
+  font-size: 11.5px;
+}
+.wpai .link {
+  color: var(--g);
+  background: none;
+  border-color: transparent;
+  padding: 0;
+}
+.wpai .field {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-left: 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--card);
+  color: var(--mut);
+}
+.wpai .field input {
+  width: 175px;
+  border: none;
+  padding: 0 4px;
+}
+.wpai .tile {
+  width: 37px;
+  height: 37px;
+  display: grid;
+  place-items: center;
+  border-radius: 10px;
+  flex: none;
+}
+.wpai article {
+  overflow: hidden;
+}
+.wpai .line {
+  padding: 17px 21px;
+  border-bottom: 1px solid var(--line);
+  display: grid;
+  grid-template-columns: 1.3fr 1fr 1fr auto;
+  align-items: center;
+  gap: 14px;
+}
+.wpai .line:last-child {
+  border: none;
+}
+.wpai .label {
+  background: var(--sub);
+  font-weight: 600;
+  color: var(--mut);
+  font-size: 12px;
+  padding-block: 13px;
+}
+.wpai .line b {
+  font-size: 13px;
+}
+.wpai .line .row {
+  flex-wrap: nowrap;
+}
+.wpai .line button {
+  width: 93px;
+}
+.wpai .note {
+  font-size: 12px;
+  color: var(--mut);
+  margin: 18px 0;
+}
+.wpai .note svg {
+  color: var(--g);
+}
+.wpai .pad {
+  padding: 23px 25px;
+}
+.wpai .sep {
+  border-bottom: 1px solid var(--line);
+}
+.wpai label {
+  display: grid;
+  gap: 7px;
+  font-weight: 570;
+  font-size: 13px;
+  margin: 0 0 18px;
+}
+.wpai label small {
+  font-weight: 400;
+}
+.wpai label input,
+.wpai label select {
+  height: 44px;
+  background: var(--bg);
+  width: 100%;
+  font-weight: 450;
+}
+.wpai .status {
+  border-radius: 12px;
+  background: var(--sub);
+  font-size: 13px;
+  padding: 15px;
+}
+.wpai .status b {
+  color: var(--g);
+}
+.wpai .status p {
+  margin: 6px 0;
+}
+.wpai .footer {
+  background: var(--sub);
+  padding: 17px 25px;
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+}
+.wpai .bar {
+  display: flex;
+  gap: 4px;
+  height: 12px;
+  margin: 18px 0;
+  border-radius: 10px;
+  overflow: hidden;
+  background: var(--sub);
+}
+.wpai .metric {
+  font-size: 30px;
+  letter-spacing: -1px;
+}
+.wpai .chart {
+  display: flex;
+  height: 175px;
+  gap: 1.6%;
+  align-items: end;
+  border-bottom: 1px solid var(--line);
+  background: repeating-linear-gradient(
+    0deg,
+    transparent 0 42px,
+    var(--line) 43px
+  );
+}
+.wpai .chart i {
+  flex: 1;
+  background: linear-gradient(var(--btn), #0f916c);
+  border-radius: 4px 4px 0 0;
+}
+.wpai .split {
+  display: grid;
+  grid-template-columns: 1.55fr 1fr;
+  gap: 16px;
+  margin-top: 16px;
+}
+.wpai .choice {
+  width: 100%;
+  justify-content: start;
+  height: 60px;
+  margin-top: 9px;
+}
+.wpai .choice svg {
+  margin-left: auto;
+}
+.wpai button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+@media (max-width: 1040px) {
+  .wpai .grid {
+    grid-template-columns: 1fr 1fr;
+  }
+  .wpai .art {
+    margin: 0;
+  }
+  .wpai .line {
+    grid-template-columns: 1.2fr 1fr 1fr auto;
+  }
+}
+@media (max-width: 760px) {
+  .wpai .grid,
+  .wpai .split {
+    grid-template-columns: 1fr;
+  }
+  .wpai .art,
+  .wpai .label {
+    display: none;
+  }
+  .wpai .banner {
+    padding: 19px;
+  }
+  .wpai .line:not(.label) {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+  }
+  .wpai .line > .row:first-child {
+    width: 100%;
+  }
+  .wpai .line > .row:nth-child(3) {
+    order: 4;
+    width: 100%;
+    font-size: 12px;
+    color: var(--mut);
+  }
+  .wpai .section > .row {
+    width: 100%;
+  }
+  .wpai .field {
+    min-width: 0;
+    flex: 1;
+  }
+  .wpai .field input {
+    width: 100%;
+  }
+  .wpai h1 {
+    font-size: 27px;
+  }
+  .wpai .card p {
+    min-height: auto;
+  }
+  .wpai nav {
+    gap: 15px;
+  }
+  .wpai .crumb {
+    font-size: 11px;
+  }
+  .wpai .pad {
+    padding: 18px;
+  }
+  .wpai .bottom small {
+    max-width: 52%;
+  }
+  .wpai .footer {
+    padding: 16px;
+  }
+  .wpai .line {
+    padding: 15px;
+  }
+  .wpai .line button {
+    width: 75px;
+  }
+  .wpai .note {
+    flex-wrap: nowrap;
+  }
+}
+.wpai {
+  --card: var(--bg);
+  --sub: var(--bg-panel);
+  --line: var(--border);
+  --mut: var(--text-2);
+  --g: var(--accent-text);
+  --btn: var(--accent);
+  --ink: var(--accent-fg);
+  color: var(--text);
+  font-size: 14px;
+  overflow-wrap: anywhere;
+  container: central/inline-size;
+}
+.wpai svg:not(.art) {
+  width: 17px;
+  height: 17px;
+  flex: none;
+}
+.wpai fieldset {
+  min-width: 0;
+}
+.wpai fieldset > button,
+.wpai details,
+.wpai summary,
+.wpai .bottom,
+.wpai .block {
+  margin-block: 12px;
+}
+.wpai .card .bottom {
+  margin-block: 0;
+}
+.wpai .card .mark img {
+  height: 68%;
+}
+.wpai .choice .mark,
+.wpai .line .mark {
+  height: 28px;
+  width: 28px;
+}
+.wpai input[type="checkbox"] {
+  width: 16px;
+  height: 16px;
+  accent-color: var(--accent);
+}
+.wpai label,
+.wpai .status,
+.wpai .form > p,
+.wpai .block label {
+  margin-block: 14px;
+}
+.wpai textarea {
+  background: var(--bg-subtle);
+  border: 1px solid var(--line);
+  padding: 12px;
+  border-radius: 10px;
+  resize: vertical;
+}
+.wpai a {
+  color: var(--g);
+  display: inline-flex;
+  align-items: center;
+  font-weight: 600;
+  white-space: nowrap;
+  font-size: 13px;
+}
+.wpai nav a {
+  gap: 9px;
+  padding-bottom: 14px;
+}
+.wpai select {
+  max-width: 100%;
+}
+.wpai summary {
+  cursor: pointer;
+  font-size: 13px;
+  font-weight: 600;
+}
+.wpai .danger,
+.wpai [role="alert"] {
+  color: var(--danger-text);
+}
+.wpai [role="status"] {
+  color: var(--g);
+  margin-bottom: 12px;
+}
+.wpai nav {
+  overflow: auto;
+  scrollbar-width: thin;
+}
+.wpai .card,
+.wpai .line > * {
+  min-width: 0;
+}
+.wpai .line > .row {
+  flex-wrap: wrap;
+}
+.wpai .mark {
+  overflow: hidden;
+}
+.wpai .field input {
+  height: 37px;
+}
+.wpai.form {
+  padding-bottom: 5px;
+}
+@container central (max-width:1030px) {
+  .wpai .grid {
+    grid-template-columns: 1fr 1fr;
+  }
+  .wpai .art {
+    margin: 0;
+  }
+  .wpai .split {
+    grid-template-columns: 1fr;
+  }
+}
+@container central (max-width:680px) {
+  .wpai .grid {
+    grid-template-columns: 1fr;
+  }
+  .wpai .art {
+    display: none;
+  }
+  .wpai .line {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+  }
+  .wpai .line > div:first-child {
+    width: 100%;
+  }
+  .wpai .line > div:nth-child(3) {
+    order: 4;
+    width: 100%;
+  }
+  .wpai .field {
+    flex: 1;
+    min-width: 0;
+  }
+  .wpai .field input {
+    width: 100%;
+  }
+  .wpai .banner {
+    padding: 18px;
+  }
+  .wpai nav {
+    gap: 12px;
+  }
+  .wpai .card p {
+    min-height: auto;
+  }
+}
+
+.wpai nav > * {
+  flex: none;
+}
+.wpai footer > .wpai.row {
+  container-type: normal;
+  width: 100%;
+  justify-content: flex-end;
+}
+@container central (max-width: 520px) {
+  .wpai nav {
+    flex-wrap: wrap;
+    gap: 4px 14px;
+    padding-bottom: 6px;
+  }
+  .wpai nav button, .wpai nav a {
+    height: 38px;
+    padding: 0 2px;
+    font-size: 12px;
+    gap: 5px;
+  }
+}

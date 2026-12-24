@@ -19,6 +19,7 @@ export function centerSections(options: MenuOptions) {
         ...entry("Empresa", "company", !!admin),
         ...entry("Marca", "branding"),
         ...entry("Aparência", "appearance"),
+        ...entry("Etiquetas", "etiquetas"),
         ...entry("Instalar CRM", "apps"),
       ],
     },
@@ -26,7 +27,7 @@ export function centerSections(options: MenuOptions) {
     {
       title: "Inteligência artificial",
       links: [
-        ...entry("Provedores", "ai"),
+        ...entry("Central de IA", "ai"),
         ...entry("Modelos de IA", "ai?aba=modelos"),
         ...entry("Áudio e voz", "ai?aba=voz"),
         ...entry("Consumo", "usage", !!admin),

@@ -16,7 +16,7 @@ export type Facts = {
   }[];
   charges: boolean;
   asaas: boolean;
-  voice: "off" | "incoming" | "always";
+  voice: "off" | "incoming" | "always" | "label";
   transcript: boolean;
   accounts: { id: string; key: string; allowed: boolean }[];
   calendar: { ok: boolean; notice: number; name: string; hosts: string[] };
@@ -257,7 +257,7 @@ function inspect(t: Team, a: Agent, f: Facts, automatic: boolean) {
   const voice = a.permissions.includes("voice") && p?.voiceMode !== "off";
   checks.push(
     check(
-      "Voz · ElevenLabs",
+      "Voz · WhatsApp",
       !voice
         ? "agent"
         : f.voice === "off"
@@ -274,7 +274,7 @@ function inspect(t: Team, a: Agent, f: Facts, automatic: boolean) {
             ? "Necessita de uma regra de WhatsApp em Copiloto ou Automático."
             : (p?.voiceMode === "incoming" || f.voice === "incoming"
                 ? "Em resposta a áudios"
-                : "Em respostas compatíveis") +
+                : f.voice==="label"?"Para contatos com etiqueta":"Em respostas compatíveis") +
               " · voz " +
               (p?.voiceId ? "personalizada" : "padrão"),
     ),

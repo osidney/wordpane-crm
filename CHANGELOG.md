@@ -1,5 +1,15 @@
 # Histórico do WordPane CRM
 
+## 3.18.0
+
+- Etiquetas de contatos, segmentos, regras de classificação e acompanhamento.
+- Voz por provedor, prévia manual e preferência de áudio no WhatsApp.
+
+## 3.17.0
+
+- Central de IA com conexões criptografadas por empresa, modelos por função e agente, contingência opcional para texto, laboratório comparativo e orçamento com aviso. Inclui sugestão revisável de escopo em Propostas e geração de imagens com Gemini no Estúdio.
+- Atualize o aplicativo preservando volumes e aplique a migração 0221. As chaves anteriores continuam válidas. Defina AI_CUSTOM_BASE_URLS apenas para endereços HTTPS personalizados autorizados.
+
 ## 3.16.1
 
 - Botões de gravação e envio mais compactos e alinhados às ferramentas da conversa, com área de toque maior no celular. Atualize o aplicativo preservando os volumes, sem migrações adicionais.

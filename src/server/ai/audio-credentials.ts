@@ -1,3 +1,4 @@
+import {assigned} from "./center";
 import { apiRoot, last4, OPENAI_BASE_URL, OPENROUTER_BASE_URL } from "@/lib/ai/presets";
 import { envAiProvider } from "@/lib/ai/provider";
 import { defaultAudioSettings, type AudioProvider, type AudioSettings, type AudioSettingsView } from "@/lib/audio/notes";
@@ -47,5 +48,6 @@ export async function audioSettingsView(org: string): Promise<AudioSettingsView>
       from audio_note_settings where organization_id=${org}`,
     audioCredentialStatuses(org),
   ]);
-  return { ...(settings ?? defaultAudioSettings), credentials };
+  const route=await assigned(org,"audio");
+  return { ...(settings ?? defaultAudioSettings), ...(route?{centralTranscript:route.model}:{}), credentials };
 }

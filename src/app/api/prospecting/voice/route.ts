@@ -17,11 +17,11 @@ export const POST = withAuth(async (session, req: Request) => {
   if (!checkRateLimit(`prospecting:voice:${org}`, { windowMs: 60_000, max: 6 }).allowed)
     return apiError(429, "rate_limit", "Aguarde um minuto antes de gerar outro áudio.");
   const voice = await storedVoice(org);
-  if (!voice) return apiError(409, "voice_missing", "Configure a voz da ElevenLabs em Configurações → IA.");
+  if (!voice) return apiError(409, "voice_missing", "Configure a voz em Configurações → IA.");
   try {
     const spoken = input.data.text.replace(/(?:https?:\/\/|www\.)\S+|[*_~`]/gi, " ").replace(/\s+/g, " ").trim();
     if (!spoken) return apiError(422, "missing_text", "Escreva o texto da abordagem.");
-    const audio = await measured({org,provider:"elevenlabs",model:voice.settings.model,kind:"voice"},()=>synthesizeVoice(decryptSecret(voice.key), voice.settings, spoken));
+    const audio = await measured({org,provider:voice.settings.provider||"elevenlabs",model:voice.settings.model,kind:"voice",estimate:(voice.settings.rate??0)*spoken.length/1000},async()=>voice.settings.provider&&voice.settings.provider!=="elevenlabs"?(await import("@/server/ai/speech")).speak(org,voice.settings,spoken):synthesizeVoice(decryptSecret(voice.key!), voice.settings, spoken));
     return new Response(new Uint8Array(audio.data), {
       headers: { "Content-Type": "audio/ogg", "Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff" },
     });

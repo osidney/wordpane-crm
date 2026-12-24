@@ -1,5 +1,6 @@
 "use client";
 
+import {ContactLabels} from "@/components/contact-labels"
 import { CadencePanel } from "./cadence";
 import { WhatsApp } from "@/components/channel-icons";
 import { MaskedInput } from "@/components/ui/masked-input";
@@ -234,7 +235,7 @@ export function CompanyDetail({
             {initials}
           </div>
           <div className={s.companyProfileName}>
-            <h2>{company.name}</h2>
+            <h2>{company.name}</h2>{company.contactId&&<ContactLabels key={company.contactId} id={company.contactId}/>}
             <div className={s.companyProfileMeta}>
               {company.category && <span>{company.category}</span>}
               {whatsapp && whatsapp.replace(/\D/g, "") !== digits && (

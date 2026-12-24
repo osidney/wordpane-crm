@@ -98,7 +98,7 @@ async function finishResearch(job: Job, run: Run, token: string, markSummarizing
     returning id`;
   if (!reserved) return;
   const result = await chatJson(researchDraft, researchPrompt(job.company_snapshot, job.service, evidence), {
-    organizationId: job.organization_id, timeoutMs: 15000,
+    role:"prospecting", organizationId: job.organization_id, timeoutMs: 15000,
   });
   if (!result.ok) {
     await update(job, "inconclusive", { message: "A coleta foi concluída, mas a IA não conseguiu preparar o briefing. Confira a configuração do provedor." });
@@ -122,7 +122,7 @@ export async function processResearchJob() {
     }
     const token = decryptSecret(job.secret);
     if (phase === "queued") {
-      const provider = await resolveAiProvider(job.organization_id);
+      const provider = await resolveAiProvider(job.organization_id,"prospecting");
       if (!provider.ok || !provider.provider.model?.trim()) {
         await update(job, "failed", { cost: 0, message: "Configure um provedor de IA ativo e um modelo antes de pesquisar." });
         return true;

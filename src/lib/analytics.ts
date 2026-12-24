@@ -131,6 +131,7 @@ export type LossReasonRowDto = {
 };
 
 export type SalesBlockDto = {
+  labels?:(import('./contact-labels').Label & {cents:number})[];
   period: PeriodDto;
   kpis: {
     newLeads: Comparable;

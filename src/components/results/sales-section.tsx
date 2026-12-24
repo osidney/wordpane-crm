@@ -1,5 +1,6 @@
 "use client";
 
+import {LabelChip} from "@/components/contact-labels"
 import styles from "./results.module.css";
 import type { SalesBlockDto } from "@/lib/analytics";
 import { formatMoneyCents } from "@/lib/money";
@@ -37,6 +38,11 @@ export function SalesSection({
       {data && (
         <div className="space-y-6">
           {data.empty && <p className="text-sm text-text-2">Nenhum lead novo ou fechamento neste período.</p>}
+          {!!data.labels?.length&&<details className="rounded-2xl border bg-background p-4">
+            <summary className="cursor-pointer font-semibold">Conversão e vendas por etiqueta · {data.labels.length}</summary>
+            <p className="my-3 text-xs text-text-2">Negociações criadas no período, pelas etiquetas e etapas atuais. Valores ganhos em {currency}. Os grupos podem se sobrepor.</p>
+            {data.labels.map(l=><div key={l.id} className="grid grid-cols-2 items-center gap-2 border-t py-3 text-sm lg:grid-cols-4"><span><LabelChip label={l}/></span><span>{l.won} de {l.count} ganhas</span><span>{(100*l.won/l.count).toLocaleString("pt-BR",{maximumFractionDigits:1})}% de conversão</span><b>{money(l.cents)}</b></div>)}
+          </details>}
           <div className={styles.metrics}>
             <StatCard
               label="Novos leads"

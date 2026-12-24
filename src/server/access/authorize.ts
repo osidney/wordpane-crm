@@ -8,7 +8,7 @@ const missing = () => Response.json({ error: { code: "not_found", message: "Regi
 const apiModules: Record<string, CrmModule> = {
   mailbox: "mailbox",
   conversations: "inbox", inbox: "inbox", zernio: "inbox", templates: "inbox", "quick-replies": "inbox", uazapi: "inbox", media: "inbox",
-  contacts: "contacts", "contact-lookup": "contacts", "contact-registration": "contacts", pipeline: "pipeline", "sales-tools": "pipeline",
+  labels: "contacts", contacts: "contacts", "contact-lookup": "contacts", "contact-registration": "contacts", pipeline: "pipeline", "sales-tools": "pipeline",
   tasks: "tasks", bookings: "calendar", agenda: "calendar", calendar: "calendar",
   agro: "agro", proposals: "proposals", prospecting: "prospecting", campaigns: "campaigns", asaas: "finance", "billing-registration": "finance",
   analytics: "results", intelligence: "agent", agent: "agent", kb: "agent", lab: "lab", settings: "settings", onboarding: "settings", seed: "settings",

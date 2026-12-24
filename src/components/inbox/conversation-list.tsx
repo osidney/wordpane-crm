@@ -1,4 +1,5 @@
 "use client";
+import {Chips,LabelFilter,useLabels} from "@/components/contact-labels"
 import {MessagesSquare} from "lucide-react";
 import {Headset} from "lucide-react";
 import {portalStates} from "@/lib/portal-inbox";
@@ -198,6 +199,7 @@ export function ConversationList({
       document.removeEventListener("keydown", escape);
     };
   }, [menuFiltros]);
+  const tagData=useLabels(),[tag,setTag]=useState("");
   const [stage, setStage] = useState<string>("all");
   const [connected, setConnected] = useState<{channels: Channel[]; mailboxes: string[]; numbers?:OutboundNumber[]}>({channels: [], mailboxes: []});
   useEffect(() => {
@@ -238,7 +240,7 @@ export function ConversationList({
       setOwnership("all");
       setFilter("esperando");
       setSlaFilter(slaParam === "vencido" ? "overdue" : "all");
-      setStage("all");
+      setStage("all");setTag("");
       setSoloPorVencer(false);
       setSoloAnuncios(false);
       setInbox("all");setKind("all");
@@ -331,7 +333,7 @@ export function ConversationList({
   // Lo del menú «Filtrar» se aplica antes de las pestañas: «Todas» y «No
   // leídas» cuentan dentro de lo filtrado.
   const filtrado = inInbox.filter(
-    (c) => matchesOwner(c.assigneeId) && (!soloPorVencer || porVencer(c)) && (!soloAnuncios || c.anuncio !== null)
+    (c) => (!tag||tagData.links[c.contact.id]?.includes(tag)) && matchesOwner(c.assigneeId) && (!soloPorVencer || porVencer(c)) && (!soloAnuncios || c.anuncio !== null)
   );
   const active = filtrado.filter((conversation) => !conversation.archived && !conversation.postponedUntil);
   const archived = filtrado.filter((conversation) => conversation.archived && !conversation.postponedUntil);
@@ -356,7 +358,7 @@ export function ConversationList({
     filter === "esperando"
       ? waitingForDisplay
       : fijadosPrimero(filter === "unread" ? active.filter((c) => c.unreadCount > 0) : active);
-  const mailRows = stage==="all" && !soloPorVencer && !soloAnuncios
+  const mailRows = !tag && stage==="all" && !soloPorVencer && !soloAnuncios
     ? emails.filter(t=>(kind==="all"||interaction(t)===kind)&&(inbox==="all"||inbox===accountChannel(t.account))&&matchesOwner(t.assigneeId) && matchesQuery(query,{text:[t.name,t.subject ?? "",t.preview,t.account.name,t.social?.caption??""],phone:null})) : [];
   const unreadComments = emails.filter(t=>t.social?.section==="comments"&&t.unread&&!t.archived&&(inbox==="all"||inbox===accountChannel(t.account))).length;
   const activeMail = mailRows.filter(t=>!t.archived);
@@ -398,8 +400,8 @@ export function ConversationList({
     document.getElementById(tabsId + "-" + tab.id)?.focus();
   }
 
-  const nFiltros = Number(kind!=="all")+Number(inbox!=="all")+Number(!!queue)+Number(ownership!=="all") + (stage !== "all" ? 1 : 0) + (soloPorVencer ? 1 : 0) + (soloAnuncios ? 1 : 0);
-  function limpiarFiltros() {
+  const nFiltros = Number(!!tag)+ Number(kind!=="all")+Number(inbox!=="all")+Number(!!queue)+Number(ownership!=="all") + (stage !== "all" ? 1 : 0) + (soloPorVencer ? 1 : 0) + (soloAnuncios ? 1 : 0);
+  function limpiarFiltros() {setTag("");
     setKind("all");setInbox("all");if(queue)setFilter("all");
     setOwnership("all");
     setStage("all");
@@ -477,7 +479,7 @@ export function ConversationList({
                     <option value="all">Toda a equipe</option><option value="mine">Minhas</option><option value="none">Sem responsável</option>
                   </select>
                 </label>
-                {stages.length > 0 && (
+                <LabelFilter data={tagData} value={tag} onChange={setTag}/>{stages.length > 0 && (
                   <label className="block space-y-1">
                     <span className="kicker text-text-3">Etapa</span>
                     <select
@@ -609,7 +611,7 @@ export function ConversationList({
 
         {nFiltros > 0 && (
           <div className="mt-2 flex flex-wrap gap-1.5">
-            {queue&&<FiltroPuesto texto={queue.label} onQuitar={()=>setFilter("all")}/>}
+            {tag&&<FiltroPuesto texto={tagData.labels.find(l=>l.id===tag)?.name||"Etiqueta"} onQuitar={()=>setTag("")}/>}{queue&&<FiltroPuesto texto={queue.label} onQuitar={()=>setFilter("all")}/>}
             {kind!=="all"&&<FiltroPuesto texto={kinds[kind]??kind} onQuitar={()=>setKind("all")}/>}
             {inbox!=="all"&&<FiltroPuesto texto={channelNames[inbox]??inbox} onQuitar={()=>setInbox("all")}/>}
             {ownership!=="all" && <FiltroPuesto texto={ownership==="mine"?"Minhas":"Sem responsável"} onQuitar={()=>setOwnership("all")}/>}
@@ -711,6 +713,9 @@ export function ConversationList({
                             ) : previewText(c.preview);
                           })()}
                         </span>
+                        {(unread || !!tagData.links[c.contact.id]?.length) && (
+                        <span className={styles.previewExtras}>
+                          <Chips data={tagData} id={c.contact.id} max={1} compact />
                         {unread && (
                           <span
                             className={styles.unreadCount}
@@ -720,6 +725,7 @@ export function ConversationList({
                             {c.unreadCount}
                           </span>
                         )}
+                        </span>)}
                       </span>
                       {(c.stageName || c.accountName || minutos !== null) && (
                         <span className={styles.chatMetadata}>

@@ -78,6 +78,12 @@ function createAuth() {
       revokeSessionsOnPasswordReset: true,
       sendResetPassword: async ({ user, token }) => {
         const invitation = invitationDelivery.getStore();
+        if (invitation?.platformRelay) {
+          if (invitation.recovery && invitation.userId === user.id && invitation.platformRelay.email === user.email) {
+            invitation.platformRelay.token = token;
+          }
+          return;
+        }
         const url = new URL("/redefinir-senha", env.APP_BASE_URL);
         url.searchParams.set("token", token);
         if (invitation?.userId === user.id) {

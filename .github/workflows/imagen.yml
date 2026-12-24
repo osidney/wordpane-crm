@@ -109,8 +109,8 @@ jobs:
   distribuir:
     name: Registrar versão na WordPane Plataforma
     needs: [publicar, validar]
-    # As versões 2.16.0, 2.22.0, 3.13.0 e 3.13.1 têm implantação serial direta no servidor atual. Evite uma segunda troca.
-    if: vars.WORDPANE_PLATFORM_RELEASE_URL != '' && github.ref != 'refs/tags/v2.16.0' && github.ref != 'refs/tags/v2.22.0' && github.ref != 'refs/tags/v3.13.0' && github.ref != 'refs/tags/v3.13.1'
+    # As versões 2.16.0, 2.22.0, 3.13.0, 3.13.1 e 3.16.1 têm implantação serial direta no servidor atual. Evite uma segunda troca.
+    if: vars.WORDPANE_PLATFORM_RELEASE_URL != '' && github.ref != 'refs/tags/v2.16.0' && github.ref != 'refs/tags/v2.22.0' && github.ref != 'refs/tags/v3.13.0' && github.ref != 'refs/tags/v3.13.1' && github.ref != 'refs/tags/v3.16.1'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions: {}
@@ -131,8 +131,8 @@ jobs:
   producao:
     name: Implantar no Dokploy
     needs: [publicar, validar]
-    # As versões 2.16.0, 2.22.0, 3.13.0 e 3.13.1 têm implantação serial direta no servidor atual. Evite uma segunda troca.
-    if: vars.WORDPANE_DOKPLOY_HOST != '' && github.ref != 'refs/tags/v2.16.0' && github.ref != 'refs/tags/v2.22.0' && github.ref != 'refs/tags/v3.13.0' && github.ref != 'refs/tags/v3.13.1'
+    # As versões 2.16.0, 2.22.0, 3.13.0, 3.13.1 e 3.16.1 têm implantação serial direta no servidor atual. Evite uma segunda troca.
+    if: vars.WORDPANE_DOKPLOY_HOST != '' && github.ref != 'refs/tags/v2.16.0' && github.ref != 'refs/tags/v2.22.0' && github.ref != 'refs/tags/v3.13.0' && github.ref != 'refs/tags/v3.13.1' && github.ref != 'refs/tags/v3.16.1'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     concurrency:

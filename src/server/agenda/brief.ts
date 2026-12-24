@@ -65,7 +65,7 @@ export async function analyzeSchedule(input: unknown) {
       {
         organizationId: org,
         timeoutMs: 25000,
-        usageContext: { kind: "generation", channel: "agenda" },
+        role:"management", usageContext: { kind: "generation", channel: "agenda" },
       },
     );
     if (reply.ok) return reply.data.analysis;

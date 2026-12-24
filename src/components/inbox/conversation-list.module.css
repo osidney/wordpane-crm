@@ -228,6 +228,16 @@
   min-height: 1.125rem;
 }
 
+.previewExtras {
+  display: flex;
+  align-items: center;
+  gap: .35rem;
+  min-width: 0;
+  max-width: min(8rem, 38cqi);
+  font-size: .75rem;
+}
+.previewExtras .unreadCount { flex: none; }
+
 .chatTitle[data-group] { grid-template-columns: minmax(0, 1fr) auto auto; }
 
 .chatTitle time {

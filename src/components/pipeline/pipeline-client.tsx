@@ -1,5 +1,8 @@
 "use client";
 
+import {createContext,useContext} from "react"
+const LabelContext=createContext<ReturnType<typeof useLabels>|null>(null)
+import {useLabels,LabelFilter,Chips} from "@/components/contact-labels"
 import { AgentMoves, MoveBadge, LiveMoves, MovePhotos } from "./agent-moves";
 import { lastAgentMove, newAgentMoves, type StageMove } from "@/lib/stage-agent";
 import { useCallback, useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
@@ -209,6 +212,7 @@ export function PipelineClient({initialLead=null,legal=false,followupRules=false
   const [query, setQuery] = useState("");
   const [owner, setOwner] = useState("all");
   const [priorityFilter, setPriorityFilter] = useState<"all" | PriorityValue>("all");
+  const tagData=useLabels(),[tag,setTag]=useState("");
   const [lateOnly,setLateOnly]=useState(false);
   const [now,setNow]=useState(Date.now);
   const searchInputRef = useRef<HTMLInputElement>(null);
@@ -468,7 +472,7 @@ export function PipelineClient({initialLead=null,legal=false,followupRules=false
   const value = totalesDeEtapa(open, currency);
   const openValue = open.length > value.sinMonto + value.otraMoneda ? formatMoneyCents(value.totalCents, currency) : "—";
 
-  const hasActiveFilters =
+  const hasActiveFilters = !!tag ||
     query.trim().length > 0 ||
     owner !== "all" ||
     priorityFilter !== "all" ||
@@ -478,11 +482,12 @@ export function PipelineClient({initialLead=null,legal=false,followupRules=false
     setQuery("");
     setOwner("all");
     setPriorityFilter("all");
-    setLateOnly(false);
+    setLateOnly(false);setTag("");
   }
 
   const filteredCurrent = hasActiveFilters
     ? current.filter((lead) => {
+        if(tag&&!tagData.links[lead.contact.id]?.includes(tag))return false;
         if (
           query.trim() &&
           !matchesQuery(query, {
@@ -576,7 +581,7 @@ export function PipelineClient({initialLead=null,legal=false,followupRules=false
         )}
         </div>
 
-        <div className={styles.search}>
+        <LabelFilter data={tagData} value={tag} onChange={setTag}/><div className={styles.search}>
           <Search
             aria-hidden
             className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground"
@@ -709,7 +714,7 @@ export function PipelineClient({initialLead=null,legal=false,followupRules=false
         </select>
       </label>}
       <div className={styles.boardScroll} aria-label="Quadro de negociações">
-        <DndContext
+        <LabelContext.Provider value={tagData}><DndContext
           sensors={sensors}
           collisionDetection={detectBoardCollision}
           accessibility={{
@@ -753,7 +758,7 @@ export function PipelineClient({initialLead=null,legal=false,followupRules=false
               <LeadCard lead={activeLead} currency={currency} now={now} overlay />
             ) : null}
           </DragOverlay>
-        </DndContext>
+        </DndContext></LabelContext.Provider>
       </div>
       </LiveMoves.Provider>
       </MovePhotos.Provider>
@@ -1027,7 +1032,7 @@ function LeadCard({
   const reference = now ?? Date.now();
   const owner = lead.owner;
   const activity = lead.lastMessageAt ?? lead.lastActivityAt;
-  const heading = lead.contact.name;
+  const tagData=useContext(LabelContext);const heading = lead.contact.name;
   const move = lastAgentMove(lead);
   const amount = lead.amountCents === null ? null : formatMoneyCents(lead.amountCents, lead.currency ?? currency);
   const origin = lead.conversationId ? [
@@ -1063,7 +1068,7 @@ function LeadCard({
         </div>
       </div>
 
-      {move && <MoveBadge move={move} />}
+      {tagData&&<Chips data={tagData} id={lead.contact.id}/>}{move && <MoveBadge move={move} />}
       {(amount || onEditAmount || lead.priority) && <div className={styles.leadValue}>
         {!overlay && onEditAmount ? (
           <button

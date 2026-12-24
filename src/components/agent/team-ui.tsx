@@ -747,7 +747,7 @@ function Controls({
         </p>
         <AgentVoice agent={a} update={update}>
           <div className={grid}>
-            {text("voiceId", "ID da voz ElevenLabs", "Voz da empresa")}
+            {text("voiceId", "ID da voz do provedor", "Voz da empresa")}
             {num("speed", "Velocidade · 0,7 a 1,2", 0.7, 1.2, 0.05, "1")}
           </div>
         </AgentVoice>

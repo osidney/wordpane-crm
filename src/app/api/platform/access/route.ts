@@ -12,7 +12,7 @@ import { openEnvelope,seal } from "@/server/platform-envelope";
 const command=z.object({
   nonce:z.string().uuid(),issued:z.number().int(),action:z.enum(["status","reveal","reset","link","unlink","enter"]),
   subject:z.string().regex(/^[a-f0-9]{64}$/).nullable(),origin:z.string().url().max(300),
-  account:z.string().email().optional(),automatic:z.boolean().optional(),
+  account:z.string().email().optional(),automatic:z.boolean().optional(),relay:z.boolean().optional(),
 });
 
 export async function POST(req:Request){
@@ -46,7 +46,7 @@ export async function POST(req:Request){
     const [prefix,domain]=owner.email.split("@");
     return reply("ready",{email:action==="reveal"?owner.email:prefix.slice(0,1)+"•••@"+domain,
       automatic,name:owner.name,last:owner.last_login,linked:Boolean(subject && owner.subject===subject && owner.origin===origin),
-      mail:await smtpEnabled(org)});
+      relay:subject === null,mail:await smtpEnabled(org)});
   }
   const nonce="platform-access:"+data.nonce;
   await sql`delete from verification where identifier='platform-access' and expires_at<now()`;
@@ -54,10 +54,15 @@ export async function POST(req:Request){
     values(${nonce},'platform-access','used',now()+interval '3 minutes') on conflict do nothing returning id`;
   if(!newRequest)return reply("denied");
   if(action==="reset"){
-    if(!await smtpEnabled(org))return reply("mail");
+    const localMail=await smtpEnabled(org);
+    const relay=!localMail && subject===null && data.relay===true && origin.startsWith("https://");
+    if(!localMail && !relay)return reply("mail");
     if(!checkRateLimit("password-reset-account:"+owner.email,{max:3,windowMs:900000}).allowed)return reply("limit");
-    const delivery={org,userId:owner.id,delivered:false,recovery:true};
+    // O destino é o proprietário consultado nesta instalação, nunca um campo do painel.
+    const platformRelay:{email:string;token?:string}|undefined=relay?{email:owner.email}:undefined;
+    const delivery={org,userId:owner.id,delivered:false,recovery:true,platformRelay};
     await invitationDelivery.run(delivery,()=>getAuth().api.requestPasswordReset({body:{email:owner.email}}));
+    if(platformRelay?.token)return reply("relay",{recipient:platformRelay.email,token:platformRelay.token});
     return reply(delivery.delivered?"sent":"mail");
   }
   if(action==="link" && data.account && subject && origin.startsWith("https://")){

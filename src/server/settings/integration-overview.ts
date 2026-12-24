@@ -72,7 +72,7 @@ async function aiCards(org: string, manage: boolean): Promise<IntegrationCard[]>
     },
     {
       id: "voice", title: "Voz no WhatsApp",
-      description: "Usa a ElevenLabs para gerar respostas em áudio.",
+      description: "Gera mensagens com o provedor de voz selecionado.",
       state: !voice ? state("Sem credencial") : voice.mode === "off" ? state("Desativado") : state("Ativo", "active"),
       facts: voice ? [
         { label: "Modelo", value: voice.model },

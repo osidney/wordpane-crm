@@ -1,4 +1,5 @@
 "use client";
+import {ContactLabels} from "@/components/contact-labels"
 import { callCenterEnabled } from "@/lib/call-availability";
 import {PortalAccess} from "./portal-access";
 import { CallHistory } from "./agent-calls";
@@ -392,6 +393,7 @@ export function ContactPanel({
             />
             <ProspectContactLinks contactId={contactId} />
           </div>
+          <ContactLabels key={contactId} id={contactId}/>
           {conversation.channel === "whatsapp" && conversation.contact.phone &&
             <ContactConsent key={contactId} id={contactId} onDraft={onInvoiceDraft}/>}
         </section>

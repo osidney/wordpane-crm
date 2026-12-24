@@ -1,3 +1,4 @@
+import {contactLabelFilter} from "@/server/contact-label-filter"
 import { birthdayKey } from "@/lib/birthday";
 import { connectionAllowed } from "@/server/channels/connection-access";
 import { canReadContact, contactScope } from "@/server/access/scope";
@@ -65,7 +66,7 @@ export const GET = conSesion(async (session, req: Request) => {
   const stageJoin = and(eq(st.id, l.stageId), eq(st.organizationId, c.organizationId), isNull(l.removedFromFunnelAt));
   const priority = sql<typeof l.$inferSelect.priority>`case when ${l.removedFromFunnelAt} is null then ${l.priority} end`;
   const hasConversation = sql<boolean>`exists(select 1 from ${schema.conversation} cv where cv.organization_id = ${c.organizationId} and cv.contact_id = ${c.id} and cv.is_test = false)`;
-  const filter = scoped(c.organizationId, session.organizationId, search, contactScope(session),
+  const filter = scoped(c.organizationId, session.organizationId, search,contactLabelFilter(url), contactScope(session),
     sql`(${c.channel} <> 'whatsapp' or ${c.waIdentity} not like '%@g.us')`,
     includeArchived ? undefined : isNull(c.archivedAt), stageId ? eq(st.id, stageId) : stage ? eq(st.name, stage) : undefined);
   const result = await db.transaction(async tx => {

@@ -1,3 +1,4 @@
+import {assigned} from "./center";
 import { measured } from "@/server/ai/meter";
 import { randomUUID } from "node:crypto";
 import { getSql } from "@/lib/db";
@@ -19,10 +20,10 @@ async function requestAudioProvider(
   provider: AudioProvider,
   path: "audio/transcriptions" | "chat/completions",
   body: object | FormData,
-  timeoutMs = 80_000,
+  timeoutMs = 80_000, routed?:string,
 ) {
   const label = audioProviderLabels[provider];
-  const credential = await audioCredential(org, provider);
+  const credential = routed?{token:routed}:await audioCredential(org, provider);
   if (!credential) throw new ProcessingError(`Configure uma chave da ${label} para processar os áudios.`, true);
   const multipart = body instanceof FormData;
   const res = await fetch(`${apiRoot(audioBaseUrls[provider])}/${path}`, {
@@ -102,8 +103,10 @@ export async function transcribeAudioBytes(
   if (!data.length || data.length > 25 * 1024 * 1024) throw new ProcessingError("Tamanho do áudio incompatível.", true);
   const format = audioFormat(mime, data);
   if (!format) throw new ProcessingError("Formato de áudio incompatível.", true);
+  const route=await assigned(org,"audio")
+  if(route&&(route.vendor==="openai"||route.vendor==="openrouter")){provider=route.vendor;model=route.model}
   const result = await measured({org,provider,model,kind:"transcription",channel:await audioChannel(org,conversation)},()=>requestAudioProvider(
-    org, provider, "audio/transcriptions", transcriptionBody(provider, model, data, format), timeoutMs,
+    org, provider, "audio/transcriptions", transcriptionBody(provider, model, data, format), timeoutMs,route?.token,
   ));
   const transcript = typeof result.text === "string" ? result.text.trim() : "";
   if (!transcript) throw new ProcessingError("Nenhuma fala identificada no áudio.", true);

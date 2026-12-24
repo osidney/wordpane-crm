@@ -1,4 +1,5 @@
 "use client";
+import {Chips,LabelTools,useLabels} from "@/components/contact-labels"
 import {PageControls} from "@/components/ui/page-controls";
 import {ChevronLeft as PageLeft, ChevronRight as PageRight} from "lucide-react";
 import { StageBadge } from "@/components/pipeline/stage-badge";
@@ -42,6 +43,8 @@ import { StartConversation } from "./start-conversation";
 
 export function ContactsClient({intelligence=false,billing=false,initialContact=null,canExport=false,food=false}:{intelligence?:boolean;food?:boolean;billing?:boolean;initialContact?:ContactDto|null;canExport?:boolean}) {
   const router = useRouter();
+  const labels=useLabels(),[checked,check]=useState<string[]>([]),[filterLabels,setFilterLabels]=useState<string[]>([])
+  useEffect(()=>{const id=new URLSearchParams(location.search).get("etiqueta");if(id)setFilterLabels([id])},[])
   const [contacts, setContacts] = useState<ContactDto[]>([]);
   const [query, setQuery] = useState("");
   const [stage, setStage] = useState("all");
@@ -85,6 +88,7 @@ export function ContactsClient({intelligence=false,billing=false,initialContact=
     setFailed(false);
     const timer = setTimeout(async () => {
       const params = new URLSearchParams({page:String(page)});
+      filterLabels.forEach(id=>params.append("label",id));check([]);
       if (query.trim()) params.set("q", query.trim());
       if (stage !== "all") params.set("stageId", stage);
       if (showArchived) params.set("archived","true");
@@ -104,7 +108,7 @@ export function ContactsClient({intelligence=false,billing=false,initialContact=
       }
     }, 150);
     return () => {clearTimeout(timer); controller.abort();};
-  }, [page, query, stage, showArchived, reload]);
+  }, [page, query, stage, showArchived, reload, filterLabels]);
 
   async function patch(id: string, body: Record<string, unknown>) {
     await fetch(`/api/contacts/${id}`, {
@@ -131,11 +135,12 @@ export function ContactsClient({intelligence=false,billing=false,initialContact=
                 <Upload className="h-4 w-4" strokeWidth={1.8} />
                 Importar
               </Button>
-              {canExport && <Link href="/api/contacts/export" prefetch={false} download className="inline-flex items-center rounded-full border border-border px-3 py-1.5 text-xs font-medium hover:bg-accent">Exportar CSV</Link>}
+              {canExport && <Link href={"/api/contacts/export?"+new URLSearchParams(filterLabels.map(id=>["label",id])).toString()} prefetch={false} download className="inline-flex items-center rounded-full border border-border px-3 py-1.5 text-xs font-medium hover:bg-accent">Exportar CSV</Link>}
             </>
           }
         />
       <section aria-label="Diretório de contatos" className={styles.directory}>
+        <div><LabelTools d={labels} ids={checked} filter={filterLabels} select={v=>{setPage(1);setFilterLabels(v)}} clear={()=>{check([]);refetch()}}/>
         <div className={styles.toolbar}>
           <h2 className={styles.directoryTitle}>
             Lista de contatos
@@ -185,9 +190,9 @@ export function ContactsClient({intelligence=false,billing=false,initialContact=
             )}
           </div>
         </div>
-        <div ref={listRef} aria-busy={loading} className={styles.results}>
+        </div><div ref={listRef} aria-busy={loading} className={styles.results}>
           {failed ? <p className="p-4 text-sm">Não foi possível carregar os contatos. <Button variant="ghost" onClick={refetch}>Tentar novamente</Button></p> : loading ? <p className="p-4 text-sm text-muted-foreground">Carregando contatos…</p> : contacts.length === 0 ? (
-            query.trim() || stage !== "all" ? (
+            filterLabels.length || query.trim() || stage !== "all" ? (
               <EmptyState
                 icon={Search}
                 className="h-full"
@@ -223,13 +228,13 @@ export function ContactsClient({intelligence=false,billing=false,initialContact=
                   <tr key={c.id}>
                     <td>
                       <div className="flex min-w-0 items-center gap-3">
-                        <CustomerAvatar name={c.name} seed={c.id} channel={c.channel} />
+                        {labels.edit&&labels.labels.length>0&&<input type="checkbox" aria-label={"Selecionar "+c.name} checked={checked.includes(c.id)} onChange={e=>check(e.target.checked?[...checked,c.id]:checked.filter(x=>x!==c.id))}/>}<CustomerAvatar name={c.name} seed={c.id} channel={c.channel} />
                         <div className="min-w-0">
                           <button type="button" className={styles.contactName} onClick={() => setEditing(c)} aria-label={`Abrir ficha de ${c.name}`}>
                             {c.name}
                           </button>
                           <p className={styles.phone}>{formatPhone(c.phone)}</p>
-                          {c.notes && <p title={c.notes} className={styles.notes}>{c.notes}</p>}
+                          <Chips data={labels} id={c.id}/>{c.notes && <p title={c.notes} className={styles.notes}>{c.notes}</p>}
                           <div className="mt-1 flex flex-wrap gap-1 empty:hidden">
                             {c.archivedAt && <Badge variant="secondary">Arquivado</Badge>}
                             {c.aiPaused && (

@@ -277,7 +277,7 @@ export async function processFollowups() {
           where l.organization_id=f.organization_id and l.id=f.lead_id and (st.kind<>'open' or l.removed_from_funnel_at is not null or (f.lead_stage_id is not null and f.lead_stage_id<>l.stage_id)))
         or (f.stage_event_id is not null and not exists(select 1 from followup_rule r join lead l
           on l.organization_id=r.organization_id and l.id=f.lead_id and l.stage_id=r.stage_id
-          where r.organization_id=f.organization_id and r.id=f.rule_id and r.active and r.starts_at<=f.started_at
+          where r.organization_id=f.organization_id and r.id=f.rule_id and r.active and (r.label_id is null or exists(select 1 from crm_contact_label x join crm_label y on y.organization_id=x.organization_id and y.id=x.label_id and not y.archived where x.organization_id=r.organization_id and x.contact_id=l.contact_id and x.label_id=r.label_id)) and r.starts_at<=f.started_at
             and f.stage_event_id=(select e.id from lead_stage_event e where e.organization_id=l.organization_id and e.lead_id=l.id
               order by e.occurred_at desc,e.id desc limit 1)))
       ) returning f.organization_id,f.id,f.detail`;
@@ -384,7 +384,7 @@ async function enrollRules() {
     left join lateral (select id,created_at from message where organization_id=c.organization_id and conversation_id=c.id
       and type not in ('revoked','system') and (direction='in' or status in ('pending','sent','delivered','read'))
       order by created_at desc,id desc limit 1) latest on true
-    where r.active and ct.wa_identity not like '%@g.us' and crm_contact_connection(ct.channel,ct.wa_identity) is not null
+    where r.active and (r.label_id is null or exists(select 1 from crm_contact_label x join crm_label y on y.organization_id=x.organization_id and y.id=x.label_id and not y.archived where x.organization_id=r.organization_id and x.contact_id=l.contact_id and x.label_id=r.label_id)) and ct.wa_identity not like '%@g.us' and crm_contact_connection(ct.channel,ct.wa_identity) is not null
       and not exists(select 1 from followup_run f where f.organization_id=r.organization_id and f.conversation_id=c.id
         and ((f.rule_id=r.id and f.stage_event_id=e.id) or f.state in ${sql(active)}))
     order by e.occurred_at,e.id limit 40 on conflict do nothing`;
@@ -398,12 +398,12 @@ export async function followupCommand(s: SessionContext, input: FollowupInput) {
     if (input.op === "disable") {
       await sql`update followup_rule set active=false where organization_id=${org} and id=${input.rule}`;
     } else {
-      const [rule] = await sql`insert into followup_rule(organization_id,stage_id,created_by,name,steps)
-        select ${org},id,${s.userId},${input.title},${JSON.stringify(input.steps)}::text::jsonb
+      const [rule] = await sql`insert into followup_rule(organization_id,stage_id,created_by,name,steps,label_id)
+        select ${org},id,${s.userId},${input.title},${JSON.stringify(input.steps)}::text::jsonb,${input.label??null}::uuid
         from pipeline_stage where organization_id=${org} and id=${input.stage} and kind='open'
           and (${input.funnel ?? null}::text is null or funnel_id=${input.funnel ?? null})
         on conflict (organization_id,stage_id) do update set
-          name=excluded.name,steps=excluded.steps,active=true,starts_at=now(),created_by=excluded.created_by
+          label_id=excluded.label_id,name=excluded.name,steps=excluded.steps,active=true,starts_at=now(),created_by=excluded.created_by
         where ${input.funnel ?? null}::text is null or followup_rule.id=${input.id ?? null}::uuid
         returning id`;
       if (!rule) throw new FollowupError("Confira a etapa do funil. Se ela já tiver uma cadência, abra a regra para editar.",409);
@@ -535,7 +535,7 @@ export async function followupRules(s: SessionContext) {
       join sales_funnel f on f.organization_id=st.organization_id and f.id=st.funnel_id
       where st.organization_id=${org} and st.kind='open' order by f.name,st.position`,
     sql<Array<{id:string;stage_id:string;name:string;steps:FollowupStep[];active:boolean}>>`
-      select r.id,r.stage_id,r.name,r.steps,r.active from followup_rule r where r.organization_id=${org} order by r.name`,
+      select r.id,r.stage_id,r.name,r.steps,r.active,r.label_id from followup_rule r where r.organization_id=${org} order by r.name`,
   ]);
   return {stages,rules};
 }

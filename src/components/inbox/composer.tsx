@@ -53,6 +53,7 @@ import { insertAtSelection } from "@/lib/emojis";
 import { mentionBody, MentionPicker, type MentionPerson } from "@/components/mentions/picker";
 import { NOTA_MAX } from "@/lib/notas";
 import actions from "./reply-actions.module.css";
+import {ManualVoice} from "./manual-voice"
 import { VoiceRecorder, type NotaGrabada } from "./voice-recorder";
 import { QuickReplyMenu } from "./quick-reply-menu";
 import { guardarBorrador, leerBorrador } from "@/lib/borradores";
@@ -1023,6 +1024,7 @@ export function Composer({
               setActiveMention(0);
               requestAnimationFrame(() => { editor.focus(); editor.setSelectionRange(start + inserted.length, start + inserted.length); });
             }}><AtSign size={17} aria-hidden /></button>}
+          {conversation.channel==="whatsapp"&&conversation.composer.media&&modo==="responder"&&!file&&text.trim()&&!sending&&<ManualVoice key={conversation.id+text} id={conversation.id} text={text.trim()} className={chatTool} onSend={async archivo=>{const err=await enviarNota({archivo,segundos:0});if(!err&&!/(https?:|www\.|R\$|\d+[.,]\d{2}|código|pix)/i.test(text))setText("");if(err)setError(err);return err}}/>}
           <EmojiPicker
             triggerClassName={chatTool}
             disabled={sending}

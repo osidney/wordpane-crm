@@ -1,5 +1,6 @@
 "use client";
 
+import {LabelSelector} from "@/components/contact-labels"
 import { StageBadge } from "@/components/pipeline/stage-badge";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -16,7 +17,7 @@ import { followupCommand } from "./command";
 import { followupField, followupLabel, StepFields } from "./step-fields";
 import type { FollowupRule, FollowupStage } from "./types";
 
-type Draft={name:string;steps:FollowupStep[]};
+type Draft={label?:string;name:string;steps:FollowupStep[]};
 const icons={manual:ListTodo,review:MessageSquareText,automatic:Sparkles,message:Send};
 const summaries={
   manual:"O responsável recebe uma pendência para acompanhar o cliente.",
@@ -40,7 +41,7 @@ export function FollowupBuilder({stage,rule,listHref,showHeader}:{
 }) {
   const router=useRouter();
   const [refreshing,startTransition]=useTransition();
-  const stored:Draft={name:rule?.name ?? "Retorno · "+stage.name,steps:rule?.steps ?? []};
+  const stored:Draft={label:rule?.label_id??undefined,name:rule?.name ?? "Retorno · "+stage.name,steps:rule?.steps ?? []};
   const [draft,setDraft]=useState(stored);
   const [selected,select]=useState(0);
   const [dragged,setDragged]=useState<number|null>(null);
@@ -91,8 +92,8 @@ export function FollowupBuilder({stage,rule,listHref,showHeader}:{
     }
     setPending(true);
     try {
-      await followupCommand({op:"rule",funnel:stage.funnelId,stage:stage.id,id:rule?.id,title:draft.name,steps:parsed.data});
-      update({name:draft.name.trim(),steps:parsed.data});
+      await followupCommand({op:"rule",label:draft.label,funnel:stage.funnelId,stage:stage.id,id:rule?.id,title:draft.name,steps:parsed.data});
+      update({...draft,name:draft.name.trim(),steps:parsed.data});
       setFeedback({tone:"ok",text:"Cadência salva para novas entradas nesta etapa."});
       startTransition(()=>router.refresh());
     } catch (failure) {
@@ -124,7 +125,7 @@ export function FollowupBuilder({stage,rule,listHref,showHeader}:{
     <div className="rounded-xl border bg-card p-4">
         <label className={cn(followupLabel,"max-w-lg")}>Nome da cadência
           <input name="cadence-name" value={draft.name} maxLength={140} onChange={event=>update({...draft,name:event.target.value})} disabled={busy} className={followupField}/>
-        </label>
+        </label><LabelSelector value={draft.label||""} onChange={label=>update({...draft,label:label||undefined})} all="Todas as etiquetas"/>
       </div>
       <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]">
         <section aria-label="Fluxo visual" className="min-w-0 rounded-xl border bg-subtle p-3 sm:p-5">
