@@ -1,6 +1,7 @@
 .page {
   height: 100%;
   overflow: auto;
+  scrollbar-gutter: stable;
   container-type: inline-size;
   background: var(--wp-canvas);
   color: var(--text);
@@ -59,18 +60,24 @@
   align-items: center;
   gap: 0.55rem;
 }
-.filterBar { container: task-filters / inline-size; }
+.filterBar {
+  container: task-filters / inline-size;
+  min-width: 0;
+  border: 1px solid var(--border);
+  border-radius: 1rem;
+  background: var(--bg-raised);
+  box-shadow: var(--crm-surface-shadow);
+}
 .tools {
   display: grid;
-  grid-template-columns: minmax(0, 1.45fr) minmax(0, 1.2fr) minmax(0, 1fr) minmax(0, 1.4fr) minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) minmax(0, 1.2fr) minmax(0, 1fr) minmax(0, 1.4fr) minmax(0, 1fr);
   gap: .5rem;
-  align-items: start;
-  padding: .85rem 1rem;
-  border-block-end: 1px solid var(--border);
-  background: var(--bg-raised);
+  align-items: center;
+  padding: .75rem;
 }
-.tools[data-origin] {
-  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) minmax(0, 1.2fr) minmax(0, 1fr) minmax(0, 1.45fr) minmax(0, 1fr);
+/* Sem Origem, a busca ocupa também a coluna dela. Os demais filtros ficam no lugar. */
+.tools:not([data-origin]) > :first-child {
+  grid-column: span 2;
 }
 .toolField, .tools .listPickerRow label {
   display: grid;
@@ -129,14 +136,23 @@
 }
 .search svg { flex: none; }
 @container task-filters (max-width: 56rem) {
-  .tools { gap: .4rem; padding: .75rem; }
+  .tools { gap: .4rem; }
   .tools select, .tools .search { padding-inline: .4rem; }
 }
 @container task-filters (max-width: 40rem) {
-  .tools, .tools[data-origin] {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+  .tools {
+    grid-template-columns: minmax(0, 1fr) .75rem .75rem minmax(0, 1fr);
   }
+  .tools > * { grid-column: span 2; }
   .tools:not([data-origin]) > :first-child { grid-column: 1 / -1; }
+  /* A lista divide a última linha com Seção e ainda inclui o botão de criar. */
+  .tools > .listPicker { grid-column: span 3; }
+  .tools > :last-child { grid-column: span 1; }
+}
+@container task-filters (max-width: 22rem) {
+  .tools { padding: .5rem; gap: .3rem; }
+  .tools select { padding-inline: .2rem; font-size: .78rem; }
+  .tools .listPickerRow button { width: 2.125rem; }
 }
 .sectionTag {
   display: inline-flex;
@@ -1071,7 +1087,7 @@ button.taskTag:hover { border-color:currentColor; }
 }
 @container(max-width:41rem){
   .layout .topViews>:global(.wp-section-tabs){gap:.1rem;justify-content:space-between;overflow:visible}
-  .layout .topViews>:global(.wp-section-tabs) button{flex-direction:column;font-size:.69rem;line-height:1.13;gap:.3rem;width:20%;white-space:normal;text-align:center}
+  .layout .topViews>:global(.wp-section-tabs) button{flex:1;min-width:min-content;flex-direction:column;font-size:.69rem;line-height:1.13;gap:.3rem;padding-inline:.05rem;white-space:normal;overflow-wrap:normal;text-align:center}
   .hero :global(.crm-band-actions) :global(.wp-notification-button){width:2.4rem}
   .layout .split .taskRow{gap:.25rem .45rem}
   .split .taskRow>.due{font-size:.7rem}

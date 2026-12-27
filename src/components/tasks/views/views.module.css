@@ -73,8 +73,11 @@
   box-shadow: 0 1px 4px #052b161f;
 }
 .frame button:hover,
-.title:hover {
+.title:hover,
+.card:is(:hover, :focus-within) .title {
   color: var(--accent-text);
+}
+.frame button:where(:not(.title)):hover {
   background: var(--bg-subtle);
 }
 .tools,
@@ -220,7 +223,7 @@
   gap: 0.5rem;
   border-radius: 0.8rem;
 }
-.card:hover {
+.card:is(:hover, :focus-within) {
   border-color: color-mix(in srgb, var(--accent) 42%, var(--border));
 }
 .row {
@@ -535,6 +538,6 @@
   padding: .78rem;
   background: color-mix(in srgb, var(--task-highlight, var(--bg-raised)) 6%, var(--bg-raised));
 }
-.board[data-appearance="tint"] .card:not(:hover) {
+.board[data-appearance="tint"] .card:not(:hover, :focus-within) {
   border-color: color-mix(in srgb, var(--task-highlight, var(--border)) 22%, var(--border));
 }

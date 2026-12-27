@@ -1,5 +1,10 @@
 # Histórico do WordPane CRM
 
+## 5.5.3
+
+- Tarefas ganhou uma barra de filtros de largura completa. O planejamento, a responsabilidade, a lista e a seção mantêm a posição ao alternar a origem. A contagem em Organizar usa o espaço do ícone.
+- No Kanban, o título acompanha o destaque do cartão sem cobrir o fundo com outra cor. As cores personalizadas e o foco de teclado são preservados.
+
 ## 5.5.2
 
 - Configurações → Canais → WAME fica disponível por padrão para administradores autorizados. Também é possível acessar o painel pelo WhatsApp oficial e pelo Status dos canais.

@@ -666,27 +666,7 @@ export function TaskWorkspace({
                 )}
               </div>
             </div>
-          <div
-            className={s.split}
-            data-list={mode === "list" || undefined}
-            data-appearance={mode === "list" && appearance.style !== "default" ? appearance.style : undefined}
-          >
-          <section className={s.list} aria-label="Lista de tarefas">
-            <div className="sr-only">
-              <h2>{views.find((x) => x.id === view)?.label}</h2>
-              {!busy && !failed && (
-                <span aria-live="polite">
-                  {rows.length}{rows.length === 1 ? " item na lista" : " itens na lista"}
-                </span>
-              )}
-              {view === "all" && (
-                <span className={s.hint}>
-                  {scope === "team" ? "Tarefas acessíveis à sua conta · " : ""}
-                  {mode==="list"&&routine?"Pendentes e concluídas hoje":"Somente pendentes"}
-                </span>
-              )}
-            </div>
-            <div className={s.filterBar}>
+            <div className={s.filterBar} role="group" aria-label="Filtros de tarefas">
               <div id="task-search-tools" className={s.tools} data-origin={showOrigin || undefined}>
                 <label className={s.toolField}>
                   Buscar tarefa
@@ -772,6 +752,26 @@ export function TaskWorkspace({
                   </select>
                 </label>
               </div>
+            </div>
+          <div
+            className={s.split}
+            data-list={mode === "list" || undefined}
+            data-appearance={mode === "list" && appearance.style !== "default" ? appearance.style : undefined}
+          >
+          <section className={s.list} aria-label="Lista de tarefas">
+            <div className="sr-only">
+              <h2>{views.find((x) => x.id === view)?.label}</h2>
+              {!busy && !failed && (
+                <span aria-live="polite">
+                  {rows.length}{rows.length === 1 ? " item na lista" : " itens na lista"}
+                </span>
+              )}
+              {view === "all" && (
+                <span className={s.hint}>
+                  {scope === "team" ? "Tarefas acessíveis à sua conta · " : ""}
+                  {mode==="list"&&routine?"Pendentes e concluídas hoje":"Somente pendentes"}
+                </span>
+              )}
             </div>
             {failed && (
               <div role="alert" className={s.alert}>

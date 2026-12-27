@@ -12,6 +12,20 @@
   padding: 0.7rem 0.85rem;
   border-bottom: 1px solid var(--border);
 }
+.filterIcon {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 1.125rem;
+  height: 1.125rem;
+  border-radius: 50%;
+  font-size: .7rem;
+  font-variant-numeric: tabular-nums;
+}
+.filterIcon[data-active] {
+  color: var(--accent-text);
+  background: var(--accent-tint);
+}
 .stack,
 .box,
 .choices {
@@ -152,7 +166,7 @@
 }
 @media (max-width: 420px) {
   .bar .row > button { padding-inline: .2rem; min-height:2.6rem; font-size:.75rem; }
-  .bar .row > button svg { display:none; }
+  .bar .row > button > svg { display:none; }
 }
 
 .timer {

@@ -242,13 +242,16 @@ export function Organize({
       <Button
         size="sm"
         variant="outline"
+        aria-label={count ? `Organizar (${count})` : undefined}
         onClick={() => {
           show(true);
           folderName(prefs.folders[listId] || "");
         }}
       >
-        <Filter size={15} />
-        Organizar{count ? " (" + count + ")" : ""}
+        <span className={s.filterIcon} data-active={count > 0 || undefined} aria-hidden>
+          {count || <Filter size={15} />}
+        </span>
+        Organizar
       </Button>
       {visible && (
         <CrmDialog
