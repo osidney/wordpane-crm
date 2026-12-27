@@ -7,6 +7,7 @@ import { canConfigure } from "@/lib/auth/roles";
 import { canUseModule, needsConversationFilter } from "@/lib/auth/crm-access";
 import { mismoOrigen } from "@/server/oauth/puerta";
 import { academyEnabled } from "@/server/academy/access";
+import { ruleSchema } from "@/server/academy/rules";
 import { insights } from "@/server/academy/insights";
 const handle = withAuth(async (s, req: Request) => {
   const org = s.organizationId;
@@ -24,12 +25,7 @@ const handle = withAuth(async (s, req: Request) => {
     const parsed = z
       .union([
         z.object({ action: z.literal("analyse") }),
-        z.object({
-          action: z.literal("save"),
-          reminders: z.boolean(),
-          support: z.boolean(),
-          news: z.boolean(),
-        }),
+        ruleSchema,
       ])
       .safeParse(await req.json().catch(() => null));
     if (!parsed.success) return apiError(400, "invalid", "Confira as regras.");
@@ -78,7 +74,18 @@ const handle = withAuth(async (s, req: Request) => {
       return Response.json(output.data);
     }
     if (d.support && !canUseModule(s, "tasks", true)) return deny();
-    await getSql()`insert into academy_rules(organization_id,user_id,reminders,news,support) values(${org},${s.userId},${d.reminders},${d.news},${d.support}) on conflict(organization_id) do update set user_id=excluded.user_id,reminders=excluded.reminders,news=excluded.news,support=excluded.support,changed_at=now()`;
+    if (d.reminders && d.channel === "whatsapp" && !canUseModule(s, "inbox", true)) return deny();
+    await getSql()`insert into academy_rules(
+      organization_id,user_id,reminders,news,support,start_days,idle_days,
+      reminder_channel,reminder_interval,reminder_limit,weekly_goal
+    ) values(
+      ${org},${s.userId},${d.reminders},${d.news},${d.support},${d.startDays},${d.idleDays},
+      ${d.channel},${d.repeatDays},${d.limit},${d.weeklyGoal}
+    ) on conflict(organization_id) do update set
+      user_id=excluded.user_id,reminders=excluded.reminders,news=excluded.news,
+      support=excluded.support,start_days=excluded.start_days,idle_days=excluded.idle_days,
+      reminder_channel=excluded.reminder_channel,reminder_interval=excluded.reminder_interval,
+      reminder_limit=excluded.reminder_limit,weekly_goal=excluded.weekly_goal,changed_at=now()`;
   }
   return Response.json(await data(), {
     headers: { "Cache-Control": "private, no-store" },

@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/button";
 import { CreateLinkedTask } from "@/components/tasks/create-linked-task";
 import { historyFilters, variantName, type HistoryFilter, type ReportData, type VariantStats } from "@/lib/campaign-report";
 import type { Content, Spec } from "@/lib/wa-campaign";
+import { ExperimentResults } from "./experiment";
 import { labels, request, type CampaignRow } from "./types";
 
 const formatDate = new Intl.DateTimeFormat("pt-BR", {
@@ -38,7 +39,7 @@ function previewText(message: Content | undefined) {
 function VariantComparison({ groups, spec }: { groups: VariantStats[]; spec: Spec }) {
   return (
     <section className="campaign-panel">
-      <h3>Comparativo de variações</h3>
+      <h3>Entregas e respostas por variação</h3>
       <p>A taxa de resposta considera os contatos que receberam um envio aceito em cada grupo. Cada pessoa conta uma vez, inclusive quando responde ao retorno.</p>
       <div className="campaign-table-scroll">
         <table className="campaign-variant-table">
@@ -57,8 +58,8 @@ function VariantComparison({ groups, spec }: { groups: VariantStats[]; spec: Spe
   );
 }
 
-export function Report({ row, back, initialStatus = "all" }: {
-  row: CampaignRow; back: () => void; initialStatus?: HistoryFilter | "attention";
+export function Report({ row, back, canSuggest, initialStatus = "all" }: {
+  row: CampaignRow; canSuggest: boolean; back: () => void; initialStatus?: HistoryFilter | "attention";
 }) {
   const review = useRef(initialStatus === "attention");
   const [page, setPage] = useState(0);
@@ -114,6 +115,7 @@ export function Report({ row, back, initialStatus = "all" }: {
               tone={tone === "failed" ? "danger" : tone === "seen" ? "blue" : undefined} />
           ))}
         </MetricGrid>
+        <ExperimentResults id={row.id} canSuggest={canSuggest} goal={row.spec.goal ?? "replies"} groups={groups} outcomes={result.outcomes} />
         {groups.length > 1 && <VariantComparison groups={groups} spec={row.spec} />}
       </>}
       <section className="campaign-panel" aria-busy={loading}>

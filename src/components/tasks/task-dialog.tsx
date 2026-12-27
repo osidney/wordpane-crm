@@ -38,6 +38,7 @@ import { Productivity } from "./productivity";
 import { taskFileError, taskFileTypes } from "@/lib/task-files";
 import { TaskAttachmentDialog } from "./attachment-preview";
 import { SavedTaskFile, PendingFiles, clipboardFiles, taskPayload, useTaskFiles } from "./task-files";
+import { clearNewTask, newTaskKey } from "./new-task-draft";
 import { TaskForm } from "./task-form";
 import {
   dateTime,
@@ -249,7 +250,9 @@ export function TaskDialog({
     }
   }
   const close = () => {
-    if (!busy) onClose();
+    if (busy) return;
+    if (!id) clearNewTask(newTaskKey(team.current, origin));
+    onClose();
   };
   const panel = (
     <>

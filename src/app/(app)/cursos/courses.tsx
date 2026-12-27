@@ -217,7 +217,7 @@ export function Courses({
             {tab === "loja" ? (
               <CommerceAdmin />
             ) : tab === "analise" ? (
-              <Insights />
+              <Insights canSend={canSend} onSaved={() => refresh((v) => v + 1)} />
             ) : tab === "resultados" ? (
               <Dashboard
                 data={data}

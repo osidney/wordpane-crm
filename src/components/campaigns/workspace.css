@@ -429,3 +429,42 @@
   .campaign-tile-actions button, .campaign-segments .campaign-chip { min-height: 2.5rem; }
   .campaign-tile-actions .campaign-copy { width: 2.5rem; }
 }
+
+/* Campanhas · teste A/B */
+.campaign-experiment-setup,
+.campaign-idea,
+.campaign-experiment-card {
+  min-width: 0;
+  display: grid;
+  gap: .85rem;
+  padding: 1rem;
+  border-radius: var(--wp-panel-radius);
+  border: 1px solid var(--border);
+  background: var(--bg-raised);
+}
+.campaign-experiment-setup > fieldset { min-width: 0; }
+.campaign-experiment-setup > .campaign-heading > div,
+.campaign-idea .campaign-heading > small { flex: 1 1 15rem; }
+.campaign-idea { font-size: .86rem; background: var(--bg-subtle); overflow-wrap: anywhere; }
+.campaign-idea [role="alert"] { color: var(--danger); }
+.campaign-idea-text { padding: .75rem; white-space: pre-wrap; background: var(--bg-raised); border-radius: .65rem; }
+.campaign-experiment { min-width: 0; }
+.campaign-experiment-grid { display: grid; gap: .7rem; grid-template-columns: repeat(auto-fit, minmax(min(100%, 13.5rem), 1fr)); }
+.campaign-experiment-card { grid-template-rows: auto 1fr auto auto; font-size: .88rem; align-content: start; }
+.campaign-experiment-card:only-child { grid-template-rows: auto 1fr; }
+.campaign-experiment-card[data-leader="true"] { border-color: var(--accent); background: var(--accent-tint); }
+.campaign-experiment-card .campaign-heading { gap: .35rem; }
+.campaign-experiment-card .campaign-heading span { color: var(--accent-text); font-size: .74rem; font-weight: 600; }
+.campaign-experiment-value { font-size: 1.5rem; line-height: 1.15; letter-spacing: -.035em; overflow-wrap: anywhere; }
+.campaign-experiment-track { background: var(--border); height: .32rem; border-radius: 1rem; overflow: hidden; }
+.campaign-experiment-track div { background: var(--accent); height: 100%; border-radius: inherit; }
+.campaign-experiment-card dl { display: grid; gap: .35rem; }
+.campaign-experiment-card:only-child dl { grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr)); gap: 1rem; }
+.campaign-experiment-card dl > div { display: flex; justify-content: space-between; flex-wrap: wrap; gap: .25rem; }
+.campaign-experiment-card dt { color: var(--text-2); }
+.campaign-experiment-card dd { font-weight: 650; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+@container (max-width: 34rem) {
+  .campaign-experiment-setup, .campaign-idea, .campaign-experiment-card { padding: .75rem; }
+  .campaign-idea .campaign-heading button, .campaign-experiment-setup > .campaign-heading button { width: 100%; }
+  .campaign-experiment .campaign-segments button { flex: 1 1 auto; justify-content: center; }
+}

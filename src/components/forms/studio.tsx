@@ -10,6 +10,7 @@ import {
   PanelsTopLeft,
   Inbox,
   ChartNoAxesCombined,
+  History,
   LayoutTemplate,
   Plug,
   Plus,
@@ -66,6 +67,10 @@ import type { TeamDirectory } from "@/lib/work-queue";
 import { Paper } from "./paper";
 import { PageHeader } from "@/components/ui/page-header";
 import { EmptyState } from "@/components/ui/empty-state";
+import { FormVersions } from "./form-versions";
+import { FormResults } from "./form-results";
+import { sourceLabel } from "@/lib/form-traffic";
+import type { FormInsights } from "@/server/forms/insights";
 import { FormDirectory, FormStatus } from "./form-directory";
 import { defaults, type FormItem as RecordForm, type Stage } from "./directory";
 import { Button } from "@/components/ui/button";
@@ -141,6 +146,7 @@ const main = [
     "Automações",
     "Publicação",
     "Resultados",
+    "Versões",
   ];
 const glyphs = [
   PanelsTopLeft,
@@ -153,6 +159,7 @@ const glyphs = [
   Workflow,
   Globe,
   ChartNoAxesCombined,
+  History,
 ];
 const api = "/api/settings/forms/studio";
 function Dialog({
@@ -546,7 +553,8 @@ export function Studio({
               {record && !record.id ? (
                 <p>Salve o formulário antes de acompanhar os resultados.</p>
               ) : (
-                <Answers key={subject?.id} id={subject?.id} results canOpenPipeline={canOpenPipeline} />
+                <Answers key={subject?.id} id={subject?.id} results canOpenPipeline={canOpenPipeline}
+                  compare={record ? () => changeTab(5) : selection ? () => edit(selection, 5) : undefined} />
               )}
             </>
           )}
@@ -960,6 +968,11 @@ export function Studio({
               </section>
             </div>
           )}
+          {record && tab === 5 && (
+            <FormVersions key={record.id + ":" + record.revision} id={record.id} draft={record.draft}
+              team={team} stages={stages} compareDraft={dirty || !!record.hasChanges}
+              onResults={() => changeTab(4)} />
+          )}
           {record && tab === 3 && (
             <section className="wf-card">
               <h3>
@@ -1110,14 +1123,15 @@ type Answer = {
   at: string;
   name: string;
   lead: string | null;
+  source: string | null;
+  version: number | null;
   details: Record<string, unknown>;
 };
-function Answers({ id, results, canOpenPipeline }: { id?: string; results?: boolean; canOpenPipeline: boolean }) {
+function Answers({ id, results, canOpenPipeline, compare }: { id?: string; results?: boolean; canOpenPipeline: boolean; compare?: () => void }) {
   const [page, turn] = useState(0),
-    [data, set] = useState<{
+    [data, set] = useState<FormInsights & {
       rows: Answer[];
       more: boolean;
-      totals: { linked: number; won: number; amounts: string[] };
     }>(),
     [error, fail] = useState(false),
     [attempt, retry] = useState(0);
@@ -1125,7 +1139,7 @@ function Answers({ id, results, canOpenPipeline }: { id?: string; results?: bool
     const c = new AbortController();
     fail(false);
     set(undefined);
-    fetch(api + "?page=" + page + (id ? "&id=" + id : ""), { signal: c.signal })
+    fetch(api + "?page=" + page + (id ? "&id=" + encodeURIComponent(id) : "") + (results ? "" : "&rowsOnly=1"), { signal: c.signal })
       .then(async (r) => {
         if (!r.ok) throw Error();
         const next = await r.json();
@@ -1135,27 +1149,20 @@ function Answers({ id, results, canOpenPipeline }: { id?: string; results?: bool
         if (!c.signal.aborted) fail(true);
       });
     return () => c.abort();
-  }, [page, id, attempt]);
+  }, [page, id, attempt, results]);
   return (
     <section className="wf-card">
       <h3>
         <Inbox />
-        {results ? "Negociações por resposta" : "Respostas recebidas"}
+        {results ? "Resultados dos formulários" : "Respostas recebidas"}
       </h3>
       <div className="wf-pad wf-stack">
         {!id && results && <p>Os indicadores acima consideram apenas formulários visuais. Os negócios abaixo incluem também integrações.</p>}
         {results && data && (
-          <div className="wf-row">
-            <strong>{data.totals.linked} negociações vinculadas</strong>
-            <span>· {data.totals.won} ganhas</span>
-            <span>
-              · Valor das vendas vinculadas{" "}
-              {data.totals.amounts.join(" / ") || "—"}
-            </span>
-            <small>
-              Cada negociação é contada uma vez, mesmo com vários envios.
-            </small>
-          </div>
+          <>
+            <FormResults data={data} sales={canOpenPipeline} compare={compare} />
+            <h2>Respostas recebidas</h2>
+          </>
         )}
         {error
           ? <EmptyState icon={Inbox} title="Não foi possível carregar as respostas." action={<button onClick={() => retry((n) => n + 1)}>Tentar novamente</button>} />
@@ -1167,7 +1174,9 @@ function Answers({ id, results, canOpenPipeline }: { id?: string; results?: bool
                   <details className="wf-answer" key={r.id}>
                     <summary>
                       <span className="wf-answer-name">{r.name}</span>
-                      <span className="wf-answer-title">{r.title}</span>
+                      <span className="wf-answer-title">{r.title}
+                        <small>{sourceLabel(r.source)}{r.version ? " · V" + r.version : ""}</small>
+                      </span>
                       <time dateTime={r.at}>{new Date(r.at).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" })}</time>
                       <span className="wf-tag" data-state={r.lead ? "Publicado" : undefined}>
                         {r.lead ? "Vinculada" : "Sem vínculo"}

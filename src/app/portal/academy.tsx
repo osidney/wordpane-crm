@@ -29,6 +29,8 @@ import type {
   Certificate,
 } from "@/lib/academy";
 import { academyVideo } from "@/lib/academy-video";
+import { nextSteps } from "@/lib/academy-plan";
+import { StudyGoal } from "./study-goal";
 import { LessonTutor } from "./lesson-tutor";
 import { CommerceShop, CommerceBrand } from "./commerce-school";
 import { ExamPanel, LearningPaths, AwardCode } from "./academy-exams";
@@ -728,6 +730,14 @@ export function Academy({ brand }: { brand: string }) {
       });
     return () => controller.abort();
   }, [retry]);
+  const examRequested = params.get("vista") === "prova" ? params.get("curso") : null;
+  const loaded = !!data;
+  useEffect(() => {
+    if (!loaded || !examRequested) return;
+    const node = document.getElementById("ac-final-exam");
+    node?.focus({ preventScroll: true });
+    node?.scrollIntoView({ block: "start" });
+  }, [examRequested, loaded]);
   if (!data)
     return (
       <div role="status" className="ac-box">
@@ -777,23 +787,30 @@ export function Academy({ brand }: { brand: string }) {
       latest: Math.max(0, ...rows.map((p) => Date.parse(p.updatedAt))),
     };
   }
-  const hero = accessible
-    .filter((c) => c.lessonCount && activity(c).percent < 100)
-    .sort((a, b) => activity(b).latest - activity(a).latest)[0];
+  const [suggestion, alternative] = nextSteps(data);
+  const hero = suggestion?.course;
+  function openExam(c: Course) {
+    if (c === course) {
+      const exam = document.getElementById("ac-final-exam");
+      exam?.focus({ preventScroll: true });
+      exam?.scrollIntoView({ block: "start" });
+    } else {
+      void go(c, undefined, "prova");
+    }
+  }
   function feature(c: Course, detail = false) {
     const { next, count, percent, latest } = activity(c);
+    const exam = exams?.[c.id];
+    const exhausted = !!exam && count === c.lessonCount && percent < 100 && exam.scores.length >= exam.limit;
+    const pendingExam = count === c.lessonCount && percent < 100 && !!exam;
     return (
       <section className="ac-feature">
         <div className="ac-stack">
           <strong>
-            {detail
-              ? c.category
-              : count || latest
-                ? "Continue de onde parou"
-                : "Comece seu treinamento"}
+            {detail ? c.category : suggestion?.reason}
           </strong>
           <h2>{c.title}</h2>
-          <p>{detail ? c.description : next?.title}</p>
+          <p>{detail ? c.description : pendingExam ? "Prova final" : next?.title}</p>
           {c.accessible && next ? (
             <>
               <span>
@@ -803,9 +820,9 @@ export function Academy({ brand }: { brand: string }) {
               </span>
               <progress aria-label="Progresso" value={percent} max={100} />
               <div className="ac-row">
-                <button onClick={() => go(c, next)}>
+                <button onClick={() => pendingExam && !exhausted ? openExam(c) : go(c, next)}>
                   <CirclePlay />
-                  {percent === 100
+                  {percent === 100 || exhausted
                     ? "Rever curso"
                     : count === c.lessonCount
                       ? "Fazer prova"
@@ -945,6 +962,11 @@ export function Academy({ brand }: { brand: string }) {
               {course.certificate && "· Com certificado"}
             </p>
           </div>
+          {course.accessible && exams?.[course.id] && (
+            <div id="ac-final-exam" tabIndex={-1}>
+              <ExamPanel course={course} data={data} update={setData} key={course.id} />
+            </div>
+          )}
           {course.accessible && outline(course)}
         </>
       ) : (
@@ -1014,6 +1036,22 @@ export function Academy({ brand }: { brand: string }) {
           ) : (
             <>
               {tab === 0 && hero && feature(hero)}
+              {tab === 0 && <StudyGoal />}
+              {tab === 0 && alternative && (
+                <div className="ac-box">
+                  <div className="ac-row">
+                    <div className="min-w-0">
+                      <small>Outra sugestão para você</small>
+                      <h2 className="block">{alternative.course.title}</h2>
+                      <p>{alternative.reason}{alternative.lesson && " · " + alternative.lesson.title}</p>
+                    </div>
+                    <button className="portal-button"
+                      onClick={() => alternative.lesson ? go(alternative.course, alternative.lesson) : openExam(alternative.course)}>
+                      {alternative.lesson ? "Abrir aula" : "Ver prova"} <ArrowRight />
+                    </button>
+                  </div>
+                </div>
+              )}
               {tab === 0 && <LearningPaths data={data} />}
               {tab === 1 && <CommerceShop />}
               {tab === 1 ? (

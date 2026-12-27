@@ -1,5 +1,15 @@
 # Histórico do WordPane CRM
 
+## 5.3.0
+
+- Nova tarefa permite recuperar um rascunho na mesma aba após atualizar a página. Os arquivos precisam ser anexados novamente. Ao cancelar ou salvar, o rascunho é descartado.
+- Notificações agrupa lembretes do mesmo registro e permite adiar avisos por 15 minutos, uma hora, até as 9h do dia seguinte ou até a data e hora escolhidas. O adiamento vale para a pessoa e empresa neste navegador. O prazo de atendimento continua correndo. O resumo do dia usa contagens dos avisos ativos mediante solicitação e oferece uma versão local se a IA estiver indisponível.
+- Campanhas oferece testes A/B com divisão equilibrada ou manual, objetivo por métrica e sugestões de texto ou próximo teste para revisão. Resultados atribui o valor de cada negociação ganha ao último envio elegível nos sete dias anteriores à primeira venda. Exige acesso ao funil e aos resultados. O valor representa vendas negociadas, independentemente da liquidação financeira.
+- Cursos permite definir metas semanais, acompanhar retomadas e orientar o aluno sobre o próximo passo. A equipe controla canal, intervalo e limite de lembretes. Novos envios precisam ser ativados. O WhatsApp exige autorização individual e conversa elegível. As configurações anteriores de e-mail são preservadas.
+- Formulários compara publicações e rascunhos. Resultados mostra a conversão por origem e por versão. Vendas vinculadas a várias respostas contam uma vez na primeira resposta elegível. Valores em moedas diferentes permanecem separados.
+- Propostas guarda as revisões comerciais e avisa o autor sobre a primeira abertura do link, o retorno e o aceite. A abertura indica acesso ao link, sem identificar o leitor. O retorno interno entra na Agenda após o envio pelo CRM. Por padrão, aparece dois dias antes da validade, limitado ao dia do envio. É possível ajustar, desativar, concluir ou reabrir.
+- Antes de atualizar, faça backup do banco. A inicialização aplica as migrações 0238 a 0241. O histórico começa com os documentos disponíveis e os novos eventos. Respostas e conclusões antigas não recebem origens, versões ou datas estimadas.
+
 ## 5.2.0
 
 - Tarefas mantém a janela de criação, o texto e os arquivos já escolhidos quando o seletor de anexos é cancelado. Continua possível cadastrar uma tarefa sem anexo.

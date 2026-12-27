@@ -88,6 +88,8 @@ export type StudentData = {
   name: string;
 };
 export type AdminData = {
+  goals?: import("./academy-plan").Goal[];
+  idleDays?: number;
   courses: Course[];
   grants: Grant[];
   members: { id: string; name: string; email: string }[];

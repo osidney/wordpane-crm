@@ -1,0 +1,11 @@
+# Verificação local da versão 5.3.0
+
+Usar o simulador em uma cópia de teste. Desabilitar rede externa, envios e provedores reais.
+
+1. Em Tarefas, digitar título e descrição, abrir o seletor de anexos e cancelar. Conferir que os campos continuam preenchidos. Escolher um arquivo, atualizar a página e restaurar o rascunho. Conferir o aviso para reanexar. Cancelar e recarregar. Repetir salvando sem arquivo.
+2. Adiar um aviso no sino. Conferir a recusa de horas passadas. Escolher uma data e um horário futuros. Reabrir, buscar em Adiados e restaurar. Conferir a fila de espera e Meu dia. Trocar de usuário e verificar isolamento. Simular nova espera para o mesmo contato e uma nova versão do lembrete. Verificar que o novo aviso aparece. Gerar o resumo e conferir indicação local. Repetir a busca e a navegação por teclado em 320 e 390 px.
+3. Preparar público sintético em Campanhas. Adicionar variação B e alternar distribuição, testar uma quantidade inválida e trocar a métrica do relatório. Confirmar que o canal oficial exige modelos. Comparar uma negociação com dois envios e uma venda reaberta. Verificar a ausência de valores sem acesso ao funil ou aos resultados.
+4. Em Cursos, abrir Aprendizagem, ajustar a meta na cópia de teste e abrir o portal. Validar meta individual, próxima aula e preferências. Simular aluno sem consentimento, acesso vencido, conversa expirada e limite atingido. Conferir ausência de envio.
+5. Publicar duas versões diferentes de um formulário de teste, salvar um novo rascunho e comparar. Abrir o link com utm_source=instagram e conferir a origem. A venda vinculada duas vezes deve contar uma vez. Conferir registros legados sem versão.
+6. Em Propostas, editar um rascunho e confrontar versões. Simular envio no banco isolado. Conferir a abertura do link público e o aviso do autor. Abrir novamente e verificar que o instante não muda. Ajustar antecedência, abrir a Agenda, concluir e reabrir o retorno e desativá-lo. Simular aceite e vencimento e conferir o encerramento. Não enviar pelo WhatsApp nem gerar cobrança real.
+7. Validar que usuários sem permissão não conseguem alterar a proposta e que dados de outra organização são inacessíveis. Verificar migrações, saúde, layout e console do navegador após reiniciar.

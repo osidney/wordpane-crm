@@ -18,6 +18,8 @@ export default async function Page({
     <CampaignWorkspace
       key={target}
       canEdit={canUseModule(s, "campaigns", true)}
+      canSuggest={canUseModule(s, "campaigns", true) && canUseModule(s, "agent")}
+      canCompareSales={canUseModule(s, "pipeline") && canUseModule(s, "results")}
       initialId={typeof target === "string" ? target : undefined}
     />
   );

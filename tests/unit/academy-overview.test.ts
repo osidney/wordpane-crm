@@ -5,7 +5,7 @@ import type { AdminData, Certificate, Course } from "@/lib/academy";
 import { Access } from "@/app/(app)/cursos/access";
 import { Dashboard } from "@/app/(app)/cursos/dashboard";
 import {
-  certificateTrend, filterActivity, filterCourses, overview,
+  certificateTrend, filterActivity, filterCourses, overview, studyAdvice,
 } from "@/app/(app)/cursos/overview";
 
 const now = new Date(2026, 11, 22, 14).getTime();
@@ -63,6 +63,16 @@ describe("Gestão de cursos", () => {
     expect(filterActivity(activity, "learning", "draft", "luisa")).toHaveLength(1);
     expect(filterActivity(activity, "finished", "vendas", "TWO@")).toHaveLength(1);
     expect(filterActivity(activity, "all", "", "")[0]?.memberId).toBe("three");
+  });
+
+  it("usa o prazo configurado e recomenda a meta apenas ao aluno correspondente", () => {
+    const report = overview({
+      ...data, idleDays: 14, goals: [{ memberId: "one", completed: 2, target: 3 }],
+    }, now);
+    expect(report.attention).toBe(0);
+    expect(studyAdvice(report.activity[0]!)).toContain("Falta 1 aula");
+    expect(report.activity[1]?.goal).toBeUndefined();
+    expect(studyAdvice(report.activity[3]!)).toBe("");
   });
 
   it("mantém os últimos quatorze dias de emissões no fuso local", () => {

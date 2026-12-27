@@ -43,6 +43,7 @@ import { addDaysISO, dayIsoInTz } from "@/lib/time/slots";
 import { useData } from "@/components/prospecting/common";
 import { TaskListPicker } from "./task-list-picker";
 import { DeleteTaskDialog } from "./delete-task-dialog";
+import { loadNewTask, newTaskKey } from "./new-task-draft";
 import { TaskDialog } from "./task-dialog";
 import {
   commitmentNames,
@@ -176,6 +177,10 @@ export function TaskWorkspace({
   const [deleting, setDeleting] = useState<Task | null>(null);
   const [creating, setCreating] = useState(initialNew);
   const [initialOrigin, setInitialOrigin] = useState(origin);
+  const personalDraftKey = newTaskKey(team.current, null);
+  useEffect(() => {
+    if (!initialNew && !origin && loadNewTask(personalDraftKey)) setCreating(true);
+  }, [initialNew, origin, personalDraftKey]);
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
     const timer = setInterval(() => {

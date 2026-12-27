@@ -13,7 +13,7 @@ import { PageControls } from "@/components/ui/page-controls";
 import type { AdminData, Course } from "@/lib/academy";
 import { date, row } from "./shared";
 import {
-  certificateTrend, filterActivity, filterCourses, overview,
+  certificateTrend, filterActivity, filterCourses, overview, studyAdvice,
   type CourseFilter, type Overview, type StudentFilter,
 } from "./overview";
 import styles from "./dashboard.module.css";
@@ -229,6 +229,7 @@ export function Dashboard({ data, edit, access }: Actions & { data: AdminData })
     [summary.activity, filter, course, search],
   );
   const count = summary.activity.length;
+  const delay = summary.idleDays + (summary.idleDays === 1 ? " dia" : " dias");
   function showStudents(courseId: string, status: StudentFilter) {
     setPage(1);
     setCourse(courseId);
@@ -274,7 +275,7 @@ export function Dashboard({ data, edit, access }: Actions & { data: AdminData })
             </h2>
             {summary.attention > 0 && (
               <Button variant="outline" size="sm" onClick={() => showStudents("", "attention")}>
-                <Clock3 size={14} />Sem avanço há 7 dias ou mais ({summary.attention})
+                <Clock3 size={14} />Sem avanço há {delay} ou mais ({summary.attention})
               </Button>
             )}
           </div>
@@ -292,7 +293,7 @@ export function Dashboard({ data, edit, access }: Actions & { data: AdminData })
                 <select aria-label="Filtrar progresso" value={filter} className={formFieldClass}
                   onChange={(e) => { setFilter(e.target.value as StudentFilter); setPage(1); }}>
                   <option value="all">Toda atividade</option>
-                  <option value="attention">Sem avanço há 7 dias ou mais</option>
+                  <option value="attention">Sem avanço há {delay} ou mais</option>
                   <option value="learning">Em andamento</option>
                   <option value="finished">Concluídos</option>
                 </select>
@@ -304,6 +305,9 @@ export function Dashboard({ data, edit, access }: Actions & { data: AdminData })
                       <div>
                         <strong>{a.member?.name || "Aluno indisponível"}</strong>
                         <p className="text-xs text-text-2">{a.course.title}</p>
+                        {a.goal && <p className="mt-1 text-xs text-brand-text">
+                          Meta semanal · {a.goal.completed}/{a.goal.target} aulas
+                        </p>}
                       </div>
                       <div>
                         <p className="text-xs font-semibold">
@@ -313,7 +317,8 @@ export function Dashboard({ data, edit, access }: Actions & { data: AdminData })
                           aria-label={"Progresso de " + (a.member?.name || "aluno")} />
                       </div>
                       <span className="text-xs text-text-2" title={date(a.lastAt)}>
-                        {a.attention ? "Sem avanço há " + a.days + " dias" : date(a.lastAt)}
+                        {a.attention ? "Sem avanço há " + a.days + (a.days === 1 ? " dia" : " dias") : date(a.lastAt)}
+                        {studyAdvice(a) && <span className="mt-1 block font-medium text-foreground">{studyAdvice(a)}</span>}
                       </span>
                       {a.member && (
                         <Button variant="outline" size="sm" onClick={() => access(a.course, a.memberId)}>

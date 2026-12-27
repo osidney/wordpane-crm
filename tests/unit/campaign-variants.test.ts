@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { groupSizes, assignVariants } from "@/server/campaigns/variants";
+import { groupSizes, assignVariants, planExperiment } from "@/server/campaigns/variants";
 import { campaign, draftCampaign, emptySegment } from "@/lib/wa-campaign";
 
 const message = { kind: "text", body: "Oferta", actions: false, booking: false };
@@ -31,4 +31,26 @@ it("valida conteúdo, número de variações e quantidades antes de programar", 
   const draft = {...base, alternatives: [{quantity: 1, message: {...message, body: ""}}]};
   expect(draftCampaign.safeParse(draft).success).toBe(true);
   expect(campaign.safeParse(draft).success).toBe(false);
+});
+
+it("sorteia grupos equilibrados com sobras, sem repetir contatos ou alterar os rascunhos anteriores", () => {
+  const alternatives = [2, 3, 4].map(i => ({ quantity: i, message: { ...message, body: "Oferta " + i } }));
+  const balanced = campaign.parse({ ...base, distribution: "balanced", goal: "sales", alternatives });
+  const manual = campaign.parse({ ...base, alternatives });
+  expect(draftCampaign.parse(balanced)).toMatchObject({ distribution: "balanced", goal: "sales" });
+  expect(planExperiment(37, manual).groups).toEqual([28, 2, 3, 4]);
+  const { groups, groupError } = planExperiment(37, balanced);
+  expect(groups).toEqual([10, 9, 9, 9]);
+  expect(groupError).toBeUndefined();
+  const assignments = assignVariants("campanha", recipients, groups);
+  expect(assignments.size).toEqual(37);
+  expect(assignments).toEqual(assignVariants("campanha", [...recipients].reverse(), groups));
+  expect(planExperiment(3, balanced).groupError).toMatch("pelo menos um contato");
+});
+
+it("impede variações repetidas e distribuições inválidas antes da confirmação", () => {
+  const spec = campaign.parse({ ...base, alternatives: [{ quantity: 4, message }] });
+  expect(planExperiment(10, spec).groupError).toMatch("idênticas");
+  expect(campaign.safeParse({ ...base, distribution: "all" }).success).toBe(false);
+  expect(campaign.safeParse({ ...base, goal: "outro" }).success).toBe(false);
 });

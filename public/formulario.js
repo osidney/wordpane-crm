@@ -19,6 +19,7 @@
   ])
     if (source.searchParams.has(k))
       url.searchParams.set(k, source.searchParams.get(k));
+  frame.referrerPolicy = "no-referrer";
   frame.src = url.href;
   frame.title = "Formulário";
   frame.style.cssText = "display:block;width:100%;height:780px;border:0";

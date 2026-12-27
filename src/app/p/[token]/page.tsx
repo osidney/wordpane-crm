@@ -2,6 +2,7 @@ import { issuerLines } from "@/lib/proposal-issuer";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Download, FileText } from "lucide-react";
+import { LinkOpened } from "./link-opened";
 import { Accept } from "@/components/proposals/accept";
 import { getPublicDocument } from "@/server/proposals/service";
 import { todayInBrazil } from "@/server/asaas/types";
@@ -25,6 +26,7 @@ export default async function PublicProposal({
   const expired = doc.validUntil < todayInBrazil();
   return (
     <main className={s.publicShell}>
+      {!expired && doc.status==="published" && <LinkOpened token={token}/>}
       <article className={`${s.sheet} ${layout.document}`}>
         <header className={`${s.documentHead} crm-brand-band`}>
           <div className={`${s.docBrand} ${layout.brand}`}>

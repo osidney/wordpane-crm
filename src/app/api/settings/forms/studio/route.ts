@@ -4,10 +4,11 @@ import { z } from "zod";
 import { withAuth, parseBody, apiError } from "@/lib/api";
 import { canConfigure } from "@/lib/auth/roles";
 import { canUseModule, needsConversationFilter } from "@/lib/auth/crm-access";
-import { getDb, schema } from "@/lib/db";
+import { getDb, getSql, schema } from "@/lib/db";
 import { scoped } from "@/lib/db/tenant";
 import { decryptSecret } from "@/lib/crypto";
-import { studio, problem } from "@/lib/form-studio";
+import { formInsights } from "@/server/forms/insights";
+import { studio, problem, type Design } from "@/lib/form-studio";
 import { formsActive } from "@/server/forms/studio";
 import { lockFormIntake, type Submission } from "@/server/forms/intake";
 import { sameOriginWrite } from "@/server/zernio/inbox-extra";
@@ -172,6 +173,23 @@ export const GET = withAuth(async (u, req: Request) => {
     page = Number(q.get("page") || 0);
   if (!Number.isSafeInteger(page) || page < 0 || page > 100000)
     return bad("Página inválida.");
+  if (q.has("history")) {
+    if (!id || !z.uuid().safeParse(id).success) return bad("Formulário inválido.");
+    const version = Number(q.get("version") ?? 0);
+    if (!Number.isSafeInteger(version) || version < 0 || version > 2147483647)
+      return bad("Versão inválida.");
+    const query = getSql();
+    const headers = { "Cache-Control": "private, no-store" };
+    if (version) {
+      const [row] = await query<{design: Design}[]>`
+        select design from form_publication
+        where organization_id = ${org} and hook_id = ${id} and version = ${version}`;
+      return row ? Response.json(row, { headers }) : apiError(404, "not_found", "Versão indisponível.");
+    }
+    const versions = await query`select version, published_at as "publishedAt" from form_publication
+      where organization_id = ${org} and hook_id = ${id} order by version desc`;
+    return Response.json({ versions }, { headers });
+  }
   const db = getDb(),
     scope = scoped(a.organizationId, org, id ? eq(a.hookId, id) : undefined);
   const rows = await db
@@ -181,6 +199,8 @@ export const GET = withAuth(async (u, req: Request) => {
       at: a.createdAt,
       content: a.content,
       lead: a.leadId,
+      source: sql<string | null>`form_answer.traffic_source`,
+      version: sql<number | null>`form_answer.form_version`,
     })
     .from(a)
     .innerJoin(h, scoped(h.organizationId, org, eq(h.id, a.hookId)))
@@ -188,41 +208,13 @@ export const GET = withAuth(async (u, req: Request) => {
     .orderBy(desc(a.createdAt), desc(a.id))
     .limit(21)
     .offset(page * 20);
-  // Cada negociação vinculada entra no relatório uma única vez.
-  const l = schema.lead;
-  const leads = await db
-    .selectDistinct({
-      id: l.id,
-      kind: s.kind,
-      amount: l.amountCents,
-      currency: l.currency,
-    })
-    .from(a)
-    .innerJoin(l, scoped(l.organizationId, org, eq(l.id, a.leadId)))
-    .innerJoin(s, scoped(s.organizationId, org, eq(s.id, l.stageId)))
-    .where(scope);
-  const won = leads.filter((l) => l.kind === "won");
-  const sums = new Map<string, number>();
-  for (const l of won)
-    if (l.amount !== null) {
-      const code = l.currency || "Sem moeda";
-      sums.set(code, (sums.get(code) || 0) + l.amount);
-    }
-  const totals = {
-    linked: leads.length,
-    won: won.length,
-    amounts: Array.from(
-      sums,
-      ([code, n]) =>
-        code +
-        " " +
-        (n / 100).toLocaleString("pt-BR", { minimumFractionDigits: 2 }),
-    ),
-  };
+  const report = q.has("rowsOnly")
+    ? null
+    : await formInsights(org, id, canUseModule(u, "pipeline"));
   return Response.json(
     {
       more: rows.length > 20,
-      totals,
+      ...report,
       rows: rows.slice(0, 20).map(({ content, ...r }) => {
         const d: Submission = JSON.parse(decryptSecret(content));
         return {
@@ -235,7 +227,9 @@ export const GET = withAuth(async (u, req: Request) => {
             Mensagem: d.message,
             ...d.profile,
             ...d.extras,
-            ...d.origin,
+            ...Object.fromEntries(Object.entries(d.origin || {}).filter(([key]) =>
+              ["utm_source","utm_medium","utm_campaign","utm_content","utm_term"].includes(key)
+            )),
           },
         };
       }),

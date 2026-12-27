@@ -1,4 +1,4 @@
-import { eq, isNotNull } from "drizzle-orm";
+import { eq, getTableColumns, isNotNull, sql } from "drizzle-orm";
 import { getDb, getSql, schema } from "@/lib/db";
 import { scoped } from "@/lib/db/tenant";
 import { z } from "zod";
@@ -19,7 +19,11 @@ export async function publicHook(id: string) {
     .where(eq(h.id, id));
   if (!key) return;
   const [hook] = await getDb()
-    .select()
+    .select({
+      ...getTableColumns(h),
+      version: sql<number | null>`(select max(v.version) from form_publication v
+        where v.organization_id = ${h.organizationId} and v.hook_id = ${h.id})`,
+    })
     .from(h)
     .where(
       scoped(h.organizationId, key.org, eq(h.id, id), isNotNull(h.published)),

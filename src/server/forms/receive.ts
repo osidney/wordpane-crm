@@ -1,6 +1,7 @@
 import { nativeSubmission } from "./studio";
 import { createHash } from "node:crypto";
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
+import { trafficSource } from "@/lib/form-traffic";
 import { apiError } from "@/lib/api";
 import { getDb, schema } from "@/lib/db";
 import { scoped } from "@/lib/db/tenant";
@@ -39,7 +40,7 @@ export async function lookupWebhook(req: Request, token: string) {
 }
 export async function receive(
   req: Request,
-  hook: typeof schema.formHook.$inferSelect,
+  hook: typeof schema.formHook.$inferSelect & { version?: number | null },
   verifiedOrigin?: Record<string, string>,
 ) {
   const db = getDb(),
@@ -141,10 +142,11 @@ export async function receive(
       const leadId = pending
         ? null
         : await saveFormSubmission(tx, current, data, now, matches[0]?.id);
+      const answerId = crypto.randomUUID();
       await tx
         .insert(schema.formAnswer)
         .values({
-          id: crypto.randomUUID(),
+          id: answerId,
           organizationId: org,
           hookId: hook.id,
           fingerprint,
@@ -152,6 +154,13 @@ export async function receive(
           leadId,
           content: encryptSecret(JSON.stringify(data)),
         });
+      // Apenas uma versão conhecida da página pública pode receber crédito.
+      // Integrações registram o canal, mas não possuem uma visualização no CRM.
+      const version = hook.published && hook.version && req.headers.get("X-Form-Version") === String(hook.version)
+        ? hook.version : null;
+      const source = hook.published && !version ? null : trafficSource(data.origin);
+      await tx.execute(sql`update form_answer set traffic_source = ${source}, form_version = ${version}
+        where organization_id = ${org} and hook_id = ${hook.id} and id = ${answerId}`);
       const review = pending ? encryptSecret(JSON.stringify(data)) : null;
       if (receipt)
         await tx

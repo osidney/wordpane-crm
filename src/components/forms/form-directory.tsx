@@ -104,7 +104,7 @@ export function FormDirectory({
                   <FormStatus item={r} />
                 </div>
                 {r.live && r.hasChanges ? (
-                  <button type="button" className="bare wf-pending" onClick={() => edit(r)}>
+                  <button type="button" className="bare wf-pending" onClick={() => edit(r, 5)}>
                     <Pencil aria-hidden /> Revisar alterações não publicadas
                   </button>
                 ) : (

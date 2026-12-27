@@ -14,7 +14,7 @@ import { getSettings } from "@/server/agenda/settings";
 import { agendaEnabled } from "@/server/agenda/flag";
 import { getGoogleCredentials } from "@/server/agenda/connectors/google-credentials";
 import { type Spec, type Content, type Filters } from "@/lib/wa-campaign";
-import { assignVariants, groupSizes } from "./variants";
+import { assignVariants, planExperiment } from "./variants";
 export class CampaignError extends Error {}
 export async function enabled(org: string) {
   const [r] =
@@ -189,9 +189,7 @@ export async function preview(org: string, s: Spec) {
     seen.add(number);
     return true;
   });
-  const groups = groupSizes(recipients.length, s.alternatives ?? []);
-  const groupError = groups.length > 1 && groups[0]! < 1
-    ? `O público elegível tem ${recipients.length} contato(s). Ajuste as quantidades para reservar pelo menos um contato para cada variação, incluindo a variação A.` : undefined;
+  const { groups, groupError } = planExperiment(recipients.length, s);
   const token = createHash("sha256")
     .update(
       JSON.stringify([

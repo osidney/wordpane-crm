@@ -48,13 +48,16 @@ export async function moduleEntries(input: {
   const wants = (kind: Kind) => kinds.has(kind) && (filter === "all" || filter === kind);
   const startIso = start.toISOString(), endIso = end.toISOString();
   const [proposals, campaigns, emails, prospects, classes, barber, legal, clinic, pets, projects] = await Promise.all([
-    wants("proposal") ? pg<{ id: string; title: string; name: string; day: string }[]>`
-      select p.id,p.title,c.name,p.valid_until::text as day
+    wants("proposal") ? pg<{ id: string; title: string; name: string; day: string; follow: boolean }[]>`
+      select p.id,p.title,c.name,d.day::text as day,d.follow
       from crm_proposal p
       join crm_proposal_fulfillment f on f.proposal_id=p.id and f.organization_id=p.organization_id
       join contact c on c.id=p.contact_id and c.organization_id=p.organization_id
+      left join crm_proposal_return r on r.id=p.id and r.organization_id=p.organization_id
+      cross join lateral (values (p.valid_until,false),(r.return_on,true)) as d(day,follow)
       where p.organization_id=${org} and p.status='published' and f.proposal_sent_at is not null
-        and p.valid_until between ${from}::date and ${myDay?.proposalsThrough ?? to}::date
+        and (not d.follow or p.valid_until>=(now() at time zone 'America/Sao_Paulo')::date)
+        and d.day between ${from}::date and ${myDay?.proposalsThrough ?? to}::date
         ${myDay && !myDay.team ? pg`and p.created_by=${viewer?.userId ?? ""}` : pg``}` : [],
     wants("campaign") ? pg<{ id: string; name: string; state: string; eventAt: Date | string; started: boolean; hasWindow: boolean }[]>`
       select c.id,c.name,c.state,e.at as "eventAt",delivery.first_sent is not null as started,
@@ -126,9 +129,9 @@ export async function moduleEntries(input: {
       status:new Date(c.at)>new Date()?"Programada":"Realizada",
       recordHref:"/academias?guia=classes&turma="+encodeURIComponent(c.id),recordLabel:"Abrir turma"})),
     ...proposals.map(p => ({
-      id: p.id, kind: "proposal" as const,customer:p.name, day: p.day, time: "", name: p.title,
-      description: "Validade da proposta enviada · " + p.name,
-      status: p.day < today ? "Vencida" : "Aguardando aceite",
+      id: p.follow ? p.id+"-retorno" : p.id, kind: "proposal" as const,customer:p.name, day: p.day, time: "", name: p.follow ? "Retorno · " + p.title : p.title,
+      description: (p.follow ? "Acompanhar proposta com " : "Validade da proposta enviada · ") + p.name,
+      status: p.follow ? p.day < today ? "Retorno em atraso" : "Retorno programado" : p.day < today ? "Vencida" : "Aguardando aceite",
       recordHref: "/propostas?id=" + encodeURIComponent(p.id), recordLabel: "Abrir proposta",
     })),
     ...campaigns.map(c => ({

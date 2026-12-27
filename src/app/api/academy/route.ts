@@ -3,6 +3,7 @@ import { canConfigure } from "@/lib/auth/roles";
 import { canUseModule, needsConversationFilter } from "@/lib/auth/crm-access";
 import { mismoOrigen } from "@/server/oauth/puerta";
 import { academyEnabled } from "@/server/academy/access";
+import { adminGoals } from "@/server/academy/goals";
 import { adminSchema } from "@/server/academy/validation";
 import {
   adminData,
@@ -47,8 +48,9 @@ const handle = withAuth(async (s, req: Request) => {
       throw err;
     }
   }
+  const [data, goals] = await Promise.all([adminData(org), adminGoals(org)]);
   return Response.json(
-    { ...(await adminData(org)), warning },
+    { ...data, ...goals, warning },
     { headers: { "Cache-Control": "private, no-store" } },
   );
 });

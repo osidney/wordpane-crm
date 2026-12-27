@@ -78,6 +78,8 @@ export const campaign = z.object({
   filters: segment,
   contactIds: contactIds.optional(),
   first: content,
+  distribution: z.enum(["manual", "balanced"]).optional(),
+  goal: z.enum(["replies", "sales", "revenue"]).optional(),
   alternatives: z.array(z.object({ quantity, message: content })).max(4).optional(),
   follow: content.nullable(),
   replyStage: z.string().max(160).optional(),

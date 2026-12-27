@@ -1,5 +1,6 @@
 "use client";
 
+import { ProposalActivity } from "./activity";
 import { InternalComments } from "@/components/mentions/comments";
 import {RegistrationLink} from "@/components/contacts/registration-link";
 import Link from "next/link";
@@ -47,12 +48,14 @@ export function ProposalDetail({
   proposal: p,
   links,
   canManage,
+  canEdit = false,
   canCreateProject = false,
   today,
 }: {
   proposal: Document & { contactId: string; visibleFields: Field[] };
   links: { url: string; pdfUrl: string } | null;
   canManage: boolean;
+  canEdit?: boolean;
   canCreateProject?: boolean;
   today: string;
 }) {
@@ -210,6 +213,7 @@ export function ProposalDetail({
               )}
             </section>
           )}
+          <ProposalActivity key={p.id+"-"+revision} id={p.id} canEdit={canEdit && p.status!=="accepted" && (p.status==="draft" || p.validUntil>=today)}/>
         </div>
         <aside className={s.side}>
           <section className={s.quoteSummary} aria-label="Valor da proposta">

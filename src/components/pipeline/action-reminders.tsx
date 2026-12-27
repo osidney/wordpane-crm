@@ -1,5 +1,7 @@
 "use client";
-import {useRef} from "react"
+import {useSnoozes} from "@/components/ui/snoozes";
+import {noticeKey} from "@/lib/activity";
+import {useMemo,useRef} from "react"
 import {quietNow,alertLabels,defaultAlerts,type Alerts} from "@/lib/settings-center"
 import { StageBadge } from "./stage-badge";
 import s from "./action-reminders.module.css";
@@ -7,17 +9,25 @@ import Link from "next/link";
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
 import { ShieldAlert, ArrowUpRight, Bell, ChevronRight, ChevronUp, ChevronDown, ClipboardCheck, ContactRound, Filter, Layers, AtSign, RotateCcw, X } from "lucide-react";
 
-type Reminder = { taskReminder?:number; leadId?: string; name?: string; source?: string; funnel?: string; stage?: string; stageColor?: string | null;  kind?:"finance"|"incident"|"task"|"mention"|"crmMention"|"followup"|"entry"|"review"; href?:string; taskId?:string; id: string; version: number; contact: string; action: string; due: string };
+export type Reminder = { conversationId?:string; taskReminder?:number; leadId?: string; name?: string; source?: string; funnel?: string; stage?: string; stageColor?: string | null;  kind?:"proposal"|"finance"|"incident"|"task"|"mention"|"crmMention"|"followup"|"entry"|"review"; href?:string; taskId?:string; id: string; version: number; contact: string; action: string; due: string };
 export const reminderHref = (item: Reminder) => item.href ?? (item.kind
   ? "/tarefas/" + encodeURIComponent(item.taskId ?? item.id)
   : "/pipeline?oferta=" + encodeURIComponent(item.leadId ?? item.id));
 export const isMentionReminder = (item: Reminder) => item.kind === "mention" || item.kind === "crmMention";
-export const isArrival = (item: Reminder) => item.kind === "finance" || item.kind === "incident" || item.kind === "entry" || item.kind === "review";
-export const reminderTime = (item: Reminder) => item.kind === "finance" || item.kind === "incident" ? "Alerta" : isArrival(item) ? "Entrada" : isMentionReminder(item) ? "Menção" : "Prazo";
+export const isArrival = (item: Reminder) => item.kind === "proposal" || item.kind === "finance" || item.kind === "incident" || item.kind === "entry" || item.kind === "review";
+export const returnDay = (item:Reminder) => item.kind==="proposal" && item.version===2
+  ? new Date(item.due).toLocaleDateString("pt-BR",{timeZone:"America/Sao_Paulo",day:"2-digit",month:"short"})
+  : null;
+export const reminderTime = (item: Reminder) => item.kind === "proposal" || item.kind === "finance" || item.kind === "incident" ? "Alerta" : isArrival(item) ? "Entrada" : isMentionReminder(item) ? "Menção" : "Prazo";
 const endpoint = "/api/pipeline/action-reminders";
 const RemindersContext = createContext<Reminder[]>([]);
-export function useActionReminders() {
+export function useAllReminders() {
   return useContext(RemindersContext);
+}
+export function useActionReminders() {
+  const {until}=useSnoozes();
+  const all=useAllReminders();
+  return useMemo(()=>all.filter(item=>!until[noticeKey(item)]),[all,until]);
 }
 export function RemindersProvider({children}: {children: ReactNode}) {
   const [items, setItems] = useState<Reminder[]>([]);
@@ -53,6 +63,7 @@ export async function dismissReminder(reminder: Reminder) {
 }
 
 const kinds = {
+  proposal: [ClipboardCheck, "Abrir proposta"],
   finance: [Bell, "Ver custos"],
   incident: [ShieldAlert, "Abrir conversa"],
   entry: [Bell, "Abrir negociação"],
@@ -88,7 +99,7 @@ function ReminderCard({item, more, expand}: {item: Reminder; more: number; expan
       <span className={s.icon}><Icon size={19} aria-hidden /></span>
       <strong>{title}</strong>
       <time dateTime={item.due} title={reminderTime(item)}>
-        {date.toLocaleDateString("pt-BR",{day:"2-digit",month:"2-digit"})} · {date.toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit"})}
+        {returnDay(item) ?? date.toLocaleString("pt-BR",{day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"})}
       </time>
       <button type="button" onClick={close} disabled={busy} aria-label={"Dispensar lembrete de "+item.contact}><X size={16}/></button>
     </div>
@@ -107,7 +118,7 @@ function ReminderCard({item, more, expand}: {item: Reminder; more: number; expan
 }
 
 import {playAlert} from "@/components/settings/alert-tone"
-const keyFor=(r:Reminder)=>[r.kind,r.id,r.version,r.taskReminder].join(":")
+const keyFor=noticeKey
 export function ActionReminders({preferences=defaultAlerts}:{preferences?:Alerts}={}) {
   const all=useActionReminders()
   const known=useRef<Map<string,number>|null>(null)

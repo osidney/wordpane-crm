@@ -2,6 +2,7 @@
 import { useEffect, useState } from "react";
 import {
   AlarmClock,
+  Target,
   ChartNoAxesCombined,
   Download,
   Sparkles,
@@ -9,7 +10,7 @@ import {
 } from "lucide-react";
 import { askCrm } from "@/components/ui/ask-crm";
 import { Button } from "@/components/ui/button";
-import { Panel, stack, row, muted } from "./shared";
+import { Panel, stack, row, muted, field } from "./shared";
 import type { insights } from "@/server/academy/insights";
 type Report = Awaited<ReturnType<typeof insights>>;
 const url = "/api/academy/insights";
@@ -57,12 +58,12 @@ function download(report: Report) {
   setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 }
 const toggles = {
-  reminders: "Lembrar por e-mail após 3 dias sem começar ou 7 dias sem avançar",
+  reminders: "Enviar lembretes de início e retomada",
   news: "Avisar por e-mail quando houver novas aulas",
   support:
     "Criar tarefa de acompanhamento para mim após duas tentativas sem aprovação",
 };
-export function Insights() {
+export function Insights({ canSend, onSaved }: { canSend: boolean; onSaved: () => void }) {
   const [report, set] = useState<Report>(),
     [message, msg] = useState(""),
     [answer, show] = useState(""),
@@ -87,7 +88,11 @@ export function Insights() {
       !(await askCrm({
         title: "Ativar avisos aos alunos?",
         message:
-          "Alunos com acesso vigente poderão receber e-mails automáticos, inclusive em matrículas anteriores.",
+          "As regras também valem para matrículas anteriores com acesso vigente. " +
+          (report.rules.reminders ? "Lembretes por " +
+            (report.rules.channel === "whatsapp" ? "WhatsApp" : "e-mail") +
+            " com até " + report.rules.limit + " tentativa(s) por período de inatividade em cada curso. " : "") +
+          (report.rules.news ? "Novas aulas geram avisos por e-mail." : ""),
         confirmLabel: "Salvar regras",
         tone: "warning",
       }))
@@ -109,6 +114,7 @@ export function Insights() {
       if (action === "analyse") show(d.answer);
       else {
         set(d);
+        onSaved();
         msg("Regras salvas.");
       }
     } catch {
@@ -120,6 +126,16 @@ export function Insights() {
   if (!report)
     return <p role="status">{message || "Carregando indicadores…"}</p>;
   const max = Math.max(1, ...report.weeks.map((x) => x.total));
+  const { rules } = report;
+  const update = (values: Partial<Report["rules"]>) => set({ ...report, rules: { ...rules, ...values } });
+  function numberField(key: "startDays" | "idleDays" | "weeklyGoal" | "repeatDays" | "limit", label: string, max: number) {
+    return <label className="text-sm font-semibold">
+      {label}
+      <input type="number" required min={1} max={max} step={1}
+        className={field} value={rules[key] || ""}
+        onChange={(e) => update({ [key]: Number(e.target.value) })} />
+    </label>;
+  }
   return (
     <div className={stack}>
       <Panel
@@ -193,6 +209,71 @@ export function Insights() {
           Registros anteriores à atualização entram na semana da migração.
         </p>
       </Panel>
+      <Panel title="Metas e retomada" icon={Target}
+        action={<span className="wp-count">{report.returned} de {report.contacted} voltaram após o lembrete</span>}>
+        <form onSubmit={(e) => { e.preventDefault(); void submit("save"); }}>
+          <fieldset disabled={busy} className={stack}>
+            <div className="grid items-start gap-4 rounded-xl bg-subtle p-4 md:grid-cols-2">
+              <div className={stack}>
+                {numberField("weeklyGoal", "Meta semanal padrão em aulas", 30)}
+                <p className={muted}>
+                  Cada aluno pode ajustar sua meta no portal. A semana começa na segunda-feira, no horário de Brasília.
+                </p>
+              </div>
+              <div className={stack}>
+                {numberField("idleDays", "Dias sem avanço para sugerir retomada", 90)}
+                <p className={muted}>
+                  A visão geral destaca alunos com esse tempo sem atividade, mesmo com os lembretes desligados.
+                </p>
+              </div>
+            </div>
+            <h3 className="flex items-center gap-2 font-bold"><AlarmClock size={17} /> Automações de aprendizagem</h3>
+            <label className="flex items-center gap-3 font-semibold">
+              <input type="checkbox" className="size-4 shrink-0 accent-primary" checked={rules.reminders}
+                onChange={(e) => update({ reminders: e.target.checked })} />
+              {toggles.reminders}
+            </label>
+            {rules.reminders && (
+              <div className="space-y-3 rounded-xl border p-4">
+                <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+                  {numberField("startDays", "Dias sem iniciar", 90)}
+                  <label className="text-sm font-semibold">
+                    Canal
+                    <select className={field} value={rules.channel}
+                      onChange={(e) => update({ channel: e.target.value as Report["rules"]["channel"] })}>
+                      <option value="email">E-mail</option>
+                      <option value="whatsapp" disabled={!canSend}>WhatsApp</option>
+                    </select>
+                  </label>
+                  {numberField("limit", "Máximo de tentativas", 5)}
+                  {rules.limit > 1 && numberField("repeatDays", "Intervalo em dias", 30)}
+                </div>
+                <p className={muted}>O primeiro aviso usa a data de liberação individual. A retomada considera a última atividade em aulas de cada curso. O limite vale por período sem atividade.</p>
+                <p className="rounded-lg bg-brand-tint p-3 text-brand-text">
+                  {rules.channel === "whatsapp"
+                    ? canSend ? "Somente com autorização no portal e conversa individual de WhatsApp recebida nas últimas 24 horas. Sem envio alternativo por e-mail."
+                      : "Você precisa de permissão para enviar pelo WhatsApp. Escolha e-mail ou desative os lembretes."
+                    : "O envio usa o e-mail do portal. Alunos que pausarem os avisos ficam de fora."}
+                </p>
+              </div>
+            )}
+            {(["news", "support"] as const).map((key) => (
+              <label key={key} className="flex items-center gap-3">
+                <input type="checkbox" className="size-4 shrink-0 accent-primary"
+                  checked={rules[key]} onChange={(e) => update({ [key]: e.target.checked })} />
+                {toggles[key]}
+              </label>
+            ))}
+            <div className={row + " border-t pt-4"}>
+              <span className={muted}>{report.done} ações concluídas · {report.failed} falhas</span>
+              <Button disabled={busy || (rules.reminders && rules.channel === "whatsapp" && !canSend)}>
+                Salvar regras
+              </Button>
+            </div>
+            <p className="text-xs text-text-2">O retorno considera matrículas que registraram atividade após o último lembrete enviado. Cada aluno pode ter mais de uma matrícula.</p>
+          </fieldset>
+        </form>
+      </Panel>
       <Panel
         title="Atividade por aula"
         icon={NotebookTabs}
@@ -204,8 +285,7 @@ export function Insights() {
         }
       >
         <p className={muted}>
-          Inativas são aulas iniciadas e não concluídas há pelo menos sete dias
-          sem atualização. Dúvidas contabiliza respostas do tutor.
+          Inativas são aulas iniciadas e não concluídas sem atualização pelo prazo de retomada salvo. Dúvidas contabiliza respostas do tutor.
         </p>
         {!report.lessons.length && (
           <p>Cadastre aulas para acompanhar os indicadores.</p>
@@ -226,32 +306,6 @@ export function Insights() {
               ))}
             </div>
           ))}
-        </div>
-      </Panel>
-      <Panel title="Automações de aprendizagem" icon={AlarmClock}>
-        {Object.entries(toggles).map(([key, label]) => (
-          <label key={key} className="flex items-center gap-3 text-sm">
-            <input
-              type="checkbox"
-              className="size-4 shrink-0 accent-primary"
-              checked={report.rules[key as keyof typeof toggles]}
-              onChange={(e) =>
-                set({
-                  ...report,
-                  rules: { ...report.rules, [key]: e.target.checked },
-                })
-              }
-            />
-            {label}
-          </label>
-        ))}
-        <div className={row}>
-          <span className={muted}>
-            {report.done} ações concluídas · {report.failed} falhas
-          </span>
-          <Button disabled={busy} onClick={() => submit("save")}>
-            Salvar regras
-          </Button>
         </div>
       </Panel>
       {message && (

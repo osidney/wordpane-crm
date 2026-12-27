@@ -1,3 +1,4 @@
+import { defaults } from "@/lib/academy-plan";
 import { getSql } from "@/lib/db";
 export async function recordQuestion(
   org: string,
@@ -10,6 +11,10 @@ on conflict(organization_id,member_id,course_id,lesson_id) do update set questio
 }
 export async function insights(org: string, finance: boolean) {
   const sql = getSql();
+  const [rules] =
+    await sql`select reminders,news,support,start_days,idle_days,reminder_channel,
+      reminder_interval,reminder_limit,weekly_goal from academy_rules where organization_id=${org}`;
+  const idleDays = Number(rules?.idle_days ?? defaults.idleDays);
   const lessons = await sql<
     {
       course: string;
@@ -22,7 +27,7 @@ export async function insights(org: string, finance: boolean) {
     }[]
   >`
  with metrics as (
- select course_id, lesson_id, count(*)::int started,count(*) filter(where done)::int done,count(*) filter(where not done and updated_at<now()-interval '7 days')::int inactive from academy_progress where organization_id=${org} group by 1,2
+ select course_id, lesson_id, count(*)::int started,count(*) filter(where done)::int done,count(*) filter(where not done and updated_at <= now()-${idleDays}::int * interval '1 day')::int inactive from academy_progress where organization_id=${org} group by 1,2
  ), usage as (select course_id,lesson_id,sum(watched)::int seconds,sum(questions)::int questions from academy_activity where organization_id=${org} group by 1,2)
  select c.data->>'title' course,l->>'title' lesson,coalesce(started,0) started,coalesce(done,0) done,coalesce(inactive,0) inactive,coalesce(seconds,0) seconds,coalesce(questions,0) questions
  from academy_course c cross join lateral jsonb_array_elements(c.data->'lessons') l
@@ -34,8 +39,18 @@ export async function insights(org: string, finance: boolean) {
   const weeks = await sql<
     { day: string; total: number }[]
   >`select to_char(w,'DD/MM') as "day",count(g.id)::int total from generate_series(date_trunc('week',now())-interval '7 weeks',date_trunc('week',now()),interval '1 week') w left join academy_grant g on g.organization_id=${org} and g.member_id is not null and g.created_at>=w and g.created_at<w+interval '1 week' group by w order by w`;
-  const [rules] =
-    await sql`select reminders,news,support from academy_rules where organization_id=${org}`;
+  const [resumptions] = await sql`
+    with latest as (
+      select member_id, course_id, max(created_at) sent
+      from academy_notice where organization_id=${org} and state='done'
+        and split_part(event,':',1) in ('start','resume')
+      group by member_id,course_id
+    )
+    select count(*)::int contacted, count(*) filter(where exists (
+      select 1 from academy_progress p where p.organization_id=${org}
+        and p.member_id=latest.member_id and p.course_id=latest.course_id
+        and p.updated_at > latest.sent
+    ))::int returned from latest`;
   const [events] =
     await sql`select count(*) filter(where state='done')::int done,count(*) filter(where state='failed')::int failed from academy_notice where organization_id=${org}`;
   const revenue = finance
@@ -54,7 +69,15 @@ export async function insights(org: string, finance: boolean) {
       support: !!rules?.support,
       news: !!rules?.news,
       reminders: !!rules?.reminders,
+      startDays: Number(rules?.start_days ?? defaults.startDays),
+      idleDays,
+      weeklyGoal: Number(rules?.weekly_goal ?? defaults.weeklyGoal),
+      repeatDays: Number(rules?.reminder_interval ?? defaults.repeatDays),
+      limit: Number(rules?.reminder_limit ?? defaults.limit),
+      channel: rules?.reminder_channel === "whatsapp" ? "whatsapp" as const : "email" as const,
     },
+    contacted: Number(resumptions?.contacted ?? 0),
+    returned: Number(resumptions?.returned ?? 0),
     done: events?.done ?? 0,
     failed: events?.failed ?? 0,
   };

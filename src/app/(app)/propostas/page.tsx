@@ -65,6 +65,7 @@ export default async function Page({
       );
     return (
       <ProposalDetail
+        canEdit={canUseModule(session,"proposals",true)}
         {...result}
         canManage={canConfigure(session.role)}
         canCreateProject={canUseModule(session,"projects",true) && await verticalActive(org,"projects")}

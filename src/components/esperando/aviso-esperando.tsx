@@ -1,5 +1,7 @@
 "use client";
 
+import { useSnoozes } from "@/components/ui/snoozes";
+import { waitKey } from "@/lib/activity";
 import { createContext, useEffect, useRef, useState } from "react";
 import { useMobileLayout } from "@/components/ui/use-mobile-layout";
 import { createPortal } from "react-dom";
@@ -79,6 +81,7 @@ export function AvisoEsperando({
   const panel = useRef<HTMLDivElement>(null);
   const mobile = useMobileLayout();
   const esperas = useEsperas();
+  const { until } = useSnoozes();
   const [ajuste, setAjuste] = useState<AvisoEsperandoDto>(inicial);
   const sonidoRef = useRef(inicial.sonido);
   sonidoRef.current = ajuste.sonido;
@@ -95,7 +98,7 @@ export function AvisoEsperando({
   useEffect(() => {
     if (!esperas || !notificar) return;
     avisadas.current ??= leerAvisadas(userId);
-    const nuevas = nuevasParaAvisar(esperas, avisadas.current);
+    const nuevas = nuevasParaAvisar(esperas.filter(e=>!until[waitKey(e)]), avisadas.current);
     if (nuevas.length === 0) return;
     const ahora = Date.now();
     for (const e of nuevas) avisadas.current.set(claveDeEspera(e), ahora);
@@ -113,10 +116,10 @@ export function AvisoEsperando({
         alAbrir: (url) => abrirConversacionDeAviso(url, (u) => router.push(u)),
       });
     }
-  }, [esperas, userId, router, notificar]);
+  }, [esperas, userId, router, notificar, until]);
 
   // Si ya nadie de los del aviso espera (alguien contestó), se va solo.
-  const vigentes = aviso && esperas ? aviso.filter((p) => esperas.some((e) => e.id === p.id)) : null;
+  const vigentes = aviso && esperas ? aviso.filter((p) => !until[waitKey(p)] && esperas.some((e) => waitKey(e) === waitKey(p))) : null;
   useEffect(() => {
     if (aviso && vigentes && vigentes.length === 0) setAviso(null);
   }, [aviso, vigentes]);

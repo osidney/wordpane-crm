@@ -2,6 +2,7 @@
 import { useState, useEffect, useRef, type FormEvent } from "react";
 import { ArrowRight, CheckCircle2, GripVertical, Plus } from "lucide-react";
 import type { Visitor } from "@/lib/form-studio";
+import { trafficSource } from "@/lib/form-traffic";
 import "./studio.css";
 
 function mask(k: string, value: string) {
@@ -32,10 +33,12 @@ type Edit = {
 export function Paper({
   design: d,
   id,
+  version,
   edit,
 }: {
   design: Visitor;
   id?: string;
+  version?: number | null;
   edit?: Edit;
 }) {
   const [message, set] = useState(""),
@@ -45,16 +48,24 @@ export function Paper({
       whatsapp?: string;
       greeting?: string;
     }>();
-  const seen = useRef(false);
+  const seen = useRef("");
   useEffect(() => {
-    if (id && !seen.current) {
-      seen.current = true;
+    const key = id + "/" + version;
+    if (id && seen.current !== key) {
+      seen.current = key;
+      const params = new URLSearchParams(location.search);
+      const signals = Object.fromEntries([...params.keys()].map(k => [k,params.get(k) || ""]));
       void fetch("/api/f/" + id + "?view", {
         method: "POST",
         credentials: "omit",
+        referrerPolicy: "no-referrer",
+        headers: {
+          "X-Form-Source": trafficSource(signals),
+          ...(version ? { "X-Form-Version": String(version) } : {}),
+        },
       }).catch(() => {});
     }
-  }, [id]);
+  }, [id, version]);
   async function send(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     if (edit || busy) return;
@@ -86,7 +97,11 @@ export function Paper({
       const r = await fetch("/api/f/" + id, {
         method: "POST",
         credentials: "omit",
-        headers: { "Content-Type": "application/json" },
+        referrerPolicy: "no-referrer",
+        headers: {
+          "Content-Type": "application/json",
+          ...(version ? { "X-Form-Version": String(version) } : {}),
+        },
         body: JSON.stringify(answers),
       });
       if (r.status === 429)

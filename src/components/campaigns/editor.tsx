@@ -8,6 +8,8 @@ import { LinkedText } from "@/components/inbox/linked-text";
 import { VariableInput } from "@/components/ui/message-variables";
 import { campaignVariables, previewCampaignText } from "@/lib/campaign-variables";
 import { WhatsAppTextarea } from "@/components/ui/whatsapp-textarea";
+import { VariationSuggestion } from "./experiment";
+import { experimentGoals, type ExperimentGoal } from "@/lib/campaign-report";
 import { DeliveryControls } from "./delivery-controls";
 import { cadence, defaultCadence, deliveryRules } from "@/lib/wa-campaign";
 import { useRef, useState, type ReactNode } from "react";
@@ -349,11 +351,15 @@ function EditorSection({ id, title, icon: Icon, children }: { id: string; title:
 export function Editor({
   data,
   row,
+  canSuggest,
+  canCompareSales,
   close,
   refresh,
 }: {
   data: Overview;
   row: CampaignRow | null;
+  canSuggest: boolean;
+  canCompareSales: boolean;
   close: () => void;
   refresh: () => void;
 }) {
@@ -383,6 +389,7 @@ export function Editor({
     }),
     [test, setTest] = useState(""),
     [testVariant, setTestVariant] = useState(1),
+    [previewVariant, setPreviewVariant] = useState(0),
     [busy, B] = useState(false),
     [notice, N] = useState(""),
     [confirmTest, setConfirmTest] = useState(false),
@@ -419,6 +426,17 @@ export function Editor({
   }
   const account = data.connections.find((c) => c.id === s.sender);
   const alternatives = s.alternatives ?? [];
+  const selectedPreview = Math.min(previewVariant, alternatives.length);
+  const balanced = s.distribution === "balanced" || (!s.distribution && !alternatives.length);
+  const goal = canCompareSales ? s.goal ?? "replies" : "replies";
+  function addAlternative(message: Content) {
+    if (alternatives.length >= 4) return;
+    update({
+      distribution: balanced ? "balanced" : "manual",
+      alternatives: [...alternatives, { quantity: 1, message }],
+    });
+    setPreviewVariant(alternatives.length + 1);
+  }
   const selectedTestVariant = Math.min(testVariant, alternatives.length + 1);
   function changeAlternative(index: number, values: Partial<(typeof alternatives)[number]>) {
     update({ alternatives: alternatives.map((group, i) => i === index ? { ...group, ...values } : group) });
@@ -595,29 +613,56 @@ export function Editor({
           showPreview={false}
           onChange={(first) => update({ first })}
         />
-        <section aria-label="Teste A/B" className="rounded-2xl border border-line p-4 space-y-4">
+        <section aria-label="Teste A/B" className="campaign-experiment-setup">
           <div className="campaign-heading">
             <div>
               <h3>Teste A/B</h3>
               <p className="text-sm text-text-2">Compare até cinco versões da primeira mensagem. Cada contato recebe uma versão.</p>
             </div>
             <Button variant="outline" disabled={!s.sender || alternatives.length >= 4}
-              onClick={() => update({ alternatives: [...alternatives, { quantity: 1, message: blank(s.sender) }] })}>
+              onClick={() => addAlternative(blank(s.sender))}>
               Adicionar variação
             </Button>
           </div>
-          {alternatives.length > 0 && <p className="text-sm text-text-2">
-            A variação A vai para os contatos restantes. Defina abaixo a quantidade de contatos das outras versões.
-          </p>}
+          {(alternatives.length > 0 || (canSuggest && s.first.kind === "text")) && <>
+            <div className="campaign-fields">
+              {canCompareSales && <label>Objetivo do teste
+                <select value={goal} onChange={e => update({ goal: e.target.value as ExperimentGoal })}>
+                  {Object.entries(experimentGoals).map(([value, name]) => <option key={value} value={value}>{name}</option>)}
+                </select>
+              </label>}
+              {alternatives.length > 0 && <label>Distribuição do público
+                <select value={balanced ? "balanced" : "manual"} onChange={e => update({
+                  distribution: e.target.value === "balanced" ? "balanced" : "manual",
+                  alternatives: alternatives.map(item => ({ ...item, quantity: Number.isInteger(item.quantity) && item.quantity > 0 ? item.quantity : 1 })),
+                })}>
+                  <option value="balanced">Dividir igualmente</option>
+                  <option value="manual">Definir quantidades</option>
+                </select>
+              </label>}
+            </div>
+            {alternatives.length > 0 && <small>
+              {balanced ? "O sorteio distribui o público elegível em grupos com diferença máxima de uma pessoa." :
+                "O sorteio reserva as quantidades abaixo. Os demais contatos ficam na variação A."}
+              {" "}Confira os totais antes de confirmar o envio.
+            </small>}
+          </>}
+          {canSuggest && s.first.kind === "text" && s.sender && alternatives.length < 4 &&
+            <VariationSuggestion key={JSON.stringify([s.sender, s.first.body, goal])} body={s.first.body} goal={goal}
+              next={alternatives.length + 2} onAdd={body => {
+                if (s.first.kind === "text") addAlternative({ ...s.first, body });
+              }} />}
+          {s.first.kind === "meta" && <small>Use modelos de marketing aprovados pela Meta em cada variação.</small>}
           {alternatives.map((group, i) => {
             const label = String.fromCharCode(66 + i);
             return <fieldset key={i} className="space-y-3 border-t border-line pt-3">
-              <legend className="font-semibold">Variação {label}</legend>
-              <div className="flex flex-wrap items-end justify-between gap-2">
-                <label>Quantidade de contatos
+              <legend className="sr-only">Variação {label}</legend>
+              <div className="campaign-heading">
+                <strong>Variação {label}</strong>
+                {!balanced && <label>Quantidade de contatos
                   <input aria-label={`Quantidade de contatos da variação ${label}`} type="number" min={1} step={1} value={group.quantity || ""}
                     onChange={(e) => changeAlternative(i, { quantity: Number(e.target.value) })} />
-                </label>
+                </label>}
                 <Button variant="ghost" aria-label={`Remover variação ${label}`}
                   onClick={() => update({ alternatives: alternatives.filter((_, index) => index !== i) })}>Remover</Button>
               </div>
@@ -725,7 +770,13 @@ export function Editor({
           <header><span className="campaign-editor-icon"><MessageCircle aria-hidden /></span><h2>Prévia da primeira mensagem</h2></header>
           <div className="campaign-preview-thread">
             <small>Destinatária de exemplo · Ana Silva</small>
-            <MessagePreview data={data} value={s.first} />
+            {!!alternatives.length && <div className="campaign-segments" role="group" aria-label="Prévia da variação">
+              {[s.first, ...alternatives.map(group => group.message)].map((_, index) =>
+                <button type="button" className="campaign-chip" key={index} aria-pressed={selectedPreview === index}
+                  aria-label={"Visualizar variação " + String.fromCharCode(65 + index)}
+                  onClick={() => setPreviewVariant(index)}>{String.fromCharCode(65 + index)}</button>)}
+            </div>}
+            <MessagePreview data={data} value={alternatives[selectedPreview - 1]?.message ?? s.first} />
           </div>
           <header><span className="campaign-editor-icon"><ListChecks aria-hidden /></span><h2>Resumo do envio</h2></header>
           <div className="campaign-summary-rows">{summary.map(({id,icon:Icon,label,value})=>

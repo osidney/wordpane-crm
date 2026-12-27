@@ -13,7 +13,7 @@ export default async function Page({
   if (!h?.published) notFound();
   return (
     <main className="min-h-dvh overflow-auto bg-bg-subtle p-3">
-      <Paper design={visitor(h.published)} id={id} />
+      <Paper design={visitor(h.published)} id={id} version={h.version} />
     </main>
   );
 }

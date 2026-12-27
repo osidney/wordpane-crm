@@ -207,7 +207,7 @@ export function ProposalEditor({
           .join(", ")
       : "",
   };
-  const namedItems = items.filter((item) => item.name.trim());
+  const namedItems = items.filter((item) => item.name.trim() || item.unitCents>0);
   return (
     <main className={s.workspace}>
       <Link
@@ -490,7 +490,7 @@ export function ProposalEditor({
               <ul className={s.quoteSummaryItems}>
                 {namedItems.map((item, i) => (
                   <li key={i}>
-                    <span>{item.quantity} × {item.name}</span>
+                    <span>{item.quantity} × {item.name.trim() || "Item "+(i+1)}</span>
                     <strong>{brl(item.quantity * item.unitCents)}</strong>
                   </li>
                 ))}

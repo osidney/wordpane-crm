@@ -16,7 +16,9 @@ import { emptySegment } from "@/lib/wa-campaign";
 import { Editor, FilterFields } from "./editor";
 import { request, type Overview, type CampaignRow } from "./types";
 import "./workspace.css";
-export function CampaignWorkspace({ initialId, canEdit }: { initialId?: string; canEdit: boolean }) {
+export function CampaignWorkspace({ initialId, canEdit, canSuggest, canCompareSales }: {
+  initialId?: string; canEdit: boolean; canSuggest: boolean; canCompareSales: boolean;
+}) {
   const draftToOpen = useRef<string | undefined>(undefined);
   const [campaignFilters, setCampaignFilters] = useState<DirectoryFilters>(initialFilters);
   const [resultFilters, setResultFilters] = useState<DirectoryFilters>(initialFilters);
@@ -114,7 +116,7 @@ export function CampaignWorkspace({ initialId, canEdit }: { initialId?: string; 
       <main className="campaign-page" ref={viewport}>
         <div className="campaign-wrap">
           {err && <p role="status" className="campaign-review">{err}</p>}
-          <Editor key={editing?.id || "new"} data={data} row={editing} refresh={refresh} close={() => { E(undefined); N(""); }} />
+          <Editor canSuggest={canSuggest} canCompareSales={canCompareSales} key={editing?.id || "new"} data={data} row={editing} refresh={refresh} close={() => { E(undefined); N(""); }} />
         </div>
       </main>
     );
@@ -153,7 +155,7 @@ export function CampaignWorkspace({ initialId, canEdit }: { initialId?: string; 
         {data && (
           <>
             {overview && (currentReport ? (
-              <Report key={currentReport.id} row={currentReport} initialStatus={reportStatus}
+              <Report canSuggest={canSuggest} key={currentReport.id} row={currentReport} initialStatus={reportStatus}
                 back={() => { R(null); refresh(); }} />
             ) : (
               <CampaignDirectory data={data} results={results} canEdit={canEdit} busy={busy || loading}

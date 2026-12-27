@@ -276,6 +276,13 @@ async function publicRow(token: string) {
   >`select *,valid_until::text,due_date::text from crm_proposal where token_hash=${hash(token)} and status in ('published','accepted')`;
   return row && (await proposalsEnabled(row.organization_id)) ? row : null;
 }
+export async function markProposalOpened(token: string) {
+  const row=await publicRow(token);
+  if(!row || row.status!=="published") return;
+  await getSql()`update crm_proposal set opened_at=now()
+    where id=${row.id} and organization_id=${row.organization_id} and token_hash=${hash(token)}
+    and status='published' and opened_at is null and valid_until>=(now() at time zone 'America/Sao_Paulo')::date`;
+}
 export async function getPublicDocument(token: string) {
   const row = await publicRow(token);
   return row ? publicDocument(row) : null;

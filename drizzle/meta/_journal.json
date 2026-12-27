@@ -1667,6 +1667,34 @@
       "when": 1799100000043,
       "tag": "0237_team_invites",
       "breakpoints": true
+    },
+    {
+      "idx": 238,
+      "version": "7",
+      "when": 1799100000044,
+      "tag": "0238_campaign_outcomes",
+      "breakpoints": true
+    },
+    {
+      "idx": 239,
+      "version": "7",
+      "when": 1799100000045,
+      "tag": "0239_academy_goals",
+      "breakpoints": true
+    },
+    {
+      "idx": 240,
+      "version": "7",
+      "when": 1799100000046,
+      "tag": "0240_form_insights",
+      "breakpoints": true
+    },
+    {
+      "idx": 241,
+      "version": "7",
+      "when": 1799100000047,
+      "tag": "0241_proposal_activity",
+      "breakpoints": true
     }
   ]
 }

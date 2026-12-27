@@ -607,3 +607,29 @@ body:has(.ac-player.ac-full) {
     width: 3.1rem;
   }
 }
+
+.academy .ac-goal { gap: .75rem; }
+.academy .ac-goal summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .5rem;
+  padding-block: .625rem;
+  color: var(--portal-accent-text);
+  border-top: 1px solid var(--portal-line);
+  font-weight: 650;
+  cursor: pointer;
+}
+.academy .ac-goal details[open] summary svg { transform: rotate(180deg); }
+.academy .ac-goal fieldset { min-width: 0; }
+.academy .ac-goal label { display: flex; align-items: center; gap: .625rem; }
+.academy .ac-goal input[type="number"] {
+  min-width: 0;
+  width: 6rem;
+  padding: .5rem;
+  border-radius: .625rem;
+  background: var(--portal-paper);
+  border: 1px solid var(--portal-line);
+}
+.academy .ac-goal input[type="checkbox"] { flex: none; accent-color: var(--portal-accent); }
+.academy .ac-goal button { justify-self: start; }

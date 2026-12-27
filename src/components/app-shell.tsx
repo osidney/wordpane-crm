@@ -7,6 +7,7 @@ import { InboxWorkspace } from "./inbox/inbox-view";
 import { useEffect, useState } from "react";
 import { usePathname } from "next/navigation";
 import Link from "next/link";
+import { SnoozeProvider } from "@/components/ui/snoozes";
 import { ActionReminders, RemindersProvider } from "@/components/pipeline/action-reminders";
 import { Menu } from "lucide-react";
 import type { Branding } from "@/lib/branding";
@@ -134,7 +135,7 @@ export function AppShell({
   return (
     // 061 · D1 — El marco: en escritorio la app son tarjetas separadas sobre
     // un fondo suave; en el teléfono la pantalla entera es la tarjeta.
-    <ProposalsModuleContext.Provider value={proposals}><TasksModuleContext.Provider value={tasks}><FollowupModuleContext.Provider value={followup}><RemindersProvider>
+    <ProposalsModuleContext.Provider value={proposals}><TasksModuleContext.Provider value={tasks}><FollowupModuleContext.Provider value={followup}><SnoozeProvider key={userKey} userKey={userKey}><RemindersProvider>
     <InboxWorkspace.Provider value={{ userKey, focus: esBandeja && focus, setFocus }}>
     <div className="app-marco app-escala flex overflow-hidden lg:gap-[var(--hueco)] lg:p-[var(--hueco)]">
       {navOpen && (
@@ -226,6 +227,6 @@ export function AppShell({
       </div>
     </div>
     </InboxWorkspace.Provider>
-    </RemindersProvider></FollowupModuleContext.Provider></TasksModuleContext.Provider></ProposalsModuleContext.Provider>
+    </RemindersProvider></SnoozeProvider></FollowupModuleContext.Provider></TasksModuleContext.Provider></ProposalsModuleContext.Provider>
   );
 }

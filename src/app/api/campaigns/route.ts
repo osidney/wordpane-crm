@@ -1,7 +1,12 @@
 import { consentEvidence } from "@/lib/campaign-consent";
 import { registerConsents, consentStatus } from "@/server/campaigns/consent";
 import { canReadContact } from "@/server/access/scope";
-import { campaignReport } from "@/server/campaigns/report";
+import { campaignReport, campaignVariantStats } from "@/server/campaigns/report";
+import { campaignOutcomes } from "@/server/campaigns/outcomes";
+import { suggestNextTest, suggestVariation } from "@/server/campaigns/experiment-ai";
+import { checkRateLimit } from "@/lib/rate-limit";
+import { getBranding } from "@/server/branding";
+import type { SessionContext } from "@/lib/auth/session";
 import { historyFilters } from "@/lib/campaign-report";
 import { syncTemplates } from "@/server/whatsapp/templates";
 import { randomUUID } from "node:crypto";
@@ -32,7 +37,16 @@ import { getOrCreateConversation } from "@/server/inbox/ingest";
 const id = z.string().uuid(),
   phone = z.string().regex(/^[1-9][0-9]{7,14}$/);
 const revision = z.string().regex(/^[a-f0-9]{32}$/).optional();
+async function authorizedOutcomes(session: SessionContext, id: string) {
+  if (needsConversationFilter(session) || !canUseModule(session, "pipeline") || !canUseModule(session, "results")) return;
+  const org = session.organizationId;
+  return campaignOutcomes(org, id, (await getBranding(org)).currency);
+}
+
+const goal = z.enum(["replies", "sales", "revenue"]);
 const actions = z.discriminatedUnion("op", [
+  z.object({ op: z.literal("suggestVariation"), body: z.string().trim().min(1).max(950), goal }).strict(),
+  z.object({ op: z.literal("suggestNextTest"), id, goal }).strict(),
   z.object({
     op: z.literal("contacts"),
     sender: z.string().min(1).max(160),
@@ -85,7 +99,11 @@ export const GET = withAuth(async (s, req: Request) => {
     const status = z.enum(Object.keys(historyFilters) as [keyof typeof historyFilters, ...(keyof typeof historyFilters)[]]).safeParse(q.get("status") || "all");
     if (!page.success || !variant.success || !status.success)
       return apiError(422, "invalid", "Filtros do histórico inválidos.");
-    return Response.json(await campaignReport(org, ref.data, page.data, variant.data, status.data));
+    const [report, outcomes] = await Promise.all([
+      campaignReport(org, ref.data, page.data, variant.data, status.data),
+      authorizedOutcomes(s, ref.data),
+    ]);
+    return Response.json({ ...report, outcomes });
   }
   return Response.json(await overview(org));
 });
@@ -98,6 +116,19 @@ export const POST = withAuth(async (s, req: Request) => {
   const a = parsed.data,
     sql = getSql();
   try {
+    if (a.op === "suggestVariation" || a.op === "suggestNextTest") {
+      if (!canUseModule(s, "agent"))
+        return apiError(403, "permission", "Seu perfil não tem acesso ao assistente de IA.");
+      if (process.env.WORDPANE_LOCAL_SIMULATOR === "1")
+        return apiError(409, "simulator", "A demonstração local bloqueia consultas externas à IA. Crie uma variação manualmente.");
+      if (!checkRateLimit("campaigns-ai:" + org + ":" + s.userId, { windowMs: 60000, max: 6 }).allowed)
+        return apiError(429, "limit", "Aguarde um minuto antes de pedir outra sugestão.");
+      const result = a.op === "suggestVariation"
+        ? await suggestVariation(org, a.body, a.goal)
+        : await suggestNextTest(org, await campaignVariantStats(org, a.id), await authorizedOutcomes(s, a.id), a.goal);
+      if (!("data" in result)) return apiError(422, "ai", result.error || "Tente novamente.");
+      return Response.json(result.data);
+    }
     const segmentId = "spec" in a ? a.spec.filters.segment : a.op === "segment" ? a.filters.segment : undefined;
     if (segmentId && (!canUseModule(s,"contacts") || needsConversationFilter(s) ||
       !(await sql`select 1 from crm_label_segment where organization_id=${org} and id=${segmentId} and not archived`).length))

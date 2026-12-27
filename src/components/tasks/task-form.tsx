@@ -1,14 +1,15 @@
 "use client";
 import { initialPlanning, PlanningEditor } from "./productivity";
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import type { TeamDirectory } from "@/lib/work-queue";
 import { zonedWallClockToUtc } from "@/lib/time/slots";
 import { recurrenceOptions } from "@/lib/time/task-recurrence";
-import { CalendarClock, ListTodo, Repeat2, UsersRound, Trash2 } from "lucide-react";
+import { CalendarClock, ListTodo, Repeat2, UsersRound, Trash2, History } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { PendingFiles, taskPayload, useTaskFiles } from "./task-files";
 import { TaskListPicker } from "./task-list-picker";
 import { TaskRichEditor, type TaskEditorValue } from "./task-rich-editor";
+import { clearNewTask, loadNewTask, newTaskKey, storeNewTask, type NewTaskDraft } from "./new-task-draft";
 import { LinkPicker } from "./link-picker";
 import {
   dateTime,
@@ -97,6 +98,69 @@ export function TaskForm({
   const [custom, setCustom] = useState(!choices.includes(reminder));
   const needsDue = planning.reminders.length>0 || custom || reminder !== "" || (!series && !!frequency);
   const dueHint = useId();
+  const draftKey = detail ? "" : newTaskKey(team.current, origin);
+  const [resume, setResume] = useState<NewTaskDraft | null>();
+  const [missingFiles, setMissingFiles] = useState(0);
+  const [editorVersion, resetEditor] = useState(0);
+  const [draftError, setDraftError] = useState(false);
+  const [requestId, setRequestId] = useState("");
+  const restored = useRef(false);
+  const editorTouched = useRef(false);
+  const finished = useRef(false);
+  const draft = useMemo<NewTaskDraft>(() => ({
+    title, description, listId, assignee, people, additional, due, reminder, custom, frequency,
+    interval: Number.isFinite(interval) ? interval : 7,
+    leadDays: Number.isFinite(leadDays) ? leadDays : 1,
+    weekdays, planning, links: links.map(({kind,id,label})=>({kind,id,label})),
+    fileCount: Math.max(missingFiles, queue.files.length), requestId,
+  }), [title, description, listId, assignee, people, additional, due, reminder, custom, frequency,
+    interval, leadDays, weekdays, planning, links, missingFiles, queue.files.length, requestId]);
+  const baseline = useRef(draft);
+  useEffect(() => {
+    if (draftKey) setResume(loadNewTask(draftKey));
+  }, [draftKey]);
+  useEffect(() => {
+    if (!draftKey || resume !== null || finished.current) return;
+    if (JSON.stringify(draft) === JSON.stringify(baseline.current)) {
+      clearNewTask(draftKey);
+      setDraftError(false);
+    } else {
+      setDraftError(!storeNewTask(draftKey,draft));
+    }
+  }, [draft, draftKey, resume]);
+  useEffect(() => {
+    if (missingFiles && queue.files.length >= missingFiles) setMissingFiles(0);
+  }, [missingFiles, queue.files.length]);
+  function recover(saved: NewTaskDraft) {
+    restored.current = true;
+    editorTouched.current = true;
+    key.current = saved.requestId;
+    setRequestId(saved.requestId);
+    setTitle(saved.title);
+    setDescription(saved.description);
+    resetEditor(v => v + 1);
+    setListId(saved.listId);
+    const exists = (id: string) => team.members.some(m => m.id === id);
+    setAssignee(exists(saved.assignee) ? saved.assignee : team.current);
+    setPeople(saved.people.filter(exists));
+    setAdditional(saved.additional.filter(exists));
+    setDue(saved.due);
+    setReminder(saved.reminder);
+    setCustom(saved.custom);
+    setPlanning(saved.planning);
+    setFrequency(saved.frequency);
+    setIntervalDays(saved.interval);
+    setLeadDays(saved.leadDays);
+    setWeekdays(saved.weekdays);
+    setLinks(saved.links.map(link => ({...link,href:""})));
+    setMissingFiles(saved.fileCount);
+    setResume(null);
+  }
+  function discard() {
+    clearNewTask(draftKey);
+    baseline.current = draft;
+    setResume(null);
+  }
   useEffect(() => {
     if (!origin) return;
     const c = new AbortController();
@@ -112,7 +176,7 @@ export function TaskForm({
         const hit = r.items.find((l) => sameLink(l, origin.link));
         if (hit) {
           setLinks((v) => v.map((l) => (sameLink(l, hit) ? hit : l)));
-          setTitle((v) => v || hit.label.slice(0, 250));
+          if (!restored.current) setTitle((v) => v || hit.label.slice(0, 250));
           if (hit.kind === "message" || hit.kind === "emailMessage" || hit.kind === "nativeMail") {
             try {
               const draftKey = "crm:task-message-draft";
@@ -121,7 +185,10 @@ export function TaskForm({
               );
               if (draft?.id === hit.id && typeof draft.text === "string") {
                 const initialText = draft.text.slice(0, 16000);
-                setDescription((v) => v || {text:initialText,html:null});
+                if (!editorTouched.current) {
+                  setDescription({text:initialText,html:null});
+                  resetEditor(v=>v+1);
+                }
                 sessionStorage.removeItem(draftKey);
               }
             } catch {
@@ -140,7 +207,7 @@ export function TaskForm({
   }, [origin]);
   async function save(e: React.FormEvent) {
     e.preventDefault();
-    if (busy || !title.trim()) return;
+    if (busy || resume || !title.trim()) return;
     const descriptionText = (description?.text ?? task?.description ?? origin?.description ?? "").trim();
     if (descriptionText.length > 16000 || (description?.html?.length ?? 0) > 120000) {
       setError("Reduza o tamanho da descrição da tarefa antes de salvar.");
@@ -167,7 +234,10 @@ export function TaskForm({
     setWorking(true);
     setError("");
     try {
-      if (!key.current) key.current = crypto.randomUUID();
+      if (!task && !key.current) {
+        key.current = crypto.randomUUID();
+        setRequestId(key.current);
+      }
       const result = await request<{ task: Task }>(
         task ? "/api/tasks/" + encodeURIComponent(task.id) : "/api/tasks",
         task ? "PATCH" : "POST",
@@ -190,6 +260,8 @@ export function TaskForm({
           ...(task ? { revision: task.revision } : { requestId: key.current }),
         }),
       );
+      finished.current = true;
+      clearNewTask(draftKey);
       onSave(result.task);
     } catch (e) {
       setStale(e instanceof RequestError && e.status === 409);
@@ -201,7 +273,19 @@ export function TaskForm({
   }
   return (
     <form className={s.form} data-editor={task ? "" : undefined} onSubmit={save} onPasteCapture={queue.onPasteCapture}>
-      <div className={s.editorFields}>
+      {resume && (
+        <div role="status" className="grid min-w-0 gap-3 rounded-xl border border-brand/20 bg-brand-tint p-4 text-sm">
+          <strong className="flex items-center gap-2 text-brand-text"><History size={16} aria-hidden />Rascunho encontrado nesta aba</strong>
+          <p className="[overflow-wrap:anywhere]">{resume.title || "Nova tarefa sem título"}</p>
+          {resume.fileCount > 0 && <p>Os anexos precisam ser adicionados novamente.</p>}
+          <div className="flex flex-wrap gap-2">
+            <Button type="button" size="sm" autoFocus onClick={() => recover(resume)}>Restaurar rascunho</Button>
+            <Button type="button" variant="outline" size="sm" onClick={discard}>Descartar</Button>
+          </div>
+        </div>
+      )}
+      {draftError && <p className={s.alert} role="status">Não foi possível salvar o rascunho nesta aba. Salve a tarefa antes de sair.</p>}
+      <div className={s.editorFields} inert={!!resume}>
         {task && (
           <h3 className={s.editorSectionTitle}>
             <span><ListTodo size={16} aria-hidden /></span> Dados da tarefa
@@ -210,7 +294,7 @@ export function TaskForm({
         <label>
           Título da tarefa
           <input
-            autoFocus
+            autoFocus={!resume}
             maxLength={250}
             required
             value={title}
@@ -222,16 +306,22 @@ export function TaskForm({
         <div className="grid gap-1.5">
           <span className="text-sm font-medium">Descrição</span>
           <TaskRichEditor
+            key={editorVersion}
             label="Descrição"
             placeholder="O que precisa ser feito?"
-            initialText={task?.description ?? origin?.description}
-            initialHtml={task?.descriptionHtml}
-            onChange={setDescription}
+            initialText={description?.text ?? task?.description ?? origin?.description}
+            initialHtml={description?.html ?? task?.descriptionHtml}
+            onChange={value => { editorTouched.current = true; setDescription(value); }}
           />
         </div>
+        {missingFiles > queue.files.length && (
+          <p className="rounded-lg bg-brand-tint p-3 text-sm text-brand-text" role="status">
+            O rascunho não guarda arquivos. Anexe novamente os arquivos pendentes ({missingFiles - queue.files.length}).
+          </p>
+        )}
         <PendingFiles queue={queue} />
       </div>
-      <div className={s.editorSide}>
+      <div className={s.editorSide} inert={!!resume}>
         <div className={s.editorPlanning}>
           {task && (
             <h3 className={s.editorSectionTitle}>
@@ -413,12 +503,12 @@ export function TaskForm({
           <Button
             type="button"
             variant="outline"
-            onClick={onCancel}
+            onClick={() => { finished.current = true; clearNewTask(draftKey); onCancel(); }}
             disabled={busy}
           >
             Cancelar
           </Button>
-          <Button type="submit" disabled={busy || !title.trim()}>
+          <Button type="submit" disabled={busy || !!resume || !title.trim()}>
             {busy ? "Salvando…" : task ? "Salvar alterações" : "Criar tarefa"}
           </Button>
         </div>

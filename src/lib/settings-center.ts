@@ -108,6 +108,7 @@ export function newPortalLogin(accent:string, plans:boolean, invoices:boolean, c
   return {...newLogin(accent),autoFeatures:true,panel:"Destaques",layout:"Direita",title:"Tudo o que é seu, em um só lugar.",description:"",features};
 }
 export const alertLabels = {
+  proposal: "Propostas comerciais",
   finance: "Orçamento de IA",
   incident: "Supervisor de IA",
   entry: "Novo lead",
@@ -128,10 +129,11 @@ export const alertsSchema = z.object({
   events: z.preprocess(
     (v) =>
       v && typeof v === "object" && !Array.isArray(v)
-        ? { finance: { visible: true, sound: false, desktop: false }, incident: { visible: true, sound: false, desktop: false }, ...v }
+        ? { proposal: { visible:true, sound:false, desktop:false }, finance: { visible: true, sound: false, desktop: false }, incident: { visible: true, sound: false, desktop: false }, ...v }
         : v,
     z.record(
       z.enum([
+        "proposal",
         "finance",
         "incident",
         "entry",

@@ -2,6 +2,7 @@ import { test, expect, vi } from "vitest";
 import { readFileSync } from "node:fs";
 import postgres from "postgres";
 import { randomUUID } from "node:crypto";
+import { adminGoals, personalGoal, saveGoal } from "@/server/academy/goals";
 import { academyTick } from "@/server/academy/worker";
 import { insights, recordQuestion } from "@/server/academy/insights";
 const pg = postgres("postgres://postgres:postgres@127.0.0.1:5432/vocero", {
@@ -53,10 +54,12 @@ test.runIf(process.env.ACADEMY_LOCAL_TEST === "1")(
         "0206_academy",
         "0208_academy_exams",
         "0209_academy_activity",
+        "0239_academy_goals",
       ]) {
         await pg.unsafe(
           readFileSync("drizzle/" + file + ".sql", "utf8")
             .replaceAll("CREATE TABLE", "CREATE TEMP TABLE")
+            .replaceAll("academy_first_completion()", "pg_temp.academy_first_completion()")
             .replaceAll(
               "academy_detect_lesson()",
               "pg_temp.academy_detect_lesson()",
@@ -90,6 +93,28 @@ test.runIf(process.env.ACADEMY_LOCAL_TEST === "1")(
       expect(report.lessons[0]?.questions).toBe(1);
       expect((await insights("a", true)).revenue).toBe(0);
       expect((await insights("b", false)).lessons).toEqual([]);
+      const learner = {
+        id: member, org: "a", contactId: "x", name: "Aluno",
+        email: "demo@example.test", role: "manager" as const,
+      };
+      await pg`update academy_rules set reminder_limit=2, reminder_interval=1, weekly_goal=5 where organization_id='a'`;
+      await academyTick();
+      expect(email).toHaveBeenCalledTimes(2);
+      await pg`update academy_notice set created_at=now()-interval '2 days' where event like 'start:%'`;
+      await saveGoal(learner, { personal: 4, muted: true, whatsapp: false });
+      await academyTick();
+      expect(email).toHaveBeenCalledTimes(2);
+      await saveGoal(learner, { personal: 4, muted: false, whatsapp: false });
+      await academyTick();
+      await academyTick();
+      expect(email).toHaveBeenCalledTimes(3);
+      expect((await adminGoals("b")).goals).toEqual([]);
+      await pg`insert into academy_progress(organization_id,member_id,course_id,lesson_id,done) values('a',${member},${id},${lesson},true)`;
+      expect(await personalGoal(learner)).toMatchObject({ completed: 1, school: 5, personal: 4 });
+      expect((await adminGoals("a")).goals).toEqual([{ memberId: member, completed: 1, target: 4 }]);
+      await pg`update academy_progress set completed_at=now()-interval '2 weeks'`;
+      await pg`update academy_progress set done=true,note='Nova nota'`;
+      expect((await personalGoal(learner)).completed).toBe(0);
     } finally {
       await pg.end();
     }
