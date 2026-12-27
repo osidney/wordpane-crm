@@ -1,34 +1,18 @@
 import { and, count, desc, eq, inArray, isNull, lt, ne, or, sql } from "drizzle-orm";
 import type { z } from "zod";
-import { canUseModule } from "@/lib/auth/crm-access";
 import type { SessionContext } from "@/lib/auth/session";
 import { decryptSecret, encryptSecret } from "@/lib/crypto";
 import { getDb, schema } from "@/lib/db";
 import { scoped } from "@/lib/db/tenant";
 import {
-  TEAM_PAGE_SIZE, type TeamHistory, type TeamMessage, type TeamPeer, type teamRead, type teamSend,
+  TEAM_PAGE_SIZE, type TeamHistory, type TeamMessage, type TeamPeer, type TeamWorkspace, type teamRead, type teamSend,
 } from "@/lib/team-messages";
 import { publishTeamUpdate } from "@/server/events/bus";
 import { profilePhoto } from "@/server/profile-photo";
+import { active, viewer, type Person, type Transaction } from "./access";
+import { teamGroups, teamGroupUnread } from "./groups";
 
 const { member, user, teamMessage: message } = schema;
-type Transaction = Parameters<Parameters<ReturnType<typeof getDb>["transaction"]>[0]>[0];
-type Person = { id: string; userId: string };
-
-// crm_policy faz parte da migração 0093 e é opcional para os perfis padrão.
-function active(org: string, write = false) {
-  return scoped(member.organizationId, org, eq(member.teamInvitationPending, false),
-    sql`(${member.role} = 'owner' or ${member}.crm_policy is null or
-      ${member}.crm_policy #>> '{modules,inbox}' in ${write ? sql`('operate')` : sql`('operate','read')`})`);
-}
-
-async function viewer(tx: Transaction, session: SessionContext, write = false) {
-  if (!canUseModule(session, "inbox", write)) return null;
-  const [row] = await tx.select({ id: member.id, userId: member.userId }).from(member)
-    .where(and(active(session.organizationId, write), eq(member.userId, session.userId)))
-    .limit(1).for("share");
-  return row ?? null;
-}
 
 // A sessão identifica um dos lados, inclusive para administradores. Os dois
 // vínculos ficam estáveis até o commit (sem corrida com remoção ou revogação).
@@ -53,7 +37,12 @@ function unread(org: string, me: string, peer: string | typeof member.id) {
     eq(message.recipientId, me), eq(message.senderId, peer), isNull(message.readAt));
 }
 
-export function teamUnread(session: SessionContext) {
+export async function teamUnread(session: SessionContext) {
+  const [direct, groups] = await Promise.all([directUnread(session), teamGroupUnread(session)]);
+  return direct === null || groups === null ? null : direct + groups;
+}
+
+function directUnread(session: SessionContext) {
   const org = session.organizationId;
   return getDb().transaction(async tx => {
     const me = await viewer(tx, session);
@@ -91,6 +80,31 @@ export function teamPeers(session: SessionContext): Promise<TeamPeer[] | null> {
       } : null,
     }));
   });
+}
+
+// O diretório mostra também quem não participa do chat. Prévias e contagens
+// vêm exclusivamente das consultas autorizadas de conversas e grupos.
+export async function teamWorkspace(session: SessionContext): Promise<TeamWorkspace | null> {
+  const org = session.organizationId;
+  const [peers, groups, directory] = await Promise.all([
+    teamPeers(session), teamGroups(session),
+    getDb().transaction(async tx => {
+      const me = await viewer(tx, session);
+      if (!me) return null;
+      const rows = await tx.select({
+        id: member.id, name: user.name, email: user.email, image: user.image,
+      }).from(member).innerJoin(user, eq(user.id, member.userId))
+        .where(scoped(member.organizationId, org, eq(member.teamInvitationPending, false),
+          or(eq(member.id, me.id), sql`(${active(org)}) is not true`)))
+        .orderBy(user.name, member.id);
+      const people = rows.map(row => ({
+        id: row.id, name: row.name, photo: profilePhoto(row.email, row.image),
+      }));
+      const own = people.find(row => row.id === me.id);
+      return own ? { me: own, unavailable: people.filter(row => row.id !== me.id) } : null;
+    }),
+  ]);
+  return peers && groups && directory ? { peers, groups, ...directory } : null;
 }
 
 function serialize(row: typeof message.$inferSelect, me: string): TeamMessage {

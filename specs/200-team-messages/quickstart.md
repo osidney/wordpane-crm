@@ -10,3 +10,13 @@ node .tmp-team-smoke.mjs
 ```
 
 Complete a validação com [o roteiro de duas sessões](../../tests/e2e/conversas-equipe.md).
+
+O teste cobre o diretório e os grupos da migração `0245_team_groups`, incluindo convites pendentes, empresas distintas, leitura individual, permissões revogadas, eventos, reenvio e remoção de membro. Use a mesma chave de teste durante toda a execução. Reserve uma conta de fora do grupo para validar a privacidade na interface.
+
+Para o teste no navegador, inicie a aplicação em uma segunda instalação vazia e descartável, sem SMTP nem canais reais. Mapeie uma porta livre para o endereço de loopback e defina a mesma URL na aplicação e no teste. O roteiro recusa a porta 3220 do simulador persistente.
+
+```sh
+APP_BASE_URL=http://127.0.0.1:3321 EQUIPE_QA=descartavel PLAYWRIGHT_CHANNEL=chrome node scripts/e2e-conversas-equipe.mjs
+```
+
+O roteiro cria quatro contas fictícias, envia mensagens internas, abre um grupo e testa a privacidade em outra sessão. Defina `VISUAL_DIR` para gerar capturas. Descarte a instalação de teste ao concluir.

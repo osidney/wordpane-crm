@@ -9,5 +9,5 @@ export default async function TeamInboxPage() {
   const session = await getSessionOrNull();
   if (!session || !canUseModule(session, "inbox")) notFound();
   return <TeamInbox key={session.organizationId + ":" + session.userId}
-    canSend={canUseModule(session, "inbox", true)} />;
+    canInvite={session.role === "owner"} canSend={canUseModule(session, "inbox", true)} />;
 }

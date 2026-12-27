@@ -6,6 +6,7 @@ import type { FormMapping } from "@/lib/form-mapping";
 import type { EncryptedValue as AsaasEncryptedValue } from "@/lib/crypto";
 import type { BillingMethod as AsaasBillingMethod, Environment as AsaasEnvironment } from "@/server/asaas/types";
 import {
+  bigint,
   bigserial,
   boolean,
   foreignKey,
@@ -134,6 +135,62 @@ export const teamMessage = pgTable("team_message", {
   unique("team_message_retry").on(m.organizationId, m.senderId, m.recipientId, m.clientId),
   index("team_message_thread").on(m.organizationId, m.senderId, m.recipientId, m.id.desc()),
   index("team_message_unread").on(m.organizationId, m.recipientId, m.senderId).where(sql`${m.readAt} is null`),
+]);
+
+/** O ID histórico evita criações duplicadas e preserva o grupo se o criador sair da equipe. */
+export const teamGroup = pgTable("team_group", {
+  id: uuid("id").defaultRandom().primaryKey(),
+  organizationId: text("organization_id").notNull().references(() => organization.id, { onDelete: "cascade" }),
+  name: text("name").notNull(),
+  creatorId: text("creator_id").notNull(),
+  clientId: uuid("client_id").notNull(),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+}, (g) => [
+  unique("team_group_org_id").on(g.organizationId, g.id),
+  unique("team_group_retry").on(g.organizationId, g.creatorId, g.clientId),
+]);
+
+export const teamGroupMember = pgTable("team_group_member", {
+  organizationId: text("organization_id").notNull(),
+  groupId: uuid("group_id").notNull(),
+  memberId: text("member_id").notNull(),
+}, (m) => [
+  primaryKey({ name: "team_group_member_pk", columns: [m.organizationId, m.groupId, m.memberId] }),
+  foreignKey({ name: "team_group_member_group", columns: [m.organizationId, m.groupId],
+    foreignColumns: [teamGroup.organizationId, teamGroup.id] }).onDelete("cascade"),
+  foreignKey({ name: "team_group_member_member", columns: [m.organizationId, m.memberId],
+    foreignColumns: [member.organizationId, member.id] }).onDelete("cascade"),
+  index("team_group_member_groups").on(m.organizationId, m.memberId, m.groupId),
+]);
+
+export const teamGroupMessage = pgTable("team_group_message", {
+  id: bigserial("id", { mode: "number" }).primaryKey(),
+  organizationId: text("organization_id").notNull(),
+  groupId: uuid("group_id").notNull(),
+  senderId: text("sender_id").notNull(),
+  clientId: uuid("client_id").notNull(),
+  body: jsonb("body").$type<AsaasEncryptedValue>().notNull(),
+  sentAt: timestamp("sent_at").notNull().defaultNow(),
+}, (m) => [
+  foreignKey({ name: "team_group_message_sender", columns: [m.organizationId, m.groupId, m.senderId],
+    foreignColumns: [teamGroupMember.organizationId, teamGroupMember.groupId, teamGroupMember.memberId] }).onDelete("cascade"),
+  unique("team_group_message_retry").on(m.organizationId, m.groupId, m.senderId, m.clientId),
+  unique("team_group_message_thread").on(m.organizationId, m.groupId, m.id),
+]);
+
+export const teamGroupRead = pgTable("team_group_read", {
+  organizationId: text("organization_id").notNull(),
+  groupId: uuid("group_id").notNull(),
+  messageId: bigint("message_id", { mode: "number" }).notNull(),
+  memberId: text("member_id").notNull(),
+  readAt: timestamp("read_at").notNull().defaultNow(),
+}, (r) => [
+  primaryKey({ name: "team_group_read_pk", columns: [r.organizationId, r.groupId, r.messageId, r.memberId] }),
+  foreignKey({ name: "team_group_read_message", columns: [r.organizationId, r.groupId, r.messageId],
+    foreignColumns: [teamGroupMessage.organizationId, teamGroupMessage.groupId, teamGroupMessage.id] }).onDelete("cascade"),
+  foreignKey({ name: "team_group_read_member", columns: [r.organizationId, r.groupId, r.memberId],
+    foreignColumns: [teamGroupMember.organizationId, teamGroupMember.groupId, teamGroupMember.memberId] }).onDelete("cascade"),
+  index("team_group_read_by_member").on(r.organizationId, r.memberId, r.groupId, r.messageId),
 ]);
 
 export const invitation = pgTable("invitation", {

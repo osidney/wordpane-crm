@@ -1,5 +1,11 @@
 # Histórico do WordPane CRM
 
+## 5.6.0
+
+- Em Caixa de entrada → Equipe, a aba Pessoas mostra o diretório da empresa, inclusive colegas sem histórico. A busca ignora acentos. O próprio perfil aparece com a identificação “Você”. O proprietário encontra um atalho para convidar pessoas.
+- Novo grupo permite nomear uma conversa interna e escolher até 99 colegas. Os participantes podem consultar a lista, ver quem enviou cada mensagem e acompanhar as próprias não lidas. O botão Equipe soma mensagens de grupos e conversas individuais.
+- A migração aditiva `0245_team_groups` cria grupos, participantes, mensagens criptografadas e confirmações de leitura individuais. O histórico privado anterior é preservado.
+
 ## 5.5.4
 
 - Em Tarefas, o botão Criar lista fica no fim da barra de filtros, depois do seletor de seção. A ordem também vale para a navegação por teclado e no celular.

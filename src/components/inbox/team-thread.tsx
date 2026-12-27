@@ -1,12 +1,13 @@
 "use client";
 
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { Check, CheckCheck, ChevronLeft, LockKeyhole, Send } from "lucide-react";
+import { Check, CheckCheck, ChevronLeft, ChevronRight, LockKeyhole, Send, UsersRound } from "lucide-react";
 import { ContactAvatar } from "@/components/avatar";
 import { Button } from "@/components/ui/button";
+import { CrmDialog } from "@/components/ui/crm-dialog";
 import { cn } from "@/lib/utils";
 import {
-  mergeTeamMessages, TEAM_PAGE_SIZE, TEAM_TEXT_LIMIT, type TeamHistory, type TeamMessage, type TeamPeer,
+  mergeTeamMessages, TEAM_PAGE_SIZE, TEAM_TEXT_LIMIT, type TeamHistory, type TeamMessage, type TeamTarget,
 } from "@/lib/team-messages";
 import { chatHeader, chatSurface } from "./chat-layout";
 import { LinkedText } from "./linked-text";
@@ -14,11 +15,12 @@ import { changeTeam, requestTeam, TeamRequestError } from "./team-feed";
 
 export type Draft = { text: string; clientId?: string };
 type Props = {
-  peer: TeamPeer;
+  peer: TeamTarget;
   revision: number;
   refresh: () => void;
   back: () => void;
   canSend: boolean;
+  covered: boolean;
   draft?: Draft;
   setDraft: (next: Draft, expected?: string) => void;
 };
@@ -26,18 +28,21 @@ type Props = {
 const time = new Intl.DateTimeFormat("pt-BR", { hour: "2-digit", minute: "2-digit" });
 const date = new Intl.DateTimeFormat("pt-BR", { day: "numeric", month: "long", year: "numeric" });
 
-export function TeamThread({ peer, revision, refresh, back, canSend, draft, setDraft }: Props) {
+export function TeamThread({ peer, revision, refresh, back, canSend, covered, draft, setDraft }: Props) {
   const [history, setHistory] = useState<TeamHistory>();
   const [error, setError] = useState("");
   const [sendError, setSendError] = useState("");
   const [busy, setBusy] = useState(false);
   const [paging, setPaging] = useState(false);
+  const [showMembers, setShowMembers] = useState(false);
   const scroll = useRef<HTMLDivElement>(null);
   const input = useRef<HTMLTextAreaElement>(null);
   const follow = useRef(true);
   const anchor = useRef<number | null>(null);
   const text = draft?.text ?? "";
-  const query = "?peer=" + encodeURIComponent(peer.id);
+  const isGroup = "members" in peer;
+  const targetKey = isGroup ? "group" : "peer";
+  const query = "?" + targetKey + "=" + encodeURIComponent(peer.id);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -89,7 +94,7 @@ export function TeamThread({ peer, revision, refresh, back, canSend, draft, setD
   // Só confirma mensagens recebidas que realmente ficaram visíveis nesta aba.
   useEffect(() => {
     const root = scroll.current;
-    if (!root || !history || document.hidden) return;
+    if (!root || !history || covered || showMembers || document.hidden) return;
     const targets = root.querySelectorAll<HTMLElement>("[data-unread-id]");
     if (!targets.length) return;
     const observer = new IntersectionObserver(entries => {
@@ -102,7 +107,7 @@ export function TeamThread({ peer, revision, refresh, back, canSend, draft, setD
       }
       for (let i = 0; i < ids.length; i += TEAM_PAGE_SIZE) {
         const batch = ids.slice(i, i + TEAM_PAGE_SIZE);
-        void changeTeam<number>("PATCH", { peer: peer.id, ids: batch })
+        void changeTeam<number>("PATCH", { [targetKey]: peer.id, ids: batch })
           .then(() => setHistory(old => old && ({
             ...old, messages: old.messages.map(item => batch.includes(item.id) ? { ...item, read: true } : item),
           })))
@@ -111,7 +116,7 @@ export function TeamThread({ peer, revision, refresh, back, canSend, draft, setD
     }, { root, threshold: [0, 0.01] });
     targets.forEach(target => observer.observe(target));
     return () => observer.disconnect();
-  }, [history, peer.id]);
+  }, [history, peer.id, targetKey, showMembers, covered]);
 
   async function send() {
     if (!text.trim() || !canSend || busy || !history) return;
@@ -120,7 +125,7 @@ export function TeamThread({ peer, revision, refresh, back, canSend, draft, setD
     setBusy(true);
     setSendError("");
     try {
-      const sent = await changeTeam<TeamMessage>("POST", { peer: peer.id, text, clientId });
+      const sent = await changeTeam<TeamMessage>("POST", { [targetKey]: peer.id, text, clientId });
       follow.current = true;
       setHistory(old => old && { ...old, messages: mergeTeamMessages(old.messages, [sent]) });
       // Outra conversa pode ter sido aberta e este rascunho alterado durante o envio.
@@ -140,12 +145,34 @@ export function TeamThread({ peer, revision, refresh, back, canSend, draft, setD
       <header className={chatHeader}>
         <button onClick={back} className="crm-band-button mr-1 grid size-9 shrink-0 place-items-center rounded-lg"
           aria-label="Voltar para a equipe"><ChevronLeft size={20} /></button>
-        <ContactAvatar name={peer.name} seed={peer.id} src={peer.photo} />
+        {isGroup ? (
+          <span className="grid size-9 shrink-0 place-items-center rounded-full bg-brand-soft text-brand-text" aria-hidden>
+            <UsersRound size={19} />
+          </span>
+        ) : <ContactAvatar name={peer.name} seed={peer.id} src={peer.photo} />}
         <div className="ml-2 min-w-0 flex-1">
-          <h2 className="truncate text-sm font-semibold">{peer.name}</h2>
-          <p className="flex items-center gap-1 text-xs text-text-2"><LockKeyhole size={12} /> Conversa privada</p>
+          <h2 className="truncate text-sm font-semibold" title={peer.name}>{peer.name}</h2>
+          {isGroup ? (
+            <button type="button" aria-haspopup="dialog" onClick={() => setShowMembers(true)}
+              className="inline-flex min-h-6 items-center gap-1 rounded text-xs font-medium text-brand-text hover:underline focus-visible:outline-ring">
+              {peer.members.length} {peer.members.length === 1 ? "participante" : "participantes"}
+              <ChevronRight size={13} aria-hidden />
+            </button>
+          ) : <p className="flex items-center gap-1 text-xs text-text-2"><LockKeyhole size={12} /> Conversa privada</p>}
         </div>
       </header>
+      {isGroup && showMembers && (
+        <CrmDialog title="Participantes do grupo" description={peer.name} icon={UsersRound} compact onClose={() => setShowMembers(false)}>
+          <ul className="divide-y">
+            {peer.members.map(member => (
+              <li key={member.id} className="flex items-center gap-3 py-2.5 first:pt-0 last:pb-0">
+                <ContactAvatar name={member.name} seed={member.id} src={member.photo} />
+                <span className="min-w-0 text-sm font-medium [overflow-wrap:anywhere]">{member.name}</span>
+              </li>
+            ))}
+          </ul>
+        </CrmDialog>
+      )}
       <div className={chatSurface}>
         <div ref={scroll} className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-3 md:px-6"
           onScroll={event => {
@@ -172,11 +199,15 @@ export function TeamThread({ peer, revision, refresh, back, canSend, draft, setD
                     className={cn("max-w-[88%] rounded-[18px] border px-3.5 pb-1.5 pt-2 text-[13.5px] leading-[1.45] shadow-sm sm:max-w-[74%]",
                       item.mine ? "burbuja-out self-end rounded-tr-[5px] border-bubble-out-border bg-bubble-out"
                         : "burbuja-in self-start rounded-tl-[5px] border-bubble-in-border bg-bubble-in")}>
-                    <span className="sr-only">{item.mine ? "Você" : peer.name} · </span>
+                    {isGroup && !item.mine ? (
+                      <span className="mb-0.5 block text-xs font-semibold text-brand-text [overflow-wrap:anywhere]">
+                        {item.senderName || "Participante"}
+                      </span>
+                    ) : <span className="sr-only">{item.mine ? "Você" : peer.name} · </span>}
                     <span className="whitespace-pre-wrap [overflow-wrap:anywhere]"><LinkedText text={item.text} /></span>
                     <span className="float-right ml-3 mt-1.5 inline-flex items-center gap-1 text-[11px] text-text-3">
                       <time dateTime={item.sentAt}>{time.format(sent)}</time>
-                      {item.mine && (item.read ? <CheckCheck size={15} aria-label="Lida" className="text-brand-text" />
+                      {item.mine && (!isGroup && item.read ? <CheckCheck size={15} aria-label="Lida" className="text-brand-text" />
                         : <Check size={15} aria-label="Enviada" />)}
                     </span>
                   </div>
@@ -194,7 +225,8 @@ export function TeamThread({ peer, revision, refresh, back, canSend, draft, setD
             {sendError && <p role="alert" className="p-2 text-sm text-danger-text">{sendError}</p>}
             <div className="flex items-end gap-2">
               <textarea ref={input} rows={2} className="min-w-0 flex-1 resize-none rounded-lg bg-transparent px-2 py-1 text-sm focus-visible:outline-ring"
-                aria-label={"Mensagem privada para " + peer.name} placeholder="Escreva uma mensagem privada…"
+                aria-label={(isGroup ? "Mensagem para o grupo " : "Mensagem privada para ") + peer.name}
+                placeholder={isGroup ? "Escreva uma mensagem para o grupo…" : "Escreva uma mensagem privada…"}
                 value={text} maxLength={TEAM_TEXT_LIMIT} readOnly={busy} disabled={!history}
                 onChange={event => { setDraft({ text: event.target.value }); setSendError(""); }}
                 onKeyDown={event => {

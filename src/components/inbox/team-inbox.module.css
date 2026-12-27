@@ -1,0 +1,36 @@
+@media (min-width:768px) {
+  .sidebar.sidebar { width:clamp(20rem,25vw,24rem); }
+}
+.tabs button {
+  flex:1 0 auto;
+  white-space:nowrap;
+  flex-wrap:nowrap;
+  min-height:2.75rem;
+}
+.tabs button[aria-pressed=true] {
+  color:var(--accent-text);
+  border-bottom-color:currentColor;
+  font-weight:660;
+}
+@container (max-width:330px) {
+  .tabs button { font-size:.73rem; }
+}
+.groupAvatar,.symbol {
+  display:grid;
+  place-items:center;
+  color:var(--accent-text);
+  background:var(--accent-tint);
+}
+.groupAvatar {
+  width:2.6875rem;
+  height:2.6875rem;
+  border-radius:1rem;
+  border:1px solid color-mix(in srgb,var(--accent) 16%,transparent);
+}
+.symbol {
+  width:4.5rem;
+  height:4.5rem;
+  border-radius:1.5rem;
+  box-shadow:0 0 0 .5rem color-mix(in srgb,var(--accent-tint) 36%,transparent);
+  margin-bottom:1rem;
+}

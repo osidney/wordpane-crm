@@ -4,7 +4,7 @@ import type { SessionContext } from "@/lib/auth/session";
 import { authorizeCrmRequest } from "@/server/access/authorize";
 import { publishTeamUpdate, subscribe, subscribeTeamUpdates } from "@/server/events/bus";
 import {
-  mergeTeamMessages, searchPeers, TEAM_PAGE_SIZE, TEAM_TEXT_LIMIT, teamQuery, teamRead, teamSend,
+  mergeTeamMessages, searchPeers, TEAM_PAGE_SIZE, TEAM_TEXT_LIMIT, teamQuery, teamRead, teamSend, teamPost, teamPatch,
   type TeamMessage, type TeamPeer,
 } from "@/lib/team-messages";
 
@@ -19,6 +19,31 @@ describe("conversas privadas da equipe", () => {
     expect(teamQuery.safeParse({ peer: "mem_a", other: "mem_b" }).success).toBe(false);
     expect(teamQuery.safeParse({ peer: "mem_a", before: "-1" }).success).toBe(false);
     expect(teamQuery.parse({ peer: "mem_a", before: "123" })).toEqual({ peer: "mem_a", before: 123 });
+  });
+
+  it("separa o diretório, as conversas individuais e os grupos no contrato da API", () => {
+    const group = randomUUID(), clientId = randomUUID();
+    expect(teamQuery.parse({ workspace: "1" })).toEqual({ workspace: "1" });
+    expect(teamQuery.parse({ group, before: "3" })).toEqual({ group, before: 3 });
+    expect(teamQuery.safeParse({ group, peer: "b" }).success).toBe(false);
+    expect(teamQuery.safeParse({ group, workspace: "1" }).success).toBe(false);
+    expect(teamPost.parse({ group, clientId, text: " Oi " })).toEqual({ group, clientId, text: "Oi" });
+    expect(teamPost.safeParse({ group, clientId, peer: "b", text: "Oi" }).success).toBe(false);
+    expect(teamPatch.parse({ group, ids: [1] })).toEqual({ group, ids: [1] });
+    expect(teamPatch.safeParse({ group, ids: [1], memberId: "b" }).success).toBe(false);
+    expect(teamPatch.safeParse({ group, ids: [] }).success).toBe(false);
+  });
+
+  it("aceita até 99 colegas distintos e exige um nome válido para criar um grupo", () => {
+    const input = { name: " Vendas ", memberIds: ["b"], clientId: randomUUID() };
+    expect(teamPost.parse(input)).toEqual({ ...input, name: "Vendas" });
+    const ids = Array.from({ length: 99 }, (_, i) => String(i));
+    expect(teamPost.safeParse({ ...input, memberIds: ids }).success).toBe(true);
+    for (const extra of [{ name: " " }, { name: "a".repeat(81) }, { name: "A\nB" }, { memberIds: [] },
+      { memberIds: ["b", " b "] }, { memberIds: [...ids, "mais"] }, { organizationId: "outra" },
+      { creatorId: "outro" }, { clientId: "inválido" }]) {
+      expect(teamPost.safeParse({ ...input, ...extra }).success).toBe(false);
+    }
   });
 
   it("limita a confirmação às mensagens indicadas na página", () => {
