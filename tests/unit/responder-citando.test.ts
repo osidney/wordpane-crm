@@ -7,6 +7,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const h = vi.hoisted(() => ({
   dispatch: vi.fn(),
+  deliveredByWame: vi.fn(),
   graphRequest: vi.fn(),
   uploadGraphMedia: vi.fn(),
   saveMediaFile: vi.fn(),
@@ -34,6 +35,7 @@ vi.mock("@/server/whatsapp/media", async (importOriginal) => {
 });
 
 vi.mock("@/server/events/bus", () => ({ publish: h.publish }));
+vi.mock("@/server/wame/settings", () => ({ deliveredByWame: h.deliveredByWame }));
 
 vi.mock("@/server/whatsapp/credentials", async (importOriginal) => {
   const original =
@@ -138,6 +140,7 @@ const insertsDeMensajes = () =>
 
 beforeEach(() => {
   h.dispatch.mockReset();
+  h.deliveredByWame.mockReset().mockResolvedValue(false);
   h.graphRequest.mockReset();
   h.uploadGraphMedia.mockReset();
   h.saveMediaFile.mockReset();
@@ -224,6 +227,20 @@ function webhookValue(msg: Record<string, unknown>) {
 }
 
 describe("ingesta de WhatsApp con context", () => {
+  it("não duplica uma resposta citada que já entrou pela WAME", async () => {
+    vi.stubEnv("WAME_ENABLED", undefined);
+    try {
+      h.deliveredByWame.mockResolvedValueOnce(true);
+      const { processMessagesValue } = await import("@/server/inbox/ingest");
+      await processMessagesValue(webhookValue({ context: { id: "wamid.FOTO" } }) as never);
+      expect(h.deliveredByWame).toHaveBeenCalledWith("org_1", expect.anything(), "wamid.IN");
+      expect(insertsDeMensajes()).toHaveLength(0);
+      expect(h.dispatch).not.toHaveBeenCalled();
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
   it("guarda el wamid citado en reply_to_wa_message_id y lo publica resuelto", async () => {
     // select de resolverCita: el original existe en el CRM.
     h.selectRows.push([

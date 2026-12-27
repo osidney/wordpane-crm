@@ -37,6 +37,16 @@ afterEach(() => {
 });
 
 describe("WAME por organização e conexão", () => {
+  it("sem variável de ambiente, aguarda a seleção de canais da instância", async () => {
+    vi.stubEnv("WAME_ENABLED", undefined);
+    instances.mockResolvedValueOnce([]);
+    expect(await listWameAccounts("demo")).toEqual([]);
+    instances.mockResolvedValueOnce([{ ...base, enabledChannels: [] }]);
+    expect([...await enabledChannelsForOrg("demo", { includeWame: true })]).toEqual(["whatsapp"]);
+    instances.mockResolvedValueOnce([{ ...base, enabledChannels: ["telegram"] }]);
+    expect([...await enabledChannelsForOrg("demo", { includeWame: true })]).toEqual(["whatsapp", "telegram"]);
+  });
+
   it("sem módulo não acessa a tabela e não habilita Telegram por CHANNELS ou Zernio", async () => {
     vi.stubEnv("WAME_ENABLED", "false");
     expect([...parseChannels("telegram,whatsapp")]).toEqual(["whatsapp"]);

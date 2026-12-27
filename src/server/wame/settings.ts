@@ -4,10 +4,9 @@ import { getSql } from "@/lib/db";
 import { getEnv } from "@/lib/env";
 import { WAME_CHANNELS, type WameChannel, type WameSummary } from "@/lib/wame";
 import type { WameSnapshot } from "./instance";
+import { wameEnabled } from "./flag";
 
-export function wameEnabled() {
-  return process.env.WAME_ENABLED === "true";
-}
+export { wameEnabled };
 
 type Stored = {
   id: string;

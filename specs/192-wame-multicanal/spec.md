@@ -6,7 +6,7 @@ Uma empresa que já usa a WAME pode atender por WhatsApp oficial, Instagram Dire
 
 ## Experiência
 
-- A pessoa que administra o CRM entra em **Configurações → Canais → Conectar via WAME** e cadastra uma chave. A tela de primeiro acesso explica as autorizações necessárias. A tela de gestão mostra diagnóstico da instância, webhook, nome, sufixo da chave e quatro cartões de canal.
+- O painel aparece por padrão em **Configurações → Canais → WAME** para quem tem permissão de administração e acesso às conexões. Cada empresa decide se cadastra uma chave. Abrir o painel não faz chamadas ao provedor. A tela de primeiro acesso explica as autorizações necessárias. A tela de gestão mostra diagnóstico da instância, webhook, nome, sufixo da chave e quatro cartões de canal.
 - Seleções ficam pendentes até a revisão. O CRM distingue canal desativado, aguardando teste, recebimento confirmado e instância bloqueada. O indicador do telefone não comprova que as redes sociais estão conectadas.
 - Somente uma mensagem nova registrada no CRM confirma o canal. Status, ecos e duplicatas não confirmam o recebimento. Um endereço de configuração desatualizado requer nova escolha.
 - Cada conversa usa a conexão de origem para respostas de texto, inclusive respostas dos agentes e retornos permitidos. A conexão tem permissões próprias e pode ser associada à equipe de IA. Ativar um canal não muda as configurações de autonomia da empresa.

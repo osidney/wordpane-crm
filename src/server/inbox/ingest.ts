@@ -1,3 +1,4 @@
+import { wameEnabled } from "@/server/wame/flag";
 import { acceptsCampaigns } from "@/lib/campaign-consent";
 import { recordCampaignReply } from "@/server/campaigns/consent";
 import { isUazGroup } from "@/lib/uaz-account";
@@ -568,7 +569,7 @@ export async function ingestInboundMessage(input: {
   const db = getDb();
   const { organizationId } = input;
   const viaWame = input.identity.identity.startsWith("wame:");
-  if (!viaWame && process.env.WAME_ENABLED === "true") {
+  if (!viaWame && wameEnabled()) {
     const { deliveredByWame } = await import("@/server/wame/settings");
     if (await deliveredByWame(organizationId, input.identity, input.waMessageId)) return;
   }

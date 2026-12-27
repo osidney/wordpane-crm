@@ -38,9 +38,9 @@ services:
       ALLOW_SIGNUP: ${ALLOW_SIGNUP:-}
       AGENT_COALESCE_MS: ${AGENT_COALESCE_MS:-6000}
       AGENT_COALESCE_LARGO_MS: ${AGENT_COALESCE_LARGO_MS:-8000}
-      # Opcionales: vacías = apagadas (guía de cada una en .env.example).
+      # Integrações e padrões por instalação. Consulte .env.example.
       CHANNELS: ${CHANNELS:-}
-      WAME_ENABLED: ${WAME_ENABLED:-false}
+      WAME_ENABLED: ${WAME_ENABLED:-true}
       WAME_DIAGNOSTIC_ENABLED: ${WAME_DIAGNOSTIC_ENABLED:-false}
       UAZAPI_ENABLED: ${UAZAPI_ENABLED:-}
       UAZAPI_ALLOWED_HOSTS: ${UAZAPI_ALLOWED_HOSTS:-}

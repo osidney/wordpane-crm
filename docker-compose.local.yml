@@ -21,7 +21,7 @@ services:
       GOOGLE_CAL_BASE_URL: http://simulador:8082
       GOOGLE_OAUTH_BASE_URL: http://simulador:8082
       ASAAS: "on"
-      WAME_ENABLED: ${WAME_ENABLED:-false}
+      WAME_ENABLED: ${WAME_ENABLED:-true}
       WAME_DIAGNOSTIC_ENABLED: ${WAME_DIAGNOSTIC_ENABLED:-false}
       UAZAPI_ENABLED: "true"
       ZERNIO_INBOX: "on"

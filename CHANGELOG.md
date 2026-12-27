@@ -1,5 +1,11 @@
 # Histórico do WordPane CRM
 
+## 5.5.2
+
+- Configurações → Canais → WAME fica disponível por padrão para administradores autorizados. Também é possível acessar o painel pelo WhatsApp oficial e pelo Status dos canais.
+- Cada empresa escolhe se cadastra uma instância. Os canais novos começam desligados e exigem confirmação. As seleções das instâncias existentes são preservadas.
+- Sem migração de banco. Use o Compose atualizado ao recriar o aplicativo. A opção explícita `WAME_ENABLED=false` continua desativando a integração na instalação.
+
 ## 5.5.1
 
 - Removidos o painel de números Salvy, o simulador e a API de contratação de linhas. A configuração do WhatsApp oficial, da WAME e da Uazapi permanece disponível conforme as permissões e os canais habilitados.

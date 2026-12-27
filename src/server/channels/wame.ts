@@ -1,3 +1,4 @@
+import { wameEnabled } from "@/server/wame/flag";
 import { wameConnectionKey } from "@/lib/channel-connections";
 import { parseWameIdentity, type WameSummary } from "@/lib/wame";
 
@@ -18,7 +19,7 @@ export function wameAccounts(instances: readonly WameSummary[]) {
 }
 
 export async function listWameAccounts(org?: string) {
-  if (!org || process.env.WAME_ENABLED !== "true") return [];
+  if (!org || !wameEnabled()) return [];
   const { listWameInstances } = await import("@/server/wame/settings");
   return wameAccounts(await listWameInstances(org));
 }

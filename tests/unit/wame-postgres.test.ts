@@ -37,8 +37,9 @@ it.runIf(process.env.WAME_TEST_POSTGRES === "1")("integra os quatro canais com o
     const binding = docker("port", container, "5432/tcp");
     expect(binding).toMatch(/^127\.0\.0\.1:\d+$/);
     const url = "postgresql://postgres:" + password + "@" + binding + "/wame_test";
+    vi.stubEnv("WAME_ENABLED", undefined);
     for (const [name, value] of Object.entries({
-      WAME_ENABLED: "true", DATABASE_URL: url, BETTER_AUTH_SECRET: randomBytes(24).toString("hex"),
+      DATABASE_URL: url, BETTER_AUTH_SECRET: randomBytes(24).toString("hex"),
       APP_BASE_URL: "http://127.0.0.1:3220", ENCRYPTION_KEY: randomBytes(32).toString("base64"),
       META_WEBHOOK_VERIFY_TOKEN: randomBytes(16).toString("hex"), CHANNELS: "whatsapp",
       WORDPANE_LOCAL_SIMULATOR: "0", PWA_PUSH: "off", NATIVE_PUSH: "off",
@@ -78,8 +79,8 @@ it.runIf(process.env.WAME_TEST_POSTGRES === "1")("integra os quatro canais com o
       ok: true, connected: true, blocked: false, webhook: "enabled",
     })).toBe(true);
     const account = (await listWameInstances(org))[0]!;
+    expect(account.enabledChannels).toEqual([]);
     const { token } = (await getWamePrivateConfig(org, account.id))!;
-    expect(await setWameChannels(org, account.id, [...WAME_CHANNELS])).toBe(true);
 
     const timestamp = String(Math.floor(Date.now() / 1000));
     const webhook = async (provider: string, value: object, official = true) => {
@@ -95,6 +96,10 @@ it.runIf(process.env.WAME_TEST_POSTGRES === "1")("integra os quatro canais com o
     };
 
     const msg = { id: "same-id", type: "text", from: peer, timestamp, text: { body: "Olá!" } };
+    for (const channel of WAME_CHANNELS) {
+      expect(await webhook(channel, { messages: [msg] })).toBe(403);
+    }
+    expect(await setWameChannels(org, account.id, [...WAME_CHANNELS])).toBe(true);
     expect(await webhook("whatsapp", { messages: [msg] }, false)).toBe(403);
     for (const channel of WAME_CHANNELS) {
       const value = { contacts: [{ wa_id: peer, profile: { name: "Maria" } }], messages: [msg] };

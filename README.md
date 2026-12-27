@@ -73,7 +73,7 @@ Em **Caixa de entrada → Equipe**, os usuários podem trocar mensagens privadas
 |---|---|
 | WhatsApp Cloud API e Uazapi | Atendimento por WhatsApp. Na Uazapi, o pareamento por QR Code permite usar a instância configurada pela empresa. |
 | Instagram, Messenger e TikTok | Conversas pelos conectores próprios, conforme os recursos autorizados em cada conta. |
-| WAME | Ativação por instância e por canal para WhatsApp oficial, Instagram Direct, Messenger e Telegram. Confira o diagnóstico e o webhook de cada conexão. |
+| WAME | [Configurações → Canais → WAME](specs/192-wame-multicanal/quickstart.md) fica disponível por padrão para administradores autorizados. Cadastre a chave e escolha os canais de cada instância entre WhatsApp oficial, Instagram Direct, Messenger e Telegram. |
 | Zernio | Perfis sociais conectados, publicação, interações e mensagens quando a rede e o plano oferecem acesso. |
 
 [Guia da caixa unificada](docs/caixa-unificada.md) · [Cadastro integrado da Meta](docs/embedded-signup.md) · [Integrações da edição WordPane](specs/083-integracoes-wordpane/spec.md)
