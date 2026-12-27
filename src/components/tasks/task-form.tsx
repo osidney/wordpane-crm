@@ -6,6 +6,7 @@ import { zonedWallClockToUtc } from "@/lib/time/slots";
 import { recurrenceOptions } from "@/lib/time/task-recurrence";
 import { CalendarClock, ListTodo, Repeat2, UsersRound, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { PendingFiles, taskPayload, useTaskFiles } from "./task-files";
 import { TaskListPicker } from "./task-list-picker";
 import { TaskRichEditor, type TaskEditorValue } from "./task-rich-editor";
 import { LinkPicker } from "./link-picker";
@@ -89,6 +90,7 @@ export function TaskForm({
   });
   const [error, setError] = useState(""),
     [busy, setBusy] = useState(false);
+  const queue = useTaskFiles(busy);
   const key = useRef("");
   const [stale, setStale] = useState(false);
   const choices = ["", "0", "5", "15", "30", "60", "1440"];
@@ -169,7 +171,7 @@ export function TaskForm({
       const result = await request<{ task: Task }>(
         task ? "/api/tasks/" + encodeURIComponent(task.id) : "/api/tasks",
         task ? "PATCH" : "POST",
-        {
+        taskPayload(queue.files, {
           title: title.trim(),
           priority:planning.priority,favorite:planning.favorite,pinned:planning.pinned,estimateMinutes:planning.estimateMinutes,tags:planning.tags,
           startAt:start?.toISOString()??null,reminders:planning.reminders,
@@ -186,7 +188,7 @@ export function TaskForm({
           reminderMinutes: stamp && reminder !== "" ? Number(reminder) : null,
           links: links.map(({ kind, id }) => ({ kind, id })),
           ...(task ? { revision: task.revision } : { requestId: key.current }),
-        },
+        }),
       );
       onSave(result.task);
     } catch (e) {
@@ -198,7 +200,7 @@ export function TaskForm({
     }
   }
   return (
-    <form className={s.form} data-editor={task ? "" : undefined} onSubmit={save}>
+    <form className={s.form} data-editor={task ? "" : undefined} onSubmit={save} onPasteCapture={queue.onPasteCapture}>
       <div className={s.editorFields}>
         {task && (
           <h3 className={s.editorSectionTitle}>
@@ -227,6 +229,7 @@ export function TaskForm({
             onChange={setDescription}
           />
         </div>
+        <PendingFiles queue={queue} />
       </div>
       <div className={s.editorSide}>
         <div className={s.editorPlanning}>

@@ -5,7 +5,8 @@ import { useRouter } from "next/navigation";
 import { authClient } from "@/lib/auth/client";
 import { ContactAvatar } from "@/components/avatar";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { CalendarDays, Camera, Mail, ShieldCheck } from "lucide-react";
+import styles from "./profile.module.css";
 
 async function thumbnail(file: File) {
   if (!["image/jpeg", "image/png", "image/webp"].includes(file.type) || file.size > 8 * 1024 * 1024)
@@ -26,7 +27,9 @@ async function thumbnail(file: File) {
   }
 }
 
-export function ProfilePhoto({ name, src, custom }: { name: string; src: string; custom: boolean }) {
+export type ProfileIdentity = { name: string; photo: string; custom: boolean; role: string; since: string; email: string };
+
+export function ProfilePhoto({ name, photo, custom, role, since, email }: ProfileIdentity) {
   const input = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState("");
@@ -46,13 +49,30 @@ export function ProfilePhoto({ name, src, custom }: { name: string; src: string;
       if (input.current) input.current.value = "";
     }
   }
-  return <Card><CardHeader><CardTitle>Foto do perfil</CardTitle></CardHeader><CardContent className="space-y-3">
-    <div className="flex flex-wrap items-center gap-3"><ContactAvatar name={name} seed={name} src={src} size="lg" />
-      <input ref={input} hidden type="file" accept="image/png,image/jpeg,image/webp" aria-label="Selecionar foto" onChange={e => { const file = e.target.files?.[0]; if (file) void change(file); }} />
-      <Button disabled={busy} onClick={() => input.current?.click()}>Alterar foto</Button>
-      {custom && <Button variant="outline" disabled={busy} onClick={() => void change(null)}>Usar Gravatar</Button>}
-    </div>
-    <p className="text-sm text-muted-foreground">O CRM usa o Gravatar do seu e-mail até você escolher uma foto.</p>
-    <p role="status" className="text-sm empty:hidden">{notice}</p>
-  </CardContent></Card>;
+  return (
+    <section className={styles.identity} aria-label="Foto do perfil e identificação">
+      <div className={styles.portrait}>
+        <ContactAvatar name={name} seed={name} src={photo} size="lg" />
+      </div>
+      <div className="min-w-0">
+        <div className={styles.headline}>
+          <h2>{name}</h2>
+          <span><ShieldCheck size={15} aria-hidden />{role}</span>
+        </div>
+        <div className={styles.info}>
+          <span><Mail size={15} aria-hidden />{email}</span>
+          <span><CalendarDays size={15} aria-hidden />No CRM desde {since}</span>
+        </div>
+      </div>
+      <div className={styles.photoActions}>
+        <input ref={input} hidden type="file" accept="image/png,image/jpeg,image/webp" aria-label="Selecionar foto" onChange={e => { const file = e.target.files?.[0]; if (file) void change(file); }} />
+        <Button disabled={busy} onClick={() => input.current?.click()} title="JPG, PNG ou WebP de até 8 MB">
+          <Camera size={17} aria-hidden />{busy ? "Salvando…" : "Alterar foto"}
+        </Button>
+        {custom && <Button variant="outline" disabled={busy} onClick={() => void change(null)}
+          title="Voltar a usar a foto vinculada ao seu e-mail">Usar Gravatar</Button>}
+      </div>
+      <p role="status" className="col-span-full text-sm empty:hidden">{notice}</p>
+    </section>
+  );
 }

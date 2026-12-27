@@ -104,7 +104,7 @@ export async function refreshWait(org: string, turn: string) {
  and (${!!reason}::boolean or (
   w.due_at<=now() and not exists(select 1 from agent_team_version v where v.organization_id=w.organization_id and v.revision>w.revision)
   and exists(select 1 from conversation c join contact p on c.contact_id=p.id and c.organization_id=p.organization_id
-   where c.id=w.conversation_id and c.organization_id=w.organization_id and c.ai_enabled and c.handoff_at is null and not c.archived and not p.ai_paused and p.archived_at is null
+   where c.id=w.conversation_id and c.organization_id=w.organization_id and c.ai_enabled and not crm_labels_human(c.organization_id,c.id) and c.handoff_at is null and not c.archived and not p.ai_paused and p.archived_at is null
    and (c.last_team_out_at is null or c.last_team_out_at<${r.created_at}))
   and (select m.id from message m where m.organization_id=w.organization_id and m.conversation_id=w.conversation_id and m.direction='in'
    order by m.created_at desc,m.id desc limit 1)=${r.message_id}))

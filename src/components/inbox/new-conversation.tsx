@@ -13,11 +13,11 @@ export type OutboundNumber = {key:string;name:string;uaz:boolean};
 type Props = {numbers:OutboundNumber[];instagram:boolean;comments:boolean;conversations:ConversationDto[];onStarted:(id:string)=>Promise<void>};
 type Match = {name:string; id?:string; conversationId?:string};
 
-export function NewConversation(props:Props) {
+export function NewConversation({expanded, ...props}:Props & {expanded?:boolean}) {
   const [open,setOpen]=useState(false);
   if(!props.numbers.length && !props.instagram) return null;
   return <>
-    <Button size="icon" className="size-8 shrink-0 !rounded-[7px]" title="Nova conversa" aria-label="Nova conversa" onClick={()=>setOpen(true)}><Plus size={17}/></Button>
+    <Button type="button" size={expanded ? "default" : "icon"} className={expanded ? "wp-start-chat" : "size-8 shrink-0 !rounded-[7px]"} title="Nova conversa" aria-label="Nova conversa" onClick={()=>setOpen(true)}><Plus size={17} aria-hidden />{expanded && <span>Nova conversa</span>}</Button>
     {open && <Panel {...props} close={()=>setOpen(false)}/>}
   </>;
 }

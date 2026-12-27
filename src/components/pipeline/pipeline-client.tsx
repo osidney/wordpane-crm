@@ -1,8 +1,17 @@
 "use client";
+import { ProfileDialog } from "@/components/contacts/profile-dialog";
+import { useRouter } from "next/navigation";
+import { AcquisitionBadge } from "@/components/acquisition-badge";
+import {acquisitionText} from "@/lib/acquisition";
+import {Megaphone as OriginIcon} from "lucide-react";
+import { useRecordLinks, RecordBadges } from "@/components/record-labels";
 
+import {createContext,useContext} from "react"
+const LabelContext=createContext<(ReturnType<typeof useLabels> & {records:ReturnType<typeof useRecordLinks>})|null>(null)
+import {useLabels,LabelFilter,Chips} from "@/components/contact-labels"
 import { AgentMoves, MoveBadge, LiveMoves, MovePhotos } from "./agent-moves";
 import { lastAgentMove, newAgentMoves, type StageMove } from "@/lib/stage-agent";
-import { useCallback, useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { useCallback, useEffect, useId, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import type { TeamDirectory } from "@/lib/work-queue";
 import { followupBuilderHref } from "@/lib/followup";
 import { useEvents } from "@/components/use-events";
@@ -43,10 +52,13 @@ import {
   FileText,
   Kanban,
   Layers3,
+  List,
+  ChartNoAxesCombined,
   MessageSquareText,
   Search,
   RotateCcw,
   Settings2,
+  SlidersHorizontal,
   Sparkles,
   Trophy,
   UserRound,
@@ -76,6 +88,8 @@ import { LeadDrawer } from "./lead-drawer";
 import styles from "./pipeline-board.module.css";
 
 export type BoardLead = {
+  canReviewJourney?: boolean;
+  acquisition?: import("@/lib/acquisition").Acquisition;
   moves?: StageMove[];
   aiSuggestion?: boolean;
   canSchedule?: boolean;
@@ -204,12 +218,19 @@ function PipelineActions({ followupRules, manage }: { followupRules: boolean; ma
   );
 }
 
-export function PipelineClient({initialLead=null,legal=false,followupRules=false,canRename=false}:{canRename?:boolean;initialLead?:string|null;legal?:boolean;followupRules?:boolean}) {
+export function PipelineClient({initialLead=null,legal=false,followupRules=false,canRename=false,canCreate=false}:{canCreate?:boolean;canRename?:boolean;initialLead?:string|null;legal?:boolean;followupRules?:boolean}) {
+  const router = useRouter();
+  const [creating, setCreating] = useState<string | null>(null);
+  const [asList, setAsList] = useState(false);
   const [team,setTeam]=useState<TeamDirectory>({members:[],current:""});
   const [query, setQuery] = useState("");
   const [owner, setOwner] = useState("all");
   const [priorityFilter, setPriorityFilter] = useState<"all" | PriorityValue>("all");
+  const tagData=useLabels(),[tag,setTag]=useState("");
+  const [originFilter,setOriginFilter]=useState("all");
   const [lateOnly,setLateOnly]=useState(false);
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const filterPanelId = useId();
   const [now,setNow]=useState(Date.now);
   const searchInputRef = useRef<HTMLInputElement>(null);
   useEffect(()=>{const timer=setInterval(()=>setNow(Date.now()),30000);return ()=>clearInterval(timer);},[]);
@@ -231,6 +252,7 @@ export function PipelineClient({initialLead=null,legal=false,followupRules=false
   const [allStages, setStages] = useState<StageDto[]>([]);
   const [currency, setCurrency] = useState("BRL");
   const [leads, setLeads] = useState<BoardLead[]>([]);
+  const records = useRecordLinks("lead", leads.map(l=>l.id).sort());
   const [activeLead, setActiveLead] = useState<BoardLead | null>(null);
   const [pendingOrder, setPendingOrder] = useState<ColumnOrder | null>(null);
   const savingOrder = useRef(false);
@@ -468,21 +490,28 @@ export function PipelineClient({initialLead=null,legal=false,followupRules=false
   const value = totalesDeEtapa(open, currency);
   const openValue = open.length > value.sinMonto + value.otraMoneda ? formatMoneyCents(value.totalCents, currency) : "—";
 
-  const hasActiveFilters =
-    query.trim().length > 0 ||
-    owner !== "all" ||
-    priorityFilter !== "all" ||
-    lateOnly;
+  const initialOpen = stages.find(stage => stage.kind === "open");
+  const withValue = open.length - value.sinMonto - value.otraMoneda;
+  const average = withValue > 0 ? formatMoneyCents(Math.round(value.totalCents / withValue), currency) : "—";
+  const today = new Date(now).toDateString();
+  const dueToday = open.filter(row => [row,...(row.additionalActions ?? [])].some(action =>
+    action.nextDue && new Date(action.nextDue).toDateString() === today));
+
+  const advancedCount = [originFilter !== "all", !!tag, owner !== "all", priorityFilter !== "all"]
+    .filter(Boolean).length;
+  const hasActiveFilters = advancedCount > 0 || !!query.trim() || lateOnly;
 
   function clearFilters() {
     setQuery("");
     setOwner("all");
     setPriorityFilter("all");
-    setLateOnly(false);
+    setLateOnly(false);setTag("");setOriginFilter("all");
   }
 
   const filteredCurrent = hasActiveFilters
     ? current.filter((lead) => {
+        if (originFilter === "prospect" ? !lead.acquisition?.prospect : originFilter !== "all" && lead.acquisition?.kind !== originFilter) return false;
+        if(tag&&!tagData.links[lead.contact.id]?.includes(tag)&&!records?.links.get(lead.id)?.includes(tag))return false;
         if (
           query.trim() &&
           !matchesQuery(query, {
@@ -490,6 +519,7 @@ export function PipelineClient({initialLead=null,legal=false,followupRules=false
               lead.contact.name,
               lead.contact.accountName,
               lead.contact.formName,
+              acquisitionText(lead.acquisition),
             ],
             phone: lead.contact.phone,
           })
@@ -530,166 +560,199 @@ export function PipelineClient({initialLead=null,legal=false,followupRules=false
         <PageHeader
           className={styles.heading}
           icon={Kanban}
-          title="Funil de vendas"
-          description="Indicadores do funil de vendas selecionado. Os filtros abaixo alteram apenas o quadro."
-          actions={
-            <dl className={styles.indicators} aria-label="Indicadores do funil de vendas selecionado">
-              <div><dt><Layers3 size={14} aria-hidden /> Em aberto</dt><dd>{open.length}</dd></div>
-              <div data-late={late.length > 0}>
-                <dt><Clock3 size={14} aria-hidden /> Ações atrasadas</dt><dd>{late.length}</dd>
-              </div>
-              <div><dt><Wallet size={14} aria-hidden /> Valor em aberto</dt><dd>{openValue}</dd></div>
-            </dl>
-          }
+          title="Funis de vendas"
+          description="Acompanhe as oportunidades e planeje o próximo contato."
+          actions={<>
+            <PipelineActions followupRules={followupRules} manage={() => setManaging(true)} />
+            {canCreate && initialOpen && <Button onClick={() => setCreating(initialOpen.id)}>
+              <Plus size={16} aria-hidden />Nova negociação
+            </Button>}
+          </>}
         />
-
+        <dl className={styles.indicators} aria-label="Indicadores do funil selecionado, antes dos filtros">
+          <div><dt><Layers3 aria-hidden />Em aberto</dt><dd>{open.length} {open.length === 1 ? "negócio" : "negócios"}</dd></div>
+          <div><dt><Wallet aria-hidden />Valor em negociação</dt><dd>{openValue}</dd></div>
+          <div><dt><CalendarClock aria-hidden />Retornos hoje</dt><dd>{dueToday.length}</dd></div>
+          <div title="Valor médio entre negociações abertas com valor na moeda da empresa"><dt><ChartNoAxesCombined aria-hidden />Ticket médio em aberto</dt><dd>{average}</dd></div>
+        </dl>
         <div role="region" aria-label="Filtros do funil de vendas" className={styles.filters}>
-        <div className={styles.filterFields}>
-        <div className={styles.funnelControl}>
-        <label className="flex min-w-0 items-center gap-2 text-xs font-semibold text-text-2">
-          <span>Funil de vendas</span>
-          <span className={styles.funnelSelect}>
-            <span aria-hidden="true" className="min-w-0 break-words">
-              {selectedFunnel?.name ?? "Carregando…"}
-            </span>
-            <ChevronDown size={14} aria-hidden="true" className="shrink-0 text-muted-foreground" />
-            <select
-              aria-label="Funil de vendas"
-              className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
-              value={activeFunnel}
-              onChange={(e) => chooseFunnel(e.target.value)}
-              disabled={!funnels.length}
-            >
-              {funnels.map((f) => (
-                <option key={f.id} value={f.id}>
-                  {f.name}
-                </option>
-              ))}
-            </select>
-          </span>
-        </label>
-        {canRename && selectedFunnel && (
-          <RenameFunnel compact key={selectedFunnel.id} funnel={selectedFunnel} onSaved={updated => {
-            setFunnels(previous => previous.map(item => item.id === updated.id ? updated : item));
-            void refetch();
-          }} />
-        )}
-        </div>
-
-        <div className={styles.search}>
-          <Search
-            aria-hidden
-            className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground"
-          />
-          <Input
-            ref={searchInputRef}
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder="Buscar por nome ou telefone…"
-            aria-label="Buscar por nome ou telefone"
-            className="pl-8 pr-8 shadow-none"
-          />
-          {query && (
-            <button
+          <div className={styles.toolbar}>
+            <div className={styles.funnelControl}>
+              <label className={styles.funnelSelect} title={selectedFunnel?.name}>
+                <Layers3 size={16} aria-hidden className="shrink-0 text-brand-text" />
+                <span aria-hidden="true" className="truncate">
+                  {selectedFunnel?.name ?? "Carregando…"}
+                </span>
+                <ChevronDown size={14} aria-hidden="true" className="ml-auto shrink-0 text-muted-foreground" />
+                <select
+                  aria-label="Funil de vendas"
+                  className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
+                  value={activeFunnel}
+                  onChange={(e) => chooseFunnel(e.target.value)}
+                  disabled={!funnels.length}
+                >
+                  {funnels.map((f) => (
+                    <option key={f.id} value={f.id}>
+                      {f.name}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              {canRename && selectedFunnel && (
+                <RenameFunnel compact key={selectedFunnel.id} funnel={selectedFunnel} onSaved={updated => {
+                  setFunnels(previous => previous.map(item => item.id === updated.id ? updated : item));
+                  void refetch();
+                }} />
+              )}
+            </div>
+            <div className={styles.search}>
+              <Search
+                aria-hidden
+                className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground"
+              />
+              <Input
+                ref={searchInputRef}
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                placeholder="Nome, telefone, campanha"
+                aria-label="Buscar por nome, telefone ou campanha"
+                className={cn("pl-8 shadow-none", query ? "pr-8" : "pr-2")}
+              />
+              {query && (
+                <button
+                  type="button"
+                  onClick={() => setQuery("")}
+                  aria-label="Limpar busca"
+                  className="absolute right-2 top-1/2 -translate-y-1/2 rounded p-0.5 text-muted-foreground hover:bg-accent hover:text-foreground"
+                >
+                  <X className="h-3.5 w-3.5" />
+                </button>
+              )}
+            </div>
+            <Button
               type="button"
-              onClick={() => setQuery("")}
-              aria-label="Limpar busca"
-              className="absolute right-2 top-1/2 -translate-y-1/2 rounded p-0.5 text-muted-foreground hover:bg-accent hover:text-foreground"
+              variant="outline"
+              className={styles.filterToggle}
+              aria-expanded={filtersOpen}
+              aria-controls={filterPanelId}
+              onClick={() => setFiltersOpen(open => !open)}
             >
-              <X className="h-3.5 w-3.5" />
-            </button>
-          )}
-        </div>
-
-        <div className={styles.filterSelect}>
-          <UserRound
-            aria-hidden
-            className="pointer-events-none absolute left-2.5 h-3.5 w-3.5 text-muted-foreground"
-          />
-          <select
-            aria-label="Filtrar por responsável"
-            value={owner}
-            onChange={(e) => setOwner(e.target.value)}
-            className={styles.selectInput}
-          >
-            <option value="all">Todos os responsáveis</option>
-            <option value="mine">Minhas negociações</option>
-            <option value="unassigned">Sem responsável</option>
-            {team.members.length > 1 &&
-              team.members.map((m) => (
-                <option key={m.id} value={m.id}>
-                  {m.name}
-                </option>
-              ))}
-          </select>
-          <ChevronDown
-            aria-hidden
-            className="pointer-events-none absolute right-2 h-3.5 w-3.5 text-muted-foreground"
-          />
-        </div>
-
-        <div className={styles.filterSelect}>
-          <Flame
-            aria-hidden
-            className="pointer-events-none absolute left-2.5 h-3.5 w-3.5 text-muted-foreground"
-          />
-          <select
-            aria-label="Filtrar por prioridade"
-            value={priorityFilter}
-            onChange={(e) => setPriorityFilter(e.target.value as "all" | PriorityValue)}
-            className={styles.selectInput}
-          >
-            <option value="all">Qualquer prioridade</option>
-            <option value="alta">Alta</option>
-            <option value="media">Média</option>
-            <option value="baja">Baixa</option>
-          </select>
-          <ChevronDown
-            aria-hidden
-            className="pointer-events-none absolute right-2 h-3.5 w-3.5 text-muted-foreground"
-          />
-        </div>
-
-        <button
-          type="button"
-          aria-pressed={lateOnly}
-          onClick={() => setLateOnly((v) => !v)}
-          className={cn(
-            "inline-flex h-9 items-center gap-1.5 rounded-md border px-3 text-xs font-semibold transition-[color,background-color,border-color,box-shadow] focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-brand-soft",
-            lateOnly
-              ? "border-danger-soft bg-danger-tint text-danger-text"
-              : "border-input bg-background text-text-2 hover:bg-subtle hover:text-foreground"
-          )}
-        >
-          <Clock3 className="h-3.5 w-3.5" aria-hidden />
-          <span>Atrasadas</span>
-          {late.length > 0 && (
-            <span
+              <SlidersHorizontal size={16} aria-hidden />
+              Filtros
+              {advancedCount > 0 && <span>{advancedCount}</span>}
+            </Button>
+            <Button
+              type="button"
+              aria-pressed={lateOnly}
+              onClick={() => setLateOnly((v) => !v)}
+              variant="outline"
               className={cn(
-                "rounded-full px-1.5 py-0.5 text-[11px] font-semibold tabular-nums leading-none",
+                styles.overdue,
                 lateOnly
-                  ? "bg-card text-danger-text"
-                  : "bg-danger-tint text-danger-text"
+                  ? "border-danger-soft bg-danger-tint text-danger-text"
+                  : "border-input bg-background text-text-2 hover:bg-subtle hover:text-foreground"
               )}
             >
-              {late.length}
-            </span>
-          )}
-        </button>
-
-        </div>
-        {hasActiveFilters && (
-          <div className={styles.filterStatus}>
-            <span className="text-xs tabular-nums text-text-2">
-              {filteredCurrent.length} de {current.length}
-            </span>
-            <Button variant="ghost" size="sm" onClick={clearFilters}>
-              <X className="h-3.5 w-3.5" />
-              Limpar filtros
+              <Clock3 className="h-3.5 w-3.5" aria-hidden />
+              <span>Atrasadas</span>
+              {late.length > 0 && (
+                <span
+                  className={cn(
+                    "rounded-full px-1.5 py-0.5 text-[11px] font-semibold tabular-nums leading-none",
+                    lateOnly
+                      ? "bg-card text-danger-text"
+                      : "bg-danger-tint text-danger-text"
+                  )}
+                >
+                  {late.length}
+                </span>
+              )}
             </Button>
+            <div role="group" className={styles.visual} aria-label="Exibição do funil">
+              <button aria-label="Quadro" title="Quadro" aria-pressed={!asList} onClick={()=>setAsList(false)}><Kanban size={16}/></button>
+              <button aria-label="Lista" title="Lista" aria-pressed={asList} onClick={()=>setAsList(true)}><List size={17}/></button>
+            </div>
           </div>
-        )}
-        <PipelineActions followupRules={followupRules} manage={() => setManaging(true)} />
+          <div
+            id={filterPanelId}
+            role="group"
+            aria-label="Filtros adicionais"
+            className={styles.filterFields}
+            hidden={!filtersOpen}
+          >
+            <LabelFilter data={tagData} value={tag} onChange={setTag} />
+            <div className={styles.filterSelect}>
+              <UserRound
+                aria-hidden
+                className="pointer-events-none absolute left-2.5 h-3.5 w-3.5 text-muted-foreground"
+              />
+              <select
+                aria-label="Filtrar por responsável"
+                value={owner}
+                onChange={(e) => setOwner(e.target.value)}
+                className={styles.selectInput}
+              >
+                <option value="all">Todos os responsáveis</option>
+                <option value="mine">Minhas negociações</option>
+                <option value="unassigned">Sem responsável</option>
+                {team.members.length > 1 &&
+                  team.members.map((m) => (
+                    <option key={m.id} value={m.id}>
+                      {m.name}
+                    </option>
+                  ))}
+              </select>
+              <ChevronDown
+                aria-hidden
+                className="pointer-events-none absolute right-2 h-3.5 w-3.5 text-muted-foreground"
+              />
+            </div>
+
+            <div className={styles.filterSelect}>
+              <Flame
+                aria-hidden
+                className="pointer-events-none absolute left-2.5 h-3.5 w-3.5 text-muted-foreground"
+              />
+              <select
+                aria-label="Filtrar por prioridade"
+                value={priorityFilter}
+                onChange={(e) => setPriorityFilter(e.target.value as "all" | PriorityValue)}
+                className={styles.selectInput}
+              >
+                <option value="all">Qualquer prioridade</option>
+                <option value="alta">Alta</option>
+                <option value="media">Média</option>
+                <option value="baja">Baixa</option>
+              </select>
+              <ChevronDown
+                aria-hidden
+                className="pointer-events-none absolute right-2 h-3.5 w-3.5 text-muted-foreground"
+              />
+            </div>
+
+            <div className={styles.filterSelect}>
+              <OriginIcon aria-hidden className="pointer-events-none absolute left-2.5 h-3.5 w-3.5 text-muted-foreground"/>
+              <select aria-label="Origem da negociação" value={originFilter} onChange={e=>setOriginFilter(e.target.value)} className={styles.selectInput}>
+                <option value="all">Todas as origens</option>
+                <option value="ad">Anúncio rastreado</option>
+                <option value="manual">Anúncio informado</option>
+                <option value="post">Publicação</option>
+                <option value="prospect">Prospecção vinculada</option>
+              </select>
+              <ChevronDown aria-hidden className="pointer-events-none absolute right-2 h-3.5 w-3.5 text-muted-foreground"/>
+            </div>
+          </div>
+          {hasActiveFilters && (
+            <div className={styles.filterStatus}>
+              <span role="status" className="text-xs tabular-nums text-text-2">
+                {filteredCurrent.length} de {current.length}
+              </span>
+              <Button variant="ghost" size="sm" onClick={clearFilters}>
+                <X className="h-3.5 w-3.5" />
+                Limpar filtros
+              </Button>
+            </div>
+          )}
         </div>
       </section>
 
@@ -700,7 +763,7 @@ export function PipelineClient({initialLead=null,legal=false,followupRules=false
         <p role="alert" className={styles.reorderError}>Não foi possível salvar a ordem. Arraste o cartão novamente para tentar de novo.</p>
       )}
       {moveFailed && <p role="alert" className={styles.reorderError}>Não foi possível confirmar a mudança de etapa. Confira o quadro antes de tentar novamente.</p>}
-      {phone && mobileStage && <label className={styles.stagePicker}>
+      {!asList && phone && mobileStage && <label className={styles.stagePicker}>
         Etapa
         <select aria-label="Etapa do funil" value={mobileStage.id} onChange={event => chooseStage(event.target.value)}>
           {stages.map(stage => <option key={stage.id} value={stage.id}>
@@ -708,8 +771,25 @@ export function PipelineClient({initialLead=null,legal=false,followupRules=false
           </option>)}
         </select>
       </label>}
-      <div className={styles.boardScroll} aria-label="Quadro de negociações">
-        <DndContext
+      {asList ? <div className={styles.dealList} aria-label="Lista de negociações">
+        {filteredCurrent.length === 0 && <p className={styles.empty}>Nenhuma negociação encontrada.</p>}
+        {stages.map(stage => {
+          const rows = filteredCurrent.filter(l => l.stageId === stage.id).sort((a,b)=>a.position-b.position);
+          if (!rows.length) return null;
+          return <section key={stage.id}>
+            <h2><span style={{background:stage.color || "var(--accent)"}}/>{stage.name} <small className="wp-count">{rows.length}</small></h2>
+            {rows.map(lead=><button key={lead.id} type="button" onClick={()=>setAbiertoId(lead.id)}>
+              <strong>{lead.contact.name}</strong>
+              <span>{lead.owner?.name || "Sem responsável"}</span>
+              <span>{lead.nextAction || "Sem próxima ação"}{lead.nextDue &&
+                <small data-late={Date.parse(lead.nextDue) < now}>{cardDeadline(lead.nextDue,now)}</small>}</span>
+              <strong>{formatMoneyCents(lead.amountCents,lead.currency ?? currency) ?? "Sem valor"}</strong>
+              <ArrowUpRight size={16} aria-hidden/>
+            </button>)}
+          </section>;
+        })}
+      </div> : <div className={styles.boardScroll} aria-label="Quadro de negociações">
+        <LabelContext.Provider value={{...tagData,records}}><DndContext
           sensors={sensors}
           collisionDetection={detectBoardCollision}
           accessibility={{
@@ -736,6 +816,7 @@ export function PipelineClient({initialLead=null,legal=false,followupRules=false
               <StageColumn
                 key={stage.id}
                 stage={stage}
+                create={canCreate && stage.kind==="open" ? ()=>setCreating(stage.id) : undefined}
                 currency={currency}
                 now={now}
                 onEditAmount={setEditandoMonto}
@@ -753,11 +834,26 @@ export function PipelineClient({initialLead=null,legal=false,followupRules=false
               <LeadCard lead={activeLead} currency={currency} now={now} overlay />
             ) : null}
           </DragOverlay>
-        </DndContext>
-      </div>
+        </DndContext></LabelContext.Provider>
+      </div>}
       </LiveMoves.Provider>
       </MovePhotos.Provider>
 
+      {creating && <ProfileDialog initialStageId={creating}
+        onClose={() => setCreating(null)}
+        onExisting={contactId => {
+          setCreating(null);
+          const existing = leads.find(l=>l.contact.id===contactId);
+          if (existing) setAbiertoId(existing.id);
+          else router.push("/contacts?contato=" + encodeURIComponent(contactId));
+        }}
+        onSaved={(_, leadId) => {
+          setCreating(null);
+          clearFilters();
+          if (leadId) setAbiertoId(leadId);
+          void refetch();
+        }}
+      />}
       {managing && (
         <StageManager
           stages={stages}
@@ -850,6 +946,7 @@ function totalesDeEtapa(leads: BoardLead[], businessCurrency: string) {
 type MobileBoard = { stages: StageDto[]; move: (leadId: string, stageId: string) => void };
 
 function StageColumn({
+  create,
   stage,
   leads,
   currency,
@@ -858,6 +955,7 @@ function StageColumn({
   onOpen,
   ordering, mobile,
 }: {
+  create?: () => void;
   mobile?: MobileBoard;
   stage: StageDto;
   leads: BoardLead[];
@@ -896,6 +994,7 @@ function StageColumn({
           </>}
           <h2>{stage.name}</h2>
           <span className={styles.stageCount} aria-label={`${leads.length} negociações`}>{leads.length}</span>
+          {create && <button type="button" className={styles.add} aria-label={`Nova negociação em ${stage.name}`} onClick={create}><Plus size={16}/></button>}
         </div>
         {leads.length > 0 && (
           <div className={styles.stageTotal}>
@@ -934,6 +1033,7 @@ function StageColumn({
           ))}
         </SortableContext>
         {leads.length === 0 && <p className={styles.empty}>Nenhuma negociação</p>}
+        {create && <button type="button" className={styles.addDeal} onClick={create}><Plus size={15} />Adicionar negociação</button>}
       </div>
     </section>
   );
@@ -1026,13 +1126,19 @@ function LeadCard({
 
   const reference = now ?? Date.now();
   const owner = lead.owner;
+  const ownerLabel = owner?.name ?? (lead.nextOwner || lead.conversationOwner
+    ? "Responsável indisponível"
+    : "Sem responsável");
   const activity = lead.lastMessageAt ?? lead.lastActivityAt;
-  const heading = lead.contact.name;
+  const tagData=useContext(LabelContext);const heading = lead.contact.name;
   const move = lastAgentMove(lead);
   const amount = lead.amountCents === null ? null : formatMoneyCents(lead.amountCents, lead.currency ?? currency);
+  const channel = CHANNEL_LABEL[lead.contact.channel];
+  const account = lead.contact.accountName?.trim();
+  const accountShowsChannel = channel && account?.toLowerCase().startsWith(channel.toLowerCase());
   const origin = lead.conversationId ? [
-    CHANNEL_LABEL[lead.contact.channel],
-    lead.contact.accountName,
+    !accountShowsChannel && channel,
+    account,
     lead.contact.formName && "Formulário: " + lead.contact.formName,
   ].filter(Boolean).join(" · ") : lead.contact.formName ? "Formulário · " + lead.contact.formName : "";
 
@@ -1063,6 +1169,11 @@ function LeadCard({
         </div>
       </div>
 
+      <div className={styles.leadBadges}>
+        <AcquisitionBadge origin={lead.acquisition} />
+        <RecordBadges kind="lead" id={lead.id} records={tagData?.records} />
+        {tagData && <Chips data={tagData} id={lead.contact.id} />}
+      </div>
       {move && <MoveBadge move={move} />}
       {(amount || onEditAmount || lead.priority) && <div className={styles.leadValue}>
         {!overlay && onEditAmount ? (
@@ -1094,23 +1205,18 @@ function LeadCard({
         </div>
       )}
 
-      {(owner || activity) && (
-        <div className={styles.leadMeta}>
-          {owner && (
-            <span className={styles.owner} title={owner.title}>
-              <b aria-hidden>
-                {initials(owner.name)}
-                <PhotoOverlay src={owner.photo} />
-              </b>
-              {owner.name}
-            </span>
-          )}
-          {activity && <time dateTime={activity} title={new Date(activity).toLocaleString("pt-BR")}>
-            <History size={14} aria-hidden />
-            {lead.lastMessageAt ? "Última interação" : "Última atividade"} · {cardActivity(activity, reference)}
-          </time>}
-        </div>
-      )}
+      <footer className={styles.leadMeta}>
+        <span className={styles.owner} title={owner ? `${owner.title} · ${owner.name}` : ownerLabel}>
+          <span aria-hidden className={styles.ownerAvatar}>
+            {owner ? <>{initials(owner.name)}<PhotoOverlay src={owner.photo} /></> : <UserRound size={15} />}
+          </span>
+          <span className="truncate">{ownerLabel}</span>
+        </span>
+        {activity && <time dateTime={activity} title={new Date(activity).toLocaleString("pt-BR")}>
+          <History size={14} aria-hidden />
+          <span>{lead.lastMessageAt ? "Última interação" : "Última atividade"} · {cardActivity(activity, reference)}</span>
+        </time>}
+      </footer>
       {lead.aiSuggestion && <span className={styles.aiLabel}><Sparkles size={14} aria-hidden /> Sugestão da IA</span>}
       {children}
     </article>

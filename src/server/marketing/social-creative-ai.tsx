@@ -1,3 +1,5 @@
+import {assigned} from "@/server/ai/center";
+import {geminiArt} from "@/lib/ai/native";
 import { formats, styles, type StudioOptions } from "@/lib/creative-studio";
 import { randomInt } from "node:crypto";
 import { z } from "zod";
@@ -59,6 +61,8 @@ export async function readBrand(org: string) {
       logo: true,
     },
   );
+  const imageRoute=config.source==="crm"?await assigned(org,"image"):undefined
+  if(imageRoute)config.imageModel=imageRoute.model
   return { config, configured: !!row?.configured };
 }
 export class CreativeError extends Error {}
@@ -128,7 +132,7 @@ export async function plan(
     {
       organizationId: org,
       model: b.textModel || undefined,
-      usageContext: { kind: "marketing_analysis", channel: "marketing" },
+      role:"social", usageContext: {kind:"marketing_analysis", channel: "marketing" },
       timeoutMs: 80000,
     },
   );
@@ -271,10 +275,12 @@ async function background(
   reference?: Buffer,
 ) {
   if (demo()) return undefined;
-  if (!b.imageModel)
+  const route=b.source==="crm"?await assigned(org,"image"):undefined
+  if (!b.imageModel&&!route)
     throw new CreativeError("Salve o modelo de imagem em Marca e modelos.");
   let token: string, base: string;
-  if (b.source === "crm") {
+  if(route){base=route.baseUrl;token=route.token;b={...b,imageModel:options.model||route.model}}
+  else if (b.source === "crm") {
     const resolved = await resolveAiProvider(org);
     if (!resolved.ok)
       throw new CreativeError("Configure a conexão de IA em Configurações.");
@@ -315,6 +321,10 @@ async function background(
       channel: "marketing",
     },
     async () => {
+      if(route?.vendor==="google"){
+        const {width,height}=dimensions(options)
+        return geminiArt(route,b.imageModel,prompt,width===height?"1:1":width>height?"16:9":height/width>1.5?"9:16":"4:5",reference)
+      }
       const { path, chat, body } = imageRequest(
         b.imageModel,
         router,

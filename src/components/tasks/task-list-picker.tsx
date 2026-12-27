@@ -1,5 +1,5 @@
 "use client";
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { createPortal } from "react-dom";
 import { FolderPlus } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -9,12 +9,13 @@ import { useData } from "@/components/prospecting/common";
 import { request, type TaskList } from "./model";
 import s from "./tasks.module.css";
 
-export function TaskListPicker({ label, value, onChange, filter = false, inherited = false, disabled = false }: {
-  label: string; value: string; onChange: (id: string) => void; filter?: boolean; inherited?: boolean; disabled?: boolean;
+export function TaskListPicker({ label, value, onChange, filter = false, inherited = false, disabled = false, onLists }: {
+  label: string; value: string; onChange: (id: string) => void; filter?: boolean; inherited?: boolean; disabled?: boolean; onLists?: (lists: TaskList[])=>void;
 }) {
   const [creating, setCreating] = useState(false), [name, setName] = useState("");
   const [version, refresh] = useState(0), [busy, setBusy] = useState(false), [error, setError] = useState("");
   const { data, error: loadError } = useData<{ lists: TaskList[] }>("/api/tasks/lists", version);
+  useEffect(()=>{if(data) onLists?.(data.lists)},[data,onLists]);
   const close = () => setCreating(false);
   async function create() {
     if (!name.trim() || busy) return;

@@ -18,20 +18,24 @@ export type VoiceChoice = { id: string; name: string };
 export class VoiceProviderError extends Error {}
 
 export async function storedVoice(org: string) {
-  const [row] = await getSql()<{ settings: VoiceSettings; key: EncryptedValue }[]>`
+  const [row] = await getSql()<{ settings: VoiceSettings; key: EncryptedValue|null }[]>`
     select settings, api_key as key from ai_voice_settings where organization_id=${org}`;
   return row ?? null;
 }
 
 export async function saveVoice(org: string, input: z.infer<typeof voiceSettingsInput>) {
   const { apiKey, ...settings } = input;
+  if (settings.provider && settings.provider!=="elevenlabs"){
+    await getSql()`insert into ai_voice_settings(organization_id, api_key, settings) values(${org}, null, ${JSON.stringify(settings)}::text::jsonb) on conflict(organization_id) do update set settings=excluded.settings`
+    return true
+  }
   if (apiKey) {
     await getSql()`insert into ai_voice_settings(organization_id, api_key, settings)
-      values(${org}, ${JSON.stringify(encryptSecret(apiKey))}::jsonb, ${JSON.stringify(settings)}::jsonb)
+      values(${org}, ${JSON.stringify(encryptSecret(apiKey))}::text::jsonb, ${JSON.stringify(settings)}::text::jsonb)
       on conflict(organization_id) do update set api_key=excluded.api_key, settings=excluded.settings`;
     return true;
   }
-  const rows = await getSql()`update ai_voice_settings set settings=${JSON.stringify(settings)}::jsonb
+  const rows = await getSql()`update ai_voice_settings set settings=${JSON.stringify(settings)}::text::jsonb
     where organization_id=${org} returning organization_id`;
   return rows.length > 0;
 }
@@ -39,8 +43,10 @@ export async function saveVoice(org: string, input: z.infer<typeof voiceSettings
 export async function voiceKey(org: string, provided?: string) {
   if (provided) return provided;
   const row = await storedVoice(org);
-  if (!row) throw new VoiceProviderError("Informe a chave da API da ElevenLabs.");
-  return decryptSecret(row.key);
+  if (!row?.key) throw new VoiceProviderError("Informe a chave da API da ElevenLabs.");
+  const token=decryptSecret(row.key)
+
+  return token;
 }
 
 async function request(key: string, path: string, body?: object) {

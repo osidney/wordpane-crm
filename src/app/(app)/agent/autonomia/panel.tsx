@@ -12,7 +12,8 @@ import {
   CheckCircle2,
 } from "lucide-react";
 import { PageHeader } from "@/components/ui/page-header";
-import { Button } from "@/components/ui/button";
+import { ArrowLeft } from "lucide-react";
+import { Button, buttonVariants } from "@/components/ui/button";
 import {
   areas,
   modes,
@@ -149,7 +150,7 @@ export function Panel({ data: d }: { data: Data }) {
           description="Escolha o que delegar e acompanhe as decisões dos agentes."
           actions={
             <div className={s.flex}>
-              <Link href="/agent">Voltar aos agentes</Link>
+              <Link href="/agent" data-back className={buttonVariants({variant:"outline"})}><ArrowLeft size={16} aria-hidden/> Voltar aos agentes</Link>
               <Button
                 variant="outline"
                 disabled={busy}

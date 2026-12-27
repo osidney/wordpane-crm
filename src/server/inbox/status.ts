@@ -1,5 +1,6 @@
-import { and, eq } from "drizzle-orm";
+import { eq, inArray } from "drizzle-orm";
 import { getDb, schema } from "@/lib/db";
+import { scoped } from "@/lib/db/tenant";
 import { describeSendError } from "@/lib/meta/send-errors";
 import { publish } from "@/server/events/bus";
 import type { WebhookStatus } from "@/server/inbox/webhook";
@@ -24,40 +25,35 @@ export function isUpgrade(current: string, next: string): boolean {
 
 export async function applyStatusUpdate(
   organizationId: string,
-  status: WebhookStatus
+  status: WebhookStatus,
+  source: "meta" | "wame" = "meta",
 ): Promise<void> {
   const next = status.status;
-  if (!(next in STATUS_RANK) && next !== "failed") return; // estado desconocido
-
-  const db = getDb();
-  const rows = await db
-    .select({
-      id: schema.message.id,
-      conversationId: schema.message.conversationId,
-      status: schema.message.status,
-    })
-    .from(schema.message)
-    .where(
-      and(
-        eq(schema.message.organizationId, organizationId),
-        eq(schema.message.waMessageId, status.id)
-      )
-    )
-    .limit(1);
-  const msg = rows[0];
-  if (!msg) return;
-  if (!isUpgrade(msg.status, next)) return;
+  if (typeof status.id !== "string" || status.id.startsWith("wame:") !== (source === "wame")) return;
+  if (!Object.hasOwn(STATUS_RANK, next) && next !== "failed") return;
+  const allowed = (Object.keys(STATUS_RANK) as MessageStatus[]).filter(current => isUpgrade(current, next));
+  if (!allowed.length) return;
 
   const failure = status.errors?.[0];
   const error =
     next === "failed"
-      ? describeSendError(failure?.code, failure?.message ?? failure?.title)
+      ? source === "wame" && !failure?.code
+        ? "A WAME não conseguiu entregar a mensagem."
+        : describeSendError(failure?.code, failure?.message ?? failure?.title)
       : null;
 
-  await db
+  // Verificar a progressão no próprio UPDATE impede que dois recibos simultâneos
+  // sobrescrevam a leitura com uma entrega atrasada ou publiquem eventos repetidos.
+  const [msg] = await getDb()
     .update(schema.message)
     .set({ status: next as MessageStatus, error })
-    .where(eq(schema.message.id, msg.id));
+    .where(scoped(schema.message.organizationId, organizationId,
+      eq(schema.message.waMessageId, status.id),
+      eq(schema.message.direction, "out"),
+      inArray(schema.message.status, allowed),
+    ))
+    .returning({ id: schema.message.id, conversationId: schema.message.conversationId });
+  if (!msg) return;
 
   publish(organizationId, {
     type: "message.status",

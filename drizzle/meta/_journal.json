@@ -1548,6 +1548,125 @@
       "when": 1799100000026,
       "tag": "0220_platform_access",
       "breakpoints": true
+    },
+    {
+      "idx": 221,
+      "version": "7",
+      "when": 1799100000027,
+      "tag": "0221_ai_center",
+      "breakpoints": true
+    },
+    {
+      "idx": 222,
+      "version": "7",
+      "when": 1799100000028,
+      "tag": "0222_contact_labels",
+      "breakpoints": true
+    },
+    {
+      "idx": 223,
+      "version": "7",
+      "when": 1799100000029,
+      "tag": "0223_label_color",
+      "breakpoints": true
+    },
+    {
+      "idx": 224,
+      "version": "7",
+      "when": 1799100000030,
+      "tag": "0224_record_labels",
+      "breakpoints": true
+    },
+    {
+      "idx": 225,
+      "version": "7",
+      "when": 1799100000031,
+      "tag": "0225_label_segments",
+      "breakpoints": true
+    },
+    {
+      "idx": 226,
+      "version": "7",
+      "when": 1799100000032,
+      "tag": "0226_label_workflows",
+      "breakpoints": true
+    },
+    {
+      "idx": 227,
+      "version": "7",
+      "when": 1799100000033,
+      "tag": "0227_label_intelligence",
+      "breakpoints": true
+    },
+    {
+      "idx": 228,
+      "version": "7",
+      "when": 1799100000034,
+      "tag": "0228_ai_missions",
+      "breakpoints": true
+    },
+    {
+      "idx": 229,
+      "version": "7",
+      "when": 1799100000035,
+      "tag": "0229_ai_expertise",
+      "breakpoints": true
+    },
+    {
+      "idx": 230,
+      "version": "7",
+      "when": 1799100000036,
+      "tag": "0230_paid_intake",
+      "breakpoints": true
+    },
+    {
+      "idx": 231,
+      "version": "7",
+      "when": 1799100000037,
+      "tag": "0231_paid_rules",
+      "breakpoints": true
+    },
+    {
+      "idx": 232,
+      "version": "7",
+      "when": 1799100000038,
+      "tag": "0232_paid_guard",
+      "breakpoints": true
+    },
+    {
+      "idx": 233,
+      "version": "7",
+      "when": 1799100000039,
+      "tag": "0233_paid_dimensions",
+      "breakpoints": true
+    },
+    {
+      "idx": 234,
+      "version": "7",
+      "when": 1799100000040,
+      "tag": "0234_wame_channels",
+      "breakpoints": true
+    },
+    {
+      "idx": 235,
+      "version": "7",
+      "when": 1799100000041,
+      "tag": "0235_wame_instances",
+      "breakpoints": true
+    },
+    {
+      "idx": 236,
+      "version": "7",
+      "when": 1799100000042,
+      "tag": "0236_task_comment_files",
+      "breakpoints": true
+    },
+    {
+      "idx": 237,
+      "version": "7",
+      "when": 1799100000043,
+      "tag": "0237_team_invites",
+      "breakpoints": true
     }
   ]
 }

@@ -68,6 +68,7 @@ export async function mostrarEscribiendo(
       .limit(1);
     const wamid = msgs[0]?.waMessageId;
     if (!wamid) return { ok: false, reason: "no_inbound" };
+    if (wamid.startsWith("wame:")) return { ok: false, reason: "canal_sin_soporte" };
 
     const { uaz, key, number } = await identificaConexao(organizationId, conv.id);
     if (!uaz && key !== PRIMARY_UAZ) return {ok:false,reason:"no_connection"};
@@ -120,6 +121,10 @@ async function identificaConexao(organizationId: string, conversationId: string)
       eq(schema.conversation.isTest, false),
     ))
     .limit(1);
+  // A presença da conexão principal não pode chegar ao cliente de outra instância.
+  if (contact?.identity.startsWith("wame:")) {
+    return { number: null, recipient: null, key: "wame", uaz: null };
+  }
   const key = uazKey(contact?.identity ?? "");
   const number = contact?.phone ?? (contact ? uazAddress(contact.identity) : null);
   const recipient = contact ? uazRecipient(contact.phone, contact.identity) : null;

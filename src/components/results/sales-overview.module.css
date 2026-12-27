@@ -1,0 +1,483 @@
+.dashboard {
+  display: grid;
+  gap: 1.15rem;
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+  container-type: inline-size;
+  font-variant-numeric: tabular-nums;
+}
+.metrics,
+.top,
+.bottom {
+  display: grid;
+  gap: 1.1rem;
+}
+.metrics {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+.top {
+  grid-template-columns: minmax(0, 1.75fr) minmax(0, 1fr);
+}
+.bottom {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.card,
+.metric {
+  min-width: 0;
+  background: var(--bg);
+  border-radius: var(--wp-panel-radius);
+  box-shadow: var(--wp-panel-shadow);
+  border: 1px solid var(--border);
+}
+.card:only-child {
+  grid-column: 1/-1;
+}
+.metric {
+  position: relative;
+  padding: 1rem 1.125rem;
+  overflow-wrap: anywhere;
+  container-type: inline-size;
+}
+.metric h3,
+.card h3 {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  font-weight: 650;
+  line-height: 1.32;
+}
+.metric h3 {
+  font-size: 0.82rem;
+  color: var(--text-2);
+}
+.metric h3 svg {
+  flex: none;
+  width: 1.94rem;
+  height: 1.94rem;
+  padding: 0.42rem;
+  border-radius: 0.6rem;
+  background: color-mix(in srgb, var(--sales-tone) 12%, transparent);
+  color: var(--sales-tone);
+}
+.metric > strong {
+  display: block;
+  font-size: clamp(1.5rem, 10.5cqi, 1.85rem);
+  letter-spacing: -0.045em;
+  line-height: 1.25;
+  margin: 0.55rem 0 0.25rem;
+}
+.metric > div {
+  display: flex;
+  align-items: end;
+  justify-content: space-between;
+  gap: 0.4rem;
+}
+.metric small {
+  display: grid;
+  gap: 0.14rem;
+  color: var(--text-2);
+  font-size: 0.72rem;
+}
+.metric small > span {
+  display: flex;
+  align-items: center;
+  gap: 0.12rem;
+  flex-wrap: wrap;
+}
+.metric small span[data-direction] {
+  font-weight: 650;
+}
+.metric small span[data-direction="1"] {
+  color: var(--accent-text);
+}
+.metric small span[data-direction="-1"] {
+  color: var(--danger-text);
+}
+.metric small span span {
+  font-weight: 400;
+  margin-left: 0.12rem;
+  color: var(--text-2);
+}
+.metric > div > svg {
+  width: 32%;
+  flex: none;
+  color: var(--sales-tone);
+  margin-top: -1rem;
+}
+.card > header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0.75rem 1.25rem;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  min-height: 3.6rem;
+  border-bottom: 1px solid var(--border);
+}
+.card h3 {
+  font-size: 0.94rem;
+}
+.card h3 svg {
+  color: var(--accent-text);
+  flex: none;
+}
+.card > header button {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.42rem;
+  min-height: 2rem;
+  color: var(--accent-text);
+  font-size: 0.78rem;
+  font-weight: 600;
+}
+.card > header button:hover {
+  text-decoration: underline;
+  text-underline-offset: 0.22rem;
+}
+.trend {
+  padding: 1.1rem 1.5rem 1rem 1rem;
+  font-size: 0.73rem;
+  color: var(--text-2);
+}
+.legend,
+.legend span {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+}
+.legend {
+  flex-wrap: wrap;
+  gap: 0.45rem 1.4rem;
+}
+.legend span::before {
+  content: "";
+  width: 1.25rem;
+  border-top: 3px solid var(--accent);
+}
+.legend span + span::before {
+  border-top: 2px dashed var(--text-3);
+}
+.plot {
+  display: grid;
+  grid-template-columns: 3.25rem minmax(0, 1fr);
+  height: 13.2rem;
+  margin: 2.55rem 0 2rem;
+}
+.yaxis {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  margin: -0.55rem 0.65rem -0.55rem 0;
+  align-items: end;
+}
+.xaxis {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 0.65rem;
+}
+.graph {
+  color: var(--accent);
+  position: relative;
+  background-image: linear-gradient(to bottom, var(--border) 1px, transparent 1px);
+  background-size: 100% var(--division, 25%);
+  border-bottom: 1px solid var(--border);
+}
+.graph > svg {
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  display: block;
+}
+.xaxis {
+  color: var(--text-2);
+}
+.graph input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  cursor: crosshair;
+  opacity: 0;
+}
+.graph:focus-within {
+  outline: 2px solid var(--accent);
+  outline-offset: 4px;
+}
+.marker {
+  position: absolute;
+  width: 0.86rem;
+  height: 0.86rem;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  border: 2px solid var(--bg);
+  background: var(--accent);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 12%, transparent);
+}
+.pointValue {
+  position: absolute;
+  white-space: nowrap;
+  background: var(--text);
+  color: var(--bg);
+  border-radius: 0.45rem;
+  padding: 0.3rem 0.55rem;
+  font-weight: 600;
+  box-shadow: var(--wp-panel-shadow);
+}
+.trend p {
+  text-align: center;
+  margin-top: 2.5rem;
+}
+.pie {
+  display: grid;
+  gap: 1rem;
+  padding: 1.25rem;
+}
+.donut {
+  width: 9.3rem;
+  aspect-ratio: 1;
+  margin: auto;
+  border-radius: 50%;
+  position: relative;
+  display: grid;
+  place-content: center;
+  text-align: center;
+  font-size: 0.8rem;
+  color: var(--text-2);
+  isolation: isolate;
+}
+.donut::before {
+  content: "";
+  position: absolute;
+  inset: 1rem;
+  border-radius: 50%;
+  background: var(--bg);
+  z-index: -1;
+}
+.donut strong {
+  font-size: 1.83rem;
+  color: var(--text);
+  line-height: 1.2;
+  letter-spacing: -0.03em;
+}
+.smallSample {
+  grid-column: 1/-1;
+  color: var(--text-2);
+  font-size: 0.74rem;
+}
+.pie ol,
+.steps ol {
+  display: grid;
+  gap: 0.72rem;
+}
+.pie li,
+.operators li,
+.steps li {
+  display: grid;
+  align-items: center;
+  gap: 0.7rem;
+  font-size: 0.82rem;
+  font-weight: 550;
+}
+.pie li {
+  grid-template-columns: auto minmax(0, 1fr) auto 2.7rem;
+}
+.pie li::before {
+  content: "";
+  background: var(--sales-tone);
+  width: 0.61rem;
+  height: 0.61rem;
+  border-radius: 0.2rem;
+}
+.pie li span:last-child {
+  text-align: right;
+  color: var(--text-2);
+  font-size: 0.77rem;
+}
+.empty {
+  display: grid;
+  place-items: center;
+  text-align: center;
+  padding: 1rem;
+  min-height: 9.25rem;
+  color: var(--text-2);
+  font-size: 0.85rem;
+}
+.steps {
+  display: grid;
+  gap: 0.9rem;
+  padding: 1.25rem;
+  min-width: 0;
+}
+.steps label {
+  position: relative;
+  width: fit-content;
+  max-width: 100%;
+  min-width: 0;
+}
+.steps label select {
+  width: 100%;
+  max-width: 100%;
+  appearance: none;
+  border-radius: 0.55rem;
+  padding: 0.3rem 1.8rem 0.3rem 0.6rem;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  font-size: 0.8rem;
+}
+.steps label svg {
+  position: absolute;
+  right: 0.5rem;
+  top: 50%;
+  transform: translateY(-50%);
+  pointer-events: none;
+}
+.steps ol {
+  gap: 1.25rem;
+}
+.steps li {
+  grid-template-columns: minmax(6rem, 34%) minmax(0, 1fr) 2.3rem;
+  overflow-wrap: anywhere;
+}
+.steps i {
+  display: block;
+  height: 0.63rem;
+  background: var(--bg-subtle);
+  border-radius: 1rem;
+}
+.steps i i {
+  background: var(--accent);
+}
+.steps li:first-child:not(:last-child) i i {
+  opacity: 0.5;
+}
+.steps li:nth-child(2):not(:last-child) i i {
+  opacity: 0.7;
+}
+.steps li:nth-child(3):not(:last-child) i i {
+  opacity: 0.85;
+}
+.steps strong {
+  text-align: right;
+}
+.steps small,
+.operators small {
+  font-size: 0.75rem;
+  font-weight: 400;
+  color: var(--text-2);
+}
+.card > .operators {
+  margin: 0 1.25rem;
+  max-height: 18rem;
+  overflow: auto;
+}
+.operators li {
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
+  overflow-wrap: anywhere;
+  padding: 0.8rem 0;
+}
+.operators li + li {
+  border-top: 1px solid var(--border);
+}
+.operators b {
+  text-align: right;
+  min-width: 5.5rem;
+}
+.breakdown {
+  font-variant-numeric: tabular-nums;
+}
+.breakdown table {
+  width: 100%;
+  font-size: 0.84rem;
+  text-align: right;
+}
+.breakdown :is(th, td):first-child {
+  text-align: left;
+}
+.breakdown :is(th, td) {
+  padding: 0.55rem 0;
+  border-bottom: 1px solid var(--border);
+}
+.breakdown caption {
+  text-align: left;
+  font-weight: 650;
+  padding: 1rem 0;
+}
+@container (max-width: 60rem) {
+  .top,
+  .bottom {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .metrics {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .pie {
+    grid-template-columns: 1fr 1.5fr;
+    align-items: center;
+  }
+}
+@container (max-width: 33rem) {
+  .metric {
+    padding: 0.8rem;
+  }
+  .metric h3 {
+    min-height: 2.4rem;
+    font-size: 0.77rem;
+  }
+  .metric h3 svg {
+    width: 1.6rem;
+    height: 1.6rem;
+    padding: 0.31rem;
+  }
+  .metric > strong {
+    font-size: 1.25rem;
+  }
+  .metric > div > svg {
+    display: none;
+  }
+  .top,
+  .bottom,
+  .metrics {
+    gap: 0.65rem;
+  }
+  .card > header {
+    padding: 0.6rem 0.8rem;
+  }
+  .pie {
+    grid-template-columns: 1fr;
+  }
+  .trend {
+    font-size: 0.68rem;
+    padding: 0.8rem 1rem 0.8rem 0.48rem;
+  }
+  .plot {
+    height: 10rem;
+  }
+  .xaxis span:not(:first-child):not(:last-child):nth-child(even) {
+    display: none;
+  }
+  .operators li {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    row-gap: 0.08rem;
+    font-size: 0.78rem;
+  }
+  .operators li > :first-child {
+    grid-row: span 2;
+  }
+  .operators li > b {
+    grid-column: 3;
+    grid-row: 1/3;
+    min-width: 0;
+  }
+  .operators li > small {
+    grid-column: 2;
+  }
+}
+@container (max-width: 21rem) {
+  .metrics {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .metric > div > svg {
+    display: block;
+  }
+}

@@ -1,4 +1,8 @@
 "use client";
+import { AcquisitionBadge } from "@/components/acquisition-badge";
+import { RecordChips } from "@/components/record-labels";
+import {SegmentSelector} from "@/components/label-segments"
+
 import {PageControls} from "@/components/ui/page-controls";
 import {ChevronLeft as PageLeft, ChevronRight as PageRight} from "lucide-react";
 import { SectionPicker } from "@/components/ui/section-picker";
@@ -136,10 +140,12 @@ export function ProspectingWorkspace({
   const [list, setList] = useState(false);
   const [selecting, setSelecting] = useState(false);
   const [expanded, setExpanded] = useState("");
+  const [segment,setSegment]=useState("");
   const [dueToday, setDueToday] = useState(false);
   const extraCount = [
     foundMode,
     missing,
+    segment,
     service,
     status,
     searchId,
@@ -175,6 +181,7 @@ export function ProspectingWorkspace({
   if (removed) params.set("removed", "true");
   if (foundMode === "today") params.set("foundOn", "today");
   if (foundMode === "date" && foundDay) params.set("foundOn", foundDay);
+  if (segment) params.set("segment",segment);
   if (missing) params.set("missing", missing);
   if (service) params.set("service", service);
   const companies = useData<Page>(
@@ -238,7 +245,7 @@ export function ProspectingWorkspace({
     listPosition.current = 0;
     setSearchId(v);
     setFoundMode("");
-    setMissing("");
+    setMissing("");setSegment("");
     setStatus("");
     setQ("");
     setService("");
@@ -548,7 +555,7 @@ export function ProspectingWorkspace({
                     service ||
                     status ||
                     foundMode ||
-                    missing) && (
+                    segment || missing) && (
                     <Button
                       type="button"
                       size="sm"
@@ -563,7 +570,7 @@ export function ProspectingWorkspace({
                         setSelectedSearchLabel("");
                         setFoundMode("");
                         setFoundDay("");
-                        setMissing("");
+                        setMissing("");setSegment("");
                         setPage(1);
                         setSelected([]);
                       }}
@@ -599,6 +606,9 @@ export function ProspectingWorkspace({
                     />
                   </Field>
                 )}
+                <Field label="Segmento do contato vinculado">
+                  <SegmentSelector unrestricted value={segment} onChange={id=>{setPage(1);setSelected([]);setSegment(id)}}/>
+                </Field>
                 <Field label="Dado ausente">
                   <select
                     value={missing}
@@ -761,6 +771,8 @@ export function ProspectingWorkspace({
                           >
                             {x.name}
                           </button>
+                          <AcquisitionBadge origin={x.acquisition}/>
+                          <RecordChips kind="prospect" id={x.id}/>
                           <div className={v.companyMeta}>
                             {" "}
                             <span>

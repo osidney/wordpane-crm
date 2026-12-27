@@ -1,3 +1,4 @@
+import type { Channel } from "@/lib/channels";
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { sourceUrlOf } from "@/server/inbox/remote-media";
 
@@ -17,7 +18,7 @@ import { sourceUrlOf } from "@/server/inbox/remote-media";
  * ediciones. La única diferencia está en `mediaId`, y se explica abajo.
  */
 
-export type CanalDelEvento = "whatsapp" | "instagram" | "messenger" | "tiktok";
+export type CanalDelEvento = Channel;
 
 export type MensajeDelEvento = {
   id: string;

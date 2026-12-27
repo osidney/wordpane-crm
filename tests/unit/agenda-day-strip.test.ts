@@ -128,3 +128,35 @@ it("seleciona no mês sem perder filtros e limita a lateral à data selecionada"
   expect(panel).toContain("vista=dia&amp;data=2026-12-01&amp;tipo=task&amp;lista=vendas");
   expect(html).toContain("Compromissos do mês");
 });
+
+describe("Grade semanal da Agenda", () => {
+  beforeEach(() => vi.mocked(agendaModuleKinds).mockResolvedValue(new Set()));
+
+  it("mantém horários extremos, eventos simultâneos e itens sem horário acessíveis no fim de semana",async()=>{
+    vi.mocked(agendaEntries).mockResolvedValue([
+      {...entry("2026-12-19","Abertura","task"),time:"03:15",id:"abertura"},
+      {...entry("2026-12-19","Visita","task"),time:"03:30",id:"visita"},
+      {...entry("2026-12-20","Sem horário","charge"),time:"",id:"cobranca"},
+      {...entry("2026-12-20","Fechamento","message"),time:"23:50",id:"fechamento"},
+    ]);
+    const html=renderToStaticMarkup(await Agenda({searchParams:Promise.resolve({data:"2026-12-19"})}));
+    expect(html).toContain('aria-label="Visão da semana"');
+    expect(html).toContain("03:15");
+    expect(html).toContain("23:50");
+    expect(html).toContain("3 compromissos fora da faixa das 8h às 18h");
+    expect(html).toContain('href="#grade-hora-3"');
+    expect(html).toContain('id="grade-hora-3"');
+    expect(html).toContain('href="#task-abertura"');
+    expect(html).toContain('href="#task-visita"');
+    expect(html).toContain('href="#charge-cobranca"');
+    expect(html).toContain('href="#message-fechamento"');
+  });
+  it("preserva o filtro da lista ao trocar a data e não inclui a primeira reunião de outro filtro",async()=>{
+    vi.mocked(agendaEntries).mockResolvedValue([...events,
+      {...entry("2026-12-02","Reunião privada","meet"),isTest:false,canCancel:true,instant:Date.now()+60000}]);
+    const html=renderToStaticMarkup(await Agenda({searchParams:Promise.resolve({vista:"semana",data:"2026-12-01",tipo:"task",lista:"vendas"})}));
+    expect(html).toContain("vista=semana&amp;data=2026-12-03&amp;tipo=task&amp;lista=vendas");
+    expect(html).not.toContain("Reunião privada");
+    expect(html).not.toContain("Tarefa pessoal");
+  });
+});

@@ -1,7 +1,7 @@
 import type { VoiceSettings } from "./voice-settings";
 
 const link = /(?:https?:\/\/|www\.)\S+/giu;
-const writtenDetails = /(?:https?:\/\/|www\.|\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b|```|\b(?:pix copia e cola|linha digitável)\b)/iu;
+const writtenDetails = /(?:R\$|\d+[.,]\d{2}\b|\b(?:código|senha|pin|boleto)\b|https?:\/\/|www\.|\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b|```|\b(?:pix copia e cola|linha digitável)\b)/iu;
 
 function spokenText(input: string) {
   return input.replace(link, " ").replace(/[*_~`#]/g, "").replace(/\s+/g, " ").trim();
@@ -18,7 +18,7 @@ export function planSpokenReply(input: {
 }) {
   const { settings, incomingAudio, spokeBefore } = input;
   const introduce = settings.introduction === "always" || (settings.introduction === "first" && !spokeBefore);
-  if (settings.mode === "off" || (settings.mode === "incoming" && !incomingAudio &&
+  if (settings.mode === "off" || settings.mode==="label" || (settings.mode === "incoming" && !incomingAudio &&
       !(settings.introduceOnText && !spokeBefore && introduce))) return null;
 
   const needsWrittenCopy = settings.output === "both" || writtenDetails.test(input.text);

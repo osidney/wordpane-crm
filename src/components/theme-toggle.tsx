@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useSyncExternalStore } from "react";
 import { Moon, Sun } from "lucide-react";
 import { THEME_COOKIE, THEME_COOKIE_MAX_AGE } from "@/lib/theme";
 import {
@@ -26,7 +26,25 @@ export function guardarAparienciaPropia(a: Apariencia | null) {
     document.cookie = `${APARIENCIA_COOKIE}=;path=/;max-age=0;samesite=lax`;
     document.cookie = `${THEME_COOKIE}=;path=/;max-age=0;samesite=lax`;
   }
+  window.dispatchEvent(new Event("wp:appearance"));
 }
+
+function subscribeAppearance(onChange: () => void) {
+  window.addEventListener("wp:appearance", onChange);
+  return () => window.removeEventListener("wp:appearance", onChange);
+}
+
+function savedAppearance() {
+  const prefix = APARIENCIA_COOKIE + "=";
+  return document.cookie.split("; ").find(cookie => cookie.startsWith(prefix))?.slice(prefix.length);
+}
+
+// O atalho no menu e a prévia em Meu perfil compartilham a mesma preferência.
+export function useAppearance(initial: Apariencia) {
+  const saved = useSyncExternalStore(subscribeAppearance, savedAppearance, () => undefined);
+  return saved ? resolverApariencia(saved, initial).apariencia : initial;
+}
+
 export function pintarApariencia(a: Apariencia) {
   for (const [k, v] of Object.entries(atributosHtml(a))) document.documentElement.setAttribute(k, v);
 }
@@ -36,13 +54,10 @@ export function pintarApariencia(a: Apariencia) {
  * Papel ⇄ Carbón…) y lo guardan como elección de esta persona.
  */
 export function ThemeToggle({ initial, className }: { initial: Apariencia; className?: string }) {
-  const [a, setA] = useState<Apariencia>(initial);
+  const a = useAppearance(initial);
 
   function cycle() {
-    const prefix = APARIENCIA_COOKIE + "=";
-    const saved = document.cookie.split("; ").find(cookie => cookie.startsWith(prefix))?.slice(prefix.length);
-    const siguiente = parejaDe(resolverApariencia(saved, a).apariencia);
-    setA(siguiente);
+    const siguiente = parejaDe(a);
     pintarApariencia(siguiente);
     guardarAparienciaPropia(siguiente);
   }

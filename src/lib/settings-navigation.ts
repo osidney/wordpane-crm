@@ -1,4 +1,11 @@
 import { settingsSections, type SettingsSection } from "./nav";
+
+/** O atalho de status usa somente o ID interno da instância. */
+export function wameSettingsHref(accountKey?: string) {
+  const id = accountKey?.match(/^wame-([a-f0-9-]{36})$/i)?.[1];
+  return id ? "/settings/wame?instancia=" + id : "/settings/wame";
+}
+
 export type MenuOptions = Parameters<typeof settingsSections>[0] & {
   permissions?: boolean;
   calendar?: boolean;
@@ -19,6 +26,7 @@ export function centerSections(options: MenuOptions) {
         ...entry("Empresa", "company", !!admin),
         ...entry("Marca", "branding"),
         ...entry("Aparência", "appearance"),
+        ...entry("Etiquetas", "etiquetas"),
         ...entry("Instalar CRM", "apps"),
       ],
     },
@@ -26,7 +34,7 @@ export function centerSections(options: MenuOptions) {
     {
       title: "Inteligência artificial",
       links: [
-        ...entry("Provedores", "ai"),
+        ...entry("Central de IA", "ai"),
         ...entry("Modelos de IA", "ai?aba=modelos"),
         ...entry("Áudio e voz", "ai?aba=voz"),
         ...entry("Consumo", "usage", !!admin),
@@ -147,6 +155,7 @@ export function filterSettings(groups: SettingsSection[], q: string) {
     security: "sessões senha",
     modules: "ativar desativar",
     zernio: "redes sociais tiktok messenger",
+    wame: "whatsapp oficial instagram direct messenger telegram bot webhook instância",
     sla: "tempo de resposta",
     calendar: "agenda expediente",
     fields: "cadastro",

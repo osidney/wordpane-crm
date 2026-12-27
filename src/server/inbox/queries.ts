@@ -1,3 +1,4 @@
+import { wameDirectory } from "@/server/channels/wame";
 import { canConfigure } from "@/lib/auth/roles";
 import { slaClock, slaTarget } from "@/lib/sla";
 import { slaCycleStart } from "@/server/sla/response";
@@ -152,8 +153,9 @@ export async function listConversations(
     )
     .orderBy(desc(sql`coalesce(${schema.conversation.lastMessageAt}, ${schema.conversation.createdAt})`));
 
-  const [accounts, memberId] = await Promise.all([
+  const [accounts, wameName, memberId] = await Promise.all([
     uazDirectory(organizationId),
+    wameDirectory(organizationId),
     sla && viewer && !viewer.access ? db.select({ id: schema.member.id }).from(schema.member)
       .where(and(eq(schema.member.organizationId, organizationId), eq(schema.member.userId, viewer.userId)))
       .then(([member]) => member?.id) : viewer?.access?.memberId,
@@ -177,7 +179,7 @@ export async function listConversations(
         aAnuncioDeLista(r.anuncio),
         esperaConVentana(r.conversation, aFecha(r.esperaDesde), { ahora }),
         Boolean(accounts.get(uazKey(r.contact.waIdentity))?.active),
-        accounts.get(uazKey(r.contact.waIdentity))?.name
+        wameName(r.contact.waIdentity) ?? accounts.get(uazKey(r.contact.waIdentity))?.name
       ),
       stageColor: r.stage?.color ?? null,
       ...(sla ? { sla: wait } : {}),
@@ -256,21 +258,23 @@ export function serializeConversation(
   uazConfigured = false,
   accountName?: string
 ): ConversationDto {
-  const uaz = c.channel === "whatsapp" && uazConfigured;
+  const wame = contact.waIdentity.startsWith("wame:");
+  const uaz = !wame && c.channel === "whatsapp" && uazConfigured;
   const group = c.channel === "whatsapp" && isUazGroup(contact.waIdentity);
   const caps = capabilitiesFor(c.channel);
-  // 024: la extensión humana solo existe en los canales que la declaran.
+  const windowOpen = uaz || isWindowOpen(c.lastInboundAt, new Date(), windowMsFor(c.channel));
+  // A WAME não envia a etiqueta HUMAN_AGENT de Instagram e Messenger.
   const reply =
-    caps.humanAgentWindowMs !== null
+    !wame && caps.humanAgentWindowMs !== null
       ? replyWindow(c.channel, c.lastInboundAt)
       : null;
   return {
     id: c.id,
     assigneeId: c.assigneeId,
     channel: c.channel,
-    accountName: c.channel === "whatsapp" ? accountName : undefined,
+    accountName: wame ? accountName ?? "WAME" : c.channel === "whatsapp" ? accountName : undefined,
     group,
-    feedbackAvailable: !group && c.channel === "whatsapp" && !c.isTest && !/^(form:|prospect-email:)/.test(contact.waIdentity),
+    feedbackAvailable: !wame && !group && c.channel === "whatsapp" && !c.isTest && !/^(form:|prospect-email:)/.test(contact.waIdentity),
     contact: { id: contact.id, name: contact.name, phone: contact.phone },
     stageName,
     aiEnabled: !group && c.aiEnabled,
@@ -282,8 +286,7 @@ export function serializeConversation(
     lastInboundAt: c.lastInboundAt?.toISOString() ?? null,
     lastMessageAt: c.lastMessageAt?.toISOString() ?? null,
     unreadCount: c.unreadCount,
-    // 022: la ventana es la del canal (48 h en TikTok, 24 en los demás).
-    windowOpen: uaz || isWindowOpen(c.lastInboundAt, new Date(), windowMsFor(c.channel)),
+    windowOpen,
     windowRemainingMs: uaz ? Number.MAX_SAFE_INTEGER : windowRemainingMs(
       c.lastInboundAt,
       new Date(),
@@ -294,13 +297,14 @@ export function serializeConversation(
       : null,
     composer: {
       ...(uaz ? {uazapi:true} : {}),
-      media: caps.outboundMedia,
-      structured: !group && caps.structuredMessages,
+      ...(wame ? { wame: true } : {}),
+      media: !wame && caps.outboundMedia,
+      structured: !wame && !group && caps.structuredMessages,
       // 039: la UI solo ofrece «Responder» donde el canal cita.
-      quoteReply: caps.quoteReplies,
+      quoteReply: !wame && caps.quoteReplies,
     },
     preview,
-    espera: c.archived || group ? null : espera,
+    espera: c.archived || group || (wame && !windowOpen) ? null : espera,
     anuncio,
   };
 }

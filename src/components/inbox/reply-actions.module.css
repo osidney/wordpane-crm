@@ -186,16 +186,10 @@
 @container reply (max-width: 490px) {
   .footer :global(.crm-reply-tools) {
     flex: 1;
-    flex-wrap: wrap;
     gap: 0;
   }
   .footer :global(.crm-reply-tools) > span[aria-hidden] {
     display: none;
-  }
-  .footer :global(.crm-reply-tools .crm-chat-tool) {
-    flex: 1 1 25px;
-    min-width: 24px;
-    max-width: 38px;
   }
 }
 @container reply (max-width: 255px) {
@@ -207,4 +201,44 @@
     order: -1;
     flex-basis: 100%;
   }
+}
+
+.tabline {
+  display:flex;
+  align-items:center;
+  column-gap:.25rem;
+  border-bottom:1px solid var(--border);
+  margin-bottom:.625rem;
+  container:reply-tabs / inline-size;
+}
+.tabline [role="tablist"] {margin:0 0 -1px;border:0;min-width:0}
+.tabline :global(.wp-chat-suggest) {
+  width:auto;
+  margin-left:auto;
+  padding:0 .35rem;
+  color:var(--accent-text);
+  font-size:.78rem;
+  font-weight:620;
+  gap:.36rem;
+}
+@container reply-tabs (max-width:23rem) {
+  .tabline :global(.wp-chat-suggest) span {display:none}
+  .tabline [role=tab] {padding-inline:.25rem;font-size:.75rem}
+}
+.footer .primary.mic {
+  background:var(--accent-tint);
+  color:var(--accent-text);
+  box-shadow:none;
+}
+.footer .primary.mic:hover {background:var(--accent-soft)}
+.footer .primary.send {width:var(--action-size);padding:0}
+.footer .mic + .send {margin-left:.15rem}
+.footer :global(.crm-reply-tools) {flex-wrap:nowrap;overflow-x:auto;overscroll-behavior-inline:contain;scrollbar-width:thin}
+.footer :global(.crm-reply-tools .crm-chat-tool) { flex-shrink:0; }
+@container reply (max-width:490px) {
+  .footer :global(.crm-reply-tools) {scrollbar-width:none;justify-content:flex-start}
+  .footer :global(.crm-reply-tools .crm-chat-tool) {flex:0 0 2rem;min-width:2rem}
+}
+@media (pointer:coarse) {
+  .footer :global(.crm-reply-tools .crm-chat-tool) {flex:0 0 2.5rem}
 }

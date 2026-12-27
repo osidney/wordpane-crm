@@ -57,7 +57,7 @@ async function media(
 ) {
   return getSql()<
     MediaRow[]
-  >`select d.provider,d.account_id,d.day::text as day,d.campaign_id,d.campaign_name,d.ad_id,d.ad_name,d.status,
+  >`select d.provider,d.account_id,d.day::text as day,d.campaign_id,d.campaign_name,d.ad_id,d.ad_name,d.status,d.ad_group_id,d.ad_group_name,d.audience_name,
  d.creative_url,d.preview_url,d.spend::float8 as spend,d.clicks::float8 as clicks,d.impressions::float8 as impressions
  from marketing_daily d join marketing_account a using(organization_id,provider,account_id)
  where d.organization_id=${org} and a.enabled and a.currency=${currency}
@@ -72,6 +72,7 @@ export async function getMarketingReport(
   provider?: Provider,
   accountId?: string,
   visibleOnly = false,
+  allLeads = false,
 ): Promise<MarketingReport> {
   if (!Number.isInteger(days) || days < 1 || days > 366)
     throw new Error("Período inválido.");
@@ -95,6 +96,7 @@ export async function getMarketingReport(
     currency,
     provider,
     accountId,
+    allLeads ? Infinity : 250,
   );
   for (const a of accounts) {
     if (

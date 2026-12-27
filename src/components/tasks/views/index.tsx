@@ -1,4 +1,5 @@
 "use client";
+import { RecordBadges } from "@/components/record-labels";
 import { useState, useRef, type CSSProperties, type DragEvent } from "react";
 import {
   CalendarDays,
@@ -12,7 +13,6 @@ import {
   Pin,
   Clock3,
   MoreHorizontal,
-  Paperclip,
   MessageCircle,
   ArrowUpRight,
   Plus,
@@ -23,7 +23,6 @@ import {
   Lock,
   CalendarClock,
 } from "lucide-react";
-import { SectionPicker } from "@/components/ui/section-picker";
 import { CrmDialog } from "@/components/ui/crm-dialog";
 import { Button } from "@/components/ui/button";
 import { time, localInput, type Task } from "../model";
@@ -37,6 +36,10 @@ import {
   moveDates,
   quadrant,
 } from "./planning";
+import { TaskAttachmentButton } from "../attachment-preview";
+import { SubtaskCount } from "../subtask-count";
+import type { TaskCardAppearance } from "@/lib/task-card-appearance";
+import { taskCardStyle, TaskMetadata, TaskPriority, type TaskRecords } from "../task-metadata";
 import s from "./views.module.css";
 
 const options = [
@@ -56,12 +59,6 @@ export function ViewPicker({
   onChange: (v: TaskView) => void;
 }) {
   return (
-    <SectionPicker<TaskView>
-      options={options}
-      label="Visualização"
-      value={value}
-      onChange={onChange}
-    >
       <div className={`${s.switcher} wp-section-tabs`} role="group" aria-label="Visualização">
         {options.map((v) => (
           <button
@@ -71,15 +68,17 @@ export function ViewPicker({
             onClick={() => onChange(v.value)}
           >
             <v.icon size={16} />
-            {v.label}
+            <span>{v.label}</span>
           </button>
         ))}
       </div>
-    </SectionPicker>
   );
 }
 type Props = {
   view: TaskView;
+  appearance: TaskCardAppearance;
+  records: TaskRecords;
+  onFileRemoved: () => void;
   rows: Entry[];
   all: Task[];
   today: string;
@@ -96,8 +95,8 @@ type Props = {
   create?: (day: string) => void;
 };
 const tones = [
+  "var(--text-3)",
   "var(--wp-blue)",
-  "var(--wp-teal)",
   "var(--wp-amber)",
   "var(--danger-text)",
 ];
@@ -255,7 +254,10 @@ export function TaskViews(props: Props) {
       <article
         key={e.key}
         className={s.card}
-        style={tone(tones[pr])}
+        style={{
+          ...tone(tones[pr]),
+          ...(view === "kanban" && taskCardStyle(t, props.appearance, props.records)),
+        }}
         {...drag(t)}
       >
         {t?.parentTitle && <small>Subtarefa · {t.parentTitle}</small>}
@@ -272,10 +274,17 @@ export function TaskViews(props: Props) {
           {title(e)}
           {t && more(t)}
         </div>
+        {t && (
+          <TaskMetadata
+            listName={t.listName}
+            tags={t.tags}
+            recordLabels={<RecordBadges kind="task" id={t.id} records={props.records} />}
+          />
+        )}
         <div className={s.meta}>
           {t?.pinned && <Pin size={14} aria-label="Fixada" />}
           {t?.favorite && <Star size={14} aria-label="Favorita" />}
-          {pr > 0 && <b>{priorities[pr]}</b>}
+          <TaskPriority level={pr} />
           <span
             data-late={
               !!e.day &&
@@ -301,36 +310,13 @@ export function TaskViews(props: Props) {
             </span>
           )}
         </div>
-        {t?.tags?.length ? (
-          <div className={s.meta}>
-            {t.tags.map((tag) => (
-              <b key={tag.name} style={tone(tag.color)}>
-                {tag.name}
-              </b>
-            ))}
-          </div>
-        ) : null}
-        {children && (
-          <div className={s.meta}>
-            <progress
-              value={children.done}
-              max={children.count}
-              aria-label="Subtarefas"
-            />
-            {children.done}/{children.count} subtarefas
-          </div>
-        )}
         <footer className={s.meta}>
           <span>
             <Users size={14} />
             {e.detail}
           </span>
-          {!!t?.attachmentCount && (
-            <span>
-              <Paperclip size={13} />
-              {t.attachmentCount}
-            </span>
-          )}
+          {children && <SubtaskCount completed={children.done} total={children.count} />}
+          {!!t?.attachmentCount && <TaskAttachmentButton task={t} onRemoved={props.onFileRemoved} />}
           {!!t?.commentCount && (
             <span>
               <MessageCircle size={13} />
@@ -431,7 +417,10 @@ export function TaskViews(props: Props) {
             ))}
           </select>
         )}
-        <div className={matrix ? s.matrix : s.board}>
+        <div
+          className={matrix ? s.matrix : s.board}
+          data-appearance={!matrix && props.appearance.style !== "default" ? props.appearance.style : undefined}
+        >
           {columns.map((c) => {
             const items = grouped.get(c.id) ?? [],
               section = sections.find((x) => x.id === c.id);
@@ -602,6 +591,7 @@ export function TaskViews(props: Props) {
                           )}
                           {t?.blocked && <small>Dependência pendente</small>}
                         </div>
+                        {!!t?.attachmentCount && <TaskAttachmentButton task={t} onRemoved={props.onFileRemoved} />}
                         {t && more(t)}
                       </div>
                       {days.map((day, j) => (

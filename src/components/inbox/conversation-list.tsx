@@ -1,6 +1,6 @@
 "use client";
-import {MessagesSquare} from "lucide-react";
-import {Headset} from "lucide-react";
+import { useRecordLinks, RecordBadges } from "@/components/record-labels";
+import {Chips,LabelFilter,useLabels} from "@/components/contact-labels"
 import {portalStates} from "@/lib/portal-inbox";
 import {isEmailPlatform} from "@/lib/zernio-inbox";
 import {interaction,waiting,labels,channelNames} from "@/lib/inbox-social";
@@ -12,16 +12,14 @@ import { useContext, useEffect, useId, useRef, useState, type KeyboardEvent as R
 import styles from "./conversation-list.module.css";
 import { useSearchParams } from "next/navigation";
 import { NewConversation, type OutboundNumber } from "./new-conversation";
-import { ChevronDown, Clock3, Inbox, Megaphone, SlidersHorizontal, Search, Sparkles, X } from "lucide-react";
+import { ChevronDown, Clock3, Headset, Inbox, Mail, Megaphone, MessagesSquare, PanelLeftClose, PanelLeftOpen, SlidersHorizontal, Search, Sparkles, X } from "lucide-react";
 import type { ConversationDto } from "@/lib/types";
 import { etiquetaDeOrigen, titularDeOrigen } from "@/lib/anuncios";
 import { CHANNEL_LABEL, type Channel } from "@/lib/channels";
-import { ContactAvatar } from "@/components/avatar";
 import { ChannelBadge } from "@/components/channel-badge";
 import { matchesQuery } from "@/lib/search";
 import { cn } from "@/lib/utils";
-import { AvatarChannel } from "./avatar-channel";
-import { CustomerAvatar } from "./customer-avatar";
+import { ConversationPicture, ConversationRail, UnreadBadge } from "./conversation-rail";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { emptyInboxDescription, formatTime, previewText } from "./helpers";
@@ -113,9 +111,10 @@ function InboxEmptyState({
 }
 
 import type { InboxAccount, InboxEmail } from "@/lib/zernio-inbox";
-import { Mail } from "lucide-react";
+type ConnectedChannels = { instagramDirectory?: boolean; channels: Channel[]; mailboxes: string[]; numbers?: OutboundNumber[] };
 
 export function ConversationList({
+  compact = false, onToggleCompact, hideNewConversation = false, onConnectedChange,
   currentMember, portalMore, socialNotice, emails, emailAccounts, emailSelected, emailBoxes, loadEmail, onEmail,
   conversations: conversationsProp,
   channels,
@@ -126,6 +125,10 @@ export function ConversationList({
   onTogglePin,
   onOpenMessage,
 }: {
+  compact?: boolean;
+  onToggleCompact?: () => void;
+  hideNewConversation?: boolean;
+  onConnectedChange?: (data: ConnectedChannels) => void;
   currentMember: string;
   emails: InboxEmail[];
   portalMore?:()=>void; socialNotice?:string;
@@ -178,6 +181,8 @@ export function ConversationList({
   const [soloAnuncios, setSoloAnuncios] = useState(false);
   const [menuFiltros, setMenuFiltros] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
+  const toggleRef = useRef<HTMLButtonElement>(null);
+  const focusAfterToggle = useRef<"toggle" | "search" | null>(null);
   function fecharFiltros() {
     setMenuFiltros(false);
     menuRef.current?.querySelector<HTMLButtonElement>("button")?.focus();
@@ -198,8 +203,10 @@ export function ConversationList({
       document.removeEventListener("keydown", escape);
     };
   }, [menuFiltros]);
+  const tagData=useLabels(),[tag,setTag]=useState("");
+  const records=useRecordLinks("conversation",(conversationsProp??[]).map(c=>c.id).sort());
   const [stage, setStage] = useState<string>("all");
-  const [connected, setConnected] = useState<{channels: Channel[]; mailboxes: string[]; numbers?:OutboundNumber[]}>({channels: [], mailboxes: []});
+  const [connected, setConnected] = useState<ConnectedChannels>({channels: [], mailboxes: []});
   useEffect(() => {
     const controller = new AbortController();
     let loading = false;
@@ -210,7 +217,10 @@ export function ConversationList({
         const response = await fetch("/api/inbox/connected-channels", {cache:"no-store", signal:controller.signal});
         if (!response.ok) return;
         const data = await response.json();
-        if (!controller.signal.aborted) setConnected(data);
+        if (!controller.signal.aborted) {
+          setConnected(data);
+          onConnectedChange?.(data);
+        }
       } catch { /* A próxima atualização consulta novamente. */ }
       finally { loading = false; }
     }
@@ -218,16 +228,32 @@ export function ConversationList({
     const timer = setInterval(refresh, 60000);
     window.addEventListener("focus", refresh);
     return () => { controller.abort(); clearInterval(timer); window.removeEventListener("focus", refresh); };
-  }, []);
+  }, [onConnectedChange]);
   const params = useSearchParams();
-  const [inbox,setInbox]=useState<string>(()=>params.get("canal")==="portal"?"portal":params.get("canal")==="instagram"&&channels.includes("instagram")?"instagram":"all");
+  const [inbox,setInbox]=useState<string>(() => {
+    const channel = params.get("canal");
+    return channel === "portal" ? "portal" : channels.find(c => c === channel) ?? "all";
+  });
   const [kind,setKind]=useState("all");
   const kinds:Record<string,string>={all:"Todas as interações",...(emails.some(e=>e.portal)?{portal:"Solicitações do portal"}:{}),message:"Mensagens",direct:"Directs",comments:"Comentários",mentions:"Menções",reviews:"Avaliações",email:"E-mails"};
   const showEmail = emailAccounts.some(a=>isEmailPlatform(a.platform));
   const accountChannel=(a:InboxAccount)=>isEmailPlatform(a.platform)?"email":a.platform;
-  const choices=[...new Set<string>([...connected.channels,...emailAccounts.map(accountChannel),...emails.map(e=>accountChannel(e.account))])];
+  const allConversations = conversationsProp ?? [];
+  const choices=[...new Set<string>([...connected.channels,...allConversations.map(c => c.channel),...emailAccounts.map(accountChannel),...emails.map(e=>accountChannel(e.account))])];
   const badge=inbox==="facebook"?"facebook":brandForAccount(inbox);
   const inputRef = useRef<HTMLInputElement>(null);
+  const compactRail = compact && !!onToggleCompact;
+  function toggleList() {
+    focusAfterToggle.current = "toggle";
+    onToggleCompact?.();
+  }
+  useEffect(() => {
+    if (compactRail) setMenuFiltros(false);
+    const target = focusAfterToggle.current;
+    focusAfterToggle.current = null;
+    if (target === "search") inputRef.current?.focus();
+    if (target === "toggle") toggleRef.current?.focus({ preventScroll: true });
+  }, [compactRail]);
   // 077 — El cintillo y el aviso abren «Esperando» con `?vista=esperando` o,
   // si la Bandeja ya está abierta, con un evento. Se quitan los filtros: lo
   // que se ve tiene que ser lo mismo que contó el cintillo.
@@ -238,7 +264,7 @@ export function ConversationList({
       setOwnership("all");
       setFilter("esperando");
       setSlaFilter(slaParam === "vencido" ? "overdue" : "all");
-      setStage("all");
+      setStage("all");setTag("");
       setSoloPorVencer(false);
       setSoloAnuncios(false);
       setInbox("all");setKind("all");
@@ -252,11 +278,11 @@ export function ConversationList({
   // 055 · D3 — Alt+J / Alt+K recorren la lista en el orden que se ve (con los
   // filtros puestos) y «/» lleva al buscador. Se lee lo visible por ref: el
   // oyente se pone una vez.
-  const visibleRef = useRef<string[]>([]);
-  const selectedRef = useRef(selectedId);
-  selectedRef.current = selectedId;
-  const onSelectRef = useRef(onSelect);
-  onSelectRef.current = onSelect;
+  const visibleRef = useRef<(ConversationDto | InboxEmail)[]>([]);
+  const selectedRef = useRef<string | null>(null);
+  selectedRef.current = emailSelected ?? selectedId;
+  const callbacks = useRef({ onSelect, onEmail, onToggleCompact });
+  callbacks.current = { onSelect, onEmail, onToggleCompact };
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const atajo = atajoBandeja(e);
@@ -265,15 +291,22 @@ export function ConversationList({
       if (hayDialogoAbierto()) return;
       e.preventDefault();
       if (atajo === "buscar") {
-        inputRef.current?.focus();
+        if (compactRail) {
+          focusAfterToggle.current = "search";
+          callbacks.current.onToggleCompact?.();
+        } else inputRef.current?.focus();
         return;
       }
-      const id = vecina(visibleRef.current, selectedRef.current, atajo === "siguiente" ? 1 : -1);
-      if (id) onSelectRef.current(id);
+      const keys = visibleRef.current.map(row => "account" in row ? row.key : row.id);
+      const id = vecina(keys, selectedRef.current, atajo === "siguiente" ? 1 : -1);
+      if (id === null) return;
+      const row = visibleRef.current[keys.indexOf(id)];
+      if (row && "account" in row) callbacks.current.onEmail(row);
+      else callbacks.current.onSelect(id);
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, []);
+  }, [compactRail]);
   // 051 — La lista se repinta cuando un borrador aparece, cambia o se va.
   const [, setBorradores] = useState(0);
   useEffect(() => {
@@ -297,7 +330,6 @@ export function ConversationList({
   const groupsOnly = filter === "groups";
   const archivedOnly = filter === "archived";
   const loading = conversationsProp === null;
-  const allConversations = conversationsProp ?? [];
   const inStatus = (conversation: ConversationDto) => filter === "postponed"
     ? Boolean(conversation.postponedUntil)
     : !conversation.postponedUntil && Boolean(conversation.archived) === archivedOnly;
@@ -321,7 +353,7 @@ export function ConversationList({
   // La bandeja elegida es el filtro de AFUERA: "Todas" y "No leídas" cuentan
   // dentro de ella, no sobre la suma de los dos canales.
   const inInbox =
-    searched.filter(c=>(inbox==="all"||c.channel===inbox)&&(kind==="all"||kind===(c.channel==="whatsapp"?"message":"direct")));
+    searched.filter(c=>(inbox==="all"||c.channel===inbox)&&(kind==="all"||kind===(c.channel==="whatsapp"||c.channel==="telegram"?"message":"direct")));
   const inboxCount = (ch: Channel) =>
     searched.filter((c) => c.channel === ch && inStatus(c)).length;
   // 018: las que abrió un anuncio (o una publicación con botón de WhatsApp).
@@ -331,7 +363,7 @@ export function ConversationList({
   // Lo del menú «Filtrar» se aplica antes de las pestañas: «Todas» y «No
   // leídas» cuentan dentro de lo filtrado.
   const filtrado = inInbox.filter(
-    (c) => matchesOwner(c.assigneeId) && (!soloPorVencer || porVencer(c)) && (!soloAnuncios || c.anuncio !== null)
+    (c) => (!tag||tagData.links[c.contact.id]?.includes(tag)||records?.links.get(c.id)?.includes(tag)) && matchesOwner(c.assigneeId) && (!soloPorVencer || porVencer(c)) && (!soloAnuncios || c.anuncio !== null)
   );
   const active = filtrado.filter((conversation) => !conversation.archived && !conversation.postponedUntil);
   const archived = filtrado.filter((conversation) => conversation.archived && !conversation.postponedUntil);
@@ -356,7 +388,7 @@ export function ConversationList({
     filter === "esperando"
       ? waitingForDisplay
       : fijadosPrimero(filter === "unread" ? active.filter((c) => c.unreadCount > 0) : active);
-  const mailRows = stage==="all" && !soloPorVencer && !soloAnuncios
+  const mailRows = !tag && stage==="all" && !soloPorVencer && !soloAnuncios
     ? emails.filter(t=>(kind==="all"||interaction(t)===kind)&&(inbox==="all"||inbox===accountChannel(t.account))&&matchesOwner(t.assigneeId) && matchesQuery(query,{text:[t.name,t.subject ?? "",t.preview,t.account.name,t.social?.caption??""],phone:null})) : [];
   const unreadComments = emails.filter(t=>t.social?.section==="comments"&&t.unread&&!t.archived&&(inbox==="all"||inbox===accountChannel(t.account))).length;
   const activeMail = mailRows.filter(t=>!t.archived);
@@ -370,7 +402,7 @@ export function ConversationList({
     if(pin(a)&&pin(b))return 0;
     return filter==="esperando"?("account" in a ? ("account" in b ? time(a)-time(b) : 1) : "account" in b ? -1 : 0):pin(b)-pin(a) || time(b)-time(a);
   });
-  visibleRef.current = visible.map((c) => c.id);
+  visibleRef.current = combined;
   const pestanas: { id: typeof filter; label: string; count: number }[] = [
     { id: "all", label: "Todas", count: active.length + activeMail.length },
     { id: "unread", label: "Não lidas", count: unreadCount + activeMail.filter(t=>t.unread).length },
@@ -398,8 +430,8 @@ export function ConversationList({
     document.getElementById(tabsId + "-" + tab.id)?.focus();
   }
 
-  const nFiltros = Number(kind!=="all")+Number(inbox!=="all")+Number(!!queue)+Number(ownership!=="all") + (stage !== "all" ? 1 : 0) + (soloPorVencer ? 1 : 0) + (soloAnuncios ? 1 : 0);
-  function limpiarFiltros() {
+  const nFiltros = Number(!!tag)+ Number(kind!=="all")+Number(inbox!=="all")+Number(!!queue)+Number(ownership!=="all") + (stage !== "all" ? 1 : 0) + (soloPorVencer ? 1 : 0) + (soloAnuncios ? 1 : 0);
+  function limpiarFiltros() {setTag("");
     setKind("all");setInbox("all");if(queue)setFilter("all");
     setOwnership("all");
     setStage("all");
@@ -422,17 +454,48 @@ export function ConversationList({
     inputRef.current?.focus();
   }
 
+  const toggleLabel = compactRail ? "Expandir conversas" : "Minimizar conversas";
+  const filtered = !!query || nFiltros > 0 || filter !== "all";
+  const toggle = onToggleCompact && (
+    <button
+      ref={toggleRef}
+      type="button"
+      onClick={toggleList}
+      aria-label={toggleLabel}
+      title={toggleLabel}
+      aria-expanded={!compactRail}
+      className={styles.fold}
+      data-filtered={compactRail && filtered || undefined}
+    >
+      {compactRail ? <PanelLeftOpen size={17} aria-hidden /> : <PanelLeftClose size={17} aria-hidden />}
+      {compactRail && filtered && <span className="sr-only">Filtros ativos</span>}
+    </button>
+  );
+  if (compactRail) {
+    return (
+      <ConversationRail
+        items={combined}
+        selectedId={emailSelected ?? selectedId}
+        onSelect={onSelect}
+        onEmail={onEmail}
+        loading={loading}
+        toggle={toggle}
+        filtered={filtered}
+        onExpand={toggleList}
+      />
+    );
+  }
+
   return (
-    <section aria-labelledby="inbox-list-title" className={cn(styles.list, "flex h-full min-h-0 flex-col bg-background lg:tarjeta lg:overflow-hidden")}>
+    <section aria-labelledby="inbox-list-title" className={styles.list}>
       <header className={styles.header}>
         <div className={styles.masthead}>
-          <span aria-hidden className={styles.headingIcon}><Inbox size={18} strokeWidth={1.8} /></span>
-          <h2 id="inbox-list-title" className="min-w-0 text-lg font-bold leading-tight tracking-tight sm:text-xl">Caixa de entrada</h2>
+          <h2 id="inbox-list-title">Conversas</h2>
           <span className={styles.total}>{combined.length}</span>
           <div className={cn(styles.actions, "ml-auto flex shrink-0 items-center gap-1")}>
-          {onStarted && <NewConversation comments={instagramComments} numbers={connected.channels.includes("whatsapp") ? connected.numbers ?? [] : []} instagram={connected.channels.includes("instagram")}
+          {onStarted && !hideNewConversation && <NewConversation comments={instagramComments} numbers={connected.channels.includes("whatsapp") ? connected.numbers ?? [] : []} instagram={!!connected.instagramDirectory}
             conversations={conversationsProp ?? []} onStarted={onStarted} />}
-          <div ref={menuRef} className="shrink-0 md:relative">
+          <div ref={menuRef} className="shrink-0">
             <button
               type="button"
               onClick={() => setMenuFiltros((v) => !v)}
@@ -445,14 +508,14 @@ export function ConversationList({
                 FOCO_SEPARADO
               )}
             >
-              <SlidersHorizontal className="h-3.5 w-3.5" strokeWidth={1.9} />
+            <SlidersHorizontal className="h-4 w-4" strokeWidth={1.8} />
               {nFiltros>0&&<span className="size-1.5 rounded-full bg-primary"/>}
             </button>
             {menuFiltros && (
               <div
                 role="dialog"
                 aria-label="Filtros da caixa de entrada"
-                className="absolute right-0 top-full z-30 mt-1 max-h-[calc(100dvh-7rem)] w-[min(280px,calc(100vw-2rem))] space-y-3 overflow-auto overscroll-contain rounded-xl border border-border-strong bg-popover p-3 text-popover-foreground shadow-xl"
+                className={cn(styles.popover, "absolute z-30 space-y-3 overflow-auto overscroll-contain rounded-xl border border-border-strong bg-popover p-3 text-popover-foreground shadow-xl")}
               >
                 <div className="flex items-center justify-between gap-2 border-b border-border pb-2">
                   <span className="text-sm font-semibold">Filtros de conversas</span>
@@ -477,7 +540,7 @@ export function ConversationList({
                     <option value="all">Toda a equipe</option><option value="mine">Minhas</option><option value="none">Sem responsável</option>
                   </select>
                 </label>
-                {stages.length > 0 && (
+                <LabelFilter data={tagData} value={tag} onChange={setTag}/>{stages.length > 0 && (
                   <label className="block space-y-1">
                     <span className="kicker text-text-3">Etapa</span>
                     <select
@@ -531,7 +594,9 @@ export function ConversationList({
                 </div>
               </div>
             )}
-          </div></div>
+          </div>
+          {toggle}
+          </div>
         </div>
         <div className={styles.search}>
           <Search className="h-4 w-4 shrink-0 text-text-3" strokeWidth={1.7} />
@@ -539,7 +604,7 @@ export function ConversationList({
             ref={inputRef}
             placeholder={mobile ? (groupsOnly ? "Buscar grupos" : "Buscar conversas") : groupsOnly ? "Buscar grupos ou mensagens…" : onOpenMessage ? "Buscar conversas ou mensagens…" : "Buscar por nome ou telefone…"}
             aria-label="Buscar conversa"
-            defaultValue=""
+            defaultValue={query}
             onChange={(e) => setQuery(e.target.value)}
             className="min-w-0 flex-1 bg-transparent text-[13px] outline-none placeholder:text-text-3"
           />
@@ -609,7 +674,7 @@ export function ConversationList({
 
         {nFiltros > 0 && (
           <div className="mt-2 flex flex-wrap gap-1.5">
-            {queue&&<FiltroPuesto texto={queue.label} onQuitar={()=>setFilter("all")}/>}
+            {tag&&<FiltroPuesto texto={tagData.labels.find(l=>l.id===tag)?.name||"Etiqueta"} onQuitar={()=>setTag("")}/>}{queue&&<FiltroPuesto texto={queue.label} onQuitar={()=>setFilter("all")}/>}
             {kind!=="all"&&<FiltroPuesto texto={kinds[kind]??kind} onQuitar={()=>setKind("all")}/>}
             {inbox!=="all"&&<FiltroPuesto texto={channelNames[inbox]??inbox} onQuitar={()=>setInbox("all")}/>}
             {ownership!=="all" && <FiltroPuesto texto={ownership==="mine"?"Minhas":"Sem responsável"} onQuitar={()=>setOwnership("all")}/>}
@@ -660,18 +725,44 @@ export function ConversationList({
         ) : (
           <ul data-lista-chats className={styles.rows}>
             {combined.map((c) => {
-              if ("account" in c) return <li key={c.key}><button
-                aria-current={emailSelected===c.key || undefined} onClick={()=>onEmail(c)}
-                className={cn(styles.row,"gap-3")} data-unread={c.unread||undefined}>
-                <AvatarChannel channel={c.portal?"portal":interaction(c)==="email"?"email":c.social&&c.account.platform==="facebook"?"facebook":brandForAccount(c.account.platform)}>
-                  <ContactAvatar name={c.name} seed={c.key} size="lg" src={c.picture} />
-                </AvatarChannel><span className="min-w-0 flex-1">
-                <span className="flex justify-between gap-2"><span className={cn("truncate text-sm",c.unread && "font-semibold")}>{c.name}</span>
-                {c.time && <time className="shrink-0 text-xs text-text-3">{formatTime(c.time)}</time>}</span>
-                {interaction(c)==="email"&&<span className="block truncate text-xs text-text-3">E-mail · {c.account.name}</span>}
-                {c.subject&&<span className="block truncate text-sm">{c.subject}</span>}<span className="block truncate text-xs text-text-2">{c.preview}</span>
-                {interaction(c)!=="email"&&<span className="mt-1 flex items-center gap-1 text-xs text-text-2"><span className="min-w-0 flex-1 truncate">{c.portal?portalStates[c.portal.status]:c.social?labels[c.social.section]:"Direct"} · {channelNames[c.account.platform]??c.account.platform}</span>{c.unread&&<span className="size-2 rounded-full bg-primary" aria-label="Não lida"/>}{waiting(c)&&c.time&&<span className="flex items-center gap-1"><Clock3 size={12}/>{minutosCompactos(Math.max(0,Math.floor((ahora-Date.parse(c.time))/60000)))}</span>}</span>}</span>
-              </button></li>;
+              if ("account" in c) {
+                const source = interaction(c) === "email" ? "E-mail · " + c.account.name :
+                  (c.portal ? portalStates[c.portal.status] : c.social ? labels[c.social.section] : "Direct") +
+                  " · " + (channelNames[c.account.platform] ?? c.account.platform);
+                return (
+                  <li key={c.key}>
+                    <button
+                      type="button"
+                      aria-current={emailSelected === c.key || undefined}
+                      onClick={() => onEmail(c)}
+                      className={styles.row}
+                      data-unread={c.unread || undefined}
+                    >
+                      <span className={styles.chatAvatar}><ConversationPicture item={c} /></span>
+                      <span className={styles.chatContent}>
+                        <span className={styles.chatTitle}>
+                          <span className={styles.chatName} title={c.name}>{c.name}</span>
+                          {c.time && <time dateTime={c.time}>{formatTime(c.time)}</time>}
+                        </span>
+                        {c.subject && <span className={styles.subject}>{c.subject}</span>}
+                        <span className={styles.previewLine}>
+                          <span className={styles.chatPreview}>{c.preview}</span>
+                          {c.unread && <UnreadBadge count={c.unreadCount} />}
+                        </span>
+                        <span className={styles.chatMetadata}>
+                          <span className={styles.account} title={source}>{source}</span>
+                          {waiting(c) && c.time && (
+                            <span className={styles.waitTime}>
+                              <Clock3 size={12} aria-hidden />
+                              {minutosCompactos(Math.max(0, Math.floor((ahora - Date.parse(c.time)) / 60000)))}
+                            </span>
+                          )}
+                        </span>
+                      </span>
+                    </button>
+                  </li>
+                );
+              }
 
               const unread = c.unreadCount > 0;
               const active = selectedId === c.id;
@@ -684,13 +775,11 @@ export function ConversationList({
                     onClick={() => onSelect(c.id)}
                     // 055 — Cuál está abierta, para Alt+J/K y los lectores de pantalla.
                     aria-current={active ? "true" : undefined}
-                    className={`${styles.row} ${styles.chatRow}`}
+                    className={styles.row}
                     data-unread={unread || undefined}
                   >
                     <span className={styles.chatAvatar}>
-                      <AvatarChannel channel={c.channel} windowOpen={c.windowOpen}>
-                        <CustomerAvatar name={c.contact.name} channel={c.channel} seed={c.contact.id} size="lg" />
-                      </AvatarChannel>
+                      <ConversationPicture item={c} />
                       {c.pinnedAt && <span className={styles.pinMark}><PinMark pinned /></span>}
                     </span>
                     <span className={styles.chatContent}>
@@ -711,22 +800,21 @@ export function ConversationList({
                             ) : previewText(c.preview);
                           })()}
                         </span>
-                        {unread && (
-                          <span
-                            className={styles.unreadCount}
-                            title={c.unreadCount === 1 ? "1 mensagem não lida" : `${c.unreadCount} mensagens não lidas`}
-                          >
-                            <span className="sr-only">Mensagens não lidas: </span>
-                            {c.unreadCount}
-                          </span>
-                        )}
+                        {(unread || !!tagData.links[c.contact.id]?.length) && (
+                        <span className={styles.previewExtras}>
+                          <Chips data={tagData} id={c.contact.id} max={1} compact />
+                        {unread && <UnreadBadge count={c.unreadCount} />}
+                        </span>)}
                       </span>
-                      {(c.stageName || c.accountName || minutos !== null) && (
-                        <span className={styles.chatMetadata}>
+                      <RecordBadges kind="conversation" id={c.id} records={records}/>
+                      <span className={styles.chatMetadata}>
                           {c.stageName && (
                             <StageBadge className={styles.stage} name={c.stageName} color={c.stageColor}
                               fallbackDot={STAGE_DOT[c.stageName] ?? STAGE_DOT_FALLBACK} />
                           )}
+                          <span className={styles.account} title={c.accountName || CHANNEL_LABEL[c.channel]}>
+                            {c.accountName || CHANNEL_LABEL[c.channel]}
+                          </span>
                           {minutos !== null && (
                             <span data-espera={minutos} title={waitLabel} aria-label={waitLabel}
                               className={cn(styles.waitTime, COLOR_NIVEL[c.sla ? nivelDoSla(c.sla, ahora) : nivelDeEspera(minutos)])}>
@@ -734,11 +822,7 @@ export function ConversationList({
                               {minutosCompactos(minutos)}
                             </span>
                           )}
-                          {c.accountName && (
-                            <span className={styles.account} title={c.accountName}>{c.accountName}</span>
-                          )}
-                        </span>
-                      )}
+                      </span>
                       {c.postponedUntil && (
                         <span className={styles.postponed}>
                           <Clock3 size={12} className="shrink-0" aria-hidden />
@@ -764,7 +848,7 @@ export function ConversationList({
                           >
                             <Megaphone className="h-3 w-3 shrink-0" strokeWidth={1.7} />
                             <span className="truncate">
-                              {etiquetaDeOrigen(c.anuncio.sourceType)}
+                              {c.anuncio.sourceType==="ad" || c.anuncio.sourceType==="post" ? etiquetaDeOrigen(c.anuncio.sourceType) : "Referência"}
                               {c.anuncio.headline ? ` · ${c.anuncio.headline}` : ""}
                             </span>
                           </span>

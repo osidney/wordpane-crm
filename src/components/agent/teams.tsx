@@ -43,7 +43,7 @@ import { FlowBuilder } from "./flow-builder";
 type Props = { team: Team; options: Directory; change: (next: Team) => void };
 const uid = () => crypto.randomUUID();
 const lab = { id: "test", name: "Somente laboratório" };
-export function Teams({ team, options, change }: Props) {
+export function Teams({ newAgent, team, options, change }: Props & {newAgent:()=>void}) {
   const [draft, edit] = useState<GroupSnapshot>();
   const [privateView, toggle] = useState(false);
   const [query, search] = useState("");
@@ -83,17 +83,19 @@ export function Teams({ team, options, change }: Props) {
   return (
     <section className="grid min-w-0 gap-4">
       <div className={row}>
-        <div>
+        <div className="min-w-0 flex-[1_1_19rem]">
           <h2 className="text-lg font-bold">Minhas equipes</h2>
           <p className={muted}>
             Organize especialistas e distribua atendimentos entre equipes. A
             publicação é conjunta.
           </p>
         </div>
+        <div className="flex flex-wrap items-center gap-2">
+        <Button variant="outline" onClick={newAgent}><Plus size={16}/>Novo agente</Button>
         <Button onClick={() => open()}>
           <Plus size={16} />
           Criar equipe
-        </Button>
+        </Button></div>
       </div>
       <div className={row}>
         <div className="flex flex-wrap gap-1 rounded-xl bg-subtle p-1">

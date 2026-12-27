@@ -60,6 +60,7 @@ const MARK: Record<Channel, { path: string; tile: string }> = {
   messenger: { path: MESSENGER_PATH, tile: "bg-white" },
   // 022: el negro del icono de TikTok, con el glifo en blanco como los demás.
   tiktok: { path: TIKTOK_PATH, tile: "bg-[#010101]" },
+  telegram: EXTERNAL_MARK.telegram,
 };
 
 /**

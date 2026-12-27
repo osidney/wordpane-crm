@@ -21,6 +21,7 @@ export const audioSettingsPut = audioSettings.extend({
 });
 export type AudioSettings = z.infer<typeof audioSettings>;
 export type AudioSettingsView = AudioSettings & {
+  centralTranscript?:string;
   credentials: Record<AudioProvider, { last4: string; source: "audio" | "agent" | "environment" } | null>;
 };
 export const defaultAudioSettings: AudioSettings = {

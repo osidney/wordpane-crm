@@ -1,5 +1,5 @@
 import { z } from "zod";
-import type { Channel } from "@/lib/channels";
+import { CHANNEL_ORDER, type Channel } from "@/lib/channels";
 import { addDaysISO, dayIsoInTz, weekdayKeyOf, zonedWallClockToUtc, type Interval, type WeekdayKey } from "@/lib/time/slots";
 
 const minutes = z.number().int().min(1).max(1440);
@@ -10,7 +10,7 @@ export const slaSettingsSchema = z.object({
   businessHours: z.boolean(),
   notifyManagers: z.boolean(),
   holidays: z.array(date).max(150),
-  channels: z.partialRecord(z.enum(["whatsapp", "instagram", "messenger", "tiktok"]), minutes),
+  channels: z.partialRecord(z.enum(CHANNEL_ORDER), minutes),
   teams: z.record(z.uuid(), minutes),
 });
 

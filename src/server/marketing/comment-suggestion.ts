@@ -62,7 +62,7 @@ export async function suggestComment(id: string, mode: "public" | "private") {
     {
       organizationId: org,
       timeoutMs: 35000,
-      usageContext: { kind: "marketing_analysis", channel: "marketing" },
+      role:"social", usageContext: {kind:"marketing_analysis", channel: "marketing" },
     },
   );
   if (!result.ok) throw Error();

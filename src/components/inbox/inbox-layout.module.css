@@ -1,0 +1,94 @@
+/* O espaço da conversa cresce sem desmontar o editor ou o histórico. */
+:global(.app-marco) .workspace {
+  display:flex;
+  flex-direction:column;
+  min-width:0;
+  height:100%;
+  background:var(--wp-canvas);
+  padding:var(--wp-inset);
+  gap:var(--wp-gap);
+}
+.top,.actions,.columns { display:flex;align-items:center;gap:.625rem;min-width:0; }
+.top { flex:none;justify-content:space-between; }
+.top h1 { font-size:clamp(1.625rem,2.35vw,2.0625rem);letter-spacing:-.047em;line-height:1.18;font-weight:735; }
+.top p { display:flex;gap:.5rem;align-items:center;color:var(--text-2);font-size:.8125rem;margin-top:.35rem; }
+.top p span { width:.5rem;height:.5rem;border-radius:50%;background:var(--success);box-shadow:0 0 0 3px var(--accent-tint); }
+.actions { flex-wrap:wrap;justify-content:flex-end; }
+.columns { align-items:stretch;min-height:0;flex:1;gap:var(--wp-gap); }
+.list { width:clamp(17.75rem,21.2vw,23.25rem);min-width:0;min-height:0;flex:none;display:flex;flex-direction:column; }
+.list > :last-child { min-height:0;flex:1; }
+.workspace[data-compact=true] .list { width:5.25rem; }
+.chat,.details {
+  min-width:0;min-height:0;overflow:hidden;
+  background:var(--bg-raised);
+  border:1px solid var(--border);
+  border-radius:var(--wp-panel-radius);
+  box-shadow:var(--wp-panel-shadow);
+}
+.chat { display:flex;flex:1;flex-direction:column; }
+.chat > :global(.tarjeta) { border-radius:0;box-shadow:none; }
+.chat > :global(.tarjeta)::after { display:none; }
+.chat > header:global(.crm-brand-band) {
+  padding:.8125rem 1rem;
+  border-bottom:1px solid var(--border);
+  gap:.375rem;
+}
+.chat :global(.wp-contact-row) { min-width:min(100%,12rem);flex:1 1 12rem; }
+.chat :global(.wp-contact-actions) { flex:0 1 auto;width:auto;gap:.25rem;max-width:100%;border-top:0;padding:0; }
+.chat :global(.wp-contact-actions) > button { margin:0;min-height:2.125rem; }
+.chat :global(.wp-contact-actions) > :global(.crm-band-button) { color:var(--text-2);border-radius:.625rem; }
+@container chat-heading (max-width: 42rem) {
+  .chat :global(.wp-contact-actions) button:first-child > span > span:last-child {
+    position:absolute;overflow:hidden;clip-path:inset(50%);width:1px;height:1px;
+  }
+}
+@container chat-heading (max-width: 23rem) {
+  .chat :global(.wp-contact-actions) { justify-content:flex-start;width:100%;border-top:1px solid var(--border);padding-top:.25rem; }
+  .chat :global(.wp-contact-actions) > button:first-child { margin-right:auto; }
+}
+.details { width:clamp(18.25rem,22.1vw,24.5rem);flex:none; }
+.details[data-drawer=true] {
+  position:fixed;z-index:40;inset:.75rem .75rem .75rem auto;
+  width:min(24rem,calc(100% - 1.5rem));box-shadow:var(--sombra-tarjeta);
+}
+.details:focus { outline:none; }
+@media(max-width:1450px) {
+  :global(.app-marco) .workspace { padding:1rem;gap:.875rem; }
+  .columns { gap:.75rem; }
+  .chat > header:global(.crm-brand-band) { padding:.5rem .75rem; }
+}
+@media(max-height:810px) {
+  :global(.app-marco) .workspace {padding-block:.75rem;gap:.625rem}
+  .top h1 { font-size:1.55rem; }
+  .top p { margin-top:.125rem;font-size:.75rem; }
+}
+@media(max-width:1023px) {
+  :global(.app-marco) .workspace { padding:.625rem;gap:.625rem; }
+  .columns { gap:.625rem; }
+  .top h1 { font-size:1.5rem; }
+}
+@media(max-width:767px) {
+  .columns { flex-direction:column; }
+  .workspace .list { width:100%;flex:1; }
+  .workspace[data-compact=true] .list { width:100%;flex:0 0 4.5rem; }
+  .workspace[data-thread=open] .top,
+  .workspace[data-thread=open][data-compact=false] .list,
+  .workspace:not([data-thread])[data-compact=false] .chat { display:none; }
+  .top { padding:.35rem .25rem; }
+  .top p { font-size:.75rem; }
+  .actions :global(.wp-start-chat) { padding:0;width:2.5rem; }
+  .actions :global(.wp-start-chat) span { display:none; }
+  .chat > header:global(.crm-brand-band) { padding:.375rem; }
+  .chat,.list { border-radius:.875rem; }
+  .details[data-drawer=true] { width:100%;inset:0;border:0;border-radius:0;padding-top:env(safe-area-inset-top); }
+  :global(.app-marco[style*="--inbox-height"]) .workspace .list { display:none; }
+  :global(.app-marco[style*="--inbox-height"]) .workspace { padding:0; }
+}
+
+.find {
+  display:flex;align-items:center;gap:.25rem;padding:.375rem .625rem;color:var(--text-2);
+  background:var(--bg-raised);border-bottom:1px solid var(--border);font-size:.8125rem;
+}
+.find input { flex:1;min-width:0;border:0;padding:.375rem;background:transparent;color:var(--text); }
+.find span { font-size:.75rem;font-variant-numeric:tabular-nums; }
+.find:focus-within { box-shadow:inset 0 -2px var(--accent); }

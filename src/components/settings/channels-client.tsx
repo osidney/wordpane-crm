@@ -11,6 +11,7 @@ import { Button, buttonVariants } from "@/components/ui/button";
 import { CardContent, CardDescription } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { CHANNEL_LABEL, type Channel } from "@/lib/channels";
+import { wameSettingsHref } from "@/lib/settings-navigation";
 import { cn } from "@/lib/utils";
 
 /**
@@ -29,7 +30,7 @@ type Row = {
   accountKey?: string;
   channel: Channel;
   connected: boolean;
-  source: "meta" | "zernio" | "uazapi" | null;
+  source: "meta" | "zernio" | "uazapi" | "wame" | null;
   account: string | null;
   status: "connected" | "reconnect_required" | null;
   lastInboundAt: string | null;
@@ -44,7 +45,16 @@ const SETTINGS_HREF: Record<Channel, string> = {
   instagram: "/settings/instagram",
   messenger: "/settings/messenger",
   tiktok: "/settings/tiktok",
+  telegram: "/settings/wame",
 };
+
+const PROVIDERS = { wame: "WAME", uazapi: "Uazapi", zernio: "Zernio", meta: "Meta" };
+
+function channelHref(row: Row) {
+  if (row.source === "wame") return wameSettingsHref(row.accountKey);
+  if (row.source === "uazapi") return "/settings/modules/uazapi";
+  return SETTINGS_HREF[row.channel];
+}
 
 const DOT: Record<Level, string> = {
   ok: "bg-success",
@@ -66,7 +76,7 @@ function fecha(iso: string): string {
   return new Date(iso).toLocaleString("pt-BR", { dateStyle: "medium", timeStyle: "short" });
 }
 
-export function ChannelsClient({ central = false }: { central?: boolean }) {
+export function ChannelsClient({ central = false, wame = null }: { central?: boolean; wame?: "read" | "manage" | null }) {
   const [search, setSearch] = useState("");
   const [rows, setRows] = useState<Row[] | null>(null);
   const [canManage, setCanManage] = useState(false);
@@ -154,7 +164,9 @@ export function ChannelsClient({ central = false }: { central?: boolean }) {
   const porZernio = rows.filter((r) => r.source === "zernio");
   const webhookMal = porZernio.some((r) => r.health && r.health.webhook.level === "error");
 
-  const active = rows.filter((r) => r.connected || r.status === "reconnect_required");
+  const active = rows.filter((r) =>
+    r.source === "wame" ? wame : r.connected || r.status === "reconnect_required",
+  );
   const filtered = active.filter((r) =>
     [CHANNEL_LABEL[r.channel], r.account, r.source]
       .join(" ")
@@ -173,6 +185,12 @@ export function ChannelsClient({ central = false }: { central?: boolean }) {
               <RefreshCw size={15} className={loading ? "animate-spin" : ""} />
               Atualizar
             </Button>
+            {wame === "manage" && (
+              <Link className={buttonVariants({ variant: central ? "outline" : "default" })} href="/settings/wame">
+                <Plus size={16} aria-hidden />
+                Conectar via WAME
+              </Link>
+            )}
             {central && (
               <Link className={buttonVariants()} href="/settings/zernio">
                 <Plus size={16} />
@@ -203,7 +221,7 @@ export function ChannelsClient({ central = false }: { central?: boolean }) {
       )}
       {filtered.map((r) => (
         <ConnectionPanel
-          key={r.accountKey ?? r.channel}
+          key={r.channel + ":" + (r.accountKey ?? r.source)}
           channel={r.channel}
           name={CHANNEL_LABEL[r.channel]}
           badge={<Estado row={r} />}
@@ -212,7 +230,7 @@ export function ChannelsClient({ central = false }: { central?: boolean }) {
               <Fact label="Conta">
                 {r.account ?? "Sem nome"}
                 <p className="text-xs font-normal text-text-2">
-                  {r.source === "uazapi" ? "Uazapi" : r.source === "zernio" ? "Zernio" : "Meta"}
+                  {PROVIDERS[r.source ?? "meta"]}
                 </p>
               </Fact>
               <Fact label={r.channel === "whatsapp" ? "Última no canal" : "Última mensagem"}>
@@ -225,7 +243,8 @@ export function ChannelsClient({ central = false }: { central?: boolean }) {
             </>
           }
           actions={
-            <Link href={r.source === "uazapi" ? "/settings/modules/uazapi" : SETTINGS_HREF[r.channel]}>
+            r.source === "wame" && wame !== "manage" ? <Badge variant="secondary">Somente leitura</Badge> :
+            <Link href={channelHref(r)}>
               <SlidersHorizontal size={15} />
               Configurar
             </Link>
@@ -321,10 +340,11 @@ export function ChannelsClient({ central = false }: { central?: boolean }) {
  * de una cuenta que Zernio pide reconectar sería la pantalla mintiendo.
  */
 function Estado({ row }: { row: Row }) {
-  if (!row.connected) return <Badge variant="secondary">Desconectado</Badge>;
   if (row.status === "reconnect_required") {
     return <Badge variant="destructive">Reconexão necessária</Badge>;
   }
+  if (row.source === "wame" && !row.lastInboundAt) return <Badge variant="warning">Aguardando teste</Badge>;
+  if (!row.connected) return <Badge variant="secondary">Desconectado</Badge>;
   const niveles = row.health ? [row.health.account.level, row.health.webhook.level] : [];
   if (niveles.includes("error")) return <Badge variant="destructive">Com problemas</Badge>;
   if (niveles.includes("warn")) return <Badge variant="warning">Revisar</Badge>;

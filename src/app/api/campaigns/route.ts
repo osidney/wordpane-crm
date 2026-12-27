@@ -7,7 +7,7 @@ import { syncTemplates } from "@/server/whatsapp/templates";
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import { withAuth, apiError, parseBody } from "@/lib/api";
-import { canUseModule } from "@/lib/auth/crm-access";
+import { canUseModule, needsConversationFilter } from "@/lib/auth/crm-access";
 import { mismoOrigen } from "@/server/oauth/puerta";
 import { getSql } from "@/lib/db";
 import {
@@ -98,6 +98,10 @@ export const POST = withAuth(async (s, req: Request) => {
   const a = parsed.data,
     sql = getSql();
   try {
+    const segmentId = "spec" in a ? a.spec.filters.segment : a.op === "segment" ? a.filters.segment : undefined;
+    if (segmentId && (!canUseModule(s,"contacts") || needsConversationFilter(s) ||
+      !(await sql`select 1 from crm_label_segment where organization_id=${org} and id=${segmentId} and not archived`).length))
+      return apiError(422,"segment","Revise o segmento ou as permissões de contatos.");
     if (a.op === "consentStatus") {
       if (!await canReadContact(s,a.contactId)) return apiError(404,"missing","Contato indisponível.");
       const [row] = await sql`select id,name,regexp_replace(phone,'[^0-9]','','g') phone from contact

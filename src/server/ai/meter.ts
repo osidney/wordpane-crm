@@ -23,6 +23,7 @@ type Options = UsageContext & {
   model: string;
   estimate?: number;
   tokenRates?: boolean;
+  rates?:{inputRate:number;outputRate:number};
 };
 type Counter = (input: number, output: number) => void;
 
@@ -41,7 +42,7 @@ export async function measured<T>(
     return run(() => {});
   const { reserveUsage, finishUsage } = await import("./team-budget");
   const local = provider === "local" && (kind === "ocr" || kind === "index");
-  const policy = agent?.policy;
+  const policy = options.rates??agent?.policy;
   const usage: UsageInput = {
     org,
     provider,
@@ -50,7 +51,7 @@ export async function measured<T>(
     id: (execution || kind) + ":" + crypto.randomUUID(),
     channel: channel || "system",
     agent: agent?.id || "",
-    limit: policy?.monthlyBudget,
+    limit: agent?.policy?.monthlyBudget,
     channelLimit: options.channelLimit,
     estimate: local ? 0 : Math.max(options.estimate || 0, agent?.cost || 0),
   };

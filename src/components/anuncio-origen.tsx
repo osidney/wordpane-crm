@@ -54,8 +54,8 @@ export function AnuncioOrigen({ anuncio }: { anuncio: AnuncioDto }) {
   // La imagen puede no estar (caducó antes de copiarse, host no permitido) o
   // dejar de servirse: la tarjeta sigue diciendo lo importante sin ella.
   const [imagenRota, setImagenRota] = useState(false);
-  const etiqueta = etiquetaDeOrigen(anuncio.sourceType);
-  const titular = titularDeOrigen(anuncio.headline, anuncio.sourceType);
+  const etiqueta = anuncio.sourceType === "ad" || anuncio.sourceType === "post" ? etiquetaDeOrigen(anuncio.sourceType) : "Referência";
+  const titular = !anuncio.headline && etiqueta==="Referência" ? "Sem título" : titularDeOrigen(anuncio.headline, anuncio.sourceType);
   const fecha = new Date(anuncio.capturedAt).toLocaleDateString("pt-BR", {
     day: "numeric",
     month: "short",
@@ -69,7 +69,7 @@ export function AnuncioOrigen({ anuncio }: { anuncio: AnuncioDto }) {
     >
       <p className="flex items-center gap-1.5 text-[13px] font-medium text-info-text">
         <Megaphone className="h-4 w-4 shrink-0" strokeWidth={1.7} />
-        {anuncio.sourceType !== "post" ? "Veio de um anúncio" : "Veio de uma publicação"}
+        Origem da conversa · {etiqueta}
       </p>
 
       <div className="mt-2 flex items-start gap-2.5">

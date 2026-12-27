@@ -57,7 +57,7 @@ export async function pensarPorElCerebro(input: {
   cuerpoCrudo: string;
   contentType: string | null;
 }): Promise<ResultadoProxy> {
-  const r = await resolveAiProvider(input.organizationId);
+  const r = await resolveAiProvider(input.organizationId,"support");
   if (!r.ok) {
     return {
       ok: false,
@@ -70,7 +70,14 @@ export async function pensarPorElCerebro(input: {
     };
   }
   const { provider } = r;
-  const base = apiRoot(provider.baseUrl);
+  const base = provider.vendor==="google"?provider.baseUrl+"/openai":apiRoot(provider.baseUrl);
+  if(provider.connection){
+    try{
+      const data=JSON.parse(input.cuerpoCrudo)
+      data.model=provider.model
+      input={...input,cuerpoCrudo:JSON.stringify(data)}
+    }catch{return {ok:false,status:400,code:"invalid_body",message:"Solicitação inválida."}}
+  }
   const body = base === OPENAI_BASE_URL && input.ruta === "chat/completions"
     ? openAiChatBody(input.cuerpoCrudo)
     : input.cuerpoCrudo;
@@ -79,7 +86,7 @@ export async function pensarPorElCerebro(input: {
   const timer = setTimeout(() => controller.abort(), LLM_PROXY_TIMEOUT_MS);
   try {
     const res = await fetch(`${base}/${input.ruta}`, {
-      method: "POST",
+      method: "POST",redirect:"error",
       headers: {
         // La llave se pone AQUÍ y solo aquí: no se loguea ni vuelve al cerebro.
         Authorization: `Bearer ${provider.token}`,
@@ -93,7 +100,7 @@ export async function pensarPorElCerebro(input: {
     // El estado de la credencial lo dicta quien cobra. El respaldo del
     // entorno no tiene fila que pausar. `.catch`: un fallo al escribir el
     // estado no convierte la respuesta del proveedor en un error.
-    if (!res.ok && provider.source === "org") {
+    if (!res.ok && !provider.connection && provider.source === "org") {
       await marcarEstadoPorRespuesta(input.organizationId, res.status, cuerpo.slice(0, 200)).catch(
         () => {}
       );

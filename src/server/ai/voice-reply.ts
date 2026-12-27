@@ -33,8 +33,9 @@ export async function replyWithConfiguredVoice(input: Reply): Promise<Sent> {
     return sendWritten();
 
   const pg = getSql();
-  const [context] = await pg<{ name: string; incoming: string | null; spoke: boolean; agent: string | null }[]>`
+  const [context] = await pg<{ name: string; incoming: string | null; preferred:boolean;spoke: boolean; agent: string | null }[]>`
     select p.name,
+      exists(select 1 from crm_contact_label cl join crm_label lb on lb.organization_id=cl.organization_id and lb.id=cl.label_id where cl.organization_id=p.organization_id and cl.contact_id=p.id and not lb.archived and cl.label_id::text=${stored.settings.labelId??""}) preferred,
       (select m.type from message m where m.organization_id=c.organization_id and m.conversation_id=c.id and m.direction='in'
         ${input.messageIds?.length ? pg`and m.id = any(${pg.array(input.messageIds)}::text[])` : pg``}
         order by m.created_at desc, m.id desc limit 1) incoming,
@@ -42,8 +43,9 @@ export async function replyWithConfiguredVoice(input: Reply): Promise<Sent> {
         and m.direction='out' and m.type='audio' and m.ai_generated and m.status <> 'failed') spoke,
       (select a.name from agent_profile a where a.organization_id=c.organization_id) agent
     from conversation c join contact p on p.id=c.contact_id and p.organization_id=c.organization_id
-    where c.organization_id=${organizationId} and c.id=${conversationId} and c.channel='whatsapp' and not c.is_test`;
-  if (!context)
+    where c.organization_id=${organizationId} and c.id=${conversationId} and c.channel='whatsapp' and not c.is_test
+      and p.wa_identity not like 'wame:%'`;
+  if (!context || (stored.settings.mode==="label"&&!context.preferred))
     return sendWritten();
 
   // Para cérebros antigos a última mensagem recebida identifica a rodada.
@@ -84,6 +86,7 @@ export async function replyWithConfiguredVoice(input: Reply): Promise<Sent> {
       const plan = planSpokenReply({
         settings: {
           ...stored.settings,
+          ...(stored.settings.mode==="label"?{mode:"always" as const}:{}),
           ...(input.voiceMode === "incoming" ? { mode: "incoming", introduceOnText: false } as const : {}),
           output: input.voiceOutput ?? stored.settings.output,
         },
@@ -94,7 +97,11 @@ export async function replyWithConfiguredVoice(input: Reply): Promise<Sent> {
         await input.beforeSend();
         const stopRecording = iniciarGravacaoUazapi(organizationId, conversationId);
         try {
-          const file = await measured({org:organizationId,provider:"elevenlabs",model:stored.settings.model,kind:"voice",...input.usageContext},() => synthesizeVoice(decryptSecret(stored.key), {...stored.settings,voiceId:input.voiceId||stored.settings.voiceId,speed:input.speed}, plan.speech)).catch(() => null);
+          const file = await measured({org:organizationId,provider:stored.settings.provider||"elevenlabs",model:stored.settings.model,...input.usageContext,kind:"voice",estimate:(stored.settings.rate??0)*plan.speech.length/1000},async () => {
+           const selection={...stored.settings,voiceId:input.voiceId||stored.settings.voiceId,speed:input.speed??stored.settings.speed}
+           if(selection.provider&&selection.provider!=="elevenlabs")return (await import("./speech")).speak(organizationId,selection,plan.speech)
+           return synthesizeVoice(decryptSecret(stored.key!),selection,plan.speech)
+          }).catch(() => null);
           if (file) {
             await input.beforeSend();
             try {

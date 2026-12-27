@@ -1,3 +1,4 @@
+import { enabledChannelsForOrg } from "@/server/channels/enabled";
 import {readPreference} from "@/server/settings/center"
 import { SlaSettingsForm } from "@/components/sla/settings";
 import { defaultSlaSettings } from "@/lib/sla";
@@ -113,7 +114,7 @@ export default async function ModulePage({
           {selected.id === "proposals" && <IssuerSettings initial={(await readIssuer(s.organizationId))??suggested} brand={(await getBranding(s.organizationId)).name} />}
           {selected.id === "sla" && slaHours ? (
             <>
-              <SlaSettingsForm config={slaConfig ?? defaultSlaSettings} groups={[...slaTeams]} timezone={slaHours.timezone} />
+              <SlaSettingsForm telegram={(await enabledChannelsForOrg(s.organizationId, { includeWame: true, viewer: s })).has("telegram")} config={slaConfig ?? defaultSlaSettings} groups={[...slaTeams]} timezone={slaHours.timezone} />
               <div className="flex flex-wrap items-center gap-3 border-t pt-4">
                 {canUseModule(s, "results") && canUseModule(s, "inbox") && <Link href="/results?tab=sla" className={buttonVariants({ variant: "outline" })}>Ver resultados <ArrowRight size={16} aria-hidden /></Link>}
                 <form action={deactivateModule.bind(null, "sla")}><Button variant="outline">Desativar módulo</Button></form>

@@ -182,7 +182,7 @@ try {
   await page.unroute(url(endpoint), reject);
 
   if (filtered) {
-    const search = page.getByRole("textbox", { name: "Buscar por nome ou telefone" });
+    const search = page.getByRole("textbox", { name: "Buscar por nome, telefone ou campanha" });
     const { word, lead: filteredLead, next: filteredNext, target: filteredTarget, visible } = filtered;
     await search.fill(word);
     await leadButton(filteredNext).waitFor({ state: "hidden" });

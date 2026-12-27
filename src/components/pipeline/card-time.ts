@@ -14,11 +14,22 @@ export function cardDeadline(iso: string, now: number) {
   return day + ", " + date.getHours() + "h" + (minutes ? String(minutes).padStart(2, "0") : "");
 }
 
+const shortDate = new Intl.DateTimeFormat("pt-BR", { day: "2-digit", month: "2-digit" });
+const fullDate = new Intl.DateTimeFormat("pt-BR", { day: "2-digit", month: "2-digit", year: "numeric" });
+const hourMinute = new Intl.DateTimeFormat("pt-BR", { hour: "2-digit", minute: "2-digit" });
+
 export function cardActivity(iso: string, now: number) {
   const minutes = Math.floor((now - Date.parse(iso)) / 60000);
   if (minutes < 1) return "agora";
   if (minutes < 60) return "há " + minutes + " min";
-  if (new Date(iso).toDateString() === new Date(now).toDateString())
+  const date = new Date(iso);
+  const today = new Date(now);
+  if (date.toDateString() === today.toDateString())
     return "há " + Math.floor(minutes / 60) + " h";
-  return cardDeadline(iso, now).toLowerCase();
+  const yesterday = new Date(now);
+  yesterday.setDate(yesterday.getDate() - 1);
+  if (date.toDateString() === yesterday.toDateString())
+    return cardDeadline(iso, now).toLowerCase();
+  const format = date.getFullYear() === today.getFullYear() ? shortDate : fullDate;
+  return format.format(date) + " " + hourMinute.format(date);
 }

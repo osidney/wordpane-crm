@@ -1,3 +1,4 @@
+import {assigned} from "@/server/ai/center";
 import { apiError, parseBody, withAuth } from "@/lib/api";
 import { canConfigure } from "@/lib/auth/roles";
 import { getSql } from "@/lib/db";
@@ -26,8 +27,9 @@ export const PUT = withAuth(async (s, req: Request) => {
   const { tokens, ...settings } = body.data;
   const org = s.organizationId;
   const credentials = await audioCredentialStatuses(org);
+  const route=await assigned(org,"audio");
   const required = new Set([
-    ...(settings.transcript || settings.summary ? [settings.speechProvider] : []),
+    ...(!route && (settings.transcript || settings.summary) ? [settings.speechProvider] : []),
     ...(settings.summary ? [settings.summaryProvider] : []),
   ]);
   for (const provider of required) {

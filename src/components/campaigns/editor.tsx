@@ -1,4 +1,6 @@
 "use client";
+import {SegmentSelector} from "@/components/label-segments"
+import {LabelSelector} from "@/components/contact-labels"
 import { useDraftGuard } from "@/components/ui/use-draft-guard";
 import { MaskedInput } from "@/components/ui/masked-input";
 import { InteractiveFields,blankCard } from "@/components/inbox/interactive-fields";
@@ -44,7 +46,8 @@ export function FilterFields({
 }) {
   const update = (v: Partial<Filters>) => onChange({ ...value, ...v });
   return (
-    <div className="campaign-fields campaign-audience-filters">
+    <div className="campaign-fields campaign-audience-filters"><label>Etiqueta<LabelSelector value={value.label??""} onChange={label=>update({label:label||undefined})}/></label>
+      <label>Segmento dinâmico<SegmentSelector unrestricted value={value.segment??""} onChange={segment=>update({segment:segment||undefined})}/></label>
       <label>
         Funil de vendas
         <select

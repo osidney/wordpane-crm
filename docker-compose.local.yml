@@ -9,6 +9,7 @@ services:
     pull_policy: never
     restart: unless-stopped
     environment:
+      AI_CUSTOM_BASE_URLS: ${AI_CUSTOM_BASE_URLS:-}
       APP_BASE_URL: http://127.0.0.1:3220
       DATABASE_URL: postgresql://postgres:${POSTGRES_PASSWORD:?}@postgres:5432/wordpane
       BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:?}
@@ -20,6 +21,8 @@ services:
       GOOGLE_CAL_BASE_URL: http://simulador:8082
       GOOGLE_OAUTH_BASE_URL: http://simulador:8082
       ASAAS: "on"
+      WAME_ENABLED: ${WAME_ENABLED:-false}
+      WAME_DIAGNOSTIC_ENABLED: ${WAME_DIAGNOSTIC_ENABLED:-false}
       UAZAPI_ENABLED: "true"
       ZERNIO_INBOX: "on"
       WORDPANE_LOCAL_SIMULATOR: "1"

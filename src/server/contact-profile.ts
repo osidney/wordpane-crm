@@ -198,7 +198,7 @@ export async function writeContactProfile(
       const phone = input.phone ? normalizeMx(input.phone) : null;
       let identity = before.waIdentity;
       const changedNumber =
-        phone !== before.phone && before.channel === "whatsapp";
+        phone !== before.phone && before.channel === "whatsapp" && !before.waIdentity.startsWith("wame:");
       const isNumericIdentity = /^(?:uazacct:[\w-]+:)?\d+$/.test(identity);
       if (changedNumber) {
         if (!phone && isNumericIdentity)

@@ -1,21 +1,21 @@
 "use client";
+import { RecordBadges, useRecordLinks } from "@/components/record-labels";
 
-import { SectionPicker } from "../ui/section-picker";
+import { CrmDialog } from "../ui/crm-dialog";
 import { TaskFlows } from "@/components/task-flows";
 import { ViewPicker, TaskViews, type BoardSection } from "./views";
 import { Insights, Planner } from "./planner";
 import { Organize, SectionEditor, Bulk, filtered, arrange } from "./organize";
-import { defaults, levels, type Preferences } from "@/lib/task-workspace";
+import { defaults, type Preferences } from "@/lib/task-workspace";
 import ux from "./productivity.module.css";
 import { Focus } from "./focus";
 import { ContactAvatar } from "../avatar";
 import r from "../routine.module.css";
-import { Flag,Play,Pause,CalendarPlus } from "lucide-react";
+import { Play,Pause,CalendarPlus,MoreHorizontal,Layers,ChartPie } from "lucide-react";
 import { useEffect, useState, useRef } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
-  AlarmClock,
   BriefcaseBusiness,
   Send,
   MessagesSquare,
@@ -23,24 +23,18 @@ import {
   Receipt,
   Video,
   ArrowUpRight,
-  Calendar,
   CalendarDays,
-  CheckCheck,
   Check,
   ChevronUp,
   ChevronDown,
   Clock3,
   FileCheck2,
   Folder,
-  Inbox,
   ListChecks,
   ListTodo,
   Plus,
   Search,
-  Share2,
   Trash2,
-  UserRound,
-  UsersRound,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { PageHeader } from "@/components/ui/page-header";
@@ -59,24 +53,29 @@ import {
   type Scope,
   taskAssignees,
   type Task,
+  type TaskList,
 } from "./model";
 import { pendingTask, routineGroups, timeline, type Entry, type Family } from "./timeline";
+import { TaskAttachmentButton } from "./attachment-preview";
+import { SubtaskCount } from "./subtask-count";
+import { defaultAppearance, taskListColor } from "@/lib/task-card-appearance";
+import { taskCardStyle, TaskMetadata, TaskPriority } from "./task-metadata";
 import s from "./tasks.module.css";
 
 const views = [
-  { id: "all", label: "Todas as tarefas", icon: ListTodo },
-  { id: "today", label: "Hoje", icon: CalendarDays },
-  { id: "next", label: "Próximos dias", icon: Calendar },
-  { id: "late", label: "Atrasadas", icon: AlarmClock },
-  { id: "undated", label: "Sem prazo", icon: Inbox },
-  { id: "done", label: "Concluídas", icon: CheckCheck },
+  { id: "all", label: "Todas as tarefas" },
+  { id: "today", label: "Hoje" },
+  { id: "next", label: "Próximos dias" },
+  { id: "late", label: "Atrasadas" },
+  { id: "undated", label: "Sem prazo" },
+  { id: "done", label: "Concluídas" },
 ] as const;
 type View = (typeof views)[number]["id"];
 const scopes = [
-  { id: "mine", label: "Minhas tarefas", icon: UserRound },
-  { id: "shared", label: "Compartilhadas comigo", icon: Share2 },
-  { id: "delegated", label: "Delegadas por mim", icon: UsersRound },
-  { id: "team", label: "Equipe", icon: UsersRound },
+  { id: "mine", label: "Minhas tarefas" },
+  { id: "shared", label: "Compartilhadas comigo" },
+  { id: "delegated", label: "Delegadas por mim" },
+  { id: "team", label: "Equipe" },
 ] as const;
 const entryIcons = {
   task: ListTodo,
@@ -114,12 +113,15 @@ export function TaskWorkspace({
 }) {
   const router = useRouter();
   const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
-  const [showTools, setShowTools] = useState(false);
+  const [taskLists,setTaskLists] = useState<TaskList[]>([]);
+  const [actionId,setActionId] = useState("");
   const [view, setView] = useState<View>("all"),
     [scope, setScope] = useState<Scope | "team">("mine"),
     [span, setSpan] = useState(7);
   const [listId, setListId] = useState("");
   const [prefs, store] = useState(initialPrefs);
+  const appearance = prefs.appearance ?? defaultAppearance;
+  const highlightLists = appearance.style !== "default" && appearance.source === "list";
   const revision = useRef(initialRevision),
     queue = useRef(Promise.resolve());
   const [criteria, setCriteria] = useState(defaults);
@@ -186,9 +188,11 @@ export function TaskWorkspace({
   }, []);
   const today = dayIsoInTz(new Date(now), timezone),
     end = addDaysISO(today, span);
+  const [attachmentVersion, setAttachmentVersion] = useState(0);
+  const refreshAttachments = () => setAttachmentVersion(v => v + 1);
   const native = useData<{ items: Task[] }>(
     "/api/tasks?scope=" + (scope === "team" ? "mine" : scope),
-    version,
+    version + attachmentVersion,
   );
   const commitments = useData<{ items: Commitment[] }>(
     scope === "mine"
@@ -205,6 +209,7 @@ export function TaskWorkspace({
       .map((id) => names.get(id))
       .filter(Boolean)
       .join(", ") || "Sem responsável";
+  const records=useRecordLinks("task",(native.data?.items??[]).map(t=>t.id).sort());
   const entries: Entry[] = (native.data?.items || [])
     .filter(
       (t) =>
@@ -260,23 +265,25 @@ export function TaskWorkspace({
       .normalize("NFD")
       .replace(/[\u0300-\u036f]/g, "");
   const text = normalize(query.trim());
-  const rows = listed.filter(
+  const matching = listed.filter(
     (e) =>
-      matches(e, view) &&
       filtered(e, criteria, prefs) &&
       (view === "all" || view === "done" || !filter || e.kind === filter) &&
       (!text ||
         normalize(
           [
             e.title,
+            e.task?.listName,
             e.detail,
             e.task?.parentTitle,
             ...(e.task?.tags ?? []).map((t) => t.name),
+            ...((e.task && records?.links.get(e.task.id))||[]).map(id=>records?.data.labels.find(l=>l.id===id)?.name),
           ].join(" "),
         ).includes(text)),
   );
+  const rows = matching.filter(e=>matches(e, view));
   const groupDay = (e: Entry) =>
-    view === "done" && e.task
+    e.done && e.task
       ? dayIsoInTz(new Date(e.task.completedAt || e.task.updatedAt), timezone)
       : e.day;
   const [fold, setFold] = useState(new Set<string>());
@@ -286,6 +293,26 @@ export function TaskWorkspace({
     criteria,
   );
   const groups = routine ? routineGroups(arranged,today) : arranged;
+  if (mode==="list" && routine) {
+    const finished = matching.filter(e=>e.done && e.task?.completedAt && dayIsoInTz(new Date(e.task.completedAt),timezone)===today);
+    if (finished.length) {
+      const done = timeline(finished,native.data?.items??[],true,()=>"Concluídas hoje");
+      groups.set("Concluídas hoje",done.get("Concluídas hoje")!);
+    }
+  }
+  function selectList(id:string) {
+    setCollapsed(new Set());
+    setListId(id);
+    setFold(new Set());
+    if (id) setFilter("");
+  }
+  const listCounts = new Map<string,number>();
+  for (const e of entries) {
+    if (!e.task || !matches(e,view)) continue;
+    const id=e.task.listId || "none";
+    listCounts.set(id,(listCounts.get(id)??0)+1);
+    listCounts.set("",(listCounts.get("")??0)+1);
+  }
   const previousScope = (next: Scope | "team") => {
     setScope(next);setFold(new Set());
     setCollapsed(new Set());
@@ -319,13 +346,14 @@ export function TaskWorkspace({
   const [changing, setChanging] = useState("");
   const [error, setError] = useState("");
   const byId = new Map(native.data?.items.map((t) => [t.id, t]));
+  const activeTask = byId.get(actionId);
   const manages = (t?: Task) =>
     !!t &&
     (t.creatorId === team.current || taskAssignees(t).includes(team.current));
 
   const editable = (t: Task) =>
     canDelete && (manages(t) || manages(byId.get(t.parentId ?? "")));
-  async function patch(t: Task, fields: Partial<Task> & {timer?:"start"|"stop"}) {
+  async function patch(t: Task, fields: Partial<Task> & {timer?:"start"|"stop"|"pomodoro"}) {
     if (!editable(t) || changing) return;
     setChanging(t.id);
     setError("");
@@ -344,9 +372,9 @@ export function TaskWorkspace({
   const [focused,setFocused]=useState("");
   const candidates=listed.flatMap(e=>e.task&&!e.done&&editable(e.task)?[e.task]:[]);
   const focus=candidates.find(t=>t.id===focused)??candidates.find(t=>t.timerStartedAt)??candidates.find(t=>!t.blocked&&t.dueAt&&dayIsoInTz(new Date(t.dueAt),timezone)===today)??candidates.find(t=>!t.blocked);
-  function runTimer(t:Task){
+  function runTimer(t:Task,pomodoro=false){
     setFocused(t.id);
-    void patch(t,{timer:t.timerStartedAt?"stop":"start"});
+    void patch(t,{timer:t.timerStartedAt?"stop":pomodoro?"pomodoro":"start"});
   }
   const daily=listed.filter(e=>e.task&&e.day===today);
   const completed=daily.filter(e=>e.done).length;
@@ -373,36 +401,21 @@ export function TaskWorkspace({
   function progress(f: Family) {
     if (!f.total) return null;
     const fold = collapsed.has(f.key);
-    const label = (
-      <>
-        <progress
-          value={f.completed}
-          max={f.total}
-          aria-label="Subtarefas concluídas"
-        />
-        {f.completed} de {f.total} {f.total === 1 ? "concluída" : "concluídas"}
-      </>
-    );
-    if (!f.children.length) return <span className={s.progress}>{label}</span>;
     return (
-      <button
-        className={s.progress}
-        aria-expanded={!fold}
-        aria-label={
-          (fold ? "Expandir" : "Recolher") + " subtarefas de " + f.title
-        }
-        onClick={() =>
-          setCollapsed((prev) => {
+      <SubtaskCount
+        completed={f.completed}
+        total={f.total}
+        toggle={f.children.length ? {
+          title: f.title,
+          expanded: !fold,
+          onClick: () => setCollapsed(prev => {
             const next = new Set(prev);
-            if (fold) next.delete(f.key);
+            if (next.has(f.key)) next.delete(f.key);
             else next.add(f.key);
             return next;
-          })
-        }
-      >
-        {label}
-        {fold ? <ChevronDown size={15} /> : <ChevronUp size={15} />}
-      </button>
+          }),
+        } : undefined}
+      />
     );
   }
 
@@ -432,40 +445,36 @@ export function TaskWorkspace({
     const text = (
       <>
         <strong className={e.done ? s.finished : undefined}>{e.title}</strong>
-        <small className={s.rowMeta}>
-          {!t && <span>{commitmentNames[e.kind as Commitment["kind"]]}</span>}
+        <TaskMetadata
+          listName={
+            showParentInfo || !parent || parent.listId !== t?.listId
+              ? t?.listName
+              : undefined
+          }
+          tags={t?.tags}
+          recordLabels={
+            t ? (
+              <RecordBadges kind="task" id={t.id} records={records} />
+            ) : (
+              <span>{commitmentNames[e.kind as Commitment["kind"]]}</span>
+            )
+          }
+          detail={
+            showParentInfo || !parent || e.detail !== familyDetail(parent)
+              ? e.detail
+              : undefined
+          }
+        >
           {t?.pinned && <span>Fixada</span>}
           {t?.favorite && <span>★ Favorita</span>}
-          {!!t?.priority && (
-            <span>Prioridade {levels[t.priority]?.toLowerCase()}</span>
-          )}
           {t?.blocked && <span>Bloqueada</span>}
-          {t?.tags?.map((tag) => (
-            <span
-              key={tag.name}
-              style={{ borderInlineStart: "3px solid " + tag.color }}
-            >
-              {tag.name}
-            </span>
-          ))}
           {t?.seriesId && <span>Recorrente</span>}
           {t?.parentId && !t.parentTitle && <span>Subtarefa</span>}
-          {t?.listName &&
-            (showParentInfo || !parent || parent.listId !== t.listId) && (
-              <span className={s.listTag}>
-                <Folder size={12} />
-                {t.listName}
-              </span>
-            )}
-          {e.detail &&
-            (showParentInfo ||
-              !parent ||
-              e.detail !== familyDetail(parent)) && <span>{e.detail}</span>}
-        </small>
+        </TaskMetadata>
       </>
     );
     return (
-      <div className={s.taskRow}>
+      <div className={s.taskRow} style={taskCardStyle(t, appearance, records)}>
         {t ? (
           <button
             type="button"
@@ -491,8 +500,8 @@ export function TaskWorkspace({
             <ArrowUpRight size={14} />
           </Link>
         )}
-        {owner&&<span title={owner.name} className={s.owner}><ContactAvatar size="sm" name={owner.name} seed={owner.id} src={owner.photo}/></span>}
-        {t&&<Flag size={16} data-level={t.priority??0} className={s.flag} aria-label={levels[t.priority??0]}/>}
+        {!!t?.attachmentCount && <TaskAttachmentButton task={t} className={s.fileCount} onRemoved={refreshAttachments} />}
+        <TaskPriority level={t?.priority} />
         <span
           className={s.due}
           data-late={late(e)}
@@ -502,33 +511,20 @@ export function TaskWorkspace({
           {late(e) && "Atrasada · "}
           {e.done && "Concluída · "}
           {day ? (
-            <time dateTime={stamp ?? day}>
-              {date}
-              {stamp && !e.allDay
-                ? " · " + time(stamp, timezone)
-                : " · Dia todo"}
+            <time dateTime={stamp ?? day} title={date}>
+              {date==="Hoje" && stamp && !e.allDay ? time(stamp,timezone)
+                : date + (stamp && !e.allDay ? " · " + time(stamp,timezone) : " · Dia todo")}
             </time>
           ) : (
             "Sem prazo"
           )}
         </span>
         {family && progress(family)}
-        {t&&editable&&!e.done&&<button className={s.play} disabled={!!changing||(!t.timerStartedAt&&t.blocked)} onClick={()=>runTimer(t)} aria-label={(t.timerStartedAt?"Pausar":"Iniciar")+" cronômetro de "+t.title}>{t.timerStartedAt?<Pause size={15}/>:<Play size={15}/>}</button>}
-        {t &&
-          canDelete &&
-          (t.creatorId === team.current || t.assigneeId === team.current) && (
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon"
-              className={s.deleteRow}
-              aria-label={"Excluir tarefa: " + t.title}
-              title="Excluir tarefa"
-              onClick={() => setDeleting(t)}
-            >
-              <Trash2 size={15} aria-hidden />
-            </Button>
-          )}
+        {owner&&<span title={owner.name} className={s.owner}><ContactAvatar size="sm" name={owner.name} seed={owner.id} src={owner.photo}/></span>}
+        {t && <Button type="button" variant="ghost" size="icon" className={s.moreActions} aria-haspopup="dialog"
+          aria-label={"Ações de " + t.title} title="Ações da tarefa" onClick={()=>setActionId(t.id)}>
+          {t.timerStartedAt && editable ? <Pause size={16}/> : <MoreHorizontal size={19}/>}
+        </Button>}
       </div>
     );
   }
@@ -565,54 +561,14 @@ export function TaskWorkspace({
           }
         />
         <div className={s.layout}>
-          <SectionPicker<View>
-            mobileOnly
-            label="Planejamento de tarefas"
-            value={view}
-            options={views.map(({ id, label, icon }) => ({
-              value: id,
-              icon,
-              label: busy || failed ? label : label + " (" + m.get(id) + ")",
-            }))}
-            onChange={(id) => {
-              setView(id);setFold(new Set());
-              setCollapsed(new Set());
-              setFilter("");
-            }}
-          >
-            <nav className={s.views} aria-label="Planejamento de tarefas">
-              {views.map(({ id, label, icon: Icon }) => (
-                <button
-                  key={id}
-                  className={`wp-metric ${s.viewCard}`}
-                  data-view={id}
-                  aria-pressed={view === id}
-                  onClick={() => {
-                    setView(id);setFold(new Set());
-                    setCollapsed(new Set());
-                    setFilter("");
-                  }}
-                >
-                  <span className={s.viewIcon}>
-                    <Icon size={19} aria-hidden />
-                  </span>
-                  <strong aria-hidden={busy || !!failed}>
-                    {busy || failed ? "—" : m.get(id)}
-                  </strong>
-                  <span className={s.viewLabel}>{label}</span>
-                </button>
-              ))}
-            </nav>
-          </SectionPicker>
-          <div className={s.split} data-list={mode==="list"||undefined}>
-          <section className={s.list} aria-label="Lista de tarefas">
-            <div className={ux.bar+" "+s.viewBar}>
+            <div className={ux.bar+" "+s.topViews}>
               <ViewPicker
                 value={mode}
                 onChange={(mode) => saveBoard({ mode })}
               />
               <div className={ux.row}>
                 <Organize
+                  lists={taskLists}
                   prefs={prefs}
                   save={save}
                   items={native.data?.items ?? []}
@@ -670,6 +626,12 @@ export function TaskWorkspace({
                 )}
               </div>
             </div>
+          <div
+            className={s.split}
+            data-list={mode === "list" || undefined}
+            data-appearance={mode === "list" && appearance.style !== "default" ? appearance.style : undefined}
+          >
+          <section className={s.list} aria-label="Lista de tarefas">
             <div className={s.listHead} data-compact={view!=="next"||undefined}>
               <div className={s.listHeading}>
                 <span className={s.listHeadingIcon}>
@@ -688,7 +650,7 @@ export function TaskWorkspace({
               {view === "all" && (
                 <span className={s.hint}>
                   {scope === "team" ? "Tarefas acessíveis à sua conta · " : ""}
-                  Somente pendentes
+                  {mode==="list"&&routine?"Pendentes e concluídas hoje":"Somente pendentes"}
                 </span>
               )}
               {view === "next" && (
@@ -703,29 +665,7 @@ export function TaskWorkspace({
                 </select>
               )}
             </div>
-            <button
-              type="button"
-              className={s.toolsToggle}
-              aria-controls="task-search-tools"
-              aria-expanded={showTools}
-              onClick={() => setShowTools(!showTools)}
-            >
-              <Search size={16} aria-hidden />
-              {showTools
-                ? "Ocultar busca e filtros"
-                : "Buscar e filtrar · " +
-                  scopes.find((item) => item.id === scope)?.label}
-              {(query || listId || filter) && (
-                <span className="wp-count">
-                  {[query, listId, filter].filter(Boolean).length}
-                </span>
-              )}
-            </button>
-            <div
-              id="task-search-tools"
-              data-expanded={showTools}
-              className={s.tools}
-            >
+            <div id="task-search-tools" className={s.tools}>
               <label className={s.toolField}>
                 Buscar tarefa
                 <span className={s.search}>
@@ -742,6 +682,14 @@ export function TaskWorkspace({
                   />
                 </span>
               </label>
+              <label className={s.toolField}>Planejamento de tarefas
+                <select aria-label="Planejamento de tarefas" value={view} onChange={event=>{
+                  setView(event.target.value as View);
+                  setFold(new Set());setCollapsed(new Set());setFilter("");
+                }}>
+                  {views.map(({id,label})=><option key={id} value={id}>{label}{busy || failed ? "" : " (" + m.get(id) + ")"}</option>)}
+                </select>
+              </label>
               <label className={s.toolField}>Responsabilidade
                 <select aria-label="Responsabilidade" value={scope} onChange={e=>previousScope(e.target.value as typeof scope)}>
                   {scopes.map(v=><option key={v.id} value={v.id}>{v.label}</option>)}
@@ -750,11 +698,8 @@ export function TaskWorkspace({
               <TaskListPicker
                 label="Filtrar por lista"
                 value={listId}
-                onChange={(id) => {
-                  setCollapsed(new Set());
-                  setListId(id);setFold(new Set());
-                  if (id) setFilter("");
-                }}
+                onChange={selectList}
+                onLists={setTaskLists}
                 filter
               />
               {scope === "mine" && view !== "all" && view !== "done" && (
@@ -789,7 +734,7 @@ export function TaskWorkspace({
                 Carregando tarefas…
               </p>
             )}
-            {!busy && !failed && mode === "list" && !rows.length && (
+            {!busy && !failed && mode === "list" && !groups.size && (
               <div className={s.empty}>
                 <span>
                   <FileCheck2 size={27} />
@@ -815,7 +760,7 @@ export function TaskWorkspace({
                     Limpar filtros
                   </button>
                 ) : (
-                  <Button
+                  canDelete && <Button
                     size="sm"
                     variant="outline"
                     onClick={() => {
@@ -836,6 +781,9 @@ export function TaskWorkspace({
             )}
             {!failed && !busy && mode !== "list" && (
               <TaskViews
+                appearance={appearance}
+                records={records}
+                onFileRemoved={refreshAttachments}
                 view={mode}
                 rows={rows}
                 all={native.data?.items ?? []}
@@ -870,7 +818,7 @@ export function TaskWorkspace({
               [...groups].map(([day, items]) => (
                 <div className={s.day} key={day}>
                   <header className={s.dayHeader} data-late={day==="Atrasadas"||undefined}>
-                    {routine?<button aria-expanded={!fold.has(day)} onClick={()=>setFold(prev=>{const next=new Set(prev); if(next.has(day))next.delete(day);else next.add(day);return next})}>{fold.has(day)?<ChevronDown size={16}/>:<ChevronUp size={16}/>}{day}<span className="wp-count">{items.reduce((n,f)=>n+Number(!!f.root)+f.children.length,0)}</span></button>:<>
+                    {routine?<button aria-expanded={!fold.has(day)} onClick={()=>setFold(prev=>{const next=new Set(prev); if(next.has(day))next.delete(day);else next.add(day);return next})}>{fold.has(day)?<ChevronDown size={16}/>:<ChevronUp size={16}/>}{day}<span className="wp-count">{items.reduce((n,f)=>n+Number(!!f.root)+f.children.length,0)}</span>{day==="Hoje"&&<small className={s.fullDate}>{new Intl.DateTimeFormat("pt-BR",{weekday:"long",day:"numeric",month:"long",timeZone:timezone}).format(now)}</small>}</button>:<>
                     <CalendarDays size={17} aria-hidden />
                     <h3>
                       {criteria.group !== "date"
@@ -932,13 +880,27 @@ export function TaskWorkspace({
               ))}
           </section>
           {mode==="list"&&!busy&&!failed&&<aside className={r.rail}>
-            <div className={r.summary}>
-              <div className={r.line}><div><small>Progresso de hoje</small><strong>{completed} de {daily.length} {daily.length===1?"tarefa":"tarefas"}</strong>
-              <p>{daily.length?daily.length===completed?"Tudo concluído":(daily.length-completed)+" por concluir":"Sem tarefas para hoje"}</p></div>
-              <div className={r.ring} style={{"--progress":percent+"%"} as React.CSSProperties}>{percent}%</div></div>
-              <button className={r.link} onClick={()=>{setView("today");setFilter("task");setQuery("");setCriteria(defaults);setCollapsed(new Set())}}>Ver tarefas de hoje <ArrowUpRight size={15}/></button>
+            <div className={r.box+" "+s.progressCard}>
+              <h3><ChartPie size={18}/> Progresso de hoje</h3>
+              <button className={s.progressLink} aria-label={"Ver tarefas pendentes de hoje · "+completed+" de "+daily.length+" concluídas"} onClick={()=>{setView("today");setFilter("task");setQuery("");setCriteria(defaults);setCollapsed(new Set())}}>
+                <span className={r.ring+" "+s.todayRing} style={{"--progress":percent+"%"} as React.CSSProperties}>{percent}%</span>
+                <span><strong>{completed} de {daily.length}</strong>{completed===1?"tarefa concluída":"tarefas concluídas"}
+                  <small>{daily.length?daily.length===completed?"Tudo concluído":(daily.length-completed)+" por concluir":"Sem tarefas"}</small>
+                </span>
+              </button>
             </div>
-            {focus&&<Focus task={focus} busy={!!changing} run={()=>runTimer(focus)}/>}
+            <nav className={r.box+" "+s.folders} aria-label="Minhas listas">
+              <h3><Folder size={17}/> Minhas listas</h3>
+              <div>
+                {[{id:"",name:"Todas as listas"},...taskLists,...(listCounts.has("none")||listId==="none"?[{id:"none",name:"Sem lista"}]:[])].map(l=>
+                  <button key={l.id} type="button" aria-pressed={listId===l.id} onClick={()=>selectList(l.id)}>
+                    {l.id ? (
+                      <Folder size={15} fill={highlightLists && l.id !== "none" ? taskListColor(l.id, appearance) : "none"} />
+                    ) : <Layers size={16}/>}<span>{l.name}</span><b>{listCounts.get(l.id)??0}</b>
+                  </button>)}
+              </div>
+            </nav>
+            {focus&&<Focus key={focus.id} task={focus} busy={!!changing} run={()=>runTimer(focus,true)}/>}
             {canBook&&scope==="mine"&&<div className={r.box}><h3><CalendarDays size={18}/> Na agenda de hoje</h3>
               {schedule.data?.items.map(e=><Link key={e.href} href={e.href} className={r.slot}><div className={r.stamp}>{e.time||"Dia todo"}<span>{e.status}</span></div><b>{e.title}</b></Link>)}
               {schedule.error?<p>Não foi possível consultar a agenda.</p>:!schedule.data?<p>Consultando agenda…</p>:!schedule.data.items.length&&<p>Sem compromissos adicionais hoje.</p>}
@@ -948,6 +910,19 @@ export function TaskWorkspace({
           </div>
         </div>
       </div>
+      {activeTask && <CrmDialog compact title="Ações da tarefa" description={activeTask.title} icon={ListTodo} onClose={()=>setActionId("")}>
+        <div className="grid gap-2">
+          <Button variant="outline" onClick={()=>{setActionId("");open(activeTask.id)}}><ArrowUpRight size={16}/> Abrir tarefa</Button>
+          {editable(activeTask) && !activeTask.completedAt && <Button variant="outline" disabled={!!changing||(!activeTask.timerStartedAt&&activeTask.blocked)}
+            onClick={()=>{setActionId("");runTimer(activeTask)}}>
+            {activeTask.timerStartedAt?<><Pause size={16}/> Pausar cronômetro</>:<><Play size={16}/> Iniciar cronômetro</>}
+          </Button>}
+          {canDelete && (activeTask.creatorId === team.current || activeTask.assigneeId === team.current) &&
+            <Button variant="outline" className="text-danger-text" onClick={()=>{setActionId("");setDeleting(activeTask)}}>
+              <Trash2 size={15}/> Excluir tarefa
+            </Button>}
+        </div>
+      </CrmDialog>}
       {deleting && (
         <DeleteTaskDialog
           task={deleting}

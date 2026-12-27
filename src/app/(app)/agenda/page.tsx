@@ -1,4 +1,6 @@
 import {canUseModule} from "@/lib/auth/crm-access";
+import { Week, WeekRail } from "./week";
+import { NewMeeting } from "./new-meeting";
 import {extraTypes} from "./extra-types";
 import {Program,Filters} from "./program";
 import {matches,fields,type Selection} from "@/lib/agenda-unified";
@@ -62,9 +64,11 @@ export default async function Agenda({ searchParams }: { searchParams: Promise<P
     agendaModuleKinds(session.organizationId,session),
   ]);
   const params = await searchParams;
-  const today = todayInTz(new Date(), timezone);
+  const now = new Date();
+  const today = todayInTz(now, timezone);
+  const canMeet = canUseModule(session, "calendar", true) && canUseModule(session, "inbox", true);
   const day = isIsoDate(params.data) ? params.data : today;
-  const view = params.vista==="programacao"||params.vista === "dia" || params.vista === "semana" || params.vista === "ano" ? params.vista : "mes";
+  const view = !params.vista ? "semana" : params.vista==="programacao"||params.vista === "dia" || params.vista === "semana" || params.vista === "ano" ? params.vista : "mes";
   const year = day.slice(0, 4);
   const month = day.slice(0, 7);
   const span=params.prazo==="30"?30:7;
@@ -105,10 +109,10 @@ export default async function Agenda({ searchParams }: { searchParams: Promise<P
   function cell(date: string, mini: boolean, activeMonth: string) {
     const items = byDay.get(date) ?? [];
     const kinds = [...new Set(items.map(event => event.kind))];
-    const limit = view === "semana" ? 4 : 2;
+    const limit = 2;
     const extra = items.length - limit;
 
-    const stayInView = view === "semana" || view === "mes";
+    const stayInView = view === "mes";
 
     return <Link key={date} aria-description={!mini && items.length ? items.slice(0, limit).map(item => [item.time, item.name].filter(Boolean).join(" ")).join(" · ") : undefined}
       aria-label={[longDayLabel(date), date === today && "hoje", date === day && "data selecionada",
@@ -145,7 +149,7 @@ export default async function Agenda({ searchParams }: { searchParams: Promise<P
         icon={CalendarDays}
         className={styles.hero}
         title="Agenda"
-        description={"Fuso horário · " + timezone.replaceAll("_", " ")}
+        description={"Reuniões, tarefas e retornos · " + timezone.replaceAll("_", " ")}
         actions={
           <>
             <Link className={styles.manage} href="/settings/modules/calendar">
@@ -156,10 +160,11 @@ export default async function Agenda({ searchParams }: { searchParams: Promise<P
               <CalendarX size={16} aria-hidden />
               Bloquear horário
             </Link>
-            <Link className={styles.primaryManage} href={`/bookings?fecha=${day}`}>
+            <Link className={canMeet?styles.manage:styles.primaryManage} href={`/bookings?fecha=${day}`}>
               <Video size={16} aria-hidden />
               Gerenciar reuniões
             </Link>
+            {canMeet && <NewMeeting/>}
           </>
         }
       />
@@ -168,8 +173,8 @@ export default async function Agenda({ searchParams }: { searchParams: Promise<P
           <header className={styles.toolbar}>
             <div className={styles.period}>
               <Link className={styles.step} aria-label="Período anterior" href={href(view, shift(-1))}><ChevronLeft size={16} /></Link>
-              <strong>{title}</strong>
               <Link className={styles.step} aria-label="Próximo período" href={href(view, shift(1))}><ChevronRight size={16} /></Link>
+              <strong>{title}</strong>
               <Link className={styles.today} href={href(view, today)}>Hoje</Link>
             </div>
             <nav aria-label="Visualização da agenda" className={styles.mode}>{Object.entries(views).map(([key, { label, icon: Icon }]) =>
@@ -228,9 +233,14 @@ export default async function Agenda({ searchParams }: { searchParams: Promise<P
                 <div className={styles.miniGrid}>{weekdays}{days.map(d => cell(d, true, activeMonth))}</div>
               </section>;
             })}
-          </div> : <div className={styles.grid} data-week={view === "semana" || undefined}>{weekdays}{datesOf(calendarRange).map(d => cell(d, false, view === "semana" ? d.slice(0, 7) : month))}</div>}
+          </div> : view === "semana" ? (
+            <Week dates={datesOf(calendarRange)} day={day} today={today} now={now} timezone={timezone} byDay={byDay} href={href} types={types}/>
+          ) : <div className={styles.grid}>{weekdays}{datesOf(calendarRange).map(d => cell(d, false, month))}</div>}
           </>}
         </section>
+        {view==="semana"&&<WeekRail day={day} today={today} now={now} byDay={byDay} entries={details} href={href} filter={filter}
+          options={visibleTypes.filter(([k])=>["all","meet","task","proposal","action",filter].includes(k)||counts[k as keyof typeof types]>0)
+            .map(([key,{label}])=>({key,label,count:counts[key as keyof typeof types]}))}/>}
         {view==="mes"&&<aside id="programacao-dia" className={r.rail} aria-label="Programação do dia">
           <div className={r.summary}>
             <small>{today===day?"Hoje":"Dia selecionado"}</small>

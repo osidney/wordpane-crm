@@ -178,8 +178,7 @@
   font-weight: 650;
   flex: 1;
 }
-.lane header b,
-.meta b {
+.lane header b {
   font-size: 0.74rem;
   font-weight: 600;
   padding: 0.15rem 0.46rem;
@@ -232,17 +231,9 @@
 .meta span {
   gap: 0.32rem;
 }
-.meta b {
-  border-inline-start: 3px solid var(--tone);
-}
 .meta span[data-late="true"] {
   color: var(--danger-text);
   font-weight: 600;
-}
-.meta progress {
-  max-width: 6rem;
-  accent-color: var(--accent);
-  height: 0.55rem;
 }
 .card footer {
   border-top: 1px solid var(--border);
@@ -488,4 +479,50 @@
 }
 @container (min-width: 54rem) {
   .board { grid-auto-columns: minmax(13rem,1fr); }
+}
+
+/* Com o destaque nos cards, a cor da coluna fica restrita ao cabeçalho. */
+.board[data-appearance] .lane {
+  background: var(--bg-subtle);
+  border-top: 1px solid var(--border);
+  padding: .75rem;
+}
+.board[data-appearance] .lane h3 {
+  display: flex;
+  align-items: center;
+  gap: .55rem;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.board[data-appearance] .lane h3::before {
+  content: "";
+  flex: none;
+  width: .56rem;
+  height: .56rem;
+  border-radius: 50%;
+  background: var(--tone);
+}
+.board[data-appearance] .card {
+  min-height: 11.2rem;
+  background: var(--bg-raised);
+}
+.board[data-appearance="stripe"] .card {
+  position: relative;
+  padding-inline-start: 1rem;
+}
+.board[data-appearance="stripe"] .card::before {
+  content: "";
+  position: absolute;
+  inset: .75rem auto .75rem 0;
+  width: 3px;
+  border-radius: 1rem;
+  background: var(--task-highlight, transparent);
+  pointer-events: none;
+}
+.board[data-appearance="tint"] .card {
+  padding: .78rem;
+  background: color-mix(in srgb, var(--task-highlight, var(--bg-raised)) 6%, var(--bg-raised));
+}
+.board[data-appearance="tint"] .card:not(:hover) {
+  border-color: color-mix(in srgb, var(--task-highlight, var(--border)) 22%, var(--border));
 }

@@ -78,6 +78,7 @@ const icons: Record<string, LucideIcon> = {
   channels: Activity,
   whatsapp: WhatsApp,
   uazapi: WhatsApp,
+  wame: MessagesSquare,
   instagram: Instagram,
   messenger: Messenger,
   tiktok: TikTok,

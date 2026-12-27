@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { taskCardAppearance } from "./task-card-appearance";
 import { addDaysISO, zonedWallClockToUtc } from "@/lib/time/slots";
 export const taskModes = z.enum([
   "list",
@@ -24,6 +25,7 @@ export const advanced = z.object({
   group: z.enum(["date", "member", "list", "priority", "none"]),
 });
 export const prefs = z.object({
+  appearance: taskCardAppearance.optional(),
   boards: z.record(
     key,
     z.object({

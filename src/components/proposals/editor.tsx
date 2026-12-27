@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
+  Sparkles,
   CalendarClock,
   ArrowLeft,
   Clock,
@@ -64,6 +65,29 @@ function futureDate(today: string, days: number) {
   const date = new Date(today + "T12:00:00Z");
   date.setUTCDate(date.getUTCDate() + days);
   return date.toISOString().slice(0, 10);
+}
+function ProposalDraft(){
+  const [draft,setDraft]=useState(""),[busy,setBusy]=useState(false),[error,setError]=useState("")
+  return <details><summary className="cursor-pointer text-sm font-semibold text-brand-text">Sugerir escopo com IA</summary>
+    <p className="my-2 text-xs">Apenas o título e a descrição serão enviados ao modelo de propostas. Revise antes de substituir o texto.</p>
+    <button type="button" disabled={busy} className="flex items-center gap-2 text-sm" onClick={async e=>{
+      const form=e.currentTarget.form
+      if(!form)return
+      const values=new FormData(form)
+      setError("");setDraft("");setBusy(true)
+      try{
+        const response=await fetch("/api/proposals/draft-ai",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({title:values.get("title"),description:values.get("description")||""})})
+        const result=await response.json()
+        if(!response.ok)setError(result.error?.message||"Não foi possível gerar o escopo.")
+        else setDraft(result.description)
+      }catch{setError("Não foi possível gerar o escopo.")}finally{setBusy(false)}
+    }}><Sparkles size={16}/>{busy?"Gerando…":"Gerar sugestão"}</button>
+    {error&&<p role="alert">{error}</p>}
+    {draft&&<><p className="my-3 whitespace-pre-wrap text-sm">{draft}</p><button type="button" onClick={e=>{
+      const field=e.currentTarget.form?.elements.namedItem("description")
+      if(field instanceof HTMLTextAreaElement){field.value=draft;field.dispatchEvent(new Event("input",{bubbles:true}));setDraft("")}
+    }}>Usar sugestão na descrição</button></>}
+  </details>
 }
 export function ProposalEditor({
   contactId,
@@ -308,6 +332,7 @@ export function ProposalEditor({
                 defaultValue={initial?.description ?? agroQuote?.description}
               />
             </label>
+            <ProposalDraft/>
           </section>
           <section className={s.panel}>
             <h2>

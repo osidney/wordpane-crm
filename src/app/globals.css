@@ -4,9 +4,7 @@
 
 /*
   Sistema visual do CRM com marca configurável por organização.
-  Papel frío (#f6f8fc), tinta azul marino, acento azul eléctrico con remate
-  cian, tipografía Archivo para la interfaz, Instrument Serif itálica para los
-  acentos editoriales e IBM Plex Mono para etiquetas y horas.
+  Inter como padrão, superfícies neutras e cores de ação definidas pela empresa.
 
   El tema activo se selecciona con `data-theme` en <html> (ver src/lib/theme.ts):
   el servidor lo escribe desde la cookie, así que no hay parpadeo.
@@ -981,24 +979,25 @@ div.wp-workbar > nav > :is([aria-current="page"],[aria-pressed="true"]), nav.wp-
 
 /* Menta é o tema de referência. As demais paletas conservam os próprios contrastes. */
 :root[data-tema="menta"] {
-  --bg-subtle: #f5f6f9;
-  --bg-panel: #ebeff4;
-  --bg-hover: #e6ebf1;
-  --text: #18252b;
-  --text-2: #495667;
-  --text-3: #606d7d;
+  --bg-subtle: #f4f7f8;
+  --bg-panel: #eaf0f2;
+  --bg-hover: #e5eeef;
+  --text: #16272d;
+  --text-2: #536671;
+  --text-3: #5e707b;
   --text-4: #778599;
-  --border: #e0e4ea;
-  --border-strong: #dbe0e6;
-  --row-hover: #f5f6f9;
-  --wp-canvas: #f5f6f9;
-  --wp-panel-shadow: 0 2px 5px #12253606;
+  --border: #dfe7e9;
+  --border-strong: #d3dfe3;
+  --row-hover: #f4f7f8;
+  --wp-canvas: #f4f7f8;
+  --wp-panel-shadow: 0 2px 5px #13362a06;
   --wp-blue: #365fcf;
   --wp-amber: #a55c08;
   --wp-violet: #6942c2;
 }
 :root[data-letra="inter"] .app-marco {
-  font-weight: 500;
+  font-weight: 460;
+  font-feature-settings:"cv11";
   font-size: .875rem;
   letter-spacing: -.01375rem;
 }

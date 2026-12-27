@@ -18,5 +18,8 @@ describe("datas nos cards do funil de vendas", () => {
     expect(cardActivity(date(31, 11, 48), now)).toBe("há 12 min");
     expect(cardActivity(date(31, 9), now)).toBe("há 3 h");
     expect(cardActivity(date(30, 15, 40), now)).toBe("ontem, 15h40");
+    expect(cardActivity(date(13, 9, 5), now)).toBe("13/12 09:05");
+    const previous = new Date(2025, 11, 13, 9, 5).toISOString();
+    expect(cardActivity(previous, now)).toBe("13/12/2025 09:05");
   });
 });

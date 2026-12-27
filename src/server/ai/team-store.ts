@@ -6,7 +6,10 @@ import {
   type Team,
   type Directory,
 } from "@/lib/agent-team";
-import { isUazGroup, uazKey } from "@/lib/uaz-account";
+import { agentConnectionKey } from "@/lib/channel-connections";
+import { CHANNEL_LABEL } from "@/lib/channels";
+import { listWameAccounts } from "@/server/channels/wame";
+import { isUazGroup } from "@/lib/uaz-account";
 import { uazEnabled } from "@/server/uazapi/settings";
 import { businessTimezone } from "@/server/analytics/period";
 import { funnelDirectory } from "@/server/funnels/settings";
@@ -39,7 +42,7 @@ export async function save(
 }
 export async function accounts(org: string) {
   const pg = getSql();
-  return pg<{ id: string; name: string; key: string; allowed: boolean }[]>`
+  const native = await pg<{ id: string; name: string; key: string; allowed: boolean }[]>`
  select 'wa:'||account_key||':'||instance_id id,'WhatsApp · '||instance_name name,'wa:'||account_key key,
  (connected and (sync_policy is null or sync_policy->>'mode'='full' or sync_policy->>'ai'='true')) allowed
  from uazapi_credentials where organization_id=${org} and active and ${uazEnabled()}
@@ -47,6 +50,13 @@ export async function accounts(org: string) {
  union all select 'ig:'||ig_user_id,'Instagram · '||coalesce(username,ig_user_id),'instagram',status='connected' from instagram_credentials where organization_id=${org}
  union all select 'fb:'||coalesce(page_id,account_ref,id),'Messenger · '||coalesce(page_name,page_id,'Página'),'messenger',status='connected' from messenger_credentials where organization_id=${org}
  union all select 'tt:'||account_ref,'TikTok · '||coalesce(username,'Conta'),'tiktok',status='connected' from tiktok_credentials where organization_id=${org}`;
+  const wame = await listWameAccounts(org);
+  return [...native, ...wame.map(a => ({
+    id: a.key,
+    key: a.key,
+    name: `${CHANNEL_LABEL[a.channel]} · WAME · ${a.name}`,
+    allowed: a.connected,
+  }))];
 }
 export async function directory(org: string): Promise<Directory> {
   const [channels, funnels, stages, members] = await Promise.all([
@@ -73,7 +83,7 @@ export async function directory(org: string): Promise<Directory> {
 export async function context(org: string, id: string, cityNeeded = false) {
   const pg = getSql();
   const [row] =
-    await pg`select c.ai_enabled and not p.ai_paused and c.handoff_at is null and not c.archived and not c.is_test and p.archived_at is null and a.enabled
+    await pg`select c.ai_enabled and not crm_labels_human(c.organization_id,c.id) and not p.ai_paused and c.handoff_at is null and not c.archived and not c.is_test and p.archived_at is null and a.enabled
  and not exists(select 1 from agent_incident i where i.organization_id=c.organization_id and i.conversation_id=c.id and i.paused and i.resolved_at is null) live,
  c.last_team_out_at,c.channel,p.wa_identity,p.id contact,p.ficha,l.priority lead_priority,coalesce(s.id,'') stage,coalesce(s.funnel_id,'') funnel,
  (select m.id from message m where m.organization_id=c.organization_id and m.conversation_id=c.id and m.direction='in' order by m.created_at desc,m.id desc limit 1) latest
@@ -83,8 +93,7 @@ export async function context(org: string, id: string, cityNeeded = false) {
  left join pipeline_stage s on s.id=l.stage_id and s.organization_id=c.organization_id
  where c.organization_id=${org} and c.id=${id}`;
   if (!row || isUazGroup(row.wa_identity)) return null;
-  const key =
-    row.channel === "whatsapp" ? "wa:" + uazKey(row.wa_identity) : row.channel;
+  const key = agentConnectionKey(row.channel, row.wa_identity);
   const [profile, channels, tz] = await Promise.all([
     cityNeeded ? readContactProfile(org, row.contact) : null,
     accounts(org),

@@ -116,8 +116,10 @@ export async function barrido(ahora: Date = new Date()): Promise<number> {
 
 async function intentar(fila: FilaEvento): Promise<void> {
   try {
-    await procesarFuente(fila.fuente, fila.payload);
-  } catch (err) {
+    await procesarFuente(fila.fuente, fila.payload, fila.organizationId);
+  } catch (failure) {
+    // Uma exceção do provedor não deve incluir dados da conexão no log ou no histórico.
+    const err = fila.fuente === "wame" ? new Error("Falha ao processar o evento da WAME.") : failure;
     const cuando = await reintentarOAgotar(fila, err);
     if (cuando) {
       console.warn(

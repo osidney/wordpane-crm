@@ -72,6 +72,8 @@ export function Paper({
       "utm_campaign",
       "utm_content",
       "utm_term",
+      "ad_group_id",
+      "audience_name",
       "gclid",
       "gbraid",
       "wbraid","ttclid","msclkid","li_fat_id","twclid","epik","oppref",

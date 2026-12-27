@@ -356,7 +356,7 @@ export async function socialAdvice(
     ],
     {
       organizationId: actor.organizationId,
-      usageContext: { kind: "marketing_analysis", channel: "marketing" },
+      role:"social", usageContext: {kind:"marketing_analysis", channel: "marketing" },
       timeoutMs: 40000,
     },
   );

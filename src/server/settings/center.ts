@@ -52,6 +52,7 @@ const areas: Record<string, string> = {
   "team-access": "Permissões",
   "connection-access": "Acesso por conexão",
   whatsapp: "WhatsApp",
+  wame: "Canais WAME",
   uazapi: "WhatsApp Uazapi",
   instagram: "Instagram",
   messenger: "Messenger",
@@ -70,6 +71,10 @@ export async function logSetting(s: SessionContext, req: Request) {
     )
   )
     return;
+  if (area === "wame" && action === "webhook") {
+    await getSql()`insert into crm_settings_activity(organization_id,actor,action) values(${s.organizationId},${s.userId},'Consulta da URL privada da WAME')`;
+    return;
+  }
   const name = areas[area];
   await getSql()`insert into crm_settings_activity(organization_id,actor,action) values(${s.organizationId},${s.userId},${"Configuração de " + name + " · " + (req.method === "DELETE" ? "remoção" : "atualização")})`;
 }

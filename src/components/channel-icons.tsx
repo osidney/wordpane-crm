@@ -20,3 +20,4 @@ export const Instagram = channelIcon("instagram");
 export const WhatsApp = channelIcon("whatsapp");
 export const Messenger = channelIcon("messenger");
 export const TikTok = channelIcon("tiktok");
+export const Telegram = channelIcon("telegram");

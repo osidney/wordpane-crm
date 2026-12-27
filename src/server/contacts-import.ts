@@ -1,4 +1,4 @@
-import { and, eq, inArray, or } from "drizzle-orm";
+import { and, eq, inArray, notLike, or } from "drizzle-orm";
 import { getDb, schema } from "@/lib/db";
 import { newId } from "@/lib/db/ids";
 import { scoped } from "@/lib/db/tenant";
@@ -63,6 +63,7 @@ export async function importContacts(
           schema.contact.organizationId,
           organizationId,
           eq(schema.contact.channel, "whatsapp"),
+          notLike(schema.contact.waIdentity, "wame:%"),
           or(
             inArray(schema.contact.waIdentity, phones),
             inArray(schema.contact.phone, phones)

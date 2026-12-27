@@ -1,3 +1,4 @@
+import {speechCredential,speak} from "@/server/ai/speech"
 import { measured } from "@/server/ai/meter";
 import { z } from "zod";
 import { apiError, parseBody, withAuth } from "@/lib/api";
@@ -21,7 +22,7 @@ export const GET = withAuth(async s => {
   if (!canConfigure(s.role)) return denied();
   const row = await storedVoice(s.organizationId);
   return Response.json({
-    settings: row?.settings ?? voiceDefaults, connected: !!row,
+    settings: row?.settings ?? voiceDefaults, connected: !!row, elevenConnected:!!row?.key,
   }, { headers: noStore });
 });
 
@@ -29,6 +30,11 @@ export const PUT = withAuth(async (s, req: Request) => {
   if (!canConfigure(s.role) || !mismoOrigen(req)) return denied();
   const body = await parseBody(req, voiceSettingsInput);
   if (!body.ok) return body.response;
+  const v=body.data
+  if(v.mode==="label"&&!v.labelId)return apiError(422,"label","Escolha uma etiqueta.")
+  if(v.provider&&v.provider!=="elevenlabs"){
+   if(!await speechCredential(s.organizationId,v).catch(()=>null))return apiError(422,"connection","Selecione uma conexão da Central de IA.")
+  }else if(!v.apiKey&&!await voiceKey(s.organizationId).catch(()=>null))return apiError(422,"missing_key","Informe a chave da ElevenLabs.")
   if (!await saveVoice(s.organizationId, body.data)) return apiError(422, "missing_key", "Informe a chave da API da ElevenLabs.");
   return Response.json({ ok: true });
 });
@@ -41,10 +47,14 @@ export const POST = withAuth(async (s, req: Request) => {
   if (!checkRateLimit(`ai-voice:${s.organizationId}:${input.op}`, { max: input.op === "preview" ? 6 : 20, windowMs: 60_000 }).allowed)
     return apiError(429, "rate_limit", "Aguarde um minuto antes de tentar novamente.");
   try {
+    if(input.op==="preview"&&input.provider&&input.provider!=="elevenlabs"){
+      const audio=await measured({org:s.organizationId,provider:input.provider,model:input.model,kind:"voice_test",estimate:(input.rate??0)*input.text.length/1000},()=>speak(s.organizationId,input,input.text))
+      return new Response(new Uint8Array(audio.data),{headers:{...noStore,"Content-Type":"audio/ogg"}})
+    }
     const key = await voiceKey(s.organizationId, input.apiKey);
     if (input.op === "models") return Response.json({ models: await availableVoiceModels(key) }, { headers: noStore });
     if (input.op === "voices") return Response.json(await availableVoices(key, input.query, input.cursor), { headers: noStore });
-    const audio = await measured({org:s.organizationId,provider:"elevenlabs",model:input.model,kind:"voice_test"},()=>synthesizeVoice(key, input, input.text));
+    const audio = await measured({org:s.organizationId,provider:"elevenlabs",model:input.model,kind:"voice_test",estimate:(input.rate??0)*input.text.length/1000},()=>synthesizeVoice(key, input, input.text));
     return new Response(new Uint8Array(audio.data), { headers: { ...noStore, "Content-Type": "audio/ogg", "X-Content-Type-Options": "nosniff" } });
   } catch (err) {
     return apiError(502, "voice_provider", err instanceof VoiceProviderError ? err.message : "Não foi possível consultar a ElevenLabs.");

@@ -130,7 +130,24 @@ export type LossReasonRowDto = {
   count: number;
 };
 
+export type SalesTrendPoint = {
+  bucket: string;
+  won: number;
+  cents: number;
+  average: number | null;
+  winRate: RateDto;
+};
+
+export type SalesOverview = {
+  current: SalesTrendPoint[];
+  previous: SalesTrendPoint[];
+  sources?: { label: string; won: number }[];
+  operators?: { name: string | null; won: number; cents: number }[];
+};
+
 export type SalesBlockDto = {
+  overview?: SalesOverview;
+  labels?:(import('./contact-labels').Label & {cents:number})[];
   period: PeriodDto;
   kpis: {
     newLeads: Comparable;

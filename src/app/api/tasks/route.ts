@@ -1,5 +1,5 @@
-import { apiError, parseBody } from "@/lib/api";
-import { taskRoute } from "@/server/tasks/http";
+import { apiError } from "@/lib/api";
+import { parseTaskBody, taskRoute } from "@/server/tasks/http";
 import { createInput, scopeSchema } from "@/server/tasks/model";
 import { listTasks, createTask } from "@/server/tasks/service";
 
@@ -12,10 +12,10 @@ export const GET = taskRoute(async (s, req) => {
   return Response.json(await listTasks(s, scope.data, { includeParent: true }));
 });
 export const POST = taskRoute(async (s, req) => {
-  const body = await parseBody(req, createInput);
+  const body = await parseTaskBody(req, createInput);
   if (!body.ok) return body.response;
   return Response.json(
-    { task: await createTask(s, body.data) },
+    { task: await createTask(s, body.data, body.attachments) },
     { status: 201 },
   );
 });

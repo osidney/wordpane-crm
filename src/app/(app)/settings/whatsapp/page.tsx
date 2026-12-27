@@ -1,16 +1,23 @@
 import { WhatsApp } from "@/components/channel-icons";
+import { MessagesSquare } from "lucide-react";
 import { buttonVariants } from "@/components/ui/button";
 import { PageHeader } from "@/components/ui/page-header";
 import Link from "next/link";
 import { getSessionOrNull } from "@/lib/auth/session";
 import { canConfigure } from "@/lib/auth/roles";
 import { uazEnabled } from "@/server/uazapi/settings";
+import { WameDiagnostic } from "@/components/settings/wame-diagnostic";
+import { wameDiagnosticEnabled } from "@/server/wame/instance";
+import { canUseModule } from "@/lib/auth/crm-access";
+import { wameSettingsAccess } from "../wame/access";
 import { WhatsappWizard } from "@/components/settings/whatsapp-wizard";
 
 export const dynamic = "force-dynamic";
 
 export default async function WhatsappSettingsPage() {
-  const canManage = uazEnabled() && canConfigure((await getSessionOrNull())?.role);
+  const session = await getSessionOrNull();
+  const canManage = canConfigure(session?.role);
+  const diagnostic = session && canUseModule(session, "settings", true) && wameDiagnosticEnabled();
   return (
     <div className="space-y-5">
       <PageHeader
@@ -20,12 +27,24 @@ export default async function WhatsappSettingsPage() {
         title="WhatsApp oficial"
         actions={
           canManage && (
-            <Link
-              href="/settings/modules/uazapi"
-              className={buttonVariants({ variant: "outline", size: "sm" })}
-            >
-              Gerenciar conexões Uazapi
-            </Link>
+            <>
+              {wameSettingsAccess(session) === "manage" ? (
+                <Link
+                  href="/settings/wame"
+                  className={buttonVariants({ variant: "outline", size: "sm" })}
+                >
+                  <MessagesSquare size={15} aria-hidden /> Gerenciar WAME
+                </Link>
+              ) : diagnostic && <WameDiagnostic />}
+              {uazEnabled() && (
+                <Link
+                  href="/settings/modules/uazapi"
+                  className={buttonVariants({ variant: "outline", size: "sm" })}
+                >
+                  Gerenciar conexões Uazapi
+                </Link>
+              )}
+            </>
           )
         }
       />

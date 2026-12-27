@@ -71,7 +71,7 @@ export async function startResearch(session: SessionContext, target: ResearchTar
   if (!hasResearchIdentity(company))
     throw new CompanyError(422, "Complete o site oficial, o CNPJ ou a cidade na ficha para identificar a empresa.");
   const org = session.organizationId;
-  const provider = await resolveAiProvider(org);
+  const provider = await resolveAiProvider(org,"prospecting");
   return getSql().begin(async (tx) => {
     await tx`select pg_advisory_xact_lock(hashtextextended(${org},11))`;
     const [existing] = await tx<{ id: string; company_id: string; service: string; status: ResearchStatus; max_charge_usd: string }[]>`

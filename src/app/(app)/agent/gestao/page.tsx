@@ -1,3 +1,5 @@
+import { ArrowLeft } from "lucide-react";
+import { buttonVariants } from "@/components/ui/button";
 import { notFound } from "next/navigation";
 import { requireSession } from "@/lib/auth/session";
 import { canUseModule } from "@/lib/auth/crm-access";
@@ -17,7 +19,7 @@ export default async function ManagementPage() {
         <p role="alert" className="my-4 text-danger-text">
           {response.error || "Não foi possível carregar a gestão."}
         </p>
-        <a href="/agent" className="underline">
+        <a href="/agent" className={buttonVariants({variant:"outline"})}><ArrowLeft size={16} aria-hidden/>
           Voltar aos agentes
         </a>
       </main>

@@ -1,3 +1,4 @@
+import { ActivityBell } from "./activity-bell";
 import { BusinessModuleLabel } from "./business-module-label";
 import type { ReactNode } from "react";
 import type { LucideIcon } from "lucide-react";
@@ -50,8 +51,8 @@ export function PageHeader({
           )}
         </div>
       </div>
-      {actions && (
-        <div className={cn("flex min-w-0 max-w-full flex-wrap items-center gap-2 sm:ml-auto sm:justify-end [&>*]:max-w-full [&>*]:min-w-0", variant === "featured" && "crm-band-actions")}>{actions}</div>
+      {(actions || variant === "featured") && (
+        <div className={cn("flex min-w-0 max-w-full flex-wrap items-center gap-2 sm:ml-auto sm:justify-end [&>*]:max-w-full [&>*]:min-w-0", variant === "featured" && "crm-band-actions")}>{variant === "featured" && <ActivityBell />}{actions}</div>
       )}
     </header>
   );

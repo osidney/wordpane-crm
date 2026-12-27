@@ -226,6 +226,7 @@ export function settingsSections({
   messenger = false,
   tiktok = false,
   zernio = false,
+  wame = false,
   uazapi = false,
   modules = false,
   api = false,
@@ -242,6 +243,7 @@ export function settingsSections({
   /** 022 — "TikTok", igual: solo con el canal en CHANNELS. */
   tiktok?: boolean;
   zernio?: boolean;
+  wame?: boolean;
   uazapi?: boolean;
   modules?: boolean;
   /** A central de integrações está disponível para administradores sem a API v1. */
@@ -250,15 +252,15 @@ export function settingsSections({
   birthdays?: boolean;
 }): SettingsSection[] {
   const canales: SettingsLink[] = [];
-  // 023 — "Status" reúne todos los canales; con WhatsApp solo no aporta nada
-  // que su pantalla no diga, así que no existe (ADR-001).
-  if (socialStatus || instagram || messenger || tiktok) {
+  // Uma instância WAME pode reunir vários canais sem os conectores nativos.
+  if (wame || socialStatus || instagram || messenger || tiktok) {
     canales.push({ href: "/settings/channels", label: "Status" });
   }
   canales.push({ href: "/settings/whatsapp", label: "WhatsApp oficial" });
   if (uazapi) {
     canales.push({ href: "/settings/modules/uazapi", label: "WhatsApp Uazapi" });
   }
+  if (wame) canales.push({ href: "/settings/wame", label: "WAME" });
   if (instagram) canales.push({ href: "/settings/instagram", label: "Instagram" });
   if (messenger) canales.push({ href: "/settings/messenger", label: "Messenger" });
   if (tiktok) canales.push({ href: "/settings/tiktok", label: "TikTok" });

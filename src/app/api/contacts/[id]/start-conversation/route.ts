@@ -46,6 +46,7 @@ export const POST = withAuth(async (session, req: Request, ctx: Params) => {
   if (!body.ok) return body.response;
 
   if (contact.channel !== "whatsapp" || contact.archivedAt) return apiError(409,"unavailable","Escolha um contato de WhatsApp ativo.");
+  if (contact.waIdentity.startsWith("wame:")) return apiError(409, "unavailable", "Responda pela conversa da WAME na caixa de entrada.");
   const uaz = await uazCredentials(session.organizationId, uazKey(contact.waIdentity));
   if (!uaz && uazKey(contact.waIdentity) !== PRIMARY_UAZ) return apiError(409, "reconnect_required", "Reconecte a conta Uazapi deste contato.");
   const firstText = "text" in body.data;

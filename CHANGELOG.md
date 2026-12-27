@@ -1,5 +1,101 @@
 # Histórico do WordPane CRM
 
+## 5.1.5
+
+- Em Tarefas → Organizar → Aparência dos cards, escolha Padrão, Faixa lateral ou Fundo suave para a Lista e o Kanban.
+- O destaque pode seguir a prioridade, a primeira etiqueta ou a lista. Cada pessoa pode ajustar as cores das suas listas e restaurar a cor automática.
+- A escolha fica salva por usuário e empresa. A atualização da 5.1.4 mantém o visual atual de quem ainda não escolheu um modelo e dispensa novas migrações.
+
+## 5.1.4
+
+- O proprietário pode gerar, substituir e revogar convites por link em Configurações → Equipe, mesmo sem servidor de e-mail. Cada link vale por 48 horas e dá direito a um único cadastro como membro. Quem recebe o convite pode editar o nome e o e-mail sugeridos e definir a própria senha.
+- As tarefas agora mostram a prioridade uma única vez, em um indicador compacto comum à lista, ao Kanban e à matriz. Tarefas sem prioridade ficam sem o indicador.
+- A atualização a partir da 5.1.3 requer a migração 0237_team_invites. Os convites por e-mail e o cadastro com senha temporária continuam disponíveis.
+
+## 5.1.3
+
+- Agora é possível remover um anexo pela ficha, pelo comentário ou pela prévia da tarefa. O CRM pede confirmação, preserva o histórico e atualiza a quantidade de arquivos.
+- A lista e os cartões exibem o progresso das subtarefas em um contador compacto com a quantidade concluída e o total.
+- A atualização da 5.1.2 não requer migrações adicionais.
+
+## 5.1.2
+
+- Um clipe mostra a quantidade de anexos na listagem de tarefas, incluindo os comentários. Abra a prévia para consultar imagens, PDFs e textos, alternar entre arquivos ou baixar o original.
+- Ao criar ou editar uma tarefa, é possível reutilizar uma etiqueta de outra tarefa visível com o nome e a cor já definidos.
+- A atualização da 5.1.1 dispensa novas migrações e mantém os arquivos e as etiquetas existentes.
+
+## 5.1.1
+
+- Tarefas aceita arquivos nos comentários, inclusive sem texto, e permite colar anexos na criação, edição e ficha da tarefa. A lista vem antes das etiquetas, que agora exibem a cor em todo o nome, seguida pelo responsável.
+- A Caixa de entrada abre na primeira mensagem não lida. Em conversas já lidas, mostra o fim do histórico. Uma busca por mensagem continua levando ao resultado escolhido.
+- Meu perfil reúne identificação, dados de acesso, tema pessoal e notificações. Os formulários de edição abrem sob demanda.
+- Ao atualizar da 5.1.0, faça backup do banco e dos anexos e aplique a migração 0236 antes de iniciar a nova versão. Anexos anteriores permanecem vinculados às respectivas tarefas.
+
+## 5.1.0
+
+- Configurações → Canais → WAME reúne instâncias, diagnóstico e ativação independente de WhatsApp oficial, Instagram Direct, Messenger e Telegram. A central distingue a autorização solicitada da confirmação por mensagem recebida. O administrador pode revelar a URL privada, revisar mudanças e remover a conexão.
+- Novas conversas de texto seguem os fluxos de atendimento da caixa de entrada, com acesso por conexão e respostas pelo canal de origem. O identificador da instância separa históricos e permissões. Anexos enviados, áudio, modelos, citações, grupos e a conexão por QR não fazem parte desta entrega da WAME.
+- Ao atualizar da 5.0.2, faça backup e aplique as migrações 0234 e 0235 antes de habilitar a integração. O recurso é opcional. Para usá-lo, defina `WAME_ENABLED=true`, recrie o serviço, autorize os perfis no provedor e configure o webhook HTTPS conforme `specs/192-wame-multicanal/quickstart.md`. Nenhum canal é ativado na atualização.
+
+## 5.0.2
+
+- O funil agrupa os filtros adicionais com contador e mantém busca, atrasos e visualização à mão. Os rodapés dos cards alinham o responsável e a data, inclusive em negociações sem responsável. A origem evita repetir o nome do canal e as atividades antigas exibem uma data compacta.
+- Em Configurações → WhatsApp, administradores podem testar uma chave própria da WAME para verificar telefone, bloqueio e webhook. Apenas diagnóstico, sem armazenar a chave, alterar canais ou trafegar mensagens.
+- A atualização da 5.0.1 dispensa migrações. Atualize o serviço com a nova imagem. Para habilitar o diagnóstico opcional, configure `WAME_DIAGNOSTIC_ENABLED=true` no serviço e recrie o contêiner.
+
+## 5.0.1
+
+- O menu lateral exibe a busca logo após a marca, sem o cartão repetido de espaço de trabalho.
+- Em Contatos, o filtro de etiquetas fica ao lado de segmento e etapa. A seleção permite pesquisar e combinar etiquetas, recuperar filtros salvos e acessar a central conforme a permissão. As ações em lote aparecem ao selecionar contatos.
+- A atualização da 5.0.0 dispensa migrações. Após publicar a imagem 5.0.1, atualize o serviço e recarregue a página.
+
+## 5.0.0
+
+Reformulação visual da área autenticada do CRM. A atualização a partir da 4.7.0 dispensa novas migrações e preserva as configurações de marca e de acesso.
+
+- Menu lateral, cabeçalhos, filtros, indicadores, tabelas e estados de foco seguem um padrão compartilhado entre os módulos. As notificações do cabeçalho usam os lembretes e atendimentos já disponíveis para o usuário.
+- A Caixa de entrada alterna entre lista e fotos com identificação do canal. O número de mensagens aparece quando o canal informa a quantidade. O modo foco amplia a conversa sem descartar o rascunho. A busca no histórico inclui textos, legendas e nomes de anexos.
+- Os detalhes de contatos e grupos reúnem atendimento, dados comerciais, integrações e ações rápidas conforme a conversa e as permissões.
+- Meu dia, Tarefas e Agenda ganharam opções de acompanhamento e navegação. A Agenda inicia na semana. O funil permite alternar entre quadro e lista, consultar indicadores e iniciar o cadastro pela etapa aberta.
+- Contatos ganhou um diretório com filtros e acesso ao atendimento. Resultados exibe a evolução das vendas e a distribuição por origem e responsável, respeitando o acesso aos dados.
+- Para atualizar uma instalação, aguarde a publicação da imagem 5.0.0, siga o procedimento de backup do `INSTALL-IA.md` e valide a Caixa de entrada após recarregar o navegador. Os roteiros locais estão em `tests/e2e/experiencia-5.md`.
+
+## 4.7.0
+
+Entrega local cumulativa de Marketing, com quatro migrações (0230 a 0233). Faça backup antes da atualização. Consulte specs/189-paid-acquisition/quickstart.md.
+
+- 4.1 · Jornada do cliente em Marketing, negociação e origem do contato, com registros do atendimento e do financeiro.
+- 4.2 · Diagnóstico, links rastreáveis e eventos de conversão paginados sem o corte dos 250 leads.
+- 4.3 · Rentabilidade por conta, canal e campanha, conjuntos e públicos quando identificados.
+- 4.4 · Formulários de anúncios Meta e Google, TikTok via Make e páginas externas.
+- 4.5 · Automações de entrada por campanha, conjunto e anúncio com etiqueta, etapa, responsável e tarefa.
+- 4.6 · Especialista Enzo, análise de campanhas, comparação de responsáveis e simulação de verba.
+- 4.7 · Revisão de alterações, histórico e pausa automática opcional por limite de gasto. Escrita externa permanece desativada por padrão.
+
+## 4.0.0
+
+- Agentes de IA com Atlas, radar de pendências em 16 áreas, nove modelos de equipe e planejamento local ou pelo provedor de gestão.
+- Missões com simulação, revisão pelo proprietário, limites por ação, pausa e histórico. A autonomia começa desligada. Ações externas continuam nos módulos de origem.
+- Memória compartilhada com teste antes da aprovação, decisões em Meu Dia e vendas associadas em Resultados.
+- Aplicar as migrações 0228 e 0229 com a aplicação após backup. Guia em specs/188-ai-missions/quickstart.md.
+
+## 3.25.0
+
+- Central de etiquetas com painel, resultados, segmentos dinâmicos, fluxos e histórico. Etiquetas próprias para conversas, negociações, tarefas, projetos e empresas da prospecção.
+- Critérios automáticos, revisão assistida e classificação opcional por IA, validade, restrições por equipe, grupos exclusivos e mesclagem protegida.
+- Integração com Agenda, Meu Dia, campanhas, follow-ups e eventos comerciais. O guia das etapas 3.19 a 3.25 está em specs/187-labels/spec.md.
+- Faça backup e atualize o aplicativo com as migrações 0224 a 0227 em conjunto, preservando os volumes. A classificação por IA permanece desativada até a configuração de cada etiqueta.
+
+## 3.18.0
+
+- Etiquetas de contatos, segmentos, regras de classificação e acompanhamento.
+- Voz por provedor, prévia manual e preferência de áudio no WhatsApp.
+
+## 3.17.0
+
+- Central de IA com conexões criptografadas por empresa, modelos por função e agente, contingência opcional para texto, laboratório comparativo e orçamento com aviso. Inclui sugestão revisável de escopo em Propostas e geração de imagens com Gemini no Estúdio.
+- Atualize o aplicativo preservando volumes e aplique a migração 0221. As chaves anteriores continuam válidas. Defina AI_CUSTOM_BASE_URLS apenas para endereços HTTPS personalizados autorizados.
+
 ## 3.16.1
 
 - Botões de gravação e envio mais compactos e alinhados às ferramentas da conversa, com área de toque maior no celular. Atualize o aplicativo preservando os volumes, sem migrações adicionais.

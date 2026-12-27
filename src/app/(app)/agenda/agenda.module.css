@@ -457,3 +457,27 @@
   .timeline .actions{grid-column:4;grid-row:1/4;justify-content:flex-end}
   .timeline .actions a{min-width:9rem}
 }
+
+.content [data-kind="meet"]{--kind:var(--wp-blue)}
+.content [data-kind="task"]{--kind:var(--accent)}
+.content [data-kind="proposal"]{--kind:var(--wp-amber)}
+.content [data-kind="action"]{--kind:var(--wp-teal)}
+.content :is(.calendar,.timeline){border-radius:var(--wp-panel-radius,1rem);background:var(--bg-raised)}
+.period strong{margin-inline:.35rem}
+.content .hero .manage{background:var(--bg-raised);border-color:var(--border);color:var(--text)}
+.content .hero .manage:hover{color:var(--accent-text);border-color:var(--accent)}
+.content[data-view="semana"] .calendar{display:grid;grid-template-columns:minmax(0,1fr) auto}
+.content[data-view="semana"] .calendar>*{grid-column:1/-1}
+.content[data-view="semana"] .refine:not([open]){grid-column:1}
+.content[data-view="semana"] .legend{grid-column:2;padding-block:.2rem}
+.content[data-view="semana"] .legend span{display:none}
+.content[data-view="semana"] .refine summary{padding-block:.72rem}
+.content[data-view="semana"] .refine[open]+.legend{grid-column:1/-1}
+@container(min-width:74.01rem){
+  .content[data-view="semana"] .workspace{grid-template-columns:minmax(0,1fr) clamp(16rem,22cqw,18rem);gap:var(--wp-gap)}
+}
+@container(max-width:41rem){
+  .period strong{font-size:.92rem;margin:0}
+  .content[data-view="semana"] .legend{font-size:.72rem;padding-inline:.35rem}
+  .content[data-view="semana"] .refine summary{font-size:.76rem;padding-inline:.6rem}
+}

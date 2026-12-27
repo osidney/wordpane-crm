@@ -18,11 +18,17 @@ import type { FuenteWebhook } from "./eventos";
  */
 export async function procesarFuente(
   fuente: FuenteWebhook,
-  payload: unknown
+  payload: unknown,
+  organizationId?: string
 ): Promise<void> {
   // Solo con mocks: el arnés E2E inyecta fallos aquí (no-op en producción).
   lanzarFalloDePrueba();
   switch (fuente) {
+    case "wame": {
+      if (!organizationId) return;
+      const { ingestWameEvent } = await import("@/server/wame/ingest");
+      return ingestWameEvent(organizationId, payload);
+    }
     case "whatsapp":
       return procesarWhatsapp(payload as WebhookPayload);
     case "meta_instagram":

@@ -183,6 +183,7 @@ export function AudioNoteSettings() {
         </CardDescription>
       </CardHeader>
       <CardContent>
+        {settings?.centralTranscript&&<p className="rounded-lg bg-brand-tint p-3 text-sm">A Central de IA definiu {settings.centralTranscript} para transcrever. O modelo de transcrição abaixo volta a valer quando você remover essa escolha.</p>}
         {settings && (
           <form
             className="space-y-4"

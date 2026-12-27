@@ -147,6 +147,7 @@ export async function candidates(
     undefined,
     provider,
     account,
+    true, true,
   );
   const ids = report.leads.map((l) => l.id);
   if (!ids.length) return [];
@@ -163,14 +164,16 @@ export async function candidates(
  )
  select l.id,l.ad_origin,l.google_enabled,l.meta_enabled,e.kind,e.ref,e.cents,extract(epoch from e.ts)::bigint as epoch,
  array(select fc.provider from funnel_conversion fc where fc.organization_id=l.organization_id and fc.lead_id=l.id and fc.event=case when e.kind='QualifiedLead' then 'qualified' else 'purchase' end and fc.state<>'skipped') as queued
- from events e join base l on l.id=e.id order by e.ts desc`;
+ from events e join base l on l.id=e.id order by e.ts desc,e.kind,e.ref`;
   const access =
     await getSql()`select a.provider,a.account_id,m.manager_id from marketing_account a left join marketing_access m using(organization_id,provider,account_id) where a.organization_id=${org} and a.enabled and a.source='zernio'`;
   const receipts =
     await getSql()`select event_id,state from marketing_conversion_receipt where organization_id=${org} and lead_id=any(${ids}::text[])`;
+  const leads = new Map(report.leads.map(l=>[l.id,l]));
+  const states = new Map(receipts.map(x=>[x.event_id,x.state]));
   const items: Internal[] = [];
   for (const r of rows) {
-    const l = report.leads.find((x) => x.id === r.id);
+    const l = leads.get(r.id);
     if (
       !l?.accountId ||
       l.campaignId === "ungrouped" ||
@@ -209,7 +212,7 @@ export async function candidates(
       account: l.accountId,
       campaign: l.campaign,
       campaignId: l.campaignId,
-      state: receipts.find((x) => x.event_id === id)?.state ?? "",
+      state: states.get(id) ?? "",
       origin: r.ad_origin ?? {},
       manager: manager ?? "",
       blocked,

@@ -1,3 +1,4 @@
+import { wameDirectory } from "@/server/channels/wame";
 import { isUazGroup, uazKey } from "@/lib/uaz-account";
 import { uazCredentials } from "@/server/uazapi/settings";
 import { z } from "zod";
@@ -38,13 +39,15 @@ export const PATCH = withAuth(async (session, req: Request, ctx: Params) => {
 
   const row = await getConversation(session.organizationId, id);
   if (row) {
-    const account = await uazCredentials(session.organizationId, uazKey(row.contact.waIdentity));
+    const wame = row.contact.waIdentity.startsWith("wame:");
+    const account = wame ? null : await uazCredentials(session.organizationId, uazKey(row.contact.waIdentity));
+    const name = wame ? (await wameDirectory(session.organizationId))(row.contact.waIdentity) : account?.name;
     const dto = serializeConversation(
       row.conversation,
       row.contact,
       null,
       null,
-      row.anuncio, null, Boolean(account), account?.name
+      row.anuncio, null, Boolean(account), name
     );
     publish(session.organizationId, {
       type: "conversation.updated",

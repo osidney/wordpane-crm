@@ -16,6 +16,7 @@ import { nativeSubmission } from "@/server/forms/studio";
 import { readSubmission } from "@/server/forms/payload";
 import { saveFormSubmission } from "@/server/forms/intake";
 import type { Design } from "@/lib/form-studio";
+vi.mock("@/lib/auth/session",()=>({getSessionOrNull:async()=>({organizationId:"org",role:"owner",userId:"u"})}));
 vi.mock("@/lib/db", async () => ({
   schema: await import("@/lib/db/schema"),
   getSql: () => db,
@@ -265,12 +266,20 @@ it.runIf(process.env.MARKETING_ANALYTICS_POSTGRES === "1")(
       await db`insert into contact(id,organization_id,wa_identity,name) values ('p','org','5511000000000','Teste')`;
       if (!(await db`select to_regclass('marketing_daily') t`)[0]?.t)
         await db.unsafe(readFileSync("drizzle/0190_marketing.sql", "utf8"));
+      await db.unsafe(readFileSync("drizzle/0233_paid_dimensions.sql","utf8"));
+      await db`insert into settings_module(organization_id,module) values ('org','marketing') on conflict do nothing`;
       await db`insert into conversation(id,organization_id,contact_id) values('v','org','p')`;
       await db`insert into message(id,organization_id,conversation_id,direction,text) values('msg','org','v','in','Olá! 5511999990000 xxx@wordpane.invalid')`;
       await db`insert into pipeline_stage(id,organization_id,name,position,kind) values('s','org','Ganho',1,'won')`;
       await db`insert into lead(id,organization_id,contact_id,stage_id,created_at,amount_cents,currency,ad_origin) values('lead','org','p','s','2026-11-02 02:30:00',100000,'BRL','{"utm_source":"google","utm_campaign":"42","utm_content":"54"}')`;
       await db`insert into marketing_account(organization_id,provider,account_id,name,currency,timezone) values('org','google','91','Principal','BRL','America/Sao_Paulo')`;
       await db`insert into marketing_daily(organization_id,provider,account_id,day,campaign_id,campaign_name,ad_id,ad_name,spend,impressions,clicks)values('org','google','91','2026-11-01','42','Campanha','54','Anúncio',50,500,60)`;
+      const {paidJourney,adsDiagnostics}=await import("@/server/marketing/paid-journey")
+      const journey=await paidJourney("p")
+      expect(journey?.origin).toMatchObject({kind:"ad",detail:"Campanha · Anúncio"})
+      expect(journey?.events.map(e=>e.title)).toContain("Primeira mensagem recebida")
+      expect(JSON.stringify(journey)).not.toContain("xxx@wordpane.invalid")
+      expect((await adsDiagnostics()).counts.failed).toBe(1)
       const result = await getMarketing("org", 1, "google", "91", "2026-11-01");
       expect(result.totals).toMatchObject({
         revenue: 1000,
@@ -299,6 +308,7 @@ it.runIf(process.env.MARKETING_ANALYTICS_POSTGRES === "1")(
         /5511999990000|xxx@wordpane/,
       );
       await db`update conversation set crm_confidential=true`;
+      expect(await paidJourney("p")).toBeNull();
       expect(
         (await getMarketing("org", 1, "google", "91", "2026-11-01")).totals
           .leads,
@@ -322,6 +332,21 @@ it.runIf(process.env.MARKETING_ANALYTICS_POSTGRES === "1")(
           await getMarketingOrigin("org", saved!.contact_id),
         ).toMatchObject({ ad: "Anúncio" });
       }
+      // A seleção de conversões e a jornada devem ultrapassar a amostra visual.
+      await db`insert into marketing_daily(organization_id,provider,account_id,day,campaign_id,campaign_name,ad_id,ad_name,spend,impressions,clicks)
+        values('org','google','91',(now() at time zone 'America/Sao_Paulo')::date,'999','Lote','ad999','Teste',250,600,275)`;
+      await db`insert into contact(id,organization_id,wa_identity,name)
+        select 'ct'||n,'org','551199'||lpad(n::text,7,'0'),'Lote '||n from generate_series(1,275) n`;
+      await db`insert into lead(id,organization_id,contact_id,stage_id,created_at,ad_origin)
+        select 'ld'||n,'org','ct'||n,'new',now() at time zone 'UTC','{"utm_source":"google","utm_campaign":"999","utm_content":"ad999"}'::jsonb
+        from generate_series(1,275) n`;
+      const {journeyPage}=await import("@/server/marketing/paid-journey")
+      const last=await journeyPage({days:7,currency:"BRL",provider:"google",account:"91"},"Lote",27)
+      expect(last.total).toBe(275)
+      expect(last.items).toHaveLength(5)
+      const {candidates}=await import("@/server/marketing/conversions")
+      const events=await candidates("org","BRL",7,"google","91")
+      expect(events.filter(e=>e.campaign==="Lote"&&e.event==="Lead")).toHaveLength(275)
     } finally {
       vi.unstubAllEnvs();
       try {
@@ -331,7 +356,7 @@ it.runIf(process.env.MARKETING_ANALYTICS_POSTGRES === "1")(
       }
     }
   },
-  45000,
+  120000,
 );
 
 import {providers,sourceProvider} from "@/lib/marketing";

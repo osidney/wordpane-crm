@@ -159,7 +159,7 @@ export async function contactPhoto(org: string, id: string) {
       }
       picture = (await instagramProfile(credentials, participant))?.photo;
     }
-  } else if (row.channel === "whatsapp") {
+  } else if (row.channel === "whatsapp" && !row.identity.startsWith("wame:")) {
     picture = await whatsappPhoto(org, row.identity, row.phone);
   }
   if (!picture) return null;

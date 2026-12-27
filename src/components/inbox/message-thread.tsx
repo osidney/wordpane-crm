@@ -1,5 +1,6 @@
 "use client";
 import { ImagePreview } from "./image-preview";
+import { useThreadPosition } from "./use-thread-position";
 import {MessageAuthor} from "./care";
 
 import {SourceEvidence} from "@/components/agent/source-evidence";
@@ -450,6 +451,7 @@ export function MessageThread({
   onSentChanged,
   senderLabels,
   messages,
+  firstUnread = null,
   contactName,
   onReply,
   conversations = [],
@@ -470,6 +472,7 @@ export function MessageThread({
   ticketConversation?: string;
   onTicketDraft?: (text: string) => void;
   messages: MessageDto[];
+  firstUnread?: string | null;
   onSentChanged?: (m: MessageDto) => void;
   senderLabels?: Record<string, string | undefined>;
   /**
@@ -502,11 +505,6 @@ export function MessageThread({
 
   const tasks = useContext(TasksModuleContext);
   const router = useRouter();
-  const scrollRef = useRef<HTMLDivElement>(null);
-  // 045 — El hilo se queda abajo mientras crece (una foto o un audio que
-  // terminan de cargar), salvo que el operador haya subido a leer.
-  const contenidoRef = useRef<HTMLDivElement>(null);
-  const pegadoAbajo = useRef(true);
   const [forwarding, setForwarding] = useState<MessageDto | null>(null);
   // 059 · D6 — El mensaje cuyo menú (mantener presionado) está abierto.
   const [change, setChange] = useState<{ message: MessageDto; editing: boolean } | null>(null);
@@ -537,7 +535,10 @@ export function MessageThread({
     ...notas.map(n=>({clase:"nota" as const,...n})),
     ...eventos.map(e=>({clase:"evento" as const,...e})),
   ]),[messages,notas,eventos]);
-  const long=messages.length>80;
+  // Se a mensagem 81 chegar durante a leitura, trocar alturas reais por
+  // estimativas deslocaria a linha visível. Ativar a janela ao voltar ao fim.
+  const [readingShort, setReadingShort] = useState(false);
+  const long=messages.length>80 && !readingShort;
   const [playing,setPlaying]=useState<string[]>([]);
   const keepPlaying=useCallback((range:Range)=>{
     const indexes=defaultRangeExtractor(range);
@@ -555,27 +556,33 @@ export function MessageThread({
     useFlushSync:false, anchorTo:"end",
   });
   const visible=long?windowed.getVirtualItems():null;
+  const unreadIndex = useMemo(() => firstUnread ? messages.findIndex(m => m.id === firstUnread) : -1,
+    [messages, firstUnread]);
+  const { scroll: scrollRef, content: contenidoRef, marker, release, onScroll } =
+    useThreadPosition(windowed, firstUnread, unreadIndex);
   const noteIndex=useMemo(()=>focusedNote ? reparto.antes.findIndex(group=>
     group.some(item=>item.clase==="nota" && item.id===focusedNote)) : -1,[focusedNote,reparto]);
   const noteMounted=!long || noteIndex<0 || Boolean(visible?.some(row=>row.index===noteIndex));
-  useMentionFocus(focusedNote,noteMounted && notas.some(note=>note.id===focusedNote));
+  const hasFocusedNote = Boolean(focusedNote && notas.some(note=>note.id===focusedNote));
+  useMentionFocus(focusedNote,noteMounted && hasFocusedNote);
 
   // 039: el clic en una cita lleva al original y lo resalta un momento.
   const irAlCitado = useCallback((id: string) => {
+    release();
+    anclaRef.current = null;
     const el = scrollRef.current?.querySelector<HTMLElement>(
       `[data-message-id="${CSS.escape(id)}"]`
     );
     if(!el && long){
       const index=messages.findIndex(m=>m.id===id);
       if(index<0)return;
-      pegadoAbajo.current=false;
       windowed.scrollToIndex(index,{align:"center"});
     } else if(el)el.scrollIntoView({block:"center",behavior:"smooth"});
     else return;
     setResaltado(id);
     if (resaltadoTimer.current) clearTimeout(resaltadoTimer.current);
     resaltadoTimer.current = setTimeout(() => setResaltado(null), 1600);
-  }, [long,messages,windowed]);
+  }, [long,messages,windowed,release,scrollRef]);
 
   useEffect(
     () => () => {
@@ -604,18 +611,18 @@ export function MessageThread({
     const el = scrollRef.current;
     if (!el) return;
     if(!focusedNote)noteJump.current="";
-    if(long && noteIndex>=0 && noteJump.current!==focusedNote){
+    if (hasFocusedNote && noteJump.current !== focusedNote) {
       noteJump.current=focusedNote;
-      pegadoAbajo.current=false;
-      windowed.scrollToIndex(noteIndex,{align:"center"});
+      release();
+      if (long && noteIndex >= 0) windowed.scrollToIndex(noteIndex,{align:"center"});
       return;
     }
     const ancla = anclaRef.current;
     if (ancla && messages.length <= ancla.largo) {
+      release();
       if(long){
         const index=messages.findIndex(m=>m.id===ancla.messageId);
         if(index>=0){
-          pegadoAbajo.current=false;
           windowed.scrollToIndex(index,{align:"center"});
           return;
         }
@@ -627,39 +634,33 @@ export function MessageThread({
           el.getBoundingClientRect().top -
           el.clientHeight / 2 +
           destino.offsetHeight / 2;
-        pegadoAbajo.current = false;
         return;
       }
     }
     anclaRef.current = null;
-    if(!pegadoAbajo.current)return;
-    el.scrollTop = el.scrollHeight;
-    pegadoAbajo.current = true;
-    // Sin `resaltado`: el clic en una cita (039) también resalta, y no debe
-    // devolver el hilo al fondo.
-  }, [messages, notas.length, eventos.length, notice, irA?.nonce, long, windowed, focusedNote, noteIndex]);
+  }, [messages, notas.length, eventos.length, notice, irA?.nonce, long, windowed, focusedNote, noteIndex, hasFocusedNote, release, scrollRef]);
 
-  // Sin esto, una conversación corta con una foto quedaba en el primer
-  // mensaje: al bajar al final todavía cabía todo (scroll 0) y, cuando la foto
-  // terminaba de cargar, el hilo crecía hacia abajo sin moverse.
-  useEffect(() => {
-    const el = scrollRef.current;
-    const contenido = contenidoRef.current;
-    if (!el || !contenido || typeof ResizeObserver === "undefined") return;
-    const ro = new ResizeObserver(() => {
-      if (pegadoAbajo.current) el.scrollTop = el.scrollHeight;
-    });
-    ro.observe(contenido);
-    return () => ro.disconnect();
-  }, []);
+  const takeControl = () => {
+    anclaRef.current = null;
+    release();
+  };
 
   return (
     <div
       ref={scrollRef}
+      data-thread-scroll=""
       style={long?{overflowAnchor:"none"}:undefined}
-      onScroll={(e) => {
+      onScroll={() => {
+        const position = onScroll();
+        if (!long && position) setReadingShort(position === "manual");
+      }}
+      onWheel={e => {
         const el = e.currentTarget;
-        pegadoAbajo.current = el.scrollHeight - el.scrollTop - el.clientHeight < 24;
+        if (e.deltaY < 0 || el.scrollHeight - el.scrollTop - el.clientHeight > 1) takeControl();
+      }}
+      onTouchMove={takeControl}
+      onKeyDown={e => {
+        if (["ArrowUp", "ArrowDown", "PageUp", "PageDown", "Home", "End"].includes(e.key)) takeControl();
       }}
       className="flex flex-1 flex-col overflow-y-auto px-3 py-5 sm:px-[6%]"
     >
@@ -753,6 +754,14 @@ export function MessageThread({
                 <span className="kicker rounded-full border border-border-strong bg-background px-3 py-1 text-text-2 shadow-sm">
                   {dayLabel(m.createdAt)}
                 </span>
+              </div>
+            )}
+            {i === unreadIndex && (
+              <div ref={marker} data-unread-start={m.id} role="separator" aria-label="Mensagens não lidas"
+                className="my-3 flex items-center gap-3 text-xs font-semibold text-primary">
+                <span className="h-px flex-1 bg-primary/30" />
+                <span className="rounded-full border border-primary/25 bg-background px-3 py-1 shadow-sm">Mensagens não lidas</span>
+                <span className="h-px flex-1 bg-primary/30" />
               </div>
             )}
             <div

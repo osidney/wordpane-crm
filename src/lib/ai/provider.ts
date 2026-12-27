@@ -22,6 +22,10 @@ import {
 
 export type AiProvider = {
   source: "org" | "env";
+  connection?:string;
+  vendor?:import("./center").Vendor;
+  backup?:AiProvider;
+  rates?:{inputRate:number;outputRate:number};
   baseUrl: string;
   model: string;
   judgeModel: string;
@@ -128,8 +132,12 @@ export function resolver(
  * que consultar.
  */
 export async function resolveAiProvider(
-  organizationId?: string
+  organizationId?: string, role="default",agent?:string
 ): Promise<AiResolution> {
+  if(organizationId){
+    const selected=await (await import("@/server/ai/center")).assigned(organizationId,role,agent)
+    if(selected)return {ok:true,provider:selected}
+  }
   const cred = organizationId
     ? await getAiCredentialSecret(organizationId)
     : null;
@@ -137,6 +145,8 @@ export async function resolveAiProvider(
 }
 
 export async function estadoIaDe(organizationId: string): Promise<EstadoIa> {
+  const selected=await (await import("@/server/ai/center")).assigned(organizationId,"default")
+  if(selected)return {activa:true,origen:"org",last4:last4(selected.token)}
   const cred = await getAiCredentialPublic(organizationId);
   const env = envAiProvider();
   return interpretarCredencial(cred, env ? { last4: last4(env.token) } : null);

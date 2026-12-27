@@ -1,3 +1,4 @@
+import { CHANNEL_ORDER } from "../channels";
 import type { UazInteractive } from "@/lib/uazapi-interactive";
 import type { IntegrationPermissions } from "@/lib/integration-permissions";
 import type { AgentPlaybook } from "@/lib/agent-playbook";
@@ -145,7 +146,7 @@ export const contact = pgTable(
      * 014: canal por el que vive este contacto. Aditivo y con default: toda
      * fila existente sigue significando exactamente lo mismo.
      */
-    channel: text("channel", { enum: ["whatsapp", "instagram", "messenger", "tiktok"] })
+    channel: text("channel", { enum: CHANNEL_ORDER })
       .notNull()
       .default("whatsapp"),
     /**
@@ -465,7 +466,7 @@ export const conversation = pgTable(
      * 014: canal de la conversacion. Denormalizado del contacto a proposito:
      * el ruteo de salida y el filtro de la bandeja lo leen en cada mensaje.
      */
-    channel: text("channel", { enum: ["whatsapp", "instagram", "messenger", "tiktok"] })
+    channel: text("channel", { enum: CHANNEL_ORDER })
       .notNull()
       .default("whatsapp"),
     /**
@@ -1511,7 +1512,7 @@ export const webhookEvent = pgTable(
       .references(() => organization.id, { onDelete: "cascade" }),
     /** Quién lo procesa: el adaptador del canal y la fuente. */
     fuente: text("fuente", {
-      enum: ["whatsapp", "meta_instagram", "meta_messenger", "zernio"],
+      enum: ["whatsapp", "meta_instagram", "meta_messenger", "zernio", "wame"],
     }).notNull(),
     payload: jsonb("payload").notNull(),
     /** SHA-256 del cuerpo crudo: la misma entrega dos veces es una fila. */
@@ -2425,4 +2426,10 @@ export const platformAccess = pgTable("platform_access", {
   ticketUntil: timestamp("ticket_until"),
   origin: text("origin"),
   linkedAt: timestamp("linked_at"),
+});
+
+export const aiCenter = pgTable("ai_center", {
+  organizationId: text("organization_id").primaryKey().references(() => organization.id, {onDelete:"cascade"}),
+  revision: integer("revision").notNull().default(1),
+  settings: jsonb("settings").notNull(),
 });

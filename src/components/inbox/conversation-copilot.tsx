@@ -88,11 +88,11 @@ export function ConversationCopilot({ conversationId, disabled, hasDraft, onAppl
       title="Copiloto de atendimento"
       aria-label="Copiloto de atendimento"
       aria-haspopup="dialog"
-      className={chatTool}
+      className={chatTool+" wp-chat-suggest"}
       disabled={disabled}
       onClick={() => dialog.current?.showModal()}
     >
-      <Sparkles size={18} strokeWidth={1.7} aria-hidden />
+      <Sparkles size={17} strokeWidth={1.7} aria-hidden /><span>Sugerir resposta</span>
     </button>
     <ConversationDialog ref={dialog} title="Copiloto de atendimento" icon={Sparkles}
       onClose={() => reset("reply")} footer={

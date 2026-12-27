@@ -16,6 +16,10 @@ export function ConversationContactIdentity({
   phoneClassName?: string;
 }) {
   const { contact, channel, accountName, group } = conversation;
+  const channelName = group ? "Grupo do WhatsApp" : CHANNEL_LABEL[channel];
+  const account = accountName?.trim();
+  const accountIncludesChannel = account?.toLowerCase().startsWith(channelName.toLowerCase());
+  const accountLabel = account && !accountIncludesChannel ? channelName + " · " + account : account || channelName;
   return (
     <div className={cn("flex min-w-0 items-center gap-3", !inDetails && "flex-1 p-1 max-md:gap-1")}>
       <AvatarChannel channel={channel}>
@@ -33,12 +37,11 @@ export function ConversationContactIdentity({
         ) : (
           <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs crm-band-muted [overflow-wrap:anywhere]">
             {!group && contact.phone && <span className="tabular-nums">{formatPhone(contact.phone)}</span>}
-            <span className="font-semibold">{group ? "Grupo do WhatsApp" : CHANNEL_LABEL[channel]}</span>
-            {accountName && <span title={accountName}>{accountName}</span>}
+            <span className="font-medium" title={accountLabel}>{accountLabel}</span>
           </p>
         )}
         {inDetails && !group && <p className="mt-1 text-xs text-text-2 [overflow-wrap:anywhere] md:hidden">
-          {CHANNEL_LABEL[channel]}{accountName ? " · " + accountName : ""}
+          {accountLabel}
         </p>}
       </div>
     </div>

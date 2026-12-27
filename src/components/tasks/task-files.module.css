@@ -1,0 +1,94 @@
+.group {
+  display: grid;
+  gap: .45rem;
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+}
+.group small {
+  font-size: .74rem;
+  color: var(--text-muted);
+}
+.controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .4rem;
+}
+.controls .attach {
+  display: inline-flex;
+  align-items: center;
+  gap: .4rem;
+  border: 1px solid var(--border);
+  border-radius: 2rem;
+  padding: .3rem .6rem;
+  color: var(--accent-text);
+  font-size: .82rem;
+  font-weight: 600;
+  background: var(--bg-raised);
+}
+.item {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: .55rem;
+  padding: .45rem .6rem;
+  font-size: .82rem;
+  color: var(--accent-ink);
+  border: 1px solid var(--border);
+  border-radius: .65rem;
+  background: var(--bg-raised);
+}
+.item span { overflow-wrap: anywhere; }
+.item button { padding: .3rem; border-radius: .4rem; }
+.controls .attach:hover, .item button:hover {
+  background: var(--accent-tint);
+  border-color: var(--accent-soft);
+}
+.error { color: var(--danger-text); font-size: .8rem; }
+.saved {
+  display: flex;
+  align-items: center;
+  gap: .2rem;
+  padding: .18rem;
+  border-radius: .7rem;
+  border: 1px solid var(--border);
+  color: var(--accent-text);
+  background: var(--bg-raised);
+}
+.saved + .saved { margin-top: .4rem; }
+.saved .preview {
+  display: grid;
+  align-items: center;
+  flex: 1;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  min-width: 0;
+  gap: .55rem;
+  padding: .38rem .45rem;
+  border-radius: .5rem;
+  text-align: left;
+  font-size: .82rem;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.saved small { display: flex; gap: .25rem; align-items: center; font-size: .74rem; font-weight: 450; color: var(--text-2); }
+.saved a { padding: .6rem; border-radius: .5rem; }
+.saved .preview:hover, .saved a:hover { background: var(--accent-tint); }
+.remove {
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  flex: none;
+  padding: .6rem;
+  gap: .4rem;
+  border-radius: .55rem;
+  color: var(--danger-text);
+  font-size: .8rem;
+  font-weight: 600;
+}
+.saved .remove { color: var(--text-2); }
+.remove:hover, .remove:focus-visible, .saved .remove:hover, .saved .remove:focus-visible {
+  color: var(--danger-text);
+  background: var(--danger-tint);
+}
+@media(max-width: 34rem) {
+  .remove span { display: none; }
+}

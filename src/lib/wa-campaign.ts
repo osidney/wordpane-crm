@@ -3,6 +3,7 @@ import { cardValues } from "./wa-carousel";
 import { z } from "zod";
 import { interactiveSchema } from "./uazapi-interactive";
 export const segment = z.object({
+  label:z.uuid().optional(), segment:z.uuid().optional(),
   funnel: z.string().max(160),
   stage: z.string().max(160),
   owner: z.string().max(160),

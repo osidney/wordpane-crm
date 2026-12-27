@@ -137,7 +137,7 @@ async function matches(sql: Db, org: string, phone: string, key?: string) {
   select p.id contact_id,p.name,p.phone,c.id,coalesce(substring(p.wa_identity from '^uazacct:([^:]+):'),'principal') key,
     coalesce(c.last_inbound_at between now()-interval '24 hours' and now(),false) as open
   from contact p left join conversation c on c.organization_id=p.organization_id and c.contact_id=p.id and c.channel='whatsapp' and not c.is_test
-  where p.organization_id=${org} and p.channel='whatsapp' and ${realContact(sql)}
+  where p.organization_id=${org} and p.channel='whatsapp' and p.wa_identity not like 'wame:%' and ${realContact(sql)}
     and regexp_replace(p.phone,'[^0-9]','','g') in (${phone},${domestic})
     and (${key ?? null}::text is null or coalesce(substring(p.wa_identity from '^uazacct:([^:]+):'),'principal')=${key ?? null})
     order by p.created_at,p.id`;

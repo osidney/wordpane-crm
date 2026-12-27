@@ -505,6 +505,7 @@ export async function sendTemplate(input: {
     );
   }
 
+  if (row.contact.waIdentity.startsWith("wame:")) throw new TemplateError("invalid", "Modelos não estão disponíveis nesta conexão WAME.");
   if (uazKey(row.contact.waIdentity) !== PRIMARY_UAZ) throw new TemplateError("invalid", "Use um modelo Uazapi para esta conversa.");
   const creds = await getCredentialsByOrg(input.organizationId);
   if (!creds) throw new TemplateError("not_connected", "Nenhum número conectado");

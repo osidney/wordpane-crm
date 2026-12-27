@@ -104,7 +104,7 @@ export async function draftInstagramReply(org: string, guidance: string, text: s
       isPublic ? "A resposta é pública. Se precisar de dados do cliente, convide a pessoa a procurar o Direct." : "A resposta é privada.",
     ].join(" "),
   }, { role: "user", content: JSON.stringify({ guidance, received: text.slice(0, 1500) }) }], {
-    organizationId: org, timeoutMs: 7000,
+    role:"social", organizationId: org, timeoutMs: 7000,
   });
   return result.ok ? result.data.draft : null;
 }

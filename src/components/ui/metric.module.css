@@ -50,9 +50,16 @@ a:hover > .metric { border-color: var(--tone, var(--accent)); }
   align-items: center;
   gap: .56rem;
   font-weight: 620;
-  color: var(--wp-icon-fg);
+  color: var(--text-2);
 }
-.label svg { flex: none; }
+.label svg {
+  flex: none;
+  box-sizing:content-box;
+  padding:.45rem;
+  background:var(--wp-icon-bg);
+  color:var(--wp-icon-fg);
+  border-radius:.625rem;
+}
 .text strong {
   display: block;
   margin-top: .5rem;

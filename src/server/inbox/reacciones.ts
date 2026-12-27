@@ -303,7 +303,7 @@ export async function reaccionar(input: {
       "Esta conversa é de teste. O Laboratório bloqueia envios reais."
     );
   }
-  if (!canalReacciona(conversation.channel)) {
+  if (contact.waIdentity.startsWith("wame:") || !canalReacciona(conversation.channel)) {
     throw new ReaccionError("reaction_unavailable", "Este canal não aceita reações");
   }
   if (!esReaccionable(message)) {

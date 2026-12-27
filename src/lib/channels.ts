@@ -9,18 +9,19 @@
  * mintiendo.
  */
 
-export type Channel = "whatsapp" | "instagram" | "messenger" | "tiktok";
-
 /**
  * Orden en que los canales se presentan al operador. WhatsApp primero: es el
  * canal que toda instancia tiene encendido.
  */
-export const CHANNEL_ORDER: readonly Channel[] = [
+export const CHANNEL_ORDER = [
   "whatsapp",
   "instagram",
   "messenger",
   "tiktok",
-];
+  "telegram",
+] as const;
+
+export type Channel = (typeof CHANNEL_ORDER)[number];
 
 /** Nombre visible del canal, para la interfaz y para los errores del operador. */
 export const CHANNEL_LABEL: Record<Channel, string> = {
@@ -31,6 +32,7 @@ export const CHANNEL_LABEL: Record<Channel, string> = {
   messenger: "Messenger",
   // 022: los mensajes directos de una cuenta TikTok Business, por Zernio.
   tiktok: "TikTok",
+  telegram: "Telegram",
 };
 
 /**

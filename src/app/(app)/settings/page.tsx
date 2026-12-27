@@ -16,9 +16,12 @@ import {
 } from "lucide-react";
 import { getSessionOrNull } from "@/lib/auth/session";
 import { canConfigure } from "@/lib/auth/roles";
+import { CHANNEL_LABEL } from "@/lib/channels";
+import { wameSettingsHref } from "@/lib/settings-navigation";
 import { getSql } from "@/lib/db";
 import { modulesFor } from "@/server/modules/catalog";
 import { channelsStatus } from "@/server/channels/status";
+import { wameSettingsAccess } from "./wame/access";
 import { smtpEnabled } from "@/server/mail/smtp";
 import { activity, readPreference, loginTheme } from "@/server/settings/center";
 import s from "@/components/settings/center.module.css";
@@ -27,6 +30,7 @@ export default async function Overview() {
   const session = await getSessionOrNull();
   if (!session || !canConfigure(session.role)) redirect("/settings/whatsapp");
   const org = session.organizationId;
+  const wame = wameSettingsAccess(session);
   const [mods, status, smtp, company, login, log, [counts]] = await Promise.all(
     [
       modulesFor(org),
@@ -39,7 +43,7 @@ export default async function Overview() {
     ],
   );
   const connected = status?.filter((x) => x.connected),
-    channels = status?.some((x) => x.channel !== "whatsapp")
+    channels = wame || status?.some((x) => x.channel !== "whatsapp")
       ? "channels"
       : "whatsapp";
   const steps = [
@@ -218,32 +222,26 @@ export default async function Overview() {
                 className={s.row}
                 key={i}
                 href={
-                  "/settings/" +
-                  (x.source === "uazapi" ? "modules/uazapi" : x.channel)
+                  x.source === "wame"
+                    ? (wame === "manage" ? wameSettingsHref(x.accountKey) : "/settings/channels")
+                    : "/settings/" + (x.source === "uazapi" ? "modules/uazapi" : x.channel)
                 }
               >
                 <ChannelBadge channel={x.channel} />
                 <div className={s.grow}>
-                  <b>
-                    {
-                      {
-                        whatsapp: "WhatsApp",
-                        instagram: "Instagram",
-                        messenger: "Messenger",
-                        tiktok: "TikTok",
-                      }[x.channel]
-                    }
-                  </b>
+                  <b>{CHANNEL_LABEL[x.channel]}</b>
                   <small>
-                    {x.account} · {x.source}
+                    {x.account} · {x.source === "wame" ? "WAME" : x.source}
                   </small>
                 </div>
                 <span className={s.tag}>
-                  {x.connected ? "Conectado" : "Reconectar"}
+                  {x.source === "wame" && !x.lastInboundAt && x.status !== "reconnect_required"
+                    ? "Aguardando teste"
+                    : x.connected ? "Conectado" : "Reconectar"}
                 </span>
               </Link>
             ))}
-          {!connected?.length && (
+          {!status?.some((x) => x.connected || x.account) && (
             <p>
               {status
                 ? "Conecte seu primeiro canal."

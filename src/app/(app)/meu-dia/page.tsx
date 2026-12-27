@@ -1,3 +1,10 @@
+import { BannerWaves, Distribution, distribution } from "@/components/my-day/day-art";
+import { getBranding } from "@/server/branding";
+import { legacyResultsAccess } from "@/server/analytics/report-access";
+import { clasificarCierres, desenlacesDelPeriodo } from "@/server/analytics/sales";
+import { CustomerAvatar, InboxPhotos } from "@/components/inbox/customer-avatar";
+import { AvatarChannel } from "@/components/inbox/avatar-channel";
+import { previewText } from "@/components/inbox/helpers";
 import {portalRows,portalVisible} from "@/server/customer-portal/inbox";
 import {portalHref} from "@/lib/portal-inbox";
 import {Headset as PortalIcon} from "lucide-react";
@@ -5,6 +12,7 @@ import {extraLabels} from "@/server/agenda/unified-types";
 import { DayShortcuts } from "@/components/my-day/shortcuts";
 import {CommunityDay} from "@/components/marketing/community-day";
 import { MarketingDay } from "@/components/marketing-day";
+import {MissionDay} from "@/components/agent/mission-day";
 import {ManagementDay} from "@/components/management/day";
 import { slaLabels, slaStatus } from "@/lib/sla";
 import { canUseModule, needsConversationFilter } from "@/lib/auth/crm-access";
@@ -15,11 +23,11 @@ import { trainingSummary } from "@/server/academy/integrations";
 import Link from "next/link";
 import { PageHeader } from "@/components/ui/page-header";
 import {
-  Sparkles, Target,
+  Sparkles, Target, ChartNoAxesCombined, Clock3,
   Cake,
   Dumbbell,
   ArrowLeft,
-  CalendarDays, ListTodo, ReceiptText, UserRound, Users, Video,
+  ListTodo, ReceiptText, UserRound, Users, Video,
   ArrowRight,
   BriefcaseBusiness,
   CalendarClock,
@@ -51,7 +59,7 @@ import { followupStates } from "@/lib/followup";
 import { getSessionOrNull } from "@/lib/auth/session";
 import { getDb, schema } from "@/lib/db";
 import { scoped } from "@/lib/db/tenant";
-import { estaEsperando, esperaInicio, esperasDe, nuevasParaAvisar, textoMinutos } from "@/lib/esperando";
+import { estaEsperando, esperaInicio, esperasDe, nuevasParaAvisar, minutosDeEspera, textoMinutos } from "@/lib/esperando";
 import { listConversations } from "@/server/inbox/queries";
 import { teamDirectory } from "@/server/team/directory";
 import { agendaEnabled } from "@/server/agenda/flag";
@@ -143,7 +151,16 @@ export default async function MyDay({
   const firstDay = horizon ? tomorrow : today;
   const start = zonedWallClockToUtc(firstDay, "00:00", timezone)!;
   const historyStart = zonedWallClockToUtc(addDaysISO(today, -29), "00:00", timezone)!;
-  const [actions, meetings, bills, commercial, returns, commercialReviewRows,recoveryRows,recoveryPaid,birthdays,academy] = await Promise.all([
+  const monthStart = zonedWallClockToUtc(today.slice(0,7)+"-01","00:00",timezone)!;
+  const [sales, actions, meetings, bills, commercial, returns, commercialReviewRows,recoveryRows,recoveryPaid,birthdays,academy] = await Promise.all([
+    !horizon && legacyResultsAccess(s,"sales") ? Promise.all([
+      getBranding(org), desenlacesDelPeriodo(org,monthStart,end,[]),
+    ]).then(([{currency},outcomes]) => {
+      const {won,wonCents,wonWithAmount} = clasificarCierres(outcomes,currency);
+      const dates = outcomes.filter(row=>row.kind==="won").map(row=>row.occurredAt.getTime());
+      return {currency,total:formatMoneyCents(wonCents,currency) ?? "—",won:won.length,wonWithAmount,
+        points:distribution(dates,monthStart.getTime(),end.getTime())};
+    }) : null,
     canUseModule(s, "pipeline") ? db
       .select({
         id: lead.id,
@@ -269,11 +286,15 @@ export default async function MyDay({
       });
   };
   const showTasks = canUseModule(s, "tasks") && await tasksEnabled(org);
+  let doneInPeriod = 0;
   if (showTasks) {
-    const tasks = await sql`select id,title,due_at from crm_task t where organization_id=${org}
-      ${teamView ? sql`` : sql`and (assignee_id=${team.current} or t.coassignee_ids @> array[${team.current}::text])`} and status='open' and due_at<${cutoff.toISOString()}
+    const tasks = await sql`select id,title,due_at,status from crm_task t where organization_id=${org}
+      ${teamView ? sql`` : sql`and (assignee_id=${team.current} or t.coassignee_ids @> array[${team.current}::text])`} and (status='open' or (status='done' and due_at>=${start.toISOString()})) and due_at<${cutoff.toISOString()}
       ${taskVisibility(sql, s)} order by due_at`;
-    for (const task of tasks) addTimed(task.id,taskKind,task.title,"Tarefas",new Date(task.due_at),"/tarefas?tarefa="+task.id);
+    for (const task of tasks) {
+      if(task.status==="done") doneInPeriod++;
+      else addTimed(task.id,taskKind,task.title,"Tarefas",new Date(task.due_at),"/tarefas?tarefa="+task.id);
+    }
   }
   for (const a of actions)
     if (a.due)
@@ -386,40 +407,35 @@ export default async function MyDay({
   const greeting = hour < 5 || hour >= 18 ? "Boa noite" : hour < 12 ? "Bom dia" : "Boa tarde";
   const taskRows = planning.filter(item => item.kind === taskKind && (horizon || item.day === today));
 
+  const delays = waiting.map(x => Date.parse(esperaInicio(x) ?? ""));
+  const longWait = delays.filter(stamp=>now.getTime()-stamp>=900000).length;
+  const actionsDue = planning.filter(item => item.kind===actionKind);
+  const scheduledPoints = (items:PlannedItem[]) => distribution(
+    // Os itens já trazem a data e hora locais. As faixas representam o horário de parede da empresa.
+    items.map(r => Date.parse(r.day+"T"+(r.time || "00:00")+":00Z")),
+    Date.parse(firstDay+"T00:00Z"), Date.parse(addDaysISO(lastDay,1)+"T00:00Z"),
+  );
+  const lateActions = actionsDue.filter(item=>item.overdue).length;
+  const nextMeeting = upcoming.find(m=>(m.instant ?? 0)>=now.getTime());
   const indicators = [
-    ...(showTasks ? [{id:"tarefas",label:teamView ? "Tarefas da equipe" : horizon ? "Tarefas do período" : "Tarefas de hoje",value:taskRows.length,icon:ListTodo}] : []),
-    {
-      id: "acoes",
-      label: teamView ? "Ações da equipe" : "Minhas ações",
-      value: planning.filter(item => item.kind === actionKind).length,
-      icon: ListChecks,
-    },
-    ...(canUseModule(s, "inbox") ? [{
-      id: "conversas",
-      label: "Aguardando agora",
-      value: waiting.length,
-      icon: MessagesSquare,
-    }] : []),
-    ...(agenda
-      ? [
-          {
-            id: "reunioes",
-            label: teamView ? "Reuniões da equipe" : "Minhas reuniões",
-            value: upcoming.length,
-            icon: Video,
-          },
-        ]
-      : []),
-    ...(billing
-      ? [
-          {
-            id: "cobrancas",
-            label: teamView ? "Cobranças da equipe" : "Minhas cobranças",
-            value: periodBills.length,
-            icon: ReceiptText,
-          },
-        ]
-      : []),
+    ...(showTasks ? [{id:"tarefas",label:teamView ? "Tarefas da equipe" : horizon ? "Tarefas do período" : "Tarefas de hoje",
+      value:taskRows.length+doneInPeriod,icon:ListTodo,caption:doneInPeriod+(doneInPeriod===1?" concluída":" concluídas"),
+      points:scheduledPoints(taskRows),chart:"Prazos das tarefas pendentes no período"}] : []),
+    ...(canUseModule(s, "inbox") ? [{id:"conversas",label:"Conversas em espera",
+      value:waiting.length,icon:MessagesSquare,caption:longWait+" há 15 min ou mais",
+      points:distribution(delays,now.getTime()-86400000,now.getTime()+1),chart:"Inícios das esperas atuais nas últimas 24 horas"}] : []),
+    ...(agenda ? [{id:"reunioes",label:teamView ? "Reuniões da equipe" : horizon ? "Reuniões do período" : "Reuniões de hoje",
+      value:upcoming.length,icon:Video,caption:nextMeeting ? "Próxima "+(nextMeeting.day===today?"às "+nextMeeting.time:dayLabel(nextMeeting.day)) : "Sem próximas reuniões",
+      points:scheduledPoints(planning.filter(item=>item.kind===meetingKind)),chart:"Horários das reuniões no período"}] : []),
+    ...(sales ? [{id:"vendas",label:"Vendas no mês",value:sales.total,icon:ChartNoAxesCombined,
+      caption:sales.wonWithAmount===sales.won ? sales.won+(sales.won===1?" venda ganha":" vendas ganhas") : sales.wonWithAmount+" de "+sales.won+" com valor em "+sales.currency,
+      points:sales.points,chart:"Negociações ganhas no mês na empresa"}] : []),
+    ...(canUseModule(s,"pipeline") ? [{id:"acoes",label:teamView ? "Ações da equipe" : "Minhas ações",
+      value:actionsDue.length,icon:ListChecks,caption:lateActions+" em atraso",
+      points:scheduledPoints(actionsDue),chart:"Prazos das ações no período"}] : []),
+    ...(billing ? [{id:"cobrancas",label:teamView ? "Cobranças da equipe" : "Minhas cobranças",
+      value:periodBills.length,icon:ReceiptText,caption:periodBills.filter(b=>b.overdue).length+" em atraso",
+      points:scheduledPoints(planning.filter(item=>item.kind==="Cobrança")),chart:"Vencimentos no período"}] : []),
   ];
   const sortedPlanning = sortPlannedItems(planning);
   const currentTime = time.format(now);
@@ -443,17 +459,15 @@ export default async function MyDay({
     <main className={styles.page}>
       <div className={styles.content}>
         <header className={`${styles.hero} crm-page-heading`}>
-          <div>
-            <h1>{greeting + (firstName ? ", " + firstName : "") + "!"}</h1>
-            <p className={styles.periodDate}>
-              <CalendarDays size={15} aria-hidden />
-              <span>{horizon
-                ? dayLabel(tomorrow) + " a " + dayLabel(lastDay)
-                : new Intl.DateTimeFormat("pt-BR", { dateStyle: "full", timeZone: timezone }).format(now)}</span>
-            </p>
-          </div>
-          <DayShortcuts tasks={showTasks} owner={s.role === "owner"}
+          <h1>Meu dia</h1>
+          <DayShortcuts tasks={showTasks && canUseModule(s,"tasks",true)} owner={s.role === "owner"}
             agenda={agenda ? "/agenda?vista=dia&data=" + (horizon ? tomorrow : today) : null} />
+          <p className={styles.periodDate}>
+            {greeting + (firstName ? ", " + firstName : "") + "! "}
+            {horizon
+              ? dayLabel(tomorrow) + " a " + dayLabel(lastDay)
+              : "Hoje é " + new Intl.DateTimeFormat("pt-BR", { weekday:"long",day:"numeric",month:"long", timeZone: timezone }).format(now) + "."}
+          </p>
         </header>
         <div id="first-access-reminder" className="mt-3 flex flex-wrap gap-2 empty:hidden" />
         <section className={styles.overview} aria-label="Período e resumo">
@@ -467,30 +481,35 @@ export default async function MyDay({
             )}
           </div>
           <section className={`${styles.direction} wp-advisor`} aria-label="Prioridade">
+            <BannerWaves/>
             <div>
               <h2><Sparkles size={17} />{horizon ? "Direção do período" : "Direção do dia"}</h2>
               <strong>{attention.length > 1 ? attention.length + " prioridades para revisar" : focusTitle}</strong>
               <p>{[attention.length > 1 ? "Comece por " + focusTitle : null, focusDetail].filter(Boolean).join(" · ")}</p>
             </div>
-            <Link href={s.role === "owner" && !horizon ? "/inteligencia" : focusHref ?? "#planejamento"}>
-              {s.role === "owner" && !horizon ? "Revisar plano" : focusHref ? "Abrir prioridade" : "Ver agenda"} <ArrowRight size={16}/>
-            </Link>
+            <div className={styles.bannerActions}>
+              <Link href={focusHref ?? "#planejamento"}>{focusHref ? "Abrir prioridade" : "Ver agenda"} <ArrowRight size={16}/></Link>
+              {s.role === "owner" && !horizon && <Link className={styles.planLink} href="/inteligencia">Revisar plano <ArrowRight size={15}/></Link>}
+            </div>
           </section>
           <nav aria-label="Resumo do período" className={styles.metrics}>
-            {indicators.map(({ id, label, value, icon: Icon }) => {
+            {indicators.map(({ id, label, value, caption,points,chart,icon: Icon }) => {
               const content = (
                 <>
                   <span className={styles.ico}><Icon size={21} aria-hidden /></span>
-                  <span className={styles.metricText}>{label}<strong>{value}</strong></span>
+                  <span className={styles.metricText}>{label}</span>
+                  <strong title={String(value)}>{value}</strong>
+                  <small>{caption}</small>
+                  <Distribution id={id} slots={points} title={chart}/>
                 </>
               );
               const kind = id === "acoes" ? actionKind : id === "reunioes" ? meetingKind : null;
-              if (kind && value > 0) {
+              if (kind && typeof value==="number" && value > 0) {
                 return <PlanningMetric key={id} title={label} kind={id} rows={
                   planningRows({ items: sortedPlanning.filter(item => item.kind === kind), today, agenda })
                 }>{content}</PlanningMetric>;
               }
-              return <a key={id} href={"#" + (kind ? "planejamento" : id)} className={`wp-metric ${styles.metric}`} data-kind={id}>{content}</a>;
+              return <a key={id} href={id==="vendas"?"/results?tab=sales":"#" + (kind ? "planejamento" : id)} className={`wp-metric ${styles.metric}`} data-kind={id}>{content}</a>;
             })}
           </nav>
         </section>
@@ -498,6 +517,31 @@ export default async function MyDay({
           <DayList id="planejamento" title={teamView ? "Agenda da equipe" : "Minha agenda"} notice={agenda && <div className="flex flex-wrap gap-3"><Link className={styles.more} href={"/agenda?vista=programacao&data="+firstDay}>Programação</Link><Link className={styles.more} href={"/agenda?vista=dia&data=" + firstDay}>Abrir agenda <ArrowRight size={15}/></Link></div>} empty="Nenhum compromisso previsto para este período.">
             {planningRows({ items: sortedPlanning, today, agenda })}
           </DayList>
+          {canUseModule(s,"inbox") && <InboxPhotos>
+            <DayList id="conversas" title="Aguardando atendimento" icon={<MessagesSquare size={19}/>}
+              notice={<Link href="/inbox" className={styles.more}>Abrir caixa <ArrowRight size={15}/></Link>}
+              empty="Nenhuma conversa aguardando atendimento.">
+              {waiting.map(x=>{
+                const delay = textoMinutos(minutosDeEspera(esperaInicio(x) ?? "", now.getTime()));
+                const status = x.sla ? slaStatus(x.sla,now.getTime()) : null;
+                const owner = x.assigneeId ? (x.assigneeId === team.current ? "Seu atendimento" : membership.get(x.assigneeId) ?? "Atendimento da equipe") : "Sem responsável";
+                const subtitle = [CHANNEL_LABEL[x.channel],owner,status && slaLabels[status]].filter(Boolean).join(" · ");
+                return <li key={x.id}><Link href={"/inbox?conversation="+encodeURIComponent(x.id)} className={styles.row} title={subtitle}>
+                  <AvatarChannel channel={x.channel}><CustomerAvatar name={x.contact.name} seed={x.contact.id} channel={x.channel} size="md"/></AvatarChannel>
+                  <span className={styles.copy}><b>{x.contact.name}</b><small>{previewText(x.preview) || subtitle}</small></span>
+                  <span className={status==="overdue" ? styles.late : styles.elapsed}><Clock3 size={13}/>{delay}</span>
+                  <ChevronRight size={15} aria-hidden/>
+                </Link></li>;
+              })}
+            </DayList>
+          </InboxPhotos>}
+        </div>
+        {!horizon && <CourseDeadlines session={s}/>}
+        {!horizon && s.role==="owner" && <><MarketingDay org={org}/><CommunityDay/></>}
+        {!horizon && s.role==="owner" && canUseModule(s,"agent") && <MissionDay org={org} member={team.current}/>}
+        {!horizon && <ManagementDay org={org} owner={s.role==="owner"} member={team.current} personal={showTasks} />}
+        <aside className={styles.tracking} aria-label="Acompanhamento">
+          {!!portalPending.length&&<Section icon={PortalIcon} title="Pendências do portal" limit={3} rows={portalPending.map(r=>({id:r.id,title:r.title,detail:r.name+" · "+(r.assigneeId?"Em atendimento":"Sem responsável"),href:portalHref(r.id)}))}/>}
           <DayList id="atencao" title="Prioridades" icon={<Target size={19}/>} notice={s.role === "owner" && <Link className={styles.more} href="/inteligencia?area=radar"><Sparkles size={16}/>Ver radar de oportunidades</Link>} empty="Nenhuma pendência urgente no momento.">
             {attention.map((row, index) => {
               const wait = waitingDetails.get(row.id);
@@ -516,29 +560,6 @@ export default async function MyDay({
               );
             })}
           </DayList>
-        </div>
-        {!horizon && <CourseDeadlines session={s}/>}
-        {!horizon && s.role==="owner" && <><MarketingDay org={org}/><CommunityDay/></>}
-        {!horizon && <ManagementDay org={org} owner={s.role==="owner"} member={team.current} personal={showTasks} />}
-        <aside className={styles.tracking} aria-label="Acompanhamento">
-          {!!portalPending.length&&<Section icon={PortalIcon} title="Pendências do portal" limit={3} rows={portalPending.map(r=>({id:r.id,title:r.title,detail:r.name+" · "+(r.assigneeId?"Em atendimento":"Sem responsável"),href:portalHref(r.id)}))}/>}
-          {canUseModule(s, "inbox") && <Section
-            id="conversas"
-            empty="Nenhuma conversa aguardando atendimento."
-            title="Conversas aguardando atendimento"
-            icon={MessagesSquare}
-            limit={3}
-            rows={waiting.map((x) => ({
-              id: x.id,
-              title: x.contact.name,
-              detail: [
-                x.assigneeId ? (x.assigneeId === team.current ? "Seu atendimento" : membership.get(x.assigneeId) ?? "Atendimento da equipe") : "Sem responsável",
-                x.sla && slaStatus(x.sla, now.getTime()) !== "overdue" ? slaLabels[slaStatus(x.sla, now.getTime())] : null,
-              ].filter(Boolean).join(" · "),
-              overdue: x.sla && slaStatus(x.sla, now.getTime()) === "overdue" ? "SLA vencido" : undefined,
-              href: "/inbox?conversation=" + encodeURIComponent(x.id),
-            }))}
-          />}
           <DayNotifications timezone={timezone} />
           {showTasks && <Section limit={3} id="tarefas" title={teamView ? "Tarefas da equipe" : horizon ? "Minhas tarefas do período" : "Minhas tarefas de hoje"} icon={ListChecks}
             empty={horizon ? "Nenhuma tarefa pendente neste período." : "Nenhuma tarefa pendente para hoje."}

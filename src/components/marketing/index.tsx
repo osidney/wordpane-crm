@@ -55,13 +55,32 @@ import {
   date,
 } from "./charts";
 import { Agent, Campaigns, Quality, Detail } from "./reports";
-import { ChartSpline, Waypoints } from "lucide-react";
+import { ChartSpline, Waypoints, Route, Link2 } from "lucide-react";
 import dynamic from "next/dynamic";
 const ConversionCenter = dynamic(() =>
   import("./conversion-center").then((m) => m.ConversionCenter),
 );
 import s from "./marketing.module.css";
 
+const PaidIntake = dynamic(() =>
+  import("./paid-intake").then((m) => m.PaidIntake),
+);
+const PaidRules = dynamic(() =>
+  import("./paid-rules").then((m) => m.PaidRules),
+);
+const PaidSpecialist = dynamic(() =>
+  import("./paid-specialist").then((m) => m.PaidSpecialist),
+);
+const Profit = dynamic(() => import("./paid-insights").then((m) => m.Profit));
+const Journeys = dynamic(() =>
+  import("./paid-insights").then((m) => m.Journeys),
+);
+const Diagnostics = dynamic(() =>
+  import("./paid-insights").then((m) => m.Diagnostics),
+);
+const Tracking = dynamic(() =>
+  import("./paid-insights").then((m) => m.Tracking),
+);
 const groups = [
   {
     label: "Visão geral",
@@ -74,6 +93,9 @@ const groups = [
     items: [
       { value: "traffic", label: "Tráfego pago", icon: MousePointerClick },
       { value: "campaigns", label: "Campanhas", icon: Megaphone },
+      { value: "conjuntos", label: "Conjuntos de anúncios", icon: Workflow },
+      { value: "publicos", label: "Públicos", icon: UsersRound },
+      { value: "rentabilidade", label: "Rentabilidade", icon: HandCoins },
       { value: "creatives", label: "Criativos", icon: Images },
     ],
   },
@@ -89,17 +111,29 @@ const groups = [
     label: "Conversões",
     icon: TrendingUp,
     items: [
+      { value: "jornada", label: "Jornada dos clientes", icon: Route },
       { value: "funnel", label: "Funil e vendas", icon: Workflow },
       { value: "reports", label: "Relatórios", icon: Files },
       { value: "return", label: "Retorno", icon: HandCoins },
       { value: "quality", label: "Qualidade dos leads", icon: UsersRound },
       { value: "conversions", label: "Eventos de conversão", icon: Waypoints },
+      { value: "diagnostico", label: "Diagnóstico", icon: ShieldCheck },
+      { value: "rastreamento", label: "Rastreamento", icon: Link2 },
+      { value: "captacao", label: "Captação de leads", icon: ClipboardList },
+      { value: "regras", label: "Automações", icon: Workflow },
     ],
   },
   {
     label: "Análises com IA",
     icon: Sparkles,
-    items: [{ value: "ai", label: "Análises com IA", icon: Sparkles }],
+    items: [
+      { value: "ai", label: "Análises com IA", icon: Sparkles },
+      {
+        value: "especialista",
+        label: "Especialista em tráfego",
+        icon: ChartSpline,
+      },
+    ],
   },
 ] as const;
 type Tab =
@@ -175,6 +209,10 @@ function Workspace(props: Props) {
       router.push("/redes-sociais?section=desempenho&days=" + days);
       return;
     }
+    const url = new URL(window.location.href);
+    url.searchParams.set("section", t);
+    url.searchParams.delete("adsError");
+    window.history.replaceState(null, "", url);
     open(c);
     setTab(t);
     page.current?.scrollTo({ top: 0 });
@@ -272,6 +310,7 @@ function Workspace(props: Props) {
     },
     setup: props.setup ?? { segments: [] },
   };
+  const globalTab = ["captacao", "diagnostico", "regras"].includes(tab);
   const costs = data.campaigns
     .filter((c) => c.sales > 0)
     .sort((a, b) => a.spend / a.sales - b.spend / b.sales)
@@ -296,7 +335,7 @@ function Workspace(props: Props) {
                 <Cable size={15} />
                 Contas conectadas
               </Button>
-              {tab !== "accounts" && (
+              {tab !== "accounts" && !globalTab && (
                 <>
                   <label className={s.person}>
                     <CalendarDays size={16} />
@@ -378,7 +417,7 @@ function Workspace(props: Props) {
             days={days as 7 | 30 | 90}
           />
         )}
-        {!siteTab && tab !== "accounts" && (
+        {!siteTab && tab !== "accounts" && !globalTab && (
           <>
             {(accounts.length > 1 || selection || provider) && (
               <div className={s.between}>
@@ -457,6 +496,10 @@ function Workspace(props: Props) {
                 <div>
                   <Button onClick={() => go("accounts")}>
                     <Cable size={16} /> Ver conexões
+                  </Button>{" "}
+                  <Button variant="outline" onClick={() => go("diagnostico")}>
+                    <ShieldCheck size={16} />
+                    Diagnóstico
                   </Button>
                 </div>
               </div>
@@ -479,6 +522,35 @@ function Workspace(props: Props) {
               )
             )}
           </>
+        )}
+        {tab === "regras" && <PaidRules />}
+        {tab === "captacao" && <PaidIntake />}
+        {tab === "especialista" && (
+          <PaidSpecialist
+            data={data}
+            accounts={accounts}
+            days={days}
+            provider={provider}
+            account={account}
+          />
+        )}
+        {tab === "jornada" && <Journeys scope={paid.scope} />}
+        {tab === "diagnostico" && <Diagnostics />}
+        {tab === "rastreamento" && <Tracking data={data} />}
+        {(tab === "rentabilidade" ||
+          tab === "conjuntos" ||
+          tab === "publicos") && (
+          <Profit
+            key={tab}
+            data={data}
+            view={
+              tab === "conjuntos"
+                ? "group"
+                : tab === "publicos"
+                  ? "audience"
+                  : "channel"
+            }
+          />
         )}
         {tab === "reports" && (
           <ReportPreview

@@ -49,7 +49,7 @@ type KbEntry = {
   content: string | null;
 };
 
-export function AgentClient({managed=false}:{managed?:boolean}={}) {
+export function AgentClient({managed=false,back}:{managed?:boolean;back?:React.ReactNode}={}) {
   const [profile, setProfile] = useState<Profile | null>(null);
   const [aiConfigured, setAiConfigured] = useState(true);
   const [aiMensaje, setAiMensaje] = useState<string | null>(null);
@@ -170,6 +170,7 @@ export function AgentClient({managed=false}:{managed?:boolean}={}) {
   return (
     <main className="h-full overflow-y-auto bg-subtle">
     <div className="mx-auto grid wp-module-body gap-3">
+      {back}
       <PageHeader
         title="Agente de IA"
         description={profile.name || role.etiqueta}

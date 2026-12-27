@@ -66,6 +66,12 @@ export async function report(org: string, notify = false) {
       ),
     ),
   ].filter((l) => l.limit > 0);
+  if(notify){
+    const [info]=await pg`select (settings->>'budget')::numeric budget from ai_center where organization_id=${org}`
+    const budget=Number(info?.budget)
+    if(budget>0&&rows.reduce((a,r)=>a+r.amount+r.pending,0)>=budget*.8)
+      await pg`insert into agent_finance_notice(organization_id,period,scope,label,threshold) values(${org},${period},'center','Central de IA',80) on conflict do nothing`
+  }
   if (notify && settings.recipients.length) {
     for (const l of limits)
       for (const threshold of reached(l.used, l.limit, settings.thresholds)) {
@@ -87,11 +93,11 @@ export async function financeNotices(s: SessionContext) {
   if (s.role !== "owner") return [];
   const pg = getSql();
   const rows =
-    await pg`select n.id,n.label,n.threshold,n.created_at from agent_finance_notice n
+    await pg`select n.id,n.label,n.threshold,n.created_at,n.scope from agent_finance_notice n
  join agent_finance f on f.organization_id=n.organization_id
  join member m on m.organization_id=n.organization_id and m.user_id=${s.userId} and m.role='owner'
- where n.organization_id=${s.organizationId} and f.settings->'recipients' @> jsonb_build_array(m.id)
- and f.settings->'thresholds' @> jsonb_build_array(n.threshold) and not(m.id=any(n.seen_by))
+ where n.organization_id=${s.organizationId} and ((n.scope='center' and exists(select 1 from ai_center c where c.organization_id=n.organization_id and (c.settings->>'budget')::numeric>0)) or (n.scope<>'center' and f.settings->'recipients' @> jsonb_build_array(m.id)
+ and f.settings->'thresholds' @> jsonb_build_array(n.threshold))) and not(m.id=any(n.seen_by))
  and n.period=${todayInTz(new Date(), await businessTimezone(s.organizationId)).slice(0, 7)}
  order by n.created_at desc limit 20`;
   return rows.map((r) => ({
@@ -102,7 +108,7 @@ export async function financeNotices(s: SessionContext) {
     contact: r.label,
     source: r.threshold + "% do limite mensal atingido",
     due: r.created_at,
-    href: "/agent#custos",
+    href: r.scope==="center"?"/settings/ai?aba=uso":"/agent#custos",
   }));
 }
 export async function dismissFinance(s: SessionContext, id: string) {
@@ -111,7 +117,7 @@ export async function dismissFinance(s: SessionContext, id: string) {
 }
 export async function processFinance() {
   const orgs =
-    await getSql()`update agent_finance set next_check=now()+interval '1 minute' where organization_id in (select organization_id from agent_finance where next_check<=now() and jsonb_array_length(settings->'recipients')>0 order by next_check limit 20 for update skip locked) returning organization_id`;
+    await getSql()`update agent_finance set next_check=now()+interval '1 minute' where organization_id in (select organization_id from agent_finance where next_check<=now() and (jsonb_array_length(settings->'recipients')>0 or exists(select 1 from ai_center c where c.organization_id=agent_finance.organization_id and (c.settings->>'budget')::numeric>0)) order by next_check limit 20 for update skip locked) returning organization_id`;
   for (const row of orgs)
     await report(row.organization_id, true).catch(() =>
       console.warn("Falha na atualização dos alertas de orçamento."),

@@ -1,36 +1,23 @@
 import { getSql } from "@/lib/db";
-import type { SessionContext } from "@/lib/auth/session";
 import { listUazAccounts } from "@/server/uazapi/settings";
+import { listWameAccounts } from "./wame";
 import { enabledChannelsForOrg } from "@/server/channels/enabled";
 import { extraInboxEnabled, listedAccounts } from "@/server/zernio/inbox-extra";
 import { CHANNEL_LABEL } from "@/lib/channels";
 
-export async function connectionAllowed(session: SessionContext, key: string) {
-  if (session.role === "owner") return true;
-  const [row] = await getSql()`select crm_can_use_connection(${session.organizationId},${key},m.id) allowed
-    from member m where m.organization_id=${session.organizationId} and m.user_id=${session.userId}`;
-  return row?.allowed === true;
-}
-
-export async function allowedConnections<T>(session: SessionContext, accounts: readonly T[], key: (account:T)=>string) {
-  if (!accounts.length || session.role === "owner") return [...accounts];
-  const pg = getSql();
-  const rows = await pg<{ connection: string }[]>`select distinct account.connection from unnest(${pg.array(accounts.map(key))}::text[]) account(connection)
-    join member m on m.organization_id=${session.organizationId} and m.user_id=${session.userId}
-    where crm_can_use_connection(m.organization_id,account.connection,m.id)`;
-  const allowed = new Set(rows.map(row=>row.connection));
-  return accounts.filter(account=>allowed.has(key(account)));
-}
+export { allowedConnections, connectionAllowed } from "./connection-policy";
 
 async function connections(org: string) {
   const [whatsapp, extra] = await Promise.all([listUazAccounts(org),(await extraInboxEnabled(org)) ? listedAccounts(org) : []]);
-  const native = [...await enabledChannelsForOrg(org)].filter(channel=>channel!=="whatsapp").map(channel=>({
+  const [otherChannels, wame] = await Promise.all([enabledChannelsForOrg(org), listWameAccounts(org)]);
+  const native = [...otherChannels].filter(channel=>channel!=="whatsapp").map(channel=>({
     key:channel+":principal",name:CHANNEL_LABEL[channel],channel:CHANNEL_LABEL[channel],
   }));
   return [
     ...whatsapp.map(account=>({key:"whatsapp:"+account.key,name:account.name,channel:"WhatsApp · Uazapi"})),
     ...(!whatsapp.some(account=>account.key==="principal") ? [{key:"whatsapp:principal",name:"WhatsApp principal",channel:"WhatsApp"}] : []),
     ...native,
+    ...wame.map(({ key, name, channel }) => ({ key, name, channel: CHANNEL_LABEL[channel] + " · WAME" })),
     ...extra.map(account=>({key:"zernio:"+account.accountId,name:account.name,channel:"Zernio · "+account.platform})),
   ];
 }

@@ -1,8 +1,9 @@
 import { listUazAccounts } from "@/server/uazapi/settings";
-import { eq, max } from "drizzle-orm";
+import { and, eq, max, notLike } from "drizzle-orm";
 import { CHANNEL_ORDER, type Channel } from "@/lib/channels";
 import { getDb, schema } from "@/lib/db";
 import { scoped } from "@/lib/db/tenant";
+import { listWameAccounts } from "./wame";
 import { enabledChannelsForOrg } from "@/server/channels/enabled";
 import { getInstagramCredentialsByOrg } from "@/server/instagram/credentials";
 import { getMessengerCredentialsByOrg } from "@/server/messenger/credentials";
@@ -40,7 +41,7 @@ export type ChannelStatus = {
   accountKey?: string;
   channel: Channel;
   connected: boolean;
-  source: "meta" | "zernio" | "uazapi" | null;
+  source: "meta" | "zernio" | "uazapi" | "wame" | null;
   /** La cuenta, el número o la página, como lo reconoce una persona. */
   account: string | null;
   status: "connected" | "reconnect_required" | null;
@@ -65,11 +66,16 @@ async function lastInboundByChannel(
       last: max(schema.conversation.lastInboundAt),
     })
     .from(schema.conversation)
+    .innerJoin(schema.contact, and(
+      eq(schema.contact.organizationId, schema.conversation.organizationId),
+      eq(schema.contact.id, schema.conversation.contactId)
+    ))
     .where(
       scoped(
         schema.conversation.organizationId,
         organizationId,
-        eq(schema.conversation.isTest, false)
+        eq(schema.conversation.isTest, false),
+        notLike(schema.contact.waIdentity, "wame:%")
       )
     )
     .groupBy(schema.conversation.channel);
@@ -110,7 +116,7 @@ function saludDe(conn: ZernioConnection, lectura: Lectura): ChannelStatus["healt
 }
 
 export async function channelsStatus(organizationId: string, options?: { localOnly?: boolean }): Promise<ChannelStatus[]> {
-  const encendidos = await enabledChannelsForOrg(organizationId);
+  const [encendidos, wame] = await Promise.all([enabledChannelsForOrg(organizationId), listWameAccounts(organizationId)]);
   const [ultimos, wa, ig, fb, zernio, accounts] = await Promise.all([
     lastInboundByChannel(organizationId),
     getCredentialsByOrg(organizationId),
@@ -129,6 +135,19 @@ export async function channelsStatus(organizationId: string, options?: { localOn
 
   const filas: ChannelStatus[] = [];
   for (const channel of CHANNEL_ORDER) {
+    for (const account of wame) {
+      if (account.channel !== channel) continue;
+      filas.push({
+        channel,
+        accountKey: "wame-" + account.id,
+        account: account.name,
+        connected: account.connected,
+        source: "wame",
+        status: account.blocked ? "reconnect_required" : account.connected ? "connected" : null,
+        lastInboundAt: account.lastInboundAt,
+        health: null,
+      });
+    }
     if (!encendidos.has(channel)) continue;
     const base = { channel, lastInboundAt: ultimos[channel] ?? null };
 

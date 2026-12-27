@@ -89,14 +89,15 @@ export async function findWhatsappContact(
   db: Pick<ReturnType<typeof getDb>, "select"> = getDb(),
 ) {
   const matchers = [eq(schema.contact.waIdentity, resolved.identity)];
-  if (resolved.waUserId && !resolved.identity.startsWith("uazacct:")) {
+  const wame = resolved.identity.startsWith("wame:");
+  if (resolved.waUserId && !wame && !resolved.identity.startsWith("uazacct:")) {
     matchers.push(eq(schema.contact.waUserId, resolved.waUserId));
     matchers.push(
       eq(schema.contact.waIdentity, `${BSUID_PREFIX}${resolved.waUserId}`)
     );
   }
   const named = resolved.identity.startsWith("uazacct:");
-  if (resolved.phone && !isUazGroup(resolved.identity)) {
+  if (resolved.phone && !wame && !isUazGroup(resolved.identity)) {
     const number = whatsappNumberMatch(uazKey(resolved.identity), resolved.phone);
     matchers.push(resolved.waUserId ? and(number, isNull(schema.contact.waUserId))! : number);
   }
@@ -108,6 +109,7 @@ export async function findWhatsappContact(
       and(
         eq(schema.contact.organizationId, organizationId),
         eq(schema.contact.channel, "whatsapp"),
+        wame ? undefined : notLike(schema.contact.waIdentity, "wame:%"),
         named ? undefined : notLike(schema.contact.waIdentity, "uazacct:%"),
         or(...matchers)
       )
@@ -128,6 +130,7 @@ export async function findWhatsappContact(
  */
 export function parseIdentity(identity: string): ResolvedIdentity | null {
   if (
+    identity.startsWith("wame:") ||
     identity.startsWith("uazacct:") ||
     identity.startsWith(IG_PREFIX) ||
     identity.startsWith(FB_PREFIX) ||
@@ -252,7 +255,7 @@ export async function getOrCreateContactByIdentity(
     return { contact: contactIg, isNew: false };
   }
 
-  if (resolved.phone && whatsappNumbers(resolved.phone).length > 1) {
+  if (resolved.phone && !resolved.identity.startsWith("wame:") && whatsappNumbers(resolved.phone).length > 1) {
     const phone = resolved.phone;
     return db.transaction(async tx => {
       await lockWhatsappNumber(tx, organizationId, uazKey(resolved.identity), phone);

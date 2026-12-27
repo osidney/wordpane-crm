@@ -2,6 +2,7 @@ import { allowedConnections, connectionAllowed } from "@/server/channels/connect
 import { withAuth } from "@/lib/api";
 import { CHANNEL_ORDER, type Channel } from "@/lib/channels";
 import { isEmailPlatform } from "@/lib/zernio-inbox";
+import { listWameAccounts } from "@/server/channels/wame";
 import { enabledChannelsForOrg } from "@/server/channels/enabled";
 import { getCredentialsByOrg } from "@/server/whatsapp/credentials";
 import { getInstagramCredentialsByOrg } from "@/server/instagram/credentials";
@@ -13,7 +14,7 @@ import { accountHealth, fetchZernioAccounts, type ZernioAccount } from "@/server
 
 export const GET = withAuth(async session => {
   const org=session.organizationId;
-  const enabled = await enabledChannelsForOrg(org);
+  const [enabled, wame] = await Promise.all([enabledChannelsForOrg(org), listWameAccounts(org)]);
   const [wa, uaz, instagram, messenger, tiktok, extra] = await Promise.all([
     getCredentialsByOrg(org), listUazAccounts(org),
     enabled.has("instagram") ? getInstagramCredentialsByOrg(org) : null,
@@ -53,9 +54,15 @@ export const GET = withAuth(async session => {
       connected.add(channel);
     })),
   ]);
+  const instagramDirectory = connected.has("instagram");
+  const visibleWame = await allowedConnections(session, wame.filter(account => account.connected), account => account.key);
+  for (const account of visibleWame) {
+    enabled.add(account.channel);
+    connected.add(account.channel);
+  }
   const numbers=visibleNumbers.filter(a=>a.connected).map(a=>({key:a.key,name:a.name,uaz:true}));
   if(wa?.status==="connected" && !uaz.some(a=>a.key==="principal") && await connectionAllowed(session,"whatsapp:principal"))
     numbers.push({key:"principal", name:wa.displayPhoneNumber || "WhatsApp oficial",uaz:false});
-  return Response.json({numbers:enabled.has("whatsapp") ? numbers : [],channels: CHANNEL_ORDER.filter(c => enabled.has(c) && connected.has(c)), mailboxes: mailboxes.filter(Boolean)},
+  return Response.json({instagramDirectory,numbers:enabled.has("whatsapp") ? numbers : [],channels: CHANNEL_ORDER.filter(c => enabled.has(c) && connected.has(c)), mailboxes: mailboxes.filter(Boolean)},
     {headers:{"Cache-Control":"private, no-store"}});
 });

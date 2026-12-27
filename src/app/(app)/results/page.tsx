@@ -1,3 +1,4 @@
+import { enabledChannelsForOrg } from "@/server/channels/enabled";
 import {portalVisible,portalStats} from "@/server/customer-portal/inbox";
 import { showInstagramAutomations } from "@/server/instagram/automation-store";
 import { slaFor } from "@/server/sla/settings";
@@ -55,7 +56,8 @@ export default async function ResultsPage({searchParams}:{searchParams:Promise<{
   const followup=canUseModule(session,"inbox") && await followupEnabled(org) ? (await followupDetails(session)).totals : null;
   const training = await trainingSummary(session);
   const portal=await portalVisible(session)?await portalStats(org):null;
-  return <ResultsClient portal={portal&&<BusinessSection title="Portal do cliente · visão geral independente dos filtros"
+  const channels = await enabledChannelsForOrg(org, { includeWame: true, viewer: session });
+  return <ResultsClient telegram={channels.has("telegram")} missions={session.role==="owner" && canUseModule(session,"agent")} portal={portal&&<BusinessSection title="Portal do cliente · visão geral independente dos filtros"
     actions={<Link href="/inbox?canal=portal" className={buttonVariants({variant:"outline",size:"sm"})}>Ver solicitações</Link>}>
     <BusinessSummary>
       <BusinessMetric label="Pendentes agora" value={portal.pending} icon={MessageSquareText}/>

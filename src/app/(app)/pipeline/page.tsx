@@ -14,5 +14,5 @@ export default async function PipelinePage({searchParams}:{searchParams:Promise<
   const followupRules=mayManageRules(actor)&&await followupEnabled(actor.organizationId);
   const {oferta,nota,entrada} = await searchParams;
   const canRename = canConfigure(actor.role) && canUseModule(actor,"settings",true) && !needsConversationFilter(actor);
-  return <PipelineClient canRename={canRename} legal={legal} followupRules={followupRules} key={entrada ?? nota} initialLead={oferta ?? null}/>;
+  return <PipelineClient canCreate={canUseModule(actor,"pipeline",true) && canUseModule(actor,"contacts",true) && !needsConversationFilter(actor)} canRename={canRename} legal={legal} followupRules={followupRules} key={entrada ?? nota} initialLead={oferta ?? null}/>;
 }

@@ -30,7 +30,7 @@ export default async function InboxPage() {
    * repintaría la lista entera.
    */
   const session = await getSessionOrNull();
-  const enabled = await enabledChannelsForOrg(session?.organizationId);
+  const enabled = await enabledChannelsForOrg(session?.organizationId, { includeWame: true, viewer: session });
   const channels = CHANNEL_ORDER.filter((c) => enabled.has(c));
 
   // 026 — Eliminar una conversación es de quien administra el negocio. El

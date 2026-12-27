@@ -1,0 +1,62 @@
+.pager {
+  container: catalog / inline-size;
+}
+.track {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 0.4rem 1rem;
+}
+.numbers {
+  min-width: 0;
+  width: 100%;
+}
+.number {
+  display: inline-flex;
+  gap: 0.5rem;
+  align-items: center;
+}
+@container catalog (min-width: 52rem) {
+  .track {
+    justify-content: space-between;
+  }
+  .numbers {
+    width: min(100%, 37rem);
+    margin-left: auto;
+  }
+}
+@container catalog (max-width: 36.99rem) {
+  .number:not(:has([aria-current])),
+  .dots {
+    display: none;
+  }
+}
+.toolbar {
+  container: tools / inline-size;
+}
+.bar {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.65rem;
+  align-items: center;
+}
+.bar label {
+  grid-column: span 2;
+}
+.bar button {
+  height: 2.5rem;
+}
+@container tools (max-width: 50rem) {
+  .bar {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@container tools (max-width: 24rem) {
+  .bar {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .bar label {
+    grid-column: auto;
+  }
+}

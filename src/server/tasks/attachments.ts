@@ -1,8 +1,8 @@
 import { extname } from "node:path";
+import { taskFileLimit as maxSize, taskBatchLimit, taskBatchError, taskFileError } from "@/lib/task-files";
 import { TaskError } from "./model";
 
-const maxSize = 5 * 1024 * 1024;
-const maxRequest = maxSize + 16 * 1024;
+export type TaskFile = ReturnType<typeof parseAttachment>;
 const tooLarge = () => new TaskError(413, "O anexo pode ter até 5 MB.");
 
 export function parseAttachment(filename: string, content: Buffer) {
@@ -51,11 +51,12 @@ export function parseAttachment(filename: string, content: Buffer) {
   return { name, content, mime };
 }
 
-export async function readUpload(req: Request) {
+// Limit the stream even when the browser or proxy omits Content-Length.
+async function readForm(req: Request, maxRequest: number, limitError: () => TaskError) {
   const type = req.headers.get("content-type") ?? "";
   if (!type.toLowerCase().startsWith("multipart/form-data;") || !req.body)
     throw new TaskError(422, "Selecione um anexo.");
-  if (Number(req.headers.get("content-length")) > maxRequest) throw tooLarge();
+  if (Number(req.headers.get("content-length")) > maxRequest) throw limitError();
   const stream = req.body.getReader(),
     chunks: Uint8Array[] = [];
   let length = 0;
@@ -66,7 +67,7 @@ export async function readUpload(req: Request) {
       length += chunk.value.length;
       if (length > maxRequest) {
         await stream.cancel();
-        throw tooLarge();
+        throw limitError();
       }
       chunks.push(chunk.value);
     }
@@ -78,8 +79,41 @@ export async function readUpload(req: Request) {
   })
     .formData()
     .catch(() => null);
-  const file = form?.get("file");
-  if (!file || typeof file === "string" || form!.getAll("file").length !== 1)
+  if (!form) throw new TaskError(422, "Confira os anexos e tente novamente.");
+  return form;
+}
+
+export async function readUpload(req: Request) {
+  const form = await readForm(req, maxSize + 16 * 1024, tooLarge);
+  const file = form.get("file");
+  if (!file || typeof file === "string" || form.getAll("file").length !== 1)
     throw new TaskError(422, "Selecione um único anexo.");
   return parseAttachment(file.name, Buffer.from(await file.arrayBuffer()));
+}
+
+// The extra space accommodates the rich-text JSON and the multipart headers.
+export async function readTaskFiles(req: Request, withPayload = true) {
+  const form = await readForm(req, taskBatchLimit + 1024 * 1024, () => new TaskError(413, taskBatchError));
+  const fields = form.getAll("payload");
+  if ((withPayload ? fields.length !== 1 || typeof fields[0] !== "string" : fields.length !== 0)
+      || Array.from(form.keys()).some(key => key !== "file" && key !== "payload"))
+    throw new TaskError(422, "Confira os dados da tarefa.");
+  const files = form.getAll("file");
+  if (!files.length || !files.every(file => typeof file !== "string"))
+    throw new TaskError(422, "Selecione um anexo.");
+  const issue = taskFileError(files);
+  if (issue) throw new TaskError(files.some(file => file.size > maxSize) || issue === taskBatchError ? 413 : 422, issue);
+  const attachments: TaskFile[] = [];
+  for (const file of files) {
+    attachments.push(parseAttachment(file.name, Buffer.from(await file.arrayBuffer())));
+  }
+  let payload: unknown;
+  if (withPayload) {
+    try {
+      payload = JSON.parse(String(fields[0]));
+    } catch {
+      throw new TaskError(422, "Confira os dados da tarefa.");
+    }
+  }
+  return { payload, attachments };
 }

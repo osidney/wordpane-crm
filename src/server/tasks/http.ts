@@ -1,5 +1,6 @@
 import { z } from "zod";
-import { withAuth, apiError } from "@/lib/api";
+import { readTaskFiles, type TaskFile } from "./attachments";
+import { withAuth, apiError, parseBody } from "@/lib/api";
 import type { SessionContext } from "@/lib/auth/session";
 import { mismoOrigen } from "@/server/oauth/puerta";
 import { tasksEnabled } from "./access";
@@ -32,4 +33,16 @@ export function checkTaskId(id: string) {
   if (!z.uuid().safeParse(id).success)
     throw new TaskError(404, "Tarefa não encontrada.");
   return id;
+}
+
+export async function parseTaskBody<T>(req: Request, schema: z.ZodType<T>) {
+  if (!req.headers.get("content-type")?.toLowerCase().startsWith("multipart/form-data")) {
+    const body = await parseBody(req, schema);
+    return { ...body, attachments: [] as TaskFile[] };
+  }
+  const { payload, attachments } = await readTaskFiles(req);
+  const result = schema.safeParse(payload);
+  if (!result.success)
+    return { ok: false as const, response: apiError(422, "invalid_body", "Confira os campos enviados com os anexos.") };
+  return { ok: true as const, data: result.data, attachments };
 }

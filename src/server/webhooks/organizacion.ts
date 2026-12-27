@@ -10,6 +10,7 @@ import { zernioTargetChannel } from "@/server/zernio/dispatch";
 import { findZernioConnection } from "@/server/zernio/conexiones";
 import type { ZernioEvent } from "@/server/zernio";
 import type { FuenteWebhook } from "./eventos";
+import type { WameEvent } from "@/server/wame/inbound";
 
 /**
  * 047 — A qué organización va un evento, resuelto ANTES de guardarlo
@@ -65,6 +66,9 @@ export async function resolverOrganizacion(
   b: Buscadores = buscadoresReales
 ): Promise<string | null> {
   switch (fuente) {
+    case "wame":
+      // O adaptador cria este objeto com a organização do token, nunca do corpo externo.
+      return (payload as WameEvent).organizationId;
     case "whatsapp": {
       const entries = (payload as WebhookPayload).entry ?? [];
       const porNumero = await primera(

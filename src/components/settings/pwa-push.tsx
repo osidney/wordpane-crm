@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { AlarmClock, CalendarDays, ListChecks, MessageCircle, MonitorSmartphone, UserPlus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { topicLabels, type Topic } from "@/lib/pwa-topics";
 import { platformFor } from "@/lib/pwa-install";
@@ -44,7 +45,9 @@ async function preference(
   return res.json();
 }
 
-export function PushPreferences() {
+const topicIcons = { inbox: MessageCircle, leads: UserPlus, tasks: ListChecks, calendar: CalendarDays, sla: AlarmClock };
+
+export function PushPreferences({ profile = false }: { profile?: boolean }) {
   const [state, set] = useState<{
     status: keyof typeof diagnosis;
     publicKey: string;
@@ -94,9 +97,6 @@ export function PushPreferences() {
               : "Este navegador não oferece suporte aos avisos em segundo plano.",
           );
         }
-        const reg = await navigator.serviceWorker.getRegistration("/");
-        if (!reg?.active) throw new Error();
-        if (!active) return;
         if (!publicKey) {
           const status =
             Notification.permission === "denied" ? "blocked" : "local";
@@ -104,6 +104,9 @@ export function PushPreferences() {
           notify(diagnosis[status]);
           return;
         }
+        const reg = await navigator.serviceWorker.getRegistration("/");
+        if (!reg?.active) throw new Error();
+        if (!active) return;
         const sub =
           Notification.permission === "denied"
             ? null
@@ -223,51 +226,8 @@ export function PushPreferences() {
       lock(false);
     }
   }
-  return (
-    <div className="grid gap-3 text-sm">
-      <p>
-        Receba um aviso de nova mensagem mesmo com o CRM fechado, sem exibir o
-        conteúdo da conversa.
-      </p>
-      <p role="status" className="rounded-xl bg-subtle p-3 text-text-2">
-        {message}
-      </p>
-      {prefs?.availableTopics?.length ? (
-        <fieldset
-          disabled={saving || busy}
-          className="grid min-w-0 divide-y rounded-xl border px-3"
-        >
-          <legend className="px-1 font-semibold">Avisos da minha conta</legend>
-          {prefs.availableTopics.map((t) => (
-            <label
-              key={t}
-              className="flex min-h-11 cursor-pointer items-center justify-between gap-2 py-2"
-            >
-              {topicLabels[t]}
-              <input
-                type="checkbox"
-                className="size-4 shrink-0 accent-[var(--accent)]"
-                checked={prefs.topics.includes(t)}
-                onChange={(e) =>
-                  update(
-                    e.target.checked
-                      ? [...prefs.topics, t]
-                      : prefs.topics.filter((k) => k !== t),
-                  )
-                }
-              />
-            </label>
-          ))}
-        </fieldset>
-      ) : null}
-      {prefs?.availableTopics?.length ? (
-        <p className="text-xs text-text-2" role="status">
-          {saving
-            ? "Salvando…"
-            : feedback ||
-              "A escolha vale para todos os dispositivos desta conta. Ative os avisos em cada dispositivo."}
-        </p>
-      ) : null}
+  const actions = (
+    <>
       {failed ? (
         <Button type="button" onClick={recheck}>
           Tentar novamente
@@ -281,11 +241,10 @@ export function PushPreferences() {
               </Button>
             ) : state.status === "on" || state.status === "local" ? (
               <>
-                <p className="text-xs text-text-2">
-                  O teste verifica somente este dispositivo e não usa o
-                  servidor.
-                </p>
-                <Button type="button" disabled={busy} onClick={test}>
+                {!profile && <p className="text-xs text-text-2">
+                  O teste verifica somente este dispositivo e não usa o servidor.
+                </p>}
+                <Button type="button" variant={profile ? "outline" : "default"} disabled={busy} onClick={test}>
                   Testar aviso local
                 </Button>
               </>
@@ -315,6 +274,62 @@ export function PushPreferences() {
           </>
         )
       )}
+    </>
+  );
+  return (
+    <div className="grid gap-3 text-sm">
+      {!profile && <>
+        <p>Receba um aviso de nova mensagem mesmo com o CRM fechado, sem exibir o conteúdo da conversa.</p>
+        <p role="status" className="rounded-xl bg-subtle p-3 text-text-2">{message}</p>
+      </>}
+      {prefs?.availableTopics?.length ? (
+        <fieldset
+          disabled={saving || busy}
+          className={profile ? "grid min-w-0 divide-y" : "grid min-w-0 divide-y rounded-xl border px-3"}
+        >
+          <legend className={profile ? "sr-only" : "px-1 font-semibold"}>Avisos da minha conta</legend>
+          {prefs.availableTopics.map((t) => {
+            const Icon = topicIcons[t];
+            return <label
+              key={t}
+              className="flex min-h-11 cursor-pointer items-center justify-between gap-2 py-2"
+            >
+              {profile && <Icon size={18} aria-hidden />}
+              {topicLabels[t]}
+              <input
+                type="checkbox"
+                className="size-4 shrink-0 accent-[var(--accent)]"
+                checked={prefs.topics.includes(t)}
+                onChange={(e) =>
+                  update(
+                    e.target.checked
+                      ? [...prefs.topics, t]
+                      : prefs.topics.filter((k) => k !== t),
+                  )
+                }
+              />
+            </label>;
+          })}
+        </fieldset>
+      ) : null}
+      {prefs?.availableTopics?.length ? (
+        <p className="text-xs text-text-2" role="status">
+          {saving
+            ? "Salvando…"
+            : feedback ||
+              (profile ? "Essas preferências valem para todos os seus dispositivos." :
+                "A escolha vale para todos os dispositivos desta conta. Ative os avisos em cada dispositivo.")}
+        </p>
+      ) : null}
+      {profile ? (
+        <div className="mt-1 flex flex-wrap items-center gap-3 rounded-xl bg-subtle p-4">
+          <div className="min-w-0 flex-1 basis-56 space-y-1.5">
+            <h3 className="flex items-center gap-2 font-semibold"><MonitorSmartphone size={17} aria-hidden />Neste dispositivo</h3>
+            <p role="status" className="text-sm text-text-2">{message}</p>
+          </div>
+          {actions}
+        </div>
+      ) : actions}
     </div>
   );
 }

@@ -26,6 +26,7 @@ export function whatsappNumberMatch(account: string, phone: string) {
     and(
       inArray(c.phone, numbers),
       notLike(c.waIdentity, "%@g.us"),
+      notLike(c.waIdentity, "wame:%"),
       account === PRIMARY_UAZ
         ? notLike(c.waIdentity, "uazacct:%")
         : sql`split_part(${c.waIdentity}, ':', 2)=${account} and ${c.waIdentity} like 'uazacct:%'`,

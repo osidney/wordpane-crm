@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { ArrowRightLeft, ClipboardList, UserRound } from "lucide-react";
+import { ContactAvatar } from "@/components/avatar";
 import { Button } from "@/components/ui/button";
 import { CrmDialog } from "@/components/ui/crm-dialog";
 import type { TeamDirectory } from "@/lib/work-queue";
@@ -25,6 +26,7 @@ export function Assignment({
     [error, setError] = useState("");
   const [transfer, setTransfer] = useState<{ target: string; readOnly: boolean } | null>(null);
   const [summary, setSummary] = useState("");
+  const assignee = fullWidth && team.members.find((member) => member.id === owner);
   const recipient = team.members.find((member) => member.id === transfer?.target);
 
   function closeTransfer() {
@@ -82,9 +84,14 @@ export function Assignment({
   }
 
   return (
-    <div className={fullWidth ? "w-full text-sm" : "max-w-[9rem] text-xs"}>
+    <div className={fullWidth ? "relative min-w-0 w-full text-sm" : "max-w-[9rem] text-xs"}>
+      {assignee && (
+        <div className="pointer-events-none absolute left-2 top-1.5">
+          <ContactAvatar name={assignee.name} seed={assignee.id} src={assignee.photo} size="sm" />
+        </div>
+      )}
       <select
-        className={fullWidth ? "w-full rounded-lg border bg-background px-3 py-2" : "w-full truncate rounded-lg border bg-background px-1 py-1.5"}
+        className={fullWidth ? "h-10 w-full truncate rounded-lg border bg-card pr-6 " + (assignee ? "pl-11" : "pl-3") : "w-full truncate rounded-lg border bg-background px-1 py-1.5"}
         aria-label="Responsável pelo atendimento"
         disabled={busy && !transfer}
         value={owner ?? ""}

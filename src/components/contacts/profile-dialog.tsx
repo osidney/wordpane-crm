@@ -53,7 +53,8 @@ type Props = {
   contact?: Pick<ContactDto,"id"|"name"|"phone"> & Partial<Pick<ContactDto,"notes"|"aiPaused"|"channel">>;
   billing?: boolean;
   onClose: () => void;
-  onSaved: (id: string) => void;
+  initialStageId?: string;
+  onSaved: (id: string, leadId?: string) => void;
   onExisting?: (id: string) => void;
 };
 type Page = "received" | "identity" | "address" | "networks" | "people" | "attendance" | "crm";
@@ -113,6 +114,7 @@ function Shortcut({ value, label }: { value: string; label: string }) {
 
 export function ProfileDialog({
   intelligence,
+  initialStageId,
   showRegistration,
   contact,
   billing,
@@ -186,7 +188,9 @@ export function ProfileDialog({
           const pipeline: { stages: StageDto[]; funnels: { id: string; name: string }[] } = await stageRes.json();
           setStages(pipeline.stages.filter(stage => stage.kind === "open"));
           setFunnels(pipeline.funnels);
-          setStage("");
+          if (initialStageId && !pipeline.stages.some(s => s.kind === "open" && s.id === initialStageId))
+            throw Error("A etapa escolhida não está mais disponível. Atualize o funil.");
+          setStage(initialStageId ?? "");
           if (accountRes.ok) {
             const rows: { key: string; name: string }[] =
               (await accountRes.json()).accounts ?? [];
@@ -206,7 +210,7 @@ export function ProfileDialog({
     }
     void load();
     return () => abort.abort();
-  }, [contactId, showRegistration]);
+  }, [contactId, showRegistration, initialStageId]);
   function field<K extends keyof ContactProfile>(
     key: K,
     value: ContactProfile[K],
@@ -247,6 +251,11 @@ export function ProfileDialog({
       setError("Informe o telefone com DDI e DDD.");
       return;
     }
+    if (!contact && initialStageId && !stages.some(option => option.id === stage)) {
+      setPage("identity");
+      setError("Escolha uma etapa aberta para criar a negociação.");
+      return;
+    }
     setSaving(true);
     try {
       const res = await fetch(
@@ -278,7 +287,7 @@ export function ProfileDialog({
           data.error?.message ?? "Não foi possível salvar o contato.",
         );
       }
-      onSaved(data.contact.id);
+      onSaved(data.contact.id, data.lead?.id);
     } catch (e) {
       setError((e as Error).message);
     } finally {
@@ -325,9 +334,9 @@ export function ProfileDialog({
             {profile.kind === "company" ? <Building2 /> : <ContactRound />}
           </span>}
           <div className="min-w-0 flex-1">
-            <small className="crm-band-muted">{contact ? "Ficha do contato" : "Contatos"}</small>
+            <small className="crm-band-muted">{contact ? "Ficha do contato" : initialStageId ? "Funil de vendas · Novo contato" : "Contatos"}</small>
             <h2 id="contact-profile-title">
-              {contact ? contact.name : "Novo contato"}
+              {contact ? contact.name : initialStageId ? "Nova negociação" : "Novo contato"}
             </h2>
           </div>
           <Button
@@ -548,7 +557,9 @@ export function ProfileDialog({
                         value={stage}
                         onChange={(e) => setStage(e.target.value)}
                       >
-                        <option value="">{funnels[0] ? "Padrão · " + funnels[0].name : "Funil de vendas padrão"}</option>
+                        {initialStageId
+                          ? <option value="" disabled>Escolha a etapa inicial</option>
+                          : <option value="">{funnels[0] ? "Padrão · " + funnels[0].name : "Funil de vendas padrão"}</option>}
                         {funnels.map(funnel => {
                           const options = stages.filter(option => (option.funnelId ?? "principal") === funnel.id);
                           return options.length > 0 && (
@@ -807,7 +818,7 @@ export function ProfileDialog({
               ? "Salvando…"
               : lookup.loading
                 ? "Consultando dados…"
-                : contact ? "Salvar alterações" : "Criar contato"}
+                : contact ? "Salvar alterações" : initialStageId ? "Criar contato e negociação" : "Criar contato"}
           </Button>
           </>}
         </footer>

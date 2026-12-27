@@ -84,7 +84,10 @@ describe("Marketing • navegação e escopo", () => {
   it("conserva a navegação compacta, os relatórios e o indicador de base incompleta", () => {
     const html = view();
     const nav = html.match(/<nav [^>]*aria-label="Seções de Marketing".*?<\/nav>/)?.[0] ?? "";
-    expect(nav.match(/aria-expanded="false"/g)).toHaveLength(4);
+    // Quatro menus com subitens (incluindo IA) e o seletor compacto.
+    expect(nav.match(/aria-expanded="false"/g)).toHaveLength(5);
+    expect(view("especialista")).toContain('aria-label="Seções de Marketing: Especialista em tráfego"');
+    expect(view("jornada")).toContain('aria-label="Seções de Marketing: Jornada dos clientes"');
     expect(nav).not.toContain("Relacionamento");
     expect(view("calls")).not.toContain("Ligações");
     expect(html).toContain("Desempenho das redes");

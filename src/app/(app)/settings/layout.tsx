@@ -2,6 +2,7 @@ import { hasPermission,canUseModule } from "@/lib/auth/crm-access";
 import {agendaEnabled} from "@/server/agenda/flag";
 import { extraInboxEnabled } from "@/server/zernio/inbox-extra";
 import { uazEnabled } from "@/server/uazapi/settings";
+import { wameSettingsAccess } from "./wame/access";
 import { getDb, schema } from "@/lib/db";
 import { scoped } from "@/lib/db/tenant";
 import Link from "next/link";
@@ -21,6 +22,7 @@ export const dynamic = "force-dynamic";
 export default async function SettingsLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   const session = await getSessionOrNull();
   const configurador = canConfigure(session?.role);
+  const wame = wameSettingsAccess(session);
   const enabled = await enabledChannelsForOrg(session?.organizationId);
   const org = session?.organizationId;
   const central = Boolean(configurador && org && (await extraInboxEnabled(org)));
@@ -70,8 +72,9 @@ export default async function SettingsLayout({ children }: Readonly<{ children: 
           messenger={messenger}
           tiktok={tiktok}
           zernio={central}
-          socialStatus={enabled.has("instagram") || enabled.has("messenger") || enabled.has("tiktok")}
+          socialStatus={!!wame || enabled.has("instagram") || enabled.has("messenger") || enabled.has("tiktok")}
           uazapi={uazEnabled() && configurador}
+          wame={wame === "manage"}
           modules={configurador}
           api={configurador}
           birthdays={configurador}

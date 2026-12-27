@@ -8,12 +8,15 @@ import { funnelDirectory } from "@/server/funnels/settings";
 import { contactScope, conversationScope } from "@/server/access/scope";
 import { memberPhotos, teamDirectory } from "@/server/team/directory";
 import { cardOwnerId } from "@/lib/pipeline-owner";
+import { wameDirectory } from "@/server/channels/wame";
 import { uazKey } from "@/lib/uaz-account";
 import { uazDirectory } from "@/server/uazapi/settings";
 import { and, asc, eq, isNull, sql } from "drizzle-orm";
 import { withAuth } from "@/lib/api";
 import { getDb, schema } from "@/lib/db";
 import { scoped } from "@/lib/db/tenant";
+import {marketingEnabled} from "@/server/marketing/access";
+import { acquisitions } from "@/server/marketing/analytics/acquisition";
 import { getBranding } from "@/server/branding";
 import { boardLeadOrder } from "@/server/leads/board-order";
 
@@ -78,9 +81,11 @@ export const GET = withAuth(async (session) => {
 
   // La moneda del negocio viaja con el tablero: el cliente suma sus columnas y
   // necesita saber cuál es la única sumable, sin adivinarla ni pedirla aparte.
+  const canReviewJourney = session.role==="owner" && await marketingEnabled(session.organizationId);
+  const origins = await acquisitions(session, leads.map(r=>r.contact.id));
   const { currency } = await getBranding(session.organizationId);
 
-  const accounts = await uazDirectory(session.organizationId);
+  const [accounts, wameName] = await Promise.all([uazDirectory(session.organizationId), wameDirectory(session.organizationId)]);
   const team=await teamDirectory(session.organizationId,session.userId);
   const names=new Map(team.members.map(m=>[m.id,m.name]));
   const owners = new Set<string>();
@@ -107,9 +112,11 @@ export const GET = withAuth(async (session) => {
       kind: s.kind,
     })),
     leads: leads.map((r) => ({
+      acquisition: origins.get(r.contact.id),
+      canReviewJourney: session.role==="owner" && canReviewJourney,
       id: r.lead.id,
       additionalActions: r.additionalActions,
-      allowAudio: r.contact.channel === "whatsapp" && capabilitiesFor(r.contact.channel).outboundMedia,
+      allowAudio: !r.contact.waIdentity.startsWith("wame:") && r.contact.channel === "whatsapp" && capabilitiesFor(r.contact.channel).outboundMedia,
       uazapi: r.contact.channel === "whatsapp" && Boolean(accounts.get(uazKey(r.contact.waIdentity))?.active),
       canSchedule: agendaEnabled() && canUseModule(session, "calendar", true) && canUseModule(session, "inbox", true),
       nextAction:r.lead.nextAction,nextOwner:r.lead.nextOwner,nextOwnerName:names.get(r.lead.nextOwner??"")??null,
@@ -128,7 +135,7 @@ export const GET = withAuth(async (session) => {
         phone: r.contact.phone,
         channel: r.contact.channel,
         formName: r.contact.waIdentity.startsWith("form:") ? String(r.contact.ficha?.["Formulário"] || "Formulário") : undefined,
-        accountName: r.contact.channel === "whatsapp" ? accounts.get(uazKey(r.contact.waIdentity))?.name : undefined,
+        accountName: wameName(r.contact.waIdentity) ?? (r.contact.channel === "whatsapp" ? accounts.get(uazKey(r.contact.waIdentity))?.name : undefined),
       },
       conversationId: r.conversationId,
       moves: r.moves ?? [],

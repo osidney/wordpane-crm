@@ -40,6 +40,7 @@ export async function lookupWebhook(req: Request, token: string) {
 export async function receive(
   req: Request,
   hook: typeof schema.formHook.$inferSelect,
+  verifiedOrigin?: Record<string, string>,
 ) {
   const db = getDb(),
     { formHook, formReceipt } = schema;
@@ -47,6 +48,12 @@ export async function receive(
     const data = hook.published
       ? await nativeSubmission(req, hook.published)
       : await readSubmission(req, hook.mapping);
+    if (verifiedOrigin) {
+      // Em formulários nativos, respostas personalizadas não comprovam a origem do anúncio.
+      if (verifiedOrigin.utm_source === "meta" || verifiedOrigin.utm_source === "google")
+        data.origin = { ...verifiedOrigin };
+      else Object.assign(data.origin, verifiedOrigin);
+    }
     const result = await db.transaction(async (tx) => {
       const org = hook.organizationId;
       await lockFormIntake(tx, org);

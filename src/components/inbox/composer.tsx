@@ -53,6 +53,7 @@ import { insertAtSelection } from "@/lib/emojis";
 import { mentionBody, MentionPicker, type MentionPerson } from "@/components/mentions/picker";
 import { NOTA_MAX } from "@/lib/notas";
 import actions from "./reply-actions.module.css";
+import {ManualVoice} from "./manual-voice"
 import { VoiceRecorder, type NotaGrabada } from "./voice-recorder";
 import { QuickReplyMenu } from "./quick-reply-menu";
 import { guardarBorrador, leerBorrador } from "@/lib/borradores";
@@ -222,7 +223,7 @@ export function Composer({
 
   useEffect(() => {
     let cancelled = false;
-    if (conversation.composer.uazapi) { setTemplates([]); return; }
+    if (conversation.channel !== "whatsapp" || conversation.composer.uazapi || conversation.composer.wame) { setTemplates([]); return; }
     fetch("/api/templates")
       .then((r) => (r.ok ? r.json() : { templates: [] }))
       .then((d: { templates?: TemplateDto[] }) => {
@@ -233,7 +234,7 @@ export function Composer({
     return () => {
       cancelled = true;
     };
-  }, [conversation.composer.uazapi]);
+  }, [conversation.channel, conversation.composer.uazapi, conversation.composer.wame]);
 
   // 039: al elegir «Responder» se escribe ya, sin buscar el campo.
   useEffect(() => {
@@ -696,6 +697,20 @@ export function Composer({
     );
   }
 
+  if (!conversation.windowOpen && (conversation.composer.wame || conversation.channel === "telegram")) {
+    return withDropZone(
+      <div className="px-[18px] py-3.5">
+        {pestanas}
+        <div {...painel}>
+          <p className="rounded-md border border-warning-soft bg-warning-tint p-3 text-sm text-warning-text">
+            Aguarde uma nova mensagem do cliente para responder pelo {CHANNEL_LABEL[conversation.channel]} via WAME.
+          </p>
+        </div>
+      </div>,
+      true,
+    );
+  }
+
   if (!conversation.windowOpen && conversation.channel === "tiktok") {
     return withDropZone(
       <div className="px-[18px] py-3.5">
@@ -777,10 +792,25 @@ export function Composer({
   const puedeGrabar = conversation.composer.media && !file && !text.trim();
 
   const soloPersona = !conversation.windowOpen && Boolean(human?.open);
+  const showWindow = !conversation.composer.uazapi && conversation.channel !== "telegram";
 
   return withDropZone(
     <div className={cn(editorFrame, "border-border bg-card focus-within:border-brand/50")}>
-      {pestanas}
+      <div className={actions.tabline}>
+        {pestanas}
+          {copilotEnabled && !conversation.archived && (
+            <ConversationCopilot conversationId={conversation.id} whatsapp={conversation.channel === "whatsapp"}
+              disabled={sending || Boolean(file) || Boolean(replyTo)}
+              hasDraft={Boolean(text.trim())}
+              onApply={suggestion => {
+                setText(previous => previous.trim() ? previous.trimEnd() + "\n\n" + suggestion : suggestion);
+                requestAnimationFrame(() => {
+                  taRef.current?.focus();
+                  autogrow();
+                });
+              }} />
+          )}
+      </div>
       <div {...painel}>
       {soloPersona && (
         <div
@@ -1023,6 +1053,7 @@ export function Composer({
               setActiveMention(0);
               requestAnimationFrame(() => { editor.focus(); editor.setSelectionRange(start + inserted.length, start + inserted.length); });
             }}><AtSign size={17} aria-hidden /></button>}
+          {conversation.channel==="whatsapp"&&conversation.composer.media&&modo==="responder"&&!file&&text.trim()&&!sending&&<ManualVoice key={conversation.id+text} id={conversation.id} text={text.trim()} className={chatTool} onSend={async archivo=>{const err=await enviarNota({archivo,segundos:0});if(!err&&!/(https?:|www\.|R\$|\d+[.,]\d{2}|código|pix)/i.test(text))setText("");if(err)setError(err);return err}}/>}
           <EmojiPicker
             triggerClassName={chatTool}
             disabled={sending}
@@ -1079,18 +1110,6 @@ export function Composer({
               <Bookmark aria-hidden="true" size={17} strokeWidth={1.7} />
             </button>
           )}
-          {copilotEnabled && !conversation.archived && (
-            <ConversationCopilot conversationId={conversation.id} whatsapp={conversation.channel === "whatsapp"}
-              disabled={sending || Boolean(file) || Boolean(replyTo)}
-              hasDraft={Boolean(text.trim())}
-              onApply={suggestion => {
-                setText(previous => previous.trim() ? previous.trimEnd() + "\n\n" + suggestion : suggestion);
-                requestAnimationFrame(() => {
-                  taRef.current?.focus();
-                  autogrow();
-                });
-              }} />
-          )}
           {conversation.composer.uazapi && <span aria-hidden className="mx-1 hidden h-4 w-px bg-border sm:block" />}
           {conversation.composer.uazapi && (
             <UazapiInteractive
@@ -1108,7 +1127,7 @@ export function Composer({
             />
           )}
         </div>
-        {puedeGrabar ? (
+        {puedeGrabar && (
           <button
             onClick={() => {
               setError(null);
@@ -1121,25 +1140,24 @@ export function Composer({
           >
             <Mic size={17} strokeWidth={1.85} aria-hidden />
           </button>
-        ) : (
+        )}
           <button
             onClick={() => void submit()}
             disabled={sending || savingSignature || !canSubmit}
             aria-label="Enviar"
             title="Enviar"
-            className={actions.primary}
+            className={cn(actions.primary, actions.send)}
           >
-            <span>{sending ? "Enviando…" : "Enviar"}</span>
-            <SendHorizontal size={16} strokeWidth={1.85} aria-hidden />
+            <span className="sr-only">{sending ? "Enviando…" : "Enviar"}</span>
+            <SendHorizontal size={17} strokeWidth={1.85} aria-hidden />
           </button>
-        )}
         </div>
       </div>
       )}
-      {(error || !conversation.composer.uazapi) && (
+      {(error || showWindow) && (
         <div className="mt-1.5 flex items-center justify-between">
           {error && <p role="alert" className="text-xs text-destructive">{error}</p>}
-          {!conversation.composer.uazapi && (
+          {showWindow && (
             <p className="ml-auto font-mono text-[10.5px] tracking-[0.04em] text-text-3">
               {soloPersona
                 ? `Atendimento humano · restam ${formatRemainingLong(human!.remainingMs)}`

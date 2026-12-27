@@ -1,6 +1,6 @@
 import { getSql } from "@/lib/db";
 import { accounts, published } from "@/server/ai/team-store";
-import { uazKey } from "@/lib/uaz-account";
+import { agentConnectionKey } from "@/lib/channel-connections";
 import {
   emptyCare,
   type CareDirectory,
@@ -86,7 +86,7 @@ export async function inboxCare(
     ),
     turns: Object.fromEntries(
       turns.flatMap(({ id, identity, network, channel, ...t }) => {
-        const key = network === "whatsapp" ? "wa:" + uazKey(identity) : network;
+        const key = agentConnectionKey(network, identity);
         return channels.some(
           (a) => a.id === channel && a.key === key && a.allowed,
         )

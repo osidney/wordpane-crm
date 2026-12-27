@@ -37,6 +37,7 @@ describe("caixa unificada do Zernio", () => {
     const thread = page.items[0]!;
     expect(thread.time).toBe("2026-12-19T16:42:11Z");
     expect(thread.unread).toBe(true);
+    expect(thread.unreadCount).toBe(2);
     expect(verifyThread("org", "a", thread.id, thread.proof)).toBe(true);
     expect(verifyThread("org2", "a", thread.id, thread.proof)).toBe(false);
     expect(verifyThread("org", "outra", thread.id, thread.proof)).toBe(false);

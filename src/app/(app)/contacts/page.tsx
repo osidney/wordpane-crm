@@ -21,6 +21,11 @@ export default async function ContactsPage({
       : null;
   return (
     <ContactsClient
+      canEdit={canUseModule(session, "contacts", true)}
+      canSeeChat={canUseModule(session, "inbox")}
+      canStartChat={canUseModule(session, "inbox", true)}
+      canSeeStages={canUseModule(session, "pipeline")}
+      canRestore={canUseModule(session, "pipeline", true)}
       intelligence={session.role === "owner"}
       key={selected?.id ?? "list"}
       initialContact={selected ? serializeContact(selected, null, null) : null}

@@ -64,7 +64,7 @@ const TIPO_LABELS: Record<Hallazgo["tipo"], string> = {
   tono: "Tom de voz",
 };
 
-export function LabClient() {
+export function LabClient({back}:{back?:React.ReactNode}={}) {
   const [runs, setRuns] = useState<Run[]>([]);
   const [aiConfigured, setAiConfigured] = useState(true);
   // 036 — El Laboratorio prueba al agente conectado; sin él no hay a quién.
@@ -144,6 +144,7 @@ export function LabClient() {
   if (!aiConfigured && brainConnected) {
     return (
       <div className="mx-auto flex h-full wp-module-body flex-col gap-3 overflow-y-auto">
+      {back}
         <Header running={false} launching={false} onLaunch={() => {}} disabled />
         <div className="rounded-2xl border border-brand-soft bg-brand-tint p-6 text-center sm:p-8">
           <Sparkles className="mx-auto mb-2 h-8 w-8 text-primary" />
@@ -169,6 +170,7 @@ export function LabClient() {
 
   return (
     <div className="mx-auto flex h-full wp-module-body flex-col gap-3 overflow-y-auto">
+      {back}
       <Header
         running={running}
         launching={launching}

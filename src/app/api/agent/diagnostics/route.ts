@@ -99,7 +99,7 @@ export const POST = withAuth(async (s, req: Request) => {
           : ai.credencial?.modelo) ?? "")
       : "",
     voice:
-      voice?.key && voice.settings.model && voice.settings.voiceId
+      (voice?.key||voice?.settings.connection) && voice.settings.model && voice.settings.voiceId
         ? voice.settings.mode
         : "off",
     transcript: audio.transcript && !!audio.credentials[audio.speechProvider],

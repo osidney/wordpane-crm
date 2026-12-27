@@ -1,3 +1,5 @@
+import { canConfigure } from "@/lib/auth/roles";
+import { wameEnabled } from "@/server/wame/settings";
 import { apiError, withAuth } from "@/lib/api";
 import { channelsStatus } from "@/server/channels/status";
 import {
@@ -22,9 +24,9 @@ const haySociales = async (org: string) => {
  * salud de la cuenta y del webhook. Ni la llave ni el secreto salen de aquí.
  */
 export const GET = withAuth(async (session) => {
-  if (!await haySociales(session.organizationId)) return channelDisabledResponse();
+  if (!(wameEnabled() && canConfigure(session.role)) && !await haySociales(session.organizationId)) return channelDisabledResponse();
   return Response.json({
-    channels: await channelsStatus(session.organizationId),
+    channels: (await channelsStatus(session.organizationId)).filter(row => row.source !== "wame" || canConfigure(session.role)),
     canManage: session.role === "owner",
   });
 });

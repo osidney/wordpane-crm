@@ -1,11 +1,19 @@
 import { checkTaskId, taskRoute } from "@/server/tasks/http";
-import { readTaskFile } from "@/server/tasks/service";
+import { readTaskFile, removeTaskFile } from "@/server/tasks/service";
+
+type FileParams = { params: Promise<{ id: string; attachmentId: string }> };
+
+export const DELETE = taskRoute(async (s, _req, { params }: FileParams) => {
+  const { id, attachmentId } = await params;
+  await removeTaskFile(s, checkTaskId(id), checkTaskId(attachmentId));
+  return new Response(null, { status: 204 });
+});
 
 export const GET = taskRoute(
   async (
     s,
     _req,
-    { params }: { params: Promise<{ id: string; attachmentId: string }> },
+    { params }: FileParams,
   ) => {
     const { id, attachmentId } = await params;
     const file = await readTaskFile(

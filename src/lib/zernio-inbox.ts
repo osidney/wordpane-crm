@@ -14,6 +14,8 @@ export type ZernioThread = {
   subject?: string;
   time?: string;
   unread?: boolean;
+  /** O servidor de e-mail pode informar apenas o estado de leitura. */
+  unreadCount?: number;
   picture?: string | null;
 };
 export type ZernioMessage = {

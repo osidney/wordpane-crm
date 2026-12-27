@@ -24,7 +24,7 @@ import {
   webhookVerifyToken,
   type WebhookChannel,
 } from "@/server/whatsapp/webhook-url";
-import { fetchZernioAccounts, type ZernioChannel } from "@/server/zernio/cuentas";
+import { fetchZernioAccounts, ZERNIO_PLATFORMS, type ZernioChannel } from "@/server/zernio/cuentas";
 import { columnasDelSecreto } from "@/server/zernio/secreto-guardado";
 import {
   cachedZernioWebhooks,
@@ -42,7 +42,7 @@ import {
  */
 
 export const ZERNIO_CHANNELS = CHANNEL_ORDER.filter(
-  (c): c is ZernioChannel => c !== "whatsapp"
+  (c): c is ZernioChannel => Object.hasOwn(ZERNIO_PLATFORMS, c)
 );
 
 /** Segmento de la ruta del webhook de cada canal. */

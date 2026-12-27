@@ -7,7 +7,8 @@ const reset=vi.hoisted(()=>vi.fn());
 vi.mock("@/lib/env",()=>({getEnv:()=>({BETTER_AUTH_SECRET:"unit-test".repeat(6)})}));
 vi.mock("@/lib/db",()=>({getSql:()=>sql}));
 vi.mock("@/lib/auth",()=>({getAuth:()=>({api:{requestPasswordReset:reset}})}));
-vi.mock("@/server/mail/smtp",()=>({smtpEnabled:async()=>true}));
+const mail=vi.hoisted(()=>vi.fn(async()=>true));
+vi.mock("@/server/mail/smtp",()=>({smtpEnabled:mail}));
 import { POST } from "@/app/api/platform/access/route";
 import { invitationDelivery } from "@/server/mail/team-links";
 
@@ -42,5 +43,24 @@ it("só oferece acesso automático ao titular correspondente sem vínculo prévi
     sql.mockResolvedValueOnce([{id:"org"}]).mockResolvedValueOnce([{id:"one",email:"owner@example.test",existing}]);
     const body=seal(secret,"request",{...command,subject,account,automatic});
     expect(openEnvelope(secret,"reply:"+command.nonce,await (await request(body)).text())).toMatchObject({automatic:expected,linked:false});
+  }
+});
+
+it("só permite entrega pelo painel para administrador sem SMTP no CRM e com pedido explícito",async()=>{
+  for(const [subject,relay,allowed] of [[null,false,false],["a".repeat(64),true,false],[null,true,true]] as const){
+    const nonce=randomUUID();
+    const owner={id:"u",name:"Ana",email:"ana@example.test"};
+    sql.mockResolvedValueOnce([{id:"org"}]).mockResolvedValueOnce([owner]).mockResolvedValueOnce([]).mockResolvedValueOnce([{}]);
+    mail.mockResolvedValueOnce(false);
+    if(allowed)reset.mockImplementationOnce(async()=>{
+      const delivery=invitationDelivery.getStore()!;
+      expect(delivery.platformRelay?.email).toBe(owner.email);
+      delivery.platformRelay!.token="demo-token";
+    });
+    const body=seal(secret,"request",{...command,nonce,subject,action:"reset",relay,account:"other@example.test"});
+    const response=await (await request(body)).text();
+    expect(response).not.toContain("demo-token");
+    expect(openEnvelope(secret,"reply:"+nonce,response)).toEqual(allowed?
+      {status:"relay",token:"demo-token",recipient:owner.email}:{status:"mail"});
   }
 });

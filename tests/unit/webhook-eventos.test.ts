@@ -196,8 +196,8 @@ describe("guardarraíl: ninguna ruta de webhook procesa por su cuenta", () => {
       expect(src, f).not.toMatch(/\bafter\(/);
       if (f.includes("/webhooks/asaas/")) {
         expect(src, f).toContain("return asaasWebhook(");
-      } else if (f.includes("/webhooks/forms/")) {
-        expect(src, f).toContain("receive(req");
+      } else if (f.includes("/webhooks/forms/") || f.includes("/webhooks/paid-leads/")) {
+        expect(src, f).toContain(f.includes("/webhooks/paid-leads/") ? "await receive(event.request, hook, event.source)" : "receive(req");
         const receive = readFileSync(join(process.cwd(),"src/server/forms/receive.ts"),"utf8");
         expect(receive).not.toMatch(/\bafter\(/);
         expect(receive).toContain("await db.transaction(");

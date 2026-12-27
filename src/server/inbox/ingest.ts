@@ -549,6 +549,8 @@ export async function ingestInboundMessage(input: {
   interactiveReplyId?: string;
   groupSenderName?: string;
   groupSenderIds?: string[];
+  /** Apenas para uma entrada nova, depois de gravar a conversa e antes de despachar a IA. */
+  onRecorded?: () => Promise<void>;
   beforeDispatch?: (conversationId: string) => Promise<boolean>;
   replyToWaMessageId?: string | null;
   /** 014: hilo en la plataforma de origen (Zernio); null en WhatsApp. */
@@ -565,6 +567,11 @@ export async function ingestInboundMessage(input: {
 }): Promise<void> {
   const db = getDb();
   const { organizationId } = input;
+  const viaWame = input.identity.identity.startsWith("wame:");
+  if (!viaWame && process.env.WAME_ENABLED === "true") {
+    const { deliveredByWame } = await import("@/server/wame/settings");
+    if (await deliveredByWame(organizationId, input.identity, input.waMessageId)) return;
+  }
 
   const { contact } = await getOrCreateContactByIdentity(
     organizationId,
@@ -645,14 +652,15 @@ export async function ingestInboundMessage(input: {
   await db
     .update(schema.conversation)
     .set({
-      lastInboundAt: waTimestamp,
-      lastMessageAt: group ? sql`greatest(${schema.conversation.lastMessageAt}, ${waTimestamp.toISOString()}::timestamp)` : waTimestamp,
+      lastInboundAt: viaWame ? sql`greatest(${schema.conversation.lastInboundAt}, ${waTimestamp.toISOString()}::timestamp)` : waTimestamp,
+      lastMessageAt: group || viaWame ? sql`greatest(${schema.conversation.lastMessageAt}, ${waTimestamp.toISOString()}::timestamp)` : waTimestamp,
       unreadCount: sql`${schema.conversation.unreadCount} + 1`,
       updatedAt: new Date(),
     })
     .where(eq(schema.conversation.id, conversation.id));
 
   if (!group) await onLeadActivity(organizationId, contact.id, waTimestamp);
+  await input.onRecorded?.();
 
   publish(organizationId, {
     type: "message.new",

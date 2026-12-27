@@ -74,8 +74,8 @@ function PeakHours({ entries, timezone }: { entries: SupportBlockDto["peakHours"
 }
 
 export function SupportSection({
-  data, loading, error, channel, onChannelChange,
-}: BlockProps<SupportBlockDto> & { channel?: Channel; onChannelChange?: (channel?: Channel) => void }) {
+  data, loading, error, channel, onChannelChange, telegram,
+}: BlockProps<SupportBlockDto> & { telegram?: boolean; channel?: Channel; onChannelChange?: (channel?: Channel) => void }) {
   const localDate = data && new Intl.DateTimeFormat("pt-BR", {
     timeZone: data.timezone, dateStyle: "short", timeStyle: "short",
   });
@@ -94,7 +94,7 @@ export function SupportSection({
           <select className="h-9 rounded-lg border bg-card px-2 text-sm text-foreground" value={channel ?? ""}
             onChange={(event) => onChannelChange(isChannel(event.target.value) ? event.target.value : undefined)}>
             <option value="">Todos os canais</option>
-            {CHANNEL_ORDER.map((key) => <option key={key} value={key}>{CHANNEL_LABEL[key]}</option>)}
+            {CHANNEL_ORDER.filter(key => key !== "telegram" || telegram).map((key) => <option key={key} value={key}>{CHANNEL_LABEL[key]}</option>)}
           </select>
         </label>
       )}

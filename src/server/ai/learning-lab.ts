@@ -29,6 +29,7 @@ export async function compareLearning(
   agent: Agent,
   text: string,
   cases: { question: string; expected: string }[],
+  sharedMemory = false,
 ) {
   const minimum = agent.policy?.minScore || 70;
   const { onUsage } = meter();
@@ -38,7 +39,7 @@ export async function compareLearning(
     .filter(Boolean)
     .join("\n\n");
   for (const { question, expected } of cases) {
-    const simulate = async (profile: Agent) => {
+    const simulate = async (profile: Agent, draft?: string) => {
       const result = await generate(
         org,
         {
@@ -55,12 +56,15 @@ export async function compareLearning(
         undefined,
         "learning",
         execution,
+        undefined,
+        undefined,
+        draft,
       );
       if (!result) throw Error("generation");
       return { reply: redactLearning(result.reply), action: result.action };
     };
     const before = await simulate(agent);
-    const after = await simulate({ ...agent, instructions });
+    const after = sharedMemory ? await simulate(agent, text) : await simulate({ ...agent, instructions });
     const judgment = await chatJson(
       z.object({
         beforeScore: z.int().min(0).max(100),

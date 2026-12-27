@@ -1,6 +1,8 @@
 # Padrão visual do WordPane CRM
 
-A referência da área interna é o Meu dia. Confira a tela com dados e sem registros, em tema claro e escuro, antes de publicar um módulo.
+Desde a versão 5.0, use **Meu dia** como referência para painéis, **Contatos** para diretórios, **Funis de vendas** para quadros e a **Caixa de entrada** para fluxos com painéis recolhíveis. Aplique o mesmo padrão às opções internas e às telas de configuração. Confira as variações com dados e sem registros, em tema claro e escuro.
+
+O contêiner `.app-marco` delimita a área autenticada. As regras de `src/app/experience-components.css` usam as cores e fontes definidas para a organização. Para alinhar o conteúdo com as outras páginas, use `--wp-inset` na margem interna e `--wp-gap` entre seções. Não some uma segunda margem às páginas que já recebem esse espaço do contêiner. Os painéis usam `--wp-panel-radius` e `--wp-panel-shadow`.
 
 ## Estrutura
 
@@ -8,6 +10,14 @@ A referência da área interna é o Meu dia. Confira a tela com dados e sem regi
 - Em módulos de negócios, use `BusinessWorkspace`, `BusinessNavigation` e `BusinessSection`. Nos módulos com barra de navegação própria, aplique `wp-workbar` ao agrupador do título e das guias. A seleção deve usar `aria-current="page"` ou `aria-pressed`.
 - Agrupe os filtros antes dos registros. Mantenha o contador ao lado do título com `wp-count`. Reserve o lado direito para ações. Use `EmptyState` com uma ação que o usuário realmente possa executar.
 - Use `CrmDialog` para formulários modais. Preserve foco, tecla Escape, mensagens de validação e botões acessíveis no celular. Ações independentes continuam acessíveis sem depender de passar o mouse.
+
+### Navegação e listas
+
+- O `PageHeader` principal já inclui o sino de atividade. Use somente um por página. Nas seções internas, use títulos de segundo nível. Posicione os filtros junto da lista e mantenha um único caminho de volta em cada nível.
+- Use `GroupedNavigation` para agrupar várias opções. Nas abas horizontais, preserve o realce de texto ao passar o mouse e o sublinhado na aba selecionada. O foco por teclado precisa ser visível em ambos os estados.
+- Reutilize `PageControls` para anterior, próxima e números de página. Deixe a rolagem horizontal no quadro ou na tabela. Mantenha filtros, seleção e etapa ao alternar a visualização da mesma lista.
+- Em áreas com painéis laterais, preserve o registro e o texto em edição ao recolher o painel. Em telas estreitas, apresente os detalhes em um diálogo com título, botão de fechar e retorno de foco. Guarde preferências de visualização por organização e usuário, separadas dos dados do contato.
+- A quantidade de itens deve vir da origem. Quando um canal informar apenas que há mensagens pendentes, use o indicador de não lida sem atribuir uma contagem. Use texto acessível para o canal e a situação.
 
 ## Editores e telas de configuração
 
@@ -34,4 +44,4 @@ Para indicadores clicáveis, mantenha o elemento nativo de link ou botão e apli
 
 ## Verificação
 
-Confira 390, 1280 e 1500 px. Valide títulos longos, valores monetários, contadores zerados, navegação por teclado e retorno do foco ao fechar um diálogo. Preserve a rolagem horizontal dentro de quadros e tabelas que precisem dela, sem estender a página. Use os tokens do tema em vez de fixar fundos brancos ou fontes.
+Siga o [roteiro de verificação no simulador](../tests/e2e/experiencia-5.md). Confira 320, 390, 768, 1024, 1280 e 1664 px. Valide títulos longos, valores monetários, contadores zerados, navegação por teclado e retorno do foco ao fechar um diálogo. Preserve a rolagem horizontal dentro de quadros e tabelas que precisem dela, sem estender a página. Use os tokens do tema em vez de fixar fundos brancos ou fontes.

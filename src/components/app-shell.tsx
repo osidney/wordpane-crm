@@ -2,6 +2,7 @@
 
 import type { CrmAccess } from "@/lib/auth/crm-access";
 
+import { InboxWorkspace } from "./inbox/inbox-view";
 import { useEffect, useState } from "react";
 import { usePathname } from "next/navigation";
 import Link from "next/link";
@@ -112,6 +113,7 @@ export function AppShell({
   const [noticeStack, setNoticeStack] = useState<HTMLDivElement | null>(null);
   const pathname = usePathname();
   const esBandeja = pathname === "/inbox" || pathname.startsWith("/inbox/");
+  const [focus, setFocus] = useState(false);
   const [navOpen, setNavOpen] = useState(false);
 
   // Navegar = cerrar el cajón. Sin esto, tocar "Pipeline" deja el velo encima
@@ -133,6 +135,7 @@ export function AppShell({
     // 061 · D1 — El marco: en escritorio la app son tarjetas separadas sobre
     // un fondo suave; en el teléfono la pantalla entera es la tarjeta.
     <ProposalsModuleContext.Provider value={proposals}><TasksModuleContext.Provider value={tasks}><FollowupModuleContext.Provider value={followup}><RemindersProvider>
+    <InboxWorkspace.Provider value={{ userKey, focus: esBandeja && focus, setFocus }}>
     <div className="app-marco app-escala flex overflow-hidden lg:gap-[var(--hueco)] lg:p-[var(--hueco)]">
       {navOpen && (
         <button
@@ -222,6 +225,7 @@ export function AppShell({
         <div ref={setShortcutSlot} className="shrink-0 empty:hidden lg:hidden" />
       </div>
     </div>
+    </InboxWorkspace.Provider>
     </RemindersProvider></FollowupModuleContext.Provider></TasksModuleContext.Provider></ProposalsModuleContext.Provider>
   );
 }

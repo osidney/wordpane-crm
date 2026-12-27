@@ -1,4 +1,5 @@
 "use server";
+import {assigned} from "@/server/ai/center";
 import {
   studioOptions,
   imageProvider,
@@ -94,7 +95,7 @@ export async function creativeAction(
         ...brand,
         imageProvider: imageProvider(
           "crm",
-          provider.ok ? provider.provider.baseUrl : undefined,
+          (await assigned(org,"image"))?.baseUrl??(provider.ok ? provider.provider.baseUrl : undefined),
         ),
         demo: demo(),
         assets: assets.slice(0, 12),
@@ -143,7 +144,7 @@ export async function creativeAction(
           config.source === "crm" ? await resolveAiProvider(org) : undefined;
         const provider = imageProvider(
           config.source,
-          connection?.ok ? connection.provider.baseUrl : undefined,
+          (config.source==="crm"?(await assigned(org,"image"))?.baseUrl:undefined)??(connection?.ok ? connection.provider.baseUrl : undefined),
         );
         if (!compatibleModel(provider, q.options.model, config.imageModel))
           return { error: "Escolha um modelo compatível com a conexão salva." };

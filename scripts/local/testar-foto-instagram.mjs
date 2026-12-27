@@ -84,7 +84,8 @@ try {
   commit;`);
   for (const route of ["inbox", "contacts", "pipeline"]) {
     await page.goto(site + "/" + route, { waitUntil: "domcontentloaded" });
-    if (route !== "inbox") await page.getByPlaceholder("Buscar por nome ou telefone…").first().fill("Ana QA Foto");
+    if (route === "pipeline") await page.getByRole("textbox", { name: "Buscar por nome, telefone ou campanha" }).fill("Ana QA Foto");
+    if (route === "contacts") await page.getByPlaceholder("Nome ou telefone").first().fill("Ana QA Foto");
     await page.getByText("Ana QA Foto",{exact:true}).first().scrollIntoViewIfNeeded({timeout:8000});
     const pic = page.locator('img[src="' + src + '"]').first();
     await pic.waitFor({ timeout: 11500 });

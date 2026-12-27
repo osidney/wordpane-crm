@@ -35,7 +35,7 @@ try {
     ? route.fulfill({json:{revision:route.request().postDataJSON().revision+1}})
     : route.fallback());
   const page = await ctx.newPage();
-  page.setDefaultTimeout(5000);
+  page.setDefaultTimeout(12000);
   page.on("pageerror", e => problems.push([new URL(page.url()).pathname, e.name]));
   for (const path of routes) {
     await page.setViewportSize({ width: 1440, height: 940 });
@@ -47,7 +47,13 @@ try {
     await page.locator(".app-marco main").first().waitFor();
     await page.evaluate(() => document.fonts.ready);
     await page.waitForTimeout(620);
-    const tabs = page.locator('main :is(.wp-section-tabs, .wp-tabs, .wp-workbar > nav) > :is(button,a):visible,main nav button[class*="_trigger_"]:visible, main nav[class*="_mode_"] a:visible,main nav[class*="_menu_"] button:visible,main nav[aria-label="Período do Meu dia"] a:visible,main [aria-labelledby="inbox-list-title"] [aria-selected]:visible');
+    // A hidratação das preferências troca os controles iniciais pela visão salva.
+    if (path === "tarefas") {
+      await page.locator('main [aria-label="Visualização"] button[aria-pressed="true"]').waitFor({timeout:15000});
+      await page.getByText("Carregando tarefas…",{exact:true}).waitFor({state:"hidden"});
+      await page.waitForTimeout(350);
+    }
+    const tabs = page.locator('main :is(.wp-section-tabs, .wp-tabs, .wp-workbar > nav, #mission-nav) > :is(button,a):visible,main nav button[class*="_trigger_"]:visible, main nav[class*="_mode_"] a:visible,main nav[class*="_menu_"] button:visible,main nav[aria-label="Período do Meu dia"] a:visible,main [aria-labelledby="inbox-list-title"] [aria-selected]:visible');
     if (["agent", "results", "inteligencia", "marketing", "campanhas", "propostas", "tarefas","recorrencias","formularios","contratos","servicos","automacoes-instagram","cursos","follow-up"].includes(path))
       await tabs.first().waitFor({timeout:15000});
     const count = await tabs.count();
@@ -78,6 +84,34 @@ try {
     for (const width of [1440, 390, 320]) {
       await page.setViewportSize({ width, height: 940 });
       await page.waitForTimeout(240);
+      if (path === "pipeline") {
+        const controls = page.getByRole("region", { name: "Filtros do funil de vendas" });
+        const toggle = controls.getByRole("button", { name: /^Filtros/ });
+        const advanced = controls.getByRole("group", { name: "Filtros adicionais" });
+        await toggle.click();
+        await advanced.waitFor();
+        const priority = advanced.getByLabel("Filtrar por prioridade");
+        await priority.selectOption("alta");
+        await toggle.click();
+        await advanced.waitFor({ state: "hidden" });
+        assert.match(await toggle.innerText(), /1/);
+        await controls.getByRole("button", { name: "Limpar filtros" }).click();
+        await toggle.click();
+        assert.equal(await priority.inputValue(), "all");
+        await toggle.click();
+        const board = page.locator('[aria-label="Quadro de negociações"]');
+        await board.locator("article footer").first().waitFor();
+        const aligned = await board.locator("article footer").evaluateAll(footers =>
+          footers.every(footer => {
+            const name = footer.querySelector("span[title] > span:last-child")?.getBoundingClientRect();
+            const date = footer.querySelector("time > span")?.getBoundingClientRect();
+            return name?.width && (!date || (Math.abs(name.x - date.x) < 1 && date.top >= name.bottom));
+          })
+        );
+        if (!aligned) problems.push([path, width, "Responsável e data desalinhados"]);
+        if (await controls.evaluate(el => el.scrollWidth > el.clientWidth + 1))
+          problems.push([path, width, "Barra de filtros fora da área útil"]);
+      }
       const result = await page.evaluate(() => {
         const main = document.querySelector(".app-marco main");
         const title = main.querySelector("h1, #inbox-list-title");

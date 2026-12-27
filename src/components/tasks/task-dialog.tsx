@@ -1,4 +1,5 @@
 "use client";
+import { RecordLabels } from "@/components/record-labels";
 import { useMobileDialog } from "../ui/use-mobile-dialog";
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
@@ -12,7 +13,6 @@ import {
   Calendar,
   Check,
   Copy,
-  Download,
   Folder,
   ExternalLink,
   FileText,
@@ -35,6 +35,9 @@ import { useData } from "@/components/prospecting/common";
 import { TaskCharge } from "./task-charge";
 import { DeleteTaskDialog } from "./delete-task-dialog";
 import { Productivity } from "./productivity";
+import { taskFileError, taskFileTypes } from "@/lib/task-files";
+import { TaskAttachmentDialog } from "./attachment-preview";
+import { SavedTaskFile, PendingFiles, clipboardFiles, taskPayload, useTaskFiles } from "./task-files";
 import { TaskForm } from "./task-form";
 import {
   dateTime,
@@ -78,17 +81,21 @@ export function TaskDialog({
   onCreated,
   onUpdated,
 }: Props) {
-  const ref = useRef<HTMLDialogElement>(null),
+  const page = useRef<HTMLElement>(null),
+    ref = useRef<HTMLDialogElement>(null),
     file = useRef<HTMLInputElement>(null),
     commentEditor = useRef<TaskEditorHandle>(null);
   const [version, setVersion] = useState(0),
     [editing, setEditing] = useState(false),
+    [preview, setPreview] = useState<string | null>(null),
+    [removedFiles, setRemovedFiles] = useState<Set<string>>(() => new Set()),
     [deleting, setDeleting] = useState(false),
     [busy, setBusy] = useState(false),
     [error, setError] = useState(""),
     [notice, setNotice] = useState(""),
     [comment, setComment] = useState<TaskEditorValue>({ text: "", html: null });
   useMobileDialog(ref);
+  const queue = useTaskFiles(busy);
   const [fragment, setFragment] = useState<string | null>(null);
   const commentTooLong = comment.text.trim().length > 8000 || (comment.html?.length ?? 0) > 120000;
   const [mentions, setMentions] = useState<string[]>([]);
@@ -99,6 +106,14 @@ export function TaskDialog({
   const [pendingLinks, setPendingLinks] = useState<TaskLink[]>([]);
   const path = id ? "/api/tasks/" + encodeURIComponent(id) : null;
   const { data: detail, error: failure } = useData<TaskDetail>(path, version);
+  const files = detail?.attachments.filter(file => !removedFiles.has(file.id)) ?? [];
+  const commentFiles = new Map<string, TaskDetail["attachments"]>();
+  for (const file of files) {
+    if (!file.commentId) continue;
+    const group = commentFiles.get(file.commentId) ?? [];
+    group.push(file);
+    commentFiles.set(file.commentId, group);
+  }
   const task = detail?.task,
     canEdit =
       !!task &&
@@ -142,6 +157,11 @@ export function TaskDialog({
     setVersion((v) => v + 1);
     onUpdated();
   };
+  function fileRemoved(fileId: string) {
+    setRemovedFiles(ids => new Set(ids).add(fileId));
+    setNotice("Anexo removido.");
+    refresh();
+  }
   async function mutate(fn: () => Promise<unknown>, after?: () => void) {
     if (busy) return;
     setBusy(true);
@@ -157,6 +177,36 @@ export function TaskDialog({
       setBusy(false);
     }
   }
+  function uploadFiles(files: File[]) {
+    if (!files.length || !path || busy) return;
+    const issue = taskFileError(files);
+    if (issue) {
+      setNotice("");
+      setError(issue);
+      return;
+    }
+    void mutate(
+      () => request(path + "/attachments", "POST", taskPayload(files)),
+      () => setNotice(files.length === 1 ? "Arquivo anexado." : "Arquivos anexados."),
+    );
+  }
+  useEffect(() => {
+    if (!task || task.id !== id || editing || deleting || failure) return;
+    function paste(e: ClipboardEvent) {
+      // A click on the task background can leave document.body focused.
+      // Editors own their clipboard and other dialogs must never upload here.
+      const target = e.target;
+      if (e.defaultPrevented || !e.clipboardData || document.querySelector('dialog[open], [aria-modal="true"]')) return;
+      if (target !== document.body && (!(target instanceof Element) || !page.current?.contains(target)
+        || target.closest('form, input, textarea, [contenteditable], [role="dialog"]'))) return;
+      const files = clipboardFiles(e.clipboardData);
+      if (!files.length) return;
+      e.preventDefault();
+      uploadFiles(files);
+    }
+    document.addEventListener("paste", paste);
+    return () => document.removeEventListener("paste", paste);
+  });
   async function attach(link: TaskLink) {
     if (!path) return;
     setPendingLinks((v) =>
@@ -420,7 +470,13 @@ export function TaskDialog({
                                     {clockFormat.format(new Date(entry.createdAt))}
                                   </time>
                                 </header>
-                                <TaskRichText text={entry.body} html={entry.bodyHtml} />
+                                {entry.body && <TaskRichText text={entry.body} html={entry.bodyHtml} />}
+                                {!entry.body && !commentFiles.has(entry.id) && (
+                                  <small className={s.muted}>Anexo removido.</small>
+                                )}
+                                {commentFiles.get(entry.id)?.map(file => (
+                                  <SavedTaskFile key={file.id} file={file} onPreview={setPreview} onRemoved={fileRemoved} />
+                                ))}
                                 {entry.mentionedIds?.length > 0 && <small>{entry.mentionedIds.map(id=>"@"+name(id)).join(" · ")}</small>}
                               </div>
                             </li>
@@ -433,20 +489,23 @@ export function TaskDialog({
                 {(hasMore ?? detail.hasOlderComments) && <Button size="sm" variant="ghost" disabled={loadingOlder} onClick={()=>void loadOlder()}>{loadingOlder ? "Carregando…" : "Ver comentários anteriores"}</Button>}
                 <form
                   className={s.commentForm}
+                  onPasteCapture={queue.onPasteCapture}
                   onSubmit={(e) => {
                     e.preventDefault();
-                    if (comment.text.trim() && !commentTooLong)
+                    if ((comment.text.trim() || queue.files.length) && !commentTooLong)
                       void mutate(
                         () =>
-                          request(path + "/comments", "POST", {
+                          request(path + "/comments", "POST", taskPayload(queue.files, {
                             body: comment.text.trim(), bodyHtml: comment.html, mentions,
-                          }),
-                        () => {commentEditor.current?.clear();setMentions([]);setChoosing(false);setOlder([]);setHasMore(null);},
+                          })),
+                        () => {queue.clear();commentEditor.current?.clear();setMentions([]);setChoosing(false);setOlder([]);setHasMore(null);},
                       );
                   }}
                 >
                   <TaskRichEditor
                     editorRef={commentEditor}
+                    initialText={comment.text}
+                    initialHtml={comment.html}
                     label="Comentário da tarefa"
                     placeholder="Registrar um comentário para a equipe…"
                     compact
@@ -455,14 +514,16 @@ export function TaskDialog({
                   />
                   {commentTooLong && <p role="status">Reduza o tamanho do comentário antes de adicionar.</p>}
                   {mentions.length > 0 && <div className="flex flex-wrap gap-2">{mentions.map(id=><button type="button" key={id} aria-label={"Remover menção a "+name(id)} className={s.mentionChip} onClick={()=>setMentions(ids=>ids.filter(x=>x!==id))}>@{name(id)} ×</button>)}</div>}
-                  <button type="button" className={s.mentionLink} aria-expanded={choosing} onClick={()=>setChoosing(v=>!v)}>@ Mencionar pessoa</button>
+                  <PendingFiles queue={queue} comment>
+                    <button type="button" className={s.mentionLink} aria-expanded={choosing} disabled={busy} onClick={()=>setChoosing(v=>!v)}>@ Mencionar pessoa</button>
+                  </PendingFiles>
                   {choosing && <div className={s.peopleMenu} aria-label="Pessoas nesta tarefa">
                     {candidates.filter(m=>!mentions.includes(m.id) && (!fragment || m.name.toLocaleLowerCase().includes(fragment.trim().toLocaleLowerCase()))).map(m=><button key={m.id} type="button" onClick={()=>choosePerson(m.id,m.name)}>{m.name}</button>)}
                     <small>Para mencionar outra pessoa da equipe, inclua-a em Editar tarefa → Compartilhar.</small>
                   </div>}
                   <div className={s.commentFooter}>
                     <span><LockKeyhole size={13} aria-hidden /> Interno da tarefa</span>
-                    <Button type="submit" size="sm" disabled={busy || !comment.text.trim() || commentTooLong}>
+                    <Button type="submit" size="sm" disabled={busy || (!comment.text.trim() && !queue.files.length) || commentTooLong}>
                       Adicionar comentário
                     </Button>
                   </div>
@@ -473,6 +534,7 @@ export function TaskDialog({
               <Productivity task={task} events={detail.events} timezone={timezone} name={name} busy={busy} run={canEdit?timer=>void mutate(()=>request(path,"PATCH",{revision:task.revision,timer})):undefined}/>
               <section className={s.section} aria-label="Organização da tarefa">
                 <h3><Folder size={16} aria-hidden /> Organização</h3>
+                <RecordLabels kind="task" key={"task-"+task.id} id={task.id} />
                 <TaskListAssignment task={task} onUpdated={refresh} />
               </section>
               <section className={s.section}>
@@ -582,8 +644,8 @@ export function TaskDialog({
                   <h3>
                     <Paperclip size={16} />
                     Anexos
-                    {detail.attachments.length > 0 && (
-                      <small>{detail.attachments.length}</small>
+                    {files.length > 0 && (
+                      <small>{files.length}</small>
                     )}
                   </h3>
                   <button
@@ -598,37 +660,20 @@ export function TaskDialog({
                     hidden
                     ref={file}
                     aria-label="Arquivo da tarefa"
-                    accept=".pdf,.jpg,.jpeg,.png,.webp,.txt"
-                    onChange={(e) => {
-                      const f = e.target.files?.[0];
+                    accept={taskFileTypes}
+                    multiple
+                    onChange={e => {
+                      uploadFiles(Array.from(e.target.files ?? []));
                       e.target.value = "";
-                      if (!f) return;
-                      if (f.size > 5 * 1024 * 1024) {
-                        setError("O anexo pode ter até 5 MB.");
-                        return;
-                      }
-                      const data = new FormData();
-                      data.append("file", f);
-                      void mutate(
-                        () => request(path + "/attachments", "POST", data),
-                        () => setNotice("Arquivo anexado."),
-                      );
                     }}
                   />
                 </div>
                 <p className={s.muted}>
-                  PDF, JPG, PNG, WebP ou TXT · até 5 MB por arquivo.
+                  Cole aqui com Ctrl+V ou ⌘V. Fora do comentário, o envio é imediato. Até 5 arquivos de 5 MB cada e 8 MB no total.
                 </p>
-                <ul className={s.attachments}>
-                  {detail.attachments.map((f) => (
-                    <li key={f.id}>
-                      <FileText size={16} />
-                      <a href={f.url} download={f.name}>
-                        {f.name}
-                      </a>
-                      <small>{Math.max(1, Math.ceil(f.size / 1024))} KB</small>
-                      <Download size={15} aria-hidden />
-                    </li>
+                <ul className={s.attachments} aria-label="Anexos da tarefa">
+                  {files.map((f) => (
+                    <li key={f.id}><SavedTaskFile file={f} onPreview={setPreview} onRemoved={fileRemoved} /></li>
                   ))}
                 </ul>
               </section>
@@ -639,8 +684,11 @@ export function TaskDialog({
     </>
   );
   if (id) return (
-    <main className={s.page}>
+    <main ref={page} className={s.page}>
       <div className={editing ? s.editorPage : s.detailContent}>{panel}</div>
+      {preview && detail && detail.task.id === id && (
+        <TaskAttachmentDialog task={detail.task} files={files} onRemoved={fileRemoved} selectedId={preview} onClose={() => setPreview(null)} />
+      )}
       {deleting && task && (
         <DeleteTaskDialog
           task={task}

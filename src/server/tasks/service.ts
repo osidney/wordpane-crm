@@ -2,6 +2,7 @@ import { taskVisibility } from "@/server/access/scope";
 import { createHash, randomUUID } from "node:crypto";
 import type { ISql, TransactionSql } from "postgres";
 import { getSql } from "@/lib/db";
+import type { TaskFile } from "./attachments";
 import { sanitizeTaskRichText } from "./rich-text";
 import { personalListJoin, writeTaskList } from "./lists";
 import { teamDirectory } from "@/server/team/directory";
@@ -18,6 +19,15 @@ import { getSettings } from "@/server/agenda/settings";
 import { createSeries, updateSeries } from "./recurrence";
 import { canUseModule } from "@/lib/auth/crm-access";
 import type { SessionContext } from "@/lib/auth/session";
+type FileMetadata = {
+  id: string;
+  commentId: string | null;
+  name: string;
+  mime: string;
+  size: number;
+  uploadedBy: string | null;
+  createdAt: Date;
+};
 type Context = Pick<SessionContext, "organizationId" | "userId"> & Partial<SessionContext>;
 const viewerOf = (ctx: Context) => ctx.role ? { ...ctx, role: ctx.role } : undefined;
 const fields = (
@@ -141,7 +151,7 @@ async function validateDependencies(tx:TransactionSql,ctx:Context,me:string,deps
  ) select 1 from ancestry where id=${id??null}::uuid or id=${parent??null}::uuid limit 1`;
  if(cycle)throw new TaskError(409,"Esta escolha criaria uma dependência circular.");
 }
-export async function createTask(ctx: Context, input: CreateInput) {
+export async function createTask(ctx: Context, input: CreateInput, files: TaskFile[] = []) {
   const links = uniqueLinks(input.links ?? []);
   if (links.length)
     await validateTaskLinks(ctx.organizationId, links, ctx.userId, viewerOf(ctx));
@@ -173,6 +183,9 @@ export async function createTask(ctx: Context, input: CreateInput) {
           ...(coassignees.length ? [{ coassignees }] : []),
           ...([input.priority,input.startAt,input.estimateMinutes,input.tags,input.dependencyIds,input.pinned,input.favorite,input.reminders].some(x=>x!==undefined)?[extra]:[]),
           ...(input.recurrence ? [input.recurrence] : []),
+          ...(files.length ? [{ files: files.map(file => ({
+            name: file.name, sha256: createHash("sha256").update(file.content).digest("hex"),
+          })) }] : []),
         ]),
       )
       .digest("hex");
@@ -202,13 +215,14 @@ export async function createTask(ctx: Context, input: CreateInput) {
     >`insert into crm_task as t (organization_id,parent_id,creator_id,assignee_id,coassignee_ids,participant_ids,title,description,description_html,due_at,reminder_minutes,links,request_id,request_hash,priority,tags,start_at,estimate_minutes,pinned,favorite,dependency_ids,reminders)
     values(${ctx.organizationId},${input.parentId ?? null},${me},${assignee},${tx.array(coassignees)},${tx.array(participants)},${input.title},${input.description ?? ""},${descriptionHtml},${due?.toISOString() ?? null},${minutes},${JSON.stringify(links)}::text::jsonb,${requestId},${hash},${extra.priority},${JSON.stringify(extra.tags)}::text::jsonb,${extra.start},${extra.estimate},${extra.pinned},${extra.favorite},${tx.array(extra.deps)}::uuid[],${tx.array(extra.reminders)}::int[])
     returning ${fields(tx)}`;
+    await saveFiles(tx, task!.id, me, files);
     if (input.listId) await writeTaskList(tx, ctx.organizationId, me, task!.id, input.listId);
     if (input.recurrence && timezone)
       await createSeries(tx, ctx.organizationId, me, { ...task!, listId: input.listId }, input.recurrence, timezone);
     return accessible(tx, ctx, me, task!.id);
   });
 }
-export async function patchTask(ctx: Context, id: string, input: PatchInput) {
+export async function patchTask(ctx: Context, id: string, input: PatchInput, files: TaskFile[] = []) {
   const timezone = input.recurrence ? (await getSettings(ctx.organizationId)).timezone : null;
   if (input.links?.length) {
     const sql = getSql(),
@@ -309,6 +323,7 @@ export async function patchTask(ctx: Context, id: string, input: PatchInput) {
     reminder_seen_at=case when ${reset} then null else reminder_seen_at end,
     links=${JSON.stringify(links)}::text::jsonb,revision=revision+1,updated_at=now()
     where id=${id} and organization_id=${ctx.organizationId} returning ${fields(tx)}`;
+    await saveFiles(tx, id, me, files);
     if (input.listId !== undefined) await writeTaskList(tx, ctx.organizationId, me, id, input.listId);
     if (reset) await tx`delete from crm_task_coassignee_reminder where task_id=${id}`;
     else await tx`delete from crm_task_coassignee_reminder where task_id=${id} and not (member_id=any(${tx.array(coassignees)}::text[]))`;
@@ -319,7 +334,7 @@ export async function patchTask(ctx: Context, id: string, input: PatchInput) {
     }
     if (input.seriesUpdate)
       await updateSeries(tx, ctx.organizationId, me, { ...task!, listId: input.listId === undefined ? prior.listId : input.listId }, input.seriesUpdate);
-    return task!;
+    return files.length ? accessible(tx, ctx, me, id) : task!;
   });
 }
 export async function moveProjectTask(
@@ -380,17 +395,38 @@ export async function deleteTask(ctx: SessionContext, id: string, revision: numb
   });
 }
 
+function canRemoveFile(task: TaskRow, member: string, uploadedBy: string | null) {
+  return member === uploadedBy || member === task.creatorId || member === task.assigneeId;
+}
+
+async function fileMetadata(tx: TransactionSql, ctx: Context, task: TaskRow, member: string) {
+  const id = task.id;
+  const viewer = viewerOf(ctx);
+  const writable = !!viewer && canUseModule(viewer, "tasks", true);
+  const files = await tx<FileMetadata[]>`select id,name,mime,size,comment_id as "commentId",
+    uploaded_by as "uploadedBy",created_at as "createdAt" from crm_task_attachment
+    where task_id=${id} order by created_at,id`;
+  return files.map(file => ({
+    ...file,
+    canRemove: writable && canRemoveFile(task, member, file.uploadedBy),
+    url: `/api/tasks/${id}/attachments/${file.id}`,
+  }));
+}
+
+export async function listTaskFiles(ctx: Context, id: string) {
+  return getSql().begin(async tx => {
+    const me = await memberId(tx, ctx);
+    const task = await accessible(tx, ctx, me, id, "share");
+    return fileMetadata(tx, ctx, task, me);
+  });
+}
+
 export async function taskDetails(ctx: Context, id: string) {
   const detail = await getSql().begin(async (tx) => {
     const me = await memberId(tx, ctx),
       task = await accessible(tx, ctx, me, id, "share");
     const {comments,hasOlderComments} = await commentPage(tx,id);
-    const files =
-      await tx`select id,name,mime,size,uploaded_by as "uploadedBy",created_at as "createdAt" from crm_task_attachment where task_id=${id} order by created_at,id`;
-    const attachments = files.map((f) => ({
-      ...f,
-      url: `/api/tasks/${id}/attachments/${f.id}`,
-    }));
+    const attachments = await fileMetadata(tx, ctx, task, me);
     const [recurrence] = task.seriesId ? await tx`select weekdays,frequency,interval_count as interval,lead_days as "leadDays",
       next_create as "nextCreate",(active and creator_id is not null) active,revision,creator_id=${me} as "canManage"
       from crm_task_series where organization_id=${ctx.organizationId} and id=${task.seriesId}` : [];
@@ -418,7 +454,9 @@ export async function olderTaskComments(ctx: Context,id:string,before:string) {
 }
 export async function addTaskComment(
   ctx: Context, id: string, body: string, mentions: string[] = [], bodyHtml?: string | null,
+  files: TaskFile[] = [],
 ) {
+  if (!body.trim() && !files.length) throw new TaskError(422, "Escreva um comentário ou adicione um anexo.");
   return getSql().begin(async (tx) => {
     const me = await memberId(tx, ctx);
     const task = await accessible(tx, ctx, me, id, "share");
@@ -428,26 +466,55 @@ export async function addTaskComment(
     if (mentioned.length) await validateMembers(tx,ctx.organizationId,mentioned);
     const [row] = await tx<{id:string;authorId:string;body:string;bodyHtml:string|null;createdAt:Date}[]>`
       insert into crm_task_comment(task_id,author_id,body,body_html)
-      values(${id},${me},${body},${sanitizeTaskRichText(bodyHtml)})
+      values(${id},${me},${body},${body ? sanitizeTaskRichText(bodyHtml) : null})
       returning id,author_id as "authorId",body,body_html as "bodyHtml",created_at as "createdAt"`;
     if (mentioned.length) await tx`insert into crm_task_mention(comment_id,member_id) select ${row!.id}::uuid,unnest(${tx.array(mentioned)}::text[])`;
-    return {...row!,mentionedIds:mentioned};
+    const attachments = await saveFiles(tx, id, me, files, row!.id);
+    return {...row!,mentionedIds:mentioned, attachments};
   });
 }
-export async function attachTaskFile(
-  ctx: Context,
-  id: string,
-  file: { name: string; mime: string; content: Buffer },
+async function saveFiles(
+  tx: TransactionSql, taskId: string, memberId: string, files: TaskFile[], commentId: string | null = null,
 ) {
+  const attachments = [];
+  for (const file of files) {
+    const [row] = await tx<FileMetadata[]>`insert into crm_task_attachment(task_id,comment_id,uploaded_by,name,mime,size,content)
+      values(${taskId},${commentId},${memberId},${file.name},${file.mime},${file.content.length},${file.content})
+      returning id,name,mime,size,comment_id as "commentId",uploaded_by as "uploadedBy",created_at as "createdAt"`;
+    attachments.push({ ...row!, url: `/api/tasks/${taskId}/attachments/${row!.id}` });
+  }
+  return attachments;
+}
+
+export async function attachTaskFiles(ctx: Context, id: string, files: TaskFile[]) {
   return getSql().begin(async (tx) => {
     const me = await memberId(tx, ctx);
     await accessible(tx, ctx, me, id, "share");
-    const [row] =
-      await tx`insert into crm_task_attachment(task_id,uploaded_by,name,mime,size,content) values(${id},${me},${file.name},${file.mime},${file.content.length},${file.content})
-  returning id,name,mime,size,uploaded_by as "uploadedBy",created_at as "createdAt"`;
-    return { ...row, url: `/api/tasks/${id}/attachments/${row!.id}` };
+    return saveFiles(tx, id, me, files);
   });
 }
+export async function attachTaskFile(ctx: Context, id: string, file: TaskFile) {
+  return (await attachTaskFiles(ctx, id, [file]))[0]!;
+}
+export async function removeTaskFile(ctx: SessionContext, id: string, attachmentId: string) {
+  if (!canUseModule(ctx, "tasks", true))
+    throw new TaskError(403, "Você não tem permissão para remover anexos.");
+
+  await getSql().begin(async tx => {
+    const me = await memberId(tx, ctx);
+    const task = await accessible(tx, ctx, me, id, "update");
+    const [file] = await tx<Pick<FileMetadata, "uploadedBy">[]>`select uploaded_by as "uploadedBy"
+      from crm_task_attachment where task_id=${id} and id=${attachmentId} for update`;
+    if (!file) throw new TaskError(404, "Anexo não encontrado.");
+    if (!canRemoveFile(task, me, file.uploadedBy))
+      throw new TaskError(403, "Somente quem enviou o anexo, criou a tarefa ou é o responsável principal pode removê-lo.");
+
+    await tx`delete from crm_task_attachment where task_id=${id} and id=${attachmentId}`;
+    await tx`insert into crm_task_history(task_id, author_id, changes)
+      values (${id}, ${me}, array['attachment_removed'])`;
+  });
+}
+
 export async function readTaskFile(
   ctx: Context,
   id: string,

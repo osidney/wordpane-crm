@@ -21,14 +21,15 @@ describe("CHANNELS: qué bandejas enciende la instancia (ADR-001)", () => {
   });
 
   it("un canal que no existe se ignora, no tumba el arranque", () => {
-    const on = parseChannels("telegram,instagram,,");
+    const on = parseChannels("canal-invalido,instagram,,");
     expect([...on].sort()).toEqual(["instagram", "whatsapp"]);
   });
 
   it("isChannel es la única lista: no hay uniones sueltas por ahí", () => {
     expect(isChannel("whatsapp")).toBe(true);
     expect(isChannel("instagram")).toBe(true);
-    expect(isChannel("telegram")).toBe(false);
+    expect(isChannel("telegram")).toBe(true);
+    expect(isChannel("canal-invalido")).toBe(false);
     expect(isChannel("")).toBe(false);
   });
 });
@@ -41,7 +42,7 @@ describe("capacidades por canal", () => {
   });
 
   it("un canal desconocido cae en WhatsApp en vez de reventar", () => {
-    const caps = capabilitiesFor("telegram" as never);
+    const caps = capabilitiesFor("canal-invalido" as never);
     expect(caps.label).toBe(CHANNEL_LABEL.whatsapp);
   });
 
@@ -73,6 +74,6 @@ describe("distintivo de bandeja", () => {
   });
 
   it("un canal desconocido no pinta nada en vez de tumbar la lista", () => {
-    expect(channelMark("telegram" as never)).toBeNull();
+    expect(channelMark("canal-invalido" as never)).toBeNull();
   });
 });

@@ -163,6 +163,7 @@ export async function listThreads(
       preview: t.lastMessage ?? "",
       time: t.updatedTime && Number.isFinite(Date.parse(t.updatedTime)) ? t.updatedTime : undefined,
       unread: (t.unreadCount ?? 0) > 0,
+      unreadCount: t.unreadCount ?? undefined,
     }));
   return { items, next: nextPage(page.pagination) };
 }

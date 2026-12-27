@@ -1,0 +1,31 @@
+.picker {
+  display: grid;
+  gap: .55rem;
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+}
+.picker small:empty { display: none; }
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .35rem;
+  min-width: 0;
+}
+.suggestion {
+  display: flex;
+  max-width: 100%;
+  border-radius: .5rem;
+}
+.suggestion > span {
+  padding: .35rem .6rem;
+  font-size: .8rem;
+}
+.suggestion:is(:hover, :focus-visible) > span { border-color: currentColor; }
+.more {
+  color: var(--accent-text);
+  font-size: .8rem;
+  font-weight: 600;
+  padding: .35rem;
+}
+.more:hover { text-decoration: underline; }

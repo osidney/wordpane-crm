@@ -14,7 +14,9 @@ import { needsConversationFilter, canUseModule, hasPermission, pageModule, type 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { AlertTriangle, Bell, BellOff, UserRound, LogOut, X } from "lucide-react";
+import { useContext } from "react";
+import { InboxWorkspace } from "./inbox/inbox-view";
+import { Volume2, VolumeX, AlertTriangle, UserRound, LogOut, X } from "lucide-react";
 import { PhotoOverlay } from "@/components/avatar";
 import { MenuOrganizer } from "./menu-organizer";
 import { ChevronRight, PanelLeftClose, PanelLeftOpen } from "lucide-react";
@@ -345,7 +347,7 @@ export function AppNav({
       title={sonido ? "Silenciar som de novas mensagens" : "Ativar som de novas mensagens"}
       className={expanded ? "wp-nav-link text-left" : "rounded p-1 text-[var(--wp-side-icon)] transition-colors hover:text-[var(--wp-side-text)]"}
     >
-      {sonido ? <Bell size={expanded ? 18 : 16} strokeWidth={1.7} /> : <BellOff size={expanded ? 18 : 16} strokeWidth={1.7} />}
+      {sonido ? <Volume2 size={expanded ? 18 : 16} strokeWidth={1.7} /> : <VolumeX size={expanded ? 18 : 16} strokeWidth={1.7} />}
       {expanded && <>
         Som do chat
         <span aria-hidden className={cn("ml-auto flex h-4 w-7 shrink-0 items-center rounded-full p-0.5", sonido ? "bg-emerald-500" : "bg-white/25")}>
@@ -476,13 +478,17 @@ function Riel({
   versionTitulo: string;
   onSalir: () => void;
 }) {
-  const [compact, setCompact] = useState(false);
+  const {userKey, focus, setFocus} = useContext(InboxWorkspace);
+  const [reduced, setCompact] = useState(false);
+  const compact = focus || reduced;
+  const menuKey = "wp.menu.compact." + userKey;
   useEffect(() => {
-    try { setCompact(localStorage.getItem("wp.menu.compact") === "1"); } catch {}
-  }, []);
+    try { setCompact((localStorage.getItem(menuKey) ?? localStorage.getItem("wp.menu.compact")) === "1"); } catch {}
+  }, [menuKey]);
   function toggleMenu() {
+    if (focus) setFocus(false);
     setCompact(!compact);
-    try { localStorage.setItem("wp.menu.compact", compact ? "0" : "1"); } catch {}
+    try { localStorage.setItem(menuKey, compact ? "0" : "1"); } catch {}
   }
   const boton = (item: NavItem) => {
     const active = isNavActive(pathname, item.href);

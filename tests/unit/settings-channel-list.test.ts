@@ -1,11 +1,13 @@
 import { expect, it, vi } from "vitest";
 import { channelsStatus } from "@/server/channels/status";
 
+const wame = vi.hoisted(() => vi.fn().mockResolvedValue([]));
+vi.mock("@/server/channels/wame", () => ({ listWameAccounts: wame }));
 vi.mock("@/lib/db", () => ({
-  schema: { conversation: {} },
+  schema: { conversation: {}, contact: {} },
   getDb: () => ({
     select: () => ({
-      from: () => ({ where: () => ({ groupBy: async () => [] }) }),
+      from: () => ({ innerJoin: () => ({ where: () => ({ groupBy: async () => [] }) }) }),
     }),
   }),
 }));
@@ -51,4 +53,20 @@ it("exibe WhatsApp oficial e todas as contas Uazapi, inclusive a que precisa de 
       }),
     ]),
   );
+});
+
+it("identifica separadamente uma conexão WAME ativa, pendente ou bloqueada", async () => {
+  const common = { name: "Vendas", blocked: false, connected: false, lastInboundAt: null };
+  wame.mockResolvedValueOnce([
+    { ...common, id: "a", channel: "telegram", connected: true, lastInboundAt: "2026-12-15T13:00:00.000Z" },
+    { ...common, id: "a", channel: "instagram" },
+    { ...common, id: "b", channel: "telegram", name: "Suporte", blocked: true },
+  ]);
+  const rows = (await channelsStatus("demo")).filter(row => row.source === "wame");
+  expect(rows).toHaveLength(3);
+  expect(rows).toEqual(expect.arrayContaining([
+    expect.objectContaining({ accountKey: "wame-a", channel: "telegram", status: "connected", connected: true }),
+    expect.objectContaining({ accountKey: "wame-a", channel: "instagram", status: null, lastInboundAt: null }),
+    expect.objectContaining({ accountKey: "wame-b", channel: "telegram", status: "reconnect_required", connected: false }),
+  ]));
 });

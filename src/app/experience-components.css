@@ -163,3 +163,82 @@
   .app-marco .wp-advisor { padding:1rem; }
   .app-marco .wp-linked-metric {padding:.875rem}
 }
+
+/* Padrão de navegação e superfícies do CRM autenticado. */
+.app-marco.app-escala {
+  --wp-inset:clamp(1rem,2.1vw,2.25rem);
+  --wp-gap:clamp(.875rem,1.32vw,1.25rem);
+  --wp-panel-radius:1rem;
+  --wp-panel-shadow:0 2px 4px color-mix(in srgb,var(--text) 2.5%,transparent);
+  --row-hover:color-mix(in srgb,var(--accent) 4%,var(--bg-raised));
+  --wp-toolbar-height:2.5rem;
+  background:var(--wp-canvas);
+  gap:0;
+  padding:0;
+}
+.app-marco.app-escala main.crm-card { background:var(--wp-canvas);border-radius:0;box-shadow:none; }
+.app-marco main.crm-card::after { display:none; }
+.app-marco nav.wp-nav {
+  background:linear-gradient(163deg,color-mix(in srgb,var(--wp-side-bg) 94%,var(--accent)),var(--wp-side-bg) 52%,color-mix(in srgb,var(--wp-side-bg) 95%,var(--text)));
+  padding-inline:.9375rem;
+}
+.app-marco nav.wp-nav[data-compact=false] { width:clamp(13.5rem,15.25vw,15.25rem); }
+.app-marco nav.wp-nav[data-compact=true] { width:4.625rem;padding-inline:.625rem; }
+.app-marco .wp-nav .wp-nav-link[aria-keyshortcuts] { white-space:nowrap; }
+@media(max-width: 1500px) {
+  .app-marco .wp-nav .wp-nav-link[aria-keyshortcuts] kbd {display:none}
+}
+.app-marco .wp-nav .wp-nav-link[aria-current] {
+  background:color-mix(in srgb,var(--wp-side-selected) 90%,var(--wp-side-bg));
+  box-shadow:inset 3px 0 color-mix(in srgb,var(--wp-side-selected-text) 62%,var(--accent));
+}
+.app-marco .wp-nav[data-compact=true] .wp-nav-link[aria-current] {box-shadow:none;outline:1px solid var(--wp-side-line);outline-offset:-1px;}
+.app-marco .wp-nav[data-compact=false] .wp-nav-link .pointer-events-none {
+  background:color-mix(in srgb,currentColor 13%,transparent);
+  color:inherit;
+  border-radius:.45rem;
+}
+.app-marco .wp-nav .wp-nav-link {letter-spacing:-.012em;font-weight:500}
+.app-marco .wp-nav .wp-nav-link[aria-current] {font-weight:635}
+.app-marco button.wp-notification-button {
+  width:2.5rem; height:2.5rem; flex:none;
+  border:1px solid var(--border-strong);
+  border-radius:.625rem;
+  background:var(--bg-raised);
+  color:var(--text-2);
+  display:grid;place-items:center;position:relative;
+}
+.app-marco button.wp-notification-button:hover {color:var(--accent-text);border-color:var(--accent-text)}
+.wp-notification-button span {position:absolute;top:.52rem;right:.5rem;width:.52rem;height:.52rem;background:var(--accent);border-radius:50%;box-shadow:0 0 0 2px var(--bg-raised)}
+.wp-notification-row {display:grid;grid-template-columns:auto 1fr auto;align-items:center;padding:1rem .25rem;gap:.75rem;font-weight:600;overflow-wrap:anywhere}
+.wp-notification-row svg {color:var(--accent-text)}
+.wp-notification-row:hover {color:var(--accent-text)}
+.wp-notification-row small {display:block;font-size:.78rem;font-weight:450;margin-top:.25rem;color:var(--text-2)}
+.app-marco .wp-count {font-size:.75rem;font-weight:620;border-radius:.5rem;}
+.app-marco :is(.crm-card,.crm-panel-heading,.wp-workbar,.wp-module-body,[data-business-workspace]) :is(input:not([type]),input[type=text],input[type=search],input[type=email],input[type=url],select,textarea) {
+  accent-color:var(--accent);
+  max-width:100%;
+}
+.app-marco :is(.wp-workbar, .wp-module-body, [data-business-workspace]) :is(input[type=search],select):not([multiple],.sr-only,[hidden],.absolute) {
+  border-radius:.625rem;
+}
+.app-marco :is(.wp-workbar, [data-business-workspace],.wp-module-body) table:not([role=grid]) thead th {
+  color:var(--text-2);
+  font-size:.765625rem;
+  font-weight:620;
+  background:var(--wp-canvas);
+}
+.app-marco :is(.wp-workbar,[data-business-workspace],.wp-module-body) table:not([role=grid]) tbody tr:has(a,button):hover {background:var(--row-hover)}
+.app-marco :is(.wp-workbar,.wp-module-body,[data-business-workspace]) :is(button,a):focus-visible {outline:2px solid var(--accent-text);outline-offset:2px}
+.app-marco .wp-inbox :is(.burbuja-in,.burbuja-out) {box-shadow:var(--wp-panel-shadow);border-radius:.95rem;padding:.625rem .8125rem;font-size:.875rem;line-height:1.5;}
+.app-marco .wp-inbox .burbuja-in {border-top-left-radius:.32rem}
+.app-marco .wp-inbox .burbuja-out {border-top-right-radius:.32rem}
+.app-marco .wp-inbox .crm-mobile-editor {margin:.6rem;box-shadow:none;border-radius:.875rem;}
+@media (max-width:1023px) {
+  .app-marco.app-escala { --wp-inset:1rem; --wp-gap:.875rem; }
+  .app-marco button.wp-notification-button,
+  .app-marco .crm-band-actions:has(> .wp-notification-button:only-child) {display:none}
+}
+@media (max-width:640px) {
+  .app-marco.app-escala { --wp-inset:.8rem;--wp-gap:.75rem;--wp-panel-radius:.875rem; }
+}

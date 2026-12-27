@@ -16,9 +16,10 @@ import {
   type Preferences,
   type Advanced,
 } from "@/lib/task-workspace";
+import { TaskAppearance } from "./task-appearance";
 import { TaskListPicker } from "./task-list-picker";
 import { addDaysISO, dayIsoInTz, zonedWallClockToUtc } from "@/lib/time/slots";
-import { taskAssignees, time, request, type Task } from "./model";
+import { taskAssignees, time, request, type Task, type TaskList } from "./model";
 import type { BoardSection } from "./views";
 import type { Entry, Family } from "./timeline";
 import s from "./productivity.module.css";
@@ -184,6 +185,7 @@ export function Organize({
   items,
   names,
   listId,
+  lists,
   snapshot,
   restore,
   reset,
@@ -196,6 +198,7 @@ export function Organize({
   items: Task[];
   names: Map<string, string>;
   listId: string;
+  lists: TaskList[];
   snapshot: Omit<Saved, "id" | "name">;
   restore: (v: Saved) => void;
   reset: () => void;
@@ -251,6 +254,12 @@ export function Organize({
             </>
           }
         >
+          <TaskAppearance
+            value={prefs.appearance}
+            lists={lists}
+            listId={listId}
+            onChange={(appearance) => save({ ...prefs, appearance })}
+          />
           <div className={s.stack}>
             {!!prefs.saved.length && (
               <div className={s.box}>

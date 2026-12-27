@@ -78,9 +78,12 @@ export type TaskDetail = {
   }[];
   attachments: {
     id: string;
+    commentId?: string | null;
     name: string;
+    mime: string;
     size: number;
     uploadedBy: string | null;
+    canRemove: boolean;
     createdAt: string;
     url: string;
   }[];

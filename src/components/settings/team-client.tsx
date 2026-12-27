@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   Clock,
   CircleCheck,
@@ -11,6 +11,9 @@ import {
   Search,
   KeyRound,
   MailPlus,
+  Link2,
+  RefreshCw,
+  Unlink,
   Send,
   UserPlus,
   Users,
@@ -23,6 +26,16 @@ import { CrmDialog } from "@/components/ui/crm-dialog";
 import { menuMatches } from "@/lib/workspace-menu";
 import { MemberActivity } from "./member-activity";
 import styles from "./team.module.css";
+import {
+  inviteDate,
+  issueLink,
+  listLinkInvites,
+  IssuedLinkDialog,
+  LinkConfirmation,
+  type LinkInvite,
+  type IssuedLink,
+  type LinkAction,
+} from "./team-invitation-links";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 
@@ -41,7 +54,7 @@ type Directory = {
   smtpEnabled: boolean;
   canManage: boolean;
 };
-type Mode = "invite" | "manual";
+type Mode = "link" | "invite" | "manual";
 
 type Connection = {
   name: string;
@@ -57,7 +70,12 @@ export function TeamClient({
   connections?: Connection[];
 }) {
   const [directory, setDirectory] = useState<Directory>();
-  const [mode, setMode] = useState<Mode>();
+  const [mode, setMode] = useState<Mode>("link");
+  const [links, setLinks] = useState<LinkInvite[]>([]);
+  const [linkError, setLinkError] = useState(false);
+  const [issued, setIssued] = useState<IssuedLink>();
+  const [confirm, setConfirm] = useState<LinkAction>();
+  const request = useRef(0);
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [tempPassword, setTempPassword] = useState("");
@@ -71,21 +89,43 @@ export function TeamClient({
   const [resending, setResending] = useState("");
 
   const refetch = useCallback(async () => {
+    const current = ++request.current;
     const res = await fetch("/api/settings/team", { cache: "no-store" }).catch(
       () => null,
     );
+    if (current !== request.current) return;
     if (!res?.ok) {
       setError("Não foi possível carregar a equipe.");
       return;
     }
-    setDirectory(await res.json());
+    const team: Directory = await res.json();
+    if (request.current !== current) return;
+    setDirectory(team);
+    if (!team.canManage) {
+      setIssued(undefined);
+      setConfirm(undefined);
+    }
+    const invitations = team.canManage
+      ? await listLinkInvites().catch(() => null)
+      : [];
+    if (request.current !== current) return;
+    setLinkError(invitations === null);
+    if (invitations) setLinks(invitations);
   }, []);
 
   useEffect(() => {
     void refetch();
   }, [refetch]);
 
-  const invitation = !!directory?.smtpEnabled && mode !== "manual";
+  useEffect(() => {
+    if (!directory?.canManage) return;
+    const refresh = () => void refetch();
+    window.addEventListener("focus", refresh);
+    return () => window.removeEventListener("focus", refresh);
+  }, [directory?.canManage, refetch]);
+
+  const invitation = mode === "invite";
+  const manual = mode === "manual";
 
   function generatePassword() {
     const alphabet = "abcdefghijkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789";
@@ -103,6 +143,20 @@ export function TeamClient({
     setNotice("");
     setCreated(null);
     try {
+      if (mode === "link") {
+        const link = await issueLink({
+          name: name.trim(),
+          email: email.trim().toLowerCase(),
+        });
+        reset();
+        show(false);
+        setIssued(link);
+        pending(true);
+        search("");
+        filter("");
+        await refetch();
+        return;
+      }
       const res = await fetch("/api/settings/team", {
         method: "POST",
         headers: { "content-type": "application/json" },
@@ -184,7 +238,11 @@ export function TeamClient({
   const [role, filter] = useState("");
   const members = directory?.members ?? [];
   const active = members.filter((m) => !m.invitationPending);
-  const inviteCount = members.length - active.length;
+  const visibleLinks = directory?.canManage ? links : [];
+  const inviteCount = members.length - active.length + visibleLinks.length;
+  const matchingLinks = invites && (!role || role === "member")
+    ? visibleLinks.filter((link) => menuMatches(link.name + " " + link.email, query))
+    : [];
   const results = members.filter(
     (m) =>
       invites === m.invitationPending &&
@@ -218,7 +276,7 @@ export function TeamClient({
     setName("");
     setEmail("");
     setTempPassword("");
-    setMode(undefined);
+    setMode("link");
   }
   function messages() {
     return (
@@ -383,16 +441,61 @@ export function TeamClient({
             </select>
           </div>
           {!open && !selected && messages()}
+          {directory.canManage && linkError && (
+            <div className="flex flex-wrap items-center gap-2 text-sm" role="alert">
+              Não foi possível atualizar os convites por link.
+              <Button variant="outline" size="sm" onClick={() => void refetch()}>
+                Tentar novamente
+              </Button>
+            </div>
+          )}
           <div className={styles.table}>
-            <div aria-hidden className={styles.row + " " + styles.head}>
+            <div aria-hidden className={styles.row + " " + styles.head} data-invites={invites}>
               <span>Usuário</span>
               <span>Perfil</span>
-              <span>{manage ? "Conexões" : "Cadastro"}</span>
-              <span>Status</span>
+              <span>{invites ? "Validade" : manage ? "Conexões" : "Cadastro"}</span>
+              <span>{invites ? "Convite" : "Status"}</span>
               <span />
             </div>
+            {matchingLinks.map((link) => (
+              <div key={link.id} className={styles.row} data-invites="true">
+                <div className="flex min-w-0 items-center gap-3">
+                  <span className={styles.linkIcon}><Link2 size={17} aria-hidden /></span>
+                  <div className="min-w-0">
+                    <p className="font-semibold">{link.name}</p>
+                    <p className="mt-1 text-xs text-text-2">{link.email}</p>
+                  </div>
+                </div>
+                <span data-key="Perfil">Membro</span>
+                <span data-key="Validade">
+                  <time dateTime={link.expiresAt}>{inviteDate(link.expiresAt)}</time>
+                </span>
+                <span data-key="Convite">
+                  <Badge variant="warning" className="gap-1"><Clock size={13} />Por link</Badge>
+                </span>
+                <div className={styles.linkActions} role="group" aria-label={"Convite de " + link.name}>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    aria-haspopup="dialog"
+                    onClick={() => setConfirm({ type: "renew", invite: link })}
+                  >
+                    <RefreshCw size={14} /> Gerar novo link
+                  </Button>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    className="text-danger-text hover:bg-danger-tint hover:text-danger-text"
+                    aria-haspopup="dialog"
+                    onClick={() => setConfirm({ type: "revoke", invite: link })}
+                  >
+                    <Unlink size={14} /> Revogar
+                  </Button>
+                </div>
+              </div>
+            ))}
             {results.map((member) => (
-              <div key={member.id} className={styles.row}>
+              <div key={member.id} className={styles.row} data-invites={invites}>
                 <div className="flex min-w-0 items-center gap-3">
                   <ContactAvatar
                     src={member.photo}
@@ -406,20 +509,22 @@ export function TeamClient({
                   </div>
                 </div>
                 <span data-key="Perfil">{roleName(member)}</span>
-                <span data-key={manage ? "Conexões" : "Cadastro"}>
-                  {manage
-                    ? count(member)
-                    : new Date(member.createdAt).toLocaleDateString("pt-BR")}
+                <span data-key={invites ? "Validade" : manage ? "Conexões" : "Cadastro"}>
+                  {invites
+                    ? "—"
+                    : manage
+                      ? count(member)
+                      : new Date(member.createdAt).toLocaleDateString("pt-BR")}
                 </span>
-                <span data-key="Status">
+                <span data-key={invites ? "Convite" : "Status"}>
                   <Badge
                     className="gap-1"
                     variant={member.invitationPending ? "warning" : "success"}
                   >
                     {member.invitationPending ? (
                       <>
-                        <Clock size={13} />
-                        Pendente
+                        <MailPlus size={13} />
+                        E-mail
                       </>
                     ) : (
                       <>
@@ -443,7 +548,7 @@ export function TeamClient({
                 </Button>
               </div>
             ))}
-            {!results.length && (
+            {!results.length && !matchingLinks.length && !(invites && linkError) && (
               <p role="status" className="p-8 text-center text-sm text-text-2">
                 {query || role
                   ? "Nenhum resultado com esses filtros."
@@ -453,6 +558,25 @@ export function TeamClient({
               </p>
             )}
           </div>
+          {directory.canManage && confirm && (
+            <LinkConfirmation
+              action={confirm}
+              onClose={() => setConfirm(undefined)}
+              onSuccess={(link) => {
+                reset();
+                setConfirm(undefined);
+                setIssued(link);
+                if (!link) {
+                  setLinks((items) => items.filter((item) => item.id !== confirm.invite.id));
+                  setNotice("Convite revogado.");
+                }
+                void refetch();
+              }}
+            />
+          )}
+          {directory.canManage && issued && (
+            <IssuedLinkDialog link={issued} onClose={() => setIssued(undefined)} />
+          )}
           {selected && (
             <CrmDialog
               title="Dados do usuário"
@@ -548,46 +672,48 @@ export function TeamClient({
                 reset();
               }}
               description={
-                invitation
-                  ? "Convide a pessoa por e-mail para que ela defina a senha."
-                  : "Crie a conta e compartilhe a senha temporária diretamente com a pessoa."
+                mode === "link"
+                  ? "A pessoa convidada confere seus dados e cria a própria senha."
+                  : invitation
+                    ? "Convide a pessoa por e-mail para que ela defina a senha."
+                    : "Crie a conta e compartilhe a senha temporária diretamente com a pessoa."
               }
             >
               <form className="space-y-4" onSubmit={create}>
                 {!created && (
                   <>
-                    {directory.smtpEnabled ? (
-                      <div
-                        className="flex flex-wrap gap-2"
-                        aria-label="Forma de criar a conta"
-                      >
-                        <Button
-                          type="button"
-                          variant={invitation ? "default" : "outline"}
-                          aria-pressed={invitation}
-                          disabled={saving}
-                          onClick={() => setMode("invite")}
-                        >
-                          <MailPlus size={16} aria-hidden />
-                          Convite por e-mail
-                        </Button>
-                        <Button
-                          type="button"
-                          variant={invitation ? "outline" : "default"}
-                          aria-pressed={!invitation}
-                          disabled={saving}
-                          onClick={() => setMode("manual")}
-                        >
-                          <KeyRound size={16} aria-hidden />
-                          Senha temporária
-                        </Button>
+                    <div className={styles.methods} role="group" aria-label="Forma de criar a conta">
+                      {([
+                        ["link", "Convite por link", Link2],
+                        ["invite", "Convite por e-mail", MailPlus],
+                        ["manual", "Senha temporária", KeyRound],
+                      ] as const).map(([key, label, Icon]) =>
+                        key !== "invite" || directory.smtpEnabled ? (
+                          <Button
+                            key={key}
+                            type="button"
+                            variant="outline"
+                            aria-pressed={mode === key}
+                            disabled={saving}
+                            onClick={() => { setError(""); setMode(key); }}
+                          >
+                            <Icon size={16} aria-hidden /> {label}
+                          </Button>
+                        ) : null,
+                      )}
+                    </div>
+                    {mode === "link" && (
+                      <div className={styles.linkHint}>
+                        <Clock size={17} aria-hidden />
+                        <p>
+                          <strong>Uso único · 48 horas</strong>
+                          Envie o link apenas à pessoa convidada. Ela poderá editar o nome e o e-mail antes de entrar como membro.
+                        </p>
                       </div>
-                    ) : (
+                    )}
+                    {manual && !directory.smtpEnabled && (
                       <p className="text-sm text-muted-foreground">
-                        <Link
-                          className="font-medium text-brand-text hover:underline"
-                          href="/settings/smtp"
-                        >
+                        <Link className="font-medium text-brand-text hover:underline" href="/settings/smtp">
                           Configurar SMTP
                         </Link>{" "}
                         para enviar convites e e-mails de boas-vindas.
@@ -610,13 +736,14 @@ export function TeamClient({
                           <Input
                             id="team-email"
                             type="email"
+                            maxLength={254}
                             required
                             value={email}
                             onChange={(e) => setEmail(e.target.value)}
                           />
                         </div>
                       </div>
-                      {!invitation && (
+                      {manual && (
                         <div className="space-y-2">
                           <Label htmlFor="team-password">
                             Senha temporária
@@ -673,15 +800,17 @@ export function TeamClient({
                         saving ||
                         !name.trim() ||
                         !email.trim() ||
-                        (!invitation && tempPassword.length < 8)
+                        (manual && tempPassword.length < 8)
                       }
                     >
-                      <UserPlus size={16} aria-hidden />
+                      {mode === "link" ? <Link2 size={16} aria-hidden /> : <UserPlus size={16} aria-hidden />}
                       {saving
                         ? "Aguarde…"
-                        : invitation
-                          ? "Enviar convite"
-                          : "Criar conta"}
+                        : mode === "link"
+                          ? "Gerar link"
+                          : invitation
+                            ? "Enviar convite"
+                            : "Criar conta"}
                     </Button>
                   )}
                 </div>

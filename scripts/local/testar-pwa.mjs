@@ -313,6 +313,40 @@ try {
   await page.getByText("Avisos em segundo plano desativados.").waitFor();
   assert.deepEqual(changes, [true, false]);
   console.log("Meu perfil OK · adesão e cancelamento simulados");
+
+  const button = (name) => page.getByRole("button", { name, exact: true });
+  for (const name of ["Editar nome", "Alterar e-mail", "Alterar senha"]) {
+    await button(name).click();
+    const editor = page.getByRole("dialog", { name, exact: true });
+    await editor.waitFor();
+    if (name === "Alterar senha") {
+      await editor.locator("#current").fill("apenas-teste");
+      await editor.locator("#new-password").fill("exemplo-01");
+      await editor.locator("#confirmation").fill("exemplo-02");
+      await editor.getByRole("button", { name, exact: true }).click();
+      await editor.getByText("As senhas precisam ser iguais.").waitFor();
+    }
+    await page.keyboard.press("Escape");
+    await editor.waitFor({ state: "detached" });
+    assert.ok(await button(name).evaluate((el) => document.activeElement === el));
+  }
+
+  const theme = () => page.locator("html").getAttribute("data-theme");
+  const originalTheme = await theme();
+  const next = originalTheme === "dark" ? "Claro" : "Escuro";
+  await button(next).click();
+  assert.notEqual(await theme(), originalTheme);
+  await page.reload({ waitUntil: "domcontentloaded" });
+  await button(next).waitFor();
+  assert.equal(await button(next).getAttribute("aria-pressed"), "true");
+  for (const width of [320, 390, 1280]) {
+    await page.setViewportSize({ width, height: 844 });
+    await checkWidth();
+    assert.ok(await page.locator(".wp-module-body").evaluate(
+      el => el.scrollWidth <= el.clientWidth + 1
+    ), "Meu perfil excedeu a largura de " + width + " px");
+  }
+  console.log("Meu perfil OK · edição, validação, teclado e tema pessoal");
   assert.deepEqual(errors, []);
 } finally {
   await browser.close();

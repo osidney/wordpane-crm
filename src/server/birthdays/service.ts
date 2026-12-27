@@ -48,7 +48,7 @@ function people(org: string, spec: Settings, day: string, session?: SessionConte
     where c.organization_id=${org} and c.archived_at is null and c.birthday_key=any(${observedBirthdays(day)}::smallint[])
       and not exists(select 1 from conversation t where t.organization_id=c.organization_id and t.contact_id=c.id and t.is_test)
       ${pending ? sql`and e.contact_id is null` : sql``}
-      ${pending && spec.mode==="send" ? sql`and a.allowed and c.channel='whatsapp' and regexp_replace(c.phone,'[^0-9]','','g') ~ '^[1-9][0-9]{7,14}$'
+      ${pending && spec.mode==="send" ? sql`and a.allowed and c.channel='whatsapp' and c.wa_identity not like 'wame:%' and regexp_replace(c.phone,'[^0-9]','','g') ~ '^[1-9][0-9]{7,14}$'
         and coalesce(substring(c.wa_identity from '^uazacct:([^:]+):'),'principal')=${spec.sender==="meta"?"principal":spec.sender.slice(4)}` : sql``}
       ${spec.audience === "all" ? sql`` : sql`and exists (
         select 1 from gym_membership m join settings_module sm on sm.organization_id=m.organization_id and sm.module='gym'

@@ -41,7 +41,7 @@ export type ConversationDto = {
    * 028 — Lo que el compositor puede ofrecer en este canal: adjuntos, y
    * ubicación o contacto. El servidor rechaza lo demás igual.
    */
-  composer: { media: boolean; structured: boolean; quoteReply: boolean; uazapi?: boolean };
+  composer: { media: boolean; structured: boolean; quoteReply: boolean; uazapi?: boolean; wame?: boolean };
   preview: string | null;
   /**
    * 077 — Si espera a una persona: desde cuándo y hasta cuándo se le puede
@@ -176,6 +176,7 @@ export type FichaValue = string | number | boolean;
 export type FichaDto = Record<string, FichaValue>;
 
 export type ContactDto = {
+  acquisition?: import("@/lib/acquisition").Acquisition;
   channel?: string;
   removedFromFunnel?: boolean;
   accountName?: string;

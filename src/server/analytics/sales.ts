@@ -1,5 +1,5 @@
 import { funnelDirectory } from "@/server/funnels/settings";
-import { asc, desc, eq, gte, inArray, isNull, lt, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gte, inArray, isNull, lt, sql } from "drizzle-orm";
 import { getDb, schema } from "@/lib/db";
 import { scoped } from "@/lib/db/tenant";
 import { sumable } from "@/lib/money";
@@ -10,12 +10,15 @@ import {
   type FunnelStepDto,
   type LossReasonRowDto,
   type SalesBlockDto,
+  type SalesOverview,
+  type SalesTrendPoint,
   type StageKind,
   type StageTimingDto,
 } from "@/lib/analytics";
 import { LOSS_REASON_LABEL, type LossReason } from "@/lib/types";
 import type { ResolvedPeriod } from "@/server/analytics/period";
-import { localDateExpr, notLabContact } from "@/server/analytics/shared";
+import { SOURCE_LABELS, isSourceValue } from "@/server/contact-source";
+import { effectiveSourceExpr, localDateExpr, notLabContact } from "@/server/analytics/shared";
 
 /**
  * 019 — Bloque de ventas y embudo.
@@ -37,7 +40,8 @@ function stageScope(org:string,ids:string[]){
 export async function salesBlock(
   organizationId: string,
   period: ResolvedPeriod,
-  businessCurrency: string, funnelIds:string[]=[]
+  businessCurrency: string, funnelIds:string[]=[],
+  overview?: { attribution: boolean },
 ): Promise<SalesBlockDto> {
   const { start, end, previousStart, previousEnd } = period;
 
@@ -45,8 +49,8 @@ export async function salesBlock(
   // indicadores, la serie y los motivos de pérdida. Si cada bloque lo dedujera
   // por su cuenta podrían contradecirse entre sí en la misma pantalla.
   const [desenlaces, desenlacesPrev] = await Promise.all([
-    desenlacesDelPeriodo(organizationId, start, end,funnelIds),
-    desenlacesDelPeriodo(organizationId, previousStart, previousEnd,funnelIds),
+    desenlacesDelPeriodo(organizationId, start, end, funnelIds, overview?.attribution),
+    desenlacesDelPeriodo(organizationId, previousStart, previousEnd, funnelIds),
   ]);
   const cerrados = clasificarCierres(desenlaces, businessCurrency);
   const cerradosPrev = clasificarCierres(desenlacesPrev, businessCurrency);
@@ -76,6 +80,7 @@ export async function salesBlock(
 
   return {
     period: period.dto,
+    ...(overview && { overview: salesOverview(desenlaces, desenlacesPrev, period.dto, businessCurrency, overview.attribution) }),
     kpis: {
       newLeads: comparable(nuevos, nuevosPrev),
       won: comparable(wonCount, cerradosPrev.won.length),
@@ -135,6 +140,71 @@ export type Desenlace = {
   currency: string | null;
 };
 
+type Closing = Desenlace & {
+  occurredAt: Date;
+  source?: string | null;
+  operatorId?: string | null;
+  operator?: string | null;
+};
+
+/** The same final movement per lead feeds the KPIs, graph and breakdowns.
+ * Bucket labels and dates are always interpreted in the company's timezone. */
+export function salesOverview(
+  current: Closing[],
+  previous: Closing[],
+  period: SalesBlockDto["period"],
+  currency: string,
+  attribution: boolean,
+): SalesOverview {
+  const formatter = new Intl.DateTimeFormat("sv-SE", {
+    timeZone: period.timezone, year: "numeric", month: "2-digit", day: "2-digit",
+  });
+  function curve(rows: Closing[], from: string, to: string): SalesTrendPoint[] {
+    const byDate = new Map<string, Closing[]>();
+    for (const row of rows) {
+      if (row.kind === "open") continue;
+      const bucket = formatter.format(row.occurredAt).slice(0, period.granularity === "month" ? 7 : 10);
+      if (!byDate.has(bucket)) byDate.set(bucket, []);
+      byDate.get(bucket)!.push(row);
+    }
+    let won = 0, cents = 0, withAmount = 0, closed = 0;
+    return bucketsDelPeriodo({ from, to, granularity: period.granularity }).map(bucket => {
+      for (const row of byDate.get(bucket) ?? []) {
+        closed++;
+        if (row.kind !== "won") continue;
+        won++;
+        if (sumable(row, currency)) {
+          cents += row.amountCents!;
+          withAmount++;
+        }
+      }
+      return { bucket, won, cents, average: withAmount ? Math.round(cents / withAmount) : null, winRate: rate(won, closed) };
+    });
+  }
+  const summary: SalesOverview = {
+    current: curve(current, period.from, period.to),
+    previous: curve(previous, period.previousFrom, period.previousTo),
+  };
+  if (!attribution) return summary;
+
+  const sources = new Map<string, number>();
+  const operators = new Map<string | null, { name: string | null; won: number; cents: number }>();
+  for (const row of current) {
+    if (row.kind !== "won") continue;
+    const source = isSourceValue(row.source) ? row.source : "desconocida";
+    const label = SOURCE_LABELS[source];
+    sources.set(label, (sources.get(label) ?? 0) + 1);
+    const key = row.operator ? row.operatorId ?? null : null;
+    const group = operators.get(key) ?? { name: row.operator ?? null, won: 0, cents: 0 };
+    group.won++;
+    if (sumable(row, currency)) group.cents += row.amountCents!;
+    operators.set(key, group);
+  }
+  summary.sources = Array.from(sources, ([label, won]) => ({ label, won })).sort((a, b) => b.won - a.won);
+  summary.operators = Array.from(operators.values()).sort((a, b) => b.cents - a.cents || b.won - a.won);
+  return summary;
+}
+
 /**
  * Cómo terminó cada lead que se movió dentro del rango: su ÚLTIMO movimiento,
  * sea del tipo que sea.
@@ -147,21 +217,39 @@ export type Desenlace = {
  * sumarían el monto dos veces. Con el desenlace único los dos casos
  * desaparecen.
  */
-async function desenlacesDelPeriodo(
+export async function desenlacesDelPeriodo(
   organizationId: string,
   start: Date,
-  end: Date, funnelIds:string[]
-): Promise<Desenlace[]> {
+  end: Date, funnelIds:string[],
+  attribution = false,
+): Promise<Closing[]> {
+  const event = schema.leadStageEvent;
+  const contact = schema.contact;
+  // Do not join people or resolve sources for the intelligence brief, the
+  // earlier period, or a report without access to attribution.
   return getDb()
     .selectDistinctOn([schema.leadStageEvent.leadId], {
-      leadId: schema.leadStageEvent.leadId,
+      ...(attribution && {
+        source: sql<string | null>`case when ${event.toStageKind} = 'won' then (
+          select ${effectiveSourceExpr(contact.organizationId, contact.id, contact.source)}
+          from ${contact}
+          where ${contact.organizationId} = ${event.organizationId} and ${contact.id} = ${event.contactId}
+        ) end`,
+        operatorId: event.actorUserId,
+        operator: sql<string | null>`case when ${event.toStageKind} = 'won' then (
+          select u.name from member m inner join "user" u on u.id = m.user_id
+          where m.organization_id = ${event.organizationId} and m.user_id = ${event.actorUserId} limit 1
+        ) end`,
+      }),
+      occurredAt: event.occurredAt,
+      leadId: event.leadId,
       kind: schema.leadStageEvent.toStageKind,
       lossReason: schema.leadStageEvent.lossReason,
       amountCents: schema.lead.amountCents,
       currency: schema.lead.currency,
     })
     .from(schema.leadStageEvent)
-    .innerJoin(schema.lead, eq(schema.lead.id, schema.leadStageEvent.leadId))
+    .innerJoin(schema.lead, and(eq(schema.lead.id, event.leadId), eq(schema.lead.organizationId, event.organizationId)))
     .where(
       scoped(
         schema.leadStageEvent.organizationId,

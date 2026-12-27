@@ -1,0 +1,178 @@
+.layout {
+  container: profile / inline-size;
+  display: grid;
+  grid-template-columns: minmax(0,1fr);
+  gap: var(--wp-gap);
+}
+.identity {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  display: grid;
+  grid-template-columns: auto minmax(0,1fr) auto;
+  align-items: center;
+  gap: 1.4rem;
+  padding: 1.75rem 2rem;
+  border-radius: var(--wp-panel-radius);
+  background: var(--wp-advisor-bg);
+  color: white;
+}
+.identity::after {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: 0 0 0 auto;
+  width: min(43rem,60%);
+  background: repeating-radial-gradient(ellipse 25rem 18rem at 64% -60%, transparent 0 10px, #cdfde923 10.5px 11px, transparent 11.5px 12px);
+  mask-image: linear-gradient(100deg, transparent, #000 44%, #0008);
+  pointer-events: none;
+}
+.portrait {
+  width: 5.75rem;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  box-shadow: 0 0 0 2px #fff, 0 0 0 7px #ffffff26;
+}
+.portrait > div { width: 100%; height: 100%; font-size: 1.65rem }
+.headline, .info, .photoActions, .headline span, .info span {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: .65rem;
+  overflow-wrap: anywhere;
+}
+.headline h2 { font-size: clamp(1.35rem,2.3cqi,1.9rem); line-height: 1.2; font-weight: 720; letter-spacing: -.035em }
+.headline span { font-weight: 600; font-size: .75rem; background: #ffffff1c; border: 1px solid #ffffff42; border-radius: 2rem; padding: .3rem .65rem; gap: .35rem }
+.info { margin-top: .7rem; gap: .5rem 1.25rem; font-size: .875rem; color: #ffffffeb }
+.info span { flex-wrap: nowrap; gap: .45rem }
+.info svg { flex-shrink: 0 }
+.photoActions button { background: white; color: var(--wp-ai-deep); border: 1px solid #ffffff91 }
+.photoActions button + button { color: white; background: #001e1829 }
+.photoActions button:hover { background: var(--accent-tint); color: var(--accent-text) }
+.layout .photoActions button:focus-visible { outline-color: white }
+.content, .stack { display: grid; grid-template-columns: minmax(0,1fr); min-width: 0; gap: var(--wp-gap) }
+.content { grid-template-columns: minmax(0,1.15fr) minmax(0,1fr); align-items: start }
+.heading {
+  display: flex;
+  align-items: center;
+  gap: .65rem;
+  font-size: 1.025rem;
+  font-weight: 700;
+  letter-spacing: -.02em;
+  padding: 1.1rem 1.3rem;
+  border-bottom: 1px solid var(--border);
+}
+.heading svg { color: var(--accent-text) }
+.details { padding-inline: 1.3rem }
+.row {
+  display: grid;
+  grid-template-columns: auto minmax(0,1fr) auto;
+  gap: .85rem;
+  align-items: center;
+  padding: 1rem 0;
+}
+.row + .row { border-top: 1px solid var(--border) }
+.glyph, .notifications label svg {
+  background: var(--bg-subtle);
+  color: var(--text-2);
+  width: 2.3rem;
+  height: 2.3rem;
+  border-radius: .7rem;
+  display: grid;
+  place-items: center;
+}
+.modes {
+  display: grid;
+  grid-template-columns: repeat(2,minmax(0,1fr));
+  gap: .8rem;
+  padding: 1rem 1.3rem .75rem;
+}
+.modes button {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: .55rem;
+  text-align: start;
+  padding: .55rem;
+  border: 1px solid var(--border);
+  border-radius: .8rem;
+  font-size: .875rem;
+  font-weight: 600;
+}
+.modes button:hover { border-color: var(--accent-text) }
+.modes button[aria-pressed=true] {
+  border-color: var(--accent);
+  box-shadow: inset 0 0 0 1px var(--accent);
+  background: var(--accent-tint);
+  color: var(--accent-text);
+}
+.preview {
+  grid-column: 1/-1;
+  display: grid;
+  grid-template-columns: 26% 1fr .72fr;
+  grid-template-rows: 1fr auto;
+  gap: .4rem;
+  height: 3.7rem;
+  border-radius: .45rem;
+  overflow: hidden;
+}
+.preview::before { content:""; grid-row: span 2; background: var(--wp-side-bg) }
+.preview i { margin-top: .4rem; border-radius: .25rem; padding: .4rem }
+.preview i + i { margin-right: .4rem }
+.preview i::before, .preview i::after { display:block; content:""; width: 64%; height: .3rem; background: currentColor; border-radius: .5rem; opacity: .3 }
+.preview i::after { margin-top: .3rem; width: 90%; opacity: .15 }
+.preview i + i::before { background: var(--accent); opacity: .9 }
+.caption { font-size: .8rem; color: var(--text-2); padding: 0 1.3rem 1rem }
+.notifications:has(fieldset) { display: flex; flex-direction: column; align-self: stretch }
+.notifications > div { padding: 0 1.3rem 1.3rem }
+.notifications > div:has(fieldset) { flex: 1; grid-template-rows: 1fr auto auto }
+.notifications label:first-of-type { border-top: 0 }
+.notifications label { justify-content: flex-start; min-height: 3.65rem; gap: .8rem; font-weight: 550 }
+.notifications label svg { flex: none; padding: .5rem; width: 2.1rem; height: 2.1rem; background: var(--accent-tint); color: var(--accent-text) }
+.notifications input[type=checkbox] {
+  appearance: none;
+  display: inline-grid;
+  align-items: center;
+  margin-inline-start: auto;
+  width: 2.45rem;
+  height: 1.4rem;
+  border-radius: 2rem;
+  background: color-mix(in srgb, var(--text-3) 82%, var(--bg-raised));
+  border: 0;
+  padding: .19rem;
+  cursor: pointer;
+}
+.notifications input[type=checkbox]::before {
+  content: "";
+  width: 1rem;
+  height: 1rem;
+  background: white;
+  border-radius: 50%;
+  box-shadow: 0 1px 3px #0002;
+}
+.notifications input[type=checkbox]:checked { background: var(--accent) }
+.notifications input[type=checkbox]:checked::before { justify-self: end; background: var(--accent-fg) }
+.notifications input:disabled { opacity: .6 }
+.notifications input:focus-visible { outline: 2px solid var(--accent-text); outline-offset: 3px }
+@media (forced-colors: active) {
+  .notifications input[type=checkbox] { appearance: auto }
+  .notifications input[type=checkbox]::before { display: none }
+}
+@container profile (max-width: 55rem) {
+  .identity { padding: 1.4rem; grid-template-columns: auto minmax(0,1fr); gap: 1.15rem }
+  .portrait { width: 4.25rem }
+  .photoActions { grid-column: 2 }
+  .content { grid-template-columns: minmax(0,1fr) }
+}
+@container profile (max-width: 32rem) {
+  .identity { justify-items: center; grid-template-columns: minmax(0,1fr); text-align: center; padding-inline: .8rem }
+  .photoActions { grid-column: 1; gap: .5rem }
+  .photoActions button { padding-inline: .7rem }
+  .headline, .info, .photoActions { justify-content: center }
+  .heading, .modes, .caption, .details, .notifications > div { padding-inline: .9rem }
+  .row { gap: .6rem }
+  .row button { width: 2.25rem; height: 2.25rem; padding: 0 }
+  .row button span { display: none }
+  .modes { gap: .55rem }
+  .modes button { gap: .35rem }
+}

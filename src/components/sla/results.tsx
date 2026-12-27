@@ -23,10 +23,11 @@ function percent(part: number, total: number) {
   return total ? new Intl.NumberFormat("pt-BR", { style: "percent", maximumFractionDigits: 1 }).format(part / total) : "—";
 }
 
-export function SlaResults({ data, loading, error, channel, setChannel, funnels, funnel, setFunnel }: {
+export function SlaResults({ data, loading, error, telegram, channel, setChannel, funnels, funnel, setFunnel }: {
   data: Report | null;
   loading: boolean;
   error: string | null;
+  telegram?: boolean;
   channel?: Channel;
   setChannel: (channel?: Channel) => void;
   funnels: { id: string; name: string }[];
@@ -44,7 +45,7 @@ export function SlaResults({ data, loading, error, channel, setChannel, funnels,
           <select id="sla-channel" value={channel ?? ""} className="max-w-full rounded-lg border bg-card px-3 py-2 text-sm"
             onChange={event => { setPage(0); setChannel(event.target.value as Channel || undefined); }}>
             <option value="">Todos os canais</option>
-            {CHANNEL_ORDER.map(value => <option key={value} value={value}>{CHANNEL_LABEL[value]}</option>)}
+            {CHANNEL_ORDER.filter(value => value !== "telegram" || telegram).map(value => <option key={value} value={value}>{CHANNEL_LABEL[value]}</option>)}
           </select>
         </div>
       }>

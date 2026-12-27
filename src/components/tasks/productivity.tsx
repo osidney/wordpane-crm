@@ -9,11 +9,14 @@ import {
 } from "./model";
 import { Button } from "@/components/ui/button";
 import { Timer, History, SlidersHorizontal } from "lucide-react";
+import { TaskTag } from "./task-metadata";
+import { TaskTagPicker } from "./task-tag-picker";
 import form from "./tasks.module.css";
 import styles from "./productivity.module.css";
 const labels = ["Sem prioridade", "Baixa", "Média", "Alta"];
 const changes: Record<string, string> = {
   created: "Criação",
+  attachment_removed: "Anexo removido",
   title: "Título",
   description: "Descrição",
   description_html: "Descrição",
@@ -58,11 +61,10 @@ export function PlanningEditor({
   data: Planning;
   set: (v: Planning) => void;
 }) {
-  const [tag, tagName] = useState(""),
-    [color, paint] = useState("#008751"),
-    [choices, load] = useState<Task[]>([]),
-    [opened, open] = useState(false),
-    [failure, fail] = useState(false);
+  const [source, load] = useState<Task[] | "error" | null>(null);
+  const [opened, open] = useState(false);
+  const choices = Array.isArray(source) ? source : [];
+  const failure = source === "error";
   useEffect(() => {
     if (!opened) return;
     const controller = new AbortController();
@@ -72,9 +74,11 @@ export function PlanningEditor({
       undefined,
       controller.signal,
     )
-      .then((res) => load(res.items))
+      .then((res) => {
+        if (!controller.signal.aborted) load(res.items);
+      })
       .catch(() => {
-        if (!controller.signal.aborted) fail(true);
+        if (!controller.signal.aborted) load("error");
       });
     return () => controller.abort();
   }, [opened]);
@@ -82,7 +86,10 @@ export function PlanningEditor({
   return (
     <details
       className={form.participants}
-      onToggle={(e) => open(e.currentTarget.open)}
+      onToggle={(e) => {
+        open(e.currentTarget.open);
+        if (!e.currentTarget.open) load(null);
+      }}
     >
       <summary>
         <SlidersHorizontal size={16} aria-hidden />
@@ -181,51 +188,13 @@ export function PlanningEditor({
             </button>
           ))}
         </div>
-        <div className={form.tagEntry}>
-          <label>
-            Nova etiqueta
-            <input
-              maxLength={40}
-              value={tag}
-              onChange={(e) => tagName(e.target.value)}
-            />
-          </label>
-          <input
-            aria-label="Cor da etiqueta"
-            type="color"
-            value={color}
-            onChange={(e) => paint(e.target.value)}
-          />
-          <Button
-            size="sm"
-            variant="outline"
-            type="button"
-            disabled={
-              !tag.trim() ||
-              data.tags.some((t) => t.name === tag.trim()) ||
-              data.tags.length >= 20
-            }
-            onClick={() => {
-              patch({ tags: [...data.tags, { name: tag.trim(), color }] });
-              tagName("");
-            }}
-          >
-            Adicionar
-          </Button>
-        </div>
-        <div className={form.chips}>
-          {data.tags.map((t, i) => (
-            <button
-              type="button"
-              aria-label={"Remover etiqueta " + t.name}
-              key={i}
-              onClick={() => patch({ tags: data.tags.filter((x) => x !== t) })}
-            >
-              <span style={{ background: t.color }} />
-              {t.name} ×
-            </button>
-          ))}
-        </div>
+        <TaskTagPicker
+          tags={data.tags}
+          tasks={choices}
+          loading={source === null}
+          failed={failure}
+          onChange={(tags) => patch({ tags })}
+        />
         <label>
           Depende de
           <select
@@ -369,10 +338,7 @@ export function Productivity({
         <strong>{labels[task.priority ?? 0]}</strong>
         {task.favorite && "★ Favorita"} {task.pinned && "Fixada"}{" "}
         {task.tags?.map((t, i) => (
-          <span key={i}>
-            <span style={{ background: t.color }} />
-            {t.name}
-          </span>
+          <TaskTag key={i} tag={t} />
         ))}
       </div>
       {task.startAt && <p>Início · {dateTime(task.startAt, timezone)}</p>}

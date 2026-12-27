@@ -9,7 +9,8 @@ import { CHANNEL_LABEL, CHANNEL_ORDER } from "@/lib/channels";
 import type { SlaSettings } from "@/lib/sla";
 import { updateSla } from "@/app/(app)/settings/modules/sla-actions";
 
-export function SlaSettingsForm({ config, groups, timezone }: {
+export function SlaSettingsForm({ config, groups, timezone, telegram }: {
+  telegram?: boolean;
   config: SlaSettings;
   groups: { id: string; name: string }[];
   timezone: string;
@@ -50,7 +51,7 @@ export function SlaSettingsForm({ config, groups, timezone }: {
         <div className="space-y-4">
           <p className="text-sm text-text-2">Campos vazios usam a meta padrão. A meta da equipe do responsável tem prioridade sobre a meta do canal. Se houver mais de uma equipe, vale o menor prazo configurado.</p>
           <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-            {CHANNEL_ORDER.map(channel => <label key={channel} className={field}>{CHANNEL_LABEL[channel]} (min)
+            {CHANNEL_ORDER.filter(channel => channel !== "telegram" || telegram || config.channels.telegram).map(channel => <label key={channel} className={field}>{CHANNEL_LABEL[channel]} (min)
               <Input name={"channel-" + channel} type="number" min={1} max={1440} defaultValue={config.channels[channel]} placeholder="Usar padrão" />
             </label>)}
           </div>

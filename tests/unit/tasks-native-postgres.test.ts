@@ -15,7 +15,9 @@ import {
   addTaskComment,
   olderTaskComments,
   attachTaskFile,
+  listTaskFiles,
   readTaskFile,
+  removeTaskFile,
 } from "@/server/tasks/service";
 import { createTaskList, myTaskLists } from "@/server/tasks/lists";
 import { parseAttachment, readUpload } from "@/server/tasks/attachments";
@@ -102,6 +104,93 @@ describe.runIf(enabled)(
       expect(older.comments.map(c=>c.body)).toEqual(["Comentário 1","Comentário 0"]);
       expect(older.hasOlderComments).toBe(false);
       await expect(olderTaskComments(ctx(4),task.id,comment.id)).rejects.toMatchObject({status:404});
+    });
+    it("vincula arquivos à tarefa e ao comentário de forma atômica e privada", async () => {
+      const pg = getSql();
+      const file = parseAttachment("proposta.txt", Buffer.from("Para revisar"));
+      const input = { title: "Proposta", requestId: randomUUID(), participantIds: [members[2]!] };
+      const task = await createTask(ctx(0), input, [file]);
+      expect(task.attachmentCount).toBe(1);
+      const replay = await createTask(ctx(0), input, [file]);
+      expect(replay).toMatchObject({ id: task.id, attachmentCount: 1 });
+      await expect(createTask(ctx(0), input, [{ ...file, name: "outra.txt" }])).rejects.toMatchObject({ status: 409 });
+      const edited = await patchTask(ctx(0), task.id, { revision: 1, title: "Contrato" }, [file]);
+      expect(edited.attachmentCount).toBe(2);
+      await expect(addTaskComment(ctx(0), task.id, "")).rejects.toMatchObject({ status: 422 });
+      await expect(addTaskComment(ctx(4), task.id, "", [], null, [file])).rejects.toMatchObject({ status: 404 });
+      await expect(addTaskComment(ctx(3), task.id, "", [], null, [file])).rejects.toMatchObject({ status: 404 });
+      await expect(addTaskComment(ctx(2), task.id, "Falha", [], null, [
+        file, { ...file, content: Buffer.alloc(0) },
+      ])).rejects.toMatchObject({ code: "23514" });
+      const comment = await addTaskComment(ctx(2), task.id, "", [members[0]!], null, [file, { ...file, name: "contato.txt" }]);
+      const detail = await taskDetails(ctx(0), task.id);
+      expect(detail.comments).toHaveLength(1);
+      expect(detail.comments[0]).toMatchObject({ id: comment.id, body: "", mentionedIds: [members[0]] });
+      expect(detail.attachments).toHaveLength(4);
+      const metadata = await listTaskFiles(ctx(2), task.id);
+      expect(metadata).toEqual(detail.attachments);
+      expect(metadata.every(f => !("content" in f))).toBe(true);
+      await expect(listTaskFiles(ctx(3), task.id)).rejects.toMatchObject({ status: 404 });
+      await expect(listTaskFiles(ctx(4), task.id)).rejects.toMatchObject({ status: 404 });
+      const linked = detail.attachments.filter(f => f.commentId === comment.id);
+      expect(linked).toHaveLength(2);
+      expect(linked[0]).not.toHaveProperty("content");
+      const fid = linked[0]!.url.split("/").pop()!;
+      expect((await readTaskFile(ctx(0), task.id, fid)).content.toString()).toBe("Para revisar");
+      await expect(readTaskFile(ctx(4), task.id, fid)).rejects.toMatchObject({ status: 404 });
+      const other = await createTask(ctx(0), { title: "Separada" });
+      await expect(readTaskFile(ctx(0), other.id, fid)).rejects.toMatchObject({ status: 404 });
+      await expect(pg`update crm_task_attachment set task_id=${other.id} where id=${fid}`).rejects.toMatchObject({ code: "23503" });
+      await pg`delete from crm_task_comment where id=${comment.id}`;
+      expect((await taskDetails(ctx(0), task.id)).attachments).toHaveLength(2);
+      await deleteTask({ ...ctx(0), role: "member" }, task.id, edited.revision);
+      await deleteTask({ ...ctx(0), role: "member" }, other.id, other.revision);
+    });
+    it("limita a remoção de arquivos à tarefa, à autoria e à permissão de escrita", async () => {
+      const actor = (i: number) => ({ ...ctx(i), role: "member" });
+      const creator = actor(0), owner = actor(1), participant = actor(2);
+      const readOnly = {
+        ...creator,
+        access: {
+          memberId: members[0]!, confidential: false,
+          policy: { scope: "all" as const, triage: true, modules: { tasks: "read" as const }, actions: [] },
+        },
+      };
+      const task = await createTask(creator, { title: "Conferir anexos", assigneeId: members[1]!, participantIds: [members[2]!] });
+      const second = await createTask(creator, { title: "Outra tarefa" });
+      const upload = parseAttachment("notas.txt", Buffer.from("Arquivo privado"));
+      const direct = await attachTaskFile(creator, task.id, upload);
+      const comment = await addTaskComment(participant, task.id, "Preservar comentário", [], null, [upload, upload]);
+      const [first, last] = comment.attachments;
+
+      const rights = async (user: typeof creator) => new Map((await listTaskFiles(user, task.id)).map(f => [f.id, f.canRemove]));
+      expect((await rights(participant)).get(direct.id)).toBe(false);
+      expect((await rights(participant)).get(first!.id)).toBe(true);
+      expect((await rights(owner)).get(first!.id)).toBe(true);
+      expect((await rights(readOnly)).get(direct.id)).toBe(false);
+      expect((await taskDetails(creator, task.id)).attachments.every(f => f.canRemove)).toBe(true);
+
+      for (const denied of [readOnly, participant])
+        await expect(removeTaskFile(denied, task.id, direct.id)).rejects.toMatchObject({ status: 403 });
+      for (const hidden of [actor(3), actor(4)])
+        await expect(removeTaskFile(hidden, task.id, direct.id)).rejects.toMatchObject({ status: 404 });
+      await expect(removeTaskFile(creator, second.id, direct.id)).rejects.toMatchObject({ status: 404 });
+      expect((await listTaskFiles(creator, task.id))).toHaveLength(3);
+
+      await removeTaskFile(participant, task.id, first!.id);
+      await expect(readTaskFile(participant, task.id, first!.id)).rejects.toMatchObject({ status: 404 });
+      expect((await readTaskFile(participant, task.id, last!.id)).content.toString()).toBe("Arquivo privado");
+      await removeTaskFile(owner, task.id, direct.id);
+      const results = await Promise.allSettled([removeTaskFile(creator, task.id, last!.id), removeTaskFile(creator, task.id, last!.id)]);
+      expect(results.filter(r => r.status === "fulfilled")).toHaveLength(1);
+      expect(results.find(r => r.status === "rejected")).toMatchObject({ reason: { status: 404 } });
+
+      const after = await taskDetails(creator, task.id);
+      expect(after.task.attachmentCount).toBe(0);
+      expect(after.comments).toMatchObject([{ id: comment.id, body: "Preservar comentário" }]);
+      expect(after.events.filter(row => row.changes.includes("attachment_removed"))).toHaveLength(3);
+      await deleteTask(creator, second.id, second.revision);
+      await deleteTask(creator, task.id, task.revision);
     });
     it("exclui apenas tarefas autorizadas e remove seus registros dependentes", async () => {
       const task = await createTask(ctx(0), {

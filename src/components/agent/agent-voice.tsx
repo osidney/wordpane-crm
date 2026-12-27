@@ -71,7 +71,7 @@ export function AgentVoice({
           ? { op, query, cursor: next }
           : {
               op,
-              voiceId: p.voiceId || config.settings.voiceId,
+              ...config.settings,voiceId: p.voiceId || config.settings.voiceId,
               model: config.settings.model,
               speed: p.speed,
               text: (
@@ -111,7 +111,7 @@ export function AgentVoice({
           target="_blank"
           rel="noopener"
         >
-          Configurar ElevenLabs ↗
+          Configurar voz ↗
         </Link>
       </div>
       <div className="rounded-xl bg-subtle p-3 font-normal leading-5">
@@ -122,7 +122,7 @@ export function AgentVoice({
                 voiceModes[config.settings.mode] +
                 " · " +
                 (config.settings.output === "audio" ? "Áudio" : "Áudio e texto")
-              : "ElevenLabs sem configuração na empresa."
+              : "Voz sem configuração na empresa."
             : status || "Consultando configuração…"}
         </p>
         {!agent.permissions.includes("voice") ? (
@@ -189,13 +189,14 @@ export function AgentVoice({
             <Button
               variant="outline"
               type="button"
-              disabled={loading}
+              disabled={loading||!!config?.settings.provider&&config.settings.provider!=="elevenlabs"}
               onClick={() => run("voices")}
             >
               <Search size={14} />
               Buscar
             </Button>
           </div>
+          <label>ID da voz no provedor<input className={field} maxLength={100} value={p.voiceId||""} onChange={e=>update({voiceId:e.target.value})}/></label>
           {list.length > 0 && (
             <label>
               Selecionar voz

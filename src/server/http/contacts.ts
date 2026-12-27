@@ -1,13 +1,18 @@
+import {contactLabelFilter} from "@/server/contact-label-filter"
 import { birthdayKey } from "@/lib/birthday";
 import { connectionAllowed } from "@/server/channels/connection-access";
-import { canReadContact, contactScope } from "@/server/access/scope";
-import { lockMatchingNumber } from "@/server/contact-profile";
+import { canReadContact, contactScope, conversationScope } from "@/server/access/scope";
+import { canUseModule } from "@/lib/auth/crm-access";
+import { contactProfileDetail, lockMatchingNumber } from "@/server/contact-profile";
+import { isSourceValue } from "@/server/contact-source";
+import { memberPhotos } from "@/server/team/directory";
 import { contactProfileSchema, contactPhone } from "@/lib/contact-profile";
 import { encryptSecret } from "@/lib/crypto";
+import { wameDirectory } from "@/server/channels/wame";
 import { PRIMARY_UAZ, uazKey, uazIdentity } from "@/lib/uaz-account";
 import { uazDirectory, uazCredentials } from "@/server/uazapi/settings";
 import { conSesion } from "@/server/http/compartido";
-import { and, asc, count, desc, eq, isNull, or, sql } from "drizzle-orm";
+import { and, asc, count, desc, eq, inArray, isNull, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import { apiError, parseBody } from "@/lib/api";
 import { getDb, schema } from "@/lib/db";
@@ -29,6 +34,21 @@ import { createLeadForContact } from "@/server/inbox/lead-activity";
 const UNACCENT_FROM = "áàäâãéèëêíìïîóòöôõúùüûñçÁÀÄÂÃÉÈËÊÍÌÏÎÓÒÖÔÕÚÙÜÛÑÇ";
 const UNACCENT_TO = "aaaaaeeeeiiiiooooouuuuncAAAAAEEEEIIIIOOOOOUUUUNC";
 
+import { acquisitions } from "@/server/marketing/analytics/acquisition";
+
+function directoryCompany(contact: typeof schema.contact.$inferSelect) {
+  if (contact.directoryProfile) {
+    try {
+      const name = contactProfileDetail(contact).profile.companyName;
+      if (name) return name;
+    } catch {
+      // Um cadastro antigo inválido não pode impedir o acesso às outras fichas.
+    }
+  }
+  const value = contact.ficha?.empresa ?? contact.ficha?.Empresa;
+  return typeof value === "string" ? value.trim().slice(0, 120) : undefined;
+}
+
 export const GET = conSesion(async (session, req: Request) => {
   const url = new URL(req.url);
   const q = url.searchParams.get("q")?.trim();
@@ -39,6 +59,12 @@ export const GET = conSesion(async (session, req: Request) => {
   const db = getDb();
 
   const paginated = url.searchParams.has("page");
+  const directory = paginated && url.searchParams.get("directory") === "true" && canUseModule(session, "contacts");
+  const canSeeChat = directory && canUseModule(session, "inbox");
+  const canSeeStages = directory && canUseModule(session, "pipeline");
+  const view = canSeeStages ? url.searchParams.get("view") : null;
+  const source = directory ? url.searchParams.get("source") : null;
+  const sort = directory ? url.searchParams.get("sort") : null;
   const requested = Number(url.searchParams.get("page") ?? 1);
   if (paginated && (!Number.isSafeInteger(requested) || requested < 1))
     return apiError(422, "invalid_page", "Informe uma página válida.");
@@ -61,11 +87,20 @@ export const GET = conSesion(async (session, req: Request) => {
       : undefined;
 
   const c = schema.contact, l = schema.lead, st = schema.pipelineStage;
+  // Primeira etapa aberta de cada funil, com o mesmo desempate usado ao criar um lead.
+  const firstOpen = sql`${st.id} = (
+    select entry.id from pipeline_stage entry where entry.organization_id = ${c.organizationId}
+      and entry.funnel_id = ${st.funnelId} and entry.kind = 'open' order by entry.position, entry.id limit 1)`;
+  const viewFilter = view === "customers" ? eq(st.kind, "won")
+    : view === "new" ? and(eq(st.kind, "open"), firstOpen)
+    : view === "negotiating" ? and(eq(st.kind, "open"), sql`not (${firstOpen})`)
+    : undefined;
+  const sourceFilter = source === "desconocida" ? isNull(c.source) : isSourceValue(source) ? eq(c.source, source) : undefined;
   const leadJoin = and(eq(l.contactId, c.id), eq(l.organizationId, c.organizationId));
   const stageJoin = and(eq(st.id, l.stageId), eq(st.organizationId, c.organizationId), isNull(l.removedFromFunnelAt));
   const priority = sql<typeof l.$inferSelect.priority>`case when ${l.removedFromFunnelAt} is null then ${l.priority} end`;
   const hasConversation = sql<boolean>`exists(select 1 from ${schema.conversation} cv where cv.organization_id = ${c.organizationId} and cv.contact_id = ${c.id} and cv.is_test = false)`;
-  const filter = scoped(c.organizationId, session.organizationId, search, contactScope(session),
+  const filter = scoped(c.organizationId, session.organizationId, search,contactLabelFilter(url), contactScope(session), viewFilter, sourceFilter,
     sql`(${c.channel} <> 'whatsapp' or ${c.waIdentity} not like '%@g.us')`,
     includeArchived ? undefined : isNull(c.archivedAt), stageId ? eq(st.id, stageId) : stage ? eq(st.name, stage) : undefined);
   const result = await db.transaction(async tx => {
@@ -73,21 +108,43 @@ export const GET = conSesion(async (session, req: Request) => {
       .leftJoin(l,leadJoin).leftJoin(st,stageJoin).where(filter))[0]!.n : 0;
     const pages = Math.max(1, Math.ceil(total / pageSize));
     const page = Math.min(requested, pages);
-    const order = paginated ? [sql`case ${priority} when 'alta' then 0 when 'media' then 1 when 'baja' then 2 else 3 end`] : [];
+    const order = sort === "asc" ? [asc(sql`lower(${c.name})`)] : sort === "desc" ? [desc(sql`lower(${c.name})`)] :
+      paginated ? [sql`case ${priority} when 'alta' then 0 when 'media' then 1 when 'baja' then 2 else 3 end`] : [];
     const rows = await tx.select({ contact:c, stageName:st.name, stageColor:st.color, priority, removedAt:l.removedFromFunnelAt, hasConversation }).from(c)
       .leftJoin(l,leadJoin).leftJoin(st,stageJoin).where(filter)
       .orderBy(...order, desc(c.updatedAt), asc(c.id)).limit(pageSize).offset((page - 1) * pageSize);
-    return {rows, page, pages, total};
+    const { conversation, member, user } = schema;
+    const chats = canSeeChat && rows.length ? await tx.select({
+      contact: conversation.contactId,
+      lastContactAt: conversation.lastMessageAt,
+      ownerId: member.id,
+      ownerName: user.name,
+    }).from(conversation)
+      .leftJoin(member, and(eq(member.organizationId, conversation.organizationId), eq(member.id, conversation.assigneeId)))
+      .leftJoin(user, eq(user.id, member.userId))
+      .where(scoped(conversation.organizationId, session.organizationId, eq(conversation.isTest, false),
+        conversationScope(session), inArray(conversation.contactId, rows.map(row => row.contact.id)))) : [];
+    return {rows, chats, page, pages, total};
   }, {isolationLevel:"repeatable read", accessMode:"read only"});
-  const accounts = await uazDirectory(session.organizationId);
+  const chats = new Map(result.chats.map(({contact, ...details}) => [contact, details]));
+  const [accounts, wameName, origins, photos] = await Promise.all([
+    uazDirectory(session.organizationId),
+    wameDirectory(session.organizationId),
+    acquisitions(session, result.rows.map(r => r.contact.id)),
+    memberPhotos(session.organizationId, new Set(result.chats.flatMap(row => row.ownerId ? [row.ownerId] : []))),
+  ]);
   const contacts = result.rows.map(({contact,stageName,stageColor,priority,removedAt,hasConversation}) => ({
+    ...(directory ? {companyName: directoryCompany(contact), ...chats.get(contact.id)} : {}),
+    acquisition: origins.get(contact.id),
     stageColor,
-    hasConversation: Boolean(hasConversation),
+    hasConversation: directory ? chats.has(contact.id) : Boolean(hasConversation),
     removedFromFunnel: Boolean(removedAt),
-    accountName: !contact.waIdentity.startsWith("form:") && contact.channel === "whatsapp" ? accounts.get(uazKey(contact.waIdentity))?.name : undefined,
+    accountName: wameName(contact.waIdentity) ?? (!contact.waIdentity.startsWith("form:") && contact.channel === "whatsapp" ? accounts.get(uazKey(contact.waIdentity))?.name : undefined),
     ...serializeContact(contact, stageName, priority)
   }));
-  return Response.json({contacts, ...(paginated ? {pagination:{page:result.page,pages:result.pages,total:result.total,pageSize}} : {})});
+  return Response.json({contacts, ...(directory ? {photos} : {}),
+    ...(paginated ? {pagination:{page:result.page,pages:result.pages,total:result.total,pageSize}} : {})},
+    { headers: { "Cache-Control": "private, no-store" } });
 });
 
 const createSchema = z.object({

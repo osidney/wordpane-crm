@@ -1,3 +1,5 @@
+import {roleOf,type Role} from "./center"
+import {nativeChat} from "./native"
 import { BudgetDenied, measured, type UsageContext } from "@/server/ai/meter";
 import type { z } from "zod";
 import { chatCompletionsUrl } from "@/lib/ai/presets";
@@ -59,6 +61,7 @@ export async function chatJson<T>(
   opts?: {
     model?: string;
     judge?: boolean;
+    role?: Role;
     usageContext?: UsageContext;
     fallbackModel?:string;
     onModel?:(name:string)=>void;
@@ -72,7 +75,7 @@ export async function chatJson<T>(
     organizationId?: string;
   }
 ): Promise<ChatJsonResult<T>> {
-  const resolved = await resolveAiProvider(opts?.organizationId);
+  const resolved = await resolveAiProvider(opts?.organizationId,opts?.role??roleOf(opts?.usageContext?.kind,opts?.judge),opts?.usageContext?.agent?.id);
   if (!resolved.ok) {
     return {
       ok: false,
@@ -82,7 +85,7 @@ export async function chatJson<T>(
     };
   }
   const provider = resolved.provider;
-  const model =
+  const model = provider.connection?provider.model:
     opts?.model ?? (opts?.judge ? provider.judgeModel : provider.model);
   if (!model?.trim()) {
     return {
@@ -110,19 +113,22 @@ export async function chatJson<T>(
                 "STRICT: a resposta anterior não corresponde ao esquema JSON. Responda somente com o objeto JSON solicitado.",
             },
           ];
-    const alternative = opts?.fallbackModel?.trim();
-    const selected = attempt === MAX_ATTEMPTS && alternative ? alternative : model;
+    const retryOther=attempt===MAX_ATTEMPTS && (failure.kind==="network"||failure.kind==="timeout"||(failure.kind==="http"&&(failure.status===429||failure.status>=500)))
+    const current=retryOther && provider.backup ? provider.backup : provider
+    const alternative = provider.connection ? undefined : opts?.fallbackModel?.trim();
+    const selected = current!==provider?current.model:attempt === MAX_ATTEMPTS && alternative ? alternative : model;
     try {
       opts?.onModel?.(selected)
-      const policy = usage.agent?.policy;
-      const estimate = policy?.inputRate != null && policy.outputRate != null && selected===model ?
+      const policy = current.connection ? current.rates : usage.agent?.policy;
+      const estimate = policy?.inputRate != null && policy.outputRate != null && (current.connection||selected===model) ?
         (attemptMessages.reduce((n,m)=>n+Math.ceil(m.content.length/3)+(m.image?1500:0),0)*policy.inputRate + 1024*policy.outputRate)/1e6 : 0;
       const raw = await measured({
         ...usage,execution,org:opts?.organizationId,
-        provider:new URL(provider.baseUrl).hostname,model:selected,
-        estimate,tokenRates:selected===model,
+        provider:current.vendor??new URL(current.baseUrl).hostname,model:selected,
+        rates:current.rates,kind:opts?.role??usage.kind,
+        estimate,tokenRates:current.connection?!!current.rates:selected===model,
       }, record => callProvider(
-        provider,
+        current,
         selected,
         attemptMessages,
         opts?.timeoutMs,
@@ -168,7 +174,7 @@ export async function chatJson<T>(
        */
       if (
         err instanceof ProviderHttpError &&
-        provider.source === "org" &&
+        !current.connection && provider.source === "org" &&
         opts?.organizationId
       ) {
         const pausada = await marcarEstadoPorRespuesta(
@@ -178,7 +184,7 @@ export async function chatJson<T>(
         ).catch(() => false);
         if (pausada) break;
       }
-      if(opts?.fallbackModel&&err instanceof ProviderHttpError&&[401,402,403].includes(err.status))break;
+      if((current.connection||opts?.fallbackModel)&&err instanceof ProviderHttpError&&[401,402,403].includes(err.status))break;
       if (attempt < MAX_ATTEMPTS) {
         await sleep(RETRY_DELAY_MS * attempt);
       }
@@ -208,7 +214,7 @@ function detalleNoConfigurado(estado: Exclude<EstadoIa, { activa: true }>): stri
 
 class EmptyProviderResponse extends Error {}
 
-async function callProvider(
+export async function callProvider(
   provider: AiProvider,
   model: string,
   messages: ChatMessage[],
@@ -221,7 +227,10 @@ async function callProvider(
     if (new URL(url).hostname === "api.openai.com" && model === "gpt-6-luna") {
       temperature = undefined;
     }
-    const res = await fetch(url, {
+    const res = provider.vendor==="anthropic"||provider.vendor==="google"?
+    await nativeChat({...provider,vendor:provider.vendor},model,messages,controller.signal,temperature):
+    await fetch(url, {
+      redirect:"error",
       method: "POST",
       headers: {
         // El token jamás se loguea; solo viaja en este header.
@@ -233,7 +242,7 @@ async function callProvider(
     });
     if (!res.ok) {
       const text = await res.text().catch(() => "");
-      throw new ProviderHttpError(res.status, text);
+      throw new ProviderHttpError(res.status, provider.connection?"Revise o modelo, o saldo e a chave.":text);
     }
     const json = (await res.json()) as {
       usage?:{prompt_tokens:number;completion_tokens:number};

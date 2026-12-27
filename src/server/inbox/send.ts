@@ -1,3 +1,6 @@
+import { parseWameIdentity, wameMessageId, type WameChannel } from "@/lib/wame";
+import { getWameAccess } from "@/server/wame/settings";
+import { sendWameText } from "@/server/wame/outbound";
 import type { InstagramButtons } from "@/lib/instagram-automations";
 import { bindMedia, recoverMedia, markMediaIssue, TRACK_SOURCE } from "@/server/uazapi/tracked-media";
 import { feedbackOptions } from "@/lib/support-feedback";
@@ -116,6 +119,7 @@ async function checkSupervisor(org:string, conversation:string) {
 type SendResult = { messageId: string };
 
 type SendTarget = {
+  wame?: { id: string; channel: WameChannel };
   uazapi?: UazapiAccess;
   conversation: typeof schema.conversation.$inferSelect;
   /** null cuando el destino no es WhatsApp (014). */
@@ -197,6 +201,25 @@ export async function prepareSend(
       "sandbox_violation",
       "Esta conversa é de teste. O Laboratório bloqueia envios reais."
     );
+  }
+
+  // A origem define a única rota possível. Nunca tentar outra conta em caso de falha.
+  if (row.contact.waIdentity?.startsWith("wame:") || row.conversation.channel === "telegram") {
+    const route = parseWameIdentity(row.contact.waIdentity);
+    if (!route || route.channel !== row.conversation.channel || route.channel !== row.contact.channel ||
+        row.contact.organizationId !== organizationId)
+      throw new SendError("not_connected", "Não foi possível confirmar a origem desta conversa WAME.");
+    if (schedulingWhatsApp)
+      throw new SendError("not_connected", "Agende somente mensagens de texto pela WAME.");
+    if (!(await getWameAccess(organizationId, route.id, route.channel))?.confirmed)
+      throw new SendError("not_connected", "Confira a instância e o canal em Configurações → Canais → WAME.");
+    if (!replyWindow(route.channel, row.conversation.lastInboundAt).standardOpen)
+      throw new SendError("window_closed", "Aguarde uma nova mensagem do contato para responder pela WAME.");
+    return {
+      conversation: row.conversation, credentials: null,
+      recipient: route.peer, destinatario: { to: route.peer },
+      wame: { id: route.id, channel: route.channel },
+    };
   }
 
   // 014: Instagram tiene su propio transporte, su propia ventana y NO tiene
@@ -533,7 +556,22 @@ function assertExpectedRecipient(target: SendTarget, input: ExpectedRecipient) {
     throw new SendError("not_connected", "A conexão do WhatsApp mudou.");
 }
 
-/** Envía un mensaje de texto libre por WhatsApp. */
+async function callWameSend(target: SendTarget, text: string) {
+  const { id, channel } = target.wame!;
+  const access = await getWameAccess(target.conversation.organizationId, id, channel);
+  if (!access?.confirmed) throw new SendError("not_connected", "O canal WAME foi desativado.");
+  const receipt = await sendWameText(access.key, channel, target.recipient, text);
+  if (!receipt.ok) {
+    const error = new SendError(receipt.uncertain ? "meta_unavailable" : "meta_error", receipt.uncertain
+      ? "A WAME não confirmou o envio. Confira a conversa antes de tentar novamente."
+      : "A WAME recusou o envio. Confira o canal e a instância.");
+    error.deliveryUnconfirmed = receipt.uncertain;
+    throw error;
+  }
+  return wameMessageId(id, channel, target.recipient, receipt.id);
+}
+
+/** Envia o texto pelo provedor vinculado à conversa. */
 export async function sendText(input: ExpectedRecipient & {
   instagramButtons?: InstagramButtons;
   conversationId: string;
@@ -587,11 +625,13 @@ export async function sendText(input: ExpectedRecipient & {
   // 022: el límite de longitud es del canal. WhatsApp y TikTok lo declaran en
   // caracteres y se comprueba aquí, antes de llamar a nadie; Instagram y
   // Messenger (en bytes) lo siguen comprobando en su propio camino.
-  if (capabilitiesFor(canal).maxTextChars !== null && !textFits(canal, text)) {
+  if ((target.wame || capabilitiesFor(canal).maxTextChars !== null) && !textFits(canal, text)) {
     throw new SendError("text_too_long", textLimitMessage(canal));
   }
 
   // `let`: si Meta rechaza la cita (068), el mensaje sale y se guarda sin ella.
+  if (target.wame && (input.replyToMessageId || input.groupMentions?.length || input.uazapiButtons || input.instagramButtons))
+    throw new SendError("reply_unavailable", "Pela WAME, envie apenas texto, sem citações, menções ou botões.");
   let cita = await resolverMensajeCitado(target, input.replyToMessageId);
 
   const enviarPorWhatsapp = (conLaCita: boolean) =>
@@ -652,7 +692,9 @@ export async function sendText(input: ExpectedRecipient & {
   await input.beforeSend?.();
   if (input.aiGenerated) await checkSupervisor(input.organizationId,input.conversationId);
 
-  const waMessageId = target.uazapi
+  const waMessageId = target.wame
+    ? await callWameSend(target, text)
+    : target.uazapi
     ? await enviarPorUazapi()
     : target.instagram
     ? await callInstagramSend(target, text, input.instagramButtons)
@@ -712,6 +754,7 @@ export async function sendMediaMessage(input: ExpectedRecipient & {
 
   const target = await prepareSend(input.conversationId, input.organizationId, !!input.ai);
   assertExpectedRecipient(target, input);
+  if (target.wame) throw new SendError("upload_failed", "Envie apenas mensagens de texto pela WAME.");
   if (input.ai && (!target.conversation.aiEnabled || target.conversation.handoffAt))
     throw new VoiceReplyPaused("A IA está pausada nesta conversa.");
   const { credentials } = target;
@@ -1177,6 +1220,7 @@ export async function sendFeedbackList(organizationId: string, conversationId: s
   if (target.conversation.channel !== "whatsapp") throw new SendError("not_connected", "A lista está disponível no WhatsApp.");
   if (!isWindowOpen(target.conversation.lastInboundAt))
     throw new SendError("window_closed", "A janela de atendimento do WhatsApp expirou.");
+  if (target.wame) return sendText({ organizationId, conversationId, text, automated: true });
   const options = feedbackOptions(id);
   const displayText = `${text}\n\n${options.map(option => option.title).join(" · ")}`;
   let waMessageId: string;

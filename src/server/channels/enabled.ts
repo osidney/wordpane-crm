@@ -2,6 +2,9 @@ import { instagramAutomationsEnabled } from "@/server/instagram/automation-store
 import { getSql } from "@/lib/db";
 import { zernioModuleActive } from "@/server/zernio/module";
 import { getEnv } from "@/lib/env";
+import type { SessionContext } from "@/lib/auth/session";
+import { allowedConnections } from "./connection-policy";
+import { listWameAccounts } from "./wame";
 import { isChannel, type Channel } from "@/lib/channels";
 
 /**
@@ -29,9 +32,8 @@ export function parseChannels(raw: string | undefined): Set<Channel> {
   const enabled = new Set<Channel>([ALWAYS_ON]);
   for (const part of (raw ?? "").split(",")) {
     const name = part.trim().toLowerCase();
-    // Cualquier canal del catalogo, no una lista escrita a mano aqui: el
-    // canal siguiente solo tiene que existir en lib/channels.ts.
-    if (isChannel(name)) enabled.add(name);
+    // Telegram é habilitado somente pela instância WAME da organização.
+    if (isChannel(name) && name !== "telegram") enabled.add(name);
   }
   return enabled;
 }
@@ -55,12 +57,22 @@ export function channelDisabledResponse(): Response {
 
 const zernioChannels = ["instagram", "messenger", "tiktok"] as const;
 
-export async function enabledChannelsForOrg(org: string | undefined) {
+// Habilitar uma conexão WAME não deve habilitar webhooks ou credenciais Meta/Zernio.
+export async function enabledChannelsForOrg(
+  org: string | undefined,
+  options?: { includeWame?: boolean; viewer?: SessionContext | null },
+) {
   const enabled = enabledChannels();
   if (org && await zernioModuleActive(org)) {
     for (const channel of zernioChannels) enabled.add(channel);
   }
   if (org && !enabled.has("instagram") && await instagramAutomationsEnabled(org)) enabled.add("instagram");
+  if (org && options?.includeWame && (!options.viewer || org === options.viewer.organizationId)) {
+    const { viewer } = options;
+    const accounts = (await listWameAccounts(org)).filter(a => !a.blocked);
+    const visible = viewer ? await allowedConnections(viewer, accounts, a => a.key) : accounts;
+    for (const account of visible) enabled.add(account.channel);
+  }
   return enabled;
 }
 
