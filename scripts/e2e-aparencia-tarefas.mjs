@@ -17,8 +17,12 @@ async function checkFilters(page) {
       const organize = [...actions.querySelectorAll("button")].find((b) => b.textContent.includes("Organizar"));
       const { y, height } = bar.getBoundingClientRect();
       const controls = [...bar.querySelectorAll("select")].map((field) => field.getBoundingClientRect());
+      const [list, section, create] = ["Filtrar por lista", "Filtrar por seção", "Criar lista"]
+        .map((name) => bar.querySelector(`[aria-label="${name}"]`).getBoundingClientRect());
       const lines = new Set([...bar.children].map((field) => field.getBoundingClientRect().y));
       return {
+        ordered: list.right <= section.left && section.right <= create.left &&
+          list.y === section.y && section.y === create.y && create.width > 0,
         actions: actions.clientHeight, counter: organize.clientWidth, height,
         controls: controls.slice(-4).map((r) => [r.x, r.y - y, r.width]),
         overflow: bar.scrollWidth > bar.clientWidth + 1,
@@ -26,6 +30,7 @@ async function checkFilters(page) {
         desktop: bar.clientWidth > 40 * parseFloat(getComputedStyle(document.documentElement).fontSize),
       };
     });
+    assert.ok(layout.ordered, "Lista e seção devem preceder Criar lista na mesma linha");
     assert.ok(!layout.overflow);
     assert.equal(layout.lines, layout.desktop ? 1 : 3);
     return layout;
@@ -47,6 +52,15 @@ async function checkFilters(page) {
       assert.deepEqual(await measure(), before, `${width}px · ${name} · ${JSON.stringify(value)}`);
     }
   }
+  const create = tools.getByRole("button", { name: "Criar lista", exact: true });
+  await tools.getByLabel("Filtrar por seção", { exact: true }).press("Tab");
+  await expect(create).toBeFocused();
+  await page.keyboard.press("Enter");
+  const dialog = page.getByRole("dialog", { name: "Criar lista" });
+  await dialog.getByLabel("Nome da nova lista").fill("Lista descartada");
+  await dialog.getByRole("button", { name: "Cancelar" }).click();
+  await expect(dialog).toBeHidden();
+  await expect(create).toBeFocused();
   await page.setViewportSize(original);
 }
 
@@ -72,10 +86,13 @@ export async function checkAppearance(page) {
     assert.ok(seed, "O usuário de demonstração precisa ter uma tarefa aberta.");
     await r.fulfill({ json: { items: tasks.map((task) => ({ ...seed, ...task })) } });
   });
-  await page.route(base + "/api/tasks/lists", (r) => r.fulfill({ json: { lists: [
-    { id: list, name: "Comercial" },
-    { id: "2ab12ccd-6893-45e6-a591-115c8c5cffaa", name: longList },
-  ] } }));
+  await page.route(base + "/api/tasks/lists", (r) => {
+    assert.equal(r.request().method(), "GET", "Cancelar não deve gravar uma lista");
+    return r.fulfill({ json: { lists: [
+      { id: list, name: "Comercial" },
+      { id: "2ab12ccd-6893-45e6-a591-115c8c5cffaa", name: longList },
+    ] } });
+  });
   await page.route(base + "/api/labels/records?*", (r) => r.fulfill({ json: {
     links: tasks.slice(0, 2).map((task) => ({ id: task.id, label: "test" })),
     labels: [{ id: "test", name: "Central", color: 0, hex: "#bc3173" }],

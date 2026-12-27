@@ -734,23 +734,24 @@ export function TaskWorkspace({
                   onChange={selectList}
                   onLists={setTaskLists}
                   filter
-                />
-                <label className={s.toolField}>Seção do Kanban
-                  <select
-                    aria-label="Filtrar por seção"
-                    value={criteria.section}
-                    title={selectedSection?.name ?? (criteria.section === "none" ? unassigned.name : "Todas as seções")}
-                    onChange={(event) => {
-                      setCriteria({ ...criteria, section: event.target.value });
-                      setFold(new Set());
-                      setCollapsed(new Set());
-                    }}
-                  >
-                    <option value="">Todas as seções</option>
-                    <option value="none">{unassigned.name}</option>
-                    {board.sections.map(({ id, name }) => <option key={id} value={id}>{name}</option>)}
-                  </select>
-                </label>
+                >
+                  <label className={s.toolField}>Seção do Kanban
+                    <select
+                      aria-label="Filtrar por seção"
+                      value={criteria.section}
+                      title={selectedSection?.name ?? (criteria.section === "none" ? unassigned.name : "Todas as seções")}
+                      onChange={(event) => {
+                        setCriteria({ ...criteria, section: event.target.value });
+                        setFold(new Set());
+                        setCollapsed(new Set());
+                      }}
+                    >
+                      <option value="">Todas as seções</option>
+                      <option value="none">{unassigned.name}</option>
+                      {board.sections.map(({ id, name }) => <option key={id} value={id}>{name}</option>)}
+                    </select>
+                  </label>
+                </TaskListPicker>
               </div>
             </div>
           <div

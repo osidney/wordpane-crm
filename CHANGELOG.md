@@ -1,5 +1,9 @@
 # Histórico do WordPane CRM
 
+## 5.5.4
+
+- Em Tarefas, o botão Criar lista fica no fim da barra de filtros, depois do seletor de seção. A ordem também vale para a navegação por teclado e no celular.
+
 ## 5.5.3
 
 - Tarefas ganhou uma barra de filtros de largura completa. O planejamento, a responsabilidade, a lista e a seção mantêm a posição ao alternar a origem. A contagem em Organizar usa o espaço do ícone.

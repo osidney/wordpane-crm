@@ -1,5 +1,5 @@
 "use client";
-import { useState, useEffect } from "react";
+import { useState, useEffect, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { FolderPlus } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -9,8 +9,9 @@ import { useData } from "@/components/prospecting/common";
 import { request, type TaskList } from "./model";
 import s from "./tasks.module.css";
 
-export function TaskListPicker({ label, value, onChange, filter = false, inherited = false, disabled = false, onLists }: {
+export function TaskListPicker({ label, value, onChange, filter = false, inherited = false, disabled = false, onLists, children }: {
   label: string; value: string; onChange: (id: string) => void; filter?: boolean; inherited?: boolean; disabled?: boolean; onLists?: (lists: TaskList[])=>void;
+  children?: ReactNode;
 }) {
   const [creating, setCreating] = useState(false), [name, setName] = useState("");
   const [version, refresh] = useState(0), [busy, setBusy] = useState(false), [error, setError] = useState("");
@@ -44,6 +45,7 @@ export function TaskListPicker({ label, value, onChange, filter = false, inherit
           {data?.lists.map(l => <option key={l.id} value={l.id}>{l.name}</option>)}
         </select>
       </label>
+      {children}
       <Button type="button" size="sm" variant="outline" disabled={disabled || busy} aria-label="Criar lista" title="Criar lista"
         aria-haspopup="dialog" aria-expanded={creating} onClick={() => {setCreating(true);setName("");setError("");}}><FolderPlus size={16}/></Button>
     </div>
