@@ -1709,6 +1709,13 @@
       "when": 1799100000049,
       "tag": "0243_salvy_connection",
       "breakpoints": true
+    },
+    {
+      "idx": 244,
+      "version": "7",
+      "when": 1799100000050,
+      "tag": "0244_retire_empty_line_connection",
+      "breakpoints": true
     }
   ]
 }

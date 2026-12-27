@@ -161,8 +161,6 @@ Em **Inteligência**, consulte clientes, oportunidades, metas e receita. Use **P
 
 ## Configuração da empresa
 
-Em **WhatsApp oficial → Números Salvy**, administradores podem [consultar e solicitar linhas virtuais](docs/numeros-salvy.md) para usar no cadastro oficial do WhatsApp. O simulador local oferece uma demonstração sem contratar serviços.
-
 | Área | O que ajustar |
 |---|---|
 | Primeiros passos | Siga o guia inicial, conecte os canais e valide o primeiro atendimento. A Central de ajuda fica disponível no menu lateral. |

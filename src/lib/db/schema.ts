@@ -2457,11 +2457,3 @@ export const aiCenter = pgTable("ai_center", {
   revision: integer("revision").notNull().default(1),
   settings: jsonb("settings").notNull(),
 });
-
-export const salvyConnection = pgTable("salvy_connection", {
-  organizationId: text("organization_id").primaryKey().references(() => organization.id, { onDelete: "cascade" }),
-  secret: jsonb("secret").$type<import("@/lib/crypto").EncryptedValue>(),
-  revision: uuid("revision").notNull().defaultRandom(),
-  pending: jsonb("pending").$type<import("@/lib/salvy").SalvyOrder>(),
-  demoName: text("demo_name"),
-});

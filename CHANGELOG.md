@@ -1,5 +1,10 @@
 # Histórico do WordPane CRM
 
+## 5.5.1
+
+- Removidos o painel de números Salvy, o simulador e a API de contratação de linhas. A configuração do WhatsApp oficial, da WAME e da Uazapi permanece disponível conforme as permissões e os canais habilitados.
+- A migração 0244 remove a tabela da integração somente se estiver vazia. Nenhuma linha ou assinatura externa é cancelada.
+
 ## 5.5.0
 
 - Caixa de entrada → Equipe oferece conversa privada de texto entre dois membros, busca, rascunho por pessoa, histórico, não lidas e confirmação de leitura. As permissões da Caixa de entrada continuam valendo.

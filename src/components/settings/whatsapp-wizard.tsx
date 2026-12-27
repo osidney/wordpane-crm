@@ -49,7 +49,7 @@ type LastRegistration = {
   from: "save" | "button" | "embedded";
 };
 
-export function WhatsappWizard({ onChange }: { onChange?: () => void }) {
+export function WhatsappWizard() {
   const [connection, setConnection] = useState<Connection | null>(null);
   const [webhook, setWebhook] = useState<WebhookInfo | null>(null);
   const [loaded, setLoaded] = useState(false);
@@ -127,7 +127,6 @@ export function WhatsappWizard({ onChange }: { onChange?: () => void }) {
         onConnected={(r) => {
           setRegistration({ result: r.webhook as WebhookRegistration, from: "embedded" });
           void refetch();
-          onChange?.();
         }}
       />
       {registration?.from === "embedded" && (
@@ -147,7 +146,7 @@ export function WhatsappWizard({ onChange }: { onChange?: () => void }) {
             existing={connection}
             registration={registration?.from === "save" ? registration.result : null}
             onRegistration={(result) => setRegistration(result ? { result, from: "save" } : null)}
-            onSaved={() => { void refetch(); onChange?.(); }}
+            onSaved={() => void refetch()}
           />
         </div>
       </details>
