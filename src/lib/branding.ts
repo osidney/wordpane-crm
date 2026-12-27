@@ -68,7 +68,7 @@ export function portalWelcomeText(branding: Pick<Branding, "name" | "portalWelco
 }
 
 /**
- * Presets. El primero es la marca Vocero (valores exactos de la landing); los
+ * Presets. El primero es el verde de WordPane CRM; los
  * demás son los tonos sobrios del handoff Atlas, que siguen disponibles para
  * quien quiera un CRM más discreto.
  */
@@ -185,7 +185,7 @@ function inkPasses(base: Rgb): boolean {
  */
 type DarkRecipe = { bg: Rgb; minContrast: number; soft: number; tint: number; text: number };
 
-// Página oscura: con 3:1 el azul Vocero conserva la tinta blanca (4.5:1); el
+// Página oscura: con 3:1 el azul clásico conserva la tinta blanca (4.5:1); el
 // tint más denso (0.78) hace que la fila seleccionada se vea sin leer el color
 // del texto (≥ 1.25:1 contra el fondo).
 const PAGE_DARK: DarkRecipe = { bg: DARK_BG, minContrast: 3, soft: 0.56, tint: 0.72, text: 0.34 };

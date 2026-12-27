@@ -1,7 +1,7 @@
 # 032 — El seguimiento y el reintento respetan `ALLOWED_WA_IDS`
 
 **Feature Branch**: `fix/032-seguimiento-permitidos` (solo `nea-agent`; esta
-spec va en `docs/032-seguimiento-permitidos` de `vocero-crm`)
+spec va en `docs/032-seguimiento-permitidos` de `wordpane-crm`)
 
 **Created**: 2026-10-20
 

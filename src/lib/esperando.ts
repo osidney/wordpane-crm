@@ -266,7 +266,7 @@ export function cookieDeAvisoEsperando(a: AvisoEsperandoDto): string {
 /* ---- Puentes entre el cintillo, el aviso y la Bandeja ---- */
 
 /** El cintillo o el aviso piden abrir la pestaña «Esperando». */
-export const EVENTO_VER_ESPERANDO = "vocero:ver-esperando";
+export const EVENTO_VER_ESPERANDO = "wordpanecrm:ver-esperando";
 /** La ruta de la pestaña: la Bandeja la abre al leer `vista=esperando`. */
 export const URL_ESPERANDO = "/inbox?vista=esperando";
 /** Donde cada persona elige qué ve de «Esperando». */

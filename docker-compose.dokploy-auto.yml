@@ -22,7 +22,7 @@ services:
     extends:
       file: docker-compose.yml
       service: app
-    entrypoint: ["/bin/sh", "/run/wordpane-load-secrets.sh", "app", "vocero-entrypoint.sh"]
+    entrypoint: ["/bin/sh", "/run/wordpane-load-secrets.sh", "app", "wordpanecrm-entrypoint.sh"]
     environment:
       AGENDA: ${AGENDA:-on}
       ASAAS: ${ASAAS:-on}

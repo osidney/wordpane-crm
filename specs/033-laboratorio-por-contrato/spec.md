@@ -1,6 +1,6 @@
 # 033 — Laboratorio por contrato
 
-**Feature Branch**: `feat/033-laboratorio-por-contrato` (en `vocero-crm` y en `nea-agent`)
+**Feature Branch**: `feat/033-laboratorio-por-contrato` (en `wordpane-crm` y en `nea-agent`)
 
 **Created**: 2026-10-20
 

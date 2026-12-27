@@ -1,6 +1,6 @@
 # 031 — Tareas
 
-## CRM (`vocero-crm`)
+## CRM (`wordpane-crm`)
 
 - [ ] T1 `adOrigen` en `GET /api/bot/context` (`src/app/api/bot/context/route.ts`), con prueba
 - [ ] T2 `fileName`, `location`, `contacts` en el mensaje del despacho (`src/server/brains/contract.ts`, `deliver.ts`)

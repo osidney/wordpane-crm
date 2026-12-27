@@ -89,7 +89,7 @@ Es la bandeja más completa. Capturas `cw-*`.
 - **Estado de la conversación**: el botón «Resolve» con menú (posponer).
 - **En el celular, la conversación se tapa** (`cw-19`): el panel del contacto,
   abierto en escritorio, ocupa toda la pantalla. Es un antiejemplo para
-  Vocero.
+  WordPane CRM.
 - Modo oscuro (`cw-17`), macros (`cw-14`), atributos personalizados (`cw-15`),
   automatizaciones (`cw-13`) y reportes (`cw-11`).
 
@@ -103,7 +103,7 @@ Es la referencia de «ligero». Capturas `ld-*`.
   number ID, WABA ID, token, app secret, versión de API y verify token. Al
   crear el inbox **valida las credenciales contra Meta en el momento**
   (`ld-07`: «Meta rejected these credentials: Invalid OAuth access token»).
-  Vocero ya hace lo mismo con «Probar conexión».
+  WordPane CRM ya hace lo mismo con «Probar conexión».
 - **Ajustes por inbox con buen criterio**:
   - «Prompt to tag before replying» (pedir etiqueta antes de responder, sin
     bloquear).
@@ -117,7 +117,7 @@ Es la referencia de «ligero». Capturas `ld-*`.
   conversación son configurables, igual que etiquetas, atributos y vistas
   compartidas (`ld-09`).
 - **Una banda «Connecting…» arriba** cuando el tiempo real se cae (`ld-01`,
-  `ld-07`): la degradación se ve. Vocero no avisa cuando el SSE se cae.
+  `ld-07`): la degradación se ve. WordPane CRM no avisa cuando el SSE se cae.
 - Modo oscuro según el sistema (`ld-11`), «Complete your setup» en la bandeja
   vacía (`ld-11`) y un móvil limpio (`ld-12`).
 
@@ -141,7 +141,7 @@ Es el kanban de ventas. Capturas `fc-*`.
 - **Lo que mostró la base y no se veía en pantalla**: los ajustes de FCRM
   traen `auto_mark_replied_on_response`, `auto_reopen_on_new_communication` y
   `restore_demo_data`. Además, el asistente inicial trae **«Share usage
-  data» marcado por defecto**: Vocero no debe hacer eso.
+  data» marcado por defecto**: WordPane CRM no debe hacer eso.
 
 ### Twenty (AGPL; `twenty-ui` MIT — solo observado)
 
@@ -151,7 +151,7 @@ Son tablas tipo Notion. Capturas `tw-*`.
   correos 5 y vacío de teléfono 0 %. Mide la higiene de los datos sin salir de
   la lista.
 - **Kanban con la suma en el encabezado** de cada columna (`tw-07`: «New 80k»).
-  Vocero ya lo tiene desde 1.x.
+  WordPane CRM ya lo tiene desde 1.x.
 - **El filtro separa campos visibles y ocultos** (`tw-08`), y trae «Buscar
   cualquier campo» y «Filtro avanzado».
 - **Ficha del registro** (`tw-10`): campos en grupos plegables a la izquierda
@@ -162,7 +162,7 @@ Son tablas tipo Notion. Capturas `tw-*`.
 
 ### wacrm (MIT — código leído)
 
-Es el más parecido a Vocero.
+Es el más parecido a WordPane CRM.
 
 - **Filtro «por vencer»**: conversaciones cuya ventana de 24 h se cierra en
   menos de 2 h (`src/lib/inbox/inbox-filters.ts`). También tiene «esperando
@@ -227,7 +227,7 @@ Es el más parecido a Vocero.
 
 1. **Chatwoot guarda el borrador de cada conversación** en `localStorage`
    (`draftMessages`, `draftMessages:ts`): lo dejaste escrito, cambiaste de
-   chat, volviste y sigue ahí. **Vocero lo tira** al cambiar de conversación:
+   chat, volviste y sigue ahí. **WordPane CRM lo tira** al cambiar de conversación:
    la 028 (D5) remonta el compositor para que un adjunto no se cruce de chat,
    y el texto se va con él.
 2. **Chatwoot cachea el catálogo en IndexedDB** (`cw-store-1`) y pregunta
@@ -262,13 +262,13 @@ Contenedores en reposo con datos demo, medidos el 22-oct a las 22:54 con
 
 | | Imagen de la app | RAM total (app + BD + caché) |
 |---|---|---|
-| **Vocero 2.0 / 2.1** | 334 MB | 115 MiB (app 80 + Postgres 35; sin Redis) |
+| **Base original 2.0 / 2.1** | 334 MB | 115 MiB (app 80 + Postgres 35; sin Redis) |
 | libredesk 2.9.0 | 73,9 MB | 128 MiB |
 | Frappe CRM (bench de desarrollo) | 3,83 GB | 614 MiB |
 | Chatwoot | 2,73 GB | 1 104 MiB |
 | Twenty | 1,85 GB | 1 862 MiB |
 
-Vocero ya juega en la liga de libredesk. Cada spec de abajo se mide contra
+WordPane CRM ya juega en la liga de libredesk. Cada spec de abajo se mide contra
 eso: nada que agregue un proceso, un Redis o una dependencia de runtime.
 
 ## ¿Sigue el webhook como en el análisis del 12-oct?
@@ -293,7 +293,7 @@ Abreviaturas: **CW** Chatwoot · **LD** libredesk · **FC** Frappe CRM · **TW**
 Twenty · **WA** wacrm · **DC** DeskcommCRM · **WS** whatsapp-saas. Esfuerzo:
 **S** (≤1 día), **M** (2–3 días), **L** (>3 días).
 
-| Función | Repo | Licencia | ¿Vocero ya lo tiene? | Encaje con la frontera (§1) | Esfuerzo | Por qué le importa a un negocio que vende por WhatsApp |
+| Función | Repo | Licencia | ¿WordPane CRM ya lo tiene? | Encaje con la frontera (§1) | Esfuerzo | Por qué le importa a un negocio que vende por WhatsApp |
 |---|---|---|---|---|---|---|
 | Guardar el evento crudo del webhook y reintentar | WS (patrón de reintento), idea propia | MIT | No: `after()` + log | Núcleo | M | Un mensaje perdido es una venta perdida y contradice «la vía oficial y seria» |
 | PWA instalable (manifest y SW mínimo) | CW, DC | MIT | No: sin manifest ni SW | Núcleo; Web Push aparte (ver «PWA») | S | El dueño contesta desde el celular como si fuera una app, sin tiendas |
@@ -310,7 +310,7 @@ Twenty · **WA** wacrm · **DC** DeskcommCRM · **WS** whatsapp-saas. Esfuerzo:
 | Fusionar contactos duplicados | DC, WA, CW | MIT | No | Núcleo | L | El mismo cliente por teléfono y por BSUID parte su historia en dos |
 | Etiquetas de conversación | CW, DC, LD | MIT / AGPL | No (hay etapas y prioridad) | Núcleo, con cuidado de no duplicar etapas | M | «mayoreo», «urgente»: cortes que no son etapa del embudo |
 | Quién está escribiendo / viendo | CW (visto con REA) | MIT | No | Núcleo | M | Evita la doble respuesta en equipo |
-| Resolver/reabrir y ventana de reapertura | CW, LD, FC | MIT / AGPL | No (hay archivar contacto) | Dudoso: Vocero ordena por embudo, no por tickets | M | Útil en soporte; en ventas lo cubre la etapa |
+| Resolver/reabrir y ventana de reapertura | CW, LD, FC | MIT / AGPL | No (hay archivar contacto) | Dudoso: WordPane CRM ordena por embudo, no por tickets | M | Útil en soporte; en ventas lo cubre la etapa |
 | Tarjetas del kanban configurables + filtros rápidos en el tablero | FC, TW | AGPL | Totales sí; campos fijos | Núcleo | M | Ver en la tarjeta lo que importa a ese negocio |
 | Fila de cálculo en la tabla de contactos | TW | AGPL | No | Núcleo | S | Higiene: cuántos sin teléfono o sin etapa |
 | Web Push (avisos con la app cerrada) | DC, CW | MIT | No | **Conector opcional** (ver «PWA») | M | El aviso llega con el celular bloqueado |
@@ -325,7 +325,7 @@ Twenty · **WA** wacrm · **DC** DeskcommCRM · **WS** whatsapp-saas. Esfuerzo:
 - **Entra**:
   - Un `manifest` servido por la app (`src/app/manifest.ts`) con el nombre y
     los colores de la **marca de la organización**: white-label, nada de
-    «Vocero» cableado.
+    nombre de producto fijo.
   - Iconos que salen del logo guardado (028 y 002 ya lo tienen) o, si no hay
     logo, de la inicial sobre el color de marca.
   - Un service worker **mínimo**, que no guarda datos de clientes en el
@@ -351,7 +351,7 @@ Ninguna agrega dependencias de runtime, procesos ni Redis. Ninguna toca
 | # | Spec propuesta | Carril | Migración | Inspiración (licencia) | Notas de diseño |
 |---|---|---|---|---|---|
 | 1 | **047 — Webhook a prueba de fallos**: guardar el evento crudo (WhatsApp y los tres canales sociales) antes de procesarlo, reintentar con espera y dejar a la vista lo que se agotó | Ciclo completo | Sí, aditiva (`webhook_event`) | WS (MIT): lease, espera transitoria/determinista, tope, lote muerto. Se adapta el patrón del outbox del despacho (021), que ya es nuestro | La organización se resuelve al recibir, por `phone_number_id`. Si no se resuelve, el evento se guarda igual con una justificación escrita (Principio III). Se reprocesa con la dedup de `wa_message_id`. Ajustes → Estado y `/api/health` enseñan los agotados. Se purga a los N días |
-| 2 | **048 — Vocero en el celular (PWA)**: instalable, con la marca de la organización | Ligero | No | CW, DC (MIT) | Ver «PWA». Sin push |
+| 2 | **048 — WordPane CRM en el celular (PWA)**: instalable, con la marca de la organización | Ligero | No | CW, DC (MIT) | Ver «PWA». Sin push |
 | 3 | **049 — Respuestas rápidas con «/»** | Ciclo completo | Sí (`quick_reply`) | CW, DC (MIT) | Compartidas por la organización. Variables `{nombre}`. Las administra Ajustes. No son plantillas de Meta: solo dentro de la ventana |
 | 4 | **050 — Notas internas en el hilo** | Ciclo completo | Sí (nota como mensaje que no sale, o tabla propia; se decide en el plan) | CW, DC (MIT) | Guardarraíl como el sandbox: una nota **jamás** llega a `send.ts` ni a la API de Meta. No cuenta como «sin responder» ni abre la ventana. No viaja en el despacho, que no cambia |
 | 5 | **051 — Borrador por conversación** | Ligero | No | CW (MIT), visto con REA | Se guarda el texto por conversación en el navegador. Se mantiene la decisión D5 de la 028: el adjunto no viaja entre chats |
@@ -380,7 +380,7 @@ caben en un día. Con equipo, 053 y 054 son el siguiente paquete natural.
    versión.
 2. **Capturas de terceros**: «nunca logos ni marca de otro» se cumple dejando
    las capturas fuera del repo (`scratch/`). Las capturas de antes y después
-   de la Fase 2 serán solo de Vocero.
+   de la Fase 2 serán solo de WordPane CRM.
 3. **`compare_web_screenshots`** no admite capturas completas (ver «Lo que REA
    enseñó», punto 6). No es un choque con la constitución, pero el encargo
    pide usarlo. Propuesta: comparar recortes reducidos de la misma zona, o
@@ -391,7 +391,7 @@ caben en un día. Con equipo, 053 y 054 son el siguiente paquete natural.
 **2026-10-23 — Kevin elige el recorte sugerido**: entran a la 2.2
 
 - 047 — Webhook a prueba de fallos (se empieza por esta);
-- 048 — Vocero en el celular (PWA);
+- 048 — WordPane CRM en el celular (PWA);
 - 049 — Respuestas rápidas con «/»;
 - 050 — Notas internas en el hilo;
 - 051 — Borrador por conversación;

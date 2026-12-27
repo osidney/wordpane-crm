@@ -1,6 +1,6 @@
 # Integrações da edição WordPane
 
-A interface usa português do Brasil e os componentes visuais do Vocero. As integrações são opcionais e cada organização administra suas próprias credenciais. As chaves ficam cifradas no banco e os provedores são consultados pelo servidor.
+A interface usa português do Brasil e os componentes visuais do WordPane CRM. As integrações são opcionais e cada organização administra suas próprias credenciais. As chaves ficam cifradas no banco e os provedores são consultados pelo servidor.
 
 ## WhatsApp
 

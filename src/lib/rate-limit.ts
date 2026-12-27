@@ -14,14 +14,14 @@ type Bucket = {
 };
 
 const globalForRl = globalThis as unknown as {
-  __voceroRateLimit?: Map<string, Bucket>;
+  __wordpanecrmRateLimit?: Map<string, Bucket>;
 };
 
 function store(): Map<string, Bucket> {
-  if (!globalForRl.__voceroRateLimit) {
-    globalForRl.__voceroRateLimit = new Map();
+  if (!globalForRl.__wordpanecrmRateLimit) {
+    globalForRl.__wordpanecrmRateLimit = new Map();
   }
-  return globalForRl.__voceroRateLimit;
+  return globalForRl.__wordpanecrmRateLimit;
 }
 
 /**

@@ -1,6 +1,6 @@
 # Plan — 036 Retiro del agente incluido
 
-## CRM (vocero-crm)
+## CRM (wordpane-crm)
 
 1. **Proxy** `src/app/api/bot/llm/[...ruta]/route.ts` + `src/server/bot/llm-proxy.ts`
    (puerto de cloud sin lista de modelos). `requireBotKey` acepta también

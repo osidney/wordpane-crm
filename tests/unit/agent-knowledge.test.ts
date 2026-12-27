@@ -66,9 +66,9 @@ it.skipIf(!url)(
     if (!url || new URL(url).hostname !== "127.0.0.1")
       throw Error("Somente teste local");
     const pg = postgres(url),
-      db = globalThis as typeof globalThis & { __voceroSql?: typeof pg },
+      db = globalThis as typeof globalThis & { __wordpanecrmSql?: typeof pg },
       org = crypto.randomUUID();
-    db.__voceroSql = pg;
+    db.__wordpanecrmSql = pg;
     try {
       await pg`insert into organization(id,name) values(${org},'QA')`;
       expect(await manageSource(org, source)).toBe(true);
@@ -165,7 +165,7 @@ it.skipIf(!url)(
     } finally {
       await pg`delete from organization where id=${org}`;
       await pg.end();
-      delete db.__voceroSql;
+      delete db.__wordpanecrmSql;
     }
   },
 );

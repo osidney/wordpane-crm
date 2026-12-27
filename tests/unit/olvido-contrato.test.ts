@@ -14,7 +14,7 @@ import { avisarOlvido } from "@/server/brains/deliver";
  *
  * `CUERPO_GEMELO` y `FIRMA_GEMELA` están copiados de
  * `nea-agent/tests/test_olvido.py` (y de `tests/unit/olvido-contrato.test.ts`
- * de vocerocrm-cloud): es el contrato entre los repositorios. Cambiar uno
+ * de la edición en la nube): es el contrato entre los repositorios. Cambiar uno
  * obliga a cambiar los otros. Si esta prueba falla, el cerebro deja de
  * entender el aviso o de aceptar su firma.
  */

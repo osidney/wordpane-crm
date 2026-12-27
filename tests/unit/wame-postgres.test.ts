@@ -56,7 +56,7 @@ it.runIf(process.env.WAME_TEST_POSTGRES === "1")("integra os quatro canais com o
     }
     const { getEnv } = await import("@/lib/env");
     expect(getEnv().DATABASE_URL).toBe(url);
-    expect("__voceroSql" in globalThis).toBe(false);
+    expect("__wordpanecrmSql" in globalThis).toBe(false);
     const { getDb, getSql } = await import("@/lib/db");
     const sql = getSql();
     close = () => sql.end({ timeout: 2 });

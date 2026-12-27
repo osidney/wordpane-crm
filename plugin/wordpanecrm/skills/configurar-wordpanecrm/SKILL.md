@@ -1,5 +1,5 @@
 ---
-name: configurar-vocero
+name: configurar-wordpanecrm
 description: Configure, teste e acompanhe o agente de atendimento de uma empresa no WordPane CRM pelo MCP.
 ---
 

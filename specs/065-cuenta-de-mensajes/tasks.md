@@ -1,4 +1,4 @@
-# Tasks: La Cuenta de mensajes de Meta y las plantillas creadas fuera de Vocero
+# Tasks: La Cuenta de mensajes de Meta y las plantillas creadas fuera de WordPane CRM
 
 **Spec**: [spec.md](spec.md) · **Plan**: [plan.md](plan.md)
 

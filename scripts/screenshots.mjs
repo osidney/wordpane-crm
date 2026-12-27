@@ -39,8 +39,8 @@ const ONLY = (process.env.SCREENSHOTS_ONLY ?? "")
   .map((par) => par.trim().split("="))
   .filter(([ruta, archivo]) => ruta && archivo);
 const VIEWPORT = { width: 1440, height: 900 };
-const EMAIL = process.env.SCREENSHOTS_EMAIL ?? "capturas@vocero.test";
-const PASSWORD = process.env.SCREENSHOTS_PASSWORD ?? "capturas-vocero-123";
+const EMAIL = process.env.SCREENSHOTS_EMAIL ?? "capturas@wordpanecrm.test";
+const PASSWORD = process.env.SCREENSHOTS_PASSWORD ?? "capturas-wordpanecrm-123";
 
 await mkdir(OUT, { recursive: true });
 
@@ -52,15 +52,6 @@ const context = await browser.newContext({
   timezoneId: "America/Mexico_City",
   colorScheme: THEME,
   reducedMotion: "reduce",
-});
-
-// La Bandeja abre el panel de detalles según esta preferencia de escritorio.
-await context.addInitScript(() => {
-  try {
-    localStorage.setItem("vocero.panelOpen", "true");
-  } catch {
-    // sin almacenamiento no hay preferencia que recordar
-  }
 });
 
 // --- Sesión. La API y el navegador comparten las cookies del contexto, así
@@ -97,7 +88,7 @@ await call("/api/settings/whatsapp", {
 });
 await call("/api/settings/branding", {
   method: "PUT",
-  data: { name: "Vocero", accent: "#0d5bff", currency: "MXN" },
+  data: { name: "WordPane CRM", accent: "#0d5bff", currency: "MXN" },
 });
 
 await context.addCookies([{ name: "vocero-theme", value: THEME, url: BASE }]);

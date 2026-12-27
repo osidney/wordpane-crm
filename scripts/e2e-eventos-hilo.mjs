@@ -12,7 +12,7 @@ import { mkdirSync } from "node:fs";
 import { chromium } from "playwright";
 
 const BASE = process.env.APP_BASE_URL ?? "http://localhost:3000";
-const EMAIL = process.env.E2E_EMAIL ?? "e2e-eventos@vocero.test";
+const EMAIL = process.env.E2E_EMAIL ?? "e2e-eventos@wordpanecrm.test";
 const PASSWORD = process.env.E2E_PASSWORD ?? "password-e2e-eventos";
 const BOT_KEY = process.env.BOT_API_KEY ?? "";
 const TEMA = process.env.TEMA === "dark" ? "dark" : "light";

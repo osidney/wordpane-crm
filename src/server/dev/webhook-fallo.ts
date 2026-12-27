@@ -7,20 +7,20 @@ import { isMockEnabled } from "@/lib/env";
  * barrido reintentar y agotar sin romper nada de verdad. En globalThis porque
  * en dev los módulos se evalúan más de una vez. Fuera de los mocks es un no-op.
  */
-const g = globalThis as unknown as { __voceroWebhookFallos?: number };
+const g = globalThis as unknown as { __wordpanecrmWebhookFallos?: number };
 
 export function programarFallosDePrueba(veces: number): void {
-  g.__voceroWebhookFallos = Math.max(0, Math.floor(veces));
+  g.__wordpanecrmWebhookFallos = Math.max(0, Math.floor(veces));
 }
 
 export function fallosDePruebaPendientes(): number {
-  return g.__voceroWebhookFallos ?? 0;
+  return g.__wordpanecrmWebhookFallos ?? 0;
 }
 
 export function lanzarFalloDePrueba(): void {
   if (!isMockEnabled()) return;
-  const quedan = g.__voceroWebhookFallos ?? 0;
+  const quedan = g.__wordpanecrmWebhookFallos ?? 0;
   if (quedan <= 0) return;
-  g.__voceroWebhookFallos = quedan - 1;
+  g.__wordpanecrmWebhookFallos = quedan - 1;
   throw new Error("Falha simulada pelo teste (047)");
 }

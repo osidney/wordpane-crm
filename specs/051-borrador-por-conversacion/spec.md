@@ -9,7 +9,7 @@
 **Input**: quinta spec de la 2.2, elegida por Kevin el 2026-10-23
 ([046 research.md](../046-referencias-2.2/research.md)). Salió de lo que REA
 encontró en Chatwoot (MIT): guarda el borrador de cada conversación en
-`localStorage` (`draftMessages`). Vocero lo tiraba al cambiar de chat, porque
+`localStorage` (`draftMessages`). WordPane CRM lo tiraba al cambiar de chat, porque
 la 028 (D5) remonta el compositor para que un adjunto no viaje a otra
 conversación.
 

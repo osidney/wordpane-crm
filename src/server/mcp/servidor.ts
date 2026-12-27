@@ -153,7 +153,10 @@ async function atender(req: Request, scopes: readonly string[], m: Mensaje) {
       return resultado(id, { prompts: PROMPTS.map(({ texto: _texto, ...p }) => p) });
     case "prompts/get": {
       const nombre = (m.params as { name?: unknown } | undefined)?.name;
-      const p = PROMPTS.find((x) => x.name === (nombre === "configurar_vocero" ? "configurar_wordpane" : nombre));
+      const promptName = nombre === "configurar_vocero" || nombre === "configurar_wordpanecrm"
+        ? "configurar_wordpane"
+        : nombre;
+      const p = PROMPTS.find((x) => x.name === promptName);
       if (!p) return fallo(id, -32602, `Prompt desconocido: ${String(nombre)}`);
       return resultado(id, {
         description: p.description,

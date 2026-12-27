@@ -1,10 +1,8 @@
 /**
  * Restablecer la contraseña de un usuario SIN correo.
  *
- * Vocero no tiene flujo de "olvidé mi contraseña" —sería una dependencia
- * externa, y la constitución las prohíbe en v1— y el registro público se cierra
- * en cuanto existe la primera organización. Cuando la contraseña se pierde, la
- * única salida es reescribir el hash en la base.
+ * Recurso de manutenção para instalações sem acesso à recuperação por e-mail.
+ * Prefira o fluxo de recuperação disponível na tela de acesso do WordPane CRM.
  *
  * Este script NO toca ninguna base de datos: no abre conexión, no lee
  * DATABASE_URL, no escribe nada. Genera el hash y te imprime el `UPDATE` listo

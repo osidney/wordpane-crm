@@ -17,7 +17,7 @@ import "./experience-components.css";
 // bajaba de Google en cada BUILD y un hipo de esa red tumbaba el build; así
 // el build no sale a internet y el runtime tampoco (soberanía). 061 — La
 // interfaz va en Inter (como la referencia del diseño
-// de tarjetas); Archivo, la de vocerocrm.com, queda cargada para elegirla
+// de tarjetas); Archivo queda cargada para elegirla
 // (062). `--font-sans` se arma en globals.css a partir de estas.
 const urbanist = localFont({
   src: "./fonts/urbanist-latin-variable.woff2",
@@ -137,7 +137,7 @@ export default async function RootLayout({
         />
         {/* 062 — Los temas listos (todos, para cambiar en vivo) y el propio. */}
         <style
-          id="vocero-temas"
+          id="wordpanecrm-temas"
           dangerouslySetInnerHTML={{ __html: cssDeTemas() + cssDePropio(apariencia) }}
         />
       </head>

@@ -28,7 +28,7 @@ import { effectiveSourceExpr, localDateExpr, notLabContact } from "@/server/anal
  * más. La excepción es el desenlace de cada lead, que la base resuelve con un
  * DISTINCT ON y aquí solo se reparte en cubetas.
  *
- * Portado de Vocero Cloud sin el «dinero esperado»: necesita la probabilidad
+ * Portado de la edición en la nube sin el «dinero esperado»: necesita la probabilidad
  * de cierre del lead, una columna que el raíz no tiene (spec 019, D5).
  */
 export async function resultFunnels(org:string){

@@ -17,7 +17,7 @@ export type Almacen = Pick<Storage, "getItem" | "setItem" | "removeItem" | "key"
 const PREFIJO = "vocero.borrador.";
 export const CADUCIDAD_MS = 7 * 24 * 3_600_000;
 /** Evento de la ventana con el que la lista se entera de un borrador nuevo. */
-export const EVENTO_BORRADOR = "vocero:borrador";
+export const EVENTO_BORRADOR = "wordpanecrm:borrador";
 
 export function claveBorrador(tipo: TipoBorrador, conversationId: string): string {
   return `${PREFIJO}${tipo}.${conversationId}`;

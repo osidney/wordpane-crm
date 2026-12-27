@@ -38,8 +38,8 @@ it.skipIf(!url)(
     if (!url || new URL(url).hostname !== "127.0.0.1")
       throw Error("Use um PostgreSQL local descartável.");
     const pg = postgres(url, { max: 2 });
-    const db = globalThis as typeof globalThis & { __voceroSql?: typeof pg };
-    db.__voceroSql = pg;
+    const db = globalThis as typeof globalThis & { __wordpanecrmSql?: typeof pg };
+    db.__wordpanecrmSql = pg;
     const org = crypto.randomUUID(),
       id = crypto.randomUUID(),
       user = crypto.randomUUID(),
@@ -93,7 +93,7 @@ it.skipIf(!url)(
     } finally {
       await pg`delete from organization where id=${org}`;
       await pg`delete from "user" where id=${user}`;
-      delete db.__voceroSql;
+      delete db.__wordpanecrmSql;
       await pg.end();
     }
   },

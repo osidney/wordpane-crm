@@ -397,7 +397,7 @@ export const APARIENCIA_COOKIE = "vocero-apariencia";
 
 /**
  * Lo que vale: la cookie de la persona si es válida; si no, el del negocio;
- * si no, el de Vocero. Nunca lanza: una cookie manipulada cae al siguiente.
+ * si no, el tema predeterminado. Nunca lanza: una cookie manipulada cae al siguiente.
  */
 export function resolverApariencia(
   cookie: string | null | undefined,

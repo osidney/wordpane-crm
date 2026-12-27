@@ -8,7 +8,7 @@
 guiones E2E en verde. Probada en vivo con la imagen `1.6.0-rc.4` (bitácora).
 
 **Input**: sexta spec de la 1.6.0 (`PLAN-2.0.md`, aprobado por el dueño el
-2026-10-13). Puerto de Vocero Cloud #108 (`a6d1bdf`): `src/lib/contact-import.ts`,
+2026-10-13). Puerto de la edición cloud original #108 (`a6d1bdf`): `src/lib/contact-import.ts`,
 `src/server/contacts-import.ts`, `POST /api/contacts/import`, el diálogo y la
 columna `contact.ai_paused`. Sin el aislamiento entre organizaciones de su
 guion: en el raíz una instancia es un negocio.
@@ -21,7 +21,7 @@ agente» es lo que ya veía de una conversación en pausa.
 
 ## Problema
 
-Quien instala Vocero ya tiene a sus clientes en otro lado: una hoja de cálculo,
+Quien instala WordPane CRM ya tiene a sus clientes en otro lado: una hoja de cálculo,
 la lista de una comunidad, el export de otro sistema. Hoy solo puede darlos de
 alta uno por uno. Y cuando alguno de ellos escribe, el agente le contesta como
 a un desconocido, cuando el dueño quería atenderlos él.

@@ -32,7 +32,7 @@ import {
  * si el contenedor se reinicia, los pendientes siguen ahí y el arranque los
  * reanuda (`instrumentation-node.ts`).
  *
- * Puerto de `src/server/dispatch/worker.ts` de Vocero Cloud.
+ * Puerto de `src/server/dispatch/worker.ts` de la edición en la nube.
  */
 
 /**
@@ -65,19 +65,19 @@ type Estado = {
 // ruta) y todas las copias deben compartir el mismo worker: dos temporizadores
 // sobre el mismo outbox se pisarían el lease.
 const globalForWorker = globalThis as unknown as {
-  __voceroDispatchWorker?: Estado;
+  __wordpanecrmDispatchWorker?: Estado;
 };
 
 function estado(): Estado {
-  if (!globalForWorker.__voceroDispatchWorker) {
-    globalForWorker.__voceroDispatchWorker = {
+  if (!globalForWorker.__wordpanecrmDispatchWorker) {
+    globalForWorker.__wordpanecrmDispatchWorker = {
       timer: null,
       corriendo: false,
       cita: null,
       citaEn: null,
     };
   }
-  return globalForWorker.__voceroDispatchWorker;
+  return globalForWorker.__wordpanecrmDispatchWorker;
 }
 
 export function iniciarWorker(): void {

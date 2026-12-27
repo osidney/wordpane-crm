@@ -23,8 +23,8 @@ const dbUrl = process.env.AGENT_TEST_DB;
 it.skipIf(!dbUrl)("liga mensagem, link assinado, reserva e confirmação única no Postgres",async()=>{
   if(!dbUrl || new URL(dbUrl).hostname!=="127.0.0.1") throw Error("Somente banco local");
   const pg=postgres(dbUrl,{max:1});
-  const db=globalThis as typeof globalThis & {__voceroSql?:typeof pg};
-  db.__voceroSql=pg;
+  const db=globalThis as typeof globalThis & {__wordpanecrmSql?:typeof pg};
+  db.__wordpanecrmSql=pg;
   const org=crypto.randomUUID(), id=crypto.randomUUID(), user=crypto.randomUUID();
   const actor={organizationId:org,userId:user,role:"owner" as const};
   try {
@@ -96,7 +96,7 @@ it.skipIf(!dbUrl)("liga mensagem, link assinado, reserva e confirmação única 
     expect(await pg`select id from booking where organization_id=${org} and status='agendada'`).toHaveLength(1);
   } finally {
     await pg`delete from organization where id=${org}`;
-    await pg.end(); delete db.__voceroSql;
+    await pg.end(); delete db.__wordpanecrmSql;
   }
 });
 

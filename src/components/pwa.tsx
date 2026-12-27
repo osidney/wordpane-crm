@@ -16,7 +16,7 @@ export function RegistrarServiceWorker() {
   useEffect(() => {
     if (!("serviceWorker" in navigator)) return;
     navigator.serviceWorker.register("/sw.js", { scope: "/" }).catch(() => {
-      // Sin service worker Vocero funciona igual, en la pestaña.
+      // Sin service worker WordPane CRM funciona igual, en la pestaña.
     });
   }, []);
   return null;
@@ -26,31 +26,31 @@ export function RegistrarServiceWorker() {
 // entre pantallas): se guarda fuera de React para no perderlo.
 const g = globalThis as unknown as {
   installedHere?: boolean;
-  __voceroInstalacion?: EventoInstalacion | null;
-  __voceroInstalacionOyentes?: Set<() => void>;
+  __wordpanecrmInstalacion?: EventoInstalacion | null;
+  __wordpanecrmInstalacionOyentes?: Set<() => void>;
 };
 function oyentes(): Set<() => void> {
-  g.__voceroInstalacionOyentes ??= new Set();
-  return g.__voceroInstalacionOyentes;
+  g.__wordpanecrmInstalacionOyentes ??= new Set();
+  return g.__wordpanecrmInstalacionOyentes;
 }
 function avisar() {
   for (const f of oyentes()) f();
 }
 if (
   typeof window !== "undefined" &&
-  !("__voceroInstalacionEscucha" in window)
+  !("__wordpanecrmInstalacionEscucha" in window)
 ) {
-  Object.defineProperty(window, "__voceroInstalacionEscucha", { value: true });
+  Object.defineProperty(window, "__wordpanecrmInstalacionEscucha", { value: true });
   window.addEventListener("beforeinstallprompt", (e) => {
     // Sin esto, Chrome enseña su propia barra en el celular en el peor momento.
     e.preventDefault();
     g.installedHere = false;
-    g.__voceroInstalacion = e as EventoInstalacion;
+    g.__wordpanecrmInstalacion = e as EventoInstalacion;
     avisar();
   });
   window.addEventListener("appinstalled", () => {
     g.installedHere = true;
-    g.__voceroInstalacion = null;
+    g.__wordpanecrmInstalacion = null;
     avisar();
   });
 }
@@ -69,7 +69,7 @@ function useInstall() {
           mode.matches ||
           !!g.installedHere ||
           !!(navigator as Navigator & { standalone?: boolean }).standalone,
-        available: !!g.__voceroInstalacion,
+        available: !!g.__wordpanecrmInstalacion,
         platform: platformFor(navigator.userAgent, navigator.maxTouchPoints),
       });
     read();
@@ -88,9 +88,9 @@ export function InstallGuide() {
   const [message, setMessage] = useState("");
   const device = choice ?? state?.platform ?? "desktop";
   async function install() {
-    const event = g.__voceroInstalacion;
+    const event = g.__wordpanecrmInstalacion;
     if (!event) return;
-    g.__voceroInstalacion = null;
+    g.__wordpanecrmInstalacion = null;
     avisar();
     try {
       await event.prompt();

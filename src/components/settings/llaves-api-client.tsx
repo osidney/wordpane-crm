@@ -270,7 +270,7 @@ export function ApiKeysClient({ origen }: { origen: string }) {
       </Card>
       <Card className={styles.panel}>
         <TechnicalHeading icon={Terminal} title="Usar no n8n, Make ou em código" description="Use o cabeçalho Authorization para enviar a chave e testar a conexão." />
-        <CardContent className={styles.panelBody}><pre className="overflow-x-auto rounded-xl bg-subtle p-3 text-xs">{`curl '${base}/me' -H "Authorization: Bearer $WORDPANE_API_KEY"`}</pre></CardContent>
+        <CardContent className={styles.panelBody}><pre className="overflow-x-auto rounded-xl bg-subtle p-3 text-xs">{`curl '${base}/me' -H "Authorization: Bearer $WORDPANECRM_API_KEY"`}</pre></CardContent>
       </Card>
       {revoking && <ConfirmActionDialog title="Revogar chave de API?" icon={KeyRound}
         confirmLabel="Revogar chave" pendingLabel="Revogando…" busy={revokeBusy} error={revokeError}

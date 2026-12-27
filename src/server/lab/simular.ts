@@ -9,7 +9,7 @@ import { olvidar, turnoPorDespacho } from "./runner";
  * 069 — Probar el agente sin WhatsApp (`POST /api/v1/agent/simulate` y la
  * herramienta `simulate_conversation` del MCP).
  *
- * En Vocero Cloud esto es un «ensayo» que Nea corre aparte. En la raíz el
+ * En la edición en la nube esto es un «ensayo» que Nea corre aparte. En la raíz el
  * cerebro puede ser cualquiera (Nea u otro), así que se usa el mismo camino
  * que ya prueba el Laboratorio: cada línea entra como un mensaje del cliente
  * en una conversación `is_test`, se le despacha al cerebro que de verdad

@@ -28,8 +28,8 @@ it.runIf(url.hostname === "127.0.0.1" && url.pathname === "/qa_crm_business")(
   "opera os nove módulos na conversa com uma aprovação por turno",
   async () => {
     const pg = postgres(url.href, { max: 3 });
-    const db = globalThis as typeof globalThis & { __voceroSql?: typeof pg };
-    db.__voceroSql = pg;
+    const db = globalThis as typeof globalThis & { __wordpanecrmSql?: typeof pg };
+    db.__wordpanecrmSql = pg;
     const { organizationId: org, userId: user } = actor;
     const id = crypto.randomUUID();
     try {
@@ -198,7 +198,7 @@ values(${org},${id},${id},${id},'web','Cliente','pickup','onsite','onsite','new'
     } finally {
       await pg`delete from organization where id=${org}`;
       await pg`delete from "user" where id=${user}`;
-      delete db.__voceroSql;
+      delete db.__wordpanecrmSql;
       await pg.end();
     }
   },

@@ -75,7 +75,7 @@ services:
     extends:
       service: app
     pull_policy: always
-    entrypoint: ["/bin/sh", "/run/wordpane-load-secrets.sh", "app", "vocero-entrypoint.sh"]
+    entrypoint: ["/bin/sh", "/run/wordpane-load-secrets.sh", "app", "wordpanecrm-entrypoint.sh"]
     command: ["sh", "-c", "node migrate.mjs && node server.js"]
     volumes:
       - vocero_secrets:/run/wordpane-secrets:ro

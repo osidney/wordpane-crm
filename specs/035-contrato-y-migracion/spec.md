@@ -15,7 +15,7 @@ cambia cómo se instala (el compose levanta dos servicios). Plan en
 
 ## Problema
 
-Con el agente fuera del CRM, el contrato es lo único que une a Vocero con Nea
+Con el agente fuera del CRM, el contrato es lo único que une a WordPane CRM con Nea
 o con cualquier otro cerebro. Hoy vive en docstrings de rutas, en el README y
 en `specs/021-despacho-estandar/contracts/despacho.md`. Y quien actualiza no
 tiene una guía: depende de dónde viene. Además, quien tenía Nea 1.x delante

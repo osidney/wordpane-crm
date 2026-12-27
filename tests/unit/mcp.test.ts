@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 /**
- * MCP de Vocero: el protocolo y la traducción herramienta → API v1.
+ * MCP de WordPane CRM: el protocolo y la traducción herramienta → API v1.
  *
  * Los handlers de la API se sustituyen por espías: aquí importa qué petición
  * reciben (ruta, query, cuerpo, la MISMA llave). Que esas rutas no crucen
@@ -377,9 +377,11 @@ describe("configurar el agente por el MCP", () => {
     expect(p.result.messages[0].content.text).toBe(GUIA_CONFIGURAR);
     const atual = await (await rpc("prompts/get", { name: "configurar_wordpane" })).json();
     expect(atual.result.messages).toEqual(p.result.messages);
+    const plugin = await (await rpc("prompts/get", { name: "configurar_wordpanecrm" })).json();
+    expect(plugin.result.messages).toEqual(atual.result.messages);
     const desconocido = await (await rpc("prompts/get", { name: "otro" })).json();
     expect(desconocido.error.code).toBe(-32602);
-    const skill = readFileSync(join(process.cwd(), "plugin/vocero/skills/configurar-vocero/SKILL.md"), "utf8").replace(/\r\n/g, "\n");
+    const skill = readFileSync(join(process.cwd(), "plugin/wordpanecrm/skills/configurar-wordpanecrm/SKILL.md"), "utf8").replace(/\r\n/g, "\n");
     expect(skill.replace(/^---\n[\s\S]*?\n---\n\n/, "")).toBe(GUIA_CONFIGURAR);
   });
 
@@ -435,9 +437,9 @@ describe("probar el agente sin WhatsApp", () => {
   it("la guía para probar es un prompt y la misma skill del plugin, con su ventana", async () => {
     const p = await (await rpc("prompts/get", { name: "probar_agente" })).json();
     expect(p.result.messages[0].content.text).toBe(GUIA_PROBAR);
-    const skill = readFileSync(join(process.cwd(), "plugin/vocero/skills/probar-agente/SKILL.md"), "utf8").replace(/\r\n/g, "\n");
+    const skill = readFileSync(join(process.cwd(), "plugin/wordpanecrm/skills/probar-agente/SKILL.md"), "utf8").replace(/\r\n/g, "\n");
     expect(skill.replace(/^---\n[\s\S]*?\n---\n\n/, "")).toBe(GUIA_PROBAR);
-    const ventana = readFileSync(join(process.cwd(), "plugin/vocero/skills/probar-agente/ventana-chat.html"), "utf8");
+    const ventana = readFileSync(join(process.cwd(), "plugin/wordpanecrm/skills/probar-agente/ventana-chat.html"), "utf8");
     expect(ventana).toContain('"simulate_conversation"');
     expect(ventana).toContain("__CONECTOR__");
     // Los casos difíciles van siempre.

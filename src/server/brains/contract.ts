@@ -13,7 +13,7 @@ import { sourceUrlOf } from "@/server/inbox/remote-media";
  * que agregar un canal no toca a los cerebros y agregar un cerebro no toca a
  * los canales.
  *
- * Es la misma forma que el despacho de Vocero Cloud (su
+ * Es la misma forma que el despacho de la edición en la nube (su
  * `src/server/brains/contract.ts`), para que un mismo cerebro sirva a las dos
  * ediciones. La única diferencia está en `mediaId`, y se explica abajo.
  */
@@ -102,7 +102,7 @@ export type EventoDespacho = {
  * en pausa. Opcional: solo viaja cuando la IA vuelve y todavía no contestó
  * desde que escribió la persona (`server/brains/atencion-humana.ts`). Un
  * cerebro que no lo conoce lo ignora; Nea lo usa para no contradecir al
- * equipo. Es la misma forma que manda Vocero Cloud, para que un cerebro sirva
+ * equipo. Es la misma forma que manda la edición en la nube, para que un cerebro sirva
  * a las dos ediciones.
  */
 export type AtencionHumana = {
@@ -119,7 +119,7 @@ export type AtencionHumana = {
  * atrás: si el cerebro manda `dispatchId` y `dropIfSuperseded: true` en
  * `POST /api/bot/messages` y ya hay un despacho posterior en esa conversación,
  * contesta `409 dispatch_superado` y no envía nada. Es la misma cadena que
- * anuncia Vocero Cloud, para que un cerebro sirva a las dos ediciones.
+ * anuncia la edición en la nube, para que un cerebro sirva a las dos ediciones.
  */
 export const CAPACIDAD_SUPERADO = "dispatch_superado";
 
@@ -324,7 +324,7 @@ export const TIPO_OLVIDO = "conversation.deleted" as const;
 
 /**
  * El orden de las claves es contrato: se firma el JSON tal como sale de aquí.
- * Es el mismo cuerpo que manda Vocero Cloud, y la prueba gemela de `nea-agent`
+ * Es el mismo cuerpo que manda la edición en la nube, y la prueba gemela de `nea-agent`
  * (`tests/test_olvido.py`) lo tiene copiado byte a byte, igual que
  * `tests/unit/olvido-contrato.test.ts` aquí.
  */

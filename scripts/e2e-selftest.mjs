@@ -127,7 +127,7 @@ async function main() {
   });
 
   console.log("== Setup: registro/login + conexión WhatsApp ==");
-  const email = "e2e@vocero.test";
+  const email = "e2e@wordpanecrm.test";
   const password = "password-e2e-123";
   let su = await api("/api/auth/sign-up/email", {
     method: "POST",
@@ -1590,7 +1590,7 @@ async function quienResponde(convId, estado) {
  * final se deja como estaba para lo que sigue.
  *
  * 036 — Entra el paso OPCIONAL «Conecta tu agente» (listo con el despacho
- * configurado y el `/health` del cerebro contestando). Sin cerebro, Vocero es
+ * configurado y el `/health` del cerebro contestando). Sin cerebro, WordPane CRM es
  * una bandeja manual: con los demás pasos listos la guía está completa y la
  * raíz NO atrapa a nadie en /onboarding; encender da 409 `sin_cerebro`. Con
  * el cerebro falso encendido, la guía vuelve a pedir encender, como antes.
@@ -1831,7 +1831,7 @@ async function guiaChecks() {
   const htmlManual = await pantallaHtml();
   ok(
     "la tarjeta final dice «bandeja manual» y no ofrece encender",
-    htmlManual.includes("Vocero funciona como bandeja manual") && !htmlManual.includes("Encender a Sofi"),
+    htmlManual.includes("O CRM está pronto para atendimento manual") && !htmlManual.includes("Encender a Sofi"),
     htmlManual.includes("Encender a Sofi") ? "ofrece encender" : "sin el texto de bandeja manual"
   );
   const sinCerebro = await api("/api/agent/profile", {
@@ -3090,7 +3090,7 @@ async function atribucionChecks() {
  *
  * Corre con la bandera ATRIBUCION apagada Y encendida: el origen del anuncio
  * se ve siempre, y lo único que cambia es si Meta identificó el clic. Puerto
- * de las secciones 1-4b del guion de la spec 212 de Vocero Cloud, sin las
+ * de las secciones 1-4b del guion de la spec 212 de WordPane CRM Cloud, sin las
  * comprobaciones entre organizaciones (aquí hay una).
  *
  * Los creativos los sirve el wa-mock (`/api/dev/wa-mock/media-file/creativo-*`),

@@ -402,7 +402,7 @@ export function AppNav({
         open ? "visible translate-x-0 shadow-pop" : "invisible -translate-x-full"
       )}
     >
-      {/* Marca: el logo de Vocero o, white-label, la inicial y el nombre */}
+      {/* Marca: el logo de WordPane CRM o, white-label, la inicial y el nombre */}
       <div className="mb-3 flex shrink-0 items-center justify-between gap-3 px-2.5 py-1">
         <Link href="/meu-dia" aria-label={`${branding.name} · Meu dia`} onClick={onClose} className="inline-flex min-w-0 rounded-md">
           <BrandLogo branding={branding} />

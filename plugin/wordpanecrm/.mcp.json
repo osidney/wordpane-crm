@@ -1,0 +1,11 @@
+{
+  "mcpServers": {
+    "wordpanecrm": {
+      "type": "http",
+      "url": "${WORDPANECRM_MCP_URL}",
+      "headers": {
+        "Authorization": "Bearer ${WORDPANECRM_API_KEY}"
+      }
+    }
+  }
+}

@@ -5,7 +5,7 @@ import { armarAtencion, MAX_TEXTO_ATENCION, recortarParaNota } from "@/server/br
 /**
  * 076 — «Hubo una persona», tal como lo ve un cerebro.
  *
- * `EVENTO_GEMELO` es el mismo cuerpo que fija Vocero Cloud, y el que prueba
+ * `EVENTO_GEMELO` es el mismo cuerpo que fija la edición en la nube, y el que prueba
  * `tests/test_atencion_humana.py` de nea-agent del otro lado: que
  * Nea lee este campo, lo pone en el prompt y, sin él, el prompt no cambia. Si
  * aquí cambia un nombre o el orden de una clave, esta prueba falla antes de

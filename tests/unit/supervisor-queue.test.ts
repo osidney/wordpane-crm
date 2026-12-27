@@ -59,10 +59,10 @@ it.skipIf(!url)(
     if (!url || new URL(url).hostname !== "127.0.0.1")
       throw Error("Exige banco local descartável");
     const pg = postgres(url, { max: 4 });
-    const db = globalThis as typeof globalThis & { __voceroSql?: typeof pg };
+    const db = globalThis as typeof globalThis & { __wordpanecrmSql?: typeof pg };
     const org = crypto.randomUUID(),
       thread = crypto.randomUUID();
-    db.__voceroSql = pg;
+    db.__wordpanecrmSql = pg;
     try {
       await pg`insert into organization(id,name) values(${org},'Teste')`;
       await pg`insert into contact(wa_identity,id,organization_id,name) values('1234',${thread},${org},'Teste')`;
@@ -113,7 +113,7 @@ it.skipIf(!url)(
       expect((await supervisorStatus(org)).stats.waiting).toBe(0);
     } finally {
       await pg`delete from organization where id=${org}`;
-      delete db.__voceroSql;
+      delete db.__wordpanecrmSql;
       await pg.end();
     }
   },

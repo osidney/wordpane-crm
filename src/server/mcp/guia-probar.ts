@@ -7,7 +7,7 @@
  *
  * Una sola fuente, igual que «configurar WordPane»: el servidor MCP la ofrece
  * como prompt (`probar_agente`) y el plugin la trae como skill en
- * `plugin/vocero/skills/probar-agente/SKILL.md`, con la plantilla de la
+ * `plugin/wordpanecrm/skills/probar-agente/SKILL.md`, con la plantilla de la
  * ventana (`ventana-chat.html`) al lado. `tests/unit/mcp.test.ts` exige que
  * los dos textos sean el mismo. Para sumar un caso de uso, agrega su sección
  * aquí y en la skill.

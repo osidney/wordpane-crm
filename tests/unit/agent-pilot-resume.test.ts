@@ -15,8 +15,8 @@ it.skipIf(!org)(
     if (!org || !url || new URL(url).hostname !== "127.0.0.1")
       throw Error("Piloto local obrigatório.");
     const pg = postgres(url, { max: 4 });
-    const db = globalThis as typeof globalThis & { __voceroSql?: typeof pg };
-    db.__voceroSql = pg;
+    const db = globalThis as typeof globalThis & { __wordpanecrmSql?: typeof pg };
+    db.__wordpanecrmSql = pg;
     try {
       const rows =
         await pg`update agent_wait set checked_at=now()-interval '46 seconds' where organization_id=${org} and state='waiting' and due_at<now() returning turn_id`;
@@ -32,7 +32,7 @@ it.skipIf(!org)(
         await pg`select id from message where organization_id=${org} and direction='out'`,
       ).toHaveLength(0);
     } finally {
-      delete db.__voceroSql;
+      delete db.__wordpanecrmSql;
       await pg.end();
     }
   },

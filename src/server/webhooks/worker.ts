@@ -32,11 +32,11 @@ type Estado = {
 
 // En globalThis: en dev los módulos se evalúan más de una vez y todas las
 // copias deben compartir un solo barrido.
-const g = globalThis as unknown as { __voceroWebhookBarrido?: Estado };
+const g = globalThis as unknown as { __wordpanecrmWebhookBarrido?: Estado };
 
 function estado(): Estado {
-  if (!g.__voceroWebhookBarrido) {
-    g.__voceroWebhookBarrido = {
+  if (!g.__wordpanecrmWebhookBarrido) {
+    g.__wordpanecrmWebhookBarrido = {
       timer: null,
       corriendo: false,
       cita: null,
@@ -44,7 +44,7 @@ function estado(): Estado {
       ultimaPurga: 0,
     };
   }
-  return g.__voceroWebhookBarrido;
+  return g.__wordpanecrmWebhookBarrido;
 }
 
 export function iniciarBarrido(): void {

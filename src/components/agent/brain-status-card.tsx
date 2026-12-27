@@ -18,9 +18,9 @@ import { cn } from "@/lib/utils";
 /**
  * «Quién responde a tus clientes»: arriba de la pantalla del Agente.
  *
- * 036 — Vocero no trae agente: contesta el cerebro que se conecta al lado
+ * 036 — WordPane CRM no trae agente: contesta el cerebro que se conecta al lado
  * (Nea u otro) y solo si el interruptor de esta página está encendido (el CRM
- * le despacha). Sin cerebro, Vocero es una bandeja manual: el aviso
+ * le despacha). Sin cerebro, WordPane CRM es una bandeja manual: el aviso
  * `sin_cerebro` informa, no alarma. Con cerebro y el interruptor apagado,
  * `apagado` sí avisa: nadie contesta en automático.
  */
@@ -180,7 +180,7 @@ function dispatchView(d: BrainDispatchDto, now: number): RowView {
     return {
       tone: "warn",
       headline: "Não foi possível encaminhar ao agente",
-      detail: `BRAIN_DISPATCH_URL deve ser uma URL HTTP ou HTTPS válida, sem usuário e senha, como http://nea:8000/vocero/dispatch. Corrija o endereço e implante o CRM novamente. ${mientras}`,
+      detail: `Confira o endereço de envio do agente em BRAIN_DISPATCH_URL. Use uma URL HTTP ou HTTPS sem usuário e senha e implante o CRM novamente. ${mientras}`,
     };
   }
   if (d.problem === "sin_llave") {

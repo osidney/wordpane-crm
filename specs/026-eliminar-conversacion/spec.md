@@ -8,7 +8,7 @@
 guiones E2E en verde. Probada en vivo con la imagen `1.6.0-rc.3` (bitácora).
 
 **Input**: quinta spec de la 1.6.0 (`PLAN-2.0.md`, aprobado por el dueño el
-2026-10-13). Puerto de Vocero Cloud #106 (`fdf3c17`): `DELETE
+2026-10-13). Puerto de la edición cloud original #106 (`fdf3c17`): `DELETE
 /api/conversations/{id}`, `src/server/inbox/eliminar.ts`, el evento
 `conversation.deleted` y su diálogo. Sin lo que es de cloud: cuotas de
 almacenamiento, cotizaciones, cerebros compartidos y la prueba de activación.
@@ -103,7 +103,7 @@ conversación `is_test` responde 404: no vive en la bandeja.
   nuevo para una identidad que el cerebro ya conocía es una conversación
   nueva, y lo anterior se olvida. Así un aviso perdido no deja memoria en uso.
 - No lleva nada de lo borrado, solo con qué encontrarlo.
-- Es el mismo cuerpo, byte a byte, que manda Vocero Cloud y que Nea ya sabe
+- Es el mismo cuerpo, byte a byte, que manda la edición cloud original y que Nea ya sabe
   recibir: una prueba gemela lo fija en los dos repositorios.
 
 **D7 — La bandeja se entera sola.** Un evento `conversation.deleted` por el

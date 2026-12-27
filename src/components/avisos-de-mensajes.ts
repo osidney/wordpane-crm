@@ -5,7 +5,7 @@ import { useEffect, useSyncExternalStore } from "react";
 /**
  * 045 — Avisos de mensaje nuevo, como WhatsApp Web: un sonido corto cuando
  * entra un mensaje y, en la pestaña, cuántos chats tienen mensajes sin leer
- * («(3) Vocero»).
+ * («(3) WordPane CRM»).
  *
  * El sonido se sintetiza con Web Audio (dos notas cortas): no hay archivo que
  * servir ni que licenciar. El navegador no deja sonar nada antes de que la
@@ -17,7 +17,7 @@ const CLAVE_SONIDO = "vocero.sonido";
 const CLAVE_SONIDO_GRUPOS = "vocero.sonido.grupos";
 const CLAVE_SONIDO_INDIVIDUAIS = "vocero.sonido.individuais";
 const PREFIJO_SILENCIADO = "vocero.sonido.silenciado.";
-const EVENTO_SONIDO = "vocero:som-alterado";
+const EVENTO_SONIDO = "wordpanecrm:som-alterado";
 
 function preferenciaSom(clave: string, porDefecto: boolean): boolean {
   try {
@@ -189,7 +189,7 @@ export function debeSonar(m: { direction?: string; conversationId: string; group
   return !mirando;
 }
 
-/** «(3) Vocero — CRM»; sin pendientes, el título tal cual. */
+/** «(3) WordPane CRM — Atendimento»; sin pendientes, el título tal cual. */
 export function tituloConNoLeidos(titulo: string, chats: number): string {
   const base = titulo.replace(/^\(\d+\+?\)\s+/, "");
   if (chats <= 0) return base;
@@ -221,7 +221,7 @@ export function useTituloNoLeidos(chats: number): void {
  * Bandeja ya montada: si la URL no cambia (otro aviso del mismo chat), el
  * parámetro solo no bastaría.
  */
-export const EVENTO_ABRIR_CONVERSACION = "vocero:abrir-conversacion";
+export const EVENTO_ABRIR_CONVERSACION = "wordpanecrm:abrir-conversacion";
 export function abrirConversacionDeAviso(
   url: string,
   navegar: (url: string) => void

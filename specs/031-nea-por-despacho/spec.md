@@ -1,6 +1,6 @@
 # 031 — Nea entra solo por el despacho
 
-**Feature Branch**: `feat/031-nea-por-despacho` (en `vocero-crm` y en `nea-agent`)
+**Feature Branch**: `feat/031-nea-por-despacho` (en `wordpane-crm` y en `nea-agent`)
 
 **Created**: 2026-10-19
 
@@ -19,7 +19,7 @@ forma aditiva, y cambia la topología con la que se instala el par. Plan en
 
 ## Problema
 
-Hoy, con Vocero raíz, Meta le manda el webhook a Nea y Nea se lo reenvía al
+Hoy, con WordPane CRM raíz, Meta le manda el webhook a Nea y Nea se lo reenvía al
 CRM (el «relay»). Eso tiene tres costos:
 
 1. **Nea solo contesta WhatsApp.** Los DMs de Instagram, Messenger y TikTok
@@ -53,7 +53,7 @@ webhook a Nea 2.0, Nea no lo descarta en silencio: avisa y Meta reintenta.
 
 **D1 — El despacho es la única entrada de Nea, en los dos modos.**
 
-| | Estándar (contra la raíz) | Cloud (contra Vocero Cloud) |
+| | Estándar (contra la raíz) | Cloud (contra la edición cloud original) |
 |---|---|---|
 | Entrada | `POST /vocero/dispatch` | `POST /vocero/dispatch` (sin cambios) |
 | Firma de lo que entra | `CRM_BOT_API_KEY` | `CRM_BRAIN_SECRET` (sin cambios) |
@@ -97,7 +97,7 @@ CRM.** Cambios aditivos en la raíz:
 
 | Dato | Antes (webhook a Nea) | Ahora |
 |---|---|---|
-| Anuncio de origen (titular) | `referral` del mensaje | `adOrigen` en `GET /api/bot/context`, la misma llave que ya manda Vocero Cloud y que Nea ya lee |
+| Anuncio de origen (titular) | `referral` del mensaje | `adOrigen` en `GET /api/bot/context`, la misma llave que ya manda la edición cloud original y que Nea ya lee |
 | Ubicación | `location` del mensaje | `location` en el mensaje del despacho, solo si `type` es `location` |
 | Tarjeta de contacto | `contacts[].name` | `contacts` (los nombres) en el mensaje del despacho, solo si `type` es `contacts` |
 | Nombre del documento | `document.filename` | `fileName` en el mensaje del despacho, solo si el adjunto tiene nombre |

@@ -70,8 +70,8 @@ it.skipIf(!url)(
     if (!url || new URL(url).hostname !== "127.0.0.1")
       throw Error("Somente local");
     const pg = postgres(url),
-      db = globalThis as typeof globalThis & { __voceroSql?: typeof pg };
-    db.__voceroSql = pg;
+      db = globalThis as typeof globalThis & { __wordpanecrmSql?: typeof pg };
+    db.__wordpanecrmSql = pg;
     const org = session.organizationId,
       id = crypto.randomUUID();
     const get = (query: string) =>
@@ -124,7 +124,7 @@ it.skipIf(!url)(
     } finally {
       await pg`delete from organization where id=${org}`;
       await pg.end();
-      delete db.__voceroSql;
+      delete db.__wordpanecrmSql;
     }
   },
 );

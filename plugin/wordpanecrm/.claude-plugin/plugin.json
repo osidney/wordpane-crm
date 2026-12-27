@@ -1,6 +1,6 @@
 {
-  "name": "vocero",
-  "version": "0.1.0",
+  "name": "wordpanecrm",
+  "version": "0.2.0",
   "description": "Configuração do agente e acesso ao WordPane CRM pelo protocolo MCP.",
   "author": {
     "name": "WordPane"

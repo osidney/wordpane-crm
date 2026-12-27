@@ -35,7 +35,7 @@ de la app con el prompt, el perfil, el conocimiento y el modelo
 
 «Hola, prueba» es lo primero que escribe un dueño al estrenar su agente, y lo
 que escribe cualquier cliente para ver si alguien contesta. Si no contesta
-nadie, el dueño concluye que Vocero no funciona y el cliente que nadie atiende.
+nadie, el dueño concluye que WordPane CRM no funciona y el cliente que nadie atiende.
 
 Hay un camino más al mismo silencio: `update_lead` y `move_stage` llevan la
 respuesta como opcional, y el modelo puede guardar la nota o mover el lead sin

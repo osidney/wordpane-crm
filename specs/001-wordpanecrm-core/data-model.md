@@ -1,4 +1,4 @@
-# Data Model — Vocero CRM v1 (001-vocero-core)
+# Data Model — WordPane CRM v1 (001-wordpanecrm-core)
 
 Convenciones globales:
 

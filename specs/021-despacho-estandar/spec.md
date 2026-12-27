@@ -32,7 +32,7 @@ misma firma y la misma tabla, para que los dos repos lo compartan.
 - **D1 — Bandeja primero, cerebro después.** Cuando existe un despacho, el
   mensaje ya está guardado. Si el cerebro falla, no se pierde nada.
 - **D2 — El mismo evento y la misma firma que cloud.** Un cerebro que ya recibe
-  despachos de Vocero Cloud entiende los de la raíz sin cambios. El secreto es
+  despachos de la edición cloud original entiende los de la raíz sin cambios. El secreto es
   `BOT_API_KEY`: la misma llave firma el despacho y autentica la vuelta por
   `/api/bot/*`.
 - **D3 — El despacho está activo con dos cosas**: `BRAIN_DISPATCH_URL` con una

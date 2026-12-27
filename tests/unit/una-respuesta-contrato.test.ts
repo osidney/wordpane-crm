@@ -17,7 +17,7 @@ import { HANDOFF_LABEL } from "@/lib/analytics";
 /**
  * 075 — Una sola respuesta por ráfaga, tal como la ve un cerebro.
  *
- * Las cadenas son contrato compartido con Vocero Cloud y con Nea
+ * Las cadenas son contrato compartido con la edición en la nube y con Nea
  * (`tests/test_despacho_superado.py` en nea-agent fija este mismo cuerpo):
  * un cerebro que sirve a las dos ediciones manda exactamente esto.
  */
@@ -56,7 +56,7 @@ const BASE = [
 ];
 
 describe("el CRM anuncia el turno superado", () => {
-  it("con la misma cadena que Vocero Cloud", () => {
+  it("con la misma cadena que la edición en la nube", () => {
     expect(CAPACIDAD_SUPERADO).toBe("dispatch_superado");
     // 076: después anuncia también la nota de atención humana.
     expect(capacidadesDelCrm()).toEqual([CAPACIDAD_SUPERADO, "atencion_humana"]);

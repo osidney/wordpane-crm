@@ -1,6 +1,6 @@
 # 034 — Roles como datos
 
-**Feature Branch**: `feat/034-roles-como-datos` (en `vocero-crm` y en `nea-agent`)
+**Feature Branch**: `feat/034-roles-como-datos` (en `wordpane-crm` y en `nea-agent`)
 
 **Created**: 2026-10-20
 

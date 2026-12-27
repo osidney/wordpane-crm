@@ -11,7 +11,7 @@ mitad nueva del contrato; la otra mitad, por donde el cerebro contesta, es
 
 El cerebro **nunca** recibe credenciales de canal ni habla con Meta o Zernio.
 
-La forma del evento y la firma son las del despacho de Vocero Cloud
+La forma del evento y la firma son las del despacho de la edición cloud original
 (`specs/101-edicion-cloud-comunidad/contracts/cerebro.md` en ese repo), para
 que un mismo cerebro sirva a las dos ediciones. Las diferencias están marcadas.
 
@@ -229,7 +229,7 @@ No lleva `x-vocero-dispatch-id`: no es un despacho.
   veces.
 - Contestar 4xx a un evento que no conoces es inofensivo: no pausa la
   conversación ni cuenta como fallo del despacho.
-- Es el mismo evento que manda Vocero Cloud. El orden de las claves es
+- Es el mismo evento que manda la edición cloud original. El orden de las claves es
   contrato: una prueba gemela lo fija byte a byte en este repositorio
   (`tests/unit/olvido-contrato.test.ts`) y en el del cerebro.
 

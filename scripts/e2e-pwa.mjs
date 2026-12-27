@@ -1,10 +1,10 @@
 /**
- * Self-test E2E — 048: Vocero en el celular (PWA).
+ * Self-test E2E — 048: WordPane CRM en el celular (PWA).
  * Guion: tests/e2e/us-pwa.md.
  *
  * Que el navegador lo dé por instalable con la marca de la organización, que
- * el service worker no guarde nada y conteste «Sin conexión» cuando no hay
- * red, y que el botón Instalar aparezca solo cuando el navegador lo ofrece.
+ * el service worker no guarde nada y conteste «Sem conexão» cuando no hay
+ * red, y que la instalación directa esté disponible cuando el navegador la ofrece.
  *
  * Requiere la app viva con WA_MOCK_ENABLED=true (cualquier config de los
  * guiones sirve). Usa un perfil persistente de Chromium: en una ventana de
@@ -20,12 +20,12 @@ import { chromium } from "playwright";
 
 /** 061 — En escritorio, avisos, instalar y cerrar sesión viven en el menú de la cuenta del riel. */
 async function abrirCuenta(p) {
-  const c = p.getByRole("button", { name: "Tu cuenta" });
+  const c = p.getByRole("button", { name: "Sua conta" });
   if ((await c.isVisible().catch(() => false)) && (await c.getAttribute("aria-expanded")) !== "true") await c.click();
 }
 
 const BASE = process.env.APP_BASE_URL ?? "http://localhost:3000";
-const EMAIL = process.env.E2E_PWA_EMAIL ?? "e2e-pwa@vocero.test";
+const EMAIL = process.env.E2E_PWA_EMAIL ?? "e2e-pwa@wordpanecrm.test";
 const PASSWORD = process.env.E2E_PWA_PASSWORD ?? "password-e2e-pwa";
 
 let failures = 0;
@@ -44,7 +44,7 @@ function dimensiones(buf) {
   return [buf.readUInt32BE(16), buf.readUInt32BE(20)];
 }
 
-const perfil = mkdtempSync(path.join(os.tmpdir(), "vocero-pwa-"));
+const perfil = mkdtempSync(path.join(os.tmpdir(), "wordpanecrm-pwa-"));
 mkdirSync(".tmp", { recursive: true });
 const ctx = await chromium.launchPersistentContext(perfil, {
   viewport: { width: 1280, height: 860 },
@@ -74,7 +74,7 @@ try {
   ok("name es el de la marca", m.name === nombre, m.name);
   ok("short_name cabe en 12", typeof m.short_name === "string" && m.short_name.length <= 12, m.short_name);
   ok("standalone, abre en la Bandeja", m.display === "standalone" && m.start_url === "/inbox", JSON.stringify([m.display, m.start_url]));
-  ok("ningún «Vocero» cableado", !/vocero/i.test(JSON.stringify(m)));
+  ok("ningún «WordPane CRM» cableado", !/wordpane|vocero/i.test(JSON.stringify(m)));
   ok(
     "iconos 192 y 512 (any) y 512 (maskable)",
     JSON.stringify(m.icons.map((i) => `${i.sizes} ${i.purpose}`)) === JSON.stringify(["192x192 any", "512x512 any", "512x512 maskable"])
@@ -141,7 +141,7 @@ try {
   );
 
   console.log("\n== AC6 · el botón Instalar ==");
-  const boton = page.getByRole("button", { name: "Instalar app" });
+  const boton = page.getByRole("button", { name: "Instalar agora", exact: true });
   ok("sin aviso del navegador no aparece", (await boton.count()) === 0);
   await page.evaluate(() => {
     window.__promptLlamado = 0;
@@ -152,8 +152,9 @@ try {
     window.dispatchEvent(e);
   });
   await abrirCuenta(page);
+  await page.getByRole("button", { name: "Instalar CRM", exact: true }).click();
   await boton.waitFor({ timeout: 5000 }).catch(() => {});
-  ok("con el aviso aparece en el pie del menú", (await boton.count()) === 1);
+  ok("con el aviso aparece en la guía de instalación", (await boton.count()) === 1);
   await page.screenshot({ path: ".tmp/e2e-048-boton-instalar.png" });
   await boton.click().catch(() => {});
   ok("al usarlo abre el diálogo del navegador", (await page.evaluate(() => window.__promptLlamado)) === 1);
@@ -163,9 +164,9 @@ try {
   await ctx.setOffline(true);
   await page.goto(`${BASE}/pipeline`, { waitUntil: "load" }).catch(() => {});
   const texto = await page.locator("body").innerText().catch(() => "");
-  ok("una navegación sin red muestra «Sin conexión»", /Sin conexión/.test(texto), texto.slice(0, 120));
-  ok("con un botón para reintentar", (await page.getByRole("button", { name: "Reintentar" }).count()) === 1);
-  ok("sin nombre de marca (white-label)", !texto.includes(nombre) && !/vocero/i.test(texto));
+  ok("una navegación sin red muestra «Sem conexão»", /Sem conexão/.test(texto), texto.slice(0, 120));
+  ok("con un botón para reintentar", (await page.getByRole("button", { name: "Tentar novamente" }).count()) === 1);
+  ok("sin nombre de marca (white-label)", !texto.includes(nombre) && !/wordpane|vocero/i.test(texto));
   await page.screenshot({ path: ".tmp/e2e-048-sin-conexion.png" });
   const apiSinRed = await page.evaluate(async () => {
     try {
@@ -177,9 +178,9 @@ try {
   });
   ok("la API sin red falla como siempre (el service worker no inventa respuestas)", apiSinRed === "falló", apiSinRed);
   await ctx.setOffline(false);
-  await page.getByRole("button", { name: "Reintentar" }).click().catch(() => {});
+  await page.getByRole("button", { name: "Tentar novamente" }).click().catch(() => {});
   await page.waitForLoadState("load");
-  ok("al volver la red, Reintentar carga la pantalla", (await page.locator("body").innerText()).includes("Pipeline") || page.url().includes("/pipeline"), page.url());
+  ok("al volver la red, Tentar novamente carga la pantalla", (await page.locator("body").innerText()).includes("Pipeline") || page.url().includes("/pipeline"), page.url());
 
   console.log("\n== AC7 · nada en caché ==");
   const cachesAbiertas = await page.evaluate(async () => (await caches.keys()).length);

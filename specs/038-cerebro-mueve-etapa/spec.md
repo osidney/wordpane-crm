@@ -1,6 +1,6 @@
 # 038 — El cerebro mueve la etapa
 
-**Feature Branch**: `feat/038-cerebro-mueve-etapa` (en `vocero-crm`; en
+**Feature Branch**: `feat/038-cerebro-mueve-etapa` (en `wordpane-crm`; en
 `nea-agent`, su propia rama y su propio PR)
 
 **Created**: 2026-10-20

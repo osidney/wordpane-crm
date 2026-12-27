@@ -1,4 +1,6 @@
-# Plan: Vocero 1.5 y 2.0
+# Plan: proyecto original 1.5 y 2.0
+
+> Archivo histórico de la base de WordPane CRM. Los nombres de instalaciones, imágenes y repositorios son los de la época. Para una instalación actual, consulta la [guía de instalación](../INSTALL-IA.md).
 
 Fecha: 2026-10-07. Estado: la 1.5.0 se publicó el 2026-10-08. La sección
 2.0.0 se reescribió ese mismo día y se discute en los issues del hito

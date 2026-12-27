@@ -56,7 +56,7 @@ describe.skipIf(process.env.UAZAPI_DATABASE_QA !== "1")(
         )
       )
         throw new Error("Este teste usa apenas Postgres local.");
-      dir = await mkdtemp(join(tmpdir(), "vocero-uaz-"));
+      dir = await mkdtemp(join(tmpdir(), "wordpanecrm-uaz-"));
       vi.stubEnv("MEDIA_DIR", dir);
       vi.stubEnv("UAZAPI_ENABLED", "true");
       vi.stubEnv("BRAIN_DISPATCH_URL", "");

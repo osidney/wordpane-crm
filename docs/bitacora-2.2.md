@@ -1,4 +1,6 @@
-# Bitácora — Vocero 2.2
+# Bitácora — proyecto original 2.2
+
+> Archivo histórico de la base de WordPane CRM. Los nombres de instalaciones, imágenes y repositorios son los de la época. Para una instalación actual, consulta la [guía de instalación](../INSTALL-IA.md).
 
 Construir aprendiendo de los mejores, no piratear. Qué repo inspiró cada
 función y con qué licencia, qué vio REA, cuánto tardó cada fase y qué salió

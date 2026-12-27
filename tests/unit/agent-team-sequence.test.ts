@@ -132,11 +132,11 @@ it.skipIf(!url)(
     if (!url || new URL(url).hostname !== "127.0.0.1")
       throw Error("Use banco de teste local");
     const pg = postgres(url, { max: 2 });
-    const db = globalThis as typeof globalThis & { __voceroSql?: typeof pg };
+    const db = globalThis as typeof globalThis & { __wordpanecrmSql?: typeof pg };
     const org = session.organizationId,
       user = session.userId,
       id = crypto.randomUUID();
-    db.__voceroSql = pg;
+    db.__wordpanecrmSql = pg;
     try {
       await pg`insert into organization(id,name) values(${org},'Teste')`;
       await pg`insert into "user"(id,name,email) values(${user},'QA',${user + "@example.invalid"})`;
@@ -264,7 +264,7 @@ it.skipIf(!url)(
     } finally {
       await pg`delete from organization where id=${org}`;
       await pg`delete from "user" where id=${user}`;
-      delete db.__voceroSql;
+      delete db.__wordpanecrmSql;
       await pg.end();
     }
   },

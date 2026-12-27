@@ -4,7 +4,7 @@
 
 **Created**: 2026-10-25
 
-**Status**: Implementada; unitarias y arnés E2E (`scripts/e2e-diseno-061.mjs`, sección 063) en verde. Ya corre en Vocero Cloud (kevinrivm/vocerocrm-cloud#140).
+**Status**: Implementada; unitarias y arnés E2E (`scripts/e2e-diseno-061.mjs`, sección 063) en verde. Ya corre en la edición cloud original (kevinrivm/vocerocrm-cloud#140).
 
 **Input**: Kevin, el 2026-10-25, con una captura del fondo de WhatsApp: «para
 el fondo de la ventana de chat, WhatsApp tiene unos vectores que me gustaría

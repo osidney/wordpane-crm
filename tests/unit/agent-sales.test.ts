@@ -50,8 +50,8 @@ it.skipIf(!url)(
     if (!url || new URL(url).hostname !== "127.0.0.1")
       throw Error("Somente teste local");
     const pg = postgres(url),
-      db = globalThis as typeof globalThis & { __voceroSql?: typeof pg };
-    db.__voceroSql = pg;
+      db = globalThis as typeof globalThis & { __wordpanecrmSql?: typeof pg };
+    db.__wordpanecrmSql = pg;
     const org = crypto.randomUUID(),
       id = crypto.randomUUID();
     Object.assign(session, { organizationId: org, userId: id });
@@ -111,7 +111,7 @@ it.skipIf(!url)(
       await pg`delete from organization where id=${org}`;
       await pg`delete from "user" where id=${id}`;
       await pg.end();
-      delete db.__voceroSql;
+      delete db.__wordpanecrmSql;
     }
   },
 );

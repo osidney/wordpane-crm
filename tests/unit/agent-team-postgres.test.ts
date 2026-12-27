@@ -88,11 +88,11 @@ it.skipIf(!url).each(["publicação, modos, concorrência e intervenção humana
     if (!url || new URL(url).hostname !== "127.0.0.1")
       throw Error("Use um banco local descartável");
     const pg = shared ??= postgres(url, { max: 1 });
-    const db = globalThis as typeof globalThis & { __voceroSql?: typeof pg };
+    const db = globalThis as typeof globalThis & { __wordpanecrmSql?: typeof pg };
     const org = crypto.randomUUID(),
       user = crypto.randomUUID(),
       id = crypto.randomUUID();
-    db.__voceroSql = pg;
+    db.__wordpanecrmSql = pg;
     session.organizationId = org;
     session.userId = user;
     try {
@@ -650,7 +650,7 @@ it.skipIf(!url).each(["publicação, modos, concorrência e intervenção humana
     } finally {
       await pg`delete from organization where id=${org}`;
       await pg`delete from "user" where id=${user}`;
-      delete db.__voceroSql;
+      delete db.__wordpanecrmSql;
 
     }
   },

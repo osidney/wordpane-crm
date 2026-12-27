@@ -26,7 +26,7 @@ const stepIcons = {
  *
  * 036 — «Conecta tu agente» es opcional y lleva a una guía externa (el
  * cerebro se conecta en el entorno, no en una pantalla). Sin agente conectado
- * la tarjeta final no ofrece encender nada: Vocero es una bandeja manual.
+ * la tarjeta final no ofrece encender nada: WordPane CRM es una bandeja manual.
  */
 export function OnboardingClient({
   guide,

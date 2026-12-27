@@ -46,8 +46,8 @@ it.skipIf(!url)(
     if (!url || new URL(url).hostname !== "127.0.0.1")
       throw Error("Banco descartável local");
     const pg = postgres(url);
-    const db = globalThis as typeof globalThis & { __voceroSql?: typeof pg };
-    db.__voceroSql = pg;
+    const db = globalThis as typeof globalThis & { __wordpanecrmSql?: typeof pg };
+    db.__wordpanecrmSql = pg;
     const other = crypto.randomUUID();
     try {
       await pg`insert into organization(id,name) values(${org},'QA'),(${other},'Outro')`;
@@ -189,7 +189,7 @@ it.skipIf(!url)(
       expect((await update("test")).status).toBe(404);
     } finally {
       await pg`delete from organization where id in (${org},${other})`;
-      delete db.__voceroSql;
+      delete db.__wordpanecrmSql;
       await pg.end();
     }
   },

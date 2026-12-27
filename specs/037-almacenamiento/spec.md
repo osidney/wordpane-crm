@@ -18,7 +18,7 @@ Plan en [plan.md](plan.md), tareas en [tasks.md](tasks.md).
 Los adjuntos (entrantes, salientes y la copia del creativo de un anuncio), el
 logo y el icono se guardan en el disco del contenedor (`MEDIA_DIR`). En una
 plataforma sin disco persistente, o con varias réplicas, cada redeploy los
-pierde. Es lo primero que impide correr Vocero fuera de un VPS con volumen.
+pierde. Es lo primero que impide correr WordPane CRM fuera de un VPS con volumen.
 
 ## Historias
 

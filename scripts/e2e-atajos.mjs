@@ -12,7 +12,7 @@ import { mkdirSync } from "node:fs";
 import { chromium } from "playwright";
 
 const BASE = process.env.APP_BASE_URL ?? "http://localhost:3000";
-const EMAIL = process.env.E2E_EMAIL ?? "e2e-atajos@vocero.test";
+const EMAIL = process.env.E2E_EMAIL ?? "e2e-atajos@wordpanecrm.test";
 const PASSWORD = process.env.E2E_PASSWORD ?? "password-e2e-atajos";
 const TEMA = process.env.TEMA === "dark" ? "dark" : "light";
 const SALIDA = process.env.CAPTURAS_DIR ?? ".tmp";

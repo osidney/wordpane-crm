@@ -16,7 +16,7 @@ import { mkdirSync } from "node:fs";
 import { chromium } from "playwright";
 
 const BASE = process.env.APP_BASE_URL ?? "http://localhost:3000";
-const EMAIL = process.env.E2E_EMAIL ?? "e2e-diseno@vocero.test";
+const EMAIL = process.env.E2E_EMAIL ?? "e2e-diseno@wordpanecrm.test";
 const PASSWORD = process.env.E2E_PASSWORD ?? "password-e2e-diseno";
 const SALIDA = process.env.CAPTURAS_DIR ?? ".tmp";
 const S = Date.now().toString(36);

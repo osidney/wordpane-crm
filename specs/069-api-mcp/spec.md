@@ -1,4 +1,4 @@
-# 069 — API pública v1, MCP y su OAuth (puerto de Vocero Cloud)
+# 069 — API pública v1, MCP y su OAuth (puerto de la edición cloud original)
 
 **Feature Branch**: `feat/069-api-mcp`
 
@@ -20,7 +20,7 @@ bandera de despliegue nueva (`API_V1`), rutas públicas nuevas.
 
 ## Qué es
 
-«Vocero agent first»: el dueño le pide a Claude «quiero que mi agente agende
+«El agente primero»: el dueño le pide a Claude «quiero que mi agente agende
 así» y Claude configura el agente por el MCP, lo prueba sin WhatsApp y le dice
 qué falta con los enlaces exactos. Encima, una API v1 con llaves para n8n y
 scripts. Detalle de uso en [docs/api-v1.md](../../docs/api-v1.md).
@@ -68,8 +68,8 @@ scripts. Detalle de uso en [docs/api-v1.md](../../docs/api-v1.md).
 - **FR-7** MCP (`POST /api/v1/mcp`): Streamable HTTP sin estado; cada
   herramienta es una llamada a la v1 con la misma credencial; `tools/list`
   filtra por permiso y pone las de configurar primero; el MCP nunca le escribe
-  al cliente; prompts `configurar_vocero` y `probar_agente` iguales a las
-  skills del plugin `plugin/vocero/`.
+  al cliente; prompts `configurar_wordpane` y `probar_agente` iguales a las
+  skills del plugin `plugin/wordpanecrm/`.
 - **FR-8** OAuth 2.1 mínimo: RFC 9728 y 8414, registro dinámico (clientes
   públicos), consentimiento en el CRM con mismo origen, PKCE S256, refresco que
   rota, reuso detectado, revocación; `configure` solo lo concede quien

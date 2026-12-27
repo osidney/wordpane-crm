@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
 
 /**
- * 048 — Vocero instalable en el celular: el manifest sale de la marca, los
+ * 048 — WordPane CRM instalable en el celular: el manifest sale de la marca, los
  * iconos tienen los tamaños que piden Chrome y el iPhone, y el service worker
  * no guarda nada en el dispositivo.
  */
@@ -29,11 +29,11 @@ import { GET as icono } from "@/app/api/branding/app-icon/route";
 const marca = { name: "Ferretería El Martillo", accent: "#0d5bff", favicon: null };
 
 describe("el manifest", () => {
-  it("sale de la marca, sin «Vocero» cableado", () => {
+  it("sale de la marca, sin «WordPane CRM» cableado", () => {
     const m = buildManifest(marca, "CRM de WhatsApp de Ferretería El Martillo");
     expect(m.name).toBe("Ferretería El Martillo");
     expect(m.short_name).toBe("Ferretería");
-    expect(JSON.stringify(m)).not.toMatch(/vocero/i);
+    expect(JSON.stringify(m)).not.toMatch(/vocero|wordpane crm/i);
     expect(m).toMatchObject({
       display: "standalone",
       start_url: "/inbox",
@@ -68,7 +68,7 @@ describe("el manifest", () => {
 
 describe("el nombre corto bajo el icono", () => {
   it("cabe en 12 caracteres y prefiere la primera palabra entera", () => {
-    expect(shortAppName("Vocero")).toBe("Vocero");
+    expect(shortAppName("WordPane CRM")).toBe("WordPane CRM");
     expect(shortAppName("Taller Ruiz")).toBe("Taller Ruiz");
     expect(shortAppName("Ferretería El Martillo")).toBe("Ferretería");
     expect(shortAppName("Supercalifragilístico SA")).toBe("Supercalifra");

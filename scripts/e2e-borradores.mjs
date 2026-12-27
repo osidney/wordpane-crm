@@ -17,7 +17,7 @@ async function abrirCuenta(p) {
 }
 
 const BASE = process.env.APP_BASE_URL ?? "http://localhost:3000";
-const EMAIL = process.env.E2E_EMAIL ?? "e2e-borradores@vocero.test";
+const EMAIL = process.env.E2E_EMAIL ?? "e2e-borradores@wordpanecrm.test";
 const PASSWORD = process.env.E2E_PASSWORD ?? "password-e2e-borradores";
 const S = Date.now().toString(36);
 const PN = `PN-BOR-${S}`;

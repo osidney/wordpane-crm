@@ -106,7 +106,7 @@ tres responden 403 a quien no sea propietario.
 
 | Qué | Dónde |
 |---|---|
-| Vincular las redes desde Vocero (OAuth) | No: se vinculan en Zernio, con la cuenta del negocio |
+| Vincular las redes desde WordPane CRM (OAuth) | No: se vinculan en Zernio, con la cuenta del negocio |
 | Texto sin formato de WhatsApp en redes y ventana humana | Spec 024 |
 | Filtro de la bandeja por canal y estados vacíos | Spec 028 |
 | Alertas cuando un canal se cae | No se porta (spec 129 de megaparty) |

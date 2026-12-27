@@ -25,8 +25,8 @@ it.skipIf(!url)(
     if (!url || new URL(url).hostname !== "127.0.0.1")
       throw Error("Banco de teste local obrigatório.");
     const pg = postgres(url, { max: 4 });
-    const db = globalThis as typeof globalThis & { __voceroSql?: typeof pg };
-    db.__voceroSql = pg;
+    const db = globalThis as typeof globalThis & { __wordpanecrmSql?: typeof pg };
+    db.__wordpanecrmSql = pg;
     const pilot = process.env.AGENT_PILOT_ORG;
     const id = randomUUID(),
       org = pilot || randomUUID(),
@@ -158,7 +158,7 @@ it.skipIf(!url)(
         await pg`delete from organization where id=${org}`;
         await pg`delete from "user" where id=${actor}`;
       }
-      delete db.__voceroSql;
+      delete db.__wordpanecrmSql;
       await pg.end();
     }
   },

@@ -133,7 +133,7 @@ describe("runInitEnv", () => {
   let dir: string;
 
   beforeEach(async () => {
-    dir = await mkdtemp(path.join(os.tmpdir(), "vocero-init-env-"));
+    dir = await mkdtemp(path.join(os.tmpdir(), "wordpanecrm-init-env-"));
     await writeFile(path.join(dir, ".env.example"), EJEMPLO);
   });
 

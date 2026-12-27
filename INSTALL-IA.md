@@ -2,9 +2,15 @@
 
 Use o [guia de teste local](docs/teste-local.md) para experimentar a interface no computador. Para uma implantação no Dokploy, escolha entre usar a imagem de uma versão e compilar o código do repositório.
 
+## Compatibilidade de instalações existentes
+
+A identidade do produto é **WordPane CRM**. Alguns nomes internos ainda identificam o banco, os volumes persistentes, o diretório de segredos e o contrato de despacho da instalação original. Preserve esses identificadores na atualização. Mudar o nome de um volume no Compose pode fazer a aplicação iniciar com um volume vazio.
+
+Na versão 5.1.6, o processo da aplicação usa o usuário interno `wordpanecrm` e o comando `wordpanecrm-entrypoint.sh`. A imagem também aceita o comando de entrada anterior. Para o plugin MCP, siga o [guia de configuração e variáveis](docs/api-v1.md#plugin-do-claude-code).
+
 ## Imagem versionada no Dokploy
 
-1. Escolha uma versão do WordPane CRM com publicação concluída no GitHub Actions. Para a versão `5.1.5`, confirme a disponibilidade da imagem `ghcr.io/osidney/wordpane-crm:5.1.5` antes de usar o registro. Na implantação por compilação local, use a referência exata da imagem validada no servidor.
+1. Escolha uma versão do WordPane CRM com publicação concluída no GitHub Actions. Para a versão `5.1.6`, confirme a disponibilidade da imagem `ghcr.io/osidney/wordpane-crm:5.1.6` antes de usar o registro. Na implantação por compilação local, use a referência exata da imagem validada no servidor.
 2. Para baixar o pacote privado, cadastre no registro do Dokploy o host `ghcr.io`, o usuário autorizado no GitHub e uma credencial com acesso de leitura ao pacote. [Autenticação no GHCR](https://docs.github.com/en/packages/working-with-a-github-packages-registry/working-with-the-container-registry)
 3. Em um projeto existente, use a imagem escolhida no serviço `app` do Compose, com acesso ao PostgreSQL e ao volume persistente de `/data`. Mantenha o roteamento do domínio para a porta interna 3000. Configure a política de download para permitir que o Docker obtenha a versão escolhida.
 4. Em uma instalação nova, crie também o PostgreSQL 16 com volume no diretório de dados. A agente opcional Elo usa o mesmo banco, no esquema `nea`. O [Compose do projeto](docker-compose.yml) mostra as referências entre os serviços. Quando o Dokploy cuidar do domínio, use seu proxy para o serviço `app`. O serviço Caddy do Compose se destina ao modo de hospedagem com domínio próprio fora do Dokploy.

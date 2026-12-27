@@ -4,8 +4,8 @@
  * mejora en el día a día. Trae un ejemplo real, sin datos privados.
  *
  * Una sola fuente: el servidor MCP la ofrece como prompt (`prompts/get
- * configurar_vocero`, para cualquier cliente) y el plugin de Claude Code la
- * trae como skill en `plugin/vocero/skills/configurar-vocero/SKILL.md`.
+ * configurar_wordpane`, para cualquier cliente) y el plugin de Claude Code la
+ * trae como skill en `plugin/wordpanecrm/skills/configurar-wordpanecrm/SKILL.md`.
  * `tests/unit/mcp.test.ts` exige que los dos textos sean el mismo.
  *
  * Puerto de la guía de WordPane Cloud: en la raíz no hay historial de

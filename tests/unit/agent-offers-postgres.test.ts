@@ -72,8 +72,8 @@ it.skipIf(!url)(
     if (!url || new URL(url).hostname !== "127.0.0.1")
       throw Error("Exige banco descartável");
     const pg = postgres(url, { max: 4 }),
-      db = globalThis as typeof globalThis & { __voceroSql?: typeof pg };
-    db.__voceroSql = pg;
+      db = globalThis as typeof globalThis & { __wordpanecrmSql?: typeof pg };
+    db.__wordpanecrmSql = pg;
     const org = crypto.randomUUID(),
       id = crypto.randomUUID();
     try {
@@ -98,7 +98,7 @@ it.skipIf(!url)(
       await pg`delete from crm_proposal where organization_id=${org}`;
       await pg`delete from organization where id=${org}`;
       await pg`delete from "user" where id=${id}`;
-      delete db.__voceroSql;
+      delete db.__wordpanecrmSql;
       await pg.end();
     }
   },
