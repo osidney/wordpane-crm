@@ -53,7 +53,7 @@ export const topics = [
     ],
     [
       "Concluir",
-      "Conclua o atendimento pelo cabeçalho ou pelos detalhes. Use o sino da conversa para silenciar apenas aquele atendimento.",
+      "Conclua o atendimento pelo cabeçalho ou pelos detalhes. Use o ícone de volume no cabeçalho da conversa para silenciar apenas aquele atendimento.",
     ],
   ),
   topic(
@@ -295,7 +295,7 @@ export const topics = [
     ],
     [
       "Sons e avisos",
-      "Para ajustar alertas de atendimento, abra Sons e avisos. Para silenciar o chat rapidamente, use o sino no menu lateral.",
+      "Para ajustar alertas de atendimento, abra Sons e avisos. Para silenciar o chat rapidamente, use a opção Som do chat no menu lateral.",
     ],
   ),
   topic(

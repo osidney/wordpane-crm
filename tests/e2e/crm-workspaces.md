@@ -2,6 +2,8 @@
 
 Use a instalação de demonstração e dados fictícios. Confira os temas claro e escuro no desktop e a visualização de celular.
 
+**Local do sino** — Em Meu dia, confirmar um único botão de notificações nos atalhos do computador ou na barra móvel. Mudar de 1024 para 1023 px com a central aberta e verificar que a busca continua preenchida. Abrir Conversas adiadas, Perfil, Equipe, Suporte, Tarefas e Caixa de entrada. Nenhuma dessas telas deve exibir o sino geral. Silenciar uma conversa e configurar o lembrete de uma tarefa continuam sendo ações independentes.
+
 1. Em Tarefas, inicie uma tarefa, escreva o título e cancele a seleção de um arquivo. Confirme que o diálogo mantém os dados. Salve sem anexo. Repita com um arquivo já escolhido e cancele a inclusão do segundo. O primeiro deve permanecer. Confira a edição e o fechamento pelo próprio diálogo. O roteiro automatizado está em [testar-anexos-tarefa.mjs](../../scripts/local/testar-anexos-tarefa.mjs).
 2. Em Meu dia, comparar o centro do sino com o centro do botão, com e sem avisos. Conferir também o contador 99+ e a barra móvel. A geometria do sino e do seletor de perfis sociais é verificada em [testar-icones.mjs](../../scripts/local/testar-icones.mjs). Com uma conversa em espera há pelo menos 15 minutos, abra o sino. Verifique o total de pendências, pesquise sem acentos e alterne entre Atendimento e Lembretes. Uma busca sem resultado deve permitir restaurar a lista. Feche por Escape e volte pelo teclado.
 3. Em Campanhas, use campanhas simuladas com respostas e tentativas pendentes. Combine conexão, busca e situação. Abra o relatório em A conferir e valide a lista filtrada. Duplique como rascunho sem disparar. Confira se um perfil de consulta não consegue duplicar.

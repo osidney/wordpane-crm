@@ -1,5 +1,11 @@
 # Histórico do WordPane CRM
 
+## 5.7.1
+
+- A central de notificações fica em Meu dia, junto aos atalhos no computador e na barra superior em telas menores. O sino deixou de aparecer automaticamente nos cabeçalhos dos módulos, nas configurações e em Conversas adiadas.
+- A troca de largura da tela reposiciona o mesmo controle sem fechar a central. Os avisos de pendências, os lembretes de tarefas e as opções de som das conversas continuam disponíveis.
+- O ícone de volume identifica os controles de som na faixa de espera, nas conversas e nas preferências da caixa de entrada.
+
 ## 5.7.0
 
 - A administração da Área de Clientes pode escolher, trocar ou desativar o CRM que atende os chamados da WordPane. O destino novo recebe acesso ao histórico dos chamados abertos e dos que aguardam o cliente. O anterior perde a autorização.

@@ -1,6 +1,6 @@
 "use client";
 
-import { Bell, MessageCircle, UsersRound } from "lucide-react";
+import { Volume2, MessageCircle, UsersRound } from "lucide-react";
 import { guardarSomCategoria, guardarSonido, useSomCategoria, useSonidoActivado } from "@/components/avisos-de-mensajes";
 import { Switch } from "@/components/ui/switch";
 import { CustomizationHeading } from "./customization-heading";
@@ -11,7 +11,7 @@ export function InboxSoundsCard() {
   const individuais = useSomCategoria(false);
   const grupos = useSomCategoria(true);
   const options = [
-    { title: "Sons do CRM", description: "Controle geral, sincronizado com o sino do menu lateral.", icon: Bell, checked: geral, change: guardarSonido },
+    { title: "Sons do CRM", description: "Controle geral, sincronizado com a opção Som do chat no menu lateral.", icon: Volume2, checked: geral, change: guardarSonido },
     { title: "Conversas individuais", description: "Toque ao receber uma mensagem em uma conversa individual.", icon: MessageCircle, checked: individuais,
       change: (value: boolean) => guardarSomCategoria(false, value) },
     { title: "Grupos de WhatsApp", description: "Toque ao receber uma mensagem de grupo.", icon: UsersRound, checked: grupos,
@@ -20,7 +20,7 @@ export function InboxSoundsCard() {
 
   return (
     <section className={styles.panel}>
-      <CustomizationHeading icon={Bell} title="Sons da caixa de entrada" description="Suas preferências são salvas neste navegador." />
+      <CustomizationHeading icon={Volume2} title="Sons da caixa de entrada" description="Suas preferências são salvas neste navegador." />
       <div className={styles.body}>
         <ul className="divide-y divide-border">
           {options.map(({ title, description, icon: Icon, checked, change }) => (

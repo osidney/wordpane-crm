@@ -30,7 +30,7 @@ const page = await ctx.newPage();
 const errors = [];
 page.on("pageerror", (err) => errors.push(err.message));
 page.setDefaultTimeout(10000);
-const widths = [1512, 1280, 1024, 768, 390, 320];
+const widths = [1512, 1280, 1024, 1023, 768, 390, 320];
 const sizes = async (width) => page.setViewportSize({ width, height: 900 });
 const button = page.locator("button.wp-notification-button:visible");
 const refresh = () =>
@@ -75,7 +75,9 @@ try {
     await page.getByRole("button", { name, exact: true }).first().waitFor();
     for (const width of widths) {
       await sizes(width);
-      await button.waitFor();
+      const where = width >= 1024 ? "main" : ".crm-mobile-bar";
+      await page.locator(where + " button.wp-notification-button").waitFor();
+      assert.equal(await page.locator("button.wp-notification-button").count(), 1);
       const [dx, dy, text] = await button.evaluate((el) => {
         const b = el.getBoundingClientRect();
         const icon = el.querySelector("svg").getBoundingClientRect();
@@ -99,7 +101,26 @@ try {
       "avisos",
     );
   }
+  await button.click();
+  const center = page.getByRole("dialog", { name: /Notificações/ });
+  await center.waitFor();
+  await sizes(widths[0]);
+  await page.locator("main button.wp-notification-button").waitFor();
+  assert.ok(await center.isVisible(), "A central deve continuar aberta ao mudar de largura");
+  await page.keyboard.press("Escape");
+  await center.waitFor({ state: "hidden" });
   count = 0;
+  for (const path of ["/meu-dia?aba=adiadas", "/perfil", "/settings/team", "/suporte", "/inbox", "/tarefas"]) {
+    const res = await page.goto(origin + path, { waitUntil: "domcontentloaded" });
+    assert.equal(res.status(), 200, path);
+    await page.locator("main h1").first().waitFor();
+    for (const width of [390, 1280]) {
+      await sizes(width);
+      assert.equal(await page.locator("button.wp-notification-button").count(), 0,
+        "Sino indevido em " + path + " a " + width + "px");
+    }
+  }
+  console.log("Central restrita aos atalhos de Meu dia e à barra móvel dessa tela");
   await sizes(widths[0]);
   await page.goto(origin + "/redes-sociais", { waitUntil: "domcontentloaded" });
   const picker = page

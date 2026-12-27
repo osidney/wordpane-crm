@@ -4,7 +4,7 @@ import { AtSign, Bell, CheckCheck, ChevronRight, ClipboardCheck, Clock3, Inbox, 
 import {ActivityBrief,Snooze} from "./activity-brief";
 import {useSnoozes} from "./snoozes";
 import {noticeKey,waitKey,recordKey} from "@/lib/activity";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import Link from "next/link";
 import { CrmDialog } from "./crm-dialog";
@@ -154,11 +154,22 @@ function Notifications({ waiting, reminders, close }: {
 /** Uses the same permission-filtered feeds as Meu dia. No extra polling. */
 export function ActivityBell() {
   const [host, setHost] = useState<Element | null>(null);
+  const [mobileActions, setMobileActions] = useState<HTMLElement | null>(null);
+  // Só o botão muda de lugar. O diálogo permanece aberto ao girar a tela.
+  useEffect(() => {
+    const slot = document.getElementById("crm-mobile-actions");
+    if (!slot) return;
+    const desktop = window.matchMedia("(min-width: 64rem)");
+    const sync = () => setMobileActions(desktop.matches ? null : slot);
+    sync();
+    desktop.addEventListener("change", sync);
+    return () => desktop.removeEventListener("change", sync);
+  }, []);
   const reminders = useAllReminders();
   const waiting = (useEsperas() ?? []).filter(w => w.minutos >= UMBRAL_AVISO_MIN);
   const {until}=useSnoozes();
   const count = reminders.filter(r=>!until[noticeKey(r)]).length + waiting.filter(w=>!until[waitKey(w)]).length;
-  return <>
+  const trigger = (
     <button type="button" title="Notificações" aria-haspopup="dialog" aria-expanded={!!host}
       aria-label={count ? `Notificações (${count})` : "Notificações"}
       className="wp-notification-button"
@@ -166,6 +177,9 @@ export function ActivityBell() {
       <Bell size={18} strokeWidth={1.8} aria-hidden />
       {count > 0 && <span aria-hidden>{count > 99 ? "99+" : count}</span>}
     </button>
+  );
+  return <>
+    {mobileActions ? createPortal(trigger, mobileActions) : trigger}
     {host && createPortal(<Notifications reminders={reminders} waiting={waiting} close={() => setHost(null)} />, host)}
   </>;
 }

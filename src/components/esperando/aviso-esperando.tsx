@@ -8,7 +8,7 @@ import { createPortal } from "react-dom";
 import { floatingNoticeClass } from "@/components/floating-notice";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Bell, BellOff, Clock, ChevronRight, Hourglass, Settings2, X } from "lucide-react";
+import { Volume2, VolumeX, Clock, ChevronRight, Hourglass, Settings2, X } from "lucide-react";
 import {
   claveDeEspera,
   ETIQUETA_MODO_ESPERANDO,
@@ -135,7 +135,7 @@ export function AvisoEsperando({
       data-esperando-sonido
       className="inline-flex size-9 shrink-0 items-center justify-center rounded-md p-1 opacity-80 sm:size-6 hover:bg-black/5 hover:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring dark:hover:bg-white/10"
     >
-      {sonido ? <Bell className="h-4 w-4" strokeWidth={1.8} /> : <BellOff className="h-4 w-4" strokeWidth={1.8} />}
+      {sonido ? <Volume2 className="h-4 w-4" strokeWidth={1.8} /> : <VolumeX className="h-4 w-4" strokeWidth={1.8} />}
     </button>
   );
 

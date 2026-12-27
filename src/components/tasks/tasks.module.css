@@ -1084,7 +1084,6 @@ button.taskTag:hover { border-color:currentColor; }
 @container(max-width:41rem){
   .layout .topViews>:global(.wp-section-tabs){gap:.1rem;justify-content:space-between;overflow:visible}
   .layout .topViews>:global(.wp-section-tabs) button{flex:1;min-width:min-content;flex-direction:column;font-size:.69rem;line-height:1.13;gap:.3rem;padding-inline:.05rem;white-space:normal;overflow-wrap:normal;text-align:center}
-  .hero :global(.crm-band-actions) :global(.wp-notification-button){width:2.4rem}
   .layout .split .taskRow{gap:.25rem .45rem}
   .split .taskRow>.due{font-size:.7rem}
   .split .dayHeader{padding-inline:.75rem}

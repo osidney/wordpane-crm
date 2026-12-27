@@ -238,8 +238,7 @@
 .app-marco .wp-inbox .crm-mobile-editor {margin:.6rem;box-shadow:none;border-radius:.875rem;}
 @media (max-width:1023px) {
   .app-marco.app-escala { --wp-inset:1rem; --wp-gap:.875rem; }
-  .app-marco button.wp-notification-button:not(.crm-mobile-bar *),
-  .app-marco .crm-band-actions:has(> .wp-notification-button:only-child) { display:none; }
+  .app-marco button.wp-notification-button:not(.crm-mobile-bar *) { display:none; }
   .app-marco .crm-mobile-bar .wp-notification-button { width:2.15rem; height:2.15rem; border-radius:.65rem; }
   .app-marco .crm-mobile-bar .wp-notification-button > span { top:-.24rem; right:-.25rem; }
 }

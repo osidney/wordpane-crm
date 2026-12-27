@@ -2,7 +2,6 @@
 
 import type { CrmAccess } from "@/lib/auth/crm-access";
 
-import { ActivityBell } from "./ui/activity-bell";
 import { InboxWorkspace } from "./inbox/inbox-view";
 import { useEffect, useState } from "react";
 import { usePathname } from "next/navigation";
@@ -186,9 +185,8 @@ export function AppShell({
             <Menu className="h-5 w-5" strokeWidth={1.8} />
           </button>
           <Link href="/meu-dia" aria-label={`${branding.name} · Meu dia`} className="inline-flex min-w-0 rounded-md"><BrandLogo branding={branding} /></Link>
-          <div className="ml-auto flex shrink-0 items-center gap-1">
-          {role==="owner"&&<button type="button" aria-label="Perguntar ao CRM" className="grid size-9 place-items-center rounded-xl text-brand-text" onClick={()=>window.dispatchEvent(new Event("wp:intelligence"))}><MessageCircleQuestion size={19}/></button>}
-            <ActivityBell />
+          <div id="crm-mobile-actions" className="ml-auto flex shrink-0 items-center gap-1 empty:hidden">
+            {role==="owner"&&<button type="button" aria-label="Perguntar ao CRM" className="grid size-9 place-items-center rounded-xl text-brand-text" onClick={()=>window.dispatchEvent(new Event("wp:intelligence"))}><MessageCircleQuestion size={19}/></button>}
           </div>
         </header>
 

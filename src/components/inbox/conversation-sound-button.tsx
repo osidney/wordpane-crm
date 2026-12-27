@@ -1,6 +1,6 @@
 "use client";
 
-import { Bell, BellOff } from "lucide-react";
+import { Volume2, VolumeX } from "lucide-react";
 import { silenciarConversa, useConversaSilenciada } from "@/components/avisos-de-mensajes";
 
 export function ConversationSoundButton({ id }: { id: string }) {
@@ -15,7 +15,7 @@ export function ConversationSoundButton({ id }: { id: string }) {
       onClick={() => silenciarConversa(id, !muted)}
       className="crm-band-button flex shrink-0 items-center rounded-full px-2 py-1.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
     >
-      {muted ? <BellOff size={15} aria-hidden /> : <Bell size={15} aria-hidden />}
+      {muted ? <VolumeX size={15} aria-hidden /> : <Volume2 size={15} aria-hidden />}
     </button>
   );
 }

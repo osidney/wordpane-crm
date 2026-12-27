@@ -35,7 +35,7 @@ it("silencia grupos por padrão e configura cada categoria sem afetar a outra", 
   expect(preferenciasPermitemSom({ conversationId: "grupo-novo", group: true })).toBe(true);
 });
 
-it("o sino geral silencia tudo e volta às preferências específicas ao religar", () => {
+it("o controle geral de som silencia tudo e volta às preferências específicas ao religar", () => {
   guardarSomCategoria(true, true);
   silenciarConversa("grupo-1", true);
   guardarSonido(false);
