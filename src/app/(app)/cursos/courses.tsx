@@ -57,6 +57,7 @@ export function Courses({
   );
   const [data, setData] = useState<AdminData>();
   const [revision, reset] = useState(0);
+  const [reviewMember, setReviewMember] = useState<string>();
   const [current, select] = useState<Course>();
   const [busy, setBusy] = useState(false);
   const [message, notice] = useState("");
@@ -105,12 +106,17 @@ export function Courses({
       root.current?.scrollTo(0, 0);
     }
   }
-  async function move(next: Tab, course: Course | null | undefined = current) {
+  async function move(
+    next: Tab,
+    course: Course | null | undefined = current,
+    memberId?: string,
+  ) {
     if (busy || !(await guard.current())) return;
     guard.current = async () => true;
     notice("");
     fail("");
     setTab(next);
+    setReviewMember(memberId);
     reset((i) => i + 1);
     select(course ?? undefined);
     root.current?.scrollTo(0, 0);
@@ -120,36 +126,65 @@ export function Courses({
       ref={root}
       className="h-full min-h-0 overflow-y-auto overscroll-contain bg-[var(--wp-canvas)]"
     >
-      <div className="wp-module-body space-y-4 text-sm [overflow-wrap:anywhere]">
-        <PageHeader
-          icon={GraduationCap}
-          title="Cursos e treinamentos"
-          description="Acompanhe o progresso dos clientes e gerencie o acesso aos cursos."
-          actions={
-            <>
-              <a
-                className={buttonVariants({ variant: "outline" })}
-                href="/portal?guia=cursos"
-                target="_blank"
-                rel="noopener noreferrer"
-              >
-                <Eye size={16} />
-                Portal do aluno
-              </a>
-              {data && (
-                <Button
-                  disabled={busy}
-                  onClick={() => {
-                    move("editor", null);
-                  }}
+      <div className="wp-module-body flex flex-col gap-[var(--wp-gap)] text-sm [overflow-wrap:anywhere]">
+        <div className="wp-workbar">
+          <PageHeader
+            icon={GraduationCap}
+            title="Cursos e treinamentos"
+            description="Acompanhe o progresso dos clientes e gerencie o acesso aos cursos."
+            actions={
+              <>
+                <a
+                  className={buttonVariants({ variant: "outline" })}
+                  href="/portal?guia=cursos"
+                  target="_blank"
+                  rel="noopener noreferrer"
                 >
-                  <Plus size={16} />
-                  Novo curso
-                </Button>
-              )}
-            </>
-          }
-        />
+                  <Eye size={16} />
+                  Portal do aluno
+                </a>
+                {data && (
+                  <Button
+                    disabled={busy}
+                    onClick={() => {
+                      move("editor", null);
+                    }}
+                  >
+                    <Plus size={16} />
+                    Novo curso
+                  </Button>
+                )}
+              </>
+            }
+          />
+          {data && (
+            <SectionPicker<Tab>
+              options={options}
+              value={tab}
+              label="Cursos"
+              onChange={(t) => {
+                if (!busy && t !== tab) move(t);
+              }}
+            >
+              <div className="wp-section-tabs" role="group" aria-label="Áreas de cursos">
+                {options.map(({ value, label, icon: Icon }) => (
+                  <Button
+                    key={value}
+                    disabled={busy}
+                    variant="ghost"
+                    aria-pressed={tab === value}
+                    onClick={() => {
+                      if (value !== tab) move(value);
+                    }}
+                  >
+                    <Icon size={16} />
+                    {label}
+                  </Button>
+                ))}
+              </div>
+            </SectionPicker>
+          )}
+        </div>
         {error && (
           <p
             role="alert"
@@ -178,31 +213,7 @@ export function Courses({
           </p>
         )}
         {data && (
-          <fieldset className="min-w-0 space-y-4" disabled={busy}>
-            <SectionPicker<Tab>
-              options={options}
-              value={tab}
-              label="Cursos"
-              onChange={(t) => {
-                if (t !== tab) move(t);
-              }}
-            >
-              <div className="wp-section-tabs" role="group" aria-label="Áreas de cursos">
-                {options.map(({ value, label, icon: Icon }) => (
-                  <Button
-                    key={value}
-                    variant="ghost"
-                    aria-pressed={tab === value}
-                    onClick={() => {
-                      if (value !== tab) move(value);
-                    }}
-                  >
-                    <Icon size={16} />
-                    {label}
-                  </Button>
-                ))}
-              </div>
-            </SectionPicker>
+          <fieldset className="min-w-0 space-y-[var(--wp-gap)]" disabled={busy}>
             {tab === "loja" ? (
               <CommerceAdmin />
             ) : tab === "analise" ? (
@@ -210,8 +221,8 @@ export function Courses({
             ) : tab === "resultados" ? (
               <Dashboard
                 data={data}
-                edit={(c) => move("editor", c)}
-                access={() => move("acessos")}
+                edit={(c) => move("editor", c ?? null)}
+                access={(c, memberId) => move("acessos", c, memberId)}
               />
             ) : tab === "editor" ? (
               <Editor
@@ -231,6 +242,7 @@ export function Courses({
                 data={data}
                 mutate={mutate}
                 current={current}
+                reviewMember={reviewMember}
               />
             )}
           </fieldset>

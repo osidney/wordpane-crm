@@ -4,7 +4,8 @@ import { canConfigure } from "@/lib/auth/roles";
 import { getSql } from "@/lib/db";
 import { formsActive } from "@/server/forms/studio";
 import { teamDirectory } from "@/server/team/directory";
-import type { RecordForm } from "@/lib/form-studio";
+import type { FormItem } from "@/components/forms/directory";
+import { canUseModule, needsConversationFilter } from "@/lib/auth/crm-access";
 import { Studio } from "@/components/forms/studio";
 import FormsSettings from "../settings/modules/forms-settings";
 import { canReviewForms } from "@/server/funnels/notices";
@@ -47,14 +48,17 @@ export default async function Page({searchParams}: {searchParams: Promise<{revis
   const [team, items, stages] = await Promise.all([
     teamDirectory(org, u.userId),
     sql<
-      RecordForm[]
-    >`select h.id,h.draft,h.published is not null as live,h.views,h.revision,(select count(*)::int from form_answer a where a.organization_id=h.organization_id and a.hook_id=h.id) as total from form_hook h where h.organization_id=${org} and h.draft is not null order by h.created_at desc`,
+      FormItem[]
+    >`select h.id, h.draft, h.published is not null as live, h.views, h.revision,
+             h.published is not null and (h.draft - 'paused') is distinct from (h.published - 'paused') as "hasChanges",
+             (select count(*)::int from form_answer a where a.organization_id=h.organization_id and a.hook_id=h.id) as total
+      from form_hook h where h.organization_id=${org} and h.draft is not null order by h.created_at desc`,
     sql<
       { id: string; name: string; funnel: string; fid: string }[]
     >`select s.id,s.name,f.id fid,f.name funnel from pipeline_stage s join sales_funnel f on f.organization_id=s.organization_id and f.id=s.funnel_id where s.organization_id=${org} and s.kind='open' order by f.name,s.position`,
   ]);
   return (
-    <Studio initial={items} stages={stages} team={team}>
+    <Studio initial={items} stages={stages} team={team} canOpenPipeline={canUseModule(u, "pipeline") && !needsConversationFilter(u)}>
       <FormsSettings />
     </Studio>
   );

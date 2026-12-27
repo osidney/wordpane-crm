@@ -17,10 +17,11 @@ const iso = (v: string) => (v ? new Date(v).toISOString() : null);
 export function Access({
   data,
   current,
+  reviewMember,
   canSend,
   busy,
   mutate,
-}: Props & { current?: Course; canSend: boolean; busy: boolean }) {
+}: Props & { current?: Course; reviewMember?: string; canSend: boolean; busy: boolean }) {
   const { courses, grants, members, services } = data;
   const empty = {
     id: "",
@@ -30,8 +31,14 @@ export function Access({
     startsAt: null,
     endsAt: null,
   };
-  const [g, set] = useState<Grant>(empty);
-  const [service, byService] = useState(!!services.length);
+  const person = members.find((m) => m.id === reviewMember);
+  const individual = person && grants.find(
+    (x) => x.courseId === current?.id && x.memberId === person.id,
+  );
+  const [g, set] = useState<Grant>(individual ?? { ...empty, memberId: person?.id ?? null });
+  const [service, byService] = useState(!person && !!services.length);
+  const [onlyCourse, limit] = useState(!!person);
+  const visible = onlyCourse ? grants.filter((x) => x.courseId === g.courseId) : grants;
   const [review, show] = useState(false);
   const [email, mail] = useState(false);
   const [whatsapp, chat] = useState(false);
@@ -68,6 +75,13 @@ export function Access({
             show(true);
           }}
         >
+          {person && g.memberId === person.id && g.courseId === current?.id && (
+            <p className="rounded-xl bg-brand-tint p-3 text-brand-text">
+              {g.id
+                ? "Confira as datas da regra individual antes de alterar o acesso."
+                : "Sem regra individual. Confira se o aluno já tem acesso por serviço ou pacote antes de liberar uma nova matrícula."}
+            </p>
+          )}
           <label>
             Curso
             <select
@@ -210,9 +224,13 @@ export function Access({
         </form>
       </Panel>
       <Panel title="Regras de acesso" icon={Workflow}>
-        {!grants.length && <p className={muted}>Nenhum acesso registrado.</p>}
+        <label className="flex items-center gap-2">
+          <input type="checkbox" checked={onlyCourse} onChange={(e) => limit(e.target.checked)} />
+          Somente o curso selecionado
+        </label>
+        {!visible.length && <p className={muted}>Nenhuma regra de acesso encontrada.</p>}
         <div className="divide-y">
-          {grants.map((x) => (
+          {visible.map((x) => (
             <article className={row + " py-3"} key={x.id}>
               <div className="min-w-0">
                 <strong>{title(x)}</strong>

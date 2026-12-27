@@ -66,13 +66,11 @@ function urlParaAtender(esperas: readonly Espera[]): string {
 export function AvisoEsperando({
   userId,
   noticeStack,
-  bellSlot,
   waitingSlot,
   inicial,
 }: {
   userId: string;
   noticeStack: HTMLDivElement | null;
-  bellSlot?: HTMLDivElement | null;
   waitingSlot?: HTMLDivElement | null;
   /** Qué eligió ver esta persona, resuelto en el servidor (sin parpadeo). */
   inicial: AvisoEsperandoDto;
@@ -146,7 +144,7 @@ export function AvisoEsperando({
 
   // On small screens the same queue is already reachable in the strip.
   // Preserve the floating notice if the user explicitly disabled the strip.
-  if (mobile && faixa && bellSlot) {
+  if (mobile && faixa) {
     const overdue = esperas.filter((item, i) => item.sla && levels[i] === "rojo").length;
     const label = overdue
       ? (overdue === 1 ? "1 conversa" : overdue + " conversas") + " com SLA vencido"
@@ -156,6 +154,10 @@ export function AvisoEsperando({
         className={cn("mx-3 my-1 flex min-h-10 shrink-0 items-center gap-2 rounded-lg border px-2 text-xs font-semibold", COLOR_NIVEL[nivel])}>
         <Clock className="size-4 shrink-0" aria-hidden />
         <span className="min-w-0 flex-1">{label}</span>
+        <button type="button" popoverTarget="waiting-alerts" aria-label={`Avisos de espera · ${label}`}
+          title="Preferências de espera" className="grid size-9 shrink-0 place-items-center rounded-lg">
+          <Settings2 className="size-4" aria-hidden />
+        </button>
         <Link href={URL_ESPERANDO} data-esperando-ver onClick={() => { setAviso(null); pedirVerEsperando(); }}
           className="inline-flex min-h-10 shrink-0 items-center gap-1">
           Ver fila <ChevronRight aria-hidden className="size-4" />
@@ -164,12 +166,6 @@ export function AvisoEsperando({
     );
     return <>
       {waitingSlot ? createPortal(strip, waitingSlot) : strip}
-      {createPortal(<>
-        <button type="button" popoverTarget="waiting-alerts" aria-label={`Avisos de espera · ${label}`}
-          className="relative grid size-10 place-items-center rounded-xl text-text-2 hover:bg-subtle">
-          <Bell className="size-5" aria-hidden />
-          {mostrarAviso && <span className="absolute right-2 top-1.5 size-2 rounded-full bg-danger-text" />}
-        </button>
         <div id="waiting-alerts" ref={panel} popover="auto"
           className="fixed bottom-auto left-auto right-3 top-[calc(4rem+env(safe-area-inset-top))] m-0 w-[min(21rem,calc(100vw-1.5rem))] rounded-xl border bg-background p-3 text-sm text-foreground shadow-lg">
           <div className="flex items-center justify-between">
@@ -189,7 +185,6 @@ export function AvisoEsperando({
             </Link>
           </div>
         </div>
-      </>, bellSlot)}
     </>;
   }
 

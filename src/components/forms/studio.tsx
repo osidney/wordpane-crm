@@ -18,9 +18,7 @@ import {
   Eye,
   Send,
   TrendingUp,
-  FileText,
-  Pencil,
-  Link2,
+  ArrowUpRight,
   Copy,
   Save,
   Palette,
@@ -52,7 +50,6 @@ import {
   Play,
   X,
   Pause,
-  Search,
   Zap,
   Check,
 } from "lucide-react";
@@ -64,10 +61,13 @@ import {
   type Design,
   type Field,
   type Kind,
-  type RecordForm,
 } from "@/lib/form-studio";
 import type { TeamDirectory } from "@/lib/work-queue";
 import { Paper } from "./paper";
+import { PageHeader } from "@/components/ui/page-header";
+import { EmptyState } from "@/components/ui/empty-state";
+import { FormDirectory, FormStatus } from "./form-directory";
+import { defaults, type FormItem as RecordForm, type Stage } from "./directory";
 import { Button } from "@/components/ui/button";
 import "./studio.css";
 
@@ -155,13 +155,6 @@ const glyphs = [
   ChartNoAxesCombined,
 ];
 const api = "/api/settings/forms/studio";
-const percent = (r: RecordForm) =>
-  r.views
-    ? ((100 * r.total) / r.views).toLocaleString("pt-BR", {
-        maximumFractionDigits: 1,
-      }) + "%"
-    : "—";
-type Stage = { id: string; name: string; fid: string; funnel: string };
 function Dialog({
   close,
   children,
@@ -186,18 +179,20 @@ export function Studio({
   initial,
   team,
   stages,
+  canOpenPipeline,
   children,
 }: {
   initial: RecordForm[];
   team: TeamDirectory;
   stages: Stage[];
+  canOpenPipeline: boolean;
   children: ReactNode;
 }) {
   const [items, list] = useState(initial),
     [record, open] = useState<RecordForm>(),
     [tab, go] = useState(0),
-    [q, search] = useState(""),
-    [filter, restrict] = useState(""),
+    [filters, setFilters] = useState(defaults),
+    [scope, setScope] = useState(""),
     [modal, show] = useState(""),
     [mobile, narrow] = useState(false),
     [current, choose] = useState(""),
@@ -222,8 +217,6 @@ export function Studio({
   const d = record?.draft,
     x = d?.fields.find((f) => f.id === current),
     url = base + "/f/" + record?.id;
-  const state = (r: RecordForm) =>
-    r.live ? "Publicado" : r.draft.paused ? "Pausado" : "Rascunho";
   function change(p: Partial<Design>) {
     if (record) {
       open({ ...record, draft: { ...record.draft, ...p } });
@@ -239,6 +232,7 @@ export function Studio({
   }
   function edit(r: RecordForm, n = 0) {
     open(r);
+    setScope("");
     go(n);
     choose(r.draft.fields[1]?.id || r.draft.fields[0]?.id || "");
     select(2);
@@ -318,7 +312,7 @@ export function Studio({
       if (!res.ok || data.id !== id)
         return tell(data.error?.message || "Falha ao excluir o formulário.");
       list((rows) => rows.filter((row) => row.id !== id));
-      if (page && visible.length === page * 10 + 1) turn(page - 1);
+      if (scope === id) setScope("");
       tell("Formulário excluído.");
     } catch {
       tell("Não foi possível confirmar a exclusão. Atualize a página.");
@@ -423,55 +417,44 @@ export function Studio({
         ],
       ] as const)
     : [];
-  const visible = items.filter(
-    (a) =>
-      (!filter || state(a) === filter) &&
-      a.draft.title.toLowerCase().includes(q.toLowerCase()),
-  );
-  const group = record ? [record] : items,
-    total = group.reduce((n, r) => n + r.total, 0),
-    views = group.reduce((n, r) => n + r.views, 0);
+  const selection = items.find((item) => item.id === scope);
+  const subject = record ?? selection;
+  const group = subject ? [subject] : items;
+  const total = group.reduce((n, r) => n + r.total, 0);
+  const views = group.reduce((n, r) => n + r.views, 0);
   const metrics = (
     <MetricGrid>
-      {(
-        [
-          [Globe, "Publicados", group.filter((a) => a.live).length],
-          [Eye, "Visualizações", views],
-          [Send, "Respostas dos formulários visuais", total],
-          [
-            TrendingUp,
-            "Conversão",
-            views
-              ? ((100 * total) / views).toLocaleString("pt-BR", {
-                  maximumFractionDigits: 1,
-                }) + "%"
-              : "—",
-          ],
-        ] as const
-      ).map(([I, title, value]) => (
-        <Metric key={title} icon={I} label={title} value={value.toLocaleString("pt-BR")} />
-      ))}
+      {subject ? (
+        <Metric icon={Layers} label="Campos" value={subject.draft.fields.length} />
+      ) : (
+        <Metric icon={Globe} label="Publicados" value={items.filter((item) => item.live).length.toLocaleString("pt-BR")} />
+      )}
+      <Metric icon={Eye} tone="blue" label="Visualizações" value={views.toLocaleString("pt-BR")} />
+      <Metric icon={Send} tone="teal" label="Respostas" value={total.toLocaleString("pt-BR")} />
+      <Metric icon={TrendingUp} tone="amber" label="Conversão"
+        value={views ? (total / views).toLocaleString("pt-BR", { style: "percent", maximumFractionDigits: 1 }) : "—"} />
     </MetricGrid>
   );
   const tabs = record ? editor : main;
-  function changeTab(index:number) {
+  function changeTab(index: number) {
     go(index);
     tell("");
-    turn(0);
+    if (!record && index !== 1 && index !== 2) setScope("");
   }
-  const status = (r: RecordForm) => (
-    <span className={"wf-tag " + (r.live ? "on" : "")}>● {state(r)}</span>
+  const reportFilter = !record && (tab === 1 || tab === 2) && items.length > 0 && (
+    <div className="wf-report-filter">
+      <h2>{tab === 1 ? "Respostas" : "Resultados"}</h2>
+      <select value={scope} aria-label="Filtrar por formulário" onChange={(e) => setScope(e.target.value)}>
+        <option value="">Todos os formulários e integrações</option>
+        {items.map((item) => <option value={item.id} key={item.id}>{item.draft.title}</option>)}
+      </select>
+      {selection && <button type="button" onClick={() => changeTab(0)}><ArrowLeft />Voltar à lista</button>}
+    </div>
   );
   const preview = d && <Paper design={visitor(d)} />;
-  const addNew = (
-    <button className="primary" onClick={() => show("new")}>
-      <Plus />
-      Novo formulário
-    </button>
-  );
   return (
     <div className="wf-scroll">
-      <div className="wf">
+      <div className="wf-layout">
         {record && (
           <Button
             type="button"
@@ -482,9 +465,9 @@ export function Studio({
             onClick={async () => {
               if (!dirty || (await askCrm({title:"Descartar alterações?", message:"Descartar alterações não salvas?", confirmLabel:"Descartar e voltar", tone:"warning"}))) {
                 open(undefined);
+                mark(false);
                 go(0);
                 tell("");
-                turn(0);
               }
             }}
           >
@@ -492,44 +475,24 @@ export function Studio({
             Voltar aos formulários
           </Button>
         )}
-        <header className="wf-row crm-page-heading">
-          <i className="crm-heading-icon" aria-hidden>
-            <PanelsTopLeft />
-          </i>
-          <div className="grow">
-            <h1>{d?.title || "Formulários"}</h1>
-            {record ? (
-              status(record)
+        <div className="wp-workbar">
+          <PageHeader icon={PanelsTopLeft} title={d?.title || "Formulários"}
+            description={record ? <FormStatus item={record} /> : "Crie formulários, acompanhe as respostas e veja quais contatos viraram negócios."}
+            actions={record ? (
+              <>
+                <Button variant="outline" onClick={() => show("preview")}><Eye size={16} />Visualizar</Button>
+                <Button variant="outline" disabled={busy} onClick={() => save()}><Save size={16} />Salvar</Button>
+                <Button disabled={busy} onClick={() => save("publish")}>
+                  <Globe size={16} />{record.live ? "Publicar alterações" : "Publicar"}
+                </Button>
+              </>
             ) : (
-              <p className="crm-band-muted">
-                Crie formulários para seus sites e acompanhe a entrada de leads
-                no CRM.
-              </p>
+              <>
+                {tab !== 3 && <Button variant="outline" onClick={() => changeTab(3)}><LayoutTemplate size={16} />Usar modelo</Button>}
+                <Button onClick={() => show("new")}><Plus size={16} />Novo formulário</Button>
+              </>
             )}
-          </div>
-          {record ? (
-            <>
-              <button onClick={() => show("preview")}>
-                <Eye />
-                Visualizar
-              </button>
-              <button disabled={busy} onClick={() => save()}>
-                <Save />
-                Salvar
-              </button>
-              <button
-                disabled={busy}
-                className="primary"
-                onClick={() => save("publish")}
-              >
-                <Globe />
-                {record.live ? "Publicar alterações" : "Publicar"}
-              </button>
-            </>
-          ) : (
-            addNew
-          )}
-        </header>
+          />
         <SectionPicker<number> label={record ? "Seção do editor" : "Área de formulários"} value={tab}
           options={tabs.map((label,value)=>({label,value,icon:glyphs[value+(record ? 5 : 0)]!}))}
           onChange={changeTab}>
@@ -541,6 +504,8 @@ export function Studio({
             })}
           </nav>
         </SectionPicker>
+        </div>
+        <div className="wf">
         {notice && (
           <div role="status" className="wf-note">
             {notice}
@@ -550,120 +515,10 @@ export function Studio({
           {!record && tab === 0 && (
             <>
               {metrics}
-              <section className="wf-directory" aria-label="Seus formulários">
-                <div className="wf-bar">
-                  <h2 className="grow">
-                    Seus formulários{" "}
-                    <span className="wp-count">{visible.length}</span>
-                  </h2>
-                  <label className="wf-row">
-                    <Search />
-                    <input
-                      type="search"
-                      value={q}
-                      aria-label="Buscar formulário"
-                      placeholder="Buscar formulário"
-                      onChange={(e) => {
-                        search(e.target.value);
-                        turn(0);
-                      }}
-                    />
-                  </label>
-                  <select
-                    aria-label="Situação"
-                    value={filter}
-                    onChange={(e) => {
-                      restrict(e.target.value);
-                      turn(0);
-                    }}
-                  >
-                    <option value="">Todas as situações</option>
-                    {["Publicado", "Pausado", "Rascunho"].map((a) => (
-                      <option key={a}>{a}</option>
-                    ))}
-                  </select>
-                </div>
-                {visible.slice(page * 10, page * 10 + 10).map((r) => (
-                  <article className="wf-card wf-tr" key={r.id}>
-                    <div className="wf-identity">
-                      <button className="bare" onClick={() => edit(r)}>
-                        <i>
-                          <FileText />
-                        </i>
-                        {r.draft.title}
-                      </button>
-                      {status(r)}
-                    </div>
-                    <dl className="wf-stats">
-                      <div><dt><Eye /> Visualizações</dt><dd>{r.views}</dd></div>
-                      <div><dt><Send /> Respostas</dt><dd>{r.total}</dd></div>
-                      <div><dt><TrendingUp /> Conversão</dt><dd>{percent(r)}</dd></div>
-                    </dl>
-                    <div className="wf-row">
-                      {(
-                        [
-                          [Pencil, "Editar", () => edit(r)],
-                          [Link2, "Publicação", () => edit(r, 3)],
-                          [
-                            Copy,
-                            "Duplicar",
-                            () =>
-                              edit({
-                                ...r,
-                                id: "",
-                                revision: 0,
-                                views: 0,
-                                total: 0,
-                                live: false,
-                                draft: {
-                                  ...r.draft,
-                                  paused: false,
-                                  title: r.draft.title + " · Cópia",
-                                },
-                              }),
-                          ],
-                          [Trash2, "Excluir formulário", () => removeForm(r)],
-                        ] as const
-                      ).map(([I, t, click]) => (
-                        <button
-                          key={t}
-                          className={I === Trash2 ? "wf-delete" : undefined}
-                          title={t}
-                          aria-label={t + " " + r.draft.title}
-                          onClick={click}
-                        >
-                          <I />{I === Pencil && "Editar"}
-                        </button>
-                      ))}
-                    </div>
-                  </article>
-                ))}
-                {!visible.length && (
-                  <div className="wf-card wf-pad">
-                    {items.length ? (
-                      "Nenhum formulário encontrado."
-                    ) : (
-                      <>
-                        Crie seu primeiro formulário a partir de um modelo.{" "}
-                        <button onClick={() => go(3)}>
-                          <LayoutTemplate />
-                          Ver modelos
-                        </button>
-                      </>
-                    )}
-                  </div>
-                )}
-                {visible.length > 10 && (
-                  <div className="wf-bar">
-                    <PageControls page={page + 1}
-                      previous={<button disabled={!page} onClick={() => turn(page - 1)}><PageLeft aria-hidden/><span>Anterior</span></button>}
-                      next={<button
-                      disabled={(page + 1) * 10 >= visible.length}
-                      onClick={() => turn(page + 1)}
-                    ><span>Próxima</span><PageRight aria-hidden/></button>} />
-                  </div>
-                )}
-              </section>
+              <FormDirectory items={items} team={team} stages={stages}
+                page={page} turn={turn} filters={filters} changeFilters={setFilters}
+                edit={edit} remove={removeForm} models={() => changeTab(3)}
+                report={(id, next) => { setScope(id); changeTab(next); }} />
             </>
           )}
           {!record && tab === 3 && (
@@ -683,14 +538,15 @@ export function Studio({
           {!record && tab === 4 && (
             <div className="wf-card wf-pad">{children}</div>
           )}
-          {!record && tab === 1 && <Answers />}
+          {reportFilter}
+          {!record && tab === 1 && <Answers key={scope} id={selection?.id} canOpenPipeline={canOpenPipeline} />}
           {((record && tab === 4) || (!record && tab === 2)) && (
             <>
               {metrics}
               {record && !record.id ? (
                 <p>Salve o formulário antes de acompanhar os resultados.</p>
               ) : (
-                <Answers id={record?.id} results />
+                <Answers key={subject?.id} id={subject?.id} results canOpenPipeline={canOpenPipeline} />
               )}
             </>
           )}
@@ -939,7 +795,7 @@ export function Studio({
                             : (i === 4 && !d.whatsapp) ||
                                 (i === 5 && !d.schedule)
                               ? "Inativa"
-                              : "● Ativa"}
+                              : "Ativa"}
                         </span>
                       </button>
                     </div>
@@ -1243,6 +1099,7 @@ export function Studio({
             )}
           </Dialog>
         )}
+        </div>
       </div>
     </div>
   );
@@ -1255,26 +1112,30 @@ type Answer = {
   lead: string | null;
   details: Record<string, unknown>;
 };
-function Answers({ id, results }: { id?: string; results?: boolean }) {
+function Answers({ id, results, canOpenPipeline }: { id?: string; results?: boolean; canOpenPipeline: boolean }) {
   const [page, turn] = useState(0),
     [data, set] = useState<{
       rows: Answer[];
       more: boolean;
       totals: { linked: number; won: number; amounts: string[] };
     }>(),
-    [error, fail] = useState(false);
+    [error, fail] = useState(false),
+    [attempt, retry] = useState(0);
   useEffect(() => {
     const c = new AbortController();
+    fail(false);
+    set(undefined);
     fetch(api + "?page=" + page + (id ? "&id=" + id : ""), { signal: c.signal })
       .then(async (r) => {
         if (!r.ok) throw Error();
-        set(await r.json());
+        const next = await r.json();
+        if (!c.signal.aborted) set(next);
       })
       .catch(() => {
         if (!c.signal.aborted) fail(true);
       });
     return () => c.abort();
-  }, [page, id]);
+  }, [page, id, attempt]);
   return (
     <section className="wf-card">
       <h3>
@@ -1282,7 +1143,7 @@ function Answers({ id, results }: { id?: string; results?: boolean }) {
         {results ? "Negociações por resposta" : "Respostas recebidas"}
       </h3>
       <div className="wf-pad wf-stack">
-        {!id && <p className="text-sm text-text-2">Inclui formulários visuais e integrações. Os indicadores superiores contam apenas os formulários visuais.</p>}
+        {!id && results && <p>Os indicadores acima consideram apenas formulários visuais. Os negócios abaixo incluem também integrações.</p>}
         {results && data && (
           <div className="wf-row">
             <strong>{data.totals.linked} negociações vinculadas</strong>
@@ -1297,26 +1158,34 @@ function Answers({ id, results }: { id?: string; results?: boolean }) {
           </div>
         )}
         {error
-          ? "Falha ao carregar respostas."
+          ? <EmptyState icon={Inbox} title="Não foi possível carregar as respostas." action={<button onClick={() => retry((n) => n + 1)}>Tentar novamente</button>} />
           : !data
             ? "Carregando…"
             : !data.rows.length
-              ? "Ainda não há respostas."
+              ? <EmptyState icon={Inbox} title="Ainda não há respostas" description="Os envios recebidos vão aparecer aqui." />
               : data.rows.map((r) => (
-                  <details key={r.id}>
+                  <details className="wf-answer" key={r.id}>
                     <summary>
-                      {r.name} · {r.title} ·{" "}
-                      {new Date(r.at).toLocaleString("pt-BR")} ·{" "}
-                      {r.lead ? "Vinculada" : "Sem vínculo"}
+                      <span className="wf-answer-name">{r.name}</span>
+                      <span className="wf-answer-title">{r.title}</span>
+                      <time dateTime={r.at}>{new Date(r.at).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" })}</time>
+                      <span className="wf-tag" data-state={r.lead ? "Publicado" : undefined}>
+                        {r.lead ? "Vinculada" : "Sem vínculo"}
+                      </span>
                     </summary>
                     <AnswerDetails value={r.details} />
+                    {r.lead && canOpenPipeline && (
+                      <a className="wf-open-lead" target="_blank" rel="noopener noreferrer" href={"/pipeline?oferta=" + encodeURIComponent(r.lead)}>
+                        Abrir negociação <ArrowUpRight aria-hidden />
+                      </a>
+                    )}
                   </details>
                 ))}
-        <div className="wf-row">
+        {data && (page > 0 || data.more) && <div className="wf-row">
           <PageControls page={page + 1}
             previous={<button disabled={!page} onClick={() => turn(page - 1)}><PageLeft aria-hidden/><span>Anterior</span></button>}
             next={<button disabled={!data?.more} onClick={() => turn(page + 1)}><span>Próxima</span><PageRight aria-hidden/></button>} />
-        </div>
+        </div>}
       </div>
     </section>
   );

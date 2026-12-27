@@ -69,6 +69,7 @@ export function CrmDialog({
         aria-describedby={descriptionId}
         aria-busy={busy}
         onCancel={(e) => {
+          if (e.target !== e.currentTarget) return;
           e.preventDefault();
           e.stopPropagation();
           if (!busy) onClose();
@@ -118,6 +119,7 @@ export function CrmDialog({
       aria-labelledby={titleId}
       aria-describedby={description ? descriptionId : undefined}
       onCancel={(event) => {
+        if (event.target !== event.currentTarget) return;
         event.preventDefault();
         event.stopPropagation();
         if (!busy) onClose();

@@ -2,6 +2,7 @@
 
 import type { CrmAccess } from "@/lib/auth/crm-access";
 
+import { ActivityBell } from "./ui/activity-bell";
 import { InboxWorkspace } from "./inbox/inbox-view";
 import { useEffect, useState } from "react";
 import { usePathname } from "next/navigation";
@@ -108,7 +109,6 @@ export function AppShell({
   children: React.ReactNode;
 }) {
   const [shortcutSlot, setShortcutSlot] = useState<HTMLDivElement | null>(null);
-  const [bellSlot, setBellSlot] = useState<HTMLDivElement | null>(null);
   const [waitingSlot, setWaitingSlot] = useState<HTMLDivElement | null>(null);
   const [noticeStack, setNoticeStack] = useState<HTMLDivElement | null>(null);
   const pathname = usePathname();
@@ -187,7 +187,8 @@ export function AppShell({
           <Link href="/meu-dia" aria-label={`${branding.name} · Meu dia`} className="inline-flex min-w-0 rounded-md"><BrandLogo branding={branding} /></Link>
           <div className="ml-auto flex shrink-0 items-center gap-1">
           {role==="owner"&&<button type="button" aria-label="Perguntar ao CRM" className="grid size-9 place-items-center rounded-xl text-brand-text" onClick={()=>window.dispatchEvent(new Event("wp:intelligence"))}><MessageCircleQuestion size={19}/></button>}
-          <div ref={setBellSlot} className="shrink-0 empty:hidden" /></div>
+            <ActivityBell />
+          </div>
         </header>
 
         {userKey && pathname === "/meu-dia" && <InstallInvite userKey={userKey} />}
@@ -201,7 +202,6 @@ export function AppShell({
           <AvisoEsperando
             userId={esperando.userId}
             noticeStack={noticeStack}
-            bellSlot={bellSlot}
             waitingSlot={esBandeja ? waitingSlot : null}
             inicial={{ modo: esperando.modo, sonido: esperando.sonido }}
           />

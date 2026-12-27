@@ -17,6 +17,7 @@ export default async function Page({
   return (
     <CampaignWorkspace
       key={target}
+      canEdit={canUseModule(s, "campaigns", true)}
       initialId={typeof target === "string" ? target : undefined}
     />
   );

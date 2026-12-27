@@ -209,8 +209,12 @@ try {
             options => options.map(option => option.value)
           ), ["all", "postponed", "archived", "groups"]);
           await btn("Ver conversas").click();
-          const bell = page.getByRole("button", {name: /^Avisos de espera/});
-          await bell.click();
+          const notifications = page.getByRole("button", {name: /^Notificações/});
+          assert.equal(await notifications.count(), 1);
+          await notifications.click();
+          await page.getByRole("dialog", { name: "Notificações" }).waitFor();
+          await page.keyboard.press("Escape");
+          await strip.getByRole("button", {name: /^Avisos de espera/}).click();
           await page.getByRole("link", {name: "Preferências", exact: true}).waitFor();
           await page.keyboard.press("Escape");
           await strip.locator("[data-esperando-ver]").click();

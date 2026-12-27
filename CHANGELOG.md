@@ -1,5 +1,15 @@
 # Histórico do WordPane CRM
 
+## 5.2.0
+
+- Tarefas mantém a janela de criação, o texto e os arquivos já escolhidos quando o seletor de anexos é cancelado. Continua possível cadastrar uma tarefa sem anexo.
+- Notificações mostra a quantidade de avisos, o tempo de espera e o prazo de atendimento. Permite buscar e separar atendimentos de lembretes, inclusive no celular.
+- Campanhas reúne indicadores, busca, filtros por conexão e situação, ordenação e acesso direto às respostas e pendências. Duplicar abre o rascunho para revisão.
+- Cursos e treinamentos mostra o progresso no catálogo e identifica quem está há pelo menos sete dias sem avançar, com acesso à revisão da matrícula.
+- Formulários identifica alterações pendentes de publicação e permite localizar formulários por responsável ou funil, ordenar por conversão, copiar links e consultar respostas e negociações.
+- Propostas destaca as que vencem até o terceiro dia seguinte, combina busca, filtros e ordenação e permite reutilizar itens e condições comerciais com novo destinatário e novas datas. Aceites e cobranças ficam na proposta original.
+- A atualização da 5.1.6 preserva configurações e dispensa migrações de banco.
+
 ## 5.1.6
 
 - Padroniza a identificação do WordPane CRM na interface, no plugin, nos exemplos de integração, nos testes e nos guias técnicos.

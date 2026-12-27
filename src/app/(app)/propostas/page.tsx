@@ -1,3 +1,4 @@
+import { proposalTemplate } from "@/components/proposals/directory";
 import { uazEnabled } from "@/server/uazapi/settings";
 import { agroProductUnit, quoteProperty } from "@/server/agro/service";
 import { canUseModule } from "@/lib/auth/crm-access";
@@ -20,6 +21,7 @@ import { z } from "zod";
 export const dynamic = "force-dynamic";
 type Query = {
   nova?: string;
+  base?: string;
   contactId?: string;
   id?: string;
   proposalId?: string;
@@ -42,12 +44,16 @@ export default async function Page({
   }
   const q = await searchParams,
     id = q.id || q.proposalId;
-  if (id) {
-    if (!z.uuid().safeParse(id).success) notFound();
-    const result = await proposalDetail(org, id).catch((error) => {
+  const copy = !id && q.nova === "1" && q.base;
+  if (copy || id) {
+    const source = copy || id;
+    if (!source || !z.uuid().safeParse(source).success) notFound();
+    const result = await proposalDetail(org, source).catch((error) => {
       if (error instanceof ProposalError && error.status === 404) notFound();
       throw error;
     });
+    if (copy) return <ProposalEditor key={"copy-" + copy} template={proposalTemplate(result.proposal)}
+      products={await listProducts(org)} today={todayInBrazil()} />;
     if (q.editar === "1" && result.proposal.status === "draft")
       return (
         <ProposalEditor

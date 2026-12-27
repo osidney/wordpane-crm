@@ -123,6 +123,7 @@ export const POST = withAuth(async (u, req: Request) => {
       id: h.id,
       revision: h.revision,
       live: sql<boolean>`${h.published} is not null`,
+      hasChanges: sql<boolean>`${h.published} is not null and (${h.draft} - 'paused') is distinct from (${h.published} - 'paused')`,
     };
     const [result] = id
       ? await tx

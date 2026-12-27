@@ -3,9 +3,9 @@
 import {PageControls} from "@/components/ui/page-controls";
 import {ChevronLeft as PageLeft, ChevronRight as PageRight} from "lucide-react";
 import { Metric, MetricGrid } from "@/components/ui/metric";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { CheckCheck, Eye, MessageCircleReply, RefreshCw, Send, TriangleAlert } from "lucide-react";
+import { ArrowLeft, CheckCheck, Eye, MessageCircleReply, RefreshCw, Send, TriangleAlert } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { CreateLinkedTask } from "@/components/tasks/create-linked-task";
 import { historyFilters, variantName, type HistoryFilter, type ReportData, type VariantStats } from "@/lib/campaign-report";
@@ -57,10 +57,13 @@ function VariantComparison({ groups, spec }: { groups: VariantStats[]; spec: Spe
   );
 }
 
-export function Report({ row, back }: { row: CampaignRow; back: () => void }) {
+export function Report({ row, back, initialStatus = "all" }: {
+  row: CampaignRow; back: () => void; initialStatus?: HistoryFilter | "attention";
+}) {
+  const review = useRef(initialStatus === "attention");
   const [page, setPage] = useState(0);
   const [variant, setVariant] = useState(0);
-  const [status, setStatus] = useState<HistoryFilter>("all");
+  const [status, setStatus] = useState<HistoryFilter>(initialStatus === "attention" ? "failed" : initialStatus);
   const [result, setResult] = useState<ReportData | null>(null);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
@@ -71,12 +74,25 @@ export function Report({ row, back }: { row: CampaignRow; back: () => void }) {
     setLoading(true);
     const params = new URLSearchParams({ id: row.id, page: String(page), variant: String(variant), status });
     request<ReportData>("?" + params)
-      .then((data) => { if (active) setResult(data); })
+      .then((data) => {
+        if (!active) return;
+        setResult(data);
+        // O histórico distingue falha confirmada de tentativa sem confirmação.
+        if (review.current && status === "failed" && !data.rows.length &&
+            data.variants.some(group => group.uncertain > 0)) setStatus("uncertain");
+        review.current = false;
+      })
       .catch((e) => { if (active) setError(e.message); })
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
   }, [row.id, page, variant, status, refresh]);
   const groups = result?.variants || [];
+  const selectedGroups = variant ? groups.filter(g => g.variant === variant) : groups;
+  const changeStatus = (next: HistoryFilter) => {
+    review.current = false;
+    setStatus(next);
+    setPage(0);
+  };
   return (
     <div className="campaign-report-view">
       <header className="campaign-heading campaign-report-title campaign-bar">
@@ -87,7 +103,7 @@ export function Report({ row, back }: { row: CampaignRow; back: () => void }) {
         <div className="flex flex-wrap gap-2">
           <CreateLinkedTask kind="campaign" id={row.id} title={"Acompanhar campanha " + row.name} />
           <Button variant="outline" onClick={() => setRefresh(r => r + 1)} disabled={loading}><RefreshCw size={14} />Atualizar</Button>
-          <Button variant="ghost" onClick={back}>Voltar</Button>
+          <Button variant="outline" onClick={back}><ArrowLeft size={15} aria-hidden />Voltar</Button>
         </div>
       </header>
       {error && <p role="alert" className="campaign-review">{error}</p>}
@@ -108,11 +124,21 @@ export function Report({ row, back }: { row: CampaignRow; back: () => void }) {
               <option value={0}>Todas as variações</option>
               {groups.map(g => <option key={g.variant} value={g.variant}>{variantName(g.variant)}</option>)}
             </select></label>}
-            <label>Situação<select value={status} onChange={e => {setStatus(e.target.value as HistoryFilter); setPage(0);}}>
+            <label>Situação<select value={status} onChange={e => changeStatus(e.target.value as HistoryFilter)}>
               {Object.entries(historyFilters).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
             </select></label>
           </div>
         </div>
+        {result && !error && <div className="campaign-segments" role="group" aria-label="Filtros rápidos do histórico">
+          {(["failed", "uncertain", "replied"] as const).map(key => {
+            const count = selectedGroups.reduce((n, g) => n + g[key === "replied" ? "replies" : key], 0);
+            return <button key={key} className="campaign-chip" aria-pressed={status === key}
+              onClick={() => changeStatus(status === key ? "all" : key)}>
+              {key === "replied" ? "Pessoas que responderam" : key === "failed" ? "Falhas" : "Sem confirmação"}
+              <span className="wp-count">{count.toLocaleString("pt-BR")}</span>
+            </button>;
+          })}
+        </div>}
         {loading ? <p role="status">Consultando envios…</p> : !error && result && <>
           {!result.rows.length && <div className="campaign-empty"><Send size={23}/><p>{status !== "all" || variant ? "Nenhuma mensagem corresponde aos filtros." : "A campanha ainda não tem mensagens programadas."}</p></div>}
           {result.rows.map(entry => {

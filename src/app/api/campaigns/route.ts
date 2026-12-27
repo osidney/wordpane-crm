@@ -171,6 +171,7 @@ export const POST = withAuth(async (s, req: Request) => {
       const saved =
         await sql`insert into wa_campaign(id,organization_id,name,spec) select ${ref},organization_id,left(name,91)||' (cópia)',jsonb_set(spec,'{name}',to_jsonb(left(name,91)||' (cópia)')) from wa_campaign where id=${a.id} and organization_id=${org} returning id`;
       if (!saved.length) throw new CampaignError("Campanha indisponível.");
+      return Response.json({ ok: true, draftId: ref });
     }
     if (a.op === "segment")
       await sql`insert into wa_campaign_segment(id,organization_id,name,filters) values(${randomUUID()},${org},${a.name},${JSON.stringify(a.filters)}::jsonb) on conflict(organization_id,name) do update set filters=excluded.filters`;

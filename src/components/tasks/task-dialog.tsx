@@ -703,7 +703,22 @@ export function TaskDialog({
       )}
     </main>
   );
-  return <dialog ref={ref} className={s.dialog} aria-labelledby="task-panel-title" onCancel={e=>{e.preventDefault();close();}}>{panel}</dialog>;
+  return (
+    <dialog
+      ref={ref}
+      className={s.dialog}
+      aria-labelledby="task-panel-title"
+      onCancel={(event) => {
+        // A file picker also dispatches cancel when closed without a selection.
+        if (event.target !== event.currentTarget) return;
+        event.preventDefault();
+        event.stopPropagation();
+        close();
+      }}
+    >
+      {panel}
+    </dialog>
+  );
 }
 
 export function TaskPage(props: Pick<Props,"id"|"team"|"timezone"|"canBook"|"canCharge"|"canDelete">) {

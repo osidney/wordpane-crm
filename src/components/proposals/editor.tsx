@@ -1,4 +1,5 @@
 "use client";
+import type { proposalTemplate } from "./directory";
 import { useDraftGuard } from "@/components/ui/use-draft-guard";
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
@@ -92,6 +93,7 @@ function ProposalDraft(){
 export function ProposalEditor({
   contactId,
   initial,
+  template,
   starterItem,
   agroQuote,
   products,
@@ -99,17 +101,19 @@ export function ProposalEditor({
 }: {
   contactId?: string;
   initial?: Document & { contactId: string; visibleFields: Field[] };
+  template?: ReturnType<typeof proposalTemplate>;
   starterItem?: Item;
   agroQuote?: { id: string; title: string; description: string };
   products: Product[];
   today: string;
 }) {
   const router = useRouter();
+  const content = initial ?? template;
   const [customer, setCustomer] = useState(
       initial?.contactId || contactId || "",
     ),
     [newContact, setNewContact] = useState(false);
-  const [items, setItems] = useState<Item[]>(initial?.items || [starterItem ?? emptyItem()]),
+  const [items, setItems] = useState<Item[]>(content?.items || [starterItem ?? emptyItem()]),
     [visible, setVisible] = useState<Field[]>(
       initial?.visibleFields || ["email", "phone"],
     );
@@ -219,7 +223,7 @@ export function ProposalEditor({
       </Link>
       <PageHead
         title={initial ? "Editar proposta" : "Nova proposta"}
-        subtitle="Prepare o escopo, os valores e as condições para o cliente."
+        subtitle={template ? "Escolha o cliente e confira os itens e as novas datas da proposta antes de salvar." : "Prepare o escopo, os valores e as condições para o cliente."}
       />
       <form
         className={s.editor}
@@ -319,7 +323,7 @@ export function ProposalEditor({
                 name="title"
                 required
                 maxLength={180}
-                defaultValue={initial?.title ?? agroQuote?.title}
+                defaultValue={content?.title ?? agroQuote?.title}
                 placeholder="Ex.: Implantação do CRM"
               />
             </label>
@@ -329,7 +333,7 @@ export function ProposalEditor({
                 name="description"
                 rows={3}
                 maxLength={8000}
-                defaultValue={initial?.description ?? agroQuote?.description}
+                defaultValue={content?.description ?? agroQuote?.description}
               />
             </label>
             <ProposalDraft/>
@@ -462,7 +466,7 @@ export function ProposalEditor({
                 name="deliveryTerms"
                 maxLength={3000}
                 rows={2}
-                defaultValue={initial?.deliveryTerms}
+                defaultValue={content?.deliveryTerms}
               />
             </label>
             <label>
@@ -471,7 +475,7 @@ export function ProposalEditor({
                 name="terms"
                 rows={3}
                 maxLength={5000}
-                defaultValue={initial?.terms}
+                defaultValue={content?.terms}
               />
             </label>
           </section>
@@ -517,7 +521,7 @@ export function ProposalEditor({
               Forma de pagamento
               <select
                 name="billingType"
-                defaultValue={initial?.billingType || "PIX"}
+                defaultValue={content?.billingType || "PIX"}
               >
                 {Object.entries(paymentMethods).map(([k, v]) => (
                   <option key={k} value={k}>

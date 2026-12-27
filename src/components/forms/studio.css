@@ -3,7 +3,8 @@
   flex: 1;
   min-height: 0;
   overflow: auto;
-  background: color-mix(in srgb, var(--bg-subtle) 33%, var(--bg));
+  min-width: 0;
+  background: var(--wp-canvas);
 }
 .wf,
 .wp-paper {
@@ -12,22 +13,16 @@
   line-height: 1.45;
   overflow-wrap: anywhere;
 }
+.wf-layout { padding: var(--wp-inset) var(--wp-edge); }
+.wf-layout,
 .wf {
-  padding: var(--wp-inset) var(--wp-edge);
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: 20px;
+  gap: var(--wp-gap);
 }
 .wf *,
 .wp-paper * {
   min-width: 0;
-}
-.wf h1 {
-  font-size: clamp(22px, 2vw, 30px);
-  font-weight: 750;
-  letter-spacing: -0.045em;
-  display: inline;
-  margin-right: 10px;
 }
 .wf h2,
 .wp-paper h2 {
@@ -48,7 +43,7 @@
   color: var(--accent-text);
   font-weight: 600;
 }
-.wf svg,
+.wf svg:where(:not(.wp-metric *)),
 .wp-paper svg {
   width: 16px;
   height: 16px;
@@ -65,12 +60,6 @@
   height: 36px;
   flex: none;
 }
-.wf header i,
-.wf-metrics i {
-  width: 44px;
-  height: 44px;
-  border: 1px solid color-mix(in srgb, currentColor 14%, transparent);
-}
 .wf i svg {
   width: 19px;
   height: 19px;
@@ -78,7 +67,6 @@
 .wf-row,
 .wf-bar,
 .wf h3,
-.wf nav,
 .wf-paper label,
 .wp-paper label {
   display: flex;
@@ -146,28 +134,7 @@
   text-align: left;
   min-height: 24px;
 }
-.wf nav {
-  background: var(--bg-subtle);
-  width: 100%;
-  max-width: 100%;
-  padding: 5px;
-  border-radius: 13px;
-  gap: 3px;
-  flex-wrap: wrap;
-}
-.wf nav button {
-  background: transparent;
-  border: 0;
-  flex: 1 1 auto;
-  color: var(--text-2);
-}
-.wf nav button.active {
-  background: var(--bg);
-  box-shadow: 0 1px 5px #10382a22;
-  color: var(--accent-text);
-}
 .wf-stack,
-.wf-metrics,
 .wf-editor,
 .wf-duo,
 .wf-models {
@@ -175,38 +142,6 @@
   gap: 16px;
   grid-template-columns: minmax(0, 1fr);
   align-items: start;
-}
-.wf-metrics {
-  padding: 1rem 0;
-  background: var(--bg);
-  border-radius: 1rem;
-  border: 1px solid var(--border);
-  gap: 0;
-  align-items: stretch;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-}
-.wf-metrics strong {
-  font-size: 24px;
-  letter-spacing: -0.04em;
-}
-.wf-metrics > div {
-  padding: 0 16px;
-  gap: 12px;
-  flex-wrap: nowrap;
-}
-.wf-metrics > div + div { border-left: 1px solid var(--border); }
-.wf-metrics > div:nth-child(2) i {
-  --tone: var(--wp-blue);
-}
-.wf-metrics > div:nth-child(3) i {
-  --tone: var(--wp-violet);
-}
-.wf-metrics > div:nth-child(4) i {
-  --tone: var(--wp-amber);
-}
-.wf-metrics i {
-  background: color-mix(in srgb, var(--tone, var(--accent)) 10%, var(--bg));
-  color: color-mix(in srgb, var(--tone, var(--accent)) 70%, var(--text));
 }
 .wf-card,
 .wp-paper,
@@ -220,109 +155,192 @@
 .wf-pad {
   padding: 18px;
 }
+.wf .wf-card {
+  background: var(--bg-raised);
+  border-radius: var(--wp-panel-radius);
+  box-shadow: var(--wp-panel-shadow);
+}
+.wf .wf-card p.font-bold { color: var(--text); font-size: 1rem; font-weight: 700; }
+.wf :is(button,a,input,select,summary):focus-visible {
+  outline: 2px solid var(--accent-text);
+  outline-offset: 2px;
+}
 .wf-tag {
   display: inline-flex;
-  padding: 4px 10px;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 9px;
   background: var(--bg-subtle);
-  border-radius: 24px;
+  color: var(--text-2);
+  border-radius: 20px;
   font-size: 12px;
   font-weight: 600;
   white-space: nowrap;
 }
+.wf-tag::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  background: currentColor;
+  border-radius: 50%;
+}
 .wf-tag.on,
+.wf-tag[data-state="Publicado"],
 .wf-note {
   background: var(--accent-tint);
   color: var(--accent-text);
 }
-.wf-note {
-  padding: 12px;
-  border-radius: 12px;
+.wf-tag[data-state="Pausado"] {
+  color: color-mix(in srgb, var(--wp-amber) 66%, var(--text));
+  background: color-mix(in srgb, var(--wp-amber) 12%, var(--bg-raised));
 }
+.wf-note { padding: 12px; border-radius: 12px; }
 .wf-directory {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   container: forms / inline-size;
-  gap: 12px;
 }
-.wf-directory > .wf-bar {
-  padding: 4px 0;
-  border: 0;
+.wf-toolbar, .wf-report-filter, .wf-filters, .wf-toolbar h2, .wf-title, .wf-route {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
 }
-.wf-directory .wf-bar > label { position: relative; }
-.wf-directory .wf-bar > label svg { position: absolute; left: 12px; color: var(--text-2); }
-.wf-directory .wf-bar input[type="search"] { padding-left: 36px; }
-.wf-tr {
+.wf-toolbar, .wf-report-filter { justify-content: space-between; gap: 12px; }
+.wf-toolbar, .wf-pages { padding: 16px 18px; }
+.wf-filters { flex: 1 1 40rem; min-width: 0; }
+.wf-find { min-width: 0; }
+.wf-toolbar h2 svg { color: var(--accent-text); width: 18px; height: 18px; }
+.wf-find { display: flex; align-items: center; position: relative; flex: 1 1 15rem; }
+.wf-find svg { position: absolute; left: 12px; color: var(--text-2); }
+.wf .wf-filters input[type="search"] { margin: 0; padding-left: 36px; font-size: 13px; }
+.wf :is(.wf-filters, .wf-report-filter) select { margin: 0; width: auto; max-width: 100%; font-size: 13px; }
+.wf .wf-filters button { min-height: 40px; }
+.wf .wf-report-filter select { margin-left: auto; max-width: min(100%,28rem); }
+.wf-entry {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(20rem, 36%) auto;
-  gap: 1rem;
+  grid-template-columns: minmax(0,1fr) minmax(17rem,28%) 18rem;
+  gap: 16px;
   align-items: center;
   padding: 18px;
 }
-.wf-identity {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  flex-wrap: wrap;
-}
-.wf-identity button.bare {
-  min-width: 0;
-  font-size: 16px;
+.wf-entry, .wf-pages { border-top: 1px solid var(--border); }
+.wf-entry:is(:hover,:focus-within) { background: color-mix(in srgb,var(--accent) 3%,transparent); }
+.wf-meta { display: grid; grid-template-columns: 36px minmax(0,1fr); align-items: center; gap: 12px; }
+.wf-title { gap: 4px 8px; }
+.wf .wf-title button.bare {
+  font-size: 15px;
   font-weight: 700;
-  gap: 10px;
   justify-content: start;
+  overflow-wrap: anywhere;
 }
-.wf-identity button.bare:is(:enabled:hover, :focus-visible) {
+.wf .wf-entry button.bare:is(:enabled:hover,:focus-visible) {
   background: transparent;
   color: var(--accent-text);
   text-decoration: underline;
   text-underline-offset: 3px;
 }
+.wf-route { margin-top: 4px; gap: 4px 14px; }
+.wf-route span, .wf-stats span, .wf .wf-meta button.wf-pending {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 12px;
+  color: var(--text-2);
+  font-weight: 500;
+}
+.wf .wf-meta button.wf-pending { color: var(--accent-text); margin-top: 2px; }
+.wf .wf-entry :is(.wf-route, .wf-stats, .wf-pending) svg { width: 14px; height: 14px; }
 .wf-stats {
   display: grid;
   grid-template-columns: repeat(3,minmax(0,1fr));
   font-variant-numeric: tabular-nums;
-  gap: .4rem;
+  gap: 6px;
 }
-.wf-stats dt {
-  display: flex;
-  align-items: center;
-  gap: 5px;
-  color: var(--text-2);
-  font-size: .76rem;
+.wf-stats > div, .wf .wf-stats button.bare {
+  display: grid;
+  justify-content: start;
+  gap: 3px;
 }
-.wf-stats dt svg { width: 14px; height: 14px; }
-.wf-stats dd { font-size: 1.05rem; font-weight: 700; }
-.wf-tr .wf-row button:first-child {
+.wf-stats strong { font-size: 16px; font-weight: 700; }
+.wf .wf-stats button.bare strong { color: var(--accent-text); }
+.wf .wf-controls { gap: 5px; justify-content: end; }
+.wf .wf-controls button { position: relative; width: 35px; padding: 0; }
+.wf .wf-controls button:first-child {
+  width: auto;
+  padding: 0 12px;
   color: var(--accent-text);
   background: var(--accent-tint);
+  border-color: color-mix(in srgb, var(--accent) 18%, transparent);
 }
-@container forms (max-width: 54rem) {
-  .wf-tr { grid-template-columns: minmax(0,1fr); padding: 14px; gap: .75rem; }
-  .wf-stats { background: var(--bg-subtle); padding: .6rem; border-radius: .7rem; }
-  .wf-tr .wf-row button:first-child { margin-right: auto; }
-  .wf-directory > .wf-bar h2 { flex-basis: 100%; }
-}
-@container forms (max-width: 25rem) {
-  .wf-stats dt svg { display:none; }
-  .wf-stats dt { font-size: .68rem; }
-  .wf-directory .wf-bar :is(label,select) { flex-basis: 100%; }
-  .wf-tr .wf-row button { min-height: 40px; }
-}
-.wf-tr .wf-row {
-  gap: 5px;
-  justify-content: end;
-}
-.wf-tr button.wf-delete {
-  color: var(--danger, #dc4444);
-}
-.wf-tr button.wf-delete:hover {
+.wf .wf-controls button.wf-delete { color: var(--danger-text); }
+.wf .wf-controls button.wf-delete:enabled:hover {
   background: color-mix(in srgb, currentColor 10%, transparent);
   border-color: currentColor;
 }
-.wf-tr button:has(> svg:only-child) {
-  padding: 9px;
+.wf-copy-result {
+  position: absolute;
+  bottom: calc(100% + 5px);
+  z-index: 1;
+  white-space: nowrap;
+  color: var(--bg);
+  background: var(--text);
+  padding: 4px 9px;
+  border-radius: 7px;
+  font-size: 12px;
 }
-
+.wf-answer summary {
+  display: grid;
+  align-items: center;
+  gap: 12px;
+  grid-template-columns: minmax(0,1fr) minmax(0,1fr) auto 7rem 10px;
+}
+.wf-answer summary::-webkit-details-marker { display: none; }
+.wf-answer summary::after {
+  content: "";
+  display: block;
+  width: 7px;
+  height: 7px;
+  border-bottom: 1.5px solid currentColor;
+  border-right: 1.5px solid currentColor;
+  transform: rotate(45deg);
+}
+.wf-answer[open] summary::after { transform: rotate(225deg); }
+.wf-answer[open] summary { margin-bottom: 12px; }
+.wf-answer-title, .wf-answer time { color: var(--text-2); font-size: 13px; font-weight: 400; }
+.wf-answer .wf-tag { justify-self: end; }
+.wf-open-lead { display: inline-flex; align-items: center; gap: 6px; margin-top: 12px; }
+@container forms (max-width: 57rem) {
+  .wf-toolbar h2, .wf-filters { flex-basis: 100%; }
+  .wf-entry { grid-template-columns: minmax(0,1fr) auto; gap: 12px; }
+  .wf-stats { grid-row: 2; grid-column: 1/-1; max-width: 26rem; }
+}
+@container forms (max-width: 42rem) {
+  .wf-entry, .wf-toolbar { padding: 14px; }
+  .wf-entry { grid-template-columns: minmax(0,1fr); }
+  .wf-find { flex-basis: 100%; }
+  .wf-filters select { flex: 1 1 auto; }
+  .wf-stats { background: var(--bg-subtle); padding: 10px; border-radius: 10px; max-width: none; }
+  .wf .wf-controls button:first-child { margin-right: auto; }
+  .wf .wf-controls button { min-height: 40px; }
+}
+@container forms (max-width: 26rem) {
+  .wf .wf-stats span svg { display: none; }
+  .wf-stats span { font-size: 11px; }
+  .wf-filters select { flex-basis: 100%; }
+}
+@container forms (max-width: 20rem) {
+  .wf .wf-controls button:first-child { flex-basis: 100%; margin: 0; }
+  .wf .wf-controls button { flex: 1; }
+  .wf-copy-result { left: -44px; }
+}
+@media (max-width: 930px) {
+  .wf-answer summary { grid-template-columns: minmax(0,1fr) auto 9px; gap: 4px 8px; }
+  .wf-answer .wf-tag { grid-area: 1 / 2; }
+  .wf-answer summary::after { grid-area: 1 / 3; }
+  .wf-answer time, .wf-answer-title { grid-column: 1/-1; }
+  .wf .wf-report-filter select { flex-basis: 100%; }
+}
 
 .wf-editor {
   grid-template-columns: 225px minmax(0, 1fr) 270px;
@@ -477,19 +495,6 @@
   .wf-tools {
     order: 3;
   }
-  .wf nav { width: 100%; }
-  .wf nav button { flex: 1 1 8rem; justify-content: center; min-height: 40px; }
-  .wf-metrics {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    grid-auto-rows: 1fr;
-    padding: 0;
-  }
-  .wf-metrics > div:nth-child(3) { border-left: none; }
-  .wf-metrics > div {
-    padding: 12px;
-    gap: 7px;
-  }
-
   .wp-paper input:not([type="checkbox"], [type="radio"]),
   .wp-paper select,
   .wp-paper textarea {
@@ -497,15 +502,6 @@
   }
 }
 @media (max-width: 540px) {
-  .wf-metrics > div { flex-direction: column; align-items: flex-start; }
-  .wf-metrics > div > div { display: flex; flex-direction: column; flex: 1; justify-content: space-between; }
-  .wf-metrics i {
-    width: 29px;
-    height: 29px;
-  }
-  .wf-metrics strong {
-    font-size: 20px;
-  }
   .wf-bar select,
   .wf-bar input[type="search"] {
     flex: 1;
@@ -529,9 +525,4 @@
   .wf-editor .wf-bar .grow {
     flex-basis: 105px;
   }
-}
-@media(max-width:600px){
- .wf>header.wf-row>.grow{flex-basis:calc(100% - 56px)}
- .wf>header.wf-row button{flex:1;padding:7px 5px;font-size:12px;gap:4px}
- .wf>header.wf-row{gap:6px}
 }

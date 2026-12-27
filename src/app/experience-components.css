@@ -209,11 +209,13 @@
   display:grid;place-items:center;position:relative;
 }
 .app-marco button.wp-notification-button:hover {color:var(--accent-text);border-color:var(--accent-text)}
-.wp-notification-button span {position:absolute;top:.52rem;right:.5rem;width:.52rem;height:.52rem;background:var(--accent);border-radius:50%;box-shadow:0 0 0 2px var(--bg-raised)}
-.wp-notification-row {display:grid;grid-template-columns:auto 1fr auto;align-items:center;padding:1rem .25rem;gap:.75rem;font-weight:600;overflow-wrap:anywhere}
-.wp-notification-row svg {color:var(--accent-text)}
-.wp-notification-row:hover {color:var(--accent-text)}
-.wp-notification-row small {display:block;font-size:.78rem;font-weight:450;margin-top:.25rem;color:var(--text-2)}
+.app-marco button.wp-notification-button:has(span) { color: var(--accent-text); background: var(--accent-tint); border-color: var(--accent-soft, var(--border)); }
+.app-marco button.wp-notification-button > span {
+  position:absolute; top:-.37rem; right:-.33rem; display:grid; place-items:center;
+  min-width:1.15rem; height:1.15rem; padding-inline:.23rem;
+  font-size:.68rem; line-height:1; font-weight:700; font-variant-numeric:tabular-nums;
+  color:var(--accent-fg); background:var(--accent); border-radius:1rem; box-shadow:0 0 0 2px var(--wp-canvas);
+}
 .app-marco .wp-count {font-size:.75rem;font-weight:620;border-radius:.5rem;}
 .app-marco :is(.crm-card,.crm-panel-heading,.wp-workbar,.wp-module-body,[data-business-workspace]) :is(input:not([type]),input[type=text],input[type=search],input[type=email],input[type=url],select,textarea) {
   accent-color:var(--accent);
@@ -236,8 +238,10 @@
 .app-marco .wp-inbox .crm-mobile-editor {margin:.6rem;box-shadow:none;border-radius:.875rem;}
 @media (max-width:1023px) {
   .app-marco.app-escala { --wp-inset:1rem; --wp-gap:.875rem; }
-  .app-marco button.wp-notification-button,
-  .app-marco .crm-band-actions:has(> .wp-notification-button:only-child) {display:none}
+  .app-marco button.wp-notification-button:not(.crm-mobile-bar *),
+  .app-marco .crm-band-actions:has(> .wp-notification-button:only-child) { display:none; }
+  .app-marco .crm-mobile-bar .wp-notification-button { width:2.15rem; height:2.15rem; border-radius:.65rem; }
+  .app-marco .crm-mobile-bar .wp-notification-button > span { top:-.24rem; right:-.25rem; }
 }
 @media (max-width:640px) {
   .app-marco.app-escala { --wp-inset:.8rem;--wp-gap:.75rem;--wp-panel-radius:.875rem; }

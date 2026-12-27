@@ -42,9 +42,19 @@ try{
  assert.equal((await ready).status(), 200)
  await button('Nova tarefa').first().click()
  await field.fill(title)
+ const cancelPicker = async () => {
+  const picker = p.waitForEvent('filechooser')
+  await button('Anexar à tarefa').click()
+  // Chromium fires cancel on the file input when the native chooser is dismissed.
+  await (await picker).element().evaluate(el=>el.dispatchEvent(new Event('cancel',{bubbles:true})))
+  assert.equal(await field.inputValue(),title)
+ }
+ await cancelPicker()
  assert.equal(await paste(field,''),false)
  assert.equal(await paste(field,'criar.txt'),true)
  await button('Remover criar.txt').waitFor()
+ await cancelPicker()
+ assert(await button('Remover criar.txt').isVisible())
  const creating=p.waitForResponse(r=>new URL(r.url()).pathname==='/api/tasks'&&r.request().method()==='POST')
  await button('Criar tarefa').click()
  const res=await creating
