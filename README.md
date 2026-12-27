@@ -30,6 +30,7 @@ Na conversa acima, Marina já combinou uma visita. Quem assume o atendimento vê
 | Transformar uma oportunidade em receita | [Prospecção, funis, propostas e financeiro](#vendas-e-financeiro) |
 | Descobrir quais ações geram negócios | [Redes sociais, campanhas e anúncios](#marketing-e-redes-sociais) |
 | Delegar com limites e acompanhar decisões | [Agentes de IA e Laboratório](#agentes-de-ia) |
+| Consultar a operação por módulo ou cliente | [Negócios e Agenda](#módulos-de-negócios) |
 | Entregar serviços, suporte e treinamentos | [Portal do cliente e cursos](#portal-do-cliente-e-cursos) |
 | Acompanhar a evolução da empresa | [Resultados e Inteligência](#resultados-e-inteligência) |
 
@@ -130,6 +131,21 @@ O radar mostra situações que precisam de atenção, como uma conversa fora do 
 | Convide o cliente a partir do atendimento. Em `/portal`, ele acompanha propostas, documentos, pendências, aprovações e solicitações conforme o acesso concedido. | Organize trilhas, módulos, aulas, materiais e certificados. Libere matrículas, acompanhe o progresso e receba dúvidas da aula como solicitações. |
 
 O aluno pode retomar a aula, fazer anotações e alternar o player entre os modos normal, teatro e tela cheia. O módulo aceita vídeos do YouTube, Vimeo e Bunny Stream conforme as permissões de incorporação.
+
+## Módulos de negócios
+
+Abra **Negócios** ao lado do título de um módulo ou acesse **Configurações → Módulos → Painel de negócios**. Cada pessoa vê as áreas ativas que pode consultar. Com a Agenda habilitada, o painel mostra os compromissos dos próximos sete dias. Clique no compromisso para chegar à ficha de origem.
+
+| Área | Rotina da equipe |
+| --- | --- |
+| Agências e Projetos | Revisar entregas, aprovações e contratos, distribuir etapas e acompanhar prazos e responsáveis. |
+| Agro | Relacionar propriedades, safras e contatos às cotações em Propostas. |
+| Advocacia | Localizar casos, fazer a triagem e consultar prazos por responsável com acesso restrito à ficha. |
+| Clínicas, Barbearias e Estéticas | Consultar horários livres, profissionais, retornos e pacotes de atendimento conforme o serviço. |
+| Academias e Pet shops | Acompanhar matrículas, turmas, pets e reservas com acesso aos registros da Agenda. |
+| Cardápio e Pedidos | Filtrar a fila da loja por origem, comprador, número e situação do pedido. |
+
+Em **Por cliente**, procure o nome ou telefone para consultar até cinco registros por área. Quando há vínculos disponíveis, a opção **Ver painel** nos detalhes da conversa também abre essa visão.
 
 ## Resultados e Inteligência
 

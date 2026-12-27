@@ -9,7 +9,10 @@ import { verticalActive } from "@/server/verticals/access";
 import { getSql } from "@/lib/db";
 import type { ActionFeedback } from "@/components/automation/action-form";
 import { agencyEnabled, reviewAgencyDelivery } from "@/server/agency/service";
-import { portalOrganization, portalPermissions, portalSession } from "@/server/customer-portal/access";
+import { deliveryRevision, reviseDelivery } from "@/server/agency/delivery";
+import { portalEnabled, portalOrganization, portalPermissions, portalSession } from "@/server/customer-portal/access";
+import { proposalsEnabled } from "@/server/proposals/access";
+import { asaasEnabled } from "@/server/asaas/access";
 import { makePortalTask } from "../atendimento-portal/actions";
 
 const id = z.uuid();
@@ -37,6 +40,7 @@ const agencyInput = z.discriminatedUnion("op", [
   z.object({ op: z.literal("projectState"), ...baseAccount, project: id, state: z.enum(["planned","active","done","paused"]), publish: z.enum(["yes","no"]) }),
   z.object({ op: z.literal("delivery"), ...baseAccount, project: id, title, description: text, artifact: optionalArtifact, due: date }),
   z.object({ op: z.literal("sendReview"), ...baseAccount, delivery: id }),
+  deliveryRevision.extend(baseAccount),
   z.object({ op: z.literal("contract"), ...baseAccount, title, scope: text, starts: z.iso.date(), renews: date,
     monthly: z.union([z.string().regex(/^\d{1,7}(?:\.\d{1,2})?$/),z.literal("")]).default("")
       .transform(value => value ? Math.round(Number(value)*100) : null),
@@ -99,7 +103,11 @@ export async function agencyAction(_: ActionFeedback, data: FormData): Promise<A
           select organization_id,id,${e.title},${e.description},${e.artifact},${e.due}::date from agency_project
           where organization_id=${org} and account_id=${e.account} and id=${e.project} returning id`);
         break;
+      case "reviseDelivery":
+        result = await reviseDelivery(db, org, e.account, e);
+        break;
       case "sendReview":
+        if (!await portalEnabled(org)) return { error: "Ative o portal do cliente para solicitar a aprovação." };
         result = changed(await db`update agency_delivery d set state='review',submitted_at=now()
           from agency_project p where p.organization_id=d.organization_id and p.id=d.project_id
           and d.organization_id=${org} and d.id=${e.delivery} and d.state='draft'
@@ -114,7 +122,8 @@ export async function agencyAction(_: ActionFeedback, data: FormData): Promise<A
         if (e.renews && e.renews < e.starts) return { error: "A renovação precisa ser posterior ao início do contrato." };
         if (e.monthly === 0) return { error: "Informe uma mensalidade maior que zero ou deixe o valor em branco." };
         if ((e.monthly || e.recurring) && !canUseModule(staff,"finance",true)) notFound();
-        if (e.proposal && !canUseModule(staff,"proposals")) notFound();
+        if (e.recurring && !asaasEnabled()) notFound();
+        if (e.proposal && (!canUseModule(staff,"proposals") || !await proposalsEnabled(org))) notFound();
         result = changed(await db`insert into agency_contract
           (organization_id,account_id,title,scope,monthly_cents,starts_on,renews_on,proposal_id,recurring_id)
           select a.organization_id,a.id,${e.title},${e.scope},${e.monthly},${e.starts}::date,${e.renews}::date,${e.proposal},${e.recurring}
@@ -152,8 +161,7 @@ export async function agencyAction(_: ActionFeedback, data: FormData): Promise<A
     throw error;
   }
   if (!result.error) {
-    revalidatePath("/agencias");
-    revalidatePath("/portal");
+    for (const path of ["/agencias", "/projetos", "/agenda", "/meu-dia", "/portal", "/inbox"]) revalidatePath(path);
   }
   return result;
 }
@@ -168,7 +176,6 @@ export async function respondToAgencyDelivery(_: ActionFeedback, data: FormData)
     return { error: "Descreva o que precisa ser ajustado." };
   if (!await reviewAgencyDelivery(org, member.contactId, input.data.delivery, input.data.decision, input.data.note))
     return { error: "A entrega não está mais disponível para aprovação." };
-  revalidatePath("/portal");
-  revalidatePath("/agencias");
+  for (const path of ["/portal", "/agencias", "/projetos", "/agenda", "/meu-dia"]) revalidatePath(path);
   return { notice: input.data.decision === "approved" ? "Entrega aprovada." : "Pedido de ajustes registrado." };
 }

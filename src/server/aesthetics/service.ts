@@ -48,6 +48,7 @@ type Package = {
 };
 type Appointment = {
   id: string;
+  bookingId: string;
   contactId: string;
   customer: string;
   procedure: string;
@@ -86,17 +87,13 @@ export async function aestheticsCatalog(org: string): Promise<Catalog> {
 
 type DisplayFilter = { contactId?: string; search?: string; id?: string };
 
-export async function aestheticsPackages(org: string, day: string, filter: DisplayFilter = {}) {
+export async function aestheticsPackages(org: string, day: string, filter: DisplayFilter & { status?:PackageStatus; low?:boolean } = {}) {
   const db = getSql();
   return db<Package[]>`select p.id,p.contact_id as "contactId",c.name as customer,p.lead_id as "leadId",
       p.name,p.procedure_name as procedure,p.procedure_id as "procedureId",
       p.sessions as total,p.used_sessions as used,r.reserved,greatest(0,p.sessions - p.used_sessions - r.reserved) as balance,
       p.price_cents as price,p.starts_on::text as "startsOn",p.expires_on::text as "expiresOn",
-      case when p.cancelled_at is not null then 'cancelled'
-        when p.starts_on>${day}::date then 'scheduled'
-        when p.expires_on<${day}::date then 'expired'
-        when p.used_sessions>=p.sessions then 'exhausted'
-        else 'active' end as status
+      state.status
     from aesthetics_package p
     join contact c on c.organization_id=p.organization_id and c.id=p.contact_id and c.archived_at is null
     cross join lateral (
@@ -105,17 +102,28 @@ export async function aestheticsPackages(org: string, day: string, filter: Displ
       where a.organization_id=p.organization_id and a.package_id=p.id
         and (b.status='agendada' or (b.id is null and a.created_at>now()-interval '5 minutes'))
     ) r
+    cross join lateral (
+      select case when p.cancelled_at is not null then 'cancelled'
+        when p.starts_on>${day}::date then 'scheduled'
+        when p.expires_on<${day}::date then 'expired'
+        when p.used_sessions>=p.sessions then 'exhausted'
+        else 'active' end as status
+    ) state
     where p.organization_id=${org}
       ${filter.contactId ? db`and p.contact_id=${filter.contactId}` : db``}
       ${filter.id ? db`and p.id=${filter.id}` : db``}
       ${filter.search ? db`and strpos(lower(c.name),lower(${filter.search}))>0` : db``}
+      ${filter.status ? db`and state.status=${filter.status}` : db``}
+      ${filter.low ? db`and state.status='active' and p.sessions-p.used_sessions=1` : db``}
     order by p.created_at desc,p.id limit 150`;
 }
 
-export async function aestheticsAppointments(org: string, filter: DisplayFilter = {}) {
+export async function aestheticsAppointments(org: string, filter: DisplayFilter & {
+  status?:AppointmentStatus; kind?:AppointmentKind; packageId?:string; from?:string; to?:string; unconverted?:boolean;
+} = {}) {
   const db = getSql();
   const rows = await db<(Omit<Appointment, "startsAt"> & { startsAt: Date })[]>`
-    select a.id,a.contact_id as "contactId",c.name as customer,a.procedure_name as procedure,
+    select a.id,b.id as "bookingId",a.contact_id as "contactId",c.name as customer,a.procedure_name as procedure,
       a.professional_name as professional,a.kind,b.status,(b.scheduled_at at time zone 'UTC') as "startsAt",a.package_id as "packageId"
     from aesthetics_appointment a
     join booking b on b.organization_id=a.organization_id and b.id=a.booking_id and not b.is_test
@@ -124,6 +132,14 @@ export async function aestheticsAppointments(org: string, filter: DisplayFilter 
       ${filter.contactId ? db`and a.contact_id=${filter.contactId}` : db``}
       ${filter.id ? db`and a.id=${filter.id}` : db``}
       ${filter.search ? db`and strpos(lower(c.name),lower(${filter.search}))>0` : db``}
+      ${filter.status ? db`and b.status=${filter.status}` : db``}
+      ${filter.kind ? db`and a.kind=${filter.kind}` : db``}
+      ${filter.packageId ? db`and a.package_id=${filter.packageId}` : db``}
+      ${filter.from ? db`and b.scheduled_at >= (${filter.from}::timestamptz at time zone 'UTC')` : db``}
+      ${filter.to ? db`and b.scheduled_at < (${filter.to}::timestamptz at time zone 'UTC')` : db``}
+      ${filter.unconverted ? db`and a.kind='evaluation' and b.status='realizada'
+        and not exists (select 1 from aesthetics_package p where p.organization_id=a.organization_id and p.contact_id=a.contact_id
+          and p.cancelled_at is null and p.created_at>=b.scheduled_at)` : db``}
     order by (b.status='agendada' and b.scheduled_at>=now()) desc,
       case when b.status='agendada' and b.scheduled_at>=now() then b.scheduled_at end,
       b.scheduled_at desc,a.id limit 150`;
@@ -143,10 +159,12 @@ export async function aestheticsSummary(org: string, day: string) {
         and p.sessions-p.used_sessions=1
     ) as low, (
       select count(*)::int from aesthetics_appointment a join booking b on b.organization_id=a.organization_id and b.id=a.booking_id
-      where a.organization_id=${org} and b.status='agendada' and b.scheduled_at>=now()
+      join contact c on c.organization_id=a.organization_id and c.id=a.contact_id and c.archived_at is null
+      where a.organization_id=${org} and not b.is_test and b.status='agendada' and b.scheduled_at>=now()
     ) as future, (
       select count(*)::int from aesthetics_appointment a join booking b on b.organization_id=a.organization_id and b.id=a.booking_id
-      where a.organization_id=${org} and a.kind='evaluation' and b.status='realizada'
+      join contact c on c.organization_id=a.organization_id and c.id=a.contact_id and c.archived_at is null
+      where a.organization_id=${org} and not b.is_test and a.kind='evaluation' and b.status='realizada'
         and not exists (select 1 from aesthetics_package p where p.organization_id=a.organization_id and p.contact_id=a.contact_id
           and p.cancelled_at is null and p.created_at>=b.scheduled_at)
     ) as evaluation`;
@@ -234,7 +252,7 @@ export async function bookAestheticsVisit(org: string, input: Book) {
     const [existing] = await tx`select a.id,b.id as booked from aesthetics_appointment a
       left join booking b on b.organization_id=a.organization_id and b.id=a.booking_id
       where a.organization_id=${org} and a.request_id=${requestId}`;
-    if (existing?.booked) return null;
+    if (existing?.booked) return {id:String(existing.id),booked:true as const};
     if (existing) throw new AestheticsError("Este agendamento está em processamento. Atualize a página em instantes.");
     const [catalog] = await tx<{ procedure: string; professional: string; duration: number }[]>`
       select p.name as procedure,f.name as professional,p.duration_minutes as duration
@@ -260,13 +278,14 @@ export async function bookAestheticsVisit(org: string, input: Book) {
           and (b.status='agendada' or (b.id is null and a.created_at>now()-interval '5 minutes'))`;
       if (purchase.remaining <= (reserved?.count ?? 0)) throw new AestheticsError("O pacote não tem sessões livres para reservar.");
     }
-    await tx`insert into aesthetics_appointment
+    const [created]=await tx<{id:string}[]>`insert into aesthetics_appointment
       (organization_id,contact_id,procedure_id,professional_id,package_id,booking_id,kind,procedure_name,professional_name,request_id)
       values (${org},${contactId},${procedureId},${professionalId},${packageId || null},${bookingId},
-        ${kind},${catalog.procedure},${catalog.professional},${requestId})`;
-    return catalog;
+        ${kind},${catalog.procedure},${catalog.professional},${requestId}) returning id`;
+    if(!created) throw new AestheticsError("Não foi possível registrar o atendimento.");
+    return {...catalog,id:created.id,booked:false as const};
   });
-  if (!appointment) return;
+  if (appointment.booked) return appointment.id;
 
   try {
     await createSessionBooking({
@@ -278,10 +297,11 @@ export async function bookAestheticsVisit(org: string, input: Book) {
     });
   } catch (error) {
     const [booked] = await db`select 1 from booking where organization_id=${org} and id=${bookingId}`;
-    if (booked) return;
+    if (booked) return appointment.id;
     await db`delete from aesthetics_appointment where organization_id=${org} and booking_id=${bookingId}`;
     throw error;
   }
+  return appointment.id;
 }
 
 export async function aestheticsVisitBooking(org: string, id: string) {

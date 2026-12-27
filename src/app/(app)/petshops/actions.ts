@@ -17,7 +17,7 @@ export async function savePetshop(_: ActionFeedback, data: FormData): Promise<Ac
   const form = parsed.data;
   if ((form.op === "pet" || form.op === "editPet") && !canUseModule(actor,"contacts")) notFound();
   if ((form.op === "book" || form.op === "package") && form.lead && !canUseModule(actor, "pipeline")) notFound();
-  if ((form.op === "followup" || form.op === "birthday") && !canUseModule(actor, "tasks", true)) notFound();
+  if ((form.op === "followup" || form.op === "birthday") && (!canUseModule(actor, "tasks", true) || !canUseModule(actor,"contacts"))) notFound();
   try {
     const { timezone } = await getSettings(actor.organizationId);
     await mutatePetshop(actor, form, timezone);

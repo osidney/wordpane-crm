@@ -13,6 +13,7 @@ export async function unifiedEvents(
   timezone: string,
   team: boolean,
   member?: string,
+  modulesOnly = false,
 ): Promise<UnifiedEntry[]> {
   const org = viewer.organizationId,
     sql = getSql();
@@ -38,7 +39,7 @@ export async function unifiedEvents(
     memberId,
     modules: new Set(modules.map((m) => m.module)),
   };
-  const rows = await Promise.all([
+  const rows = modulesOnly ? [await businessEvents(input,true)] : await Promise.all([
     trainingEvents(input),
     socialEvents(input),
     businessEvents(input),

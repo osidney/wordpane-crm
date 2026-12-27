@@ -1,3 +1,4 @@
+import {casesPerPage,type CaseFilters} from "@/lib/legal-portfolio";
 import { createHmac } from "node:crypto";
 import type { ISql } from "postgres";
 import { z } from "zod";
@@ -43,17 +44,54 @@ export function legalDocumentKey(value: string, org: string) {
   return createHmac("sha256",secret).update(org + ":legal:" + digits).digest("hex");
 }
 
-export async function legalList(actor: Staff, search: string, stage?: keyof typeof legalStages) {
+// A fila e os indicadores devem usar os mesmos critérios e a mesma visibilidade de caso.
+function caseQueuesSql(pg:ISql,actor:Staff) {
+  const open=pg`c.stage not in ('closed','declined')`;
+  return {
+    all:pg`true`,
+    open,
+    mine:pg`${open} and exists(select 1 from member m where m.id=c.responsible_id and m.organization_id=c.organization_id and m.user_id=${actor.userId})`,
+    triage:pg`c.stage in ('intake','review')`,
+    late:pg`exists(select 1 from legal_event v where v.organization_id=c.organization_id and v.case_id=c.id
+      and v.kind='deadline' and v.state in ('pending','confirmed') and least(v.internal_due_at,v.occurs_at)<now())`,
+  };
+}
+
+export async function legalSummary(actor:Staff){
+  const pg=getSql(), q=caseQueuesSql(pg,actor);
+  const [row]=await pg<Record<Exclude<CaseFilters["queue"],"all">,number>[]>`
+    select count(*) filter(where ${q.open})::int as open, count(*) filter(where ${q.mine})::int as mine,
+      count(*) filter(where ${q.triage})::int as triage, count(*) filter(where ${q.late})::int as late
+    from legal_case c where c.organization_id=${actor.organizationId} and ${staffScope(pg,actor)}`;
+  return row!;
+}
+
+export async function legalList(actor: Staff, search: string, stage?: keyof typeof legalStages, queue:CaseFilters["queue"]="all",page=1) {
   const pg = getSql();
-  return pg<{id:string;title:string;practice:string;contact:string;stage:keyof typeof legalStages}[]>`
-    select c.id,c.title,c.practice,p.name as contact,c.stage
-    from legal_case c join contact p on p.organization_id=c.organization_id and p.id=c.contact_id
-    where c.organization_id=${actor.organizationId} and ${staffScope(pg,actor)}
+  const condition=caseQueuesSql(pg,actor)[queue];
+  return pg<{
+    id:string;title:string;practice:string;contact:string;stage:keyof typeof legalStages;total:number;
+    responsible:string|null;deadline:Date|string|null;late:boolean|null;
+  }[]>`
+    with cases as (
+      select c.id,c.title,c.practice,p.name as contact,c.stage,c.responsible_id,c.organization_id,c.updated_at,count(*) over()::int as total
+      from legal_case c join contact p on p.organization_id=c.organization_id and p.id=c.contact_id
+      where c.organization_id=${actor.organizationId} and ${staffScope(pg,actor)} and (${condition})
       and (${!stage} or c.stage=${stage ?? ""})
       and (strpos(lower(c.title||' '||p.name||' '||c.practice||' '||c.process_number),lower(${search}))>0 or exists(select 1 from legal_process j where j.organization_id=c.organization_id
         and j.case_id=c.id and (strpos(lower(j.label),lower(${search}))>0 or strpos(j.number,${search.replace(/[^0-9]/g,"")})>0
           and ${/\d/.test(search)})))
-    order by c.updated_at desc limit 100`;
+      order by c.updated_at desc,c.id limit ${casesPerPage} offset ${(page-1)*casesPerPage}
+    )
+    select c.id,c.title,c.practice,c.contact,c.stage,c.total,u.name as responsible,
+      e.deadline,e.deadline<now() as late from cases c
+    left join member m on m.organization_id=c.organization_id and m.id=c.responsible_id
+    left join "user" u on u.id=m.user_id
+    left join lateral (
+      select min(least(v.internal_due_at,v.occurs_at)) as deadline from legal_event v
+      where v.organization_id=c.organization_id and v.case_id=c.id and v.kind='deadline' and v.state in ('pending','confirmed')
+    ) e on true
+    order by c.updated_at desc,c.id`;
 }
 
 export async function caseRow(sql: ISql, actor: Staff, id: string, lock = false) {

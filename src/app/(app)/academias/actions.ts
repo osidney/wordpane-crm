@@ -9,6 +9,7 @@ import { canUseModule, needsConversationFilter } from "@/lib/auth/crm-access";
 import { getSettings } from "@/server/agenda/settings";
 import { agendaEnabled } from "@/server/agenda/flag";
 import { computeAvailability } from "@/server/agenda/availability";
+import { asaasEnabled } from "@/server/asaas/access";
 import { BillingError } from "@/server/asaas/client";
 import { BookingError,createSessionBooking } from "@/server/agenda/service";
 import { addDaysISO,zonedWallClockToUtc } from "@/lib/time/slots";
@@ -80,7 +81,7 @@ export async function manageGym(_:ActionFeedback, data:FormData):Promise<ActionF
       case "renew": {
         const [row]=await db`update gym_membership set end_date=${form.end}::date
           where organization_id=${org} and id=${form.id} and status<>'ended'
-            and ${form.end}::date>=greatest(start_date,coalesce(end_date,start_date)) returning id`;
+            and ${form.end}::date>greatest(start_date,coalesce(end_date,start_date)) returning id`;
         if (!row) throw new GymError("Informe uma data de renovação posterior ao vencimento atual.");
         break;
       }
@@ -111,17 +112,20 @@ export async function manageGym(_:ActionFeedback, data:FormData):Promise<ActionF
         break;
       }
       case "reserve":
+        if (!canUseModule(s,"contacts")) notFound();
         await reserveClass(org,form.id,form.contact,!!form.trial);
         break;
       case "attendance":
-        await setAttendance(org,form.id,form.contact,form.status,{actor:s.userId});
+        await setAttendance(org,form.id,form.contact,form.status,{actor:s.userId,canCreateTask:canUseModule(s,"tasks",true)&&canUseModule(s,"contacts")});
         break;
       case "visit":
+        if (!canUseModule(s,"contacts")) notFound();
         await visit(org,form.unit,form.contact);
         break;
       case "trial": {
-        if (!agendaEnabled() || !canUseModule(s,"calendar",true)) notFound();
-        const [contact]=await db`select id from contact where organization_id=${org} and id=${form.contact} and archived_at is null`;
+        if (!agendaEnabled() || !canUseModule(s,"calendar",true) || !canUseModule(s,"contacts")) notFound();
+        const [contact]=await db`select id from contact c where c.organization_id=${org} and c.id=${form.contact} and c.archived_at is null
+          and not exists(select 1 from conversation t where t.organization_id=c.organization_id and t.contact_id=c.id and t.is_test)`;
         if (!contact) throw new GymError("Contato indisponível.");
         const tz=(await getSettings(org)).timezone;
         const start=zonedWallClockToUtc(form.day,form.time,tz);
@@ -133,7 +137,7 @@ export async function manageGym(_:ActionFeedback, data:FormData):Promise<ActionF
         break;
       }
       case "billing":
-        if (!canUseModule(s,"finance",true)) notFound();
+        if (!asaasEnabled() || !canUseModule(s,"finance",true)) notFound();
         await gymBilling(org,form.id,form.environment,form.date,form.billingType);
         break;
       case "funnel": {

@@ -1,7 +1,11 @@
 import { MaskedInput } from "@/components/ui/masked-input";
 import { DjenPanel } from "./djen-panel";
 import { dayIsoInTz } from "@/lib/time/slots";
-import { RecordStatus } from "@/components/ui/record-status";
+import {canReadContact} from "@/server/access/scope";
+import { CasePortfolio } from "./portfolio";
+import { caseFilters } from "@/lib/legal-portfolio";
+import { agendaEnabled } from "@/server/agenda/flag";
+import { businessSchedule } from "@/lib/business-agenda";
 import { LegalPortalNotice } from "./portal-notice";
 import { integrationStatus,legalMovements,legalSignatures } from "@/server/legal/integrations";
 import { canConfigure } from "@/lib/auth/roles";
@@ -11,16 +15,16 @@ import { DeadlineCards,LegalCaseWorkspace } from "./case-workspace";
 import { BusinessWorkspace, BusinessNavigation, BusinessMetric, BusinessSummary } from "@/components/ui/business-workspace";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { CalendarClock, ChevronRight, FileLock2, ListChecks, Scale, ShieldCheck, TriangleAlert, UsersRound } from "lucide-react";
+import { CalendarClock, Plus, FileLock2, ListChecks, Scale, ShieldCheck, TriangleAlert, UsersRound } from "lucide-react";
 import { ActionForm } from "@/components/automation/action-form";
 import { buttonVariants } from "@/components/ui/button";
 import { PageHeader } from "@/components/ui/page-header";
 import { ScheduleBlock, ScheduleLabel, scheduleInputClass as field } from "@/components/vertical-scheduling/workspace";
 import { canUseModule } from "@/lib/auth/crm-access";
-import { legalEvents, legalEventStates, legalHref, legalRoles, legalSources, legalStages, legalStageTones } from "@/lib/legal";
+import { legalEvents, legalEventStates, legalHref, legalRoles, legalSources, legalStages } from "@/lib/legal";
 import { getSettings } from "@/server/agenda/settings";
 import { portalEnabled } from "@/server/customer-portal/access";
-import { legalContacts, legalDetails, legalList } from "@/server/legal/service";
+import { legalContacts, legalDetails } from "@/server/legal/service";
 import { mailboxThread } from "@/server/mailbox/access";
 import { tasksEnabled } from "@/server/tasks/access";
 import { requireVertical } from "@/server/verticals/access";
@@ -31,7 +35,7 @@ import { editLegal, newLegalIntake } from "./actions";
 const path="/advocacia";
 const muted="text-sm text-text-2";
 const button="inline-flex min-h-9 w-fit items-center rounded-xl border bg-card px-3 py-2 text-sm font-semibold text-brand-text hover:bg-brand-tint";
-type Query={caso?:string;secao?:string;guia?:string;busca?:string;status?:string;conversa?:string;negociacao?:string;email?:string;contato?:string};
+type Query={fila?:string;pagina?:string;caso?:string;secao?:string;guia?:string;busca?:string;status?:string;conversa?:string;negociacao?:string;email?:string;contato?:string};
 const options=(values:Record<string,string>)=>Object.entries(values).map(([value,label])=><option key={value} value={value}>{label}</option>);
 
 export default async function Advocacy({searchParams}:{searchParams:Promise<Query>}) {
@@ -42,16 +46,15 @@ export default async function Advocacy({searchParams}:{searchParams:Promise<Quer
   const pipeline=canUseModule(actor,"pipeline"), proposalsAccess=canUseModule(actor,"proposals");
   const finance=canUseModule(actor,"finance"), inbox=canUseModule(actor,"inbox");
   const integrationsAccess=write&&canConfigure(actor.role)&&canUseModule(actor,"settings",true);
-  const view=query.caso?"case":query.guia==="triagem"?"triagem":query.guia==="prazos"?"prazos":query.guia==="djen"?"djen":query.guia==="integracoes"&&integrationsAccess?"integracoes":"inicio";
+  const view=query.caso?"case":query.guia==="triagem"&&write&&canContact?"triagem":query.guia==="prazos"?"prazos":query.guia==="djen"?"djen":query.guia==="integracoes"&&integrationsAccess?"integracoes":"inicio";
   const section=["prazos","documentos","honorarios","historico","assinaturas"].includes(query.secao??"")?query.secao:"resumo";
-  const search=query.busca?.trim().slice(0,100)??"";
-  const stage=query.status && Object.hasOwn(legalStages,query.status) ? query.status as keyof typeof legalStages : undefined;
+  const filters=caseFilters(query);
+  const {search}=filters;
   const links={proposals:proposalsAccess,team:write};
   const mailbox=z.uuid().safeParse(query.email).success && query.email ? await mailboxThread(actor,query.email) : null;
   const context={conversation:inbox?query.conversa?.slice(0,200):undefined,lead:pipeline?query.negociacao?.slice(0,200):undefined,contact:mailbox?.contactId??query.contato?.slice(0,200)};
-  const [detail,list,contacts,{timezone},portal,tasks,workspace,queue,config,movements,signatures]=await Promise.all([
+  const [detail,contacts,{timezone},portal,tasks,workspace,queue,config,movements,signatures]=await Promise.all([
     query.caso?legalDetails(actor,query.caso,links):null,
-    view==="inicio"?legalList(actor,search,stage):[],
     view==="triagem"&&canContact&&write?legalContacts(actor,search,context):[],
     getSettings(org),portalEnabled(org),write&&canUseModule(actor,"tasks",true)&&tasksEnabled(org),
     query.caso&&section!=="resumo"?legalWorkspace(actor,query.caso):null,view==="prazos"?legalDeadlineQueue(actor):[],
@@ -60,12 +63,16 @@ export default async function Advocacy({searchParams}:{searchParams:Promise<Quer
     query.caso&&section==="assinaturas"?legalSignatures(actor,query.caso):[],
   ]);
   if (view==="case"&&!detail) notFound();
+  const showContact = detail && canContact && await canReadContact(actor, detail.row.contactId);
   const today = dayIsoInTz(new Date(), timezone);
   const judicial = workspace?.processes.filter(process => process.kind === "judicial") ?? [];
   const date=new Intl.DateTimeFormat("pt-BR",{dateStyle:"medium",timeStyle:"short",timeZone:timezone});
   return <BusinessWorkspace>
     <PageHeader businessModule icon={Scale} title="Advocacia" description="Organize a triagem, as consultas e o acompanhamento dos casos."
-      actions={write&&canContact&&<Link className={buttonVariants({variant:"outline"})} href={path+"?guia=triagem"}>Novo atendimento</Link>}/>
+      actions={<>
+        {agendaEnabled()&&canUseModule(actor,"calendar")&&<Link className={buttonVariants({variant:"outline"})} href={businessSchedule("legal")}><CalendarClock size={16} aria-hidden/>Ver na agenda</Link>}
+        {write&&canContact&&view!=="triagem"&&<Link className={buttonVariants()} href={path+"?guia=triagem"}><Plus size={16} aria-hidden/>Novo atendimento</Link>}
+      </>}/>
     <BusinessNavigation label="Seções de Advocacia">
       <Link href={path} aria-current={view==="inicio"?"page":undefined}>Atendimentos e casos</Link>
       {write&&canContact&&<Link href={path+"?guia=triagem"} aria-current={view==="triagem"?"page":undefined}>Triagem</Link>}
@@ -86,7 +93,8 @@ export default async function Advocacy({searchParams}:{searchParams:Promise<Quer
       <DeadlineCards items={queue} date={date}/>
     </ScheduleBlock>}
     {detail&&<section aria-label="Navegação da ficha do caso" className="space-y-3 rounded-2xl border bg-card p-4">
-      <div><h2 className="text-lg font-semibold">{detail.row.title}</h2><p className={muted}>{detail.row.contact} · {detail.row.practice}</p></div>
+      <div className="flex flex-wrap items-center justify-between gap-3"><div><h2 className="text-lg font-semibold">{detail.row.title}</h2><p className={muted}>{detail.row.contact} · {detail.row.practice}</p></div>
+      {showContact&&<Link className={buttonVariants({variant:"outline",size:"sm"})} prefetch={false} href={"/negocios?guia=clientes&contato="+encodeURIComponent(detail.row.contactId)}>Registros do cliente</Link>}</div>
       {inbox&&write&&detail.row.portalEnabled&&detail.row.conversation&&detail.row.source==="whatsapp"&&
         <LegalPortalNotice caseId={detail.row.id} conversationId={detail.row.conversation}/>}
       <BusinessNavigation label="Seções da ficha">
@@ -121,26 +129,7 @@ export default async function Advocacy({searchParams}:{searchParams:Promise<Quer
       </ol>
       {!movements.length&&!detail.events.length&&!detail.updates.length&&!workspace.deadlines.length&&!workspace.entries.length&&<p className={muted}>Nenhuma atividade registrada.</p>}
     </ScheduleBlock>}
-    {view==="inicio"&&<ScheduleBlock title="Atendimentos e casos">
-      <form className="flex flex-wrap items-end gap-3" action={path}>
-        <ScheduleLabel title="Buscar caso"><input className={field} name="busca" placeholder="Título, cliente ou número do processo" defaultValue={search}/></ScheduleLabel>
-        <ScheduleLabel title="Etapa"><select className={field} name="status" defaultValue={stage??""}><option value="">Todas as etapas</option>{options(legalStages)}</select></ScheduleLabel><button className={button}>Buscar</button>
-      </form>
-      {list.length ? <ul className="grid gap-2">{list.map(item=><li key={item.id}>
-        <Link className="grid min-w-0 grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2 rounded-xl border bg-card p-3 transition-colors hover:border-brand-soft hover:bg-brand-tint focus-visible:outline-2 focus-visible:outline-brand sm:grid-cols-[auto_minmax(0,1fr)_auto_auto]"
-          href={legalHref(item.id)}>
-          <span className="row-start-1 grid size-9 place-items-center rounded-lg bg-subtle text-brand-text"><Scale size={17} aria-hidden/></span>
-          <span className="min-w-0">
-            <strong className="block break-words text-sm">{item.title}</strong>
-            <span className="mt-0.5 block break-words text-xs text-text-2">{item.contact} · {item.practice}</span>
-          </span>
-          <span className="col-start-2 row-start-2 flex sm:col-start-3 sm:row-start-1">
-            <RecordStatus tone={legalStageTones[item.stage]}>{legalStages[item.stage]}</RecordStatus>
-          </span>
-          <ChevronRight className="col-start-3 row-start-1 text-text-2 sm:col-start-4" size={16} aria-hidden/>
-        </Link>
-      </li>)}</ul> : <p className={muted}>Nenhum atendimento encontrado.</p>}
-    </ScheduleBlock>}
+    {view==="inicio"&&<CasePortfolio actor={actor} filters={filters} date={date}/>}
     {view==="triagem"&&write&&canContact&&<ScheduleBlock title="Registrar atendimento">
       {query.email && !mailbox?.contactId ? <p className={muted}>Vincule um contato a este e-mail para iniciar a triagem.</p> : <>
         <form className="flex flex-wrap items-end gap-3" action={path}>
@@ -175,7 +164,7 @@ export default async function Advocacy({searchParams}:{searchParams:Promise<Quer
             <div className="flex flex-wrap gap-2">
               {inbox&&row.conversation&&<Link className={button} href={"/inbox?conversation="+encodeURIComponent(row.conversation)}>Abrir conversa</Link>}
               {canUseModule(actor,"mailbox")&&row.mail&&<Link className={button} href={"/emails?thread="+encodeURIComponent(row.mail)}>Abrir e-mail</Link>}
-              {canContact&&<Link className={button} href={"/contacts?contato="+encodeURIComponent(row.contactId)}>Abrir contato</Link>}
+              {showContact&&<Link className={button} href={"/contacts?contato="+encodeURIComponent(row.contactId)}>Abrir contato</Link>}
               {pipeline&&row.lead&&<Link className={button} href={"/pipeline?oferta="+encodeURIComponent(row.lead)}>Abrir negociação</Link>}
               {proposalsAccess&&row.proposal&&<Link className={button} href={"/propostas?id="+encodeURIComponent(row.proposal)}>Ver proposta de honorários</Link>}
               {proposalsAccess&&!row.proposal&&<Link className={button} href={"/propostas?nova=1&contactId="+encodeURIComponent(row.contactId)}>Preparar honorários</Link>}

@@ -37,6 +37,10 @@ export default async function Modules() {
           <p className="crm-band-muted">Ative e gerencie as integrações da equipe.</p>
         </div>
       </div>
+      {modules.some(m=>m.active && (m.id==="gym" || isVerticalId(m.id)) && canUseModule(session,m.id)) &&
+        <Link href="/negocios" prefetch={false} className={buttonVariants({variant:"outline"})}>
+          Painel de negócios <ArrowRight size={15} aria-hidden />
+        </Link>}
       <dl className={styles.totals}>
         <div><dt>Ativos</dt><dd>{groups[0].items.length}</dd></div>
         <div><dt>Para ativar</dt><dd>{groups[1].items.length}</dd></div>

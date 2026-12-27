@@ -5,8 +5,9 @@ import type { SessionContext } from "@/lib/auth/session";
 import { getSql } from "@/lib/db";
 import { nativeLinkFilter, nativeVisibility, taskVisibility } from "@/server/access/scope";
 import { proposalsEnabled } from "@/server/proposals/access";
+import { portalEnabled } from "@/server/customer-portal/access";
 import { tasksEnabled } from "@/server/tasks/access";
-import { agencyProjectStates, agencyDeliveryStates } from "@/server/agency/service";
+import { agencyProjectStates, agencyDeliveryStates, type ContactRole } from "@/server/agency/service";
 
 export type Project = {
   id:string; accountId:string; account:string; title:string; summary:string; due:string|null;
@@ -14,8 +15,13 @@ export type Project = {
   proposalId:string|null; billingLead:string|null;
 };
 
-export async function projectList(s:SessionContext, search:string, id?:string) {
-  return getSql()<Project[]>`select p.id,p.account_id as "accountId",a.name account,p.title,p.summary,
+export const projectPageSize = 30;
+export type ProjectFilter = Project["state"] | "late" | "all";
+
+export async function projectList(s:SessionContext, search:string, id?:string,
+  filter?: {state:ProjectFilter;today:string;page:number}) {
+  const db = getSql();
+  return db<Project[]>`select p.id,p.account_id as "accountId",a.name account,p.title,p.summary,
     p.due_date::text due,p.state,p.owner_id as "ownerId",u.name owner,p.published,
     p.proposal_id as "proposalId",f.lead_id as "billingLead"
     from agency_project p join agency_account a on a.organization_id=p.organization_id and a.id=p.account_id
@@ -23,8 +29,21 @@ export async function projectList(s:SessionContext, search:string, id?:string) {
     left join "user" u on u.id=m.user_id
     left join crm_proposal_fulfillment f on f.organization_id=p.organization_id and f.proposal_id=p.proposal_id
     where p.organization_id=${s.organizationId} and (${id ?? null}::uuid is null or p.id=${id ?? null}::uuid)
-      and strpos(lower(concat_ws(' ',p.title,a.name)),lower(${search}))>0
-    order by p.state='done',p.due_date nulls last,p.created_at desc,p.id limit 150`;
+      and strpos(lower(concat_ws(' ',p.title,a.name,u.name)),lower(${search}))>0
+      ${!filter || filter.state==="all" ? db`` : filter.state==="late"
+        ? db`and p.state<>'done' and p.due_date<${filter.today}::date` : db`and p.state=${filter.state}`}
+    order by p.state='done',p.due_date nulls last,p.created_at desc,p.id
+    limit ${filter ? projectPageSize+1 : 150} offset ${filter ? (filter.page-1)*projectPageSize : 0}`;
+}
+
+export async function portfolioTotals(org:string,today:string) {
+  const [totals] = await getSql()<{active:number;planned:number;done:number;late:number}[]>`
+    select count(*) filter(where state='active')::int as active,
+      count(*) filter(where state='planned')::int as planned,
+      count(*) filter(where state='done')::int as done,
+      count(*) filter(where state<>'done' and due_date<${today}::date)::int as late
+    from agency_project where organization_id=${org}`;
+  return totals;
 }
 
 export async function projectOptions(s:SessionContext, proposalId?:string) {
@@ -81,7 +100,7 @@ export async function projectDetail(s:SessionContext, project:Project) {
         and (t.creator_id=w.id or t.assignee_id=w.id or w.id=any(t.coassignee_ids) or w.id=any(t.participant_ids))
         ${taskVisibility(db,s)}
       order by t.status='done',t.due_at nulls last,t.id` : [],
-    canUseModule(s,"contacts") ? db<{id:string;name:string;role:string;conversation:string|null}[]>`select c.id,c.name,ac.role,
+    canUseModule(s,"contacts") ? db<{id:string;name:string;role:ContactRole;conversation:string|null}[]>`select c.id,c.name,ac.role,
       case when ${canUseModule(s,"inbox")} then (select w.id from conversation w where w.organization_id=c.organization_id
         and w.contact_id=c.id and not w.is_test ${nativeVisibility(db,s,"w")}
         order by last_message_at desc nulls last limit 1) end conversation
@@ -103,17 +122,18 @@ export async function maintenancePeriod(org:string) {
 type Quota = {adjustments:number;pages:number;adjustmentsUsed:number;pagesUsed:number};
 export async function maintenanceOverview(s:SessionContext,account:string) {
   const db=getSql(), org=s.organizationId, month=await maintenancePeriod(org);
+  const canReadPortal = canUseModule(s,"inbox") && await portalEnabled(org);
   const [plans, requests, usage]=await Promise.all([
     db<Quota[]>`select p.adjustments,p.pages,
       (select count(*)::int from project_maintenance_use u where u.organization_id=p.organization_id and u.account_id=p.account_id and u.period=${month} and u.kind='adjustment') as "adjustmentsUsed",
       (select count(*)::int from project_maintenance_use u where u.organization_id=p.organization_id and u.account_id=p.account_id and u.period=${month} and u.kind='page') as "pagesUsed"
       from project_maintenance p where p.organization_id=${org} and p.account_id=${account}`,
-    canUseModule(s,"inbox",true) ? db<{id:string;name:string}[]>`select r.id,r.title name from customer_portal_request r
+    canReadPortal && canUseModule(s,"inbox",true) ? db<{id:string;name:string}[]>`select r.id,r.title name from customer_portal_request r
       join agency_contact c on c.organization_id=r.organization_id and c.contact_id=r.contact_id and c.account_id=${account}
       where r.organization_id=${org} and r.status<>'resolved'
         and not exists(select 1 from project_maintenance_use u where u.organization_id=r.organization_id and u.request_id=r.id)
       order by r.updated_at desc,r.id limit 100` : [],
-    canUseModule(s,"inbox") ? db<{id:string;name:string;kind:string;project:string}[]>`select r.id,r.title name,u.kind,p.title project from project_maintenance_use u
+    canReadPortal ? db<{id:string;name:string;kind:string;project:string}[]>`select r.id,r.title name,u.kind,p.title project from project_maintenance_use u
       join customer_portal_request r on r.organization_id=u.organization_id and r.id=u.request_id
       join agency_project p on p.organization_id=u.organization_id and p.id=u.project_id
       where u.organization_id=${org} and u.account_id=${account} and u.period=${month} order by r.title,r.id` : [],

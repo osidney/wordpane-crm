@@ -42,20 +42,24 @@ export async function moduleEntries(input: {
   myDay?: { team: boolean; memberId: string; proposalsThrough: string };
 }): Promise<AgendaEntry[]> {
   const { org, from, to, start, end, timezone, filter, viewer, myDay } = input;
-  if (filter !== "all" && !Object.hasOwn(modules, filter)) return [];
+  const modulesOnly=filter==="business";
+  if (filter !== "all" && !modulesOnly && !Object.hasOwn(modules, filter)) return [];
   const pg = getSql();
   const kinds = input.kinds ?? await agendaModuleKinds(org, viewer);
-  const wants = (kind: Kind) => kinds.has(kind) && (filter === "all" || filter === kind);
+  const wants = (kind: Kind) => kinds.has(kind) && (filter === "all" || filter === kind || (modulesOnly && !["campaign","email","prospect"].includes(kind)));
   const startIso = start.toISOString(), endIso = end.toISOString();
   const [proposals, campaigns, emails, prospects, classes, barber, legal, clinic, pets, projects] = await Promise.all([
-    wants("proposal") ? pg<{ id: string; title: string; name: string; day: string; follow: boolean }[]>`
-      select p.id,p.title,c.name,d.day::text as day,d.follow
+    wants("proposal") ? pg<{ id: string; title: string; name: string; day: string; follow: boolean; agro: boolean }[]>`
+      select p.id,p.title,c.name,d.day::text as day,d.follow,
+        (p.agro_property_id is not null and ${!!viewer && canUseModule(viewer,"agro") && canUseModule(viewer,"contacts")}
+          and exists(select 1 from settings_module sm where sm.organization_id=p.organization_id and sm.module='agro')) as agro
       from crm_proposal p
       join crm_proposal_fulfillment f on f.proposal_id=p.id and f.organization_id=p.organization_id
       join contact c on c.id=p.contact_id and c.organization_id=p.organization_id
       left join crm_proposal_return r on r.id=p.id and r.organization_id=p.organization_id
       cross join lateral (values (p.valid_until,false),(r.return_on,true)) as d(day,follow)
       where p.organization_id=${org} and p.status='published' and f.proposal_sent_at is not null
+        ${modulesOnly?pg`and p.agro_property_id is not null`:pg``}
         and (not d.follow or p.valid_until>=(now() at time zone 'America/Sao_Paulo')::date)
         and d.day between ${from}::date and ${myDay?.proposalsThrough ?? to}::date
         ${myDay && !myDay.team ? pg`and p.created_by=${viewer?.userId ?? ""}` : pg``}` : [],
@@ -128,10 +132,11 @@ export async function moduleEntries(input: {
       description:[c.unit,c.instructor,`${c.capacity} vagas`].filter(Boolean).join(" · "),
       status:new Date(c.at)>new Date()?"Programada":"Realizada",
       recordHref:"/academias?guia=classes&turma="+encodeURIComponent(c.id),recordLabel:"Abrir turma"})),
-    ...proposals.map(p => ({
+    ...proposals.filter(p=>!modulesOnly||p.agro).map(p => ({
       id: p.follow ? p.id+"-retorno" : p.id, kind: "proposal" as const,customer:p.name, day: p.day, time: "", name: p.follow ? "Retorno · " + p.title : p.title,
       description: (p.follow ? "Acompanhar proposta com " : "Validade da proposta enviada · ") + p.name,
       status: p.follow ? p.day < today ? "Retorno em atraso" : "Retorno programado" : p.day < today ? "Vencida" : "Aguardando aceite",
+      ...(p.agro ? { businessModule:"agro" as const } : {}),
       recordHref: "/propostas?id=" + encodeURIComponent(p.id), recordLabel: "Abrir proposta",
     })),
     ...campaigns.map(c => ({

@@ -39,9 +39,9 @@ function StageActions({ project, title, stage, create, edit }: {
   </>;
 }
 
-export function ProjectStages({ project, title, milestones, tasks, timezone, board, create, edit, showTasks }: {
+export function ProjectStages({ project, title, milestones, tasks, timezone, agenda, board, create, edit, showTasks }: {
   project: string; title: string; milestones: Milestone[]; tasks: Task[]; timezone: string;
-  board: boolean; create: boolean; edit: boolean; showTasks: boolean;
+  agenda: boolean; board: boolean; create: boolean; edit: boolean; showTasks: boolean;
 }) {
   const [selected, setSelected] = useState<Task | null>(null);
   const [target, setTarget] = useState("");
@@ -75,7 +75,7 @@ export function ProjectStages({ project, title, milestones, tasks, timezone, boa
 
   return <>
     {board && canMove && <p className="text-sm text-text-2">Arraste pelo ícone do cartão ou use Mover tarefa.</p>}
-    {!milestones.length && <p className="text-sm text-text-2">Adicione uma etapa ou aplique um modelo para organizar as tarefas.</p>}
+    {!milestones.length && <p className="text-sm text-text-2">{edit ? "Adicione uma etapa ou aplique um modelo para organizar as tarefas." : "Nenhuma etapa cadastrada."}</p>}
     {!selected && (message.error || message.notice) && <p role={message.error ? "alert" : "status"}
       className={"text-sm " + (message.error ? "text-danger-text" : "text-brand-text")}>{message.error ?? message.notice}</p>}
     <div className={board ? "grid min-w-0 gap-3 sm:auto-cols-[minmax(16rem,1fr)] sm:grid-flow-col sm:overflow-x-auto sm:pb-2" : "grid min-w-0 gap-3"}>
@@ -114,6 +114,8 @@ export function ProjectStages({ project, title, milestones, tasks, timezone, boa
                 </div>
                 <p className="mt-1 text-xs text-text-2">
                   {stage?.due ? <time dateTime={stage.due}>{stage.due.split("-").reverse().join("/")}</time> : stage ? "Sem prazo da etapa" : null}
+                  {agenda && stage?.due && !stage.done && <Link className="ml-2 text-brand-text underline"
+                    href={"/agenda?vista=dia&tipo=project&data="+stage.due+"#project-"+stage.id}>Ver na Agenda</Link>}
                   {stage && showTasks && " · "}{showTasks && (items.length === 1 ? "1 tarefa" : items.length + " tarefas")}
                 </p>
               </div>

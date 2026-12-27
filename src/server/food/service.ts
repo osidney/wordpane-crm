@@ -56,15 +56,51 @@ export async function foodCatalog(shop:string,publicOnly=true) {
   const [menu,delivery]=await Promise.all([products(sql,shop,publicOnly),zones(sql,shop)]);
   return {menu,delivery:publicOnly?delivery.filter(zone=>zone.active):delivery};
 }
-export async function staffOrders(org:string,shop:string,contact?:string){
+export const orderPageSize=25;
+
+export async function staffOrders(org:string,shop:string,contact?:string,filters?:{
+  search:string; state?:OrderState; source?:Order["source"]; page:number;
+}){
   const sql=getSql();
+  const search=filters?.search.replace(/^#(?=\d)/,"");
   const items=await sql<(Omit<Order,"lines">&{lines:string})[]>`select ${orderFields(sql)} from food_order o
-    where o.organization_id=${org} and o.shop_id=${shop} ${contact?sql`and o.contact_id=${contact}`:sql``} order by
+    where o.organization_id=${org} and o.shop_id=${shop} ${contact?sql`and o.contact_id=${contact}`:sql``}
+      ${filters?.state?sql`and o.state=${filters.state}`:sql``}
+      ${filters?.source?sql`and o.source=${filters.source}`:sql``}
+      ${search?sql`and (strpos(lower(o.buyer_name),lower(${search}))>0 or o.number::text=${search})`:sql``}
+    order by
       case when state in ('new','preparing','ready','dispatched') then 0 when state='awaiting' then 1 else 2 end,
       case when state in ('new','preparing','ready','dispatched') then coalesce(scheduled_at,created_at) end,
-      created_at desc limit 170`;
+      created_at desc,o.id
+    limit ${filters?orderPageSize+1:170} offset ${filters?(filters.page-1)*orderPageSize:0}`;
   return items.map(order);
 }
+
+export async function foodQueueTotals(org:string,shop:string,contact?:string){
+  const sql=getSql();
+  const [row]=await sql<{new:number;preparing:number;ready:number;dispatched:number}[]>`select
+    count(*) filter(where state='new')::int as "new",
+    count(*) filter(where state='preparing')::int as preparing,
+    count(*) filter(where state='ready')::int as ready,
+    count(*) filter(where state='dispatched')::int as dispatched
+    from food_order where organization_id=${org} and shop_id=${shop} ${contact?sql`and contact_id=${contact}`:sql``}
+      and state in ('new','preparing','ready','dispatched')`;
+  return row;
+}
+
+// A ficha permanece aberta quando uma transição tira o pedido da fila filtrada.
+export async function staffOrderDetail(org:string,shop:string,id:string,contact?:string){
+  const sql=getSql();
+  const [raw]=await sql<(Omit<Order,"lines">&{lines:string})[]>`select ${orderFields(sql)}
+    from food_order o where o.organization_id=${org} and o.shop_id=${shop} and o.id=${id}
+    ${contact?sql`and o.contact_id=${contact}`:sql``}`;
+  if(!raw)return null;
+  const events=await sql<{id:string;state:OrderState|"receipt";at:string}[]>`
+    select id::text,state,created_at::text as at from food_event
+    where organization_id=${org} and order_id=${raw.id} order by created_at,food_event.id limit 60`;
+  return {...order(raw),events};
+}
+
 export async function findFoodOrder(shop:string,id:string){
   const sql=getSql();
   const [row]=await sql<(Omit<Order,"lines">&{lines:string})[]>`select ${orderFields(sql)} from food_order o where shop_id=${shop} and id=${id} and source<>'ifood'`;

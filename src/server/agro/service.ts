@@ -1,5 +1,6 @@
 import { getSql } from "@/lib/db";
-import type { Product } from "@/lib/proposals";
+import type { Product, Summary } from "@/lib/proposals";
+export const agroPageSize = 24;
 
 export type AgroProperty = {
   id: string;
@@ -14,7 +15,7 @@ export type AgroProperty = {
 
 export type AgroProduct = Product & { sku: string; category: string; unit: string; imageUrl: string; shareOnWhatsApp: boolean };
 
-export function properties(org: string, search: string, contact?: string, property?: string) {
+export function properties(org: string, search: string, contact?: string, property?: string, page?: number) {
   const sql = getSql();
   return sql<AgroProperty[]>`
     select p.id,p.name,p.municipality,p.crops,p.season,p.area_hectares::text as area,p.notes,
@@ -27,11 +28,14 @@ export function properties(org: string, search: string, contact?: string, proper
       where l.organization_id=p.organization_id and l.property_id=p.id and c.archived_at is null
     ) links on true
     where p.organization_id=${org}
-      and (${search}='' or position(lower(${search}) in lower(concat_ws(' ',p.name,p.municipality,p.crops,p.season)))>0)
+      and (${search}='' or position(lower(${search}) in lower(concat_ws(' ',p.name,p.municipality,p.crops,p.season)))>0
+        or exists(select 1 from agro_property_contact l join contact c on c.organization_id=l.organization_id and c.id=l.contact_id
+          where l.organization_id=p.organization_id and l.property_id=p.id and c.archived_at is null
+            and strpos(lower(c.name),lower(${search}))>0))
       ${property ? sql`and p.id=${property}` : sql``}
       ${contact ? sql`and exists(select 1 from agro_property_contact l
         where l.organization_id=p.organization_id and l.property_id=p.id and l.contact_id=${contact})` : sql``}
-    order by p.name,p.id limit 100`;
+    order by p.name,p.id limit ${page ? agroPageSize+1 : 100} offset ${page ? (page-1)*agroPageSize : 0}`;
 }
 
 export async function quoteProperty(org: string, propertyId: string, contactId: string) {
@@ -43,24 +47,58 @@ export async function quoteProperty(org: string, propertyId: string, contactId: 
   return row;
 }
 
-export function agroCatalog(org: string, search = "", featuredOnly = false) {
-  return getSql()<AgroProduct[]>`
+export function agroCatalog(org: string, search = "", featuredOnly = false, page?: number, product?: string) {
+  const sql = getSql();
+  return sql<AgroProduct[]>`
     select p.id,p.name,p.description,p.unit_cents as "unitCents",coalesce(a.sku,'') sku,
       coalesce(a.category,'') category,coalesce(a.unit,'') unit,coalesce(a.image_url,'') as "imageUrl",
       coalesce(a.share_on_whatsapp,false) as "shareOnWhatsApp"
     from proposal_product p left join agro_catalog_item a on a.organization_id=p.organization_id and a.product_id=p.id
     where p.organization_id=${org} and p.archived_at is null and (not ${featuredOnly} or (a.image_url<>'' and a.share_on_whatsapp))
       and (${search}='' or position(lower(${search}) in lower(concat_ws(' ',p.name,a.sku,a.category)))>0)
-    order by p.name,p.id limit 100`;
+      ${product ? sql`and p.id=${product}` : sql``}
+    order by p.name,p.id limit ${page ? agroPageSize+1 : 100} offset ${page ? (page-1)*agroPageSize : 0}`;
 }
 
-export function agroQuotes(org: string, propertyIds: string[]) {
-  if (!propertyIds.length) return Promise.resolve([]);
+export type AgroQuote = Pick<Summary,"id"|"title"|"status"|"customerName"|"totalCents"|"validUntil"> & {
+  propertyId:string; property:string; sent:boolean;
+};
+
+export function agroQuotes(org: string, search: string, page:number, property?:string, status?:Summary["status"]) {
   const sql = getSql();
-  return sql<{ id: string; propertyId: string; title: string; status: "draft" | "published" | "accepted" }[]>`
-    select p.id,p.agro_property_id as "propertyId",p.title,p.status from crm_proposal p
-    where p.organization_id=${org} and p.agro_property_id in ${sql(propertyIds)}
-    order by p.updated_at desc,p.id limit 200`;
+  return sql<AgroQuote[]>`
+    select p.id,p.agro_property_id as "propertyId",r.name as property,p.title,p.status,c.name as "customerName",
+      p.total_cents as "totalCents",p.valid_until::text as "validUntil",f.proposal_sent_at is not null as sent
+    from crm_proposal p
+    join agro_property r on r.organization_id=p.organization_id and r.id=p.agro_property_id
+    join contact c on c.organization_id=p.organization_id and c.id=p.contact_id
+    left join crm_proposal_fulfillment f on f.organization_id=p.organization_id and f.proposal_id=p.id
+    where p.organization_id=${org}
+      ${property ? sql`and r.id=${property}` : sql``}
+      ${status ? sql`and p.status=${status}` : sql``}
+      and (${search}='' or strpos(lower(concat_ws(' ',p.title,r.name,c.name)),lower(${search}))>0)
+    order by p.updated_at desc,p.id limit ${agroPageSize+1} offset ${(page-1)*agroPageSize}`;
+}
+
+export async function agroSummary(org: string, contacts: boolean, catalog: boolean) {
+  const sql = getSql();
+  const [[farms],[products],[quotes]] = await Promise.all([
+    contacts ? sql<{count:number;area:number;people:number}[]>`
+      select count(*)::int as count,coalesce(sum(area_hectares),0)::float8 as area,
+        (select count(distinct l.contact_id)::int from agro_property_contact l
+          join contact c on c.organization_id=l.organization_id and c.id=l.contact_id and c.archived_at is null
+          where l.organization_id=${org}) as people
+      from agro_property where organization_id=${org}` : [],
+    catalog ? sql<{count:number;featured:number}[]>`
+      select count(*)::int as count,count(*) filter(where a.share_on_whatsapp and a.image_url<>'')::int as featured
+      from proposal_product p left join agro_catalog_item a on a.organization_id=p.organization_id and a.product_id=p.id
+      where p.organization_id=${org} and p.archived_at is null` : [],
+    contacts && catalog ? sql<{draft:number;published:number;accepted:number}[]>`
+      select count(*) filter(where status='draft')::int as draft,count(*) filter(where status='published')::int as published,
+        count(*) filter(where status='accepted')::int as accepted
+      from crm_proposal where organization_id=${org} and agro_property_id is not null` : [],
+  ]);
+  return { farms, products, quotes };
 }
 
 export async function agroProductUnit(org: string, id: string) {

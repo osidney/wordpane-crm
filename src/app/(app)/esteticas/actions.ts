@@ -1,7 +1,8 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { notFound } from "next/navigation";
+import { createHash } from "node:crypto";
+import { notFound, redirect } from "next/navigation";
 import { z } from "zod";
 import { canUseModule, needsConversationFilter } from "@/lib/auth/crm-access";
 import { getSessionOrNull } from "@/lib/auth/session";
@@ -12,6 +13,7 @@ import { agendaEnabled } from "@/server/agenda/flag";
 import { getSettings } from "@/server/agenda/settings";
 import { BookingError, cancelBooking, markBookingStatus } from "@/server/agenda/service";
 import { createTask } from "@/server/tasks/service";
+import { TaskLinkError } from "@/server/tasks/sources";
 import { TaskError } from "@/server/tasks/model";
 import { tasksEnabled } from "@/server/tasks/access";
 import {
@@ -38,7 +40,7 @@ const operation = z.discriminatedUnion("op", [
   z.object({ op:z.literal("book"),contactId:contact,procedureId:uuid,professionalId:uuid,packageId:optionalId,startsAt:z.iso.datetime(),
     kind:z.enum(["evaluation","session"]),requestId:uuid }),
   z.object({ op:z.literal("attendance"),id:uuid,status:z.enum(["realizada","no_show","cancelada"]) }),
-  z.object({ op:z.literal("followup"),source:z.enum(["package","appointment"]),id:uuid,dueOn:z.iso.date(),requestId:uuid }),
+  z.object({ op:z.literal("followup"),source:z.enum(["package","appointment"]),id:uuid,dueOn:z.iso.date() }),
 ]);
 
 export async function manageAesthetics(_: ActionFeedback, data: FormData): Promise<ActionFeedback> {
@@ -51,6 +53,7 @@ export async function manageAesthetics(_: ActionFeedback, data: FormData): Promi
 
   const form = parsed.data, { organizationId: org } = session, db = getSql();
   let notice = "Alteração registrada.";
+  let destination:string | undefined;
   try {
     switch (form.op) {
       case "saveProfessional": {
@@ -89,8 +92,7 @@ export async function manageAesthetics(_: ActionFeedback, data: FormData): Promi
       }
       case "purchase":
         if (!canUseModule(session,"contacts") || (form.leadId && !canUseModule(session,"pipeline"))) notFound();
-        await registerAestheticsPurchase(org, form);
-        notice = "Pacote registrado.";
+        destination="/esteticas?guia=packages&pacote="+encodeURIComponent(await registerAestheticsPurchase(org, form))+"#pacote";
         break;
       case "cancelPackage":
         await cancelAestheticsPackage(org, form.id);
@@ -98,8 +100,7 @@ export async function manageAesthetics(_: ActionFeedback, data: FormData): Promi
         break;
       case "book":
         if (!agendaEnabled() || !canUseModule(session,"calendar",true) || !canUseModule(session,"contacts")) notFound();
-        await bookAestheticsVisit(org, { ...form, actorUserId:session.userId });
-        notice = "Atendimento agendado.";
+        destination="/esteticas?guia=appointments&atendimento="+encodeURIComponent(await bookAestheticsVisit(org, { ...form, actorUserId:session.userId }))+"#atendimento";
         break;
       case "attendance": {
         if (!agendaEnabled() || !canUseModule(session,"calendar",true)) notFound();
@@ -122,22 +123,29 @@ export async function manageAesthetics(_: ActionFeedback, data: FormData): Promi
           ? await aestheticsPackages(org,dayIsoInTz(new Date(),timezone),{id:form.id})
           : await aestheticsAppointments(org,{id:form.id});
         if (!entry || !dueAt) throw new AestheticsError("Confira o registro e a data do retorno.");
-        await createTask(session,{
+        if(dueAt<=new Date()) throw new AestheticsError("O retorno às 9h precisa estar no futuro.");
+        const key=createHash("sha256").update(JSON.stringify(["aesthetics-return",form.source,entry.id,form.dueOn])).digest("hex");
+        const requestId=`${key.slice(0,8)}-${key.slice(8,12)}-4${key.slice(13,16)}-8${key.slice(17,20)}-${key.slice(20,32)}`;
+        const links=[{kind:"contact",id:entry.contactId}];
+        if("bookingId" in entry && entry.status!=="cancelada" && agendaEnabled() && canUseModule(session,"calendar"))
+          links.push({kind:"booking",id:entry.bookingId});
+        const task=await createTask(session,{
           title:("Retorno de estética · " + entry.customer).slice(0,150),
           description:("Acompanhar " + ("name" in entry ? entry.name : entry.procedure) + "."),
-          dueAt:dueAt.toISOString(), requestId:form.requestId,
-          links:[{kind:"contact",id:entry.contactId}],
+          dueAt:dueAt.toISOString(), requestId, links, reminderMinutes:15,
         });
-        notice = "Tarefa de retorno criada.";
+        if(!task) throw new AestheticsError("Não foi possível localizar a tarefa de retorno.");
+        notice = "Retorno registrado em Minhas tarefas, com lembrete de 15 minutos.";
         break;
       }
     }
   } catch (error) {
-    if (error instanceof AestheticsError || error instanceof BookingError || error instanceof TaskError) return {error:error.message};
+    if (error instanceof AestheticsError || error instanceof BookingError || error instanceof TaskError || error instanceof TaskLinkError) return {error:error.message};
     if ((error as {message?:string})?.message === "aesthetics_package_credit_unavailable")
       return {error:"O pacote está cancelado ou não tem mais crédito para concluir esta sessão."};
     throw error;
   }
   for (const path of ["/esteticas","/agenda","/meu-dia","/tarefas","/portal"]) revalidatePath(path);
+  if(destination) redirect(destination);
   return { notice };
 }

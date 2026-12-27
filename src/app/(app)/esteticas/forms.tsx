@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import { ActionForm } from "@/components/automation/action-form";
 import { manageAesthetics } from "./actions";
 
-export const field = "min-h-10 min-w-0 w-full rounded-xl border bg-background px-3 py-2 text-sm";
+export { formFieldClass as field } from "@/components/ui/form-field";
 export const panel = "min-w-0 space-y-4 rounded-2xl border bg-card p-4 sm:p-5";
 export const grid = "grid items-start gap-4 lg:grid-cols-2";
 export const muted = "text-sm text-text-2";

@@ -1,0 +1,223 @@
+.split,
+.clients {
+  display: grid;
+  gap: var(--wp-gap);
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+}
+@media (min-width: 1024px) {
+  .split {
+    grid-template-columns: minmax(0, 1fr) minmax(19rem, 31%);
+  }
+  .clients {
+    grid-template-columns: minmax(17rem, 28%) minmax(0, 1fr);
+  }
+}
+.subtitle,
+.icon,
+.tile > a,
+.event,
+.client,
+.scheduleLink,
+.banner span,
+.search {
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+  min-width: 0;
+}
+.subtitle {
+  margin-bottom: 0.875rem;
+  font-weight: 680;
+  letter-spacing: -0.025em;
+}
+.subtitle span {
+  font-size: 0.75rem;
+  padding: 0.15rem 0.5rem;
+  border-radius: 0.55rem;
+  background: var(--accent-tint);
+  color: var(--accent-text);
+}
+.subtitle svg,
+.scheduleLink,
+.client:hover,
+.event:hover strong {
+  color: var(--accent-text);
+}
+.tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
+  gap: 1rem;
+}
+.tile {
+  --feature: var(--accent-text);
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  background: var(--bg-raised);
+  border: 1px solid var(--border);
+  box-shadow: var(--wp-panel-shadow);
+  border-radius: var(--wp-panel-radius);
+}
+.tile:nth-child(4n + 2) {
+  --feature: var(--wp-blue);
+}
+.tile:nth-child(4n + 3) {
+  --feature: var(--wp-teal);
+}
+.tile:nth-child(4n + 4) {
+  --feature: var(--wp-amber);
+}
+.tile:hover,
+.tile:focus-within {
+  border-color: color-mix(in srgb, var(--accent-text) 45%, var(--border));
+}
+.tile > a:first-child {
+  display: grid;
+  align-content: start;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  padding: 1.1rem;
+  flex: 1;
+  overflow-wrap: anywhere;
+}
+.tile strong {
+  font-size: 1rem;
+  letter-spacing: -0.025em;
+}
+.icon {
+  width: 2.35rem;
+  height: 2.35rem;
+  justify-content: center;
+  color: var(--feature);
+  background: color-mix(in srgb, var(--feature) 10%, var(--bg-raised));
+  border-radius: 0.75rem;
+}
+.tile p,
+.empty {
+  grid-column: 1/-1;
+  color: var(--text-2);
+  font-size: 0.84rem;
+  line-height: 1.55;
+}
+.scheduleLink {
+  padding: 0.8rem 1.1rem;
+  border-top: 1px solid var(--border);
+  font-size: 0.79rem;
+  font-weight: 600;
+}
+.scheduleLink svg:last-child {
+  margin-left: auto;
+}
+.scheduleLink:hover {
+  text-decoration: underline;
+}
+.rail {
+  display: grid;
+  min-width: 0;
+  gap: 1rem;
+}
+.banner {
+  background:
+    radial-gradient(
+      ellipse at 110% 120%,
+      transparent 0 40%,
+      #ffffff0c 40.5% 44%,
+      transparent 44.5% 48%,
+      #ffffff0a 48.5% 52%,
+      transparent 52.5%
+    ),
+    linear-gradient(
+      120deg,
+      color-mix(in srgb, var(--accent) 34%, #0c2024),
+      color-mix(in srgb, var(--accent) 74%, #042127)
+    );
+  color: white;
+  border-radius: var(--wp-panel-radius);
+  padding: 1.35rem;
+}
+.banner span {
+  font-weight: 650;
+  font-size: 0.7rem;
+  letter-spacing: 0.11em;
+  text-transform: uppercase;
+}
+.banner strong {
+  display: block;
+  font-size: 1.55rem;
+  letter-spacing: -0.04em;
+  margin: 0.65rem 0 0.15rem;
+}
+.banner p {
+  font-size: 0.84rem;
+}
+.event,
+.client {
+  font-size: 0.85rem;
+  padding: 0.75rem 0.35rem;
+  border-radius: 0.6rem;
+  justify-content: space-between;
+  overflow-wrap: anywhere;
+}
+.event time {
+  flex: none;
+  min-width: 3.7rem;
+  display: grid;
+  gap: 0.2rem;
+  font-size: 0.75rem;
+  color: var(--text-2);
+  font-variant-numeric: tabular-nums;
+}
+.event time b {
+  color: var(--accent-text);
+}
+.event span {
+  flex: 1;
+}
+.event small,
+.client small {
+  display: block;
+  color: var(--text-2);
+  font-size: 0.76rem;
+  margin-top: 0.18rem;
+}
+.client {
+  font-weight: 530;
+  padding-inline: 0.65rem;
+}
+.client svg,
+.event svg,
+.search button {
+  flex: none;
+}
+.client:hover,
+.event:hover {
+  background: var(--bg-hover);
+}
+.client[aria-current="page"] {
+  background: var(--accent-tint);
+  color: var(--accent-text);
+}
+.search input {
+  border: 1px solid var(--border-strong);
+  border-radius: 0.625rem;
+  padding: 0.65rem 0.8rem;
+  min-width: 0;
+  flex: 1;
+  font-size: 0.84rem;
+  background: var(--bg-raised);
+}
+@media (max-width: 560px) {
+  .client {
+    flex-wrap: wrap;
+  }
+  .client > span:first-child {
+    width: 100%;
+  }
+  .client > span + span {
+    max-width: 80%;
+  }
+  .event {
+    gap: 0.4rem;
+    padding-inline: 0;
+  }
+}

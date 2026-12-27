@@ -3,7 +3,7 @@ import { randomUUID } from "node:crypto";
 import { getSql } from "@/lib/db";
 import type { SessionContext } from "@/lib/auth/session";
 import type { PortalMember } from "@/server/customer-portal/access";
-import { changeLegalCase, createLegalCase, downloadLegal, legalAgendaRows, legalContacts, legalDetails, legalList, legalPortal, legalReminder, uploadLegalPortal } from "@/server/legal/service";
+import { changeLegalCase, createLegalCase, downloadLegal, legalAgendaRows, legalContacts, legalDetails, legalList, legalSummary, legalPortal, legalReminder, uploadLegalPortal } from "@/server/legal/service";
 
 async function main() {
   assert.match(new URL(process.env.DATABASE_URL??"").pathname,/^\/wordpane_advocacia_qa$/);
@@ -30,6 +30,14 @@ async function main() {
     assert.equal((await detail(admin,caseId))?.matches,1);
     assert.equal(await detail(teammate,caseId),null);
     assert.equal((await legalList(teammate,"")).length,0);
+    assert.deepEqual({...await legalSummary(teammate)},{open:0,mine:0,triage:0,late:0});
+    assert.deepEqual({...await legalSummary(admin)},{open:2,mine:2,triage:2,late:0});
+    const owned=await legalList(admin,"João",undefined,"mine");
+    assert.equal(owned.length,1);
+    assert.equal(owned[0]?.id,caseId);
+    assert.equal(owned[0]?.responsible,"Advogado");
+    assert.equal(owned[0]?.total,1);
+    assert.equal((await legalList(admin,"",undefined,"mine",2)).length,0);
     const activate={op:"details",title:source.title,practice:source.practice,summary:source.summary,process:"",stage:"active"} as const;
     await assert.rejects(changeLegalCase(admin,caseId,activate),/conflitos/);
     await changeLegalCase(admin,caseId,{op:"review",acknowledged:true});
@@ -65,6 +73,12 @@ async function main() {
     assert.ok(event);
     assert.equal((await legalAgendaRows(admin,new Date(),end,"America/Sao_Paulo",false)).length,0);
     await changeLegalCase(admin,caseId,{op:"eventState",record:event.id,state:"confirmed",shared:false});
+    assert.equal((await legalSummary(teammate)).open,1);
+    assert.equal((await legalSummary(teammate)).mine,0);
+    const [listed]=await legalList(teammate,"","active","open");
+    assert.equal(listed?.id,caseId);
+    assert.equal(listed?.late,false);
+    assert.equal(new Date(listed?.deadline??0).toISOString(),eventDate.toISOString());
     const events=await legalAgendaRows(teammate,new Date(),end,"America/Sao_Paulo",false);
     assert.equal(events[0]?.name,"Prazo jurídico");
     assert.ok(!JSON.stringify(events).includes("Prazo interno"));

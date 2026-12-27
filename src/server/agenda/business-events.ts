@@ -21,6 +21,7 @@ type Row = {
  * infer outstanding installments from a subscription's first payment. */
 export async function businessEvents(
   input: UnifiedInput,
+  modulesOnly = false,
 ): Promise<UnifiedEntry[]> {
   const { org, viewer, modules, team, memberId, start, end, timezone } = input;
   if (org !== viewer.organizationId || end <= start) return [];
@@ -69,7 +70,7 @@ export async function businessEvents(
       ),
     );
   }
-  if (commerce) {
+  if (!modulesOnly && commerce) {
     // The contract's end and minimum dates are exclusive, as on the contract screen.
     read(
       "contract",
@@ -150,7 +151,7 @@ export async function businessEvents(
           name: r.title,
           status: "Renovação prevista",
           description: r.customer,
-          href: "/agencias?conta=" + r.ref,
+          href: "/agencias?conta=" + r.ref + "#contrato-" + r.id,
           attention: true,
         }),
       );
@@ -174,13 +175,13 @@ export async function businessEvents(
               ? "Ajustes solicitados"
               : "Entrega prevista",
         description: r.customer,
-        href: "/agencias?conta=" + r.ref,
+        href: "/agencias?conta=" + r.ref + "#entrega-" + r.id,
         attention: r.state === "changes",
       }),
     );
   }
   if (!team) return (await Promise.all(jobs)).flat();
-  if (contacts) {
+  if (!modulesOnly && contacts) {
     // Match the configured audience and the CRM's Feb 29 policy. No guessed birthday year.
     read(
       "birthday",
@@ -219,7 +220,7 @@ export async function businessEvents(
       }),
     );
   }
-  if (modules.has("shop_orders") && canUseModule(viewer, "inbox"))
+  if (!modulesOnly && modules.has("shop_orders") && canUseModule(viewer, "inbox"))
     read(
       "digital",
       pg<Row[]>`
@@ -249,14 +250,14 @@ export async function businessEvents(
       pg<Row[]>`
  select g.id,g.end_date::text as at,p.name title,c.name customer,c.id ref from gym_membership g
  join gym_plan p on p.organization_id=g.organization_id and p.id=g.plan_id
- join contact c on c.organization_id=g.organization_id and c.id=g.contact_id
+ join contact c on c.organization_id=g.organization_id and c.id=g.contact_id and c.archived_at is null
  where g.organization_id=${org} and g.status='active' and g.end_date ${range}`,
       (r) => ({
         kind: "service",
         name: r.title,
         description: "Academia · " + r.customer,
         status: "Fim da matrícula",
-        href: "/academias?guia=members&contato=" + encodeURIComponent(r.ref),
+        href: "/academias?guia=members&matricula=" + r.id + "&contato=" + encodeURIComponent(r.ref),
         attention: true,
       }),
     );
@@ -265,7 +266,7 @@ export async function businessEvents(
       "aesthetics",
       pg<Row[]>`
  select p.id,p.expires_on::text as at,p.name title,c.name customer,p.id ref from aesthetics_package p
- join contact c on c.organization_id=p.organization_id and c.id=p.contact_id
+ join contact c on c.organization_id=p.organization_id and c.id=p.contact_id and c.archived_at is null
  where p.organization_id=${org} and p.cancelled_at is null and p.expires_on ${range} and p.sessions>p.used_sessions`,
       (r) => ({
         kind: "package",
@@ -282,14 +283,14 @@ export async function businessEvents(
       pg<Row[]>`
  select p.id,p.expires_on::text as at,p.title,c.name customer,a.name ref from petshop_package p
  join petshop_pet a on a.organization_id=p.organization_id and a.id=p.pet_id and not a.archived
- join contact c on c.organization_id=a.organization_id and c.id=a.contact_id
+ join contact c on c.organization_id=a.organization_id and c.id=a.contact_id and c.archived_at is null
  where p.organization_id=${org} and p.expires_on ${range} and p.credits>p.consumed`,
       (r) => ({
         kind: "package",
         name: r.title,
         description: "Pet shop · " + r.ref + " · " + r.customer,
         status: "Fim da validade",
-        href: "/petshops?guia=pacotes",
+        href: "/petshops?guia=pacotes&pacote=" + r.id,
         attention: true,
       }),
     );
@@ -299,7 +300,7 @@ export async function businessEvents(
       pg<Row[]>`
  select p.id,p.expires_on::text as at,s.name title,c.name customer,p.module ref from vertical_package p
  join vertical_service s on s.organization_id=p.organization_id and s.module=p.module and s.id=p.service_id
- join contact c on c.organization_id=p.organization_id and c.id=p.contact_id
+ join contact c on c.organization_id=p.organization_id and c.id=p.contact_id and c.archived_at is null
  where p.organization_id=${org} and p.module=any(${verticals}::text[]) and p.status='active' and p.expires_on ${range} and p.total>p.used`,
       (r) => ({
         kind: "package",
@@ -307,7 +308,7 @@ export async function businessEvents(
         description:
           (r.ref === "barber" ? "Barbearia" : "Clínica") + " · " + r.customer,
         status: "Fim da validade",
-        href: r.ref === "barber" ? "/barbearias?guia=pacotes" : "/clinicas",
+        href: r.ref === "barber" ? "/barbearias?guia=pacotes&pacote=" + r.id : "/clinicas",
         attention: true,
       }),
     );

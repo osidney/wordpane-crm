@@ -13,6 +13,8 @@ import { moveProjectTask } from "@/server/tasks/service";
 import { TaskError } from "@/server/tasks/model";
 import { TaskLinkError } from "@/server/tasks/sources";
 import { proposalsEnabled } from "@/server/proposals/access";
+import { deliveryRevision, reviseDelivery } from "@/server/agency/delivery";
+import { portalEnabled } from "@/server/customer-portal/access";
 import type { ActionFeedback } from "@/components/automation/action-form";
 
 const title=z.string().trim().min(1).max(140);
@@ -36,6 +38,7 @@ const schema=z.discriminatedUnion("op",[
   z.object({op:z.literal("contact"),...base,contact:z.string().trim().min(1).max(150),role:z.enum(["main","approval","finance"])}),
   z.object({op:z.literal("delivery"),...base,title,body,date,url}),
   z.object({op:z.literal("review"),...base,delivery:uuid}),
+  deliveryRevision,
   z.object({op:z.literal("maintenance"),...base,adjustments:z.coerce.number().int().min(0).max(500),pages:z.coerce.number().int().min(0).max(500)}),
   z.object({op:z.literal("maintenanceUse"),...base,request:uuid,kind:z.enum(["adjustment","page"])}),
   z.object({op:z.literal("entry"),...base,kind:z.enum(["note","link","time","cost"]),title,body,url,date,
@@ -56,7 +59,8 @@ export async function projectAction(_:ActionFeedback,form:FormData):Promise<Acti
   if (e.op==="entry" && e.kind==="cost" && !canUseModule(s,"finance",true)) notFound();
   if (e.op==="create" && e.proposal && (!canUseModule(s,"proposals") || !await proposalsEnabled(org))) notFound();
 
-  if (e.op==="maintenanceUse" && !canUseModule(s,"inbox",true)) notFound();
+  if (e.op==="maintenanceUse" && (!canUseModule(s,"inbox",true) || !await portalEnabled(org))) notFound();
+  if (e.op==="review" && !await portalEnabled(org)) return error("Ative o portal do cliente para solicitar a aprovação.");
   const month=e.op==="maintenanceUse" ? await maintenancePeriod(org) : null;
   const result=await pg.begin(async tx=>{
     const event=(project:string,title:string,body="")=>tx`insert into project_entry(organization_id,project_id,actor_id,kind,title,body)
@@ -159,9 +163,15 @@ export async function projectAction(_:ActionFeedback,form:FormData):Promise<Acti
           values(${org},${e.project},${e.title},${e.body},${e.url},${e.date})`;
         await event(e.project,"Entrega criada",e.title);
         break;
+      case "reviseDelivery": {
+        const response = await reviseDelivery(tx, org, String(project.account_id), e);
+        if (response.error) return response;
+        await event(e.project, e.previous==="changes" ? "Entrega reenviada para aprovação" : "Rascunho atualizado", e.title);
+        break;
+      }
       case "review": {
         const [row]=await tx`update agency_delivery d set state='review',submitted_at=now() where d.organization_id=${org}
-          and d.project_id=${e.project} and d.id=${e.delivery} and d.state in ('draft','changes') and ${project.published}
+          and d.project_id=${e.project} and d.id=${e.delivery} and d.state='draft' and ${project.published}
           and exists(select 1 from agency_contact ac join contact c on c.organization_id=ac.organization_id and c.id=ac.contact_id and c.archived_at is null
             where ac.organization_id=d.organization_id and ac.account_id=${project.account_id} and ac.role in ('main','approval')) returning title`;
         if (!row) return error("Compartilhe o projeto e vincule um contato para aprovar a entrega.");
@@ -205,7 +215,7 @@ export async function projectAction(_:ActionFeedback,form:FormData):Promise<Acti
     return success;
   });
   if ("notice" in result) {
-    for (const path of ["/projetos","/agencias","/portal","/meu-dia"]) revalidatePath(path);
+    for (const path of ["/projetos","/agencias","/portal","/meu-dia","/agenda","/inbox"]) revalidatePath(path);
   }
   return result;
 }

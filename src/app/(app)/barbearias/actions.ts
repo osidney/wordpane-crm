@@ -24,6 +24,7 @@ export async function manageBarber(operation: "profile" | "commission" | "follow
         notice = result.already ? "Já existe uma tarefa para este retorno." : "Tarefa de retorno criada.";
         revalidatePath("/tarefas");
         revalidatePath("/meu-dia");
+        revalidatePath("/agenda");
       } else {
         await saveBarberProfile(actor.organizationId, data);
         notice = "Preferências salvas.";

@@ -159,17 +159,22 @@ async function consume(store:Store,event:Event){
   });
 }
 
-export async function pollIFood(){
-  if(!ifoodOn()) return;
+export async function pollIFood(scope?:{org:string;shop:string}){
+  if(!ifoodOn()){
+    if(scope)throw new FoodError("A integração com o iFood está desativada.");
+    return;
+  }
   const pg=getSql();
   // Claim a polling round using a persisted timestamp so another replica cannot compete.
   const batch=await pg<Store[]>`update food_shop s set ifood_synced_at=now()
     where s.id in (select t.id from food_shop t join settings_module m on m.organization_id=t.organization_id and m.module='food'
       where t.ifood_merchant is not null and t.ifood_credentials is not null
+      ${scope?pg`and t.organization_id=${scope.org} and t.id=${scope.shop}`:pg``}
       and (t.ifood_synced_at is null or t.ifood_synced_at<now()-interval '29 seconds')
       order by t.ifood_synced_at asc nulls first limit 8 for update of t skip locked)
     returning ${pg.unsafe(storeSelect)}`;
-  await Promise.allSettled(batch.map(async store=>{
+  if(scope&&!batch.length)throw new FoodError("A loja não está conectada ou foi consultada há menos de 30 segundos.");
+  const results=await Promise.allSettled(batch.map(async store=>{
     try{
       const result=await api(store,"/events/v1.0/events:polling");
       const events=z.array(z.unknown()).parse(result??[]);
@@ -182,11 +187,15 @@ export async function pollIFood(){
         catch {failed=true;}
       }
       if(confirmed.length) await api(store,"/events/v1.0/events/acknowledgment",confirmed.map(id=>({id})));
-      await pg`update food_shop set ifood_error=${failed?"Há eventos aguardando nova tentativa.":null} where id=${store.shop}`;
+      if(failed)throw new FoodError("Há eventos aguardando nova tentativa.");
+      await pg`update food_shop set ifood_error=null where organization_id=${store.org} and id=${store.shop}`;
     }catch(error){
-      await pg`update food_shop set ifood_error=${error instanceof FoodError?error.message:"Falha ao sincronizar pedidos."} where id=${store.shop}`;
+      const failure=error instanceof FoodError?error:new FoodError("Falha ao sincronizar pedidos.");
+      await pg`update food_shop set ifood_error=${failure.message} where organization_id=${store.org} and id=${store.shop}`;
+      throw failure;
     }
   }));
+  if(scope&&results[0]?.status==="rejected")throw results[0].reason;
 }
 
 export async function ifoodReasons(org:string,shop:string,id:string){

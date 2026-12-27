@@ -75,6 +75,7 @@ export async function reviewedRecords(
       continue;
     }
     for (const r of rows) {
+      if (module === "petshop" && r.status === "Retirado" && !canUseModule(s, "contacts")) continue;
       if (
         (module === "aesthetics" ||
           (module === "petshop" && r.status === "Retirado")) &&

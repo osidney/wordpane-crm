@@ -15,10 +15,14 @@ import { appointmentLabels } from "@/server/vertical-scheduling/service";
 
 type Reader = (actor:SessionContext,contact:string)=>Promise<BusinessConversationRecord[]>;
 
-export async function conversationBusinessModules(actor:SessionContext) {
+export async function availableBusinessModules(actor:SessionContext) {
   const rows=await getSql()<{module:ConversationBusiness}[]>`select module from settings_module where organization_id=${actor.organizationId} order by (module='legal') desc,module`;
-  return rows.flatMap(({module})=>Object.hasOwn(conversationBusinesses,module) && canUseModule(actor,module) &&
-    (!["agro","barber","clinic","food"].includes(module) || canUseModule(actor,"contacts")) ? [module] : []);
+  return rows.flatMap(({module})=>Object.hasOwn(conversationBusinesses,module) && canUseModule(actor,module) ? [module] : []);
+}
+
+export async function conversationBusinessModules(actor:SessionContext) {
+  return (await availableBusinessModules(actor)).filter(module=>
+    !["agro","barber","clinic","food"].includes(module) || canUseModule(actor,"contacts"));
 }
 
 function destination(module:ConversationBusiness, query:Record<string,string>) {
@@ -192,7 +196,7 @@ export async function conversationBusinessRecords(actor:SessionContext,contact:s
   const modules=(await conversationBusinessModules(actor)).filter(m=>!requested||requested.includes(m));
   const groups=await Promise.all(modules.map(async module=>({module,records:await readers[module](actor,contact)})));
   // Com dois módulos consultados, preserve a conta da agência sem repetir os projetos.
-  if(requested?.includes("agency") && requested.includes("projects") && groups.some(group=>group.module==="projects")){
+  if(modules.includes("agency") && modules.includes("projects")){
     const agencyGroup=groups.find(group=>group.module==="agency");
     if(agencyGroup){
       const accounts=new Map<string,BusinessConversationRecord>();
@@ -202,9 +206,6 @@ export async function conversationBusinessRecords(actor:SessionContext,contact:s
       }
       agencyGroup.records=[...accounts.values()];
     }
-    return groups.filter(group=>group.records.length);
   }
-  const projectIds=new Set(groups.find(group=>group.module==="projects")?.records.map(row=>row.id));
-  return groups.map(group=>group.module==="agency" ? {...group,records:group.records.filter(row=>!projectIds.has(row.id))} : group)
-    .filter(group=>group.records.length);
+  return groups.filter(group=>group.records.length);
 }

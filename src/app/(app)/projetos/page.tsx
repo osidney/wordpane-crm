@@ -1,9 +1,9 @@
-import { RecordLabels, RecordChips } from "@/components/record-labels";
+import { RecordLabels } from "@/components/record-labels";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { BriefcaseBusiness, CalendarClock, CheckCircle2, Clock3, FolderKanban, ArrowUpRight, ClipboardList, LayoutGrid, ListChecks, FileCheck2, Link2, Wrench, History, UserRound, Eye, Wallet, CircleCheck } from "lucide-react";
+import { BriefcaseBusiness, CalendarClock, CheckCircle2, Clock3, FolderKanban, ClipboardList, LayoutGrid, ListChecks, FileCheck2, Link2, Wrench, History, UserRound, Eye, Wallet, CircleCheck } from "lucide-react";
 import { z } from "zod";
-import { requireVertical } from "@/server/verticals/access";
+import { requireVertical, verticalActive } from "@/server/verticals/access";
 import { canUseModule } from "@/lib/auth/crm-access";
 import { PageHeader } from "@/components/ui/page-header";
 import { BusinessMetric, BusinessSummary, BusinessNavigation, BusinessSection, BusinessWorkspace } from "@/components/ui/business-workspace";
@@ -11,18 +11,25 @@ import { RecordStatus } from "@/components/ui/record-status";
 import { buttonVariants } from "@/components/ui/button";
 import { ActionForm } from "@/components/automation/action-form";
 import { formatMoneyCents } from "@/lib/money";
-import { agencyProjectStates, agencyDeliveryStates } from "@/server/agency/service";
+import { agencyProjectStates, agencyDeliveryStates, agencyContactRoles } from "@/server/agency/service";
 import { projectDetail, projectList, projectOptions, maintenanceOverview } from "@/server/projects/service";
 import { asaasEnabled } from "@/server/asaas/access";
 import { readableLead } from "@/server/access/authorize";
 import { businessTimezone } from "@/server/analytics/period";
+import { agendaEnabled } from "@/server/agenda/flag";
+import { portalEnabled } from "@/server/customer-portal/access";
+import { proposalsEnabled } from "@/server/proposals/access";
+import { formFieldClass } from "@/components/ui/form-field";
+import { DeliveryRevision } from "../agencias/delivery";
+import { ProjectAccount } from "./account";
+import { ProjectPortfolio } from "./portfolio";
 import { ProjectTaskFacts } from "./task-facts";
 import { ProjectStages } from "./stages";
 import { ProjectDialog } from "./dialog";
 import { projectAction } from "./actions";
 import styles from "./projects.module.css";
 
-const field="min-h-10 w-full rounded-xl border border-border-strong bg-background px-3 py-2 text-sm";
+const field=formFieldClass;
 const label="grid min-w-0 gap-1.5 text-sm font-medium";
 const dateLabel=(date:string|null)=>date ? date.split("-").reverse().join("/") : "Sem prazo";
 const states=agencyProjectStates;
@@ -52,17 +59,16 @@ const tabIcons = { resumo: LayoutGrid, etapas: FolderKanban, tarefas: ListChecks
   horas: Clock3, materiais: Link2, manutencao: Wrench, historico: History };
 
 export default async function Page({searchParams}:{
-  searchParams:Promise<{projeto?:string;proposta?:string;guia?:string;busca?:string;modo?:string}>;
+  searchParams:Promise<{projeto?:string;proposta?:string;guia?:string;busca?:string;modo?:string;situacao?:string;pagina?:string}>;
 }) {
   const s=await requireVertical("projects");
-  const {projeto,proposta,guia,busca,modo}=await searchParams;
+  const params=await searchParams;
+  const {projeto,proposta,guia,modo}=params;
   if ((projeto && !z.uuid().safeParse(projeto).success) || (proposta && !z.uuid().safeParse(proposta).success)) notFound();
   const write=canUseModule(s,"projects",true);
   const canConnect=canUseModule(s,"contacts",true);
   const options=write ? await projectOptions(s,proposta) : null;
   if (!projeto) {
-    const search=typeof busca==="string"?busca.trim().slice(0,100):"";
-    const rows=await projectList(s,search);
     const accepted=options?.proposal;
     const create=options && <ProjectDialog title="Novo projeto" trigger={accepted?"Criar a partir da proposta":"Novo projeto"} label="Criar projeto"
       primary initial={!!accepted && !accepted.project}>
@@ -72,11 +78,8 @@ export default async function Page({searchParams}:{
         <input type="hidden" name="proposal" value={accepted.id}/>
       </div>}
       <DetailsFields title={accepted?.title}/>
-      <Select title="Conta do cliente" name="account" options={options.accounts} empty="Criar conta com o contato selecionado"/>
-      {(canConnect || accepted) && <>
-        <label className={label}>Nome da nova conta<input className={field} name="company" maxLength={140} placeholder="Opcional se houver contato"/></label>
-        {!accepted && <Select title="Contato para a nova conta" name="contact" options={options.contacts} empty="Selecione um contato"/>}
-      </>}
+      <ProjectAccount accounts={options.accounts} contacts={canConnect && !accepted ? options.contacts : []}
+        proposal={!!accepted} canCreate={canConnect || !!accepted}/>
       <div className="grid gap-3 sm:grid-cols-2">
         <Select title="Responsável" name="owner" options={options.members} empty="Sem responsável"/>
         <Select title="Modelo de etapas" name="template" options={options.templates} empty="Sem modelo"/>
@@ -86,34 +89,8 @@ export default async function Page({searchParams}:{
       <PageHeader businessModule icon={FolderKanban} title="Projetos"
         description="Organize a execução do trabalho, os prazos e as aprovações dos clientes."
         actions={accepted?.project ? <Link href={projectHref(accepted.project)} className={buttonVariants()}>Abrir projeto da proposta</Link> : create}/>
-      <BusinessSummary>
-        <BusinessMetric label="Em andamento" value={rows.filter(r=>r.state==="active").length} icon={FolderKanban}/>
-        <BusinessMetric label="Planejados" value={rows.filter(r=>r.state==="planned").length} icon={CalendarClock}/>
-        <BusinessMetric label="Concluídos" value={rows.filter(r=>r.state==="done").length} icon={CheckCircle2}/>
-      </BusinessSummary>
-      <BusinessSection title="Carteira de projetos" actions={<form action="/projetos" className="flex flex-wrap gap-2">
-        <input className={field+" sm:w-60"} type="search" name="busca" aria-label="Buscar projetos" placeholder="Projeto ou cliente" defaultValue={search}/>
-        <button className={buttonVariants({variant:"outline"})}>Buscar</button>
-      </form>}>
-        {rows.length ? <div className={styles.portfolio}>{rows.map(row=><Link key={row.id}
-          href={projectHref(row.id)} className={styles.projectRow}>
-          <div className={styles.projectIdentity}>
-            <span className={styles.leadingIcon}><FolderKanban size={16} aria-hidden/></span>
-            <div className="min-w-0">
-              <h3 className="font-semibold">{row.title}</h3>
-              <p className="break-words text-sm text-text-2">{row.account}</p>
-              <RecordChips kind="project" id={row.id}/>
-            </div>
-          </div>
-          <p className="min-w-0 text-xs text-text-2">
-            <span className="flex items-center gap-1.5"><CalendarClock size={14} aria-hidden/>{dateLabel(row.due)}</span>
-            {row.owner && <span className="mt-1 flex items-start gap-1.5"><UserRound size={14} className="shrink-0" aria-hidden/>{row.owner}</span>}
-          </p>
-          <RecordStatus tone={row.state==="active" || row.state==="done"?"active":"neutral"}>{states[row.state]}</RecordStatus>
-          <ArrowUpRight size={16} className="text-text-2" aria-hidden/>
-        </Link>)}</div> : <Empty text="Nenhum projeto encontrado."/>}
-      </BusinessSection>
-      <BusinessSection title="Modelos de projeto" actions={options && <ProjectDialog title="Novo modelo" label="Salvar modelo">
+      <ProjectPortfolio actor={s} params={params} write={write}/>
+      {options && <BusinessSection title="Modelos de projeto" actions={options && <ProjectDialog title="Novo modelo" label="Salvar modelo">
         <Hidden op="template"/>
         <label className={label}>Nome<input className={field} name="title" required maxLength={140} data-dialog-autofocus /></label>
         <label className={label}>Etapas, uma por linha<textarea className={field} name="body" required rows={6} maxLength={3000}/></label>
@@ -121,14 +98,20 @@ export default async function Page({searchParams}:{
         {options?.templates.length ? <ul className="divide-y">{options.templates.map(t=><li className="py-2 text-sm" key={t.id}>
           <strong>{t.name}</strong><p className="text-text-2">{t.milestones.join(" · ")}</p>
         </li>)}</ul> : <Empty text="Os modelos permitem reutilizar etapas em novos projetos."/>}
-      </BusinessSection>
+      </BusinessSection>}
     </BusinessWorkspace>;
   }
 
   const [project]=await projectList(s,"",projeto);
   if (!project) notFound();
-  const data=await projectDetail(s,project);
-  const tab=guia && Object.hasOwn(tabs,guia) ? guia as keyof typeof tabs : "resumo";
+  const [data,agency,portal,proposal] = await Promise.all([
+    projectDetail(s,project),
+    canUseModule(s,"agency") && verticalActive(s.organizationId,"agency"),
+    portalEnabled(s.organizationId),
+    project.proposalId && canUseModule(s,"proposals") && proposalsEnabled(s.organizationId),
+  ]);
+  const agenda = agendaEnabled() && canUseModule(s,"calendar") && project.state!=="done";
+  const tab=typeof guia==="string" && Object.hasOwn(tabs,guia) && (guia!=="tarefas" || data.showTasks) ? guia as keyof typeof tabs : "resumo";
   const timezone = tab === "etapas" || tab === "historico" || tab === "tarefas" ? await businessTimezone(s.organizationId) : "America/Sao_Paulo";
   const historyDate = new Intl.DateTimeFormat("pt-BR", {dateStyle:"short",timeStyle:"short",timeZone:timezone});
   const billingHref = (tab === "resumo" || tab === "horas") && project.billingLead && data.showFinance &&
@@ -139,6 +122,8 @@ export default async function Page({searchParams}:{
   const entries=(kind:string)=>data.entries.filter(entry=>entry.kind===kind);
   const phaseCompleted=data.milestones.filter(step=>step.done).length;
   const finished=data.tasks.filter(task=>task.status==="done").length;
+  const adjustments=data.deliveries.filter(delivery=>delivery.state==="changes");
+  const nextStage=data.milestones.filter(step=>!step.done && step.due).sort((a,b)=>a.due!.localeCompare(b.due!))[0];
   const edit=write && options && <ProjectDialog title="Editar projeto" label="Salvar alterações">
     <Hidden op="edit" project={project.id}/>
     <DetailsFields title={project.title} summary={project.summary} due={project.due}/>
@@ -149,7 +134,9 @@ export default async function Page({searchParams}:{
     <label className={label}>Visibilidade<select className={field} name="published" defaultValue={project.published?"yes":"no"}>
       <option value="no">Somente equipe</option><option value="yes">Compartilhado no portal do cliente</option>
     </select></label>
-    <p className="text-xs text-text-2">O portal exibe o resumo e as entregas encaminhadas aos contatos vinculados à conta.</p>
+    <p className="text-xs text-text-2">{portal
+      ? "O portal exibe o resumo e as entregas encaminhadas aos contatos vinculados à conta."
+      : "O portal está desativado. A visibilidade definida aqui passa a valer quando ele for ativado."}</p>
   </ProjectDialog>;
   const taskButton=(kind:string,id:string,title:string)=>canTask && <Link className={buttonVariants({variant:"outline",size:"sm"})}
     href={taskLink(kind,id,title)}>Criar tarefa</Link>;
@@ -186,7 +173,7 @@ export default async function Page({searchParams}:{
         <BusinessMetric label="Etapas concluídas" value={phaseCompleted+" de "+data.milestones.length} icon={FolderKanban}/>
         {data.showTasks && <BusinessMetric label="Minhas tarefas concluídas" value={finished+" de "+data.tasks.length} icon={CheckCircle2}/>}
       </BusinessSummary>
-      <div className="grid gap-4 lg:grid-cols-2">
+      <div className={"grid gap-4"+(canUseModule(s,"contacts") ? " lg:grid-cols-2" : "")}>
         <BusinessSection title="Dados do projeto">
           {project.summary && <p className="max-w-[70ch] whitespace-pre-wrap break-words text-sm">{project.summary}</p>}
           <dl className="grid grid-cols-2 gap-3 border-t pt-3 text-sm">
@@ -199,12 +186,22 @@ export default async function Page({searchParams}:{
               <dd>{project.published?"Compartilhado no portal":"Visível à equipe"}</dd>
             </div>
           </dl>
+          {(adjustments.length>0 || nextStage) && <div className="grid gap-2 rounded-xl bg-subtle p-3 text-sm">
+            {adjustments.length>0 && <Link href={projectHref(project.id,"entregas")+"#entrega-"+adjustments[0]!.id}
+              className="font-medium text-warning-text hover:underline">{adjustments.length===1 ? "1 entrega com ajustes solicitados" : adjustments.length+" entregas com ajustes solicitados"}</Link>}
+            {nextStage && <Link href={projectHref(project.id,"etapas")+"#etapa-"+nextStage.id}
+              className="text-brand-text hover:underline">Próxima etapa · {nextStage.title} · {dateLabel(nextStage.due)}</Link>}
+          </div>}
           <div className="flex flex-wrap gap-2">
-            {project.proposalId && canUseModule(s,"proposals") && <Link className={buttonVariants({variant:"outline",size:"sm"})} href={"/propostas?id="+project.proposalId}>Ver proposta</Link>}
+            {agency && <Link className={buttonVariants({variant:"outline",size:"sm"})}
+              href={"/agencias?conta="+project.accountId+"#projeto-"+project.id}>Ver conta em Agências</Link>}
+            {agenda && project.due && <Link className={buttonVariants({variant:"outline",size:"sm"})}
+              href={"/agenda?vista=dia&tipo=project&data="+project.due+"#project-"+project.id}>Prazo na Agenda</Link>}
+            {proposal && <Link className={buttonVariants({variant:"outline",size:"sm"})} href={"/propostas?id="+project.proposalId}>Ver proposta</Link>}
             {billingHref && <Link className={buttonVariants({variant:"outline",size:"sm"})} href={billingHref}>Ver cobranças</Link>}
           </div>
         </BusinessSection>
-        <BusinessSection title="Contatos da conta" actions={write && canConnect && options && <ProjectDialog icon="contact" title="Vincular contato" label="Vincular">
+        {canUseModule(s,"contacts") && <BusinessSection title="Contatos da conta" actions={write && canConnect && options && <ProjectDialog icon="contact" title="Vincular contato" label="Vincular">
           <Hidden op="contact" project={project.id}/>
           <Select title="Contato" name="contact" options={options.contacts} empty="Selecione"/>
           <label className={label}>Papel no projeto<select className={field} name="role">
@@ -212,10 +209,11 @@ export default async function Page({searchParams}:{
           </select></label>
         </ProjectDialog>}>
           {data.contacts.length ? <ul className="divide-y">{data.contacts.map(c=><li key={c.id} className="flex flex-wrap items-center justify-between gap-2 py-2 text-sm">
-            <Link href={"/contacts?"+new URLSearchParams({contato:c.id})}>{c.name}</Link>
+            <div><Link className="font-semibold hover:underline" href={"/contacts?"+new URLSearchParams({contato:c.id})}>{c.name}</Link>
+              <p className="text-xs text-text-2">{agencyContactRoles[c.role]}</p></div>
             {c.conversation && <Link className="text-brand-text hover:underline" href={"/inbox?"+new URLSearchParams({conversation:c.conversation})}>Abrir conversa</Link>}
           </li>)}</ul> : <Empty text="Nenhum contato disponível nesta conta."/>}
-        </BusinessSection>
+        </BusinessSection>}
       </div>
     </>}
     {tab==="etapas" && <BusinessSection title="Etapas da entrega" actions={<div className="flex flex-wrap gap-2">
@@ -230,7 +228,7 @@ export default async function Page({searchParams}:{
       </ProjectDialog>}
     </div>}>
       <ProjectStages project={project.id} title={project.title} milestones={data.milestones} tasks={data.tasks}
-        timezone={timezone} board={modo==="quadro"} create={canTask} edit={write} showTasks={data.showTasks}/>
+        timezone={timezone} agenda={agenda} board={modo==="quadro"} create={canTask} edit={write} showTasks={data.showTasks}/>
     </BusinessSection>}
     {tab==="tarefas" && data.showTasks && <BusinessSection title="Minhas tarefas vinculadas" actions={taskButton("project",project.id,"Tarefa · "+project.title)}>
       {data.tasks.length ? <ul className="divide-y">{data.tasks.map(t=><li key={t.id} className={styles.taskRow+" flex flex-wrap gap-x-3 gap-y-2 px-2 py-3"}>
@@ -249,16 +247,24 @@ export default async function Page({searchParams}:{
       <label className={label}>Link HTTPS da entrega<input className={field} name="url" type="url"/></label>
       <label className={label}>Prazo<input className={field} name="date" type="date"/></label>
     </ProjectDialog>}>
-      {data.deliveries.length ? <div className={styles.recordList}>{data.deliveries.map(d=><article key={d.id} className={styles.record}>
+      {data.deliveries.length ? <div className={styles.recordList}>{data.deliveries.map(d=><article key={d.id} id={"entrega-"+d.id} className={styles.record+" scroll-mt-4 rounded-xl target:bg-subtle"}>
         <span className={styles.leadingIcon}><FileCheck2 size={16} aria-hidden/></span>
-        <div className="min-w-0 flex-1 space-y-2"><div className="flex flex-wrap items-center justify-between gap-2"><strong>{d.title}</strong><RecordStatus tone={d.state==="review"?"attention":d.state==="approved"?"active":"neutral"}>{agencyDeliveryStates[d.state]}</RecordStatus></div>
+        <div className="min-w-0 flex-1 space-y-2"><div className="flex flex-wrap items-center justify-between gap-2"><strong>{d.title}</strong><RecordStatus tone={d.state==="review" || d.state==="changes"?"attention":d.state==="approved"?"active":"neutral"}>{agencyDeliveryStates[d.state]}</RecordStatus></div>
         <p className="whitespace-pre-wrap break-words text-sm text-text-2">{d.description}</p>
-        {d.due && <p className="text-xs text-text-2">{dateLabel(d.due)}</p>}
+        {d.due && <p className="text-xs text-text-2">Prazo · {dateLabel(d.due)}
+          {agency && agenda && d.state!=="approved" && <Link className="ml-3 text-brand-text underline"
+            href={"/agenda?vista=dia&tipo=delivery&data="+d.due+"#delivery-agency-delivery:"+d.id}>Ver na Agenda</Link>}
+        </p>}
         {d.url && <a href={d.url} target="_blank" rel="noreferrer" className="text-sm text-brand-text underline">Abrir entrega</a>}
         {d.note && <p className={styles.reviewNote+" whitespace-pre-wrap"}>Observação do cliente · {d.note}</p>}
-        {write && (d.state==="draft" || d.state==="changes") && <ActionForm action={projectAction} label="Enviar para aprovação" secondary>
-          <Hidden op="review" project={project.id}/><input type="hidden" name="delivery" value={d.id}/>
-        </ActionForm>}
+        {write && (d.state==="draft" || d.state==="changes") && <div className="flex flex-wrap items-center gap-2">
+          {(d.state==="draft" || (portal && project.published)) && <DeliveryRevision delivery={d} project={project.id} artifact={d.url}/>}
+          {!portal || !project.published
+            ? <p className="text-xs text-text-2">{portal ? "Compartilhe o projeto para solicitar a aprovação." : "O portal do cliente está desativado."}</p>
+            : d.state==="draft" && <ActionForm action={projectAction} label="Enviar para aprovação" secondary>
+              <Hidden op="review" project={project.id}/><input type="hidden" name="delivery" value={d.id}/>
+            </ActionForm>}
+        </div>}
         </div>
       </article>)}</div> : <Empty text="Nenhuma entrega cadastrada."/>}
     </BusinessSection>}

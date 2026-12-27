@@ -11,7 +11,7 @@ export const appointmentLabels = {
   done: "Concluído", no_show: "Faltou", cancelled: "Cancelado",
 } as const;
 export type AppointmentState = keyof typeof appointmentLabels;
-const transitions: Record<AppointmentState, AppointmentState[]> = {
+export const transitions: Record<AppointmentState, AppointmentState[]> = {
   booked: ["confirmed", "arrived", "done", "no_show", "cancelled"],
   confirmed: ["arrived", "done", "no_show", "cancelled"],
   arrived: ["done", "cancelled"],
@@ -32,7 +32,7 @@ export type AppointmentRow = {
 };
 export type PackageRow = {
   id: string; contactId: string; customer: string; service: string; serviceId: string;
-  total: number; used: number; expires: string | null; status: "active" | "cancelled";
+  total: number; used: number; reserved: number; expires: string | null; status: "active" | "cancelled";
 };
 
 export async function scheduleCatalog(org: string, module: ScheduleModule) {
@@ -55,7 +55,7 @@ export async function scheduleContacts(org: string, query = "", onlyId?: string)
     order by c.name,c.id limit 120`;
 }
 
-export async function scheduleAppointments(org: string,module:ScheduleModule,options: {contact?:string;from?:string;to?:string;search?:string;creator?:string}={}) {
+export async function scheduleAppointments(org: string,module:ScheduleModule,options: {contact?:string;from?:string;to?:string;search?:string;creator?:string;id?:string;status?:AppointmentState;professional?:string;packageId?:string}={}) {
   const db = getSql();
   return db<AppointmentRow[]>`select a.id,a.contact_id as "contactId",c.name as customer,p.name as professional,
       p.id as "professionalId",p.location,s.name as service,s.id as "serviceId",a.starts_at as starts,a.ends_at as ends,
@@ -65,23 +65,45 @@ export async function scheduleAppointments(org: string,module:ScheduleModule,opt
     join vertical_professional p on p.organization_id=a.organization_id and p.module=a.module and p.id=a.professional_id
     join vertical_service s on s.organization_id=a.organization_id and s.module=a.module and s.id=a.service_id
     where a.organization_id=${org} and a.module=${module}
+    ${options.id ? db`and a.id=${options.id}` : db``}
+    ${options.status ? db`and a.status=${options.status}` : db``}
+    ${options.professional ? db`and a.professional_id=${options.professional}` : db``}
+    ${options.packageId ? db`and a.package_id=${options.packageId}` : db``}
     ${options.contact ? db`and a.contact_id=${options.contact}` : db``}
     ${options.creator !== undefined ? db`and a.creator_user_id=${options.creator}` : db``}
     ${options.search ? db`and strpos(lower(c.name),lower(${options.search}))>0` : db``}
     ${options.from ? db`and a.starts_at>=${options.from}::timestamptz` : db``}
     ${options.to ? db`and a.starts_at<${options.to}::timestamptz` : db``}
-    ${options.from || options.contact ? db`` : db`and a.starts_at>=now()-interval '30 days'`}
-    order by (a.starts_at<now()),case when a.starts_at>=now() then a.starts_at end,a.starts_at desc,a.id limit 250`;
+    ${options.from || options.contact || options.id || options.packageId ? db`` : db`and a.starts_at>=now()-interval '30 days'`}
+    order by (a.starts_at<now()),case when a.starts_at>=now() then a.starts_at end,a.starts_at desc,a.id
+    ${options.from && options.to ? db`` : db`limit 250`}`;
 }
 
-export async function schedulePackages(org:string,module:ScheduleModule,contact?:string) {
+export async function scheduleCounts(org:string,module:ScheduleModule,today:string,timezone:string) {
+  const [row]=await getSql()<{today:number;waiting:number}[]>`
+    select count(*) filter(where a.status <> 'cancelled'
+      and a.starts_at >= (${today}::date::timestamp at time zone ${timezone})
+      and a.starts_at < ((${today}::date+1)::timestamp at time zone ${timezone}))::int as today,
+      count(*) filter(where a.status='arrived')::int as waiting
+    from vertical_appointment a
+    join contact c on c.organization_id=a.organization_id and c.id=a.contact_id and c.archived_at is null
+    where a.organization_id=${org} and a.module=${module}
+      and (a.status='arrived' or a.starts_at >= (${today}::date::timestamp at time zone ${timezone}))`;
+  return row ?? {today:0,waiting:0};
+}
+
+export async function schedulePackages(org:string,module:ScheduleModule,contact?:string,filter:{id?:string;search?:string}={}) {
   const db=getSql();
   return db<PackageRow[]>`select k.id,k.contact_id as "contactId",c.name as customer,s.name as service,
-    s.id as "serviceId",k.total,k.used,k.expires_on::text as expires,k.status
+    s.id as "serviceId",k.total,k.used,k.expires_on::text as expires,k.status,
+    (select count(*)::int from vertical_appointment a where a.organization_id=k.organization_id and a.module=k.module
+      and a.package_id=k.id and a.status in ('booked','confirmed','arrived')) as reserved
     from vertical_package k join contact c on c.organization_id=k.organization_id and c.id=k.contact_id and c.archived_at is null
     join vertical_service s on s.organization_id=k.organization_id and s.module=k.module and s.id=k.service_id
     where k.organization_id=${org} and k.module=${module} ${contact ? db`and k.contact_id=${contact}` : db``}
-    order by k.created_at desc limit 150`;
+    ${filter.id ? db`and k.id=${filter.id}` : db``}
+    ${filter.search ? db`and strpos(lower(c.name),lower(${filter.search}))>0` : db``}
+    order by k.created_at desc,k.id limit 150`;
 }
 
 const clock = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/);
@@ -113,6 +135,21 @@ export async function createScheduleService(org:string,module:ScheduleModule,inp
     values(${org},${module},${data.name},${data.duration},${Math.round(data.price*100)})`;
 }
 
+export async function editProfessional(org:string,module:ScheduleModule,record:string,input:z.infer<typeof professionalInput>) {
+  const data=professionalInput.parse(input);
+  const [row]=await getSql()`update vertical_professional set name=${data.name},specialization=${data.specialization},
+    location=${data.location},weekdays=${[...new Set(data.weekdays)]}::smallint[],opens_at=${data.opens}::time,closes_at=${data.closes}::time
+    where organization_id=${org} and module=${module} and id=${record} returning id`;
+  if(!row) throw new ScheduleError("Profissional indisponível.");
+}
+
+export async function editScheduleService(org:string,module:ScheduleModule,record:string,input:z.infer<typeof serviceInput>) {
+  const data=serviceInput.parse(input);
+  const [row]=await getSql()`update vertical_service set name=${data.name},duration_minutes=${data.duration},
+    price_cents=${Math.round(data.price*100)} where organization_id=${org} and module=${module} and id=${record} returning id`;
+  if(!row) throw new ScheduleError("Serviço indisponível.");
+}
+
 export async function setCatalogActive(org:string,module:ScheduleModule,kind:"professional"|"service",record:string,active:boolean) {
   const db=getSql(), table=kind==="professional"?"vertical_professional":"vertical_service";
   const [row]=await db`update ${db(table)} set active=${active} where organization_id=${org} and module=${module} and id=${record} returning id`;
@@ -127,12 +164,22 @@ export async function createSchedulePackage(org:string,module:ScheduleModule,inp
   const [row]=await getSql()`insert into vertical_package(organization_id,module,contact_id,service_id,total,expires_on)
     select s.organization_id,s.module,c.id,s.id,${data.total},nullif(${data.expires},'')::date from vertical_service s
     join contact c on c.organization_id=s.organization_id and c.id=${data.contact} and c.archived_at is null
-    where s.organization_id=${org} and s.module=${module} and s.id=${data.service} and s.active returning id`;
+    where s.organization_id=${org} and s.module=${module} and s.id=${data.service} and s.active
+      and not exists(select 1 from conversation t where t.organization_id=c.organization_id and t.contact_id=c.id and t.is_test)
+    returning id`;
   if(!row) throw new ScheduleError("Confira o contato e o serviço selecionados.");
+  return String(row.id);
 }
 
 export async function cancelSchedulePackage(org:string,module:ScheduleModule,record:string) {
-  await getSql()`update vertical_package set status='cancelled' where organization_id=${org} and module=${module} and id=${record}`;
+  await getSql().begin(async tx => {
+    const [pack]=await tx`select id from vertical_package where organization_id=${org} and module=${module} and id=${record} for update`;
+    if(!pack) throw new ScheduleError("Pacote indisponível.");
+    const [reserved]=await tx`select 1 from vertical_appointment where organization_id=${org} and module=${module}
+      and package_id=${record} and status in ('booked','confirmed','arrived') limit 1`;
+    if(reserved) throw new ScheduleError("Conclua ou cancele os atendimentos reservados antes de cancelar o pacote.");
+    await tx`update vertical_package set status='cancelled' where organization_id=${org} and module=${module} and id=${record}`;
+  });
 }
 
 export async function bookSchedule(org:string,module:ScheduleModule,input:z.infer<typeof appointmentInput>,creator?:string) {
@@ -152,9 +199,10 @@ export async function bookSchedule(org:string,module:ScheduleModule,input:z.infe
     const boundary=zonedWallClockToUtc(data.day,p.closes.slice(0,5),timezone);
     if(!p.weekdays.includes(weekday)||data.time<p.opens.slice(0,5)||!boundary||end>boundary)
       throw new ScheduleError("Este horário fica fora do expediente do profissional.");
-    const [c]=await tx`select id from contact where organization_id=${org} and id=${data.contact} and archived_at is null`;
+    const [c]=await tx`select c.id from contact c where c.organization_id=${org} and c.id=${data.contact} and c.archived_at is null
+      and not exists(select 1 from conversation t where t.organization_id=c.organization_id and t.contact_id=c.id and t.is_test)
+      for update of c`;
     if(!c) throw new ScheduleError("Contato indisponível.");
-    await tx`select id from contact where organization_id=${org} and id=${data.contact} for update`;
     const [collision]=await tx`select 1 from vertical_appointment where organization_id=${org} and
       ((module=${module} and professional_id=${data.professional}) or contact_id=${data.contact})
       and status not in ('no_show','cancelled') and starts_at<${end.toISOString()}::timestamptz
@@ -202,7 +250,8 @@ export async function scheduleAgendaRows(org:string,module:"barber"|"clinic",sta
   const rows=await scheduleAppointments(org,module,{from:start.toISOString(),to:end.toISOString(),creator});
   return rows.filter(row=>row.status!=="cancelled").map(row=>({
     id:row.id,kind:module,day:dayIsoInTz(new Date(row.starts),timezone),time:timeInTz(new Date(row.starts).toISOString(),timezone),
-    name:row.service,description:[row.customer,row.professional,row.location].filter(Boolean).join(" · "),
+    name:row.service,owner:row.professional,customer:row.customer,instant:new Date(row.starts).valueOf(),
+    description:[row.customer,row.professional,row.location].filter(Boolean).join(" · "),
     status:appointmentLabels[row.status],recordHref:verticalCatalog[module].path + "?atendimento=" + encodeURIComponent(row.id),recordLabel:"Abrir atendimento",
   }));
 }

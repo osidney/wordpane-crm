@@ -1,5 +1,13 @@
 # Histórico do WordPane CRM
 
+## 5.4.0
+
+- O painel Negócios reúne os módulos ativos, a programação de sete dias e os registros por cliente. A Caixa de entrada abre a mesma visão por contato. A Agenda filtra por módulo e leva à ficha de origem.
+- Clínicas, Barbearias e Estéticas receberam filtros, melhorias no agendamento e na gestão de pacotes. Academias e Pet shops conectam matrículas, reservas e retornos a tarefas e negociações.
+- Agências e Projetos organizam aprovações, entregas, pendências e responsáveis. Agro consulta as cotações vinculadas à propriedade. Advocacia permite filtrar a carteira por responsável, triagem e prazos vencidos.
+- Cardápio e Pedidos permite filtrar a fila por situação e origem, com consulta do iFood limitada à loja selecionada.
+- Para atualizar a partir da 5.3.1, substitua a imagem da aplicação. Não há migração de dados nem ativação automática de módulos.
+
 ## 5.3.1
 
 - Redes sociais mantém os ícones quadrados no seletor e na lista de perfis, com mais espaço para os nomes. Facebook e Pinterest usam as mesmas marcas de Contas conectadas.

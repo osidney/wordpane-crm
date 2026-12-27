@@ -1,5 +1,7 @@
 import Link from "next/link";
 import { ArrowUpRight, Scissors } from "lucide-react";
+import { empty, linkClass as button, textLink } from "@/components/vertical-scheduling/fields";
+import { safeText } from "@/components/vertical-scheduling/filters";
 import { ActionForm } from "@/components/automation/action-form";
 import { PageHeader } from "@/components/ui/page-header";
 import { ScheduleBlock, ScheduleLabel, ScheduleWorkspace, scheduleInputClass, type ScheduleQuery } from "@/components/vertical-scheduling/workspace";
@@ -15,7 +17,6 @@ import { manageBarber } from "./actions";
 
 type BarberQuery = ScheduleQuery & { mes?: string };
 const input = scheduleInputClass;
-const button = "inline-flex min-h-10 items-center justify-center gap-1 rounded-xl border bg-background px-3 text-sm font-semibold hover:bg-brand-tint";
 const tab = "acompanhamento";
 const path = "/barbearias";
 const formatMoney = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
@@ -28,20 +29,22 @@ async function BarberDetails({ actor, query }: { actor: SessionContext; query: B
   const edit = canUseModule(actor, "barber", true);
   const contactsAllowed = canUseModule(actor, "contacts");
   const financeAllowed = canUseModule(actor, "finance");
-  const taskViewer = canUseModule(actor, "tasks") ? actor.userId : undefined;
-  const search = query.busca?.trim().slice(0, 100) ?? "";
+  const tasks = contactsAllowed && canUseModule(actor,"tasks") && await tasksEnabled(org);
+  const taskViewer = tasks ? actor.userId : undefined;
+  const search = safeText(query.busca);
+  const selectedId = safeText(query.contato,160);
   const { timezone } = await getSettings(org);
   const today = dayIsoInTz(new Date(), timezone);
   const monthInput = barberCycle.safeParse(query.mes);
   const month = monthInput.success ? monthInput.data : today.slice(0, 7);
   const dateTime = new Intl.DateTimeFormat("pt-BR", { dateStyle: "short", timeStyle: "short", timeZone: timezone });
-  const [contacts, selected, returns, commissions, taskAccess] = await Promise.all([
+  const [contacts, selected, returns, commissions] = await Promise.all([
     contactsAllowed ? scheduleContacts(org, search) : [],
-    contactsAllowed && query.contato ? scheduleContacts(org, "", query.contato) : [],
+    contactsAllowed && selectedId ? scheduleContacts(org, "", selectedId) : [],
     contactsAllowed ? barberReturns(org, timezone, search, undefined, taskViewer) : [],
     financeAllowed ? barberMonthlyCommissions(org, month, timezone) : [],
-    edit && canUseModule(actor, "tasks", true) && tasksEnabled(org),
   ]);
+  const taskAccess = tasks && edit && canUseModule(actor,"tasks",true);
   const selectedContact = selected[0];
   const profile = selectedContact ? await barberProfile(org, selectedContact.id) : null;
   const [history, catalog] = await Promise.all([
@@ -59,7 +62,7 @@ async function BarberDetails({ actor, query }: { actor: SessionContext; query: B
       <ScheduleBlock title="Acompanhar clientes">
         <form action={path} className="grid items-end gap-2 sm:grid-cols-[minmax(0,1fr)_auto]">
           <input type="hidden" name="guia" value={tab} />
-          <ScheduleLabel title="Buscar contato"><input name="busca" className={input} defaultValue={search} placeholder="Nome do cliente" /></ScheduleLabel>
+          <ScheduleLabel title="Buscar contato"><input name="busca" type="search" maxLength={100} className={input} defaultValue={search} placeholder="Nome do cliente" /></ScheduleLabel>
           <button className={button}>Buscar</button>
         </form>
         <form action={path} className="grid items-end gap-2 sm:grid-cols-[minmax(0,1fr)_auto]">
@@ -72,9 +75,11 @@ async function BarberDetails({ actor, query }: { actor: SessionContext; query: B
           </select></ScheduleLabel>
           <button className={button}>Abrir ficha</button>
         </form>
+        {search && <Link href={path+"?guia="+tab} className={textLink}>Limpar busca</Link>}
+        {!contacts.length && <p className={empty}>Nenhum contato encontrado. <Link className={textLink} href="/contacts">Abrir contatos</Link></p>}
         <div className="border-t pt-3">
           <h3 className="mb-1 font-semibold">Retornos previstos</h3>
-          {returns.length ? <ul className="divide-y">{returns.slice(0, 25).map(row => <li className="flex flex-wrap items-center justify-between gap-3 py-2.5" key={row.contact}>
+          {returns.length ? <ul className="divide-y">{returns.map(row => <li className="flex flex-wrap items-center justify-between gap-3 py-2.5" key={row.contact}>
             <div className="min-w-0">
               <Link className="font-semibold text-brand-text hover:underline" href={profileHref(row.contact)}>{row.customer}</Link>
               <p className="text-sm text-text-2">Último atendimento em {date(row.last)}</p>
@@ -85,10 +90,17 @@ async function BarberDetails({ actor, query }: { actor: SessionContext; query: B
           </li>)}</ul> : <p className="text-sm text-text-2">Nenhum cliente com atendimento concluído nesta lista.</p>}
         </div>
       </ScheduleBlock>
-      {selectedContact && profile && <ScheduleBlock title={selectedContact.name}>
+      {!selectedContact && <ScheduleBlock title="Ficha do cliente"><p className={empty}>
+        {selectedId?"Contato indisponível. Selecione outro cliente.":"Escolha um cliente para consultar as preferências, os pacotes e o histórico de atendimentos."}
+      </p></ScheduleBlock>}
+      {selectedContact && profile && <ScheduleBlock key={selectedContact.id} title={selectedContact.name} actions={
+        <Link className={textLink} href={path+"?guia="+tab}>Fechar ficha</Link>}>
         <div className="flex flex-wrap items-center gap-2">
           <Link className={button} href={"/contacts?contato=" + encodeURIComponent(selectedContact.id)}>Abrir contato <ArrowUpRight size={14} /></Link>
           <Link className={button} href={path + "?contato=" + encodeURIComponent(selectedContact.id)}>Ver agenda do cliente</Link>
+          <Link className={textLink} href={path+"?guia=pacotes&contato="+encodeURIComponent(selectedContact.id)}>Ver pacotes</Link>
+          {edit && <Link className={textLink} href={path+"?"+new URLSearchParams({guia:"agenda",contato:selectedContact.id,
+            profissional:profile.preferred??"",dia:selectedReturn && selectedReturn.due>=today?selectedReturn.due:today})+"#agendar"}>Agendar retorno</Link>}
         </div>
         {editProfile ? <ActionForm action={manageBarber.bind(null, "profile")} label="Salvar preferências">
           <input type="hidden" name="contact" value={selectedContact.id} />
@@ -112,7 +124,7 @@ async function BarberDetails({ actor, query }: { actor: SessionContext; query: B
         {selectedReturn && <div className="space-y-2 rounded-xl border bg-brand-tint p-3">
           <p className="text-sm font-semibold">Retorno previsto para {date(selectedReturn.due)}</p>
           {selectedReturn.task ? <Link className={button} href={"/tarefas/" + selectedReturn.task}>Abrir tarefa de retorno</Link>
-            : selectedReturn.hasTask ? <p className="text-sm">Já existe uma tarefa de retorno.</p>
+            : tasks && selectedReturn.hasTask ? <p className="text-sm">Já existe uma tarefa de retorno.</p>
             : selectedReturn.pending ? <p className="text-sm">Já existe um horário marcado.</p>
             : taskAccess && <ActionForm action={manageBarber.bind(null, "followup")} label="Criar tarefa de retorno" secondary>
               <input type="hidden" name="contact" value={selectedContact.id} />
@@ -131,7 +143,9 @@ async function BarberDetails({ actor, query }: { actor: SessionContext; query: B
     </div>}
     {financeAllowed && <ScheduleBlock title="Comissões por barbeiro">
       <div className="flex flex-wrap items-end justify-between gap-3">
-        <form action={path} className="flex items-end gap-2">
+        <form action={path} className="flex flex-wrap items-end gap-2">
+          {selectedContact && <input type="hidden" name="contato" value={selectedContact.id}/>}
+          {search && <input type="hidden" name="busca" value={search}/>}
           <input type="hidden" name="guia" value={tab} />
           <ScheduleLabel title="Mês dos atendimentos"><input name="mes" className={input} type="month" defaultValue={month} required /></ScheduleLabel>
           <button className={button}>Consultar</button>

@@ -39,7 +39,19 @@ export async function gymPlans(org:string) {
     where p.organization_id=${org} order by p.active desc,u.name,p.name`;
 }
 
-export async function gymMemberships(org: string, contactId?: string, search = "") {
+export async function gymOverview(org: string, today: string) {
+  const [row]=await getSql()<{ active:number; upcoming:number }[]>`select
+    (select count(*)::int from gym_membership m join contact c on c.organization_id=m.organization_id and c.id=m.contact_id
+      where m.organization_id=${org} and c.archived_at is null and m.status='active' and m.start_date<=${today}::date
+      and (m.end_date is null or m.end_date>=${today}::date)) as active,
+    (select count(*)::int from gym_class g where g.organization_id=${org} and not g.cancelled
+      and g.starts_at>now() and g.starts_at<=now()+interval '120 days') as upcoming`;
+  return row;
+}
+
+export async function gymMemberships(org: string, contactId?: string, search = "", filters?: {
+  id?:string; unit?:string; status?:MembershipState|"expiring"|"expired"; today:string;
+}) {
   const db = getSql();
   return db<Enrollment[]>`
     select m.id,m.contact_id as "contactId",c.name,u.id as "unitId",u.name as unit,p.name as plan,m.status,
@@ -52,11 +64,19 @@ export async function gymMemberships(org: string, contactId?: string, search = "
     join gym_unit u on u.organization_id=m.organization_id and u.id=m.unit_id
     join gym_plan p on p.organization_id=m.organization_id and p.id=m.plan_id
     left join recurring_billing b on b.organization_id=m.organization_id and b.id=m.billing_id
-    where m.organization_id=${org} ${contactId ? db`and m.contact_id=${contactId}` : db`and strpos(lower(c.name),lower(${search}))>0`}
-    order by m.created_at desc limit 150`;
+    where m.organization_id=${org} ${contactId ? db`and m.contact_id=${contactId}` : db``}
+      ${search ? db`and strpos(lower(c.name),lower(${search}))>0` : db``}
+      ${filters?.unit ? db`and m.unit_id=${filters.unit}` : db``}
+      ${filters?.status === "expired" ? db`and m.status='active' and m.end_date<${filters.today}::date`
+        : filters?.status === "expiring" ? db`and m.status='active' and m.start_date<=${filters.today}::date and m.end_date between ${filters.today}::date and ${filters.today}::date+7`
+        : filters?.status === "active" ? db`and m.status='active' and m.start_date<=${filters.today}::date and (m.end_date is null or m.end_date>=${filters.today}::date)`
+        : filters?.status ? db`and m.status=${filters.status}` : db``}
+    order by ${filters?.id ? db`(m.id=${filters.id}) desc,` : db``} m.created_at desc,m.id limit 150`;
 }
 
-export async function gymClasses(org: string, contactId?: string, unitId?: string) {
+export async function gymClasses(org: string, contactId?: string, unitId?: string, filters?: {
+  id?:string; search?:string; date?:string; timezone:string; upcoming?:boolean;
+}) {
   const db = getSql();
   const timezone = contactId ? (await getSettings(org)).timezone : "UTC";
   return db<GymClass[]>`
@@ -67,12 +87,16 @@ export async function gymClasses(org: string, contactId?: string, unitId?: strin
     from gym_class g join gym_unit u on u.organization_id=g.organization_id and u.id=g.unit_id
     ${contactId ? db`left join gym_reservation own on own.organization_id=g.organization_id and own.class_id=g.id and own.contact_id=${contactId}` : db``}
     where g.organization_id=${org} ${unitId ? db`and g.unit_id=${unitId}` : db``}
-      and g.starts_at between now()-${contactId ? 30 : 14} * interval '1 day' and now()+interval '120 days'
+      ${!contactId && filters?.search ? db`and (strpos(lower(g.title),lower(${filters.search}))>0 or strpos(lower(g.instructor),lower(${filters.search}))>0)` : db``}
+      ${!contactId && filters?.upcoming ? db`and not g.cancelled and g.starts_at>now()` : db``}
+      ${!contactId && filters?.date ? db`and (g.starts_at at time zone ${filters.timezone})::date=${filters.date}::date` :
+        db`and (g.starts_at between now()-${contactId ? 30 : 14} * interval '1 day' and now()+interval '120 days'
+          ${!contactId && filters?.id ? db`or g.id=${filters.id}` : db``})`}
       ${contactId ? db`and (own.contact_id is not null or (not g.cancelled and u.active and g.starts_at>now() and exists(
         select 1 from gym_membership m where m.organization_id=g.organization_id and m.unit_id=g.unit_id
           and m.contact_id=${contactId} and m.status='active' and m.start_date<=(g.starts_at at time zone ${timezone})::date
           and (m.end_date is null or m.end_date>=(g.starts_at at time zone ${timezone})::date))))` : db``}
-    order by (g.starts_at<now()) asc,case when g.starts_at>=now() then g.starts_at end, g.starts_at desc,g.id limit 150`;
+    order by ${!contactId && filters?.id ? db`(g.id=${filters.id}) desc,` : db``} (g.starts_at<now()) asc,case when g.starts_at>=now() then g.starts_at end, g.starts_at desc,g.id limit 150`;
 }
 
 export async function classRoster(org: string,id: string) {
@@ -120,7 +144,7 @@ export async function visit(org: string, unitId:string, contactId:string) {
   if (!exists) throw new GymError("Nenhuma matrícula ativa nesta unidade para hoje.");
 }
 
-export async function setAttendance(org:string, classId:string, contactId:string, state: Exclude<Attendance,"booked">, options: { key?:string; actor?:string } = {}) {
+export async function setAttendance(org:string, classId:string, contactId:string, state: Exclude<Attendance,"booked">, options: { key?:string; actor?:string; canCreateTask?:boolean } = {}) {
   const { timezone } = await getSettings(org);
   await getSql().begin(async tx => {
     const [g] = await tx<{ id:string; title:string; unitId:string; day:Date; allowed:boolean }[]>`
@@ -152,7 +176,7 @@ export async function setAttendance(org:string, classId:string, contactId:string
       await tx`insert into gym_visit(organization_id,unit_id,contact_id,visit_day)
         values(${org},${g.unitId},${contactId},${dayIsoInTz(new Date(g.day),timezone)}) on conflict do nothing`;
     }
-    if (state === "no_show" && r.trial && !r.task && options.actor) {
+    if (state === "no_show" && r.trial && !r.task && options.actor && options.canCreateTask) {
       const [member] = await tx`select m.id from member m join settings_module s on s.organization_id=m.organization_id and s.module='tasks'
         where m.organization_id=${org} and m.user_id=${options.actor} and not m.team_invitation_pending`;
       if (member) {
@@ -169,6 +193,7 @@ export async function gymAttention(org: string, timezone: string) {
   const day = dayIsoInTz(new Date(),timezone);
   return getSql()<{id:string;name:string;hint:string}[]>`
     select m.id,c.name,case
+      when m.end_date<${day}::date then 'Matrícula vencida'
       when m.end_date is not null and m.end_date<=${day}::date+7 then 'Renovação próxima'
       when b.state in ('requested','rejected','ended') then 'Confira a assinatura'
       else 'Sem frequência há pelo menos 14 dias' end as hint

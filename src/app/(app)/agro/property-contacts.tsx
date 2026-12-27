@@ -29,8 +29,11 @@ export function PropertyContacts({ initial }: { initial: Contact[] }) {
           {contact.name}{contact.phone && <span className="ml-2 text-text-3">{contact.phone}</span>}
         </button>)}
     </div>}
-    <div className="flex flex-wrap gap-2">
-      {contacts.map(contact => <div key={contact.id} className="flex items-center gap-1 rounded-xl bg-subtle pl-3 text-sm">
+    <p aria-live="polite" className="text-xs text-text-2">
+      {contacts.length ? contacts.length+" de 25 contatos vinculados" : "Selecione pelo menos um contato existente."}
+    </p>
+    <div className="flex min-w-0 flex-wrap gap-2">
+      {contacts.map(contact => <div key={contact.id} className="flex min-w-0 items-center gap-1 rounded-xl bg-subtle pl-3 text-sm [overflow-wrap:anywhere]">
         <input type="hidden" name="contacts" value={contact.id}/>{contact.name}
         <Button type="button" size="icon" variant="ghost" aria-label={"Remover "+contact.name}
           onClick={() => setContacts(previous => previous.filter(person => person.id !== contact.id))}><X size={14}/></Button>

@@ -1,0 +1,9 @@
+# Agências e Projetos
+
+1. Em uma cópia de teste, ative Agências, Projetos e o Portal do cliente. Crie uma conta e vincule um contato com acesso ao portal e papel de aprovação. Confira a busca por marca e pelo título de um projeto.
+2. Crie um projeto, cadastre uma entrega com prazo e edite o rascunho. No portal, confirme que o rascunho permanece invisível. Compartilhe o projeto, peça aprovação e confirme que a fila leva à entrega certa na conta.
+3. No portal, solicite ajustes com uma observação. No CRM, filtre as contas com ajustes. Abra o mesmo registro pelo projeto e confira a observação. Em **Revisar e reenviar**, informe um endereço HTTP e confirme que a validação conserva o formulário aberto. Corrija para HTTPS e reenvie.
+4. Confira que a entrega mantém o identificador, aparece uma única vez em cada módulo e volta para aprovação. Aprove no portal. Reenvios de uma tela desatualizada devem falhar.
+5. Cadastre um contrato com renovação amanhã. Confira o filtro e o atalho da renovação, inclusive o retorno pela Agenda. Repita com os prazos do projeto e de uma entrega em aberto. Usuários sem acesso ao destino não devem ver os respectivos links.
+6. Com uma conta somente de leitura, confira no celular e no computador que os dados cabem na largura disponível, sem edição de registros nem exposição de controles de criação. Remova as permissões de Contatos e Financeiro e confira a ausência dos nomes, valores e atalhos dessas áreas.
+7. Com dois membros que operam Agências, Caixa de entrada e Tarefas, converta uma solicitação do portal em tarefa como o primeiro membro. O segundo deve ver **Tarefa já vinculada**, sem acesso ao identificador, ao link ou a uma segunda conversão. Inclua o segundo membro como participante da tarefa e atualize a conta. Confira que **Abrir tarefa** leva ao mesmo registro.

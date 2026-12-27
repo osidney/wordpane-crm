@@ -1,3 +1,4 @@
+import {businessLabel} from "@/lib/business-agenda";
 import {canUseModule} from "@/lib/auth/crm-access";
 import { Week, WeekRail } from "./week";
 import { NewMeeting } from "./new-meeting";
@@ -85,7 +86,7 @@ export default async function Agenda({ searchParams }: { searchParams: Promise<P
     if (view === "mes") return date.startsWith(month);
     return true;
   };
-  const selection:Selection=Object.fromEntries(fields.flatMap(k=>typeof params[k]==="string"&&params[k]?[ [k,params[k]] ]:[]));
+  const selection:Selection=Object.fromEntries(fields.flatMap(k=>typeof params[k]==="string"&&params[k]&&(k!=="modulo"||businessLabel(params[k]))?[ [k,params[k]] ]:[]));
   const counts=Object.fromEntries(Object.keys(types).map(k=>[k,0])) as Record<keyof typeof types,number>;
   const byDay = new Map<string, AgendaEntry[]>();
   for (const event of events) {

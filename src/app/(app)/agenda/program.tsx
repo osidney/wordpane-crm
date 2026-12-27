@@ -14,7 +14,9 @@ import {
 import { addDaysISO, zonedWallClockToUtc } from "@/lib/time/slots";
 import { Saved, Brief } from "./saved";
 import styles from "./agenda.module.css";
+import { businessLabel } from "@/lib/business-agenda";
 const labels = [
+  "Módulo de negócios",
   "Categoria",
   "Responsável",
   "Agente",
@@ -62,6 +64,7 @@ export function Filters({
             ].filter((v): v is string => !!v),
           ),
         ].sort((a, b) => a.localeCompare(b, "pt-BR"));
+        if (k === "modulo" && !choices.length) return null;
         return (
           <label key={k}>
             {labels[i]}
@@ -70,7 +73,7 @@ export function Filters({
               {(k === "categoria" ? Object.keys(categories) : choices).map(
                 (v) => (
                   <option key={v} value={v}>
-                    {k === "categoria"
+                    {k === "modulo" ? businessLabel(v) : k === "categoria"
                       ? categories[v as keyof typeof categories]
                       : v}
                   </option>

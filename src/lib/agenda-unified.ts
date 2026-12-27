@@ -1,3 +1,4 @@
+import { businessOrigin } from "./business-agenda";
 import type { AgendaEntry } from "@/server/agenda/events";
 export const categories = {
   atendimento: "Atendimento",
@@ -46,6 +47,7 @@ export const group: Record<AgendaEntry["kind"], keyof typeof categories> = {
   order: "negocios",
 };
 export const fields = [
+  "modulo",
   "categoria",
   "responsavel",
   "agente",
@@ -58,6 +60,7 @@ export type Field = (typeof fields)[number];
 export type Selection = Partial<Record<Field, string>>;
 export function values(e: AgendaEntry) {
   return {
+    modulo: businessOrigin(e),
     categoria: group[e.kind],
     responsavel: e.owner,
     agente: e.agent,

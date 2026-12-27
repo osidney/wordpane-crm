@@ -20,60 +20,79 @@ type Service = {
   return_days: number | null; price_cents: number; active: boolean;
 };
 type Package = {
-  id: string; pet_id: string; service_id: string; lead_id: string | null; pet: string; tutor: string; service: string; title: string;
+  id: string; pet_id: string; contact_id: string; bookable: boolean; service_id: string; lead_id: string | null; pet: string; tutor: string; service: string; title: string;
   purchased_on: string; expires_on: string | null; credits: number; reserved: number; consumed: number; price_cents: number;
 };
 type Booking = {
   id: string; pet_id: string; service_id: string; lead_id: string | null; package_id: string | null; pet: string; tutor: string;
-  contact_id: string; service_name: string; category: PetCategory; starts_at: Date; ends_at: Date; status: PetStatus;
+  contact_id: string; on_list:boolean; service_name: string; category: PetCategory; starts_at: Date; ends_at: Date; status: PetStatus;
   price_cents: number; return_days: number | null; return_task_id: string | null;
 };
 
-export async function petshopWorkspace(org: string, query: { tutor?: string; search?: string; booking?: string; focus?: string }, canContacts: boolean, canPipeline: boolean) {
+export async function petshopWorkspace(org: string, query: {
+  tutor?: string; search?: string; booking?: string; focus?: string; credit?: string; service?: string;
+  status?: PetStatus | "open"; day?: string; timezone:string; archived?:boolean;
+  tab:"inicio"|"pets"|"servicos"|"reservas"|"pacotes"; write:boolean;
+}, canContacts: boolean, canPipeline: boolean) {
   const db = getSql();
   const search = (query.search ?? "").trim().slice(0, 120);
   const tutor = (query.tutor ?? "").trim().slice(0, 180);
   const like = "%" + search.replaceAll("\\","\\\\").replaceAll("%","\\%").replaceAll("_","\\_") + "%";
   const focus = (query.focus ?? "").slice(0, 180);
-  const [pets, services, packages, bookings, contacts, leads, events, renewals] = await Promise.all([
-    db<Pet[]>`select p.id,p.contact_id as tutor,c.name as tutor_name,p.name,p.species,p.breed,p.size,p.birthday::text,p.care_notes,p.archived
+  const dayCondition = query.day ?
+    db`and b.starts_at<((${query.day}::date+1)::timestamp at time zone ${query.timezone})
+       and b.ends_at>(${query.day}::date::timestamp at time zone ${query.timezone})` : db``;
+  const overview=query.tab==="inicio";
+  const newRecord=query.write && (query.tab==="pacotes"||query.tab==="reservas");
+  const [pets, services, packages, bookings, contacts, leads, events, renewals, counts] = await Promise.all([
+    query.tab==="pets"||newRecord ? db<Pet[]>`select p.id,p.contact_id as tutor,c.name as tutor_name,p.name,p.species,p.breed,p.size,p.birthday::text,p.care_notes,p.archived
       from petshop_pet p join contact c on c.id=p.contact_id and c.organization_id=p.organization_id
       where p.organization_id=${org} and c.archived_at is null and (${tutor}='' or p.contact_id=${tutor})
         and (${search}='' or p.name ilike ${like} or c.name ilike ${like} or p.id::text=${focus})
-      order by p.archived,p.name,p.id limit 200`,
-    db<Service[]>`select id,name,category,duration_minutes,capacity,return_days,price_cents,active
-      from petshop_service where organization_id=${org} order by active desc,name,id limit 150`,
-    db<Package[]>`select x.id,x.pet_id,x.service_id,x.lead_id,p.name as pet,c.name as tutor,s.name as service,x.title,
+      ${query.archived===undefined ? db`` : db`and p.archived=${query.archived}`}
+      order by (p.id::text=${focus}) desc,p.archived,p.name,p.id limit 200` : [],
+    query.tab==="servicos"||newRecord ? db<Service[]>`select id,name,category,duration_minutes,capacity,return_days,price_cents,active
+      from petshop_service where organization_id=${org}
+      ${query.tab==="servicos" && search ? db`and name ilike ${like}`:db``}
+      order by (id::text=${query.service??""}) desc,active desc,name,id limit 150` : [],
+    query.tab==="pacotes"||newRecord ? db<Package[]>`select x.id,x.pet_id,p.contact_id,(not p.archived and s.active) as bookable,x.service_id,x.lead_id,p.name as pet,c.name as tutor,s.name as service,x.title,
       x.purchased_on::text,x.expires_on::text,x.credits,x.reserved,x.consumed,x.price_cents
       from petshop_package x join petshop_pet p on p.id=x.pet_id and p.organization_id=x.organization_id
       join contact c on c.id=p.contact_id and c.organization_id=p.organization_id and c.archived_at is null
       join petshop_service s on s.id=x.service_id and s.organization_id=x.organization_id
       where x.organization_id=${org} and (${tutor}='' or p.contact_id=${tutor})
-        and (${search}='' or p.name ilike ${like} or c.name ilike ${like} or x.title ilike ${like})
-      order by x.created_at desc,x.id limit 200`,
-    db<Booking[]>`select b.id,b.pet_id,b.service_id,b.lead_id,b.package_id,p.name as pet,c.name as tutor,
-      p.contact_id,b.service_name,b.category,b.starts_at,b.ends_at,b.status,b.price_cents,b.return_days,b.return_task_id
+        and (${search}='' or p.name ilike ${like} or c.name ilike ${like} or x.title ilike ${like} or x.id::text=${query.credit??""})
+      order by (x.id::text=${query.credit??""}) desc,x.created_at desc,x.id limit 200` : [],
+    overview||query.tab==="reservas" ? db<Booking[]>`with scoped_bookings as (
+      select b.id,b.pet_id,b.service_id,b.lead_id,b.package_id,p.name as pet,c.name as tutor,
+      p.contact_id,b.service_name,b.category,b.starts_at,b.ends_at,b.status,b.price_cents,b.return_days,b.return_task_id,
+      ((${search}='' or p.name ilike ${like} or c.name ilike ${like} or b.service_name ilike ${like}) ${dayCondition}
+        ${query.status==="open" ? db`and b.status not in ('picked_up','cancelled')` : query.status ? db`and b.status=${query.status}` : db``}) as on_list
       from petshop_booking b join petshop_pet p on p.organization_id=b.organization_id and p.id=b.pet_id
       join contact c on c.organization_id=p.organization_id and c.id=p.contact_id and c.archived_at is null
       where b.organization_id=${org} and (${tutor}='' or p.contact_id=${tutor})
-        and (${search}='' or p.name ilike ${like} or c.name ilike ${like} or b.service_name ilike ${like} or b.id::text=${query.booking ?? ""})
-      order by (b.id::text=${query.booking ?? ""}) desc,(b.status in ('picked_up','cancelled')) asc,b.starts_at desc,b.id limit 180`,
+    ) select * from scoped_bookings b where b.on_list ${query.booking ? db`or b.id=${query.booking}`:db``}
+      order by ${query.booking ? db`(b.id=${query.booking}) desc,`:db``} (b.status in ('picked_up','cancelled')) asc,
+        case when b.status not in ('picked_up','cancelled') then b.starts_at end,b.starts_at desc,b.id limit 180` : [],
     canContacts ? db<{ id: string; name: string }[]>`select c.id,c.name from contact c where c.organization_id=${org} and c.archived_at is null
       and (${search}='' or c.name ilike ${like} or c.id=${tutor})
       and not exists(select 1 from conversation cv where cv.organization_id=c.organization_id and cv.contact_id=c.id and cv.is_test)
       order by (c.id=${tutor}) desc,c.name,c.id limit 150` : [],
-    canPipeline ? db<{ id: string; name: string; stage: string }[]>`select l.id,c.name,s.name as stage from lead l
+    canPipeline ? db<{ id: string; tutor: string; stage: string; funnel:string }[]>`select l.id,l.contact_id as tutor,s.name as stage,f.name as funnel from lead l
       join contact c on c.organization_id=l.organization_id and c.id=l.contact_id and c.archived_at is null
       join pipeline_stage s on s.organization_id=l.organization_id and s.id=l.stage_id
-      where l.organization_id=${org} and l.removed_from_funnel_at is null and (${search}='' or c.name ilike ${like})
+      join sales_funnel f on f.organization_id=s.organization_id and f.id=s.funnel_id
+      where l.organization_id=${org} and l.removed_from_funnel_at is null and (${search}='' or c.name ilike ${like}
+        or exists(select 1 from petshop_pet p where p.organization_id=c.organization_id and p.contact_id=c.id and p.name ilike ${like}))
+        and not exists(select 1 from conversation cv where cv.organization_id=c.organization_id and cv.contact_id=c.id and cv.is_test)
         and (${tutor}='' or l.contact_id=${tutor})
       order by l.updated_at desc,l.id limit 150` : [],
     query.booking ? db<{ id: string; status: PetStatus; created_at: Date }[]>`select e.id,e.status,e.created_at
       from petshop_booking_event e where e.organization_id=${org} and e.booking_id::text=${query.booking}
       order by e.created_at,e.id limit 50` : [],
-    db<{ id: string; pet: string; service: string; last_visit: Date; due: Date }[]>`
-      select z.id,z.pet,z.service,z.last_visit,z.due from (
-        select distinct on (b.pet_id,b.service_id) b.id,p.name as pet,b.service_name as service,
+    overview ? db<{ id: string; pet: string; service: string; last_visit: Date; due: Date; total:number }[]>`
+      select z.id,z.pet,z.service,z.last_visit,z.due,count(*) over()::int as total from (
+        select distinct on (b.pet_id,b.service_id) b.id,b.pet_id,b.service_id,p.name as pet,b.service_name as service,
           b.updated_at as last_visit,b.updated_at + b.return_days * interval '1 day' as due
         from petshop_booking b
         join petshop_pet p on p.id=b.pet_id and p.organization_id=b.organization_id and not p.archived
@@ -81,9 +100,21 @@ export async function petshopWorkspace(org: string, query: { tutor?: string; sea
         where b.organization_id=${org} and b.status='picked_up' and b.return_days is not null
           and (${tutor}='' or p.contact_id=${tutor}) and (${search}='' or p.name ilike ${like} or c.name ilike ${like})
         order by b.pet_id,b.service_id,b.updated_at desc,b.id
-      ) z where z.due<=now()+interval '7 days' order by z.due,z.id limit 30`,
+      ) z where z.due<=now()+interval '7 days' and not exists (
+        select 1 from petshop_booking next_visit where next_visit.organization_id=${org}
+          and next_visit.pet_id=z.pet_id and next_visit.service_id=z.service_id
+          and next_visit.starts_at>=z.last_visit and next_visit.status not in ('picked_up','cancelled')
+      ) order by z.due,z.id limit 30` : [],
+    overview ? db<{ pets:number; ready:number; today:number }[]>`select
+        (select count(*)::int from petshop_pet p join contact c on c.id=p.contact_id and c.organization_id=p.organization_id
+          where p.organization_id=${org} and not p.archived and c.archived_at is null and (${tutor}='' or p.contact_id=${tutor})) as pets,
+        count(*) filter(where b.status='ready')::int as ready,
+        count(*) filter(where true ${dayCondition})::int as today
+      from petshop_booking b join petshop_pet p on p.organization_id=b.organization_id and p.id=b.pet_id
+      join contact c on c.organization_id=p.organization_id and c.id=p.contact_id and c.archived_at is null
+      where b.organization_id=${org} and (${tutor}='' or p.contact_id=${tutor}) and b.status not in ('cancelled','picked_up')` : [],
   ]);
-  return { pets, services, packages, bookings, contacts, leads, events, renewals };
+  return { pets, services, packages, bookings, contacts, leads, events, renewals, overview: counts[0] };
 }
 
 export async function petshopPortalView(org: string, contactId: string) {

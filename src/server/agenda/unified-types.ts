@@ -36,6 +36,7 @@ export const extraLabels = {
 } as const;
 export type ExtraKind = keyof typeof extraLabels;
 export type Metadata = {
+  businessModule?: import("@/lib/business-conversation").ConversationBusiness;
   automatic?: boolean;
   owner?: string;
   channel?: string;

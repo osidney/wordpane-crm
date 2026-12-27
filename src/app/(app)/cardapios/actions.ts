@@ -63,28 +63,34 @@ export async function manageFood(shopId:string,operation:string,_:ActionFeedback
         break;
       }
       case "pause":
-        await pg`update food_shop set paused=${input.pause==="yes"} where organization_id=${org} and id=${shop.id}`;break;
+        await pg`update food_shop set paused=${z.enum(["yes","no"]).parse(input.pause)==="yes"} where organization_id=${org} and id=${shop.id}`;break;
       case "product":{
         const data=z.object({product:id.optional(),name:clean(100),category:clean(60),description:optional(450),photo:safePhoto,price:price(1),recipe:z.string().max(20000)}).parse(input);
         const recipe=JSON.stringify(recipeSchema.parse(JSON.parse(data.recipe)));
         if(data.product){
-          await pg`update food_product set name=${data.name},category=${data.category},description=${data.description},photo=${data.photo},price=${data.price},
-            recipe=${recipe}::text::jsonb,available=${input.available==="on"} where organization_id=${org} and shop_id=${shop.id} and id=${data.product}`;
+          const [item]=await pg`update food_product set name=${data.name},category=${data.category},description=${data.description},photo=${data.photo},price=${data.price},
+            recipe=${recipe}::text::jsonb,available=${input.available==="on"} where organization_id=${org} and shop_id=${shop.id} and id=${data.product} returning id`;
+          if(!item)throw new FoodError("Este item não está disponível na loja atual.");
         }else{
           await pg`insert into food_product(organization_id,shop_id,name,category,description,photo,price,recipe,available)
             values(${org},${shop.id},${data.name},${data.category},${data.description},${data.photo},${data.price},${recipe}::text::jsonb,${input.available==="on"})`;
         }
         break;
       }
-      case "availability":
-        await pg`update food_product set available=${input.available==="yes"} where organization_id=${org} and shop_id=${shop.id} and id=${id.parse(input.product)}`;break;
+      case "availability":{
+        const [item]=await pg`update food_product set available=${z.enum(["yes","no"]).parse(input.available)==="yes"}
+          where organization_id=${org} and shop_id=${shop.id} and id=${id.parse(input.product)} returning id`;
+        if(!item)throw new FoodError("Este item não está disponível na loja atual.");
+        break;
+      }
       case "zone":{
         const zip=z.string().max(9).transform(value=>value.replace(/\D/g,"")).pipe(z.string().regex(/^\d{8}$/)).transform(Number);
         const data=z.object({zone:id.optional(),name:clean(80),first:zip,last:zip,fee:price(0),minutes:z.coerce.number().int().min(0).max(720)}).parse(input);
         if(data.first>data.last)throw new FoodError("O CEP final deve ser igual ou maior que o inicial.");
         if(data.zone){
-          await pg`update food_zone set name=${data.name},cep_from=${data.first},cep_through=${data.last},fee=${data.fee},delivery_minutes=${data.minutes},active=${input.active==="on"}
-            where organization_id=${org} and shop_id=${shop.id} and id=${data.zone}`;
+          const [zone]=await pg`update food_zone set name=${data.name},cep_from=${data.first},cep_through=${data.last},fee=${data.fee},delivery_minutes=${data.minutes},active=${input.active==="on"}
+            where organization_id=${org} and shop_id=${shop.id} and id=${data.zone} returning id`;
+          if(!zone)throw new FoodError("Esta área não está disponível na loja atual.");
         }else{
           await pg`insert into food_zone(organization_id,shop_id,name,cep_from,cep_through,fee,delivery_minutes)
             values(${org},${shop.id},${data.name},${data.first},${data.last},${data.fee},${data.minutes})`;
@@ -102,7 +108,10 @@ export async function manageFood(shopId:string,operation:string,_:ActionFeedback
         const contact=clean(160).parse(input.contact), order=id.parse(input.order);
         const found=await pg`update food_order o set contact_id=p.id from contact p
           where o.organization_id=${org} and o.shop_id=${shop.id} and o.id=${order} and o.source<>'ifood'
-          and p.organization_id=o.organization_id and p.id=${contact} and p.archived_at is null returning o.id`;
+          and p.organization_id=o.organization_id and p.id=${contact} and p.archived_at is null
+          and not exists(select 1 from conversation t where t.organization_id=p.organization_id and t.contact_id=p.id and t.is_test)
+          and (o.conversation_id is null or exists(select 1 from conversation t where t.organization_id=o.organization_id
+            and t.id=o.conversation_id and t.contact_id=p.id and not t.is_test)) returning o.id`;
         if(!found.length)throw new FoodError("Contato ou pedido indisponível.");
         break;
       }
@@ -114,14 +123,14 @@ export async function manageFood(shopId:string,operation:string,_:ActionFeedback
         });break;
       case "ifoodPoll":
         if(!canUseModule(actor,"settings",true))throw new FoodError("Você precisa de acesso às configurações.");
-        await pollIFood();break;
+        await pollIFood({org,shop:shop.id});break;
       case "ifoodCommand":
         await ifoodCommand(org,shop.id,id.parse(input.order),z.union([foodState,z.literal("confirm")]).parse(input.next),optional(160).parse(input.reason));break;
       case "ifoodAnswer":
         await answerIFood(org,shop.id,id.parse(input.dispute),z.enum(["accept","reject"]).parse(input.decision),optional(160).parse(input.reason));break;
       default:throw new FoodError("Operação indisponível.");
     }
-    revalidatePath("/cardapios");revalidatePath("/cardapio/"+shop.slug);revalidatePath("/results");
-    return {notice:"Alteração salva."};
+    for(const page of ["/cardapios","/cardapio/"+shop.slug,"/results","/agenda","/meu-dia","/inbox"]) revalidatePath(page);
+    return {notice:operation==="ifoodPoll"?"Consulta concluída para esta loja.":"Alteração salva."};
   }catch(error){return failure(error);}
 }
