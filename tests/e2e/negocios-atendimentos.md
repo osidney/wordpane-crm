@@ -21,3 +21,11 @@ Use uma instalação descartável com dois contatos ativos, Agenda e Tarefas hab
 ## Permissões
 
 O perfil de leitura pode consultar sem editar. Os atalhos para Agenda, Tarefas, Contatos, Funil e Financeiro respeitam o acesso de destino. URLs com identificadores de outra organização devem informar que o registro está indisponível. Nenhum formulário deve iniciar uma reserva avulsa quando o pacote indicado na URL estiver indisponível.
+
+## Indicadores, retornos e contexto de navegação
+
+1. Em Clínicas e Barbearias, abra **Atendimentos hoje** com uma reserva cancelada e uma confirmada para hoje. A lista deve corresponder ao indicador, sem a cancelada. Abra **Aguardando atendimento** e confira também uma chegada registrada há mais de 30 dias. **Profissionais ativos** deve levar ao catálogo já filtrado.
+2. Na Recepção e no acompanhamento da Barbearia, use **Ver pendentes até hoje**. Valide um retorno de ontem, um de hoje e um de amanhã. Os dois primeiros devem aparecer. Agende um novo horário para o primeiro e confirme a saída da lista enquanto a reserva estiver vigente. Feche a ficha e confira a manutenção da busca e do filtro.
+3. Em Barbearias, inicie um horário pelo pacote. Troque o dia, abra um atendimento e feche os detalhes. A seleção do pacote deve continuar. Ao escolher um dia depois do vencimento, o agendamento pelo pacote deve ficar bloqueado.
+4. Em Estéticas, abra os quatro indicadores e confira seus filtros. Valide que **Atendimentos futuros** não inclui reservas passadas em aberto. Abra uma sessão por um pacote, consulte o histórico e volte aos horários preservando o pacote. Teste um procedimento acima da duração da Agenda. Ele fica disponível para avaliação e indisponível para sessão avulsa.
+5. Verifique a leitura de datas e horas no fuso da empresa, inclusive perto da meia-noite. Confira as ações de Agenda com e sem acesso ao calendário. Teste nomes extensos, tema escuro e telas estreitas.

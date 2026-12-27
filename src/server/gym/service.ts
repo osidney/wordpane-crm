@@ -40,12 +40,14 @@ export async function gymPlans(org:string) {
 }
 
 export async function gymOverview(org: string, today: string) {
-  const [row]=await getSql()<{ active:number; upcoming:number }[]>`select
-    (select count(*)::int from gym_membership m join contact c on c.organization_id=m.organization_id and c.id=m.contact_id
-      where m.organization_id=${org} and c.archived_at is null and m.status='active' and m.start_date<=${today}::date
-      and (m.end_date is null or m.end_date>=${today}::date)) as active,
+  const [row]=await getSql()<{ active:number; expiring:number; upcoming:number }[]>`select
+    count(*)::int as active,
+    count(*) filter(where m.end_date<=${today}::date+7)::int as expiring,
     (select count(*)::int from gym_class g where g.organization_id=${org} and not g.cancelled
-      and g.starts_at>now() and g.starts_at<=now()+interval '120 days') as upcoming`;
+      and g.starts_at>now() and g.starts_at<=now()+interval '120 days') as upcoming
+    from gym_membership m join contact c on c.organization_id=m.organization_id and c.id=m.contact_id
+    where m.organization_id=${org} and c.archived_at is null and m.status='active' and m.start_date<=${today}::date
+      and (m.end_date is null or m.end_date>=${today}::date)`;
   return row;
 }
 
@@ -189,18 +191,18 @@ export async function setAttendance(org:string, classId:string, contactId:string
   });
 }
 
-export async function gymAttention(org: string, timezone: string) {
+export async function gymAttention(org: string, timezone: string, showBilling=false) {
   const day = dayIsoInTz(new Date(),timezone);
   return getSql()<{id:string;name:string;hint:string}[]>`
     select m.id,c.name,case
       when m.end_date<${day}::date then 'Matrícula vencida'
       when m.end_date is not null and m.end_date<=${day}::date+7 then 'Renovação próxima'
-      when b.state in ('requested','rejected','ended') then 'Confira a assinatura'
+      when ${showBilling} and b.state in ('requested','rejected','ended') then 'Confira a assinatura'
       else 'Sem frequência há pelo menos 14 dias' end as hint
     from gym_membership m join contact c on c.organization_id=m.organization_id and c.id=m.contact_id and c.archived_at is null
     left join recurring_billing b on b.organization_id=m.organization_id and b.id=m.billing_id
     where m.organization_id=${org} and m.status='active' and m.start_date<=${day}::date and (
-      m.end_date<=${day}::date+7 or b.state in ('requested','rejected','ended') or (
+      m.end_date<=${day}::date+7 or (${showBilling} and b.state in ('requested','rejected','ended')) or (
       m.start_date<=${day}::date-14 and not exists(select 1 from gym_visit v where v.organization_id=m.organization_id and v.unit_id=m.unit_id
       and v.contact_id=m.contact_id and v.visit_day>${day}::date-14)))
     order by m.end_date nulls last,c.name,m.id limit 30`;

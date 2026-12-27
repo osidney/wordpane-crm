@@ -30,7 +30,7 @@ type Booking = {
 };
 
 export async function petshopWorkspace(org: string, query: {
-  tutor?: string; search?: string; booking?: string; focus?: string; credit?: string; service?: string;
+  renewalPage?: number; tutor?: string; search?: string; booking?: string; focus?: string; credit?: string; service?: string;
   status?: PetStatus | "open"; day?: string; timezone:string; archived?:boolean;
   tab:"inicio"|"pets"|"servicos"|"reservas"|"pacotes"; write:boolean;
 }, canContacts: boolean, canPipeline: boolean) {
@@ -90,21 +90,24 @@ export async function petshopWorkspace(org: string, query: {
     query.booking ? db<{ id: string; status: PetStatus; created_at: Date }[]>`select e.id,e.status,e.created_at
       from petshop_booking_event e where e.organization_id=${org} and e.booking_id::text=${query.booking}
       order by e.created_at,e.id limit 50` : [],
-    overview ? db<{ id: string; pet: string; service: string; last_visit: Date; due: Date; total:number }[]>`
-      select z.id,z.pet,z.service,z.last_visit,z.due,count(*) over()::int as total from (
-        select distinct on (b.pet_id,b.service_id) b.id,b.pet_id,b.service_id,p.name as pet,b.service_name as service,
-          b.updated_at as last_visit,b.updated_at + b.return_days * interval '1 day' as due
+    overview ? db<{ id:string; pet:string; service:string; pet_id:string; service_id:string; contact_id:string;
+      tutor:string; active:boolean; task:string|null; due:string; total:number }[]>`
+      select z.*,count(*) over()::int as total from (
+        select distinct on (b.pet_id,b.service_id) b.id,b.pet_id,b.service_id,p.contact_id,c.name as tutor,
+          p.name as pet,b.service_name as service,s.active,b.return_task_id as task,b.updated_at as last_visit,
+          ((b.updated_at at time zone ${query.timezone})::date + b.return_days)::text as due
         from petshop_booking b
+        join petshop_service s on s.organization_id=b.organization_id and s.id=b.service_id
         join petshop_pet p on p.id=b.pet_id and p.organization_id=b.organization_id and not p.archived
         join contact c on c.id=p.contact_id and c.organization_id=p.organization_id and c.archived_at is null
-        where b.organization_id=${org} and b.status='picked_up' and b.return_days is not null
+        where b.organization_id=${org} and b.status='picked_up'
           and (${tutor}='' or p.contact_id=${tutor}) and (${search}='' or p.name ilike ${like} or c.name ilike ${like})
         order by b.pet_id,b.service_id,b.updated_at desc,b.id
-      ) z where z.due<=now()+interval '7 days' and not exists (
+      ) z where z.due::date<=(now() at time zone ${query.timezone})::date + 7 and not exists (
         select 1 from petshop_booking next_visit where next_visit.organization_id=${org}
           and next_visit.pet_id=z.pet_id and next_visit.service_id=z.service_id
           and next_visit.starts_at>=z.last_visit and next_visit.status not in ('picked_up','cancelled')
-      ) order by z.due,z.id limit 30` : [],
+      ) order by z.due,z.id limit 10 offset ${((query.renewalPage??1)-1)*10}` : [],
     overview ? db<{ pets:number; ready:number; today:number }[]>`select
         (select count(*)::int from petshop_pet p join contact c on c.id=p.contact_id and c.organization_id=p.organization_id
           where p.organization_id=${org} and not p.archived and c.archived_at is null and (${tutor}='' or p.contact_id=${tutor})) as pets,

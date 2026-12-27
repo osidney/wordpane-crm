@@ -228,7 +228,7 @@ export default async function MyDay({
     recoveryCandidates(s,today,team.current,teamView),
     recoveryPaymentNotices(s,team.current,teamView),
     canUseModule(s,"contacts") ? birthdaysToday(s,timezone) : [],
-    canUseModule(s,"gym") && await gymEnabled(org) ? gymAttention(org,timezone) : [],
+    canUseModule(s,"gym") && await gymEnabled(org) ? gymAttention(org,timezone,billing) : [],
   ]);
   const prospectTasks =
     canUseModule(s, "prospecting") ? await sql`select o.id,p.id company,p.name,o.service,o.due,o.state from prospect_outreach o

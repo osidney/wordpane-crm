@@ -49,7 +49,7 @@ function ServiceFields({item,clinic}:{item?:Service;clinic:boolean}) {
   </>;
 }
 
-export function ScheduleCatalog({catalog,module,editable,search}:{catalog:Catalog;module:ScheduleModule;editable:boolean;search:string}) {
+export function ScheduleCatalog({catalog,module,editable,search,activeOnly}:{activeOnly:boolean;catalog:Catalog;module:ScheduleModule;editable:boolean;search:string}) {
   const action = manageSchedule.bind(null,module);
   const path = verticalCatalog[module].path;
   const clinic = module==="clinic";
@@ -58,17 +58,18 @@ export function ScheduleCatalog({catalog,module,editable,search}:{catalog:Catalo
     {id:"service",title:clinic?"Tipos de consulta":"Serviços",label:clinic?"Cadastrar tipo de consulta":"Cadastrar serviço",items:catalog.services},
   ] as const;
   return <>
-    <form className="flex flex-wrap items-end gap-2 [&>label]:max-w-lg [&>label]:flex-[1_1_14rem]" action={path}>
+    <form key={JSON.stringify([search,activeOnly])} className="flex flex-wrap items-end gap-2 [&>label]:max-w-lg [&>label]:flex-[1_1_14rem]" action={path}>
       <input type="hidden" name="guia" value="cadastros"/>
       <ScheduleLabel title="Pesquisar cadastros"><SearchField value={search} placeholder="Nome, especialidade ou unidade"/></ScheduleLabel>
+      <label className="flex h-10 items-center gap-2 text-sm"><input type="checkbox" value="1" name="ativos" defaultChecked={activeOnly}/>Somente ativos</label>
       <Button variant="outline">Buscar</Button>
-      {search && <Link href={path+"?guia=cadastros"} className={textLink}>Limpar busca</Link>}
+      {(search || activeOnly) && <Link href={path+"?guia=cadastros"} className={textLink}>Limpar filtros</Link>}
     </form>
     <div className={twoColumns}>
       {groups.map(group=>{
-        const filtered = group.items.filter(item=>[item.name,...("location" in item?[item.specialization,item.location]:[])].some(value=>
+        const filtered = group.items.filter(item=>(!activeOnly||item.active) && [item.name,...("location" in item?[item.specialization,item.location]:[])].some(value=>
           value.toLocaleLowerCase("pt-BR").includes(search.toLocaleLowerCase("pt-BR"))));
-        return <BusinessSection key={group.id} title={group.title} actions={<span className={muted}>{filtered.length} de {group.items.length}</span>}>
+        return <BusinessSection key={group.id} id={group.id==="professional"?"profissionais":"servicos"} title={group.title} actions={<span className={muted}>{filtered.length} de {group.items.length}</span>}>
           {editable && <details open={!group.items.length} className="rounded-xl border bg-subtle p-3">
             <summary className="cursor-pointer text-sm font-semibold text-brand-text">{group.label}</summary>
             <div className="mt-3"><ActionForm action={action} label={group.label}>
@@ -98,7 +99,7 @@ export function ScheduleCatalog({catalog,module,editable,search}:{catalog:Catalo
                 </ActionForm>
               </div>
             </details>}
-          </li>)}</ul> : <p className={empty}>{search?"Nenhum resultado para a busca.":"Sem cadastros nesta seção."}</p>}
+          </li>)}</ul> : <p className={empty}>{search?"Nenhum resultado para a busca.":activeOnly?"Nenhum cadastro ativo nesta seção.":"Sem cadastros nesta seção."}</p>}
         </BusinessSection>;
       })}
     </div>

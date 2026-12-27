@@ -105,7 +105,7 @@ export function BusinessRecordPanel({
             prefetch={false}
             className="ml-auto shrink-0 text-xs text-brand-text hover:underline"
           >
-            Ver painel
+            Ver histórico
           </Link>
         )}
       </h4>

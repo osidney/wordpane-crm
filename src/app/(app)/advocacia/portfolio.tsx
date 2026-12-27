@@ -17,9 +17,11 @@ import {
 } from "@/components/ui/business-workspace";
 import { PageControls } from "@/components/ui/page-controls";
 import { RecordStatus } from "@/components/ui/record-status";
-import { legalHref, legalStages, legalStageTones } from "@/lib/legal";
+import { formFieldClass } from "@/components/ui/form-field";
+import { legalStages, legalStageTones } from "@/lib/legal";
 import {
   caseQueues,
+  caseHrefWithFilters,
   casesHref,
   casesPerPage,
   type CaseFilters,
@@ -33,8 +35,7 @@ const icons = {
   triage: ListChecks,
   late: TriangleAlert,
 };
-const input =
-  "w-full rounded-xl border border-border-strong bg-card px-3 text-sm font-normal";
+const input = formFieldClass;
 const label = "grid min-w-0 gap-1.5 text-sm font-medium";
 
 export async function CasePortfolio({
@@ -62,8 +63,8 @@ export async function CasePortfolio({
             <Link
               prefetch={false}
               href={casesHref({
-                search: "",
-                stage: undefined,
+                search,
+                stage,
                 queue: key === queue ? "all" : key,
                 page: 1,
               })}
@@ -132,14 +133,15 @@ export async function CasePortfolio({
             Buscar
           </Button>
         </form>
+        {(search || stage) && <p className="text-xs text-text-2">Os indicadores mostram toda a carteira autorizada. A busca e a etapa filtram a lista.</p>}
         {rows.length ? (
           <ul className="divide-y">
             {rows.map((row) => (
               <li key={row.id}>
                 <Link
                   prefetch={false}
-                  href={legalHref(row.id)}
-                  className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-2 py-3.5 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)_minmax(0,.85fr)_auto]"
+                  href={caseHrefWithFilters(row.id,filters)}
+                  className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-2 rounded-xl px-2 py-3.5 hover:bg-brand-tint focus-visible:bg-brand-tint lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)_minmax(0,.85fr)_auto]"
                 >
                   <span className="grid gap-1">
                     <strong className="text-sm">{row.title}</strong>
@@ -147,7 +149,7 @@ export async function CasePortfolio({
                       {row.contact} · {row.practice}
                     </small>
                   </span>
-                  <span className="grid gap-1 text-xs text-text-2">
+                  <span className="col-start-1 grid min-w-0 gap-1 text-xs text-text-2 lg:col-start-2 lg:row-start-1">
                     <span className="flex items-center gap-1.5">
                       <UserRound size={14} className="shrink-0" aria-hidden />
                       {row.responsible ?? "Sem responsável"}

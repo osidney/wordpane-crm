@@ -3,7 +3,10 @@ import { businessSchedule } from "@/lib/business-agenda";
 import { BusinessWorkspace, BusinessNavigation, BusinessMetric, BusinessSummary, BusinessSection as Panel } from "@/components/ui/business-workspace";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { CalendarDays, ChevronRight, Clock3, PackageCheck, PawPrint, Scissors } from "lucide-react";
+import { RecordStatus } from "@/components/ui/record-status";
+import { PageControls } from "@/components/ui/page-controls";
+import { EmptyState } from "@/components/ui/empty-state";
+import { CalendarDays, ChevronLeft, ChevronRight, Clock3, LayoutDashboard, PackageCheck, PawPrint, Scissors } from "lucide-react";
 import { formFieldClass as field } from "@/components/ui/form-field";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { agendaEnabled } from "@/server/agenda/flag";
@@ -25,6 +28,7 @@ import { savePetshop } from "./actions";
 const path = "/petshops";
 const tabs = { inicio: "Visão geral", reservas: "Reservas e atendimento", pets: "Pets e tutores", servicos: "Serviços", pacotes: "Pacotes" } as const;
 type Tab = keyof typeof tabs;
+const tabIcons = {inicio:LayoutDashboard, reservas:CalendarDays, pets:PawPrint, servicos:Scissors, pacotes:PackageCheck};
 const actionLink = buttonVariants({ variant: "outline", size: "sm" });
 const formGrid = "grid gap-3 sm:grid-cols-2";
 const money = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
@@ -100,7 +104,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
       status:tab==="inicio"?"open":tab==="reservas"?query.situacao:undefined,
       day:tab==="inicio"?today:tab==="reservas"?query.data:undefined,
       archived:tab==="pets"&&query.cadastro ? query.cadastro==="arquivados":undefined,
-      tab,write,
+      tab,write,renewalPage:query.retornos,
     }, write&&contacts&&tab==="pets", write&&pipeline&&(tab==="pacotes"||tab==="reservas")),
   ]);
   const reminders = contacts && taskModule && canUseModule(actor, "tasks", true);
@@ -108,11 +112,14 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
   const activePets = rows.pets.filter(p => !p.archived);
   const activeServices = rows.services.filter(s => s.active);
   const selected = rows.bookings.find(b => b.id === query.reserva);
-  const taskAccess = await visibleFollowups(actor,[selected?.return_task_id??null]);
+  const returns = rows.renewals ?? [];
+  const taskAccess = await visibleFollowups(actor,[selected?.return_task_id??null,...returns.map(item=>item.task)]);
+  const totalReturns = returns[0]?.total ?? 0;
   const selectedPet = rows.pets.find(p => p.id === query.pet);
   const selectedPackage = rows.packages.find(p => p.id === query.pacote);
   const at = (date: Date) => data.format(new Date(date));
   const listParams: Record<string, string> = query.tutor ? { tutor: query.tutor } : {};
+  const returnPage = (page:number) => section("inicio",{...listParams,retornos:String(page)})+"#retornos";
   const filters:Record<string,string> = {...listParams};
   if (query.busca && tab!=="inicio") filters.busca=query.busca;
   if (tab==="reservas" && query.situacao) filters.situacao=query.situacao;
@@ -151,14 +158,25 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
   const bookingList = (bookings: readonly (typeof rows.bookings)[number][]) => bookings.length ? <ul className="divide-y">
     {bookings.map(b => <li key={b.id}><Link aria-current={selected?.id===b.id?"true":undefined} href={section("reservas", { ...filters, reserva: b.id })+"#reserva"} className="flex flex-wrap items-center justify-between gap-3 py-3">
       <span className="min-w-0"><strong className="break-words">{b.pet} · {b.service_name}</strong><span className="block text-sm text-text-2">{b.tutor} · {at(b.starts_at)}</span></span>
-      <span className="flex items-center gap-2 text-sm text-brand-text">{petStatuses[b.status]}<ChevronRight size={15} aria-hidden /></span>
+      <span className="flex items-center gap-2">
+        <RecordStatus tone={b.status==="ready"?"active":b.status==="in_progress"||b.status==="received"?"attention":"neutral"}>{petStatuses[b.status]}</RecordStatus>
+        <ChevronRight size={15} aria-hidden />
+      </span>
     </Link></li>)}
-  </ul> : <p className="text-sm text-text-2">Nenhuma reserva para exibir.</p>;
+  </ul> : <EmptyState icon={CalendarDays} title={tab==="inicio"?"Nenhum atendimento em aberto hoje":"Nenhuma reserva encontrada"}
+    description={tab==="inicio"?"Consulte a agenda completa para ver outras datas.":"Confira os filtros e a data selecionada."}/>;
 
   return <BusinessWorkspace>
-    <PageHeader businessModule icon={PawPrint} title="Pet shops" description="Gerencie pets, reservas, estadas e retornos no CRM." />
+    <PageHeader businessModule icon={PawPrint} title="Pet shops" description="Gerencie pets, reservas, estadas e retornos no CRM."
+      actions={<>
+        {agenda && <Link href={businessSchedule("petshop")} className={buttonVariants({variant:"outline"})}><CalendarDays size={16} aria-hidden/>Ver na Agenda</Link>}
+        {write && tab==="inicio" && <Link href={section("reservas",listParams)+"#nova-reserva"} className={buttonVariants()}>Nova reserva</Link>}
+      </>}/>
     <BusinessNavigation label="Seções de Pet shops">
-      {(Object.entries(tabs) as [Tab, string][]).map(([key, label]) => <Link key={key} href={section(key, listParams)} aria-current={tab === key ? "page" : undefined}>{label}</Link>)}
+      {(Object.entries(tabs) as [Tab, string][]).map(([key, label]) => {
+        const Icon=tabIcons[key];
+        return <Link key={key} href={section(key, listParams)} aria-current={tab === key ? "page" : undefined}><Icon size={15} aria-hidden/>{label}</Link>;
+      })}
     </BusinessNavigation>
     {tab === "inicio" && query.tutor&&<Link href={section("inicio")} className="text-sm text-brand-text underline">Ver todos os tutores</Link>}
     {tab === "inicio" && <>
@@ -167,19 +185,34 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
           { title: "Pets ativos", value: rows.overview?.pets??0, icon: PawPrint, href: section("pets",{...listParams,cadastro:"ativos"}) },
           { title: "Reservas para hoje", value: rows.overview?.today??0, icon: CalendarDays, href: section("reservas",{...listParams,data:today,situacao:"open"}) },
           { title: "Prontos para retirada", value: rows.overview?.ready??0, icon: PackageCheck, href: section("reservas",{...listParams,situacao:"ready"}) },
-          { title: "Retornos próximos", value: rows.renewals[0]?.total??0, icon: Clock3, href: "#retornos" },
+          { title: "Retornos pendentes", value: !returns.length&&query.retornos>1?"—":totalReturns, icon: Clock3, href: returnPage(1) },
         ].map(({ title, value, icon: Icon, href }) => <li key={title}>
           <Link href={href} className="block h-full"><BusinessMetric label={title} value={value} icon={Icon}/></Link>
         </li>)}
       </BusinessSummary>
       <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1.45fr)_minmax(0,1fr)]">
-        <Panel title="Atendimentos de hoje" actions={<Link className={actionLink} href={section("reservas",listParams)}>Ver reservas</Link>}>{bookingList(rows.bookings)}</Panel>
-        <Panel id="retornos" title="Retornos próximos">
-          {rows.renewals.length ? <ul className="divide-y">{rows.renewals.map(row => <li key={row.id}>
-            <Link href={section("reservas", { ...listParams, reserva: row.id })} className="flex items-center justify-between gap-3 py-3">
-              <span><strong>{row.pet} · {row.service}</strong><span className="block text-sm text-text-2">Retorno sugerido em {brDate(dayIsoInTz(new Date(row.due), timezone))}</span></span><ChevronRight size={16} aria-hidden />
-            </Link>
-          </li>)}</ul> : <p className="text-sm text-text-2">Nenhum retorno sugerido para os próximos sete dias.</p>}
+        <Panel title="Atendimentos de hoje" actions={<Link className={actionLink} href={section("reservas",{...listParams,data:today,situacao:"open"})}>Ver reservas</Link>}>{bookingList(rows.bookings)}</Panel>
+        <Panel id="retornos" title="Retornos pendentes">
+          {returns.length ? <>
+            <p className="text-sm text-text-2">Retornos em atraso ou previstos para os próximos sete dias, sem nova reserva.</p>
+            <ul className="divide-y">{returns.map(row => <li key={row.id} className="grid gap-2 py-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <Link href={section("reservas", { ...listParams, reserva: row.id })+"#reserva"} className="font-semibold hover:underline">{row.pet} · {row.service}</Link>
+                <RecordStatus tone={row.due<today?"attention":row.due===today?"active":"neutral"}>{row.due<today?"Em atraso":row.due===today?"Hoje":"Previsto"}</RecordStatus>
+              </div>
+              <p className="text-sm text-text-2">{row.tutor} · {brDate(row.due)}</p>
+              <div className="flex flex-wrap items-center gap-2">
+                {write && row.active && <Link className={actionLink}
+                  href={section("reservas",{pet:row.pet_id,tutor:row.contact_id,servico:row.service_id,data:row.due<today?today:row.due})+"#nova-reserva"}>Agendar retorno</Link>}
+                {row.task && taskAccess.has(row.task) && <Link className={actionLink} href={"/tarefas/"+row.task}>Ver tarefa</Link>}
+                {write && reminders && !row.task && <Operation op="followup" id={row.id} label="Criar tarefa de retorno"/>}
+                {!row.active && <span className="text-xs text-text-2">Serviço inativo</span>}
+              </div>
+            </li>)}</ul>
+          </> : <EmptyState icon={Clock3} title={query.retornos>1?"Nenhum retorno nesta página":"Retornos em dia"}/>}
+          <PageControls label="Páginas de retornos" page={query.retornos}
+            previous={query.retornos>1&&<Link href={returnPage(query.retornos-1)}><ChevronLeft aria-hidden/>Anterior</Link>}
+            next={totalReturns>query.retornos*10&&<Link href={returnPage(query.retornos+1)}>Próxima<ChevronRight aria-hidden/></Link>}/>
         </Panel>
       </div>
     </>}
@@ -268,8 +301,9 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
         {!selected.on_list&&<p role="status" className="text-sm text-text-2">Esta reserva está fora dos filtros atuais.</p>}
         <p className="text-sm text-text-2">{selected.tutor} · {at(selected.starts_at)} a {at(selected.ends_at)} · {petStatuses[selected.status]} · {selected.package_id?"Crédito de pacote":money.format(selected.price_cents/100)}</p>
         <div className="flex flex-wrap gap-3 text-sm">
-          <Link className="text-brand-text underline" href={section("pets", { pet: selected.pet_id })}>Abrir ficha do pet</Link>
+          <Link className="text-brand-text underline" href={section("pets", { pet: selected.pet_id })+"#pet"}>Abrir ficha do pet</Link>
           {contacts && <Link className="text-brand-text underline" href={"/contacts?contato="+encodeURIComponent(selected.contact_id)}>Abrir tutor</Link>}
+          {contacts && canUseModule(actor,"inbox") && <Link className="text-brand-text underline" href={"/inbox?"+new URLSearchParams({contact:selected.contact_id})}>Abrir conversa</Link>}
           {agenda && selected.status!=="cancelled"&&<Link className="text-brand-text underline" href={businessSchedule("petshop",dayIsoInTz(new Date(selected.starts_at),timezone))}>Ver na Agenda</Link>}
           {write && <Link className="text-brand-text underline" href={section("reservas",{pet:selected.pet_id,tutor:selected.contact_id,servico:selected.service_id})+"#nova-reserva"}>Agendar outro horário</Link>}
           {selected.lead_id && pipeline && <Link className="text-brand-text underline" href={"/pipeline?oferta=" + encodeURIComponent(selected.lead_id)}>Abrir negociação</Link>}

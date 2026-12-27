@@ -63,9 +63,9 @@ export async function saveBarberProfile(org:string,input:unknown) {
   if(!row) throw new BarberError("Contato ou profissional indisponível.");
 }
 
-export async function barberReturns(org:string,timezone:string,search="",contact?:string,taskViewer?:string) {
+export async function barberReturns(org:string,timezone:string,search="",contact?:string,taskViewer?:string,dueThrough?:string) {
   const db=getSql();
-  return db<Return[]>`select c.id as contact,c.name as customer,b.preferred_professional_id as preferred,
+  return db<Return[]>`select * from (select c.id as contact,c.name as customer,b.preferred_professional_id as preferred,
       p.name as professional,coalesce(b.preferences,'') as preferences,coalesce(b.cadence_days,30) as cadence,
       (v.starts_at at time zone ${timezone})::date::text as last,
       ((v.starts_at at time zone ${timezone})::date + coalesce(b.cadence_days,30)::int)::text as due,
@@ -74,7 +74,7 @@ export async function barberReturns(org:string,timezone:string,search="",contact
         where t.organization_id=f.organization_id and t.id=f.task_id and m.user_id=${taskViewer}
           and (t.creator_id=m.id or t.assignee_id=m.id or m.id=any(t.participant_ids)))` : db`null::uuid`} as task,
       exists(select 1 from vertical_appointment a where a.organization_id=c.organization_id
-        and a.module='barber' and a.contact_id=c.id and a.starts_at>now() and a.status in ('booked','confirmed','arrived')) as pending
+        and a.module='barber' and a.contact_id=c.id and a.ends_at>now() and a.status in ('booked','confirmed','arrived')) as pending
     from contact c
     join lateral (select a.id,a.starts_at from vertical_appointment a where a.organization_id=c.organization_id
       and a.module='barber' and a.contact_id=c.id and a.status='done' order by a.starts_at desc,a.id desc limit 1) v on true
@@ -84,7 +84,9 @@ export async function barberReturns(org:string,timezone:string,search="",contact
     where c.organization_id=${org} and c.archived_at is null
       and not exists(select 1 from conversation t where t.organization_id=c.organization_id and t.contact_id=c.id and t.is_test)
     ${contact?db`and c.id=${contact}`:db`and strpos(lower(c.name),lower(${search}))>0`}
-    order by pending,due,c.name,c.id limit 150`;
+    ) customers
+    ${dueThrough ? db`where due::date<=${dueThrough}::date and not pending` : db``}
+    order by pending,due,customer,contact limit 150`;
 }
 
 export async function saveBarberCommission(org:string,input:unknown) {
@@ -140,7 +142,7 @@ export async function createBarberFollowup(actor:SessionContext,contact:string) 
       select task_id from barber_followup where organization_id=${org} and contact_id=${id} and appointment_id=${appointment.id}`;
     if(existing) return {id:existing.task_id,already:true};
     const [pending]=await tx`select 1 from vertical_appointment
-      where organization_id=${org} and module='barber' and contact_id=${id} and starts_at>now()
+      where organization_id=${org} and module='barber' and contact_id=${id} and ends_at>now()
         and status in ('booked','confirmed','arrived') limit 1`;
     if(pending) throw new BarberError("Este cliente já tem horário marcado.");
     const due=zonedWallClockToUtc(appointment.due>today?appointment.due:today,"12:00",timezone)?.toISOString()??null;

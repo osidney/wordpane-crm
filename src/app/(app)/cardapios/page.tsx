@@ -1,9 +1,10 @@
+import { RecordStatus } from "@/components/ui/record-status";
 import { MaskedInput } from "@/components/ui/masked-input";
 import { uazEnabled } from "@/server/uazapi/settings";
 import { BusinessWorkspace, BusinessNavigation, BusinessMetric, BusinessSummary, BusinessSection as ScheduleBlock } from "@/components/ui/business-workspace";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ChevronLeft, ChevronRight, Truck, Clock3, ExternalLink, PackageCheck, Plus, ShoppingBag, Utensils } from "lucide-react";
+import { AlarmClock, ChevronLeft, ChevronRight, Truck, Clock3, ExternalLink, PackageCheck, Plus, ShoppingBag, Utensils } from "lucide-react";
 import { ActionForm } from "@/components/automation/action-form";
 import { PageHeader } from "@/components/ui/page-header";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -15,7 +16,7 @@ import { dayIsoInTz } from "@/lib/time/slots";
 import { agendaEnabled } from "@/server/agenda/flag";
 import { getSettings } from "@/server/agenda/settings";
 import { asaasEnabled } from "@/server/asaas/access";
-import { foodQuery, orderFilters, menuMatches } from "./filters";
+import { foodQuery, orderFilters, menuMatches, queueMetricFilters } from "./filters";
 import { canUseModule } from "@/lib/auth/crm-access";
 import { foodKinds,foodSources,foodStates,moneyFood,payStates,type Product } from "@/lib/food";
 import { ifoodDisputes,ifoodOn,ifoodReasons } from "@/server/food/ifood";
@@ -69,7 +70,7 @@ const changeLabel:Partial<Record<OrderState,string>>={preparing:"Iniciar preparo
 
 export default async function FoodAdmin({searchParams}:{searchParams:Promise<Query>}){
   const [actor,raw]=await Promise.all([requireVertical("food"),searchParams]);
-  const parsed=foodQuery.safeParse(raw);
+  const parsed=foodQuery.safeParse(raw.estado==="atrasados"?{...raw,estado:undefined,prazo:"atrasados"}:raw);
   if(!parsed.success)notFound();
   const query=parsed.data;
   const org=actor.organizationId,write=canUseModule(actor,"food",true),config=write&&canUseModule(actor,"settings",true);
@@ -80,14 +81,15 @@ export default async function FoodAdmin({searchParams}:{searchParams:Promise<Que
   const tab=query.guia&&Object.hasOwn(tabs,query.guia)?query.guia as keyof typeof tabs:"pedidos";
   const agenda=agendaEnabled()&&canUseModule(actor,"calendar");
   const filters=orderFilters(query,contacts),contact=filters.contato;
+  const queue = { search:query.busca, source:query.origem };
   const menuFilters:Record<string,string>={};
   if(query.busca)menuFilters.busca=query.busca;
   if(query.disponibilidade)menuFilters.disponibilidade=query.disponibilidade;
   const href=(tabName:keyof typeof tabs,extra:Record<string,string>={})=>path+"?"+new URLSearchParams({loja:shop?.id??"",guia:tabName,...extra});
   const [catalog,orders,summary,selected,metrics,disputes,settings]=await Promise.all([
     shop&&["cardapio","entrega"].includes(tab)?foodCatalog(shop.id,false):null,
-    shop&&tab==="pedidos"?staffOrders(org,shop.id,contact,{search:query.busca,state:query.estado,source:query.origem,page:query.pagina}):[],
-    shop&&tab==="pedidos"?foodQueueTotals(org,shop.id,contact):null,
+    shop&&tab==="pedidos"?staffOrders(org,shop.id,contact,{...queue,state:query.prazo?undefined:query.estado,late:!!query.prazo,page:query.pagina}):[],
+    shop&&tab==="pedidos"?foodQueueTotals(org,shop.id,contact,queue):null,
     shop&&tab==="pedidos"&&query.pedido?staffOrderDetail(org,shop.id,query.pedido,contact):null,
     shop&&tab==="resultados"?foodMetrics(org,shop.id):null,
     shop&&shop.merchant&&tab==="ifood"?ifoodDisputes(org,shop.id):[],
@@ -130,9 +132,12 @@ export default async function FoodAdmin({searchParams}:{searchParams:Promise<Que
         <BusinessSummary>
           {([{label:"Novos",state:"new",icon:ShoppingBag},{label:"Em preparo",state:"preparing",icon:Clock3},
             {label:"Prontos",state:"ready",icon:PackageCheck},{label:"Em entrega",state:"dispatched",icon:Truck}] as const)
-            .map(({label,state,icon:Icon})=><Link key={state} aria-current={query.estado===state?"page":undefined} href={href("pedidos",{...(contact?{contato:contact}:{}),estado:state})}>
+            .map(({label,state,icon:Icon})=><Link key={state} prefetch={false} aria-current={filters.estado===state?"page":undefined} href={href("pedidos",queueMetricFilters(filters,state))}>
               <BusinessMetric label={label} value={summary?.[state]??0} icon={Icon} attention={state==="new"&&!!summary?.new}/>
             </Link>)}
+          <Link prefetch={false} aria-current={query.prazo?"page":undefined} href={href("pedidos",queueMetricFilters(filters,"atrasados"))}>
+            <BusinessMetric label="Fora do prazo" value={summary?.late??0} icon={AlarmClock} attention={!!summary?.late}/>
+          </Link>
         </BusinessSummary>
         {query.pedido&&!selected&&<p role="status" className={muted}>Pedido indisponível para esta loja ou contato. <Link className="underline" href={href("pedidos")}>Ver a fila da loja</Link></p>}
         <div className={"grid items-start gap-4 " + (selected ? "xl:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]" : "")}>
@@ -148,16 +153,34 @@ export default async function FoodAdmin({searchParams}:{searchParams:Promise<Que
             <form action={path} key={href("pedidos",filters)} className="flex flex-wrap items-end gap-2 [&>label]:flex-[1_1_9rem]">
               <input type="hidden" name="loja" value={shop.id}/>{contact&&<input type="hidden" name="contato" value={contact}/>}
               <ScheduleLabel title="Número ou cliente"><input type="search" name="busca" className={field} defaultValue={query.busca} maxLength={100} placeholder="Ex. #125 ou Ana"/></ScheduleLabel>
-              <ScheduleLabel title="Situação do pedido"><select name="estado" className={field} defaultValue={query.estado??""}><option value="">Todas</option>
+              <ScheduleLabel title="Situação do pedido"><select name="estado" className={field} defaultValue={filters.prazo??filters.estado??""}><option value="">Todas</option>
+                <option value="atrasados">Fora do prazo</option>
                 {Object.entries(foodStates).map(([key,label])=><option key={key} value={key}>{label}</option>)}</select></ScheduleLabel>
               <ScheduleLabel title="Origem"><select name="origem" className={field} defaultValue={query.origem??""}><option value="">Todas</option>
                 {Object.entries(foodSources).map(([key,label])=><option key={key} value={key}>{label}</option>)}</select></ScheduleLabel>
               <Button variant="outline">Filtrar</Button>
               {Object.keys(filters).length>0&&<Link className={buttonVariants({variant:"ghost"})} href={href("pedidos")}>Limpar filtros</Link>}
             </form>
-            {shown.length?<ul className="divide-y">{shown.map(o=><li key={o.id}><Link href={href("pedidos",{...filters,pedido:o.id})+"#pedido"} aria-current={o.id===selected?.id?"true":undefined} className="flex flex-wrap items-center justify-between gap-2 py-3 hover:text-brand-text">
-              <span><strong>#{o.number} · {o.buyer}</strong><small className={"block "+muted}>{foodSources[o.source]} · {foodKinds[o.fulfillment]} · {o.scheduled?"Agendado para ":"Recebido em "}{date.format(new Date(o.scheduled??o.at))}</small></span>
-              <span className="flex flex-wrap items-center gap-2 text-sm"><strong>{moneyFood(o.total)}</strong><span className={badge}>{foodStates[o.state]}</span></span></Link></li>)}</ul>:
+            {shown.length?<ul className="divide-y">{shown.map(o=>{
+              const active = ["new","preparing","ready","dispatched"].includes(o.state);
+              const stamp = o.scheduled ?? (active?o.estimate:o.at);
+              return <li key={o.id}>
+                <Link prefetch={false} href={href("pedidos",{...filters,pedido:o.id})+"#pedido"} aria-current={o.id===selected?.id?"true":undefined} className="flex flex-wrap items-center gap-x-4 gap-y-2 py-3">
+                  <span className="min-w-0 flex-[1_1_12rem]">
+                    <strong className="text-sm">#{o.number} · {o.buyer}</strong>
+                    <small className="mt-1 block text-xs text-text-2">{foodSources[o.source]} · {foodKinds[o.fulfillment]}</small>
+                  </span>
+                  <time className={"flex min-w-0 flex-col gap-1 text-xs tabular-nums "+(o.late?"text-danger-text":"text-text-2")} dateTime={new Date(stamp).toISOString()}>
+                    <strong>{o.late?"Fora do prazo":o.scheduled?"Agendado":active?"Previsão":"Recebido"}</strong>
+                    {date.format(new Date(stamp))}
+                  </time>
+                  <span className="ml-auto flex flex-wrap items-center justify-end gap-2 text-sm">
+                    <strong>{moneyFood(o.total)}</strong>
+                    <RecordStatus tone={o.state==="new"?"attention":active?"active":"neutral"}>{foodStates[o.state]}</RecordStatus>
+                  </span>
+                </Link>
+              </li>;
+            })}</ul>:
               <p className={muted}>{Object.keys(filters).length?"Nenhum pedido encontrado. Altere os filtros para ampliar a consulta.":"Os novos pedidos aparecerão aqui."}</p>}
             <PageControls page={query.pagina} label="Paginação dos pedidos"
               previous={query.pagina>1&&<Link href={listPage(query.pagina-1)}><ChevronLeft aria-hidden/>Anterior</Link>}
@@ -176,6 +199,7 @@ export default async function FoodAdmin({searchParams}:{searchParams:Promise<Que
             {!!selected.fee&&<p className={muted}>Entrega de {moneyFood(selected.fee)} incluída no total.</p>}
             <div className="flex flex-wrap gap-2">
               {contacts&&selected.contact&&<Link className={actionLink} href={"/contacts?contato="+encodeURIComponent(selected.contact)}>Abrir contato</Link>}
+              {contacts&&selected.contact&&<Link className={actionLink} href={"/negocios?guia=clientes&contato="+encodeURIComponent(selected.contact)}>Histórico do cliente</Link>}
               {inbox&&selected.conversation&&<Link className={actionLink} href={"/inbox?conversation="+encodeURIComponent(selected.conversation)}>Abrir conversa</Link>}
               {settings&&!["completed","cancelled"].includes(selected.state)&&<Link className={actionLink} href={businessSchedule("food",dayIsoInTz(new Date(selected.scheduled??selected.estimate),settings.timezone))}>Ver na Agenda</Link>}
               {shop.published&&selected.source!=="ifood"&&<Link className={actionLink} href={"/cardapio/"+shop.slug+"/pedido/"+selected.id} target="_blank" rel="noopener noreferrer">Acompanhamento público</Link>}

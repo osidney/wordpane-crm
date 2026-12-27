@@ -1,5 +1,6 @@
 import { BusinessMetric, BusinessSummary } from "@/components/ui/business-workspace";
 import { empty, linkClass as link, muted, textLink } from "@/components/vertical-scheduling/fields";
+import { ReturnFilter, ReturnStatus } from "@/components/vertical-scheduling/returns";
 import { safeText } from "@/components/vertical-scheduling/filters";
 import Link from "next/link";
 import { CalendarClock, ClipboardList, Stethoscope, UserRoundX } from "lucide-react";
@@ -42,8 +43,13 @@ async function Reception({ actor, query, today, timezone }: {
   const contactAccess = canUseModule(actor, "contacts");
   const selected = safeText(query.paciente,128);
   const search = safeText(query.pacienteBusca);
+  const onlyDue = query.retornos==="pendentes";
+  const reception = (contact?:string, pending=onlyDue, term=search) => path+"?"+new URLSearchParams({
+    guia:"recepcao",...(term?{pacienteBusca:term}:{}),...(pending?{retornos:"pendentes"}:{}),...(contact?{paciente:contact}:{}),
+  });
+  const pendingField = onlyDue && <input type="hidden" name="retornos" value="pendentes"/>;
   const [patients, chosen, contacts, waitlist, catalog, canRemind, indicators] = await Promise.all([
-    contactAccess ? clinicPatients(org, search) : [],
+    contactAccess ? clinicPatients(org, search, undefined, onlyDue?today:undefined) : [],
     contactAccess && selected ? clinicPatients(org, "", selected) : [],
     contactAccess ? scheduleContacts(org, search) : [],
     contactAccess ? clinicWaitlist(org, timezone) : [],
@@ -63,17 +69,19 @@ async function Reception({ actor, query, today, timezone }: {
       <BusinessMetric label="Taxa de faltas · últimos 30 dias" value={indicators.visits ? percent.format(indicators.missed / indicators.visits) : "—"} icon={ClipboardList}/>
     </BusinessSummary>
     <div className="grid items-start gap-4 xl:grid-cols-2">
-    <ScheduleBlock title="Ficha do paciente" actions={patient && <Link className={textLink} href={href("recepcao")}>Fechar ficha</Link>}>
+    <ScheduleBlock id="ficha" title="Ficha do paciente" actions={patient && <Link className={textLink} href={reception()+"#retornos"}>Fechar ficha</Link>}>
       {selected && !patient && <p className={empty}>Paciente indisponível. Confira o contato selecionado.</p>}
       <form action={path} className="flex flex-wrap items-end gap-2 [&>label]:flex-[1_1_12rem]">
         <input type="hidden" name="guia" value="recepcao"/>
+        {pendingField}
         {patient && <input type="hidden" name="paciente" value={patient.contact}/>}
-        <ScheduleLabel title="Buscar contato no CRM"><input className={input} type="search" maxLength={100} name="pacienteBusca" defaultValue={search} placeholder="Nome do paciente"/></ScheduleLabel>
+        <ScheduleLabel title="Buscar contato no CRM"><input className={input} type="search" maxLength={100} name="pacienteBusca" key={search} defaultValue={search} placeholder="Nome do paciente"/></ScheduleLabel>
         <button className={link}>Buscar</button>
-        {search && <Link className={textLink} href={href("recepcao",patient?.contact)}>Limpar busca</Link>}
+        {search && <Link className={textLink} href={reception(patient?.contact,onlyDue,"")}>Limpar busca</Link>}
       </form>
       <form action={path} className="flex flex-wrap items-end gap-2 [&>label]:flex-[1_1_12rem]">
         <input type="hidden" name="guia" value="recepcao"/>
+        {pendingField}
         <input type="hidden" name="pacienteBusca" value={search}/>
         <ScheduleLabel title="Paciente"><select className={input} name="paciente" defaultValue={patient?.contact ?? ""} key={patient?.contact} required>
           <option value="">Selecione um contato</option>
@@ -88,8 +96,9 @@ async function Reception({ actor, query, today, timezone }: {
           <h3 className="font-semibold">{patient.name}</h3>
           <Link href={"/contacts?contato="+encodeURIComponent(patient.contact)} className={textLink}>Abrir contato</Link>
           <Link href={href("agenda", patient.contact)} className={link}>Consultas do paciente</Link>
-          {editable && patient.returnOn && patient.returnOn>=today && <Link className={textLink}
-            href={href("agenda",patient.contact)+"&dia="+patient.returnOn+"#agendar"}>Agendar retorno em {formatDate(patient.returnOn)}</Link>}
+          {patient.returnOn && <ReturnStatus due={patient.returnOn} pending={patient.pending} today={today}/>}
+          {editable && patient.returnOn && !patient.pending && <Link className={textLink}
+            href={href("agenda",patient.contact)+"&dia="+(patient.returnOn<today?today:patient.returnOn)+"#agendar"}>Agendar retorno</Link>}
         </div>
         {editable ? <ActionForm key={patient.contact} action={manageReception.bind(null, "patient")} label="Salvar ficha">
           <input type="hidden" name="contact" value={patient.contact}/>
@@ -118,13 +127,15 @@ async function Reception({ actor, query, today, timezone }: {
           </ActionForm>
         </div>}
       </div>}
-      {!patients.length && !patient && <p className={muted}>{search?"Nenhuma ficha cadastrada com esse nome.":"Selecione um contato para abrir a ficha administrativa."}</p>}
+      <ReturnFilter active={onlyDue} href={reception(patient?.contact,!onlyDue)}/>
+      {!patients.length && <p className={muted}>{onlyDue?"Nenhum retorno pendente para este filtro.":search?"Nenhuma ficha cadastrada com esse nome.":"Nenhuma ficha cadastrada."}</p>}
       {patients.length > 0 && <ul className="divide-y" aria-label="Pacientes cadastrados">{patients.map(item => <li key={item.contact}>
-        <Link className="flex items-center justify-between gap-4 py-3 text-sm hover:text-brand-text" href={href("recepcao", item.contact)}>
+        <Link className="flex flex-wrap items-center justify-between gap-2 py-3 text-sm hover:text-brand-text aria-current:bg-brand-tint" aria-current={patient?.contact===item.contact || undefined} href={reception(item.contact)+"#ficha"}>
           <span className="font-semibold">{item.name}</span>
-          <span className={muted}>{item.returnOn ? "Retorno em " + formatDate(item.returnOn) : paymentModes[item.payment]}</span>
+          {item.returnOn ? <ReturnStatus due={item.returnOn} pending={item.pending} today={today}/> : <span className={muted}>{paymentModes[item.payment]}</span>}
         </Link>
       </li>)}</ul>}
+      {patients.length===100 && <p className={muted}>Exibindo as primeiras 100 fichas. Use a busca para localizar outra pessoa.</p>}
     </ScheduleBlock>
     <ScheduleBlock title="Lista de espera" actions={<span className={muted}>{waitlist.length} na fila</span>}>
       {editable && !catalog.services.some(item=>item.active) && <p className={empty}>Para pedir um encaixe, ative um{" "}
@@ -157,7 +168,7 @@ async function Reception({ actor, query, today, timezone }: {
       </details>}
       {waitlist.length ? <ol className="space-y-3">{waitlist.map(entry => <li key={entry.id} className="space-y-3 rounded-xl border p-3">
         <div className="space-y-1">
-          <Link className="font-semibold hover:underline" href={href("recepcao", entry.contact)}>{entry.name}</Link>
+          <Link className="font-semibold hover:underline" href={reception(entry.contact)+"#ficha"}>{entry.name}</Link>
           <p className={muted}>{entry.serviceName} · {entry.professionalName ?? "Qualquer profissional"}</p>
           <p className={muted}>{formatDate(entry.fromOn)}{entry.throughOn ? " até " + formatDate(entry.throughOn) : " em diante"}</p>
           {entry.throughOn && entry.throughOn < today && <span className="text-xs font-semibold text-danger-text">Período encerrado</span>}

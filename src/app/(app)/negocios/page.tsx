@@ -1,16 +1,18 @@
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import {
   ArrowRight,
   CalendarDays,
-  ChevronRight,
+  ChevronRight, ChevronLeft, Clock3, CircleAlert,
   LayoutGrid,
   Search,
   UsersRound,
 } from "lucide-react";
+import { PageControls } from "@/components/ui/page-controls";
+import { businessOverview, businessPage, businessSearch, plainBusinessText } from "@/lib/business-overview";
 import { PageHeader } from "@/components/ui/page-header";
 import {
-  BusinessNavigation,
+  BusinessNavigation, BusinessSummary, BusinessMetric,
   BusinessSection,
   BusinessWorkspace,
 } from "@/components/ui/business-workspace";
@@ -24,7 +26,7 @@ import {
   conversationBusinesses,
   type ConversationBusiness,
 } from "@/lib/business-conversation";
-import { businessOrigin, businessSchedule } from "@/lib/business-agenda";
+import { businessSchedule } from "@/lib/business-agenda";
 import { getSql } from "@/lib/db";
 import { addDaysISO, todayInTz } from "@/lib/time/slots";
 import { nativeLinkFilter, canReadContact } from "@/server/access/scope";
@@ -37,7 +39,7 @@ import {
 } from "@/server/verticals/conversation";
 import css from "./page.module.css";
 
-type Query = { guia?: string; busca?: string; contato?: string };
+type Query = { guia?: string; busca?: string; contato?: string; pagina?: string; modulo?: string; periodo?: string };
 type Context = {
   actor: SessionContext;
   modules: ConversationBusiness[];
@@ -69,14 +71,16 @@ export default async function BusinessHub({
   const calendar = agendaEnabled() && canUseModule(actor, "calendar");
   const byClient = query.guia === "clientes";
   if (byClient && !contacts) notFound();
+  const single = modules.length === 1 && modules[0] ? conversationBusinesses[modules[0]] : null;
+  if (single && !(byClient && typeof query.contato === "string" && query.contato)) redirect(single.path);
   const context = { actor, modules, timezone };
   return (
     <BusinessWorkspace>
       <PageHeader
-        title="Negócios"
-        description="Acompanhe os compromissos da equipe e consulte o histórico de cada cliente."
+        title={single ? "Histórico do cliente" : "Painel de negócios"}
+        description={byClient ? "Consulte os registros vinculados ao contato e abra a ficha de origem." : "Acompanhe a operação dos módulos que você pode consultar."}
         actions={
-          calendar && (
+          single ? <Link href={single.path} className={buttonVariants({variant:"outline"})}><ChevronLeft size={16} aria-hidden />{single.name}</Link> : calendar && (
             <Link
               href={schedulePath}
               className={buttonVariants({ variant: "outline" })}
@@ -87,160 +91,131 @@ export default async function BusinessHub({
           )
         }
       />
-      {contacts && (
+      {contacts && !single && (
         <BusinessNavigation label="Painel de negócios">
           <Link href="/negocios" aria-current={!byClient ? "page" : undefined}>
             <LayoutGrid size={16} aria-hidden />
-            Visão geral
+            {calendar ? "Programação" : "Módulos"}
           </Link>
           <Link href={clientPath} aria-current={byClient ? "page" : undefined}>
             <UsersRound size={16} aria-hidden />
-            Por cliente
+            Histórico por cliente
           </Link>
         </BusinessNavigation>
       )}
       {byClient ? (
         <ClientHistory {...context} query={query} />
       ) : (
-        <Overview {...context} calendar={calendar} />
+        <Overview {...context} calendar={calendar} query={query} />
       )}
     </BusinessWorkspace>
   );
 }
 
 async function Overview({
-  actor,
-  modules,
-  timezone,
-  calendar,
-}: Context & { calendar: boolean }) {
+  actor, modules, timezone, calendar, query,
+}: Context & { calendar: boolean; query: Query }) {
   const today = todayInTz(new Date(), timezone);
+  const end = addDaysISO(today, 6);
   const entries = calendar
-    ? await agendaEntries(
-        actor.organizationId,
-        today,
-        addDaysISO(today, 6),
-        timezone,
-        "business",
-        undefined,
-        actor,
-      )
+    ? await agendaEntries(actor.organizationId, today, end, timezone, "business", undefined, actor)
     : [];
-  const schedule = entries.flatMap((entry) => {
-    const origin = businessOrigin(entry);
-    if (
-      !origin ||
-      !modules.includes(origin) ||
-      entry.isTest ||
-      !entry.recordHref
-    )
-      return [];
-    return [{ entry, module: origin, href: entry.recordHref }];
-  });
-  const dayCount = schedule.filter(({ entry }) => entry.day === today).length;
+  const { schedule, moduleId, search, period, page, pages, counts, rows } =
+    businessOverview(entries, modules, today, query);
+  const url = (next: string, n = 1) => {
+    const params = new URLSearchParams({ periodo: next });
+    if (moduleId) params.set("modulo", moduleId);
+    if (search) params.set("busca", search);
+    if (n > 1) params.set("pagina", String(n));
+    return "/negocios?" + params;
+  };
+  const briefDate = (day: string) => day.slice(5).split("-").reverse().join("/");
+  const selected = moduleId ? conversationBusinesses[moduleId] : undefined;
+  const filtered = moduleId || search || period !== "semana";
   return (
     <div className={calendar ? css.split : undefined}>
-      <section aria-label="Módulos ativos">
-        <h2 className={css.subtitle}>
-          Seus módulos <span>{modules.length}</span>
-        </h2>
-        <div className={css.tiles}>
-          {modules.map((id) => {
-            const item = conversationBusinesses[id],
-              Icon = businessIcons[id];
-            const count = schedule.filter((e) => e.module === id).length;
-            return (
-              <article key={id} className={css.tile}>
-                <Link prefetch={false} href={item.path}>
-                  <span className={css.icon}>
-                    <Icon size={20} aria-hidden />
-                  </span>
-                  <strong>{item.name}</strong>
-                  <ChevronRight size={16} aria-hidden />
-                  <p>
-                    {"description" in item
-                      ? item.description
-                      : "Matrículas, planos, turmas e frequência dos alunos."}
-                  </p>
-                </Link>
-                {calendar && (
-                  <Link
-                    className={css.scheduleLink}
-                    prefetch={false}
-                    href={businessSchedule(id)}
-                    aria-label={"Ver agenda de " + item.name}
-                  >
-                    <CalendarDays size={15} aria-hidden />
-                    {count
-                      ? count +
-                        (count === 1 ? " compromisso" : " compromissos") +
-                        " em 7 dias"
-                      : "Ver agenda"}
-                    <ArrowRight size={15} aria-hidden />
-                  </Link>
-                )}
-              </article>
-            );
-          })}
-        </div>
-      </section>
       {calendar && (
-        <aside className={css.rail}>
+        <section className={css.rail} aria-label="Programação dos módulos">
           <div className={css.banner}>
-            <span>
-              <CalendarDays size={16} aria-hidden />
-              Próximos 7 dias
-            </span>
-            <strong>
-              {schedule.length}{" "}
-              {schedule.length === 1 ? "compromisso" : "compromissos"}
-            </strong>
-            <p>
-              {dayCount === 0
-                ? "Hoje não há compromissos nos módulos."
-                : dayCount === 1
-                  ? "1 compromisso hoje"
-                  : dayCount + " compromissos hoje"}
-            </p>
+            <span><CalendarDays size={16} aria-hidden />{briefDate(today)} a {briefDate(end)}</span>
+            <strong>{selected?.name ?? "Programação da equipe"}</strong>
+            <p>Filtre os próximos sete dias e abra o compromisso no módulo de origem.</p>
           </div>
-          <BusinessSection title="Programação dos módulos">
-            {schedule.length ? (
-              <ol className="divide-y">
-                {schedule.slice(0, 8).map(({ entry, module, href }) => (
+          <BusinessSummary>
+            {([
+              ["semana", "Próximos 7 dias", CalendarDays],
+              ["hoje", "Hoje", Clock3],
+              ["atencao", "Requer atenção", CircleAlert],
+            ] as const).map(([id, label, icon]) => (
+              <Link key={id} href={url(id)} aria-current={period === id ? "page" : undefined} prefetch={false}>
+                <BusinessMetric label={label} icon={icon} value={counts[id]} attention={id === "atencao" && counts[id] > 0}/>
+              </Link>
+            ))}
+          </BusinessSummary>
+          <BusinessSection title={period === "hoje" ? "Compromissos de hoje" : period === "atencao" ? "Para revisar" : "Compromissos da semana"}
+            actions={filtered && <Link className="text-xs font-semibold text-brand-text hover:underline" href="/negocios">Limpar filtros</Link>}>
+            <form key={url(period)} className={css.filters} action="/negocios">
+              <input type="hidden" name="periodo" value={period} />
+              <input name="busca" type="search" placeholder="Compromisso, cliente ou responsável" aria-label="Buscar compromisso" maxLength={100} defaultValue={search} />
+              <select name="modulo" defaultValue={moduleId ?? ""} aria-label="Módulo de negócio">
+                <option value="">Todos os módulos</option>
+                {modules.map(id => <option key={id} value={id}>{conversationBusinesses[id].name}</option>)}
+              </select>
+              <button className={buttonVariants({variant:"outline"})}><Search size={15} aria-hidden/>Filtrar</button>
+            </form>
+            {rows.length ? (
+              <ol className="divide-y" id="compromissos">
+                {rows.map(({ entry, module, href, attention }) => (
                   <li key={[module, entry.kind, entry.id, entry.day].join(":")}>
                     <Link href={href} className={css.event} prefetch={false}>
                       <time dateTime={entry.day}>
-                        {entry.day === today
-                          ? "Hoje"
-                          : entry.day.slice(5).split("-").reverse().join("/")}
+                        {entry.day === today ? "Hoje" : briefDate(entry.day)}
                         <b>{entry.time || "Dia todo"}</b>
                       </time>
-                      <span>
+                      <span className={css.eventText}>
                         <strong>{entry.name}</strong>
-                        <small>
-                          {conversationBusinesses[module].name} · {entry.status}
-                        </small>
+                        <small>{[conversationBusinesses[module].name, entry.customer !== entry.name && entry.customer, entry.owner].filter(Boolean).join(" · ")}</small>
                       </span>
+                      <RecordStatus tone={attention ? "attention" : "neutral"}>{entry.status}</RecordStatus>
                       <ChevronRight size={15} aria-hidden />
                     </Link>
                   </li>
                 ))}
               </ol>
             ) : (
-              <p className={css.empty}>
-                Os próximos agendamentos, vencimentos e entregas da equipe
-                aparecerão aqui.
-              </p>
+              <p className={css.empty}>{filtered ? "Nenhum compromisso com esses filtros." : "Nenhum compromisso nos próximos sete dias. Abra um módulo para programar um atendimento ou uma entrega."}</p>
             )}
-            {schedule.length > 8 && (
-              <p className="text-xs text-text-2">
-                Mostrando os 8 primeiros. Abra a agenda de cada módulo para
-                consultar os demais.
-              </p>
-            )}
+            <PageControls label="Páginas da programação" page={page} pages={pages}
+              previous={page > 1 && <Link href={url(period,page-1)+"#compromissos"}><ChevronLeft aria-hidden/>Anterior</Link>}
+              next={page < pages && <Link href={url(period,page+1)+"#compromissos"}>Próxima<ChevronRight aria-hidden/></Link>}/>
           </BusinessSection>
-        </aside>
+        </section>
       )}
+      <aside>
+        <BusinessSection title={<>Módulos ativos · {modules.length}</>}>
+          <ul className={calendar ? "divide-y" : css.tiles}>
+            {modules.map(id => {
+              const item = conversationBusinesses[id], Icon = businessIcons[id];
+              const count = schedule.filter(e => e.module === id).length;
+              return (
+                <li key={id} className={css.module}>
+                  <Link href={item.path} prefetch={false}>
+                    <span className={css.icon}><Icon size={18} aria-hidden /></span>
+                    <strong>{item.name}</strong>
+                    <ChevronRight size={15} aria-hidden />
+                  </Link>
+                  {calendar && (
+                    <Link className={css.scheduleLink} href={businessSchedule(id)} prefetch={false} aria-label={"Ver agenda de " + item.name}>
+                      {count ? count + (count === 1 ? " compromisso" : " compromissos") + " em 7 dias" : "Ver agenda"}
+                      <ArrowRight size={13} aria-hidden />
+                    </Link>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+        </BusinessSection>
+      </aside>
     </div>
   );
 }
@@ -251,18 +226,21 @@ async function ClientHistory({
   timezone,
   query,
 }: Context & { query: Query }) {
-  const search =
-    typeof query.busca === "string" ? query.busca.trim().slice(0, 100) : "";
+  const search = businessSearch(query.busca);
+  const digits = /^[+() .0-9-]+$/.test(search) ? search.replace(/\D/g,"") : "";
+  const page = businessPage(query.pagina);
+  const toPage = (n:number) => clientPath + "&" + new URLSearchParams({ busca: search, pagina: String(n) });
   const id =
     typeof query.contato === "string" ? query.contato.slice(0, 200) : "";
   const sql = getSql();
   const scope = sql`c.organization_id=${actor.organizationId} and c.archived_at is null and not exists (select 1 from conversation t where t.organization_id=c.organization_id and t.contact_id=c.id and t.is_test) ${nativeLinkFilter(sql, actor, "contact", "c")}`;
   const [items, selected] = await Promise.all([
-    sql<
+    modules.length > 1 ? sql<
       { id: string; name: string }[]
     >`select c.id,c.name from contact c where ${scope} and
-    (strpos(lower(c.name),lower(${search}))>0 or strpos(c.phone,${search})>0)
-    order by c.updated_at desc,c.name,c.id limit 12`,
+    (strpos(translate(lower(c.name),'áàãâäéèêëíìîïóòôõöúùûüç','aaaaaeeeeiiiiooooouuuuc'),${plainBusinessText(search)})>0
+      or (${digits}<>'' and strpos(regexp_replace(c.phone,'[^0-9]','','g'),${digits})>0))
+    order by c.updated_at desc,c.name,c.id limit 13 offset ${(page-1)*12}` : [],
     id
       ? sql<
           { id: string; name: string }[]
@@ -271,15 +249,16 @@ async function ClientHistory({
   ]);
   const current = selected[0];
   if (id && (!current || !(await canReadContact(actor, id)))) notFound();
+  const single = modules.length === 1;
   const groups = current
     ? await conversationBusinessRecords(actor, current.id, modules)
     : [];
   return (
-    <div className={css.clients}>
-      <BusinessSection
+    <div className={single ? undefined : css.clients} data-selected={!!current || undefined}>
+      {!single && <BusinessSection
         title={search ? "Resultados da busca" : "Contatos recentes"}
       >
-        <form action="/negocios" className={css.search}>
+        <form action="/negocios" key={search} className={css.search}>
           <input type="hidden" name="guia" value="clientes" />
           <input
             name="busca"
@@ -296,17 +275,15 @@ async function ClientHistory({
             <Search size={16} aria-hidden />
           </button>
         </form>
-        <ul>
-          {items.map((c) => (
+        <ul id="contatos">
+          {items.slice(0,12).map((c) => (
             <li key={c.id}>
               <Link
                 className={css.client}
                 prefetch={false}
                 aria-current={c.id === id ? "page" : undefined}
                 href={
-                  clientPath +
-                  "&" +
-                  new URLSearchParams({ contato: c.id, busca: search })
+                  toPage(page) + "&contato=" + encodeURIComponent(c.id) + "#historico"
                 }
               >
                 {c.name}
@@ -318,14 +295,12 @@ async function ClientHistory({
         {!items.length && (
           <p className={css.empty}>Nenhum contato encontrado.</p>
         )}
-        {items.length === 12 && (
-          <p className="text-xs text-text-2">
-            Exibindo os 12 mais recentes. Refine a busca para encontrar outros
-            contatos.
-          </p>
-        )}
-      </BusinessSection>
-      <BusinessSection
+        {search && <Link className="text-xs font-semibold text-brand-text" href={clientPath}>Limpar busca</Link>}
+        <PageControls page={page} label="Páginas de contatos"
+          previous={page>1 && <Link href={toPage(page-1)}><ChevronLeft aria-hidden/>Anterior</Link>}
+          next={items.length>12 && <Link href={toPage(page+1)}>Próxima<ChevronRight aria-hidden/></Link>}/>
+      </BusinessSection>}
+      <BusinessSection id="historico"
         title={current?.name ?? "Registros do cliente"}
         actions={
           current && (
@@ -339,6 +314,7 @@ async function ClientHistory({
           )
         }
       >
+        {current && !single && <a href="#contatos" className="text-xs font-semibold text-brand-text lg:hidden">Escolher outro contato</a>}
         {!groups.length && (
           <p className={css.empty}>
             {current

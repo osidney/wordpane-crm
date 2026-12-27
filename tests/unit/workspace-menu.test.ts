@@ -100,3 +100,12 @@ it("ordena favoritos separadamente sem perder o submenu ao desafixar",()=>{
   expect(workspaceMenu(saved,["/contacts","/pipeline"],true).pinned.map(i=>i.href)).toEqual(["/contacts","/pipeline"]);
   expect(workspaceMenu(saved,["/contacts"],true).sections[0]?.label).toBe("Vendas");
 });
+
+it("separa novos módulos de negócios sem renomear grupos escolhidos pela equipe", () => {
+  const active = appNavGroups({role:"owner",gym:true,clinic:true,agency:true,projects:true});
+  const saved = orderNavGroups(active,[CUSTOM_MENU,"@grupo:Gestão",
+    ...active.flatMap(g=>g.items).map(i=>i.href).filter(path=>!["/academias","/clinicas","/agencias"].includes(path))]);
+  const { sections } = workspaceMenu(saved,[],true);
+  expect(sections.map(s=>s.label)).toEqual(["Gestão","Negócios"]);
+  expect(sections[1]?.items.map(i=>i.href).sort()).toEqual(["/academias","/agencias","/clinicas"]);
+});

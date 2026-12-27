@@ -61,23 +61,26 @@ export function agroCatalog(org: string, search = "", featuredOnly = false, page
 }
 
 export type AgroQuote = Pick<Summary,"id"|"title"|"status"|"customerName"|"totalCents"|"validUntil"> & {
-  propertyId:string; property:string; sent:boolean;
+  propertyId:string; property:string; sent:boolean; returnOn?:string|null;
 };
 
-export function agroQuotes(org: string, search: string, page:number, property?:string, status?:Summary["status"]) {
+export function agroQuotes(org: string, search: string, page:number, property?:string, status?:Summary["status"]|"followup") {
   const sql = getSql();
   return sql<AgroQuote[]>`
     select p.id,p.agro_property_id as "propertyId",r.name as property,p.title,p.status,c.name as "customerName",
-      p.total_cents as "totalCents",p.valid_until::text as "validUntil",f.proposal_sent_at is not null as sent
+      p.total_cents as "totalCents",p.valid_until::text as "validUntil",f.proposal_sent_at is not null as sent,
+      case when p.valid_until >= (now() at time zone 'America/Sao_Paulo')::date then follow.return_on::text end as "returnOn"
     from crm_proposal p
     join agro_property r on r.organization_id=p.organization_id and r.id=p.agro_property_id
     join contact c on c.organization_id=p.organization_id and c.id=p.contact_id
     left join crm_proposal_fulfillment f on f.organization_id=p.organization_id and f.proposal_id=p.id
+    left join crm_proposal_return follow on follow.organization_id=p.organization_id and follow.id=p.id
     where p.organization_id=${org}
       ${property ? sql`and r.id=${property}` : sql``}
-      ${status ? sql`and p.status=${status}` : sql``}
+      ${status==="followup" ? sql`and (now() at time zone 'America/Sao_Paulo')::date between follow.return_on and p.valid_until`
+        : status ? sql`and p.status=${status}` : sql``}
       and (${search}='' or strpos(lower(concat_ws(' ',p.title,r.name,c.name)),lower(${search}))>0)
-    order by p.updated_at desc,p.id limit ${agroPageSize+1} offset ${(page-1)*agroPageSize}`;
+    order by ${status==="followup"?sql`follow.return_on,p.valid_until,`:sql``} p.updated_at desc,p.id limit ${agroPageSize+1} offset ${(page-1)*agroPageSize}`;
 }
 
 export async function agroSummary(org: string, contacts: boolean, catalog: boolean) {
@@ -93,10 +96,13 @@ export async function agroSummary(org: string, contacts: boolean, catalog: boole
       select count(*)::int as count,count(*) filter(where a.share_on_whatsapp and a.image_url<>'')::int as featured
       from proposal_product p left join agro_catalog_item a on a.organization_id=p.organization_id and a.product_id=p.id
       where p.organization_id=${org} and p.archived_at is null` : [],
-    contacts && catalog ? sql<{draft:number;published:number;accepted:number}[]>`
-      select count(*) filter(where status='draft')::int as draft,count(*) filter(where status='published')::int as published,
-        count(*) filter(where status='accepted')::int as accepted
-      from crm_proposal where organization_id=${org} and agro_property_id is not null` : [],
+    contacts && catalog ? sql<{draft:number;published:number;accepted:number;followup:number}[]>`
+      select count(*) filter(where p.status='draft')::int as draft,count(*) filter(where p.status='published')::int as published,
+        count(*) filter(where p.status='accepted')::int as accepted,
+        count(*) filter(where (now() at time zone 'America/Sao_Paulo')::date between follow.return_on and p.valid_until)::int as followup
+      from crm_proposal p
+      left join crm_proposal_return follow on follow.organization_id=p.organization_id and follow.id=p.id
+      where p.organization_id=${org} and p.agro_property_id is not null` : [],
   ]);
   return { farms, products, quotes };
 }

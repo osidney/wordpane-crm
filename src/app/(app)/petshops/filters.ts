@@ -3,6 +3,7 @@ import { z } from "zod";
 const id = z.uuid().optional().catch(undefined);
 export const petshopQuery = z.object({
   guia: z.string().default("inicio"),
+  retornos: z.string().regex(/^[1-9]\d{0,4}$/).transform(Number).catch(1),
   busca: z.string().trim().max(120).catch(""),
   tutor: z.string().trim().max(180).optional().catch(undefined),
   pet: id, reserva: id, pacote: id, servico: id,

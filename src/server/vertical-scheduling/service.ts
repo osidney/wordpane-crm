@@ -55,7 +55,7 @@ export async function scheduleContacts(org: string, query = "", onlyId?: string)
     order by c.name,c.id limit 120`;
 }
 
-export async function scheduleAppointments(org: string,module:ScheduleModule,options: {contact?:string;from?:string;to?:string;search?:string;creator?:string;id?:string;status?:AppointmentState;professional?:string;packageId?:string}={}) {
+export async function scheduleAppointments(org: string,module:ScheduleModule,options: {contact?:string;from?:string;to?:string;search?:string;creator?:string;id?:string;status?:AppointmentState;excludeCancelled?:boolean;professional?:string;packageId?:string}={}) {
   const db = getSql();
   return db<AppointmentRow[]>`select a.id,a.contact_id as "contactId",c.name as customer,p.name as professional,
       p.id as "professionalId",p.location,s.name as service,s.id as "serviceId",a.starts_at as starts,a.ends_at as ends,
@@ -66,6 +66,7 @@ export async function scheduleAppointments(org: string,module:ScheduleModule,opt
     join vertical_service s on s.organization_id=a.organization_id and s.module=a.module and s.id=a.service_id
     where a.organization_id=${org} and a.module=${module}
     ${options.id ? db`and a.id=${options.id}` : db``}
+    ${options.excludeCancelled ? db`and a.status <> 'cancelled'` : db``}
     ${options.status ? db`and a.status=${options.status}` : db``}
     ${options.professional ? db`and a.professional_id=${options.professional}` : db``}
     ${options.packageId ? db`and a.package_id=${options.packageId}` : db``}
@@ -74,7 +75,7 @@ export async function scheduleAppointments(org: string,module:ScheduleModule,opt
     ${options.search ? db`and strpos(lower(c.name),lower(${options.search}))>0` : db``}
     ${options.from ? db`and a.starts_at>=${options.from}::timestamptz` : db``}
     ${options.to ? db`and a.starts_at<${options.to}::timestamptz` : db``}
-    ${options.from || options.contact || options.id || options.packageId ? db`` : db`and a.starts_at>=now()-interval '30 days'`}
+    ${options.from || options.contact || options.id || options.packageId || options.status==="arrived" ? db`` : db`and a.starts_at>=now()-interval '30 days'`}
     order by (a.starts_at<now()),case when a.starts_at>=now() then a.starts_at end,a.starts_at desc,a.id
     ${options.from && options.to ? db`` : db`limit 250`}`;
 }

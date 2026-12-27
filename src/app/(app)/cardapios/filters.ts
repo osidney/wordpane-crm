@@ -6,6 +6,7 @@ const uuid=z.uuid().optional().catch(undefined);
 export const foodQuery=z.object({
   guia:z.string().optional(), nova:z.literal("sim").optional().catch(undefined),
   loja:z.uuid().optional(), pedido:uuid, produto:uuid,
+  prazo:z.literal("atrasados").optional().catch(undefined),
   estado:foodState.optional().catch(undefined),
   origem:z.enum(["web","whatsapp","ifood"]).optional().catch(undefined),
   disponibilidade:z.enum(["disponivel","esgotado"]).optional().catch(undefined),
@@ -28,8 +29,19 @@ export function orderFilters(query:z.infer<typeof foodQuery>, canViewContact:boo
   const params:Record<string,string>={};
   if(canViewContact&&query.contato) params.contato=query.contato;
   if(query.busca) params.busca=query.busca;
-  if(query.estado) params.estado=query.estado;
+  if(query.prazo) params.prazo=query.prazo;
+  else if(query.estado) params.estado=query.estado;
   if(query.origem) params.origem=query.origem;
   if(query.pagina>1) params.pagina=String(query.pagina);
   return params;
+}
+
+export function queueMetricFilters(filters:Record<string,string>, metric:string) {
+  const next = {...filters};
+  const active = metric === filters.estado || metric === filters.prazo;
+  delete next.pagina;
+  delete next.prazo;
+  delete next.estado;
+  if (!active) next[metric === "atrasados" ? "prazo" : "estado"] = metric;
+  return next;
 }

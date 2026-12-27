@@ -1,5 +1,6 @@
 import {ModuleBrowser} from "@/components/settings/module-browser"
 import { BusinessModuleLabel } from "@/components/ui/business-module-label";
+import { showBusinessHub } from "@/lib/business-access";
 import { isVerticalId } from "@/lib/verticals";
 import { notFound } from "next/navigation";
 import Link from "next/link";
@@ -37,7 +38,7 @@ export default async function Modules() {
           <p className="crm-band-muted">Ative e gerencie as integrações da equipe.</p>
         </div>
       </div>
-      {modules.some(m=>m.active && (m.id==="gym" || isVerticalId(m.id)) && canUseModule(session,m.id)) &&
+      {showBusinessHub(session, modules.filter(m=>m.active).map(m=>m.id)) &&
         <Link href="/negocios" prefetch={false} className={buttonVariants({variant:"outline"})}>
           Painel de negócios <ArrowRight size={15} aria-hidden />
         </Link>}

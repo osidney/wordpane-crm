@@ -1,6 +1,8 @@
 import Link from "next/link";
 import { ArrowUpRight, Scissors } from "lucide-react";
 import { empty, linkClass as button, textLink } from "@/components/vertical-scheduling/fields";
+import { ReturnFilter, ReturnStatus } from "@/components/vertical-scheduling/returns";
+import { VisitRow } from "@/components/vertical-scheduling/visit-row";
 import { safeText } from "@/components/vertical-scheduling/filters";
 import { ActionForm } from "@/components/automation/action-form";
 import { PageHeader } from "@/components/ui/page-header";
@@ -38,10 +40,19 @@ async function BarberDetails({ actor, query }: { actor: SessionContext; query: B
   const monthInput = barberCycle.safeParse(query.mes);
   const month = monthInput.success ? monthInput.data : today.slice(0, 7);
   const dateTime = new Intl.DateTimeFormat("pt-BR", { dateStyle: "short", timeStyle: "short", timeZone: timezone });
+  const onlyDue = query.retornos==="pendentes";
+  const listing = (contact?:string, pending=onlyDue, term=search) => path+"?"+new URLSearchParams({
+    guia:tab,...(term?{busca:term}:{}),...(pending?{retornos:"pendentes"}:{}),...(contact?{contato:contact}:{}),
+    ...(financeAllowed && monthInput.success?{mes:month}:{}),
+  });
+  const contextFields = <>
+    {onlyDue && <input name="retornos" type="hidden" value="pendentes"/>}
+    {financeAllowed && monthInput.success && <input name="mes" type="hidden" value={month}/>}
+  </>;
   const [contacts, selected, returns, commissions] = await Promise.all([
     contactsAllowed ? scheduleContacts(org, search) : [],
     contactsAllowed && selectedId ? scheduleContacts(org, "", selectedId) : [],
-    contactsAllowed ? barberReturns(org, timezone, search, undefined, taskViewer) : [],
+    contactsAllowed ? barberReturns(org, timezone, search, undefined, taskViewer, onlyDue?today:undefined) : [],
     financeAllowed ? barberMonthlyCommissions(org, month, timezone) : [],
   ]);
   const taskAccess = tasks && edit && canUseModule(actor,"tasks",true);
@@ -62,11 +73,13 @@ async function BarberDetails({ actor, query }: { actor: SessionContext; query: B
       <ScheduleBlock title="Acompanhar clientes">
         <form action={path} className="grid items-end gap-2 sm:grid-cols-[minmax(0,1fr)_auto]">
           <input type="hidden" name="guia" value={tab} />
-          <ScheduleLabel title="Buscar contato"><input name="busca" type="search" maxLength={100} className={input} defaultValue={search} placeholder="Nome do cliente" /></ScheduleLabel>
+          {contextFields}
+          <ScheduleLabel title="Buscar contato"><input name="busca" key={search} type="search" maxLength={100} className={input} defaultValue={search} placeholder="Nome do cliente" /></ScheduleLabel>
           <button className={button}>Buscar</button>
         </form>
         <form action={path} className="grid items-end gap-2 sm:grid-cols-[minmax(0,1fr)_auto]">
           <input type="hidden" name="guia" value={tab} />
+          {contextFields}
           <input type="hidden" name="busca" value={search} />
           <ScheduleLabel title="Cliente"><select key={selectedContact?.id ?? "empty"} name="contato" className={input} required defaultValue={selectedContact?.id ?? ""}>
             <option value="">Selecione um contato</option>
@@ -75,31 +88,30 @@ async function BarberDetails({ actor, query }: { actor: SessionContext; query: B
           </select></ScheduleLabel>
           <button className={button}>Abrir ficha</button>
         </form>
-        {search && <Link href={path+"?guia="+tab} className={textLink}>Limpar busca</Link>}
+        {search && <Link href={listing(undefined,onlyDue,"")} className={textLink}>Limpar busca</Link>}
         {!contacts.length && <p className={empty}>Nenhum contato encontrado. <Link className={textLink} href="/contacts">Abrir contatos</Link></p>}
-        <div className="border-t pt-3">
-          <h3 className="mb-1 font-semibold">Retornos previstos</h3>
+        <div className="space-y-2">
+          <ReturnFilter active={onlyDue} href={listing(selectedContact?.id,!onlyDue)}/>
           {returns.length ? <ul className="divide-y">{returns.map(row => <li className="flex flex-wrap items-center justify-between gap-3 py-2.5" key={row.contact}>
             <div className="min-w-0">
-              <Link className="font-semibold text-brand-text hover:underline" href={profileHref(row.contact)}>{row.customer}</Link>
+              <Link className="font-semibold text-brand-text hover:underline" href={listing(row.contact)+"#ficha"}>{row.customer}</Link>
               <p className="text-sm text-text-2">Último atendimento em {date(row.last)}</p>
             </div>
-            <span className="rounded-lg bg-surface-2 px-2 py-1 text-xs font-semibold">
-              {row.pending ? "Já agendado" : (`${row.due < today ? "Previsto para" : "Retorno em"} ${date(row.due)}`)}
-            </span>
-          </li>)}</ul> : <p className="text-sm text-text-2">Nenhum cliente com atendimento concluído nesta lista.</p>}
+            <ReturnStatus due={row.due} pending={row.pending} today={today}/>
+          </li>)}</ul> : <p className="text-sm text-text-2">{onlyDue?"Nenhum retorno pendente para este filtro.":"Nenhum cliente com atendimento concluído nesta lista."}</p>}
+          {returns.length===150 && <p className="text-sm text-text-2">Exibindo os primeiros 150 retornos. Busque pelo nome para localizar outro cliente.</p>}
         </div>
       </ScheduleBlock>
       {!selectedContact && <ScheduleBlock title="Ficha do cliente"><p className={empty}>
         {selectedId?"Contato indisponível. Selecione outro cliente.":"Escolha um cliente para consultar as preferências, os pacotes e o histórico de atendimentos."}
       </p></ScheduleBlock>}
-      {selectedContact && profile && <ScheduleBlock key={selectedContact.id} title={selectedContact.name} actions={
-        <Link className={textLink} href={path+"?guia="+tab}>Fechar ficha</Link>}>
+      {selectedContact && profile && <ScheduleBlock id="ficha" key={selectedContact.id} title={selectedContact.name} actions={
+        <Link className={textLink} href={listing()+"#retornos"}>Fechar ficha</Link>}>
         <div className="flex flex-wrap items-center gap-2">
           <Link className={button} href={"/contacts?contato=" + encodeURIComponent(selectedContact.id)}>Abrir contato <ArrowUpRight size={14} /></Link>
           <Link className={button} href={path + "?contato=" + encodeURIComponent(selectedContact.id)}>Ver agenda do cliente</Link>
           <Link className={textLink} href={path+"?guia=pacotes&contato="+encodeURIComponent(selectedContact.id)}>Ver pacotes</Link>
-          {edit && <Link className={textLink} href={path+"?"+new URLSearchParams({guia:"agenda",contato:selectedContact.id,
+          {edit && !selectedReturn?.pending && <Link className={textLink} href={path+"?"+new URLSearchParams({guia:"agenda",contato:selectedContact.id,
             profissional:profile.preferred??"",dia:selectedReturn && selectedReturn.due>=today?selectedReturn.due:today})+"#agendar"}>Agendar retorno</Link>}
         </div>
         {editProfile ? <ActionForm action={manageBarber.bind(null, "profile")} label="Salvar preferências">
@@ -132,12 +144,11 @@ async function BarberDetails({ actor, query }: { actor: SessionContext; query: B
         </div>}
         <div className="border-t pt-3">
           <h3 className="font-semibold">Histórico de atendimentos</h3>
-          {history.length ? <ul className="divide-y">{history.map(item => <li key={item.id}>
-            <Link className="flex flex-wrap items-center justify-between gap-2 py-2.5 text-sm hover:text-brand-text" href={path + "?" + new URLSearchParams({ contato: selectedContact.id, atendimento: item.id })}>
-              <span><strong>{item.service}</strong><small className="block text-text-2">{dateTime.format(new Date(item.starts))} · {item.professional}</small></span>
-              <span>{appointmentLabels[item.status]}</span>
-            </Link>
-          </li>)}</ul> : <p className="mt-1 text-sm text-text-2">Nenhum atendimento registrado para este cliente.</p>}
+          {history.length ? <ul className="divide-y">{history.map(item => <VisitRow key={item.id}
+            href={path+"?"+new URLSearchParams({contato:selectedContact.id,atendimento:item.id})+"#atendimento"}
+            customer={item.service} details={item.professional} date={dateTime} starts={item.starts}
+            state={item.status} label={appointmentLabels[item.status]}/>
+          )}</ul> : <p className="mt-1 text-sm text-text-2">Nenhum atendimento registrado para este cliente.</p>}
         </div>
       </ScheduleBlock>}
     </div>}
@@ -147,6 +158,7 @@ async function BarberDetails({ actor, query }: { actor: SessionContext; query: B
           {selectedContact && <input type="hidden" name="contato" value={selectedContact.id}/>}
           {search && <input type="hidden" name="busca" value={search}/>}
           <input type="hidden" name="guia" value={tab} />
+          {onlyDue && <input name="retornos" type="hidden" value="pendentes"/>}
           <ScheduleLabel title="Mês dos atendimentos"><input name="mes" className={input} type="month" defaultValue={month} required /></ScheduleLabel>
           <button className={button}>Consultar</button>
         </form>

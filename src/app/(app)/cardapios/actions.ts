@@ -130,7 +130,7 @@ export async function manageFood(shopId:string,operation:string,_:ActionFeedback
         await answerIFood(org,shop.id,id.parse(input.dispute),z.enum(["accept","reject"]).parse(input.decision),optional(160).parse(input.reason));break;
       default:throw new FoodError("Operação indisponível.");
     }
-    for(const page of ["/cardapios","/cardapio/"+shop.slug,"/results","/agenda","/meu-dia","/inbox"]) revalidatePath(page);
+    for(const page of ["/cardapios","/cardapio/"+shop.slug,"/results","/agenda","/meu-dia","/inbox","/negocios"]) revalidatePath(page);
     return {notice:operation==="ifoodPoll"?"Consulta concluída para esta loja.":"Alteração salva."};
   }catch(error){return failure(error);}
 }

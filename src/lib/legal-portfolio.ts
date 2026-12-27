@@ -42,3 +42,32 @@ export function casesHref({ search, stage, queue, page }: CaseFilters) {
   if (page > 1) params.set("pagina", String(page));
   return "/advocacia" + (params.size ? "?" + params : "");
 }
+
+export function caseHrefWithFilters(id:string, filters:CaseFilters) {
+  const query = new URLSearchParams(casesHref(filters).split("?")[1]);
+  query.set("caso",id);
+  return "/advocacia?" + query;
+}
+
+export const deadlineQueues = {
+  all: "Em acompanhamento",
+  pending: "A confirmar",
+  unassigned: "Sem responsável",
+  late: "Vencidos",
+} as const;
+export type DeadlineQueue = keyof typeof deadlineQueues;
+
+export function deadlineFilters(query:{prazo?:string;pagina?:string}) {
+  return {
+    queue: typeof query.prazo==="string" && Object.hasOwn(deadlineQueues,query.prazo)
+      ? query.prazo as DeadlineQueue : "all" as const,
+    page:caseFilters(query).page,
+  };
+}
+
+export function deadlinesHref(queue:DeadlineQueue, page=1) {
+  const query = new URLSearchParams({guia:"prazos"});
+  if (queue!=="all") query.set("prazo",queue);
+  if (page>1) query.set("pagina",String(page));
+  return "/advocacia?" + query;
+}

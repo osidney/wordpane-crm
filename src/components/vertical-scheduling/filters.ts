@@ -4,7 +4,7 @@ import { addDaysISO, zonedWallClockToUtc } from "@/lib/time/slots";
 import type { PackageRow } from "@/server/vertical-scheduling/service";
 
 export type ScheduleQuery = {
-  guia?: string; busca?: string; atendimento?: string; contato?: string; dia?: string; situacao?: string;
+  retornos?: string; ativos?: string; guia?: string; busca?: string; atendimento?: string; contato?: string; dia?: string; situacao?: string;
   profissional?: string; servico?: string; pacote?: string; equipe?: string;
 };
 

@@ -2,6 +2,8 @@
 
 import type { CrmAccess } from "@/lib/auth/crm-access";
 
+import { showBusinessHub } from "@/lib/business-access";
+import { BusinessHubVisible } from "./ui/business-hub-link";
 import { InboxWorkspace } from "./inbox/inbox-view";
 import { useEffect, useState } from "react";
 import { usePathname } from "next/navigation";
@@ -219,7 +221,9 @@ export function AppShell({
             esBandeja ? "lg:bg-transparent" : "lg:tarjeta crm-card"
           )}
         >
-          <WaitingSlotContext.Provider value={setWaitingSlot}>{children}</WaitingSlotContext.Provider>
+          <BusinessHubVisible.Provider value={showBusinessHub({role, access}, gym ? [...verticals, "gym"] : verticals)}>
+            <WaitingSlotContext.Provider value={setWaitingSlot}>{children}</WaitingSlotContext.Provider>
+          </BusinessHubVisible.Provider>
         </main>
         <div ref={setShortcutSlot} className="shrink-0 empty:hidden lg:hidden" />
       </div>

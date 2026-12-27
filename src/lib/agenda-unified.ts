@@ -93,4 +93,4 @@ export const human = (e: AgendaEntry) =>
   !failed(e) &&
   (!!e.attention ||
     (!e.automatic &&
-      /pendente|aguardando|revis|atrasad|vencid|aprova/i.test(e.status)));
+      /pendente|aguardando|\brevis|atrasad|vencid|aprova/i.test(e.status)));

@@ -4,6 +4,8 @@ import { ActionForm } from "@/components/automation/action-form";
 import { buttonVariants } from "@/components/ui/button";
 import { ScheduleBlock, ScheduleLabel, scheduleInputClass as field } from "@/components/vertical-scheduling/workspace";
 import { legalChecklists,legalDeadlineSources,legalDocumentStates,legalEventStates,legalHref } from "@/lib/legal";
+import { dayIsoInTz } from "@/lib/time/slots";
+import { businessSchedule } from "@/lib/business-agenda";
 import { formatMoneyCents } from "@/lib/money";
 import type { legalWorkspace,LegalDeadline } from "@/server/legal/workspace";
 import { editLegal,editLegalWorkspace } from "./actions";
@@ -14,17 +16,19 @@ const pills="inline-flex w-fit rounded-full border bg-brand-tint px-2.5 py-1 tex
 const options=(items:Record<string,{label:string}|string>)=>Object.entries(items).map(([value,item])=>
   <option key={value} value={value}>{typeof item==="string"?item:item.label}</option>);
 
-export function DeadlineCards({items,date,caseMode=false,write,tasks,userId}:{
+export function DeadlineCards({items,date,caseMode=false,write,tasks,userId,origin,agenda,timezone}:{
+  origin?:string;agenda?:boolean;timezone?:string;
   items:LegalDeadline[];date:Intl.DateTimeFormat;caseMode?:boolean;write?:boolean;tasks?:boolean;userId?:string;
 }) {
   if (!items.length) return <p className={muted}>Nenhum prazo registrado.</p>;
   return <ul className="grid gap-3">
     {items.map(item=>{
-      const due=new Date(item.internalAt??item.at);
+      const internal=item.internalAt && new Date(item.internalAt).getTime()<new Date(item.at).getTime();
+      const due=new Date(internal?item.internalAt!:item.at);
       const overdue=due.getTime()<Date.now()&&["pending","confirmed"].includes(item.state);
       const status=item.state==="pending"&&item.confirmedBy ? "Aguardando segunda conferência" : legalEventStates[item.state];
       const action=editLegalWorkspace.bind(null,item.caseId,"deadlineState");
-      return <li key={item.id} className="space-y-2 rounded-xl border bg-subtle p-3">
+      return <li key={item.id} id={"prazo-"+item.id} className="scroll-mt-4 space-y-2 rounded-xl border bg-subtle p-3 target:border-brand-text">
         <div className="flex flex-wrap items-start justify-between gap-2">
           <div className="flex min-w-0 items-start gap-2">
             <CalendarClock size={18} className="mt-0.5 shrink-0 text-brand-text" aria-hidden/>
@@ -39,7 +43,12 @@ export function DeadlineCards({items,date,caseMode=false,write,tasks,userId}:{
           {item.internalAt&&<div><dt className="text-text-2">Prazo interno</dt><dd>{date.format(new Date(item.internalAt))}</dd></div>}
           {item.publicationAt&&<div><dt className="text-text-2">Publicação</dt><dd>{date.format(new Date(item.publicationAt))}</dd></div>}
         </dl>
-        {!caseMode&&<Link href={legalHref(item.caseId)+"&secao=prazos"} className={buttonVariants({variant:"outline",size:"sm"})}>Abrir {item.caseTitle}</Link>}
+        {!caseMode&&<div className="flex flex-wrap gap-2">
+          <Link href={(origin?origin+"&caso="+encodeURIComponent(item.caseId):legalHref(item.caseId))+"&secao=prazos#prazo-"+item.id}
+            className={buttonVariants({variant:"outline",size:"sm"})+" !h-auto min-h-9 !whitespace-normal break-words"}>Abrir {item.caseTitle}</Link>
+          {agenda && timezone && <Link href={businessSchedule("legal",dayIsoInTz(due,timezone))+"#legal-"+item.id+(internal?"-internal":"")}
+            className={buttonVariants({variant:"outline",size:"sm"})}>Ver na agenda</Link>}
+        </div>}
         {caseMode&&write&&["pending","confirmed"].includes(item.state)&&<div className="flex flex-wrap gap-2">
           {item.state==="pending"&&!item.confirmedBy&&<ActionForm action={action} label="Confirmar prazo" secondary>
             <input type="hidden" name="record" value={item.id}/><input type="hidden" name="state" value="confirm"/>
@@ -121,7 +130,7 @@ export function LegalCaseWorkspace({id,section,data,date,write,finance,tasks,mem
         <ScheduleLabel title="Modelo de checklist"><select name="template" className={field}>{options(legalChecklists)}</select></ScheduleLabel>
       </ActionForm>
     </div>}
-    {data.requests.length?<ul className="grid gap-3">{data.requests.map(item=><li key={item.id} className="space-y-2 rounded-xl border bg-subtle p-3">
+    {data.requests.length?<ul className="grid gap-3">{data.requests.map(item=><li key={item.id} id={"prazo-"+item.id} className="scroll-mt-4 space-y-2 rounded-xl border bg-subtle p-3 target:border-brand-text">
       <div className="flex flex-wrap items-center justify-between gap-2"><strong>{item.title}</strong><span className={pills}>{legalDocumentStates[item.state]}</span></div>
       {item.instructions&&<p className={muted}>{item.instructions}</p>}
       {item.note&&<p className={muted}>{item.note}</p>}

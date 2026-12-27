@@ -58,32 +58,50 @@ export async function foodCatalog(shop:string,publicOnly=true) {
 }
 export const orderPageSize=25;
 
-export async function staffOrders(org:string,shop:string,contact?:string,filters?:{
-  search:string; state?:OrderState; source?:Order["source"]; page:number;
-}){
-  const sql=getSql();
+type FoodQueueFilter = {
+  search: string;
+  source?: Order["source"];
+  late?: boolean;
+};
+
+const overdue = (sql:ISql) => sql`o.state in ('new','preparing','ready','dispatched')
+  and coalesce(o.scheduled_at,o.estimate_at)<now()`;
+
+// A contagem e a lista compartilham loja, cliente, origem e busca.
+function queueScope(sql:ISql,org:string,shop:string,contact?:string,filters?:FoodQueueFilter) {
   const search=filters?.search.replace(/^#(?=\d)/,"");
-  const items=await sql<(Omit<Order,"lines">&{lines:string})[]>`select ${orderFields(sql)} from food_order o
-    where o.organization_id=${org} and o.shop_id=${shop} ${contact?sql`and o.contact_id=${contact}`:sql``}
-      ${filters?.state?sql`and o.state=${filters.state}`:sql``}
-      ${filters?.source?sql`and o.source=${filters.source}`:sql``}
-      ${search?sql`and (strpos(lower(o.buyer_name),lower(${search}))>0 or o.number::text=${search})`:sql``}
-    order by
-      case when state in ('new','preparing','ready','dispatched') then 0 when state='awaiting' then 1 else 2 end,
-      case when state in ('new','preparing','ready','dispatched') then coalesce(scheduled_at,created_at) end,
-      created_at desc,o.id
-    limit ${filters?orderPageSize+1:170} offset ${filters?(filters.page-1)*orderPageSize:0}`;
-  return items.map(order);
+  return sql`o.organization_id=${org} and o.shop_id=${shop}
+    ${contact?sql`and o.contact_id=${contact}`:sql``}
+    ${filters?.source?sql`and o.source=${filters.source}`:sql``}
+    ${search?sql`and (strpos(translate(lower(o.buyer_name),'áàãâäéèêëíìîïóòôõöúùûüç','aaaaaeeeeiiiiooooouuuuc'),
+      ${search.toLowerCase().normalize("NFD").replace(/\p{M}/gu,"")})>0 or o.number::text=${search})`:sql``}`;
 }
 
-export async function foodQueueTotals(org:string,shop:string,contact?:string){
+export async function staffOrders(org:string,shop:string,contact?:string,filters?:FoodQueueFilter & {
+  state?:OrderState; page:number;
+}){
   const sql=getSql();
-  const [row]=await sql<{new:number;preparing:number;ready:number;dispatched:number}[]>`select
+  const items=await sql<(Omit<Order,"lines">&{lines:string;late:boolean})[]>`select ${orderFields(sql)},(${overdue(sql)}) as late from food_order o
+    where ${queueScope(sql,org,shop,contact,filters)}
+      ${filters?.state?sql`and o.state=${filters.state}`:sql``}
+      ${filters?.late?sql`and ${overdue(sql)}`:sql``}
+    order by
+      case when state in ('new','preparing','ready','dispatched') then 0 when state='awaiting' then 1 else 2 end,
+      case when state in ('new','preparing','ready','dispatched') then coalesce(scheduled_at,estimate_at) end,
+      created_at desc,o.id
+    limit ${filters?orderPageSize+1:170} offset ${filters?(filters.page-1)*orderPageSize:0}`;
+  return items.map(row=>({...order(row),late:row.late}));
+}
+
+export async function foodQueueTotals(org:string,shop:string,contact?:string,filters?:FoodQueueFilter){
+  const sql=getSql();
+  const [row]=await sql<{new:number;preparing:number;ready:number;dispatched:number;late:number}[]>`select
     count(*) filter(where state='new')::int as "new",
     count(*) filter(where state='preparing')::int as preparing,
     count(*) filter(where state='ready')::int as ready,
-    count(*) filter(where state='dispatched')::int as dispatched
-    from food_order where organization_id=${org} and shop_id=${shop} ${contact?sql`and contact_id=${contact}`:sql``}
+    count(*) filter(where state='dispatched')::int as dispatched,
+    count(*) filter(where ${overdue(sql)})::int as late
+    from food_order o where ${queueScope(sql,org,shop,contact,filters)}
       and state in ('new','preparing','ready','dispatched')`;
   return row;
 }

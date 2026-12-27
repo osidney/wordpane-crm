@@ -36,6 +36,7 @@ type Patient = {
   payment: keyof typeof paymentModes;
   unit: string;
   returnOn: string | null;
+  pending: boolean;
 };
 
 type Waiting = {
@@ -51,17 +52,21 @@ type Waiting = {
   matches: { id: string; starts: string; professional: string }[];
 };
 
-export async function clinicPatients(org: string, search: string, selected?: string) {
+export async function clinicPatients(org: string, search: string, selected?: string, dueThrough?:string) {
   const db = getSql();
-  return db<Patient[]>`select c.id as contact,c.name,g.id as guardian,g.name as "guardianName",
-    coalesce(p.payment_mode,'unspecified') as payment,coalesce(p.preferred_unit,'') as unit,p.return_on::text as "returnOn"
+  return db<Patient[]>`select * from (select c.id as contact,c.name,g.id as guardian,g.name as "guardianName",
+    coalesce(p.payment_mode,'unspecified') as payment,coalesce(p.preferred_unit,'') as unit,p.return_on::text as "returnOn",
+    exists(select 1 from vertical_appointment a where a.organization_id=c.organization_id
+      and a.module='clinic' and a.contact_id=c.id and a.status in ('booked','confirmed','arrived') and a.ends_at>now()) as pending
     from contact c
     left join clinic_patient p on p.organization_id=c.organization_id and p.contact_id=c.id
     left join contact g on g.organization_id=p.organization_id and g.id=p.guardian_contact_id and g.archived_at is null
     where c.organization_id=${org} and c.archived_at is null
       and not exists(select 1 from conversation t where t.organization_id=c.organization_id and t.contact_id=c.id and t.is_test)
       ${selected ? db`and c.id=${selected}` : db`and p.contact_id is not null and strpos(lower(c.name),lower(${search}))>0`}
-    order by c.name,c.id limit 100`;
+    ) patients
+    ${dueThrough ? db`where "returnOn"::date<=${dueThrough}::date and not pending order by "returnOn",` : db`order by`}
+    name,contact limit 100`;
 }
 
 export async function saveClinicPatient(org: string, input: z.infer<typeof patientInput>) {

@@ -6,7 +6,9 @@ import { Button } from "@/components/ui/button";
 import { businessSchedule } from "@/lib/business-agenda";
 import { agendaLink, dayBounds, safeDay, safeId, safeText } from "@/components/vertical-scheduling/filters";
 import { empty } from "@/components/vertical-scheduling/fields";
+import { VisitRow as ScheduleRow, VisitStatus } from "@/components/vertical-scheduling/visit-row";
 import { PurchaseContact } from "./purchase";
+import { VisitProcedure } from "./procedure";
 import { bookingRange } from "./booking-range";
 import { canUseModule, needsConversationFilter } from "@/lib/auth/crm-access";
 import { getSessionOrNull } from "@/lib/auth/session";
@@ -51,12 +53,11 @@ function PackRow({ pack,params }: { pack:Package;params?:Record<string,string> }
   </Link></li>;
 }
 
-function VisitRow({ visit, date,params }: { visit:Appointment;date:Intl.DateTimeFormat;params?:Record<string,string> }) {
-  return <li><Link href={href("appointments",{ ...params,atendimento:visit.id })+"#atendimento"} className="flex flex-wrap items-center justify-between gap-3 rounded-lg py-3 hover:bg-muted">
-    <div className="min-w-0"><strong className="break-words">{visit.customer}</strong>
-      <p className={muted}>{visit.kind==="evaluation"?"Avaliação · ":""}{visit.procedure} · {visit.professional} · {date.format(new Date(visit.startsAt))}</p></div>
-    <span className="inline-flex items-center gap-2"><Status tone={visit.status==="realizada"?"good":visit.status==="no_show"?"attention":"neutral"}>{appointmentStatuses[visit.status]}</Status><ChevronRight size={16} aria-hidden /></span>
-  </Link></li>;
+function VisitRow({ visit, date,params,selected }: { visit:Appointment;date:Intl.DateTimeFormat;params?:Record<string,string>;selected?:boolean }) {
+  return <ScheduleRow href={href("appointments",{ ...params,atendimento:visit.id })+"#atendimento"}
+    starts={visit.startsAt} date={date} customer={visit.customer} selected={selected}
+    details={[visit.kind==="evaluation" ? "Avaliação" : visit.packageId ? "Sessão do pacote" : "Sessão avulsa", visit.procedure, visit.professional].join(" · ")}
+    state={visit.status} label={appointmentStatuses[visit.status]}/>;
 }
 
 export default async function Esteticas({ searchParams }: {
@@ -78,17 +79,21 @@ export default async function Esteticas({ searchParams }: {
   const { timezone } = settings;
   const today = dayIsoInTz(new Date(), timezone);
   const last = addDaysISO(today,settings.maxDaysAhead);
-  const search = safeText(query.q);
   const filterDay = tab==="appointments" ? safeDay(query.data) : undefined;
-  const contactId = contacts ? safeText(query.contato,160) : "";
+  const contactId = contacts && (tab==="appointments"||tab==="packages") ? safeText(query.contato,160) : "";
+  const search = contactId ? "" : safeText(query.q);
   const packId = safeId(query.pacote);
   const visitId = safeId(query.atendimento);
-  const status = safeText(query.situacao);
+  const rawStatus = safeText(query.situacao);
+  const status = tab==="packages"
+    ? (rawStatus==="low" || Object.hasOwn(packageStatuses,rawStatus) ? rawStatus : "")
+    : (rawStatus==="upcoming" || Object.hasOwn(appointmentStatuses,rawStatus) ? rawStatus : "");
+  const upcoming = status==="upcoming";
   const low = status==="low" && tab==="packages";
   const packageStatus=Object.hasOwn(packageStatuses,status)?status as PackageStatus:undefined;
   const appointmentStatus=Object.hasOwn(appointmentStatuses,status)?status as AppointmentStatus:undefined;
-  const kind=query.tipo==="evaluation" || query.tipo==="session"?query.tipo:undefined;
-  const unconverted=query.tipo==="unconverted";
+  const kind=tab==="appointments" && (query.tipo==="evaluation" || query.tipo==="session") ? query.tipo:undefined;
+  const unconverted=tab==="appointments" && query.tipo==="unconverted";
   const params={...(search?{q:search}:{}),...(status?{situacao:status}:{}),...(filterDay?{data:filterDay}:{}),
     ...(contactId?{contato:contactId}:{}),...(kind?{tipo:kind}:unconverted?{tipo:"unconverted"}:{})};
   const [catalog, list, appointments, summary, customerChoices, selected, visit, history] = await Promise.all([
@@ -96,8 +101,8 @@ export default async function Esteticas({ searchParams }: {
     tab === "appointments" || tab === "catalog" ? [] : aestheticsPackages(org,today,tab==="overview"?{low:true}:{
       search,contactId,status:packageStatus,low,
     }),
-    tab === "packages" || tab === "catalog" ? [] : aestheticsAppointments(org,tab==="overview"?{status:"agendada"}:{
-      search,contactId,status:appointmentStatus,kind,unconverted,...dayBounds(filterDay,timezone),
+    tab === "packages" || tab === "catalog" ? [] : aestheticsAppointments(org,tab==="overview"?{upcoming:true}:{
+      search,contactId,status:appointmentStatus,kind,unconverted,upcoming,...dayBounds(filterDay,timezone),
     }),
     tab === "overview" ? aestheticsSummary(org,today) : null,
     contacts && ((canBook && tab==="appointments" && !query.pacote) || (canEdit && tab==="packages")) ? scheduleContacts(org,search,contactId) : [],
@@ -105,7 +110,12 @@ export default async function Esteticas({ searchParams }: {
     visitId && tab==="appointments" ? aestheticsAppointments(org,{id:visitId}).then(r=>r[0]??null) : null,
     packId && tab==="packages" ? aestheticsAppointments(org,{packageId:packId}) : [],
   ]);
-  const range=bookingRange(today,last,safeDay(query.dia),selected);
+  const range=bookingRange(today,last,safeDay(query.dia)??filterDay,selected);
+  const bookingContext = tab==="appointments" ? {
+    ...(query.pacote ? {pacote:packId??"indisponivel"} : {}),
+    ...(safeDay(query.dia) ? {dia:range.day} : {}),
+  } : {};
+  const visitParams = { ...params, ...bookingContext };
   const chosenDay=range.day;
   const procedure=selected && catalog.procedures.find(item=>item.active && item.id===selected.procedureId);
   const bookable=!query.pacote || !!(selected && range.available && procedure && procedure.duration<=settings.slotMinutes);
@@ -135,23 +145,26 @@ export default async function Esteticas({ searchParams }: {
     </BusinessNavigation>
 
     {tab==="overview" && summary && <>
-      <BusinessSummary>
-        {[{label:"Pacotes ativos",value:summary.active,icon:Wallet},{label:"Pacotes com 1 sessão restante",value:summary.low,icon:ClipboardList},
-          {label:"Atendimentos futuros",value:summary.future,icon:CalendarDays},{label:"Avaliações sem pacote",value:summary.evaluation,icon:HeartHandshake}].map(({label,value,icon:Icon})=>
-          <BusinessMetric key={label} label={label} value={value} icon={Icon} attention={label === "Pacotes com 1 sessão restante" && value > 0}/>)}
+      <BusinessSummary as="ul">
+        {[
+          {label:"Pacotes ativos",value:summary.active,icon:Wallet,url:href("packages",{situacao:"active"})+"#pacotes"},
+          {label:"Pacotes com 1 sessão restante",value:summary.low,icon:ClipboardList,url:href("packages",{situacao:"low"})+"#pacotes",attention:summary.low>0},
+          {label:"Atendimentos futuros",value:summary.future,icon:CalendarDays,url:href("appointments",{situacao:"upcoming"})+"#historico"},
+          {label:"Avaliações sem pacote",value:summary.evaluation,icon:HeartHandshake,url:href("appointments",{tipo:"unconverted"})+"#historico"},
+        ].map(({label,value,icon,url,attention})=>
+          <li key={label}><Link href={url}><BusinessMetric label={label} value={value} icon={icon} attention={attention}/></Link></li>)}
       </BusinessSummary>
       {canEdit && (!activeProfessionals.length || !activeProcedures.length) && <p className={empty}>
         Cadastre profissionais e procedimentos no <Link className={smallLink} href={href("catalog")}>Catálogo</Link> para começar a agendar.
       </p>}
       <div className={grid}>
         <Section title="Próximos atendimentos">
-          {appointments.some(item=>item.status==="agendada"&&new Date(item.startsAt)>=new Date()) ?
-            <ul className="divide-y">{appointments.filter(item=>item.status==="agendada"&&new Date(item.startsAt)>=new Date())
-              .slice(0,6).map(item=><VisitRow key={item.id} visit={item} date={date}/>)}</ul> :
+          {appointments.length ?
+            <ul className="divide-y">{appointments.slice(0,6).map(item=><VisitRow key={item.id} visit={item} date={date}/>)}</ul> :
             <p className={muted}>Nenhum atendimento futuro na agenda.</p>}
           <div className="flex flex-wrap gap-3">
-            <Link href={href("appointments")} className={smallLink}>Ver atendimentos <ArrowUpRight size={15} aria-hidden/></Link>
-            {summary.evaluation>0 && <Link href={href("appointments",{tipo:"unconverted"})} className={smallLink}>Ver avaliações sem pacote</Link>}
+            <Link href={href("appointments")+"#historico"} className={smallLink}>Ver atendimentos <ArrowUpRight size={15} aria-hidden/></Link>
+            {summary.evaluation>0 && <Link href={href("appointments",{tipo:"unconverted"})+"#historico"} className={smallLink}>Ver avaliações sem pacote</Link>}
           </div>
         </Section>
         <Section title="Pacotes para acompanhar">
@@ -161,7 +174,7 @@ export default async function Esteticas({ searchParams }: {
             <p className={muted}>Nenhum pacote ativo com saldo próximo do fim.</p>}
           <div className="flex flex-wrap gap-3">
             <Link href={href("packages")} className={smallLink}>Ver pacotes <ArrowUpRight size={15} aria-hidden/></Link>
-            {summary.low>0 && <Link href={href("packages",{situacao:"low"})} className={smallLink}>Ver com 1 sessão restante</Link>}
+            {summary.low>0 && <Link href={href("packages",{situacao:"low"})+"#pacotes"} className={smallLink}>Ver com 1 sessão restante</Link>}
           </div>
         </Section>
       </div>
@@ -169,11 +182,12 @@ export default async function Esteticas({ searchParams }: {
 
     {tab==="catalog" && <AestheticsCatalog catalog={catalog} edit={canEdit} search={search}/>}
 
-    {(tab==="appointments"||tab==="packages") && <form action={path} className="flex flex-wrap items-end gap-2 [&>label]:flex-[1_1_11rem]">
+    {(tab==="appointments"||tab==="packages") && <form action={path} key={href(tab,visitParams)}
+      className="flex flex-wrap items-end gap-3 rounded-2xl border bg-card p-4 [&>label]:flex-[1_1_11rem]">
       <input type="hidden" name="guia" value={tab}/>
-      {packId && tab==="appointments" && <input type="hidden" name="pacote" value={packId}/>}
-      {chosenDay!==today && <input type="hidden" name="dia" value={chosenDay}/>}
-      <Field label="Buscar cliente"><input type="search" maxLength={100} className={field} name="q" defaultValue={search} placeholder="Nome do contato"/></Field>
+      {Object.entries(bookingContext).map(([name,value])=><input key={name} type="hidden" name={name} value={value}/>)}
+      {contactId ? <input type="hidden" name="contato" value={contactId}/> :
+        <Field label="Buscar cliente"><input type="search" maxLength={100} className={field} name="q" defaultValue={search} placeholder="Nome do contato"/></Field>}
       {tab==="appointments" && <>
         <Field label="Dia do histórico"><input type="date" name="data" className={field} defaultValue={filterDay}/></Field>
         <Field label="Tipo"><select className={field} name="tipo" defaultValue={unconverted?"unconverted":kind??""}>
@@ -184,16 +198,19 @@ export default async function Esteticas({ searchParams }: {
       <Field label="Situação"><select className={field} name="situacao" defaultValue={status}>
         <option value="">Todas</option>
         {Object.entries(tab==="appointments"?appointmentStatuses:packageStatuses).map(([value,label])=><option key={value} value={value}>{label}</option>)}
-        {tab==="packages" && <option value="low">1 sessão restante</option>}
+        {tab==="packages" ? <option value="low">1 sessão restante</option> : <option value="upcoming">Agendados futuros</option>}
       </select></Field>
       <Button variant="outline">Filtrar</Button>
-      {Object.keys(params).length>0 && <Link href={href(tab)} className={smallLink}>Limpar filtros</Link>}
+      {Object.keys(params).length>0 && <Link href={href(tab,bookingContext)} className={smallLink}>Limpar filtros</Link>}
     </form>}
+    {contactId && (tab==="packages" || tab==="appointments") && <p className={muted}>
+      Exibindo apenas os registros {customerChoices[0] ? "de "+customerChoices[0].name : "do contato selecionado"}.
+    </p>}
     {(tab==="packages" || tab==="appointments") && query.pacote && !selected &&
       <p className={empty}>Pacote indisponível. <Link className={smallLink} href={href("packages")}>Consultar pacotes</Link></p>}
 
     {tab==="packages" && <>
-      {selected && <Section id="pacote" key={selected.id} title={selected.customer} actions={<Link href={href("packages",params)} className={smallLink}>Fechar detalhes</Link>}>
+      {selected && <Section id="pacote" key={selected.id} title={selected.customer} actions={<Link href={href("packages",params)+"#pacotes"} className={smallLink}>Fechar detalhes</Link>}>
         <div className="flex flex-wrap items-center gap-2">
           <strong>{selected.name}</strong><Status tone={selected.status==="active"?"good":"neutral"}>{packageStatuses[selected.status]}</Status>
         </div>
@@ -205,7 +222,7 @@ export default async function Esteticas({ searchParams }: {
           {finance && selected.leadId && <Link href={"/pipeline/"+encodeURIComponent(selected.leadId)+"/cobrancas"} className={smallLink}>Ver cobranças</Link>}
           {agenda && selected.status==="active" && <Link href={businessSchedule("aesthetics",selected.expiresOn)} className={smallLink}>Ver vencimento na Agenda</Link>}
           {canBook && contacts && selected.status!=="expired" && selected.status!=="cancelled" && selected.balance>0 &&
-            <Link href={href("appointments",{pacote:selected.id})} className={smallLink}>Agendar sessão do pacote</Link>}
+            <Link href={href("appointments",{pacote:selected.id})+"#agendar"} className={smallLink}>Agendar sessão do pacote</Link>}
         </div>
         {history.length>0 && <ul className="divide-y" aria-label="Atendimentos do pacote">
           {history.map(item=><VisitRow key={item.id} visit={item} date={date}/>)}
@@ -237,7 +254,7 @@ export default async function Esteticas({ searchParams }: {
             </div>
           </Operation>}
       </details>}
-      <Section title="Pacotes de clientes" actions={<span className={muted}>{list.length===150?"Até 150 registros":list.length}</span>}>
+      <Section id="pacotes" title="Pacotes de clientes" actions={<span className={muted}>{list.length===150?"Até 150 registros":list.length}</span>}>
         {list.length ? <ul className="divide-y">{list.map(item=><PackRow key={item.id} pack={item} params={params}/>)}</ul> :
           <p className={muted}>Nenhum pacote encontrado.</p>}
       </Section>
@@ -245,9 +262,9 @@ export default async function Esteticas({ searchParams }: {
 
     {tab==="appointments" && <>
       {query.atendimento && !visit && <p className={empty}>Atendimento indisponível.</p>}
-      {visit && <Section key={visit.id} id="atendimento" title={visit.customer} actions={<Link href={href("appointments",params)} className={smallLink}>Fechar detalhes</Link>}>
+      {visit && <Section key={visit.id} id="atendimento" title={visit.customer} actions={<Link href={href("appointments",visitParams)+"#historico"} className={smallLink}>Fechar detalhes</Link>}>
         <div className="flex flex-wrap items-center gap-2"><strong>{visit.procedure}</strong>
-          <Status tone={visit.status==="realizada"?"good":visit.status==="no_show"?"attention":"neutral"}>{appointmentStatuses[visit.status]}</Status></div>
+          <VisitStatus state={visit.status} label={appointmentStatuses[visit.status]}/></div>
         <p className={muted}>{visit.professional} · {date.format(new Date(visit.startsAt))}</p>
         <div className="flex flex-wrap gap-4">
           {agenda && visit.status!=="cancelada" &&
@@ -282,7 +299,10 @@ export default async function Esteticas({ searchParams }: {
         <Link className={smallLink} href={href("packages",{pacote:selected.id})}>Revisar pacote</Link>
       </p>}
       {canBook && contacts && bookable && <Section id="agendar" title={selected ? "Agendar sessão do pacote" : "Novo agendamento"}>
-        {selected && <p className={muted}>{selected.customer} · {selected.name} · {selected.balance} sessões livres</p>}
+        {selected && <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-brand-tint p-3">
+          <strong className="text-sm">{selected.customer} · {selected.name} · {selected.balance} {selected.balance===1?"sessão livre":"sessões livres"}</strong>
+          <Link className={smallLink} href={href("packages",{pacote:selected.id})+"#pacote"}>Voltar ao pacote</Link>
+        </div>}
         {!activeProcedures.length || !activeProfessionals.length ? <p className={muted}>
           Cadastre profissionais e procedimentos ativos no <Link className={smallLink} href={href("catalog")}>Catálogo</Link>.
         </p> : <>
@@ -294,7 +314,7 @@ export default async function Esteticas({ searchParams }: {
             <Button variant="outline">Ver horários</Button>
           </form>
           {!selected && !customerChoices.length ? <p className={empty}>Nenhum cliente disponível. <Link href="/contacts" className={smallLink}>Abrir contatos</Link></p> :
-          slots.length ? <Operation key={chosenDay+(selected?.id??"")+search} op="book" label="Confirmar agendamento">
+          slots.length ? <Operation key={JSON.stringify([chosenDay,selected?.id,search,contactId])} op="book" label="Confirmar agendamento">
             <input type="hidden" name="requestId" value={aestheticsRequestId()}/>
             <input type="hidden" name="packageId" value={selected?.id ?? ""}/>
             <div className="grid gap-3 sm:grid-cols-2">
@@ -304,12 +324,7 @@ export default async function Esteticas({ searchParams }: {
                 <input type="hidden" name="kind" value="session"/>
               </> : <>
                 {customerField}
-                <Field label="Procedimento"><select className={field} name="procedureId" required>
-                  <option value="">Selecione</option>{activeProcedures.map(item=><option key={item.id} value={item.id}>{item.name} · {item.duration} min</option>)}
-                </select></Field>
-                <Field label="Tipo de atendimento"><select className={field} name="kind">
-                  <option value="evaluation">Avaliação</option><option value="session">Sessão avulsa</option>
-                </select></Field>
+                <VisitProcedure procedures={activeProcedures.map(({id,name,duration})=>({id,name,duration}))} slotMinutes={settings.slotMinutes}/>
               </>}
               <Field label="Profissional"><select className={field} name="professionalId" required>
                 <option value="">Selecione</option>{activeProfessionals.map(item=><option key={item.id} value={item.id}>{item.name}</option>)}
@@ -325,8 +340,12 @@ export default async function Esteticas({ searchParams }: {
         </>}
       </Section>}
       {canEdit && !canBook && <p className={muted}>{agendaEnabled()?"Para agendar, você precisa de permissão para editar a Agenda.":"Para agendar pelo CRM, habilite o módulo Agenda."}</p>}
-      <Section title="Histórico de atendimentos" actions={<span className={muted}>{appointments.length===150?"Até 150 registros":appointments.length}</span>}>
-        {appointments.length ? <ul className="divide-y">{appointments.map(item=><VisitRow key={item.id} visit={item} date={date} params={params}/>)}</ul> :
+      <Section id="historico" title="Histórico de atendimentos" actions={<div className="flex flex-wrap items-center gap-3">
+        <span className={muted}>{appointments.length===150?"Até 150 registros":appointments.length}</span>
+        {agenda && <Link className={smallLink} href={businessSchedule("aesthetics",filterDay)}>Ver na Agenda</Link>}
+        {canBook && contacts && bookable && <a className={smallLink} href="#agendar">Agendar</a>}
+      </div>}>
+        {appointments.length ? <ul className="divide-y">{appointments.map(item=><VisitRow key={item.id} visit={item} date={date} params={visitParams} selected={visit?.id===item.id}/>)}</ul> :
           <p className={muted}>Nenhum atendimento encontrado.</p>}
       </Section>
     </>}

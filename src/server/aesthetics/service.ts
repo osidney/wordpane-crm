@@ -119,7 +119,7 @@ export async function aestheticsPackages(org: string, day: string, filter: Displ
 }
 
 export async function aestheticsAppointments(org: string, filter: DisplayFilter & {
-  status?:AppointmentStatus; kind?:AppointmentKind; packageId?:string; from?:string; to?:string; unconverted?:boolean;
+  status?:AppointmentStatus; kind?:AppointmentKind; packageId?:string; from?:string; to?:string; unconverted?:boolean; upcoming?:boolean;
 } = {}) {
   const db = getSql();
   const rows = await db<(Omit<Appointment, "startsAt"> & { startsAt: Date })[]>`
@@ -137,6 +137,7 @@ export async function aestheticsAppointments(org: string, filter: DisplayFilter 
       ${filter.packageId ? db`and a.package_id=${filter.packageId}` : db``}
       ${filter.from ? db`and b.scheduled_at >= (${filter.from}::timestamptz at time zone 'UTC')` : db``}
       ${filter.to ? db`and b.scheduled_at < (${filter.to}::timestamptz at time zone 'UTC')` : db``}
+      ${filter.upcoming ? db`and b.status='agendada' and b.scheduled_at>=now()` : db``}
       ${filter.unconverted ? db`and a.kind='evaluation' and b.status='realizada'
         and not exists (select 1 from aesthetics_package p where p.organization_id=a.organization_id and p.contact_id=a.contact_id
           and p.cancelled_at is null and p.created_at>=b.scheduled_at)` : db``}

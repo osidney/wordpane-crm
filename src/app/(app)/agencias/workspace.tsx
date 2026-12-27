@@ -1,3 +1,4 @@
+import type { accountLinks } from "@/lib/agency-portfolio";
 import { BusinessNavigation, BusinessSection } from "@/components/ui/business-workspace";
 import Link from "next/link";
 import type { ReactNode } from "react";
@@ -20,15 +21,17 @@ export function dateLabel(value: string) {
   return value.split("-").reverse().join("/");
 }
 
-export function Search({ account, search, label, filter }: { account?: string; search: string; label: string; filter?:string }) {
-  return <form action="/agencias" className="flex min-w-0 flex-wrap items-center gap-2">
+type AccountContext = ReturnType<typeof accountLinks>["context"];
+export function Search({ account, search, label, filter, context }: { context?:AccountContext; account?: string; search: string; label: string; filter?:string }) {
+  return <form action={account?"/agencias#contatos":"/agencias"} className="flex min-w-0 flex-wrap items-center gap-2">
     {account && <input type="hidden" name="conta" value={account} />}
+    {context && Object.entries(context).map(([key,value])=><input type="hidden" key={key} name={key} value={value}/>)}
     {filter && filter!=="todas" && <input type="hidden" name="filtro" value={filter}/>}
     <input key={search} className={fieldClass+" sm:w-56"} type="search" name="busca" maxLength={100} aria-label={label}
       placeholder={account?"Nome ou telefone":"Conta, marca ou projeto"} defaultValue={search}/>
     <button type="submit" className={buttonVariants({variant:"outline"})}>Buscar</button>
     {(search || (filter && filter!=="todas")) && <Link className={buttonVariants({variant:"ghost"})}
-      href={account ? "/agencias?conta="+account+"#contatos" : "/agencias"}>Limpar</Link>}
+      href={account ? "/agencias?"+new URLSearchParams({conta:account,...context})+"#contatos" : "/agencias"}>Limpar</Link>}
   </form>;
 }
 
@@ -47,7 +50,7 @@ function Operation({ op, account, label, children, secondary }: { op:string; acc
   </ActionForm>;
 }
 
-export function AgencyWorkspace({ data, access, search }: { data: Detail; access: Access; search: string }) {
+export function AgencyWorkspace({ data, access, search, context }: { context?:AccountContext; data: Detail; access: Access; search: string }) {
   const id = data.account.id;
   const deliveriesByProject = new Map<string,Detail["deliveries"][number][]>();
   for (const delivery of data.deliveries) {
@@ -81,14 +84,17 @@ export function AgencyWorkspace({ data, access, search }: { data: Detail; access
         {data.contacts.length ? <ul className="divide-y">{data.contacts.map(contact => <li className="flex flex-wrap items-center justify-between gap-2 py-3" key={contact.id}>
           <div className="min-w-0">{access.contacts ? <Link className="font-semibold hover:underline" href={"/contacts?contato="+encodeURIComponent(contact.id)}>{contact.name}</Link> : <strong>{contact.name}</strong>}
             <p className="text-sm text-text-2">{agencyContactRoles[contact.role]}</p>
-            {access.inbox && <Link className="text-sm text-brand-text hover:underline"
-              href={"/inbox?"+new URLSearchParams({contact:contact.id})}>Abrir conversa</Link>}</div>
+            <div className="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-sm text-brand-text">
+              <Link prefetch={false} className="hover:underline" href={"/negocios?"+new URLSearchParams({guia:"clientes",contato:contact.id})}>Registros do cliente</Link>
+              {access.inbox && <Link className="text-sm text-brand-text hover:underline"
+              href={"/inbox?"+new URLSearchParams({contact:contact.id})}>Abrir conversa</Link>}
+            </div></div>
           {access.operate && access.contacts && <Operation account={id} op="removeContact" label="Remover vínculo" secondary>
             <input type="hidden" name="contact" value={contact.id} />
           </Operation>}
         </li>)}</ul> : <p className="text-sm text-text-2">Nenhum contato vinculado.</p>}
         {access.operate && access.contacts && <Collapsible title="Vincular contato" open={!data.contacts.length || !!search}>
-          <div className="space-y-3"><Search account={id} search={search} label="Buscar contato" />
+          <div className="space-y-3"><Search account={id} context={context} search={search} label="Buscar contato" />
             {!data.options.length ? <p className="text-sm text-text-2">{search ? "Nenhum contato encontrado. Tente outro nome ou telefone." : "Nenhum contato disponível no CRM."}</p>
               : <Operation account={id} op="contact" label="Salvar vínculo">
               <label className={labelClass}>Contato do CRM<select className={fieldClass} name="contact" required>

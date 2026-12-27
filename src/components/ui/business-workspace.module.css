@@ -110,36 +110,78 @@
   padding:1.5rem 1rem;
 }
 
-.workspace:has([data-business-home]) {
-  --business-heading: color-mix(in srgb, var(--bg-raised) 97%, var(--accent));
+.workspace:has([data-business-module]) {
+  container-type: inline-size;
 }
-.workspace:has([data-business-home]) :is(input:not([type]), input:is([type="search"],[type="date"],[type="time"],[type="datetime-local"],[type="number"],[type="text"]),select,textarea) {
+.workspace:has([data-business-module]) :is(input:not([type]), input:is([type="search"],[type="date"],[type="time"],[type="datetime-local"],[type="number"],[type="text"]),select,textarea) {
   max-width: 100%;
   min-width: 0;
   min-height: 2.5rem;
   font-size: .844rem;
   border-radius: .625rem;
 }
-.workspace:has([data-business-home]) .sectionContent :is(form,fieldset,article,li,label) {min-width:0}
-.workspace:has([data-business-home]) [data-business-summary] {
+.workspace:has([data-business-module]) .sectionContent :is(form,fieldset,article,li,label) {min-width:0}
+.workspace:has([data-business-module]) [data-business-summary] {
   gap: clamp(.625rem,1vw,1rem);
 }
-.workspace:has([data-business-home]) [data-business-summary] :global(.wp-metric) {
+.workspace:has([data-business-module]) [data-business-summary] :global(.wp-metric) {
   padding-block: 1rem;
 }
-.workspace:has([data-business-home]) [data-business-summary] a[aria-current="page"] :global(.wp-metric) {
+.workspace:has([data-business-module]) [data-business-summary] a[aria-current="page"] :global(.wp-metric) {
   border-color:var(--accent-text);
   box-shadow:inset 0 0 0 1px var(--accent-text);
 }
-.workspace:has([data-business-home]) .sectionContent > ul > li > a:only-child:hover {
+.workspace:has([data-business-module]) .sectionContent > ul > li > a:only-child:hover {
   background: var(--business-selected);
 }
-.workspace:has([data-business-home]) :is(article,section,li):target {
+.workspace:has([data-business-module]) :is(article,section,li):target {
   scroll-margin-top: 1rem;
   outline: 2px solid var(--accent-text);
   outline-offset: 2px;
 }
 @media(max-width:560px){
-  .workspace:has([data-business-home]) [data-business-summary] :global(.wp-metric){padding:.75rem}
-  .workspace:has([data-business-home]) .sectionHeading > form > * {max-width:100%}
+  .workspace:has([data-business-module]) [data-business-summary] :global(.wp-metric){padding:.75rem}
+  .workspace:has([data-business-module]) .sectionHeading > form > * {max-width:100%}
+}
+
+/* A navegação e os indicadores usam a largura útil, mesmo com o menu aberto. */
+.workspace [data-business-summary] > a,
+.workspace [data-business-summary] > li > a {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  border-radius: var(--wp-panel-radius);
+}
+.workspace [data-business-summary] a :global(.wp-metric) {
+  transition: border-color .15s, background-color .15s;
+}
+.workspace [data-business-summary] a:is(:hover,:focus-visible,[aria-current="page"]) :global(.wp-metric) {
+  background: var(--business-selected);
+  border-color: var(--accent-text);
+}
+.workspace [data-business-summary] a[aria-current="page"] :global(.wp-metric) :is(span,strong) {
+  color: var(--accent-text);
+}
+.workspace [data-business-summary] > :nth-child(4n+2) :global(.wp-metric):not([data-tone]) { --tone:var(--wp-blue); }
+.workspace [data-business-summary] > :nth-child(4n+3) :global(.wp-metric):not([data-tone]) { --tone:var(--wp-teal); }
+.workspace [data-business-summary] > :nth-child(4n+4) :global(.wp-metric):not([data-tone]) { --tone:var(--wp-amber); }
+.workspace [data-business-summary] :global(.wp-metric) svg {
+  color: var(--tone);
+  background: color-mix(in srgb,var(--tone) 11%,var(--bg-raised));
+}
+.workspace:has([data-business-module]) .sectionContent > ul > li > a:only-child:is(:focus-visible,[aria-current]) {
+  color:var(--accent-text);
+  background:var(--business-selected);
+}
+.workspace:has([data-business-module]) .sectionHeading :is(a, button) {white-space:normal; height:auto; min-height:2.15rem}
+.workspace:has([data-business-module]) :is(.sectionContent,.sectionHeading) > form :is(label, input, select, textarea) {
+  min-width:0;
+  max-width:100%;
+}
+@container(max-width:39rem) {
+  .workspace [data-business-summary] {
+    display:grid;
+    grid-template-columns:repeat(2,minmax(0,1fr));
+  }
+  .workspace [data-business-summary] > :last-child:nth-child(odd) { grid-column:1 / -1; }
+  .workspace [data-business-summary] :global(.wp-metric) {padding:.75rem}
 }

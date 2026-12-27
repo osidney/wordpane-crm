@@ -8,6 +8,7 @@ export const gymQuery = z.object({
   matricula: uuid, turma: uuid, unidade: uuid,
   contato: z.string().trim().max(160).optional().catch(undefined),
   busca: short, aula: short,
+  proximas: z.literal("1").optional().catch(undefined),
   situacao: z.enum(["active", "ended", "paused", "expiring", "expired"]).optional().catch(undefined),
   data: z.iso.date().optional().catch(undefined),
 });

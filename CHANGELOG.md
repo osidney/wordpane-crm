@@ -1,5 +1,14 @@
 # Histórico do WordPane CRM
 
+## 5.7.2
+
+- O Painel de negócios aparece para quem pode consultar pelo menos dois módulos ativos. Com um módulo, a visão geral leva à operação correspondente. Links diretos para o histórico de um contato continuam disponíveis para quem tem acesso.
+- A programação de sete dias permite filtrar por módulo, texto, dia e itens que requerem atenção, com acesso à ficha de origem. A programação e a busca de contatos têm paginação. A busca aceita nomes sem acentos e números com máscara.
+- Clínicas e Barbearias destacam os retornos até hoje sem novo agendamento. As agendas de atendimento e os pacotes de Estéticas preservam o contexto ao filtrar. Academias permite consultar aulas futuras e oculta alertas financeiros sem permissão, inclusive em Meu dia. Pet shops mostra retornos por pet e serviço com reagendamento. Agro relaciona os retornos de propostas à Agenda.
+- Agências, Projetos e Advocacia preservam a consulta ao voltar da ficha. Os indicadores permitem filtrar as carteiras e a Central de prazos tem paginação.
+- Cardápio e Pedidos separa os pedidos fora do prazo, mantém a busca e a origem ao trocar de situação e exibe o horário previsto e o histórico do cliente.
+- Atualize o aplicativo com a nova imagem. Sem migrações de banco, ativação automática de módulos ou alterações nos grupos personalizados.
+
 ## 5.7.1
 
 - A central de notificações fica em Meu dia, junto aos atalhos no computador e na barra superior em telas menores. O sino deixou de aparecer automaticamente nos cabeçalhos dos módulos, nas configurações e em Conversas adiadas.

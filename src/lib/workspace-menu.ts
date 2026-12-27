@@ -1,5 +1,6 @@
 import {
   Blocks,
+  Store,
   BriefcaseBusiness,
   CalendarDays,
   Megaphone,
@@ -8,6 +9,7 @@ import {
 } from "lucide-react";
 import { type NavGroup, type NavItem } from "./nav";
 import { instagramWorkspaceHref } from "./instagram-automations";
+import { verticalCatalog, verticalIds } from "./verticals";
 import { socialPath } from "./social-hub";
 
 export const initialFavorites = [
@@ -51,6 +53,11 @@ const categories = [
     label: "Financeiro",
     icon: Wallet,
     paths: ["/recorrencias", "/notas-fiscais"],
+  },
+  {
+    label: "Negócios",
+    icon: Store,
+    paths: ["/academias", ...verticalIds.filter(id => id !== "projects").map(id => verticalCatalog[id].path)],
   },
   {
     label: "Rotina",

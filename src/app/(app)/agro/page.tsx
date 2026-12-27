@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { CalendarDays, CheckCircle2, ChevronLeft, ChevronRight, FilePenLine, FileSignature, MapPin, MessageCircle, Package, Send, UsersRound, Wheat } from "lucide-react";
+import { CalendarClock, CalendarDays, CheckCircle2, ChevronLeft, ChevronRight, FilePenLine, FileSignature, MapPin, MessageCircle, Package, Send, UsersRound, Wheat } from "lucide-react";
 import { z } from "zod";
 import { canUseModule } from "@/lib/auth/crm-access";
 import { statuses } from "@/lib/proposals";
@@ -63,7 +63,8 @@ const querySchema = z.object({
   contato:z.string().trim().min(1).max(150).optional(),
   propriedade:z.uuid().optional(),
   produto:z.uuid().optional(),
-  situacao:z.enum(["draft","published","accepted",""]).catch(""),
+  situacao:z.enum(["draft","published","accepted","followup",""]).catch(""),
+  lista:z.string().regex(/^[1-9]\d{0,4}$/).transform(Number).catch(1),
   whatsapp:z.literal("1").optional().catch(undefined),
   pagina:z.string().regex(/^[1-9]\d{0,4}$/).transform(Number).catch(1),
 });
@@ -102,11 +103,24 @@ export default async function Agro({ searchParams }: { searchParams: Promise<z.i
   const base = catalog ? "/agro?guia=catalogo" : quoting ? "/agro?guia=cotacoes" : "/agro";
   const filtered = !!(search || contactId || productId || (catalog && query.whatsapp) || (quoting && query.situacao));
   const next = (quoting || propertyId ? quotes : catalog ? products : rows).length > agroPageSize;
+  const propertyLink = (id?:string) => {
+    const params = new URLSearchParams();
+    if (id) params.set("propriedade",id);
+    if (contactId) params.set("contato",contactId);
+    if (query.busca) params.set("busca",query.busca);
+    const listPage = propertyId ? query.lista : page;
+    if (listPage>1) params.set(id ? "lista" : "pagina",String(listPage));
+    return "/agro"+(params.size?"?"+params:"");
+  };
   const pageLink = (index:number) => {
     const params = new URLSearchParams({pagina:String(index)});
     if (catalog || quoting) params.set("guia",query.guia);
     if (contactId) params.set("contato",contactId);
-    if (propertyId) params.set("propriedade",propertyId);
+    if (propertyId) {
+      params.set("propriedade",propertyId);
+      if(query.lista>1) params.set("lista",String(query.lista));
+      if(query.busca) params.set("busca",query.busca);
+    }
     if (search) params.set("busca",search);
     if (catalog && query.whatsapp) params.set("whatsapp","1");
     if (quoting && query.situacao) params.set("situacao",query.situacao);
@@ -119,7 +133,7 @@ export default async function Agro({ searchParams }: { searchParams: Promise<z.i
   return <BusinessWorkspace>
     <PageHeader businessModule icon={Wheat} title={propertyId ? rows[0]?.name ?? "Agro" : "Agro"}
       description={propertyId ? "Propriedade rural, contatos e histórico de cotações." : "Organize propriedades, catálogo comercial e cotações da sua carteira rural."}
-      actions={propertyId ? <Link className={buttonVariants({variant:"outline"})} href="/agro">Todas as propriedades</Link>
+      actions={propertyId ? <Link className={buttonVariants({variant:"outline"})} href={propertyLink()}><ChevronLeft size={15} aria-hidden/>Voltar às propriedades</Link>
         : quoting && canQuote ? <Link href="/agro" className={buttonVariants()}>Escolher propriedade</Link>
         : catalog && canEdit && canQuote ? <AgroDialog title="Novo produto" primary>
         <input type="hidden" name="kind" value="new-product"/>
@@ -129,27 +143,36 @@ export default async function Agro({ searchParams }: { searchParams: Promise<z.i
       </AgroDialog> : !catalog && !quoting && canEditProperty && <AgroDialog title="Nova propriedade" primary>
         <PropertyFields/>
       </AgroDialog>}/>
-    {!propertyId && <BusinessSummary>
-      {quoting && summary.quotes ? <>
-        <BusinessMetric icon={FilePenLine} label="Rascunhos" value={summary.quotes.draft}/>
-        <BusinessMetric icon={Send} label="Publicadas" value={summary.quotes.published}/>
-        <BusinessMetric icon={CheckCircle2} label="Aceitas" value={summary.quotes.accepted}/>
-      </> : catalog && summary.products ? <>
-        <BusinessMetric icon={Package} label="Produtos ativos" value={summary.products.count}/>
-        <BusinessMetric icon={MessageCircle} label="Para carrosséis do WhatsApp" value={summary.products.featured}/>
-      </> : !catalog && summary.farms ? <>
-        <BusinessMetric icon={MapPin} label="Propriedades" value={summary.farms.count}/>
-        <BusinessMetric icon={UsersRound} label="Contatos vinculados" value={summary.farms.people}/>
-        <BusinessMetric icon={Wheat} label="Área informada" value={number.format(summary.farms.area)+" ha"}/>
-        {summary.quotes && <BusinessMetric icon={FileSignature} label="Cotações publicadas" value={summary.quotes.published}/>}
-      </> : null}
-    </BusinessSummary>}
     <BusinessNavigation label="Áreas do Agro">
       <Link href="/agro" aria-current={!catalog && !quoting ? "page" : undefined}><MapPin size={15} aria-hidden/>Propriedades</Link>
       <Link href="/agro?guia=catalogo" aria-current={catalog ? "page" : undefined}><Package size={15} aria-hidden/>Catálogo</Link>
       {canSeeQuotes && <Link href="/agro?guia=cotacoes" aria-current={quoting ? "page" : undefined}><FileSignature size={15} aria-hidden/>Cotações</Link>}
       {canCatalog && <Link href="/propostas"><FilePenLine size={15} aria-hidden/>Propostas</Link>}
     </BusinessNavigation>
+    {!propertyId && <BusinessSummary>
+      {quoting && summary.quotes ? <>
+        {([
+          ["draft","Rascunhos",FilePenLine],["published","Publicadas",Send],
+          ["followup","Retornos pendentes",CalendarClock],["accepted","Aceitas",CheckCircle2],
+        ] as const).map(([status,title,Icon])=>{
+          const active=query.situacao===status;
+          const value=summary.quotes![status];
+          return <Link key={status} href={active?base:base+"&situacao="+status} aria-current={active?"page":undefined}>
+            <BusinessMetric icon={Icon} label={title} value={value} attention={status==="followup"&&value>0}/>
+          </Link>;
+        })}
+      </> : catalog && summary.products ? <>
+        <Link href={base} aria-current={!query.whatsapp&&!filtered?"page":undefined}><BusinessMetric icon={Package} label="Produtos ativos" value={summary.products.count}/></Link>
+        <Link href={query.whatsapp?base:base+"&whatsapp=1"} aria-current={query.whatsapp?"page":undefined}>
+          <BusinessMetric icon={MessageCircle} label="Para carrosséis do WhatsApp" value={summary.products.featured}/>
+        </Link>
+      </> : !catalog && summary.farms ? <>
+        <BusinessMetric icon={MapPin} label="Propriedades" value={summary.farms.count}/>
+        <BusinessMetric icon={UsersRound} label="Contatos vinculados" value={summary.farms.people}/>
+        <BusinessMetric icon={Wheat} label="Área informada" value={number.format(summary.farms.area)+" ha"}/>
+        {summary.quotes && <Link href="/agro?guia=cotacoes&situacao=published"><BusinessMetric icon={FileSignature} label="Cotações publicadas" value={summary.quotes.published}/></Link>}
+      </> : null}
+    </BusinessSummary>}
     <BusinessSection title={quoting ? "Cotações por propriedade" : catalog ? "Catálogo comercial" : propertyId ? "Dados da propriedade" : "Propriedades rurais"} actions={
       !propertyId && (catalog ? canCatalog : canContact) && <form action="/agro" className="flex flex-wrap items-center gap-2">
         {(catalog || quoting) && <input type="hidden" name="guia" value={query.guia}/>}
@@ -159,6 +182,7 @@ export default async function Agro({ searchParams }: { searchParams: Promise<z.i
           placeholder={quoting ? "Cotação, cliente ou propriedade" : catalog ? "Produto, SKU ou categoria" : "Propriedade, cliente ou safra"}/>
         {quoting && <select key={query.situacao} className={input+" sm:w-auto"} name="situacao" defaultValue={query.situacao} aria-label="Situação da cotação">
           <option value="">Todas as situações</option>
+          <option value="followup">Retornos pendentes</option>
           {Object.entries(statuses).map(([value,name])=><option value={value} key={value}>{name}</option>)}
         </select>}
         {catalog && <label className="flex items-center gap-2 text-sm">
@@ -169,7 +193,10 @@ export default async function Agro({ searchParams }: { searchParams: Promise<z.i
         {filtered && <Link className={buttonVariants({variant:"ghost"})} href={base}>Limpar</Link>}
       </form>
     }>
-      {quoting ? quoteList : catalog ? <>
+      {quoting ? <>
+        {query.situacao==="followup" && <p className="text-sm text-text-2">Cotações enviadas, com retorno para hoje ou em atraso e ainda dentro da validade. Conclua o retorno na proposta.</p>}
+        {quoteList}
+      </> : catalog ? <>
         {canQuote && <div><Link href="/propostas?catalogo=1" className={link}>Gerenciar produtos em Propostas</Link></div>}
         {!canCatalog && <p className="text-sm text-text-3">O catálogo usa os produtos do módulo Propostas. Verifique a ativação e as permissões dessa área.</p>}
         {canCatalog && !products.length && <EmptyState icon={Package} title="Nenhum produto encontrado"
@@ -203,7 +230,7 @@ export default async function Agro({ searchParams }: { searchParams: Promise<z.i
                 <p className="break-words text-sm text-text-3">{[row.municipality,row.crops,row.season,row.area && number.format(Number(row.area))+" ha"].filter(Boolean).join(" · ")}</p>
               </div>
               <div className="flex flex-wrap gap-2">
-                {!propertyId && <Link href={"/agro?propriedade="+row.id} className={link}>Abrir propriedade</Link>}
+                {!propertyId && <Link href={propertyLink(row.id)} className={link}>Abrir propriedade</Link>}
                 {canEditProperty && <AgroDialog title="Editar propriedade" trigger="Editar"><PropertyFields row={row}/></AgroDialog>}
               </div>
             </header>
@@ -219,7 +246,7 @@ export default async function Agro({ searchParams }: { searchParams: Promise<z.i
                 </div>
               </div>)}
               {canQuote && !propertyId && !!row.contacts.length && <div>
-                <Link className="text-sm font-medium text-brand-text hover:underline" href={"/agro?propriedade="+row.id+"#nova-cotacao"}>Nova cotação</Link>
+                <Link className="text-sm font-medium text-brand-text hover:underline" href={propertyLink(row.id)+"#nova-cotacao"}>Nova cotação</Link>
               </div>}
               {canQuote && propertyId && row.contacts.length > 0 && <form action="/propostas" id="nova-cotacao" className="flex min-w-0 scroll-mt-4 flex-wrap items-end gap-2 border-t pt-3">
                 <input type="hidden" name="nova" value="1"/><input type="hidden" name="agro" value={row.id}/>

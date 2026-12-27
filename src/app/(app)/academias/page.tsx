@@ -1,9 +1,12 @@
+import { EmptyState } from "@/components/ui/empty-state";
+import { RecordStatus } from "@/components/ui/record-status";
+import { tasksEnabled } from "@/server/tasks/access";
 import { visibleFollowups } from "@/server/business-followup";
 import { businessSchedule } from "@/lib/business-agenda";
 import { BusinessWorkspace, BusinessNavigation, BusinessMetric, BusinessSummary, BusinessSection as Block } from "@/components/ui/business-workspace";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { CalendarDays, ChevronRight, ClipboardCheck, Dumbbell, MapPin, Users } from "lucide-react";
+import { CalendarDays, CalendarClock, LayoutDashboard, ChevronRight, ClipboardCheck, Dumbbell, MapPin, Users } from "lucide-react";
 import QRCode from "qrcode";
 import { formFieldClass as field } from "@/components/ui/form-field";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -28,7 +31,7 @@ import type { ReactNode } from "react";
 const path="/academias";
 const pages={overview:"Visão geral",members:"Matrículas",classes:"Turmas e reservas",catalog:"Unidades e planos"} as const;
 const smallAction=buttonVariants({variant:"outline",size:"sm"});
-const badge="rounded-lg bg-brand-tint px-2 py-1 text-xs font-semibold text-brand-text";
+const tabIcons={overview:LayoutDashboard,members:Users,classes:CalendarDays,catalog:MapPin};
 const grid="grid items-start gap-4 lg:grid-cols-2";
 const money=new Intl.NumberFormat("pt-BR",{style:"currency",currency:"BRL"});
 const calendarDate=(date:string)=>date.split("-").reverse().join("/");
@@ -59,10 +62,11 @@ export default async function Page({searchParams}:{searchParams:Promise<Record<s
   if (query.situacao && tab==="members") filters.situacao=query.situacao;
   if (query.aula && tab==="classes") filters.aula=query.aula;
   if (query.data && tab==="classes") filters.data=query.data;
+  if (query.proximas && tab==="classes") filters.proximas=query.proximas;
   const [units,plans,members,classes,contacts,leads,stages,overview,attention]=await Promise.all([
     gymUnits(org), tab==="members"||tab==="catalog"?gymPlans(org):[],
     tab==="members"?gymMemberships(org,query.contato,search,{today,unit:query.unidade,status:query.situacao,id:query.matricula}):[],
-    tab==="classes"?gymClasses(org,undefined,query.unidade,{timezone,search:query.aula,date:query.data,id:query.turma}):
+    tab==="classes"?gymClasses(org,undefined,query.unidade,{timezone,search:query.aula,date:query.data,id:query.turma,upcoming:!!query.proximas}):
       tab==="overview"?gymClasses(org,undefined,undefined,{timezone,upcoming:true}):[],
     operate && canContacts && (tab==="members"||tab==="classes") ? db<{id:string;name:string}[]>`
       select c.id,c.name from contact c where c.organization_id=${org} and c.archived_at is null
@@ -84,13 +88,14 @@ export default async function Page({searchParams}:{searchParams:Promise<Record<s
       join pipeline_stage p on p.organization_id=current_step.organization_id and p.funnel_id=current_step.funnel_id
       where m.organization_id=${org} and m.id=${query.matricula} and l.removed_from_funnel_at is null and p.kind<>'lost'
         and p.id<>l.stage_id order by p.position` : [],
-    tab==="overview"?gymOverview(org,today):null,tab==="overview"?gymAttention(org,timezone):[],
+    tab==="overview"?gymOverview(org,today):null,tab==="overview"?gymAttention(org,timezone,finance):[],
   ]);
   const datetime=new Intl.DateTimeFormat("pt-BR",{dateStyle:"short",timeStyle:"short",timeZone:timezone});
   const member=members.find(m=>m.id===query.matricula),selected=classes.find(c=>c.id===query.turma);
-  const [customerPortal,roster]=await Promise.all([
+  const [customerPortal,roster,canTask]=await Promise.all([
     ((!!member&&canUseModule(s,"inbox")&&canManagePortal(s))||!!selected&&operate) && portalEnabled(org),
     selected ? classRoster(org,selected.id) : [],
+    !!member && canContacts && canUseModule(s,"tasks",true) && tasksEnabled(org),
   ]);
   const taskAccess=await visibleFollowups(s,roster.map(row=>row.task));
   const activeUnits=units.filter(unit=>unit.active);
@@ -113,6 +118,7 @@ export default async function Page({searchParams}:{searchParams:Promise<Record<s
     </>}
     {(tab==="members"||operate&&canContacts)&&<Label name={tab==="members"?"Aluno ou contato":"Contato para reserva"}><input className={field} type="search" maxLength={100} name="busca" defaultValue={search} placeholder="Nome do contato" /></Label>}
     <Label name="Unidade"><select className={field} name="unidade" defaultValue={query.unidade??""}><option value="">Todas</option>{units.map(u=><option key={u.id} value={u.id}>{u.name}</option>)}</select></Label>
+    {tab==="classes" && <label className="inline-flex min-h-10 items-center gap-2 text-sm"><input type="checkbox" className="accent-primary" name="proximas" value="1" defaultChecked={!!query.proximas}/>Somente futuras</label>}
     {tab==="members"&&<Label name="Situação"><select name="situacao" className={field} defaultValue={query.situacao??""}>
       <option value="">Todas</option>{Object.entries(membershipStates).map(([id,label])=><option key={id} value={id}>{label}</option>)}
       <option value="expiring">Vence em até 7 dias</option><option value="expired">Vencida</option>
@@ -121,20 +127,30 @@ export default async function Page({searchParams}:{searchParams:Promise<Record<s
     {Object.keys(filters).length>0 && <Link href={view(tab)} className={buttonVariants({variant:"ghost"})}>Limpar filtros</Link>}
   </form>;
   return <BusinessWorkspace>
-    <PageHeader businessModule icon={Dumbbell} title="Academias" description="Matrículas, frequência e renovações dos alunos." />
+    <PageHeader businessModule icon={Dumbbell} title="Academias" description="Matrículas, frequência e renovações dos alunos."
+      actions={agenda && <Link href={businessSchedule("gym")} className={buttonVariants({variant:"outline"})}><CalendarDays size={16} aria-hidden/>Ver na Agenda</Link>}/>
     <BusinessNavigation label="Seções de Academias">
-      {(Object.entries(pages) as [keyof typeof pages,string][]).map(([key,label])=><Link key={key} href={view(key)} aria-current={tab===key?"page":undefined}>{label}</Link>)}
+      {(Object.entries(pages) as [keyof typeof pages,string][]).map(([key,label])=>{
+        const Icon=tabIcons[key];
+        return <Link key={key} href={view(key)} aria-current={tab===key?"page":undefined}><Icon size={15} aria-hidden/>{label}</Link>;
+      })}
     </BusinessNavigation>
     {tab==="overview" && <>
-      <BusinessSummary>
+      <BusinessSummary as="ul">
         {[{label:"Matrículas ativas",value:overview?.active??0,icon:Users,href:view("members",{situacao:"active"})},
-          {label:"Próximas turmas",value:overview?.upcoming??0,icon:CalendarDays,href:view("classes")},
-          {label:"Unidades ativas",value:activeUnits.length,icon:MapPin,href:view("catalog")}].map(({label,value,icon:Icon,href})=>
-          <Link key={label} href={href}><BusinessMetric label={label} value={value} icon={Icon}/></Link>)}
+          {label:"Vencem em até 7 dias",value:overview?.expiring??0,icon:CalendarClock,href:view("members",{situacao:"expiring"}),attention:true},
+          {label:"Próximas turmas",value:overview?.upcoming??0,icon:CalendarDays,href:view("classes",{proximas:"1"})},
+          {label:"Unidades ativas",value:activeUnits.length,icon:MapPin,href:view("catalog")}].map(({label,value,icon:Icon,href,attention})=>
+          <li key={label}><Link href={href}><BusinessMetric label={label} value={value} icon={Icon} attention={attention && value>0}/></Link></li>)}
       </BusinessSummary>
       <div className={grid}>
-        <Block title="Alunos para acompanhar" actions={<Link href={view("members")} className={smallAction}>Matrículas</Link>}>{attention.length ? <ul className="divide-y">{attention.map(row=><li key={row.id}><Link className="flex justify-between gap-3 py-3" href={memberLink(row.id)}><span><strong>{row.name}</strong><span className="block text-sm text-text-2">{row.hint}</span></span><ChevronRight size={16} aria-hidden /></Link></li>)}</ul> : <p className="text-sm text-text-2">Nenhuma renovação ou pendência de frequência para acompanhar.</p>}</Block>
-        <Block title="Próximas aulas" actions={<Link href={view("classes")} className={smallAction}>Ver turmas</Link>}>{classes.slice(0,6).map(c=><Link className="block rounded-xl border p-3 hover:bg-muted" href={classLink(c.id)} key={c.id}><strong>{c.title}</strong><p className="text-sm text-text-2">{datetime.format(new Date(c.starts))} · {c.unit} · {c.reserved}/{c.capacity} vagas ocupadas</p></Link>)}{!classes.length&&<p className="text-sm text-text-2">Nenhuma turma futura cadastrada.</p>}</Block>
+        <Block title="Alunos para acompanhar" actions={<Link href={view("members")} className={smallAction}>Matrículas</Link>}>{attention.length ? <ul className="divide-y">{attention.map(row=><li key={row.id}><Link className="flex justify-between gap-3 py-3" href={memberLink(row.id)}><span><strong>{row.name}</strong><span className="block text-sm text-text-2">{row.hint}</span></span><ChevronRight size={16} aria-hidden /></Link></li>)}</ul> : <EmptyState icon={ClipboardCheck} title="Nenhum aluno pendente" description="As renovações e os alertas de frequência aparecem aqui."/>}</Block>
+        <Block title="Próximas aulas" actions={<Link href={view("classes")} className={smallAction}>Ver turmas</Link>}>{classes.length ? <ul className="divide-y">{classes.slice(0,6).map(c=><li key={c.id}>
+          <Link className="flex flex-wrap items-center justify-between gap-2 py-3" href={classLink(c.id)}>
+            <span><strong>{c.title}</strong><span className="block text-sm text-text-2">{datetime.format(new Date(c.starts))} · {c.unit}</span></span>
+            <RecordStatus tone={c.reserved>=c.capacity?"attention":"active"}>{c.reserved>=c.capacity?"Lotada":c.reserved+"/"+c.capacity+" vagas ocupadas"}</RecordStatus>
+          </Link>
+        </li>)}</ul> : <EmptyState icon={CalendarDays} title="Nenhuma turma futura" description="Cadastre os horários de aula na programação." action={operate&&<Link href={view("classes")+"#nova-turma"} className={smallAction}>Nova turma</Link>}/>}</Block>
       </div>
     </>}
     {tab==="catalog" && <div className={grid}>
@@ -151,7 +167,9 @@ export default async function Page({searchParams}:{searchParams:Promise<Record<s
       {member && <Block key={member.id} id="matricula" title={member.name} actions={<Link href={view("members",filters)} className={smallAction}>Fechar ficha</Link>}>
         <p className="text-sm text-text-2">{member.plan} · {member.unit} · {money.format(member.price/100)} · {cycles[member.cycle]} · {enrollmentLabel(member,today)} · Início em {calendarDate(member.from)}
           {member.until && " · Término em "+calendarDate(member.until)}{member.lastVisit && " · Última presença em "+calendarDate(member.lastVisit)}</p>
-        <div className="flex flex-wrap gap-3 text-sm">{canUseModule(s,"contacts") && <Link className="underline" href={"/contacts?contato="+encodeURIComponent(member.contactId)}>Abrir ficha de contato</Link>}
+        <div className="flex flex-wrap items-center gap-2 text-sm">{canUseModule(s,"contacts") && <Link className="underline" href={"/contacts?contato="+encodeURIComponent(member.contactId)}>Abrir ficha de contato</Link>}
+          {canContacts && canUseModule(s,"inbox") && <Link className={smallAction} href={"/inbox?"+new URLSearchParams({contact:member.contactId})}>Abrir conversa</Link>}
+          {canTask && <Link className={smallAction} href={"/tarefas?"+new URLSearchParams({nova:"1",tipo:"contact",origem:member.contactId,titulo:"Acompanhar matrícula · "+member.name+" · "+member.plan})}>Planejar retorno</Link>}
           {customerPortal && <Link className="underline" href={"/atendimento-portal?contato="+encodeURIComponent(member.contactId)+"#acessos"}>Acesso ao Portal do aluno</Link>}
           {member.lead&&pipeline&&<Link className="underline" href={"/pipeline?oferta="+encodeURIComponent(member.lead)}>Abrir negociação</Link>}
           {finance&&member.billing&&<Link className="underline" href="/recorrencias?aba=assinaturas">Assinaturas no Financeiro</Link>}
@@ -174,7 +192,7 @@ export default async function Page({searchParams}:{searchParams:Promise<Record<s
         {filterForm}
         {members.length ? <ul className="divide-y">{members.map(m=><li key={m.id}><Link className="flex flex-wrap items-center justify-between gap-3 py-3" aria-current={member?.id===m.id?"true":undefined} href={memberLink(m.id)}>
           <span><strong>{m.name}</strong><span className="block text-sm text-text-2">{m.unit} · {m.plan}{m.until&&" · Até "+calendarDate(m.until)}</span></span>
-          <span className="flex items-center gap-2"><span className={badge}>{enrollmentLabel(m,today)}</span><ChevronRight size={16} aria-hidden /></span>
+          <span className="flex items-center gap-2"><RecordStatus tone={m.status!=="active"||m.from>today?"neutral":m.until&&m.until<=addDaysISO(today,7)?"attention":"active"}>{enrollmentLabel(m,today)}</RecordStatus><ChevronRight size={16} aria-hidden /></span>
         </Link></li>)}</ul> : <p className="text-sm text-text-2">Nenhuma matrícula encontrada. Confira os filtros ou registre uma nova matrícula.</p>}
         {members.length===150&&<p className="text-sm text-text-2">Exibindo até 150 matrículas. Refine a busca para localizar as demais.</p>}
       </Block>
@@ -188,6 +206,7 @@ export default async function Page({searchParams}:{searchParams:Promise<Record<s
       </Block>}
     </>}
     {tab==="classes" && <>
+      {query.turma && !selected && <p role="status" className="text-sm text-text-2">Turma indisponível nesta consulta. <Link href={view("classes")} className="underline">Ver programação</Link></p>}
       {selected && <Block key={selected.id} id="turma" title={selected.title} actions={<Link className={smallAction} href={view("classes",filters)}>Voltar à programação</Link>}>
         <p className="text-sm text-text-2">{selected.unit} · {datetime.format(new Date(selected.starts))}{selected.instructor&&" · "+selected.instructor} · {selected.cancelled?"Cancelada":selected.reserved+"/"+selected.capacity+" vagas ocupadas"}</p>
         {agenda&&!selected.cancelled&&<Link className="text-sm text-brand-text underline" href={businessSchedule("gym",dayIsoInTz(new Date(selected.starts),timezone))}>Ver turma na Agenda</Link>}
@@ -212,9 +231,9 @@ export default async function Page({searchParams}:{searchParams:Promise<Record<s
       </Block>}
       <Block title="Programação" actions={operate&&<Link href="#nova-turma" className={smallAction}>Nova turma</Link>}>
         {filterForm}
-        {!query.data&&<p className="text-sm text-text-2">Últimos 14 dias e próximos 120 dias. Escolha uma data para consultar outro período.</p>}
+        {!query.data&&<p className="text-sm text-text-2">{query.proximas?"Próximos 120 dias.":"Últimos 14 dias e próximos 120 dias."} Escolha uma data para consultar outro período.</p>}
         {classes.length ? <ul className="divide-y">{classes.map(c=><li key={c.id}><Link className="flex items-center justify-between gap-3 py-3" href={classLink(c.id)} aria-current={selected?.id===c.id?"true":undefined}>
-          <span><strong>{c.title}</strong><span className="block text-sm text-text-2">{datetime.format(new Date(c.starts))} · {c.unit}{c.instructor?" · "+c.instructor:""}</span></span><span className="whitespace-nowrap text-sm">{c.cancelled?"Cancelada":c.reserved+"/"+c.capacity+" vagas"}</span></Link></li>)}</ul> : <p className="text-sm text-text-2">Nenhuma turma cadastrada.</p>}
+          <span><strong>{c.title}</strong><span className="block text-sm text-text-2">{datetime.format(new Date(c.starts))} · {c.unit}{c.instructor?" · "+c.instructor:""}</span></span><RecordStatus tone={c.cancelled?"neutral":c.reserved>=c.capacity?"attention":"active"}>{c.cancelled?"Cancelada":c.reserved>=c.capacity?"Lotada":c.reserved+"/"+c.capacity+" vagas ocupadas"}</RecordStatus></Link></li>)}</ul> : <p className="text-sm text-text-2">Nenhuma turma cadastrada.</p>}
       </Block>
       {operate && <div className={grid}>
         <Block title="Nova turma" id="nova-turma">{!activeUnits.length?prerequisites:<Operation op="class" label="Publicar turma"><div className="grid gap-3 sm:grid-cols-2">{unitOptions}

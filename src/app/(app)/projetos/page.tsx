@@ -4,7 +4,7 @@ import { notFound } from "next/navigation";
 import { BriefcaseBusiness, CalendarClock, CheckCircle2, Clock3, FolderKanban, ClipboardList, LayoutGrid, ListChecks, FileCheck2, Link2, Wrench, History, UserRound, Eye, Wallet, CircleCheck } from "lucide-react";
 import { z } from "zod";
 import { requireVertical, verticalActive } from "@/server/verticals/access";
-import { canUseModule } from "@/lib/auth/crm-access";
+import { canUseModule, needsConversationFilter } from "@/lib/auth/crm-access";
 import { PageHeader } from "@/components/ui/page-header";
 import { BusinessMetric, BusinessSummary, BusinessNavigation, BusinessSection, BusinessWorkspace } from "@/components/ui/business-workspace";
 import { RecordStatus } from "@/components/ui/record-status";
@@ -22,6 +22,8 @@ import { proposalsEnabled } from "@/server/proposals/access";
 import { formFieldClass } from "@/components/ui/form-field";
 import { DeliveryRevision } from "../agencias/delivery";
 import { ProjectAccount } from "./account";
+import { businessSchedule } from "@/lib/business-agenda";
+import { projectLinks, projectQuery } from "@/lib/agency-portfolio";
 import { ProjectPortfolio } from "./portfolio";
 import { ProjectTaskFacts } from "./task-facts";
 import { ProjectStages } from "./stages";
@@ -35,8 +37,6 @@ const dateLabel=(date:string|null)=>date ? date.split("-").reverse().join("/") :
 const states=agencyProjectStates;
 const money=(cents:number)=>formatMoneyCents(cents,"BRL");
 const taskLink=(kind:string,id:string,title:string)=>"/tarefas?"+new URLSearchParams({nova:"1",tipo:kind,origem:id,titulo:title});
-const projectHref=(id:string,guide?:string)=>"/projetos?"+new URLSearchParams({projeto:id,...(guide ? {guia:guide}: {})});
-
 function Hidden({op,project}:{op:string;project?:string}) {
   return <><input type="hidden" name="op" value={op}/>{project && <input type="hidden" name="project" value={project}/>}</>;
 }
@@ -64,6 +64,8 @@ export default async function Page({searchParams}:{
   const s=await requireVertical("projects");
   const params=await searchParams;
   const {projeto,proposta,guia,modo}=params;
+  const {list,project:projectHref}=projectLinks(projectQuery.parse(params));
+  const hasAgenda=agendaEnabled() && canUseModule(s,"calendar");
   if ((projeto && !z.uuid().safeParse(projeto).success) || (proposta && !z.uuid().safeParse(proposta).success)) notFound();
   const write=canUseModule(s,"projects",true);
   const canConnect=canUseModule(s,"contacts",true);
@@ -88,7 +90,10 @@ export default async function Page({searchParams}:{
     return <BusinessWorkspace>
       <PageHeader businessModule icon={FolderKanban} title="Projetos"
         description="Organize a execução do trabalho, os prazos e as aprovações dos clientes."
-        actions={accepted?.project ? <Link href={projectHref(accepted.project)} className={buttonVariants()}>Abrir projeto da proposta</Link> : create}/>
+        actions={<>
+          {hasAgenda && <Link className={buttonVariants({variant:"outline"})} href={businessSchedule("projects")}><CalendarClock size={16} aria-hidden/>Ver na agenda</Link>}
+          {accepted?.project ? <Link href={projectHref(accepted.project)} className={buttonVariants()}>Abrir projeto da proposta</Link> : create}
+        </>}/>
       <ProjectPortfolio actor={s} params={params} write={write}/>
       {options && <BusinessSection title="Modelos de projeto" actions={options && <ProjectDialog title="Novo modelo" label="Salvar modelo">
         <Hidden op="template"/>
@@ -106,11 +111,11 @@ export default async function Page({searchParams}:{
   if (!project) notFound();
   const [data,agency,portal,proposal] = await Promise.all([
     projectDetail(s,project),
-    canUseModule(s,"agency") && verticalActive(s.organizationId,"agency"),
+    canUseModule(s,"agency") && !needsConversationFilter(s) && verticalActive(s.organizationId,"agency"),
     portalEnabled(s.organizationId),
     project.proposalId && canUseModule(s,"proposals") && proposalsEnabled(s.organizationId),
   ]);
-  const agenda = agendaEnabled() && canUseModule(s,"calendar") && project.state!=="done";
+  const agenda = hasAgenda && project.state!=="done";
   const tab=typeof guia==="string" && Object.hasOwn(tabs,guia) && (guia!=="tarefas" || data.showTasks) ? guia as keyof typeof tabs : "resumo";
   const timezone = tab === "etapas" || tab === "historico" || tab === "tarefas" ? await businessTimezone(s.organizationId) : "America/Sao_Paulo";
   const historyDate = new Intl.DateTimeFormat("pt-BR", {dateStyle:"short",timeStyle:"short",timeZone:timezone});
@@ -156,7 +161,7 @@ export default async function Page({searchParams}:{
   return <BusinessWorkspace>
     <PageHeader businessModule icon={BriefcaseBusiness} title={project.title}
       description={project.account+" · "+states[project.state]} actions={<div className="flex flex-wrap gap-2">
-        <Link href="/projetos" className={buttonVariants({variant:"outline"})}>Todos os projetos</Link>{edit}
+        <Link href={list()} className={buttonVariants({variant:"outline"})}>{list()==="/projetos"?"Todos os projetos":"Voltar à carteira"}</Link>{edit}
       </div>}/>
     <BusinessNavigation label="Seções do projeto">
       {(Object.keys(tabs) as (keyof typeof tabs)[]).filter(key=>key!=="tarefas" || data.showTasks).map(key=>{
@@ -211,7 +216,10 @@ export default async function Page({searchParams}:{
           {data.contacts.length ? <ul className="divide-y">{data.contacts.map(c=><li key={c.id} className="flex flex-wrap items-center justify-between gap-2 py-2 text-sm">
             <div><Link className="font-semibold hover:underline" href={"/contacts?"+new URLSearchParams({contato:c.id})}>{c.name}</Link>
               <p className="text-xs text-text-2">{agencyContactRoles[c.role]}</p></div>
-            {c.conversation && <Link className="text-brand-text hover:underline" href={"/inbox?"+new URLSearchParams({conversation:c.conversation})}>Abrir conversa</Link>}
+            <div className="flex flex-wrap items-center gap-3">
+              <Link prefetch={false} href={"/negocios?"+new URLSearchParams({guia:"clientes",contato:c.id})} className="text-brand-text hover:underline">Registros do cliente</Link>
+              {c.conversation && <Link className="text-brand-text hover:underline" href={"/inbox?"+new URLSearchParams({conversation:c.conversation})}>Abrir conversa</Link>}
+            </div>
           </li>)}</ul> : <Empty text="Nenhum contato disponível nesta conta."/>}
         </BusinessSection>}
       </div>

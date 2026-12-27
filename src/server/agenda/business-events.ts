@@ -15,6 +15,7 @@ type Row = {
   owner?: string;
   state?: string;
   estimate?: boolean;
+  overdue?: boolean;
 };
 
 /** Only business dates stored by the owning module. Never call a provider or
@@ -316,17 +317,19 @@ export async function businessEvents(
     read(
       "food",
       pg<Row[]>`
- select o.id,coalesce(o.scheduled_at,o.estimate_at) as at,o.scheduled_at is null as estimate,o.number::text title,o.buyer_name customer,o.shop_id ref,o.fulfillment state
+ select o.id,coalesce(o.scheduled_at,o.estimate_at) as at,o.scheduled_at is null as estimate,
+ (o.state in ('new','preparing','ready','dispatched') and coalesce(o.scheduled_at,o.estimate_at)<now()) as overdue,o.number::text title,o.buyer_name customer,o.shop_id ref,o.fulfillment state
  from food_order o where o.organization_id=${org} and coalesce(o.scheduled_at,o.estimate_at)>=${since}::timestamptz and coalesce(o.scheduled_at,o.estimate_at)<${until}::timestamptz and o.state not in ('cancelled','completed')`,
       (r) => ({
         kind: "order",
         name: "Pedido #" + r.title,
+        attention: r.overdue,
         status:
           (r.state === "pickup"
             ? "Retirada"
             : r.state === "delivery"
               ? "Entrega"
-              : "Mesa") + (r.estimate ? " · previsão" : " · agendada"),
+              : "Mesa") + (r.overdue ? " · fora do prazo" : r.estimate ? " · previsão" : " · agendada"),
         description: r.customer || "Pedido agendado",
         href: "/cardapios?loja=" + r.ref + "&pedido=" + r.id,
       }),

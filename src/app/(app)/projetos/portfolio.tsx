@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { ArrowUpRight, CalendarClock, CalendarX2, CheckCircle2, ChevronLeft, ChevronRight, FolderKanban, UserRound } from "lucide-react";
-import { z } from "zod";
+import { projectFilters as filters, projectLinks, projectQuery } from "@/lib/agency-portfolio";
 import { RecordChips } from "@/components/record-labels";
 import { BusinessMetric, BusinessNavigation, BusinessSection, BusinessSummary } from "@/components/ui/business-workspace";
 import { buttonVariants } from "@/components/ui/button";
@@ -12,20 +12,15 @@ import { todayInTz } from "@/lib/time/slots";
 import type { SessionContext } from "@/lib/auth/session";
 import { businessTimezone } from "@/server/analytics/period";
 import { agencyProjectStates } from "@/server/agency/service";
-import { portfolioTotals, projectList, projectPageSize, type ProjectFilter } from "@/server/projects/service";
+import { portfolioTotals, projectList, projectPageSize } from "@/server/projects/service";
 import styles from "./projects.module.css";
-
-const filters = {all:"Todos",active:"Em andamento",planned:"Planejados",late:"Em atraso",paused:"Pausados",done:"Concluídos"} as const;
-const query = z.object({
-  busca: z.string().trim().transform(value => value.slice(0,100)).catch(""),
-  situacao: z.enum(Object.keys(filters) as ProjectFilter[]).catch("all"),
-  pagina: z.string().regex(/^[1-9]\d{0,4}$/).transform(Number).catch(1),
-});
 
 export async function ProjectPortfolio({actor,params,write}:{
   actor: SessionContext; params: { busca?: string; situacao?: string; pagina?: string }; write:boolean;
 }) {
-  const {busca:search,situacao:state,pagina:page} = query.parse(params);
+  const selection = projectQuery.parse(params);
+  const {busca:search,situacao:state,pagina:page} = selection;
+  const {list:href,project} = projectLinks(selection);
   const today = todayInTz(new Date(),await businessTimezone(actor.organizationId));
   const [items, totals] = await Promise.all([
     projectList(actor,search,undefined,{state,today,page}),
@@ -33,22 +28,20 @@ export async function ProjectPortfolio({actor,params,write}:{
   ]);
   const rows = items.slice(0,projectPageSize);
   const hasFilters = search || state!=="all" || page>1;
-  const href = (filter:string,number=1) => {
-    const q = new URLSearchParams();
-    if (search) q.set("busca",search);
-    if (filter!=="all") q.set("situacao",filter);
-    if (number>1) q.set("pagina",String(number));
-    return q.size ? "/projetos?"+q : "/projetos";
-  };
+  const cards = [
+    {key:"active", icon:FolderKanban}, {key:"planned", icon:CalendarClock},
+    {key:"late", icon:CalendarX2}, {key:"done", icon:CheckCircle2},
+  ] as const;
   return <>
-    <BusinessSummary>
-      <BusinessMetric label="Em andamento" value={totals?.active ?? 0} icon={FolderKanban}/>
-      <BusinessMetric label="Planejados" value={totals?.planned ?? 0} icon={CalendarClock}/>
-      <BusinessMetric label="Em atraso" value={totals?.late ?? 0} icon={CalendarX2} attention={!!totals?.late}/>
-      <BusinessMetric label="Concluídos" value={totals?.done ?? 0} icon={CheckCircle2}/>
+    <BusinessSummary as="ul">
+      {cards.map(({key,icon}) => <li key={key}>
+        <Link href={href(state===key?"all":key,1)} aria-current={state===key?"page":undefined} prefetch={false}>
+          <BusinessMetric label={filters[key]} value={totals?.[key] ?? 0} icon={icon} attention={key==="late" && !!totals?.late}/>
+        </Link>
+      </li>)}
     </BusinessSummary>
     <BusinessNavigation label="Situação dos projetos">
-      {Object.entries(filters).map(([key,name]) => <Link key={key} href={href(key)}
+      {Object.entries(filters).map(([key,name]) => <Link key={key} href={href(key,1)}
         aria-current={state===key?"page":undefined}>{name}</Link>)}
     </BusinessNavigation>
     <BusinessSection title="Carteira de projetos" actions={<form action="/projetos" className="flex flex-wrap items-center gap-2">
@@ -58,9 +51,10 @@ export async function ProjectPortfolio({actor,params,write}:{
       <button className={buttonVariants({variant:"outline"})}>Buscar</button>
       {hasFilters && <Link href="/projetos" className={buttonVariants({variant:"ghost"})}>Limpar</Link>}
     </form>}>
+      {search && <p className="text-xs text-text-2">A busca filtra a lista. Os indicadores mostram toda a carteira.</p>}
       {rows.length ? <div className={styles.portfolio}>{rows.map(row=>{
         const late = row.state!=="done" && row.due && row.due<today;
-        return <Link key={row.id} href={"/projetos?projeto="+row.id} className={styles.projectRow}>
+        return <Link key={row.id} href={project(row.id)} className={styles.projectRow}>
           <div className={styles.projectIdentity}>
             <span className={styles.leadingIcon}><FolderKanban size={16} aria-hidden/></span>
             <div className="min-w-0">

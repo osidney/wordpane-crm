@@ -3,7 +3,7 @@ import { DjenPanel } from "./djen-panel";
 import { dayIsoInTz } from "@/lib/time/slots";
 import {canReadContact} from "@/server/access/scope";
 import { CasePortfolio } from "./portfolio";
-import { caseFilters } from "@/lib/legal-portfolio";
+import { caseFilters, caseHrefWithFilters, casesHref, casesPerPage, deadlineFilters, deadlineQueues, deadlinesHref, type DeadlineQueue } from "@/lib/legal-portfolio";
 import { agendaEnabled } from "@/server/agenda/flag";
 import { businessSchedule } from "@/lib/business-agenda";
 import { LegalPortalNotice } from "./portal-notice";
@@ -15,13 +15,14 @@ import { DeadlineCards,LegalCaseWorkspace } from "./case-workspace";
 import { BusinessWorkspace, BusinessNavigation, BusinessMetric, BusinessSummary } from "@/components/ui/business-workspace";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { CalendarClock, Plus, FileLock2, ListChecks, Scale, ShieldCheck, TriangleAlert, UsersRound } from "lucide-react";
+import { ChevronLeft, ChevronRight, CalendarClock, Plus, FileLock2, ListChecks, Scale, ShieldCheck, TriangleAlert, UsersRound } from "lucide-react";
 import { ActionForm } from "@/components/automation/action-form";
 import { buttonVariants } from "@/components/ui/button";
+import { PageControls } from "@/components/ui/page-controls";
 import { PageHeader } from "@/components/ui/page-header";
 import { ScheduleBlock, ScheduleLabel, scheduleInputClass as field } from "@/components/vertical-scheduling/workspace";
 import { canUseModule } from "@/lib/auth/crm-access";
-import { legalEvents, legalEventStates, legalHref, legalRoles, legalSources, legalStages } from "@/lib/legal";
+import { legalEvents, legalEventStates, legalRoles, legalSources, legalStages } from "@/lib/legal";
 import { getSettings } from "@/server/agenda/settings";
 import { portalEnabled } from "@/server/customer-portal/access";
 import { legalContacts, legalDetails } from "@/server/legal/service";
@@ -35,7 +36,8 @@ import { editLegal, newLegalIntake } from "./actions";
 const path="/advocacia";
 const muted="text-sm text-text-2";
 const button="inline-flex min-h-9 w-fit items-center rounded-xl border bg-card px-3 py-2 text-sm font-semibold text-brand-text hover:bg-brand-tint";
-type Query={fila?:string;pagina?:string;caso?:string;secao?:string;guia?:string;busca?:string;status?:string;conversa?:string;negociacao?:string;email?:string;contato?:string};
+const deadlineIcons={all:ListChecks,pending:CalendarClock,unassigned:UsersRound,late:TriangleAlert};
+type Query={prazo?:string;fila?:string;pagina?:string;caso?:string;secao?:string;guia?:string;busca?:string;status?:string;conversa?:string;negociacao?:string;email?:string;contato?:string};
 const options=(values:Record<string,string>)=>Object.entries(values).map(([value,label])=><option key={value} value={value}>{label}</option>);
 
 export default async function Advocacy({searchParams}:{searchParams:Promise<Query>}) {
@@ -50,6 +52,11 @@ export default async function Advocacy({searchParams}:{searchParams:Promise<Quer
   const section=["prazos","documentos","honorarios","historico","assinaturas"].includes(query.secao??"")?query.secao:"resumo";
   const filters=caseFilters(query);
   const {search}=filters;
+  const deadline=deadlineFilters(query);
+  const deadlineList=deadlinesHref(deadline.queue,deadline.page);
+  const calendar=agendaEnabled()&&canUseModule(actor,"calendar");
+  const fromDeadlines=view==="case"&&query.guia==="prazos";
+  const casePath=(id:string)=>fromDeadlines?deadlineList+"&caso="+encodeURIComponent(id):caseHrefWithFilters(id,filters);
   const links={proposals:proposalsAccess,team:write};
   const mailbox=z.uuid().safeParse(query.email).success && query.email ? await mailboxThread(actor,query.email) : null;
   const context={conversation:inbox?query.conversa?.slice(0,200):undefined,lead:pipeline?query.negociacao?.slice(0,200):undefined,contact:mailbox?.contactId??query.contato?.slice(0,200)};
@@ -57,7 +64,7 @@ export default async function Advocacy({searchParams}:{searchParams:Promise<Quer
     query.caso?legalDetails(actor,query.caso,links):null,
     view==="triagem"&&canContact&&write?legalContacts(actor,search,context):[],
     getSettings(org),portalEnabled(org),write&&canUseModule(actor,"tasks",true)&&tasksEnabled(org),
-    query.caso&&section!=="resumo"?legalWorkspace(actor,query.caso):null,view==="prazos"?legalDeadlineQueue(actor):[],
+    query.caso&&section!=="resumo"?legalWorkspace(actor,query.caso):null,view==="prazos"?legalDeadlineQueue(actor,deadline.queue,deadline.page):null,
     view==="integracoes"||section==="prazos"||section==="assinaturas"?integrationStatus(org):null,
     query.caso&&["prazos","historico"].includes(section??"")?legalMovements(actor,query.caso):[],
     query.caso&&section==="assinaturas"?legalSignatures(actor,query.caso):[],
@@ -70,28 +77,41 @@ export default async function Advocacy({searchParams}:{searchParams:Promise<Quer
   return <BusinessWorkspace>
     <PageHeader businessModule icon={Scale} title="Advocacia" description="Organize a triagem, as consultas e o acompanhamento dos casos."
       actions={<>
-        {agendaEnabled()&&canUseModule(actor,"calendar")&&<Link className={buttonVariants({variant:"outline"})} href={businessSchedule("legal")}><CalendarClock size={16} aria-hidden/>Ver na agenda</Link>}
+        {detail && <Link className={buttonVariants({variant:"outline"})} href={fromDeadlines?deadlineList:casesHref(filters)}>
+          <ChevronLeft size={16} aria-hidden/>{fromDeadlines?"Voltar aos prazos":"Voltar aos casos"}
+        </Link>}
+        {calendar&&<Link className={buttonVariants({variant:"outline"})} href={businessSchedule("legal")}><CalendarClock size={16} aria-hidden/>Ver na agenda</Link>}
         {write&&canContact&&view!=="triagem"&&<Link className={buttonVariants()} href={path+"?guia=triagem"}><Plus size={16} aria-hidden/>Novo atendimento</Link>}
       </>}/>
     <BusinessNavigation label="Seções de Advocacia">
-      <Link href={path} aria-current={view==="inicio"?"page":undefined}>Atendimentos e casos</Link>
+      <Link href={detail&&!fromDeadlines?casesHref(filters):path} aria-current={view==="inicio"?"page":undefined}>Atendimentos e casos</Link>
       {write&&canContact&&<Link href={path+"?guia=triagem"} aria-current={view==="triagem"?"page":undefined}>Triagem</Link>}
       {canUseModule(actor,"results")&&<Link href="/results?tab=legal">Resultados</Link>}
-      <Link href={path+"?guia=prazos"} aria-current={view==="prazos"?"page":undefined}>Central de prazos</Link>
+      <Link href={fromDeadlines?deadlineList:path+"?guia=prazos"} aria-current={view==="prazos"?"page":undefined}>Central de prazos</Link>
       <Link href={path+"?guia=djen"} aria-current={view==="djen"?"page":undefined}>Publicações · DJEN</Link>
       {integrationsAccess&&<Link href={path+"?guia=integracoes"} aria-current={view==="integracoes"?"page":undefined}>Integrações</Link>}
-      {detail&&<Link href={legalHref(detail.row.id)} aria-current="page">Ficha do caso</Link>}
+      {detail&&<Link href={casePath(detail.row.id)} aria-current="page">Ficha do caso</Link>}
     </BusinessNavigation>
     {view==="djen"&&<DjenPanel today={today} />}
     {view==="integracoes"&&config&&<LegalIntegrationsForm status={config}/>}
-    {view==="prazos"&&<ScheduleBlock title="Prazos em acompanhamento">
-      <BusinessSummary>
-        <BusinessMetric label="A confirmar" value={queue.filter(item=>item.state==="pending").length} icon={CalendarClock} />
-        <BusinessMetric label="Sem responsável" value={queue.filter(item=>!item.assignee).length} icon={UsersRound} />
-        <BusinessMetric label="Vencidos" value={queue.filter(item=>new Date(item.internalAt??item.at).getTime()<Date.now()).length} icon={TriangleAlert} attention />
+    {queue&&<>
+      <BusinessSummary as="ul">
+        {(Object.keys(deadlineQueues) as DeadlineQueue[]).map(key=><li key={key}>
+          <Link prefetch={false} href={deadlinesHref(key===deadline.queue?"all":key)} aria-current={deadline.queue===key?"page":undefined}>
+            <BusinessMetric label={deadlineQueues[key]} value={queue.counts[key]} icon={deadlineIcons[key]} attention={key==="late"&&queue.counts.late>0}/>
+          </Link>
+        </li>)}
       </BusinessSummary>
-      <DeadlineCards items={queue} date={date}/>
-    </ScheduleBlock>}
+      <ScheduleBlock title={"Prazos · "+deadlineQueues[deadline.queue]}>
+        <p className={muted}>O prazo mais próximo aparece primeiro, considerando a data interna e a final.</p>
+        {queue.items.length
+          ? <DeadlineCards items={queue.items} date={date} origin={deadlineList} agenda={calendar} timezone={timezone}/>
+          : <p className={muted}>Nenhum prazo nesta página. {(deadline.queue!=="all"||deadline.page>1)&&<Link href={deadlinesHref("all")} className="text-brand-text underline">Ver todos os prazos</Link>}</p>}
+        <PageControls page={deadline.page} pages={Math.ceil(queue.counts[deadline.queue]/casesPerPage)||undefined} label="Páginas de prazos"
+          previous={deadline.page>1&&<Link href={deadlinesHref(deadline.queue,deadline.page-1)}><ChevronLeft aria-hidden/><span>Anterior</span></Link>}
+          next={deadline.page*casesPerPage<queue.counts[deadline.queue]&&<Link href={deadlinesHref(deadline.queue,deadline.page+1)}><span>Próxima</span><ChevronRight aria-hidden/></Link>}/>
+      </ScheduleBlock>
+    </>}
     {detail&&<section aria-label="Navegação da ficha do caso" className="space-y-3 rounded-2xl border bg-card p-4">
       <div className="flex flex-wrap items-center justify-between gap-3"><div><h2 className="text-lg font-semibold">{detail.row.title}</h2><p className={muted}>{detail.row.contact} · {detail.row.practice}</p></div>
       {showContact&&<Link className={buttonVariants({variant:"outline",size:"sm"})} prefetch={false} href={"/negocios?guia=clientes&contato="+encodeURIComponent(detail.row.contactId)}>Registros do cliente</Link>}</div>
@@ -99,7 +119,7 @@ export default async function Advocacy({searchParams}:{searchParams:Promise<Quer
         <LegalPortalNotice caseId={detail.row.id} conversationId={detail.row.conversation}/>}
       <BusinessNavigation label="Seções da ficha">
         {Object.entries({resumo:"Resumo",prazos:"Processos e prazos",documentos:"Documentos solicitados",assinaturas:"Minutas e assinaturas",honorarios:"Horas e honorários",historico:"Linha do tempo"}).map(([key,label])=>
-          <Link key={key} href={legalHref(detail.row.id)+(key==="resumo"?"":"&secao="+key)} aria-current={section===key?"page":undefined}>{label}</Link>)}
+          <Link key={key} href={casePath(detail.row.id)+(key==="resumo"?"":"&secao="+key)} aria-current={section===key?"page":undefined}>{label}</Link>)}
       </BusinessNavigation>
     </section>}
     {detail&&workspace&&section!=="resumo"&&section!=="historico"&&section!=="assinaturas"&&<LegalCaseWorkspace id={detail.row.id} section={section??"resumo"}
