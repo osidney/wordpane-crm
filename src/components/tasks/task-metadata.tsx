@@ -1,7 +1,7 @@
 import type { useRecordLinks } from "@/components/record-labels";
 import { labelColor } from "@/lib/contact-labels";
 import { taskCardColor, type TaskCardAppearance } from "@/lib/task-card-appearance";
-import { levels } from "@/lib/task-workspace";
+import { levels, type BoardSection } from "@/lib/task-workspace";
 import { Folder, X } from "lucide-react";
 import type { CSSProperties, ReactNode } from "react";
 import type { Task } from "./model";
@@ -37,12 +37,14 @@ export function TaskPriority({ level }: { level: Task["priority"] }) {
 
 export function TaskMetadata({
   listName,
+  section,
   tags,
   recordLabels,
   detail,
   children,
 }: {
   listName?: Task["listName"];
+  section?: BoardSection;
   tags?: Task["tags"];
   recordLabels?: ReactNode;
   detail?: string;
@@ -54,6 +56,13 @@ export function TaskMetadata({
         <span className={s.listTag}>
           <Folder size={12} aria-hidden />
           {listName}
+        </span>
+      )}
+      {section?.id && (
+        <span className={s.sectionTag} title={"Seção do Kanban · " + section.name}>
+          <span aria-hidden style={{ backgroundColor: section.color }} />
+          <span className="sr-only">Seção do Kanban </span>
+          {section.name}
         </span>
       )}
       {tags?.map((tag) => (

@@ -61,6 +61,8 @@ Em **Tarefas → Organizar → Aparência dos cards**, escolha o visual padrão,
 
 ## Atendimento e contatos
 
+Em **Caixa de entrada → Equipe**, os usuários podem trocar mensagens privadas de texto. A conversa fica separada do atendimento externo e dos robôs. Em **Central de ajuda → Suporte do CRM**, a equipe pode preparar um pedido para o canal de suporte configurado pela empresa e revisar as informações antes de encaminhar.
+
 - **Caixa de entrada.** Filtre conversas não lidas e em espera. Recolha a lista para ganhar espaço, atribua o atendimento, registre notas internas e acompanhe prazos de resposta.
 - **Mensagens.** Use respostas rápidas, assinaturas, áudio, imagens e anexos conforme o canal. Abra uma prévia da mídia, procure mensagens e alterne entre atendimento humano e IA.
 - **Contatos.** Consulte o histórico, a origem e os negócios vinculados. Use segmentos e etiquetas com cores próprias para localizar públicos e identificar interesses.
@@ -158,6 +160,8 @@ Em **Inteligência**, consulte clientes, oportunidades, metas e receita. Use **P
 [Guia de Inteligência](docs/inteligencia.md) · [Central de gestão](docs/gestao.md)
 
 ## Configuração da empresa
+
+Em **WhatsApp oficial → Números Salvy**, administradores podem [consultar e solicitar linhas virtuais](docs/numeros-salvy.md) para usar no cadastro oficial do WhatsApp. O simulador local oferece uma demonstração sem contratar serviços.
 
 | Área | O que ajustar |
 |---|---|

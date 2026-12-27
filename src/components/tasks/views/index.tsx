@@ -1,6 +1,6 @@
 "use client";
 import { RecordBadges } from "@/components/record-labels";
-import { useState, useRef, type CSSProperties, type DragEvent } from "react";
+import { useState, useRef, useEffect, type CSSProperties, type DragEvent } from "react";
 import {
   CalendarDays,
   Columns3,
@@ -29,6 +29,15 @@ import { time, localInput, type Task } from "../model";
 import type { Entry } from "../timeline";
 import { addDaysISO, zonedWallClockToUtc } from "@/lib/time/slots";
 import {
+  completedColumn,
+  maxSections,
+  taskSection,
+  unassigned,
+  type BoardSection,
+  type TaskBoard,
+} from "@/lib/task-workspace";
+import {
+  activeColumn,
   conflicts,
   priorities,
   calendarDays,
@@ -50,7 +59,6 @@ const options = [
   { value: "matrix", label: "Matriz", icon: LayoutGrid },
 ] as const;
 export type TaskView = (typeof options)[number]["value"];
-export type BoardSection = { id: string; name: string; color: string };
 export function ViewPicker({
   value,
   onChange,
@@ -87,8 +95,12 @@ type Props = {
   open: (id: string) => void;
   manages: (t: Task) => boolean;
   toggle: (t: Task) => void;
-  sections: BoardSection[];
-  positions: Record<string, string>;
+  taskBoard: TaskBoard;
+  history: boolean;
+  filterKey: string;
+  sectionFilter: string;
+  clearFilters?: () => void;
+  createInSection?: (sectionId: string) => void;
   move: (t: Task, id: string) => void;
   editSection: (s?: BoardSection) => void;
   patch: (t: Task, fields: Partial<Task>) => void;
@@ -132,22 +144,38 @@ export function TaskViews(props: Props) {
     open,
     manages,
     patch,
-    sections,
-    positions,
+    taskBoard,
+    history,
+    filterKey,
+    sectionFilter,
+    clearFilters,
+    createInSection,
     move,
     editSection,
     toggle,
     names,
     create,
   } = props;
+  const { sections } = taskBoard;
   const [group, setGroup] = useState<Group>("section"),
-    [selected, setSelected] = useState("");
+    [selected, setSelected] = useState<{ id: string; filterKey: string } | null>(null);
   const [date, setDate] = useState(today),
     [scale, setScale] = useState<"month" | "week" | "day">("month"),
     [span, setSpan] = useState(14);
   const [editing, setEditing] = useState<Task | null>(null),
     [warning, warn] = useState("");
   const frame = useRef<HTMLDivElement>(null);
+  const lanes = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const element = lanes.current;
+    if (view !== "kanban" || !element || element.scrollWidth <= element.clientWidth) return;
+    const lane = element.querySelector<HTMLElement>('[data-current="true"]');
+    if (!lane) return;
+    const frameRect = element.getBoundingClientRect();
+    const cardRect = lane.getBoundingClientRect();
+    if (cardRect.left < frameRect.left || cardRect.right > frameRect.right)
+      element.scrollLeft += cardRect.left - frameRect.left;
+  }, [view, group, filterKey, rows.length]);
   const dragging = useRef<{ id: string; action: DragAction } | null>(null);
   const overlaps = conflicts(all);
   const progress = new Map<string, { count: number; done: number }>();
@@ -158,12 +186,8 @@ export function TaskViews(props: Props) {
       if (t.status === "done") prev.done++;
       progress.set(t.parentId, prev);
     }
-  const mobileSections = [
-    { id: "", name: "Sem seção", color: tones[0]! },
-    ...sections,
-  ];
-  const sectionFor = (t: Task) =>
-    sections.some((c) => positions[t.id] === c.id) ? positions[t.id] || "" : "";
+  const mobileSections = [unassigned, ...sections];
+  const sectionFor = (t: Task) => taskSection(taskBoard, t.id).id;
   function drag(t?: Task, action: DragAction = "move") {
     if (
       !t ||
@@ -277,6 +301,7 @@ export function TaskViews(props: Props) {
         {t && (
           <TaskMetadata
             listName={t.listName}
+            section={group !== "section" || e.done || view !== "kanban" ? taskSection(taskBoard, t.id) : undefined}
             tags={t.tags}
             recordLabels={<RecordBadges kind="task" id={t.id} records={props.records} />}
           />
@@ -335,10 +360,7 @@ export function TaskViews(props: Props) {
           color: tones[3 - i],
         }))
       : group === "section"
-        ? [
-            ...mobileSections,
-            { id: "-done", name: "Concluído", color: "var(--accent)" },
-          ]
+        ? history ? [completedColumn] : [...mobileSections, completedColumn]
         : group === "person"
           ? Array.from(
               new Set(rows.map((e) => e.task?.assigneeId ?? "")),
@@ -357,7 +379,7 @@ export function TaskViews(props: Props) {
         ? String(quadrant(e, today))
         : group === "section"
           ? e.done
-            ? "-done"
+            ? completedColumn.id
             : e.task
               ? sectionFor(e.task)
               : ""
@@ -368,9 +390,12 @@ export function TaskViews(props: Props) {
       found.push(e);
       grouped.set(key, found);
     }
-    const active = columns.some((c) => c.id === selected)
-      ? selected
-      : columns[0]?.id;
+    const preferred = selected?.filterKey === filterKey
+      ? selected.id
+      : group === "section" && sectionFilter
+        ? sectionFilter === "none" ? "" : sectionFilter
+        : undefined;
+    const active = activeColumn(columns, grouped, preferred);
     return (
       <>
         {matrix ? (
@@ -386,7 +411,7 @@ export function TaskViews(props: Props) {
                 aria-label="Agrupar por"
                 value={group}
                 onChange={(e) => {
-                  setSelected("");
+                  setSelected(null);
                   setGroup(e.target.value as Group);
                 }}
               >
@@ -395,12 +420,20 @@ export function TaskViews(props: Props) {
                 <option value="priority">Prioridade</option>
               </select>
             </label>
-            {group === "section" && (
-              <Button size="sm" variant="outline" onClick={() => editSection()}>
+            {group === "section" && !history && (
+              <Button size="sm" variant="outline" onClick={() => editSection()}
+                disabled={sections.length >= maxSections}
+                title={sections.length >= maxSections ? "Limite de 40 seções por quadro" : undefined}>
                 <Plus size={15} />
                 Nova seção
               </Button>
             )}
+          </div>
+        )}
+        {!matrix && !rows.length && clearFilters && (
+          <div className={s.noMatches}>
+            <span role="status">Nenhum resultado</span>
+            <Button size="sm" variant="outline" onClick={clearFilters}>Limpar filtros</Button>
           </div>
         )}
         {!matrix && columns.length > 0 && (
@@ -408,7 +441,7 @@ export function TaskViews(props: Props) {
             className={s.mobile}
             aria-label="Escolher coluna"
             value={active}
-            onChange={(e) => setSelected(e.target.value)}
+            onChange={(e) => setSelected({ id: e.target.value, filterKey })}
           >
             {columns.map((c) => (
               <option key={c.id} value={c.id}>
@@ -418,6 +451,7 @@ export function TaskViews(props: Props) {
           </select>
         )}
         <div
+          ref={lanes}
           className={matrix ? s.matrix : s.board}
           data-appearance={!matrix && props.appearance.style !== "default" ? props.appearance.style : undefined}
         >
@@ -430,20 +464,30 @@ export function TaskViews(props: Props) {
                 key={c.id}
                 data-current={c.id === active}
                 style={tone(c.color)}
-                {...(!matrix && group !== "person"
+                {...(!matrix && !history && group !== "person"
                   ? drop((t) => {
                       if (group === "priority")
                         patch(t, {
                           priority: Number(c.id) as Task["priority"],
                         });
-                      else if (c.id === "-done") toggle(t);
+                      else if (c.id === completedColumn.id) toggle(t);
                       else if (c.id !== sectionFor(t)) move(t, c.id);
                     })
                   : {})}
               >
                 <header>
-                  <h3>{c.name}</h3>
+                  <h3 title={c.name}>{c.name}</h3>
                   <b>{items.length}</b>
+                  {!matrix && group === "section" && c.id !== completedColumn.id && createInSection && (
+                    <button
+                      type="button"
+                      onClick={() => createInSection(c.id)}
+                      title={"Criar tarefa em " + c.name}
+                      aria-label={"Criar tarefa em " + c.name}
+                    >
+                      <Plus size={16} />
+                    </button>
+                  )}
                   {!matrix && group === "section" && section && (
                     <button
                       type="button"
@@ -458,7 +502,7 @@ export function TaskViews(props: Props) {
                 {items.map(card)}
                 {!items.length && (
                   <p className={s.empty}>
-                    {c.id === "-done"
+                    {c.id === completedColumn.id && !history
                       ? "Arraste para concluir. Consulte o histórico em Concluídas."
                       : "Nenhum item"}
                   </p>

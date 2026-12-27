@@ -36,7 +36,9 @@ export function TaskListPicker({ label, value, onChange, filter = false, inherit
   return <div className={s.listPicker}>
     <div className={s.listPickerRow}>
       <label>{label}
-        <select aria-label={label} value={value} disabled={disabled || busy || !data} onChange={e => onChange(e.target.value)}>
+        <select aria-label={label} value={value} disabled={disabled || busy || !data}
+          title={data?.lists.find((list) => list.id === value)?.name ?? (filter && !value ? "Todas as listas" : inherited ? "Usar a lista da tarefa principal" : "Sem lista")}
+          onChange={e => onChange(e.target.value)}>
           {filter && <option value="">Todas as listas</option>}
           <option value={filter ? "none" : ""}>{inherited ? "Usar a lista da tarefa principal" : "Sem lista"}</option>
           {data?.lists.map(l => <option key={l.id} value={l.id}>{l.name}</option>)}

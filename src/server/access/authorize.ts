@@ -51,6 +51,9 @@ export async function authorizeCrmRequest(session: SessionContext, req: Request)
   // O quadro pessoal só grava preferências do próprio membro, sem alterar tarefas.
   if (path === "/api/tasks/workspace" && req.method === "PUT")
     return canUseModule(session, "tasks") ? undefined : denied();
+  // A confirmação é restrita às mensagens recebidas pelo próprio membro.
+  if (path === "/api/inbox/team" && req.method === "PATCH")
+    return canUseModule(session, "inbox") ? undefined : denied();
   if (resource === "calendar" && id === "settings" && !write) {
     return ["calendar", "tasks", "inbox"].some(section => canUseModule(session, section as CrmModule)) ? undefined : denied();
   }

@@ -5,6 +5,7 @@ import { esperaReintento } from "@/lib/avisos-sistema";
 import { registrarConexion } from "./estado-conexion";
 
 export type EventHandlers = {
+  onTeamUpdated?: () => void;
   onRegistrationCompleted?: (data: {contactId: string; conversationId: string | null}) => void;
   onLeadCreated?: () => void;
   onAssignmentChanged?: (data:{email:boolean})=>void;
@@ -107,6 +108,7 @@ function notify(call: (handlers: EventHandlers) => void) {
 }
 
 const eventNames = {
+  "team.updated": "onTeamUpdated",
   "contact.registration.completed": "onRegistrationCompleted",
   "lead.created": "onLeadCreated",
   "assignment.changed": "onAssignmentChanged",
@@ -149,7 +151,7 @@ function connectStream() {
         } catch {
           return;
         }
-        if (handler === "onLeadCreated" || handler === "onPipelineUpdated") {
+        if (handler === "onLeadCreated" || handler === "onPipelineUpdated" || handler === "onTeamUpdated") {
           notify(handlers => handlers[handler]?.());
         } else {
           notify(handlers => handlers[handler]?.(data as never));

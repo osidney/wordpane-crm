@@ -65,7 +65,7 @@ type Props = {
   canDelete?: boolean;
   onDeleted?: () => void;
   onClose: () => void;
-  onCreated: (id: string) => void;
+  onCreated: (id: string, listId?: string | null) => void;
   onUpdated: () => void;
 };
 export function TaskDialog({
@@ -311,7 +311,7 @@ export function TaskDialog({
             refresh();
           }}
           onSave={(t: Task) => {
-            if (!id) onCreated(t.id);
+            if (!id) onCreated(t.id, t.listId);
             else {
               setEditing(false);
               setNotice("Alterações salvas.");

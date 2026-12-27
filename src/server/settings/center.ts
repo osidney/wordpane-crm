@@ -52,6 +52,7 @@ const areas: Record<string, string> = {
   "team-access": "Permissões",
   "connection-access": "Acesso por conexão",
   whatsapp: "WhatsApp",
+  salvy: "Números Salvy",
   wame: "Canais WAME",
   uazapi: "WhatsApp Uazapi",
   instagram: "Instagram",

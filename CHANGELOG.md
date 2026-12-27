@@ -1,5 +1,13 @@
 # Histórico do WordPane CRM
 
+## 5.5.0
+
+- Caixa de entrada → Equipe oferece conversa privada de texto entre dois membros, busca, rascunho por pessoa, histórico, não lidas e confirmação de leitura. As permissões da Caixa de entrada continuam valendo.
+- Tarefas permite pesquisar e filtrar pela seção do Kanban. A barra de filtros reserva espaço para os campos e se adapta à largura disponível, inclusive com nomes longos.
+- Central de ajuda → Suporte do CRM monta o pedido, permite revisar o contexto e abre o canal de suporte da marca ou a Área de clientes. O envio é confirmado no destino.
+- Configurações → WhatsApp oficial → Números Salvy consulta DDDs, solicita linhas virtuais e confere o número registrado na Meta. A demonstração local funciona sem chave.
+- A atualização inclui as migrações 0242 e 0243. Elas criam as estruturas de mensagens internas e da conexão Salvy. A remoção do vínculo de um membro exclui o histórico privado dele. Para preservar o histórico, revogue o acesso à Caixa em vez de excluir o membro.
+
 ## 5.4.0
 
 - O painel Negócios reúne os módulos ativos, a programação de sete dias e os registros por cliente. A Caixa de entrada abre a mesma visão por contato. A Agenda filtra por módulo e leva à ficha de origem.

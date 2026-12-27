@@ -2,10 +2,12 @@
 
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
   ChevronRight,
   Headphones,
+  Headset,
   ChartNoAxesCombined,
   CircleDollarSign,
   Settings,
@@ -18,7 +20,8 @@ import {
   X,
 } from "lucide-react";
 import { CrmDialog } from "@/components/ui/crm-dialog";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
+import { supportHref } from "@/lib/wordpane-support";
 import {
   availableTopics,
   commonIssues,
@@ -202,6 +205,7 @@ function areaOf(href: string) {
 }
 function Center({
   initial,
+  support,
   options,
   start,
   saved,
@@ -209,6 +213,7 @@ function Center({
   close,
 }: {
   initial: string;
+  support: string;
   options: HelpTopic[];
   start: (t: Tour) => void;
   saved?: Tour;
@@ -280,6 +285,15 @@ function Center({
               Como posso ajudar?
             </h3>
             <div className="flex flex-wrap gap-2">
+              <Link
+                href={support}
+                prefetch={false}
+                className={buttonVariants({ size: "sm", variant: "outline" })}
+                onClick={close}
+              >
+                <Headset size={16} aria-hidden />
+                Suporte do CRM
+              </Link>
               <Button
                 size="sm"
                 variant="outline"
@@ -560,6 +574,7 @@ export function CrmHelp({ items, userKey, aiEnabled = false }: Props) {
     return createPortal(
       <Center
         initial={initial}
+        support={supportHref(path, items)}
         options={options}
         aiEnabled={aiEnabled}
         close={() => setOpen(false)}

@@ -11,6 +11,14 @@ Em Tarefas, escolha a lista e a visualização. Cada integrante guarda no servid
 - Equipe respeita a visibilidade do integrante. Produtividade usa as tarefas disponíveis e as estimativas preenchidas. O alerta de 8 horas é uma referência, sem consulta à jornada contratual.
 - Selecionar reúne alterações em lote. Confira o retorno das operações individuais, pois uma pode falhar mesmo que as demais tenham sido gravadas.
 
+### Encontrar tarefas de uma seção
+
+Escolha a lista antes de procurar a seção. Cada lista e a visão Todas as listas têm quadros pessoais independentes. Digite parte do nome da seção na busca, mesmo sem acentos, ou use **Todas as seções** para selecionar uma coluna específica. **Sem seção** mostra apenas tarefas sem coluna atribuída. Os compromissos externos continuam na origem.
+
+O filtro de seção vale nas cinco visualizações e pode ser salvo em **Organizar**. Na Lista, o menu de ações permite mover uma tarefa e a opção **Agrupar por → Seção do Kanban** exibe os grupos na ordem do quadro. Ao filtrar pela seção de uma subtarefa, a principal pode aparecer como contexto.
+
+O botão **+** da coluna cria uma tarefa naquela seção. Com uma seção selecionada na barra, **Nova tarefa** e **Planejar** também usam essa seção se a tarefa pertencer ao quadro escolhido. Renomear uma coluna mantém os filtros salvos. Remover a coluna deixa as tarefas em **Sem seção**.
+
 ## Criação e execução
 
 Em Planejar, digite “Ligar para o Rafael amanhã às 14h, prioridade alta, lembrar 30 minutos antes”. Preparar tarefa interpreta a frase localmente. Confira título, data e contato antes de criar. Uma data sem horário usa 9h no fuso da agenda. A extração com IA e a transcrição usam os provedores configurados, sujeitos a permissões e consumo. O simulador local bloqueia essas chamadas. As sugestões precisam de revisão.

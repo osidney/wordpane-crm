@@ -21,6 +21,7 @@ type Props = {
   today: string;
   timezone: string;
   listId: string;
+  onCreated: (tasks: Task[]) => void;
   update: () => void;
   canAI: boolean;
   canWrite: boolean;
@@ -193,6 +194,7 @@ export function Planner({
   today,
   timezone,
   listId,
+  onCreated,
   update,
   canAI,
   day,
@@ -325,24 +327,32 @@ export function Planner({
     }
   }
   async function save() {
-    for (const d of ideas) {
-      const due = d.day
-        ? zonedWallClockToUtc(d.day, d.clock || "09:00", timezone)
-        : null;
-      if ((d.day && !due) || (!d.day && (d.clock || d.reminder != null)))
-        throw Error("Confira o dia do prazo e do lembrete.");
-      await request("/api/tasks", "POST", {
-        title: d.title.trim(),
-        priority: d.priority,
-        requestId: d.requestId,
-        dueAt: due?.toISOString() ?? null,
-        reminderMinutes: d.reminder ?? null,
-        listId: listId && listId !== "none" ? listId : null,
-        parentId: d.parentId,
-        links: d.contact ? [{ id: d.contact.id, kind: "contact" }] : [],
-      });
-      setIdeas((prev) => prev.filter((x) => x.requestId !== d.requestId));
-      update();
+    const created: Task[] = [];
+    try {
+      for (const d of ideas) {
+        const due = d.day
+          ? zonedWallClockToUtc(d.day, d.clock || "09:00", timezone)
+          : null;
+        if ((d.day && !due) || (!d.day && (d.clock || d.reminder != null)))
+          throw Error("Confira o dia do prazo e do lembrete.");
+        const { task } = await request<{ task: Task }>("/api/tasks", "POST", {
+          title: d.title.trim(),
+          priority: d.priority,
+          requestId: d.requestId,
+          dueAt: due?.toISOString() ?? null,
+          reminderMinutes: d.reminder ?? null,
+          listId: listId && listId !== "none" ? listId : null,
+          parentId: d.parentId,
+          links: d.contact ? [{ id: d.contact.id, kind: "contact" }] : [],
+        });
+        created.push(task);
+        setIdeas((prev) => prev.filter((x) => x.requestId !== d.requestId));
+      }
+    } finally {
+      if (created.length) {
+        onCreated(created);
+        update();
+      }
     }
     close();
   }

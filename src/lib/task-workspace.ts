@@ -14,15 +14,17 @@ const section = z.object({
   name,
   color: z.string().regex(/^#[0-9a-f]{6}$/i),
 });
+export const maxSections = 40;
 const key = z.union([z.uuid(), z.literal("none"), z.literal("all")]);
 export const advanced = z.object({
+  section: z.union([z.literal(""), z.literal("none"), z.uuid()]).default(""),
   member: z.string().max(200),
   priority: z.string().regex(/^[0-3]?$/),
   tag: z.string().max(100),
   flag: z.enum(["", "favorite", "pinned", "blocked", "recurring", "free"]),
   folder: z.string().max(80),
   sort: z.enum(["date", "priority", "name", "estimate", "created"]),
-  group: z.enum(["date", "member", "list", "priority", "none"]),
+  group: z.enum(["date", "member", "list", "section", "priority", "none"]),
 });
 export const prefs = z.object({
   appearance: taskCardAppearance.optional(),
@@ -30,7 +32,7 @@ export const prefs = z.object({
     key,
     z.object({
       mode: taskModes,
-      sections: z.array(section).max(40),
+      sections: z.array(section).max(maxSections),
       positions: z.record(z.uuid(), z.uuid()),
     }),
   ),
@@ -52,8 +54,11 @@ export const prefs = z.object({
     .max(50),
 });
 export type Preferences = z.infer<typeof prefs>;
+export type TaskBoard = Preferences["boards"][string];
+export type BoardSection = z.infer<typeof section>;
 export type Advanced = z.infer<typeof advanced>;
 export const defaults: Advanced = {
+  section: "",
   member: "",
   priority: "",
   tag: "",
@@ -63,6 +68,83 @@ export const defaults: Advanced = {
   group: "date",
 };
 export const emptyPrefs: Preferences = { boards: {}, folders: {}, saved: [] };
+export const unassigned = { id: "", name: "Sem seção", color: "var(--text-3)" };
+export const completedColumn = { id: "-done", name: "Concluído", color: "var(--accent)" };
+
+export function taskBoard(settings: Preferences, listId: string): TaskBoard {
+  return settings.boards[listId || "all"] ?? {
+    mode: "list",
+    sections: [
+      { id: "10000000-0000-4000-8000-000000000001", name: "Em andamento", color: "#2563eb" },
+      { id: "10000000-0000-4000-8000-000000000002", name: "Em revisão", color: "#a855f7" },
+    ],
+    positions: {},
+  };
+}
+
+export function taskSection(board: TaskBoard, taskId: string) {
+  const position = board.positions[taskId];
+  return (position && board.sections.find((column) => column.id === position)) || unassigned;
+}
+
+export function matchesSection(board: TaskBoard, taskId: string | undefined, filter: string) {
+  return !filter || (!!taskId && (taskSection(board, taskId).id || "none") === filter);
+}
+
+export function normalizeSearch(text: string) {
+  return text.trim().toLocaleLowerCase("pt-BR").normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+}
+
+export function matchesTaskSearch(
+  board: TaskBoard,
+  taskId: string | undefined,
+  query: string,
+  fields: (string | null | undefined)[],
+) {
+  if (!query) return true;
+  return normalizeSearch(fields.join(" ")).includes(query)
+    || (!!taskId && normalizeSearch(taskSection(board, taskId).name).includes(query));
+}
+
+export function updateSections(settings: Preferences, listId: string, sections: BoardSection[]) {
+  const board = taskBoard(settings, listId);
+  const retained = new Set(sections.map((column) => column.id));
+  const positions = Object.fromEntries(
+    Object.entries(board.positions).filter(([, id]) => retained.has(id)),
+  );
+  const clearMissing = (criteria: Advanced) =>
+    criteria.section && criteria.section !== "none" && !retained.has(criteria.section)
+      ? { ...criteria, section: "" }
+      : criteria;
+  return {
+    clearMissing,
+    settings: {
+      ...settings,
+      boards: { ...settings.boards, [listId || "all"]: { ...board, sections, positions } },
+      saved: settings.saved.map((filter) =>
+        filter.listId === listId ? { ...filter, criteria: clearMissing(filter.criteria) } : filter,
+      ),
+    },
+  };
+}
+
+export function placeTasks(
+  board: TaskBoard,
+  tasks: { id: string; listId?: string | null }[],
+  listId: string,
+  sectionId: string,
+) {
+  if (sectionId && !board.sections.some((column) => column.id === sectionId))
+    return board.positions;
+  const positions = { ...board.positions };
+  for (const task of tasks) {
+    if (listId && (task.listId || "none") !== listId) continue;
+    if (sectionId) positions[task.id] = sectionId;
+    else delete positions[task.id];
+  }
+  return positions;
+}
+
 export const levels = ["Sem prioridade", "Baixa", "Média", "Alta"];
 export function quickParse(text: string, today: string, timezone: string) {
   let day = "",

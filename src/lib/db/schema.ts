@@ -6,6 +6,7 @@ import type { FormMapping } from "@/lib/form-mapping";
 import type { EncryptedValue as AsaasEncryptedValue } from "@/lib/crypto";
 import type { BillingMethod as AsaasBillingMethod, Environment as AsaasEnvironment } from "@/server/asaas/types";
 import {
+  bigserial,
   boolean,
   foreignKey,
   check,
@@ -110,7 +111,30 @@ export const member = pgTable("member", {
   role: text("role").notNull().default("member"),
   teamInvitationPending: boolean("team_invitation_pending").notNull().default(false),
   createdAt: timestamp("created_at").notNull().defaultNow(),
-});
+}, (m) => [
+  unique("member_org_id").on(m.organizationId, m.id),
+]);
+
+/** Mensagens privadas da equipe. Não participam das conversas dos clientes. */
+export const teamMessage = pgTable("team_message", {
+  id: bigserial("id", { mode: "number" }).primaryKey(),
+  organizationId: text("organization_id").notNull().references(() => organization.id, { onDelete: "cascade" }),
+  senderId: text("sender_id").notNull(),
+  recipientId: text("recipient_id").notNull(),
+  clientId: uuid("client_id").notNull(),
+  body: jsonb("body").$type<AsaasEncryptedValue>().notNull(),
+  sentAt: timestamp("sent_at").notNull().defaultNow(),
+  readAt: timestamp("read_at"),
+}, (m) => [
+  foreignKey({ name: "team_message_sender", columns: [m.organizationId, m.senderId],
+    foreignColumns: [member.organizationId, member.id] }).onDelete("cascade"),
+  foreignKey({ name: "team_message_recipient", columns: [m.organizationId, m.recipientId],
+    foreignColumns: [member.organizationId, member.id] }).onDelete("cascade"),
+  check("team_message_distinct", sql`${m.senderId} <> ${m.recipientId}`),
+  unique("team_message_retry").on(m.organizationId, m.senderId, m.recipientId, m.clientId),
+  index("team_message_thread").on(m.organizationId, m.senderId, m.recipientId, m.id.desc()),
+  index("team_message_unread").on(m.organizationId, m.recipientId, m.senderId).where(sql`${m.readAt} is null`),
+]);
 
 export const invitation = pgTable("invitation", {
   id: text("id").primaryKey(),
@@ -2432,4 +2456,12 @@ export const aiCenter = pgTable("ai_center", {
   organizationId: text("organization_id").primaryKey().references(() => organization.id, {onDelete:"cascade"}),
   revision: integer("revision").notNull().default(1),
   settings: jsonb("settings").notNull(),
+});
+
+export const salvyConnection = pgTable("salvy_connection", {
+  organizationId: text("organization_id").primaryKey().references(() => organization.id, { onDelete: "cascade" }),
+  secret: jsonb("secret").$type<import("@/lib/crypto").EncryptedValue>(),
+  revision: uuid("revision").notNull().defaultRandom(),
+  pending: jsonb("pending").$type<import("@/lib/salvy").SalvyOrder>(),
+  demoName: text("demo_name"),
 });

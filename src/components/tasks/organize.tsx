@@ -13,6 +13,12 @@ import { Button } from "@/components/ui/button";
 import {
   defaults,
   levels,
+  unassigned,
+  completedColumn,
+  normalizeSearch,
+  taskSection,
+  type TaskBoard,
+  type BoardSection,
   type Preferences,
   type Advanced,
 } from "@/lib/task-workspace";
@@ -20,7 +26,6 @@ import { TaskAppearance } from "./task-appearance";
 import { TaskListPicker } from "./task-list-picker";
 import { addDaysISO, dayIsoInTz, zonedWallClockToUtc } from "@/lib/time/slots";
 import { taskAssignees, time, request, type Task, type TaskList } from "./model";
-import type { BoardSection } from "./views";
 import type { Entry, Family } from "./timeline";
 import s from "./productivity.module.css";
 type Saved = Preferences["saved"][number];
@@ -40,7 +45,7 @@ export function filtered(e: Entry, f: Advanced, p: Preferences) {
       ? !!t.seriesId
       : !!t[f.flag];
 }
-export function arrange(groups: Map<string, Family[]>, criteria: Advanced) {
+export function arrange(groups: Map<string, Family[]>, criteria: Advanced, board: TaskBoard) {
   const result = new Map<string, Family[]>();
   const sample = (f: Family) => f.root ?? f.children[0]!;
   for (const [d, list] of groups)
@@ -50,6 +55,7 @@ export function arrange(groups: Map<string, Family[]>, criteria: Advanced) {
         date: d,
         priority: e.task ? levels[e.task.priority ?? 0]! : "Compromissos",
         list: e.task?.listName || "Sem lista",
+        section: e.task ? taskSection(board, e.task.id).name : "Compromissos",
         member: e.detail || "Sem responsável",
         none: "Tarefas",
       }[criteria.group];
@@ -73,7 +79,13 @@ export function arrange(groups: Map<string, Family[]>, criteria: Advanced) {
                 : 0)
       );
     });
-  return result;
+  if (criteria.group !== "section") return result;
+  const ordered = new Map<string, Family[]>();
+  for (const { name } of [unassigned, ...board.sections, { name: "Compromissos" }]) {
+    const families = result.get(name);
+    if (families) ordered.set(name, families);
+  }
+  return ordered;
 }
 export function SectionEditor({
   current,
@@ -90,13 +102,9 @@ export function SectionEditor({
   const [remove, ask] = useState(false);
   const index = sections.findIndex((v) => v.id === current.id);
   const [position, move] = useState(index < 0 ? sections.length : index);
-  const valid =
-    value.name.trim() &&
-    !sections.some(
-      (sec) =>
-        sec.id !== value.id &&
-        sec.name.toLowerCase() === value.name.trim().toLowerCase(),
-    );
+  const duplicate = [unassigned, completedColumn, ...sections].some(
+    (sec) => sec.id !== value.id && normalizeSearch(sec.name) === normalizeSearch(value.name),
+  );
   function apply() {
     const next = sections.filter((v) => v.id !== value.id);
     if (!remove)
@@ -115,7 +123,7 @@ export function SectionEditor({
           <Button variant="outline" onClick={close}>
             Cancelar
           </Button>
-          <Button disabled={!remove && !valid} onClick={apply}>
+          <Button disabled={!remove && (!value.name.trim() || duplicate)} onClick={apply}>
             {remove ? "Confirmar remoção" : "Salvar coluna"}
           </Button>
         </>
@@ -130,10 +138,12 @@ export function SectionEditor({
           <input
             data-dialog-autofocus
             maxLength={80}
+            aria-invalid={!remove && duplicate}
             value={value.name}
             onChange={(e) => set({ ...value, name: e.target.value })}
           />
         </label>
+        {!remove && duplicate && <small role="alert">Já existe uma coluna com esse nome.</small>}
         <div className={s.row}>
           <label>
             Cor
@@ -329,6 +339,7 @@ export function Organize({
                 select("group", "Agrupar por", [
                   ["date", "Dia"],
                   ["list", "Lista"],
+                  ["section", "Seção do Kanban"],
                   ["member", "Responsável"],
                   ["priority", "Prioridade"],
                   ["none", "Sem agrupamento"],

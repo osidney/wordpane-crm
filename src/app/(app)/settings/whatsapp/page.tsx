@@ -1,5 +1,6 @@
 import { WhatsApp } from "@/components/channel-icons";
-import { MessagesSquare } from "lucide-react";
+import { canUseSalvy } from "@/server/salvy/connection";
+import { MessagesSquare, Smartphone } from "lucide-react";
 import { buttonVariants } from "@/components/ui/button";
 import { PageHeader } from "@/components/ui/page-header";
 import Link from "next/link";
@@ -28,6 +29,14 @@ export default async function WhatsappSettingsPage() {
         actions={
           canManage && (
             <>
+              {canUseSalvy(session) && (
+                <Link
+                  href="/settings/whatsapp/salvy"
+                  className={buttonVariants({ variant: "outline", size: "sm" })}
+                >
+                  <Smartphone size={15} aria-hidden /> Números Salvy
+                </Link>
+              )}
               {wameSettingsAccess(session) === "manage" ? (
                 <Link
                   href="/settings/wame"

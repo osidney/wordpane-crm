@@ -85,6 +85,22 @@ export function publish(organizationId: string, event: SseEvent): void {
   getBus().emit(`org:${organizationId}`, event);
 }
 
+// Evento sem conteúdo, em canal exclusivo de cada usuário. O histórico é
+// consultado com uma sessão atualizada e nunca passa pelo canal da organização.
+const teamChannel = (organizationId: string, userId: string) =>
+  "team:" + JSON.stringify([organizationId, userId]);
+
+export function publishTeamUpdate(organizationId: string, userId: string) {
+  getBus().emit(teamChannel(organizationId, userId));
+}
+
+export function subscribeTeamUpdates(organizationId: string, userId: string, listener: () => void) {
+  const bus = getBus();
+  const channel = teamChannel(organizationId, userId);
+  bus.on(channel, listener);
+  return () => bus.off(channel, listener);
+}
+
 export function subscribe(
   organizationId: string,
   listener: (event: SseEvent) => void

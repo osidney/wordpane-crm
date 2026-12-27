@@ -3,6 +3,17 @@ import { time, taskAssignees, type Task } from "../model";
 import type { Entry } from "../timeline";
 
 export { levels as priorities } from "@/lib/task-workspace";
+
+export function activeColumn(
+  columns: { id: string }[],
+  grouped: Map<string, Entry[]>,
+  preferred?: string,
+) {
+  return columns.find((column) => column.id === preferred)?.id
+    ?? columns.find((column) => grouped.get(column.id)?.length)?.id
+    ?? columns[0]?.id;
+}
+
 export function quadrant(entry: Entry, today: string) {
   const important = (entry.task?.priority ?? 0) >= 2;
   const urgent = entry.day !== "" && entry.day <= today;

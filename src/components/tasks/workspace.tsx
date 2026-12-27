@@ -3,10 +3,22 @@ import { RecordBadges, useRecordLinks } from "@/components/record-labels";
 
 import { CrmDialog } from "../ui/crm-dialog";
 import { TaskFlows } from "@/components/task-flows";
-import { ViewPicker, TaskViews, type BoardSection } from "./views";
+import { ViewPicker, TaskViews } from "./views";
 import { Insights, Planner } from "./planner";
 import { Organize, SectionEditor, Bulk, filtered, arrange } from "./organize";
-import { defaults, type Preferences } from "@/lib/task-workspace";
+import {
+  defaults,
+  matchesSection,
+  matchesTaskSearch,
+  normalizeSearch,
+  placeTasks,
+  taskBoard,
+  taskSection,
+  unassigned,
+  updateSections,
+  type BoardSection,
+  type Preferences,
+} from "@/lib/task-workspace";
 import ux from "./productivity.module.css";
 import { Focus } from "./focus";
 import { ContactAvatar } from "../avatar";
@@ -72,6 +84,11 @@ const views = [
   { id: "done", label: "Concluídas" },
 ] as const;
 type View = (typeof views)[number]["id"];
+const periods = [
+  { days: 7, label: "Próximos 7 dias" },
+  { days: 30, label: "Próximos 30 dias" },
+  { days: 0, label: "Todos os prazos futuros" },
+] as const;
 const scopes = [
   { id: "mine", label: "Minhas tarefas" },
   { id: "shared", label: "Compartilhadas comigo" },
@@ -121,6 +138,7 @@ export function TaskWorkspace({
     [span, setSpan] = useState(7);
   const [listId, setListId] = useState("");
   const [prefs, store] = useState(initialPrefs);
+  const confirmedPrefs = useRef(initialPrefs);
   const appearance = prefs.appearance ?? defaultAppearance;
   const highlightLists = appearance.style !== "default" && appearance.source === "list";
   const revision = useRef(initialRevision),
@@ -129,30 +147,17 @@ export function TaskWorkspace({
   const [section, edit] = useState<BoardSection | null>(null);
   const [planning, plan] = useState<string | null>(null);
   const key = listId || "all";
-  const board = prefs.boards[key] ?? {
-    mode: "list" as const,
-    sections: [
-      {
-        id: "10000000-0000-4000-8000-000000000001",
-        name: "Em andamento",
-        color: "#2563eb",
-      },
-      {
-        id: "10000000-0000-4000-8000-000000000002",
-        name: "Em revisão",
-        color: "#a855f7",
-      },
-    ],
-    positions: {},
-  };
+  const board = taskBoard(prefs, listId);
+  const selectedSection = board.sections.find((column) => column.id === criteria.section);
   const mode = board.mode;
   const save = (settings: Preferences) => {
+    if (revision.current < 0) {
+      setError("Recarregue a página antes de alterar o quadro.");
+      return;
+    }
     store(settings);
     queue.current = queue.current.then(async () => {
-      if (revision.current < 0) {
-        setError("Recarregue a página antes de alterar o quadro.");
-        return;
-      }
+      if (revision.current < 0) return;
       try {
         const result = await request<{ revision: number }>(
           "/api/tasks/workspace",
@@ -160,8 +165,11 @@ export function TaskWorkspace({
           { revision: revision.current, settings },
         );
         revision.current = result.revision;
+        confirmedPrefs.current = settings;
       } catch (e) {
         revision.current = -1;
+        store(confirmedPrefs.current);
+        setCriteria((previous) => ({ ...previous, section: "" }));
         setError("Preferências não salvas. " + (e as Error).message);
       }
     });
@@ -171,12 +179,22 @@ export function TaskWorkspace({
       ...prefs,
       boards: { ...prefs.boards, [key]: { ...board, ...delta } },
     });
+  const move = (tasks: Pick<Task, "id" | "listId">[], sectionId: string) => {
+    const positions = placeTasks(board, tasks, listId, sectionId);
+    if (tasks.some(({ id }) => positions[id] !== board.positions[id])) saveBoard({ positions });
+  };
   const [filter, setFilter] = useState(""),
     [query, setQuery] = useState(""),
     [version, setVersion] = useState(0);
   const [deleting, setDeleting] = useState<Task | null>(null);
   const [creating, setCreating] = useState(initialNew);
+  const [creatingIn, setCreatingIn] = useState("");
   const [initialOrigin, setInitialOrigin] = useState(origin);
+  function createTask(sectionId = selectedSection?.id || "") {
+    setCreatingIn(sectionId);
+    setCreating(true);
+    setInitialOrigin(null);
+  }
   const personalDraftKey = newTaskKey(team.current, null);
   useEffect(() => {
     if (!initialNew && !origin && loadNewTask(personalDraftKey)) setCreating(true);
@@ -191,8 +209,9 @@ export function TaskWorkspace({
     }, 60000);
     return () => clearInterval(timer);
   }, []);
-  const today = dayIsoInTz(new Date(now), timezone),
-    end = addDaysISO(today, span);
+  const today = dayIsoInTz(new Date(now), timezone);
+  const weekEnd = addDaysISO(today, 7);
+  const monthEnd = addDaysISO(today, 30);
   const [attachmentVersion, setAttachmentVersion] = useState(0);
   const refreshAttachments = () => setAttachmentVersion(v => v + 1);
   const native = useData<{ items: Task[] }>(
@@ -251,7 +270,7 @@ export function TaskWorkspace({
     : entries;
   const late = (e: Entry) =>
     !e.done && !!e.iso && (e.allDay ? e.day < today : Date.parse(e.iso) < now);
-  const matches = (e: Entry, v: View) =>
+  const matches = (e: Entry, v: View, days = span) =>
     v === "all"
       ? pendingTask(e)
       : v === "done"
@@ -260,33 +279,38 @@ export function TaskWorkspace({
           (v === "today"
             ? e.day === today
             : v === "next"
-              ? e.day > today && (span === 0 || e.day <= end)
+              ? e.day > today && (days === 0 || e.day <= (days === 7 ? weekEnd : monthEnd))
               : v === "undated"
                 ? !e.day
                 : late(e));
-  const normalize = (v: string) =>
-    v
-      .toLocaleLowerCase("pt-BR")
-      .normalize("NFD")
-      .replace(/[\u0300-\u036f]/g, "");
-  const text = normalize(query.trim());
+  const text = normalizeSearch(query);
   const matching = listed.filter(
     (e) =>
       filtered(e, criteria, prefs) &&
-      (view === "all" || view === "done" || !filter || e.kind === filter) &&
+      matchesSection(board, e.task?.id, criteria.section) &&
       (!text ||
-        normalize(
-          [
+        matchesTaskSearch(board, e.task?.id, text, [
             e.title,
             e.task?.listName,
             e.detail,
             e.task?.parentTitle,
             ...(e.task?.tags ?? []).map((t) => t.name),
             ...((e.task && records?.links.get(e.task.id))||[]).map(id=>records?.data.labels.find(l=>l.id===id)?.name),
-          ].join(" "),
-        ).includes(text)),
+          ])),
   );
-  const rows = matching.filter(e=>matches(e, view));
+  const rows = matching.filter(e =>
+    matches(e, view) && (view === "all" || view === "done" || !filter || e.kind === filter),
+  );
+  const hasFilters = !!(filter || text || listId || criteria.section || criteria.member ||
+    criteria.priority || criteria.tag || criteria.flag || criteria.folder);
+  function resetFilters() {
+    setCriteria(defaults);
+    setQuery("");
+    setFilter("");
+    setListId("");
+    setFold(new Set());
+    setCollapsed(new Set());
+  }
   const groupDay = (e: Entry) =>
     e.done && e.task
       ? dayIsoInTz(new Date(e.task.completedAt || e.task.updatedAt), timezone)
@@ -296,6 +320,7 @@ export function TaskWorkspace({
   const arranged = arrange(
     timeline(rows, native.data?.items ?? [], view === "done", groupDay),
     criteria,
+    board,
   );
   const groups = routine ? routineGroups(arranged,today) : arranged;
   if (mode==="list" && routine) {
@@ -307,6 +332,7 @@ export function TaskWorkspace({
   }
   function selectList(id:string) {
     setCollapsed(new Set());
+    if (id !== listId) setCriteria({ ...criteria, section: "" });
     setListId(id);
     setFold(new Set());
     if (id) setFilter("");
@@ -345,8 +371,19 @@ export function TaskWorkspace({
     (!native.data && !native.error) ||
     (scope === "mine" && !commitments.data && !commitments.error);
   const failed = native.error || (scope === "mine" && commitments.error);
-  const m = new Map(
-    views.map((v) => [v.id, listed.filter((e) => matches(e, v.id)).length]),
+  const showOrigin = scope === "mine" && view !== "all" && view !== "done";
+  const planningValue = view === "next" ? "next-" + span : view;
+  const planningOptions = views.flatMap<{ value: string; label: string; count: number | null }>(
+    ({ id, label }) => id === "next"
+      ? periods.map(({ days, label }) => ({
+          value: "next-" + days,
+          label,
+          // Compromissos além de 30 dias só são consultados ao pedir todos os prazos.
+          count: !days && span && scope === "mine" && !listId && !criteria.section
+            ? null
+            : matching.filter((e) => matches(e, id, days)).length,
+        }))
+      : [{ value: id, label, count: matching.filter((e) => matches(e, id)).length }],
   );
   const [changing, setChanging] = useState("");
   const [error, setError] = useState("");
@@ -451,6 +488,7 @@ export function TaskWorkspace({
       <>
         <strong className={e.done ? s.finished : undefined}>{e.title}</strong>
         <TaskMetadata
+          section={t ? taskSection(board, t.id) : undefined}
           listName={
             showParentInfo || !parent || parent.listId !== t?.listId
               ? t?.listName
@@ -554,10 +592,7 @@ export function TaskWorkspace({
               {canDelete && (
                 <Button
                   size="sm"
-                  onClick={() => {
-                    setCreating(true);
-                    setInitialOrigin(null);
-                  }}
+                  onClick={() => createTask()}
                 >
                   <Plus size={16} aria-hidden /> Nova tarefa
                 </Button>
@@ -580,7 +615,11 @@ export function TaskWorkspace({
                   names={names}
                   listId={listId}
                   criteria={criteria}
-                  set={setCriteria}
+                  set={(next) => {
+                    setCriteria(next);
+                    setFold(new Set());
+                    setCollapsed(new Set());
+                  }}
                   listMode={mode === "list"}
                   snapshot={{
                     criteria,
@@ -599,14 +638,10 @@ export function TaskWorkspace({
                     setView(f.view);
                     setSpan(f.span);
                     setFilter(f.origin);
+                    setFold(new Set());
                     setCollapsed(new Set());
                   }}
-                  reset={() => {
-                    setCriteria(defaults);
-                    setQuery("");
-                    setFilter("");
-                    setListId("");
-                  }}
+                  reset={resetFilters}
                 />
                 {canDelete && (
                   <>
@@ -637,94 +672,106 @@ export function TaskWorkspace({
             data-appearance={mode === "list" && appearance.style !== "default" ? appearance.style : undefined}
           >
           <section className={s.list} aria-label="Lista de tarefas">
-            <div className={s.listHead} data-compact={view!=="next"||undefined}>
-              <div className={s.listHeading}>
-                <span className={s.listHeadingIcon}>
-                  <ListChecks size={18} aria-hidden />
+            <div className="sr-only">
+              <h2>{views.find((x) => x.id === view)?.label}</h2>
+              {!busy && !failed && (
+                <span aria-live="polite">
+                  {rows.length}{rows.length === 1 ? " item na lista" : " itens na lista"}
                 </span>
-                <h2>{views.find((x) => x.id === view)?.label}</h2>
-                {!busy && !failed && (
-                  <span className="wp-count" aria-live="polite">
-                    {rows.length}
-                    <span className="sr-only">
-                      {rows.length === 1 ? " item na lista" : " itens na lista"}
-                    </span>
-                  </span>
-                )}
-              </div>
+              )}
               {view === "all" && (
                 <span className={s.hint}>
                   {scope === "team" ? "Tarefas acessíveis à sua conta · " : ""}
                   {mode==="list"&&routine?"Pendentes e concluídas hoje":"Somente pendentes"}
                 </span>
               )}
-              {view === "next" && (
-                <select
-                  aria-label="Período futuro"
-                  value={span}
-                  onChange={(e) => setSpan(Number(e.target.value))}
-                >
-                  <option value="7">Próximos 7 dias</option>
-                  <option value="30">Próximos 30 dias</option>
-                  <option value="0">Todos os prazos futuros</option>
-                </select>
-              )}
             </div>
-            <div id="task-search-tools" className={s.tools}>
-              <label className={s.toolField}>
-                Buscar tarefa
-                <span className={s.search}>
-                  <Search size={16} aria-hidden />
-                  <input
-                    aria-label="Buscar na lista"
-                    type="search"
-                    value={query}
-                    onChange={(e) => {
-                      setQuery(e.target.value);setFold(new Set());
-                      setCollapsed(new Set());
-                    }}
-                    placeholder="Buscar tarefa ou subtarefa"
-                  />
-                </span>
-              </label>
-              <label className={s.toolField}>Planejamento de tarefas
-                <select aria-label="Planejamento de tarefas" value={view} onChange={event=>{
-                  setView(event.target.value as View);
-                  setFold(new Set());setCollapsed(new Set());setFilter("");
-                }}>
-                  {views.map(({id,label})=><option key={id} value={id}>{label}{busy || failed ? "" : " (" + m.get(id) + ")"}</option>)}
-                </select>
-              </label>
-              <label className={s.toolField}>Responsabilidade
-                <select aria-label="Responsabilidade" value={scope} onChange={e=>previousScope(e.target.value as typeof scope)}>
-                  {scopes.map(v=><option key={v.id} value={v.id}>{v.label}</option>)}
-                </select>
-              </label>
-              <TaskListPicker
-                label="Filtrar por lista"
-                value={listId}
-                onChange={selectList}
-                onLists={setTaskLists}
-                filter
-              />
-              {scope === "mine" && view !== "all" && view !== "done" && (
+            <div className={s.filterBar}>
+              <div id="task-search-tools" className={s.tools} data-origin={showOrigin || undefined}>
                 <label className={s.toolField}>
-                  Origem
+                  Buscar tarefa
+                  <span className={s.search}>
+                    <Search size={16} aria-hidden />
+                    <input
+                      aria-label="Buscar na lista"
+                      type="search"
+                      value={query}
+                      onChange={(e) => {
+                        setQuery(e.target.value);setFold(new Set());
+                        setCollapsed(new Set());
+                      }}
+                      placeholder="Buscar tarefa ou seção"
+                      title="Buscar tarefa, subtarefa, lista, etiqueta ou seção"
+                    />
+                  </span>
+                </label>
+                {showOrigin && (
+                  <label className={s.toolField}>
+                    Origem
+                    <select
+                      aria-label="Origem das tarefas"
+                      title={filter === "task" ? "Tarefas da equipe" : commitmentNames[filter as Commitment["kind"]] || "Todas as origens"}
+                      value={filter}
+                      onChange={(e) => setFilter(e.target.value)}
+                    >
+                      <option value="">Todas as origens</option>
+                      <option value="task">Tarefas da equipe</option>
+                      {Object.entries(commitmentNames).map(([k, v]) => (
+                        <option value={k} key={k}>
+                          {v}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                )}
+                <label className={s.toolField}>Planejamento de tarefas
                   <select
-                    aria-label="Origem das tarefas"
-                    value={filter}
-                    onChange={(e) => setFilter(e.target.value)}
+                    aria-label="Planejamento de tarefas"
+                    title={planningOptions.find((option) => option.value === planningValue)?.label}
+                    value={planningValue}
+                    onChange={(event) => {
+                      const [next, days] = event.target.value.split("-");
+                      setView(next as View);
+                      if (next === "next") setSpan(Number(days));
+                      setFold(new Set());
+                      setCollapsed(new Set());
+                      setFilter("");
+                    }}
                   >
-                    <option value="">Todas as origens</option>
-                    <option value="task">Tarefas da equipe</option>
-                    {Object.entries(commitmentNames).map(([k, v]) => (
-                      <option value={k} key={k}>
-                        {v}
-                      </option>
-                    ))}
+                    {planningOptions.map(({value, label, count}) =>
+                      <option key={value} value={value}>{label}{busy || failed || count === null ? "" : " (" + count + ")"}</option>)}
                   </select>
                 </label>
-              )}
+                <label className={s.toolField}>Responsabilidade
+                  <select aria-label="Responsabilidade" title={scopes.find((v) => v.id === scope)?.label}
+                    value={scope} onChange={e=>previousScope(e.target.value as typeof scope)}>
+                    {scopes.map(v=><option key={v.id} value={v.id}>{v.label}</option>)}
+                  </select>
+                </label>
+                <TaskListPicker
+                  label="Filtrar por lista"
+                  value={listId}
+                  onChange={selectList}
+                  onLists={setTaskLists}
+                  filter
+                />
+                <label className={s.toolField}>Seção do Kanban
+                  <select
+                    aria-label="Filtrar por seção"
+                    value={criteria.section}
+                    title={selectedSection?.name ?? (criteria.section === "none" ? unassigned.name : "Todas as seções")}
+                    onChange={(event) => {
+                      setCriteria({ ...criteria, section: event.target.value });
+                      setFold(new Set());
+                      setCollapsed(new Set());
+                    }}
+                  >
+                    <option value="">Todas as seções</option>
+                    <option value="none">{unassigned.name}</option>
+                    {board.sections.map(({ id, name }) => <option key={id} value={id}>{name}</option>)}
+                  </select>
+                </label>
+              </div>
             </div>
             {failed && (
               <div role="alert" className={s.alert}>
@@ -745,7 +792,7 @@ export function TaskWorkspace({
                   <FileCheck2 size={27} />
                 </span>
                 <h3>
-                  {filter || query || listId
+                  {hasFilters
                     ? "Nenhum resultado"
                     : view === "done"
                       ? "Nenhuma tarefa concluída"
@@ -753,25 +800,15 @@ export function TaskWorkspace({
                         ? "Nenhuma tarefa atrasada"
                         : "Nenhuma tarefa para esta lista"}
                 </h3>
-                {filter || query || listId ? (
-                  <button
-                    onClick={() => {
-                      setQuery("");
-                      setFilter("");
-                      setListId("");
-                      setCriteria(defaults);
-                    }}
-                  >
+                {hasFilters ? (
+                  <button onClick={resetFilters}>
                     Limpar filtros
                   </button>
                 ) : (
                   canDelete && <Button
                     size="sm"
                     variant="outline"
-                    onClick={() => {
-                      setCreating(true);
-                      setInitialOrigin(null);
-                    }}
+                    onClick={() => createTask()}
                   >
                     <Plus size={14} />
                     Criar tarefa
@@ -798,15 +835,14 @@ export function TaskWorkspace({
                 open={open}
                 manages={editable}
                 toggle={toggle}
-                sections={board.sections}
-                positions={board.positions}
+                taskBoard={board}
+                history={view === "done"}
+                filterKey={JSON.stringify([key, view, span, scope, filter, text, criteria])}
+                sectionFilter={criteria.section}
+                clearFilters={hasFilters ? resetFilters : undefined}
+                createInSection={canDelete ? createTask : undefined}
                 patch={patch}
-                move={(task, id) => {
-                  const positions = { ...board.positions };
-                  if (id) positions[task.id] = id;
-                  else delete positions[task.id];
-                  saveBoard({ positions });
-                }}
+                move={(task, id) => move([task], id)}
                 editSection={(v) =>
                   edit(
                     v ?? {
@@ -918,6 +954,21 @@ export function TaskWorkspace({
       {activeTask && <CrmDialog compact title="Ações da tarefa" description={activeTask.title} icon={ListTodo} onClose={()=>setActionId("")}>
         <div className="grid gap-2">
           <Button variant="outline" onClick={()=>{setActionId("");open(activeTask.id)}}><ArrowUpRight size={16}/> Abrir tarefa</Button>
+          {editable(activeTask) && activeTask.status !== "done" && (
+            <label className={s.moveSection}>
+              Mover para a seção
+              <select
+                value={taskSection(board, activeTask.id).id}
+                onChange={(event) => {
+                  move([activeTask], event.target.value);
+                  setActionId("");
+                }}
+              >
+                {[unassigned, ...board.sections].map(({ id, name }) =>
+                  <option key={id} value={id}>{name}</option>)}
+              </select>
+            </label>
+          )}
           {editable(activeTask) && !activeTask.completedAt && <Button variant="outline" disabled={!!changing||(!activeTask.timerStartedAt&&activeTask.blocked)}
             onClick={()=>{setActionId("");runTimer(activeTask)}}>
             {activeTask.timerStartedAt?<><Pause size={16}/> Pausar cronômetro</>:<><Play size={16}/> Iniciar cronômetro</>}
@@ -948,6 +999,9 @@ export function TaskWorkspace({
           canWrite={canDelete}
           canAI={canAI}
           listId={listId}
+          onCreated={(tasks) => {
+            if (selectedSection) move(tasks, selectedSection.id);
+          }}
           update={update}
           open={open}
           close={() => plan(null)}
@@ -957,16 +1011,11 @@ export function TaskWorkspace({
         <SectionEditor
           current={section}
           sections={board.sections}
-          save={(sections) =>
-            saveBoard({
-              sections,
-              positions: Object.fromEntries(
-                Object.entries(board.positions).filter(([, id]) =>
-                  sections.some((s) => s.id === id),
-                ),
-              ),
-            })
-          }
+          save={(sections) => {
+            const next = updateSections(prefs, listId, sections);
+            setCriteria(next.clearMissing);
+            save(next.settings);
+          }}
           close={() => edit(null)}
         />
       )}
@@ -980,9 +1029,18 @@ export function TaskWorkspace({
           canBook={canBook}
           canCharge={canCharge}
           onClose={close}
-          onCreated={(id) => {
-            open(id);
+          onCreated={async (id, createdListId) => {
+            if (creatingIn) {
+              move([{ id, listId: createdListId }], creatingIn);
+              close();
+              await queue.current;
+              if (revision.current < 0) {
+                update();
+                return;
+              }
+            }
             update();
+            open(id);
           }}
           onUpdated={update}
         />

@@ -1,7 +1,7 @@
 import { canUseModule } from "@/lib/auth/crm-access";
 import { canReadBooking, canReadContact, canReadConversation, readCrmAccess } from "@/server/access/scope";
 import { requireSession, UnauthorizedError } from "@/lib/auth/session";
-import { subscribe } from "@/server/events/bus";
+import { subscribe, subscribeTeamUpdates } from "@/server/events/bus";
 
 /**
  * Canal SSE de la bandeja (contrato sse.md).
@@ -39,6 +39,10 @@ export async function GET(req: Request) {
 
       send(`: conectado\n\n`);
 
+      const unsubscribeTeam = subscribeTeamUpdates(organizationId, session.userId, () => {
+        send("event: team.updated\ndata: {}\n\n");
+      });
+
       const unsubscribe = subscribe(organizationId, (event) => {
         void (async () => {
           // Releia a política em conexões abertas antes de expor eventos da organização.
@@ -69,6 +73,7 @@ export async function GET(req: Request) {
 
       cleanup = () => {
         clearInterval(heartbeat);
+        unsubscribeTeam();
         unsubscribe();
         try {
           controller.close();

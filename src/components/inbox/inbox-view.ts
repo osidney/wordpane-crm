@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useCallback, useContext, useEffect, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
 
 export const InboxWorkspace = createContext({
   userKey: "",
@@ -95,4 +95,36 @@ export function useInboxView(threadKey: string | null) {
     panelOpen: drawer || (wide && details && !focus), drawer, togglePanel,
     focus, toggleFocus: () => { setDrawer(false); setFocus(!focus); },
   };
+}
+
+/** Mantém o editor visível quando o teclado do celular ocupa a parte inferior da tela. */
+export function useInboxViewport(activeKey: string | null, panelOpen = false) {
+  const inboxRoot = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const viewport = window.visualViewport;
+    const shell = inboxRoot.current?.closest<HTMLElement>(".app-marco");
+    if (!viewport || !shell || !activeKey || panelOpen) return;
+    const update = () => {
+      const phone = window.matchMedia(phoneMedia).matches;
+      if (phone && viewport.scale === 1 && viewport.height < window.innerHeight - 60) {
+        shell.style.setProperty("--inbox-height", viewport.height + "px");
+        shell.style.setProperty("--inbox-top", viewport.offsetTop + "px");
+      } else reset();
+    };
+    function reset() {
+      shell?.style.removeProperty("--inbox-height");
+      shell?.style.removeProperty("--inbox-top");
+    }
+    update();
+    viewport.addEventListener("resize", update);
+    viewport.addEventListener("scroll", update);
+    window.addEventListener("resize", update);
+    return () => {
+      viewport.removeEventListener("resize", update);
+      viewport.removeEventListener("scroll", update);
+      window.removeEventListener("resize", update);
+      reset();
+    };
+  }, [activeKey, panelOpen]);
+  return inboxRoot;
 }

@@ -12,7 +12,7 @@ import { chatHeader } from "./chat-layout";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
-import { useInboxView, panelMedia, phoneMedia } from "./inbox-view";
+import { useInboxView, useInboxViewport, panelMedia, phoneMedia } from "./inbox-view";
 import { NewConversation, type OutboundNumber } from "./new-conversation";
 import view from "./inbox-layout.module.css";
 import { Button } from "@/components/ui/button";
@@ -43,6 +43,7 @@ import { Thread } from "./zernio-inbox";
 import { useEmailInbox } from "./use-email-inbox";
 import type { InboxAccount, InboxEmail } from "@/lib/zernio-inbox";
 import { ConversationList } from "./conversation-list";
+import { TeamLink } from "./team-link";
 import { useFijar } from "./use-fijar";
 import { PinHeaderButton } from "./pin-toggle";
 import { MessageThread } from "./message-thread";
@@ -503,33 +504,7 @@ export function InboxClient({
     },
   });
 
-  const inboxRoot = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    const viewport = window.visualViewport;
-    const shell = inboxRoot.current?.closest<HTMLElement>(".app-marco");
-    if (!viewport || !shell || !activeKey || panelOpen) return;
-    const update = () => {
-      const phone = window.matchMedia("(max-width: 767px)").matches;
-      if (phone && viewport.scale === 1 && viewport.height < window.innerHeight - 60) {
-        shell.style.setProperty("--inbox-height", viewport.height + "px");
-        shell.style.setProperty("--inbox-top", viewport.offsetTop + "px");
-      } else reset();
-    };
-    function reset() {
-      shell?.style.removeProperty("--inbox-height");
-      shell?.style.removeProperty("--inbox-top");
-    }
-    update();
-    viewport.addEventListener("resize", update);
-    viewport.addEventListener("scroll", update);
-    window.addEventListener("resize", update);
-    return () => {
-      viewport.removeEventListener("resize", update);
-      viewport.removeEventListener("scroll", update);
-      window.removeEventListener("resize", update);
-      reset();
-    };
-  }, [activeKey, panelOpen]);
+  const inboxRoot = useInboxViewport(activeKey, panelOpen);
   const groupDirectory = useGroupParticipants(selected?.group ? selected.id : undefined, messages);
   const assignment = selected && <Assignment id={selected.id} owner={selected.assigneeId} team={team} fullWidth refresh={() => void refetchJunta()} />;
   const visibility = selected && canManageAccess ? <ConversationAccess id={selected.id} team={team} group={selected.group} /> : null;
@@ -737,6 +712,7 @@ export function InboxClient({
           </p>
         </div>
         <div className={view.actions}>
+          <TeamLink />
           {hasThread && <Button type="button" variant="outline" aria-pressed={focus}
             onClick={toggleFocus} className="hidden md:inline-flex">
             {focus ? <Minimize2 size={16} /> : <Maximize2 size={16} />}
