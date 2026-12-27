@@ -36,7 +36,6 @@ import { OrganicDashboard } from "./organic-dashboard";
 import { Head } from "./charts";
 import s from "./marketing.module.css";
 
-import { ChannelBadge, brandForAccount } from "@/components/channel-badge";
 import {
   SocialSwitch,
   useAgendaFocus,
@@ -63,7 +62,7 @@ import { SocialOverview, type AutomationSnapshot } from "./social-overview";
 import { socialLink, type SocialSection } from "@/lib/social-hub";
 import { instagramWorkspaceHref } from "@/lib/instagram-automations";
 import { SocialCommunity } from "./social-community";
-import { ProfilePicker } from "./social-scope";
+import { ProfilePicker, SocialIcon } from "./social-scope";
 import { commentNetworks } from "@/lib/marketing-community";
 import c from "./social-scope.module.css";
 const titles: Record<SocialSection, string> = {
@@ -138,27 +137,6 @@ const fmt = (iso: string) =>
     timeStyle: "short",
   });
 
-function Logo({ platform }: { platform?: string }) {
-  const channel =
-    platform === "facebook" ? "facebook" : brandForAccount(platform || "");
-  if (platform === "pinterest")
-    return (
-      <svg
-        role="img"
-        aria-label="Pinterest"
-        width="21"
-        height="21"
-        viewBox="0 0 24 24"
-      >
-        <circle cx="12" cy="12" r="12" fill="#e60023" />
-        <path
-          fill="white"
-          d="M8 22c-.2-1.6.1-3.2.4-4.4l1.2-5.2S9.3 11.6 9.3 10.6c0-1.7.8-3 2.1-3 1 0 1.5.8 1.5 1.7 0 1.1-.7 2.7-1 4-.3 1.2.6 2.2 1.8 2.2 2.2 0 3.7-2.8 3.7-6 0-2.5-1.8-4.3-4.9-4.3-3.6 0-5.9 2.6-5.9 5.5 0 1 .3 2 .9 2.5l-.4 1.9c-1.6-.7-2.6-2.5-2.6-4.6 0-3.8 3-7.2 8.2-7.2 4.4 0 7 3 7 6.4 0 4.5-2.4 7.6-5.9 7.6-1.3 0-2.4-.7-2.8-1.4-.6 2.4-.9 4.2-2.4 6.4Z"
-        />
-      </svg>
-    );
-  return channel ? <ChannelBadge channel={channel} className="size-5" /> : null;
-}
 export function SocialPreview({
   post,
   accounts,
@@ -234,7 +212,7 @@ export function SocialPreview({
       <div className={st.post} data-story={story}>
         <div className={s.between}>
           <div className={s.row}>
-            <Logo platform={profile?.platform} />
+            <SocialIcon network={profile?.platform} />
             <strong>{profile?.name || "Selecione uma conta"}</strong>
           </div>
           <Ellipsis size={16} aria-hidden />
@@ -982,7 +960,7 @@ export function SocialStudio({
                   .map((a) => (
                     <div key={a.id} className={s.between}>
                       <div className={c.row}>
-                        <Logo platform={a.platform} />
+                        <SocialIcon network={a.platform} />
                         <strong>{a.name}</strong>
                         <small>{channels[a.platform]}</small>
                       </div>
@@ -1104,7 +1082,7 @@ export function SocialStudio({
                           })
                         }
                       >
-                        <Logo platform={a.platform} />
+                        <SocialIcon network={a.platform} />
                         <span>
                           {a.name}
                           <small>{channels[a.platform] || a.platform}</small>
@@ -1949,8 +1927,8 @@ export function SocialStudio({
                     const target = e.targets?.find((t) => t.accountId === id);
                     return (
                       <div className={s.row} key={id}>
-                        <Logo
-                          platform={accounts.find((a) => a.id === id)?.platform}
+                        <SocialIcon
+                          network={accounts.find((a) => a.id === id)?.platform}
                         />
                         <small>{name(id)}</small>
                         {target && (

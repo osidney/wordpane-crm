@@ -1,5 +1,11 @@
 # Histórico do WordPane CRM
 
+## 5.3.1
+
+- Redes sociais mantém os ícones quadrados no seletor e na lista de perfis, com mais espaço para os nomes. Facebook e Pinterest usam as mesmas marcas de Contas conectadas.
+- O sino de notificações fica centralizado nos atalhos de Meu dia, com ou sem contador.
+- Para atualizar a partir da 5.3.0, substitua a imagem do aplicativo. Não há migrações ou configurações novas.
+
 ## 5.3.0
 
 - Nova tarefa permite recuperar um rascunho na mesma aba após atualizar a página. Os arquivos precisam ser anexados novamente. Ao cancelar ou salvar, o rascunho é descartado.

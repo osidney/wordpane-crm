@@ -26,11 +26,15 @@
   background: var(--bg-raised);
   max-width: min(100%, 21rem);
 }
-.picker button span {
+.picker button > svg {
+  flex: none;
+}
+.profileName {
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  flex: 1;
+  flex: 1 1 auto;
 }
 .picker button:hover,
 .picker button[aria-pressed="true"],
@@ -269,9 +273,6 @@
   .picker > button {
     width: 100%;
     max-width: none;
-  }
-  .picker > button span {
-    text-align: left;
   }
 }
 .interaction {

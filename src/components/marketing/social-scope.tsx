@@ -4,14 +4,32 @@ import { Layers, ChevronDown, Check, Settings2, Search } from "lucide-react";
 import { ChannelBadge, brandForAccount } from "@/components/channel-badge";
 import type { Destination } from "@/server/marketing/social-api";
 import c from "./social-scope.module.css";
-export function SocialIcon({ network }: { network: string }) {
-  const brand = brandForAccount(network);
-  return brand ? (
-    <ChannelBadge channel={brand} className="size-5 shrink-0" />
+export function SocialIcon({ network }: { network?: string }) {
+  if (!network) return null;
+  const channel =
+    network === "facebook" ? "facebook" : brandForAccount(network);
+  if (network === "pinterest")
+    return (
+      <svg
+        role="img"
+        aria-label="Pinterest"
+        className="size-5 shrink-0"
+        viewBox="0 0 24 24"
+      >
+        <circle cx="12" cy="12" r="12" fill="#e60023" />
+        <path
+          fill="white"
+          d="M8 22c-.2-1.6.1-3.2.4-4.4l1.2-5.2S9.3 11.6 9.3 10.6c0-1.7.8-3 2.1-3 1 0 1.5.8 1.5 1.7 0 1.1-.7 2.7-1 4-.3 1.2.6 2.2 1.8 2.2 2.2 0 3.7-2.8 3.7-6 0-2.5-1.8-4.3-4.9-4.3-3.6 0-5.9 2.6-5.9 5.5 0 1 .3 2 .9 2.5l-.4 1.9c-1.6-.7-2.6-2.5-2.6-4.6 0-3.8 3-7.2 8.2-7.2 4.4 0 7 3 7 6.4 0 4.5-2.4 7.6-5.9 7.6-1.3 0-2.4-.7-2.8-1.4-.6 2.4-.9 4.2-2.4 6.4Z"
+        />
+      </svg>
+    );
+  return channel ? (
+    <ChannelBadge channel={channel} className="size-5" />
   ) : (
     <Layers size={18} />
   );
 }
+
 export function ProfilePicker({
   profiles,
   current,
@@ -76,7 +94,7 @@ export function ProfilePicker({
         ) : (
           <Layers size={17} />
         )}
-        <span>
+        <span className={c.profileName} title={current?.name}>
           {current?.name ??
             (units
               ? "Unidades do Google"
@@ -117,7 +135,9 @@ export function ProfilePicker({
             {!units && !query && (
               <button aria-pressed={!current} onClick={() => select("")}>
                 <Layers size={18} />
-                Todos os perfis · {profiles.length}
+                <span className={c.profileName}>
+                  Todos os perfis · {profiles.length}
+                </span>
                 {!current && <Check size={16} />}
               </button>
             )}
@@ -128,7 +148,9 @@ export function ProfilePicker({
                 onClick={() => select(a.id)}
               >
                 <SocialIcon network={a.platform} />
-                <span>{a.name}</span>
+                <span className={c.profileName} title={a.name}>
+                  {a.name}
+                </span>
                 {current?.id === a.id && <Check size={16} />}
               </button>
             ))}

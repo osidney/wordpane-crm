@@ -201,7 +201,7 @@
 .app-marco .wp-nav .wp-nav-link {letter-spacing:-.012em;font-weight:500}
 .app-marco .wp-nav .wp-nav-link[aria-current] {font-weight:635}
 .app-marco button.wp-notification-button {
-  width:2.5rem; height:2.5rem; flex:none;
+  width:2.5rem; height:2.5rem; flex:none; padding:0;
   border:1px solid var(--border-strong);
   border-radius:.625rem;
   background:var(--bg-raised);
