@@ -44,6 +44,7 @@ import { useEmailInbox } from "./use-email-inbox";
 import type { InboxAccount, InboxEmail } from "@/lib/zernio-inbox";
 import { ConversationList } from "./conversation-list";
 import { TeamLink } from "./team-link";
+import { SupportLink } from "./support-link";
 import { useFijar } from "./use-fijar";
 import { PinHeaderButton } from "./pin-toggle";
 import { MessageThread } from "./message-thread";
@@ -713,6 +714,7 @@ export function InboxClient({
         </div>
         <div className={view.actions}>
           <TeamLink />
+          <SupportLink />
           {hasThread && <Button type="button" variant="outline" aria-pressed={focus}
             onClick={toggleFocus} className="hidden md:inline-flex">
             {focus ? <Minimize2 size={16} /> : <Maximize2 size={16} />}

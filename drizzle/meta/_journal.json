@@ -1723,6 +1723,13 @@
       "when": 1799100000051,
       "tag": "0245_team_groups",
       "breakpoints": true
+    },
+    {
+      "idx": 246,
+      "version": "7",
+      "when": 1799100000052,
+      "tag": "0246_platform_support",
+      "breakpoints": true
     }
   ]
 }

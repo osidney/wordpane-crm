@@ -2509,6 +2509,16 @@ export const platformAccess = pgTable("platform_access", {
   linkedAt: timestamp("linked_at"),
 });
 
+export const platformSupportDestination = pgTable("platform_support_destination", {
+  organizationId: text("organization_id").primaryKey().references(() => organization.id, { onDelete: "cascade" }),
+  installationId: uuid("installation_id").notNull(),
+  origin: text("origin").notNull(),
+  grantId: uuid("grant_id").notNull(),
+  ownerId: text("owner_id").notNull().references(() => user.id, { onDelete: "cascade" }),
+  ownerFingerprint: text("owner_fingerprint").notNull(),
+  issuedAt: timestamp("issued_at").notNull(),
+});
+
 export const aiCenter = pgTable("ai_center", {
   organizationId: text("organization_id").primaryKey().references(() => organization.id, {onDelete:"cascade"}),
   revision: integer("revision").notNull().default(1),

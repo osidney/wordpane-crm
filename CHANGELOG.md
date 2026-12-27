@@ -1,5 +1,11 @@
 # Histórico do WordPane CRM
 
+## 5.7.0
+
+- A administração da Área de Clientes pode escolher, trocar ou desativar o CRM que atende os chamados da WordPane. O destino novo recebe acesso ao histórico dos chamados abertos e dos que aguardam o cliente. O anterior perde a autorização.
+- Caixa de entrada → Suporte reúne filtros, histórico, resposta com confirmação e encerramento. O proprietário pode delegar o atendimento pela permissão Atender chamados da Área de Clientes.
+- A migração `0246_platform_support` registra apenas o vínculo. A fila permanece desativada até a confirmação em Operação → Suporte na plataforma compatível. Consulte o [guia de configuração](specs/228-platform-support/quickstart.md).
+
 ## 5.6.0
 
 - Em Caixa de entrada → Equipe, a aba Pessoas mostra o diretório da empresa, inclusive colegas sem histórico. A busca ignora acentos. O próprio perfil aparece com a identificação “Você”. O proprietário encontra um atalho para convidar pessoas.

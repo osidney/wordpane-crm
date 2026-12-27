@@ -11,6 +11,7 @@ export const modules = {
 } as const;
 export const moduleKeys = Object.keys(modules) as (keyof typeof modules)[];
 export const permissions = {
+  platformSupport: "Atender chamados da Área de Clientes",
   exportContacts: "Exportar contatos", launchCampaigns: "Disparar ou retomar campanhas",
   cancelBilling: "Cancelar cobranças e assinaturas", managePermissions: "Alterar permissões da equipe",
 } as const;
@@ -71,7 +72,7 @@ export function canUseModule(user: User, module: CrmModule, write = false) {
 export function hasPermission(user: User, permission: SensitivePermission) {
   if (user.role === "owner") return true;
   if (user.access?.policy) return user.access.policy.actions.includes(permission);
-  return permission !== "managePermissions" && user.role === "admin";
+  return permission !== "managePermissions" && permission !== "platformSupport" && user.role === "admin";
 }
 
 export function pageModule(path: string): CrmModule | undefined {

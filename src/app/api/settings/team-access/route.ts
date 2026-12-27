@@ -14,12 +14,13 @@ const denied = () => apiError(403, "permission", "Você não tem acesso às perm
 export const GET = withAuth(async (s) => {
   if (!hasPermission(s, "managePermissions")) return denied();
   const db = getSql();
-  const [members, groups] = await Promise.all([
+  const [members, groups, support] = await Promise.all([
     db`select m.id, u.name, m.role, m.crm_policy as policy, m.crm_groups as groups, m.user_id = ${s.userId} as current
        from member m join "user" u on u.id=m.user_id where m.organization_id=${s.organizationId} order by u.name`,
     db`select id,name from crm_team_group where organization_id=${s.organizationId} order by name`,
+    db`select 1 from platform_support_destination where organization_id=${s.organizationId}`,
   ]);
-  return Response.json({ members, groups, owner: s.role === "owner" }, { headers: { "Cache-Control": "private, no-store" } });
+  return Response.json({ members, groups, support: support.length > 0 && s.role === "owner", owner: s.role === "owner" }, { headers: { "Cache-Control": "private, no-store" } });
 });
 
 export const POST = withAuth(async (s, req: Request) => {
@@ -39,8 +40,9 @@ export const POST = withAuth(async (s, req: Request) => {
     if (!member) return apiError(404, "missing", "Membro não encontrado.");
     if (member.role === "owner" || member.user_id === s.userId) return denied();
     if (s.role !== "owner" && (member.role === "admin" || member.crm_policy?.actions?.includes("managePermissions") ||
+      member.crm_policy?.actions?.includes("platformSupport") ||
       !command.policy || command.policy.scope === "all" || command.policy.triage ||
-      command.policy.actions.some(action => action === "managePermissions" || !hasPermission(s, action)) ||
+      command.policy.actions.some(action => action === "managePermissions" || action === "platformSupport" || !hasPermission(s, action)) ||
       moduleKeys.some(key => {
         const grant = command.policy?.modules[key];
         return grant && grant !== "none" && !canUseModule(s, key, grant === "operate");

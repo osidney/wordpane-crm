@@ -8,7 +8,7 @@ import { Input } from "@/components/ui/input";
 import { moduleKeys, modules, permissions, permissionKeys, presets, type CrmPolicy } from "@/lib/auth/crm-access";
 
 type Member = { id: string; name: string; role: string; policy: CrmPolicy | null; groups: string[]; current: boolean };
-type Directory = { members: Member[]; groups: { id: string; name: string }[]; owner: boolean };
+type Directory = { members: Member[]; groups: { id: string; name: string }[]; owner: boolean; support: boolean };
 
 const endpoint = "/api/settings/team-access";
 const control = "mt-1 block w-full rounded-xl border bg-background p-2 text-sm";
@@ -124,7 +124,7 @@ export function TeamPermissions({initialMember}:{initialMember?:string}) {
             </div>
             <fieldset className="space-y-2 rounded-xl border p-3">
               <legend className="px-1 text-sm font-semibold">Ações sensíveis</legend>
-              {permissionKeys.filter(key => data?.owner || key !== "managePermissions").map(key => <label className="flex gap-2 text-sm" key={key}>
+              {permissionKeys.filter(key => key === "platformSupport" ? data?.support : data?.owner || key !== "managePermissions").map(key => <label className="flex gap-2 text-sm" key={key}>
                 <input type="checkbox" checked={policy.actions.includes(key)} onChange={event =>
                   setPolicy({ ...policy, actions: event.target.checked ? [...policy.actions, key] : policy.actions.filter(action => action !== key) })} />
                 {permissions[key]}
