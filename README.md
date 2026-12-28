@@ -88,6 +88,8 @@ Em **Caixa de entrada → Equipe**, os usuários podem trocar mensagens privadas
 
 **Funis.** Personalize etapas e acompanhe valor, prioridade, responsável, origem, etiquetas, última interação e próxima ação. Abra a conversa pela oportunidade para retomar o atendimento.
 
+**Vários serviços para o mesmo cliente.** Em **Contatos → Serviços e negócios → Nova negociação**, crie um cartão para cada demanda. Por exemplo, registre a criação de um site com pagamento único e a gestão de tráfego com cobrança mensal. Cada cartão tem sua própria etapa, proposta, responsável e próxima ação. A ficha do cliente separa os valores em negociação dos serviços já contratados.
+
 **Propostas, serviços e contratos.** Reaproveite itens do catálogo, prepare orçamentos, acompanhe propostas e organize as condições do serviço contratado. Consulte o [guia de serviços, planos e contratos](docs/servicos-e-contratos.md).
 
 **Cobranças e recorrências.** Configure o Asaas em **Configurações → Cobranças**, selecione o ambiente e cadastre o webhook. Na negociação, confira pagador, vencimento e forma de pagamento antes de emitir. O histórico registra o andamento da cobrança. Pix, boleto e cartão dependem da conta e da operação.
